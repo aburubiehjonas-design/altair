@@ -22,10 +22,10 @@ export default async function EmployerPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Mentions employeur"
         description="Ces informations sont reprises automatiquement dans les contrats, avenants, attestations et certificats de travail. Faites relire une fois les modèles par votre expert-comptable."
-        actions={<Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>} />
+        actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
       {scope.establishments.length > 1 && (
         <form method="get" className="mb-4 flex items-end gap-2">
-          <div><label htmlFor="em-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="em-e" name="e" defaultValue={est.id} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+          <div><label htmlFor="em-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="em-e" name="e" defaultValue={est.id} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
           <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
         </form>
       )}
@@ -39,7 +39,7 @@ export default async function EmployerPage({ searchParams }: { searchParams: Pro
         <ActionForm key={`sig-${est.id}`} action={saveEmployerSignatureAction} hidden={{ establishmentId: est.id }} submit={sig ? "Remplacer la signature" : "Enregistrer la signature"}>
           <SignaturePad name="drawing" label={`Signature de ${employer.representativeName ?? "votre représentant"}`} initial={sig?.dataUrl ?? null} />
         </ActionForm>
-        {sig && <div className="mt-3"><ActionForm action={deleteEmployerSignatureAction} hidden={{ establishmentId: est.id }} submit="Supprimer la signature" confirm="Supprimer la signature de l'employeur ? Les prochains documents sortiront sans signature." className="space-y-1" buttonClass="rounded-md border border-border px-2.5 py-1 text-xs text-muted hover:border-danger hover:text-danger" /></div>}
+        {sig && <div className="mt-3"><ActionForm action={deleteEmployerSignatureAction} hidden={{ establishmentId: est.id }} submit="Supprimer la signature" confirm="Supprimer la signature de l'employeur ? Les prochains documents sortiront sans signature." className="space-y-1" buttonClass="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger" /></div>}
         <p className="mt-3 text-[11px] text-muted">Seul le représentant de l&apos;employeur doit tracer cette signature. Les documents envoyés au salarié restent signés par lui avec son code reçu par e-mail.</p>
       </Card>
     </>

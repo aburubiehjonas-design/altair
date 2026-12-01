@@ -18,7 +18,7 @@ import { CustomerFields } from "../customer-fields";
 export const metadata: Metadata = { title: "Fiche client" };
 type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" }) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...o }).format(new Date(`${iso}T12:00:00Z`));
-const btn = "inline-flex h-12 items-center justify-center rounded-xl px-4 text-sm font-semibold lg:h-10";
+const btn = "inline-flex h-12 items-center justify-center rounded-[10px] px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 lg:h-10";
 
 export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("customers.view");
@@ -48,12 +48,12 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           {[formatPhone(c.phone), c.email].filter(Boolean).join(" · ")}
         </span>}
         actions={(!c.anonymizedAt && (hasPermission(s.ctx, "reservations.manage") || hasPermission(s.ctx, "quotes.manage"))) || canPrivacyExport ? <div className="flex flex-wrap items-start gap-2">
-          {!c.anonymizedAt && hasPermission(s.ctx, "reservations.manage") && <Link href={`/reservations/nouvelle?client=${c.id}`} className={`${btn} bg-accent text-white`}>Nouvelle réservation</Link>}
-          {!c.anonymizedAt && hasPermission(s.ctx, "quotes.manage") && <Link href={`/devis/nouveau?client=${c.id}`} className={btn}>Nouveau devis</Link>}
+          {!c.anonymizedAt && hasPermission(s.ctx, "reservations.manage") && <Link href={`/reservations/nouvelle?client=${c.id}`} className={`${btn} bg-accent text-white shadow-accent hover:bg-accent-strong`}>Nouvelle réservation</Link>}
+          {!c.anonymizedAt && hasPermission(s.ctx, "quotes.manage") && <Link href={`/devis/nouveau?client=${c.id}`} className={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}>Nouveau devis</Link>}
           {canPrivacyExport && (
             <details className="text-sm" data-privacy-export>
-              <summary className={`${btn} cursor-pointer list-none`}>Export RGPD (ZIP)</summary>
-              <div className="mt-2 max-w-xs rounded-xl border border-border bg-surface-2 p-3 text-xs">
+              <summary className={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 cursor-pointer list-none`}>Export RGPD (ZIP)</summary>
+              <div className="mt-2 max-w-xs rounded-2xl border border-border bg-surface p-4 text-xs leading-relaxed shadow-xs">
                 <p className="mb-2">Toutes les données de ce client dans l&apos;organisation (fiche, réservations, devis, demandes, campagnes). L&apos;export est tracé ; vérifiez-le avant de le remettre.</p>
                 <a href={`/conformite/rgpd/export?client=${c.id}`} className="font-medium text-accent hover:underline">Télécharger l&apos;export</a>
               </div>
@@ -61,11 +61,11 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           )}
         </div> : undefined} />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Fiche créée." /></div>}
-      {c.allergies && <div className="mb-4 flex items-start gap-2 rounded-xl border border-danger/50 bg-danger/10 px-4 py-3 text-sm font-medium text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Allergies : {c.allergies}</div>}
+      {c.allergies && <div className="mb-4 flex items-start gap-2 rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-semibold text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Allergies : {c.allergies}</div>}
       {st.next && <div className="mb-4"><Alert tone="info" title={`Prochaine réservation : ${fmt(st.next.day, { weekday: "long", day: "numeric", month: "long" })} à ${st.next.time.replace(":", " h ")}, ${st.next.covers} couvert(s).`} /></div>}
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        {tiles.map(([k, v]) => <div key={k} className="rounded-xl border border-border bg-surface p-3"><p className="text-xs text-muted">{k}</p><p className="mt-1 text-lg font-semibold num">{v}</p></div>)}
+        {tiles.map(([k, v]) => <div key={k} className="min-w-0 rounded-2xl border border-border bg-surface p-4 shadow-xs"><p className="text-xs font-medium text-muted">{k}</p><p className="num mt-1.5 text-xl font-bold leading-tight tracking-[-0.025em] text-fg">{v}</p></div>)}
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_380px]">
@@ -73,7 +73,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           <Card>
             <CardTitle hint={st.favouriteTable ? `Table habituelle : ${st.favouriteTable}` : undefined}>Fiche</CardTitle>
             {canManage ? (
-              <ActionForm action={updateCustomerAction} hidden={{ id: c.id }} submit="Enregistrer la fiche" buttonClass={`${btn} w-full bg-accent text-white sm:w-auto`}>
+              <ActionForm action={updateCustomerAction} hidden={{ id: c.id }} submit="Enregistrer la fiche" buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}>
                 <CustomerFields c={c} knownTags={known.map((t) => t.tag)} />
               </ActionForm>
             ) : (
@@ -85,9 +85,9 @@ export default async function CustomerPage({ params, searchParams }: { params: P
             )}
           </Card>
           <Card>
-            <h2 className="mb-2 font-semibold">Historique des réservations <span className="text-sm font-normal text-muted">({st.bookings})</span></h2>
+            <h2 className="mb-2 text-[15px] font-semibold text-fg">Historique des réservations <span className="text-sm font-normal text-muted">({st.bookings})</span></h2>
             {g.history.length ? <ul className="divide-y divide-border">{g.history.map((h) => (
-              <li key={h.id}><Link href={`/reservations/${h.id}`} className="flex flex-wrap items-center gap-2 py-2 text-sm hover:text-accent">
+              <li key={h.id}><Link href={`/reservations/${h.id}`} className="flex flex-wrap items-center gap-2 py-2.5 text-sm hover:text-accent">
                 <span className="w-40 text-muted first-letter:uppercase">{fmt(h.day, { weekday: "short", day: "numeric", month: "short", year: "numeric" })} · {h.time}</span>
                 <Badge tone="neutral">{h.covers} couv.</Badge>
                 {h.tables.length > 0 && <Badge tone="accent">T. {h.tables.join(" + ")}</Badge>}
@@ -101,18 +101,18 @@ export default async function CustomerPage({ params, searchParams }: { params: P
         <div className="space-y-4">
           {loyalty.map((l) => (
             <Card key={l.program.id} data-loyalty-card={l.establishment}>
-              <h2 className="mb-1 font-semibold">Fidélité{loyalty.length > 1 ? ` · ${l.establishment}` : ""}</h2>
+              <h2 className="mb-1 text-[15px] font-semibold text-fg">Fidélité{loyalty.length > 1 ? ` · ${l.establishment}` : ""}</h2>
               <p className="mb-2 text-xs text-muted">{l.program.visitsPerReward} visites = {l.program.rewardLabel}{l.program.active ? "" : " · programme en pause"}</p>
-              <div className="mb-2 h-2 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-accent" style={{ width: `${Math.round((l.state.progress * 100) / l.program.visitsPerReward)}%` }} /></div>
+              <div className="mb-2 h-2 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-accent" style={{ width: `${Math.round((l.state.progress * 100) / l.program.visitsPerReward)}%` }} /></div>
               <p className="mb-3 text-sm" data-loyalty-summary>{loyaltySummary(l.state, l.program.visitsPerReward)}</p>
               {canManage && l.program.active && l.state.available > 0 && (
-                <ActionForm action={redeemRewardAction} hidden={{ establishmentId: l.program.establishmentId, customerId: c.id }} submit={`Remettre : ${l.program.rewardLabel}`} buttonClass={`${btn} mb-3 w-full bg-accent text-white`}
+                <ActionForm action={redeemRewardAction} hidden={{ establishmentId: l.program.establishmentId, customerId: c.id }} submit={`Remettre : ${l.program.rewardLabel}`} buttonClass={`${btn} mb-3 w-full bg-accent text-white shadow-accent hover:bg-accent-strong`}
                   confirm={`Remettre « ${l.program.rewardLabel} » ? ${l.program.visitsPerReward} visites seront retirées du solde.`} />
               )}
               {canManage && l.program.active && (
                 <details className="mb-2 text-sm">
                   <summary className="cursor-pointer text-accent">Ajuster le nombre de visites</summary>
-                  <ActionForm action={adjustLoyaltyAction} hidden={{ establishmentId: l.program.establishmentId, customerId: c.id }} submit="Enregistrer l'ajustement" buttonClass={`${btn} mt-2 w-full border border-border`} reset>
+                  <ActionForm action={adjustLoyaltyAction} hidden={{ establishmentId: l.program.establishmentId, customerId: c.id }} submit="Enregistrer l'ajustement" buttonClass={`${btn} mt-2 w-full border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`} reset>
                     <div><Label htmlFor={`la-v-${l.program.id}`} required>Visites (+ ou −)</Label><Input id={`la-v-${l.program.id}`} name="visits" type="number" inputMode="numeric" min={-MAX_ADJUSTMENT} max={MAX_ADJUSTMENT} step={1} required placeholder="Ex. 1 ou -1" /></div>
                     <div><Label htmlFor={`la-r-${l.program.id}`} required>Motif</Label><Input id={`la-r-${l.program.id}`} name="reason" required minLength={3} maxLength={120} placeholder="Ex. Visite sans réservation" /></div>
                   </ActionForm>
@@ -129,18 +129,18 @@ export default async function CustomerPage({ params, searchParams }: { params: P
             </Card>
           ))}
           <Card>
-            <h2 className="mb-1 font-semibold">Consentements marketing</h2>
+            <h2 className="mb-1 text-[15px] font-semibold text-fg">Consentements marketing</h2>
             <p className="mb-3 text-xs text-muted">Sans accord, le client ne reçoit que les messages liés à ses réservations (confirmation, modification, annulation).</p>
             <p className="mb-3 text-sm">
               E-mail : <b>{c.consentEmail ? "accepté" : "non"}</b> · SMS : <b>{c.consentSms ? "accepté" : "non"}</b>
               {c.consentAt && <span className="block text-xs text-muted">Mis à jour le {fmtDateTime(c.consentAt)}{c.consentSource ? ` · ${c.consentSource === "retrait" ? "retrait de l'accord" : consentSourceLabel(c.consentSource)}` : ""}</span>}
             </p>
             {canManage && (
-              <ActionForm action={consentAction} hidden={{ id: c.id }} submit="Enregistrer les consentements" buttonClass={`${btn} w-full border border-border`}>
+              <ActionForm action={consentAction} hidden={{ id: c.id }} submit="Enregistrer les consentements" buttonClass={`${btn} w-full border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consentEmail" value="1" defaultChecked={c.consentEmail} className="h-5 w-5" />Accepte les e-mails (offres, événements)</label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consentSms" value="1" defaultChecked={c.consentSms} className="h-5 w-5" />Accepte les SMS</label>
                 <div><Label htmlFor="c-src">Comment l&apos;accord a été donné</Label>
-                  <select id="c-src" name="source" defaultValue={c.consentSource && CONSENT_SOURCES.some((x) => x.code === c.consentSource) ? c.consentSource : ""} className="h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm lg:h-9">
+                  <select id="c-src" name="source" defaultValue={c.consentSource && CONSENT_SOURCES.some((x) => x.code === c.consentSource) ? c.consentSource : ""} className="h-11 w-full rounded-[10px] border border-border px-3 text-sm text-fg lg:h-9">
                     <option value="">—</option>{CONSENT_SOURCES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
                   </select></div>
               </ActionForm>
@@ -148,13 +148,13 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           </Card>
           {canManage && dups.length > 0 && (
             <Card data-duplicates>
-              <h2 className="mb-1 font-semibold">Doublons possibles</h2>
+              <h2 className="mb-1 text-[15px] font-semibold text-fg">Doublons possibles</h2>
               <p className="mb-3 text-xs text-muted">Même nom de famille. Si c&apos;est le même client, fusionnez : réservations, devis et demandes passent sur cette fiche, les champs vides sont complétés et les allergies conservées. Irréversible.</p>
               <ul className="space-y-3">{dups.map((d) => (
-                <li key={d.id} className="rounded-lg border border-border p-3">
+                <li key={d.id} className="rounded-xl border border-border bg-surface-2/60 p-4">
                   <Link href={`/clients/${d.id}`} className="block text-sm font-medium hover:text-accent">{[d.firstName, d.lastName].filter(Boolean).join(" ")}</Link>
                   <p className="text-xs text-muted">{[d.phone, d.email].filter(Boolean).join(" · ") || "Sans coordonnées"}</p>
-                  <ActionForm action={mergeCustomerAction} hidden={{ id: c.id, other: d.id }} submit="Fusionner dans cette fiche" buttonClass={`${btn} mt-2 w-full border border-border`}
+                  <ActionForm action={mergeCustomerAction} hidden={{ id: c.id, other: d.id }} submit="Fusionner dans cette fiche" buttonClass={`${btn} mt-2 w-full border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
                     confirm={`Fusionner la fiche « ${[d.firstName, d.lastName].filter(Boolean).join(" ")} » dans celle-ci ? Elle disparaîtra.`} />
                 </li>
               ))}</ul>
@@ -162,9 +162,9 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           )}
           {canManage && (
             <Card>
-              <h2 className="mb-1 font-semibold">Effacer les données (RGPD)</h2>
+              <h2 className="mb-1 text-[15px] font-semibold text-fg">Effacer les données (RGPD)</h2>
               <p className="mb-3 text-xs text-muted">À la demande du client : nom, téléphone, e-mail, allergies, préférences et notes sont effacés de la fiche et de ses réservations. Les réservations restent dans les chiffres, sans nom. Irréversible.</p>
-              <ActionForm action={anonymizeAction} hidden={{ id: c.id }} submit="Anonymiser la fiche" buttonClass={`${btn} w-full border border-danger/50 text-danger`} confirm="Anonymiser définitivement cette fiche client ?">
+              <ActionForm action={anonymizeAction} hidden={{ id: c.id }} submit="Anonymiser la fiche" buttonClass={`${btn} w-full border border-danger/50 bg-surface text-danger shadow-xs hover:bg-danger/8`} confirm="Anonymiser définitivement cette fiche client ?">
                 <div><Label htmlFor="c-confirm" required>Tapez ANONYMISER pour confirmer</Label><Input id="c-confirm" name="confirm" required autoComplete="off" /></div>
               </ActionForm>
             </Card>

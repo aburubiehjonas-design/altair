@@ -21,7 +21,7 @@ export function OperatorBar({ name, establishment }: { name: string; establishme
         <p className="truncate text-[11px] text-muted">Tablette HACCP · {establishment}</p>
       </div>
       <form ref={form} action={operatorEndAction}>
-        <button type="submit" className="flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-white touch-manipulation"><LogOut className="h-4 w-4" aria-hidden />Terminer</button>
+        <button type="submit" className="flex h-11 items-center gap-2 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white touch-manipulation"><LogOut className="h-4 w-4" aria-hidden />Terminer</button>
       </form>
     </div>
   );

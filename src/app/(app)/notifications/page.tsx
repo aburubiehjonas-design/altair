@@ -16,15 +16,15 @@ export default async function NotificationsPage() {
     <>
       <PageHeader eyebrow="Mon espace" title="Notifications" description="Tout ce qu'ALTAIR vous signale : planning, absences, alertes, réservations, avis, idées. Réglez les canaux dans « Mes préférences »." />
       {!list.length ? <EmptyState title="Aucune notification" action={<Link href="/idees" className="text-sm text-accent hover:underline">Voir les idées de l&apos;équipe</Link>}>Vous serez prévenu ici dès qu'un module a quelque chose à vous signaler.</EmptyState> : (
-        <ul className="space-y-2">{list.map((n) => {
+        <ul className="space-y-3">{list.map((n) => {
           const inner = (
-            <Card className={`p-3 ${n.readAt ? "" : "border-accent/50 bg-accent-soft"}`}>
-              <p className="text-sm font-medium text-fg">{n.title}</p>
-              {n.body && <p className="mt-0.5 text-sm text-fg/80">{n.body}</p>}
-              <p className="mt-1 text-[11px] text-muted">{frDateTime(n.createdAt)}{!n.readAt && " · nouveau"}</p>
+            <Card className={`${n.readAt ? "" : "border-accent/40! bg-accent-soft!"}`}>
+              <p className="text-sm font-semibold text-fg">{n.title}</p>
+              {n.body && <p className="mt-1 text-sm leading-relaxed text-fg/80">{n.body}</p>}
+              <p className="mt-2 text-xs text-muted">{frDateTime(n.createdAt)}{!n.readAt && " · nouveau"}</p>
             </Card>
           );
-          return <li key={n.id}>{n.href ? <Link href={n.href} className="block hover:opacity-90">{inner}</Link> : inner}</li>;
+          return <li key={n.id}>{n.href ? <Link href={n.href} className="block rounded-[var(--radius-card)] hover:opacity-90">{inner}</Link> : inner}</li>;
         })}</ul>
       )}
     </>

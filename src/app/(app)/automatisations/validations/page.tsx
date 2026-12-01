@@ -9,7 +9,7 @@ import { Badge, Card, EmptyState, Input, Label, PageHeader } from "@/components/
 import { decideApprovalAction } from "./actions";
 
 export const metadata: Metadata = { title: "Situations à valider" };
-const btn = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+const btn = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** AUTO-ADV-003 : la personne désignée valide (les destinataires sont prévenus) ou refuse avec un motif. */
@@ -30,7 +30,7 @@ export default async function ApprovalsPage() {
               <p className="mt-1 text-xs text-muted">Règle « {rule} » · {triggerLabel(trigger)} · repérée le {stamp(a.createdAt)} · {recipients.length} destinataire(s){a.href ? <> · <Link href={a.href} className="text-accent underline">voir</Link></> : null}</p>
             </div>
             <div className="mt-3 flex flex-wrap items-end gap-2">
-              <ActionForm action={decideApprovalAction} hidden={{ id: a.id, decision: "approve" }} submit="Valider et prévenir" pending="Envoi…" buttonClass="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-9" className="space-y-1" />
+              <ActionForm action={decideApprovalAction} hidden={{ id: a.id, decision: "approve" }} submit="Valider et prévenir" pending="Envoi…" buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-9" className="space-y-1" />
               <ActionForm action={decideApprovalAction} hidden={{ id: a.id, decision: "reject" }} submit="Refuser" pending="…" buttonClass={`${btn} text-danger`} className="flex flex-wrap items-end gap-2 space-y-0">
                 <div className="min-w-0"><Label htmlFor={`why-${a.id.slice(0, 8)}`} required>Motif du refus</Label><Input id={`why-${a.id.slice(0, 8)}`} name="reason" required minLength={3} maxLength={300} placeholder="Ex. déjà réglé" className="h-11 lg:h-9" /></div>
               </ActionForm>
@@ -40,7 +40,7 @@ export default async function ApprovalsPage() {
       )}
       {done.length > 0 && (
         <Card className="mt-6">
-          <h2 className="mb-2 font-semibold">Déjà traitées</h2>
+          <h2 className="mb-2 text-[15px] font-semibold text-fg">Déjà traitées</h2>
           <ul className="divide-y divide-border text-sm">{done.map(({ a, rule }) => (
             <li key={a.id} className="flex flex-wrap items-center gap-2 py-2">
               <Badge tone={a.status === "approved" ? "success" : "neutral"}>{a.status === "approved" ? "Validée" : "Refusée"}</Badge>

@@ -24,7 +24,7 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader eyebrow="ALTAIR Connect" title="Centre des intégrations"
         description={o.demo ? "Démonstration : tous les services sont affichés reliés et synchronisés, avec des données fictives. Aucun accès n'est enregistré, rien n'est lu ni envoyé chez les éditeurs." : "État réel de chaque connecteur. Aucune connexion n'est simulée : un connecteur non vérifié reste affiché comme tel, avec son mode de secours lorsqu'il existe."} />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4" data-connect-summary>
+      <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4" data-connect-summary>
         {[
           { label: "Services au catalogue", value: o.summary.catalogue },
           { label: "Services connectés", value: o.summary.connected },
@@ -32,8 +32,8 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
           { label: "À surveiller", value: o.summary.attention },
         ].map((k) => (
           <Card key={k.label} className="p-4">
-            <p className="text-[11px] uppercase tracking-wider text-muted">{k.label}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{k.value}</p>
+            <p className="text-xs font-medium text-muted">{k.label}</p>
+            <p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] tabular-nums">{k.value}</p>
           </Card>
         ))}
       </div>
@@ -56,7 +56,7 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
             <Card key={c.provider} className="flex flex-col" data-connector={c.provider} data-availability={avail} data-health={item.health}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h2 className="font-semibold"><Link href={`/connect/${c.provider}`} className="hover:underline">{c.name}</Link></h2>
+                  <h2 className="text-[15px] font-semibold text-fg"><Link href={`/connect/${c.provider}`} className="hover:underline">{c.name}</Link></h2>
                   <p className="text-xs text-muted">{c.category} · {priority(c.priority)} · Phase {c.phase}</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -64,20 +64,20 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
                   {item.connections.length > 0 && <Badge tone={HEALTH_TONE[item.health]}>{HEALTH_LABEL[item.health]}</Badge>}
                 </div>
               </div>
-              <dl className="mt-3 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-xs">
-                <dt className="text-muted">API officielle</dt><dd>{c.officialApi}</dd>
+              <dl className="mt-4 grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px] leading-snug [overflow-wrap:anywhere]">
+                <dt className="text-muted">API officielle</dt><dd className="line-clamp-3">{c.officialApi}</dd>
                 <dt className="text-muted">Authentification</dt><dd>{c.auth}</dd>
                 <dt className="text-muted">Données visées</dt><dd>{c.dataScope}</dd>
-                <dt className="text-muted">Vérification</dt><dd>{VERIFICATION_LABEL[c.verification]}. {c.verificationNote}</dd>
-                <dt className="text-muted">Source</dt><dd>{c.source} <span className="text-muted">(fiche vérifiée le {c.checkedOn.split("-").reverse().join("/")})</span></dd>
+                <dt className="text-muted">Vérification</dt><dd className="line-clamp-4">{VERIFICATION_LABEL[c.verification]}. {c.verificationNote}</dd>
+                <dt className="text-muted">Source</dt><dd className="line-clamp-2">{c.source} <span className="text-muted">(fiche vérifiée le {c.checkedOn.split("-").reverse().join("/")})</span></dd>
                 <dt className="text-muted">Dernière synchro</dt><dd>{item.lastSyncAt ? when(item.lastSyncAt) : "Jamais"}</dd>
                 {item.syncable && live && (<><dt className="text-muted">Prochaine synchro</dt><dd>{item.nextSyncAt ? when(item.nextSyncAt) : "Manuelle seulement"}</dd></>)}
                 {item.errors.map((e, i) => (<Fragment key={i}><dt className="text-danger">Erreur{e.establishmentName ? ` (${e.establishmentName})` : ""}</dt><dd className="text-danger">{e.message}</dd></Fragment>))}
-                <dt className="text-muted">Mode de secours</dt><dd>{c.fallback ?? "Aucun pour l'instant"}</dd>
+                <dt className="text-muted">Mode de secours</dt><dd className="line-clamp-3">{c.fallback ?? "Aucun pour l'instant"}</dd>
               </dl>
               <div className="mt-auto flex flex-wrap gap-2 pt-4">
                 <Link href={`/connect/${c.provider}`} className={buttonClass(item.actionable ? "primary" : "secondary", "sm")} data-connector-link>{item.actionable ? (live ? "Gérer la connexion" : "Connecter") : "Voir la fiche"}</Link>
-                {c.fallbackHref && !item.actionable && <Link href={c.fallbackHref} className={buttonClass("secondary", "sm")}>Utiliser : {c.fallback}</Link>}
+                {c.fallbackHref && !item.actionable && <Link href={c.fallbackHref} className={buttonClass("secondary", "sm") + " h-auto! min-h-8 max-w-full justify-start whitespace-normal py-1.5 text-left leading-snug"}>Utiliser : {c.fallback}</Link>}
                 {c.docsUrl && <a href={c.docsUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")}>Documentation officielle ↗</a>}
                 {!c.fallbackHref && !item.actionable && <span className="self-center text-[11px] text-muted">Connexion non disponible tant que l&apos;accès n&apos;est pas vérifié.</span>}
               </div>

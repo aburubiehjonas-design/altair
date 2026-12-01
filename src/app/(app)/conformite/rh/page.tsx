@@ -25,7 +25,7 @@ export default async function ConformiteRhPage({ searchParams }: { searchParams:
         description="Titre de travail, prochaine visite médicale et DPAE, d'après les dates saisies dans les fiches salariés."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="r-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+            <div><label htmlFor="r-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
               <Select id="r-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
@@ -46,7 +46,7 @@ export default async function ConformiteRhPage({ searchParams }: { searchParams:
                   <td className="text-xs">{r.dpae.map((d) => (
                     <p key={d.contractId} className="mb-1">{contractKindLabel(d.kind)} du {day(d.startDate)} : <Badge tone={d.state === "enregistree" ? "success" : d.state === "non_enregistree_contrat_commence" ? "warning" : "neutral"}>{DPAE_STATE_LABEL[d.state]}</Badge>
                       {d.declaredOn && <> le {day(d.declaredOn)}</>}{d.reference && <> · n° {d.reference}</>}
-                      {d.state === "non_enregistree_contrat_commence" && <> · <Link href={`/equipe/${r.employee.id}?onglet=contrats`} className="text-accent hover:underline">enregistrer</Link></>}</p>
+                      {d.state === "non_enregistree_contrat_commence" && <> · <Link href={`/equipe/${r.employee.id}?onglet=contrats`} className="font-semibold text-accent underline-offset-2 hover:underline">enregistrer</Link></>}</p>
                   ))}</td>
                 </tr>
               ))}

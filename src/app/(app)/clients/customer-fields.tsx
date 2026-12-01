@@ -2,7 +2,7 @@ import { Input, Label } from "@/components/ui/primitives";
 import { formatPhone } from "@/lib/reservations/rules";
 
 type C = { firstName: string | null; lastName: string; phone: string | null; email: string | null; birthday: string | null; vip: boolean; tags?: string[]; allergies: string | null; preferences: string | null; notes: string | null };
-const area = "min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
 
 /** Champs d'une fiche client (création et modification). */
 export function CustomerFields({ c, knownTags = [] }: { c?: C; knownTags?: string[] }) {

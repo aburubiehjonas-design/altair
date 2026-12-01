@@ -17,7 +17,7 @@ import { DocFields } from "../fields";
 export const metadata: Metadata = { title: "Document" };
 const TONE = { expired: "danger", soon: "warning", ok: "success", none: "neutral" } as const;
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
-const small = "h-11 rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
+const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 lg:text-[13px]";
 
 export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("documents.view");
@@ -68,7 +68,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           ) : <p className="text-sm text-muted">Aucun fichier joint.</p>}
           {d.fileVersions.length > 0 && (
             <div className="border-t border-border pt-3" data-file-versions>
-              <h2 className="mb-1 text-sm font-semibold">Fichiers remplacés</h2>
+              <h2 className="mb-1 text-[15px] font-semibold text-fg">Fichiers remplacés</h2>
               <p className="mb-1 text-xs text-muted">Fichier en cours : v{d.fileVersion ?? 1}. Les fichiers remplacés sont gardés, jamais effacés.</p>
               <ul className="space-y-1 text-sm">{d.fileVersions.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-center gap-x-2">
@@ -79,7 +79,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           )}
           {d.previous.length > 0 && (
             <div className="border-t border-border pt-3">
-              <h2 className="mb-1 text-sm font-semibold">Versions précédentes</h2>
+              <h2 className="mb-1 text-[15px] font-semibold text-fg">Versions précédentes</h2>
               <ul className="space-y-1 text-sm">{d.previous.map((p) => <li key={p.id}><Link href={`/documents/${p.id}`} className="text-accent hover:underline">Échéance {fr(p.expiresOn)}</Link>{p.fileName ? ` · ${p.fileName}` : ""}</li>)}</ul>
             </div>
           )}
@@ -87,7 +87,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
 
         {manage && d.sensitivity !== "normal" && (
           <Card className="min-w-0 xl:col-span-2" data-download-log>
-            <h2 className="mb-1 font-semibold">Journal des téléchargements</h2>
+            <h2 className="mb-1 text-[15px] font-semibold text-fg">Journal des téléchargements</h2>
             <p className="mb-2 text-xs text-muted">Document {sensitivityLabel(d.sensitivity).toLowerCase()} : chaque ouverture ou téléchargement est enregistré (20 derniers).</p>
             {d.downloads.length ? (
               <ul className="space-y-1 text-sm">{d.downloads.map((x) => (
@@ -100,7 +100,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
 
         {manage && !d.archivedAt && (
           <Card className="min-w-0">
-            <h2 className="mb-1 font-semibold">Renouveler</h2>
+            <h2 className="mb-1 text-[15px] font-semibold text-fg">Renouveler</h2>
             <p className="mb-3 text-xs text-muted">Nouvelle attestation, nouveau contrôle passé : indiquez la nouvelle échéance et joignez le nouveau document.</p>
             <ActionForm action={renewDocumentAction} hidden={{ id: d.id }} submit="Renouveler" pending="Envoi…">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -110,7 +110,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                 <div><Label htmlFor="r-ref">Référence</Label><Input id="r-ref" name="reference" maxLength={80} defaultValue={d.reference ?? ""} /></div>
                 <div className="sm:col-span-2"><Label htmlFor="r-notice">Nouvelle date de préavis (facultatif, d&apos;après le contrat)</Label><Input id="r-notice" name="noticeOn" type="date" /></div>
                 <div className="sm:col-span-2"><Label htmlFor="r-file">Nouveau fichier</Label>
-                  <input id="r-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" capture="environment" className="block w-full text-sm file:mr-3 file:h-11 file:rounded-xl file:border file:border-border file:bg-surface-2 file:px-4 file:text-sm lg:file:h-9" /></div>
+                  <input id="r-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" capture="environment" className="block w-full text-sm file:mr-3 file:h-11 file:rounded-[10px] file:border file:border-solid file:border-border file:bg-surface file:px-4 file:text-sm file:font-semibold file:text-fg lg:file:h-9" /></div>
               </div>
             </ActionForm>
           </Card>
@@ -121,7 +121,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         <Card className="mt-6 min-w-0">
           {!d.archivedAt ? (
             <details>
-              <summary className="cursor-pointer font-semibold">Modifier les informations</summary>
+              <summary className="cursor-pointer text-[15px] font-semibold text-fg">Modifier les informations</summary>
               <div className="mt-3">
                 <ActionForm action={updateDocumentAction} hidden={{ id: d.id }} submit="Enregistrer" pending="Envoi…">
                   <DocFields d={d} establishments={scope.establishments} hasFile={!!d.fileName} canRestricted={canRestricted} />

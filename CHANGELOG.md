@@ -1,5 +1,22 @@
 # Journal des modifications
 
+## [0.173.0] — 01/12/2026 — Refonte graphique complète : design system v2, site public, tous les écrans
+### Ajouté
+- **Page de présentation publique** (`/decouvrir`, servie sur `/` pour un visiteur non connecté par `src/proxy.ts`) : en-tête, accroche, aperçu du produit, fonctionnalités, bénéfices, appels à l'action, pied de page. À la place des témoignages : trois cas d'usage signalés « exemples fictifs » (aucun avis inventé, aucun nom de restaurant réel) ; de vrais avis les remplaceront. Page encore en `noindex`.
+- Connexion et inscription en deux volets (`AuthShell`), page 404 redessinée.
+### Modifié
+- **Tous les écrans** (198 pages) alignés sur le design system, par familles (achats, stocks, équipe, HACCP, finance, ventes, réservations, clients, réglages, pages publiques) : boutons, champs, cartes d'indicateurs, filtres, tableaux, panneaux. Classes uniquement : aucune route, action, API, formulaire ni donnée modifiés. Les bornes tablette gardent leur organisation.
+- **Cases à cocher et boutons radio** dessinés par le design system (même rendu en clair et en sombre).
+- **Téléphone** : tableaux larges lisibles (colonnes non écrasées, défilement dans la carte), bande d'onglets fondue à droite et centrée sur l'onglet actif, plus de débordement horizontal (198 pages contrôlées à 390 px), plus d'ombre du menu fermé.
+- **Planning** : la palette des shifts prédéfinis reste visible sous l'en-tête pendant le défilement (on peut glisser un shift vers une ligne lointaine).
+- Cartes d'indicateurs de même hauteur ; « Donnée manquante » en taille de texte et non en taille de chiffre clé.
+- **Design system v2 « Ciel d'encre, papier clair »** (`DESIGN_SYSTEM.md`) : nouveaux jetons (papier clair chaud, encre marine, bleu Altaïr, or de l'étoile), ombres, rayons, typographies Plus Jakarta Sans / Inter / Instrument Serif, mouvements discrets coupés par « réduire les animations ».
+- **Composants de base** redessinés (boutons, cartes, pastilles, champs, alertes avec pictogramme, états vides, en-têtes de page, tableaux à en-têtes teintés) ; les champs écrits à la main héritent du même dessin (fond, focus, flèche des listes).
+- **Menu latéral** en encre marine dans les deux thèmes, 216 px, **repliable en rail d'icônes** (choix mémorisé), page active repérée d'un trait or ; tiroir et barre d'onglets revus sur téléphone.
+- **En-tête** : sélecteur d'organisation et recherche en pilule, pastille d'initiales, notifications.
+- **Centre de commande** : bandeau d'accueil (salutation, date, filtre), sections titrées, cartes d'indicateurs (évolutions N-1 / N-2 en pastilles fléchées), graphique des ventes en dégradé, tuiles avec pictogramme et survol.
+### Technique
+- `text-accent` et les aplats d'état (`bg-danger`…) passent par des jetons distincts pour tenir le contraste AA dans les deux thèmes ; transition de page par `src/app/(app)/template.tsx`. Aucune route, action, API ni donnée modifiée.
 ## [0.172.0] — 01/12/2026 — Hygiène : rappels de produits, allergènes, nuisibles, dossier scellé, relevés hors ligne
 ### Ajouté
 - **Veille RappelConso** (`/haccp/rappels`, `src/lib/haccp/recalls.ts`, `src/lib/services/product-recalls.ts`) : fiches de rappel alimentaires lues par le planificateur (API publique data.economie.gouv.fr, au plus toutes les 20 h, 3 h après une erreur, 90 jours au premier passage) et croisées avec les étiquettes de traçabilité (120 jours), les lots en stock et les codes-barres du catalogue. Trois niveaux : « concerné » (GTIN + lot, ou GTIN sans lot au rappel), « probablement concerné » (GTIN ou lot seul), « à vérifier » (même marque et un mot commun, étiquette sans code). Action corrective HACCP (source `rappel_produit`, une par rappel et par établissement) et notification « Hygiène ». Page : rappels qui vous concernent avec clôture, rappels récents, recherche, état de la veille, bouton « Comparer maintenant ».

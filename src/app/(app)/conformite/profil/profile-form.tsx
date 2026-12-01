@@ -15,7 +15,7 @@ const triValue = (v: boolean | null | undefined) => (v === true ? "oui" : v === 
 export function ProfileForm({ establishmentId, profile, disabled }: { establishmentId: string; profile: RegulatoryProfile | null; disabled: boolean }) {
   const p = profile;
   const fields = (
-    <fieldset disabled={disabled} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <fieldset disabled={disabled} className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {TRI.map((t) => (
         <div key={t.key}><Label htmlFor={`p-${t.key}`}>{t.label}</Label>
           <Select id={`p-${t.key}`} name={t.key} defaultValue={triValue(p?.[t.key] as boolean | null | undefined)}>

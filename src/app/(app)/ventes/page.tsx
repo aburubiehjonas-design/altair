@@ -25,7 +25,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader eyebrow="ALTAIR Ventes" title="Import des ventes" description="Cashpad reste la caisse officielle : ALTAIR ne modifie jamais ses données fiscales. En attendant un accès API vérifié, les ventes sont importées par fichier."
         actions={<span className="flex flex-wrap gap-2"><a href="/ventes/analyse" className={buttonClass("secondary", "sm")}>Ventes détaillées</a><a href="/ventes/tickets" className={buttonClass("secondary", "sm")}>Tickets</a><a href="/ventes/reglages" className={buttonClass("secondary", "sm")}>Réglages (familles, services)</a></span>} />
-      <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
+      <div className="grid items-start gap-6 xl:grid-cols-[1.3fr_1fr]">
         <Card>
           <CardTitle hint="Format ALTAIR ou export de votre caisse tel quel (colonnes associées une seule fois). Import tout-ou-rien : une seule ligne invalide bloque le fichier entier.">Nouvel import</CardTitle>
           {!scope.establishments.length ? (
@@ -37,7 +37,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           )}
         </Card>
         <Card>
-          <CardTitle action={<span className="flex gap-2"><a href="/ventes/modele" className={buttonClass("secondary", "sm")}>Modèle v1</a><a href="/ventes/modele?format=v2" className={buttonClass("secondary", "sm")}>Modèle v2</a></span>}>Formats acceptés</CardTitle>
+          <CardTitle action={<span className="flex shrink-0 gap-2"><a href="/ventes/modele" className={buttonClass("secondary", "sm") + " whitespace-nowrap"}>Modèle v1</a><a href="/ventes/modele?format=v2" className={buttonClass("secondary", "sm") + " whitespace-nowrap"}>Modèle v2</a></span>}>Formats acceptés</CardTitle>
           <p className="text-xs text-muted">Séparateur point-virgule, virgule ou tabulation. Décimales avec virgule ou point. Dates AAAA-MM-JJ ou JJ/MM/AAAA. En détection automatique, un fichier est lu en v2 seulement s&apos;il a une colonne <code>type_ligne</code> (comme le modèle v2), sinon en v1 ; vous pouvez aussi choisir le format.</p>
           <details className="mt-3" open>
             <summary className="cursor-pointer text-sm font-medium">ALTAIR v1 (simple)</summary>
@@ -82,7 +82,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         <CardTitle hint="Un export de caisse d'un autre format est associé une seule fois aux colonnes ALTAIR ; les fichiers suivants du même format sont ensuite importés automatiquement, avec tous les contrôles.">Formats de caisse mémorisés</CardTitle>
         {profiles.length === 0 ? <p className="text-sm text-muted">Aucun pour le moment. Importez un export de votre caisse tel quel : ALTAIR vous proposera l&apos;association de ses colonnes.</p> : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} [&_th.text-right]:text-right`}>
               <thead><tr><th>Profil</th><th>Colonnes associées</th><th className="text-right">Imports</th><th>Dernier usage</th>{canImport && <th><span className="sr-only">Actions</span></th>}</tr></thead>
               <tbody>
                 {profiles.map((p) => {
@@ -106,30 +106,30 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         <CardTitle hint="50 derniers imports, horodatés et attribués.">Historique des imports</CardTitle>
         {batches.length === 0 ? <EmptyState title="Aucun import pour le moment" /> : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} [&_tbody_td]:px-2.5 [&_thead_th]:px-2.5 [&_th.text-right]:text-right`}>
               <thead><tr><th>Date</th><th>Établissement</th><th>Fichier</th><th>Format</th><th>Période</th><th className="text-right">Lignes</th><th className="text-right">Total TTC</th><th>Par</th><th>État</th></tr></thead>
               <tbody>
                 {batches.map(({ b, by }) => (
                   <tr key={b.id}>
                     <td className="num whitespace-nowrap">{b.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</td>
                     <td>{estName.get(b.establishmentId)}</td>
-                    <td className="max-w-56 truncate" title={`SHA-256 ${b.fileSha256}`}>{b.fileName}</td>
+                    <td className="max-w-40 truncate" title={`SHA-256 ${b.fileSha256}`}>{b.fileName}</td>
                     <td className="text-xs">{b.source === "csv_altair_v2" ? `v2${b.paymentCount ? ` · ${b.paymentCount} paiement(s)` : ""}` : "v1"}</td>
                     <td className="num whitespace-nowrap">{day(b.periodFrom)} → {day(b.periodTo)}</td>
                     <td className="num text-right">{b.rowCount.toLocaleString("fr-FR")}</td>
                     <td className="num text-right">{formatEUR(Money.of(b.totalTtc))}</td>
                     <td>{by}</td>
-                    <td className="min-w-48" data-batch={b.fileName}>
+                    <td className="min-w-36" data-batch={b.fileName}>
                       {b.status === "reverted" ? (
                         <span className="text-xs text-muted">Annulé le {b.revertedAt?.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</span>
                       ) : canImport ? (
                         <details>
-                          <summary className="cursor-pointer text-xs text-accent">Annuler l&apos;import</summary>
+                          <summary className="cursor-pointer whitespace-nowrap text-xs font-medium text-accent">Annuler l&apos;import</summary>
                           <ActionForm action={revertImportAction} hidden={{ id: b.id }} submit="Retirer ces ventes" pending="Annulation…" className="mt-2"
                             confirm={`Retirer les ${b.rowCount} ligne(s) de « ${b.fileName} » d'ALTAIR ? Cashpad n'est pas modifié ; le fichier pourra être réimporté.`}
-                            buttonClass="inline-flex h-9 items-center rounded-lg border border-danger px-3 text-xs font-semibold text-danger">
-                            <label htmlFor={`rv-${b.id}`} className="block text-xs text-muted">Motif (gardé au journal)</label>
-                            <input id={`rv-${b.id}`} name="reason" required minLength={3} maxLength={300} placeholder="Ex. mauvais établissement" className="h-9 w-full rounded-lg border border-border bg-surface-2 px-2 text-sm" />
+                            buttonClass="inline-flex h-9 items-center justify-center rounded-[10px] border border-danger/40 bg-surface px-3 text-xs font-semibold text-danger shadow-xs hover:border-danger hover:bg-danger/8">
+                            <label htmlFor={`rv-${b.id}`} className="mb-1.5 block text-[13px] font-medium text-fg/90">Motif (gardé au journal)</label>
+                            <input id={`rv-${b.id}`} name="reason" required minLength={3} maxLength={300} placeholder="Ex. mauvais établissement" className="h-9 w-full min-w-44 rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs" />
                           </ActionForm>
                         </details>
                       ) : <span className="text-xs text-success">Importé</span>}

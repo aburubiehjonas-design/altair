@@ -23,11 +23,11 @@ export default async function RoadmapPage() {
           <Link href="/idees/nouvelle?depuis=/idees/feuille-de-route" className={buttonClass()}>Proposer une idée</Link>
         </>} />
       <IdeasNav current="/idees/feuille-de-route" manage={hasPermission(s.ctx, "feedback.manage")} />
-      <Card className="mb-5 flex flex-wrap items-start gap-4 p-4">
-        <FlaskConical className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden />
+      <Card className="mb-6 flex flex-wrap items-start gap-4">
+        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><FlaskConical className="h-5 w-5" aria-hidden /></span>
         <div className="min-w-56 flex-1">
-          <p className="font-semibold">Testeurs ALTAIR {tester && <Badge tone="success">vous en faites partie</Badge>}</p>
-          <p className="mt-0.5 text-sm text-muted">
+          <p className="text-[15px] font-semibold text-fg">Testeurs ALTAIR {tester && <Badge tone="success">vous en faites partie</Badge>}</p>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
             {tester
               ? "Vous êtes prévenu dans la cloche dès qu'une idée passe « En cours » : essayez-la et dites ce que vous en pensez dans ses commentaires."
               : "Essayez les nouveautés en premier : quand une idée passe « En cours », vous êtes prévenu et invité à donner votre avis avant tout le monde. Vous pouvez arrêter quand vous voulez."}
@@ -40,13 +40,13 @@ export default async function RoadmapPage() {
           const items = cols[c.code];
           return (
             <section key={c.code} aria-labelledby={`col-${c.code}`} className="min-w-0">
-              <h2 id={`col-${c.code}`} className="flex items-baseline gap-2 text-sm font-semibold">{c.title}<span className="text-xs font-normal text-muted">{items.length}</span></h2>
-              <p className="mb-2 text-xs text-muted">{c.hint}</p>
-              {!items.length ? <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-sm text-muted">Rien pour l&apos;instant.</p> : (
-                <ul className="space-y-2">
+              <h2 id={`col-${c.code}`} className="flex items-baseline gap-2 text-[15px] font-semibold text-fg">{c.title}<span className="text-xs font-normal text-muted">{items.length}</span></h2>
+              <p className="mb-3 mt-0.5 text-xs text-muted">{c.hint}</p>
+              {!items.length ? <p className="rounded-[var(--radius-card)] border border-dashed border-border-strong bg-surface/60 px-4 py-10 text-center text-sm text-muted">Rien pour l&apos;instant.</p> : (
+                <ul className="space-y-3">
                   {items.map((it) => (
                     <li key={it.id}>
-                      <Card className="flex items-start gap-3 p-3">
+                      <Card className="flex items-start gap-3 p-4!">
                         <VoteButton id={it.id} votes={it.votes} voted={it.myVote} disabled={c.code === "livree"} />
                         <div className="min-w-0 flex-1">
                           <IdeaLink id={it.id} number={it.number} title={it.title} />

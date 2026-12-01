@@ -15,7 +15,7 @@ import { addEstablishmentAction, cancelGroupAction, sendGroupAction } from "../a
 export const metadata: Metadata = { title: "Commande groupée" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const fr = (v: D | string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-xs hover:border-accent";
+const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-[13px] font-semibold";
 
 export default async function OrderGroupPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("purchases.view");

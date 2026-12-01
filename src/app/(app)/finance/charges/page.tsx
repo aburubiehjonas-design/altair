@@ -30,7 +30,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
         actions={<ScopeFilter action="/finance/charges" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
       <div className="mb-4"><Alert tone="info" title="Achats alimentaires et boissons : saisissez les factures dans Achats">Elles sont déjà comptées dans le résultat estimé. Une charge de la même catégorie qui recoupe une facture de la période est exclue automatiquement du résultat estimé (elle reste enregistrée) tant que vous n&apos;avez pas confirmé qu&apos;il s&apos;agit d&apos;un autre achat.</Alert></div>
-      <div className="grid gap-6 xl:grid-cols-[1fr_1.4fr]">
+      <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <Card>
           <CardTitle hint="TVA et TTC calculés par le moteur financier.">Nouvelle charge</CardTitle>
           {!scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : canCreate ? (
@@ -49,7 +49,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
                       <td className="num whitespace-nowrap text-xs" data-recurrence={r.recurrence}>{r.recurrence === "none" ? (<>{day(r.periodStart)}<br />{day(r.periodEnd)}</>) : (
                         <>{recurrenceLabel(r.recurrence)}<br />dès le {day(r.periodStart)}<br />{r.recurrenceUntil ? `jusqu'au ${day(r.recurrenceUntil)}` : "sans fin"}</>
                       )}</td>
-                      <td><p className="font-medium">{r.label}</p>{(() => {
+                      <td className="w-full min-w-56"><p className="font-medium">{r.label}</p>{(() => {
                         const po = payrollFlags.get(r.id);
                         if (po) return (
                           <div className="mt-1 text-[11px]" data-payroll-overlap={po.replaced ? "replaced" : po.partial ? "partial" : po.excluded ? "excluded" : "kept"}>
@@ -83,7 +83,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
                         <td>
                           <details className="relative">
                             <summary className={buttonClass("ghost", "sm")}>Supprimer</summary>
-                            <form action={deleteExpenseAction} className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-lg border border-border bg-surface-2 p-3 shadow-xl">
+                            <form action={deleteExpenseAction} className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-2xl border border-border bg-surface p-4 shadow-pop">
                               <input type="hidden" name="id" value={r.id} />
                               <label htmlFor={`reason-${r.id}`} className="block text-xs text-muted">Motif (obligatoire, conservé dans l&apos;audit)</label>
                               <Input id={`reason-${r.id}`} name="reason" required minLength={3} className="h-8 text-xs" />

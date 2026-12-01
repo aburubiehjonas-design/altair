@@ -35,7 +35,7 @@ export default async function SensorsPage({ searchParams }: { searchParams: Prom
             ALTAIR reçoit les mesures sur une adresse sécurisée (une requête HTTPS par mesure, avec le jeton de la sonde). Il faut une sonde ou une passerelle capable d&apos;envoyer ce type de requête : à vérifier sur la documentation du fabricant avant tout achat. Une sonde muette depuis plus de {SENSOR_SILENT_MINUTES / 60} h ouvre une action corrective.
           </Alert>
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
-            <Card>
+            <Card className="xl:self-start">
               <CardTitle hint={est.name}>{sensors.filter((x) => !x.sensor.archivedAt).length} sonde(s) active(s)</CardTitle>
               {!sensors.length ? <EmptyState title="Aucune sonde">Sans sonde, l&apos;équipe fait les relevés sur téléphone (HACCP › Aujourd&apos;hui).</EmptyState> : (
                 <div className="overflow-x-auto">
@@ -51,12 +51,12 @@ export default async function SensorsPage({ searchParams }: { searchParams: Prom
                           {canManage && (
                             <td className="space-y-2 text-right">
                               {!x.archivedAt && org?.isDemo && (
-                                <ActionForm action={simulateSensorAction} hidden={{ id: x.id }} submit="Envoyer une mesure de démonstration" buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-accent">
+                                <ActionForm action={simulateSensorAction} hidden={{ id: x.id }} submit="Envoyer une mesure de démonstration" buttonClass="h-8 rounded-[10px] border border-border bg-surface px-2 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
                                   <Input name="temperature" aria-label="Température de démonstration" placeholder="ex. 3,5" className="h-8 w-24 text-xs" />
                                 </ActionForm>
                               )}
-                              {!x.archivedAt && <ActionForm action={rotateSensorAction} hidden={{ id: x.id }} submit="Nouveau jeton" confirm="L'ancien jeton cessera de fonctionner. Continuer ?" buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-accent" />}
-                              <ActionForm action={archiveSensorAction} hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }} submit={x.archivedAt ? "Réactiver" : "Archiver"} buttonClass="h-8 rounded-md px-2 text-xs text-muted hover:text-fg" />
+                              {!x.archivedAt && <ActionForm action={rotateSensorAction} hidden={{ id: x.id }} submit="Nouveau jeton" confirm="L'ancien jeton cessera de fonctionner. Continuer ?" buttonClass="h-8 rounded-[10px] border border-border bg-surface px-2 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />}
+                              <ActionForm action={archiveSensorAction} hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }} submit={x.archivedAt ? "Réactiver" : "Archiver"} buttonClass="h-8 rounded-[10px] px-2 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg" />
                             </td>
                           )}
                         </tr>

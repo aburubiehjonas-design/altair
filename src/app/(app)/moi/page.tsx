@@ -41,19 +41,19 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
     <>
       <PageHeader eyebrow="Mon espace" title={`Bonjour ${me.firstName}`} description="Votre planning publié par votre responsable." />
       {toSign > 0 && <div className="mb-4"><Alert tone="info" title={`${toSign} document${toSign > 1 ? "s" : ""} à signer`}><Link href="/moi/profil" className="text-accent underline">Les lire et les signer</Link></Alert></div>}
-      <nav aria-label="Affichage" className="mb-4 flex gap-1 rounded-lg border border-border bg-surface p-1 text-sm sm:w-fit">
+      <nav aria-label="Affichage" className="mb-4 flex gap-1 rounded-[12px] border border-border bg-surface p-1 text-sm shadow-xs sm:w-fit">
         {VIEWS.map((v) => (
           <Link key={v.key} href={href(date, v.key)} aria-current={view === v.key ? "page" : undefined}
-            className={cn("flex-1 rounded-md px-3 py-1.5 text-center", view === v.key ? "bg-accent-soft font-medium text-fg" : "text-muted hover:text-fg")}>{v.label}</Link>
+            className={cn("flex-1 rounded-lg px-3 py-1.5 text-center", view === v.key ? "bg-accent-soft font-semibold text-fg" : "font-medium text-muted hover:bg-surface-2 hover:text-fg")}>{v.label}</Link>
         ))}
       </nav>
       <div className="mb-4 flex items-center gap-2">
-        <Link href={href(addDays(date, -step))} className="grid h-9 w-9 place-items-center rounded-lg border border-border hover:border-accent" aria-label="Période précédente"><ChevronLeft className="h-4 w-4" /></Link>
-        <p className="min-w-0 flex-1 text-center text-sm font-medium">
+        <Link href={href(addDays(date, -step))} className="grid h-9 w-9 place-items-center rounded-[10px] border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" aria-label="Période précédente"><ChevronLeft className="h-4 w-4" /></Link>
+        <p className="min-w-0 flex-1 text-center text-sm font-semibold text-fg">
           {view === "jour" ? `${DAY_LABELS[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7]} ${shortDate(date)}` : `Semaine du ${shortDate(monday)} au ${shortDate(addDays(monday, 6))}`}
         </p>
-        <Link href={href(addDays(date, step))} className="grid h-9 w-9 place-items-center rounded-lg border border-border hover:border-accent" aria-label="Période suivante"><ChevronRight className="h-4 w-4" /></Link>
-        {date !== today && <Link href={href(today)} className="rounded-lg border border-border px-3 py-2 text-xs hover:border-accent">Aujourd&apos;hui</Link>}
+        <Link href={href(addDays(date, step))} className="grid h-9 w-9 place-items-center rounded-[10px] border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" aria-label="Période suivante"><ChevronRight className="h-4 w-4" /></Link>
+        {date !== today && <Link href={href(today)} className="inline-flex h-9 items-center rounded-[10px] border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Aujourd&apos;hui</Link>}
       </div>
 
       {!w.published ? (
@@ -69,13 +69,13 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
                   const abs = mine?.absences.filter((a) => a.date === d) ?? [];
                   return (
                     <li key={d} className={cn("flex gap-4 px-4 py-3", d === today && "bg-accent-soft/40")}>
-                      <div className="w-14 shrink-0 text-center"><p className="text-[11px] uppercase text-muted">{DAY_LABELS[i]!.slice(0, 3)}</p><p className="text-lg font-semibold">{d.slice(8, 10)}</p></div>
+                      <div className="w-14 shrink-0 text-center"><p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{DAY_LABELS[i]!.slice(0, 3)}</p><p className="num text-lg font-bold tracking-[-0.02em] text-fg">{d.slice(8, 10)}</p></div>
                       <div className="min-w-0 flex-1 space-y-1.5">
-                        {w.notes[d] && <p className="rounded-md bg-warning/10 px-2 py-1 text-xs text-fg" data-day-note>📌 {w.notes[d]}</p>}
+                        {w.notes[d] && <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-fg" data-day-note>📌 {w.notes[d]}</p>}
                         {abs.map((a) => <p key={a.kind + a.part} className="text-sm text-muted">{absenceLabel(a.kind)}{PART[a.part]}</p>)}
                         {shifts.map((x) => (
-                          <div key={x.id} className="rounded-lg border border-border bg-surface-2 px-3 py-2">
-                            <p className="flex flex-wrap items-center gap-2 text-sm font-medium">{x.startTime} – {x.endTime}{x.tag && <Badge tone="accent">{x.tag}</Badge>}<span className="text-xs font-normal text-muted">{x.team} · {fmtHours(x.minutes)}{x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}</span></p>
+                          <div key={x.id} className="rounded-xl border border-border bg-surface-2/60 px-3 py-2.5">
+                            <p className="num flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">{x.startTime} – {x.endTime}{x.tag && <Badge tone="accent">{x.tag}</Badge>}<span className="text-xs font-normal text-muted">{x.team} · {fmtHours(x.minutes)}{x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}</span></p>
                             {x.note && <p className="text-xs text-muted">{x.note}</p>}
                             {x.validated && <p className="mt-1 flex items-center gap-1 text-xs text-success"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden />{x.noShow ? "Absence constatée" : `Shift validé${x.actualStart ? ` : ${x.actualStart} – ${x.actualEnd}` : ""}${x.realMinutes !== null ? ` (${fmtHours(x.realMinutes)})` : ""}`}</p>}
                           </div>
@@ -110,11 +110,11 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
           {view === "semaine" && (
             <Card className="overflow-x-auto p-0">
               <table className="w-full min-w-[720px] border-collapse text-xs">
-                <thead><tr><th className="sticky left-0 bg-surface px-3 py-2 text-left font-semibold text-muted">Équipe</th>{w.days.map((d, i) => <th key={d} className={cn("px-2 py-2 text-left font-semibold text-muted", d === today && "text-accent")}>{DAY_LABELS[i]!.slice(0, 3)} {shortDate(d)}</th>)}</tr></thead>
+                <thead><tr className="bg-surface-2/70"><th className="sticky left-0 bg-surface-2 px-3 py-2.5 text-left font-semibold text-muted">Équipe</th>{w.days.map((d, i) => <th key={d} className={cn("px-2 py-2.5 text-left font-semibold text-muted", d === today && "text-accent")}>{DAY_LABELS[i]!.slice(0, 3)} {shortDate(d)}</th>)}</tr></thead>
                 <tbody>
                   {w.people.map((p) => (
                     <tr key={p.id} className={cn("border-t border-border", p.isMe && "bg-accent-soft/40")}>
-                      <th scope="row" className="sticky left-0 bg-surface px-3 py-2 text-left font-medium">{p.name}<span className="block text-[10px] font-normal text-muted">{p.team}</span></th>
+                      <th scope="row" className="sticky left-0 bg-surface px-3 py-2 text-left font-medium">{p.name}<span className="block text-[11px] font-normal text-muted">{p.team}</span></th>
                       {w.days.map((d) => (
                         <td key={d} className="px-2 py-2 align-top">
                           {p.shifts.filter((x) => x.date === d).map((x) => <div key={x.id}>{x.startTime}–{x.endTime}</div>)}

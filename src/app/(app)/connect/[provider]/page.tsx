@@ -15,7 +15,8 @@ export const metadata: Metadata = { title: "ALTAIR Connect" };
 const AVAIL_TONE: Record<Availability, "success" | "warning" | "danger" | "neutral"> = { verified: "success", to_verify: "warning", access_required: "neutral", unavailable: "danger" };
 const OUTCOME_TONE: Record<SyncOutcome, "success" | "warning" | "danger"> = { success: "success", partial: "warning", error: "danger" };
 const when = (x: Date | null) => (x ? x.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
-const small = "h-11 rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
+const smallBase = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 lg:text-[13px]";
+const small = `${smallBase} hover:border-border-strong`;
 const INTERVALS = [1, 3, 6, 12, 24, 48, 168];
 const num = (v: unknown) => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null);
 
@@ -64,9 +65,9 @@ export default async function ConnectorPage({ params, searchParams }: { params: 
                 const hidden = { provider: def.provider, establishmentId: c.establishmentId ?? "" };
                 const live = c.hasSecret && c.status !== "disabled";
                 return (
-                  <li key={c.establishmentId ?? "org"} className="rounded-xl border border-border p-3" data-health={c.health}>
+                  <li key={c.establishmentId ?? "org"} className="rounded-xl border border-border bg-surface-2/60 p-4" data-health={c.health}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <strong className="text-sm">{c.establishmentName ?? "Toute l'organisation"}</strong>
+                      <strong className="text-sm font-semibold text-fg">{c.establishmentName ?? "Toute l'organisation"}</strong>
                       <Badge tone={HEALTH_TONE[c.health]}>{HEALTH_LABEL[c.health]}</Badge>
                     </div>
                     <p className="mt-1 text-xs text-muted">{c.health === "failing" && !c.autoSync ? "La dernière lecture a échoué. Vérifiez l'accès puis relancez une synchronisation." : HEALTH_HELP[c.health]}</p>
@@ -84,12 +85,12 @@ export default async function ConnectorPage({ params, searchParams }: { params: 
                     {live && d.syncable && manage && (
                       <ActionForm action={autoSyncAction} hidden={hidden} submit="Enregistrer" className="mt-3 flex flex-wrap items-end gap-2 space-y-0" buttonClass={small}>
                         <label className="text-xs">Synchronisation automatique
-                          <select name="enabled" defaultValue={c.autoSync ? "1" : "0"} className="ml-2 h-9 rounded-lg border border-border bg-surface px-2 text-sm">
+                          <select name="enabled" defaultValue={c.autoSync ? "1" : "0"} className="ml-2 h-9 rounded-[10px] border border-border px-3 text-sm text-fg">
                             <option value="0">Désactivée</option><option value="1">Activée</option>
                           </select>
                         </label>
                         <label className="text-xs">toutes les
-                          <select name="intervalHours" defaultValue={String(c.syncIntervalHours)} className="ml-2 h-9 rounded-lg border border-border bg-surface px-2 text-sm">
+                          <select name="intervalHours" defaultValue={String(c.syncIntervalHours)} className="ml-2 h-9 rounded-[10px] border border-border px-3 text-sm text-fg">
                             {[...new Set([...INTERVALS, c.syncIntervalHours])].sort((a, b) => a - b).map((h) => <option key={h} value={h}>{h === 168 ? "semaine" : `${h} h`}</option>)}
                           </select>
                         </label>
@@ -97,7 +98,7 @@ export default async function ConnectorPage({ params, searchParams }: { params: 
                     )}
                     {live && manage && (
                       <div className="mt-3 border-t border-border pt-3">
-                        <ActionForm action={disconnectConnectorAction} hidden={hidden} pending="Déconnexion…" className="space-y-2" buttonClass={`${small} text-danger hover:border-danger`}
+                        <ActionForm action={disconnectConnectorAction} hidden={hidden} pending="Déconnexion…" className="space-y-2" buttonClass={`${smallBase} text-danger hover:border-danger`}
                           submit={d.syncable ? "Déconnecter et effacer les données lues" : "Déconnecter et effacer l'accès"}
                           confirm={`Déconnecter ${def.name}${c.establishmentName ? ` pour ${c.establishmentName}` : ""} ? L'accès${d.syncable ? ", toutes les données lues et l'historique des synchronisations" : ""} seront effacés d'ALTAIR.${def.provider === "google_account" ? " Les avis lus chez Google seront retirés d'ALTAIR, les réponses prévues annulées et la publication automatique désactivée." : ""} Rien n'est supprimé chez l'éditeur.`} />
                       </div>

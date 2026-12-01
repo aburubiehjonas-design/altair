@@ -21,7 +21,7 @@ export function VoteButton({ id, votes, voted, disabled }: { id: string; votes: 
     <form action={voteAction}>
       <input type="hidden" name="id" value={id} />
       <button type="submit" disabled={disabled} aria-pressed={voted} title={disabled ? "Vote indisponible" : voted ? "Retirer ma voix" : "Je soutiens cette idée"}
-        className={`flex h-14 w-12 flex-col items-center justify-center rounded-lg border text-sm font-semibold transition-colors disabled:opacity-50 ${voted ? "border-accent bg-accent-soft text-accent" : "border-border text-fg hover:border-accent"}`}>
+        className={`num flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-xl border text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${voted ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-fg shadow-xs hover:border-accent hover:bg-accent-soft"}`}>
         <ChevronUp className="h-4 w-4" aria-hidden /><span>{votes}</span><span className="sr-only">voix</span>
       </button>
     </form>
@@ -29,5 +29,5 @@ export function VoteButton({ id, votes, voted, disabled }: { id: string; votes: 
 }
 
 export function IdeaLink({ id, number, title }: { id: string; number: number; title: string }) {
-  return <Link href={`/idees/${id}`} className="font-medium text-fg hover:text-accent"><span className="text-muted">n°{number}</span> {title}</Link>;
+  return <Link href={`/idees/${id}`} className="font-semibold text-fg hover:text-accent"><span className="font-medium text-muted">n°{number}</span> {title}</Link>;
 }

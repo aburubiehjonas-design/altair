@@ -57,7 +57,7 @@ export function InstallButton() {
   if (!evt) return null;
   return (
     <button type="button" onClick={() => { void evt.prompt(); void evt.userChoice.finally(() => setEvt(null)); }}
-      className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-white">
+      className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white">
       <SquarePlus className="h-4 w-4" aria-hidden />Installer l&apos;application sur cet appareil
     </button>
   );

@@ -14,7 +14,7 @@ export function TreasuryChart({ series, threshold }: { series: { date: string; b
   const ticks = series.map((s, i) => ({ s, i })).filter(({ i }) => i === 0 || i === series.length - 1 || (series.length > 14 ? i % Math.ceil(series.length / 6) === 0 : true));
   return (
     <figure>
-      <svg viewBox={`0 0 ${W} ${H + 18}`} className="h-auto w-full" role="img" aria-label="Solde prévu jour par jour">
+      <svg viewBox={`0 0 ${W} ${H + 18}`} className="h-auto w-full overflow-visible max-sm:[&_text]:text-[20px]" role="img" aria-label="Solde prévu jour par jour">
         <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="var(--border-strong)" />
         {thr !== 0 && <line x1={0} x2={W} y1={y(thr)} y2={y(thr)} stroke="var(--warning)" strokeDasharray="6 5"><title>{`Seuil d'alerte : ${formatEUR(Money.of(threshold))}`}</title></line>}
         <path d={`${path} L${x(series.length - 1)},${y(min)} L0,${y(min)} Z`} fill="var(--accent)" opacity={0.08} />

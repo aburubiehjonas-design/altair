@@ -15,12 +15,12 @@ export function PairingForm({ action, children, submit, hidden, buttonClass, cla
       <form action={a} className={className ?? "space-y-3"}>
         {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         {children}
-        <button type="submit" disabled={pending} className={buttonClass ?? "inline-flex h-10 items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-white disabled:opacity-50"}>{pending ? "Création du code…" : submit}</button>
+        <button type="submit" disabled={pending} className={buttonClass ?? "inline-flex h-10 items-center justify-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50"}>{pending ? "Création du code…" : submit}</button>
       </form>
       <div aria-live="polite">
         {s.status === "error" && s.message && <div className="mt-3"><Alert tone="danger" title={s.message} /></div>}
         {s.status === "success" && s.code && (
-          <div className="mt-3 flex flex-wrap items-center gap-4 rounded-xl border border-accent/40 bg-accent-soft p-4" data-pairing-code={s.code}>
+          <div className="mt-3 flex flex-wrap items-center gap-4 rounded-2xl border border-accent/40 bg-accent-soft p-4" data-pairing-code={s.code}>
             {s.qrSvg && <div className="h-36 w-36 shrink-0 rounded-lg bg-white p-2" dangerouslySetInnerHTML={{ __html: s.qrSvg }} />}
             <div className="min-w-0 flex-1 text-sm">
               <p className="text-muted">Sur la tablette, ouvrez <span className="font-mono text-fg">{s.url?.replace(/\?.*$/, "")}</span> et tapez :</p>

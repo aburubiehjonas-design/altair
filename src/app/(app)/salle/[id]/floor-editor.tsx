@@ -233,13 +233,13 @@ export function FloorEditor({ roomId, version, initial, otherLabels = [] }: { ro
     });
   };
 
-  const tool = "flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium hover:border-accent touch-manipulation";
-  const iconBtn = "grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-surface hover:border-accent disabled:opacity-40 touch-manipulation lg:h-9 lg:w-9";
+  const tool = "flex min-h-11 shrink-0 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-2.5 text-xs font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 touch-manipulation";
+  const iconBtn = "grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none touch-manipulation lg:h-9 lg:w-9";
 
   return (
     <div className="space-y-3">
       {/* Barre d'outils : ajouter un élément */}
-      <div ref={toolbarRef} className="sticky top-14 z-10 -mx-4 border-b border-border bg-bg/95 px-4 py-2 backdrop-blur lg:mx-0 lg:rounded-xl lg:border lg:px-2">
+      <div ref={toolbarRef} className="sticky top-14 z-10 -mx-4 border-b border-border bg-bg/95 px-4 py-2 backdrop-blur lg:mx-0 lg:rounded-2xl lg:border lg:px-2 lg:shadow-xs">
         <div className="flex items-center gap-2 overflow-x-auto pb-1" role="toolbar" aria-label="Ajouter au plan">
           {PALETTE.map((p) => (
             <button key={`${p.kind}-${p.shape ?? ""}`} type="button" className={tool} onClick={() => add(p.kind, p.shape)} aria-label={`Ajouter : ${p.label}`}>
@@ -251,7 +251,7 @@ export function FloorEditor({ roomId, version, initial, otherLabels = [] }: { ro
           <button type="button" className={iconBtn} onClick={undo} disabled={!past.length} aria-label="Annuler" title="Annuler (Ctrl+Z)"><Undo2 className="h-4 w-4" /></button>
           <button type="button" className={iconBtn} onClick={redo} disabled={!future.length} aria-label="Rétablir" title="Rétablir (Ctrl+Y)"><Redo2 className="h-4 w-4" /></button>
           <button type="button" className={iconBtn} onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))} aria-label="Dézoomer"><Minus className="h-4 w-4" /></button>
-          <button type="button" className="h-11 rounded-lg px-1 text-xs text-muted lg:h-9" onClick={() => setZoom(1)} title="Ajuster à l'écran">{Math.round(zoom * 100)} %</button>
+          <button type="button" className="num h-11 rounded-[10px] px-1.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-fg lg:h-9" onClick={() => setZoom(1)} title="Ajuster à l'écran">{Math.round(zoom * 100)} %</button>
           <button type="button" className={iconBtn} onClick={() => setZoom((z) => Math.min(4, +(z + 0.25).toFixed(2)))} aria-label="Zoomer"><Plus className="h-4 w-4" /></button>
           <span className="text-xs text-muted">{cap.tables} table(s) · {cap.seats} couvert(s)</span>
           <Button type="button" onClick={save} disabled={saving || !dirty} className="ml-auto">
@@ -268,7 +268,7 @@ export function FloorEditor({ roomId, version, initial, otherLabels = [] }: { ro
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
-        <div className="min-w-0 overflow-auto rounded-xl border border-border bg-surface-2 p-2" style={{ maxHeight: "75dvh" }}>
+        <div className="min-w-0 overflow-auto rounded-[var(--radius-card)] border border-border bg-surface-2 p-2 shadow-xs" style={{ maxHeight: "75dvh" }}>
           <FloorCanvas svgRef={svgRef} width={doc.widthCm} height={doc.heightCm} items={doc.items} selected={selected} overlaps={overlaps} px={px}
             className="block h-auto select-none" title={`Plan : ${doc.name}`} style={{ width: `${zoom * 100}%`, minWidth: Math.round(zoom * 320) }}
             onItemPointerDown={onItemPointerDown}
@@ -285,8 +285,8 @@ export function FloorEditor({ roomId, version, initial, otherLabels = [] }: { ro
               return o ? `dans « ${o.room} »` : null;
             }} />
           ) : (
-            <div className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
-              <p className="font-medium text-fg">Comment faire</p>
+            <div className="rounded-[var(--radius-card)] border border-border bg-surface p-5 text-sm text-muted shadow-xs">
+              <p className="text-[15px] font-semibold text-fg">Comment faire</p>
               <ul className="mt-2 list-disc space-y-1 pl-4 text-xs">
                 <li>Ajoutez une table ou un élément avec les boutons du haut.</li>
                 <li>Faites-le glisser au doigt ou à la souris pour le placer.</li>
@@ -296,8 +296,8 @@ export function FloorEditor({ roomId, version, initial, otherLabels = [] }: { ro
               </ul>
             </div>
           )}
-          <div className="rounded-xl border border-border bg-surface p-4">
-            <p className="mb-3 text-sm font-semibold">Salle</p>
+          <div className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
+            <p className="mb-3 text-[15px] font-semibold text-fg">Salle</p>
             <div className="space-y-3">
               <div><Label htmlFor="r-name" required>Nom</Label><Input id="r-name" value={doc.name} maxLength={60} onChange={(e) => change((d) => ({ ...d, name: e.target.value }), false)} /></div>
               <div className="grid grid-cols-2 gap-2">
@@ -335,14 +335,14 @@ function NumberField({ id, label, value, onCommit, min, max, unit, step = 1 }: {
   const [v, setV] = useState(String(value));
   useEffect(() => setV(String(value)), [value]);
   const commit = (s: string) => { const n = Math.round(Number(s.replace(",", "."))); if (Number.isFinite(n)) onCommit(Math.min(Math.max(n, min), max)); else setV(String(value)); };
-  const btn = "grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-surface-2 hover:border-border-strong touch-manipulation lg:h-9 lg:w-9";
+  const btn = "grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 touch-manipulation lg:h-9 lg:w-9";
   return (
     <div>
       <Label htmlFor={id}>{label}</Label>
       <div className="flex items-center gap-1.5">
         <button type="button" className={btn} aria-label={`Moins — ${label}`} onClick={() => onCommit(Math.max(min, value - step))}><Minus className="h-4 w-4" /></button>
         <input id={id} inputMode="numeric" value={v} onChange={(e) => setV(e.target.value)} onBlur={(e) => commit(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") commit((e.target as HTMLInputElement).value); }}
-          className="h-11 w-16 rounded-lg border border-border bg-surface-2 text-center text-base font-medium lg:h-9 lg:text-sm" />
+          className="num h-11 w-16 rounded-[10px] border border-border text-center text-base font-medium text-fg lg:h-9 lg:text-sm" />
         <button type="button" className={btn} aria-label={`Plus — ${label}`} onClick={() => onCommit(Math.min(max, value + step))}><Plus className="h-4 w-4" /></button>
         {unit && <span className="text-xs text-muted">{unit}</span>}
       </div>
@@ -362,8 +362,8 @@ function ItemPanel({ item, onPatch, onRemove, onDuplicate, labelTaken }: { item:
     onPatch(shape === "rect" ? { shape, w: Math.max(item.w, d.w), h: Math.min(item.h, d.h) } : { shape, w: Math.max(item.w, item.h), h: Math.max(item.w, item.h) });
   };
   return (
-    <div className="space-y-4 rounded-xl border border-accent/50 bg-surface p-4">
-      <p className="text-sm font-semibold">{isTable ? `Table ${item.label ?? ""}` : kindLabel(item.kind)}</p>
+    <div className="space-y-4 rounded-[var(--radius-card)] border border-accent/50 bg-surface p-5 shadow-xs">
+      <p className="text-[15px] font-semibold text-fg">{isTable ? `Table ${item.label ?? ""}` : kindLabel(item.kind)}</p>
       {isTable && (
         <div>
           <Label htmlFor="it-label" required>Numéro de table</Label>
@@ -377,9 +377,9 @@ function ItemPanel({ item, onPatch, onRemove, onDuplicate, labelTaken }: { item:
       )}
       {isTable && (
         <>
-          <fieldset><legend className="mb-1.5 text-xs font-medium text-muted">Forme</legend>
+          <fieldset><legend className="mb-1.5 text-[13px] font-medium text-muted">Forme</legend>
             <div className="grid grid-cols-3 gap-2">{TABLE_SHAPES.map((s) => (
-              <button key={s.code} type="button" aria-pressed={item.shape === s.code} onClick={() => setShape(s.code)} className={`flex min-h-11 flex-col items-center justify-center rounded-lg border text-[11px] font-medium ${item.shape === s.code ? "border-accent bg-accent-soft" : "border-border"}`}>
+              <button key={s.code} type="button" aria-pressed={item.shape === s.code} onClick={() => setShape(s.code)} className={`flex min-h-11 flex-col items-center justify-center rounded-[10px] border text-[11px] font-medium ${item.shape === s.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
                 <PaletteIcon kind="table" shape={s.code} />{s.label}
               </button>
             ))}</div>
@@ -388,7 +388,7 @@ function ItemPanel({ item, onPatch, onRemove, onDuplicate, labelTaken }: { item:
         </>
       )}
       {item.kind === "zone" && (
-        <fieldset><legend className="mb-1.5 text-xs font-medium text-muted">Couleur</legend>
+        <fieldset><legend className="mb-1.5 text-[13px] font-medium text-muted">Couleur</legend>
           <div className="flex gap-2">{ZONE_COLORS.map((c) => (
             <button key={c} type="button" aria-label={`Couleur ${c}`} aria-pressed={item.color === c} onClick={() => onPatch({ color: c })} className={`h-9 w-9 rounded-full border-2 ${item.color === c ? "border-fg" : "border-transparent"}`} style={{ background: c }} />
           ))}</div>
@@ -405,17 +405,17 @@ function ItemPanel({ item, onPatch, onRemove, onDuplicate, labelTaken }: { item:
           <div>
             <Label htmlFor="it-rot">Rotation</Label>
             <div className="flex items-center gap-1.5">
-              <button type="button" className="grid h-11 w-11 place-items-center rounded-lg border border-border lg:h-9 lg:w-9" aria-label="Tourner à gauche de 15°" onClick={() => onPatch({ rotation: normRotation(item.rotation - 15) })}><RotateCcw className="h-4 w-4" /></button>
+              <button type="button" className="grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9 lg:w-9" aria-label="Tourner à gauche de 15°" onClick={() => onPatch({ rotation: normRotation(item.rotation - 15) })}><RotateCcw className="h-4 w-4" /></button>
               <span id="it-rot" className="w-14 text-center text-sm font-medium num">{item.rotation}°</span>
-              <button type="button" className="grid h-11 w-11 place-items-center rounded-lg border border-border lg:h-9 lg:w-9" aria-label="Tourner à droite de 15°" onClick={() => onPatch({ rotation: normRotation(item.rotation + 15) })}><RotateCw className="h-4 w-4" /></button>
-              <button type="button" className="h-11 rounded-lg border border-border px-2 text-xs lg:h-9" onClick={() => onPatch({ rotation: normRotation(item.rotation + 90) })}>+90°</button>
+              <button type="button" className="grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9 lg:w-9" aria-label="Tourner à droite de 15°" onClick={() => onPatch({ rotation: normRotation(item.rotation + 15) })}><RotateCw className="h-4 w-4" /></button>
+              <button type="button" className="h-11 rounded-[10px] border border-border bg-surface px-2 text-xs font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9" onClick={() => onPatch({ rotation: normRotation(item.rotation + 90) })}>+90°</button>
             </div>
           </div>
         )}
       </div>
       <div className="flex gap-2">
-        <button type="button" onClick={onDuplicate} className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border text-sm hover:border-accent"><Copy className="h-4 w-4" aria-hidden />Dupliquer</button>
-        <button type="button" onClick={onRemove} className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-danger/50 text-sm text-danger hover:bg-danger/10"><Trash2 className="h-4 w-4" aria-hidden />Retirer</button>
+        <button type="button" onClick={onDuplicate} className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-border bg-surface text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2"><Copy className="h-4 w-4" aria-hidden />Dupliquer</button>
+        <button type="button" onClick={onRemove} className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-danger/50 bg-surface text-sm font-semibold text-danger shadow-xs hover:bg-danger/8"><Trash2 className="h-4 w-4" aria-hidden />Retirer</button>
       </div>
     </div>
   );

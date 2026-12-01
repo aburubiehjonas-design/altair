@@ -12,7 +12,7 @@ import { applyPriceChangeAction, discardAiActionAction, markActionDoneAction, va
 export const metadata: Metadata = { title: "Action à valider" };
 
 const FIGURE_LABEL: Record<string, string> = { prix_avant: "Prix avant (€ HT)", prix_actuel: "Prix actuel (€ HT)", hausse_pct: "Hausse (%)", impact_annuel: "Impact annuel estimé (€ HT)", meilleure_offre: "Meilleure offre (€ HT)", base: "Base de comparaison", economie_12_mois: "Économie estimée sur 12 mois (€ HT)" };
-const area = "min-h-72 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 font-mono text-[13px] leading-relaxed";
+const area = "min-h-72 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs font-mono text-[13px] leading-relaxed";
 
 export default async function AiActionPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("ai.use");
@@ -49,7 +49,7 @@ export default async function AiActionPage({ params }: { params: Promise<{ id: s
             <div className="space-y-2 text-sm">
               <p><span className="text-muted">À : </span>{p.to || "Donnée manquante"}</p>
               <p><span className="text-muted">Objet : </span>{p.subject}</p>
-              <pre className="whitespace-pre-wrap rounded-xl border border-border bg-surface-2 p-3 font-sans text-sm" data-action-text>{p.text}</pre>
+              <pre className="whitespace-pre-wrap rounded-xl border border-border bg-surface-2/60 p-4 font-sans text-sm" data-action-text>{p.text}</pre>
               {row.discardReason && <p className="text-muted">Écartée : {row.discardReason}</p>}
             </div>
           )}

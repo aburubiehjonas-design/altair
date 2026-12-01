@@ -87,13 +87,13 @@ function Preview({ supplierId, state, thresholdPct }: { supplierId: string; stat
       </div>
       {counts.strong > 0 && <Alert tone="danger" title={`${counts.strong} produit(s) augmentent de plus de ${t} %`}>Vérifiez ces lignes avant d&apos;appliquer : erreur d&apos;unité, de colis, ou vraie hausse à négocier.</Alert>}
       <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border/60 [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:text-[11px] [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-muted">
+        <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border/60 [&_td]:px-3 [&_td]:py-2.5 [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted">
           <thead><tr><th className="w-8"><span className="sr-only">Appliquer</span></th><th>Ligne du fichier</th><th>Produit ALTAIR</th><th className="text-right">Ancien prix</th><th className="text-right">Nouveau prix</th><th className="text-right">Variation</th><th>État</th></tr></thead>
           <tbody>
             {state.rows.map((x) => {
               const ok = applicable(x);
               return (
-                <tr key={x.line} className={cn(x.status === "hausse_forte" && "bg-danger/5", !ok && "text-muted")}>
+                <tr key={x.line} className={cn(x.status === "hausse_forte" && "bg-danger/8", !ok && "text-muted")}>
                   <td>{ok && <input type="checkbox" aria-label={`Appliquer ${x.itemName}`} checked={checked.has(x.line)} onChange={() => toggle(x.line)} className="h-4 w-4 accent-[var(--accent)]" />}</td>
                   <td><span className="font-medium">{x.name ?? x.ref}</span>{x.ref && x.name && <span className="ml-1.5 text-[11px] text-muted">{x.ref}</span>}<span className="block text-[11px] text-muted">ligne {x.line} · {x.rawPrice || "sans prix"}</span></td>
                   <td>{x.itemName ? <>{x.itemName}<span className="block text-[11px] text-muted">par {x.matchedBy === "ref" ? "référence" : "désignation"}</span></> : "—"}</td>

@@ -29,7 +29,7 @@ export function ServiceForm({ establishmentId, initial }: { establishmentId: str
       </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Jours d'ouverture">{DAYS.map(([n, l]) => {
         const on = days.includes(n);
-        return <button key={n} type="button" aria-pressed={on} onClick={() => setDays((d) => (on ? d.filter((x) => x !== n) : [...d, n]))} className={`h-11 w-12 rounded-lg border text-sm font-medium lg:h-9 ${on ? "border-accent bg-accent-soft" : "border-border text-muted"}`}>{l}</button>;
+        return <button key={n} type="button" aria-pressed={on} onClick={() => setDays((d) => (on ? d.filter((x) => x !== n) : [...d, n]))} className={`h-11 w-12 rounded-[10px] border text-sm font-semibold lg:h-9 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface text-muted hover:border-border-strong hover:bg-surface-2"}`}>{l}</button>;
       })}</div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div><Label htmlFor={`${p}-first`} required>Première arrivée</Label><Input id={`${p}-first`} name="firstTime" type="time" required defaultValue={initial.firstTime} /></div>

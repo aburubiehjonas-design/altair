@@ -13,7 +13,7 @@ import { StudioEditor } from "../editor";
 import { deleteVisualAction, duplicateVisualAction } from "../actions";
 
 export const metadata: Metadata = { title: "Visuel" };
-const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+const small = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 
 export default async function VisualPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("marketing.view");

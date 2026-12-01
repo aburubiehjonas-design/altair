@@ -28,14 +28,14 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
         <Card className="mb-4 border-accent/40 bg-accent-soft"><p className="text-sm">Réglez d&apos;abord votre <Link href={`/studio/charte?e=${est.id}`} className="font-medium text-accent underline">charte graphique</Link> (couleurs, logo, compte Instagram) : elle s&apos;applique à tous les visuels.</p></Card>
       )}
       {manage && est && (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {STUDIO_TEMPLATES.map((t) => {
             const Icon = ICONS[t.code];
             return (
               <Link key={t.code} href={`/studio/nouveau?m=${t.code}&e=${est.id}`} data-studio-new={t.code}
-                className="group flex gap-3 rounded-2xl border border-border bg-surface p-4 hover:border-accent">
+                className="group lift flex gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white" style={{ background: brand?.primary }}><Icon size={20} aria-hidden /></span>
-                <span><span className="block font-medium group-hover:text-accent">{t.label}</span><span className="block text-xs text-muted">{t.hint}</span></span>
+                <span><span className="block text-[15px] font-semibold text-fg group-hover:text-accent">{t.label}</span><span className="block text-xs text-muted">{t.hint}</span></span>
               </Link>
             );
           })}

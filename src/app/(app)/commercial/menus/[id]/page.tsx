@@ -57,7 +57,7 @@ export default async function EditSetMenuPage({ params }: { params: Promise<{ id
       <SetMenuForm id={m.id} initial={menuToForm(m)} establishments={ests} recipes={await recipeChoices(s.ctx)} today={today} />
       <Card className="mt-6">
         <ActionForm action={deleteSetMenuAction} hidden={{ id: m.id }} submit="Supprimer ce menu" confirm={`Supprimer le menu « ${m.name} » ? Les devis existants ne changent pas.`}
-          buttonClass="inline-flex h-11 items-center rounded-xl border border-danger/40 px-3 text-sm text-danger hover:bg-danger/5 lg:h-9" />
+          buttonClass="inline-flex h-11 items-center rounded-[10px] border border-danger/25 px-3 text-sm font-semibold text-danger hover:bg-danger/8 lg:h-9" />
       </Card>
     </>
   );

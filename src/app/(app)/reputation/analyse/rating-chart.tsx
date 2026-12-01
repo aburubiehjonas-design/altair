@@ -24,8 +24,8 @@ export function RatingChart({ points }: { points: { month: string; count: number
   if (cur) segs.push(cur);
   const title = (p: (typeof points)[number]) => p.figure.value === null ? `${monthLabel(p.month, true)} : Donnée manquante` : `${monthLabel(p.month, true)} : ${fr(p.figure.value)} / 5 (${p.count} avis)`;
   return (
-    <figure>
-      <svg viewBox={`0 0 ${W} ${H + 20}`} className="h-auto w-full" role="img" aria-label="Note moyenne mois par mois, sur 5">
+    <figure className="max-sm:overflow-x-auto">
+      <svg viewBox={`0 0 ${W} ${H + 20}`} className="h-auto w-full overflow-visible pr-4 max-sm:min-w-[640px]" role="img" aria-label="Note moyenne mois par mois, sur 5">
         {[1, 2, 3, 4, 5].map((v) => (
           <g key={v}>
             <line x1={left} x2={W} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeDasharray={v === 1 || v === 5 ? undefined : "3 4"} />

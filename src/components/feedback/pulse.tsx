@@ -74,24 +74,24 @@ export function PulsePrompt({ version }: { version: string }) {
   });
 
   return (
-    <div role="dialog" aria-label="Une petite question" className="print:hidden fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.75rem)] z-30 mx-auto max-w-sm rounded-xl border border-border bg-surface p-4 shadow-lg sm:left-auto sm:right-6 sm:mx-0">
-      <button type="button" onClick={() => close()} aria-label="Plus tard" className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-lg text-muted hover:text-fg"><X className="h-4 w-4" /></button>
+    <div role="dialog" aria-label="Une petite question" className="print:hidden fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.75rem)] z-30 mx-auto max-w-sm rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-float sm:left-auto sm:right-6 sm:mx-0">
+      <button type="button" onClick={() => close()} aria-label="Plus tard" className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-[10px] text-muted hover:bg-surface-2 hover:text-fg"><X className="h-4 w-4" /></button>
       {step === "merci" ? (
-        <p className="pr-6 text-sm font-medium">Merci, c&apos;est noté ! Vos réponses aident à décider quoi améliorer en premier.</p>
+        <p className="pr-6 text-sm font-semibold text-fg">Merci, c&apos;est noté ! Vos réponses aident à décider quoi améliorer en premier.</p>
       ) : step === "q" ? (
         <>
-          <p className="pr-6 text-sm font-semibold">« {ask.label} » vous a fait gagner du temps ?</p>
+          <p className="pr-6 text-sm font-semibold text-fg">« {ask.label} » vous a fait gagner du temps ?</p>
           <div className="mt-3 flex gap-2">
-            <button type="button" disabled={pending} onClick={() => send("oui")} className="h-9 flex-1 rounded-lg border border-border text-sm font-medium hover:border-accent">Oui</button>
-            <button type="button" disabled={pending} onClick={() => setStep("non")} className="h-9 flex-1 rounded-lg border border-border text-sm font-medium hover:border-accent">Non</button>
+            <button type="button" disabled={pending} onClick={() => send("oui")} className="h-9 flex-1 rounded-[10px] border border-border bg-surface text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">Oui</button>
+            <button type="button" disabled={pending} onClick={() => setStep("non")} className="h-9 flex-1 rounded-[10px] border border-border bg-surface text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">Non</button>
           </div>
           <button type="button" onClick={() => close(true)} className="mt-2 text-xs text-muted hover:text-fg">Ne plus me poser de question</button>
         </>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); send("non", comment.trim()); }}>
-          <label htmlFor="pulse-comment" className="pr-6 text-sm font-semibold">Qu&apos;est-ce qui vous a ralenti ?</label>
+          <label htmlFor="pulse-comment" className="pr-6 text-sm font-semibold text-fg">Qu&apos;est-ce qui vous a ralenti ?</label>
           <textarea id="pulse-comment" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} rows={3} placeholder="Facultatif, en quelques mots"
-            className="mt-2 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm" />
+            className="mt-2 w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg" />
           {error && <p className="mt-1 text-xs text-danger">{error}</p>}
           <div className="mt-2 flex items-center gap-2">
             <button type="submit" disabled={pending} className={buttonClass("primary", "sm")}>Envoyer</button>

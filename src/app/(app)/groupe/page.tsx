@@ -36,7 +36,7 @@ function Cell({ figure, previous, lowerIsBetter = false, rank, href, suffix = ""
           {previous!.value === null ? "comparaison : Donnée manquante" : c.text ? <span className={cn(c.direction === good ? "text-success" : c.direction && c.direction !== "flat" ? "text-danger" : "")}>{c.text}</span> : "stable"}
         </span>
       )}
-      {rank && <span className={cn("block text-[10px] font-medium", rank === "best" ? "text-success" : "text-danger")}>{rank === "best" ? "▲ le meilleur" : "▼ le moins bon"}</span>}
+      {rank && <span className={cn("block text-[11px] font-medium", rank === "best" ? "text-success" : "text-danger")}>{rank === "best" ? "▲ le meilleur" : "▼ le moins bon"}</span>}
     </td>
   );
 }
@@ -124,8 +124,8 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
         </Alert>
       </div>
 
-      <Card className="overflow-x-auto p-0">
-        <table className={cn(tableClass, "min-w-[1300px]")} aria-label="Indicateurs par établissement">
+      <Card className="overflow-hidden">
+        <table className={cn(tableClass, "block overflow-x-auto")} aria-label="Indicateurs par établissement">
           <thead>
             <tr>
               <th>Établissement</th>

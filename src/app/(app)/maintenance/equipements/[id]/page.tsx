@@ -33,27 +33,27 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
   return (
     <>
       <PageHeader eyebrow="ALTAIR Maintenance" title={e.name} description="Fiche, pannes et interventions de l'équipement."
-        actions={canReport ? <Link href={`/maintenance/panne?e=${e.establishmentId}&eq=${e.id}`} className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white">Signaler une panne</Link> : undefined} />
+        actions={canReport ? <Link href={`/maintenance/panne?e=${e.establishmentId}&eq=${e.id}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong">Signaler une panne</Link> : undefined} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
           <CardTitle>Fiche</CardTitle>
           {canManage ? <DetailsForm initial={{ id: e.id, brand: e.brand ?? "", model: e.model ?? "", serialNumber: e.serialNumber ?? "", installedOn: e.installedOn ?? "", warrantyUntil: e.warrantyUntil ?? "",
             servicePartner: e.servicePartner ?? "", servicePhone: e.servicePhone ?? "", serviceEveryMonths: e.serviceEveryMonths ? String(e.serviceEveryMonths) : "",
             purchasePriceHt: e.purchasePriceHt ? e.purchasePriceHt.replace(".", ",") : "" }} />
-            : <dl className="grid grid-cols-2 gap-2 text-sm">{info.map(([k, v]) => <div key={k}><dt className="text-xs text-muted">{k}</dt><dd>{v ?? "Donnée manquante"}</dd></div>)}</dl>}
+            : <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">{info.map(([k, v]) => <div key={k}><dt className="text-xs text-muted">{k}</dt><dd>{v ?? "Donnée manquante"}</dd></div>)}</dl>}
           {canManage && <p className="mt-3 text-xs text-muted">Prochain entretien : {fr(r.nextDue) ?? "non planifié"}{r.due === "overdue" && " (en retard)"}.</p>}
         </Card>
         <Card className="min-w-0 xl:col-span-2" data-equipment-cost>
           <CardTitle hint="12 derniers mois : factures de réparation et d'entretien rattachées, plus les interventions chiffrées sans facture.">Coût sur 12 mois</CardTitle>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div><p className="text-xs text-muted">Coût HT</p><p className="num text-lg font-semibold" data-figure="maintenance.cost12">{r.cost12Ht !== null ? formatEUR(Money.of(r.cost12Ht)) : "Donnée manquante"}</p>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div><p className="text-xs text-muted">Coût HT</p><p className="num mt-1 text-xl font-bold tracking-[-0.02em] text-fg" data-figure="maintenance.cost12">{r.cost12Ht !== null ? formatEUR(Money.of(r.cost12Ht)) : "Donnée manquante"}</p>
               {r.interventions12 > r.priced12 && <p className="text-[11px] text-muted">{r.interventions12 - r.priced12} intervention(s) sans coût</p>}</div>
-            <div><p className="text-xs text-muted">Interventions</p><p className="num text-lg font-semibold">{r.interventions12}</p></div>
-            <div><p className="text-xs text-muted">Réparations (pannes)</p><p className="num text-lg font-semibold">{r.repairs12}</p></div>
-            <div><p className="text-xs text-muted">Part du prix d&apos;achat</p><p className="num text-lg font-semibold">{r.verdict ? `${r.verdict.ratioPct} %` : "Donnée manquante"}</p>
+            <div><p className="text-xs text-muted">Interventions</p><p className="num mt-1 text-xl font-bold tracking-[-0.02em] text-fg">{r.interventions12}</p></div>
+            <div><p className="text-xs text-muted">Réparations (pannes)</p><p className="num mt-1 text-xl font-bold tracking-[-0.02em] text-fg">{r.repairs12}</p></div>
+            <div><p className="text-xs text-muted">Part du prix d&apos;achat</p><p className="num mt-1 text-xl font-bold tracking-[-0.02em] text-fg">{r.verdict ? `${r.verdict.ratioPct} %` : "Donnée manquante"}</p>
               {!e.purchasePriceHt && <p className="text-[11px] text-muted">Renseignez le prix d&apos;achat dans la fiche.</p>}</div>
           </div>
-          {r.verdict?.replace && <p className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm" data-replace-hint>Les réparations de l&apos;année atteignent {r.verdict.ratioPct} % du prix d&apos;achat : comparez avec le prix d&apos;un appareil neuf avant la prochaine réparation (indicatif).</p>}
+          {r.verdict?.replace && <p className="mt-4 rounded-[14px] border border-warning/25 bg-warning/8 px-4 py-3 text-sm" data-replace-hint>Les réparations de l&apos;année atteignent {r.verdict.ratioPct} % du prix d&apos;achat : comparez avec le prix d&apos;un appareil neuf avant la prochaine réparation (indicatif).</p>}
         </Card>
         <Card className="min-w-0">
           <CardTitle>Nouvelle intervention</CardTitle>
@@ -72,7 +72,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
                 <td className="num text-right">{i.amountTtc ? formatEUR(Money.of(i.amountTtc)) : "—"}</td>
               </tr>
             ))}</tbody></table></div> : <p className="mb-4 text-sm text-muted">Aucune facture rattachée.</p>}
-          {canManage && <details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-sm font-medium text-accent">Ajouter une facture d&apos;entretien ou de contrôle</summary>
+          {canManage && <details className="rounded-xl border border-border bg-surface-2/60 p-4"><summary className="cursor-pointer text-sm font-semibold text-accent">Ajouter une facture d&apos;entretien ou de contrôle</summary>
             <div className="mt-3 max-w-xl"><InvoiceForm equipmentId={e.id} today={todayParis()} withKind /></div></details>}
         </Card>
         <Card className="min-w-0 xl:col-span-2">
@@ -80,7 +80,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
           {!issues.length && !interventions.length ? <EmptyState title="Aucune panne ni intervention">Donnée manquante.</EmptyState> : (
             <div className="space-y-6">
               {issues.length > 0 && <ul className="divide-y divide-border text-sm">{issues.map((i) => (
-                <li key={i.id} className="py-2"><Link href={`/maintenance/pannes/${i.id}`} className="flex flex-wrap items-center gap-2 hover:text-accent">
+                <li key={i.id} className="py-3"><Link href={`/maintenance/pannes/${i.id}`} className="flex flex-wrap items-center gap-2 hover:text-accent">
                   <Badge tone={i.status === "resolu" ? "success" : i.severity === "bloquant" ? "danger" : "warning"}>{issueStatusLabel(i.status)}</Badge>{i.title}
                   <span className="text-xs text-muted">{issueSeverityLabel(i.severity).split(" (")[0]} · {fmtDateTime(i.reportedAt)} · {i.by}</span></Link></li>
               ))}</ul>}

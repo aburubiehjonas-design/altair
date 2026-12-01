@@ -80,7 +80,7 @@ export default async function ChallengesPage({ searchParams }: { searchParams: P
           <CardTitle hint="Choisissez un modèle, ajustez les mots-clés ou familles de produits si besoin.">Nouveau challenge</CardTitle>
           <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
             {CHALLENGE_PRESETS.map((p) => (
-              <Link key={p.code} href={`/ventes/challenges?modele=${p.code}`} className={`rounded-full border px-2.5 py-1 ${p.code === presetCode ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`}>{p.label}</Link>
+              <Link key={p.code} href={`/ventes/challenges?modele=${p.code}`} className={`rounded-full border px-3 py-1 font-medium ${p.code === presetCode ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg"}`}>{p.label}</Link>
             ))}
           </div>
           <ActionForm key={presetCode} action={createChallengeAction} hidden={{ preset: presetCode }} submit="Créer le challenge" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -98,7 +98,7 @@ export default async function ChallengesPage({ searchParams }: { searchParams: P
             <div><Label htmlFor="c-r2">Récompense du 2e</Label><Input id="c-r2" name="reward2" placeholder="ex. 100 €" /></div>
             <div><Label htmlFor="c-r3">Récompense du 3e</Label><Input id="c-r3" name="reward3" placeholder="facultatif" /></div>
           </ActionForm>
-          <p className="mt-3 text-[11px] text-muted">Une prime en argent est un élément de salaire (cotisations et impôt) : faites valider son traitement par votre expert-comptable ou votre cabinet de paie. ALTAIR ne la verse pas.</p>
+          <p className="mt-3 text-xs text-muted">Une prime en argent est un élément de salaire (cotisations et impôt) : faites valider son traitement par votre expert-comptable ou votre cabinet de paie. ALTAIR ne la verse pas.</p>
         </Card>
       )}
     </>

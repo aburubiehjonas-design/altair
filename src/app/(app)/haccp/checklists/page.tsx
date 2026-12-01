@@ -28,7 +28,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
       <PageHeader eyebrow="ALTAIR HACCP" title="Check-lists"
         description="Ouverture, fermeture, réception… Chaque point reçoit Oui, Non ou Non évalué ; un « Non » demande ce qui a été fait."
         actions={<><EstablishmentPicker action="/haccp/checklists" establishments={scope.establishments} selected={est?.id ?? ""} />
-          {canManage && est && <Link href={`/haccp/checklists/modeles?e=${est.id}`} className={buttonClass("secondary")}>Nouvelle check-list</Link>}</>} />
+          {canManage && est && <Link href={`/haccp/checklists/modeles?e=${est.id}`} className={buttonClass("secondary") + " self-end"}>Nouvelle check-list</Link>}</>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
           {!active.length ? (
@@ -36,7 +36,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {active.map(({ template: t, lastDoneAt, doneToday }) => (
-                <div key={t.id} className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+                <div key={t.id} className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div><p className="font-semibold">{t.name}</p><p className="text-xs text-muted">{t.items.length} point(s) · {lastDoneAt ? `dernière le ${fmtDateTime(lastDoneAt)}` : "jamais remplie"}</p></div>
                     {(() => {
@@ -46,10 +46,10 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
                         : <Badge tone="warning">{t.dueBy ? `À faire avant ${t.dueBy}` : "À faire"}</Badge>;
                     })()}
                   </div>
-                  <div className="mt-auto flex items-center gap-3">
-                    {canRecord && <Link href={`/haccp/checklists/${t.id}`} className={buttonClass("primary")}>Remplir</Link>}
-                    {canManage && <Link href={`/haccp/checklists/modeles?e=${est.id}&edit=${t.id}`} className="text-xs text-muted hover:text-fg">Modifier</Link>}
-                    {canManage && <form action={archiveChecklistTemplateAction}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="archived" value="1" /><button className="text-xs text-muted hover:text-fg">Archiver</button></form>}
+                  <div className="mt-auto flex flex-wrap items-center gap-1">
+                    {canRecord && <Link href={`/haccp/checklists/${t.id}`} className={buttonClass("primary") + " mr-2"}>Remplir</Link>}
+                    {canManage && <Link href={`/haccp/checklists/modeles?e=${est.id}&edit=${t.id}`} className={buttonClass("ghost", "sm")}>Modifier</Link>}
+                    {canManage && <form action={archiveChecklistTemplateAction} className="flex"><input type="hidden" name="id" value={t.id} /><input type="hidden" name="archived" value="1" /><button className={buttonClass("ghost", "sm")}>Archiver</button></form>}
                   </div>
                 </div>
               ))}

@@ -37,11 +37,11 @@ export default async function HaccpHistoryPage({ searchParams }: { searchParams:
       <form method="get" action="/haccp/historique" className="mb-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="e" value={scope.selection} /><input type="hidden" name="from" value={scope.period.from} /><input type="hidden" name="to" value={scope.period.to} /><input type="hidden" name="m" value={m} />
         <div className="min-w-0 flex-1">
-          <label htmlFor="h-q" className="mb-1 block text-[11px] text-muted">Recherche</label>
-          <input id="h-q" name="q" defaultValue={q} maxLength={80} placeholder={mod.search} className="h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm" />
+          <label htmlFor="h-q" className="mb-1.5 block text-[13px] font-medium text-fg">Recherche</label>
+          <input id="h-q" name="q" defaultValue={q} maxLength={80} placeholder={mod.search} className="h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg" />
         </div>
-        <button type="submit" className="h-10 rounded-lg bg-accent px-4 text-sm font-medium text-white">Rechercher</button>
-        <a href={`/haccp/historique/export?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}) })}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:border-accent"><Download className="h-4 w-4" aria-hidden />Export Excel</a>
+        <button type="submit" className="h-10 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white">Rechercher</button>
+        <a href={`/haccp/historique/export?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}) })}`} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><Download className="h-4 w-4" aria-hidden />Export Excel</a>
       </form>
       <Card>
         <p className="mb-3 text-xs text-muted">{mod.label} · {active.length} enregistrement(s){active.some((r) => r.conform === false) ? ` · ${active.filter((r) => r.conform === false).length} non conforme(s)` : ""}{rows.length > active.length ? ` · ${rows.length - active.length} annulé(s)` : ""}</p>

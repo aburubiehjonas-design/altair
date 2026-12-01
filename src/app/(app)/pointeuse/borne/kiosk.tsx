@@ -12,8 +12,8 @@ type Result = { tone: "ok" | "error" | "offline"; text: string } | null;
 const QUEUE_KEY = "altair-pointeuse-file";
 const STATE_CLASS: Record<ClockState, string> = {
   absent: "border-border bg-surface",
-  present: "border-success/50 bg-success/10",
-  pause: "border-warning/50 bg-warning/10",
+  present: "border-success/25 bg-success/8",
+  pause: "border-warning/25 bg-warning/8",
   parti: "border-border bg-surface-2 text-muted",
 };
 const KIND_CLASS: Record<ClockKind, string> = { in: "bg-success text-white", out: "bg-danger text-white", break_start: "bg-warning text-white", break_end: "bg-accent text-white" };
@@ -141,36 +141,36 @@ export function Kiosk({ establishmentId, establishmentName, initial, photo = fal
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-surface p-4">
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-surface p-4 shadow-xs">
         <div>
           <p className="font-mono text-4xl font-semibold tabular-nums" aria-live="off">{time}</p>
           <p className="text-sm capitalize text-muted">{date} · {establishmentName}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
           {(!online || queued > 0) && (
-            <span role="status" className="flex items-center gap-1.5 rounded-full border border-warning/50 bg-warning/10 px-3 py-1 text-xs font-medium text-warning">
+            <span role="status" className="flex items-center gap-1.5 rounded-full bg-warning/12 px-3 py-1 text-xs font-semibold text-warning">
               <WifiOff className="h-3.5 w-3.5" aria-hidden />{!online ? "Hors ligne" : "Envoi en attente"}{queued ? ` · ${queued} pointage(s) gardé(s)` : ""}
             </span>
           )}
-          {canFull && <button type="button" onClick={() => void document.documentElement.requestFullscreen?.().catch(() => undefined)} className="flex h-10 items-center gap-1.5 rounded-lg border border-border px-3 text-sm hover:border-accent">
+          {canFull && <button type="button" onClick={() => void document.documentElement.requestFullscreen?.().catch(() => undefined)} className="flex h-10 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
             <Maximize className="h-4 w-4" aria-hidden />Plein écran
           </button>}
         </div>
       </div>
 
       {result && (
-        <div role={result.tone === "error" ? "alert" : "status"} className={`rounded-2xl p-6 text-center text-xl font-semibold ${result.tone === "ok" ? "bg-success/15 text-success" : result.tone === "offline" ? "bg-warning/15 text-warning" : "bg-danger/15 text-danger"}`}>
+        <div role={result.tone === "error" ? "alert" : "status"} className={`rounded-2xl p-6 text-center text-xl font-semibold ${result.tone === "ok" ? "bg-success/12 text-success" : result.tone === "offline" ? "bg-warning/12 text-warning" : "bg-danger/12 text-danger"}`}>
           {result.text}
         </div>
       )}
 
       {step ? (
-        <div className="mx-auto max-w-sm rounded-2xl border border-border bg-surface p-5">
+        <div className="mx-auto max-w-sm rounded-2xl border border-border bg-surface p-5 shadow-card">
           <p className="text-center text-lg font-semibold">{step.p.label}</p>
           <p className="mb-4 text-center text-sm text-muted">{step.kind ? CLOCK_KIND_LABEL[step.kind] : ""} : tapez votre code</p>
           {photo && (
-            <div className="mb-4 flex items-center gap-3 rounded-xl border border-border bg-surface-2 p-2 text-xs text-muted">
-              <video ref={video} muted playsInline className={`h-16 w-20 rounded-lg bg-black object-cover ${camOn ? "" : "hidden"}`} aria-label="Aperçu de la caméra" />
+            <div className="mb-4 flex items-center gap-3 rounded-xl border border-border bg-surface-2/60 p-2 text-xs text-muted">
+              <video ref={video} muted playsInline className={`h-16 w-20 rounded-lg bg-[#070a18] object-cover ${camOn ? "" : "hidden"}`} aria-label="Aperçu de la caméra" />
               {!camOn && <Camera className="h-6 w-6 shrink-0" aria-hidden />}
               <span>{camOn ? "Une photo est prise quand vous validez. Elle est effacée après 31 jours." : "Caméra indisponible : le pointage se fait sans photo."}</span>
             </div>
@@ -180,15 +180,15 @@ export function Kiosk({ establishmentId, establishmentName, initial, photo = fal
             {["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"].map((k) => (
               <button key={k} type="button" disabled={busy || (k === "OK" && pin.length < 4)} onClick={() => press(k)}
                 aria-label={k === "⌫" ? "Effacer" : k === "OK" ? "Valider le code" : k}
-                className={`h-16 rounded-xl text-2xl font-semibold touch-manipulation disabled:opacity-40 ${k === "OK" ? "bg-accent text-white" : "border border-border bg-surface-2"}`}>
+                className={`h-16 rounded-xl text-2xl font-semibold touch-manipulation disabled:opacity-40 ${k === "OK" ? "bg-accent text-white shadow-accent hover:bg-accent-strong" : "border border-border bg-surface-2 text-fg hover:border-border-strong"}`}>
                 {k === "OK" && busy ? "…" : k}
               </button>
             ))}
           </div>
-          <button type="button" onClick={() => { setStep(null); setPin(""); }} className="mt-4 w-full rounded-lg py-2 text-sm text-muted hover:text-fg">Annuler</button>
+          <button type="button" onClick={() => { setStep(null); setPin(""); }} className="mt-4 w-full rounded-[10px] py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg">Annuler</button>
         </div>
       ) : !people.length ? (
-        <p className="rounded-2xl border border-border bg-surface p-6 text-center text-muted">Aucun salarié n&apos;a encore de code PIN. Le responsable les crée dans « Codes PIN ».</p>
+        <p className="rounded-2xl border border-dashed border-border-strong bg-surface/60 p-6 text-center text-muted">Aucun salarié n&apos;a encore de code PIN. Le responsable les crée dans « Codes PIN ».</p>
       ) : (
         teams.map((t) => (
           <section key={t} aria-label={t}>

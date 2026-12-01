@@ -42,7 +42,7 @@ export function SetupForm() {
         <Label htmlFor="confirm" required>Confirmer le mot de passe</Label>
         <Input id="confirm" name="confirm" type="password" required autoComplete="new-password" />
       </div>
-      {state.error && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">{state.error}</p>}
+      {state.error && <p role="alert" className="rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-medium text-danger">{state.error}</p>}
       <Button type="submit" className="w-full" disabled={pending}>{pending ? "Création…" : "Créer le compte propriétaire"}</Button>
     </form>
   );

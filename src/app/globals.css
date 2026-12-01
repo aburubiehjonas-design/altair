@@ -1,59 +1,128 @@
 @import "tailwindcss";
 
-/* ALTAIR Design System — jetons (DESIGN_SYSTEM.md). Mode sombre par défaut. */
+/*
+ * ALTAIR Design System v2 — « Ciel d'encre, papier clair » (DESIGN_SYSTEM.md).
+ * Toutes les couleurs, rayons, ombres et mouvements passent par ces jetons : aucun écran ne fixe sa propre couleur.
+ */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* ── Thème sombre (valeur par défaut tant que le script de thème n'a pas tourné) ───────────────────────── */
 :root {
-  --bg: #05070d;            /* noir profond */
-  --surface: #0b1120;       /* bleu nuit */
-  --surface-2: #111a2e;
-  --surface-3: #18233b;
-  --border: #1e2a44;
-  --border-strong: #2b3a5c;
-  --text: #e8edf5;          /* blanc */
-  --text-muted: #8a9ab5;
-  --silver: #a9b8cc;        /* argent métallique */
-  --accent: #4b8dff;        /* bleu électrique (texte et liens : contraste AA sur fond sombre) */
-  --accent-strong: #1a5cf0;
-  --accent-fill: #1d5fe8;   /* fond plein des boutons et pastilles : texte blanc contrasté AA (ADR-186) */
-  --accent-soft: rgb(75 141 255 / 0.14);
-  --success: #2bb673;
-  --warning: #f0a92e;
-  --danger: #f04d4d;
-  --info: #56a8ff;
-  --demo: #c07cff;
+  --bg: #070a18;              /* encre profonde */
+  --surface: #0e1327;         /* cartes */
+  --surface-2: #141a33;       /* puits, survols */
+  --surface-3: #1c2342;       /* éléments enfoncés, pistes */
+  --border: #222a4a;
+  --border-strong: #323c63;
+  --text: #eceef8;
+  --text-muted: #98a1c0;
+  --silver: #a9b3d1;
+  --accent: #4a63f5;          /* bleu Altaïr (aplats, bordures, focus) */
+  --accent-strong: #3d54e0;
+  --accent-text: #93a5ff;     /* bleu Altaïr lisible sur fond sombre (liens, icônes) */
+  --accent-soft: rgb(110 134 255 / 0.14);
+  --aube: #f2b34c;            /* or de l'étoile : rares mises en avant */
+  --success: #3dcb8a;
+  --warning: #f2b34c;
+  --danger: #ff6b6b;
+  --info: #6cb6ff;
+  --demo: #c690ff;
+  --success-solid: #15804f;
+  --warning-solid: #9c5d00;
+  --danger-solid: #d43c3c;
+  --info-solid: #2468c4;
+  --field: #0b1022;
+  --ring: rgb(110 134 255 / 0.6);
+  --ring-soft: rgb(110 134 255 / 0.22);
+  --elev-xs: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.3);
+  --elev-sm: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 2px 8px -2px rgb(0 0 0 / 0.45);
+  --elev-md: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 12px 32px -12px rgb(0 0 0 / 0.65);
+  --elev-lg: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 28px 64px -24px rgb(0 0 0 / 0.8);
+  --elev-accent: 0 1px 0 rgb(255 255 255 / 0.16) inset, 0 6px 16px -6px rgb(74 99 245 / 0.7);
+  --side-bg: #0a0e20;
+  --side-border: rgb(255 255 255 / 0.07);
   --logo-wing-1: #f2f5fa;
   --logo-wing-2: #a9b8cc;
   --logo-wing-3: #6e86a8;
   --logo-head: #f2f5fa;
-  --ring: rgb(47 123 255 / 0.55);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2398a1c0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
+
+/* ── Thème clair : papier chaud, cartes blanches, encre marine ─────────────────────────────────────────── */
 :root[data-theme="light"] {
-  --bg: #f5f7fb;
+  --bg: #f6f4ef;
   --surface: #ffffff;
-  --surface-2: #f0f3f8;
-  --surface-3: #e6ebf3;
-  --border: #dde3ec;
-  --border-strong: #c3cddc;
-  --text: #0a1022;
-  --text-muted: #56637d;
-  --silver: #5f6f88;
-  --accent: #1f5fe0;
-  --accent-strong: #1748b8;
-  --accent-fill: #1f5fe0;
-  --accent-soft: rgb(31 95 224 / 0.1);
-  --success: #0e6e43;
-  --warning: #8f5600;
+  --surface-2: #f4f2ec;
+  --surface-3: #eae7df;
+  --border: #e4e0d6;
+  --border-strong: #cfc9bc;
+  --text: #0d1230;
+  --text-muted: #5a5f78;
+  --silver: #5f6584;
+  --accent: #3550f0;
+  --accent-strong: #2338c8;
+  --accent-text: #2e46e0;
+  --accent-soft: rgb(53 80 240 / 0.09);
+  --aube: #e39a1c;
+  --success: #0a633c;
+  --warning: #8a5200;
   --danger: #ad2219;
   --info: #1b64b3;
-  --demo: #7b2fd0;
+  --demo: #7429c9;
+  --success-solid: #0a633c;
+  --warning-solid: #8a5200;
+  --danger-solid: #ad2219;
+  --info-solid: #1b64b3;
+  --field: #ffffff;
+  --ring: rgb(53 80 240 / 0.5);
+  --ring-soft: rgb(53 80 240 / 0.16);
+  --elev-xs: 0 1px 2px rgb(13 18 48 / 0.05);
+  --elev-sm: 0 1px 2px rgb(13 18 48 / 0.05), 0 2px 6px -2px rgb(13 18 48 / 0.06);
+  --elev-md: 0 2px 4px rgb(13 18 48 / 0.04), 0 14px 32px -14px rgb(13 18 48 / 0.18);
+  --elev-lg: 0 4px 8px rgb(13 18 48 / 0.04), 0 32px 64px -28px rgb(13 18 48 / 0.3);
+  --elev-accent: 0 1px 0 rgb(255 255 255 / 0.22) inset, 0 6px 16px -6px rgb(53 80 240 / 0.55);
+  --side-bg: #0b1024;
+  --side-border: transparent;
   --logo-wing-1: #8fa3c0;
   --logo-wing-2: #3c557c;
   --logo-wing-3: #0e1b38;
   --logo-head: #0e1b38;
-  --ring: rgb(31 95 224 / 0.45);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235a5f78' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: light;
+}
+
+/*
+ * Zone « encre » : la barre latérale et les bandeaux sombres gardent l'encre marine dans les deux thèmes.
+ * Les jetons y sont redéfinis : les classes habituelles (text-fg, text-muted, hover:bg-surface-2…) s'adaptent seules.
+ */
+.ink, :root[data-theme="light"] .ink {
+  --surface: #0e1327;
+  --surface-2: rgb(255 255 255 / 0.06);
+  --surface-3: rgb(255 255 255 / 0.1);
+  --border: rgb(255 255 255 / 0.09);
+  --border-strong: rgb(255 255 255 / 0.18);
+  --text: #eceef8;
+  --text-muted: #98a1c0;
+  --silver: #a9b3d1;
+  --accent: #4a63f5;
+  --accent-text: #93a5ff;
+  --accent-soft: rgb(110 134 255 / 0.16);
+  --info: #6cb6ff;
+  --success: #3dcb8a;
+  --warning: #f2b34c;
+  --danger: #ff6b6b;
+  --demo: #c690ff;
+  --field: rgb(255 255 255 / 0.06);
+  --elev-xs: none;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2398a1c0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  color-scheme: dark;
+  --ring: rgb(147 165 255 / 0.7);
+  --logo-wing-1: #f2f5fa;
+  --logo-wing-2: #a9b8cc;
+  --logo-wing-3: #6e86a8;
+  --logo-head: #f2f5fa;
+  color: var(--text);
 }
 
 @theme inline {
@@ -69,43 +138,156 @@
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
   --color-accent-soft: var(--accent-soft);
+  --color-aube: var(--aube);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-info: var(--info);
   --color-demo: var(--demo);
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-field: var(--field);
+  --color-side: var(--side-bg);
+  /* Texte d'accent : nuance lisible (AA) sur chaque thème ; aplats d'état : nuance sur laquelle le blanc reste lisible. */
+  --text-color-accent: var(--accent-text);
+  --background-color-success: var(--success-solid);
+  --background-color-warning: var(--warning-solid);
+  --background-color-danger: var(--danger-solid);
+  --background-color-info: var(--info-solid);
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument), "Iowan Old Style", Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-  --radius-card: 14px;
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --shadow-xs: var(--elev-xs);
+  --shadow-card: var(--elev-sm);
+  --shadow-pop: var(--elev-md);
+  --shadow-float: var(--elev-lg);
+  --shadow-accent: var(--elev-accent);
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-rise: rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-pop: pop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Un conteneur défilant retient aussi ses éléments absolus (textes pour lecteurs d'écran des tableaux larges) : sans cela ils élargissent la page sur téléphone. */
+@layer base { .overflow-x-auto, .overflow-auto { position: relative; } }
+/* Un champ ne dépasse jamais son conteneur (liste à libellé long, sélecteur de fichier), un groupe de champs non plus. */
+@layer base { select, input, textarea { max-width: 100%; } fieldset { min-width: 0; } }
+
+/* Accessibilité (WCAG 2.1 AA, ADR-186) : `--accent` est la teinte des aplats (texte blanc lisible), `--accent-text` celle des liens ;
+   `--accent-fill` reste disponible pour le code qui le nomme. Un lien placé dans une phrase se distingue autrement que par sa couleur (souligné). */
+:root, .ink { --accent-fill: var(--accent); }
+:where(p, li, span, td, dd, label) > a.text-accent:not(.inline-flex):not(.flex):not(.block):not(.grid) { text-decoration: underline; text-underline-offset: 2px; }
+
+/* ── Base ──────────────────────────────────────────────────────────────────────────────────────────────── */
 html, body { background: var(--bg); color: var(--text); }
-body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1, "cv11" 1; }
-:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
+/* Défilement doux réservé au site public (ancres) : dans l'application il fausserait les glisser-déposer et les défilements programmés. */
+html:has(.site-smooth) { scroll-behavior: smooth; }
+html { scrollbar-color: var(--border-strong) transparent; }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-feature-settings: "tnum" 1, "cv11" 1, "ss01" 1; }
+h1, h2 { font-family: var(--font-display); letter-spacing: -0.02em; text-wrap: balance; }
+::selection { background: var(--accent-soft); }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
 .num { font-variant-numeric: tabular-nums; }
-@media (prefers-reduced-motion: no-preference) {
-  .fade-in { animation: fade-in 280ms ease-out both; }
-  @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-}
 details > summary { list-style: none; cursor: pointer; }
 details > summary::-webkit-details-marker { display: none; }
+hr { border-color: var(--border); }
 
-/* Téléphone (étape « téléphone », v0.10) */
-:root { --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
-@media (min-width: 1024px) { :root { --tabbar-h: 0px; } }
+/*
+ * Champs : un seul dessin pour tous les écrans (les champs écrits à la main héritent du même fond, du même anneau de focus
+ * et de la même flèche de liste que les composants Input/Select).
+ */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="image"], [type="hidden"]), select, textarea) {
+  background-color: var(--field);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="image"]), select, textarea):hover:not(:disabled, :focus) { border-color: var(--border-strong); }
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="image"]), select, textarea):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring-soft); }
+:where(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger); }
+:where(input, select, textarea)[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
+:where(input, select, textarea):disabled { cursor: not-allowed; opacity: 0.6; }
+:where(input, textarea)::placeholder { color: var(--text-muted); }
+select:not([multiple], [size]) { appearance: none; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 0.6rem center; background-size: 1rem; padding-right: 2rem; text-overflow: ellipsis; }
+input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--accent); }
+input[type="checkbox"], input[type="radio"] { cursor: pointer; }
+/* Cases à cocher et boutons radio dessinés par le design system (même rendu en clair et en sombre, plus de carré gris natif). */
+@layer base {
+  input[type="checkbox"], input[type="radio"] {
+    appearance: none; -webkit-appearance: none; flex-shrink: 0; width: 1.125rem; height: 1.125rem; margin: 0; vertical-align: -0.2em;
+    border: 1.5px solid var(--border-strong); border-radius: 5px; background: var(--field) center / 78% no-repeat;
+    transition: background-color var(--dur, 150ms) ease, border-color var(--dur, 150ms) ease, box-shadow var(--dur, 150ms) ease;
+  }
+  input[type="radio"] { border-radius: 999px; }
+  input[type="checkbox"]:hover:not(:disabled), input[type="radio"]:hover:not(:disabled) { border-color: var(--accent); }
+  input[type="checkbox"]:checked { border-color: var(--accent); background-color: var(--accent); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E"); }
+  input[type="checkbox"]:indeterminate { border-color: var(--accent); background-color: var(--accent); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='white' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E"); }
+  input[type="radio"]:checked { border-color: var(--accent); background-color: var(--accent); box-shadow: inset 0 0 0 3px var(--field-solid, var(--surface)); }
+  input[type="checkbox"]:disabled, input[type="radio"]:disabled { cursor: not-allowed; opacity: 0.5; }
+  input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
+
+/* Liens, boutons, cartes cliquables : une transition commune, courte. */
+:where(a, button, summary, [role="tab"]) { transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 180ms ease, transform 180ms var(--ease-out-soft), opacity 140ms ease; }
+:where(button:not(:disabled)):active { transform: translateY(0.5px) scale(0.985); }
+
+/* ── Mouvements (désactivés si l'utilisateur demande moins d'animations) ───────────────────────────────── */
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes draw { from { stroke-dashoffset: var(--len, 1000); } to { stroke-dashoffset: 0; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .fade-in { animation: fade-in 280ms ease-out both; }
+  /* Entrée de page : le contenu monte de quelques pixels à chaque changement d'écran. */
+  /* « backwards » et non « both » : une fois l'animation finie, plus aucun contexte d'empilement ne retient les barres fixes et les menus de la page. */
+  .page-enter { animation: rise 360ms var(--ease-out-soft) backwards; }
+  /* Apparition en cascade des cartes d'une grille (au plus 12 crans). */
+  .stagger > * { animation: rise 460ms var(--ease-out-soft) backwards; }
+  .stagger > :nth-child(1) { animation-delay: 20ms; } .stagger > :nth-child(2) { animation-delay: 60ms; }
+  .stagger > :nth-child(3) { animation-delay: 100ms; } .stagger > :nth-child(4) { animation-delay: 140ms; }
+  .stagger > :nth-child(5) { animation-delay: 180ms; } .stagger > :nth-child(6) { animation-delay: 220ms; }
+  .stagger > :nth-child(7) { animation-delay: 260ms; } .stagger > :nth-child(8) { animation-delay: 300ms; }
+  .stagger > :nth-child(9) { animation-delay: 340ms; } .stagger > :nth-child(n + 10) { animation-delay: 380ms; }
+  .bar-grow { transform-origin: bottom; transform-box: fill-box; animation: grow-y 620ms var(--ease-out-soft) backwards; }
+  details[open] > summary ~ * { animation: pop 180ms var(--ease-out-soft) backwards; }
+  .skeleton { background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%); background-size: 400% 100%; animation: shimmer 1.6s linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.site-smooth) { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+.skeleton { background-color: var(--surface-2); border-radius: 8px; }
+
+/* Carte cliquable : léger soulèvement au survol. */
+.lift { transition: transform 220ms var(--ease-out-soft), box-shadow 220ms ease, border-color 160ms ease; }
+@media (hover: hover) { .lift:hover { transform: translateY(-2px); box-shadow: var(--elev-md); border-color: var(--border-strong); } }
+
+/* Halo discret derrière les en-têtes de page et le site public. */
+.halo { background-image: radial-gradient(60% 120% at 12% 0%, var(--accent-soft), transparent 70%); }
+.grain-grid { background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 44px 44px; mask-image: radial-gradient(70% 60% at 50% 30%, black, transparent); }
+
+/* ── Menu latéral : large (étiquettes) ou replié en rail d'icônes, choix mémorisé (data-nav sur <html>) ─── */
+:root { --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1); --nav-w: 216px; --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
+@media (min-width: 1024px) {
+  :root { --tabbar-h: 0px; }
+  :root[data-nav="rail"] { --nav-w: 64px; }
+  :root[data-nav="rail"] .nav-label, :root[data-nav="rail"] .nav-group-title, :root[data-nav="rail"] .nav-extra { display: none; }
+  :root[data-nav="rail"] .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
+  :root[data-nav="rail"] .nav-group { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
+  :root[data-nav="rail"] .nav-collapse svg { transform: rotate(180deg); }
+  .app-grid { grid-template-columns: var(--nav-w) minmax(0, 1fr); transition: grid-template-columns 220ms var(--ease-out-soft); }
+}
+.nav-scroll { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.14) transparent; }
+
 /* Impression : toujours sur fond blanc, quel que soit le thème. */
 @media print {
-  :root, :root[data-theme="light"] { --tabbar-h: 0px; --bg: #fff; --surface: #fff; --surface-2: #fff; --surface-3: #eee; --border: #ccc; --border-strong: #999; --text: #000; --text-muted: #333; color-scheme: light; }
+  :root, :root[data-theme="light"] { --tabbar-h: 0px; --bg: #fff; --surface: #fff; --surface-2: #fff; --surface-3: #eee; --field: #fff; --border: #ccc; --border-strong: #999; --text: #000; --text-muted: #333; --elev-xs: none; --elev-sm: none; --elev-md: none; --elev-lg: none; color-scheme: light; }
   .sticky { position: static !important; }
+  .app-grid { display: block !important; }
+  * { animation: none !important; }
 }
 body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 /* iOS agrandit la page quand un champ a une police < 16 px : on l'évite sur téléphone. */
 @media (max-width: 1023px) { input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px; } }
 .touch-manipulation { touch-action: manipulation; }
-
-/* Accessibilité (WCAG 2.1 AA, ADR-186) : les fonds pleins « accent » portent du texte blanc, ils utilisent une teinte plus
-   sombre que le texte « accent » (règle hors couche : elle l'emporte sur l'utilitaire Tailwind). */
-.bg-accent { background-color: var(--accent-fill); }
-/* Un lien placé dans une phrase se distingue autrement que par sa couleur (souligné). */
-:where(p, li, span, td, dd, label) > a.text-accent:not(.inline-flex):not(.flex):not(.block):not(.grid) { text-decoration: underline; text-underline-offset: 2px; }

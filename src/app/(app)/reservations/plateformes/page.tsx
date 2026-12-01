@@ -31,7 +31,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
       {ov.demoTransport && <div className="mb-4 max-w-3xl"><Alert tone="demo" title="Mode démonstration : les plateformes renvoient des réservations fictives (références « DEMO »)." /></div>}
       <div className="max-w-3xl">
         <div className="min-w-0 space-y-4">
-          <h2 className="text-base font-semibold">Réservations reçues des plateformes</h2>
+          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Réservations reçues des plateformes</h2>
           <Card data-partners>
             <p className="mb-3 text-sm text-muted">
               Une fois reliée, chaque plateforme est lue toutes les 15 minutes : nouvelles réservations, modifications et annulations arrivent dans l&apos;agenda,
@@ -39,7 +39,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
             </p>
             <ul className="space-y-3">
               {ov.partners.map((p) => (
-                <li key={p.code} className="rounded-lg border border-border p-3 text-sm" data-partner={p.code}>
+                <li key={p.code} className="rounded-xl border border-border bg-surface-2/60 p-4 text-sm" data-partner={p.code}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong>{p.label}</strong>
                     {p.connected ? <Badge tone={p.lastError ? "warning" : "success"}>{p.lastError ? "Reliée, lecture en erreur" : "Reliée"}</Badge>
@@ -54,7 +54,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
                     <div className="mt-2 flex flex-wrap gap-2">
                       <ActionForm action={partnerConnectionAction} hidden={{ establishmentId: est.id, partner: p.code, op: "sync" }} submit="Lire maintenant" pending="Lecture…" />
                       <ActionForm action={partnerConnectionAction} hidden={{ establishmentId: est.id, partner: p.code, op: "disconnect" }} submit="Arrêter la lecture"
-                        buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:border-danger" confirm={`Arrêter la lecture de ${p.label} ? Les réservations déjà reçues restent dans l'agenda.`} />
+                        buttonClass="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" confirm={`Arrêter la lecture de ${p.label} ? Les réservations déjà reçues restent dans l'agenda.`} />
                     </div>
                   ) : !p.unavailable && (
                     <div className="mt-2"><ActionForm action={partnerConnectionAction} hidden={{ establishmentId: est.id, partner: p.code, op: "connect" }} submit={`Relier ${p.label}`} pending="Connexion…" /></div>
@@ -65,18 +65,18 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
           </Card>
           {canManage && (
             <>
-              <h2 className="text-base font-semibold">Secours : fichier de réservations</h2>
+              <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Secours : fichier de réservations</h2>
               <Card>
                 <p className="mb-3 text-sm text-muted">
                   À n&apos;utiliser que tant qu&apos;une plateforme ne peut pas être reliée. Format pivot ALTAIR (les exports natifs de TheFork, OpenTable et Google n&apos;ont pas été vérifiés) :
                   colonnes plateforme, reference, statut, date, heure, couverts, nom, prenom, telephone, email, demande. Relire le même fichier ne crée aucun doublon.
                 </p>
-                <pre className="mb-3 overflow-x-auto rounded-md bg-surface-2 p-2 text-[11px]">{PARTNER_CSV_EXAMPLE}</pre>
+                <pre className="mb-3 overflow-x-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-[11px] leading-relaxed">{PARTNER_CSV_EXAMPLE}</pre>
                 <PartnerFileForm establishmentId={est.id} />
               </Card>
             </>
           )}
-          <h2 className="text-base font-semibold">Historique des lectures</h2>
+          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Historique des lectures</h2>
           <Card>
             {!ov.imports.length ? <p className="text-sm text-muted">Aucune lecture pour l&apos;instant.</p> : (
               <div className="overflow-x-auto"><table className={tableClass} data-partner-imports>

@@ -28,25 +28,25 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pr
         description="Réclamation, accident, casse, vol, sécurité, hygiène : noté sur le moment avec photo, suivi jusqu'à la clôture. Les pannes d'équipement restent dans Maintenance."
         actions={<EstablishmentPicker action="/service/incidents" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
-        <div className="grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        <div className="grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
           <div className="min-w-0 space-y-6">
             <Card>
               <CardTitle hint="ouverts d'abord, puis 90 derniers jours">Incidents</CardTitle>
               {!all.length ? <EmptyState title="Aucun incident enregistré" /> : (
                 <ul className="space-y-3">{all.map((i) => (
-                  <li key={i.id} className={`rounded-xl border p-3 ${i.status === "ouvert" && i.severity === "grave" ? "border-danger/60 bg-danger/5" : "border-border"}`}>
+                  <li key={i.id} className={`rounded-xl border p-4 ${i.status === "ouvert" && i.severity === "grave" ? "border-danger/30 bg-danger/8" : "border-border bg-surface-2/60"}`}>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                       <span>{fmtDateTime(i.occurredAt)}</span><Badge>{incidentKindLabel(i.kind)}</Badge>
                       <Badge tone={i.severity === "grave" ? "danger" : i.severity === "important" ? "warning" : "neutral"}>{incidentSeverityLabel(i.severity)}</Badge>
                       <Badge tone={i.status === "ouvert" ? "warning" : "success"}>{i.status === "ouvert" ? "Ouvert" : "Clos"}</Badge><span>par {i.by}</span>
                     </div>
-                    <p className="mt-1.5 font-medium">{i.title}</p>
+                    <p className="mt-2 font-semibold text-fg">{i.title}</p>
                     {i.description && <p className="whitespace-pre-line text-sm">{i.description}</p>}
                     {i.actionsTaken && <p className="text-sm text-muted">Sur le moment : {i.actionsTaken}</p>}
                     {i.hasPhoto && (
                       <a href={`/service/photo?type=incident&id=${i.id}`} target="_blank" rel="noreferrer">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={`/service/photo?type=incident&id=${i.id}`} alt="Photo de l'incident" className="mt-2 h-28 w-40 rounded-lg border border-border object-cover" />
+                        <img src={`/service/photo?type=incident&id=${i.id}`} alt="Photo de l'incident" className="mt-2 h-28 w-40 rounded-xl border border-border object-cover" />
                       </a>
                     )}
                     {i.closedAt && <p className="mt-1 text-xs text-success">Clos par {i.closedBy} le {fmtDateTime(i.closedAt)} : {i.followUp}</p>}
@@ -59,7 +59,7 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pr
               <Card>
                 <CardTitle hint="module Maintenance">Pannes d&apos;équipement en cours</CardTitle>
                 <ul className="divide-y divide-border text-sm">{issues.map((p) => (
-                  <li key={p.id} className="py-2"><a href={`/maintenance/pannes/${p.id}`} className="font-medium hover:text-accent">{p.equipmentName} : {p.title}</a> <span className="text-xs text-muted">· {fmtDateTime(p.reportedAt)}</span></li>
+                  <li key={p.id} className="py-3"><a href={`/maintenance/pannes/${p.id}`} className="font-medium hover:text-accent">{p.equipmentName} : {p.title}</a> <span className="text-xs text-muted">· {fmtDateTime(p.reportedAt)}</span></li>
                 ))}</ul>
               </Card>
             )}

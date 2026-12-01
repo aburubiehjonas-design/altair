@@ -16,10 +16,10 @@ const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : n
 const eur = (v: string | null) => (v ? formatEUR(Money.of(v)) : "—");
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 const plain = (v: string | null) => (v ? Money.of(v).round().toFixed().replace(".", ",") : "");
-const field = "mt-1 block h-9 w-full rounded-lg border border-border bg-surface-2 px-2 text-sm text-fg";
+const field = "mt-1 block h-9 w-full rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs";
 const TABS = [{ code: "a_verifier", label: "À vérifier" }, { code: "verifiee", label: "Vérifiées" }, { code: "classee", label: "Classées" }, { code: "ignoree", label: "Ignorées" }, { code: "toutes", label: "Toutes" }];
 const STATUS_TONE: Record<string, "warning" | "success" | "neutral"> = { a_verifier: "warning", verifiee: "success", classee: "success", ignoree: "neutral" };
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs hover:border-accent disabled:opacity-50";
+const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50";
 
 export default async function MailDocumentsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("mail.view");
@@ -36,7 +36,7 @@ export default async function MailDocumentsPage({ searchParams }: { searchParams
     <>
       <PageHeader eyebrow="ALTAIR Mail" title="Factures et pièces reçues par e-mail" description="Factures, devis et attestations repérés dans vos e-mails. Montants lus dans le PDF sans IA (facture électronique Factur-X ou texte du PDF) : vérifiez-les avant de classer. Pennylane reste la comptabilité officielle : rien n'y est écrit." />
       <nav aria-label="Statut" className="mb-4 flex flex-wrap gap-1">
-        {TABS.map((t) => <Link key={t.code} href={`/boite-mail/factures?s=${t.code}`} aria-current={t.code === tab ? "page" : undefined} className={`rounded-md border px-3 py-1 text-sm ${t.code === tab ? "border-accent font-semibold" : "border-border hover:border-accent"}`}>{t.label}</Link>)}
+        {TABS.map((t) => <Link key={t.code} href={`/boite-mail/factures?s=${t.code}`} aria-current={t.code === tab ? "page" : undefined} className={`rounded-full border px-3 py-1 text-sm ${t.code === tab ? "border-accent bg-accent-soft font-semibold text-accent" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg"}`}>{t.label}</Link>)}
       </nav>
       {!shown.length ? <EmptyState title={tab === "a_verifier" ? "Rien à vérifier" : "Aucune pièce"}>Les factures, devis et attestations reçus dans vos boîtes reliées apparaissent ici automatiquement.</EmptyState> : (
         <div className="space-y-4" data-mail-docs>

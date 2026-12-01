@@ -29,11 +29,11 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
             <h1 className="mt-4 text-xl font-semibold">Appairer cette tablette</h1>
             <p className="mt-2 text-sm text-muted">Dans ALTAIR, sur votre ordinateur ou votre téléphone : menu <span className="text-fg">Tablettes</span>, « Ajouter une tablette ». Tapez ici le code affiché (valable 15 minutes).</p>
           </div>
-          <div className="rounded-2xl border border-border bg-surface p-6">
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs">
             <ActionForm action={pairAction} submit="Appairer la tablette" pending="Vérification…" buttonClass="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-semibold text-white disabled:opacity-50">
               <label className="block text-sm font-medium" htmlFor="code">Code d&apos;appairage</label>
               <input id="code" name="code" required autoComplete="off" autoCapitalize="characters" spellCheck={false} defaultValue={code ?? ""} maxLength={12} placeholder="K7PM-4QXT"
-                className="h-14 w-full rounded-xl border border-border bg-surface-2 px-4 text-center font-mono text-2xl uppercase tracking-[0.3em]" />
+                className="h-14 w-full rounded-xl border border-border px-4 text-center font-mono text-2xl uppercase tracking-[0.3em] text-fg" />
             </ActionForm>
             <p className="mt-4 text-xs text-muted">La tablette reste appairée sans compte ouvert : personne ne peut aller dans la gestion depuis elle. Si un compte était connecté sur ce navigateur, il est fermé.</p>
           </div>

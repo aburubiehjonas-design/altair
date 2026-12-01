@@ -12,8 +12,8 @@ import { saveGooglePostSettingsAction, setGooglePostAutopublishAction } from "..
 export const metadata: Metadata = { title: "Rythme des actualités Google" };
 export const dynamic = "force-dynamic";
 const DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
-const primary = "inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
-const check = "flex items-center gap-2 text-sm";
+const primary = "inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
+const check = "flex min-w-0 items-center gap-2 text-sm [&>input]:shrink-0";
 
 export default async function GooglePostSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("reviews.view");
@@ -22,7 +22,7 @@ export default async function GooglePostSettingsPage({ searchParams }: { searchP
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
   const st = await getGooglePostSettings(s.ctx, est.id);
   const manage = hasPermission(s.ctx, "reviews.manage");
-  const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
+  const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const canAuto = st.readiness.ready || (st.state.googleConnected && !!st.state.location && !st.state.isDemo);
   return (
     <>
@@ -44,14 +44,14 @@ export default async function GooglePostSettingsPage({ searchParams }: { searchP
           <Card>
             <CardTitle hint="ALTAIR prépare chaque actualité au moins le nombre d'heures choisi avant son créneau (une passe par jour, vers 6 h). Changer le rythme annule les actualités automatiques non validées qui n'en font plus partie. Une seule actualité par jour ; elle attend votre validation, sauf si la publication automatique est activée plus bas.">Rythme</CardTitle>
             <label className={check}><input type="checkbox" name="enabled" defaultChecked={st.enabled} className="h-5 w-5" /> Préparer automatiquement les actualités de {est.name}</label>
-            <fieldset className="mt-3 space-y-2">
+            <fieldset className="mt-3 min-w-0 space-y-2">
               <legend className="mb-1 text-sm font-medium">Quand publier</legend>
               <label className={check}><input type="radio" name="scheduleMode" value="weekdays" defaultChecked={st.scheduleMode === "weekdays"} className="h-5 w-5" /> Des jours précis :</label>
-              <div className="flex flex-wrap gap-3 pl-7">{DAYS.map((d, i) => (
+              <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-2 pl-7">{DAYS.map((d, i) => (
                 <label key={d} className={check}><input type="checkbox" name="weekdays" value={i + 1} defaultChecked={st.weekdays.includes(i + 1)} className="h-5 w-5" />{d}</label>
               ))}</div>
               <label className={check}><input type="radio" name="scheduleMode" value="per_week" defaultChecked={st.scheduleMode === "per_week"} className="h-5 w-5" /> Un nombre par semaine (jours répartis par ALTAIR) :</label>
-              <div className="pl-7"><Select name="perWeek" defaultValue={String(st.perWeek)} aria-label="Nombre par semaine" className="w-auto">
+              <div className="min-w-0 pl-7"><Select name="perWeek" defaultValue={String(st.perWeek)} aria-label="Nombre par semaine" className="w-full min-w-0 max-w-full truncate sm:w-auto">
                 {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n} par semaine ({spreadWeekdays(n).map((d) => DAYS[d - 1]).join(", ")})</option>)}
               </Select></div>
             </fieldset>

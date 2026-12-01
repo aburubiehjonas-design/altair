@@ -101,11 +101,11 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
     <form action={action} onSubmit={actionSubmit} className="space-y-8">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="payload" value={payload} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
         <div className="lg:col-span-2"><Label htmlFor="r-name" required>Nom</Label><Input id="r-name" value={head.name} onChange={(e) => setHead({ ...head, name: e.target.value })} placeholder="Ex. Entrecôte, frites maison" /></div>
         <div><Label htmlFor="r-course" required>Type</Label><Select id="r-course" value={head.course} onChange={(e) => setHead({ ...head, course: e.target.value })}>{COURSES.map(([c, l]) => <option key={c} value={c}>{l}</option>)}</Select></div>
         <div><Label htmlFor="r-portions" required>Portions</Label><Input id="r-portions" inputMode="decimal" value={head.portions} onChange={(e) => setHead({ ...head, portions: e.target.value })} /></div>
-        <div className="grid grid-cols-[1fr_auto] gap-2">
+        <div className="grid grid-cols-[1fr_auto] gap-2 lg:col-span-2 [&_label]:whitespace-nowrap">
           <div><Label htmlFor="r-price">Prix de vente TTC</Label><Input id="r-price" inputMode="decimal" value={head.sellingPriceTtc} onChange={(e) => setHead({ ...head, sellingPriceTtc: e.target.value })} placeholder="18,50" /></div>
           <div><Label htmlFor="r-vat">TVA</Label><Select id="r-vat" value={head.vatRate} onChange={(e) => setHead({ ...head, vatRate: e.target.value })} className="w-24">{FR_VAT_RATES.map((r) => <option key={r.code} value={r.rate}>{formatVatRate(r.rate)}</option>)}</Select></div>
         </div>
@@ -113,20 +113,20 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div><Label htmlFor="r-margin">Marge brute minimum</Label>
           <div className="flex items-center gap-2"><Input id="r-margin" inputMode="decimal" value={head.targetMarginPct} onChange={(e) => setHead({ ...head, targetMarginPct: e.target.value })} placeholder={defaultMarginPct.replace(".", ",")} className="w-24" /><span className="text-sm text-muted">%</span></div>
-          <p className="mt-1 text-[11px] text-muted">Vide : {defaultMarginPct} % (food cost {100 - Number(defaultMarginPct)} %).</p></div>
+          <p className="mt-1 text-xs text-muted">Vide : {defaultMarginPct} % (food cost {100 - Number(defaultMarginPct)} %).</p></div>
         <div className="sm:col-span-1 lg:col-span-2"><Label htmlFor="r-yield">Rendement (pour une préparation)</Label>
           <div className="flex items-center gap-2">
             <Input id="r-yield" inputMode="decimal" value={head.yieldQuantity} onChange={(e) => setHead({ ...head, yieldQuantity: e.target.value, yieldUnit: head.yieldUnit || "kg" })} placeholder="Ex. 2,5" className="w-24" />
             <Select aria-label="Unité de rendement" value={head.yieldUnit || "kg"} onChange={(e) => setHead({ ...head, yieldUnit: e.target.value })} className="w-24">{YIELD_UNITS.map((u) => <option key={u}>{u}</option>)}</Select>
           </div>
-          <p className="mt-1 text-[11px] text-muted">Ex. un fond brun qui donne 2 L : d&apos;autres fiches pourront l&apos;utiliser en L ou en cl.</p></div>
+          <p className="mt-1 text-xs text-muted">Ex. un fond brun qui donne 2 L : d&apos;autres fiches pourront l&apos;utiliser en L ou en cl.</p></div>
       </div>
 
       <section>
-        <h3 className="mb-2 text-sm font-semibold">Ingrédients et préparations (pour la recette entière)</h3>
+        <h3 className="mb-3 text-[15px] font-semibold text-fg">Ingrédients et préparations (pour la recette entière)</h3>
         {!items.length && !allowedSubs.length ? <Alert tone="info" title="Aucun produit disponible">Créez d&apos;abord vos produits dans Stock, ou saisissez une facture d&apos;achat.</Alert> : (
           <div className="space-y-2">
-            <div className="hidden grid-cols-[1fr_7rem_6rem_5rem_6rem_4rem_2.5rem] gap-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted lg:grid" aria-hidden>
+            <div className="hidden grid-cols-[1fr_7rem_6rem_5rem_6rem_4rem_2.5rem] gap-2 px-0.5 text-xs font-semibold text-muted lg:grid" aria-hidden>
               <span>Ingrédient</span><span className="text-right">Quantité</span><span>Unité</span><span className="text-right" title="Perte de préparation (épluchage, parage, cuisson)">Perte %</span><span className="text-right">Coût</span><span className="text-right">Part</span><span />
             </div>
             {lines.map((l, i) => {
@@ -134,7 +134,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
               const cost = preview?.lineCosts[i];
               const share = shares[i];
               return (
-                <div key={l.key} className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-lg border border-border p-2 lg:grid-cols-[1fr_7rem_6rem_5rem_6rem_4rem_2.5rem] lg:border-0 lg:p-0">
+                <div key={l.key} className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-xl border border-border bg-surface-2/60 p-3 lg:grid-cols-[1fr_7rem_6rem_5rem_6rem_4rem_2.5rem] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
                   <Select aria-label={`Ingrédient ${i + 1}`} value={l.source} onChange={(e) => { const u = unitsFor(e.target.value); update(l.key, { source: e.target.value, unit: u.includes(l.unit) ? l.unit : u[0] ?? l.unit }); }} className="col-span-2 h-10 text-[13px] lg:col-span-1 lg:h-9">
                     {items.length > 0 && <optgroup label="Produits">{items.map((x) => <option key={x.id} value={`item:${x.id}`}>{x.name}{x.price ? "" : " (prix inconnu)"}</option>)}</optgroup>}
                     {allowedSubs.length > 0 && <optgroup label="Préparations">{allowedSubs.map((x) => <option key={x.id} value={`recipe:${x.id}`}>{x.name}{x.totalCost ? "" : " (coût incomplet)"}</option>)}</optgroup>}
@@ -147,30 +147,30 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
                   </div>
                   <span className="num text-right text-sm">{cost ? formatEUR(cost) : cost === null ? <span className="text-xs text-warning">prix ?</span> : "—"}</span>
                   <span className="num hidden text-right text-xs text-muted lg:block">{share ? pct(share) : ""}</span>
-                  <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="grid h-9 w-9 place-items-center justify-self-end rounded-lg text-muted hover:text-danger" aria-label={`Retirer l'ingrédient ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="grid h-9 w-9 place-items-center justify-self-end rounded-[10px] text-muted hover:bg-danger/8 hover:text-danger" aria-label={`Retirer l'ingrédient ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
                 </div>
               );
             })}
             <Button type="button" variant="secondary" size="sm" onClick={add}><Plus className="h-4 w-4" /> Ajouter un ingrédient</Button>
-            <p className="text-[11px] text-muted">Perte % : part perdue à la préparation (ex. 20 % pour des carottes épluchées). Renseignée, la quantité saisie est nette et ALTAIR compte le brut (nette ÷ (1 − perte)) dans le coût, le stock et les commandes.</p>
-            {allowedSubs.length > 0 && <p className="text-[11px] text-muted">Les préparations (fond, sauce, pâte…) sont vos autres fiches : leur coût et leurs allergènes sont repris automatiquement.</p>}
+            <p className="text-xs text-muted">Perte % : part perdue à la préparation (ex. 20 % pour des carottes épluchées). Renseignée, la quantité saisie est nette et ALTAIR compte le brut (nette ÷ (1 − perte)) dans le coût, le stock et les commandes.</p>
+            {allowedSubs.length > 0 && <p className="text-xs text-muted">Les préparations (fond, sauce, pâte…) sont vos autres fiches : leur coût et leurs allergènes sont repris automatiquement.</p>}
           </div>
         )}
       </section>
 
       <section>
-        <h3 className="mb-2 text-sm font-semibold">Étapes de fabrication</h3>
+        <h3 className="mb-3 text-[15px] font-semibold text-fg">Étapes de fabrication</h3>
         <ol className="space-y-2">
           {steps.map((st, i) => (
             <li key={i} className="flex items-start gap-2">
               <span className="num mt-2 w-6 shrink-0 text-right text-sm font-semibold text-accent">{i + 1}.</span>
               <textarea aria-label={`Étape ${i + 1}`} rows={2} value={st} onChange={(e) => setSteps((s) => s.map((x, j) => (j === i ? e.target.value : x)))}
-                className="min-h-10 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-fg focus:border-accent focus:outline-none" placeholder={i === 0 ? "Ex. Tailler les échalotes en ciselé." : ""} />
+                className="min-h-10 w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg" placeholder={i === 0 ? "Ex. Tailler les échalotes en ciselé." : ""} />
               <div className="flex shrink-0 flex-col">
-                <button type="button" aria-label={`Monter l'étape ${i + 1}`} onClick={() => moveStep(i, -1)} disabled={i === 0} className="grid h-5 w-8 place-items-center text-muted hover:text-fg disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5" /></button>
-                <button type="button" aria-label={`Descendre l'étape ${i + 1}`} onClick={() => moveStep(i, 1)} disabled={i === steps.length - 1} className="grid h-5 w-8 place-items-center text-muted hover:text-fg disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5" /></button>
+                <button type="button" aria-label={`Monter l'étape ${i + 1}`} onClick={() => moveStep(i, -1)} disabled={i === 0} className="grid h-5 w-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5" /></button>
+                <button type="button" aria-label={`Descendre l'étape ${i + 1}`} onClick={() => moveStep(i, 1)} disabled={i === steps.length - 1} className="grid h-5 w-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5" /></button>
               </div>
-              <button type="button" aria-label={`Supprimer l'étape ${i + 1}`} onClick={() => setSteps((s) => (s.length > 1 ? s.filter((_, j) => j !== i) : [""]))} className="grid h-10 w-9 shrink-0 place-items-center text-muted hover:text-danger"><Trash2 className="h-4 w-4" /></button>
+              <button type="button" aria-label={`Supprimer l'étape ${i + 1}`} onClick={() => setSteps((s) => (s.length > 1 ? s.filter((_, j) => j !== i) : [""]))} className="grid h-10 w-9 shrink-0 place-items-center rounded-[10px] text-muted hover:bg-danger/8 hover:text-danger"><Trash2 className="h-4 w-4" /></button>
             </li>
           ))}
         </ol>
@@ -178,7 +178,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
       </section>
 
       <section>
-        <h3 className="mb-1 text-sm font-semibold">Allergènes</h3>
+        <h3 className="mb-1 text-[15px] font-semibold text-fg">Allergènes</h3>
         <p className="mb-3 text-xs text-muted">Repris des fiches produits et des préparations. Cochez en plus ce qui vient de la cuisine (ex. friture commune, contamination possible).</p>
         <p className="mb-3 text-sm">
           {total.contains.length ? <>Contient : {total.contains.map((c) => <Badge key={c} tone="danger" className="mr-1">{allergenLabel(c)}</Badge>)}</> : <span className="text-muted">Aucun allergène déclaré.</span>}
@@ -186,7 +186,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
         </p>
         <div className="overflow-x-auto">
           <table className="text-sm">
-            <thead className="text-[11px] uppercase tracking-wider text-muted"><tr><th className="py-1 pr-4 text-left">Allergène</th><th className="px-3">Contient</th><th className="px-3">Traces</th><th className="pl-3 text-left">Origine</th></tr></thead>
+            <thead className="text-xs font-semibold text-muted"><tr><th className="py-2 pr-4 text-left">Allergène</th><th className="px-3">Contient</th><th className="px-3">Traces</th><th className="pl-3 text-left">Origine</th></tr></thead>
             <tbody>
               {ALLERGENS.map((a) => {
                 const fromIng = derived.contains.includes(a.code) ? "contient" : derived.traces.includes(a.code) ? "traces" : null;
@@ -195,7 +195,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
                     <td className="py-1.5 pr-4" title={a.hint}>{a.label}</td>
                     <td className="px-3 text-center"><input type="checkbox" aria-label={`${a.label} : contient`} className="h-5 w-5" checked={extra.contains.includes(a.code) || derived.contains.includes(a.code)} disabled={derived.contains.includes(a.code)} onChange={() => toggle("contains", a.code)} /></td>
                     <td className="px-3 text-center"><input type="checkbox" aria-label={`${a.label} : traces`} className="h-5 w-5" checked={extra.traces.includes(a.code) || derived.traces.includes(a.code)} disabled={derived.traces.includes(a.code) || derived.contains.includes(a.code)} onChange={() => toggle("traces", a.code)} /></td>
-                    <td className={cn("pl-3 text-[11px]", fromIng ? "text-muted" : "text-muted/50")}>{fromIng ? "ingrédients" : extra.contains.includes(a.code) || extra.traces.includes(a.code) ? "ajouté à la main" : ""}</td>
+                    <td className={cn("pl-3 text-[11px]", fromIng ? "text-muted" : "text-muted")}>{fromIng ? "ingrédients" : extra.contains.includes(a.code) || extra.traces.includes(a.code) ? "ajouté à la main" : ""}</td>
                   </tr>
                 );
               })}
@@ -204,16 +204,16 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
         </div>
       </section>
 
-      <div><Label htmlFor="r-method">Notes, dressage, conservation</Label><textarea id="r-method" rows={3} value={head.method} onChange={(e) => setHead({ ...head, method: e.target.value })} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-fg focus:border-accent focus:outline-none" /></div>
+      <div><Label htmlFor="r-method">Notes, dressage, conservation</Label><textarea id="r-method" rows={3} value={head.method} onChange={(e) => setHead({ ...head, method: e.target.value })} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg" /></div>
 
-      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
+      <div className="z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur sm:sticky sm:bottom-[var(--tabbar-h)] sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-          <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-0.5 text-sm sm:grid-cols-[auto_auto_auto_auto]" aria-live="polite">
+          <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm max-sm:w-full sm:grid-cols-[auto_auto_auto_auto] sm:gap-y-0.5" aria-live="polite">
             <dt className="text-muted">Coût matière total</dt><dd className="num text-right">{preview?.totalCost ? formatEUR(preview.totalCost) : "Donnée manquante"}</dd>
             <dt className="font-medium">Coût par portion</dt><dd className="num text-right font-medium">{preview?.costPerPortion ? formatEUR(preview.costPerPortion) : "Donnée manquante"}</dd>
             <dt className="text-muted">Prix de vente HT</dt><dd className="num text-right">{preview?.sellingPriceHt ? formatEUR(preview.sellingPriceHt) : "—"}</dd>
             <dt className="font-medium">Food cost</dt><dd className="num text-right font-medium">{preview?.foodCostPct ? pct(preview.foodCostPct) : "—"}</dd>
-            <dt className="text-muted">Prix conseillé TTC</dt><dd className="num text-right">{suggestion ? <button type="button" className="text-accent underline underline-offset-2" title={`Pour ${margin.replace(".", ",")} % de marge : ${formatEUR(suggestion.ht.round())} HT`} onClick={() => setHead({ ...head, sellingPriceTtc: suggestion.ttcRounded.toFixed().replace(".", ",") })}>{formatEUR(suggestion.ttcRounded)}</button> : "—"}</dd>
+            <dt className="text-muted">Prix conseillé TTC</dt><dd className="num text-right">{suggestion ? <button type="button" className="font-semibold text-accent underline underline-offset-2" title={`Pour ${margin.replace(".", ",")} % de marge : ${formatEUR(suggestion.ht.round())} HT`} onClick={() => setHead({ ...head, sellingPriceTtc: suggestion.ttcRounded.toFixed().replace(".", ",") })}>{formatEUR(suggestion.ttcRounded)}</button> : "—"}</dd>
             <dt className="text-muted">Marge brute</dt><dd className="num text-right">{preview?.foodCostPct ? pct(new D(100).minus(preview.foodCostPct)) : "—"}</dd>
           </dl>
           <div className="flex flex-wrap items-end gap-3">
@@ -226,7 +226,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
             <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer la fiche"}</Button>
           </div>
         </div>
-        {initial.id && <p id="r-effective-hint" className="mt-2 text-[11px] text-muted">Si vous changez les ingrédients, les quantités, les portions ou le rendement, une nouvelle version de la fiche est créée à cette date (vide = aujourd&apos;hui). Les ventes d&apos;avant gardent l&apos;ancienne composition dans le stock théorique et le menu engineering.</p>}
+        {initial.id && <p id="r-effective-hint" className="mt-2 text-xs text-muted">Si vous changez les ingrédients, les quantités, les portions ou le rendement, une nouvelle version de la fiche est créée à cette date (vide = aujourd&apos;hui). Les ventes d&apos;avant gardent l&apos;ancienne composition dans le stock théorique et le menu engineering.</p>}
         {preview?.foodCostPct && new D(100).minus(preview.foodCostPct).lt(margin) && <p className="mt-2 text-xs text-warning">Marge sous l&apos;objectif de {margin.replace(".", ",")} % : augmentez le prix (conseillé {suggestion ? formatEUR(suggestion.ttcRounded) : "—"} TTC) ou revoyez le grammage.</p>}
         <div aria-live="polite" className="mt-2 empty:hidden">{state.message && <Alert tone={state.status === "success" ? "success" : "danger"} title={state.message} />}</div>
       </div>

@@ -17,7 +17,7 @@ export function DeleteCompanyForm({ id, name, establishments }: { id: string; na
         <Label htmlFor="del-company-name" required>Pour confirmer, retapez le nom de la société : « {name} »</Label>
         <Input id="del-company-name" name="confirmName" autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
       </div>
-      <button type="submit" disabled={!ok || p} className="inline-flex h-9 items-center justify-center rounded-lg bg-danger px-4 text-sm font-medium text-white disabled:opacity-50">
+      <button type="submit" disabled={!ok || p} className="inline-flex h-9 items-center justify-center rounded-[10px] bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
         {p ? "Suppression…" : "Supprimer définitivement la société"}
       </button>
       <div aria-live="polite">{s.message && <Alert tone="danger" title={s.message} />}</div>

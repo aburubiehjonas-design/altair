@@ -16,7 +16,7 @@ export function UseHere() {
   };
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" onClick={fill} className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Utiliser la position de cet appareil</button>
+      <button type="button" onClick={fill} className="h-9 rounded-[10px] border border-border px-3 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Utiliser la position de cet appareil</button>
       {msg && <span role="status" className="text-xs text-muted">{msg}</span>}
     </div>
   );

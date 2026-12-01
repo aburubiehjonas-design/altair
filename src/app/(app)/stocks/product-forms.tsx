@@ -35,7 +35,7 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
           <Label htmlFor="p-unit" required>Unité de stock</Label>
           <Select id="p-unit" name="unit" value={unit} onChange={(e) => setUnit(e.target.value)} disabled={unitLocked} aria-describedby="p-unit-hint">{units.map((u) => <option key={u}>{u}</option>)}</Select>
           {unitLocked && <input type="hidden" name="unit" value={unit} />}
-          <p id="p-unit-hint" className="mt-1 text-[11px] text-muted">{unitLocked ? "Figée : produit déjà utilisé." : "Unité de comptage et de prix."}</p>
+          <p id="p-unit-hint" className="mt-1 text-xs text-muted">{unitLocked ? "Figée : produit déjà utilisé." : "Unité de comptage et de prix."}</p>
         </div>
         <div><Label htmlFor="p-cat" required>Catégorie</Label><Select id="p-cat" name="category" defaultValue={initial.category}>{categories.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
         <div><Label htmlFor="p-family">Famille</Label><Input id="p-family" name="family" list="p-families" defaultValue={initial.family} placeholder="Ex. Fruits, Bière" /></div>
@@ -47,9 +47,9 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
         <div><Label htmlFor="p-ref">Référence fournisseur</Label><Input id="p-ref" name="supplierRef" defaultValue={initial.supplierRef} /></div>
         <div><Label htmlFor="p-barcode">Code-barres (EAN)</Label><Input id="p-barcode" name="barcode" inputMode="numeric" autoComplete="off" maxLength={20} defaultValue={initial.barcode ?? ""} placeholder="13 chiffres sous le code-barres" /></div>
         <div><Label htmlFor="p-price">Prix catalogue HT / {unit}</Label><Input id="p-price" name="catalogPriceHt" inputMode="decimal" defaultValue={initial.catalogPriceHt} placeholder="0,00" aria-describedby="p-price-hint" />
-          <p id="p-price-hint" className="mt-1 text-[11px] text-muted">Utilisé tant qu&apos;aucune facture ne donne un prix réel.</p></div>
+          <p id="p-price-hint" className="mt-1 text-xs text-muted">Utilisé tant qu&apos;aucune facture ne donne un prix réel.</p></div>
       </div>
-      <details className="rounded-lg border border-border px-4 py-3" open={!!(initial.allergens?.length || initial.allergenTraces?.length)}>
+      <details className="rounded-xl border border-border bg-surface-2/60 px-4 py-3" open={!!(initial.allergens?.length || initial.allergenTraces?.length)}>
         <summary className="text-sm font-medium">Allergènes <span className="font-normal text-muted">(repris automatiquement dans les fiches techniques)</span></summary>
         <AllergenPicker contains={initial.allergens ?? []} traces={initial.allergenTraces ?? []} />
       </details>
@@ -68,14 +68,14 @@ export function SettingsForm({ establishmentId, rows, compact }: { establishment
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="text-[11px] uppercase tracking-wider text-muted"><tr>{!compact && <th className="py-2 text-left">Produit</th>}<th className="text-left">Stock minimum</th><th className="text-left">Stock cible</th>{withOverstock && <th className="text-left" title="Jours de couverture au-delà desquels une alerte de surstock est émise. Vide = réglage de l'établissement (Stocks › Rotation).">Surstock (jours)</th>}</tr></thead>
+          <thead className="text-xs font-semibold text-muted"><tr>{!compact && <th className="py-2 text-left">Produit</th>}<th className="text-left">Stock minimum</th><th className="text-left">Stock cible</th>{withOverstock && <th className="text-left" title="Jours de couverture au-delà desquels une alerte de surstock est émise. Vide = réglage de l'établissement (Stocks › Rotation).">Surstock (jours)</th>}</tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.itemId} className="border-t border-border/60">
-                {!compact && <td className="py-1.5 pr-3">{r.name}{r.family && <span className="ml-2 text-xs text-muted">{r.family}</span>}</td>}
-                <td className="py-1.5 pr-3"><div className="flex items-center gap-2"><Input aria-label={`Stock minimum ${r.name}`} name={`min:${r.itemId}`} defaultValue={r.minStock} inputMode="decimal" className="h-8 w-24 text-right" placeholder="—" /><span className="text-xs text-muted">{r.unit}</span></div></td>
-                <td className="py-1.5"><div className="flex items-center gap-2"><Input aria-label={`Stock cible ${r.name}`} name={`target:${r.itemId}`} defaultValue={r.targetStock} inputMode="decimal" className="h-8 w-24 text-right" placeholder="—" /><span className="text-xs text-muted">{r.unit}</span></div></td>
-                {withOverstock && <td className="py-1.5 pl-3"><Input aria-label={`Surstock ${r.name}`} name={`overstock:${r.itemId}`} defaultValue={r.overstockDays ?? ""} inputMode="numeric" className="h-8 w-20 text-right" placeholder="—" /></td>}
+              <tr key={r.itemId} className="border-t border-border/70">
+                {!compact && <td className="py-2 pr-3">{r.name}{r.family && <span className="ml-2 text-xs text-muted">{r.family}</span>}</td>}
+                <td className="py-2 pr-3"><div className="flex items-center gap-2"><Input aria-label={`Stock minimum ${r.name}`} name={`min:${r.itemId}`} defaultValue={r.minStock} inputMode="decimal" className="h-8 w-24 text-right" placeholder="—" /><span className="text-xs text-muted">{r.unit}</span></div></td>
+                <td className="py-2"><div className="flex items-center gap-2"><Input aria-label={`Stock cible ${r.name}`} name={`target:${r.itemId}`} defaultValue={r.targetStock} inputMode="decimal" className="h-8 w-24 text-right" placeholder="—" /><span className="text-xs text-muted">{r.unit}</span></div></td>
+                {withOverstock && <td className="py-2 pl-3"><Input aria-label={`Surstock ${r.name}`} name={`overstock:${r.itemId}`} defaultValue={r.overstockDays ?? ""} inputMode="numeric" className="h-8 w-20 text-right" placeholder="—" /></td>}
               </tr>
             ))}
           </tbody>

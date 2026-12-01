@@ -67,14 +67,14 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
                 {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </Select></div>
             <div><label htmlFor="b-m" className="mb-1 block text-[11px] text-muted">Mois</label><Input id="b-m" name="m" type="month" defaultValue={month} className="h-9 text-[13px]" /></div>
-            <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Afficher</button>
+            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         } />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
 
-      <Card data-budget-vs-actual>
+      <Card className="max-sm:[&>header]:flex-col" data-budget-vs-actual>
         <CardTitle hint={b.current ? `Mois en cours : ${b.elapsed} jour(s) sur ${b.daysInMonth}. Les objectifs en montant et en couverts sont ramenés à la date du jour.` : "Mois complet."}
-          action={<span className="flex gap-2 text-sm"><Link href={q(shift(month, -1))} className="text-accent hover:underline">← Mois précédent</Link><Link href={q(shift(month, 1))} className="text-accent hover:underline">Mois suivant →</Link></span>}>
+          action={<span className="flex shrink-0 flex-wrap gap-2 text-sm"><Link href={q(shift(month, -1))} className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">← Mois précédent</Link><Link href={q(shift(month, 1))} className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Mois suivant →</Link></span>}>
           Budget et réalisé — {monthLabel(month)}
         </CardTitle>
         {!b.complete && (
@@ -114,7 +114,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
             <div><label htmlFor="h-b" className="mb-1 block text-[11px] text-muted">Comparer à</label>
               <Select id="h-b" name="hb" defaultValue={hb} className="h-9 min-w-56 text-[13px]">{BUDGET_BASES.map((x) => <option key={x} value={x}>{BUDGET_BASIS_LABEL[x]}</option>)}</Select></div>
             <div><label htmlFor="h-g" className="mb-1 block text-[11px] text-muted">Évolution visée (%)</label><Input id="h-g" name="hg" inputMode="decimal" defaultValue={hg} placeholder="ex. 5 ou -3" className="h-9 w-32 text-[13px]" /></div>
-            <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Calculer</button>
+            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Calculer</button>
           </form>
           {previewError && <div className="mt-3"><Alert tone="warning" title={previewError} /></div>}
           {preview && (
@@ -140,7 +140,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
                   {preview.basis === "last_year" && month.slice(5) !== "12" && <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" name="untilDecember" value="1" className="h-4 w-4" />Calculer aussi chaque mois suivant jusqu&apos;en décembre (chacun depuis son mois de l&apos;année précédente)</label>}
                 </ActionForm>
               )}
-              <details className="rounded-xl border border-border px-3 py-2" data-history-days>
+              <details className="rounded-xl border border-border bg-surface-2/60 px-4 py-3" data-history-days>
                 <summary className="cursor-pointer text-sm font-medium">Objectif jour par jour ({preview.daysTotalHt ? `total ${eur(preview.daysTotalHt)}` : "Donnée manquante"}) — même jour de la semaine il y a 364 jours, {signed(preview.growthPct)} %</summary>
                 {preview.daysWithoutBase > 0 && <p className="mt-2 text-[11px] text-muted">{preview.daysWithoutBase} jour(s) sans vente l&apos;an dernier : Donnée manquante.</p>}
                 <div className="mt-2 overflow-x-auto">
@@ -167,7 +167,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
           </CardTitle>
           <div className="space-y-2">
             {year.map((y) => (
-              <details key={y.month} open={y.month === month} className="rounded-xl border border-border px-3 py-2" data-budget-month={y.month}>
+              <details key={y.month} open={y.month === month} className="rounded-xl border border-border bg-surface-2/60 px-4 py-3" data-budget-month={y.month}>
                 <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-sm">
                   <span className="font-medium">{monthLabel(y.month)}</span>
                   <span className="text-xs text-muted">{y.budget ? [y.budget.revenueHt && `CA ${eur(y.budget.revenueHt)}`, y.budget.covers !== null && `${y.budget.covers} couverts`, y.budget.foodCostPct && `food ${pctFr(input(y.budget.foodCostPct))}`].filter(Boolean).join(" · ") || "Objectif partiel" : "Aucun objectif"}</span>
@@ -191,7 +191,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
         </Card>
       ) : (
         <Card className="mt-6"><CardTitle>Objectifs par établissement</CardTitle>
-          <ul className="flex flex-wrap gap-2 text-sm">{scope.establishments.map((e) => <li key={e.id}><Link href={`/finance/budget?m=${month}&e=${e.id}`} className="inline-flex h-10 items-center rounded-lg border border-border px-3 hover:border-accent">{e.name}</Link></li>)}</ul>
+          <ul className="flex flex-wrap gap-2 text-sm">{scope.establishments.map((e) => <li key={e.id}><Link href={`/finance/budget?m=${month}&e=${e.id}`} className="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4">{e.name}</Link></li>)}</ul>
         </Card>
       )}
     </>

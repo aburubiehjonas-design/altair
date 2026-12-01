@@ -22,14 +22,14 @@ export function BookingButtonCard({ data, establishmentId, origin, canEdit }: { 
       {!data.token && <div className="mb-3"><Alert tone="warning" title="Ouvrez d'abord la réservation en ligne ci-dessus une fois : elle crée l'adresse des liens (vous pourrez ensuite la refermer et n'utiliser que TheFork, OpenTable ou Zenchef)." /></div>}
       <ul className="mb-4 space-y-3">
         {data.placements.map((p) => (
-          <li key={p.code} className="rounded-lg border border-border p-3 text-sm" data-placement={p.code}>
+          <li key={p.code} className="rounded-xl border border-border bg-surface-2/60 p-4 text-sm" data-placement={p.code}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <strong>{p.label}</strong>
               {p.resolved ? <Badge tone={p.resolved.fallback ? "warning" : "success"}>Mène vers : {targetLabel(p.resolved.target)}{p.resolved.fallback ? " (canal choisi indisponible)" : ""}</Badge>
                 : <Badge tone="danger">Aucun canal disponible</Badge>}
             </div>
             {link(p.code) && <input readOnly value={link(p.code)!} aria-label={`Lien à coller (${p.label})`} data-button-link={p.code}
-              className="mt-2 h-8 w-full rounded-md border border-border bg-surface px-2 font-mono text-[11px]" />}
+              className="mt-2 h-8 w-full rounded-[10px] border border-border px-3 font-mono text-[11px] text-fg" />}
             <p className="mt-1 text-xs text-muted">{p.howTo} · {clicksOf(p.code)} clic(s) en 30 jours</p>
           </li>
         ))}

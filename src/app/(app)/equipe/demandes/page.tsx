@@ -25,7 +25,7 @@ export default async function AbsenceRequests() {
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Demandes d'absence" description="Envoyées par les salariés depuis leur espace. Accepter une absence la pose au planning."
-        actions={<div className="flex items-center gap-3"><Link href="/equipe/conges" className="text-sm text-muted hover:text-fg">Compteurs de congés</Link><Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link></div>} />
+        actions={<div className="flex flex-wrap items-center gap-2"><Link href="/equipe/conges" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Compteurs de congés</Link><Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link></div>} />
       {!pending.length ? <EmptyState title="Aucune demande en attente">Les nouvelles demandes apparaîtront ici et dans le menu Équipe.</EmptyState> : (
         <div className="grid gap-4 lg:grid-cols-2">
           {pending.map(({ r, firstName, lastName, team }) => (
@@ -38,7 +38,7 @@ export default async function AbsenceRequests() {
                 <div className="mt-3 flex flex-wrap items-start gap-2">
                   <ActionForm action={decideRequestAction} hidden={{ id: r.id, decision: "accept" }} submit="Accepter" className="space-y-1" />
                   <ActionForm action={decideRequestAction} hidden={{ id: r.id, decision: "refuse" }} submit="Refuser" className="flex flex-wrap items-start gap-2 space-y-0"
-                    buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm hover:border-danger hover:text-danger">
+                    buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger">
                     <label htmlFor={`note-${r.id}`} className="sr-only">Motif du refus</label>
                     <Input id={`note-${r.id}`} name="note" maxLength={500} placeholder="Motif du refus (facultatif)" className="h-9 w-56" />
                   </ActionForm>

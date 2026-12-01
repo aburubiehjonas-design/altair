@@ -14,7 +14,7 @@ export function SuggestionButton({ c, s }: { c: { establishmentId: string }; s: 
       <input type="hidden" name="name" value={s.name.slice(0, 40)} /><input type="hidden" name="team" value={s.team} />
       <input type="hidden" name="startTime" value={s.startTime} /><input type="hidden" name="endTime" value={s.endTime} />
       <input type="hidden" name="breakMinutes" value={String(s.breakMinutes)} /><input type="hidden" name="tag" value={s.tag ?? ""} />
-      <button type="submit" disabled={p} className="rounded-md border border-border px-2 py-1 text-xs hover:border-accent">Garder</button>
+      <button type="submit" disabled={p} className="rounded-lg border border-border bg-surface px-2 py-1 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50">Garder</button>
       {st.status === "error" && <span className="ml-2 text-[11px] text-danger">{st.message}</span>}
     </form>
   );

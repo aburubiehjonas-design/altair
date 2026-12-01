@@ -20,8 +20,8 @@ import { addAssetAction, addEntryAction, cancelEntryAction, disposeAssetAction }
 export const metadata: Metadata = { title: "Registres" };
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs hover:border-accent";
-const area = "w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm";
+const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
 const STATE_TONE = { expired: "danger", soon: "warning", ok: "success", none: "neutral", never: "danger" } as const;
 const stateText = (state: string, days: number | null) => (state === "never" ? "Jamais consigné" : dueLabel(state as "ok", days));
 
@@ -247,7 +247,7 @@ async function Assets({ establishmentId, today, manage }: { establishmentId: str
                 <div><Label htmlFor="a-ht">Coût HT (achat)</Label><Input id="a-ht" name="amountHt" inputMode="decimal" placeholder="0,00" /></div>
               </div>
               <div><Label htmlFor="a-life">Durée d&apos;amortissement (mois, vide = selon la catégorie)</Label><Input id="a-life" name="usefulLifeMonths" type="number" min={1} max={600} /></div>
-              <fieldset className="space-y-2 rounded-lg border border-border p-2"><legend className="px-1 text-xs text-muted">Crédit-bail ou location financière</legend>
+              <fieldset className="space-y-2 rounded-xl border border-border bg-surface-2/60 p-3"><legend className="px-1 text-xs text-muted">Crédit-bail ou location financière</legend>
                 <div className="grid grid-cols-2 gap-3">
                   <div><Label htmlFor="a-lm">Loyer mensuel HT</Label><Input id="a-lm" name="leaseMonthlyHt" inputMode="decimal" /></div>
                   <div><Label htmlFor="a-le">Fin du contrat</Label><Input id="a-le" name="leaseEndOn" type="date" /></div>

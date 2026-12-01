@@ -25,10 +25,10 @@ export function StartForm({ establishmentId, kinds, products }: { establishmentI
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="kind" value={kind} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Contrôle</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Contrôle</legend>
         <div className="grid grid-cols-2 gap-2">{kinds.map((k) => (
-          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`min-h-14 rounded-lg border px-2 text-left text-xs ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}>
-            <span className="block font-semibold">{k.label}</span><span className="block text-[11px] text-muted">{k.rule}</span>
+          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`flex min-h-16 flex-col items-start justify-start rounded-[10px] border px-3 py-2.5 text-left text-[13px] leading-snug text-fg ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
+            <span className="block font-semibold">{k.label}</span><span className="mt-0.5 block text-[11px] leading-snug text-muted">{k.rule}</span>
           </button>
         ))}</div>
       </fieldset>
@@ -40,7 +40,7 @@ export function StartForm({ establishmentId, kinds, products }: { establishmentI
       <div><Label htmlFor="pt-c">Commentaire</Label><Input id="pt-c" name="comment" maxLength={500} className={big} /></div>
       {def.twoStep && <p className="text-xs text-muted">L'heure de départ est enregistrée maintenant. Revenez prendre la température de fin : la durée est calculée automatiquement.</p>}
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
-      <button type="submit" disabled={pending} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Enregistrement…" : def.twoStep ? "Démarrer" : "Enregistrer"}</button>
+      <button type="submit" disabled={pending} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 shadow-accent">{pending ? "Enregistrement…" : def.twoStep ? "Démarrer" : "Enregistrer"}</button>
     </form>
   );
 }
@@ -63,7 +63,7 @@ export function FinishForm({ id, kind, startAt, establishmentId }: { id: string;
       <p className={`text-xs ${late ? "font-semibold text-danger" : "text-muted"}`}>{minutes} min écoulées sur {limit}{late ? " : délai dépassé" : ""}</p>
       <div className="flex gap-2">
         <Input name="temperature" required inputMode="decimal" aria-label="Température de fin (°C)" placeholder={kind === "refroidissement" ? "T° fin (< 10)" : "T° fin (≥ 63)"} className={`${big} min-w-0 flex-1 ${bad && temp ? "border-danger" : ""}`} value={temp} onChange={(e) => setTemp(e.target.value)} />
-        <button type="submit" disabled={pending} className="h-12 shrink-0 rounded-xl bg-accent px-4 font-semibold text-white disabled:opacity-50">{pending ? "…" : "Terminer"}</button>
+        <button type="submit" disabled={pending} className="h-12 shrink-0 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 font-semibold text-white disabled:opacity-50">{pending ? "…" : "Terminer"}</button>
       </div>
       {bad && <Input name="correctiveAction" required maxLength={500} aria-label="Action corrective" placeholder="Action corrective (ex. produit jeté)" className={`${big} border-danger`} />}
       {s.status === "error" && <p role="alert" className="text-xs text-danger">{s.message}</p>}

@@ -27,7 +27,7 @@ export function ResetForm() {
       <div><Label htmlFor="email">Identifiant</Label><Input id="email" name="username" value={info.email} readOnly autoComplete="username" /></div>
       <div><Label htmlFor="password" required>Nouveau mot de passe (12 caractères minimum, lettres et chiffres)</Label><Input id="password" name="password" type="password" required minLength={12} autoComplete="new-password" /></div>
       <div><Label htmlFor="confirm" required>Confirmer le mot de passe</Label><Input id="confirm" name="confirm" type="password" required autoComplete="new-password" /></div>
-      {state.error && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">{state.error}</p>}
+      {state.error && <p role="alert" className="rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-medium text-danger">{state.error}</p>}
       <Button type="submit" className="w-full" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer le mot de passe"}</Button>
     </form>
   );

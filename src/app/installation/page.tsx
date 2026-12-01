@@ -17,7 +17,7 @@ export default async function InstallationPage() {
           <h1 className="mt-3 text-lg font-semibold text-fg">Installation d'ALTAIR</h1>
           <p className="mt-1 text-sm text-muted">Création du premier compte propriétaire.</p>
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-6">
+        <div className="rounded-[var(--radius-card)] border border-border bg-surface p-6 shadow-card">
           {open ? <SetupForm /> : (
             <p className="text-sm text-muted">ALTAIR est déjà installé. <Link href="/login" className="text-accent underline">Se connecter</Link></p>
           )}

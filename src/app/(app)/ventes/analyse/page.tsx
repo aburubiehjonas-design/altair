@@ -28,7 +28,7 @@ function Delta({ cur, prev }: { cur: Figure; prev: Figure }) {
 
 function Coverage({ f }: { f: Figure }) {
   if (f.value === null) return null;
-  return <p className="mt-2 text-[11px] text-muted">Couverture : {formatFigure(f)} · {f.formula}{f.warnings[0] ? ` · ${f.warnings[0]}` : ""}</p>;
+  return <p className="mt-2 text-xs text-muted">Couverture : {formatFigure(f)} · {f.formula}{f.warnings[0] ? ` · ${f.warnings[0]}` : ""}</p>;
 }
 
 function GroupTable({ title, hint, g, first, testId, showDays = true, daysLabel = "Jours", extra }: {
@@ -39,7 +39,7 @@ function GroupTable({ title, hint, g, first, testId, showDays = true, daysLabel 
       <CardTitle hint={hint}>{title}</CardTitle>
       {g.rows.length === 0 ? <p className="text-sm text-muted">Donnée manquante : {g.coverage.warnings[0] ?? "information absente des ventes importées."}</p> : (
         <div className="overflow-x-auto">
-          <table className={tableClass}>
+          <table className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
             <thead><tr>
               <th>{first}</th><th className="text-right">CA HT</th><th className="text-right">Part</th><th className="text-right">Tickets</th><th className="text-right">Ticket moyen TTC</th>
               <th className="text-right">Couverts</th><th className="text-right">Articles / ticket</th>
@@ -49,7 +49,7 @@ function GroupTable({ title, hint, g, first, testId, showDays = true, daysLabel 
             <tbody>
               {g.rows.map((r) => (
                 <tr key={r.key}>
-                  <td>{r.label}{r.sharePct.value !== null && <span aria-hidden className="mt-1 block h-1.5 rounded bg-accent/70" style={{ width: `${Math.min(100, Math.max(1, Math.round(Number(r.sharePct.value))))}%` }} />}</td>
+                  <td>{r.label}{r.sharePct.value !== null && <span aria-hidden className="mt-1 block h-1.5 rounded-full bg-accent/70" style={{ width: `${Math.min(100, Math.max(1, Math.round(Number(r.sharePct.value))))}%` }} />}</td>
                   <td className="text-right"><V f={r.ht} /></td><td className="text-right"><V f={r.sharePct} /></td><td className="text-right"><V f={r.tickets} /></td>
                   <td className="text-right"><V f={r.averageTicketTtc} /></td><td className="text-right"><V f={r.covers} /></td><td className="text-right"><V f={r.itemsPerTicket} /></td>
                   {showDays && <><td className="text-right"><V f={r.days} /></td><td className="text-right"><V f={r.averageHtPerDay} /></td></>}
@@ -107,8 +107,8 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
         </span>} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
       <DetailFilterForm action="/ventes/analyse" establishments={scope.establishments} selection={scope.selection} period={scope.period} filters={d.filters} options={d.options} extra={{ tri: sort }}>
-        <div><label htmlFor="d-cmp" className="mb-1 block text-[11px] text-muted">Comparer à</label>
-          <select id="d-cmp" name="cmp" defaultValue={cmp} className="h-9 rounded-lg border border-border bg-surface-2 px-2 text-[13px]">
+        <div><label htmlFor="d-cmp" className="mb-1.5 block text-[13px] font-medium text-fg/90">Comparer à</label>
+          <select id="d-cmp" name="cmp" defaultValue={cmp} className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto">
             <option value="prec">Période précédente</option><option value="n1">Même période N-1</option><option value="aucune">Aucune</option>
           </select></div>
       </DetailFilterForm>
@@ -126,27 +126,27 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
         </EmptyState></Card>
       ) : (
         <>
-          <section aria-label="Indicateurs" className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section aria-label="Indicateurs" className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {([["revenueHt", false], ["tickets", false], ["averageTicketTtc", false], ["covers", false], ["averageCoverTtc", false], ["itemsPerTicket", false], ["discountsTtc", true], ["compsTtc", true]] as const).map(([key, lower]) => (
               <FigureCard key={key} figure={k[key]} previous={pk?.[key]} previousLabel={cmpLabel} lowerIsBetter={lower} />
             ))}
           </section>
-          {compare && <p className="mt-2 text-[11px] text-muted">Comparaison : {cmpLabel.toLowerCase()} du {fmtDay(compare.from)} au {fmtDay(compare.to)}, mêmes filtres.</p>}
+          {compare && <p className="mt-2 text-xs text-muted">Comparaison : {cmpLabel.toLowerCase()} du {fmtDay(compare.from)} au {fmtDay(compare.to)}, mêmes filtres.</p>}
 
           <Card className="mt-6" data-section="products">
             <CardTitle hint="Produits tels que libellés dans la caisse (regroupés sans tenir compte des majuscules, accents et espaces). Prix moyen = encaissé après remise."
-              action={<span className="flex flex-wrap gap-1 text-xs">{(Object.keys(SORTS) as SortKey[]).map((sk) => (
-                <Link key={sk} href={`/ventes/analyse?${q({ tri: sk })}`} className={sk === sort ? "rounded bg-accent/15 px-2 py-1 font-semibold text-accent" : "rounded px-2 py-1 text-muted hover:text-fg"}>{SORTS[sk]}</Link>
+              action={<span className="flex max-w-44 shrink-0 flex-wrap justify-end gap-0.5 rounded-[10px] bg-surface-2 p-0.5 text-xs sm:max-w-none sm:flex-nowrap">{(Object.keys(SORTS) as SortKey[]).map((sk) => (
+                <Link key={sk} href={`/ventes/analyse?${q({ tri: sk })}`} className={sk === sort ? "whitespace-nowrap rounded-lg bg-surface px-2.5 py-1 font-semibold text-accent shadow-xs" : "whitespace-nowrap rounded-lg px-2.5 py-1 font-medium text-muted hover:text-fg"}>{SORTS[sk]}</Link>
               ))}</span>}>Produits vendus</CardTitle>
             {products.length === 0 ? <p className="text-sm text-muted">Donnée manquante : {d.products.coverage.warnings[0]}</p> : (
               <div className="max-h-[36rem] overflow-auto">
-                <table className={tableClass}>
+                <table className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
                   <thead><tr><th>#</th><th>Produit</th><th>Catégorie</th><th className="text-right">Quantité</th><th className="text-right">CA HT</th><th className="text-right">Part</th><th className="text-right">Prix moyen TTC</th><th className="text-right">Tickets</th><th className="text-right">Présence</th><th className="text-right">Offerts TTC</th>{compare && <><th className="text-right">CA HT {cmp === "n1" ? "N-1" : "préc."}</th><th className="text-right">Évol.</th></>}</tr></thead>
                   <tbody>
                     {products.map((r) => (
                       <tr key={r.key} data-product={r.label}>
                         <td className="num text-xs text-muted">{r.rank}{r.previousRank !== null && r.previousRank !== r.rank && <span className={`ml-1 ${r.previousRank > r.rank ? "text-success" : "text-danger"}`} title={`Rang sur la période de comparaison : ${r.previousRank}`}>{r.previousRank > r.rank ? "▲" : "▼"}</span>}</td>
-                        <td>{r.label}{r.code && <span className="ml-1 text-[11px] text-muted">({r.code})</span>}</td>
+                        <td>{r.label}{r.code && <span className="ml-1 text-xs text-muted">({r.code})</span>}</td>
                         <td className="text-xs text-muted">{r.category ?? "—"}</td>
                         <td className="text-right"><V f={r.quantity} /></td><td className="text-right"><V f={r.ht} /></td><td className="text-right"><V f={r.sharePct} /></td>
                         <td className="text-right"><V f={r.averagePriceTtc} /></td><td className="text-right"><V f={r.tickets} /></td><td className="text-right"><V f={r.attachRatePct} /></td><td className="text-right"><V f={r.compTtc} /></td>
@@ -170,24 +170,24 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
             <CardTitle hint="CA HT moyen par jour de vente, par jour de la semaine et par heure de vente. Plus la case est foncée, plus le créneau rapporte.">Affluence : jours × heures</CardTitle>
             {d.heatmap.cells.length === 0 ? <p className="text-sm text-muted">Donnée manquante : {d.heatmap.coverage.warnings[0]}</p> : (
               <div className="overflow-x-auto">
-                <table className="w-full border-separate border-spacing-0.5 text-[11px]">
-                  <thead><tr><th className="px-1 text-left text-muted">Jour</th>{d.heatmap.hours.map((h) => <th key={h} className="px-1 text-center font-normal text-muted">{h} h</th>)}<th className="px-1 text-right text-muted">Moyenne / jour</th></tr></thead>
+                <table className="w-full border-separate border-spacing-1 text-xs">
+                  <thead><tr><th className="px-1 pb-1.5 text-left font-semibold text-muted">Jour</th>{d.heatmap.hours.map((h) => <th key={h} className="px-1 pb-1.5 text-center font-medium text-muted">{h} h</th>)}<th className="px-1 pb-1.5 text-right font-semibold text-muted">Moyenne / jour</th></tr></thead>
                   <tbody>
                     {d.heatmap.byWeekday.map((w) => (
                       <tr key={w.weekday}>
-                        <td className="whitespace-nowrap pr-2">{w.label}</td>
+                        <td className="whitespace-nowrap pr-3 font-medium text-fg/90">{w.label}</td>
                         {d.heatmap.hours.map((h) => {
                           const c = d.heatmap.cells.find((x) => x.weekday === w.weekday && x.hour === h)!;
                           const a = heat(c.averageHt.value);
                           return (
-                            <td key={h} className="num min-w-14 rounded px-1 py-1.5 text-center" style={{ background: a ? `color-mix(in oklab, var(--accent) ${Math.round(a * 85) + 8}%, transparent)` : undefined }}
+                            <td key={h} className="num h-9 min-w-14 rounded-lg bg-surface-2/60 px-1 text-center font-medium" style={{ background: a ? `color-mix(in oklab, var(--accent) ${Math.round(a * 85) + 8}%, transparent)` : undefined }}
                               title={`${c.averageHt.label} : ${c.averageHt.value === null ? "Donnée manquante" : formatFigure(c.averageHt)} · total ${c.ht.value === null ? "—" : formatFigure(c.ht)} · ${c.tickets.value ?? 0} ticket(s) · ${c.averageHt.formula}`}
                               data-cell={`${w.weekday}-${h}`}>
                               {c.averageHt.value === null ? "" : formatEUR(Money.of(c.averageHt.value)).replace(/,\d\d/, "")}
                             </td>
                           );
                         })}
-                        <td className="whitespace-nowrap pl-2 text-right"><V f={w.averageHt} /> <span className="text-muted">({w.days.value} j)</span></td>
+                        <td className="whitespace-nowrap pl-3 text-right text-xs"><V f={w.averageHt} /> <span className="text-muted">({w.days.value} j)</span></td>
                       </tr>
                     ))}
                   </tbody>
@@ -199,14 +199,14 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
 
           <div className="mt-6 grid gap-6">
             <GroupTable title="Par service" hint="Service du fichier, sinon déduit de l'heure et des horaires réglés (Ventes › Réglages)." g={d.services} first="Service" testId="services" daysLabel="Services" />
-            {d.servers && <p className="text-xs"><Link href={`/ventes/serveurs?${new URLSearchParams(base)}`} className="text-accent hover:underline" data-testid="link-servers">Serveurs reliés aux salariés : CA par heure travaillée et classement →</Link></p>}
+            {d.servers && <p className="text-xs"><Link href={`/ventes/serveurs?${new URLSearchParams(base)}`} className="inline-flex min-h-8 items-center rounded-[10px] border border-border bg-surface px-3 py-1.5 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" data-testid="link-servers">Serveurs reliés aux salariés : CA par heure travaillée et classement →</Link></p>}
             {d.servers && <GroupTable title="Par serveur" hint="Chiffres de gestion à partir de la colonne « serveur » de la caisse ; un ticket partagé compte pour chaque serveur." g={d.servers} first="Serveur" testId="servers" extra="server" />}
             <Card data-section="tables">
               <CardTitle hint="Rotation = tickets de la table ÷ services où elle a servi (jour × service).">Par table</CardTitle>
               {d.tables.rows.length === 0 ? <p className="text-sm text-muted">Donnée manquante : {d.tables.coverage.warnings[0]}</p> : (
                 <div className="overflow-x-auto">
                   <p className="mb-2 text-sm">Rotation moyenne : <strong><V f={d.tables.rotation} /></strong> ticket(s) par table et par service.</p>
-                  <table className={tableClass}>
+                  <table className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
                     <thead><tr><th>Table</th><th className="text-right">CA HT</th><th className="text-right">Tickets</th><th className="text-right">Couverts</th><th className="text-right">Ticket moyen TTC</th><th className="text-right">Services occupés</th><th className="text-right">Rotation</th></tr></thead>
                     <tbody>{d.tables.rows.map((r) => (
                       <tr key={r.key}><td>{r.label}</td><td className="text-right"><V f={r.ht} /></td><td className="text-right"><V f={r.tickets} /></td><td className="text-right"><V f={r.covers} /></td><td className="text-right"><V f={r.averageTicketTtc} /></td><td className="text-right"><V f={r.occupations} /></td><td className="text-right"><V f={r.rotation} /></td></tr>
@@ -218,7 +218,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
             </Card>
             <GroupTable title="Par canal" g={d.channels} first="Canal" testId="channels" />
           </div>
-          <p className="mt-6 text-[11px] text-muted">
+          <p className="mt-6 text-xs text-muted">
             <Badge tone="info">Gestion</Badge> Chiffres recalculés à partir des fichiers de caisse importés ({d.lineCount.toLocaleString("fr-FR")} ligne(s), dont {d.v2Lines.toLocaleString("fr-FR")} au format détaillé). Ce n&apos;est ni la comptabilité (Pennylane) ni la caisse officielle (Cashpad). Les jours de la semaine sont ceux de la date de service.
           </p>
         </>

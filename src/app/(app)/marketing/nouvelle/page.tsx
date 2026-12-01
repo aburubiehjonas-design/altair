@@ -23,7 +23,7 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
     <>
       <PageHeader eyebrow="ALTAIR Marketing" title="Nouvelle campagne" description="Choisissez à qui écrire, rédigez votre message : vous le relisez et vous l'envoyez à vous-même avant l'envoi réel." />
       <Card className="max-w-3xl">
-        <ActionForm action={createCampaignAction} submit="Enregistrer et relire" pending="Enregistrement…" buttonClass="inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:opacity-50">
+        <ActionForm action={createCampaignAction} submit="Enregistrer et relire" pending="Enregistrement…" buttonClass="inline-flex h-11 items-center justify-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50">
           <CampaignFields establishments={ests} counts={counts} c={t ? { establishmentId: ests[0]!.id, title: t.title, segment: t.segment, subject: t.subject, body: t.body, smsText: t.sms } : undefined} />
         </ActionForm>
       </Card>

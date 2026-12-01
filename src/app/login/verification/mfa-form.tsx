@@ -12,7 +12,7 @@ export function MfaForm() {
           <Label htmlFor="code" required>Code de vérification</Label>
           <Input id="code" name="code" autoComplete="one-time-code" inputMode="text" autoFocus required maxLength={20} placeholder="123 456" aria-invalid={!!state.error} className="text-center text-lg tracking-[0.3em]" />
         </div>
-        {state.error && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">{state.error}</p>}
+        {state.error && <p role="alert" className="rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-medium text-danger">{state.error}</p>}
         <Button type="submit" className="w-full" disabled={pending}>{pending ? "Vérification…" : "Valider"}</Button>
       </form>
       <form action={cancelMfaAction}><button type="submit" className="w-full text-center text-xs text-muted hover:text-fg">Revenir à la connexion</button></form>

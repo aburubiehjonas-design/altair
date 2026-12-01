@@ -37,8 +37,8 @@ export function AltairWordmark({ compact = false }: { compact?: boolean }) {
     <span className="flex items-center gap-2.5">
       <AltairMark className="h-8 w-8 shrink-0" />
       {!compact && (
-        <span className="flex flex-col leading-none">
-          <span className="text-[15px] font-semibold tracking-[0.32em] text-fg">ALTAIR</span>
+        <span className="nav-label flex flex-col leading-none">
+          <span className="font-display text-[15px] font-bold tracking-[0.3em] text-fg">ALTAIR</span>
           <span className="mt-1 text-[9px] font-medium tracking-[0.22em] text-silver">RESTAURANT OS</span>
         </span>
       )}

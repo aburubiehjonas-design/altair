@@ -37,7 +37,7 @@ export default async function LiveServicePage({ searchParams }: { searchParams: 
             <nav aria-label="Salles" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
               {live.rooms.map((x) => (
                 <Link key={x.id} href={`/reservations/service?e=${est.id}&salle=${x.id}`} aria-current={x.id === room.id ? "page" : undefined}
-                  className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium ${x.id === room.id ? "border-accent bg-accent-soft text-fg" : "border-border text-fg/80 hover:border-accent"}`}>{x.name}</Link>
+                  className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium ${x.id === room.id ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-fg/80 hover:border-border-strong hover:bg-surface-2"}`}>{x.name}</Link>
               ))}
             </nav>
           )}

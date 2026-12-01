@@ -45,16 +45,16 @@ export default async function TrainingsPage({ searchParams }: { searchParams: Pr
           Planifiez le recyclage ci-dessous (statut « Prévue ») : l&apos;alerte disparaît quand la nouvelle session est faite.
         </Alert></div>
       )}
-      <section aria-label="Indicateurs" className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><p className="text-xs text-muted">Formations réalisées</p><p className="num mt-1 text-2xl font-semibold">{summary.done}</p></Card>
-        <Card><p className="text-xs text-muted">Heures de formation</p><p className="num mt-1 text-2xl font-semibold">{summary.hours === null ? "Donnée manquante" : `${summary.hours.replace(".", ",")} h`}</p></Card>
-        <Card><p className="text-xs text-muted">Coût saisi</p><p className="num mt-1 text-2xl font-semibold">{costs.length ? formatEUR(Money.sum(costs)) : "Donnée manquante"}</p><p className="mt-1 text-[11px] text-muted">Montants saisis, hors prise en charge OPCO.</p></Card>
-        <Card><p className="text-xs text-muted">Formés à l&apos;hygiène</p><p className="num mt-1 text-2xl font-semibold">{staff.filter((x) => hygieneDone.has(x.employee.id)).length} / {staff.length}</p><p className="mt-1 text-[11px] text-muted">Au moins une personne formée par établissement (décret 2011-731).</p></Card>
+      <section aria-label="Indicateurs" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card><p className="text-[13px] font-medium text-muted">Formations réalisées</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{summary.done}</p></Card>
+        <Card><p className="text-[13px] font-medium text-muted">Heures de formation</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{summary.hours === null ? "Donnée manquante" : `${summary.hours.replace(".", ",")} h`}</p></Card>
+        <Card><p className="text-[13px] font-medium text-muted">Coût saisi</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{costs.length ? formatEUR(Money.sum(costs)) : "Donnée manquante"}</p><p className="mt-1 text-[11px] text-muted">Montants saisis, hors prise en charge OPCO.</p></Card>
+        <Card><p className="text-[13px] font-medium text-muted">Formés à l&apos;hygiène</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{staff.filter((x) => hygieneDone.has(x.employee.id)).length} / {staff.length}</p><p className="mt-1 text-[11px] text-muted">Au moins une personne formée par établissement (décret 2011-731).</p></Card>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+      <div className="grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
         <Card>
-          <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer les formations">
+          <form method="get" className="mb-4 flex flex-wrap items-end gap-2 [&>div]:min-w-36 [&>div]:flex-1" aria-label="Filtrer les formations">
             {scope.establishments.length > 1 && <div><label htmlFor="f-e" className={fieldLabel}>Établissement</label><Select id="f-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
             <div><label htmlFor="f-s" className={fieldLabel}>Salarié</label><Select id="f-s" name="salarie" defaultValue={p("salarie")} className="h-9 text-[13px]"><option value="">Tous</option>{staff.map((x) => <option key={x.employee.id} value={x.employee.id}>{x.employee.firstName} {x.employee.lastName}</option>)}</Select></div>
             <div><label htmlFor="f-c" className={fieldLabel}>Catégorie</label><Select id="f-c" name="cat" defaultValue={p("cat")} className="h-9 text-[13px]"><option value="">Toutes</option>{TRAINING_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
@@ -113,7 +113,7 @@ export default async function TrainingsPage({ searchParams }: { searchParams: Pr
                   <div><label htmlFor="t-cost" className={fieldLabel}>Coût HT (€)</label><Input id="t-cost" name="cost" inputMode="decimal" className="h-9 w-full" /></div>
                 </div>
                 <div><label htmlFor="t-fund" className={fieldLabel}>Financement</label><Input id="t-fund" name="fundedBy" placeholder="OPCO AKTO, entreprise, CPF…" className="h-9 w-full" /></div>
-                <div><label htmlFor="t-file" className={fieldLabel}>Attestation (PDF ou photo, 5 Mo)</label><input id="t-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="block w-full text-xs" /></div>
+                <div><label htmlFor="t-file" className={fieldLabel}>Attestation (PDF ou photo, 5 Mo)</label><input id="t-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="block w-full text-sm text-muted file:mr-3 file:h-9 file:cursor-pointer file:rounded-[10px] file:border file:border-solid file:border-border file:bg-surface file:px-4 file:text-sm file:font-semibold file:text-fg" /></div>
                 <textarea name="notes" rows={2} placeholder="Remarques" aria-label="Remarques" className={textareaClass} />
               </ActionForm>
             )}

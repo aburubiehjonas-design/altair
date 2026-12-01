@@ -17,8 +17,8 @@ const SUGGESTIONS: { q: string; perm?: Permission }[] = [
   { q: "Combien ai-je acheté ce mois-ci, et quelles commandes sont en retard ?", perm: "purchases.view" },
   { q: "Comment puis-je améliorer mon bénéfice ce mois-ci ?" }, { q: "Où en suis-je par rapport à mon objectif du mois ?", perm: "finance.view" },
 ];
-const area = "min-h-24 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
-const send = "inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:opacity-50";
+const area = "min-h-24 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const send = "inline-flex h-11 items-center justify-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50";
 
 export default async function AssistantPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("ai.use");
@@ -35,14 +35,14 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       <PageHeader eyebrow="ALTAIR Intelligence" title="Assistant" description="Posez vos questions en français : l'assistant répond à partir des chiffres d'ALTAIR que vous pouvez déjà consulter, sans rien modifier." />
       {!ready && (
         <div className="mb-4"><Alert tone="info" title="Assistant non activé">
-          {s.org.isDemo ? "Organisation de démonstration : l'assistant n'est pas relié à un service d'IA." : admin ? <>Ajoutez une clé Anthropic dans les <Link href="/intelligence/reglages" className="text-accent underline">réglages de l&apos;assistant</Link>.</> : "La direction doit ajouter une clé Anthropic dans les réglages de l'assistant."}
-          {" "}En attendant, les <Link href="/intelligence/recommandations" className="text-accent underline">recommandations</Link> fonctionnent sans clé.
+          {s.org.isDemo ? "Organisation de démonstration : l'assistant n'est pas relié à un service d'IA." : admin ? <>Ajoutez une clé Anthropic dans les <Link href="/intelligence/reglages" className="font-medium text-accent underline underline-offset-2">réglages de l&apos;assistant</Link>.</> : "La direction doit ajouter une clé Anthropic dans les réglages de l'assistant."}
+          {" "}En attendant, les <Link href="/intelligence/recommandations" className="font-medium text-accent underline underline-offset-2">recommandations</Link> fonctionnent sans clé.
         </Alert></div>
       )}
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
-        <nav aria-label="Conversations" className="order-2 space-y-1 lg:order-1">
-          <Link href="/intelligence" className="mb-2 block rounded-xl border border-border px-3 py-2 text-sm hover:border-accent">Nouvelle conversation</Link>
-          {convs.map((c) => <Link key={c.id} href={`/intelligence?c=${c.id}`} aria-current={c.id === conv?.id ? "page" : undefined} className={`block truncate rounded-lg px-3 py-2 text-sm hover:bg-surface-2 ${c.id === conv?.id ? "bg-accent-soft" : ""}`}>{c.title}</Link>)}
+        <nav aria-label="Conversations" className="order-2 space-y-1 lg:order-1 lg:self-start lg:rounded-[var(--radius-card)] lg:border lg:border-border lg:bg-surface lg:p-3 lg:shadow-xs">
+          <Link href="/intelligence" className="mb-2 flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 last:mb-0">Nouvelle conversation</Link>
+          {convs.map((c) => <Link key={c.id} href={`/intelligence?c=${c.id}`} aria-current={c.id === conv?.id ? "page" : undefined} className={`block truncate rounded-[10px] px-3 py-2 text-sm hover:bg-surface-2 ${c.id === conv?.id ? "bg-accent-soft" : ""}`}>{c.title}</Link>)}
         </nav>
         <div className="order-1 min-w-0 space-y-4 lg:order-2">
           {conv ? (
@@ -59,7 +59,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
             </div>
           ) : ready && (
             <div className="grid gap-2 sm:grid-cols-2">{SUGGESTIONS.filter((x) => !x.perm || hasPermission(s.ctx, x.perm)).map(({ q }) => (
-              <ActionForm key={q} action={askAction} hidden={{ q }} submit={q} pending="L'assistant réfléchit…" className="space-y-1" buttonClass="h-auto min-h-11 w-full rounded-xl border border-border px-3 py-2 text-left text-sm hover:border-accent disabled:opacity-50" />
+              <ActionForm key={q} action={askAction} hidden={{ q }} submit={q} pending="L'assistant réfléchit…" className="space-y-1" buttonClass="h-auto min-h-11 w-full rounded-xl border border-border bg-surface px-3 py-2 text-left text-sm shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50" />
             ))}</div>
           )}
           {ready && (
@@ -69,7 +69,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
             </ActionForm>
           )}
           {conv && <ActionForm action={deleteConversationAction} hidden={{ c: conv.id }} submit="Supprimer cette conversation" pending="…" confirm="Supprimer cette conversation ?" className="space-y-1" buttonClass="text-xs text-muted underline hover:text-danger" />}
-          <p className="text-xs text-muted">Les réponses reprennent les calculs d&apos;ALTAIR (estimations, hors comptabilité officielle). Vos questions et les chiffres utiles sont transmis au service d&apos;IA d&apos;Anthropic pour répondre.</p>
+          <p className="rounded-[var(--radius-card)] border border-dashed border-border-strong bg-surface/60 px-4 py-3 text-xs leading-relaxed text-muted">Les réponses reprennent les calculs d&apos;ALTAIR (estimations, hors comptabilité officielle). Vos questions et les chiffres utiles sont transmis au service d&apos;IA d&apos;Anthropic pour répondre.</p>
         </div>
       </div>
     </>

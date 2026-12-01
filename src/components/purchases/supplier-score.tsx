@@ -11,7 +11,7 @@ export function SupplierScoreBadge({ rating }: { rating: SupplierRating | undefi
   if (!rating?.score) return <span className="text-xs text-muted" title="Aucune commande, réception ni facture sur la période">Donnée manquante</span>;
   return (
     <span title={`${formula} Période du ${rating.period.from.split("-").reverse().join("/")} au ${rating.period.to.split("-").reverse().join("/")}.${rating.reliability === "low" ? " Indicative : moins de 5 commandes reçues." : ""}`} data-supplier-score={rating.score.toString()}>
-      <Badge tone={tone(rating.score)}>{fr(rating.score)} / 5</Badge>{rating.reliability === "low" && <span className="ml-1 text-[10px] text-muted">indicative</span>}
+      <Badge tone={tone(rating.score)}>{fr(rating.score)} / 5</Badge>{rating.reliability === "low" && <span className="ml-1 text-[11px] text-muted">indicative</span>}
     </span>
   );
 }
@@ -29,7 +29,7 @@ export function SupplierScoreDetail({ rating }: { rating: SupplierRating | undef
             <li key={k}>
               <div className="flex items-baseline justify-between gap-2"><span>{SUPPLIER_CRITERION_LABEL[k]} <span className="text-[11px] text-muted">({SUPPLIER_SCORE_WEIGHTS[k]} %)</span></span>
                 <span className="num">{c.rate ? `${fr(c.rate.times(100).toDecimalPlaces(0))} %` : "Donnée manquante"}</span></div>
-              {c.rate && <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3"><div className="h-full bg-accent" style={{ width: `${c.rate.times(100).toNumber()}%` }} /></div>}
+              {c.rate && <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-accent" style={{ width: `${c.rate.times(100).toNumber()}%` }} /></div>}
               <p className="mt-0.5 text-[11px] text-muted">{c.detail}</p>
             </li>
           );

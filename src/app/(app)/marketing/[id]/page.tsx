@@ -15,8 +15,8 @@ import { deleteCampaignAction, duplicateCampaignAction, sendCampaignAction, test
 
 export const metadata: Metadata = { title: "Campagne" };
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const btn = "inline-flex h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
-const small = "h-11 rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
+const btn = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9";
+const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9";
 
 export default async function CampaignPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("marketing.view");
@@ -53,7 +53,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           {ret && <FigureCard figure={ret} />}
           {c.results && (
             <Card className="min-w-0 space-y-2 text-sm">
-              <h2 className="font-semibold">Résultats</h2>
+              <h2 className="text-[15px] font-semibold text-fg">Résultats</h2>
               <dl className="space-y-1">
                 <div className="flex justify-between"><dt>Destinataires</dt><dd className="num">{c.recipientsCount}</dd></div>
                 <div className="flex justify-between"><dt>Réservations des destinataires ({RESULT_DAYS} jours)</dt><dd className="num" data-result-bookings>{c.results.bookings}</dd></div>
@@ -66,7 +66,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           )}
           {manage && draft && (
             <Card className="min-w-0 space-y-4">
-              <h2 className="font-semibold">Envoi</h2>
+              <h2 className="text-[15px] font-semibold text-fg">Envoi</h2>
               <p className="text-sm"><span className="num font-semibold" data-audience>{c.audienceCount}</span> client(s) d&apos;accord dans ce segment aujourd&apos;hui.</p>
               {!mail && <Alert tone="warning" title="Boîte d'envoi non configurée">Configurez-la dans Équipe › E-mails pour envoyer.</Alert>}
               {s.org.isDemo && <Alert tone="info" title="Organisation de démonstration : aucun e-mail n'est envoyé à des clients." />}
@@ -76,7 +76,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                 <Input id="t-to" name="to" type="email" required defaultValue={s.user.email} />
               </ActionForm>
               <ActionForm action={sendCampaignAction} hidden={hid} submit={`Envoyer à ${c.audienceCount} client(s)`} pending="Envoi…"
-                confirm={`Envoyer « ${c.subject} » à ${c.audienceCount} client(s) ? L'envoi ne peut pas être annulé.`} buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:opacity-50" />
+                confirm={`Envoyer « ${c.subject} » à ${c.audienceCount} client(s) ? L'envoi ne peut pas être annulé.`} buttonClass="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50" />
             </Card>
           )}
           {manage && (

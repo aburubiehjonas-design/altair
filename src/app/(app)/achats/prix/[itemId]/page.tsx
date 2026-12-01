@@ -107,7 +107,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
           </div>
         )}
         {canManage && (
-          <details className="rounded-lg border border-border p-3">
+          <details className="rounded-xl border border-border bg-surface-2/60 p-4">
             <summary className="cursor-pointer text-sm font-medium">Ajouter une offre</summary>
             <ActionForm action={saveOfferAction} submit="Enregistrer l'offre" reset hidden={{ itemId }} className="mt-3">
               <div className="grid gap-3 sm:grid-cols-3">

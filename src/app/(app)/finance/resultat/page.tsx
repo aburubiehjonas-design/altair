@@ -119,7 +119,7 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
           </Alert>
         </div>
         {r.payrollDetail && r.payrollDetail.length > 0 && (
-          <details className="mt-4 rounded-xl border border-border px-3 py-2" data-section="payroll-detail">
+          <details className="mt-4 rounded-xl border border-border bg-surface-2/60 px-4 py-3" data-section="payroll-detail">
             <summary className="cursor-pointer text-sm font-medium">Détail par salarié (brut estimé, hors charges)</summary>
             <div className="mt-2 overflow-x-auto">
               <table className={tableClass}>
@@ -232,7 +232,7 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
 
       {sales && (
         <section className="mt-8 space-y-4" aria-label="Ventes">
-          <h2 className="flex flex-wrap items-center justify-between gap-2 text-lg font-semibold">Ventes
+          <h2 className="flex flex-wrap items-center justify-between gap-2 text-[17px] font-bold text-fg">Ventes
             <Link href={`/ventes/analyse?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to })}`} className={buttonClass("secondary", "sm")}>Ventes détaillées (produits, heures, serveurs, tickets)</Link></h2>
           <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <FigureCard figure={sales.tickets} />
@@ -284,7 +284,7 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
               <CardTitle hint="Ces informations ne figurent pas dans les ventes importées sur la période : rien n'est calculé ni inventé.">Non disponible dans les ventes importées</CardTitle>
               <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {sales.unavailable.map((u) => (
-                  <li key={u.key} className="rounded-lg border border-dashed border-border p-3 text-sm" data-unavailable={u.key}>
+                  <li key={u.key} className="rounded-xl border border-dashed border-border-strong bg-surface/60 p-4 text-sm" data-unavailable={u.key}>
                     <p className="font-medium">{u.label}</p>
                     <p className="mt-1"><StatusBadge status="missing" /></p>
                     <p className="mt-1 text-[11px] text-muted">{u.reason}</p>

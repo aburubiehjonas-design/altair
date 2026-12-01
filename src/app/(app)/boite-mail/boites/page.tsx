@@ -11,7 +11,7 @@ import { disconnectAction, syncNowAction } from "../actions";
 export const metadata: Metadata = { title: "Boîtes reliées" };
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : null);
 const when = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }).format(d) : "jamais");
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs hover:border-accent disabled:opacity-50";
+const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50";
 
 export default async function MailAccountsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("mail.view");
@@ -26,7 +26,7 @@ export default async function MailAccountsPage({ searchParams }: { searchParams:
       <PageHeader eyebrow="ALTAIR Mail" title="Boîtes mail reliées" description="Reliez une ou plusieurs boîtes Gmail en un clic. ALTAIR lit les e-mails reçus (lecture seule) toutes les 30 minutes ; il ne modifie, ne supprime et n'envoie rien depuis ces boîtes." />
       {ok && <div className="mb-4"><Alert tone="success" title={ok} /></div>}
       {err && <div className="mb-4"><Alert tone="danger" title={err} /></div>}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
         <Card className="min-w-0 xl:col-span-2">
           <CardTitle hint={`${accounts.length} boîte(s)`}>Vos boîtes</CardTitle>
           {!accounts.length ? <p className="text-sm text-muted">Aucune boîte reliée pour l&apos;instant.</p> : (
@@ -51,10 +51,10 @@ export default async function MailAccountsPage({ searchParams }: { searchParams:
           )}
           {manage && (
             <div className="mt-6 border-t border-border pt-4">
-              <h3 className="mb-2 text-sm font-semibold">Relier une boîte Gmail</h3>
+              <h3 className="mb-2 text-[15px] font-semibold text-fg">Relier une boîte Gmail</h3>
               {!cfg.ok ? <Alert tone="warning" title="Connexion Google pas encore disponible">{cfg.reason}</Alert> : (
                 <form method="get" action="/connect/oauth/gmail" className="flex flex-wrap items-end gap-2">
-                  <label className="text-xs text-muted">Boîte de<select name="e" defaultValue={s.ctx.establishmentIds === null ? "" : ests[0]?.id} className="mt-1 block h-10 rounded-lg border border-border bg-surface-2 px-2 text-sm text-fg">
+                  <label className="text-xs text-muted">Boîte de<select name="e" defaultValue={s.ctx.establishmentIds === null ? "" : ests[0]?.id} className="mt-1 block h-10 rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs">
                     {s.ctx.establishmentIds === null && <option value="">Toute l&apos;organisation</option>}
                     {ests.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                   </select></label>
@@ -74,7 +74,7 @@ export default async function MailAccountsPage({ searchParams }: { searchParams:
             <li>La direction est prévenue de chaque facture ou attestation reçue (cloche, e-mail, téléphone).</li>
             <li>Rien n&apos;est payé, envoyé ni écrit dans Pennylane : tout se vérifie d&apos;abord.</li>
           </ul>
-          <h3 className="mt-4 text-sm font-semibold">En attente de Google</h3>
+          <h3 className="mt-4 text-[15px] font-semibold text-fg">En attente de Google</h3>
           <p className="mt-1 text-xs text-muted">La lecture Gmail est un droit « restreint » chez Google. Tant que l&apos;application Google d&apos;ALTAIR est en mode test, seules les adresses ajoutées comme testeurs peuvent la relier et l&apos;accès expire au bout de 7 jours (il faut relier la boîte à nouveau). Pour l&apos;ouvrir à tous les restaurants, Google doit valider l&apos;application et une évaluation de sécurité annuelle est demandée.</p>
         </Card>
       </div>

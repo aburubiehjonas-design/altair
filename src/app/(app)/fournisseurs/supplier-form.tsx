@@ -28,7 +28,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
   return (
     <fieldset className="space-y-3 rounded-lg border border-border p-4 sm:col-span-2">
       <legend className="px-1 text-sm font-semibold">Conditions de commande</legend>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid items-end gap-4 sm:grid-cols-2">
         <div><Label htmlFor="s-min">Minimum de commande HT (€)</Label><Input id="s-min" name="minOrderHt" inputMode="decimal" defaultValue={money(supplier?.minOrderHt)} placeholder="Ex. 200" /></div>
         <div><Label htmlFor="s-cutoff">Heure limite de commande</Label><Input id="s-cutoff" name="orderCutoff" type="time" defaultValue={supplier?.orderCutoff ?? ""} /></div>
         <div><Label htmlFor="s-lead">Délai de livraison (jours)</Label><Input id="s-lead" name="leadTimeDays" inputMode="numeric" defaultValue={supplier?.leadTimeDays ?? ""} placeholder="Ex. 1" /></div>
@@ -42,7 +42,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
         ))}</div>
         <p className="mt-1 text-[11px] text-muted">Avec l&apos;heure limite et le délai, ALTAIR vous rappelle chaque matin les fournisseurs à commander aujourd&apos;hui (Achats › Commandes du jour). Aucun jour coché = livre tous les jours.</p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid items-end gap-4 sm:grid-cols-2">
         <div><Label htmlFor="s-feemode">Frais de livraison</Label>
           <Select id="s-feemode" name="deliveryFeeMode" value={mode} onChange={(e) => setMode(e.target.value)}>
             <option value="none">Aucun</option><option value="fixed">Montant fixe</option><option value="tiers">Par paliers</option><option value="percent">Pourcentage de la commande</option>
@@ -85,7 +85,7 @@ export function SupplierForm({ supplier }: { supplier?: Values & { id: string } 
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid items-end gap-4 sm:grid-cols-2">
         {field("name", "Nom", { placeholder: "Ex. Metro Paris Nation" }, true)}
         <div>
           <Label htmlFor="s-cat">Catégorie proposée pour ses lignes</Label>
@@ -103,7 +103,7 @@ export function SupplierForm({ supplier }: { supplier?: Values & { id: string } 
         <OrderConditions supplier={supplier} />
         <div className="sm:col-span-2">
           <Label htmlFor="s-notes">Notes (jours de livraison…)</Label>
-          <textarea id="s-notes" name="notes" defaultValue={v("notes")} rows={3} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg" />
+          <textarea id="s-notes" name="notes" defaultValue={v("notes")} rows={3} className="w-full rounded-[10px] border border-border bg-field px-3 py-2 text-sm text-fg shadow-xs placeholder:text-muted" />
         </div>
       </div>
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : supplier ? "Enregistrer les modifications" : "Créer le fournisseur"}</Button>

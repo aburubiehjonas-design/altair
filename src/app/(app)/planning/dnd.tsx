@@ -70,7 +70,7 @@ export function DropCell({ employeeId, team, date, className, children, disabled
         else run(moveShiftDnd({ id: shiftId, employeeId, team, date, copy: e.altKey || e.ctrlKey || e.metaKey }));
       }}>
       {children}
-      {msg && <p role="status" className={cn("mt-1 text-[10px]", msg.ok ? "text-success" : "text-danger")}>{msg.message}</p>}
+      {msg && <p role="status" className={cn("mt-1 text-[11px]", msg.ok ? "text-success" : "text-danger")}>{msg.message}</p>}
     </td>
   );
 }
@@ -120,11 +120,11 @@ export function TimelineBar({ id, href, start, end, from, to, label, className, 
       title={canEdit ? "Glisser pour décaler, bord droit pour changer la fin, clic pour ouvrir" : undefined}
       onKeyDown={(e) => { if (e.key === "Enter") router.push(href); }}
       onPointerDown={onDown("move")} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; setDelta(null); }}
-      className={cn("absolute inset-y-0 flex touch-none items-center overflow-hidden rounded border px-1.5 text-[11px]", canEdit ? "cursor-grab active:cursor-grabbing" : "cursor-default", pending && "opacity-60", className)}
+      className={cn("absolute inset-y-0 flex touch-none items-center overflow-hidden rounded-md border px-1.5 text-[11px]", canEdit ? "cursor-grab active:cursor-grabbing" : "cursor-default", pending && "opacity-60", className)}
       style={{ left, width: w }}>
       <span className="num pointer-events-none whitespace-nowrap">{delta ? `${toHHMM(s0)}–${toHHMM(e0)}` : label}</span>
       {canEdit && <span aria-hidden onPointerDown={onDown("end")} className="absolute inset-y-0 right-0 w-2 cursor-ew-resize bg-fg/10" />}
-      {msg && !msg.ok && <span role="status" className="fixed bottom-4 right-4 z-50 max-w-sm rounded-lg border border-danger/50 bg-surface px-3 py-2 text-xs text-danger shadow-lg">{msg.message}</span>}
+      {msg && !msg.ok && <span role="status" className="fixed bottom-4 right-4 z-50 max-w-sm rounded-[14px] border border-danger/25 bg-surface px-4 py-3 text-xs font-medium text-danger shadow-pop">{msg.message}</span>}
     </div>
   );
 }

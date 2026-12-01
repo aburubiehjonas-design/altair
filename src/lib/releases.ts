@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.173.0",
+    date: "2026-12-01",
+    title: "Nouveau visage d'ALTAIR",
+    highlights: [
+      { text: "Nouveau visage d'ALTAIR : couleurs, typographies et cartes entièrement redessinées, menu de gauche plus étroit et repliable en simple colonne d'icônes, accueil repensé. Rien ne change dans vos données ni dans le fonctionnement.", href: "/" },
+      { text: "Une page de présentation accueille les visiteurs qui ne sont pas connectés ; la connexion et l'inscription ont été redessinées.", href: "/" },
+    ],
+  },
+  {
     version: "0.172.0",
     date: "2026-12-01",
     title: "Hygiène : rappels de produits, allergènes, nuisibles, dossier scellé",

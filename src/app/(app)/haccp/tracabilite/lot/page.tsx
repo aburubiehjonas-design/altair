@@ -23,10 +23,10 @@ export default async function LotSearchPage({ searchParams }: { searchParams: Pr
         description="Rappel produit ou contrôle : tapez un n° de lot ou un nom de produit. ALTAIR rassemble la livraison contrôlée, les étiquettes photographiées et le lot à date limite du stock, de tous vos établissements accessibles." />
       <form method="get" action="/haccp/tracabilite/lot" className="mb-6 flex flex-wrap items-end gap-2">
         <div className="min-w-0 flex-1">
-          <label htmlFor="lot-q" className="mb-1 block text-[11px] text-muted">N° de lot ou produit</label>
-          <input id="lot-q" name="q" defaultValue={q} minLength={2} maxLength={60} className="h-11 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm" placeholder="Ex. L2311A ou saumon" />
+          <label htmlFor="lot-q" className="mb-1.5 block text-[13px] font-medium text-fg">N° de lot ou produit</label>
+          <input id="lot-q" name="q" defaultValue={q} minLength={2} maxLength={60} className="h-11 w-full rounded-[10px] border border-border px-3 text-sm text-fg" placeholder="Ex. L2311A ou saumon" />
         </div>
-        <button type="submit" className="h-11 rounded-lg bg-accent px-4 text-sm font-medium text-white">Rechercher</button>
+        <button type="submit" className="h-11 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white">Rechercher</button>
       </form>
       {r.query.length < 2 ? <EmptyState title="Saisissez au moins 2 caractères" /> : !total ? <EmptyState title={`Rien trouvé pour « ${r.query} »`}>Le n° de lot se note au contrôle à réception, sur la photo d&apos;étiquette ou à la réception d&apos;une commande.</EmptyState> : (
         <div className="space-y-6">

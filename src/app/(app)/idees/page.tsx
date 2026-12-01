@@ -35,21 +35,21 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
         </>} />
       <IdeasNav current="/idees" manage={manage} />
       {one(sp.supprimee) === "1" && <div className="mb-4"><Alert tone="success" title="Idée supprimée, avec ses votes, ses commentaires et sa capture." /></div>}
-      <nav aria-label="Statuts" className="mb-4 flex flex-wrap gap-1.5">
+      <nav aria-label="Statuts" className="mb-4 flex flex-wrap gap-2">
         {tabs.map((t) => (
           <Link key={t.code} href={qs({ statut: t.code })} aria-current={status === t.code ? "page" : undefined}
-            className={`rounded-full border px-3 py-1 text-xs ${status === t.code ? "border-accent bg-accent-soft text-fg" : "border-border text-muted hover:text-fg"}`}>
+            className={`rounded-full border px-3 py-1.5 text-xs font-medium ${status === t.code ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg"}`}>
             {t.label}{t.n !== null && <span className="ml-1 text-muted">{t.n}</span>}
           </Link>
         ))}
       </nav>
-      <form action="/idees" className="mb-5 flex flex-wrap items-end gap-2">
+      <form action="/idees" className="mb-6 flex flex-wrap items-end gap-2 sm:[&>select]:w-auto">
         <input type="hidden" name="statut" value={status} />
-        <div className="min-w-48 flex-1"><label htmlFor="q" className="sr-only">Rechercher</label><Input id="q" name="q" defaultValue={filters.q ?? ""} placeholder="Rechercher une idée ou un n°" /></div>
+        <div className="min-w-48 flex-1 max-sm:basis-full"><label htmlFor="q" className="sr-only">Rechercher</label><Input id="q" name="q" defaultValue={filters.q ?? ""} placeholder="Rechercher une idée ou un n°" /></div>
         <Select name="type" defaultValue={filters.kind ?? ""} aria-label="Type"><option value="">Tous les types</option>{FEEDBACK_KINDS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select>
         <Select name="module" defaultValue={filters.module ?? ""} aria-label="Module"><option value="">Toutes les parties</option>{moduleOptions().map((m) => <option key={m.slug} value={m.slug}>{m.label}</option>)}</Select>
         <Select name="tri" defaultValue={filters.sort ?? "votes"} aria-label="Tri"><option value="votes">Les plus soutenues</option><option value="recentes">Les plus récentes</option></Select>
-        <label className="flex h-10 items-center gap-1.5 text-sm text-muted"><input type="checkbox" name="miennes" value="1" defaultChecked={filters.mine} /> Celles que je suis</label>
+        <label className="flex h-10 items-center gap-2 px-1 text-sm font-medium text-fg"><input type="checkbox" className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]" name="miennes" value="1" defaultChecked={filters.mine} /> Celles que je suis</label>
         <button type="submit" className={buttonClass("secondary")}>Filtrer</button>
       </form>
       {!items.length ? (
@@ -57,19 +57,19 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
           Une fonction qui manque, un écran pas pratique, un calcul faux : tout est bon à prendre.
         </EmptyState>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-3">
           {items.map((it) => (
             <li key={it.id}>
-              <Card className="flex items-start gap-3 p-3">
+              <Card className="flex items-start gap-4">
                 <VoteButton id={it.id} votes={it.votes} voted={it.myVote} disabled={it.kind === "probleme"} />
                 <div className="min-w-0 flex-1">
                   <IdeaLink id={it.id} number={it.number} title={it.title} />
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
                     <StatusBadge status={it.status} /><KindBadge kind={it.kind} />
                     <span>{moduleLabel(it.module)}</span><span>·</span><span>{it.authorName}, le {frDay(it.createdAt)}</span>
                     {it.comments > 0 && <><span>·</span><span>{it.comments} commentaire(s)</span></>}
                   </div>
-                  {it.statusNote && <p className="mt-1 line-clamp-2 text-sm text-fg/80">{it.statusNote}</p>}
+                  {it.statusNote && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-fg/80">{it.statusNote}</p>}
                 </div>
               </Card>
             </li>

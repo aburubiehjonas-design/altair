@@ -13,7 +13,7 @@ import { loadScope } from "../../scope-data";
 import { saveReputationPolicyAction } from "../actions";
 
 export const metadata: Metadata = { title: "Règles de réponse aux avis" };
-const area = "min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
 const ORIGIN: Record<PolicyOrigin, string> = { etablissement: "établissement", organisation: "organisation", defaut: "défaut" };
 const NOTICE_MANUAL = "Les réponses sont préparées à partir de modèles (sans IA : l'assistant IA n'est pas activé). ALTAIR ne publie rien sur Meta ni Tripadvisor ; sur Google, seulement si la publication automatique est activée ci-dessous (Google connecté).";
 const NOTICE_NOT_CONNECTED = "Les réponses sont préparées à partir de modèles (sans IA : l'assistant IA n'est pas activé). ALTAIR ne publie rien sur Google tant que Google n'est pas connecté et l'établissement Google choisi (Réputation › Google) ; rien sur Meta ni Tripadvisor.";
@@ -46,7 +46,7 @@ export default async function ReplyRulesPage({ searchParams }: { searchParams: P
   const eff = p.effective, parent = p.parent, own = p.own;
   const estName = est?.name ?? "votre établissement";
   const signature = p.signature || `L'équipe de ${estName}`;
-  const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
+  const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const preview = (n: 1 | 2 | 3 | 4 | 5, pol: EffectivePolicy) => buildReplyDraft({ rating: n, author: "Marie Dupont", text: SAMPLE[n] }, {
     establishment: estName, signature, action: pol.levels[n].action, template: pol.levels[n].template, tone: pol.tone, language: pol.language, forbiddenWords: pol.forbiddenWords,
   });
@@ -66,7 +66,7 @@ export default async function ReplyRulesPage({ searchParams }: { searchParams: P
 
       {manage ? (
         <ActionForm action={saveReputationPolicyAction} hidden={{ establishmentId: target ?? "" }} submit="Enregistrer les règles"
-          buttonClass="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+          buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
           <Card>
             <CardTitle hint={`Marqueurs possibles dans un modèle : ${TEMPLATE_PLACEHOLDERS.join(", ")}. Sans modèle, ALTAIR utilise son texte selon le ton et la langue.`}>Action par note</CardTitle>
             <ul className="space-y-5">{LEVELS.map((n) => (
@@ -150,7 +150,7 @@ function AutopublishSection({ estId, auto, manage, isDemo }: { estId: string; au
               {auto.emergencyStop && <div className="mb-3"><Alert tone="warning" title="Arrêt d'urgence des automatisations actif : rien n'est publié tant qu'il dure."><Link href="/automatisations" className="underline">Automatisations</Link></Alert></div>}
               <p className="mb-3 text-xs text-muted">Fiche Google : {auto.locationTitle ?? auto.location}. Publication entre 8 h et 22 h, après le délai choisi (le temps de relire, modifier ou annuler sur la fiche de l&apos;avis). Les alertes 1 ★ et transmissions 2 ★ continuent.</p>
               {manage ? (
-                <ActionForm action={saveAutopublishAction} hidden={{ establishmentId: estId }} submit="Enregistrer la publication automatique" buttonClass="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+                <ActionForm action={saveAutopublishAction} hidden={{ establishmentId: estId }} submit="Enregistrer la publication automatique" buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
                   <ul className="space-y-4">{LEVEL_KEYS.map((k) => (
                     <li key={k} className="grid gap-3 lg:grid-cols-[200px_1fr]" data-auto-level={k}>
                       <div className="space-y-2">
@@ -179,7 +179,7 @@ function AutopublishSection({ estId, auto, manage, isDemo }: { estId: string; au
 function PreviewText({ text, blocked }: { text: string; blocked: string[] }) {
   return (
     <div>
-      <p className="whitespace-pre-line rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs">{text}</p>
+      <p className="whitespace-pre-line rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-xs leading-relaxed">{text}</p>
       {blocked.length > 0 && <p className="mt-1 text-xs text-danger">Mot interdit dans ce brouillon : « {blocked.join(" », « ")} ».</p>}
     </div>
   );

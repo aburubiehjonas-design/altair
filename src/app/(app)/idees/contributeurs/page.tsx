@@ -9,7 +9,7 @@ import { IdeasNav } from "../nav";
 import { ambassadorAction } from "../entraide/actions";
 
 export const metadata: Metadata = { title: "Contributeurs" };
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs text-fg hover:border-accent disabled:opacity-50";
+const small = "inline-flex h-8 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none";
 
 export default async function ContributorsPage() {
   const s = await requirePage("feedback.use");
@@ -33,7 +33,7 @@ export default async function ContributorsPage() {
               <td className="num text-right font-semibold">{r.points}</td>
               <td className="num text-right">{r.ideas}</td><td className="num text-right">{r.delivered}</td><td className="num text-right">{r.votesReceived}</td>
               <td className="num text-right">{r.replies}</td><td className="num text-right">{r.solutions}</td>
-              {manage && <td><ActionForm action={ambassadorAction} hidden={{ userId: r.userId, value: r.ambassador ? "0" : "1" }} submit={r.ambassador ? "Retirer" : "Nommer"} buttonClass={small} className="space-y-1" /></td>}
+              {manage && <td><ActionForm action={ambassadorAction} hidden={{ userId: r.userId, value: r.ambassador ? "0" : "1" }} submit={r.ambassador ? "Retirer" : "Nommer"} buttonClass={small} className="flex flex-wrap items-center gap-x-2 gap-y-1 [&>*]:!my-0" /></td>}
             </tr>
           ))}</tbody>
         </table>
@@ -41,12 +41,12 @@ export default async function ContributorsPage() {
       </Card>
       <Card className="mt-6">
         <CardTitle>Comment gagner des points</CardTitle>
-        <ul className="grid gap-1 text-sm text-muted sm:grid-cols-2">
+        <ul className="grid gap-x-6 gap-y-1.5 text-sm text-muted sm:grid-cols-2">
           <li>Idée proposée : {P.idea} points</li><li>Idée livrée : {P.delivered} points</li>
           <li>Chaque voix reçue d&apos;un collègue : {P.voteReceived} point</li><li>Sujet ouvert dans l&apos;entraide : {P.topic} point</li>
           <li>Réponse dans l&apos;entraide : {P.reply} point</li><li>Réponse retenue comme solution : {P.solution} points</li>
         </ul>
-        <p className="mt-2 text-xs text-muted">Niveaux : Nouveau venu, Contributeur (5 points), Contributeur confirmé (20), Pilier d&apos;ALTAIR (50). Les points ne donnent aucun droit : ils servent à dire merci.</p>
+        <p className="mt-4 text-xs leading-relaxed text-muted">Niveaux : Nouveau venu, Contributeur (5 points), Contributeur confirmé (20), Pilier d&apos;ALTAIR (50). Les points ne donnent aucun droit : ils servent à dire merci.</p>
       </Card>
     </>
   );

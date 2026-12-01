@@ -135,7 +135,7 @@ export function TeamPublishButton({ c, week, team, published }: { c: Ctx; week: 
   return (
     <form action={a} onSubmit={aSubmit} className="inline-flex items-center gap-2" data-team-publish={team}>
       <Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="team" value={team} /><input type="hidden" name="publish" value={published ? "0" : "1"} />
-      <button type="submit" disabled={p} className="rounded border border-border bg-surface px-2 py-0.5 text-[11px] font-medium hover:border-accent">{published ? `Dépublier ${team}` : `Publier ${team}`}</button>
+      <button type="submit" disabled={p} className="rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50">{published ? `Dépublier ${team}` : `Publier ${team}`}</button>
       {s.message && <span role="status" className={cn("text-[11px] font-normal", s.status === "success" ? "text-success" : "text-danger")}>{s.message}</span>}
     </form>
   );
@@ -149,9 +149,9 @@ export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: str
     <form action={a} onSubmit={aSubmit} className="group/note flex items-center gap-1" data-day-note-form={date}>
       <Hidden c={c} /><input type="hidden" name="date" value={date} />
       <input name="text" defaultValue={text} maxLength={500} placeholder="Note…" aria-label={`Note du ${date.split("-").reverse().join("/")}`}
-        className="h-7 w-full min-w-0 rounded border border-transparent bg-transparent px-1 text-[11px] placeholder:text-muted hover:border-border focus:border-accent focus:outline-none" />
+        className="h-8 w-full min-w-0 rounded-[10px] border border-border bg-surface px-2 text-xs text-fg placeholder:text-muted hover:border-border-strong focus:border-accent focus:outline-none" />
       <button type="submit" disabled={p} className="rounded px-1 text-[11px] text-muted opacity-0 hover:text-fg focus:opacity-100 group-focus-within/note:opacity-100" aria-label="Enregistrer la note">OK</button>
-      {s.status === "error" && <span role="status" className="text-[10px] text-danger">{s.message}</span>}
+      {s.status === "error" && <span role="status" className="text-[11px] text-danger">{s.message}</span>}
     </form>
   );
 }
@@ -163,7 +163,7 @@ export function ValidationForm({ c, shift }: { c: Ctx; shift: { id: string; date
   const uaSubmit = useKeptSubmit(us, ua);
   return (
     <div className="space-y-3 border-t border-border pt-4">
-      <h3 className="text-sm font-semibold">{shift.validated ? "Shift validé" : "Valider les heures réelles"}</h3>
+      <h3 className="text-[15px] font-semibold text-fg">{shift.validated ? "Shift validé" : "Valider les heures réelles"}</h3>
       <form action={a} onSubmit={aSubmit} className="space-y-3">
         <Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><input type="hidden" name="date" value={shift.date} />
         <div className="grid gap-3 sm:grid-cols-4">
@@ -220,11 +220,11 @@ export function BudgetForm({ c, week, salesForecastHt, hoursBudget }: { c: Ctx; 
 export function ColorPicker({ name, value }: { name: string; value: string | null }) {
   return (
     <fieldset className="sm:col-span-3">
-      <legend className="mb-1 text-xs font-medium">Couleur</legend>
-      <div className="flex flex-wrap gap-2 text-xs">
-        <label className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1"><input type="radio" name={name} value="" defaultChecked={!value} /> Couleur de l&apos;équipe</label>
+      <legend className="mb-1.5 text-[13px] font-medium text-fg">Couleur</legend>
+      <div className="flex flex-wrap gap-2 text-[13px] font-medium text-fg">
+        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-surface px-3 shadow-xs has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0"><input type="radio" name={name} value="" defaultChecked={!value} /> Couleur de l&apos;équipe</label>
         {SHIFT_COLORS.map((c) => (
-          <label key={c.key} className={`flex items-center gap-1.5 rounded-md border px-2 py-1 ${c.cls}`}><input type="radio" name={name} value={c.key} defaultChecked={value === c.key} /> {c.label}</label>
+          <label key={c.key} className={`flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border px-3 has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0 ${c.cls}`}><input type="radio" name={name} value={c.key} defaultChecked={value === c.key} /> {c.label}</label>
         ))}
       </div>
     </fieldset>
@@ -236,14 +236,14 @@ function TemplateQuickAdd({ c, templates, defaults }: { c: Ctx; templates: { id:
   const [s, a, p] = useActionState(addFromTemplateAction, init);
   const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-2 rounded-lg border border-border p-3" data-template-quick>
+    <form action={a} onSubmit={aSubmit} className="space-y-2 rounded-xl border border-border bg-surface-2/60 p-4" data-template-quick>
       <Hidden c={c} />
       <input type="hidden" name="date" value={defaults.date} />
       {defaults.employeeId ? <input type="hidden" name="employeeId" value={defaults.employeeId} /> : <input type="hidden" name="team" value={defaults.team ?? ""} />}
-      <p className="text-xs font-medium">Shifts prédéfinis : un clic suffit</p>
+      <p className="text-[13px] font-medium text-fg">Shifts prédéfinis : un clic suffit</p>
       <div className="flex flex-wrap gap-1.5">
         {templates.map((t) => (
-          <button key={t.id} type="submit" name="templateId" value={t.id} disabled={p} className="rounded-md border border-border px-2 py-1 text-xs hover:border-accent">
+          <button key={t.id} type="submit" name="templateId" value={t.id} disabled={p} className="rounded-lg border border-border bg-surface px-2 py-1 text-xs font-medium text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50">
             {t.name} <span className="num text-muted">{t.startTime}–{t.endTime}</span>
           </button>
         ))}
@@ -263,10 +263,10 @@ export function BulkDeleteForm({ c, employees, days }: { c: Ctx; employees: { id
       <Hidden c={c} />
       <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
         <fieldset className="space-y-2 text-sm">
-          <legend className="mb-1 text-xs font-medium">Salariés</legend>
+          <legend className="mb-1.5 text-[13px] font-medium text-fg">Salariés</legend>
           {teams.map((t) => (
             <div key={t}>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{t}</p>
+              <p className="text-xs font-semibold text-muted">{t}</p>
               <div className="flex flex-wrap gap-x-4 gap-y-1">
                 {employees.filter((e) => e.team === t).map((e) => <label key={e.id} className="flex items-center gap-1.5"><input type="checkbox" name="employeeIds" value={e.id} /> {e.name}</label>)}
               </div>
@@ -275,7 +275,7 @@ export function BulkDeleteForm({ c, employees, days }: { c: Ctx; employees: { id
           <label className="flex items-center gap-1.5"><input type="checkbox" name="unassigned" /> Shifts à pourvoir</label>
         </fieldset>
         <fieldset className="space-y-1 text-sm">
-          <legend className="mb-1 text-xs font-medium">Jours</legend>
+          <legend className="mb-1.5 text-[13px] font-medium text-fg">Jours</legend>
           {days.map((d) => <label key={d.date} className="flex items-center gap-1.5"><input type="checkbox" name="dates" value={d.date} defaultChecked /> {d.label}</label>)}
         </fieldset>
       </div>

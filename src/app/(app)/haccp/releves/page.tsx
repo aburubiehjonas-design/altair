@@ -17,7 +17,7 @@ export default async function RoundPage({ searchParams }: { searchParams: Promis
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const rows = est ? await todayRound(s.ctx, est.id) : [];
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="max-w-xl">
       <PageHeader eyebrow="ALTAIR HACCP" title="Relevés de température"
         description="Lisez le thermomètre de chaque équipement et saisissez la valeur. L'heure et votre nom sont enregistrés automatiquement. Laissez vide un équipement non relevé."
         actions={<EstablishmentPicker action="/haccp/releves" establishments={scope.establishments} selected={est?.id ?? ""} />} />

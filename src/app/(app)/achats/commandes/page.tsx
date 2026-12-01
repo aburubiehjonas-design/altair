@@ -32,12 +32,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         </div>} />
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer les commandes">
-          {scope.establishments.length > 1 && <div><label htmlFor="c-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
-          <div><label htmlFor="c-s" className="mb-1 block text-[11px] text-muted">Statut</label><Select id="c-s" name="statut" defaultValue={status} className="h-9 text-[13px]"><option value="">Tous les statuts</option><option value="ouvertes">En cours (non reçues)</option>{Object.entries(ORDER_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></div>
-          <div><label htmlFor="c-f" className="mb-1 block text-[11px] text-muted">Fournisseur</label><Select id="c-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-[13px]"><option value="">Tous les fournisseurs</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
+          {scope.establishments.length > 1 && <div><label htmlFor="c-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
+          <div><label htmlFor="c-s" className="mb-1.5 block text-[13px] font-medium text-fg/90">Statut</label><Select id="c-s" name="statut" defaultValue={status} className="h-9 text-[13px]"><option value="">Tous les statuts</option><option value="ouvertes">En cours (non reçues)</option>{Object.entries(ORDER_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></div>
+          <div><label htmlFor="c-f" className="mb-1.5 block text-[13px] font-medium text-fg/90">Fournisseur</label><Select id="c-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-[13px]"><option value="">Tous les fournisseurs</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
           <button className={buttonClass("secondary", "sm") + " h-9"}>Filtrer</button>
         </form>
-        {late > 0 && <p className="mb-3 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-xs text-danger">{late} commande{late > 1 ? "s" : ""} en retard de réception.</p>}
+        {late > 0 && <p className="mb-3 rounded-xl border border-danger/25 bg-danger/8 px-3 py-2 text-xs font-medium text-danger">{late} commande{late > 1 ? "s" : ""} en retard de réception.</p>}
         {!orders.length ? <EmptyState title="Aucune commande" action={canManage ? <Link href="/achats/commandes/nouvelle" className={buttonClass("secondary", "sm")}>Créer un bon de commande</Link> : undefined} /> : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
@@ -50,7 +50,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     <td className="text-muted">{o.deliveryNoteNumber ?? ""}</td>
                     <td className="num">{o.orderedAt ? day(o.orderedAt.toISOString().slice(0, 10)) : ""}</td>
                     <td className="num text-right">{formatEUR(Money.of(o.totalHt))}</td>
-                    <td className="num">{o.status === "received" ? day(o.receivedDate) : <span className={isLate ? "rounded bg-danger px-1.5 py-0.5 text-white" : ""} title={isLate ? `${daysLate} jour(s) de retard` : undefined}>{day(o.expectedDate)}</span>}</td>
+                    <td className="num">{o.status === "received" ? day(o.receivedDate) : <span className={isLate ? "rounded-full bg-danger px-2 py-0.5 text-white" : ""} title={isLate ? `${daysLate} jour(s) de retard` : undefined}>{day(o.expectedDate)}</span>}</td>
                     <td className="num text-right">{o.receivedHt ? formatEUR(Money.of(o.receivedHt)) : ""}</td>
                     <td><Badge tone={tone[o.status as OrderStatus]}>{ORDER_STATUS_LABELS[o.status as OrderStatus]}</Badge>{o.status === "received" && !invoiceId && <p className="mt-0.5 text-[11px] text-warning">facture à saisir</p>}</td>
                   </tr>

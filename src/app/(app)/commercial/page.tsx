@@ -29,25 +29,25 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
   const manage = hasPermission(s.ctx, "quotes.manage");
   const list = await listLeads(s.ctx, { selection: scope.selection, filter, q }, today);
   const st = list.stats;
-  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
+  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3.5 text-xs lg:h-8 ${on ? "border-transparent bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:text-fg"}`;
   const columns = sp.vue === "colonnes";
   const link = (o: Record<string, string>) => `/commercial?${new URLSearchParams({ ...(q ? { q } : {}), f: filter, ...(sp.e ? { e: String(sp.e) } : {}), ...(columns ? { vue: "colonnes" } : {}), ...o })}`;
   const hasBudget = !Money.of(st.openBudgetTtc).isZero();
   return (
     <>
       <PageHeader eyebrow="ALTAIR Commercial" title="Demandes commerciales" description="Groupes, privatisations, séminaires et traiteur : chaque demande suivie de l'appel au devis accepté, avec ses relances."
-        actions={manage ? <Link href="/commercial/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle demande</Link> : undefined} />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card><p className="text-xs text-muted">Demandes en cours</p><p className="num text-xl font-semibold">{st.openCount}</p><p className="text-xs text-muted">{list.due ? `${list.due} à relancer aujourd'hui ou en retard` : "aucune relance en retard"}</p></Card>
-        <Card><p className="text-xs text-muted">Devis en attente</p><p className="num text-xl font-semibold">{eur(st.openQuotedTtc)}</p>
-          <p className="text-xs text-muted">TTC{hasBudget ? ` · + ${eur(st.openBudgetTtc)} de budgets annoncés (estimation)` : ""}</p></Card>
-        <Card><p className="text-xs text-muted">Signé sur 12 mois</p><p className="num text-xl font-semibold text-success">{eur(st.wonTtc)}</p><p className="text-xs text-muted">devis acceptés, TTC · {st.wonCount} demande(s)</p></Card>
-        <Card><p className="text-xs text-muted">Taux de transformation</p><p className="num text-xl font-semibold">{st.conversionPct === null ? "Donnée manquante" : `${st.conversionPct} %`}</p><p className="text-xs text-muted">{st.wonCount} gagnée(s), {st.lostCount} perdue(s)</p></Card>
+        actions={manage ? <Link href="/commercial/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle demande</Link> : undefined} />
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Card><p className="text-[13px] font-medium text-muted">Demandes en cours</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-fg">{st.openCount}</p><p className="mt-2 text-xs text-muted">{list.due ? `${list.due} à relancer aujourd'hui ou en retard` : "aucune relance en retard"}</p></Card>
+        <Card><p className="text-[13px] font-medium text-muted">Devis en attente</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-fg">{eur(st.openQuotedTtc)}</p>
+          <p className="mt-2 text-xs text-muted">TTC{hasBudget ? ` · + ${eur(st.openBudgetTtc)} de budgets annoncés (estimation)` : ""}</p></Card>
+        <Card><p className="text-[13px] font-medium text-muted">Signé sur 12 mois</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-success">{eur(st.wonTtc)}</p><p className="mt-2 text-xs text-muted">devis acceptés, TTC · {st.wonCount} demande(s)</p></Card>
+        <Card><p className="text-[13px] font-medium text-muted">Taux de transformation</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-fg">{st.conversionPct === null ? "Donnée manquante" : `${st.conversionPct} %`}</p><p className="mt-2 text-xs text-muted">{st.wonCount} gagnée(s), {st.lostCount} perdue(s)</p></Card>
       </div>
-      <form method="get" action="/commercial" className="mb-3 flex gap-2">
+      <form method="get" action="/commercial" className="mb-4 flex gap-2">
         <input type="hidden" name="f" value={filter} />
-        <input name="q" defaultValue={q} placeholder="Objet, contact ou société…" aria-label="Rechercher une demande" className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-surface-2 px-3 text-base lg:h-10 lg:text-sm sm:max-w-sm" />
-        <button type="submit" className="h-11 rounded-xl border border-border px-4 text-sm lg:h-10">Rechercher</button>
+        <input name="q" defaultValue={q} placeholder="Objet, contact ou société…" aria-label="Rechercher une demande" className="h-11 min-w-0 flex-1 rounded-[10px] border border-border px-3 text-base text-fg lg:h-10 lg:text-sm sm:max-w-sm" />
+        <button type="submit" className="h-11 rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm font-semibold lg:h-10">Rechercher</button>
       </form>
       <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         {FILTERS.map((f) => <Link key={f.code} href={link({ f: f.code })} aria-current={f.code === filter ? "page" : undefined} className={pill(f.code === filter)}>{f.label}{f.code === "a_relancer" && list.due ? ` (${list.due})` : ""}</Link>)}
@@ -65,11 +65,11 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
           {LEAD_STAGES.filter((g) => OPEN_STAGES.includes(g.code) || list.leads.some((l) => l.stage === g.code)).map((g) => {
             const items = list.leads.filter((l) => l.stage === g.code);
             return (
-              <section key={g.code} aria-label={g.label} className="w-72 shrink-0 rounded-xl border border-border bg-surface-2/50 p-2">
-                <h2 className="mb-2 flex items-center justify-between px-1 text-sm font-semibold">{g.label}<Badge tone={STAGE_TONE[g.code] ?? "neutral"}>{items.length}</Badge></h2>
+              <section key={g.code} aria-label={g.label} className="w-72 shrink-0 rounded-2xl border border-border bg-surface-2/60 p-3">
+                <h2 className="mb-3 flex items-center justify-between px-1 text-[13px] font-semibold text-fg">{g.label}<Badge tone={STAGE_TONE[g.code] ?? "neutral"}>{items.length}</Badge></h2>
                 <ul className="space-y-2">{items.map((l) => (
                   <li key={l.id}>
-                    <Link href={`/commercial/${l.id}`} className="block rounded-lg border border-border bg-surface p-3 hover:border-accent" data-lead={l.title}>
+                    <Link href={`/commercial/${l.id}`} className="lift block rounded-xl border border-border bg-surface p-3 shadow-xs hover:border-border-strong" data-lead={l.title}>
                       <span className="block truncate text-sm font-medium">{l.title}</span>
                       <span className="block truncate text-xs text-muted">{l.contactName}{l.eventDate ? ` · ${frDay(l.eventDate)}` : ""}{l.guests ? ` · ${l.guests} pers.` : ""}</span>
                       {l.quotes[0] ? <span className="num mt-1 block text-sm font-semibold">{eur(l.quotes[0].totalTtc)}</span> : l.budgetTtc ? <span className="num mt-1 block text-xs text-muted" title="Budget annoncé par le client, pas un devis">≈ {eur(l.budgetTtc)}</span> : null}
@@ -82,13 +82,13 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
           })}
         </div>
       ) : (
-        <Card className="p-0">
+        <Card className="overflow-hidden p-0!">
           <ul className="divide-y divide-border">{list.leads.map((l) => {
             const quote = l.quotes[0];
             return (
               <li key={l.id}>
-                <Link href={`/commercial/${l.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-surface-2" data-lead={l.title}>
-                  <span className="min-w-0 flex-1">
+                <Link href={`/commercial/${l.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3.5 transition-colors hover:bg-surface-2/50 sm:px-6" data-lead={l.title}>
+                  <span className="min-w-0 grow basis-full sm:basis-0">
                     <span className="block truncate font-medium">{l.title}</span>
                     <span className="block truncate text-xs text-muted">{l.company ? `${l.company} · ` : ""}{l.contactName}{l.eventKind ? ` · ${eventKindLabel(l.eventKind)}` : ""}{l.eventDate ? ` le ${frDay(l.eventDate)}` : ""}{l.guests ? ` · ${l.guests} pers.` : ""}{scope.selection === "all" ? ` · ${l.establishmentName}` : ""}</span>
                     {l.nextActionOn && l.stage !== "gagne" && l.stage !== "perdu" && (

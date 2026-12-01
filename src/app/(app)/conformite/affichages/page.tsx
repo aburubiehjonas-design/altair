@@ -9,8 +9,8 @@ import { loadScope } from "../../scope-data";
 import { postingPhotoAction, savePostingAction, validatePostingAction } from "./actions";
 
 export const metadata: Metadata = { title: "Affichages" };
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs hover:border-accent";
-const area = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm";
+const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
 
 /** Générateur d'affichages (§15.10) : affiches à préparer, imprimer (A4, A3), photographier une fois posées et valider. */
 export default async function AffichagesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -26,9 +26,9 @@ export default async function AffichagesPage({ searchParams }: { searchParams: P
         description="Préparez, imprimez et suivez les affiches destinées aux salariés et aux clients."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="af-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
-              <Select id="af-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-            <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+            <div><label htmlFor="af-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
+              <Select id="af-e" name="e" defaultValue={scope.selection} className="min-w-48 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+            <button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
           </form>) : undefined} />
       <div className="mb-5"><Alert tone="warning" title="Modèles à valider par un professionnel">
         {POSTING_DISCLAIMER} Cette liste vient du cahier des charges d&apos;ALTAIR : elle n&apos;est ni officielle ni exhaustive, et aucune affiche n&apos;est déclarée obligatoire par ALTAIR. Un champ vide s&apos;imprime « À compléter ».
@@ -52,8 +52,8 @@ export default async function AffichagesPage({ searchParams }: { searchParams: P
                   const k = `${aud}-${p.model.code}`;
                   return (
                     <li key={p.model.code} className="py-3 text-sm" data-posting={p.model.code}>
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+                        <div className="min-w-0 sm:flex-1">
                           <p className="font-medium">{p.model.title}</p>
                           <p className="mt-0.5 text-xs text-muted">{renderPostingBody(p.model, p.values).join(" · ")}</p>
                           <p className="mt-0.5 text-xs text-muted">Référence légale : à documenter · Emplacement : {p.record?.location ?? "à préciser"}{p.record?.installedOn ? ` · posée le ${p.record.installedOn.split("-").reverse().join("/")}` : ""}</p>
@@ -71,7 +71,7 @@ export default async function AffichagesPage({ searchParams }: { searchParams: P
                         <details className="mt-2">
                           <summary className="cursor-pointer text-xs text-accent">Personnaliser, photographier, valider</summary>
                           <div className="mt-2 grid gap-3 lg:grid-cols-[2fr_1fr]">
-                            <ActionForm action={savePostingAction} hidden={{ establishmentId: l.establishment.id, code: p.model.code }} submit="Enregistrer" className="rounded-lg border border-border p-3" buttonClass={small}>
+                            <ActionForm action={savePostingAction} hidden={{ establishmentId: l.establishment.id, code: p.model.code }} submit="Enregistrer" className="rounded-xl border border-border bg-surface-2/60 p-4" buttonClass={small}>
                               {p.model.fields.map((f) => (
                                 <div key={f.key}><Label htmlFor={`${k}-${f.key}`}>{f.label}{f.prefill ? " (automatique depuis ALTAIR, modifiable)" : ""}</Label>
                                   {f.long ? <textarea id={`${k}-${f.key}`} name={`v_${f.key}`} rows={3} maxLength={4000} className={area} defaultValue={p.values[f.key] ?? ""} placeholder={f.placeholder} />
@@ -83,10 +83,10 @@ export default async function AffichagesPage({ searchParams }: { searchParams: P
                               </div>
                             </ActionForm>
                             <div className="space-y-3">
-                              <ActionForm action={postingPhotoAction} hidden={{ establishmentId: l.establishment.id, code: p.model.code }} submit="Enregistrer la photo" className="rounded-lg border border-border p-3" buttonClass={small}>
+                              <ActionForm action={postingPhotoAction} hidden={{ establishmentId: l.establishment.id, code: p.model.code }} submit="Enregistrer la photo" className="rounded-xl border border-border bg-surface-2/60 p-4" buttonClass={small}>
                                 <div><Label htmlFor={`${k}-photo`}>Photo de l&apos;affiche posée</Label><input id={`${k}-photo`} name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="block w-full text-xs" /></div>
                               </ActionForm>
-                              <ActionForm action={validatePostingAction} hidden={{ establishmentId: l.establishment.id, code: p.model.code }} submit="Valider en tant que responsable" className="rounded-lg border border-border p-3" buttonClass={small}>
+                              <ActionForm action={validatePostingAction} hidden={{ establishmentId: l.establishment.id, code: p.model.code }} submit="Valider en tant que responsable" className="rounded-xl border border-border bg-surface-2/60 p-4" buttonClass={small}>
                                 <p className="text-xs text-muted">Exige la photo et tous les champs. Une modification ultérieure retire la validation.</p>
                               </ActionForm>
                             </div>
