@@ -185,14 +185,14 @@ describe("rapport de fermeture : contenu et comparaisons", () => {
 describe("rapport de fermeture : droits", () => {
   it("chef : sans ventes ni euros ; lecture seule : ventes et euros, sans pointage", async () => {
     const chef = await closingReport(as("chef"), est, D, NOW);
-    expect(chef.sections.map((s) => s.code)).toEqual(["stocks", "haccp", "taches", "pointage", "brouillons"]);
+    expect(chef.sections.map((s) => s.code)).toEqual(["stocks", "haccp", "taches", "service", "pointage", "brouillons"]);
     const units = chef.sections.flatMap((s) => s.lines.flatMap((l) => [l.figure, l.j1, l.target].filter(Boolean).map((f) => f!.unit)));
     expect(units).not.toContain("EUR");
     expect(chef.hiddenSections).toEqual(expect.arrayContaining(["Ventes de la journée", "Masse salariale estimée"]));
     expect(line(chef, "stocks", "stock.gap")!.figure.unit).toBe("count");
 
     const viewer = await closingReport(as("viewer"), est, D, NOW);
-    expect(viewer.sections.map((s) => s.code)).toEqual(["ventes", "stocks", "haccp", "taches", "masse_salariale", "avis", "documents"]);
+    expect(viewer.sections.map((s) => s.code)).toEqual(["ventes", "stocks", "haccp", "taches", "service", "masse_salariale", "avis", "documents"]);
     expect(viewer.hiddenSections).toContain("Pointage et présence");
     // K-109 (décision du porteur) : le total suit la règle du résultat estimé ; aucun montant par salarié dans le rapport.
     const op = await getOperatingResult(as("viewer"), [est], { from: D, to: D });

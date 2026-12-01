@@ -30,7 +30,7 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
   const est = scope.establishmentIds[0];
   const header = <PageHeader eyebrow="ALTAIR Stocks" title="Dates limites" description="Lots reçus avec une DLC (date limite de consommation) ou une DDM (date de durabilité minimale, ex-DLUO), saisies à la réception d'une commande ou ici. Le reste en stock est estimé (premier entré, premier sorti) : vérifiez toujours l'étiquette. Un produit à DLC dépassée ne doit pas être servi." />;
   if (!est) return <>{header}<EmptyState title="Aucun établissement accessible" /></>;
-  const canManage = hasPermission(s.ctx.role, "stock.manage");
+  const canManage = hasPermission(s.ctx, "stock.manage");
   const today = todayParis();
   const [data, items] = await Promise.all([listExpiryLots(s.ctx, est, today), canManage ? listItems(s.ctx) : Promise.resolve([])]);
   const urgent = data.rows.filter((r) => r.state === "perime" || r.state === "bientot");

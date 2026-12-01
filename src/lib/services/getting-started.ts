@@ -45,10 +45,10 @@ export async function gettingStarted(ctx: AccessContext, dbx: DB = defaultDb): P
   const complete = (r: (typeof ests)[number]) => establishmentIdentityMissing({ siret: r.siret, apeCode: r.ape, idcc: r.idcc, addressLine: r.address, postalCode: r.postalCode }).length === 0;
   const target = ests.find((r) => !complete(r)) ?? ests[0];
   const steps: StartStep[] = [
-    { key: "etablissement", label: "Fiche de l'établissement : SIRET, code APE, convention collective", hint: "Adresse et identité reprises sur les contrats, devis et documents.",
+    { key: "logiciels", label: "Relier vos comptes : Pennylane, Google, caisse, banque, e-mail", hint: "Une fois reliés, ALTAIR remplit les modules tout seul. État réel de chaque compte et mode de secours en attendant l'accès.", href: "/connect/comptes", done: software, optional: true },
+    { key: "etablissement", label: "Fiche de l'établissement : SIRET, code APE, convention collective", hint: "Tapez seulement le SIRET dans « Comptes à relier » : adresse, APE et convention se remplissent depuis l'annuaire public.",
       href: target ? `/administration/etablissements/${target.id}` : "/administration", done: ests.length > 0 && ests.every(complete) },
     { key: "employeur", label: "Représentant légal et organismes sociaux", hint: "Mentions obligatoires des documents d'employeur.", href: "/equipe/employeur", done: employer },
-    { key: "logiciels", label: "Vos logiciels", hint: "Caisse, comptabilité, banque, e-mail… : l'état réel de chaque connexion, et le mode de secours.", href: "/connect", done: software, optional: true },
     { key: "horaires", label: "Horaires d'ouverture et services", hint: "Midi, soir : servent aux réservations.", href: "/reservations/horaires", done: hours },
     { key: "salarie", label: "Premier salarié", hint: "Fiche salarié, contrat, planning.", href: "/equipe/nouveau", done: employee },
     { key: "fournisseur", label: "Premier fournisseur", hint: "Pour saisir vos factures d'achat et vos commandes.", href: "/fournisseurs", done: supplier },

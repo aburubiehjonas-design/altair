@@ -45,7 +45,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
   const day = typeof sp.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
   const view = sp.v === "semaine" ? "semaine" : "jour";
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
-  const canManage = hasPermission(s.ctx.role, "reservations.manage"), canSettings = hasPermission(s.ctx.role, "reservations.settings");
+  const canManage = hasPermission(s.ctx, "reservations.manage"), canSettings = hasPermission(s.ctx, "reservations.settings");
   const link = (o: Record<string, string>) => `/reservations?${new URLSearchParams({ ...(est ? { e: est.id } : {}), d: day, v: view, ...o })}`;
   const step = view === "semaine" ? 7 : 1;
 

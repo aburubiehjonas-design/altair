@@ -34,12 +34,12 @@ async function guard(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
 
 /** Ne garde le filtre serveur qu'avec le droit « team.view ». */
 function safeFilters<T extends SalesDetailFilters>(ctx: AccessContext, f: T): T {
-  return hasPermission(ctx.role, "team.view") ? f : { ...f, server: null };
+  return hasPermission(ctx, "team.view") ? f : { ...f, server: null };
 }
 
 export async function getSalesDetail(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { compare?: Period | null; filters?: SalesDetailFilters } = {}, dbx: DB = defaultDb) {
   await guard(ctx, establishmentIds, dbx);
-  const withServerDetail = hasPermission(ctx.role, "team.view");
+  const withServerDetail = hasPermission(ctx, "team.view");
   const [org, sales, previous, servicePeriods, lastSyncAt] = await Promise.all([
     getOrganization(ctx, dbx),
     listSales(ctx, establishmentIds, period, dbx),
@@ -60,7 +60,7 @@ export async function listTickets(ctx: AccessContext, establishmentIds: string[]
     listSales(ctx, establishmentIds, period, dbx), listSalePayments(ctx, establishmentIds, period, dbx), servicePeriodsForMetrics(ctx, establishmentIds, dbx), getOrganization(ctx, dbx),
   ]);
   const tickets = buildTickets(sales.map(toLine), payments.map(toPayment), servicePeriods);
-  const withServerDetail = hasPermission(ctx.role, "team.view");
+  const withServerDetail = hasPermission(ctx, "team.view");
   const res = queryTickets(tickets, safeFilters(ctx, q), servicePeriods);
   const strip = <T extends { servers: string[]; lines: { serverName: string | null }[] }>(t: T): T => (withServerDetail ? t : { ...t, servers: [], lines: t.lines.map((l) => ({ ...l, serverName: null })) });
   return { ...res, rows: res.rows.map(strip), withServerDetail, isDemo: org?.isDemo ?? false };
@@ -82,7 +82,7 @@ export async function getTicket(ctx: AccessContext, establishmentId: string, bus
   const B = schema.salesImportBatches;
   const batches = await dbx.select({ id: B.id, fileName: B.fileName, source: B.source, createdAt: B.createdAt, status: B.status }).from(B)
     .where(and(eq(B.organizationId, ctx.organizationId), inArray(B.id, t.batchIds)));
-  const withServerDetail = hasPermission(ctx.role, "team.view");
+  const withServerDetail = hasPermission(ctx, "team.view");
   const ticket = withServerDetail ? t : { ...t, servers: [], lines: t.lines.map((l) => ({ ...l, serverName: null })) };
   return { ticket, batches, withServerDetail, isDemo: org?.isDemo ?? false };
 }

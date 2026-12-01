@@ -5,7 +5,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 
 export default async function BankLayout({ children }: { children: ReactNode }) {
   const s = await requirePage("bank.view");
-  const manage = hasPermission(s.ctx.role, "bank.manage");
+  const manage = hasPermission(s.ctx, "bank.manage");
   return (
     <>
       <SubNav label="Sections banque" items={[

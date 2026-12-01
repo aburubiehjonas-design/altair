@@ -14,7 +14,7 @@ export const CLOCK_KIND_LABEL: Record<ClockKind, string> = {
   out: "Départ",
 };
 
-export const CLOCK_SOURCE_LABEL: Record<string, string> = { borne: "Borne", manuel: "Saisie du responsable", hors_ligne: "Borne hors ligne", qr: "QR code (téléphone)" };
+export const CLOCK_SOURCE_LABEL: Record<string, string> = { borne: "Borne", manuel: "Saisie du responsable", hors_ligne: "Borne hors ligne", qr: "QR code (téléphone)", telephone: "Téléphone" };
 
 /** Heure (Paris) avant laquelle un pointage compte pour la journée de la veille. */
 export const SERVICE_DAY_CUTOFF_HOUR = 5;

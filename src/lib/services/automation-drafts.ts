@@ -23,6 +23,7 @@ import {
 import { AutomationError } from "@/lib/automations/errors";
 import { issueSeverityLabel } from "@/lib/ops/rules";
 import { loadAccessContext } from "./access";
+import { dispatchNotification } from "./notification-center";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { activeMailConfig, enqueueMail, type MailConfig } from "./mail";
@@ -226,7 +227,7 @@ async function creatorContext(rule: Rule, dbx: DB): Promise<AccessContext | null
   const [u] = await dbx.select({ disabledAt: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, rule.createdBy));
   if (!u || u.disabledAt) return null;
   const ctx = await loadAccessContext(rule.createdBy, rule.organizationId, dbx);
-  if (!ctx || !hasPermission(ctx.role, "automations.manage") || !hasPermission(ctx.role, ACTION_PERMISSION[rule.action as DraftAction])) return null;
+  if (!ctx || !hasPermission(ctx, "automations.manage") || !hasPermission(ctx, ACTION_PERMISSION[rule.action as DraftAction])) return null;
   return ctx;
 }
 
@@ -278,7 +279,7 @@ export async function prepareDrafts(rule: Rule, today: string, now: Date, dbx: D
   const people: { id: string; ctx: AccessContext; email: string; name: string }[] = [];
   for (const uid of rule.recipientIds) {
     const p = await loadAccessContext(uid, rule.organizationId, dbx);
-    if (!p || !hasPermission(p.role, KIND_PERMISSION[kind])) continue;
+    if (!p || !hasPermission(p, KIND_PERMISSION[kind])) continue;
     const [u] = await dbx.select({ email: schema.users.email, name: schema.users.displayName, disabledAt: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, uid));
     if (!u || u.disabledAt) continue;
     people.push({ id: uid, ctx: p, email: u.email, name: u.name });
@@ -311,7 +312,7 @@ export async function prepareDrafts(rule: Rule, today: string, now: Date, dbx: D
         after: { ruleId: rule.id, kind, establishmentId: c.establishmentId, occurrenceKeys: [...kept], automated: true } });
       const href = `/automatisations/brouillons/${d!.id}`;
       const told = people.filter((p) => canAccessEstablishment(p.ctx, c.establishmentId));
-      if (told.length) await tx.insert(schema.notifications).values(told.map((p) => ({ organizationId: rule.organizationId, userId: p.id, kind: "automatisation", title: `${DRAFT_KIND_LABEL[kind]} préparé : à valider`.slice(0, 200), body: `${rule.name} · ${b.title}`.slice(0, 500), href })));
+      if (told.length) await dispatchNotification(tx, rule.organizationId, told.map((p) => p.id), { category: "automatisations", kind: "automatisation", title: `${DRAFT_KIND_LABEL[kind]} préparé : à valider`, body: `${rule.name} · ${b.title}`, href });
       res.notified += told.length;
       if (mailCfg) {
         for (const p of told) {
@@ -349,7 +350,7 @@ export async function previewDrafts(viewer: AccessContext, rule: Rule, today: st
 /* ───────── Services utilisateur ───────── */
 
 const allowedKinds = (ctx: AccessContext): DraftKind[] =>
-  (Object.keys(KIND_PERMISSION) as DraftKind[]).filter((k) => hasPermission(ctx.role, KIND_PERMISSION[k]));
+  (Object.keys(KIND_PERMISSION) as DraftKind[]).filter((k) => hasPermission(ctx, KIND_PERMISSION[k]));
 
 function assertCanSeeDrafts(ctx: AccessContext) {
   const kinds = allowedKinds(ctx);
@@ -412,7 +413,7 @@ export async function getDraft(ctx: AccessContext, id: string, dbx: DB = default
   const [e] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, d.establishmentId));
   const [by] = d.decidedBy ? await dbx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, d.decidedBy)) : [];
   let live: Map<string, { stock: string | null; status: string; minStock: string | null; targetStock: string | null }> | null = null;
-  if (d.kind === "purchase_order" && hasPermission(ctx.role, "stock.view")) {
+  if (d.kind === "purchase_order" && hasPermission(ctx, "stock.view")) {
     const ids = new Set(((d.payload as unknown as PurchaseOrderPayload).lines ?? []).map((l) => l.itemId));
     live = new Map((await stockLevels(ctx, d.establishmentId, {}, dbx)).filter((r) => ids.has(r.item.id))
       .map((r) => [r.item.id, { stock: r.levelQuantity?.toFixed(4) ?? null, status: r.status, minStock: r.minStock?.toFixed(4) ?? null, targetStock: r.targetStock?.toFixed(4) ?? null }]));

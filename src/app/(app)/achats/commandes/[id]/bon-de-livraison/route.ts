@@ -6,7 +6,7 @@ import { readDeliveryNoteFile } from "@/lib/services/supplier-control";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx.role, "purchases.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "purchases.view")) return new Response("Accès refusé", { status: 403 });
   const { id } = await params;
   try {
     const f = await readDeliveryNoteFile(s.ctx, id, new URL(req.url).searchParams.get("scan") ?? "");

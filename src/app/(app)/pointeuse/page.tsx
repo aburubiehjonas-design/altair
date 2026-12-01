@@ -24,7 +24,7 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
   const today = serviceDay(new Date());
   const raw = typeof sp.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
   const day = raw > today ? today : raw;
-  const canManage = hasPermission(s.ctx.role, "clock.manage");
+  const canManage = hasPermission(s.ctx, "clock.manage");
   const b = est ? await dayBoard(s.ctx, est.id, day) : null;
   const label = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${day}T12:00:00Z`));
   const q = (d: string) => `/pointeuse?e=${est?.id ?? ""}&d=${d}`;
@@ -64,7 +64,7 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
                     <td><ul className="space-y-1">{r.events.map((e) => (
                       <li key={e.id} className={`flex flex-wrap items-center gap-1.5 text-xs ${e.status === "annule" ? "text-muted line-through" : ""}`}>
                         <span className="font-mono">{parisHHMM(e.at)}</span> {CLOCK_KIND_LABEL[e.kind as ClockKind]}
-                        {e.source !== "borne" && <Badge tone={e.source === "hors_ligne" ? "warning" : "neutral"} title={e.reason ?? undefined}>{CLOCK_SOURCE_LABEL[e.source]}</Badge>}
+                        {e.source !== "borne" && <Badge tone={e.source === "hors_ligne" ? "warning" : "neutral"} title={e.reason ?? undefined}>{CLOCK_SOURCE_LABEL[e.source]}{e.geoDistanceM !== null ? ` · à ${e.geoDistanceM} m` : ""}</Badge>}
                         {e.status === "a_valider" && <Badge tone="warning">À valider</Badge>}
                         {e.status === "annule" && e.cancelReason && <span className="no-underline">({e.cancelReason})</span>}
                         {canManage && e.status === "a_valider" && <ActionForm action={approveEventAction} hidden={{ id: e.id }} submit="Valider" className="inline-block space-y-0" buttonClass="h-6 rounded-md border border-border px-2 text-[11px] hover:border-accent" />}

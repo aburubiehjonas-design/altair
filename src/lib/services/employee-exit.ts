@@ -33,7 +33,7 @@ export type ExitOutcome = {
 };
 
 /** Rôles d'équipe dont l'accès peut être retiré par un responsable sans « members.manage ». */
-const TEAM_ROLES: readonly Role[] = ["chef", "staff", "cuisine", "viewer"];
+const TEAM_ROLES: readonly Role[] = ["chef", "staff", "cuisine", "rh", "viewer"];
 
 /** Membre concerné : rôle, compte et périmètre (null = tous les établissements). */
 export type ExitMember = { role: Role; userId: string; establishmentIds: readonly string[] | null };

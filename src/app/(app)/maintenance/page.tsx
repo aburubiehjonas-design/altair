@@ -20,7 +20,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   const s = await requirePage("maintenance.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canReport = hasPermission(s.ctx.role, "maintenance.report"), canManage = hasPermission(s.ctx.role, "maintenance.manage");
+  const canReport = hasPermission(s.ctx, "maintenance.report"), canManage = hasPermission(s.ctx, "maintenance.manage");
   const today = todayParis();
   const [reg, issues, cost] = est ? await Promise.all([equipmentRegister(s.ctx, est.id), listIssues(s.ctx, est.id, { openOnly: true }), maintenanceCost(s.ctx, est.id, minus(today, 364), today)]) : [[], [], null];
   const q = est ? `?e=${est.id}` : "";

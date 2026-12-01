@@ -26,8 +26,8 @@ export default async function ConnectorPage({ params, searchParams }: { params: 
   const d = await connectorDetail(s.ctx, provider);
   if (!d) notFound();
   const { def } = d;
-  const manage = hasPermission(s.ctx.role, "connect.manage");
-  const canSync = hasPermission(s.ctx.role, "bank.manage");
+  const manage = hasPermission(s.ctx, "connect.manage");
+  const canSync = hasPermission(s.ctx, "bank.manage");
   const erased = sp.deconnecte === "1" ? { records: num(sp.efface) ?? 0, history: num(sp.historique) ?? 0 } : null;
 
   return (
@@ -99,7 +99,7 @@ export default async function ConnectorPage({ params, searchParams }: { params: 
                       <div className="mt-3 border-t border-border pt-3">
                         <ActionForm action={disconnectConnectorAction} hidden={hidden} pending="Déconnexion…" className="space-y-2" buttonClass={`${small} text-danger hover:border-danger`}
                           submit={d.syncable ? "Déconnecter et effacer les données lues" : "Déconnecter et effacer l'accès"}
-                          confirm={`Déconnecter ${def.name}${c.establishmentName ? ` pour ${c.establishmentName}` : ""} ? L'accès${d.syncable ? ", toutes les données lues et l'historique des synchronisations" : ""} seront effacés d'ALTAIR. Rien n'est supprimé chez l'éditeur.`} />
+                          confirm={`Déconnecter ${def.name}${c.establishmentName ? ` pour ${c.establishmentName}` : ""} ? L'accès${d.syncable ? ", toutes les données lues et l'historique des synchronisations" : ""} seront effacés d'ALTAIR.${def.provider === "google_account" ? " Les avis lus chez Google seront retirés d'ALTAIR, les réponses prévues annulées et la publication automatique désactivée." : ""} Rien n'est supprimé chez l'éditeur.`} />
                       </div>
                     )}
                   </li>

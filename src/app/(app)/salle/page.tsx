@@ -19,7 +19,7 @@ export default async function FloorPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canManage = hasPermission(s.ctx.role, "floor.manage");
+  const canManage = hasPermission(s.ctx, "floor.manage");
   const all = est ? await listRooms(s.ctx, est.id, { includeArchived: canManage }) : [];
   const rooms = all.filter((r) => !r.room.archivedAt), archived = all.filter((r) => r.room.archivedAt);
   const total = rooms.reduce((a, r) => ({ tables: a.tables + r.tables, seats: a.seats + r.seats }), { tables: 0, seats: 0 });

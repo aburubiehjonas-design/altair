@@ -5,7 +5,8 @@ import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/planning";
-import { SpaceError, decideAbsenceRequest, deleteEmployeeFile, grantEmployeeAccess, revokeEmployeeAccess, setEmployeeAccessKind, uploadEmployeeFileDetailed } from "@/lib/services/employee-space";
+import { EMPLOYEE_ACCESS_KINDS, SpaceError, decideAbsenceRequest, type EmployeeAccessKind, deleteEmployeeFile, grantEmployeeAccess, revokeEmployeeAccess, setEmployeeAccessKind, uploadEmployeeFileDetailed } from "@/lib/services/employee-space";
+import { SwapError, decideSwap } from "@/lib/services/shift-swaps";
 import type { FormState } from "@/components/ui/action-form";
 
 function fail(e: unknown): FormState {
@@ -14,6 +15,7 @@ function fail(e: unknown): FormState {
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const accessKind = (v: string): EmployeeAccessKind => (EMPLOYEE_ACCESS_KINDS as readonly string[]).includes(v) ? v as EmployeeAccessKind : "staff";
 
 /** Adresse publique du site pour le lien d'invitation (variable d'environnement, sinon l'hôte de la requête). */
 async function origin() {
@@ -26,7 +28,7 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
-    const r = await grantEmployeeAccess(s.ctx, id, undefined, str(f, "kind") === "cuisine" ? "cuisine" : "staff");
+    const r = await grantEmployeeAccess(s.ctx, id, undefined, accessKind(str(f, "kind")));
     revalidatePath(`/equipe/${id}`);
     if (!r.token) return { status: "success", message: r.reason === "shared_pending"
       ? "Accès ouvert. Ce compte n'est pas encore activé et a accès à une autre organisation : la personne choisit son mot de passe via « mot de passe oublié » sur la page de connexion."
@@ -39,10 +41,10 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
 export async function accessKindAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
-  const kind = str(f, "kind") === "cuisine" ? "cuisine" : "staff";
+  const kind = accessKind(str(f, "kind"));
   try { await setEmployeeAccessKind(s.ctx, id, kind); } catch (e) { return fail(e); }
   revalidatePath(`/equipe/${id}`);
-  return { status: "success", message: kind === "cuisine" ? "Accès limité à l'HACCP (relevés, tâches, pannes)." : "Accès à l'espace salarié complet." };
+  return { status: "success", message: kind === "cuisine" ? "Accès limité à l'HACCP (relevés, tâches, pannes)." : kind === "rh" ? "Accès RH et planning : fiches salariés, planning, pointeuse et documents RH." : "Accès à l'espace salarié complet." };
 }
 
 export async function revokeAccessAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -84,4 +86,17 @@ export async function decideRequestAction(_p: FormState, f: FormData): Promise<F
   revalidatePath("/equipe/demandes");
   revalidatePath("/planning");
   return { status: "success", message: accept ? "Demande acceptée : l'absence est posée au planning." : "Demande refusée." };
+}
+
+export async function decideSwapAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  const accept = str(f, "decision") === "accept";
+  try { await decideSwap(s.ctx, str(f, "id"), accept, str(f, "note")); } catch (e) {
+    if (e instanceof SwapError) return { status: "error", message: e.message };
+    return fail(e);
+  }
+  deliverAfterResponse(s.ctx.organizationId);
+  revalidatePath("/equipe/demandes");
+  revalidatePath("/planning");
+  return { status: "success", message: accept ? "Échange validé : le planning est à jour et les deux salariés sont prévenus." : "Échange refusé." };
 }

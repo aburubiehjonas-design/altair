@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { isPostableFormat } from "@/lib/social/rules";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { isFormat, isTemplate, templateLabel } from "@/lib/studio/rules";
@@ -20,13 +22,14 @@ export default async function VisualPage({ params, searchParams }: { params: Pro
   const v = await getVisual(s.ctx, id).catch((e) => { if (e instanceof StudioError) notFound(); throw e; });
   if (!isTemplate(v.template) || !isFormat(v.format)) notFound();
   const today = todayParis();
-  const manage = hasPermission(s.ctx.role, "marketing.manage");
+  const manage = hasPermission(s.ctx, "marketing.manage");
   const [brand, sources] = await Promise.all([getBrand(s.ctx, v.establishmentId), studioSources(s.ctx, v.establishmentId, today)]);
   return (
     <>
       <PageHeader eyebrow={`Studio · ${templateLabel(v.template)}`} title={v.title}
         actions={manage ? (
           <div className="flex gap-2">
+            {isPostableFormat(v.format) && <Link href={`/reseaux-sociaux/nouveau?visual=${v.id}`} className={small} data-schedule-visual>Programmer la publication</Link>}
             <ActionForm action={duplicateVisualAction} hidden={{ id: v.id }} submit="Dupliquer" pending="Copie…" buttonClass={small} className="space-y-0" />
             <ActionForm action={deleteVisualAction} hidden={{ id: v.id }} submit="Supprimer" pending="Suppression…" confirm="Supprimer ce visuel ? Les images déjà téléchargées ne sont pas concernées." buttonClass={`${small} text-danger`} className="space-y-0" />
           </div>

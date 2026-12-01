@@ -1,0 +1,32 @@
+# Mesure en lecture seule de la place occupée par ALTAIR sur le serveur (déclenchement manuel).
+# Ne lit que /opt/altair, les conteneurs et volumes du projet Docker « altair », et l'espace disque global.
+# N'écrit rien, ne redémarre rien, ne touche à aucun autre site du serveur.
+name: server-stats
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stats:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - name: Préparer la clé SSH
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Mesurer (lecture seule)
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" 'bash -s' <<'SH'
+          set +e
+          echo "== Disque du serveur (taille, utilisé, libre, %)"; df -h --output=size,used,avail,pcent / | tail -1
+          echo "== Mémoire du serveur (Mo)"; free -m | sed -n 1,2p
+          echo "== /opt/altair (installation, configuration, sauvegardes)"; du -sh /opt/altair 2>/dev/null; du -sh /opt/altair/* 2>/dev/null | sort -h | tail -8
+          echo "== Images ALTAIR"; docker images --format '{{.Repository}} {{.Size}}' | grep -i altair | awk '{print "image " (/tools/?"outils":"application") " " $2}'
+          echo "== Volumes ALTAIR"; docker system df -v 2>/dev/null | awk '/^altair_/{print $1, $NF}'
+          echo "== Conteneurs ALTAIR (CPU, mémoire)"; docker stats --no-stream --format '{{.Name}} cpu={{.CPUPerc}} mem={{.MemUsage}}' $(docker ps --filter label=com.docker.compose.project=altair -q)
+          echo "== Taille des conteneurs"; docker ps --filter label=com.docker.compose.project=altair --size --format '{{.Names}} {{.Size}}'
+          SH

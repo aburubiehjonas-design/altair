@@ -5,8 +5,9 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listEmployees, teamNames } from "@/lib/services/team";
 import { pendingRequestCount } from "@/lib/services/employee-space";
+import { pendingSwapCount } from "@/lib/services/shift-swaps";
 import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
-import { Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 
 export const metadata: Metadata = { title: "Équipe" };
@@ -19,12 +20,14 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const scope = await loadScope(s.ctx, sp);
   const p = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const status = (["actifs", "sortis", "tous"].includes(p("statut")) ? p("statut") : "actifs") as "actifs" | "sortis" | "tous";
-  const [rows, teams, pending] = await Promise.all([
+  const [rows, teams, pendingAbs, pendingSwaps] = await Promise.all([
     listEmployees(s.ctx, scope.establishmentIds, { status, team: p("equipe") || undefined, kind: p("contrat") || undefined, q: p("q") || undefined }),
     teamNames(s.ctx),
     pendingRequestCount(s.ctx),
+    pendingSwapCount(s.ctx),
   ]);
-  const canManage = hasPermission(s.ctx.role, "team.manage");
+  const pending = pendingAbs + pendingSwaps;
+  const canManage = hasPermission(s.ctx, "team.manage");
   const byTeam = new Map<string, typeof rows>();
   for (const r of rows) byTeam.set(r.employee.team, [...(byTeam.get(r.employee.team) ?? []), r]);
   const registerHref = `/equipe/registre${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`;
@@ -33,12 +36,14 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       <PageHeader eyebrow="ALTAIR Équipe" title="Équipe"
         description="Fiches salariés, contrats et avenants selon la convention HCR, documents RH, registre unique du personnel, accès salarié et demandes d'absence."
         actions={<div className="flex flex-wrap gap-2">
-          <Link href="/equipe/demandes" className={buttonClass(pending ? "primary" : "secondary", "sm") + " h-9"}>Demandes d&apos;absence{pending ? ` (${pending})` : ""}</Link>
+          <Link href="/equipe/conges" className={buttonClass("secondary", "sm") + " h-9"}>Compteurs de congés</Link>
+          <Link href="/equipe/demandes" className={buttonClass(pending ? "primary" : "secondary", "sm") + " h-9"}>Demandes d&apos;absence et échanges{pending ? ` (${pending})` : ""}</Link>
           <a href={registerHref} className={buttonClass("secondary", "sm") + " h-9"}><Download className="h-4 w-4" /> Registre du personnel</a>
           {canManage && <Link href="/equipe/employeur" className={buttonClass("secondary", "sm") + " h-9"}>Mentions employeur</Link>}
           {canManage && <Link href="/equipe/emails" className={buttonClass("secondary", "sm") + " h-9"}>E-mails et signature</Link>}
           {canManage && <Link href="/equipe/nouveau" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau salarié</Link>}
         </div>} />
+      {p("supprime") === "1" && <div className="mb-4"><Alert tone="success" title="Fiche salarié supprimée." /></div>}
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer l'équipe">
           {scope.establishments.length > 1 && <div><label htmlFor="t-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="t-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
@@ -66,6 +71,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                           <td>
                             <Link href={`/equipe/${e.id}`} className="font-medium hover:text-accent">{e.firstName} {e.lastName}</Link>
                             {e.archivedAt && <Badge className="ml-2">Sorti</Badge>}
+                            {!e.archivedAt && e.planningHidden && <Badge className="ml-2">Masqué du planning</Badge>}
                             <p className="text-[11px] text-muted">Matricule {e.registryNumber}{scope.establishments.length > 1 ? ` · ${establishmentName}` : ""}</p>
                           </td>
                           <td>{c?.position ?? <span className="text-muted">Donnée manquante</span>}</td>

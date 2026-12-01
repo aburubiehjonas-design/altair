@@ -5,11 +5,11 @@ import { hasPermission } from "@/lib/auth/permissions";
 
 export default async function ClockLayout({ children }: { children: ReactNode }) {
   const s = await requirePage();
-  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(s.ctx.role, p);
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(s.ctx, p);
   const items = [
     ...(can("clock.view") ? [{ href: "/pointeuse", label: "Aujourd'hui", exact: true }, { href: "/pointeuse/semaine", label: "Semaine" }] : []),
     ...(can("clock.kiosk") ? [{ href: "/pointeuse/borne", label: "Borne" }] : []),
-    ...(can("clock.manage") ? [{ href: "/pointeuse/codes", label: "Codes PIN" }, { href: "/pointeuse/paie", label: "Paie du mois" }] : []),
+    ...(can("clock.manage") ? [{ href: "/pointeuse/codes", label: "Codes PIN" }, { href: "/pointeuse/telephone", label: "Téléphone et report" }, { href: "/pointeuse/paie", label: "Paie du mois" }] : []),
   ];
   return (
     <>

@@ -1,0 +1,392 @@
+/**
+ * Publication automatique des réponses aux avis Google (v0.132, ADR-141).
+ *
+ * - Par établissement et par note (1 à 5 ★), désactivée par défaut ; activer un niveau exige `reviews.manage`, Google connecté
+ *   avec un établissement Google choisi, une organisation réelle et le texte « PUBLIER AUTOMATIQUEMENT ».
+ * - Seuls les avis NOUVEAUX (créés chez Google après l'activation et après la connexion) sont concernés : jamais l'historique.
+ * - Réponse = moteur de modèles v0.90 (action, modèle, ton, langue, signature). Un mot interdit (ou plus de 4096 octets) :
+ *   jamais publié, brouillon bloqué et alerte. Mots interdits revérifiés juste avant la publication avec les réglages du moment.
+ * - Délai par note avant publication (une personne peut modifier, annuler ou publier au prochain passage).
+ * - Jamais deux publications (une ligne par avis, réservation atomique), jamais d'écrasement : relecture de l'avis chez Google
+ *   juste avant `updateReply` (qui remplace une réponse existante).
+ * - Arrêt d'urgence des automatisations, organisation de démonstration : rien n'est publié. 5 essais au plus.
+ * - Audit de chaque essai de publication (au nom de la personne qui a activé la publication automatique).
+ */
+import { and, eq, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext, type Role } from "@/lib/auth/permissions";
+import { GoogleError, REPLY_MAX_BYTES, getReview as googleGetReview, starRating, updateReply, type GoogleFetcher } from "@/lib/google/business";
+import { buildReplyDraft, findForbiddenWords, levelOf, type EffectivePolicy, type Level, type LevelKey } from "@/lib/reputation/rules";
+import type { AutopublishLevels } from "@/lib/db/schema";
+import { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, PUBLISH_HOURS, RETRY_DELAYS_MIN, parisHourOf } from "@/lib/google/publishing";
+import { writeAudit } from "./audit";
+import { notify } from "./feedback";
+import { loadAccessContext } from "./access";
+import { automationState } from "./automations";
+import { reputationPolicyFor, reviewRecipients } from "./reputation-policy";
+import { requireEstablishment } from "./scope";
+import { accessToken, establishmentConnection, googleConfigured, isConnected, locationOf, orgConnection, safeError, type GoogleOrgConfig, type Tx } from "./google-connection";
+
+export class AutopublishError extends Error {}
+const A = schema.reviewAutopublish, P = schema.reviewPublications, V = schema.reviews;
+export { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, RETRY_DELAYS_MIN, PUBLISH_HOURS };
+export const LEVEL_KEYS: LevelKey[] = ["5", "4", "3", "2", "1"];
+/** Délais par défaut (heures) : le temps pour une personne de relire, plus long pour les avis négatifs. */
+export const DEFAULT_DELAYS: Record<LevelKey, number> = { "5": 1, "4": 2, "3": 12, "2": 24, "1": 48 };
+export const defaultLevels = (): AutopublishLevels => Object.fromEntries(LEVEL_KEYS.map((k) => [k, { enabled: false, delayHours: DEFAULT_DELAYS[k] }])) as AutopublishLevels;
+const ALERT_ROLES: Role[] = ["owner", "admin", "director"];
+const bytes = (s: string) => Buffer.byteLength(s, "utf8");
+const parisHour = parisHourOf;
+
+const levelSchema = z.object({
+  enabled: z.boolean(),
+  delayHours: z.union([z.number(), z.string()]).transform((v) => Number(v)).refine((v) => Number.isInteger(v) && v >= 0 && v <= 168, "Délai invalide (0 à 168 heures)."),
+});
+const levelsSchema = z.object({ "1": levelSchema, "2": levelSchema, "3": levelSchema, "4": levelSchema, "5": levelSchema });
+
+async function orgIsDemo(organizationId: string, dbx: DB | Tx) {
+  const [o] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
+  return !!o?.isDemo;
+}
+
+/** Réglage enregistré (ou défaut : tout désactivé). */
+async function settingsRow(organizationId: string, establishmentId: string, dbx: DB | Tx) {
+  const [r] = await dbx.select().from(A).where(and(eq(A.establishmentId, establishmentId), eq(A.organizationId, organizationId)));
+  return r ?? null;
+}
+const levelsOf = (r: { levels: AutopublishLevels } | null): AutopublishLevels => ({ ...defaultLevels(), ...(r?.levels ?? {}) });
+
+/** Réponse que la publication automatique enverrait pour un avis (règles effectives du moment). */
+async function draftFor(organizationId: string, establishmentId: string, review: { rating: number; author: string | null; text: string | null }, dbx: DB | Tx, policy?: EffectivePolicy) {
+  const pol = policy ?? (await reputationPolicyFor({ organizationId }, [establishmentId], dbx)).get(establishmentId)!;
+  const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, establishmentId));
+  const [s] = await dbx.select({ signature: schema.reputationSettings.signature }).from(schema.reputationSettings).where(eq(schema.reputationSettings.establishmentId, establishmentId));
+  const name = est?.name ?? "notre établissement";
+  const level = pol.levels[Number(levelOf(review.rating)) as Level];
+  const d = buildReplyDraft(review, { establishment: name, signature: s?.signature || `L'équipe de ${name}`, action: level.action, template: level.template, tone: pol.tone, language: pol.language, forbiddenWords: pol.forbiddenWords });
+  return { text: d.text, blocked: d.blocked, tooLong: bytes(d.text) > REPLY_MAX_BYTES, establishmentName: name };
+}
+
+/** Réglages et état (Google connecté, établissement choisi, arrêt d'urgence, démonstration), avec un aperçu par note. */
+export async function getAutopublish(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const row = await settingsRow(ctx.organizationId, establishmentId, dbx);
+  const org = await orgConnection(ctx.organizationId, dbx);
+  const est = await establishmentConnection(ctx.organizationId, establishmentId, dbx);
+  const policy = (await reputationPolicyFor(ctx, [establishmentId], dbx)).get(establishmentId)!;
+  const previews = {} as Record<LevelKey, { text: string; blocked: string[]; tooLong: boolean }>;
+  for (const k of LEVEL_KEYS) {
+    const d = await draftFor(ctx.organizationId, establishmentId, { rating: Number(k), author: null, text: null }, dbx, policy);
+    previews[k] = { text: d.text, blocked: d.blocked, tooLong: d.tooLong };
+  }
+  return {
+    levels: levelsOf(row), enabledAt: row?.enabledAt ?? null, enabledBy: row?.enabledBy ?? null, pausedReason: row?.pausedReason ?? null,
+    googleConnected: isConnected(org), location: locationOf(est), locationTitle: ((est?.publicConfig ?? {}) as { title?: string }).title ?? null,
+    emergencyStop: (await automationState(ctx.organizationId, dbx)).paused, isDemo: await orgIsDemo(ctx.organizationId, dbx), previews,
+  };
+}
+
+/** Vue d'ensemble pour l'organisation (établissements accessibles) : Google configuré, connecté, publication automatique active quelque part. */
+export async function autopublishOverview(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.view");
+  const org = await orgConnection(ctx.organizationId, dbx);
+  const connected = isConnected(org);
+  const rows = await dbx.select().from(A).where(eq(A.organizationId, ctx.organizationId));
+  const active = rows.filter((r) => canAccessEstablishment(ctx, r.establishmentId) && !r.pausedReason && LEVEL_KEYS.some((k) => levelsOf(r)[k].enabled));
+  return { configured: googleConfigured(), connected, activeEstablishments: connected ? active.length : 0 };
+}
+
+/** Enregistre les réglages. Activer un niveau : texte de confirmation, Google connecté et établissement Google choisi, aucun mot interdit. */
+export async function saveAutopublish(ctx: AccessContext, establishmentId: string, input: { levels: unknown; confirmation?: string | null }, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const parsed = levelsSchema.safeParse(input.levels);
+  if (!parsed.success) throw new AutopublishError(parsed.error.issues[0]?.message ?? "Réglages invalides.");
+  const levels = parsed.data as AutopublishLevels;
+  return dbx.transaction(async (tx) => {
+    const before = await settingsRow(ctx.organizationId, establishmentId, tx);
+    const old = levelsOf(before);
+    const enabled = LEVEL_KEYS.filter((k) => levels[k].enabled);
+    const newly = enabled.filter((k) => !old[k].enabled || !!before?.pausedReason);
+    if (newly.length) {
+      if ((input.confirmation ?? "").trim().toUpperCase() !== AUTOPUBLISH_CONFIRMATION)
+        throw new AutopublishError(`Pour activer la publication automatique, tapez exactement « ${AUTOPUBLISH_CONFIRMATION} ».`);
+      if (await orgIsDemo(ctx.organizationId, tx)) throw new AutopublishError("Organisation de démonstration : aucune publication sur Google.");
+      if (!isConnected(await orgConnection(ctx.organizationId, tx))) throw new AutopublishError("Reliez d'abord le compte Google (Comptes à relier › « Se connecter avec Google »).");
+      if (!locationOf(await establishmentConnection(ctx.organizationId, establishmentId, tx))) throw new AutopublishError("Choisissez d'abord l'établissement Google correspondant (Réputation › Google).");
+    }
+    const policy = (await reputationPolicyFor(ctx, [establishmentId], tx)).get(establishmentId)!;
+    for (const k of enabled) {
+      const d = await draftFor(ctx.organizationId, establishmentId, { rating: Number(k), author: null, text: null }, tx, policy);
+      if (d.blocked.length) throw new AutopublishError(`La réponse ${k} ★ contient un mot interdit (« ${d.blocked[0]} ») : corrigez le modèle avant d'activer ce niveau.`);
+      if (d.tooLong) throw new AutopublishError(`La réponse ${k} ★ dépasse ${REPLY_MAX_BYTES} octets : raccourcissez le modèle.`);
+    }
+    const values = {
+      levels, updatedBy: ctx.userId, updatedAt: now,
+      ...(newly.length ? { enabledBy: ctx.userId, enabledAt: now, confirmation: AUTOPUBLISH_CONFIRMATION, pausedReason: null } : {}),
+    };
+    await tx.insert(A).values({ establishmentId, organizationId: ctx.organizationId, ...values }).onConflictDoUpdate({ target: A.establishmentId, set: values, setWhere: eq(A.organizationId, ctx.organizationId) });
+    // Niveau désactivé : les publications encore prévues pour cette note sont annulées.
+    const off = LEVEL_KEYS.filter((k) => !levels[k].enabled).map(Number);
+    let cancelled = 0;
+    if (off.length) {
+      const c = await tx.update(P).set({ status: "cancelled", lastError: "Publication automatique désactivée pour cette note.", nextAttemptAt: null, updatedAt: now })
+        .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId), inArray(P.status, ["scheduled", "failed"]),
+          sql`${P.reviewId} IN (SELECT id FROM reviews WHERE rating IN (${sql.join(off.map((n) => sql`${n}`), sql`, `)}))`)).returning({ id: P.id });
+      cancelled = c.length;
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review.autopublish_settings", entityType: "establishment", entityId: establishmentId,
+      before: { levels: old, pausedReason: before?.pausedReason ?? null }, after: { levels, confirmed: newly.length > 0, cancelled } });
+    return { enabled: enabled.map(Number), newlyEnabled: newly.map(Number), cancelled };
+  });
+}
+
+/* ───────── Programmation (appelée par la synchronisation, dans sa transaction) ───────── */
+
+export interface NewGoogleReview { id: string; rating: number; author: string | null; text: string | null; createdAt: Date; hasReply: boolean }
+
+/** Prévoit (ou bloque) la réponse automatique des avis tout juste synchronisés. Idempotent (une ligne par avis). */
+export async function scheduleAutoReplies(tx: Tx, ctx: AccessContext, establishmentId: string, reviews: NewGoogleReview[], now: Date) {
+  const out = { scheduled: 0, blocked: 0 };
+  if (!reviews.length || (await orgIsDemo(ctx.organizationId, tx))) return out;
+  const row = await settingsRow(ctx.organizationId, establishmentId, tx);
+  if (!row || row.pausedReason || !row.enabledAt) return out;
+  const levels = levelsOf(row);
+  const conn = await orgConnection(ctx.organizationId, tx);
+  const connectedAt = Date.parse(((conn?.publicConfig ?? {}) as GoogleOrgConfig).connectedAt ?? "");
+  if (!Number.isFinite(connectedAt)) return out;
+  const from = Math.max(row.enabledAt.getTime(), connectedAt);
+  const policy = (await reputationPolicyFor(ctx, [establishmentId], tx)).get(establishmentId)!;
+  for (const r of reviews) {
+    const lv = levels[levelOf(r.rating)];
+    // Seulement les nouveaux avis (jamais l'historique), sans réponse, niveau activé.
+    if (!lv.enabled || r.hasReply || r.createdAt.getTime() < from) continue;
+    const d = await draftFor(ctx.organizationId, establishmentId, r, tx, policy);
+    const blocked = d.blocked.length > 0 || d.tooLong;
+    const when = new Date(now.getTime() + lv.delayHours * 3_600_000);
+    const [ins] = await tx.insert(P).values({
+      organizationId: ctx.organizationId, establishmentId, reviewId: r.id, rating: r.rating, text: d.text,
+      status: blocked ? "blocked" : "scheduled", scheduledFor: blocked ? null : when, nextAttemptAt: blocked ? null : when,
+      blockedWords: d.blocked.length ? d.blocked : null, lastError: blocked ? (d.tooLong ? `Réponse de plus de ${REPLY_MAX_BYTES} octets.` : "Mot interdit dans la réponse.") : null,
+    }).onConflictDoNothing({ target: P.reviewId }).returning({ id: P.id });
+    if (!ins) continue;
+    if (blocked) {
+      out.blocked++;
+      await alertBlocked(tx, ctx.organizationId, establishmentId, d.establishmentName, r.id, r.rating, d.blocked);
+    } else out.scheduled++;
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review.autopublish_schedule", entityType: "review", entityId: r.id,
+      after: { status: blocked ? "blocked" : "scheduled", scheduledFor: blocked ? null : when.toISOString(), blockedWords: d.blocked } });
+  }
+  return out;
+}
+
+async function alertBlocked(tx: Tx | DB, organizationId: string, establishmentId: string, estName: string, reviewId: string, rating: number, words: string[]) {
+  const people = await reviewRecipients(tx, organizationId, establishmentId, ALERT_ROLES);
+  await notify(tx, organizationId, people.map((p) => p.id), {
+    kind: "avis_alerte", title: `Réponse automatique bloquée : ${estName}`,
+    body: words.length ? `Avis ${rating} ★ : mot interdit (« ${words.join(" », « ")} »). Rien n'a été publié ; brouillon à corriger.` : `Avis ${rating} ★ : réponse trop longue. Rien n'a été publié.`,
+    href: `/reputation/${reviewId}`,
+  });
+}
+
+/* ───────── Publication (planificateur) ───────── */
+
+type Pub = typeof P.$inferSelect;
+export interface PublishResult { published: number; failed: number; skipped: number; blocked: number; paused: boolean; outsideHours: boolean; demo: boolean }
+
+/** Contexte de la personne qui a activé la publication, si elle peut encore gérer les avis de cet établissement. */
+async function enablerContext(row: typeof A.$inferSelect, dbx: DB): Promise<AccessContext | null> {
+  if (!row.enabledBy) return null;
+  const [u] = await dbx.select({ disabledAt: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, row.enabledBy));
+  if (!u || u.disabledAt) return null;
+  const ctx = await loadAccessContext(row.enabledBy, row.organizationId, dbx);
+  if (!ctx || !hasPermission(ctx.role, "reviews.manage") || !canAccessEstablishment(ctx, row.establishmentId)) return null;
+  return ctx;
+}
+
+/**
+ * Publie les réponses dues d'une organisation (8 h – 22 h, heure de Paris). Rien en démonstration ni pendant l'arrêt d'urgence.
+ * Réservation atomique de chaque publication (jamais deux PUT pour un même avis, même avec deux passes en parallèle).
+ */
+export async function publishDueReplies(organizationId: string, now: Date = new Date(), dbx: DB = defaultDb, f?: GoogleFetcher): Promise<PublishResult> {
+  const res: PublishResult = { published: 0, failed: 0, skipped: 0, blocked: 0, paused: false, outsideHours: false, demo: false };
+  if (await orgIsDemo(organizationId, dbx)) { res.demo = true; return res; }
+  if ((await automationState(organizationId, dbx)).paused) { res.paused = true; return res; }
+  const h = parisHour(now);
+  if (h < PUBLISH_HOURS.from || h >= PUBLISH_HOURS.to) { res.outsideHours = true; return res; }
+  // Publication interrompue (processus arrêté pendant l'appel) : nouvel essai, la relecture chez Google évite le doublon (K-225).
+  await dbx.update(P).set({ status: "failed", lastError: "Publication interrompue : vérification chez Google au prochain essai.", nextAttemptAt: now, updatedAt: now })
+    .where(and(eq(P.organizationId, organizationId), eq(P.status, "publishing"), lt(P.updatedAt, new Date(now.getTime() - 30 * 60_000)), lt(P.attempts, MAX_ATTEMPTS)));
+  const due = await dbx.select().from(P).where(and(eq(P.organizationId, organizationId), inArray(P.status, ["scheduled", "failed"]), lte(P.nextAttemptAt, now), lt(P.attempts, MAX_ATTEMPTS)))
+    .orderBy(P.nextAttemptAt).limit(100);
+  if (!due.length) return res;
+  const byEst = new Map<string, Pub[]>();
+  for (const p of due) byEst.set(p.establishmentId, [...(byEst.get(p.establishmentId) ?? []), p]);
+  let token: string | null = null;
+  for (const [establishmentId, pubs] of byEst) {
+    const row = await settingsRow(organizationId, establishmentId, dbx);
+    if (!row || row.pausedReason) continue;
+    const ctx = await enablerContext(row, dbx);
+    if (!ctx) { await pauseFor(dbx, row, "La personne qui a activé la publication automatique n'a plus les droits sur les avis de cet établissement : réactivez-la."); continue; }
+    if (!isConnected(await orgConnection(organizationId, dbx)) || !locationOf(await establishmentConnection(organizationId, establishmentId, dbx))) continue;
+    if (!token) {
+      try { token = await accessToken(organizationId, dbx, f, now); } catch (e) { console.error("[google] jeton", safeError(e)); return res; }
+    }
+    const levels = levelsOf(row);
+    for (const p of pubs) {
+      const r = await publishOne(p, ctx, levels, token, now, dbx, f);
+      if (r === "stop") { res.paused = true; return res; }
+      if (r) res[r]++;
+    }
+  }
+  return res;
+}
+
+async function pauseFor(dbx: DB, row: typeof A.$inferSelect, reason: string) {
+  await dbx.transaction(async (tx) => {
+    await tx.update(A).set({ pausedReason: reason, updatedAt: new Date() }).where(eq(A.establishmentId, row.establishmentId));
+    const people = await reviewRecipients(tx, row.organizationId, row.establishmentId, ["owner", "admin"]);
+    await notify(tx, row.organizationId, people.map((p) => p.id), { kind: "avis_alerte", title: "Publication automatique des avis en pause", body: reason, href: "/reputation/reponses" });
+    await writeAudit(tx, { organizationId: row.organizationId, userId: null, action: "review.autopublish_paused", entityType: "establishment", entityId: row.establishmentId, after: { reason } });
+  });
+}
+
+/** Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait) ou "stop" (arrêt d'urgence). */
+async function publishOne(p: Pub, ctx: AccessContext, levels: AutopublishLevels, token: string, now: Date, dbx: DB, f?: GoogleFetcher): Promise<"published" | "failed" | "skipped" | "blocked" | "stop" | null> {
+  // Réservation atomique, arrêt d'urgence relu dans la même transaction.
+  const claimed = await dbx.transaction(async (tx) => {
+    const [st] = await tx.select({ paused: schema.automationSettings.paused }).from(schema.automationSettings).where(eq(schema.automationSettings.organizationId, p.organizationId));
+    if (st?.paused) return "stop" as const;
+    const [c] = await tx.update(P).set({ status: "publishing", attempts: sql`${P.attempts} + 1`, updatedAt: now })
+      .where(and(eq(P.id, p.id), inArray(P.status, ["scheduled", "failed"]), lte(P.nextAttemptAt, now), lt(P.attempts, MAX_ATTEMPTS))).returning();
+    return c ?? null;
+  });
+  if (claimed === "stop") return "stop";
+  if (!claimed) return null;
+  const attempts = claimed.attempts;
+  const finish = async (status: "published" | "failed" | "skipped" | "blocked" | "cancelled" | "scheduled", extra: Partial<Pub> = {}, review: Partial<typeof V.$inferSelect> | null = null) => {
+    await dbx.transaction(async (tx) => {
+      await tx.update(P).set({ status, updatedAt: new Date(), ...extra }).where(eq(P.id, p.id));
+      // Jamais d'écrasement d'une réponse déjà enregistrée dans ALTAIR (saisie à la main pendant la publication, par exemple).
+      if (review) await tx.update(V).set(review).where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId), isNull(V.replyText)));
+      await writeAudit(tx, { organizationId: p.organizationId, userId: ctx.userId, action: "review.autopublish", entityType: "review", entityId: p.reviewId,
+        after: { status, attempts, error: extra.lastError ?? null, blockedWords: extra.blockedWords ?? null } });
+    });
+  };
+  const [review] = await dbx.select().from(V).where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId)));
+  if (!review) return null;
+  if (!levels[levelOf(review.rating)].enabled) { await finish("cancelled", { lastError: "Publication automatique désactivée pour cette note.", nextAttemptAt: null }); return "skipped"; }
+  if (review.replyText) { await finish("skipped", { lastError: "Réponse déjà enregistrée dans ALTAIR.", nextAttemptAt: null }); return "skipped"; }
+  // Réponse rédigée pour une autre note (avis modifié) : jamais publiée telle quelle (la synchronisation la refait pour la nouvelle note).
+  if (review.rating !== p.rating) {
+    await finish("cancelled", { lastError: `Note de l'avis modifiée (${p.rating} ★ → ${review.rating} ★) : réponse non publiée.`, nextAttemptAt: null });
+    return "skipped";
+  }
+  // Mots interdits revérifiés avec les réglages du moment.
+  const words = (await reputationPolicyFor(ctx, [p.establishmentId], dbx)).get(p.establishmentId)!.forbiddenWords;
+  const bad = findForbiddenWords(p.text, words);
+  if (bad.length || bytes(p.text) > REPLY_MAX_BYTES) {
+    await finish("blocked", { blockedWords: bad.length ? bad : null, lastError: bad.length ? "Mot interdit dans la réponse." : `Réponse de plus de ${REPLY_MAX_BYTES} octets.`, nextAttemptAt: null });
+    const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, p.establishmentId));
+    await alertBlocked(dbx, p.organizationId, p.establishmentId, est?.name ?? "établissement", p.reviewId, review.rating, bad);
+    return "blocked";
+  }
+  if (!review.externalName) { await finish("failed", { lastError: "Avis sans identifiant Google : publication impossible.", nextAttemptAt: null }); return "failed"; }
+  try {
+    // Jamais d'écrasement : updateReply remplace une réponse existante, on relit donc l'avis chez Google.
+    const g = await googleGetReview(token, review.externalName, f);
+    const existing = (g.reviewReply ?? null) as { comment?: unknown; updateTime?: unknown } | null;
+    if (existing && typeof existing.comment === "string" && existing.comment.trim()) {
+      const at = new Date(typeof existing.updateTime === "string" ? existing.updateTime : now.toISOString());
+      await finish("skipped", { lastError: "Réponse déjà présente sur Google.", nextAttemptAt: null },
+        { replyText: existing.comment.trim().slice(0, 5000), repliedAt: Number.isNaN(at.getTime()) ? now : at, repliedBy: null, replyOrigin: "google" });
+      return "skipped";
+    }
+    // Note changée chez Google depuis la dernière synchronisation (ou illisible) : rien n'est publié ; nouvel essai plus tard,
+    // la synchronisation aura entre-temps refait la réponse pour la nouvelle note.
+    const googleStars = starRating(g.starRating);
+    if (googleStars !== p.rating) {
+      const final = attempts >= MAX_ATTEMPTS;
+      await finish("failed", { lastError: googleStars ? `Note modifiée sur Google (${p.rating} ★ → ${googleStars} ★) : réponse non publiée.` : "Note de l'avis illisible chez Google : réponse non publiée.",
+        nextAttemptAt: final ? null : new Date(now.getTime() + 30 * 60_000) });
+      return "skipped";
+    }
+    // Arrêt d'urgence déclenché pendant la passe : on remet la publication en attente, sans compter l'essai.
+    if ((await automationState(p.organizationId, dbx)).paused) { await finish("scheduled", { attempts: attempts - 1 }); return "stop"; }
+    // Réponse enregistrée dans ALTAIR pendant la relecture chez Google : la publication automatique s'efface devant elle.
+    const [now2] = await dbx.select({ replyText: V.replyText }).from(V).where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId)));
+    if (!now2 || now2.replyText) { await finish("skipped", { lastError: "Réponse déjà enregistrée dans ALTAIR.", nextAttemptAt: null }); return "skipped"; }
+    const r = await updateReply(token, review.externalName, p.text, f);
+    await finish("published", { publishedAt: now, googleReplyState: r.state, lastError: null, nextAttemptAt: null },
+      { replyText: p.text, repliedAt: now, repliedBy: ctx.userId, replyOrigin: "auto" });
+    return "published";
+  } catch (e) {
+    const retry = e instanceof GoogleError ? e.retryable : true;
+    const final = !retry || attempts >= MAX_ATTEMPTS;
+    const next = final ? null : new Date(now.getTime() + (RETRY_DELAYS_MIN[attempts - 1] ?? 720) * 60_000);
+    await finish("failed", { lastError: safeError(e), nextAttemptAt: next });
+    if (final) {
+      const people = await reviewRecipients(dbx, p.organizationId, p.establishmentId, ALERT_ROLES);
+      await notify(dbx, p.organizationId, people.map((x) => x.id), { kind: "avis_alerte", title: "Échec de publication d'une réponse sur Google", body: safeError(e), href: `/reputation/${p.reviewId}` });
+    }
+    return "failed";
+  }
+}
+
+/* ───────── Actions d'une personne sur une publication ───────── */
+
+async function loadPublication(ctx: AccessContext, reviewId: string, dbx: DB) {
+  assertPermission(ctx, "reviews.manage");
+  if (!/^[0-9a-f-]{36}$/i.test(reviewId)) throw new AutopublishError("Avis introuvable.");
+  const [p] = await dbx.select().from(P).where(and(eq(P.reviewId, reviewId), eq(P.organizationId, ctx.organizationId)));
+  if (!p) throw new AutopublishError("Aucune publication automatique pour cet avis.");
+  await requireEstablishment(ctx, p.establishmentId, dbx);
+  return p;
+}
+const EDITABLE = ["scheduled", "blocked", "failed"];
+
+/** Modifier la réponse prévue (ou bloquée) : mots interdits et taille revérifiés ; une réponse bloquée corrigée redevient prévue. */
+export async function editScheduledReply(ctx: AccessContext, reviewId: string, text: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  const p = await loadPublication(ctx, reviewId, dbx);
+  if (!EDITABLE.includes(p.status)) throw new AutopublishError("Cette réponse n'est plus modifiable.");
+  const t = text.trim();
+  if (t.length < 5) throw new AutopublishError("Réponse trop courte.");
+  if (bytes(t) > REPLY_MAX_BYTES) throw new AutopublishError(`Réponse trop longue pour Google (${REPLY_MAX_BYTES} octets au plus).`);
+  const bad = findForbiddenWords(t, (await reputationPolicyFor(ctx, [p.establishmentId], dbx)).get(p.establishmentId)!.forbiddenWords);
+  if (bad.length) throw new AutopublishError(`La réponse contient un mot interdit : « ${bad[0]} ».`);
+  const when = p.scheduledFor && p.scheduledFor > now ? p.scheduledFor : now;
+  await dbx.transaction(async (tx) => {
+    await tx.update(P).set({ text: t, status: "scheduled", scheduledFor: when, nextAttemptAt: when, blockedWords: null, lastError: null, attempts: p.status === "failed" ? 0 : p.attempts, updatedAt: now })
+      .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review.autopublish_edit", entityType: "review", entityId: reviewId, before: { status: p.status }, after: { status: "scheduled" } });
+  });
+}
+
+export async function cancelScheduledReply(ctx: AccessContext, reviewId: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  const p = await loadPublication(ctx, reviewId, dbx);
+  if (!EDITABLE.includes(p.status)) throw new AutopublishError("Cette publication ne peut plus être annulée.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(P).set({ status: "cancelled", nextAttemptAt: null, lastError: "Annulée par une personne.", updatedAt: now }).where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review.autopublish_cancel", entityType: "review", entityId: reviewId, before: { status: p.status } });
+  });
+}
+
+/** Publier au prochain passage du planificateur (mêmes contrôles qu'une publication automatique). */
+export async function publishNow(ctx: AccessContext, reviewId: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  const p = await loadPublication(ctx, reviewId, dbx);
+  if (p.status !== "scheduled") throw new AutopublishError("Seule une réponse prévue peut être avancée.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(P).set({ nextAttemptAt: now, updatedAt: now }).where(and(eq(P.id, p.id), eq(P.status, "scheduled")));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review.autopublish_now", entityType: "review", entityId: reviewId });
+  });
+}
+
+/** Publications des avis donnés (badges de la liste et de la fiche). */
+export async function publicationsFor(ctx: AccessContext, reviewIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.view");
+  if (!reviewIds.length) return new Map<string, Pub>();
+  const rows = await dbx.select().from(P).where(and(eq(P.organizationId, ctx.organizationId), inArray(P.reviewId, reviewIds)));
+  return new Map(rows.filter((r) => canAccessEstablishment(ctx, r.establishmentId)).map((r) => [r.reviewId, r]));
+}

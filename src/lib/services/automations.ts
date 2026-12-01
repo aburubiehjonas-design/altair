@@ -22,6 +22,7 @@ import { listAlerts } from "./alerts";
 import { dueFollowUps } from "./commercial";
 import { loadAccessContext } from "./access";
 import { activeMailConfig, enqueueMail } from "./mail";
+import { dispatchNotification } from "./notification-center";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -166,7 +167,7 @@ async function eventsFor(person: AccessContext, trigger: string, ests: string[],
   const since = new Date(now.getTime() - EVENT_WINDOW_HOURS * 3_600_000);
   const Rv = schema.reservations;
   if (trigger === "resa_annulee" || trigger === "groupe") {
-    if (!hasPermission(person.role, "reservations.view")) return [];
+    if (!hasPermission(person, "reservations.view")) return [];
     const base = [eq(Rv.organizationId, person.organizationId), inArray(Rv.establishmentId, ests), gte(Rv.day, today)];
     if (trigger === "resa_annulee") {
       const rows = await dbx.select().from(Rv).where(and(...base, eq(Rv.status, "annulee"), isNotNull(Rv.cancelledAt), gte(Rv.cancelledAt, since), lte(Rv.day, plusDays(today, 1))));
@@ -176,13 +177,13 @@ async function eventsFor(person: AccessContext, trigger: string, ests: string[],
     return rows.map((r) => ({ kind: "groupe", severity: "warning", title: `Réservation de groupe : ${r.name} (${r.covers} couv.)`, detail: `Le ${frDay(r.day)} à ${r.time}${r.request ? ` · ${r.request}` : ""}`, href: `/reservations/${r.id}` }));
   }
   if (trigger === "devis_accepte") {
-    if (!hasPermission(person.role, "quotes.view")) return [];
+    if (!hasPermission(person, "quotes.view")) return [];
     const Q = schema.quotes;
     const rows = await dbx.select().from(Q).where(and(eq(Q.organizationId, person.organizationId), inArray(Q.establishmentId, ests), eq(Q.status, "accepte"), isNotNull(Q.acceptedAt), gte(Q.acceptedAt, since)));
     return rows.map((q) => ({ kind: "devis_accepte", severity: "warning", title: `Devis accepté : ${q.number} (${q.clientName})`, detail: `${q.title}${q.eventDate ? ` · le ${frDay(q.eventDate)}` : ""}${q.acceptedVia === "lien" ? " · accepté en ligne" : ""}`, href: `/devis/${q.id}` }));
   }
   if (trigger === "avis_negatif") {
-    if (!hasPermission(person.role, "reviews.view")) return [];
+    if (!hasPermission(person, "reviews.view")) return [];
     const V = schema.reviews;
     const rows = await dbx.select().from(V).where(and(eq(V.organizationId, person.organizationId), inArray(V.establishmentId, ests), gte(V.createdAt, since),
       // Même fenêtre que l'alerte immédiate (applyReviewRules) : un import d'historique ne réveille personne.
@@ -209,7 +210,7 @@ async function situationsFor(person: AccessContext, rule: { trigger: string; est
     return r.items;
   }
   if (rule.trigger === "relance") {
-    if (!hasPermission(person.role, "quotes.view")) return [];
+    if (!hasPermission(person, "quotes.view")) return [];
     const due = await dueFollowUps(person, ests, today, dbx);
     return due.map((d) => ({ kind: "relance", severity: d.nextActionOn! < today ? "danger" : "warning", title: `Relance : ${d.title}`, detail: `${d.contactName}${d.nextAction ? ` · ${d.nextAction}` : ""}`, href: `/commercial/${d.id}` }));
   }
@@ -285,8 +286,8 @@ export async function runAutomations(organizationId: string, today: string, pari
         }
         if (!fresh.length) return;
         const shown = fresh.slice(0, MAX_ITEMS_PER_PASS);
-        await tx.insert(schema.notifications).values(shown.map((s) => ({ organizationId, userId: uid, kind: "automatisation", title: s.title.slice(0, 200), body: `${rule.name} · ${s.detail}`.slice(0, 500), href: s.href })));
-        if (fresh.length > shown.length) await tx.insert(schema.notifications).values({ organizationId, userId: uid, kind: "automatisation", title: `${rule.name} : ${fresh.length - shown.length} autre(s) situation(s)`, body: triggerLabel(rule.trigger), href: "/alertes" });
+        for (const s of shown) await dispatchNotification(tx, organizationId, [uid], { category: "automatisations", kind: "automatisation", title: s.title, body: `${rule.name} · ${s.detail}`, href: s.href });
+        if (fresh.length > shown.length) await dispatchNotification(tx, organizationId, [uid], { category: "automatisations", kind: "automatisation", title: `${rule.name} : ${fresh.length - shown.length} autre(s) situation(s)`, body: triggerLabel(rule.trigger), href: "/alertes" });
         res.notified += fresh.length;
         if (rule.byEmail && cfg) {
           const [u] = await tx.select({ email: schema.users.email, name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, uid));

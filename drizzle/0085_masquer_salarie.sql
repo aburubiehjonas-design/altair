@@ -1,0 +1,1 @@
+ALTER TABLE "employees" ADD COLUMN "planning_hidden" boolean DEFAULT false NOT NULL;

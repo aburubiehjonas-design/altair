@@ -15,6 +15,7 @@ const STATUS: Record<string, { label: string; tone: "success" | "warning" | "dan
 };
 const KIND: Record<string, string> = {
   test: "Test", invitation: "Invitation", planning: "Planning", absence_demande: "Demande d'absence", absence_reponse: "Réponse absence",
+  echange_shift: "Échange de shift",
   signature_demande: "Document à signer", signature_code: "Code de signature", signature_faite: "Document signé", signature_refus: "Signature refusée", devis: "Devis", devis_accepte: "Devis accepté", avis_alerte: "Alerte avis client", devis_refuse: "Devis refusé", rapport: "Rapport de gestion", campagne: "Campagne", campagne_test: "Campagne (test)", inscription: "Inscription (plateforme)", inscription_existant: "Inscription : adresse déjà inscrite", mot_de_passe_plateforme: "Nouveau mot de passe (plateforme)",
 };
 const OUT: Record<string, { label: string; tone: "success" | "warning" | "danger" }> = { envoye: { label: "Envoyé", tone: "success" }, en_attente: { label: "En attente", tone: "warning" }, echec: { label: "Échec", tone: "danger" } };
@@ -22,7 +23,7 @@ const when = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", 
 
 export default async function MailSettingsPage() {
   const s = await requirePage("team.view");
-  const canEdit = hasPermission(s.ctx.role, "connect.manage");
+  const canEdit = hasPermission(s.ctx, "connect.manage");
   const m = await getMailSettings(s.ctx);
   const mails = canEdit ? await recentMails(s.ctx) : [];
   const st = STATUS[m.status] ?? STATUS.not_configured!;

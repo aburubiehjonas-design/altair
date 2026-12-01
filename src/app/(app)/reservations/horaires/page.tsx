@@ -15,6 +15,8 @@ import { headers } from "next/headers";
 import QRCode from "qrcode";
 import { getOnlineSettings } from "@/lib/services/online-booking";
 import { onlineSettingsAction } from "../actions";
+import { getBookingChannels } from "@/lib/services/booking-channels";
+import { BookingButtonCard } from "./booking-button";
 
 export const metadata: Metadata = { title: "Horaires et capacité" };
 const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
@@ -25,14 +27,15 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
-  const canEdit = hasPermission(s.ctx.role, "reservations.settings");
+  const canEdit = hasPermission(s.ctx, "reservations.settings");
   const today = todayParis();
   const [services, exceptions, tables, reminder] = await Promise.all([
     listServices(s.ctx, est.id), listExceptions(s.ctx, est.id, today, addDays(today, 730)),
-    hasPermission(s.ctx.role, "floor.view") ? establishmentTables(s.ctx, est.id) : Promise.resolve([]),
+    hasPermission(s.ctx, "floor.view") ? establishmentTables(s.ctx, est.id) : Promise.resolve([]),
     getReminderSettings(s.ctx, est.id),
   ]);
   const online = await getOnlineSettings(s.ctx, est.id);
+  const channels = await getBookingChannels(s.ctx, est.id);
   const h = await headers();
   const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
   const publicUrl = online.token ? `${origin}/reserver/${online.token}` : null;
@@ -121,6 +124,8 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
               </ActionForm>
             ) : <p className="text-sm">{online.enabled ? "Ouverte." : "Fermée."}</p>}
           </Card>
+          <h2 className="text-base font-semibold">Bouton « Réserver » (Instagram, Google, site)</h2>
+          <BookingButtonCard data={channels} establishmentId={est.id} origin={origin} canEdit={canEdit} />
         </div>
       </div>
     </>

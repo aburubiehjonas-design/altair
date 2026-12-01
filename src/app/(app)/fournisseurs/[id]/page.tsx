@@ -23,8 +23,8 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   if (!sup) notFound();
   const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
   const invoices = await listInvoices(s.ctx, ests, { from: "2000-01-01", to: "2999-12-31" }, { supplierId: id });
-  const canManage = hasPermission(s.ctx.role, "purchases.manage");
-  const canPrices = hasPermission(s.ctx.role, "stock.manage");
+  const canManage = hasPermission(s.ctx, "purchases.manage");
+  const canPrices = hasPermission(s.ctx, "stock.manage");
   const offers = await listOffers(s.ctx, { supplierId: id });
   const total = Money.sum(invoices.map((i) => (i.inv.kind === "credit_note" ? Money.of(i.inv.totalHt).negate() : Money.of(i.inv.totalHt))));
   return (

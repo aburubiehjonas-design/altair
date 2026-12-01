@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.107.0] — 30/11/2026 — Trésorerie automatique depuis Pennylane
+## [0.135.0] — 01/12/2026 — Trésorerie automatique depuis Pennylane
 ### Ajouté
 - **Prévision et échéances** (`/banque/tresorerie`) : tout est lu dans Pennylane, en lecture seule, sans saisie. Solde des comptes bancaires Pennylane (nouvelle liste `GET /bank_accounts`, droit « bank_accounts:readonly ») ; secours signalé : relevés importés dans ALTAIR.
 - **Classement automatique** des transactions Pennylane des 90 derniers jours : catégorie posée dans Pennylane reconnue, sinon règles ALTAIR (mot du libellé → catégorie).
@@ -11,9 +11,366 @@
 ### Corrigé
 - Une facture client Pennylane en brouillon, annulée, en devis ou en bon de commande n'est plus comptée comme une somme à encaisser.
 ### Technique
-- Migration 0082 (`treasury_settings`, colonnes `tax` et `bank_account_ref` de `pennylane_records`, sorte `bank_account`). `src/lib/bank/cash-rules.ts`, `src/lib/services/cash-position.ts`. Champs Pennylane relus le 30/11/2026 sur la référence officielle. ADR-118, K-186, K-187.
+- Migration 0100 (`treasury_settings`, colonnes `tax` et `bank_account_ref` de `pennylane_records`, sorte `bank_account`). `src/lib/bank/cash-rules.ts`, `src/lib/services/cash-position.ts`. Champs Pennylane relus le 30/11/2026 sur la référence officielle. ADR-145, K-235, K-236.
 ### Tests
 - `cash-rules.test.ts` (unitaires), `cash-position.test.ts` (intégration : solde, classement, rapprochements, échéancier, TVA, prévision, alertes, droits, déconnexion).
+## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
+### Ajouté
+- **Réputation › Actualités Google** (`/reputation/actualites`, demande du porteur) : actualités publiées sur la fiche Google Business Profile de chaque établissement **aux jours choisis** (jours précis de la semaine) **ou N fois par semaine** (jours répartis par ALTAIR), à l'heure choisie. Calendrier des 14 prochains jours, file « à valider », « en échec ou bloquées », publiées des 30 derniers jours ; bandeau d'état honnête (en attente de l'accès API Google, compte Google non relié, fiche non choisie, démonstration, arrêt d'urgence).
+- **Préparation automatique** quelques heures avant chaque créneau (12 à 168 h, 48 h par défaut), à partir de faits réels : menu du jour et événements du Studio, fermetures et services modifiés du calendrier des réservations, plats les plus vendus sur 4 semaines, moments de l'année (calendrier fixe), beaux avis récents (extrait sans nom). Sources par rotation (une fermeture passe en premier) ; une source sans donnée est ignorée, rien n'est inventé.
+- **Textes proposés par l'IA** (clé Anthropic de l'organisation, plafond mensuel commun à l'assistant et à la lecture des bons de livraison, coût compté) avec la raison de la proposition ; **repli sur les modèles d'ALTAIR** sans clé, en cas d'erreur, de sortie inutilisable ou de plafond atteint. Bouton « Régénérer le texte ».
+- **Éditeur** (`/reputation/actualites/[id]`) : type (nouveauté, événement, offre), texte avec compteur sur 1 500 caractères, bouton d'action (Réserver par défaut vers le lien de réservation ALTAIR s'il existe), dates d'événement ou d'offre, code promo, image dessinée depuis un visuel du Studio, aperçu ; Valider, Publier maintenant, Annuler, Nouvel essai, Retirer de Google. Saisie à la main (`/reputation/actualites/nouvelle`).
+- **Publication automatique** (`/reputation/actualites/reglages`) : **désactivée par défaut**, activable seulement avec le compte Google relié, la fiche choisie, une organisation réelle et le texte « PUBLIER AUTOMATIQUEMENT » ; la désactiver remet « à valider » les actualités planifiées sans validation.
+- Cloche : « N actualités Google à valider » (sujet « Avis clients ») ; alertes en cas de mot interdit ou d'échec définitif.
+### Sécurité
+- Rien n'est publié : pour une organisation de démonstration ou suspendue, pendant l'arrêt d'urgence des automatisations (relu avant chaque envoi), hors 8 h – 22 h, avec un mot interdit (revérifié juste avant l'envoi), sans application Google configurée, sans compte relié ou sans fiche choisie (« en attente d'accès », aucun essai consommé). 5 essais au plus (15 min, 1 h, 4 h, 12 h), réservation atomique, rapprochement d'une publication interrompue chez Google : jamais de doublon. Audit de chaque action et de chaque essai (au nom de la personne qui a validé ou activé, dont les droits sont relus).
+- **Jamais de publication périmée ni non voulue** (revue) : une actualité planifiée ou en échec dont le créneau est dépassé de plus de 24 h, ou dont le jour des faits est passé (menu du jour, fermeture, moment de l'année, fin d'événement), expire avec une alerte au lieu de partir le jour où l'accès Google revient ; un refus Google 403 « droits insuffisants » est un échec avec alerte (seul le quota 0 reste « en attente d'accès ») ; préparation automatique coupée : plus aucune actualité automatique ne part sans validation (et les planifiées repassent « à valider ») ; sources, bouton ou langue changés : idem ; rythme changé : actualités automatiques non validées hors du nouveau rythme annulées ; **une seule actualité par jour** et par établissement (un brouillon déplacé n'est pas doublé) ; une actualité annulée pendant l'envoi (fiche changée, compte déconnecté) le reste et n'est jamais relancée (créée chez Google malgré tout : enregistrée « publiée » pour pouvoir la retirer).
+- Préparation : chaque créneau est préparé **au moins** le délai choisi avant lui (la passe quotidienne de 6 h prépare ce qui tomberait avant la passe suivante), y compris pour un créneau du soir avec 12 h de délai.
+- Déconnexion ou changement du compte Google, changement de fiche : actualités ouvertes annulées et publication automatique coupée dans la même transaction ; rythme, sources et historique publié conservés.
+### Technique
+- Migration 0099 (`actualites_google`) : tables `google_post_settings`, `google_posts`. `src/lib/google/business.ts` (localPosts : création, liste, lecture, suppression ; méthodes PATCH et DELETE), `src/lib/google/publishing.ts` (règles communes avec les réponses aux avis), `src/lib/google-posts/rules.ts`, `src/lib/services/google-posts.ts`, `suggestGooglePost` (`src/lib/ai/provider.ts`, transport simulé), passe `runGooglePosts` du planificateur, image servie à Google `/api/google-posts/image/[token]`. ADR-144, K-230 à K-233. Registre des intégrations : publications « documentées, jamais appelées ».
+- Suppression d'un établissement ou d'une société : nouvelles tables libellées (et `social_settings`, `social_posts`, jusque-là sans libellé).
+### Tests
+- Unitaires `google-posts-rules` (créneaux, heure d'été et d'hiver, contrôles, modèles, extrait anonyme, rotation, moments de l'année, lecture de la suggestion) et `google-business-client` (corps LocalPost, appels simulés, erreurs) ; intégration `google-posts` (droits et isolation, verrous de la publication automatique, modèle et IA simulée avec coût, sortie inutilisable, plafond, mots interdits, arrêt d'urgence, démonstration, en attente d'accès sans essai consommé, quota 0, essais et échec final, rapprochement sans doublon, hors horaires, expiration, fin d'accès Google, libellés de suppression, audit) ; e2e : page des actualités et bandeau « en attente d'accès ».
+
+## [0.132.0] — 30/11/2026 — Réponses automatiques aux avis Google
+### Ajouté
+- **Réputation › Google** (`/reputation/google`) : avec le compte Google relié par le bouton existant « Se connecter avec Google » (Comptes à relier, **une seule connexion Google dans ALTAIR**), choix de la fiche Google par établissement, synchronisation des avis environ toutes les 30 minutes (idempotente, rattachement des avis saisis à la main, réponse Google recopiée, alertes 1 ★ et transmissions 2 ★ de la v0.90 appliquées aux nouveaux avis). Sans compte Google relié, la page renvoie vers ce bouton ; tant que Google n'a pas accordé l'accès, elle affiche « En attente d'accès Google » et les étapes à suivre.
+- **Publication automatique des réponses par note** (section « Publication automatique sur Google » de `/reputation/reponses`) : désactivée par défaut, activée par établissement et par note après confirmation saisie (« PUBLIER AUTOMATIQUEMENT »), nouveaux avis seulement, délai réglable par note, publication entre 8 h et 22 h, relecture de l'avis chez Google avant envoi, cinq essais au plus, arrêt d'urgence. Une réponse contenant un mot interdit est bloquée, jamais publiée. Rien n'est publié dans une organisation de démonstration ou suspendue.
+- Badges et actions (modifier, annuler, publier au prochain passage) sur `/reputation` et la fiche d'un avis ; « Comptes à relier » renvoie vers `/reputation/google` une fois le compte Google relié.
+### Modifié
+- **Déconnexion du compte Google** (centre des connexions) : dans la même transaction que l'effacement de l'accès, les réponses prévues sont annulées, les réglages de publication automatique supprimés et les avis lus chez Google retirés d'ALTAIR (avis saisis à la main conservés, détachés). Réservée à une personne ayant accès à tous les établissements.
+- **Remplacer le compte Google relié** sans le déconnecter (« Se connecter avec Google » avec un autre compte) : réservé, comme la déconnexion, à une personne ayant accès à tous les établissements ; si le compte change, mêmes effacements que la déconnexion, dans la même transaction (une nouvelle confirmation est exigée). Le même compte relié de nouveau garde ses réglages.
+- Comptes Google reliés avant cette version : jamais mis en erreur par le planificateur tant qu'aucune fiche Google n'est choisie ; la personne qui a relié le compte est retrouvée dans le journal.
+- `google-account.ts` : la personne qui relie le compte est retenue (`connectedBy`) ; jeton d'accès renouvelé par le jeton de rafraîchissement et ré-enregistré chiffré (`googleAccountAccessToken`) ; le registre indique que les réponses aux avis ne sont publiées que par la publication automatique explicitement activée.
+### Sécurité
+- Aucun flux OAuth propre à la Réputation (ADR-142) : pas de route de retour ni de table d'états supplémentaire, CSP inchangée. Réglages et publications filtrés par organisation et établissement, chaque écriture journalisée (`writeAudit`) ; le planificateur relit les droits de la personne qui a relié le compte (avis et tous les établissements) et parcourt chaque organisation réelle dont le compte Google est relié.
+### Technique
+- Migration 0098 (`avis_google_auto`) : colonnes `reviews.external_id/external_name/external_updated_at/reply_origin`, tables `review_autopublish`, `review_publications`. `src/lib/google/business.ts` (client sans OAuth), `src/lib/services/google-business.ts`, `google-connection.ts`, `google-review-cleanup.ts`, `review-autopublish.ts`, passe `runGoogleReviews` du planificateur. Registre des intégrations daté du 30/11/2026. ADR-141 à ADR-143, K-221 à K-229.
+### Tests
+- Unitaires `google-business-client` ; intégration `google-reviews` (Google toujours simulé ; compte relié par le flux « Se connecter avec Google » : renouvellement du jeton enregistré chiffré, idempotence, alertes, publication par note, mots interdits, arrêt d'urgence, démonstration, nouveaux essais, organisation sans compte Google ignorée, deux organisations isolées, déconnexion qui annule les publications et efface les réglages, audit).
+## [0.131.0] — 30/11/2026 — Résumé du groupe par SMS
+### Ajouté
+- **Résumé du groupe par SMS et sur le téléphone** (demande du porteur) : nouveau sujet « Résumé du groupe » du centre de notifications (cloche, push, **SMS activé par défaut**). À chaque envoi programmé du résumé, les membres de l'équipe destinataires reçoivent, selon leurs choix, un SMS court : chiffre d'affaires HT de l'ensemble et son évolution, alertes urgentes, lien vers le tableau de bord (« Donnée manquante » si le CA n'est pas connu). L'e-mail reste réglé par la liste des destinataires.
+- `dispatchNotification` accepte un modèle de SMS préparé par le module (un modèle personnalisé par l'organisation l'emporte).
+### Notes
+- SMS toujours simulés (aucun prestataire choisi) : rien n'est envoyé ni facturé, l'historique l'indique « Simulé ». Les adresses saisies hors équipe ne reçoivent que l'e-mail.
+
+## [0.130.0] — 30/11/2026 — Centre de notifications
+### Ajouté
+- **Centre de notifications unique** pour tous les modules (`dispatchNotification`) : cloche, e-mail (file Gmail existante), **push** sur téléphone et ordinateur (application installée ou navigateur, Web Push) et **SMS** par adaptateur de prestataire. Sujets : planning, congés et absences, alertes et automatisations, rapports programmés, réservations en ligne, avis clients, mes idées, idées et entraide, tests.
+- **Mes préférences** (`/notifications/preferences`) : interrupteur par sujet et par canal, pour soi seulement ; canaux réglés ailleurs signalés avec leur lien (e-mails des automatisations, des rapports, des alertes d'avis). Activation du push sur l'appareil, liste et retrait des appareils, numéro de portable pour les SMS, notification d'essai.
+- **Historique des envois** (`/notifications/historique`) : chaque notification canal par canal (envoyé, en attente, échec, simulé, désactivé, canal indisponible), filtre par canal ; vue de toute l'équipe et compteurs sur 30 jours pour la direction. Le texte complet n'est pas conservé ; effacé après 180 jours.
+- **Modèles** (`/notifications/modeles`, droit « members.manage ») : objet et texte de l'e-mail, du push et du SMS par sujet, variables `{{prenom}}`, `{{titre}}`, `{{message}}`, `{{lien}}`, `{{organisation}}`, `{{expediteur}}`, aperçu, retour au texte par défaut.
+- Modules branchés : idées, entraide, réservations en ligne, avis, automatisations (signalements et brouillons), rapports programmés, publication du planning (salariés avec un accès ALTAIR), demandes d'absence (responsables prévenus dans la cloche) et réponses.
+### SMS
+- Aucun prestataire choisi (pas de service payant) : seul le prestataire **simulé** existe. Rien n'est envoyé ni facturé ; l'historique indique « simulé » avec le numéro masqué. Brancher un prestataire = une implémentation de `SmsProvider` (K-218).
+### Sécurité
+- Push : clés VAPID créées par ALTAIR, clé privée chiffrée AES-256-GCM ; adresses d'envoi https publiques seulement ; appareil supprimé quand le service de notification le dit désinscrit ; service worker `/sw.js` qui n'ouvre que des liens internes. Destinataires filtrés sur les membres actifs de l'organisation. Préférences, numéro, appareils, modèles et essais tracés à l'audit.
+### Technique
+- Migration 0097 : `notification_preferences`, `notification_templates`, `push_subscriptions`, `notification_deliveries`, `users.notification_phone`, `platform_settings.vapid_*`. `src/lib/notify/{catalog,push,sms}.ts`, `src/lib/services/notification-center.ts`, `enqueueMailId`. Envoi des push 2 s après la transaction puis par le planificateur (nouvel essai 1, 5, 30 min, abandon après 24 h). Dépendance `web-push` 3.6.7. ADR-140, K-218 à K-220.
+### Tests
+- `notify-catalog.test.ts` (unitaires), `notification-center.test.ts` (préférences, modèles, push simulé, SMS simulé, isolation, droits, purge), scénario e2e « centre de notifications ».
+
+## [0.129.0] — 30/11/2026 — Documents RH sans papier
+### Ajouté
+- **Signature de l'employeur** (`/equipe/employeur`) : tracée une fois au doigt ou à la souris (PNG vérifié côté serveur, 100 Ko au plus), apposée automatiquement dans la colonne « Pour la Société » / « L'Employeur » de tous les documents RH générés ; remplaçable et supprimable.
+- **Signature tracée du salarié** sur la page `/signer` (recommandée, facultative) : reproduite en bas de la dernière page de l'exemplaire scellé et sur le certificat de signature, en plus du code à usage unique et du nom saisi.
+- **Reçu pour solde de tout compte** : proposé dès qu'une date de fin de contrat existe ; montants bruts repris du dernier bulletin (salaire, congés payés, fin de contrat, rupture, autres), total exact en décimal et en toutes lettres ; sans montant, projet à compléter ; signable, rangé en « Documents de fin de contrat ». Mention de l'article L1234-20 ; modèle à valider par un professionnel.
+- **Relevé d'heures mensuel** par salarié : jour par jour, planifié, pointé, absence et heures retenues (shift validé, sinon pointage, sinon planning, même règle que la préparation de paie), totaux par semaine et du mois ; signable mois par mois, rangé en « Relevé d'heures signé ».
+- **Relances automatiques** des signatures en attente : 3 puis 7 jours après l'envoi ou le dernier renvoi, entre 9 h et 20 h, nouveau lien sans prolonger l'échéance, jamais pour une organisation de démonstration.
+- **Dossier salarié numérique** (onglet Documents) : contrat signé, DPAE, pièce d'identité, titre de travail (alerte 60 jours avant l'échéance), NIR, coordonnées bancaires, e-mail, contact d'urgence, visite d'information et de prévention (réservée à team.sensitive), solde de tout compte après le départ ; taux de complétude. Liste indicative, à valider par un professionnel.
+- Catégories de fichiers « DPAE », « Documents de fin de contrat », « Relevé d'heures signé » (confidentielles).
+### Technique
+- Migration 0096 (`employer_signatures`, colonnes `drawn_signature`, `reminders_sent`, `last_reminder_at` sur `signature_requests`). `src/lib/documents/drawn-signature.ts`, `src/lib/team/dossier.ts`, `src/lib/team/timesheet.ts`, `src/components/ui/signature-pad.tsx`, `runSignatureReminders` dans le planificateur. Bloc PDF `signatures` avec image. ADR-139, K-215 à K-217.
+### Tests
+- `hr-zero-papier.test.ts` (unitaires : reçu, signature tracée, relances, dossier, relevé) et intégration (signature employeur, relevé et remplacement par mois, solde signé avec tracé, relances, dossier, droits et isolation).
+
+## [0.128.0] — 30/11/2026 — Réservations des plateformes dans l'agenda
+### Ajouté
+- **Réservations › Plateformes** (`/reservations/plateformes`) : TheFork, OpenTable et Réserver avec Google, une connexion par plateforme et par établissement, lue toutes les 15 minutes par le planificateur interne.
+- **Rapprochement** : création, modification (table gardée si le créneau ne change pas), annulation, non-venue et réouverture ; clé = référence de la plateforme (aucun doublon) ; un client arrivé ou parti n'est jamais modifié ; fiche client retrouvée ou créée ; aucun e-mail envoyé par ALTAIR (la plateforme confirme elle-même). Historique des lectures sans donnée client.
+- **« API non confirmée »** : tant que l'accès partenaire n'est pas obtenu et vérifié, « Relier » est refusé avec ce motif ; rien n'est simulé en production. Transport simulé (`ALTAIR_BOOKING_PARTNERS_TRANSPORT=mock`, références « DEMO ») pour les tests uniquement.
+- **Secours fichier** : CSV au format pivot ALTAIR (plateforme, reference, statut, date, heure, couverts, nom…), tout ou rien, relecture sans doublon. Formats natifs des plateformes non vérifiés.
+- Registre : TheFork et OpenTable revérifiés le 30/11/2026 (recherche web, sources notées) ; « Réserver avec Google » (Google Actions Center) ajouté ; tous « API non confirmée ». Origine de réservation « Google ».
+### Technique
+- Migration 0095 : `reservations.external_ref` (index unique établissement + origine + référence), `partner_booking_imports`. ADR-138, K-214.
+### Tests
+- `partner-bookings` (unitaire : rapprochement, fichier, connecteur indisponible ; intégration : droits, cloisonnement, doublons, modification, annulation, salle prioritaire, fichier, planificateur). Parcours e2e « plateformes ».
+
+## [0.127.0] — 30/11/2026 — Service du jour sans papier
+### Ajouté
+- **Mon service** (`/service`, menu « Mon espace » et onglet « Service » sur téléphone, comptes Employé et Cuisine compris) : ce qui revient à la personne connectée aujourd'hui, **attribué automatiquement depuis le planning du jour** : check-lists d'ouverture (à qui commence le plus tôt dans l'équipe), de fermeture (à qui finit le plus tard, shifts après minuit compris), de service (toute l'équipe présente, à l'heure limite si elle est fixée), tâches d'équipe, nettoyages dus du plan HACCP, comptage de caisse pour qui ferme ; reste de l'équipe et « qui est de service ».
+- **Check-lists par moment et par équipe** (logique HACCP existante, rien de dupliqué) : champs « Moment du service » et « Équipe du planning » ; check-lists types Ouverture et Fermeture (cuisine) plus Ouverture salle et Fermeture salle.
+- **Photo de preuve** : un point de check-list marqué « [photo] » l'exige (prise avec le téléphone) ; photo facultative sur tout point ; une tâche peut exiger une photo pour être cochée. Photos figées, servies seulement aux personnes de l'établissement.
+- **Tâches d'équipe** : « Pour » accepte une équipe du planning (la tâche revient chaque jour à qui y travaille) ; une personne désignée prime.
+- **Comptage de caisse** (`/service/caisse`) : billets et pièces, total en décimal exact, photo du ticket Z. **Pas de fond de caisse** (la caisse part de zéro chaque jour, demande du porteur) : attendu = espèces des ventes importées − sorties d'espèces du jour. La direction (finance.view) voit les espèces des ventes importées, l'attendu et l'écart (estimation de contrôle) ; l'équipe compte « à l'aveugle ». Annulation avec motif, jamais de modification.
+- **Cahier de liaison** (`/service/liaison`) : message daté et signé, type (information, à traiter, client, livraison, équipe), équipe visée, important, photo ; « lu par » automatique à l'ouverture ; un message « à traiter » se clôt avec ce qui a été fait ; jamais supprimé.
+- **Registre des incidents** (`/service/incidents`) : client, accident, casse, vol, sécurité, hygiène, livraison ; gravité, heure, mesures prises, photo ; clôture par un responsable avec la suite donnée ; pannes d'équipement en cours rappelées (module Maintenance). Rappel : ce registre ne remplace pas la déclaration officielle d'un accident du travail.
+- **Sorties d'espèces** (`/service/caisse`) : fournisseur payé en liquide, dépôt en banque, pourboires reversés, avance, autre ; montant, motif, photo du reçu facultative ; notées par l'équipe, annulées avec motif par la direction, jamais supprimées ; déduites de l'attendu et reprises dans le rapport de fermeture.
+- **Rapport de fermeture** : nouvelle section « Service » (check-lists d'ouverture et de fermeture non faites avec qui devait les faire, incidents, messages du cahier, photos de preuve, caisse comptée, espèces attendues et écart pour la direction, comparés à la veille).
+- **Rappels automatiques des check-lists en retard** (planificateur, toutes les 15 minutes) : dès l'heure limite passée, notification dans la cloche à la personne désignée par le planning ; 30 minutes plus tard, toujours pas faite, relance aux responsables de l'établissement (droit « haccp.manage », accès personnalisés compris). Personne de l'équipe au planning : responsables prévenus tout de suite. Établissement sans personne au planning ce jour-là : aucun rappel. Une seule notification par personne, par check-list et par jour.
+### Sécurité
+- Nouveaux droits « logbook.use » (direction, gérant, chef, employé, cuisine) et « cash.count » (direction, gérant, employé) ; incidents sur « maintenance.report » / « maintenance.manage » ; annulation d'un comptage : « finance.view ». Écritures auditées (sans recopier les photos) ; photos limitées à 5 Mo, type reconnu par signature.
+### Technique
+- Migration 0094 (`cash_counts`, `cash_withdrawals`, `checklist_run_photos`, `logbook_entries`, `logbook_reads`, `incidents` ; colonnes `moment`, `team`, `photo_items` des check-lists, `team`, `photo_required` des tâches, photo des tâches cochées) ; gardes en base : comptages annulables seulement, photos de check-list immuables, messages et incidents jamais supprimés. `src/lib/ops/service.ts` (règles pures), services `service-day`, `cash-counts`, `logbook`, `incidents`, `photo-proof`. ADR-137, K-212, K-213.
+### Tests
+- `service-rules.test.ts` (unitaires : attribution, caisse en décimal, écart inconnu jamais 0, rappel puis relance) ; `service-reminders.test.ts` (intégration : rappel à la personne désignée, relance aux responsables, sans doublon, établissement fermé) ; `service-day.test.ts` (intégration : attribution par le planning, photos obligatoires, comptage à l'aveugle et écart, cahier de liaison, incidents, section du rapport de fermeture, droits et isolation).
+
+## [0.126.0] — 30/11/2026 — Comptes à relier : la mise en route sans saisie
+### Ajouté
+- **Comptes à relier** (`/connect/comptes`) : écran unique de mise en route, une ligne par source (entreprise par SIRET, Pennylane, caisse, banque, compte Google, Gmail d'envoi, Meta, TheFork / OpenTable / Zenchef). État réel : relié (test réussi), en échec, à relier, en attente de l'éditeur, ou secours actif (données déjà reçues par fichier ou lien en attendant l'accès). Pour chacune : comment la relier et ce qu'elle remplit toute seule. Progression « sources de données actives ».
+- **Fiche remplie depuis le SIRET** : API publique Recherche d'entreprises (gratuite, sans clé ; seul le SIRET est envoyé). Remplit les champs vides de l'établissement (adresse, code postal, commune, APE, IDCC hors 9999), le SIREN et la raison sociale d'une société sans SIREN, et le représentant légal s'il manque. Établissement fermé signalé. Rien de déjà saisi n'est remplacé.
+- **Connexion Google en un clic** (OAuth 2.0, code d'autorisation + PKCE S256, état vérifié dans un cookie chiffré de 10 min) : `/connect/oauth/google` puis retour sur `/connect/oauth/google/retour`. Connexion enregistrée seulement après lecture réelle de l'identité du compte ; jetons chiffrés ; droits openid, email, profile, business.manage. Déconnexion depuis le centre : jeton révoqué chez Google (au mieux) et accès effacé. Inactive (« en attente ») tant que `GOOGLE_OAUTH_CLIENT_ID` et `GOOGLE_OAUTH_CLIENT_SECRET` ne sont pas déclarés sur le serveur.
+- « Bien démarrer » : première étape « Relier vos comptes », bouton direct vers l'écran.
+- Registre : `google_account` et `sirene_public` (documentés, non vérifiés depuis la production).
+### Technique
+- `src/lib/structure/company-directory.ts`, `src/lib/services/company-autofill.ts`, `src/lib/services/google-account.ts`, `src/lib/services/accounts-setup.ts`. Aucune migration (connexion Google dans `integration_connections`). ADR-136, K-210 et K-211.
+### Tests
+- Unitaires `company-directory` (lecture de l'annuaire, PKCE RFC 7636, configuration) ; intégration `accounts-setup` (états, SIRET sans écrasement, droits, cloisonnement, flux Google complet avec état, expiration, refus, échange raté, déconnexion).
+## [0.125.0] — 30/11/2026 — Bouton « Réserver » au choix
+### Ajouté
+- **Bouton « Réserver » par emplacement** (Réservations › Horaires et capacité) : un lien ALTAIR fixe pour Instagram, un pour la fiche Google et un pour le site (`/reserver/<jeton>/bouton/<emplacement>`), à coller une seule fois. Chacun mène au canal choisi dans ALTAIR : page de réservation ALTAIR, TheFork, OpenTable ou Zenchef. Changer de canal ne demande aucune retouche sur Instagram ou Google.
+- **Liens des pages du restaurant** chez TheFork, OpenTable et Zenchef (https et domaine de la plateforme vérifiés). Repli automatique si le canal choisi n'est plus disponible : page ALTAIR si elle est ouverte, sinon la première plateforme renseignée.
+- **Réservations marquées par origine** : une réservation prise sur la page ALTAIR depuis le bouton Google arrive dans l'agenda avec l'origine « Google », depuis Instagram avec « Réseaux sociaux ». Clics par emplacement et réservations par origine sur 30 jours.
+- Registre : « Réserver avec Google » ajouté (programme partenaire, non vérifié) ; TheFork, OpenTable et Zenchef ont pour mode de secours le bouton « Réserver ». Leurs réservations restent chez eux tant qu'aucun accès partenaire n'est vérifié.
+### Technique
+- Migration 0093 : `booking_channels` (canal par emplacement, liens), `booking_button_clicks` (compteurs journaliers, aucune donnée personnelle). Origine de réservation `google`. ADR-135, K-209.
+### Tests
+- `booking-channels` (unitaire : domaines, repli, origine ; intégration : droits, cloisonnement, redirection, clics, repli page fermée, origine des réservations). Parcours e2e « bouton Réserver ».
+## [0.124.0] — 30/11/2026 — Réseaux sociaux : publication planifiée et automatique
+### Ajouté
+- **Réseaux sociaux** (`/reseaux-sociaux`, §25, module passé de « non développé » à « en attente d'accès API ») : calendrier de la semaine des publications Instagram et Facebook, à partir des visuels du Studio. Programmer un visuel (réseaux, date et heure de Paris, légende reprise du Studio avec les hashtags de l'établissement), modifier, valider, annuler, nouvel essai après un échec. Bouton « Programmer la publication » sur chaque visuel du Studio.
+- **Préparation automatique** par établissement (`/reseaux-sociaux/reglages`, tout désactivé au départ) : menu du jour enregistré dans le Studio publié à l'heure choisie ; nouveau visuel « Événement » publié au créneau du soir ; fermeture exceptionnelle d'une journée entière notée dans le calendrier des réservations annoncée N jours avant (visuel créé tout seul) ; beaux avis de Réputation (note minimale 4 ou 5 ★, texte d'au moins 20 caractères, prénom et initiale seulement, un par jour au plus). Mode « à valider » par défaut ou publication directe. Jamais deux publications pour la même origine.
+- **Images dessinées par le serveur**, avec la même mise en page que le Studio et aux couleurs de la charte, dès la programmation et à chaque passe du planificateur : personne n'a besoin d'ouvrir ALTAIR. PNG à la taille exacte du format, vérifiée sur les octets. Le navigateur reste le recours si le dessin serveur est indisponible.
+- **Cloche « publications à valider »** pour les personnes qui peuvent valider, à chaque passe qui en prépare ; **tuile de l'accueil** « Réseaux sociaux » (publications des 7 prochains jours, nombre à valider, prochaine publication).
+- **Statistiques** (`/reseaux-sociaux/statistiques`) : personnes touchées, réactions, commentaires, partages et enregistrements par réseau et par publication, en Figures (« Donnée manquante » tant que Meta n'a rien rendu, total partiel signalé).
+- **Connexion Meta** : identifiant de page et jeton de page collés dans l'application (chiffrés, 4 derniers caractères affichés), vérifiés aussitôt auprès de Meta ; retrait de la connexion. Fiche « Gérer la connexion » du centre des connexions vers ce réglage.
+### Sécurité
+- **Rien n'est publié sans accès Meta vérifié** : sans connexion, une publication due reste « planifiée, en attente d'accès ». Aucune publication pour une organisation de démonstration ou suspendue. Image servie à Meta par une adresse publique non devinable, seulement pour une publication planifiée ou publiée. Droits : `marketing.view`, `marketing.manage`, `connect.manage` (connexion). Programmation, modification, validation, annulation, image, publication et connexion tracées à l'audit.
+### Technique
+- Migration 0092 (`social_settings`, `social_posts`). `src/lib/social/rules.ts` (heure de Paris, légendes, contenus automatiques, Figures), `src/lib/social/meta.ts` (client Graph API v23.0 prêt à s'activer, transport fictif `ALTAIR_META_TRANSPORT=mock`), `src/lib/social/render.ts` (dessin serveur avec @napi-rs/canvas, polices libres Liberation et DejaVu ajoutées à l'image Docker), `src/lib/services/social.ts` ; génération, publication (3 essais au plus) et relecture des statistiques (toutes les 6 heures pendant 30 jours) dans le planificateur. ADR-134, K-207, K-208.
+### Tests
+- `social-rules.test.ts` (unitaires : heure d'été, créneaux, hashtags, limites Instagram, Figures, client Meta et ses erreurs) et `social.test.ts` (intégration : programmation, image, attente d'accès, publication simulée, statistiques, échecs et essais, génération automatique, validation, droits, isolation, démonstration) ; scénario e2e.
+
+## [0.123.0] — 30/11/2026 — Résumé du groupe envoyé par e-mail
+### Ajouté
+- **Résumé du groupe par e-mail** (`/groupe/resume`, à la demande du porteur le 30/11/2026) : envoi automatique programmé par le propriétaire, la direction ou un gérant, chaque semaine au **jour et à l'heure choisis** (semaine écoulée), le 1er du mois (mois écoulé) ou les jours cochés (la veille), jusqu'à 10 destinataires cochés parmi les membres de l'équipe (propriétaire, direction, gérants, comptable) ou saisis en adresses, par la boîte Gmail de l'organisation ; période comparée à la précédente, ensemble puis chaque établissement, lien vers le tableau de bord. Nouveau type « groupe » des envois programmés de Rapports (même planificateur, même arrêt d'urgence, une seule fois par période, droits de la personne qui programme relus à chaque envoi). Aperçu de la semaine dernière sur la page. SMS : à brancher sur le centre de notifications (K-199).
+- Migration 0091 (`report_schedules_kind_ck` accepte « groupe »). `src/lib/group/consolidation.ts` (classement, plus bas score, texte du résumé), `src/lib/services/group-dashboard.ts` (aucun recalcul : `getOperatingResult` et `budgetVsActual` appelés par établissement, par société et pour l'ensemble, `treasury` par établissement ; `reputationComparison` accepte des sous-totaux `groups`). Registre des modules : « Groupe » pointe vers `/groupe`. ADR-128, K-199.
+
+## [0.122.0] — 30/11/2026 — Suppression d'une société, d'une participation et d'une idée
+### Ajouté
+- **Supprimer une idée** (`/idees/[id]`, et lien dans `/idees/gestion`) : la direction (propriétaire, administrateur, directeur) et l'auteur peuvent supprimer, après confirmation ; votes, commentaires, capture, doublons regroupés et notifications liées partent dans la même transaction ; le sujet d'entraide lié est conservé, détaché. Audit `feedback.delete`. Auparavant aucune suppression n'existait.
+- **Retirer une participation** entre sociétés (Administration, bouton « Retirer » avec confirmation) : propriétaire ou administrateur avec accès à tous les établissements. Audit `holding.delete`.
+- **Administrateur fondateur** : dans l'organisation de test de la plateforme (`is_test`), le super-administrateur peut supprimer établissements, sociétés, participations et idées quel que soit son rôle ; ailleurs, il n'a que les droits de son rôle.
+- Administration : quand la suppression est impossible (dernier établissement, seule société, société qui porte tous les établissements), la page explique pourquoi et quoi faire, au lieu de masquer le lien.
+- **Supprimer une société** (Administration › Société › « Supprimer cette société… ») : réservé au propriétaire ayant accès à tous les établissements. La page liste tout ce qui sera effacé (établissements, participations, données par thème, accès retirés) avec les liens d'export, puis demande de retaper le nom exact.
+- L'effacement se fait en une seule transaction : établissements de la société et toutes leurs données (y compris connexions Pennylane et jetons, DUERP, affichages, liens contrôleur, lots DLC), participations, puis la société. Le journal d'audit est conservé.
+- Refus clair pour la dernière société de l'organisation, ou si un transfert de stock la relie à une autre société.
+### Technique
+- Le parcours de suppression d'un établissement est réutilisé pour un ensemble d'établissements. Migration 0090 (gardes de purge multi-établissements, y compris les versions publiées du DUERP). ADR-133, K-204, K-205.
+### Tests
+- `company-deletion` (intégration, avec des lignes des tables v0.91 à v0.96, participations, super-administrateur en organisation de test et refusé en organisation réelle), `establishment-deletion` (super-administrateur), `feedback-delete` (auteur, direction, doublons, autre organisation).
+## [0.121.0] — 30/11/2026 — Application salarié : pointage par téléphone, zone GPS, échanges de shift
+### Ajouté
+- **Pointage depuis le téléphone** (`/moi/pointer`) : le salarié connecté à son espace pointe arrivée, pauses et départ sans passer par la borne, heure du serveur, source « Téléphone ». Activation par établissement dans `/pointeuse/telephone` (clock.manage). La page garde le parcours QR (`?b=…&t=…`).
+- **Zone de pointage facultative** (géorepérage) : centre (bouton « Utiliser la position de cet appareil » ou saisie) et rayon de 30 m à 2 km (150 m par défaut). Hors zone, sans position ou avec une précision au-delà de 500 m : pointage refusé avec la distance, tentative tracée (`clock.phone_refused`). Seules la distance et la précision sont gardées avec le pointage, jamais la position ; le responsable voit « Téléphone · à N m » dans la pointeuse.
+- **Report automatique des heures pointées** : chaque matin à partir de 6 h, le planificateur valide les shifts de la veille avec les heures pointées (mêmes règles que « Reporter les heures pointées » : journées complètes et sans anomalie seulement), avec les droits de la personne qui l'a activé ; s'ils ont disparu, rien n'est reporté (`clock.auto_apply_skipped`). Les heures réelles alimentent ainsi les compteurs et la masse salariale sans saisie.
+- **Échanges de shift** (`/moi/echanges`, lien « Échanger » sous chaque shift à venir) : cession à un collègue ou échange contre un de ses shifts publiés (28 jours), message facultatif ; le collègue accepte ou refuse, puis un responsable valide dans `/equipe/demandes`. Le planning change seulement à la validation, après revérification (shifts inchangés depuis la demande, à venir, non validés, aucun chevauchement créé) ; la semaine publiée passe « modifiée ». E-mails au collègue, à la direction et aux deux salariés par la boîte Gmail de l'organisation si elle est connectée (type « Échange de shift »). Demandes ouvertes expirées par le planificateur si un shift a changé ou est passé.
+- **Application installable** : barre d'onglets salarié Planning, Pointer, Échanges, Messages, Profil (HACCP et équipe dans le menu) ; raccourcis « Pointer » et « Mon planning » sur l'icône de l'application.
+### Corrigé
+- `publishedWeek` ne renvoie plus les heures réelles (pointées, validées) des collègues : seulement celles du salarié connecté.
+### Sécurité
+- `Permissions-Policy` : `geolocation=(self)` (au lieu de `()`), nécessaire au contrôle de zone ; aucun site tiers.
+- Pointage par téléphone : fiche du compte connecté seulement (self.view), dans son établissement. Échanges : le salarié n'agit que sur ses shifts et ses demandes ; validation team.manage avec filtrage organisation et établissement ; tout est audité.
+### Technique
+- Migration 0089 (`shift_swaps` ; `clock_qr_settings` : `phone_enabled`, `geo_lat`, `geo_lng`, `geo_radius_m`, `auto_apply`, `auto_apply_by`, `auto_applied_day` ; `clock_events` : source `telephone`, `geo_distance_m`, `geo_accuracy_m`). `src/lib/team/geofence.ts`, `src/lib/team/swaps.ts`, `src/lib/services/shift-swaps.ts`. ADR-130, K-202, K-203.
+### Tests
+- Unitaires `geofence.test.ts` (distance, zone, précision, saisie, chevauchements) ; intégration `staff-app.test.ts` (pointage téléphone avec et sans zone, droits, report automatique et droits perdus, échanges : publication, compte du collègue, acceptation, validation, chevauchement, shift modifié et expiration, annulation) ; scénario e2e sur iPhone (onglets, refus hors zone, pointage sur place, distance vue du responsable).
+
+## [0.120.0] — 30/11/2026 — Compteurs de congés payés et repos compensateur
+### Ajouté
+- **Compteurs de congés payés** (`/equipe/conges`) : par salarié, Acquis / Pris / Solde N-1 et N, solde total, CP posés à venir et solde prévisionnel, repos compensateur ; filtres établissement, contrats en cours / terminés / tous, recherche ; soldes négatifs en rouge avec alerte ; export CSV (journal des fichiers générés).
+- **Détail** (`/equipe/conges/[id]`) : périodes d'acquisition mois par mois (jours retenus, jours réduits), arrondi légal, report, congés et absences comptés, semaines créditées en repos, reprises et corrections (secours, motif obligatoire, audit).
+- **Calcul automatique** (`src/lib/team/leave.ts`) : période du 1er juin au 31 mai, 2,5 jours ouvrables par mois terminé (30 max) ou 25/12 en jours ouvrés (25 max) selon le réglage de l'établissement, prorata des jours sous contrat, extras / stagiaires / dirigeants exclus, sans solde non acquis, maladie à 2 jours ouvrables par mois, arrondi à l'entier supérieur à la clôture, CP pris imputés sur N-1 puis N (dimanche, ou samedi et dimanche en ouvrés, non décomptés).
+- **Repos compensateur** : réglage « heures supplémentaires converties en repos » ; chaque semaine terminée crédite les heures au-delà de 35 h majorées (+10/+20/+50 %, HCR) d'après les shifts validés ou la pointeuse ; un jour « Repos compensateur » décompte 1/5 des heures hebdomadaires du contrat.
+- Solde CP ou RC affiché sur chaque demande d'absence en attente ; carte « Mon solde de congés » dans l'espace salarié (`myLeaveBalance`).
+### Technique
+- Migration 0088 : tables `leave_settings` (par établissement) et `leave_adjustments`. Service `leave.ts` (team.view / team.manage / self.view, filtrage organisation et établissement, audit). ADR-129, K-200 et K-201.
+### Tests
+- `tests/unit/leave.test.ts` (règles d'acquisition, imputation, négatif, maladie, sans solde, plafond, RC) et `tests/integration/leave.test.ts` (droits, cloisonnement, filtres, réglages, reprises auditées, RC sur heures validées, demande acceptée, solde du salarié). Scénario e2e « compteurs de congés ».
+
+## [0.119.0] — 30/11/2026 — Tableau de bord groupe
+### Ajouté
+- **Tableau de bord groupe** (`/groupe`, module « Groupe » du menu Pilotage) : une ligne par établissement, regroupées par société, avec le total de chaque société de plusieurs établissements et de l'ensemble. Indicateurs : CA HT, couverts, ticket moyen, marge brute, marge opérationnelle, food cost, masse salariale / CA (résultat estimé), note moyenne des avis de la période (Réputation), objectif de CA du mois atteint (Budget, au prorata des jours écoulés), solde bancaire à aujourd'hui (Banque ; total = somme des soldes connus, établissement sans compte signalé, jamais compté 0), score de préparation administrative (Conformité ; total = le plus bas, jamais une moyenne), alertes du jour urgentes et à surveiller (centre d'alertes).
+- Comparaison avec la période précédente ou la même période N-1 (évolution en % ou en points, couleur selon le sens favorable) ; meilleur et moins bon établissement signalés par indicateur (au moins deux valeurs connues et différentes ; une valeur manquante n'est jamais classée).
+- Détail : nom de l'établissement vers son centre de commande, chaque cellule vers le module (ventes, résultat, masse salariale, analyse des avis, conformité, alertes), même période ; carte des 3 alertes principales par établissement.
+- **Résumé hebdomadaire** (`/groupe/resume`) : semaine écoulée (lundi → dimanche) comparée à la précédente, texte de l'e-mail du lundi (objet, ensemble puis chaque établissement, lien vers le tableau de bord). **Aperçu seulement : aucun e-mail mis en file ni envoyé** (K-199).
+### Sécurité
+- Page sous « dashboard.view » ; chaque bloc suit le droit de son module (finance.view, bank.view, reviews.view, compliance.view ; alertes filtrées par le centre d'alertes). Établissements filtrés par organisation et par périmètre de l'utilisateur. Lecture seule.
+### Technique
+- `src/lib/group/consolidation.ts` (classement, plus bas score, texte du résumé), `src/lib/services/group-dashboard.ts` (aucun recalcul : `getOperatingResult` et `budgetVsActual` appelés par établissement, par société et pour l'ensemble, `treasury` par établissement ; `reputationComparison` accepte des sous-totaux `groups`). Registre des modules : « Groupe » pointe vers `/groupe`. ADR-128, K-199. Aucune migration.
+### Tests
+- `group-consolidation.test.ts` (unitaires), `group-dashboard.test.ts` (intégration : sociétés et totaux identiques au moteur, Donnée manquante, classement, avis, conformité non vérifiable, N-1, périmètre limité, rôle sans finance, isolation, résumé sans e-mail), scénario e2e (comparaison N-1, résumé, détail).
+## [0.118.0] — 30/11/2026 — Suivi des recommandations : ignorées et traitées
+### Ajouté
+- **Ignorer une recommandation** avec une raison, pendant 7, 30 ou 90 jours : elle quitte la liste et le total des gains, apparaît dans « Ignorées » (raison, auteur, échéance) et revient à l'échéance si les chiffres la justifient toujours. « Rétablir » la fait revenir tout de suite.
+- **Recommandations traitées** : quand l'action préparée est envoyée, appliquée ou marquée traitée hors ALTAIR, la recommandation passe dans « Traitées récemment » pendant 30 jours. Une action en attente est signalée sur la recommandation (« Action préparée, à valider »), et le bouton de préparation disparaît.
+- L'assistant voit les recommandations actives, les traitées récemment et les ignorées (avec la raison).
+### Sécurité
+- Ignorer ou rétablir demande « ai.use » et les droits d'action du domaine : achats « purchases.manage », carte « recipes.manage » + « sales.view », ventes et budget « finance.view ». Une recommandation ignorée qui n'apparaît plus n'est montrée qu'aux rôles qui peuvent agir sur son domaine. Audit `ai.reco_dismiss` et `ai.reco_restore`.
+### Technique
+- Migration 0087 (`ai_reco_dismissals`, une ligne par recommandation et par organisation). Règles pures dans `src/lib/intelligence/follow-up.ts`. ADR-127, K-198.
+### Tests
+- `intelligence-follow-up.test.ts` (répartition, échéances, action la plus récente), `reco-follow-up.test.ts` (intégration : ignorer, remplacer, échéance, droits, rétablir, action en attente puis appliquée) et une étape e2e (ignorer puis rétablir).
+
+## [0.117.0] — 30/11/2026 — Nouveau prix d'un plat proposé par ALTAIR
+### Ajouté
+- **« Préparer le nouveau prix »** sur une recommandation de carte « très vendu mais peu rentable » (cheval de labour, 90 derniers jours) : ALTAIR recalcule côté serveur le prix moyen HT qui rejoint la marge moyenne du groupe, le convertit en TTC avec la TVA de la fiche et l'arrondit aux 10 centimes supérieurs.
+- Dans **Actions à valider** : chiffres utilisés (vendus, prix moyen encaissé, coût matière, marge du groupe, prix actuel et proposé), prix modifiable, « Appliquer à la fiche », « Traité hors ALTAIR » ou « Écarter ». Rappel : la caisse n'est pas modifiée, le prix est à changer aussi dans Cashpad.
+### Sécurité
+- Préparer et appliquer demandent « ai.use », « recipes.manage » et « sales.view » (les marges révèlent le chiffre d'affaires) ; la liste des actions n'affiche que les types que le rôle peut voir. Seulement quand une vente correspond à une portion de fiche. Ancien et nouveau prix tracés à l'audit (`recipe.price_update`).
+### Technique
+- Migration 0086 (types et états de `ai_actions` : `price_change`, `applied`). ADR-126, K-197.
+### Tests
+- `ai-price-change.test.ts` (intégration : recommandation, calcul serveur, refus, droits, application, audit) et `intelligence-actions.test.ts` (arrondi, saisie du prix).
+
+## [0.116.0] — 30/11/2026 — Masquer ou supprimer un salarié
+### Ajouté
+- **Masquer du planning** (`setEmployeePlanningHidden`, colonne `employees.planning_hidden`) : un salarié qui reste dans les effectifs (direction non planifiée, absence longue) n'apparaît plus au planning, sauf s'il a un shift ou une absence la semaine affichée ; ligne « Masqués du planning » sous chaque équipe avec un lien vers la fiche, badge dans la liste de l'équipe, « Dupliquer la semaine » ne le replanifie pas.
+- **Supprimer une fiche créée par erreur** (`deleteEmployee`) : seulement sans contrat (registre du personnel), pointage, document, signature, demande RGPD ni accès ALTAIR relié ; la fiche affiche ce qui bloque. Sinon, la sortie des effectifs reste la voie normale (fiche conservée).
+### Sécurité
+- `team.manage`, établissement vérifié, audit `employee.planning_hide` / `employee.planning_show` / `employee.delete` (matricule et équipe seulement, sans nom).
+### Technique
+- Migration 0085 (`employees.planning_hidden`). K-196.
+### Tests
+- `employee-hide-delete.test.ts` ; scénario e2e « masquer du planning, supprimer une fiche créée par erreur ».
+
+## [0.115.0] — 30/11/2026 — Planning plus rapide
+### Ajouté
+- **Glisser-déposer** (`planning/dnd.tsx`) : un shift se dépose sur une autre case (salarié ou « à pourvoir », autre jour) ; Alt / Ctrl = copie ; vue Jour : la barre se décale par pas de 15 min, le bord droit change la fin. Chaque dépôt passe par `moveShift` (mêmes contrôles qu'une modification ; un shift validé ne bouge pas).
+- **Shifts prédéfinis** (`/planning/modeles`, table `shift_templates`) : nom, équipe, horaires, pause, étiquette, couleur ; palette à glisser au-dessus du planning et ajout en un clic dans le panneau « Nouveau shift ». Suggestions automatiques : horaires posés au moins 3 fois sur 8 semaines, gardés d'un clic.
+- **Couleurs** : palette de 8 couleurs par shift (`shifts.color`), sinon couleur de l'équipe (cuisine orange, salle bleu) ; bandeau d'équipe coloré qui sépare salle et cuisine dans la même vue, filtre par équipe.
+- **Colonne salarié** : heures planifiées, heures du contrat, écart de la semaine (pastille colorée) et cumul d'écart depuis la première semaine planifiée de l'année (`cumulativeBalances`, heures validées sinon planifiées ; un jour de congé, maladie, formation… posé au planning dispense d'1/5 de l'horaire hebdomadaire ; indicateur de gestion). Numéro de semaine ISO. Shifts affichés « Matin · 7h00 - 17h00 (30mn) ». Repos et congés en bandeaux continus (« Congé payé (5 jours) »).
+- **Suppression en masse** (`deleteShifts`) : plusieurs salariés et/ou shifts à pourvoir, jours cochés ; les shifts validés restent.
+- **Impression** (`/planning/pdf`) : planning de la semaine en PDF A4 paysage, toutes équipes ou une seule, équipes séparées et shifts colorés, sans coûts ni heures pointées.
+- **Dépublier** : bouton renommé ; les salariés qui avaient reçu le planning reçoivent « Planning retiré » ; à la publication, le message indique si aucun e-mail n'est parti.
+- **Heures pointées sous le planning** (`clockedTimesForWeek`) : horaires réels de la pointeuse sous chaque journée, vues Semaine et Jour, seulement avec `clock.view`.
+### Sécurité
+- Toutes les écritures : `team.manage`, établissement vérifié, audit (`shift.bulk_delete`, `shift_template.*`, `shift.update` pour un déplacement).
+### Technique
+- Migration 0084 (`shift_templates`, `shifts.color`). ADR-125, K-195.
+### Tests
+- `planning-rapide.test.ts` ; scénario e2e « planning rapide ».
+
+## [0.114.0] — 30/11/2026 — Rôles et accès personnalisés
+### Ajouté
+- **Trois nouveaux rôles** : `rh` (« RH et planning » : équipe y compris données sensibles, planning, pointeuse, documents RH ; ni finances ni achats), `controller` (« Contrôleur de gestion » : ventes, achats, stocks, banque, budget et rapports en lecture, sans gérer l'équipe ni les achats) et `purchasing` (« Achats » : commandes, réceptions, fournisseurs, stocks et fiches techniques). Libellés revus : `manager` = « Responsable », `staff` = « Salarié ».
+- **Accès personnalisés par personne** (`/administration/membres/[id]`, propriétaire seulement) : chaque droit coché ou décoché, regroupé par module, avec l'écart au rôle signalé (« ajouté », « retiré »). Retour aux droits du rôle en un clic. Pastille « accès personnalisés +n −n » dans la liste des membres.
+- **Accès salarié** : trois types sur la fiche (espace salarié complet, HACCP seulement, RH et planning), avec un sélecteur pour changer le type.
+### Sécurité
+- Les droits effectifs (rôle + ajouts − retraits) sont relus à chaque requête et vérifiés côté serveur (`assertPermission`, `hasPermission(ctx, …)`) ; le propriétaire garde toujours tous les droits ; personne ne personnalise ses propres accès ni ceux d'un propriétaire.
+- Un responsable ne donne, ne change ni ne retire un accès salarié qui porte des droits qu'il n'a pas lui-même (ex. RH sans `team.sensitive`).
+- Destinataires des notifications (avis, réservations en ligne, boîte à idées) calculés sur les droits effectifs. Double authentification imposable aussi aux rôles RH et contrôleur de gestion.
+- Chaque changement d'accès est audité (`member.permissions`).
+### Technique
+- Migration 0084 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-124, K-194.
+### Tests
+- `roles-custom.test.ts`, `roles-access.test.ts` ; tests existants adaptés aux nouveaux rôles et libellés.
+
+## [0.113.0] — 30/11/2026 — Menus prédéfinis et menus d'événement
+### Ajouté
+- **Menus prédéfinis** (`/commercial/menus`, aussi accessibles depuis Menus › « Mes menus et événements ») en trois catégories : **Mes menus** (formules de la carte), **Menus de groupe**, **Menus d'événement** (Noël, Nouvel An, Saint-Valentin, Pâques, fêtes des mères et des pères, Beaujolais, autre). Lignes TTC par personne (menu, forfait boissons, accord vins, TVA par ligne), convives minimum et maximum, composition visible des clients, dates de début et de fin (obligatoires pour un menu d'événement, **proposées automatiquement** pour les occasions à date fixe), état calculé à la date : toute l'année, à venir, en cours, terminé, désactivé.
+- **Coût matière estimé** par menu depuis les fiches techniques liées (une portion par personne) et food cost rapporté au HT des lignes repas, pour qui voit les fiches ; « Donnée manquante » si une fiche n'a pas de coût.
+- **Demande de groupe** : carte « Menus proposés » choisis tout seuls selon la date, le nombre de personnes et le budget annoncé (événement du jour d'abord, puis dans le budget, puis prix le plus proche), avec total et raisons ; bouton « Retenir » (noté dans l'historique) et « Devis avec ce menu ».
+- **Devis pré-rempli** : `/devis/nouveau?lead=…&menu=…` reprend les lignes du menu, quantité = personnes de la demande ; « Créer le devis » reprend le menu retenu.
+- **Formulaire public de demande de groupe** : les menus de groupe et d'événement en cours ou à venir y sont présentés ; le client peut en choisir un (contrôlé : actif, servi à la date demandée, dans la fourchette de convives). La demande arrive avec le menu retenu et la relance « Envoyer le devis du menu choisi ».
+### Technique
+- Migration 0083 (`set_menus`, `leads.set_menu_id`). Règles pures `src/lib/set-menus/rules.ts` (montants en `Money`), service `set-menus.ts` (droits `quotes.view` / `quotes.manage`, audit `set_menu.*` et `lead.set_menu`). ADR-123, K-193.
+### Tests
+- `set-menu-rules.test.ts` (unitaires : dates d'occasion, disponibilité, correspondance, lignes de devis), `set-menus.test.ts` (intégration : droits, validation, isolement, coût matière, menus proposés, menu retenu, formulaire public), scénario e2e « menus prédéfinis ».
+
+## [0.112.0] — 30/11/2026 — Référencement
+### Ajouté
+- **Module Référencement** (`/referencement`, §10 « Référencement local et SEO ») : fiche par établissement (description, cuisines, gamme de prix, téléphone, e-mail, site, carte, réseaux, mots-clés) ; nom et adresse repris de l'établissement, **horaires déduits des services de réservation actifs**, lien de réservation en ligne ajouté s'il est actif.
+- **Balisage schema.org `Restaurant`** (JSON-LD) à coller sur le site, aussi inséré dans la page publique de réservation (non indexée) ; **aucune note d'avis** (auto-attribution interdite par Google).
+- **Fiche texte** identique pour chaque annuaire et lisible par les assistants IA ; **description et mots-clés locaux proposés** à partir de la ville et des cuisines (à relire).
+- **Score de visibilité** (Figure estimée) sur 16 critères pondérés, avec conseil et lien pour chacun (complétude, horaires, réservation en ligne, avis récents et taux de réponse issus de Réputation, annuaires).
+- **Annuaires** (Google, Apple Plans, Bing Places, Tripadvisor, TheFork, PagesJaunes, Facebook, Instagram) : vérification par l'équipe, empreinte nom/adresse/téléphone/site, passage automatique « À corriger » quand une information change.
+### Technique
+- Migration 0083 (`seo_profiles`, `seo_listings`). Règles pures `src/lib/seo/rules.ts`, service `seo.ts`. Aucune API de moteur ni d'annuaire appelée (Google Business Profile et Search Console toujours en attente d'accès). ADR-122, K-192.
+### Tests
+- `seo-rules.test.ts` (unitaires), `seo.test.ts` (intégration : droits, validation, horaires, annuaire à corriger, balisage public, isolement), scénario e2e « référencement ».
+
+
+## [0.111.0] — 30/11/2026 — Campagnes suggérées et version SMS
+### Ajouté
+- **Campagnes suggérées** sur `/marketing` : modèles (`CAMPAIGN_TEMPLATES` : à faire revenir, anniversaire, récompense fidélité, à une visite, nouveaux clients) proposés quand leur segment compte au moins un client d'accord, le plus grand public d'abord ; `/marketing/nouvelle?modele=…` ouvre la campagne pré-remplie (titre, segment, objet, message, SMS). Rien ne part sans action humaine.
+- **Version SMS** facultative (306 caractères au plus, nombre de SMS affiché) : **aucun envoi par ALTAIR** ; export CSV (`/marketing/[id]/sms`) des numéros des clients d'accord SMS du segment avec le message personnalisé, tracé `campaign.sms_export`.
+- **Chiffre estimé généré** par une campagne envoyée (droit finance) : couverts des réservations honorées des destinataires dans les 30 jours × panier moyen TTC par couvert de la fenêtre, Figure estimée de fiabilité faible ; « Donnée manquante » sans ventes.
+### Technique
+- Migration 0083 (`marketing_campaigns.sms_text`). Audience par canal (e-mail ou SMS) dans `marketing.ts`. ADR-121, K-191.
+### Tests
+- `marketing-templates.test.ts` (unitaires), `marketing-sms.test.ts` (intégration : version SMS, export, droits, isolement, aucun e-mail mis en file, chiffre estimé), scénario e2e étendu.
+
+
+## [0.110.0] — 30/11/2026 — Analyse de la clientèle
+### Ajouté
+- **`/clients/analyse`** (§13 « Historique des visites », §10 « Analyse ») sur 365 jours, un ou tous les établissements, en Figures (statut estimé, formule, sources) : clients venus, nouveaux clients, taux de retour (≥ 2 visites ÷ clients venus), visites par client, jours moyens entre deux visites, taux de non-venue.
+- **Croisement avec les ventes** (droit `finance.view` seulement) : part des couverts identifiés (couverts des réservations honorées rattachées à une fiche ÷ couverts des ventes importées, plafonné à 100 %) et chiffre estimé des clients identifiés (couverts × panier moyen TTC par couvert du résultat estimé). Sans ventes ni couverts : « Donnée manquante ».
+- Tableau mensuel sur 12 mois (nouveaux, revenus, visites), **habitués à faire revenir** (≥ 3 visites, absents depuis plus de 90 jours, joignables ou non par e-mail) et **meilleurs clients**.
+### Technique
+- Calcul pur `src/lib/customers/analytics.ts` (entiers), service `customer-analytics.ts` ; fiches anonymisées exclues. Pas de migration. K-190.
+### Tests
+- `customer-analytics.test.ts` (unitaires et intégration : Figures, périmètre, droits finance, isolement), scénario e2e étendu.
+
+## [0.109.0] — 30/11/2026 — Programme de fidélité
+### Ajouté
+- **Programme de fidélité** (`/clients/fidelite`, §13 « Fidélisation ») par établissement : une récompense (libellé, jamais un montant) toutes les N visites (2 à 50), visites comptées **automatiquement** sur les réservations « arrivée » ou « terminée » depuis la date de départ (date passée = reprise de l'historique), jamais les non-venues, annulations ni réservations futures. Pause possible.
+- Tableau des membres (visites, progression, récompenses à offrir, remise en un geste) et totaux : membres, récompenses à offrir, à une visite, remises sur 30 jours.
+- **Carte de fidélité sur la fiche client** : progression, « Remettre », ajustement manuel borné (± 20 visites, motif obligatoire, jamais de solde négatif) en secours, historique des mouvements.
+- **Segments de campagne** « Récompense de fidélité à offrir » et « À une visite d'une récompense » (programme actif, clients d'accord e-mail seulement).
+### Sécurité
+- Droits `customers.view` / `customers.manage`, périmètre d'établissement, filtrage par organisation ; remise sous verrou du programme (deux remises simultanées ne consomment pas la même récompense) ; audit `loyalty.program.*`, `loyalty.redeem`, `loyalty.adjust`.
+- RGPD : `fidelite.csv` dans l'export d'un client ; fiche anonymisée sortie du programme ; mouvements repris lors d'une fusion de fiches ; tables effacées avec l'établissement.
+### Technique
+- Migration 0083 (`loyalty_programs`, `loyalty_events`). Règles pures `src/lib/loyalty/rules.ts`, service `loyalty.ts`. ADR-120, K-189.
+### Tests
+- `loyalty-rules.test.ts` (unitaires), `loyalty.test.ts` (intégration : comptage, segments, remise, ajustements, pause, fusion, anonymisation, isolement), scénario e2e « fidélité ».
+
+
+## [0.108.0] — 30/11/2026 — Configuration guidée, sans saisie
+### Ajouté
+- **Carte depuis les ventes** (`/configuration/carte`, §20 étape 13) : chaque produit vendu des fichiers de caisse déjà importés (format v2) est proposé avec son dernier prix TTC vendu (montant ÷ quantité, numérique PostgreSQL), son taux de TVA et un type deviné de la catégorie (boisson, dessert, entrée, accompagnement, plat, modifiable). Une case cochée crée la fiche **et** la correspondance produit vendu → fiche (stock théorique, menu engineering). Prix absent : vide, jamais 0. Fiches sans ingrédients : coût matière « Donnée manquante » jusqu'à complément.
+- **Fournisseurs depuis Pennylane** (`/configuration/fournisseurs`, étape 14) : tiers des factures fournisseurs synchronisées, regroupés sans tenir compte de la casse ni des accents, sans doublon avec les fournisseurs existants.
+- **Import en masse par fichier** CSV ou Excel (.xlsx) des salariés (`/configuration/salaries`, étape 12) et des fournisseurs : en-tête reconnu par ses libellés usuels, aperçu sans écriture (« à créer », « déjà présent », « erreur »), puis import tout ou rien. Dates JJ/MM/AAAA, ISO ou série Excel ; civilité ; équipe par défaut. NIR et IBAN jamais lus depuis un fichier ; aucun contrat créé.
+- Carte « Remplissage automatique » sur `/configuration` quand ALTAIR a trouvé des produits ou des fournisseurs à reprendre ; les étapes 12 à 14 mènent à ces pages.
+### Technique
+- `src/lib/services/setup-autofill.ts`, `src/lib/imports/setup-files.ts` (réutilise la lecture CSV/XLSX des mercuriales). Création par les services existants (`saveRecipe`, `setProductMapping`, `createSupplier`, `createEmployee`) : droits, audit et versions inchangés ; audit de synthèse `onboarding.menu_from_sales`, `onboarding.employees_import`, `onboarding.suppliers_import`. Aucune migration. ADR-119, K-188.
+### Tests
+- `setup-files.test.ts` (unitaires), `setup-autofill.test.ts` (carte, Pennylane, fichiers, doublons, tout ou rien, droits, isolation), scénario e2e d'import de salariés.
+### Ajouté (parcours guidé)
+- **Configuration guidée** (`/configuration`, cahier §20) : les 20 étapes du cahier (société, établissement, SIRET, activité, convention collective, Cashpad, Pennylane, banque, réseaux sociaux, Gmail, WhatsApp, salariés, carte, fournisseurs, charges fixes, documents, obligations, objectifs, rapports, collaborateurs) plus le représentant légal, les horaires et le premier import des ventes, regroupées en 5 phases. Chaque étape se coche d'après les données réellement saisies ; jamais à la main.
+- **Informations manquantes** établissement par établissement (« Bistrot : SIRET manquant », « aucun horaire de service »…) et **prochaine étape** mise en avant avec son bouton.
+- **Réglage express** par établissement : type (restaurant, brasserie, café, bar, autre) et horaires du midi et du soir en un formulaire (crée les services de réservation s'il n'y en a aucun, ne remplace jamais des horaires existants).
+- **« Pas concerné »** sur les étapes qui peuvent ne pas s'appliquer (salariés, carte, fournisseurs, Pennylane, banque, Gmail, documents, rapports, collaborateurs) : compté comme terminé, réversible, tracé dans l'audit.
+- Cashpad, réseaux sociaux et WhatsApp restent « en attente d'accès », les obligations réglementaires « en attente de validation » : jamais cochés, jamais comptés.
+- Lien vers la configuration guidée depuis la liste « Bien démarrer » et dans le menu (Système).
+### Technique (parcours guidé)
+- Service `src/lib/services/setup-guide.ts`, migration 0082 (`organizations.onboarding_skipped`). ADR-118, K-187.
+### Tests (parcours guidé)
+- `setup-guide.test.ts` (20 étapes présentes, informations manquantes, réglage express, isolation, droits, « pas concerné »).
+## [0.107.0] — 30/11/2026 — Pages plus rapides sur de gros volumes
+### Amélioré
+- Tableau de bord 5 s → 2,3 s, Résultat 1,4 s → 0,6 s, nouvelle simulation d'investissement 3,2 s → 1 s, mesurés sur une base de 550 000 lignes de ventes (2 établissements, 2 ans) et 214 000 lignes d'audit.
+### Technique
+- `ExactSum` (`src/lib/finance/exact-sum.ts`) : somme exacte en BigInt à l'échelle 10⁻⁴ des chaînes NUMERIC(19,4), repli decimal.js sinon ; utilisée par les indicateurs de ventes (TVA par taux, modes de paiement, répartitions, totaux). Aucun flottant.
+- `toDecimal` garde en mémoire (20 000 entrées au plus) les chaînes déjà analysées : les Decimal sont immuables.
+- Résultat estimé : lecture des 7 colonnes de ventes utiles (`listSalesTotals`) au lieu des 28.
+- Tableau de bord : résultats N, N-1, N-2, indicateurs de ventes, alertes, tuiles et budget lancés en parallèle.
+- Dépendances : `esbuild` forcé en 0.25.12 sous drizzle-kit (alerte Dependabot n° 1, serveur de développement seulement). `pnpm audit` : aucune faille.
+### Tests
+- `exact-sum.test.ts` : même total que `Money.sum`, valeur absolue, refus d'une chaîne invalide.
 ## [0.106.0] — 30/11/2026 — Inventaire : attendu selon les ventes
 ### Ajouté
 - **Inventaire en cours : attendu selon les ventes** : à côté du théorique (inventaire + achats − pertes), le stock attendu après les ventes × fiches pour les produits couverts ; l'écart affiché se mesure alors à cet attendu.

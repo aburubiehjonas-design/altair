@@ -1,14 +1,14 @@
 import { currentSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { HrDocumentError, generateHrDocument } from "@/lib/services/hr-documents";
+import { DOC_OPTION_KEYS, HrDocumentError, generateHrDocument } from "@/lib/services/hr-documents";
 import type { HrDocKind } from "@/lib/team/documents";
 import { logGeneratedDownload } from "@/lib/services/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 
-const KINDS: HrDocKind[] = ["contrat", "avenant", "attestation", "certificat", "avertissement", "fin_essai", "renouvellement_essai", "acompte"];
+const KINDS: HrDocKind[] = ["contrat", "avenant", "attestation", "certificat", "avertissement", "fin_essai", "renouvellement_essai", "acompte", "solde_tout_compte", "releve_heures"];
 /** Documents RH journalisés (ADR-110) : confidentiels ; attestation et certificat de travail exclus, comme pour les fichiers salariés. */
-const LOGGED: HrDocKind[] = ["contrat", "avenant", "avertissement", "fin_essai", "renouvellement_essai", "acompte"];
-const OPTION_KEYS = ["warningKind", "rank", "date", "detail", "endDate", "amount", "month", "vacationHours"] as const;
+const LOGGED: HrDocKind[] = ["contrat", "avenant", "avertissement", "fin_essai", "renouvellement_essai", "acompte", "solde_tout_compte", "releve_heures"];
+const OPTION_KEYS = DOC_OPTION_KEYS;
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await currentSession();

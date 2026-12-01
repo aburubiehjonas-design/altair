@@ -1,5 +1,5 @@
 {
-  "id": "5ac5d15a-22c1-43d5-8dbb-96ccd9a11a38",
+  "id": "bda73817-fd7a-49cc-bb4a-176aa6d2e9b0",
   "prevId": "46d47acc-1021-4ed1-b5fe-07bbbd9b6489",
   "version": "7",
   "dialect": "postgresql",
@@ -13462,6 +13462,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "onboarding_skipped": {
+          "name": "onboarding_skipped",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "is_test": {
           "name": "is_test",
           "type": "boolean",
@@ -13749,18 +13756,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "tax": {
-          "name": "tax",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "bank_account_ref": {
-          "name": "bank_account_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "raw": {
           "name": "raw",
           "type": "jsonb",
@@ -13878,7 +13873,7 @@
       "checkConstraints": {
         "pennylane_records_kind_ck": {
           "name": "pennylane_records_kind_ck",
-          "value": "\"pennylane_records\".\"kind\" IN ('supplier_invoice', 'customer_invoice', 'transaction', 'bank_account')"
+          "value": "\"pennylane_records\".\"kind\" IN ('supplier_invoice', 'customer_invoice', 'transaction')"
         }
       },
       "isRLSEnabled": false
@@ -24878,130 +24873,6 @@
         "trace_labels_size_ck": {
           "name": "trace_labels_size_ck",
           "value": "\"trace_labels\".\"photo_size\" IS NULL OR \"trace_labels\".\"photo_size\" <= 5242880"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.treasury_settings": {
-      "name": "treasury_settings",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vat_regime": {
-          "name": "vat_regime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "vat_due_day": {
-          "name": "vat_due_day",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "alert_threshold": {
-          "name": "alert_threshold",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "treasury_settings_est_uq": {
-          "name": "treasury_settings_est_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "treasury_settings_organization_id_organizations_id_fk": {
-          "name": "treasury_settings_organization_id_organizations_id_fk",
-          "tableFrom": "treasury_settings",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "treasury_settings_establishment_id_establishments_id_fk": {
-          "name": "treasury_settings_establishment_id_establishments_id_fk",
-          "tableFrom": "treasury_settings",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "treasury_settings_updated_by_users_id_fk": {
-          "name": "treasury_settings_updated_by_users_id_fk",
-          "tableFrom": "treasury_settings",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "treasury_settings_vat_ck": {
-          "name": "treasury_settings_vat_ck",
-          "value": "(\"treasury_settings\".\"vat_regime\" IS NULL OR \"treasury_settings\".\"vat_regime\" IN ('monthly', 'quarterly')) AND (\"treasury_settings\".\"vat_due_day\" IS NULL OR \"treasury_settings\".\"vat_due_day\" BETWEEN 1 AND 31)"
         }
       },
       "isRLSEnabled": false

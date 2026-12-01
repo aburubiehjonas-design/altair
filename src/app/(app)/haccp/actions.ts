@@ -119,8 +119,16 @@ export async function submitChecklistAction(_p: FormState, f: FormData): Promise
   const answers = Array.from({ length: Number.isFinite(n) ? Math.min(n, 100) : 0 }, (_, i) => ({ answer: str(f, `r:${i}`) as "oui", comment: str(f, `c:${i}`) }));
   if (answers.some((a) => !a.answer)) return { status: "error", message: "Répondez à chaque point (Oui, Non ou Non évalué)." };
   let id: string;
-  try { id = (await submitChecklist(s.ctx, { templateId: str(f, "templateId"), answers, comment: str(f, "comment") })).id; } catch (e) { return toError(e); }
+  try {
+    const photos: Record<number, Uint8Array> = {};
+    for (let i = 0; i < answers.length; i++) {
+      const file = f.get(`p:${i}`);
+      if (file instanceof File && file.size > 0) photos[i] = new Uint8Array(await file.arrayBuffer());
+    }
+    id = (await submitChecklist(s.ctx, { templateId: str(f, "templateId"), answers, comment: str(f, "comment") }, undefined, photos)).id;
+  } catch (e) { return toError(e); }
   revalidatePath("/haccp", "layout");
+  revalidatePath("/service", "layout");
   redirect(`/haccp/checklists/resultats/${id}?ok=1`);
 }
 export async function cancelChecklistAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -130,7 +138,11 @@ export async function saveChecklistTemplateAction(_p: FormState, f: FormData): P
   const s = await requirePage("haccp.manage");
   const id = str(f, "id") || null;
   const est = str(f, "establishmentId");
-  try { await saveChecklistTemplate(s.ctx, id, { establishmentId: est, name: str(f, "name"), items: str(f, "items").split(/\r?\n/), dueBy: str(f, "dueBy") }); } catch (e) { return toError(e); }
+  // Un point qui se termine par « [photo] » exige une photo de preuve (v0.127).
+  const lines = str(f, "items").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const photoItems = lines.flatMap((l, i) => (/\[photo\]$/i.test(l) ? [i] : []));
+  const items = lines.map((l) => l.replace(/\s*\[photo\]$/i, ""));
+  try { await saveChecklistTemplate(s.ctx, id, { establishmentId: est, name: str(f, "name"), items, dueBy: str(f, "dueBy"), moment: str(f, "moment"), team: str(f, "team"), photoItems }); } catch (e) { return toError(e); }
   revalidatePath("/haccp", "layout");
   redirect(`/haccp/checklists?e=${est}`);
 }
@@ -140,7 +152,7 @@ export async function archiveChecklistTemplateAction(f: FormData): Promise<void>
   revalidatePath("/haccp", "layout");
 }
 export async function checklistPresetsAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("haccp.manage", async (ctx) => { const n = await createChecklistPresets(ctx, str(f, "establishmentId")); return n ? `${n} check-list(s) type créée(s) : Ouverture et Fermeture, modifiables.` : "Les check-lists types existent déjà."; });
+  return run("haccp.manage", async (ctx) => { const n = await createChecklistPresets(ctx, str(f, "establishmentId")); return n ? `${n} check-list(s) type créée(s) : ouverture et fermeture de la cuisine et de la salle, attribuées automatiquement selon le planning, modifiables.` : "Les check-lists types existent déjà."; });
 }
 
 export async function recordOilAction(_p: FormState, f: FormData): Promise<FormState> {

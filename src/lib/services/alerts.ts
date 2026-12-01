@@ -44,7 +44,7 @@ const pct = (d: D) => `${d.gt(0) ? "+" : d.lt(0) ? "−" : ""}${d.abs().toString
 
 export async function listAlerts(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb): Promise<AlertItem[]> {
   const out: AlertItem[] = [];
-  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx.role, p);
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
 
   // HACCP : non-conformités des 7 derniers jours et relevés de température du jour non faits.
   if (can("haccp.view")) {
@@ -251,7 +251,7 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
       });
     }
   }
-  // Trésorerie (v0.107) : prévision Pennylane sous le seuil, factures en retard, TVA proche, synchronisation ancienne.
+  // Trésorerie (v0.135) : prévision Pennylane sous le seuil, factures en retard, TVA proche, synchronisation ancienne.
   if (can("bank.view")) {
     for (const a of await treasuryAlerts(ctx, establishmentIds, today, dbx)) out.push({ kind: "tresorerie", severity: a.severity, title: a.title, detail: a.detail, href: a.href, date: a.date });
   }
