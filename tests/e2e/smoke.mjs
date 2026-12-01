@@ -1808,7 +1808,8 @@ await step("comptes à relier : état réel de chaque source, Google en attente 
   const p = owner.page;
   await p.goto(BASE + "/connect/comptes");
   await p.locator("[data-accounts-progress]").waitFor();
-  assert.equal(await p.locator("[data-account]").count(), 8);
+  assert.equal(await p.locator("[data-account]").count(), 9);
+  assert.equal(await p.locator('[data-account="boite_mail"]').getAttribute("data-state"), "waiting");
   assert.equal(await p.locator('[data-account="google"]').getAttribute("data-state"), "waiting");
   assert.equal(await p.locator('[data-account="google"] [data-account-action]').count(), 0);
   assert.equal(await p.locator('[data-account="caisse"]').getAttribute("data-state"), "fallback");
