@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.169.0] — 01/12/2026 — Coût des formules à choix, commandes du jour, annulation de réservation par le client
+### Ajouté
+- **Formules à choix** (`/commercial/menus`, FIN-MENU-001, `src/lib/set-menus/costing.ts`) : étapes (entrée, plat, dessert…), plusieurs plats au choix par étape, supplément TTC par plat. Coût matière par personne du choix le moins cher au plus cher, moyenne pondérée par les portions vendues des 90 derniers jours (sinon parts égales), marge brute HT et food cost de la combinaison la moins et la plus rentable (supplément HT compris), plat « le moins rentable » signalé. Aperçu en direct dans le formulaire, détail par plat sur la fiche du menu, fourchette dans la liste. Menus d'avant : chaque fiche liée devient une étape. Une fiche sans coût rend la fourchette « Donnée manquante ».
+- **Commandes du jour** (`/achats/commandes/du-jour`, FIN-PURCH-010, `src/lib/purchasing/order-day.ts`, `src/lib/services/order-planning.ts`) : jours de livraison sur la fiche fournisseur ; aujourd'hui est le dernier jour pour une livraison quand la commande de demain arriverait plus tard. Quantités = consommation prévue (consommation théorique des 28 derniers jours ÷ CA de la fenêtre × CA moyen du même jour de la semaine, jours fermés à zéro) jusqu'à la livraison suivante + stock minimum − stock − déjà commandé, arrondies au colis ; sinon stock cible. Montant estimé, alerte « sous le minimum de commande », « Préparer le bon » crée un brouillon (jamais envoyé). Rappel du matin (à partir de 7 h, une fois par jour et par établissement) dans le nouveau sujet de notification « Commandes du jour » (cloche, e-mail, téléphone).
+- **Annulation par le client** (`/ma-reservation/<jeton>`, `src/lib/services/reservation-self-service.ts`) : lien personnel (64 caractères aléatoires) dans les e-mails de confirmation, d'accusé de réception et de rappel ; le client voit sa réservation et l'annule jusqu'au délai réglé (2 h avant par défaut, Réservations › Horaires) ; tables libérées, équipe prévenue (« Réservation annulée par le client »), place proposée à la liste d'attente, e-mail de confirmation ; audit sans auteur, limite de 10 annulations par heure et par connexion. Lien visible sur la fiche de réservation.
+### Technique
+- Migration 0124 (`formules_commandes_annulation`) : `set_menus.courses`, `suppliers.delivery_days`, `reservations.manage_token` (unique), `reservation_settings.self_cancel_enabled / self_cancel_minutes`, table `supplier_order_reminders` (RLS). Planificateur : rappel des commandes du jour.
+### Tests
+- Unitaires `order-day`, `formula-costing`, `self-cancel` ; intégration `order-planning`, `reservation-self-cancel`, `set-menus` (formule à choix).
+
 ## [0.168.0] — 01/12/2026 — Menu de gauche plus étroit
 ### Modifié
 - Menu latéral sur ordinateur : 208 px au lieu de 248 px (`src/app/(app)/layout.tsx`, grille `208px / minmax(0,1fr)`), pour laisser plus de place au contenu sur un portable.

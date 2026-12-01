@@ -8,9 +8,11 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money } from "@/lib/finance";
 import { MENU_CATEGORIES, OCCASIONS, availability, matchMenus, perPersonTtc } from "@/lib/set-menus/rules";
+import { MAX_CHOICES, MAX_COURSES, courseRecipeIds, coursesOf, formulaCost, type FormulaCost } from "@/lib/set-menus/costing";
 import { writeAudit } from "./audit";
 import { getLead } from "./commercial";
 import { listRecipes } from "./stock";
+import { computeTheoreticalUnchecked } from "./sales-recipes";
 import { requireEstablishment, resolveEstablishmentScope } from "./scope";
 
 export class SetMenuError extends Error {}
@@ -37,6 +39,12 @@ export const setMenuSchema = z.object({
   availableFrom: optDate,
   availableTo: optDate,
   recipeIds: z.array(z.string().uuid()).max(20).default([]),
+  /** Formule à choix (v0.169) : étapes, plats au choix, supplément TTC. */
+  courses: z.array(z.object({
+    label: z.string().trim().min(1, "Nom de l'étape obligatoire (ex. Entrée)").max(60),
+    choices: z.array(z.object({ recipeId: z.string().uuid("Fiche technique invalide"), supplementTtc: z.union([z.literal(""), z.null(), z.undefined(), price]).transform((v) => v || "0") }))
+      .max(MAX_CHOICES, `Au plus ${MAX_CHOICES} plats au choix par étape`),
+  })).max(MAX_COURSES, `Au plus ${MAX_COURSES} étapes`).default([]).transform((cs) => cs.filter((c) => c.choices.length)),
   active: z.boolean().default(true),
 }).refine((v) => v.minGuests === null || v.maxGuests === null || v.minGuests <= v.maxGuests, { message: "Le minimum de convives dépasse le maximum" })
   .refine((v) => !v.availableFrom || !v.availableTo || v.availableFrom <= v.availableTo, { message: "La date de fin précède la date de début" })
@@ -62,8 +70,11 @@ export async function saveSetMenu(ctx: AccessContext, id: string | null, input: 
   assertPermission(ctx, "quotes.manage");
   const v = setMenuSchema.parse(input);
   await requireEstablishment(ctx, v.establishmentId, dbx);
-  await checkRecipes(ctx, v.recipeIds, dbx);
-  const values = { ...v, recipeIds: [...new Set(v.recipeIds)], updatedAt: new Date() };
+  // Avec des étapes, les fiches liées sont celles des étapes (coût, liens) ; sans étapes, la liste simple d'avant la v0.169.
+  const recipeIds = v.courses.length ? courseRecipeIds(v.courses) : [...new Set(v.recipeIds)];
+  if (recipeIds.length > 60) throw new SetMenuError("Trop de plats liés à ce menu (60 au plus).");
+  await checkRecipes(ctx, recipeIds, dbx);
+  const values = { ...v, recipeIds, updatedAt: new Date() };
   const sm = schema.setMenus;
   let row: SetMenu;
   if (id) {
@@ -84,24 +95,36 @@ export async function deleteSetMenu(ctx: AccessContext, id: string, dbx: DB = de
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "set_menu.delete", entityType: "set_menu", entityId: id, before: { name: m.name } });
 }
 
-/** Coût matière par personne (fiches liées, une portion chacune), seulement pour qui voit les fiches ; null si un coût manque. */
-async function costs(ctx: AccessContext, menus: SetMenu[], dbx: DB) {
-  const out = new Map<string, { cost: Money | null; foodCostPct: string | null; missing: number }>();
-  if (!hasPermission(ctx, "recipes.view") || !menus.some((m) => m.recipeIds.length)) return out;
+/** Prix HT des lignes repas (TVA 5,5 ou 10 %) et taux appliqué aux suppléments (celui de la première ligne repas, 10 % sinon). */
+function foodPrice(m: SetMenu) {
+  const food = m.lines.filter((l) => l.vatRate === "10" || l.vatRate === "5.5");
+  const priceHt = food.reduce((s: Money, l) => s.add(Money.of(l.unitPriceTtc).div(new D(1).plus(new D(l.vatRate).div(100)))), Money.of("0")).round();
+  return { priceHt, vatRate: food[0]?.vatRate ?? "10" };
+}
+
+/**
+ * Coût matière par personne (fiches liées, une portion par étape), seulement pour qui voit les fiches.
+ * Formule à choix (v0.169) : fourchette min / max, moyenne, marge et food cost des combinaisons extrêmes. `sold` pondère la moyenne.
+ */
+async function costs(ctx: AccessContext, menus: SetMenu[], dbx: DB, sold?: ReadonlyMap<string, D>) {
+  const out = new Map<string, FormulaCost>();
+  if (!hasPermission(ctx, "recipes.view") || !menus.some((m) => m.recipeIds.length || m.courses.length)) return out;
   const recipes = await listRecipes(ctx, { includeArchived: true }, dbx);
-  const byId = new Map(recipes.map((r) => [r.recipe.id, r.cost.costPerPortion]));
+  const byId = new Map<string, Money | null>(recipes.map((r) => [r.recipe.id, r.cost.costPerPortion]));
   for (const m of menus) {
-    if (!m.recipeIds.length) continue;
-    const parts = m.recipeIds.map((id) => byId.get(id) ?? null);
-    const missing = parts.filter((p) => p === null).length;
-    const cost = missing ? null : parts.reduce((s: Money, p) => s.add(p!), Money.of("0"));
-    // Coût rapporté au prix HT des lignes alimentaires (TVA 5,5 ou 10 %), arrondi à 0,1 %.
-    const foodHt = m.lines.filter((l) => l.vatRate === "10" || l.vatRate === "5.5").reduce((s: Money, l) => s.add(Money.of(l.unitPriceTtc).div(new D(1).plus(new D(l.vatRate).div(100)))), Money.of("0"));
-    const foodCostPct = cost && !foodHt.isZero() ? cost.amount.div(foodHt.amount).times(100).toDecimalPlaces(1).toFixed(1) : null;
-    out.set(m.id, { cost: cost ? cost.round() : null, foodCostPct, missing });
+    const courses = coursesOf(m);
+    if (!courses.length) continue;
+    const { priceHt, vatRate } = foodPrice(m);
+    out.set(m.id, formulaCost(courses, byId, priceHt, vatRate, sold));
   }
   return out;
 }
+
+/** Résumé affiché dans la liste : fourchette, food cost de la pire combinaison ; null = Donnée manquante. */
+const costSummary = (f: FormulaCost | undefined) => f ? {
+  cost: f.costMax?.toFixed() ?? null, costMin: f.costMin?.toFixed() ?? null, costMax: f.costMax?.toFixed() ?? null, costAvg: f.costAvg?.toFixed() ?? null,
+  foodCostPct: f.foodCostWorstPct, foodCostBestPct: f.foodCostBestPct, missing: f.missing.length, choices: f.courses.some((c) => c.choices.length > 1),
+} : null;
 
 export async function listSetMenus(ctx: AccessContext, selection: string | "all", today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "quotes.view");
@@ -111,7 +134,32 @@ export async function listSetMenus(ctx: AccessContext, selection: string | "all"
   const rows = await dbx.select({ m: sm, establishment: schema.establishments.name }).from(sm).innerJoin(schema.establishments, eq(schema.establishments.id, sm.establishmentId))
     .where(and(eq(sm.organizationId, ctx.organizationId), inArray(sm.establishmentId, ids))).orderBy(asc(sm.category), asc(sm.availableFrom), asc(sm.name));
   const c = await costs(ctx, rows.map((r) => r.m), dbx);
-  return rows.map((r) => ({ ...r.m, establishment: r.establishment, perPerson: perPersonTtc(r.m.lines).round().toFixed(), state: availability(r.m, today), cost: c.get(r.m.id) ?? null }));
+  return rows.map((r) => ({ ...r.m, establishment: r.establishment, perPerson: perPersonTtc(r.m.lines).round().toFixed(), state: availability(r.m, today), cost: costSummary(c.get(r.m.id)) }));
+}
+
+/** Fenêtre des ventes qui pondèrent la moyenne d'une formule à choix. */
+export const FORMULA_SALES_WINDOW_DAYS = 90;
+
+/**
+ * Détail du coût d'une formule (v0.169) : chaque étape, chaque plat au choix (coût, supplément, part des ventes des 90 derniers
+ * jours), fourchette et marges. null si la personne ne voit pas les fiches ou si le menu n'a aucun plat lié.
+ */
+export async function setMenuCosting(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "quotes.view");
+  const m = await load(ctx, id, dbx);
+  if (!hasPermission(ctx, "recipes.view")) return null;
+  const courses = coursesOf(m);
+  if (!courses.length) return null;
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - FORMULA_SALES_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const sold = new Map<string, D>();
+  try {
+    const t = await computeTheoreticalUnchecked(ctx, [m.establishmentId], from, today, dbx);
+    for (const x of t.theoretical.mapped) sold.set(x.recipeId, (sold.get(x.recipeId) ?? new D(0)).plus(x.portions));
+  } catch (e) { console.error("[formules] ventes non lues", e); }
+  const f = (await costs(ctx, [m], dbx, sold)).get(m.id) ?? null;
+  const recipes = await dbx.select({ id: schema.recipes.id, name: schema.recipes.name }).from(schema.recipes)
+    .where(and(eq(schema.recipes.organizationId, ctx.organizationId), inArray(schema.recipes.id, courseRecipeIds(courses))));
+  return f ? { costing: f, names: Object.fromEntries(recipes.map((r) => [r.id, r.name])) as Record<string, string>, window: { from, to: today } } : null;
 }
 
 export async function getSetMenu(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

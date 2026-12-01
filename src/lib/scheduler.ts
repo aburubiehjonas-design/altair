@@ -5,6 +5,7 @@ import { runAllAutomations } from "@/lib/services/automations";
 import { runChallengeClosing } from "@/lib/services/challenges";
 import { expireStaleDrafts } from "@/lib/services/automation-drafts";
 import { runReservationReminders } from "@/lib/services/reservations";
+import { runOrderReminders } from "@/lib/services/order-planning";
 import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
 import { runMessageReminders } from "@/lib/services/messaging";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
@@ -84,6 +85,11 @@ export async function tick(now = new Date()) {
     // Rappels des réservations du lendemain (établissements qui l'ont activé), avant l'envoi de la file.
     const rr = await runReservationReminders(todayParis(now), parisHour(now));
     if (rr.sent) console.info(`[planificateur] rappels de réservation : ${rr.sent}`);
+    // Commandes du jour (v0.169) : à partir de 7 h, fournisseurs à commander aujourd'hui, une fois par jour et par établissement.
+    try {
+      const orr = await runOrderReminders(now);
+      if (orr.sent) console.info(`[planificateur] rappels « commandes du jour » : ${orr.sent}`);
+    } catch (e) { console.error("[planificateur] commandes du jour", e); }
     // Messages d'équipe non lus depuis plus de 30 minutes (7 h – 22 h).
     const mr = await runMessageReminders(now, parisHour(now));
     if (mr.sent) console.info(`[planificateur] rappels de messages non lus : ${mr.sent}`);

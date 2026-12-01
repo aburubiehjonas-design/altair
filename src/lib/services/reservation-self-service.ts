@@ -1,0 +1,81 @@
+/**
+ * Espace client d'une réservation (v0.169) : page publique /ma-reservation/<jeton>, ouverte depuis le lien des e-mails
+ * (confirmation, accusé de réception, rappel de la veille). Le client voit sa réservation et peut l'annuler lui-même jusqu'au
+ * délai fixé par l'établissement (2 h avant par défaut). L'annulation libère les tables, prévient l'équipe dans la cloche,
+ * propose la place à la liste d'attente et confirme l'annulation au client par e-mail.
+ * Page sans session : la réservation est retrouvée par son jeton (64 caractères aléatoires) et rien d'autre n'est exposé.
+ */
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import type { AccessContext } from "@/lib/auth/permissions";
+import { MANAGE_TOKEN_RE, SELF_CANCEL_DEFAULT_MINUTES, selfCancelState } from "@/lib/reservations/self-cancel";
+import { reservationCancelledMail } from "@/lib/mail/messages";
+import { writeAudit } from "./audit";
+import { activeMailConfig, enqueueMail } from "./mail";
+import { membersWith } from "./notification-center";
+import { notify } from "./feedback";
+import { offerFreedPlace } from "./waitlist";
+
+export class SelfServiceError extends Error {}
+type Meta = { ip: string | null; userAgent: string | null };
+/** Au plus 10 annulations par heure depuis une même connexion. */
+const CANCEL_IP_LIMIT = 10;
+export const SELF_CANCEL_REASON = "Annulée par le client (lien de l'e-mail)";
+
+async function load(token: string, dbx: DB) {
+  if (!MANAGE_TOKEN_RE.test(token)) return null;
+  const [row] = await dbx.select({ r: schema.reservations, e: schema.establishments, s: schema.reservationSettings }).from(schema.reservations)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.reservations.establishmentId))
+    .leftJoin(schema.reservationSettings, eq(schema.reservationSettings.establishmentId, schema.reservations.establishmentId))
+    .where(eq(schema.reservations.manageToken, token)).limit(1);
+  return row ?? null;
+}
+const settingsOf = (s: typeof schema.reservationSettings.$inferSelect | null) => ({ enabled: s?.selfCancelEnabled ?? true, minutes: s?.selfCancelMinutes ?? SELF_CANCEL_DEFAULT_MINUTES });
+
+/** Ce que voit le client (jamais la note interne, l'historique ni les autres clients). null si le lien n'existe pas. */
+export async function publicReservationView(token: string, now = new Date(), dbx: DB = defaultDb) {
+  const row = await load(token, dbx);
+  if (!row) return null;
+  const { r, e, s } = row;
+  const address = [e.addressLine, [e.postalCode, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
+  return {
+    restaurant: e.name, address, name: r.name, day: r.day, time: r.time, covers: r.covers, status: r.status, request: r.request,
+    cancelledAt: r.cancelledAt, state: selfCancelState(r, settingsOf(s), now),
+  };
+}
+
+/** Annulation par le client. Renvoie l'organisation (pour vider la file d'e-mails après la réponse). */
+export async function publicCancelReservation(token: string, meta: Meta, now = new Date(), dbx: DB = defaultDb) {
+  if (meta.ip) {
+    const [c] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.authThrottle)
+      .where(and(eq(schema.authThrottle.ip, meta.ip), eq(schema.authThrottle.kind, "booking_cancel"), gt(schema.authThrottle.createdAt, new Date(now.getTime() - 3_600_000))));
+    if ((c?.n ?? 0) >= CANCEL_IP_LIMIT) throw new SelfServiceError("Trop de demandes depuis cette connexion. Contactez le restaurant.");
+  }
+  const row = await load(token, dbx);
+  if (!row) throw new SelfServiceError("Réservation introuvable : le lien est peut-être incomplet.");
+  const { r, e, s } = row;
+  const st = selfCancelState(r, settingsOf(s), now);
+  if (!st.canCancel) throw new SelfServiceError(st.reason === "deja_annulee" ? "Cette réservation est déjà annulée." : st.reason === "trop_tard" ? "Le délai d'annulation en ligne est passé : contactez directement le restaurant." : "Cette réservation ne peut plus être annulée en ligne : contactez directement le restaurant.");
+  const out = await dbx.transaction(async (tx) => {
+    // Relue sous verrou : deux clics, ou l'équipe qui la modifie au même moment.
+    const [cur] = await tx.select({ status: schema.reservations.status }).from(schema.reservations).where(eq(schema.reservations.id, r.id)).for("update");
+    if (!cur || !["en_attente", "confirmee"].includes(cur.status)) throw new SelfServiceError("Cette réservation vient d'être modifiée : rechargez la page.");
+    await tx.update(schema.reservations).set({ status: "annulee", cancelledAt: now, cancelReason: SELF_CANCEL_REASON, updatedAt: now }).where(eq(schema.reservations.id, r.id));
+    await tx.update(schema.reservationTables).set({ releasedAt: now }).where(and(eq(schema.reservationTables.reservationId, r.id), isNull(schema.reservationTables.releasedAt)));
+    await writeAudit(tx, { organizationId: r.organizationId, userId: null, action: "reservation.status", entityType: "reservation", entityId: r.id, before: { status: cur.status }, after: { status: "annulee", reason: SELF_CANCEL_REASON, by: "client" } });
+    const frDay = r.day.split("-").reverse().join("/");
+    const users = await membersWith(tx as unknown as DB, r.organizationId, "reservations.manage", r.establishmentId);
+    await notify(tx as unknown as DB, r.organizationId, users, { kind: "reservation_annulee_client", title: `Réservation annulée par le client : ${r.name}, ${r.covers} pers.`,
+      body: `${frDay} à ${r.time.replace(":", " h ")} · ${e.name}. Les tables sont libérées.`, href: `/reservations?e=${r.establishmentId}&d=${r.day}` });
+    // Place libérée proposée à la liste d'attente (v0.162). Pas de personne connectée : audit sans auteur.
+    const system = { userId: null, organizationId: r.organizationId, role: "owner", establishmentIds: [r.establishmentId] } as unknown as AccessContext;
+    const offered = await offerFreedPlace(tx, system, { id: r.id, establishmentId: r.establishmentId, day: r.day, time: r.time, covers: r.covers }, now);
+    if (r.email) {
+      const cfg = await activeMailConfig(r.organizationId, tx);
+      if (cfg) await enqueueMail(tx, r.organizationId, { kind: "reservation_annulation", to: r.email, ...reservationCancelledMail({ name: r.name, restaurant: e.name, day: r.day, time: r.time, sender: cfg.senderName }) }, cfg);
+    }
+    return { organizationId: r.organizationId, waitlistOffered: !!offered };
+  });
+  if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking_cancel" });
+  return out;
+}

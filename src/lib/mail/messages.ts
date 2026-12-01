@@ -119,17 +119,20 @@ export function signatureRefusedMail(o: { employee: string; title: string; note:
 }
 
 /** Réservations (lot 6) : e-mails au client, sans aucune note interne. */
-export function reservationConfirmedMail(o: { name: string; restaurant: string; address: string | null; day: string; time: string; covers: number; request: string | null; sender: string }) {
+/** Phrase « empêchement » des e-mails de réservation : lien d'annulation en un clic (v0.169) quand il existe. */
+const hindrance = (link: string | null | undefined, fallback: string) => (link ? `Un empêchement ? Annulez en un clic : ${link}\n(ou répondez simplement à cet e-mail)` : fallback);
+
+export function reservationConfirmedMail(o: { name: string; restaurant: string; address: string | null; day: string; time: string; covers: number; request: string | null; sender: string; manageLink?: string | null }) {
   return {
     subject: `Votre réservation au ${o.restaurant} : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
-    text: `Bonjour ${o.name},\n\nNous avons le plaisir de confirmer votre réservation :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}${o.address ? `\n- ${o.restaurant}, ${o.address}` : ""}${o.request ? `\n\nVotre demande : « ${o.request} »` : ""}\n\nUn empêchement ? Répondez simplement à cet e-mail pour modifier ou annuler.\n\nÀ très bientôt,${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nNous avons le plaisir de confirmer votre réservation :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}${o.address ? `\n- ${o.restaurant}, ${o.address}` : ""}${o.request ? `\n\nVotre demande : « ${o.request} »` : ""}\n\n${hindrance(o.manageLink, "Un empêchement ? Répondez simplement à cet e-mail pour modifier ou annuler.")}\n\nÀ très bientôt,${sign(o.sender)}`,
   };
 }
 
-export function reservationRequestedMail(o: { name: string; restaurant: string; day: string; time: string; covers: number; sender: string }) {
+export function reservationRequestedMail(o: { name: string; restaurant: string; day: string; time: string; covers: number; sender: string; manageLink?: string | null }) {
   return {
     subject: `Demande de réservation reçue : ${o.restaurant}, ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
-    text: `Bonjour ${o.name},\n\nNous avons bien reçu votre demande de réservation :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}\n\nElle n'est pas encore confirmée : nous revenons vers vous très vite. Un empêchement ? Répondez simplement à cet e-mail.${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nNous avons bien reçu votre demande de réservation :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}\n\nElle n'est pas encore confirmée : nous revenons vers vous très vite. ${hindrance(o.manageLink, "Un empêchement ? Répondez simplement à cet e-mail.")}${sign(o.sender)}`,
   };
 }
 
@@ -140,10 +143,10 @@ export function groupRequestedMail(o: { name: string; restaurant: string; kind: 
   };
 }
 
-export function reservationReminderMail(o: { name: string; restaurant: string; address: string | null; day: string; time: string; covers: number; sender: string }) {
+export function reservationReminderMail(o: { name: string; restaurant: string; address: string | null; day: string; time: string; covers: number; sender: string; manageLink?: string | null }) {
   return {
     subject: `Rappel : votre table demain à ${o.time.replace(":", " h ")} au ${o.restaurant}`,
-    text: `Bonjour ${o.name},\n\nNous vous attendons demain, ${frDate(o.day)}, à ${o.time.replace(":", " h ")} pour ${o.covers} personne${o.covers > 1 ? "s" : ""}${o.address ? `, ${o.address}` : ""}.\n\nUn empêchement ? Répondez simplement à cet e-mail pour modifier ou annuler : la table pourra profiter à d'autres clients.\n\nÀ demain,${sign(o.sender)}`,
+    text: `Bonjour ${o.name},\n\nNous vous attendons demain, ${frDate(o.day)}, à ${o.time.replace(":", " h ")} pour ${o.covers} personne${o.covers > 1 ? "s" : ""}${o.address ? `, ${o.address}` : ""}.\n\n${o.manageLink ? `${hindrance(o.manageLink, "")}\nLa table pourra ainsi profiter à d'autres clients.` : "Un empêchement ? Répondez simplement à cet e-mail pour modifier ou annuler : la table pourra profiter à d'autres clients."}\n\nÀ demain,${sign(o.sender)}`,
   };
 }
 

@@ -1,5 +1,12 @@
 # Tâches
 
+## Terminé (01/12/2026, v0.169 « Coût des formules, commandes du jour, annulation par le client »)
+- [x] Formules à choix : étapes, plats au choix, suppléments, fourchette de coût, moyenne pondérée par les ventes, marges et food cost des cas extrêmes
+- [x] Commandes du jour : jours de livraison, heure limite, quantités prévues au colis, bon préparé en un clic, rappel du matin
+- [x] Annulation de réservation par le client depuis le lien des e-mails, délai réglable, liste d'attente prévenue
+- [ ] Prévision des commandes par les réservations et les événements du calendrier (K-305)
+- [ ] Porteur : renseigner les jours de livraison de chaque fournisseur et le fournisseur habituel des produits
+
 ## Terminé (01/12/2026, v0.160 « ALTAIR Mail »)
 - [x] Boîtes Gmail reliées par OAuth (plusieurs boîtes, par établissement ou organisation), lecture toutes les 30 minutes
 - [x] Boîte de réception centralisée triée, factures, devis et attestations lus, rapprochés (Pennylane, fournisseurs, pannes), vérifiés, classés dans Documents ou rattachés à une panne, notifications

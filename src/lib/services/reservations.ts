@@ -11,6 +11,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { activeMailConfig, enqueueMail } from "./mail";
+import { manageLink } from "@/lib/reservations/self-cancel";
 import { reservationCancelledMail, reservationChangedMail, reservationConfirmedMail, reservationReminderMail } from "@/lib/mail/messages";
 import {
   RESERVATION_SOURCES, addDays, canTransition, tableFit, isActive, isCounted, normalizePhone, parisInstant, serviceOpensOn, serviceSlots, slotOf, statusLabel, timeInService, toMinutes,
@@ -381,7 +382,7 @@ export async function createReservation(ctx: AccessContext, input: ReservationIn
       let emailed = false;
       if (d.sendEmail && d.email) {
         const m = await mailContext(tx, ctx.organizationId, d.establishmentId);
-        if (m) emailed = await enqueueMail(tx, ctx.organizationId, { kind: "reservation_confirmation", to: d.email, ...reservationConfirmedMail({ name, restaurant: m.restaurant, address: m.address, day: d.day, time: d.time, covers: d.covers, request: d.request, sender: m.cfg.senderName }) }, m.cfg);
+        if (m) emailed = await enqueueMail(tx, ctx.organizationId, { kind: "reservation_confirmation", to: d.email, ...reservationConfirmedMail({ name, restaurant: m.restaurant, address: m.address, day: d.day, time: d.time, covers: d.covers, request: d.request, sender: m.cfg.senderName, manageLink: manageLink(row!.manageToken) }) }, m.cfg);
         if (emailed) await tx.update(schema.reservations).set({ confirmationSentAt: new Date() }).where(eq(schema.reservations.id, row!.id));
       }
       await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation.create", entityType: "reservation", entityId: row!.id, after: { ...row, tables: labels, forced: slot.forced } });
@@ -505,7 +506,7 @@ export async function sendConfirmation(ctx: AccessContext, id: string, dbx: DB =
   return dbx.transaction(async (tx) => {
     const m = await mailContext(tx, ctx.organizationId, r.establishmentId);
     if (!m) throw new ReservationError("L'envoi d'e-mails n'est pas activé (Équipe › E-mails et signature).");
-    await enqueueMail(tx, ctx.organizationId, { kind: "reservation_confirmation", to: r.email!, ...reservationConfirmedMail({ name: r.name, restaurant: m.restaurant, address: m.address, day: r.day, time: r.time, covers: r.covers, request: r.request, sender: m.cfg.senderName }) }, m.cfg);
+    await enqueueMail(tx, ctx.organizationId, { kind: "reservation_confirmation", to: r.email!, ...reservationConfirmedMail({ name: r.name, restaurant: m.restaurant, address: m.address, day: r.day, time: r.time, covers: r.covers, request: r.request, sender: m.cfg.senderName, manageLink: manageLink(r.manageToken) }) }, m.cfg);
     await tx.update(schema.reservations).set({ confirmationSentAt: new Date() }).where(eq(schema.reservations.id, id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation.email", entityType: "reservation", entityId: id, after: { to: r.email } });
     return true;
@@ -682,7 +683,31 @@ export async function getReminderSettings(ctx: AccessContext, establishmentId: s
   assertPermission(ctx, "reservations.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const [row] = await dbx.select().from(schema.reservationSettings).where(and(eq(schema.reservationSettings.establishmentId, establishmentId), eq(schema.reservationSettings.organizationId, ctx.organizationId)));
-  return { reminderEmail: row?.reminderEmail ?? false, reminderHour: row?.reminderHour ?? 10, mailReady: !!(await activeMailConfig(ctx.organizationId, dbx)) };
+  return { reminderEmail: row?.reminderEmail ?? false, reminderHour: row?.reminderHour ?? 10, mailReady: !!(await activeMailConfig(ctx.organizationId, dbx)),
+    selfCancelEnabled: row?.selfCancelEnabled ?? true, selfCancelMinutes: row?.selfCancelMinutes ?? 120, linkReady: !!manageLink("0".repeat(64)) };
+}
+
+/** Délais d'annulation en ligne proposés (minutes avant l'heure de la réservation). */
+export const SELF_CANCEL_CHOICES = [0, 60, 120, 180, 360, 720, 1440, 2880] as const;
+export const selfCancelSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  selfCancelEnabled: z.boolean(),
+  selfCancelMinutes: z.coerce.number().int().refine((v) => (SELF_CANCEL_CHOICES as readonly number[]).includes(v), "Délai invalide"),
+});
+
+/** Annulation par le client depuis le lien de ses e-mails (v0.169) : activée et délai minimal avant l'heure. */
+export async function saveSelfCancelSettings(ctx: AccessContext, input: z.input<typeof selfCancelSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.settings");
+  const d = selfCancelSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    const t = schema.reservationSettings;
+    const [row] = await tx.insert(t).values({ establishmentId: d.establishmentId, organizationId: ctx.organizationId, selfCancelEnabled: d.selfCancelEnabled, selfCancelMinutes: d.selfCancelMinutes })
+      .onConflictDoUpdate({ target: t.establishmentId, set: { selfCancelEnabled: d.selfCancelEnabled, selfCancelMinutes: d.selfCancelMinutes, updatedAt: new Date() }, where: eq(t.organizationId, ctx.organizationId) }).returning();
+    if (!row) throw new ReservationError("Établissement introuvable.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation.self_cancel_settings", entityType: "establishment", entityId: d.establishmentId, after: { enabled: d.selfCancelEnabled, minutes: d.selfCancelMinutes } });
+    return row;
+  });
 }
 
 export async function saveReminderSettings(ctx: AccessContext, input: z.input<typeof reminderSettingsSchema>, dbx: DB = defaultDb) {
@@ -719,7 +744,7 @@ export async function runReservationReminders(today: string, parisHourNow: numbe
       const m = await mailContext(tx, s.organizationId, s.establishmentId);
       if (!m) return;
       for (const x of due) {
-        const ok = await enqueueMail(tx, s.organizationId, { kind: "reservation_reminder", to: x.email!, ...reservationReminderMail({ name: x.name, restaurant: m.restaurant, address: m.address, day: x.day, time: x.time, covers: x.covers, sender: m.cfg.senderName }) }, m.cfg);
+        const ok = await enqueueMail(tx, s.organizationId, { kind: "reservation_reminder", to: x.email!, ...reservationReminderMail({ name: x.name, restaurant: m.restaurant, address: m.address, day: x.day, time: x.time, covers: x.covers, sender: m.cfg.senderName, manageLink: manageLink(x.manageToken) }) }, m.cfg);
         await tx.update(r).set({ reminderSentAt: new Date() }).where(eq(r.id, x.id));
         if (ok) sent++;
       }

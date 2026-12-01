@@ -49,8 +49,9 @@ export default async function SetMenusPage({ searchParams }: { searchParams: Pro
                       </span>
                     </div>
                     {m.cost && (
-                      <span className="text-xs text-muted" title="Coût matière estimé des fiches liées (une portion par personne), rapporté au prix HT des lignes repas.">
-                        {m.cost.cost ? <>coût matière {formatEUR(m.cost.cost)}{m.cost.foodCostPct && <> · <Badge tone={new D(m.cost.foodCostPct).gte(FOOD_COST_ALERT_PCT) ? "warning" : "success"}>{m.cost.foodCostPct.replace(".", ",")} %</Badge></>}</> : "Donnée manquante (coût d'une fiche)"}
+                      <span className="text-xs text-muted" data-menu-cost title="Coût matière estimé des plats liés (une portion par étape), rapporté au prix HT des lignes repas. Formule à choix : du choix le moins cher au plus cher.">
+                        {m.cost.costMin && m.cost.costMax ? <>coût matière {m.cost.costMin === m.cost.costMax ? formatEUR(Money.of(m.cost.costMin)) : <>{formatEUR(Money.of(m.cost.costMin))} à {formatEUR(Money.of(m.cost.costMax))}</>}
+                          {m.cost.foodCostPct && <> · <Badge tone={new D(m.cost.foodCostPct).gte(FOOD_COST_ALERT_PCT) ? "warning" : "success"}>{m.cost.foodCostBestPct && m.cost.foodCostBestPct !== m.cost.foodCostPct ? `${m.cost.foodCostBestPct.replace(".", ",")} à ` : ""}{m.cost.foodCostPct.replace(".", ",")} %</Badge></>}</> : "Donnée manquante (coût d'une fiche)"}
                       </span>
                     )}
                     <span className="num text-sm font-semibold">{formatEUR(Money.of(m.perPerson))} <span className="text-xs font-normal text-muted">/ pers.</span></span>

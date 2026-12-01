@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getReminderSettings, listExceptions, listServices } from "@/lib/services/reservations";
+import { SELF_CANCEL_CHOICES, getReminderSettings, listExceptions, listServices } from "@/lib/services/reservations";
 import { establishmentTables } from "@/lib/services/floor-plan";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
@@ -9,7 +9,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
-import { addExceptionAction, defaultServicesAction, reminderSettingsAction, removeExceptionAction } from "../actions";
+import { addExceptionAction, defaultServicesAction, reminderSettingsAction, removeExceptionAction, selfCancelSettingsAction } from "../actions";
 import { ServiceForm } from "./service-form";
 import { headers } from "next/headers";
 import QRCode from "qrcode";
@@ -96,6 +96,18 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
                   <Select id="rm-hour" name="reminderHour" defaultValue={String(reminder.reminderHour)}>{Array.from({ length: 15 }, (_, i) => i + 7).map((h) => <option key={h} value={h}>{h} h</option>)}</Select></div>
               </ActionForm>
             ) : <p className="text-sm">{reminder.reminderEmail ? `Activé, à partir de ${reminder.reminderHour} h.` : "Désactivé."}</p>}
+          </Card>
+          <h2 className="text-base font-semibold">Annulation par le client</h2>
+          <Card data-self-cancel>
+            <p className="mb-3 text-sm text-muted">Les e-mails de confirmation, d&apos;accusé de réception et de rappel contiennent un lien personnel : le client voit sa réservation et l&apos;annule en un clic. Les tables se libèrent, vous êtes prévenu dans la cloche et la place est proposée à la liste d&apos;attente.</p>
+            {!reminder.linkReady && <div className="mb-3"><Alert tone="warning" title="Adresse publique du site non configurée">Le lien n&apos;apparaît dans les e-mails qu&apos;une fois l&apos;adresse du site connue du serveur (APP_URL).</Alert></div>}
+            {canEdit ? (
+              <ActionForm action={selfCancelSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="selfCancelEnabled" value="1" defaultChecked={reminder.selfCancelEnabled} className="h-5 w-5" />Le client peut annuler lui-même depuis le lien</label>
+                <div className="max-w-64"><Label htmlFor="sc-min">Jusqu&apos;à</Label>
+                  <Select id="sc-min" name="selfCancelMinutes" defaultValue={String(reminder.selfCancelMinutes)}>{SELF_CANCEL_CHOICES.map((m) => <option key={m} value={m}>{m === 0 ? "l'heure de la réservation" : m < 1440 ? `${m / 60} h avant` : `${m / 1440} jour${m > 1440 ? "s" : ""} avant`}</option>)}</Select></div>
+              </ActionForm>
+            ) : <p className="text-sm">{reminder.selfCancelEnabled ? `Activée, jusqu'à ${reminder.selfCancelMinutes / 60} h avant.` : "Désactivée : le client appelle le restaurant."}</p>}
           </Card>
           <h2 className="text-base font-semibold">Réservation en ligne</h2>
           <Card data-online>

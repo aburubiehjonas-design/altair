@@ -2,6 +2,9 @@
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-305 | Info | Commandes du jour : la prévision suit le CA moyen du même jour de la semaine (pas les réservations ni les événements du calendrier) ; un produit sans « fournisseur habituel » n'apparaît chez aucun fournisseur | Renseigner le fournisseur habituel des produits ; prévision par les réservations si le porteur le demande |
+| K-306 | Info | Formules à choix : la moyenne pondérée lit les ventes reliées aux fiches (correspondances) ; un plat vendu seulement dans la formule sans ligne de caisse propre n'est pas compté | Reliez les lignes de caisse des formules aux fiches ; Cashpad en direct donnera le détail des choix |
+| K-307 | Faible | Annulation par le client : le lien n'apparaît dans les e-mails que si l'adresse publique du site est connue (APP_URL ou ALTAIR_DOMAIN) ; les réservations des plateformes (TheFork…) suivent la règle de la plateforme, sans lien ALTAIR | Variable déjà réglée en production |
 | K-292 | Info | Challenges : seules les ventes importées avec la colonne serveur (format v2) comptent ; un serveur au prénom ambigu apparaît sous son nom de caisse et sans heures (CA par heure : Donnée manquante) | Relier le nom dans Ventes › Serveurs ; Cashpad en direct quand l'accès existera |
 | K-293 | Info | Rapports personnalisés : la condition d'envoi ne porte que sur les indicateurs chiffrés du rapport de gestion (pas de condition sur la trésorerie, les devis, ni sur les rapports de fermeture et de groupe) | Étendre aux autres rapports si le porteur le demande |
 | K-294 | Faible | Automatisations : délai mesuré au passage du planificateur (15 minutes près) ; une situation validée n'est pas envoyée par e-mail (cloche et centre de notifications seulement) | Suffisant pour l'usage ; e-mail récapitulatif si demandé |

@@ -43,6 +43,10 @@ export const supplierSchema = z.object({
   leadTimeDays: z.union([z.string(), z.number()]).optional().nullable()
     .transform((v) => (v === undefined || v === null || v === "" ? null : Number(v)))
     .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 60), "Délai de livraison : jours entre 0 et 60"),
+  /** Jours de livraison ISO (v0.169) : 1 = lundi … 7 = dimanche ; vide = tous les jours. */
+  deliveryDays: z.array(z.union([z.string(), z.number()])).optional().nullable()
+    .transform((v) => [...new Set((v ?? []).map(Number))].sort((a, b) => a - b))
+    .refine((v) => v.every((d) => Number.isInteger(d) && d >= 1 && d <= 7), "Jours de livraison invalides"),
   deliveryFeeMode: z.enum(["none", "fixed", "tiers", "percent"]).default("none"),
   deliveryFeeFixed: z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
     .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Frais de livraison invalides"),
