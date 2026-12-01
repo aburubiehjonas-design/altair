@@ -10,6 +10,8 @@ import { createSensor, ingestSensorReading, listSensors, rotateSensorToken, setS
 import { closeCorrectiveAction, listCorrectiveActions, openCorrectiveCount, reportCorrectiveAction, runHaccpAutomation } from "@/lib/services/haccp-corrective";
 import { todayServicePlan } from "@/lib/services/haccp-service-plan";
 import { searchLot } from "@/lib/services/haccp-lot-search";
+import { recordTrace } from "@/lib/services/haccp-trace";
+import { openedProductsWatch, openedStatus } from "@/lib/services/haccp-opened";
 import { listAlerts } from "@/lib/services/alerts";
 import { POST } from "@/app/api/haccp/sondes/route";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -204,5 +206,27 @@ describe("traçabilité reliée au stock", () => {
     expect(r.lots).toHaveLength(1);
     expect((await searchLot(cuisine, [est], "x")).receptions).toHaveLength(0);
     await expect(searchLot(B.ctx, [est], "L2311A")).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("DLC des entamés et préparations maison", () => {
+  it("rappelle les étiquettes d'ouverture ou de production à DLC hier, aujourd'hui ou demain ; jamais une étiquette de réception", async () => {
+    const now = new Date();
+    const day = (n: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(now.getTime() + n * 86_400_000));
+    const label = (productLabel: string, usage: "reception" | "ouverture" | "production", dlc: string, productionName?: string) =>
+      recordTrace(cuisine, { establishmentId: est, productLabel, usage, dlc, productionName }, null);
+    await label("Crème entamée", "ouverture", day(0));
+    await label("Fond de veau", "production", day(-1), "Sauce du jour");
+    await label("Lait ouvert", "ouverture", day(1));
+    await label("Beurre ouvert", "ouverture", day(3));
+    await label("Œufs", "reception", day(0));
+    await label("Ancien", "ouverture", day(-5));
+    const w = await openedProductsWatch(cuisine, est, now);
+    expect(w.map((o) => [o.productionName ?? o.productLabel, o.status])).toEqual([["Sauce du jour", "depassee"], ["Crème entamée", "aujourdhui"], ["Lait ouvert", "demain"]]);
+    const alerts = await listAlerts(cuisine, [est], day(0));
+    expect(alerts.find((a) => a.title.includes("entamé"))).toMatchObject({ severity: "danger" });
+    await expect(openedProductsWatch(B.ctx, est, now)).rejects.toThrow();
+    expect(openedStatus("2026-12-02", "2026-12-01")).toBe("demain");
+    expect(openedStatus("2026-12-05", "2026-12-01")).toBeNull();
   });
 });

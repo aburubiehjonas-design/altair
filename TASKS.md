@@ -399,7 +399,7 @@
 ## HACCP automatique (30/11/2026, fil parallèle)
 - [x] v0.133 : sondes connectées (point d'entrée générique), registre des actions correctives ouvert automatiquement, nettoyage réparti d'après le planning, réception HACCP reliée aux lots à DLC, « Retrouver un lot »
 - [ ] Choisir une sonde compatible (accord du porteur avant tout achat) et vérifier un envoi réel (K-232)
-- [ ] DLC des produits entamés et des préparations maison (étiquette d'ouverture → lot)
+- [x] v0.133 : DLC des produits entamés et des préparations maison rappelées d'après les étiquettes d'ouverture et de production (carte `/haccp`, alerte)
 - [ ] Faire valider plages, actions types et délais par un professionnel HACCP (K-060)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
