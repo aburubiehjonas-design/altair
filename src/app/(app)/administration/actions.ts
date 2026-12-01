@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { createCompany, createEstablishment, createHolding, updateEstablishment } from "@/lib/services/structure";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { createCompany, createEstablishment, createHolding, deleteHolding, updateEstablishment } from "@/lib/services/structure";
 import { parseIdccChoice } from "@/lib/structure/identifiers";
 
 export type AdminState = { status: "idle" | "success" | "error"; message: string | null };
@@ -13,6 +14,7 @@ async function run(fn: () => Promise<unknown>, ok: string): Promise<AdminState> 
     revalidatePath("/", "layout");
     return { status: "success", message: ok };
   } catch (e) {
+    if (e instanceof PermissionDeniedError) return { status: "error", message: "Vous n'avez pas le droit de faire cette modification." };
     if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
     if (e instanceof Error && /duplicate key|holdings_pair_uq/.test(e.message + String((e as { cause?: unknown }).cause))) return { status: "error", message: "Cette participation existe déjà." };
     if (e instanceof Error && !/^Failed query/.test(e.message)) return { status: "error", message: e.message };
@@ -48,4 +50,10 @@ export async function updateEstablishmentAction(_p: AdminState, f: FormData): Pr
 export async function createHoldingAction(_p: AdminState, f: FormData): Promise<AdminState> {
   const s = await requirePage("structure.manage");
   return run(() => createHolding(s.ctx, { parentCompanyId: String(f.get("parentCompanyId") ?? ""), childCompanyId: String(f.get("childCompanyId") ?? ""), ownershipPct: String(f.get("ownershipPct") ?? "") }), "Participation enregistrée.");
+}
+
+/** Retirer une participation (confirmation simple côté navigateur). Les droits sont vérifiés par deleteHolding. */
+export async function deleteHoldingAction(_p: AdminState, f: FormData): Promise<AdminState> {
+  const s = await requirePage();
+  return run(() => deleteHolding(s.ctx, String(f.get("holdingId") ?? "")), "Participation retirée.");
 }

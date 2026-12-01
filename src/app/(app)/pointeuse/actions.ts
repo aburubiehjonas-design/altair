@@ -4,10 +4,11 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/planning";
-import { ClockError, addManualEvent, applyToPlanning, approveEvent, cancelEvent, kioskQrToken, kioskRoster, punch, punchOffline, punchQr, removePin, setPin, setQrEnabled } from "@/lib/services/clock";
+import { ClockError, addManualEvent, applyToPlanning, approveEvent, cancelEvent, kioskQrToken, kioskRoster, punch, punchOffline, punchQr, removePin, setPhoneSettings, setPin, setQrEnabled } from "@/lib/services/clock";
 import { headers } from "next/headers";
 import QRCode from "qrcode";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
+import { parseCoordinate } from "@/lib/team/geofence";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -111,4 +112,18 @@ export async function qrPunchAction(_p: FormState, f: FormData): Promise<FormSta
     revalidatePath("/moi/pointer");
     return { status: "success", message: `${r.firstName}, pointage « ${CLOCK_KIND_LABEL[r.kind]} » enregistré à ${r.time.replace(":", " h ")}.` };
   } catch (e) { return { status: "error", message: errorMessage(e, "qr") }; }
+}
+
+/* Pointage par téléphone et report automatique */
+export async function setPhoneSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const latRaw = str(f, "lat").trim(), lngRaw = str(f, "lng").trim();
+  const lat = latRaw ? parseCoordinate(latRaw, "lat") : null, lng = lngRaw ? parseCoordinate(lngRaw, "lng") : null;
+  if ((latRaw && lat === null) || (lngRaw && lng === null)) return { status: "error", message: "Coordonnées invalides : degrés décimaux, par exemple 48.856600 et 2.352200." };
+  const radius = str(f, "radiusM").trim();
+  return run("clock.manage", "telephone", async (ctx) => {
+    await setPhoneSettings(ctx, str(f, "establishmentId"), {
+      phoneEnabled: str(f, "phoneEnabled") === "1", lat, lng, radiusM: radius ? Number(radius) : null, autoApply: str(f, "autoApply") === "1",
+    });
+    return "Réglages enregistrés.";
+  });
 }

@@ -7,7 +7,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 type Info = { restaurant: string; maxCovers: number; firstDay: string; lastDay: string; autoConfirm: boolean };
 const frDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
-export function PublicBooking({ token, info }: { token: string; info: Info }) {
+export function PublicBooking({ token, info, via = null }: { token: string; info: Info; via?: string | null }) {
   const [day, setDay] = useState(info.firstDay);
   const [covers, setCovers] = useState(2);
   const [times, setTimes] = useState<{ time: string; service: string }[] | null>(null);
@@ -30,6 +30,7 @@ export function PublicBooking({ token, info }: { token: string; info: Info }) {
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-4">
       <input type="hidden" name="token" value={token} />
+      {via && <input type="hidden" name="via" value={via} />}
       <input type="hidden" name="day" value={day} /><input type="hidden" name="covers" value={covers} /><input type="hidden" name="time" value={time} />
       <div aria-hidden className="absolute -left-[9999px]"><label>Site web<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
       <div className="grid grid-cols-2 gap-3">

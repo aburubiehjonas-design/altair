@@ -593,22 +593,113 @@
     {
       "idx": 84,
       "version": "7",
-      "when": 1796047257149,
+      "when": 1796050196814,
       "tag": "0084_roles_planning",
       "breakpoints": true
     },
     {
       "idx": 85,
       "version": "7",
-      "when": 1796047608020,
+      "when": 1796050256814,
       "tag": "0085_masquer_salarie",
       "breakpoints": true
     },
     {
       "idx": 86,
       "version": "7",
-      "when": 1796052071604,
-      "tag": "0086_historique_offres",
+      "when": 1796050316814,
+      "tag": "0086_ia_prix_plat",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796050376814,
+      "tag": "0087_ia_recos_ignorees",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796050436814,
+      "tag": "0088_conges",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796050496814,
+      "tag": "0089_appli_salarie",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1796050556814,
+      "tag": "0090_suppression_societe",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1796054094367,
+      "tag": "0091_resume_groupe",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1796054154367,
+      "tag": "0092_reseaux_sociaux",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1796054214367,
+      "tag": "0093_bouton_reserver",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1796061003336,
+      "tag": "0094_service_du_jour",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796061063336,
+      "tag": "0095_reservations_plateformes",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796061123336,
+      "tag": "0096_rh_zero_papier",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796061183336,
+      "tag": "0097_centre_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796065901498,
+      "tag": "0098_avis_google_auto",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796116386351,
+      "tag": "0099_historique_offres",
       "breakpoints": true
     }
   ]

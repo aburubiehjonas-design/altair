@@ -152,12 +152,17 @@ export interface OutgoingMail {
  * L'envoi se fait ensuite avec `deliverOutbox`.
  */
 export async function enqueueMail(dbx: DB | Tx, organizationId: string, mail: OutgoingMail, cfg?: MailConfig | null): Promise<boolean> {
+  return !!(await enqueueMailId(dbx, organizationId, mail, cfg));
+}
+
+/** Comme `enqueueMail`, renvoie l'identifiant de l'e-mail en file (historique du centre de notifications), ou null. */
+export async function enqueueMailId(dbx: DB | Tx, organizationId: string, mail: OutgoingMail, cfg?: MailConfig | null): Promise<string | null> {
   const active = cfg === undefined ? await activeMailConfig(organizationId, dbx) : cfg;
-  if (!active) return false;
+  if (!active) return null;
   const to = mail.to.trim().toLowerCase();
-  if (!z.string().email().safeParse(to).success) return false;
-  await dbx.insert(schema.emailOutbox).values({ organizationId, kind: mail.kind, toEmail: to, subject: mail.subject.slice(0, 200), text: mail.text, signatureRequestId: mail.signatureRequestId ?? null, attachmentId: mail.attachmentId ?? null, listUnsubscribe: mail.listUnsubscribe?.startsWith("https://") ? mail.listUnsubscribe : null });
-  return true;
+  if (!z.string().email().safeParse(to).success) return null;
+  const [row] = await dbx.insert(schema.emailOutbox).values({ organizationId, kind: mail.kind, toEmail: to, subject: mail.subject.slice(0, 200), text: mail.text, signatureRequestId: mail.signatureRequestId ?? null, attachmentId: mail.attachmentId ?? null, listUnsubscribe: mail.listUnsubscribe?.startsWith("https://") ? mail.listUnsubscribe : null }).returning({ id: schema.emailOutbox.id });
+  return row?.id ?? null;
 }
 
 const logTransport = () => process.env.ALTAIR_MAIL_TRANSPORT === "log";

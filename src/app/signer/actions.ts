@@ -40,7 +40,7 @@ export async function sendCodeAction(l: ClientLocator): Promise<SignState> {
 
 export async function signAction(l: ClientLocator, _p: SignState, f: FormData): Promise<SignState> {
   try {
-    const r = await signDocument(await toLocator(l), { code: String(f.get("code") ?? ""), typedName: String(f.get("typedName") ?? ""), consent: f.get("consent") === "on" }, await requestMeta());
+    const r = await signDocument(await toLocator(l), { code: String(f.get("code") ?? ""), typedName: String(f.get("typedName") ?? ""), consent: f.get("consent") === "on", drawing: String(f.get("drawing") ?? "") || null }, await requestMeta());
     deliverAfterResponse(r.organizationId);
     return { status: "success", message: "Document signé. Votre exemplaire vous est envoyé par e-mail." };
   } catch (e) { return { status: "error", message: message(e, "signature") }; }

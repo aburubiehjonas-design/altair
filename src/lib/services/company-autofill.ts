@@ -1,0 +1,52 @@
+/**
+ * Fiche d'établissement remplie depuis le SIRET (annuaire public des entreprises) : la seule saisie est le SIRET.
+ * Ne remplace jamais une information déjà renseignée par le restaurant (seuls les champs vides sont remplis) ;
+ * la raison sociale n'est reprise que tant que la société n'a pas de SIREN. Tout est tracé dans l'audit.
+ */
+import { and, eq } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { lookupSiret, DirectoryError, type DirectoryFetcher, type DirectoryRecord } from "@/lib/structure/company-directory";
+import { compactDigits } from "@/lib/structure/identifiers";
+import { requireEstablishment } from "./scope";
+import { writeAudit } from "./audit";
+
+export { DirectoryError };
+
+export const PREFILL_LABELS: Record<string, string> = {
+  siret: "SIRET", addressLine: "adresse", postalCode: "code postal", city: "commune", apeCode: "code APE", idcc: "convention collective",
+  legalName: "raison sociale", siren: "SIREN", representativeName: "représentant légal",
+};
+
+export async function prefillEstablishmentFromSiret(ctx: AccessContext, establishmentId: string, siretRaw: string, dbx: DB = defaultDb, fetcher?: DirectoryFetcher)
+  : Promise<{ filled: string[]; record: DirectoryRecord }> {
+  assertPermission(ctx, "structure.manage");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const record = await lookupSiret(siretRaw, fetcher);
+  if (!record) throw new DirectoryError("Aucun établissement ne porte ce SIRET dans l'annuaire public des entreprises : vérifiez le numéro.");
+  const E = schema.establishments, C = schema.companies;
+  const [company] = await dbx.select().from(C).where(and(eq(C.id, est.companyId), eq(C.organizationId, ctx.organizationId)));
+  const estSet: Partial<typeof E.$inferInsert> = {};
+  if (compactDigits(est.siret) !== record.siret) estSet.siret = record.siret;
+  for (const k of ["addressLine", "postalCode", "city", "apeCode", "idcc"] as const) if (!est[k] && record[k]) estSet[k] = record[k];
+  const coSet: Partial<typeof C.$inferInsert> = {};
+  if (company && !company.siren) {
+    coSet.siren = record.siren;
+    if (record.legalName) coSet.legalName = record.legalName.slice(0, 160);
+  }
+  const hr = { ...(company?.hrSettings ?? {}) };
+  if (company && record.leader && !hr.representativeName?.trim()) {
+    hr.representativeName = record.leader.name;
+    if (!hr.representativeTitle?.trim() && record.leader.title) hr.representativeTitle = record.leader.title;
+    coSet.hrSettings = hr;
+  }
+  const filled = [...Object.keys(estSet), ...Object.keys(coSet).filter((k) => k !== "hrSettings"), ...(coSet.hrSettings ? ["representativeName"] : [])];
+  await dbx.transaction(async (tx) => {
+    if (Object.keys(estSet).length) await tx.update(E).set(estSet).where(and(eq(E.id, est.id), eq(E.organizationId, ctx.organizationId)));
+    if (company && Object.keys(coSet).length) await tx.update(C).set(coSet).where(and(eq(C.id, company.id), eq(C.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "establishment.prefill_siret", entityType: "establishment", entityId: est.id,
+      before: { siret: est.siret, addressLine: est.addressLine, postalCode: est.postalCode, city: est.city, apeCode: est.apeCode, idcc: est.idcc },
+      after: { source: "recherche-entreprises.api.gouv.fr", filled, closed: record.closed } });
+  });
+  return { filled, record };
+}

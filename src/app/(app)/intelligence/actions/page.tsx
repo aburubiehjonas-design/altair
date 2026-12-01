@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, Mail } from "lucide-react";
+import { ChevronRight, Mail, Tag } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { listAiActions } from "@/lib/services/ai-actions";
 import { AI_ACTION_STATUS_LABEL, type AiActionStatus } from "@/lib/intelligence/actions";
@@ -18,7 +18,7 @@ export default async function AiActionsPage() {
   const item = (r: (typeof rows)[number]) => (
     <li key={r.id} data-ai-action={r.status}>
       <Link href={`/intelligence/actions/${r.id}`} className="flex items-center gap-3 py-3 hover:text-accent">
-        <Mail className="h-4 w-4 shrink-0 text-accent" aria-hidden />
+        {r.kind === "price_change" ? <Tag className="h-4 w-4 shrink-0 text-accent" aria-hidden /> : <Mail className="h-4 w-4 shrink-0 text-accent" aria-hidden />}
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{r.title}</span><span className="text-xs text-muted">Préparée le {fmt(r.createdAt)}{r.decidedAt ? ` · traitée le ${fmt(r.decidedAt)}` : ""}</span></span>
         <Badge tone={r.status === "pending" ? "warning" : r.status === "discarded" ? "neutral" : "success"}>{AI_ACTION_STATUS_LABEL[r.status as AiActionStatus]}</Badge>
         <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
@@ -31,7 +31,7 @@ export default async function AiActionsPage() {
         description="ALTAIR prépare, vous décidez : chaque action préparée depuis une recommandation attend votre relecture. Rien n'est envoyé ni modifié sans validation." />
       {!rows.length ? (
         <EmptyState title="Aucune action préparée" action={<Link href="/intelligence/recommandations" className="text-sm text-accent hover:underline">Voir les recommandations</Link>}>
-          Depuis une recommandation d&apos;achat (hausse de prix, offre moins chère), cliquez sur « Préparer l&apos;e-mail au fournisseur ».
+          Depuis une recommandation, cliquez sur « Préparer l&apos;e-mail au fournisseur » (achats) ou « Préparer le nouveau prix » (carte).
         </EmptyState>
       ) : (
         <div className="space-y-6">

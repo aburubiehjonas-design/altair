@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage, requestMeta } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { FeedbackError, addComment, findSimilar, mergeFeedback, pulseDue, recordPulse, setFeedbackStatus, setTester, submitFeedback, toggleVote } from "@/lib/services/feedback";
+import { FeedbackError, addComment, deleteFeedback, findSimilar, mergeFeedback, pulseDue, recordPulse, setFeedbackStatus, setTester, submitFeedback, toggleVote } from "@/lib/services/feedback";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -88,4 +88,13 @@ export async function pulseAction(input: { pagePath: string; answer: "oui" | "no
   const s = await requirePage("feedback.use");
   try { await recordPulse(s.ctx, input); } catch (e) { return toError(e); }
   return { status: "success", message: "Merci, c'est noté." };
+}
+
+/** Suppression définitive d'une idée : la direction, l'auteur ou le super-administrateur (organisation de test) (règles dans deleteFeedback). */
+export async function deleteFeedbackAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("feedback.use");
+  try { await deleteFeedback(s.ctx, str(f, "id")); } catch (e) { return toError(e); }
+  // Une idée livrée apparaît aussi dans les Nouveautés.
+  revalidatePath("/", "layout");
+  redirect(str(f, "back") === "/idees/gestion" ? "/idees/gestion?supprimee=1" : "/idees?supprimee=1");
 }

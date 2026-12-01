@@ -2,6 +2,10 @@
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { saveOnlineSettings } from "@/lib/services/online-booking";
+import { BookingChannelError, saveBookingChannels } from "@/lib/services/booking-channels";
+import { PartnerBookingError, connectPartner, disconnectPartner, importPartnerFile, syncPartner } from "@/lib/services/partner-bookings";
+import { isBookingPartner, partnerLabel } from "@/lib/reservations/partners";
+import { MAX_PARTNER_CSV_BYTES } from "@/lib/imports/partner-bookings-csv";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
@@ -15,7 +19,7 @@ import type { FormState } from "@/components/ui/action-form";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof ReservationError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof ReservationError || e instanceof BookingChannelError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[reservations]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
@@ -154,4 +158,56 @@ export async function onlineSettingsAction(_p: FormState, f: FormData): Promise<
   } catch (e) { return fail(e); }
   revalidatePath("/reservations", "layout");
   return { status: "success", message: enabled ? "Réservation en ligne ouverte." : "Réservation en ligne fermée." };
+}
+
+/** Bouton « Réserver » : canal par emplacement (Instagram, Google, site) et liens des pages TheFork, OpenTable, Zenchef. */
+export async function bookingChannelsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  try {
+    await saveBookingChannels(s.ctx, { establishmentId: str(f, "establishmentId"), instagram: str(f, "instagram"), google: str(f, "google"), site: str(f, "site"),
+      theforkUrl: str(f, "theforkUrl"), opentableUrl: str(f, "opentableUrl"), zenchefUrl: str(f, "zenchefUrl") });
+  } catch (e) { return fail(e); }
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: "Boutons « Réserver » enregistrés. Les liens déjà collés sur Instagram et Google suivent ce choix tout de suite." };
+}
+
+/** Plateformes (TheFork, OpenTable, Google) : relier, lire maintenant, arrêter. */
+export async function partnerConnectionAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  const est = str(f, "establishmentId"), partner = str(f, "partner"), op = str(f, "op");
+  try {
+    if (op === "disconnect") {
+      await disconnectPartner(s.ctx, est, partner);
+      revalidatePath("/reservations", "layout");
+      return { status: "success", message: "Lecture arrêtée. Les réservations déjà reçues restent dans l'agenda." };
+    }
+    const r = op === "sync" && isBookingPartner(partner) ? await syncPartner(s.ctx, est, partner) : await connectPartner(s.ctx, est, partner);
+    revalidatePath("/reservations", "layout");
+    return { status: "success", message: `${partnerLabel(partner)} lu : ${r.created} nouvelle(s), ${r.updated} modifiée(s), ${r.cancelled} annulée(s), ${r.unchanged} inchangée(s)${r.skipped ? `, ${r.skipped} non reprise(s)` : ""}.` };
+  } catch (e) {
+    if (e instanceof PartnerBookingError) return { status: "error", message: e.message };
+    return fail(e);
+  }
+}
+
+export type PartnerFileState = { status: "idle" | "success" | "error"; message: string | null; issues: { line: number; column?: string; message: string }[] };
+
+/** Secours : fichier CSV pivot des réservations des plateformes. */
+export async function partnerFileAction(_p: PartnerFileState, f: FormData): Promise<PartnerFileState> {
+  const s = await requirePage("reservations.manage");
+  const file = f.get("file");
+  if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Sélectionnez un fichier CSV.", issues: [] };
+  if (file.size > MAX_PARTNER_CSV_BYTES) return { status: "error", message: "Fichier trop volumineux (2 Mo maximum).", issues: [] };
+  if (!/\.(csv|txt)$/i.test(file.name)) return { status: "error", message: "Format attendu : .csv (depuis Excel : « Enregistrer sous… CSV UTF-8 »).", issues: [] };
+  try {
+    const r = await importPartnerFile(s.ctx, str(f, "establishmentId"), await file.text());
+    if (!r.ok) return { status: "error", message: `Fichier refusé : ${r.errors.length} erreur(s). Rien n'a été importé.`, issues: r.errors.slice(0, 30) };
+    revalidatePath("/reservations", "layout");
+    const t = r.summaries.reduce((a, x) => ({ c: a.c + x.created, u: a.u + x.updated, x: a.x + x.cancelled, n: a.n + x.unchanged, k: a.k + x.skipped }), { c: 0, u: 0, x: 0, n: 0, k: 0 });
+    return { status: "success", message: `Fichier lu : ${t.c} nouvelle(s), ${t.u} modifiée(s), ${t.x} annulée(s), ${t.n} inchangée(s)${t.k ? `, ${t.k} non reprise(s)` : ""}.`,
+      issues: r.summaries.flatMap((x) => x.notes.map((n) => ({ line: 0, column: n.ref, message: n.reason }))).slice(0, 30) };
+  } catch (e) {
+    const st = fail(e);
+    return { status: "error", message: st.message, issues: [] };
+  }
 }

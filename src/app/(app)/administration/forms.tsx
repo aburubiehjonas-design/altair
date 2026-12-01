@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import { createCompanyAction, createEstablishmentAction, createHoldingAction, updateEstablishmentAction, type AdminState } from "./actions";
+import { createCompanyAction, createEstablishmentAction, createHoldingAction, deleteHoldingAction, updateEstablishmentAction, type AdminState } from "./actions";
 import { COMMON_APE, IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/identifiers";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -63,6 +63,20 @@ export function HoldingForm({ companies }: { companies: { id: string; legalName:
       <div><Label htmlFor="h-pct" required>Pourcentage de détention</Label><Input id="h-pct" name="ownershipPct" inputMode="decimal" placeholder="Ex. 51" /></div>
       <Button type="submit" size="sm" disabled={p}>Enregistrer la participation</Button>
       <Result s={s} />
+    </form>
+  );
+}
+
+/** « Retirer » une participation : confirmation simple (aucune donnée métier ne dépend d'une participation). */
+export function DeleteHoldingButton({ id, label }: { id: string; label: string }) {
+  const [s, a, p] = useActionState(deleteHoldingAction, init);
+  const aSubmit = useKeptSubmit(s, a);
+  return (
+    <form action={a} className="inline" data-delete-holding={label}
+      onSubmit={(e) => { if (!window.confirm(`Retirer la participation : ${label} ?`)) { e.preventDefault(); return; } aSubmit(e); }}>
+      <input type="hidden" name="holdingId" value={id} />
+      <button type="submit" disabled={p} className="ml-2 text-xs text-danger underline-offset-2 hover:underline disabled:opacity-50">{p ? "Retrait…" : "Retirer"}</button>
+      {s.status === "error" && <Result s={s} />}
     </form>
   );
 }

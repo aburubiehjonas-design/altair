@@ -1,0 +1,144 @@
+/**
+ * Centre de notifications (v0.101) : catalogue des sujets, des canaux, des réglages par défaut et des modèles.
+ * Module pur (sans base) : testé seul, lu par le service `notification-center` et par les pages.
+ */
+
+export const CHANNELS = [
+  { code: "in_app", label: "Dans ALTAIR", hint: "La cloche en haut de l'écran." },
+  { code: "email", label: "E-mail", hint: "Envoyé par la boîte Gmail connectée de l'organisation." },
+  { code: "push", label: "Téléphone / ordinateur", hint: "Notification de l'application installée (PWA), sur les appareils activés." },
+  { code: "sms", label: "SMS", hint: "Simulé : aucun prestataire SMS n'est choisi, rien n'est envoyé ni facturé." },
+] as const;
+export type Channel = (typeof CHANNELS)[number]["code"];
+export const CHANNEL_CODES = CHANNELS.map((c) => c.code) as readonly Channel[];
+export const channelLabel = (c: string) => CHANNELS.find((x) => x.code === c)?.label ?? c;
+
+/**
+ * « choice » : la personne choisit ; « always » : toujours envoyé (sécurité) ; « elsewhere » : réglé ailleurs
+ * (par exemple la liste de destinataires d'un rapport programmé), affiché sans interrupteur avec le lien du réglage.
+ */
+export type ChannelRule = { mode: "choice"; default: boolean } | { mode: "always" } | { mode: "elsewhere"; where: string; href: string } | { mode: "none" };
+
+export interface Category {
+  code: string;
+  label: string;
+  description: string;
+  /** Anciennes valeurs de `notifications.kind` rangées dans ce sujet. */
+  kinds: readonly string[];
+  channels: Record<Channel, ChannelRule>;
+}
+
+const on = { mode: "choice", default: true } as const;
+const off = { mode: "choice", default: false } as const;
+const none = { mode: "none" } as const;
+
+export const CATEGORIES: readonly Category[] = [
+  { code: "planning", label: "Planning", description: "Semaine publiée ou modifiée, vos horaires.", kinds: ["planning"],
+    channels: { in_app: on, email: on, push: on, sms: off } },
+  { code: "absences", label: "Congés et absences", description: "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation), réponse à votre demande.", kinds: ["absence_demande", "absence_reponse"],
+    channels: { in_app: on, email: on, push: on, sms: off } },
+  { code: "automatisations", label: "Alertes et automatisations", description: "Situations signalées par vos règles, brouillons à valider.", kinds: ["automatisation"],
+    channels: { in_app: on, email: { mode: "elsewhere", where: "dans chaque règle (« prévenir par e-mail »)", href: "/automatisations" }, push: on, sms: off } },
+  { code: "rapports", label: "Rapports programmés", description: "Rapport de gestion ou de fermeture envoyé.", kinds: ["rapport"],
+    channels: { in_app: on, email: { mode: "elsewhere", where: "dans la liste des destinataires du rapport", href: "/rapports" }, push: off, sms: none } },
+  { code: "resume_groupe", label: "Résumé du groupe", description: "Résumé programmé de tous vos établissements (chiffre d'affaires, alertes) : par SMS ou sur le téléphone en plus de l'e-mail.", kinds: ["resume_groupe"],
+    channels: { in_app: on, email: { mode: "elsewhere", where: "dans la liste des destinataires du résumé", href: "/groupe/resume" }, push: on, sms: on } },
+  { code: "reservations", label: "Réservations en ligne", description: "Nouvelle réservation ou demande de groupe arrivée par le site.", kinds: ["reservation_en_ligne", "groupe_en_ligne"],
+    channels: { in_app: on, email: off, push: on, sms: off } },
+  { code: "avis", label: "Avis clients", description: "Avis à traiter selon vos règles de réponse, avis transmis.", kinds: ["avis_alerte", "avis_transmis"],
+    channels: { in_app: on, email: { mode: "elsewhere", where: "dans les règles de réponse aux avis", href: "/reputation" }, push: on, sms: off } },
+  { code: "idees", label: "Mes idées", description: "Une idée que vous suivez change de statut ou est livrée.", kinds: ["feedback_statut", "feedback_livree"],
+    channels: { in_app: on, email: on, push: off, sms: none } },
+  { code: "entraide", label: "Idées et entraide de l'équipe", description: "Nouvelles idées, commentaires, réponses, testeurs, entraide.",
+    kinds: ["feedback_nouveau", "feedback_commentaire", "feedback_reponse", "feedback_fusion", "feedback_testeurs", "feedback_testeur", "forum_sujet", "forum_reponse", "forum_solution", "forum_ambassadeur"],
+    channels: { in_app: on, email: off, push: off, sms: none } },
+  { code: "systeme", label: "Tests et messages d'ALTAIR", description: "Notifications d'essai envoyées depuis cette page.", kinds: ["test", "systeme"],
+    channels: { in_app: { mode: "always" }, email: off, push: on, sms: off } },
+];
+
+export const categoryOf = (codeOrKind: string): Category =>
+  CATEGORIES.find((c) => c.code === codeOrKind) ?? CATEGORIES.find((c) => c.kinds.includes(codeOrKind)) ?? CATEGORIES.find((c) => c.code === "systeme")!;
+
+/** Réglage par défaut (aucune préférence enregistrée). */
+export function defaultEnabled(category: string, channel: Channel): boolean {
+  const r = categoryOf(category).channels[channel];
+  return r.mode === "always" || (r.mode === "choice" && r.default);
+}
+
+/** Choix final pour une personne : « always » l'emporte, « elsewhere » et « none » ne passent jamais par le centre. */
+export function resolveEnabled(category: string, channel: Channel, saved: boolean | undefined): boolean {
+  const r = categoryOf(category).channels[channel];
+  if (r.mode === "always") return true;
+  if (r.mode !== "choice") return false;
+  return saved ?? r.default;
+}
+
+/* ──────────────── Modèles ──────────────── */
+
+/** Variables disponibles dans les modèles (toujours remplacées, jamais de code exécuté). */
+export const TEMPLATE_VARS = [
+  { code: "prenom", label: "Prénom du destinataire" },
+  { code: "titre", label: "Titre de la notification" },
+  { code: "message", label: "Détail de la notification" },
+  { code: "lien", label: "Lien vers la page concernée" },
+  { code: "organisation", label: "Nom de l'organisation" },
+  { code: "expediteur", label: "Signature des e-mails" },
+] as const;
+export type TemplateVars = Partial<Record<(typeof TEMPLATE_VARS)[number]["code"], string>>;
+
+export type TemplateChannel = "email" | "push" | "sms";
+export interface Template { subject: string; body: string }
+
+/** Modèles par défaut (un par canal), utilisés quand l'organisation n'a pas personnalisé le sujet. */
+export const DEFAULT_TEMPLATES: Record<TemplateChannel, Template> = {
+  email: { subject: "{{titre}}", body: "Bonjour {{prenom}},\n\n{{titre}}\n{{message}}\n\n{{lien}}\n\n{{expediteur}}" },
+  push: { subject: "{{titre}}", body: "{{message}}" },
+  sms: { subject: "", body: "ALTAIR : {{titre}}. {{lien}}" },
+};
+
+export const TEMPLATE_LIMITS: Record<TemplateChannel, { subject: number; body: number }> = {
+  email: { subject: 200, body: 5000 },
+  push: { subject: 120, body: 240 },
+  sms: { subject: 0, body: 320 },
+};
+
+/** Remplace {{variable}} ; une variable inconnue ou vide disparaît, les lignes laissées vides en double sont resserrées. */
+export function renderTemplate(tpl: string, vars: TemplateVars): string {
+  const out = tpl.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, k: string) => (vars as Record<string, string | undefined>)[k] ?? "");
+  return out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** Variables utilisées dans un modèle qui n'existent pas (refus à l'enregistrement). */
+export function unknownVars(tpl: string): string[] {
+  const known = new Set<string>(TEMPLATE_VARS.map((v) => v.code));
+  return [...new Set([...tpl.matchAll(/\{\{\s*([^}\s]*)\s*\}\}/g)].map((m) => m[1] ?? ""))].filter((k) => !known.has(k));
+}
+
+/** Rendu d'un modèle avec ses limites de longueur (SMS : 2 messages au plus). */
+export function renderFor(channel: TemplateChannel, tpl: Template, vars: TemplateVars): Template {
+  const lim = TEMPLATE_LIMITS[channel];
+  const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, Math.max(0, n - 1))}…` : s);
+  return { subject: lim.subject ? cut(renderTemplate(tpl.subject, vars), lim.subject) : "", body: cut(renderTemplate(tpl.body, vars), lim.body) };
+}
+
+/* ──────────────── Historique ──────────────── */
+
+export const DELIVERY_STATUSES = [
+  { code: "envoye", label: "Envoyé" },
+  { code: "en_attente", label: "En attente" },
+  { code: "echec", label: "Échec" },
+  { code: "simule", label: "Simulé (rien envoyé)" },
+  { code: "desactive", label: "Désactivé par la personne" },
+  { code: "indisponible", label: "Canal indisponible" },
+] as const;
+export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number]["code"];
+export const deliveryStatusLabel = (s: string) => DELIVERY_STATUSES.find((x) => x.code === s)?.label ?? s;
+
+/** Numéro de téléphone pour les SMS : format international +33…, 8 à 15 chiffres. Renvoie null si invalide. */
+export function normalizePhone(raw: string): string | null {
+  const s = raw.replace(/[\s.()-]/g, "");
+  if (/^0[1-9]\d{8}$/.test(s)) return `+33${s.slice(1)}`;
+  if (/^\+[1-9]\d{7,14}$/.test(s)) return s;
+  if (/^00[1-9]\d{7,14}$/.test(s)) return `+${s.slice(2)}`;
+  return null;
+}

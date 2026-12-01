@@ -111,6 +111,8 @@ jobs:
       ALTAIR_PENNYLANE_TRANSPORT: mock
       ALTAIR_AI_TRANSPORT: mock
       ALTAIR_OCR_TRANSPORT: mock
+      ALTAIR_META_TRANSPORT: mock
+      ALTAIR_BOOKING_PARTNERS_TRANSPORT: mock
       ALTAIR_SCHEDULER: "off"
       DEMO_PASSWORD: Demo-ci-e2e-2026
       BASE_URL: http://localhost:3000
@@ -216,12 +218,15 @@ jobs:
       - name: Copier la configuration de déploiement
         run: |
           scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
-            deploy/docker-compose.prod.yml deploy/docker-compose.shared.yml deploy/Caddyfile deploy/deploy.sh deploy/backup.sh deploy/check-coexistence.sh deploy/uninstall-shared.sh \
+            deploy/docker-compose.prod.yml deploy/docker-compose.shared.yml deploy/Caddyfile deploy/deploy.sh deploy/backup.sh deploy/check-coexistence.sh deploy/uninstall-shared.sh deploy/render-check.js deploy/diag-public.pem deploy/prune-images.sh \
             "altair@${{ secrets.VPS_HOST }}:/opt/altair/"
       - name: Déployer
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
         run: |
-          # Le jeton passe par l'entrée standard : il n'apparaît ni dans la ligne de commande ni dans les journaux.
-          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
+          # Les secrets passent par l'entrée standard (une valeur par ligne : jeton GHCR, puis application Google facultative) :
+          # ils n'apparaissent ni dans la ligne de commande ni dans les journaux.
+          printf '%s\n%s\n%s' "$GHCR_TOKEN" "$GOOGLE_OAUTH_CLIENT_ID" "$GOOGLE_OAUTH_CLIENT_SECRET" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
             "chmod +x /opt/altair/*.sh && GHCR_USER='${{ github.actor }}' /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'"

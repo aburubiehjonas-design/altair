@@ -107,8 +107,14 @@
 
 ## Studio de visuels (v0.79.0, 29/11/2026)
 - [x] Charte graphique par établissement, 4 modèles, 4 formats, export PNG et partage, légende proposée, reprise des fiches techniques et des avis
-- [ ] Relier les visuels aux brouillons du module Réseaux sociaux (la légende est déjà enregistrée)
-- [ ] Modèles supplémentaires (fermeture exceptionnelle, recrutement, carte complète) et vidéo courte
+- [x] Relier les visuels au module Réseaux sociaux (v0.124 : « Programmer la publication »)
+- [ ] Modèles supplémentaires (recrutement, carte complète) et vidéo courte ; la fermeture exceptionnelle est générée automatiquement depuis v0.124
+
+## Réseaux sociaux (v0.124.0, 30/11/2026)
+- [x] Calendrier, programmation, validation, annulation, nouvel essai ; préparation automatique (menu du jour, événements, fermetures, avis) ; statistiques en Figures ; connexion Meta par jeton de page
+- [ ] Activer avec l'application Meta du porteur (K-207) : relier la page, publier une première fois en validation, dater la vérification
+- [x] Rendu des images côté serveur, cloche « à valider », tuile de l'accueil
+- [ ] Stories et carrousels (K-208) ; parcours « Se connecter avec Facebook »
 
 ## Résultat estimé fiable (v0.81)
 - [x] Coût des marchandises par variation de stock quand deux inventaires validés encadrent la période (FIN-RESULT-001, `src/lib/finance/cost-of-goods.ts`), proratisé si les inventaires débordent, repli motivé sur les achats à la date de facture (K-019)
@@ -175,7 +181,7 @@
 - [x] Transferts de stock (ADR-091) : `/stocks/transferts` (liste, nouveau, détail, annulation), stock en continu, valorisation et lots FIFO, écart théorique / réel (colonne « dont transferts »), mouvements du produit, consommation et résultat (total du groupe inchangé), blocage de la suppression d'un établissement
 - [x] Tests : unitaires `price-rise`, `supplier-offers`, `reception-control`, compléments `valuation` et `cost-of-goods` ; intégration `purchase-settings`, `supplier-offers`, `reception-control`, `stock-transfers`, compléments `alerts`, `price-import` et `tenant-isolation` ; e2e mis à jour (seuil 20 % réglé puis remis au défaut, non lancé dans ce lot)
 - [x] Démonstration : deux offres comparées (sac de 5 kg et vrac au kg) et un transfert Brasserie → Café
-- [x] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120, v0.118)
+- [x] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120, v0.134)
 - [ ] Poids pesé à la réception pour les produits à la pièce (K-121)
 - [x] Bons de commande préremplis au prix de l'offre (K-122, v0.99)
 - [x] Refuser un transfert daté avant un inventaire validé (K-123, v0.99)
@@ -252,10 +258,21 @@
 - [x] Pages `/reputation/reponses` (règles, aperçus, état de la boîte d'envoi) et `/reputation/analyse` (courbe mensuelle SVG, comparatif en Figures, cartes sur téléphone)
 - [x] Figures `percentFigure` et `averageDaysFigure` ; « Donnée manquante » sans avis, jamais 0
 - [x] Tests : unitaires `reputation-rules`, `automation-rules` ; intégration `reputation-rules` (nouveau)
-- [ ] Lecture automatique des avis Google après accord de l'API Business Profile (accès à demander par le porteur)
-- [ ] Brouillons par l'assistant IA quand la clé Anthropic sera fournie (K-156)
+- [x] ~~Lecture automatique des avis Google~~ : connecteur livré en v0.132 (accès API à demander par le porteur, voir « Avis Google automatiques (v0.132) »)
+- [ ] Brouillons par l'assistant IA quand la clé Anthropic sera fournie (K-152)
 - [ ] Étape e2e des règles de réponse et de l'analyse
 
+## Suppression d'une société (v0.122)
+- [x] Service `company-deletion.ts` : propriétaire avec accès complet seulement (`structure.manage`, rôle `owner`, `establishmentIds === null`), société filtrée par `organization_id`, nom retapé exactement, une seule transaction avec verrou sur l'organisation
+- [x] Réutilisation du parcours de `establishment-deletion.ts`, généralisé à un périmètre d'établissements (`previewScope` / `purgeScope`) : la société est la racine, ses participations et tous ses établissements sont effacés ensemble (y compris DUERP, affichages, liens contrôleur, lots DLC et versions de fiches des v0.91 à v0.96)
+- [x] Migration 0090 : réglage `altair.purge_establishment` à plusieurs identifiants ; transferts de stock entre deux établissements effacés ensemble effaçables (`altair_purge_covers`)
+- [x] Refus de la dernière société et de celle qui porte tous les établissements (K-204) ; société sans établissement supprimable
+- [x] Transfert de stock vers un établissement d'une autre société : suppression refusée, rien n'est effacé
+- [x] Audit : `company.delete` (nombres par table) et un `establishment.delete` par établissement (`via: "company.delete"`) ; journal conservé
+- [x] Page `/administration/societes/[id]/supprimer` (ce qui sera effacé, exports par établissement, confirmation) et lien « Supprimer cette société… » sur l'administration, affiché seulement quand la suppression est possible
+- [x] Tests d'intégration `company-deletion.test.ts` (aperçu, droits, nom, transfert bloquant, suppression complète avec Pennylane, participation et tables récentes, dernière société, société vide)
+- [ ] Suppression complète du compte ou de l'organisation
+- [ ] Étape e2e de la suppression d'une société
 ## Qualité continue (v0.99)
 - [x] Suppression définitive d'un plan de salle (`deleteRoom`, bouton « Supprimer le plan ») : salle et éléments effacés, audit gardé ; refusée si une réservation a utilisé ses tables (archiver à la place). Demande du porteur du 30/11.
 - [x] K-123 : transfert de stock refusé s'il est daté du jour ou d'avant le dernier inventaire validé de l'établissement de départ ou d'arrivée (message avec la première date possible, contrôle relu dans la transaction, aide sous le champ date) ; FIN-STOCK-008 complété, reste K-172
@@ -265,12 +282,34 @@
 - [x] K-135 : migration `0077_qualite` (sources `generated_report`, `generated_hr_document`, `data_export`), journal inscrit avant la remise du fichier (empreinte SHA-256) pour les rapports PDF, rapport de fermeture, exports CSV / Excel, documents RH confidentiels, export de paie, registre du personnel et export clients ; carte « Fichiers générés téléchargés » dans Administration (ADR-110) ; reste K-174
 - [x] Tests : unitaires `supplier-offers`, `report-schedule`, `generated-downloads-routes` ; intégration `stock-transfers`, `order-offer-prices`, `automation-drafts`, `reports`, `closing-report`, `file-downloads`
 
+## Avis Google automatiques (v0.132)
+- [x] Migration 0098 (`avis_google_auto`) : colonnes `reviews.external_id/external_name/external_updated_at/reply_origin`, index `reviews_external_uq`, contrainte `reviews_reply_origin_ck` ; tables `review_autopublish`, `review_publications` (avec `rating` : note pour laquelle la réponse a été rédigée)
+- [x] Client Google pur (`src/lib/google/business.ts`, sans OAuth) : comptes, établissements, avis, relecture, `updateReply` (4096 octets), lecture tolérante des avis, erreurs en français ; aucun appel réseau sous Vitest
+- [x] Une seule connexion Google (ADR-142) : jetons du compte Google relié (`google_account`), renouvelés et ré-enregistrés chiffrés (`googleAccountAccessToken`) ; flux OAuth propre (`oauth_states`, `/api/google/oauth/callback`, `GOOGLE_OAUTH_REDIRECT_URI`) supprimé
+- [x] Service `google-business.ts` : état, choix de la fiche par établissement, synchronisation idempotente (rattachement des avis manuels, réponse Google recopiée, alertes v0.90), passe du planificateur (chaque organisation réelle dont le compte Google est relié)
+- [x] Déconnexion du compte Google (`disconnectGoogleAccount`) : publications annulées, publication automatique supprimée, avis lus retirés, dans la même transaction (`google-review-cleanup.ts`)
+- [x] Service `review-autopublish.ts` : réglages par note (désactivés par défaut, confirmation saisie), programmation des nouveaux avis, mots interdits bloquants, publication 8 h – 22 h avec réservation atomique, relecture chez Google, arrêt d'urgence, démonstration exclue, 5 essais, audit ; modifier, annuler, publier au prochain passage
+- [x] Planificateur : `runGoogleReviews` après les automatisations (rien sans identifiant client configuré)
+- [x] Pages : `/reputation/google` (« En attente d'accès Google », renvoi vers « Se connecter avec Google », fiches, synchronisation, lien vers la gestion du compte Google), section « Publication automatique sur Google » dans `/reputation/reponses`, badges et actions sur `/reputation` et la fiche d'un avis ; « Comptes à relier » renvoie vers `/reputation/google`
+- [x] Tests (Google toujours simulé) : unitaires `google-business-client` ; intégration `google-reviews` (compte relié par le flux unique, renouvellement du jeton, organisation sans compte ignorée, deux organisations isolées, idempotence, alertes, publication par note, historique, mots interdits, arrêt d'urgence, démonstration, aucun doublon, nouveaux essais, isolation, activation, déconnexion, audit)
+- [ ] **Porteur** : dans le projet de l'application Google d'ALTAIR, déposer le formulaire « Application for Basic API Access » (fiche vérifiée depuis plus de 60 jours, site web renseigné) et attendre l'accord (quota 0 → 300 QPM)
+- [ ] **Porteur** : activer les API Business Profile (My Business Account Management, Business Information, Google My Business) dans ce même projet (DEPLOYMENT.md)
+- [ ] Premier appel réel : vérifier le chemin v4 (K-222), rafraîchissement du jeton (K-223), `reviewReplyState` (K-227)
+- [ ] Publier sur Google une réponse saisie à la main (K-224)
+- [ ] Étape e2e de `/reputation/google` (état « En attente d'accès Google »)
+- [x] Revue : note modifiée chez Google → réponse prévue retirée et refaite pour la nouvelle note (jamais publiée telle quelle, relecture de la note chez Google avant `updateReply`)
+- [x] Revue : déconnexion du compte Google réservée à une personne ayant accès à tous les établissements, synchronisation seulement avec ses droits relus (ADR-143) ; déconnexion : publications ouvertes annulées pour toute l'organisation ; avis saisis à la main rattachés à Google détachés, jamais supprimés
+- [x] Revue : relier un autre compte Google sans déconnecter : réservé à l'accès à tous les établissements, réglages, fiches et avis de l'ancien compte effacés dans la même transaction (même compte : réglages gardés)
+- [x] Revue : compte Google relié avant la v0.132 (sans `connectedBy`) : jamais mis en erreur sans fiche choisie, personne relue dans le journal de connexion
+- [x] Revue : réponse saisie dans ALTAIR pendant une publication jamais écrasée ; saisie refusée pendant l'appel à Google
+- [x] Revue : avis des règles de réponse selon la connexion de l'organisation ; badge « Bloquée » avec le vrai motif ; intervalle affiché « environ toutes les 30 minutes » ; test démonstration avec publication due
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version
 - [x] Lot 3 bis étape 3 : demandes d'avoir (v0.9.0)
 - [x] Étape « téléphone » : écrans du quotidien au doigt, installable sur l'écran d'accueil, inventaire théorique/compté (v0.10.0)
-- [ ] Suite téléphone : commande multi-fournisseurs, modèles de commande, inventaire partiel (scan de code-barres fait, codes appris des bons depuis v0.119)
+- [ ] Suite téléphone : commande multi-fournisseurs, modèles de commande, inventaire partiel (scan de code-barres fait, codes appris des bons depuis v0.135)
 - [x] Lot 3 bis étape 4 : recettes complètes (sous-recettes, allergènes et traces, étapes, fiche de fabrication, prix conseillé, duplication) (v0.11.0)
 - [x] Lot 3 bis étape 5 : valorisation dernier prix/CUMP/FIFO, import de mercuriale Excel/CSV, page Alertes (v0.12.0)
 - [ ] Alertes : notifications (e-mail ou push) quand une alerte importante apparaît
@@ -297,8 +336,8 @@
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
 - [x] Clôture automatique des lots à date limite (v0.103) : perte « péremption » et inventaire validé
 - [x] Contrôle fournisseur au détail près (v0.103) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
-- [x] Bon de livraison lu gratuitement sur le serveur, sans clé d'IA (Tesseract + règles, clé Claude facultative) (v0.117)
-- [x] Codes-barres et références fournisseur appris des bons de livraison lus, sans saisie (v0.119)
+- [x] Bon de livraison lu gratuitement sur le serveur, sans clé d'IA (Tesseract + règles, clé Claude facultative) (v0.133)
+- [x] Codes-barres et références fournisseur appris des bons de livraison lus, sans saisie (v0.135)
 - [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.104)
 - [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-185)
 - [x] Versionner les correspondances Ventes ↔ fiches (v0.105)
@@ -369,12 +408,63 @@
 ## Intelligence §16 (30/11/2026, fil parallèle)
 - [x] v0.98 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
 - [x] v0.100 : file d'actions à valider, e-mail de négociation fournisseur
-- [ ] Autres actions de niveau 2 : nouveau prix d'un plat, bon de commande depuis une recommandation
+- [x] v0.117 : nouveau prix d'un plat proposé puis appliqué à la fiche
+- [x] v0.118 : suivi des recommandations (ignorées avec raison, traitées masquées 30 jours)
+- [ ] Autres actions de niveau 2 : bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
+
+## Zéro papier : service du jour (30/11/2026, fil parallèle)
+- [x] v0.127 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
+- [x] Rappels automatiques dans la cloche d'une check-list en retard : à la personne désignée dès l'heure limite, aux responsables 30 minutes après
+- [ ] Rappel par e-mail d'une check-list en retard (K-212)
+- [x] Sorties d'espèces dans le comptage de caisse ; fond de caisse retiré (le restaurant n'en a pas)
+
+## Tableau de bord groupe
+- [x] v0.119 : `/groupe` (établissements et sociétés côte à côte, totaux, comparaison, détail) et résumé hebdomadaire en aperçu
+- [x] Envoi automatique du résumé par e-mail (jour, heure, destinataires ; gérants autorisés)
+- [ ] Résumé par SMS via le centre de notifications (K-199)
+- [x] Trésorerie (solde du jour) et objectif de CA du mois dans la vue côte à côte
+- [ ] Prévision de trésorerie consolidée et achats dans la vue groupe
+
+## Application salarié et pointeuse (v0.121, 30/11/2026, fil parallèle)
+- [x] Pointage depuis le téléphone, zone GPS facultative (distance seulement), refus tracés
+- [x] Report automatique des heures pointées dans le planning chaque matin (droits de la personne qui l'active)
+- [x] Échanges de shift : proposition, acceptation du collègue, validation du responsable, expiration
+- [x] Barre d'onglets salarié (Planning, Pointer, Échanges, Messages, Profil), raccourcis de l'application
+- [ ] Solde de congés dans l'espace salarié (fil « congés payés », `myLeaveBalance`)
+- [ ] Bourse aux shifts ouverte, contrôles HCR à la validation d'un échange (K-177), notifications sur le téléphone
+
+## Réservations des plateformes (30/11/2026, livré en v0.128)
+- [x] Connecteur TheFork / OpenTable / Réserver avec Google prêt (rapprochement, annulations, planificateur), « API non confirmée »
+- [x] Fichier de secours au format pivot
+- [ ] Obtenir l'accès partenaire TheFork (puis OpenTable) et écrire l'adaptateur réel (K-214)
+- [ ] Mappage de l'export natif TheFork dès qu'un export réel est fourni
 
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
+
+## Terminé (v0.131, 30/11/2026, résumé du groupe par SMS)
+- [x] Sujet « Résumé du groupe » du centre de notifications (cloche, push, SMS par défaut) ; SMS court (CA HT, évolution, alertes urgentes, lien) aux membres destinataires de l'envoi programmé ; modèle de SMS fourni par le module.
+
+## Terminé (v0.130, 30/11/2026, centre de notifications)
+- [x] Point d'envoi unique `dispatchNotification` : cloche, e-mail Gmail, push (Web Push, VAPID), SMS par adaptateur (prestataire simulé)
+- [x] Préférences par sujet et par canal, appareils push, numéro SMS, notification d'essai (`/notifications/preferences`)
+- [x] Modèles de l'organisation (e-mail, push, SMS) et historique des envois (`/notifications/modeles`, `/notifications/historique`)
+- [x] Modules branchés : idées, entraide, réservations en ligne, avis, automatisations, rapports, planning publié, absences
+- [ ] Choisir un prestataire SMS si le porteur le décide (K-218)
+- [ ] Vérifier le push sur un vrai téléphone après la mise en ligne (K-219)
+- [ ] Ranger le rappel des messages non lus dans le centre (K-220)
+
+## Terminé (v0.129, 30/11/2026, documents RH sans papier)
+- [x] Signature de l'employeur tracée une fois et apposée sur les documents générés
+- [x] Signature tracée du salarié sur `/signer`, reproduite sur l'exemplaire scellé
+- [x] Reçu pour solde de tout compte (signable)
+- [x] Relevé d'heures mensuel par salarié (signable)
+- [x] Relances automatiques des signatures en attente
+- [x] Dossier salarié numérique (pièces présentes, manquantes, titre de travail)
+- [ ] Envoi automatique du relevé d'heures pour signature en fin de mois (K-217)
+- [ ] Faire valider le modèle de solde de tout compte par l'expert-comptable
 
 ## Terminé (v0.101, 30/11/2026, centre des connexions)
 - [x] Fiche `/connect/[service]` : santé, dernière et prochaine synchro, erreurs, autorisations, données récupérées et manquantes, correspondances, historique
@@ -383,3 +473,21 @@
 - [x] Catalogue porté à 39 services (16 ajoutés, tous « API non confirmée »)
 - [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-178)
 - [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-176)
+
+## Terminé (v0.120, 30/11/2026, compteurs de congés)
+- [x] Compteurs CP N-1 / N, total, posés à venir, filtres, détail, export CSV, soldes négatifs en rouge
+- [x] Repos compensateur (heures sup converties en repos, jours de récupération décomptés)
+- [x] Solde sur les demandes d'absence et dans l'espace salarié
+- [ ] Faire valider les règles de calcul par l'expert-comptable (K-200)
+- [ ] Jours de fractionnement ; import des soldes depuis le logiciel de paie (K-201)
+
+## Terminé (v0.126, 30/11/2026, comptes à relier)
+- [x] Écran « Comptes à relier » avec états réels et modes de secours
+- [x] Fiche d'établissement remplie depuis le SIRET (annuaire public)
+- [x] Connexion Google en un clic (OAuth 2.0 + PKCE), déconnexion avec révocation
+- [ ] Porteur : créer l'application Google d'ALTAIR (Google Cloud, gratuit) et déclarer ses identifiants sur le serveur (K-210)
+
+## Terminé (v0.125, 30/11/2026, bouton « Réserver »)
+- [x] Lien ALTAIR par emplacement (Instagram, Google, site) redirigé vers le canal choisi
+- [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
+- [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)
