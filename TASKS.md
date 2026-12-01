@@ -37,6 +37,19 @@
 - [x] Demandes de prix à plusieurs fournisseurs, commandes groupées multi-établissements
 - [ ] Éventuel : demande de prix au colis et référence fournisseur ; relance automatique des fournisseurs sans réponse
 
+## Terminé (01/12/2026, v0.167 « Challenges serveurs, rapports sur mesure, automatisations avancées, abonnements »)
+- [x] Challenges des serveurs : modèles, classement, objectifs, récompenses, records, clôture et notifications (ADR-190)
+- [x] Rapports personnalisables : indicateurs, ordre, aperçu, public, envoi sur seuil (ADR-191)
+- [x] Éditeur d'automatisations avancé : conditions, délai, validation avant envoi (ADR-192)
+- [x] Suivi des abonnements payés (ADR-193)
+- [ ] Réponses automatiques aux e-mails (brouillons à valider) après la fusion d'ALTAIR Mail (PR #167)
+
+## Terminé (01/12/2026, v0.166 « Prévisions avec le calendrier, planning proposé, simulations »)
+- [x] Jours fériés, vacances scolaires (zones A, B, C) et événements dans les prévisions, effets mesurés sur l'historique (ADR-187)
+- [x] Planning proposé d'après les prévisions, ajouté en brouillon (ADR-188)
+- [x] Simulations : embauche, deuxième restaurant, +5 000 € par mois (ADR-189)
+- [ ] Recouper la table des vacances scolaires avec education.gouv.fr avant la rentrée 2027 (K-289)
+
 ## Terminé (01/12/2026, v0.156 « Suppression de la dernière société et du dernier établissement »)
 - [x] Administration : lien « Supprimer » aussi pour la dernière société et le dernier établissement, avertissement à la confirmation (ADR-167)
 - [x] Compte sans établissement : direction conduite à l'administration, les autres à leur profil
@@ -386,12 +399,12 @@
 - [x] Intégrer la consommation réelle (inventaires) au résultat estimé (K-019, v0.81)
 - [ ] T-014 Nettoyer authorized_keys de l'utilisateur altair (ne garder que la clé altair-deploy-3) — accord de Jonas requis
 - [ ] T-015 Mettre à jour les actions GitHub (Node 20 déprécié : checkout, setup-node, pnpm/action-setup, docker/*)
-- [ ] T-012 Copie des sauvegardes hors serveur (OVH Object Storage) et test de restauration planifié
-- [ ] T-013 Supervision (alerte si /api/health échoue) et journaux centralisés
+- [ ] T-012 Copie des sauvegardes hors serveur : code et chiffrement prêts (v0.165), test de restauration hebdomadaire en place ; **reste : choix du stockage par le porteur et réglage `BACKUP_REMOTE_*`**
+- [ ] T-013 Supervision : console et sonde des migrations faites (v0.165) ; **reste : ouvrir les comptes gratuits Healthchecks.io et UptimeRobot et régler les adresses de signal de vie**
 - [ ] T-001 Déposer le texte intégral du cahier des charges dans `docs/source/cahier-des-charges-v1.0.md`
 - [ ] T-004 Invitations de membres, réinitialisation de mot de passe (nécessite un prestataire e-mail)
 - [ ] T-005 Gestion des rôles et périmètres dans l'interface
-- [ ] T-006 Row Level Security PostgreSQL
+- [x] T-006 Row Level Security PostgreSQL (v0.165, ADR-180)
 - [x] T-008 Annulation d'un lot d'import (avec trace) (v0.51.0)
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
 - [x] Clôture automatique des lots à date limite (v0.103) : perte « péremption » et inventaire validé

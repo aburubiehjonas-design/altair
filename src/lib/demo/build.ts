@@ -77,8 +77,8 @@ export async function populateDemoOrganization(ctx: AccessContext, today: string
   const cafeCo = await createCompany(ctx, { legalName: "Café Démo SARL", legalForm: "SARL" });
   await createHolding(ctx, { parentCompanyId: holding.id, childCompanyId: brasserieCo.id, ownershipPct: "100" });
   await createHolding(ctx, { parentCompanyId: holding.id, childCompanyId: cafeCo.id, ownershipPct: "60" });
-  const brasserie = await createEstablishment(ctx, { companyId: brasserieCo.id, name: "Brasserie Démo", kind: "brasserie", city: "Ville fictive A" });
-  const cafe = await createEstablishment(ctx, { companyId: cafeCo.id, name: "Café Démo", kind: "cafe", city: "Ville fictive B" });
+  const brasserie = await createEstablishment(ctx, { companyId: brasserieCo.id, name: "Brasserie Démo", kind: "brasserie", city: "Ville fictive A", postalCode: "75011" });
+  const cafe = await createEstablishment(ctx, { companyId: cafeCo.id, name: "Café Démo", kind: "cafe", city: "Ville fictive B", postalCode: "69002" });
 
   const rnd = prng(20261127);
   for (const [est, scale] of [[brasserie, 1], [cafe, 0.45]] as const) {
@@ -129,8 +129,10 @@ export async function populateDemoOrganization(ctx: AccessContext, today: string
     for (let back = 0; back <= monthsBack; back++) {
       const { start, end } = monthBounds(today, back);
       const k = scale * activity(start, today);
+      // Charges fixes (loyer, assurance, abonnements) : même montant chaque mois, sans saisonnalité (repérées comme abonnements, FIN-SUBS-001).
+      const FIXED = new Set(["rent", "insurance", "telecom_software", "fees"]);
       const exp = async (category: Parameters<typeof createExpense>[1]["category"], label: string, ht: number, vatRate: string, dataStatus: "real_unvalidated" | "provisional" | "estimated") =>
-        createExpense(ctx, { establishmentId: est.id, category, label: `${label} (démo)`, supplier: "Fournisseur fictif", periodStart: start, periodEnd: end, amountHt: cents(ht * k * (0.95 + rnd() * 0.1)), vatRate, dataStatus });
+        createExpense(ctx, { establishmentId: est.id, category, label: `${label} (démo)`, supplier: "Fournisseur fictif", periodStart: start, periodEnd: end, amountHt: cents(FIXED.has(category) ? ht * scale : ht * k * (0.95 + rnd() * 0.1)), vatRate, dataStatus });
       const status = back === 0 ? "provisional" : "real_unvalidated";
       // Démonstration complète : achats par factures (14 derniers mois) et masse salariale estimée depuis les plannings validés.
       if (!opts.showcase || back > 13) {

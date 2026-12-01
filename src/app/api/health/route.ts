@@ -1,13 +1,14 @@
-import { pool } from "@/lib/db/client";
+import { coreChecks } from "@/lib/services/supervision";
 
 export const dynamic = "force-dynamic";
 
-/** Sonde de santé : application + base de données. Ne divulgue aucune information interne. */
+/**
+ * Sonde de santé : application, base de données et migrations (toutes celles de l'image appliquées en base, ADR-185).
+ * Utilisée par Docker, par le déploiement (la version reste l'ancienne si la sonde échoue) et par une surveillance
+ * extérieure. Ne divulgue aucune information interne : seulement « ok » ou « degraded ».
+ */
 export async function GET() {
-  try {
-    await pool.query("SELECT 1");
-    return Response.json({ status: "ok" }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
-    return Response.json({ status: "degraded" }, { status: 503, headers: { "Cache-Control": "no-store" } });
-  }
+  const checks = await coreChecks().catch(() => null);
+  const ok = !!checks && !checks.some((c) => c.status === "panne");
+  return Response.json({ status: ok ? "ok" : "degraded" }, { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } });
 }

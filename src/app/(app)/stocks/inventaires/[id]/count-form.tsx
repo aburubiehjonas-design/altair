@@ -104,7 +104,7 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           <input aria-label="Rechercher un produit" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un produit ou une famille"
-            className="h-11 w-full rounded-lg border border-border bg-surface-2 pl-9 pr-3 text-sm text-fg placeholder:text-muted/70 focus:border-accent focus:outline-none lg:h-10" />
+            className="h-11 w-full rounded-lg border border-border bg-surface-2 pl-9 pr-3 text-sm text-fg placeholder:text-muted focus:border-accent focus:outline-none lg:h-10" />
         </div>
         <BarcodeScan onCode={onScan} label="Scanner" />
         </div>

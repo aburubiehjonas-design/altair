@@ -25,6 +25,9 @@ import { activeMailConfig, enqueueMail } from "./mail";
 import { dispatchNotification } from "./notification-center";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { RuleConditionsError, conditionsAllowNow, delayElapsed, keywordMatches, parseConditions, parseDelay, type RuleConditions } from "@/lib/automations/advanced";
+import { isoWeekday } from "@/lib/ops/rules";
+import { parisHHMM } from "@/lib/team/clock";
 
 export { AutomationError } from "@/lib/automations/errors";
 import { AutomationError } from "@/lib/automations/errors";
@@ -42,9 +45,18 @@ export const ruleSchema = z.object({
   action: z.enum(ACTIONS.map((a) => a.code) as [string, ...string[]], { message: "Action invalide" }).default("notify"),
   /** Seuils (chaînes décimales ; minutes entières), validés selon la situation (PARAMS_SPEC). */
   params: z.record(z.string(), z.unknown()).optional().nullable(),
+  /** Éditeur avancé (v0.167, AUTO-ADV-001 à 003) : conditions, délai, personne qui valide avant envoi. */
+  conditions: z.object({ weekdays: z.unknown().optional(), hourFrom: z.unknown().optional(), hourTo: z.unknown().optional(), keyword: z.unknown().optional() }).optional().nullable(),
+  delayMinutes: z.union([z.number(), z.string()]).optional().nullable(),
+  approverId: z.string().uuid("Personne qui valide invalide").optional().nullable().or(z.literal("")).transform((v) => v || null),
 }).transform((v, c) => {
   if (!isActionAllowed(v.action, v.trigger)) { c.addIssue({ code: "custom", message: "Cette action n'est pas possible pour cette situation.", path: ["action"] }); return z.NEVER; }
-  try { return { ...v, params: parseRuleParams(v.trigger, v.params) as RuleParams }; }
+  let conditions: RuleConditions, delayMinutes: number;
+  try { conditions = parseConditions(v.conditions); delayMinutes = parseDelay(v.delayMinutes); }
+  catch (e) { c.addIssue({ code: "custom", message: e instanceof RuleConditionsError ? e.message : "Condition invalide.", path: ["conditions"] }); return z.NEVER; }
+  // Une règle « préparer un brouillon » a déjà sa validation humaine (le brouillon) : pas de double validation.
+  if (v.approverId && isDraftAction(v.action)) { c.addIssue({ code: "custom", message: "Validation avant envoi : réservée aux règles qui préviennent.", path: ["approverId"] }); return z.NEVER; }
+  try { return { ...v, conditions, delayMinutes, params: parseRuleParams(v.trigger, v.params) as RuleParams }; }
   catch (e) { c.addIssue({ code: "custom", message: e instanceof RuleParamsError ? e.message : "Seuil invalide.", path: ["params"] }); return z.NEVER; }
 });
 export type RuleInput = z.input<typeof ruleSchema>;
@@ -64,6 +76,11 @@ async function checkInput(ctx: AccessContext, v: z.output<typeof ruleSchema>, db
   const ok = await dbx.select({ id: schema.memberships.userId }).from(schema.memberships)
     .where(and(eq(schema.memberships.organizationId, ctx.organizationId), inArray(schema.memberships.userId, ids)));
   if (ok.length !== ids.length) throw new AutomationError("Une personne choisie n'est pas membre de l'organisation.");
+  if (v.approverId) {
+    const [a] = await dbx.select({ id: schema.memberships.userId }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+      .where(and(eq(schema.memberships.organizationId, ctx.organizationId), eq(schema.memberships.userId, v.approverId), isNull(schema.users.disabledAt)));
+    if (!a) throw new AutomationError("La personne qui valide doit être un membre actif de l'organisation.");
+  }
   return ids;
 }
 
@@ -235,7 +252,7 @@ export async function previewRule(ctx: AccessContext, id: string, today: string,
     const seen: AccessContext = ctx.establishmentIds === null ? person
       : { ...person, establishmentIds: person.establishmentIds === null ? [...ctx.establishmentIds] : person.establishmentIds.filter((e) => ctx.establishmentIds!.includes(e)) };
     const notes: string[] = [];
-    out.push({ name: u.name, items: (await situationsFor(seen, rule, today, dbx, now, notes)).filter((s) => matches(rule, s)), notes });
+    out.push({ name: u.name, items: (await situationsFor(seen, rule, today, dbx, now, notes)).filter((s) => matches(rule, s) && keywordMatches((rule.conditions ?? {}) as RuleConditions, s)), notes });
   }
   return out;
 }
@@ -263,10 +280,22 @@ export async function runAutomations(organizationId: string, today: string, pari
       continue;
     }
     let fired = false;
+    // AUTO-ADV-001 : jours et plage horaire (Paris) ; hors condition, la règle se tait.
+    const cond = (rule.conditions ?? {}) as RuleConditions;
+    if (!conditionsAllowNow(cond, isoWeekday(today), parisHHMM(now))) continue;
+    if (rule.approverId) {
+      // AUTO-ADV-003 : la situation attend la validation (vue avec les droits de la personne qui valide).
+      try { const q = await queueForApproval(rule, organizationId, today, dbx, now); res.notified += q; fired = q > 0; }
+      catch (e) { console.error("[automatisations] validation", rule.id, e); }
+      if (fired) await dbx.update(R).set({ lastTriggeredAt: new Date() }).where(eq(R.id, rule.id));
+      continue;
+    }
     for (const uid of rule.recipientIds) {
       const person = await loadAccessContext(uid, organizationId, dbx);
       if (!person) continue;
-      let found = (await situationsFor(person, rule, today, dbx, now)).filter((s) => matches(rule, s));
+      let found = (await situationsFor(person, rule, today, dbx, now)).filter((s) => matches(rule, s) && keywordMatches(cond, s));
+      // AUTO-ADV-002 : seulement les situations qui durent depuis le délai choisi.
+      found = await afterDelay(rule, uid, found, dbx, now);
       if (found.length && isOnceTrigger(rule.trigger)) {
         // Un événement déjà signalé (un autre jour) ne revient pas.
         const seen = new Set((await dbx.select({ k: schema.automationRuns.itemKey }).from(schema.automationRuns)
@@ -310,6 +339,110 @@ export async function runAutomations(organizationId: string, today: string, pari
     if (fired) await dbx.update(R).set({ lastTriggeredAt: new Date() }).where(eq(R.id, rule.id));
   }
   return res;
+}
+
+type Rule = typeof R.$inferSelect;
+
+/**
+ * AUTO-ADV-002 : mémorise la première apparition de chaque situation (règle, personne) et ne garde que celles qui durent
+ * depuis le délai. Une situation disparue est oubliée (son délai repartira de zéro si elle revient).
+ */
+async function afterDelay(rule: Rule, uid: string, found: Situation[], dbx: DB, now: Date): Promise<Situation[]> {
+  if (!rule.delayMinutes) return found;
+  const P = schema.automationPending;
+  const keys = found.map(situationKey);
+  return dbx.transaction(async (tx) => {
+    await tx.delete(P).where(and(eq(P.ruleId, rule.id), eq(P.userId, uid), keys.length ? sql`${P.itemKey} NOT IN (${sql.join(keys.map((k) => sql`${k}`), sql`, `)})` : sql`true`));
+    if (!keys.length) return [];
+    await tx.insert(P).values(keys.map((itemKey) => ({ organizationId: rule.organizationId, ruleId: rule.id, userId: uid, itemKey, firstSeenAt: now, lastSeenAt: now })))
+      .onConflictDoUpdate({ target: [P.ruleId, P.userId, P.itemKey], set: { lastSeenAt: now } });
+    const rows = await tx.select({ k: P.itemKey, first: P.firstSeenAt }).from(P).where(and(eq(P.ruleId, rule.id), eq(P.userId, uid), inArray(P.itemKey, keys)));
+    const ready = new Set(rows.filter((r) => delayElapsed(r.first, now, rule.delayMinutes)).map((r) => r.k));
+    return found.filter((s) => ready.has(situationKey(s)));
+  });
+}
+
+/** AUTO-ADV-003 : dépose les situations nouvelles chez la personne qui valide et la prévient (catégorie « validations »). */
+async function queueForApproval(rule: Rule, organizationId: string, today: string, dbx: DB, now: Date): Promise<number> {
+  const approver = await loadAccessContext(rule.approverId!, organizationId, dbx);
+  if (!approver) return 0;
+  const cond = (rule.conditions ?? {}) as RuleConditions;
+  let found = (await situationsFor(approver, rule, today, dbx, now)).filter((s) => matches(rule, s) && keywordMatches(cond, s));
+  found = await afterDelay(rule, approver.userId, found, dbx, now);
+  if (found.length && isOnceTrigger(rule.trigger)) {
+    const A = schema.automationApprovals;
+    const seen = new Set((await dbx.select({ k: A.itemKey }).from(A).where(and(eq(A.ruleId, rule.id), inArray(A.itemKey, found.map(situationKey))))).map((x) => x.k));
+    found = found.filter((s) => !seen.has(situationKey(s)));
+  }
+  if (!found.length) return 0;
+  return dbx.transaction(async (tx) => {
+    const [st] = await tx.select({ paused: schema.automationSettings.paused }).from(schema.automationSettings).where(eq(schema.automationSettings.organizationId, organizationId));
+    if (st?.paused) return 0;
+    let added = 0;
+    for (const s of found) {
+      const ins = await tx.insert(schema.automationApprovals).values({ organizationId, ruleId: rule.id, approverId: approver.userId, day: today, itemKey: situationKey(s), title: s.title.slice(0, 200), detail: s.detail?.slice(0, 500) ?? null, href: s.href })
+        .onConflictDoNothing().returning({ id: schema.automationApprovals.id });
+      added += ins.length;
+    }
+    if (added) await dispatchNotification(tx, organizationId, [approver.userId], { category: "validations", kind: "automatisation_a_valider", title: `${rule.name} : ${added} situation(s) à valider`, body: `Validez pour prévenir ${rule.recipientIds.length} personne(s), ou refusez avec un motif.`, href: "/automatisations/validations" });
+    return added;
+  });
+}
+
+const AP = schema.automationApprovals;
+
+/** Situations en attente de validation (et historique récent) de la personne connectée. */
+export async function listApprovals(ctx: AccessContext, dbx: DB = defaultDb) {
+  const rows = await dbx.select({ a: AP, rule: R.name, trigger: R.trigger, recipients: R.recipientIds }).from(AP).innerJoin(R, eq(R.id, AP.ruleId))
+    .where(and(eq(AP.organizationId, ctx.organizationId), eq(AP.approverId, ctx.userId))).orderBy(desc(AP.createdAt)).limit(200);
+  return { pending: rows.filter((r) => r.a.status === "pending"), done: rows.filter((r) => r.a.status !== "pending").slice(0, 30) };
+}
+
+export async function countPendingApprovals(ctx: AccessContext, dbx: DB = defaultDb) {
+  const [r] = await dbx.select({ n: sql<number>`count(*)::int` }).from(AP).where(and(eq(AP.organizationId, ctx.organizationId), eq(AP.approverId, ctx.userId), eq(AP.status, "pending")));
+  return r?.n ?? 0;
+}
+
+/**
+ * Validation ou refus (motif obligatoire) par la personne désignée. Validée : chaque destinataire est prévenu si la situation
+ * existe encore et qu'il peut la voir (recalcul avec ses droits) ; jamais pendant l'arrêt d'urgence.
+ */
+export async function decideApproval(ctx: AccessContext, id: string, decision: "approve" | "reject", reason: string | null, today: string, dbx: DB = defaultDb, now: Date = new Date()) {
+  if (!isUuid(id)) throw new AutomationError("Situation introuvable.");
+  const [row] = await dbx.select({ a: AP, rule: R }).from(AP).innerJoin(R, eq(R.id, AP.ruleId)).where(and(eq(AP.id, id), eq(AP.organizationId, ctx.organizationId)));
+  if (!row || row.a.approverId !== ctx.userId) throw new AutomationError("Situation introuvable.");
+  if (row.a.status !== "pending") throw new AutomationError("Cette situation a déjà été traitée.");
+  const why = reason?.trim() || null;
+  if (decision === "reject") {
+    if (!why || why.length < 3) throw new AutomationError("Indiquez en quelques mots pourquoi vous refusez.");
+    await dbx.transaction(async (tx) => {
+      const done = await tx.update(AP).set({ status: "rejected", reason: why.slice(0, 300), decidedBy: ctx.userId, decidedAt: now }).where(and(eq(AP.id, id), eq(AP.status, "pending"))).returning({ id: AP.id });
+      if (!done.length) throw new AutomationError("Cette situation a déjà été traitée.");
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "automation.reject", entityType: "automation_approval", entityId: id, after: { rule: row.rule.id, itemKey: row.a.itemKey, reason: why } });
+    });
+    return { delivered: 0 };
+  }
+  if ((await automationState(ctx.organizationId, dbx)).paused) throw new AutomationError("Arrêt d'urgence en cours : rien n'est envoyé. Reprenez les automatisations d'abord.");
+  // Situation recalculée pour chaque destinataire, avec SES droits (personne ne reçoit ce qu'il ne pourrait pas voir).
+  const deliveries: { uid: string; s: Situation }[] = [];
+  for (const uid of row.rule.recipientIds) {
+    const person = await loadAccessContext(uid, ctx.organizationId, dbx);
+    if (!person) continue;
+    const s = (await situationsFor(person, row.rule, today, dbx, now)).find((x) => matches(row.rule, x) && situationKey(x) === row.a.itemKey);
+    if (s) deliveries.push({ uid, s });
+  }
+  return dbx.transaction(async (tx) => {
+    const [st] = await tx.select({ paused: schema.automationSettings.paused }).from(schema.automationSettings).where(eq(schema.automationSettings.organizationId, ctx.organizationId)).for("share");
+    if (st?.paused) throw new AutomationError("Arrêt d'urgence en cours : rien n'est envoyé.");
+    const done = await tx.update(AP).set({ status: "approved", reason: why?.slice(0, 300) ?? null, decidedBy: ctx.userId, decidedAt: now, delivered: deliveries.length }).where(and(eq(AP.id, id), eq(AP.status, "pending"))).returning({ id: AP.id });
+    if (!done.length) throw new AutomationError("Cette situation a déjà été traitée.");
+    for (const d of deliveries) {
+      await tx.insert(schema.automationRuns).values({ organizationId: ctx.organizationId, ruleId: row.rule.id, userId: d.uid, day: today, itemKey: row.a.itemKey, title: d.s.title.slice(0, 200), href: d.s.href, emailed: false }).onConflictDoNothing();
+      await dispatchNotification(tx, ctx.organizationId, [d.uid], { category: "automatisations", kind: "automatisation", title: d.s.title, body: `${row.rule.name} · ${d.s.detail}`, href: d.s.href });
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "automation.approve", entityType: "automation_approval", entityId: id, after: { rule: row.rule.id, itemKey: row.a.itemKey, delivered: deliveries.length, recipients: row.rule.recipientIds.length } });
+    return { delivered: deliveries.length };
+  });
 }
 
 /** Passe du planificateur sur toutes les organisations qui ont au moins une règle active. */

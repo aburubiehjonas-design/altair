@@ -21,6 +21,8 @@ const input = (f: FormData): RuleInput => ({
   recipientIds: f.getAll("recipientIds").map(String), byEmail: f.get("byEmail") === "on",
   action: str(f, "action") || "notify",
   params: { thresholdPct: str(f, "thresholdPct"), minAmountEur: str(f, "minAmountEur"), minutes: str(f, "minutes") },
+  conditions: { weekdays: f.getAll("condWeekdays").map(String), hourFrom: str(f, "condHourFrom"), hourTo: str(f, "condHourTo"), keyword: str(f, "condKeyword") },
+  delayMinutes: str(f, "delayMinutes") || 0, approverId: str(f, "approverId"),
 });
 
 export async function saveRuleAction(_p: FormState, f: FormData): Promise<FormState> {

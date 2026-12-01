@@ -1,0 +1,116 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { autoPlanningProposal } from "@/lib/services/auto-planning";
+import { DAY_LABELS, addDays, fmtHours, mondayOf, shiftColor, shortDate, workedMinutes } from "@/lib/team/planning";
+import { Money, formatEUR } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
+import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/action-form";
+import { cn } from "@/components/ui/cn";
+import { loadScope } from "../../scope-data";
+import { applyAutoPlanningAction } from "./actions";
+
+export const metadata: Metadata = { title: "Planning proposé" };
+
+const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+const SOURCE: Record<string, string> = { budget: "ventes budgétées", prevision: "prévision ALTAIR", aucune: "sans prévision" };
+
+export default async function PlanningProposalPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("team.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  if (!est) return <><PageHeader eyebrow="ALTAIR Équipe" title="Planning proposé" /><EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState></>;
+  const today = todayParis();
+  // Par défaut : la semaine prochaine (celle qu'on prépare).
+  const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : addDays(today, 7));
+  const p = await autoPlanningProposal(s.ctx, est.id, monday);
+  const canManage = hasPermission(s.ctx, "team.manage");
+  const byDay = (d: string) => p.shifts.filter((x) => x.date === d);
+  const base = `/planning/proposition?e=${est.id}`;
+
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Équipe" title="Planning proposé"
+        description={`Proposition de shifts pour ${est.name}, calculée d'après le chiffre d'affaires prévu (jours fériés, vacances scolaires et événements compris), vos horaires habituels et les contrats. Rien n'est publié : vous relisez, ajoutez au planning en brouillon, puis publiez.`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {scope.establishments.length > 1 && (
+              <form method="get" action="/planning/proposition" className="flex items-center gap-2">
+                <input type="hidden" name="semaine" value={monday} />
+                <Select name="e" defaultValue={est.id} aria-label="Établissement" className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
+                <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Afficher</button>
+              </form>
+            )}
+            <Link href={`${base}&semaine=${addDays(monday, -7)}`} className={buttonClass("ghost", "sm") + " h-9"}>← Semaine précédente</Link>
+            <Link href={`${base}&semaine=${addDays(monday, 7)}`} className={buttonClass("ghost", "sm") + " h-9"}>Semaine suivante →</Link>
+            <Link href={`/planning?e=${est.id}&semaine=${monday}`} className="text-sm text-muted hover:text-fg">Ouvrir le planning</Link>
+          </div>
+        } />
+
+      <Card data-auto-summary>
+        <CardTitle hint="Heures nécessaires = CA HT prévu ÷ productivité visée. Les shifts déjà posés comptent et ne sont jamais modifiés.">
+          Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}
+        </CardTitle>
+        <p className="mb-3 text-sm" data-auto-productivity>
+          Productivité visée : {p.productivity.value === null ? <span className="text-warning">inconnue</span> : <strong>{formatEUR(Money.of(p.productivity.value))} HT par heure planifiée</strong>}
+          {p.productivity.source === "parametre" && <span className="text-muted"> (paramètre « productivité minimale » de la <Link className="text-accent hover:underline" href="/finance/masse-salariale">masse salariale</Link>)</span>}
+          {p.productivity.source === "habituelle" && <span className="text-muted"> (votre productivité des 8 dernières semaines ; fixez un objectif dans la <Link className="text-accent hover:underline" href="/finance/masse-salariale">masse salariale</Link>)</span>}
+        </p>
+        {p.warnings.map((w) => <div key={w} className="mb-2"><Alert tone="warning" title={w} /></div>)}
+        <div className="overflow-x-auto">
+          <table className={tableClass}>
+            <thead><tr><th>Jour</th><th className="text-right">CA HT prévu</th><th>Calendrier</th><th className="text-right">Heures nécessaires</th><th className="text-right">Déjà posées</th><th className="text-right">Proposées</th><th className="text-right">Habituelles</th><th>Note</th></tr></thead>
+            <tbody>
+              {p.days.map((d, i) => (
+                <tr key={d.date} data-auto-day={d.date}>
+                  <td className="whitespace-nowrap">{DAY_LABELS[i]} {shortDate(d.date)}</td>
+                  <td className="num text-right">{d.forecastHt === null ? <span className="text-xs text-muted">Donnée manquante</span> : <>{formatEUR(Money.of(d.forecastHt))} <span className="text-[10px] text-muted">({SOURCE[p.source[d.date] ?? "aucune"]})</span></>}</td>
+                  <td className="text-xs">{d.labels.length ? d.labels.join(" · ") : <span className="text-muted">—</span>}</td>
+                  <td className="num text-right">{d.neededMinutes === null ? "—" : fmtHours(d.neededMinutes)}</td>
+                  <td className="num text-right">{fmtHours(d.existingMinutes)}</td>
+                  <td className="num text-right font-medium">{d.proposedMinutes ? `+ ${fmtHours(d.proposedMinutes)}` : "—"}</td>
+                  <td className="num text-right text-muted">{fmtHours(d.usualMinutes)}</td>
+                  <td className="text-xs text-muted">{d.note ?? ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Card className="mt-6" data-auto-shifts>
+        <CardTitle hint={p.unassigned ? `${p.unassigned} shift(s) à pourvoir : personne de l'équipe n'est disponible dans les limites légales.` : "Chaque salarié reste dans les limites HCR (durée par jour, 48 h, 11 h de repos, 2 jours de repos)."}>
+          Shifts proposés ({p.shifts.length})
+        </CardTitle>
+        {!p.shifts.length ? <p className="text-sm text-muted">Rien à ajouter : le planning de cette semaine couvre déjà le besoin prévu (ou aucun horaire habituel n&apos;est connu).</p> : (
+          <ActionForm action={applyAutoPlanningAction} hidden={{ establishmentId: est.id, monday }} submit={canManage ? "Ajouter la sélection au planning (brouillon)" : "Lecture seule"}
+            buttonClass={canManage ? undefined : "hidden"} pending="Ajout…">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+              {p.days.filter((d) => byDay(d.date).length).map((d) => (
+                <div key={d.date} className="rounded-lg border border-border p-3">
+                  <h3 className="mb-2 text-sm font-medium">{DAY_LABELS[p.days.indexOf(d)]} {shortDate(d.date)}</h3>
+                  <ul className="space-y-1.5">
+                    {byDay(d.date).map((x) => (
+                      <li key={x.key} className="flex items-start gap-2 text-sm" data-auto-shift={x.employeeId ?? "a-pourvoir"}>
+                        {canManage && <input type="checkbox" name="key" value={x.key} defaultChecked aria-label={`Garder ${x.startTime}–${x.endTime}`} className="mt-1" />}
+                        <span className={cn("rounded border px-1.5 py-0.5 text-[11px] font-medium", shiftColor({ team: x.team }).cls)}>{x.startTime}–{x.endTime}</span>
+                        <span className="min-w-0">
+                          <span className="block">{x.employeeName ?? <Badge tone="warning">À pourvoir · {x.team}</Badge>}</span>
+                          <span className="block text-[11px] text-muted">{x.team} · {fmtHours(workedMinutes(x))}{x.breakMinutes ? ` (pause ${x.breakMinutes} min)` : ""} · {x.reason}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </ActionForm>
+        )}
+        <p className="mt-3 text-[11px] text-muted">Proposition de gestion : toute modification d&apos;horaires reste soumise au droit du travail et à votre validation. Les salariés ne reçoivent rien tant que la semaine n&apos;est pas publiée.</p>
+      </Card>
+    </>
+  );
+}

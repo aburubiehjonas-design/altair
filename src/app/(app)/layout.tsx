@@ -43,7 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [unread, notes, seen, drafts] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId), limited ? 0 : countPendingDrafts(s.ctx)]);
   return (
     <div className="app-grid min-h-dvh lg:grid">
-      <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-hidden />
+      <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(280px,86vw)] -translate-x-full overflow-hidden border-r border-[var(--side-border)] bg-side shadow-float transition-transform duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
         <ActiveSidebar limited={limited} haccpOnly={haccpOnly} unread={unread} drafts={drafts} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
       </aside>

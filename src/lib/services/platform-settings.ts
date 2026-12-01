@@ -12,6 +12,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { activeMailConfig, type MailConfig } from "./mail";
+import { withoutTenant } from "@/lib/db/tenant";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -21,7 +22,7 @@ export async function getPlatformSettings(dbx: DB | Tx = defaultDb) {
 }
 
 /** Organisation qui envoie les e-mails de la plateforme, et sa boîte si elle est connectée et testée. */
-export async function platformMail(dbx: DB | Tx = defaultDb, env: Record<string, string | undefined> = process.env): Promise<{ organizationId: string; cfg: MailConfig; isTest: boolean } | null> {
+async function platformMailUnscoped(dbx: DB | Tx = defaultDb, env: Record<string, string | undefined> = process.env): Promise<{ organizationId: string; cfg: MailConfig; isTest: boolean } | null> {
   if (!encryptionAvailable()) return null;
   const organizationId = await platformMailOrganizationId(dbx, env);
   if (!organizationId) return null;
@@ -33,7 +34,7 @@ export async function platformMail(dbx: DB | Tx = defaultDb, env: Record<string,
 }
 
 /** Organisation choisie (réglage en base, sinon variable d'environnement), sans vérifier sa boîte. */
-export async function platformMailOrganizationId(dbx: DB | Tx = defaultDb, env: Record<string, string | undefined> = process.env): Promise<string | null> {
+async function platformMailOrganizationIdUnscoped(dbx: DB | Tx = defaultDb, env: Record<string, string | undefined> = process.env): Promise<string | null> {
   const { mailOrganizationId } = await getPlatformSettings(dbx);
   let organizationId = mailOrganizationId;
   if (!organizationId) {
@@ -46,3 +47,9 @@ export async function platformMailOrganizationId(dbx: DB | Tx = defaultDb, env: 
   }
   return organizationId;
 }
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
+export const platformMail = (...a: Parameters<typeof platformMailUnscoped>) => withoutTenant(() => platformMailUnscoped(...a));
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
+export const platformMailOrganizationId = (...a: Parameters<typeof platformMailOrganizationIdUnscoped>) => withoutTenant(() => platformMailOrganizationIdUnscoped(...a));

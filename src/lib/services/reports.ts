@@ -33,10 +33,11 @@ import { todayParis } from "@/lib/web/scope";
 import { fmtMinutes } from "@/lib/team/clock";
 
 import { ReportError } from "@/lib/reports/errors";
+import { conditionMet, customizeSections, isReportAudience, isReportIndicator, REPORT_INDICATORS, type SendCondition } from "@/lib/reports/custom";
 export { ReportError };
 
-export interface ReportLine { label: string; value: string; previous?: string | null; lastYear?: string | null; note?: string | null }
-export interface ReportSection { title: string; lines: ReportLine[]; table?: { columns: string[]; rows: string[][] } }
+export interface ReportLine { /** Indicateur (rapports personnalisés, v0.167). */ key?: string; label: string; value: string; /** Valeur brute décimale (condition d'envoi). */ raw?: string | null; previous?: string | null; lastYear?: string | null; note?: string | null }
+export interface ReportSection { key?: string; title: string; lines: ReportLine[]; table?: { columns: string[]; rows: string[][] } }
 
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
 const show = (f: Figure) => (f.value === null ? "Donnée manquante" : f.unit === "EUR" || f.unit === "EUR_per_cover" ? formatEUR(Money.of(f.value)) : f.unit === "percent" ? `${f.value.replace(".", ",")} %` : f.unit === "minutes" ? fmtMinutes(Number(f.value)) : f.value);
@@ -55,9 +56,9 @@ export async function managementReport(ctx: AccessContext, selection: string | "
   if (can("finance.view") && can("sales.view")) {
     const [r, prev, ly] = await Promise.all([getOperatingResult(ctx, ids, period, dbx), getOperatingResult(ctx, ids, previousPeriod(period), dbx), getOperatingResult(ctx, ids, sameLastYear(period), dbx)]);
     type K = "revenueHt" | "revenueTtc" | "covers" | "averageTicketTtc" | "chargesHt" | "operatingResult" | "operatingMargin" | "foodCostRatio" | "laborCostRatio" | "primeCostRatio";
-    const line = (k: K): ReportLine => ({ label: r[k].label, value: show(r[k]), previous: prev[k].value === null ? null : show(prev[k]), lastYear: ly[k].value === null ? null : show(ly[k]), note: statusNote(r[k]) });
+    const line = (k: K): ReportLine => ({ key: k, raw: r[k].value, label: r[k].label, value: show(r[k]), previous: prev[k].value === null ? null : show(prev[k]), lastYear: ly[k].value === null ? null : show(ly[k]), note: statusNote(r[k]) });
     sections.push({
-      title: "Ventes et résultat estimé",
+      key: "resultat", title: "Ventes et résultat estimé",
       lines: (["revenueHt", "revenueTtc", "covers", "averageTicketTtc", "chargesHt", "operatingResult", "operatingMargin", "foodCostRatio", "laborCostRatio", "primeCostRatio"] as const).map(line),
       table: r.chargesByCategory.length ? { columns: ["Charges par catégorie", "Montant HT"], rows: r.chargesByCategory.map((c) => [c.label, eur(c.amountHt)]) } : undefined,
     });
@@ -66,7 +67,7 @@ export async function managementReport(ctx: AccessContext, selection: string | "
   if (can("bank.view") && ids.length === 1) {
     const t = await treasury(ctx, ids[0]!, today, 30, {}, dbx);
     if (t.hasData) {
-      sections.push({ title: "Trésorerie (aujourd'hui et 30 prochains jours)", lines: [
+      sections.push({ key: "tresorerie", title: "Trésorerie (aujourd'hui et 30 prochains jours)", lines: [
         { label: t.figures.balance.label, value: show(t.figures.balance), note: statusNote(t.figures.balance) },
         { label: t.figures.low.label, value: show(t.figures.low), note: `${DATA_STATUS_LABEL.forecast} · ${frDate(t.low.date)}` },
         { label: t.figures.end.label, value: show(t.figures.end), note: DATA_STATUS_LABEL.forecast },
@@ -86,7 +87,7 @@ export async function managementReport(ctx: AccessContext, selection: string | "
     // Les périodes sont des dates calendaires de Paris : un devis envoyé le 1er à 00 h 30 (heure de Paris) appartient au 1er.
     const inP = (d: Date | null) => { if (!d) return false; const day = todayParis(d); return day >= period.from && day <= period.to; };
     const sent = rows.filter((r) => inP(r.sentAt)), accepted = rows.filter((r) => r.status === "accepte" && inP(r.acceptedAt));
-    if (sent.length || accepted.length) sections.push({ title: "Devis", lines: [
+    if (sent.length || accepted.length) sections.push({ key: "devis", title: "Devis", lines: [
       { label: "Devis envoyés", value: `${sent.length} · ${eur(Money.sum(sent.map((r) => Money.of(r.ttc))).toFixed())} TTC` },
       { label: "Devis acceptés", value: `${accepted.length} · ${eur(Money.sum(accepted.map((r) => Money.of(r.ttc))).toFixed())} TTC` },
     ] });
@@ -94,7 +95,7 @@ export async function managementReport(ctx: AccessContext, selection: string | "
 
   if (can("documents.view")) {
     const due = (await dueDocuments(ctx, ids, today, dbx)).filter((d) => d.due.state === "expired" || d.due.state === "soon");
-    if (due.length) sections.push({ title: "Échéances à surveiller", lines: [], table: { columns: ["Document", "Échéance"], rows: due.map((d) => [`${d.title} (${docCategoryLabel(d.category)})`, `${frDate(d.expiresOn)} · ${dueLabel(d.due.state, d.due.days)}`]) } });
+    if (due.length) sections.push({ key: "echeances", title: "Échéances à surveiller", lines: [], table: { columns: ["Document", "Échéance"], rows: due.map((d) => [`${d.title} (${docCategoryLabel(d.category)})`, `${frDate(d.expiresOn)} · ${dueLabel(d.due.state, d.due.days)}`]) } });
   }
 
   if (!sections.length) throw new ReportError("Votre rôle ne donne accès à aucune donnée de rapport.");
@@ -102,6 +103,16 @@ export async function managementReport(ctx: AccessContext, selection: string | "
 }
 
 export type ManagementReport = Awaited<ReturnType<typeof managementReport>>;
+
+/**
+ * Rapport personnalisé (REPORT-CUSTOM-001 et 002) : indicateurs choisis, dans l'ordre choisi, filtrés selon le public.
+ * Le rapport complet reste établi avec les droits de la personne (aucune section qu'elle ne pourrait pas voir).
+ */
+export function customizeReport(r: ManagementReport, indicators: readonly string[] | null, audience: string | null): ManagementReport {
+  const sections = customizeSections(r.sections, indicators, audience);
+  if (!sections.length) throw new ReportError("Aucun des indicateurs choisis n'est disponible pour cette période ou ce public.");
+  return { ...r, sections };
+}
 
 export async function reportPdf(r: ManagementReport, organization: string, title = "Rapport de gestion") {
   const b: Block[] = [
@@ -242,6 +253,34 @@ export const scheduleSchema = z.object({
   recipients: z.string().transform((v) => [...new Set(v.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))])
     .refine((a) => a.length >= 1 && a.length <= 10, "Entre 1 et 10 adresses")
     .refine((a) => a.every((x) => z.string().email().safeParse(x).success), "Adresse e-mail invalide"),
+  /** Rapport personnalisé (v0.167) : indicateurs dans l'ordre choisi ; vide = rapport complet. */
+  indicators: z.union([z.array(z.string()), z.string()]).optional().nullable()
+    .transform((v, c) => {
+      const a = [...new Set((Array.isArray(v) ? v : (v ?? "").split(/[,;\s]+/)).map((x) => x.trim()).filter(Boolean))];
+      if (a.some((k) => !isReportIndicator(k))) { c.addIssue({ code: "custom", message: "Indicateur de rapport inconnu" }); return z.NEVER; }
+      return a.length ? a : null;
+    }),
+  audience: z.string().optional().nullable().transform((v, c) => {
+    if (!v) return null;
+    if (!isReportAudience(v)) { c.addIssue({ code: "custom", message: "Public du rapport invalide" }); return z.NEVER; }
+    return v;
+  }),
+  conditionIndicator: z.string().optional().nullable().transform((v) => v || null),
+  conditionOp: z.string().optional().nullable().transform((v) => v || null),
+  conditionValue: z.string().optional().nullable().transform((v) => (v ?? "").replace(/\s/g, "").replace("€", "").replace("%", "").replace(",", ".") || null),
+}).transform((v, c) => {
+  // Condition d'envoi (REPORT-CUSTOM-003) : indicateur chiffré, « sous » ou « au-dessus de », valeur décimale.
+  let sendCondition: SendCondition | null = null;
+  if (v.conditionIndicator || v.conditionValue) {
+    const ind = REPORT_INDICATORS.find((i) => i.key === v.conditionIndicator);
+    if (!ind?.numeric) { c.addIssue({ code: "custom", message: "Condition d'envoi : choisissez un indicateur chiffré", path: ["conditionIndicator"] }); return z.NEVER; }
+    if (v.conditionOp !== "lt" && v.conditionOp !== "gt") { c.addIssue({ code: "custom", message: "Condition d'envoi : « sous » ou « au-dessus de »", path: ["conditionOp"] }); return z.NEVER; }
+    if (!v.conditionValue || !/^-?\d{1,9}(\.\d{1,4})?$/.test(v.conditionValue)) { c.addIssue({ code: "custom", message: "Condition d'envoi : valeur chiffrée attendue (ex. 30 ou 1500,50)", path: ["conditionValue"] }); return z.NEVER; }
+    sendCondition = { indicator: ind.key, op: v.conditionOp, value: v.conditionValue };
+  }
+  if (v.kind !== "gestion" && (v.indicators || v.audience || sendCondition)) { c.addIssue({ code: "custom", message: "Indicateurs, public et condition : rapport de gestion uniquement", path: ["kind"] }); return z.NEVER; }
+  const { conditionIndicator: _i, conditionOp: _o, conditionValue: _v, ...rest } = v;
+  return { ...rest, sendCondition };
 }).transform((v, c) => {
   if (v.kind === "fermeture" && v.frequency !== "daily") { c.addIssue({ code: "custom", message: "Rapport de fermeture : envoi quotidien uniquement (jours cochés)", path: ["frequency"] }); return z.NEVER; }
   if (v.kind === "fermeture" && !v.establishmentId) { c.addIssue({ code: "custom", message: "Rapport de fermeture : choisissez un établissement", path: ["establishmentId"] }); return z.NEVER; }
@@ -279,9 +318,9 @@ export async function addSchedule(ctx: AccessContext, input: z.input<typeof sche
   const v = scheduleSchema.parse(input);
   if (v.establishmentId) { const ids = await resolveEstablishmentScope(ctx, v.establishmentId, dbx); if (!ids.length) throw new PermissionDeniedError("establishment"); }
   const [row] = await dbx.insert(schema.reportSchedules).values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, kind: v.kind, name: v.name, frequency: v.frequency, sendTime: v.sendTime,
-    weekdays: v.weekdays, attachPdf: v.attachPdf, notifyInApp: v.notifyInApp, recipients: v.recipients, createdBy: ctx.userId }).returning();
+    weekdays: v.weekdays, attachPdf: v.attachPdf, notifyInApp: v.notifyInApp, recipients: v.recipients, indicators: v.indicators, audience: v.audience, sendCondition: v.sendCondition, createdBy: ctx.userId }).returning();
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "report.schedule", entityType: "report", entityId: row!.id,
-    after: { kind: v.kind, name: v.name, frequency: v.frequency, sendTime: v.sendTime, weekdays: v.weekdays, attachPdf: v.attachPdf, notifyInApp: v.notifyInApp, recipients: v.recipients.length } });
+    after: { kind: v.kind, name: v.name, frequency: v.frequency, sendTime: v.sendTime, weekdays: v.weekdays, attachPdf: v.attachPdf, notifyInApp: v.notifyInApp, recipients: v.recipients.length, indicators: v.indicators, audience: v.audience, sendCondition: v.sendCondition } });
   return row!;
 }
 
@@ -394,6 +433,7 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
       // Rapport de fermeture (v0.89) : la veille (période quotidienne), un seul établissement (contrainte SQL), mêmes garde-fous.
       const closing = s.kind === "fermeture";
       if (closing && (!s.establishmentId || s.frequency !== "daily")) { skipped++; continue; }
+      const gate: { condition: { met: boolean; value: string | null } | null } = { condition: null };
       const built = s.kind === "groupe"
         ? await (async () => {
           const g = await groupSummary(ctx, orgName, period, today, (cfg.appUrl || appUrl) ?? "", dbx);
@@ -410,11 +450,25 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
             mail: (link: string | null, pdfState: "joint" | "trop_lourd" | "non") => closingMail(c, link, cfg.senderName, s.name, pdfState, catchUp) };
         })()
         : await (async () => {
-          const r = await managementReport(ctx, s.establishmentId ?? "all", period, today, dbx);
-          const q = new URLSearchParams({ p: "perso", du: period.from, au: period.to, ...(s.establishmentId ? { e: s.establishmentId } : {}) });
+          const full = await managementReport(ctx, s.establishmentId ?? "all", period, today, dbx);
+          // Condition d'envoi (REPORT-CUSTOM-003) évaluée sur le rapport complet, avant le filtre des indicateurs.
+          gate.condition = conditionMet(full.sections, s.sendCondition ?? null);
+          const r = s.indicators?.length || s.audience ? customizeReport(full, s.indicators ?? null, s.audience ?? null) : full;
+          const q = new URLSearchParams({ p: "perso", du: period.from, au: period.to, ...(s.establishmentId ? { e: s.establishmentId } : {}), ...(s.indicators?.length ? { ind: s.indicators.join(",") } : {}), ...(s.audience ? { public: s.audience } : {}) });
           return { label: r.label, path: `/rapports?${q}`, pdf: () => reportPdf(r, orgName, s.name),
             mail: (link: string | null, pdfState: "joint" | "trop_lourd" | "non") => reportMail(r, link, cfg.senderName, s.name, pdfState, catchUp) };
         })();
+      const condition = gate.condition;
+      if (condition && !condition.met) {
+        // Condition non remplie (ou donnée manquante) : période marquée traitée sans envoi, journalisée.
+        await dbx.transaction(async (tx) => {
+          const claimed = await tx.update(schema.reportSchedules).set({ lastPeriodFrom: period.from })
+            .where(and(eq(schema.reportSchedules.id, s.id), sql`(${schema.reportSchedules.lastPeriodFrom} IS NULL OR ${schema.reportSchedules.lastPeriodFrom} < ${period.from})`)).returning({ id: schema.reportSchedules.id });
+          if (claimed.length) await writeAudit(tx, { organizationId: s.organizationId, userId: null, action: "report.skipped_condition", entityType: "report", entityId: s.id, after: { period, condition: s.sendCondition, value: condition.value } });
+        });
+        skipped++;
+        continue;
+      }
       const pdf = s.attachPdf ? Buffer.from(await built.pdf()) : null;
       const pdfState = !pdf ? "non" as const : pdf.length > MAX_ATTACHMENT_BYTES ? "trop_lourd" as const : "joint" as const;
       const link = (cfg.appUrl || appUrl) ? `${cfg.appUrl || appUrl}${built.path}` : null;

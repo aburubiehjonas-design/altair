@@ -149,7 +149,9 @@ export async function connectorDetail(ctx: AccessContext, provider: string, now:
     ? ests.map((e) => view(rows.find((r) => r.establishmentId === e.id) ?? null, now, e))
     : [view(rows.find((r) => r.establishmentId === null) ?? null, now, null)];
   const estIds = ests.map((e) => e.id);
-  const runScope = isPerEstablishment(provider) ? (estIds.length ? inArray(RUNS.establishmentId, estIds) : sql`false`) : isNull(RUNS.establishmentId);
+  // Lectures par établissement (Pennylane, plateformes de réservation) limitées aux établissements accessibles ; lectures globales sinon.
+  const estScope = estIds.length ? inArray(RUNS.establishmentId, estIds) : sql`false`;
+  const runScope = isPerEstablishment(provider) ? estScope : or(isNull(RUNS.establishmentId), estScope);
   const history = await dbx.select({ r: RUNS, est: schema.establishments.name }).from(RUNS).leftJoin(schema.establishments, eq(schema.establishments.id, RUNS.establishmentId))
     .where(and(eq(RUNS.organizationId, ctx.organizationId), eq(RUNS.provider, provider), runScope)).orderBy(desc(RUNS.startedAt)).limit(50);
   return { def, availability: connectorAvailability(def), connections, history: history.map((h) => ({ ...h.r, establishmentName: h.est })),

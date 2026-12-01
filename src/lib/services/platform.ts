@@ -15,6 +15,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { writeAudit } from "./audit";
 import { mailboxSummary } from "./mail";
 import { getPlatformSettings, platformMail, platformMailOrganizationId } from "./platform-settings";
+import { withoutTenant } from "@/lib/db/tenant";
 
 type Meta = { ip: string | null };
 
@@ -82,7 +83,7 @@ export type PlatformOrganization = {
 };
 
 /** Liste des organisations : informations de compte uniquement. */
-export async function listPlatformOrganizations(adminUserId: string, dbx: DB = defaultDb): Promise<PlatformOrganization[]> {
+async function listPlatformOrganizationsUnscoped(adminUserId: string, dbx: DB = defaultDb): Promise<PlatformOrganization[]> {
   await assertPlatformAdmin(adminUserId, dbx);
   const o = schema.organizations;
   const orgs = await dbx.select({ id: o.id, name: o.name, isDemo: o.isDemo, isTest: o.isTest, createdAt: o.createdAt, createdVia: o.createdVia, suspendedAt: o.suspendedAt })
@@ -116,7 +117,7 @@ export async function listPlatformOrganizations(adminUserId: string, dbx: DB = d
 }
 
 /** Ouvre ou ferme l'inscription publique de nouveaux restaurants (/inscription). */
-export async function setSignupOpen(adminUserId: string, open: boolean, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+async function setSignupOpenUnscoped(adminUserId: string, open: boolean, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const before = await getPlatformSettings(tx);
@@ -132,7 +133,7 @@ export async function setSignupOpen(adminUserId: string, open: boolean, meta: Me
 export type PlatformMailbox = { organizationId: string; name: string; address: string; senderName: string; status: string; active: boolean };
 
 /** Organisations pouvant envoyer les e-mails de la plateforme : les organisations de test, avec l'état de leur boîte. */
-export async function listPlatformMailboxes(adminUserId: string, dbx: DB = defaultDb): Promise<PlatformMailbox[]> {
+async function listPlatformMailboxesUnscoped(adminUserId: string, dbx: DB = defaultDb): Promise<PlatformMailbox[]> {
   await assertPlatformAdmin(adminUserId, dbx);
   const orgs = await dbx.select({ id: schema.organizations.id, name: schema.organizations.name }).from(schema.organizations)
     .where(and(eq(schema.organizations.isTest, true), eq(schema.organizations.isDemo, false))).orderBy(schema.organizations.createdAt);
@@ -153,7 +154,7 @@ export type PlatformMailState = {
 };
 
 /** État de la boîte d'envoi de la plateforme, pour la console. */
-export async function platformMailState(adminUserId: string, dbx: DB = defaultDb): Promise<PlatformMailState> {
+async function platformMailStateUnscoped(adminUserId: string, dbx: DB = defaultDb): Promise<PlatformMailState> {
   await assertPlatformAdmin(adminUserId, dbx);
   const settings = await getPlatformSettings(dbx);
   const organizationId = await platformMailOrganizationId(dbx);
@@ -167,7 +168,7 @@ export async function platformMailState(adminUserId: string, dbx: DB = defaultDb
  * Choisit l'organisation dont la boîte Gmail envoie les e-mails de la plateforme (confirmation d'inscription, nouveau mot de
  * passe des restaurants inscrits en ligne sans Gmail). `null` retire le choix : l'inscription devient indisponible.
  */
-export async function setPlatformMailOrganization(adminUserId: string, organizationId: string | null, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+async function setPlatformMailOrganizationUnscoped(adminUserId: string, organizationId: string | null, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const before = await getPlatformSettings(tx);
@@ -209,7 +210,7 @@ async function loadTarget(tx: DB | Parameters<Parameters<DB["transaction"]>[0]>[
  * ouvertes sur elle sont fermées. Refusé pour une organisation dont un super-administrateur est membre (la console resterait sans gardien).
  * Les données de l'organisation ne sont ni modifiées ni supprimées.
  */
-export async function suspendOrganization(adminUserId: string, organizationId: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+async function suspendOrganizationUnscoped(adminUserId: string, organizationId: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const org = await loadTarget(tx, organizationId);
@@ -232,7 +233,7 @@ export async function suspendOrganization(adminUserId: string, organizationId: s
 }
 
 /** Réactive une organisation suspendue : ses membres peuvent de nouveau se connecter. */
-export async function reactivateOrganization(adminUserId: string, organizationId: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+async function reactivateOrganizationUnscoped(adminUserId: string, organizationId: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const org = await loadTarget(tx, organizationId);
@@ -262,3 +263,24 @@ export const SUSPENDED_MESSAGE = "L'accès de votre société à ALTAIR est susp
 
 /** Organisations non suspendues (filtre réutilisable). */
 export const notSuspended = () => isNull(schema.organizations.suspendedAt);
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
+export const listPlatformOrganizations = (...a: Parameters<typeof listPlatformOrganizationsUnscoped>) => withoutTenant(() => listPlatformOrganizationsUnscoped(...a));
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
+export const listPlatformMailboxes = (...a: Parameters<typeof listPlatformMailboxesUnscoped>) => withoutTenant(() => listPlatformMailboxesUnscoped(...a));
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
+export const platformMailState = (...a: Parameters<typeof platformMailStateUnscoped>) => withoutTenant(() => platformMailStateUnscoped(...a));
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
+export const setPlatformMailOrganization = (...a: Parameters<typeof setPlatformMailOrganizationUnscoped>) => withoutTenant(() => setPlatformMailOrganizationUnscoped(...a));
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
+export const suspendOrganization = (...a: Parameters<typeof suspendOrganizationUnscoped>) => withoutTenant(() => suspendOrganizationUnscoped(...a));
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
+export const reactivateOrganization = (...a: Parameters<typeof reactivateOrganizationUnscoped>) => withoutTenant(() => reactivateOrganizationUnscoped(...a));
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
+export const setSignupOpen = (...a: Parameters<typeof setSignupOpenUnscoped>) => withoutTenant(() => setSignupOpenUnscoped(...a));

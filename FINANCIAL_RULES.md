@@ -385,7 +385,47 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Bornes des leviers : prix −90 à +300 %, couverts −100 à +300 %, food cost 0 à 100 %, masse salariale −100 à +300 %. Valeur invalide refusée avec message ; rien n'est enregistré.
 
 ### FIN-FORECAST-004 — présentation
-- Chaque valeur est une Figure (formule, sources, période, jours de référence en justificatifs). La page rappelle qu'il s'agit de prévisions de gestion et que la météo, les vacances et les événements ne sont pas pris en compte (K-169).
+- Chaque valeur est une Figure (formule, sources, période, jours de référence en justificatifs). La page rappelle qu'il s'agit de prévisions de gestion et que la météo n'est pas prise en compte ; depuis v0.166, les jours fériés, les vacances scolaires et les événements le sont (FIN-FORECAST-005).
+
+### FIN-FORECAST-005 — correction par le calendrier (v0.166)
+- Jours fériés : les 11 jours légaux de métropole (L3133-1), calculés. Vacances scolaires : table officielle zones A, B, C recopiée (`src/lib/forecast/calendar.ts`), zone d'après le département du code postal ; Corse, outre-mer ou code absent : zone inconnue, aucune correction, signalé.
+- Effet d'un type de jour T (férié, vacances) = moyenne sur l'historique (400 jours) de CA HT du jour ÷ moyenne des mêmes jours de semaine « normaux » des 4 semaines avant et après (2 au moins). Mesuré avec au moins 2 fériés ou 5 jours de vacances, borné entre 0,3 et 3 ; sinon inconnu.
+- Coefficient du jour prévu = effet de son type ÷ moyenne des effets des jours de référence ayant des ventes (normal = 1). Un effet inconnu parmi eux : aucune correction. Événement chiffré : × (1 + effet %). Le plancher des réservations s'applique après. Fourchette multipliée par le même coefficient.
+
+## 24. Planning proposé (v0.166, `src/lib/team/auto-planning.ts`)
+### TEAM-AUTO-001
+- Heures nécessaires du jour = ventes HT (budget saisi du jour, sinon prévision FIN-FORECAST-005) ÷ productivité visée (paramètre « productivité minimale », sinon CA HT ÷ heures planifiées des 8 dernières semaines si la moitié au moins avaient un planning), arrondi au quart d'heure ; sans ventes ou productivité : heures habituelles du jour de semaine.
+- Nombre de shifts d'une forme (équipe, début, fin, pause) = moyenne hebdomadaire × heures nécessaires ÷ heures habituelles, arrondi, moins ceux déjà posés ; au moins un par équipe habituelle ; ajustement par la forme la plus fréquente tant que l'écart dépasse un demi-shift.
+- Contraintes : contrat en cours, aucune absence, aucun chevauchement (tous établissements), 11 h 30 par jour en salle et 11 h en cuisine, 48 h par semaine, 11 h de repos entre deux journées, 5 jours travaillés au plus. Heures au-delà du contrat signalées.
+
+## 25. Simulations stratégiques (v0.166, `src/lib/finance/strategy.ts`)
+- Base : moyenne mensuelle des 3 derniers mois complets du résultat opérationnel estimé ; variables = achats alimentaires, boissons, commissions bancaires ; le reste est fixe.
+### FIN-STRATEGY-001 — embauche
+- Coût chargé = brut mensuel (ou taux × heures × 52 ÷ 12) × (1 + charges patronales %). Résultat après = résultat − coût + CA supplémentaire × taux de marge sur coûts variables. CA à ajouter = coût ÷ taux de marge ; couverts = CA ÷ CA moyen par couvert (arrondi au supérieur).
+### FIN-STRATEGY-002 — deuxième restaurant
+- CA du site = CA actuel × ratio ; coûts variables et masse salariale aux ratios actuels ; charges fixes actuelles − loyer actuel + loyer saisi. Mensualité = C × t ÷ (1 − (1 + t)^−n), t = taux annuel ÷ 12. Capacité = apport + capital empruntable avec une mensualité égale à la part choisie (60 % par défaut) du résultat prévu du site. Retour = coût du projet ÷ résultat mensuel prévu (arrondi au supérieur).
+### FIN-STRATEGY-003 — objectif de bénéfice
+- Prix : objectif ÷ (CA × (1 − taux de commissions)) ; couverts : objectif ÷ (CA × taux de marge) ; food cost : objectif ÷ CA ; masse salariale : objectif ÷ masse salariale ; autres charges : objectif ÷ charges fixes hors personnel. Effort signalé irréaliste au-delà de 15 %, 30 %, 8 points, 25 %, 40 %.
+
+## 26. Challenges des serveurs (v0.167, `src/lib/team/challenges.ts`)
+### SALES-CHALLENGE-001 — lignes comptées
+- Ligne de vente attribuée à un serveur, dans l'établissement et la période ; produit contenant un mot-clé (mot entier, pluriel en « s » ou « x ») ou catégorie contenant une famille, sans accents ni majuscules. Sans mot-clé ni famille : toutes les ventes du serveur.
+### SALES-CHALLENGE-002 — score et classement
+- Quantité (ligne sans quantité = 1, signalé), CA HT, ou CA HT ÷ heures travaillées × 60 (heures validées, pointées, sinon planifiées de `/ventes/serveurs`) ; sans heures : « Donnée manquante », classé après. Décroissant, ex æquo au même rang.
+### SALES-CHALLENGE-003 — objectif et récompenses
+- Objectif collectif = somme des scores (quantité ou CA) ÷ objectif × 100, une décimale. Récompenses affichées telles que saisies, jamais versées en paie par ALTAIR (traitement social à valider par l'expert-comptable).
+
+## 27. Rapports personnalisés (v0.167, `src/lib/reports/custom.ts`)
+### REPORT-CUSTOM-001 à 003
+- Indicateurs choisis, dans l'ordre choisi ; une section suit l'ordre de son premier indicateur ; aucun choix = rapport complet. Public « equipe » et « cuisine » : liste autorisée fermée (jamais résultat, charges, trésorerie). Condition d'envoi : valeur brute (décimale) de l'indicateur comparée strictement à la valeur saisie (pourcentages en points) ; donnée manquante = pas d'envoi, journalisé.
+
+## 28. Abonnements payés (v0.167, `src/lib/finance/subscriptions.ts`)
+### FIN-SUBS-001 — détection
+- Même fournisseur (factures d'achat hors avoirs) ou même charge (catégorie + fournisseur ou libellé), 26 derniers mois ; paiements du même jour additionnés ; écarts mensuels 26–35 jours, trimestriels 84–97, annuels 350–380 pour au moins 80 % des écarts ; au moins 3 paiements (2 en annuel) ; chaque montant HT à ±20 % de la médiane. Charges saisies récurrentes reprises telles quelles.
+### FIN-SUBS-002 — coût
+- Coût mensuel = dernier montant HT ÷ mois de la fréquence, arrondi au centime ; annuel = mensuel × 12 (estimation).
+### FIN-SUBS-003 — alertes
+- Prochaine échéance = dernier paiement + fréquence (mois calendaires) ; « à vérifier » au-delà de 15 jours après ; hausse = (dernier − précédent) ÷ précédent × 100, une décimale.
 
 ## 21. Bénéfice avant et après impôt (v0.138, `src/lib/finance/profit.ts`, `src/lib/services/profit.ts`)
 Estimations de gestion : hors charges financières, amortissements et éléments exceptionnels ; jamais le résultat comptable (Pennylane) ni l'impôt déclaré.

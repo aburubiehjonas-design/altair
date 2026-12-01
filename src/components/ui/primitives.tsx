@@ -51,7 +51,7 @@ export function Badge({ tone = "neutral", children, className, title }: { tone?:
 export function Label({ children, htmlFor, required }: { children: ReactNode; htmlFor: string; required?: boolean }) {
   return <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-medium text-fg/90">{children}{required && <span className="text-danger" aria-hidden> *</span>}</label>;
 }
-const field = "h-10 rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted/70 aria-[invalid=true]:border-danger";
+const field = "h-10 rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted aria-[invalid=true]:border-danger";
 /** Pleine largeur par défaut, sauf si l'appelant fixe une largeur (w-…) : pas de conflit de classes. */
 const width = (className?: string) => (className && /(^|\s)w-/.test(className) ? null : "w-full");
 export function Input({ className, ...props }: ComponentProps<"input">) {

@@ -171,6 +171,11 @@
 /* Un conteneur défilant retient aussi ses éléments absolus (textes pour lecteurs d'écran des tableaux larges) : sans cela ils élargissent la page sur téléphone. */
 @layer base { .overflow-x-auto, .overflow-auto { position: relative; } }
 
+/* Accessibilité (WCAG 2.1 AA, ADR-186) : `--accent` est la teinte des aplats (texte blanc lisible), `--accent-text` celle des liens ;
+   `--accent-fill` reste disponible pour le code qui le nomme. Un lien placé dans une phrase se distingue autrement que par sa couleur (souligné). */
+:root, .ink { --accent-fill: var(--accent); }
+:where(p, li, span, td, dd, label) > a.text-accent:not(.inline-flex):not(.flex):not(.block):not(.grid) { text-decoration: underline; text-underline-offset: 2px; }
+
 /* ── Base ──────────────────────────────────────────────────────────────────────────────────────────────── */
 html, body { background: var(--bg); color: var(--text); }
 /* Défilement doux réservé au site public (ancres) : dans l'application il fausserait les glisser-déposer et les défilements programmés. */
@@ -198,7 +203,7 @@ hr { border-color: var(--border); }
 :where(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger); }
 :where(input, select, textarea)[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
 :where(input, select, textarea):disabled { cursor: not-allowed; opacity: 0.6; }
-:where(input, textarea)::placeholder { color: color-mix(in srgb, var(--text-muted) 78%, transparent); }
+:where(input, textarea)::placeholder { color: var(--text-muted); }
 select:not([multiple], [size]) { appearance: none; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 0.6rem center; background-size: 1rem; padding-right: 2rem; text-overflow: ellipsis; }
 input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--accent); }
 input[type="checkbox"], input[type="radio"] { cursor: pointer; }

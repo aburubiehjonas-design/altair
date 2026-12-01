@@ -20,7 +20,7 @@ export function Stepper({ value, onChange, label, id, name, step = "1", unit, in
         id={id} name={name} aria-label={label} value={value} inputMode="decimal" autoComplete="off" placeholder="—"
         onChange={(e) => onChange(e.target.value)} onFocus={(e) => e.currentTarget.select()}
         aria-invalid={invalid || undefined}
-        className={cn("w-16 rounded-lg border border-border bg-surface-2 px-2 text-center text-base font-medium text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none aria-[invalid=true]:border-danger lg:text-sm num",
+        className={cn("w-16 rounded-lg border border-border bg-surface-2 px-2 text-center text-base font-medium text-fg placeholder:text-muted focus:border-accent focus:outline-none aria-[invalid=true]:border-danger lg:text-sm num",
           size === "md" ? "h-11 lg:h-9" : "h-9 lg:h-8")}
       />
       <button type="button" className={btn} aria-label={`Ajouter ${step.replace(".", ",")} — ${label}`} tabIndex={-1} onClick={() => onChange(stepValue(value, step))}><Plus className="h-4 w-4" aria-hidden /></button>
