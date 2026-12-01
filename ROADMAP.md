@@ -15,6 +15,8 @@
 | 10 | Consolidation groupe, investissements, commercialisation | **Commencée** — simulations d'investissement (v0.37.0), tableau de bord groupe avec résumé hebdomadaire en aperçu (v0.119.0), bouton « Démonstration » tout relié pour présenter ALTAIR (v0.157) |
 | 11 | Applications mobiles, partenaires, international | À faire |
 
+**01/12/2026 : la liste à jour de ce qui reste (à construire par priorité, et bloqué par un accès) est en tête de `ALTAIR_PROGRESS.md`, section « Ce qu'il reste à faire ».**
+
 ## Vue par priorités P0 à P5 (29/11/2026)
 Ordre fixé par le cahier des charges (`ALTAIR_MASTER_PLAN.md`, « Ordre de priorité » et §20 « Instructions impératives de développement »). L'état détaillé de chaque fonctionnalité, avec ses 7 statuts et sa preuve, est dans `ALTAIR_PROGRESS.md` (tableau « Synthèse ») ; les lots numérotés ci-dessous renvoient à sa section « Prochains lots proposés ». Les modules de l'application portent les mêmes 7 statuts (`src/lib/modules/registry.ts`, page `/modules`).
 
