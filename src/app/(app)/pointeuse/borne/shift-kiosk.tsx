@@ -177,7 +177,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial, photo 
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent-soft text-sm font-bold text-accent" aria-hidden>{c.initials}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-base font-semibold text-fg">{c.name}</span>
-          <span className="block truncate text-sm text-muted">
+          <span className="block text-sm text-muted sm:truncate">
             {plannedText(c) ? `Planifié : ${plannedText(c)} | Pause : ${plannedBreak(c)} min` : `${c.team} · pas de shift prévu`}
           </span>
         </span>
@@ -191,12 +191,12 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial, photo 
   };
 
   return (
-    <div className="grid gap-4 lg:h-[calc(100dvh-7rem)] lg:grid-cols-[minmax(300px,380px)_1fr]">
+    <div className="grid min-w-0 grid-cols-1 gap-4 lg:h-[calc(100dvh-7rem)] lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
       {/* Colonne de gauche : heure, consignes, retards, connexion */}
-      <aside className="flex min-h-0 flex-col gap-4 rounded-3xl border border-border bg-surface-2/60 p-4">
+      <aside className="flex min-h-0 min-w-0 flex-col gap-4 rounded-3xl border border-border bg-surface-2/60 p-4">
         <div className="text-center">
           <p className="text-sm font-medium capitalize text-muted">{date}</p>
-          <p className="num font-display text-7xl font-bold leading-none tracking-[-0.04em] text-fg tabular-nums" aria-live="off">{time}</p>
+          <p className="num font-display text-6xl font-bold sm:text-7xl leading-none tracking-[-0.04em] text-fg tabular-nums" aria-live="off">{time}</p>
           <p className="mt-1 truncate text-xs text-muted">{establishmentName}</p>
         </div>
         {photo && (
@@ -232,7 +232,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial, photo 
       </aside>
 
       {/* Colonne de droite : les shifts du jour */}
-      <section className="relative flex min-h-0 flex-col rounded-3xl border border-border bg-surface-2/60 p-4 pr-9" aria-label="Shifts du jour">
+      <section className="relative flex min-h-0 min-w-0 flex-col rounded-3xl border border-border bg-surface-2/60 p-3 sm:p-4 sm:pr-9" aria-label="Shifts du jour">
         <div role="tablist" aria-label="Filtrer les shifts" className="mb-4 inline-flex self-start rounded-full bg-surface-3 p-1">
           {([["all", `Tous les shifts`], ["late", `En retard (${board.late})`]] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
@@ -246,17 +246,17 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial, photo 
             </p>
           ) : (
             <>
-              <ul className="grid gap-3 xl:grid-cols-2">{withLetters(shown)}</ul>
+              <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">{withLetters(shown)}</ul>
               {tab === "all" && others.length > 0 && (
                 <>
                   <h2 className="mb-2 mt-6 text-xs font-semibold uppercase tracking-wider text-muted">Autres salariés (sans shift prévu aujourd&apos;hui)</h2>
-                  <ul className="grid gap-3 xl:grid-cols-2">{withLetters(others)}</ul>
+                  <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">{withLetters(others)}</ul>
                 </>
               )}
             </>
           )}
         </div>
-        <nav aria-label="Index alphabétique" className="absolute inset-y-4 right-1.5 flex flex-col items-center justify-between">
+        <nav aria-label="Index alphabétique" className="absolute inset-y-4 right-1.5 hidden flex-col sm:flex items-center justify-between">
           {LETTERS.map((l) => (
             <button key={l} type="button" disabled={!letters.has(l)} onClick={() => jump(l)} className="w-6 text-[11px] font-semibold leading-none text-fg disabled:text-muted/50">{l}</button>
           ))}
@@ -270,7 +270,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial, photo 
       )}
 
       {flow && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[#070a18]/45 p-4" role="dialog" aria-modal="true" aria-labelledby="kiosk-dialog-title">
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#070a18]/45 p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kiosk-dialog-title">
           <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-3xl bg-surface p-5 shadow-card">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 id="kiosk-dialog-title" className="font-display text-2xl font-bold tracking-[-0.02em]">
