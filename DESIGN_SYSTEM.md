@@ -22,7 +22,7 @@ Direction artistique du 01/12/2026 (demande du porteur) : la clarté et la douce
 | `--accent` / `--accent-strong` | #9B1C31 / #7D1426 | #B82A41 | aplats, bordures, focus (blanc lisible dessus) |
 | `--accent-text` | #9B1C31 | #F2AAB4 | liens et icônes (`text-accent`) |
 | `--aube` | #B8862F | #DCAE5A | repères rares |
-| `--danger` | #B5390C | #FF9A7A | erreurs : rouge orangé, distinct du bordeaux de la marque |
+| `--danger` | #A8330A | #FF9A7A | erreurs : rouge orangé, distinct du bordeaux de la marque |
 | `--success` `--warning` `--info` `--demo` | AA sur fond et teintes | AA | textes d'état |
 | `--*-solid` | | | aplats d'état (`bg-danger`…) : le blanc reste lisible |
 

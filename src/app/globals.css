@@ -24,12 +24,12 @@
   --aube: #b8862f;            /* or : rares mises en avant */
   --success: #0a633c;
   --warning: #8a5200;
-  --danger: #b5390c;          /* rouge orangé : se distingue du bordeaux de la marque */
+  --danger: #a8330a;          /* rouge orangé : se distingue du bordeaux de la marque */
   --info: #1b64b3;
   --demo: #7429c9;
   --success-solid: #0a633c;
   --warning-solid: #8a5200;
-  --danger-solid: #b5390c;
+  --danger-solid: #a8330a;
   --info-solid: #1b64b3;
   --field: #ffffff;
   --ring: rgb(155 28 49 / 0.45);
