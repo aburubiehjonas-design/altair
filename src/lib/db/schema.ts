@@ -88,6 +88,38 @@ export const sessions = pgTable("sessions", {
   createdAt: createdAt(),
 }, (t) => [index("sessions_user_idx").on(t.userId)]);
 
+/**
+ * Appareils déjà connus d'un compte (alerte de connexion depuis un nouvel appareil, ADR-181). Un appareil = un navigateur
+ * qui garde le cookie « appareil » (jeton aléatoire, seule son empreinte SHA-256 est stockée). Aucune position, aucune empreinte
+ * matérielle : seulement le navigateur et le système lus dans l'en-tête User-Agent, et la dernière adresse IP.
+ */
+export const knownDevices = pgTable("known_devices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull(),
+  /** Ex. « Chrome sur Windows » (déduit de l'en-tête User-Agent). */
+  label: text("label").notNull(),
+  lastIp: text("last_ip"),
+  firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Date de l'e-mail d'alerte envoyé à la première connexion depuis cet appareil (null = aucun, ex. tout premier appareil du compte). */
+  alertedAt: timestamp("alerted_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("known_devices_uq").on(t.userId, t.tokenHash), index("known_devices_user_idx").on(t.userId, t.lastSeenAt)]);
+
+/**
+ * Journal des consultations sensibles (P0 §24, ADR-182) : qui a ouvert une page de finances, de banque, de salaires ou de
+ * documents confidentiels, et quand. Une ligne par personne et par page au plus toutes les heures. Lu dans Administration.
+ */
+export const sensitiveViews = pgTable("sensitive_views", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  /** Droit qui protège la page (finance.view, team.sensitive…). */
+  area: text("area").notNull(),
+  path: text("path").notNull(),
+  viewedAt: timestamp("viewed_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("sensitive_views_org_idx").on(t.organizationId, t.viewedAt), index("sensitive_views_user_idx").on(t.organizationId, t.userId, t.path, t.viewedAt)]);
+
 export const memberships = pgTable("memberships", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

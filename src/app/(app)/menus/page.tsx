@@ -46,7 +46,7 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
                     <td className="num text-right">{cost.foodCostPct ? <Badge tone={cost.foodCostPct.gte(FOOD_COST_ALERT_PCT) ? "warning" : "success"}>{pct(cost.foodCostPct)}</Badge> : "—"}</td>
                     <td className="num text-right">{cost.coefficient ? cost.coefficient.toString().replace(".", ",") : "—"}</td>
                     <td className="num text-right">{cost.marginPerPortionHt ? formatEUR(cost.marginPerPortionHt) : "—"}</td>
-                    <td className="max-w-56 text-xs text-muted">{allergens.contains.length ? allergens.contains.map(allergenLabel).join(", ") : "—"}{allergens.traces.length > 0 && <span className="block text-[11px] text-muted/70">traces : {allergens.traces.map(allergenLabel).join(", ")}</span>}</td>
+                    <td className="max-w-56 text-xs text-muted">{allergens.contains.length ? allergens.contains.map(allergenLabel).join(", ") : "—"}{allergens.traces.length > 0 && <span className="block text-[11px] text-muted">traces : {allergens.traces.map(allergenLabel).join(", ")}</span>}</td>
                   </tr>
                 ))}
               </tbody>

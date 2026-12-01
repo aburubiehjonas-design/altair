@@ -40,7 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [unread, notes, seen, drafts] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId), limited ? 0 : countPendingDrafts(s.ctx)]);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
-      <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-hidden />
+      <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[248px] -translate-x-full border-r border-border bg-surface transition-transform peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0">
         <ActiveSidebar limited={limited} haccpOnly={haccpOnly} unread={unread} drafts={drafts} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
       </aside>

@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.164.0",
+  "version": "0.165.0",
   "private": true,
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
   "engines": {
@@ -22,7 +22,8 @@
     "db:seed-demo": "tsx scripts/seed-demo.ts",
     "db:create-admin": "tsx scripts/create-admin.ts",
     "db:reset-password": "tsx scripts/reset-password.ts",
-    "db:disable-2fa": "tsx scripts/disable-2fa.ts"
+    "db:disable-2fa": "tsx scripts/disable-2fa.ts",
+    "test:a11y": "node tests/e2e/a11y.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -61,7 +62,8 @@
     "tsx": "^4",
     "typescript": "5.9.3",
     "vitest": "5.1.0",
-    "@types/web-push": "^3.6.4"
+    "@types/web-push": "^3.6.4",
+    "axe-core": "4.10.3"
   },
   "packageManager": "pnpm@10.28.0",
   "pnpm": {

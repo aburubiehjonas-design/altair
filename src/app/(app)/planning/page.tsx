@@ -280,7 +280,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                       {sh.map(chip)}
                       {clockedLine(r.employee.id, d)}
                       {canManage && !noContract && (
-                        <div className="flex gap-1 opacity-60 group-hover:opacity-100">
+                        <div className="flex gap-1">
                           <Link href={`${base}&semaine=${monday}&ajout=${r.employee.id}&date=${d}`} aria-label={`Ajouter un shift pour ${r.employee.firstName} le ${shortDate(d)}`} className="rounded px-1 text-muted hover:bg-surface-2 hover:text-fg"><Plus className="h-3.5 w-3.5" /></Link>
                           {!abs.length && <Link href={`${base}&semaine=${monday}&absence=${r.employee.id}&date=${d}`} className="rounded px-1 text-[10px] leading-5 text-muted hover:bg-surface-2 hover:text-fg">Repos</Link>}
                         </div>

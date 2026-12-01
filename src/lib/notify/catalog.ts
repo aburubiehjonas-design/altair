@@ -58,6 +58,8 @@ export const CATEGORIES: readonly Category[] = [
   { code: "entraide", label: "Idées et entraide de l'équipe", description: "Nouvelles idées, commentaires, réponses, testeurs, entraide.",
     kinds: ["feedback_nouveau", "feedback_commentaire", "feedback_reponse", "feedback_fusion", "feedback_testeurs", "feedback_testeur", "forum_sujet", "forum_reponse", "forum_solution", "forum_ambassadeur"],
     channels: { in_app: on, email: off, push: off, sms: none } },
+  { code: "securite", label: "Sécurité du compte", description: "Connexion à votre compte depuis un appareil ou un navigateur jamais utilisé.", kinds: ["connexion_nouvel_appareil"],
+    channels: { in_app: { mode: "always" }, email: on, push: on, sms: off } },
   { code: "systeme", label: "Tests et messages d'ALTAIR", description: "Notifications d'essai envoyées depuis cette page.", kinds: ["test", "systeme"],
     channels: { in_app: { mode: "always" }, email: off, push: on, sms: off } },
 ];

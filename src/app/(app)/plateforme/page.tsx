@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { ORGANIZATION_KIND_LABEL, isPlatformAdmin, listPlatformMailboxes, listPlatformOrganizations, platformMailState, type OrganizationKind } from "@/lib/services/platform";
 import { getPlatformSettings } from "@/lib/services/platform-settings";
+import { overall, systemChecks, type CheckStatus } from "@/lib/services/supervision";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { reactivateOrganizationAction, setPlatformMailAction, setSignupOpenAction, suspendOrganizationAction } from "./actions";
@@ -10,6 +11,8 @@ import { reactivateOrganizationAction, setPlatformMailAction, setSignupOpenActio
 export const metadata: Metadata = { title: "Plateforme" };
 export const dynamic = "force-dynamic";
 
+const CHECK_TONE: Record<CheckStatus, "success" | "warning" | "danger" | "neutral"> = { ok: "success", attention: "warning", panne: "danger", inconnu: "neutral" };
+const CHECK_LABEL: Record<CheckStatus, string> = { ok: "OK", attention: "À surveiller", panne: "En panne", inconnu: "Non mesuré" };
 const KIND_TONE: Record<OrganizationKind, "demo" | "info" | "success"> = { demo: "demo", test: "info", production: "success" };
 const date = (d: Date | null) => d ? d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "Jamais";
 const dateTime = (d: Date | null) => d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : "Jamais";
@@ -22,13 +25,24 @@ const smallButton = "inline-flex h-8 items-center justify-center rounded-lg bord
 export default async function PlatformPage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
-  const [orgs, settings, boxes, mail] = await Promise.all([listPlatformOrganizations(s.user.id), getPlatformSettings(), listPlatformMailboxes(s.user.id), platformMailState(s.user.id)]);
+  const [orgs, settings, boxes, mail, checks] = await Promise.all([listPlatformOrganizations(s.user.id), getPlatformSettings(), listPlatformMailboxes(s.user.id), platformMailState(s.user.id), systemChecks(s.user.id)]);
+  const health = overall(checks);
   const selectable = boxes.filter((b) => b.active);
   return (
     <>
       <PageHeader eyebrow="Administration du site" title="Plateforme ALTAIR"
         description="Les comptes de toutes les organisations, l'ouverture des inscriptions et les suspensions. Aucune donnée métier (ventes, équipe, clients) n'est visible ici." />
       <div className="grid gap-6">
+        <Card data-supervision>
+          <CardTitle hint="Contrôles internes à chaque affichage. La surveillance extérieure prévient par e-mail si le site ou les sauvegardes s'arrêtent." action={<Badge tone={CHECK_TONE[health]}>{CHECK_LABEL[health]}</Badge>}>Supervision du site</CardTitle>
+          <div className="overflow-x-auto">
+            <table className={tableClass}>
+              <caption className="sr-only">État des contrôles techniques d&apos;ALTAIR</caption>
+              <thead><tr><th scope="col">Contrôle</th><th scope="col">État</th><th scope="col">Détail</th></tr></thead>
+              <tbody>{checks.map((c) => <tr key={c.code}><td>{c.label}</td><td><Badge tone={CHECK_TONE[c.status]}>{CHECK_LABEL[c.status]}</Badge></td><td className="text-xs text-muted">{c.detail}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </Card>
         <Card>
           <CardTitle hint={settings.updatedAt ? `Dernière modification : ${dateTime(settings.updatedAt)}` : undefined}>Inscription des nouveaux restaurants</CardTitle>
           <p className="mb-3 text-sm">

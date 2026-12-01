@@ -183,9 +183,14 @@
 | K-104 | Faible | Un ticket payé avec plusieurs moyens de paiement : **résolu pour les imports au format ALTAIR v2 (v0.83)** par les lignes `type_ligne = paiement` (somme = total du ticket au centime, FIN-SALES-002/005). **Reste pour les données v1** : une ligne de vente porte un seul mode ; les lignes sans mode vont dans « Non renseigné » ; parts non calculées si un mode ou le total est négatif (remboursements) | Importer au format ALTAIR v2 avec des lignes de paiement |
 | K-105 | Faible | Coût des marchandises par variation de stock (v0.81) : la valorisation citée est la méthode actuelle de l'organisation, alors que chaque inventaire garde la valeur figée à sa validation ; une catégorie absente d'un inventaire de la chaîne repasse aux achats à la date de facture pour cette catégorie, dans cet établissement, sur toute la période | Valider les inventaires avec toutes les catégories comptées |
 | K-106 | Info | Aucun rôle actuel n'a « finance.view » sans « stock.view » : le chemin « méthode visible sans droit Stocks » est assuré par le service (`validatedInventorySnapshots` exige « finance.view »), mais n'est pas couvert par un test d'intégration avec un vrai rôle | Ajouter le test si un tel rôle est créé |
+| K-284 | Moyenne | RLS : les tables enfants sans `organization_id` (lignes de facture, lignes de commande…) et la table `users` ne sont pas couvertes ; leurs lectures restent protégées par le filtrage des services et par la jointure sur la table parente | Ajouter `organization_id` aux tables enfants au fil des lots |
+| K-285 | Faible | RLS : une requête lancée par un composant AVANT la lecture de la session dans la même page n'est pas encore isolée (comportement d'avant) ; les routes d'API hors session ne sont pas liées | Lier aussi dans les routes concernées si besoin |
+| K-286 | Faible | Alerte de nouvel appareil : un navigateur qui efface ses cookies redéclenche l'alerte ; l'e-mail part par la boîte Gmail de la première organisation du compte (aucun e-mail sans boîte, cloche seulement) | — |
+| K-287 | Info | Le contrôle d'accessibilité ne couvre que les pages principales et les règles automatisables (environ 40 % des critères WCAG) : pas de test au lecteur d'écran | Audit manuel ponctuel |
+| K-288 | Info | Supervision : l'état du planificateur est gardé en mémoire du processus (remis à zéro au redémarrage) | — |
 | ~~K-001~~ | Résolu 28/11 | Double authentification TOTP livrée (v0.4.0) ; reste à l'activer sur le compte du porteur | `/profil` |
 | ~~K-002~~ | Résolu 28/11 | Content-Security-Policy avec nonce (v0.4.0) | — |
-| K-003 | Élevée | Isolation tenant applicative uniquement (pas de RLS) | Tests d'intégration en place ; T-006 |
+| ~~K-003~~ | Résolu 01/12 | Row Level Security en v0.165 (ADR-180) : seconde barrière sur 171 tables. Limites : voir K-284 et K-285 | `ALTAIR_RLS=off` en cas d'urgence |
 | ~~K-004~~ | Résolu 28/11 | Limitation de débit par IP sur la connexion et la 2FA (v0.4.0) | — |
 | K-005 | Résolu | Un lot d'import de ventes s'annule depuis `/ventes` depuis v0.51.0 (motif, trace d'audit, réimport possible) | — |
 | K-006 | Résolu | Invitations et rôles des membres (v0.56.0), mot de passe oublié et lien donné par la direction (v0.57.0) | — |
@@ -193,8 +198,8 @@
 | K-008 | Info | Format d'export Cashpad non analysé ; seuls les formats pivots ALTAIR v1 et v2 (v0.83) sont acceptés (voir K-113) | T-009 |
 | K-009 | Info | Le seed démo ne se réinitialise pas (triggers d'audit) : recréer la base de dev | RUNBOOK |
 | K-010 | Info | Granularité horaire : **partiellement résolue en v0.83** — ventes par heure et par service (fichier ou horaires de service réglés) sur la page Résultat pour les imports au format ALTAIR v2 ; restent non implémentés le budget et les prévisions à l'heure ou au service (budget mensuel depuis v0.62.0, comparaison N-1 sur le tableau de bord depuis v0.61.0) et toute donnée horaire pour les ventes v1 (« Donnée manquante ») | Phase 2 : budget et prévision par service |
-| K-012 | Moyenne | Sauvegardes stockées sur le même VPS | Activer la sauvegarde OVH et copier vers Object Storage (T-012) |
-| K-013 | Info | Pas encore de supervision externe | T-013 |
+| K-012 | Moyenne | Sauvegardes stockées sur le même VPS : **test de restauration hebdomadaire en place (v0.165)** ; copie chiffrée hors serveur codée mais inactive tant que le porteur n'a pas choisi le stockage | Choisir le stockage, régler `BACKUP_REMOTE_*` (RUNBOOK) |
+| K-013 | Info | Supervision interne et sonde des migrations en place (v0.165) ; **surveillance extérieure à activer** : comptes gratuits Healthchecks.io / UptimeRobot à ouvrir par le porteur | RUNBOOK « Supervision » |
 | K-011 | Info | Le texte intégral du cahier des charges n'est pas encore versionné (synthèse uniquement) | T-001 |
 | K-014 | Info | Serveur partagé avec Klencio : le jeton `/installation` reste dans `.env` après création du compte (sans effet, la page se ferme) | Le retirer du `.env` après la première connexion |
 | K-015 | Moyenne | `/home/altair/.ssh/authorized_keys` contient encore 2 anciennes clés de déploiement (l'une affichée dans un terminal local le 28/11, l'autre sans clé privée), restreintes au compte altair | Révocation reportée par décision du porteur ; T-014 |

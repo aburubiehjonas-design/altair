@@ -17,6 +17,7 @@ import { runGoogleReviews } from "@/lib/services/google-business";
 import { runGooglePosts } from "@/lib/services/google-posts";
 import { runMailboxSyncs } from "@/lib/services/mailbox";
 import { todayParis } from "@/lib/web/scope";
+import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/supervision";
 import { generateAutoPosts, refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/social";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
@@ -48,6 +49,8 @@ let running = false;
 export async function tick(now = new Date()) {
   if (running) return;
   running = true;
+  const started = Date.now();
+  let failure: unknown = null;
   try {
     // HACCP : écarts détectés (sondes muettes, relevés et nettoyage de la veille, DLC dépassées) ouverts au registre,
     // avant les automatisations pour qu'elles les signalent dans la même passe.
@@ -124,9 +127,13 @@ export async function tick(now = new Date()) {
     const r = await runDueSchedules(todayParis(now), publicAppUrl(), undefined, { hhmm: parisHHMM(now), isoWeekday: parisIsoWeekday(now) });
     if (r.sent || r.skipped) console.info(`[planificateur] rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);
   } catch (e) {
+    failure = e;
     console.error("[planificateur]", e);
   } finally {
     running = false;
+    // Supervision (ADR-185) : état de la passe pour la console, et signal de vie extérieur s'il est configuré.
+    noteSchedulerTick(now, Date.now() - started, failure);
+    void pingHeartbeat(!!failure);
   }
 }
 
