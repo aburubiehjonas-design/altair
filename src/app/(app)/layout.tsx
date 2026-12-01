@@ -16,9 +16,21 @@ import { ActiveSidebar } from "./active-sidebar";
 import { seenRelease } from "@/lib/services/account";
 import { switchOrganizationAction } from "./actions";
 import { logoutAction } from "../login/actions";
+import { OperatorBar } from "../tablette/operator-bar";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requirePage();
+  // Tablette HACCP appairée, salarié identifié par son code : l'HACCP seul, sans menu ni compte.
+  if (s.tablet) return (
+    <div className="min-h-dvh" data-tablet="haccp">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-bg/90 px-4 backdrop-blur lg:px-8">
+        <span className="text-sm font-semibold tracking-[0.3em]">ALTAIR</span>
+        <span className="ml-auto" />
+        <OperatorBar name={s.tablet.operator?.name ?? s.user.displayName} establishment={s.tablet.device.establishmentName} />
+      </header>
+      <main className="mx-auto max-w-[1400px] px-4 py-6 lg:px-8">{children}</main>
+    </div>
+  );
   const limited = !hasPermission(s.ctx, "dashboard.view");
   const haccpOnly = limited && !hasPermission(s.ctx, "self.view");
   // Pastille « brouillons à valider » (K-144) : comptage filtré par droits et établissements, 0 sans droit.

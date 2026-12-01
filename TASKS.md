@@ -553,3 +553,9 @@
 - [x] Catalogue de 36 sites vérifiés (coût, étapes, lien officiel, API), paginé par 10, filtres catégorie et état
 - [x] Informations à copier reprises de la fiche, état détecté automatiquement, « Non concerné »
 - [ ] Synchronisation Google Business Profile (fiche) dès l'accès API accordé ; page Facebook et Instagram dès l'application Meta
+
+## Terminé (v0.154, 01/12/2026, tablettes de l'établissement)
+- [x] Menu Tablettes : borne de pointage et tablette HACCP appairées par code ou QR, réappairer, retirer
+- [x] Écran `/tablette` sans compte : borne plein écran (photo facultative), tablette HACCP avec code PIN du salarié et fermeture automatique
+- [x] Guide `/aide/applications` (téléphones des salariés, borne, tablette HACCP) et bouton « Installer l'application »
+- [ ] Relevés HACCP hors ligne sur la tablette (K-259) ; badge QR personnel (K-261)
