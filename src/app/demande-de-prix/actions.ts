@@ -1,0 +1,25 @@
+"use server";
+import { ZodError } from "zod";
+import { PriceRequestError, answerPriceRequest, publicPriceRequest } from "@/lib/services/price-requests";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
+
+export type AnswerState = { status: "idle" | "success" | "error"; message: string | null };
+
+export async function priceRequestInfoAction(token: string) {
+  try { return await publicPriceRequest(String(token)); } catch { return null; }
+}
+
+/** Réponse du fournisseur : price:<ligne> = prix HT par unité (vide = ne peut pas fournir). */
+export async function answerAction(token: string, _p: AnswerState, f: FormData): Promise<AnswerState> {
+  const prices = Object.fromEntries([...f.keys()].filter((k) => k.startsWith("price:")).map((k) => [k.slice(6), String(f.get(k) ?? "")]));
+  try {
+    const r = await answerPriceRequest(String(token), { name: String(f.get("name") ?? ""), note: String(f.get("note") ?? ""), prices });
+    deliverAfterResponse(r.organizationId);
+    return { status: "success", message: `Merci ! Votre réponse est enregistrée (${r.priced} prix). Vous pouvez la modifier avec ce même lien tant que la demande est ouverte.` };
+  } catch (e) {
+    if (e instanceof PriceRequestError) return { status: "error", message: e.message };
+    if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+    console.error("[demande-de-prix]", e);
+    return { status: "error", message: "Erreur technique : réessayez dans un instant." };
+  }
+}

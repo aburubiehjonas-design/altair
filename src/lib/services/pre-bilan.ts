@@ -17,7 +17,7 @@ export class PreBilanError extends Error {}
 
 /** Rubriques du compte de résultat (numéros de comptes indicatifs du plan comptable général). */
 export const PREBILAN_SECTIONS: { key: string; label: string; accounts: string; categories: readonly ExpenseCategory[] }[] = [
-  { key: "external", label: "Charges externes (loyer, énergie, assurances, honoraires, entretien, télécoms, publicité, banque…)", accounts: "61-62", categories: ["rent", "energy", "insurance", "telecom_software", "cleaning_maintenance", "fees", "bank_fees", "marketing", "other"] },
+  { key: "external", label: "Charges externes (loyer, énergie, assurances, honoraires, entretien, télécoms, publicité, banque…)", accounts: "61-62", categories: ["rent", "energy", "insurance", "telecom_software", "cleaning_maintenance", "fees", "bank_fees", "platform_commissions", "franchise_royalties", "marketing", "other"] },
   { key: "taxes", label: "Impôts et taxes d'exploitation", accounts: "63", categories: ["taxes"] },
 ];
 

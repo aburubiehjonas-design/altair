@@ -682,9 +682,15 @@ export const recipeLines = pgTable("recipe_lines", {
   /** Quantité brute pour la recette entière, dans l'unité indiquée (convertie vers l'unité d'achat ou de rendement). */
   quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
   unit: text("unit").notNull(),
+  /**
+   * Perte de préparation (épluchage, parage, cuisson) en % du brut. Renseignée : `quantity` est la quantité NETTE et le coût
+   * comme la sortie de stock portent sur la quantité brute = nette ÷ (1 − perte). NULL : `quantity` est la quantité brute.
+   */
+  wastePct: numeric("waste_pct", { precision: 5, scale: 2 }),
   createdAt: createdAt(),
 }, (t) => [
   index("recipe_lines_recipe_idx").on(t.recipeId),
+  check("recipe_lines_waste_ck", sql`${t.wastePct} IS NULL OR (${t.wastePct} >= 0 AND ${t.wastePct} < 100)`),
   index("recipe_lines_sub_idx").on(t.subRecipeId),
   check("recipe_lines_qty_ck", sql`${t.quantity} > 0`),
   check("recipe_lines_source_ck", sql`(${t.itemId} IS NULL) <> (${t.subRecipeId} IS NULL)`),
@@ -706,7 +712,7 @@ export const recipeVersions = pgTable("recipe_versions", {
   portions: numeric("portions", { precision: 10, scale: 2 }).notNull(),
   yieldQuantity: numeric("yield_quantity", { precision: 19, scale: 4 }),
   yieldUnit: text("yield_unit"),
-  lines: jsonb("lines").$type<{ itemId: string | null; subRecipeId: string | null; quantity: string; unit: string }[]>().notNull(),
+  lines: jsonb("lines").$type<{ itemId: string | null; subRecipeId: string | null; quantity: string; unit: string; wastePct?: string | null }[]>().notNull(),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
 }, (t) => [
@@ -872,10 +878,14 @@ export const purchaseOrders = pgTable("purchase_orders", {
   receivedBy: uuid("received_by").references(() => users.id),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelReason: text("cancel_reason"),
+  /** Demande de prix d'origine (v0.165) et commande groupée multi-établissements dont ce bon fait partie (v0.166). */
+  priceRequestId: uuid("price_request_id").references((): AnyPgColumn => priceRequests.id, { onDelete: "restrict" }),
+  groupId: uuid("group_id").references((): AnyPgColumn => purchaseOrderGroups.id, { onDelete: "restrict" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 }, (t) => [
+  index("purchase_orders_group_idx").on(t.groupId),
   index("purchase_orders_est_idx").on(t.organizationId, t.establishmentId, t.status),
   uniqueIndex("purchase_orders_number_uq").on(t.organizationId, t.number),
   check("purchase_orders_status_ck", sql`${t.status} IN ('draft', 'sent', 'confirmed', 'received', 'cancelled')`),
@@ -3827,7 +3837,7 @@ export const supplierOffers = pgTable("supplier_offers", {
   uniqueIndex("supplier_offers_active_uq").on(t.itemId, t.supplierId, sql`lower(coalesce(${t.supplierRef}, ''))`).where(sql`${t.archivedAt} IS NULL`),
   check("supplier_offers_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
   check("supplier_offers_unit_ck", sql`${t.contentUnit} IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')`),
-  check("supplier_offers_source_ck", sql`${t.source} IN ('manual', 'import', 'migration')`),
+  check("supplier_offers_source_ck", sql`${t.source} IN ('manual', 'import', 'migration', 'demande_prix')`),
 ]);
 
 /** Transfert de stock entre deux établissements de la même organisation : figé, annulable avec motif (FIN-STOCK-008). */
@@ -4489,10 +4499,16 @@ export const socialSettings = pgTable("social_settings", {
   reviewMinRating: integer("review_min_rating").notNull().default(5),
   reviewTime: text("review_time").notNull().default("17:30"),
   hashtags: text("hashtags"),
+  /** Anti-répétition (v0.164) : publications par jour au plus, et écart minimal en jours avant de republier le même sujet. */
+  maxPostsPerDay: integer("max_posts_per_day").notNull().default(2),
+  repeatDays: integer("repeat_days").notNull().default(14),
+  /** Horaires automatiques (v0.164) : événements et avis publiés au meilleur horaire calculé du jour plutôt qu'à l'heure fixe. */
+  autoBestTimes: boolean("auto_best_times").notNull().default(false),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("social_settings_org_idx").on(t.organizationId),
+  check("social_settings_repeat_ck", sql`${t.maxPostsPerDay} BETWEEN 1 AND 5 AND ${t.repeatDays} BETWEEN 0 AND 90`),
   check("social_settings_networks_ck", sql`${t.networks} <@ ARRAY['instagram','facebook']::text[] AND cardinality(${t.networks}) >= 1`),
   check("social_settings_times_ck", sql`${t.menuTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.eventTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.reviewTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   check("social_settings_rating_ck", sql`${t.reviewMinRating} BETWEEN 4 AND 5`),
@@ -4702,7 +4718,7 @@ export const supplierOfferPrices = pgTable("supplier_offer_prices", {
   createdAt: createdAt(),
 }, (t) => [
   index("supplier_offer_prices_offer_idx").on(t.offerId, t.effectiveDate),
-  check("supplier_offer_prices_source_ck", sql`${t.source} IN ('manual', 'import', 'migration')`),
+  check("supplier_offer_prices_source_ck", sql`${t.source} IN ('manual', 'import', 'migration', 'demande_prix')`),
   check("supplier_offer_prices_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
 ]);
 
@@ -5045,4 +5061,176 @@ export const reservationWaitlist = pgTable("reservation_waitlist", {
   check("reservation_waitlist_covers_ck", sql`${t.covers} BETWEEN 1 AND 500`),
   check("reservation_waitlist_time_ck", sql`${t.timeFrom} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.timeTo} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.timeTo} >= ${t.timeFrom}`),
   check("reservation_waitlist_contact_ck", sql`${t.phone} IS NOT NULL OR ${t.email} IS NOT NULL`),
+]);
+
+/* ──────────────── Médiathèque (v0.164) ──────────────── */
+
+/**
+ * Photo de la médiathèque : plats, salle, équipe, ambiance. Alimentée seule par les photos des fiches techniques
+ * (source « fiche », reliée à la fiche) et par les photos posées dans le Studio (source « studio ») ; l'envoi direct
+ * reste possible (source « upload »). Une même image (empreinte SHA-256) n'est gardée qu'une fois par organisation.
+ * `establishment_id` NULL = commune à tous les établissements (les fiches techniques sont communes).
+ * `used_count` / `last_used_at` : réemplois par le Studio (base de l'anti-répétition des publications).
+ */
+export const mediaAssets = pgTable("media_assets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
+  recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+  source: text("source").notNull().default("upload"),
+  mime: text("mime").notNull(),
+  data: bytea("data").notNull(),
+  size: integer("size").notNull(),
+  sha256: text("sha256").notNull(),
+  usedCount: integer("used_count").notNull().default(0),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("media_assets_org_idx").on(t.organizationId, t.createdAt),
+  index("media_assets_recipe_idx").on(t.recipeId),
+  uniqueIndex("media_assets_hash_uq").on(t.organizationId, t.sha256),
+  check("media_assets_source_ck", sql`${t.source} IN ('upload', 'fiche', 'studio')`),
+  check("media_assets_mime_ck", sql`${t.mime} IN ('image/jpeg', 'image/png', 'image/webp')`),
+  check("media_assets_size_ck", sql`${t.size} BETWEEN 1 AND 5242880`),
+  check("media_assets_title_ck", sql`char_length(${t.title}) BETWEEN 1 AND 120`),
+]);
+
+/* ──────────────── Commissions des plateformes et redevances (v0.163, FIN-FEES-001) ──────────────── */
+
+/**
+ * Règle de commission d'une plateforme (Uber Eats, Deliveroo, TheFork…) ou de redevance de franchise : taux appliqué aux
+ * ventes de l'établissement (toutes, ou celles d'un canal et/ou d'un moyen de paiement), plus un forfait mensuel éventuel.
+ * Le résultat estimé en tire chaque jour une charge « estimée » ; une charge réelle du même poste (facture, Pennylane,
+ * saisie) sur la même période la remplace. Archivée, jamais supprimée.
+ */
+export const establishmentFeeRules = pgTable("establishment_fee_rules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  label: text("label").notNull(),
+  ratePct: numeric("rate_pct", { precision: 5, scale: 2 }).notNull().default("0"),
+  basis: text("basis").notNull().default("ttc"),
+  matchChannel: text("match_channel"),
+  matchPayment: text("match_payment"),
+  fixedMonthlyHt: money("fixed_monthly_ht"),
+  validFrom: date("valid_from", { mode: "string" }).notNull(),
+  validTo: date("valid_to", { mode: "string" }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("establishment_fee_rules_est_idx").on(t.organizationId, t.establishmentId),
+  check("establishment_fee_rules_kind_ck", sql`${t.kind} IN ('plateforme', 'franchise')`),
+  check("establishment_fee_rules_basis_ck", sql`${t.basis} IN ('ttc', 'ht')`),
+  check("establishment_fee_rules_rate_ck", sql`${t.ratePct} >= 0 AND ${t.ratePct} < 100`),
+  check("establishment_fee_rules_fixed_ck", sql`${t.fixedMonthlyHt} IS NULL OR ${t.fixedMonthlyHt} >= 0`),
+  check("establishment_fee_rules_channel_ck", sql`${t.matchChannel} IS NULL OR ${t.matchChannel} IN ('sur_place', 'emporter', 'livraison', 'click_collect', 'autre')`),
+  check("establishment_fee_rules_dates_ck", sql`${t.validTo} IS NULL OR ${t.validTo} >= ${t.validFrom}`),
+  check("establishment_fee_rules_label_ck", sql`char_length(${t.label}) BETWEEN 1 AND 80`),
+]);
+
+/**
+ * Demandes de prix à plusieurs fournisseurs (v0.165, FIN-PURCH-RFQ) : une liste de produits et de quantités envoyée à
+ * plusieurs fournisseurs ; chacun répond en ligne par un lien personnel (ou l'acheteur saisit la réponse reçue par
+ * téléphone) ; le comparatif retient le moins cher par ligne ou au total, puis crée les bons de commande en brouillon.
+ */
+export const priceRequests = pgTable("price_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  number: text("number").notNull(),
+  title: text("title").notNull(),
+  replyBy: date("reply_by").notNull(),
+  neededBy: date("needed_by"),
+  note: text("note"),
+  /** brouillon → envoyee → attribuee (bons créés) ; annulee. */
+  status: text("status").notNull().default("brouillon"),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  awardedAt: timestamp("awarded_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("price_requests_number_uq").on(t.organizationId, t.number),
+  index("price_requests_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
+  check("price_requests_status_ck", sql`${t.status} IN ('brouillon', 'envoyee', 'attribuee', 'annulee')`),
+]);
+
+/** Ligne demandée : quantité en colis si le produit a un conditionnement, sinon en unité de stock (comme un bon de commande). */
+export const priceRequestLines = pgTable("price_request_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  requestId: uuid("request_id").notNull().references(() => priceRequests.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "restrict" }),
+  label: text("label").notNull(),
+  unit: text("unit").notNull(),
+  amount: numeric("amount", { precision: 19, scale: 4 }).notNull(),
+  packSize: numeric("pack_size", { precision: 19, scale: 4 }),
+  packLabel: text("pack_label"),
+}, (t) => [
+  uniqueIndex("price_request_lines_item_uq").on(t.requestId, t.itemId),
+  check("price_request_lines_amount_ck", sql`${t.amount} > 0`),
+]);
+
+/** Fournisseur consulté : lien personnel (empreinte seule), réponse et origine (en ligne ou saisie par l'acheteur). */
+export const priceRequestSuppliers = pgTable("price_request_suppliers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  requestId: uuid("request_id").notNull().references(() => priceRequests.id, { onDelete: "cascade" }),
+  supplierId: uuid("supplier_id").notNull().references(() => suppliers.id, { onDelete: "restrict" }),
+  tokenHash: text("token_hash"),
+  emailed: boolean("emailed").notNull().default(false),
+  answeredAt: timestamp("answered_at", { withTimezone: true }),
+  answeredVia: text("answered_via"),
+  answeredName: text("answered_name"),
+  answerNote: text("answer_note"),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("price_request_suppliers_uq").on(t.requestId, t.supplierId),
+  uniqueIndex("price_request_suppliers_token_uq").on(t.tokenHash),
+  check("price_request_suppliers_via_ck", sql`${t.answeredVia} IS NULL OR ${t.answeredVia} IN ('en_ligne', 'saisie')`),
+]);
+
+/** Prix proposé par un fournisseur pour une ligne, HT par unité de stock ; null = ne peut pas fournir. */
+export const priceRequestOffers = pgTable("price_request_offers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  requestSupplierId: uuid("request_supplier_id").notNull().references(() => priceRequestSuppliers.id, { onDelete: "cascade" }),
+  lineId: uuid("line_id").notNull().references(() => priceRequestLines.id, { onDelete: "cascade" }),
+  unitPriceHt: numeric("unit_price_ht", { precision: 19, scale: 6 }),
+  /** Ligne retenue à l'attribution (bon de commande créé chez ce fournisseur). */
+  awarded: boolean("awarded").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("price_request_offers_uq").on(t.requestSupplierId, t.lineId),
+  check("price_request_offers_price_ck", sql`${t.unitPriceHt} IS NULL OR ${t.unitPriceHt} >= 0`),
+]);
+
+/**
+ * Commande groupée (v0.166) : une seule commande chez un fournisseur pour plusieurs établissements, répartie en un bon
+ * par établissement (lignes, réception, facture et stock propres à chacun). Les frais de livraison de la commande
+ * unique sont répartis au prorata des montants de chaque établissement. Envoi consolidé : un seul message au fournisseur.
+ */
+export const purchaseOrderGroups = pgTable("purchase_order_groups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  supplierId: uuid("supplier_id").notNull().references(() => suppliers.id, { onDelete: "restrict" }),
+  number: text("number"),
+  expectedDate: date("expected_date").notNull(),
+  comment: text("comment"),
+  status: text("status").notNull().default("draft"),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("purchase_order_groups_number_uq").on(t.organizationId, t.number),
+  check("purchase_order_groups_status_ck", sql`${t.status} IN ('draft', 'sent', 'cancelled')`),
 ]);

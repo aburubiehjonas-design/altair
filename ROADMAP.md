@@ -15,6 +15,8 @@
 | 10 | Consolidation groupe, investissements, commercialisation | **Commencée** — flux entre sociétés liées et éliminations indicatives (v0.161) ; simulations d'investissement (v0.37.0), tableau de bord groupe avec résumé hebdomadaire en aperçu (v0.119.0), bouton « Démonstration » tout relié pour présenter ALTAIR (v0.157) |
 | 11 | Applications mobiles, partenaires, international | À faire |
 
+> 01/12/2026, v0.164 : P1 rentabilité (pertes de préparation, note des fournisseurs, demandes de prix multi-fournisseurs, commandes groupées, commissions et redevances) et P4 marketing (médiathèque, photo du plat, meilleurs horaires, idées de contenu, anti-répétition) livrés.
+
 ## Vue par priorités P0 à P5 (29/11/2026)
 Ordre fixé par le cahier des charges (`ALTAIR_MASTER_PLAN.md`, « Ordre de priorité » et §20 « Instructions impératives de développement »). L'état détaillé de chaque fonctionnalité, avec ses 7 statuts et sa preuve, est dans `ALTAIR_PROGRESS.md` (tableau « Synthèse ») ; les lots numérotés ci-dessous renvoient à sa section « Prochains lots proposés ». Les modules de l'application portent les mêmes 7 statuts (`src/lib/modules/registry.ts`, page `/modules`).
 

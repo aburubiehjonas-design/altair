@@ -30,6 +30,13 @@
 - [x] Accès salarié cumulables (Espace salarié, HACCP, RH et planning) et ouverture d'accès en groupe depuis Équipe
 - [ ] Relevés HACCP hors ligne sur la tablette (K-243)
 
+## Terminé (01/12/2026, v0.164 « Rentabilité et marketing : la suite »)
+- [x] Tuile Activité, pertes de préparation, photo du plat et médiathèque, note des fournisseurs
+- [x] Commissions des plateformes et redevances de franchise dans les charges
+- [x] Réseaux sociaux : meilleurs horaires, idées de contenu, anti-répétition
+- [x] Demandes de prix à plusieurs fournisseurs, commandes groupées multi-établissements
+- [ ] Éventuel : demande de prix au colis et référence fournisseur ; relance automatique des fournisseurs sans réponse
+
 ## Terminé (01/12/2026, v0.156 « Suppression de la dernière société et du dernier établissement »)
 - [x] Administration : lien « Supprimer » aussi pour la dernière société et le dernier établissement, avertissement à la confirmation (ADR-167)
 - [x] Compte sans établissement : direction conduite à l'administration, les autres à leur profil

@@ -199,12 +199,18 @@ describe("réseaux sociaux : génération automatique", () => {
     expect(bySource.menu_du_jour![0]).toMatchObject({ visualId: menu, time: "11:00", day: TODAY, imageFormat: "portrait" });
     expect(bySource.menu_du_jour![0]!.caption).toMatch(/Blanquette/);
     expect(bySource.menu_du_jour![0]!.caption).toMatch(/#bistrot #paris/);
-    expect(bySource.evenement![0]).toMatchObject({ visualId: event, time: "18:00", day: TODAY });
+    expect(bySource.evenement![0]).toMatchObject({ visualId: event, time: "18:00" });
+    // Au plus 2 publications par jour (réglage par défaut) : les suivantes glissent au lendemain, le menu du jour jamais.
+    const perDay = new Map<string, number>();
+    for (const p of auto) perDay.set(p.day, (perDay.get(p.day) ?? 0) + 1);
+    expect(Math.max(...perDay.values())).toBeLessThanOrEqual(2);
+    expect([TODAY, addDaysIso(TODAY, 1)]).toContain(bySource.evenement![0]!.day);
+    expect(bySource.fermeture![0]!.day < addDaysIso(TODAY, 2)).toBe(true); // annonce toujours avant la fermeture
     expect(bySource.fermeture).toHaveLength(1);
     expect(bySource.fermeture![0]!.caption).toMatch(/Fermeture exceptionnelle/);
     expect(bySource.fermeture![0]!.caption).toMatch(/Inventaire annuel/);
     const reviews = bySource.avis!;
-    expect(reviews.map((r) => r.day)).toEqual([TODAY, addDaysIso(TODAY, 1)]); // au plus un avis par jour
+    expect(new Set(reviews.map((r) => r.day)).size).toBe(2); // au plus un avis par jour
     expect(reviews.map((r) => r.caption).join()).toMatch(/Marie D\./);
     expect(reviews.map((r) => r.caption).join()).not.toMatch(/Dupont/);
     expect(await pendingApprovalCount(A.ctx, [est])).toBe(5);
@@ -231,7 +237,7 @@ describe("réseaux sociaux : génération automatique", () => {
     await saveVisual(A.ctx, { establishmentId: est, template: "evenement", format: "facebook", content: { title: "Beaujolais nouveau", when: "Jeudi soir" } });
     await db.update(schema.studioVisuals).set({ updatedAt: new Date(NOW.getTime() - 60_000) }).where(eq(schema.studioVisuals.title, "Beaujolais nouveau"));
     expect(await generateAutoPosts(NOW)).toBe(1);
-    const p = (await listPosts(A.ctx, [est], TODAY, TODAY)).find((x) => x.visualTitle === "Beaujolais nouveau")!;
+    const p = (await listPosts(A.ctx, [est], TODAY, addDaysIso(TODAY, 5))).find((x) => x.visualTitle === "Beaujolais nouveau")!;
     expect(p).toMatchObject({ status: "planifie", networks: ["facebook"] });
     await db.update(schema.organizations).set({ isDemo: true }).where(eq(schema.organizations.id, A.org.id));
     await saveVisual(A.ctx, { establishmentId: est, template: "evenement", format: "carre", content: { title: "Démo", when: "Demain" } });

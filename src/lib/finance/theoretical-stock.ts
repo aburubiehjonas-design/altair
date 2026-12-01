@@ -1,7 +1,7 @@
 import { D, toDecimal, type DecimalInput } from "./decimal";
 import { Money } from "./money";
 import type { Reliability } from "./data-status";
-import { MAX_RECIPE_DEPTH, PORTION_UNIT, type GraphRecipe } from "./recipe-graph";
+import { MAX_RECIPE_DEPTH, PORTION_UNIT, grossQuantity, type GraphRecipe } from "./recipe-graph";
 import { coverageReliability, normalizeLabelKey } from "./sales-metrics";
 import { convertQuantity } from "./stock";
 
@@ -45,7 +45,7 @@ export function explodeRecipe(graph: ReadonlyMap<string, ExplodableRecipe>, item
         const it = items.get(l.itemId);
         if (!it) throw new Failure("unknown");
         let q: D;
-        try { q = convertQuantity(l.quantity, l.unit, it.unit); } catch { throw new Failure("unit"); }
+        try { q = convertQuantity(grossQuantity(l.quantity, l.wastePct), l.unit, it.unit); } catch { throw new Failure("unit"); }
         add(l.itemId, q.times(factor));
         continue;
       }
@@ -54,11 +54,11 @@ export function explodeRecipe(graph: ReadonlyMap<string, ExplodableRecipe>, item
       if (!sub) throw new Failure("unknown");
       if (stack.has(sub.id)) throw new Failure("cycle");
       let sf: D;
-      if (l.unit === PORTION_UNIT) sf = toDecimal(l.quantity, "quantité").times(factor).div(toDecimal(sub.portions, "portions"));
+      if (l.unit === PORTION_UNIT) sf = toDecimal(grossQuantity(l.quantity, l.wastePct), "quantité").times(factor).div(toDecimal(sub.portions, "portions"));
       else {
         if (!sub.yieldQuantity || !sub.yieldUnit) throw new Failure("unit");
         let q: D;
-        try { q = convertQuantity(l.quantity, l.unit, sub.yieldUnit); } catch { throw new Failure("unit"); }
+        try { q = convertQuantity(grossQuantity(l.quantity, l.wastePct), l.unit, sub.yieldUnit); } catch { throw new Failure("unit"); }
         sf = q.times(factor).div(toDecimal(sub.yieldQuantity, "rendement"));
       }
       visit(sub.id, sf, depth + 1);

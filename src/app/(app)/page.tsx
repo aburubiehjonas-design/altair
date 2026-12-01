@@ -125,6 +125,26 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <p className="mt-1 text-[11px] text-muted">{alerts.length ? alertSummary || "À consulter" : "Rien à signaler"}</p>
       </Link>
     ),
+    jour: tiles0.activity && (
+      <Link href={tiles0.activity.present !== null ? `/pointeuse${q}` : `/achats/commandes${q}`} className={tile} data-tile="activite">
+          <p className="text-xs text-muted">Activité aujourd&apos;hui</p>
+          <p className="num mt-1 text-2xl font-semibold">{tiles0.activity.present === null ? "—" : `${tiles0.activity.present} présent${tiles0.activity.present > 1 ? "s" : ""}`}{tiles0.activity.planned ? <span className="text-sm font-normal text-muted"> / {tiles0.activity.planned} prévu{tiles0.activity.planned > 1 ? "s" : ""}</span> : null}</p>
+          <ul className="mt-1 space-y-0.5 text-[11px] text-muted">
+            {tiles0.activity.onBreak > 0 && <li>{tiles0.activity.onBreak} en pause</li>}
+            {tiles0.activity.deliveries !== null && (
+              <li className={tiles0.activity.lateDeliveries ? "text-warning" : ""} data-activity="livraisons">
+                {tiles0.activity.deliveries ? `${tiles0.activity.deliveries} livraison(s) attendue(s)${tiles0.activity.nextSuppliers.length ? ` : ${tiles0.activity.nextSuppliers.join(", ")}` : ""}` : "Aucune livraison attendue"}
+                {tiles0.activity.lateDeliveries ? ` · ${tiles0.activity.lateDeliveries} en retard` : ""}
+              </li>
+            )}
+            {tiles0.activity.tasksDone !== null && (
+              <li className={tiles0.activity.tasksLate ? "text-danger" : ""} data-activity="taches">
+                {tiles0.activity.tasksTotal ? `Tâches : ${tiles0.activity.tasksDone} / ${tiles0.activity.tasksTotal} faites${tiles0.activity.tasksLate ? ` · ${tiles0.activity.tasksLate} en retard` : ""}` : "Aucune tâche prévue aujourd'hui"}
+              </li>
+            )}
+          </ul>
+        </Link>
+    ),
     budget: budget && (
       <Link href={`/finance/budget${q}`} className={tile} data-tile="budget">
         <p className="text-xs text-muted">Budget du mois (CA HT)</p>

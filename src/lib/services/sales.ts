@@ -136,7 +136,7 @@ export async function listSalesTotals(ctx: AccessContext, establishmentIds: stri
   assertPermission(ctx, "sales.view");
   if (!establishmentIds.length) return [];
   const e = schema.salesEntries;
-  return dbx.select({ id: e.id, establishmentId: e.establishmentId, businessDate: e.businessDate, amountHt: e.amountHt, amountTtc: e.amountTtc, covers: e.covers, dataStatus: e.dataStatus, batchId: e.batchId })
+  return dbx.select({ id: e.id, establishmentId: e.establishmentId, businessDate: e.businessDate, amountHt: e.amountHt, amountTtc: e.amountTtc, covers: e.covers, dataStatus: e.dataStatus, batchId: e.batchId, channel: e.channel, paymentMethod: e.paymentMethod })
     .from(e).where(salesWhere(ctx, establishmentIds, period));
 }
 

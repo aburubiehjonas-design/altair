@@ -71,6 +71,7 @@ export async function saveSettingsAction(_p: FormState, f: FormData): Promise<Fo
       networks: f.getAll("networks").map(String), requireApproval: on(f, "requireApproval"),
       autoMenu: on(f, "autoMenu"), menuTime: str(f, "menuTime"), autoEvents: on(f, "autoEvents"), eventTime: str(f, "eventTime"), closureDaysBefore: str(f, "closureDaysBefore"),
       autoReviews: on(f, "autoReviews"), reviewMinRating: str(f, "reviewMinRating"), reviewTime: str(f, "reviewTime"), hashtags: str(f, "hashtags"),
+      maxPostsPerDay: str(f, "maxPostsPerDay") || "2", repeatDays: str(f, "repeatDays") || "14", autoBestTimes: on(f, "autoBestTimes"),
     });
   } catch (e) { return fail(e); }
   return done("Réglages enregistrés.");

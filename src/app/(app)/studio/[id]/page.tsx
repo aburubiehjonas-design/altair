@@ -37,7 +37,7 @@ export default async function VisualPage({ params, searchParams }: { params: Pro
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Visuel enregistré." /></div>}
       <StudioEditor id={v.id} establishmentId={v.establishmentId} template={v.template} format={v.format} content={v.content as never} caption={v.caption}
         photoUrl={v.hasPhoto ? `/studio/photo/${v.id}?v=${v.updatedAt.getTime()}` : null} logoUrl={brand.hasLogo ? `/studio/logo/${v.establishmentId}` : null}
-        brand={brand} recipes={sources.recipes} reviews={sources.reviews} canManage={manage} today={today} />
+        brand={brand} recipes={sources.recipes} reviews={sources.reviews} media={sources.media} canManage={manage} today={today} />
     </>
   );
 }

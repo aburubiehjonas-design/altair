@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { COURSES, getRecipe } from "@/lib/services/stock";
-import { D, PORTION_UNIT, convertQuantity, formatQuantity } from "@/lib/finance";
+import { D, PORTION_UNIT, convertQuantity, formatQuantity, grossQuantity } from "@/lib/finance";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { Badge, Button, Input, PageHeader } from "@/components/ui/primitives";
 import { PrintButton } from "@/components/ui/print-button";
@@ -42,8 +42,9 @@ export default async function ProductionSheetPage({ params, searchParams }: { pa
     try { return convertQuantity(q, unit, sub.recipe.yieldUnit).div(sub.recipe.yieldQuantity).times(sub.recipe.portions).toDecimalPlaces(2, D.ROUND_UP).toString(); } catch { return null; }
   };
   const rows = await Promise.all(lines.map(async (l) => {
-    const q = new D(l.line.quantity).times(factor);
-    return { l, q, link: l.kind === "recipe" ? await subPortions(l.line.subRecipeId!, q, l.line.unit) : null };
+    const q = new D(grossQuantity(l.line.quantity, l.line.wastePct)).times(factor);
+    const net = l.line.wastePct ? new D(l.line.quantity).times(factor) : null;
+    return { l, q, net, link: l.kind === "recipe" ? await subPortions(l.line.subRecipeId!, q, l.line.unit) : null };
   }));
 
   return (
@@ -69,13 +70,13 @@ export default async function ProductionSheetPage({ params, searchParams }: { pa
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider">Ingrédients</h2>
           {!rows.length ? <p className="text-sm text-muted">Aucun ingrédient.</p> : (
             <ul className="divide-y divide-border/60 print:divide-black/20">
-              {rows.map(({ l, q, link }) => (
+              {rows.map(({ l, q, net, link }) => (
                 <li key={l.line.id} className="flex items-baseline justify-between gap-4 py-2 text-[15px]">
                   <span className="flex items-baseline gap-2">
                     <span className="inline-block h-4 w-4 shrink-0 rounded border border-border-strong print:border-black" aria-hidden />
                     <span>{l.name}{l.kind === "recipe" && <> <Badge className="print:hidden">préparation</Badge>{link && <Link href={`/menus/${l.line.subRecipeId}/fabrication?portions=${link}`} className="ml-2 text-xs text-accent underline underline-offset-2 print:hidden">sa fiche</Link>}</>}</span>
                   </span>
-                  <span className="num whitespace-nowrap font-semibold">{kitchenQty(q, l.line.unit)}</span>
+                  <span className="num whitespace-nowrap text-right font-semibold">{kitchenQty(q, l.line.unit)}{net && <span className="block text-[11px] font-normal text-muted print:text-black">brut · net {kitchenQty(net, l.line.unit)} (perte {frDecimal(l.line.wastePct!)} %)</span>}</span>
                 </li>
               ))}
             </ul>

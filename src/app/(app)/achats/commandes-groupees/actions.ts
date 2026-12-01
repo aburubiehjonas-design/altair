@@ -1,0 +1,50 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { todayParis } from "@/lib/web/scope";
+import { OrderError } from "@/lib/services/orders";
+import { addGroupEstablishment, cancelOrderGroup, createOrderGroup, sendOrderGroup } from "@/lib/services/order-groups";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+function fail(e: unknown): FormState {
+  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof OrderError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[commandes groupées]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
+const refresh = () => { revalidatePath("/achats/commandes-groupees", "layout"); revalidatePath("/achats/commandes", "layout"); };
+
+export async function createGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("purchases.manage");
+  let id: string;
+  try { id = (await createOrderGroup(s.ctx, { supplierId: str(f, "supplierId"), expectedDate: str(f, "expectedDate"), comment: str(f, "comment"), establishmentIds: f.getAll("establishment").map(String) })).id; }
+  catch (e) { return fail(e); }
+  refresh();
+  redirect(`/achats/commandes-groupees/${id}`);
+}
+
+export async function addEstablishmentAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("purchases.manage");
+  try { await addGroupEstablishment(s.ctx, str(f, "id"), str(f, "establishmentId")); } catch (e) { return fail(e); }
+  refresh();
+  return { status: "success", message: "Établissement ajouté : complétez son bon." };
+}
+
+export async function sendGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("purchases.manage");
+  let n: string;
+  try { n = await sendOrderGroup(s.ctx, str(f, "id"), todayParis()); } catch (e) { return fail(e); }
+  refresh();
+  return { status: "success", message: `Commande groupée ${n} validée : transmettez-la au fournisseur avec l'e-mail prérempli.` };
+}
+
+export async function cancelGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("purchases.manage");
+  try { await cancelOrderGroup(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  refresh();
+  return { status: "success", message: "Commande groupée annulée : ses brouillons sont supprimés." };
+}

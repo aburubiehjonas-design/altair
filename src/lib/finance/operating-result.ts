@@ -18,6 +18,8 @@ export const EXPENSE_CATEGORIES = [
   { code: "cleaning_maintenance", label: "Nettoyage et maintenance", group: "overhead", primeCost: false },
   { code: "fees", label: "Honoraires", group: "overhead", primeCost: false },
   { code: "bank_fees", label: "Frais bancaires et commissions CB", group: "overhead", primeCost: false },
+  { code: "platform_commissions", label: "Commissions des plateformes (livraison, réservation)", group: "overhead", primeCost: false },
+  { code: "franchise_royalties", label: "Redevances de franchise et de marque", group: "overhead", primeCost: false },
   { code: "marketing", label: "Marketing et communication", group: "overhead", primeCost: false },
   { code: "taxes", label: "Impôts et taxes d'exploitation", group: "overhead", primeCost: false },
   { code: "other", label: "Autres charges d'exploitation", group: "overhead", primeCost: false },
@@ -47,7 +49,7 @@ export interface ExpenseInput {
    * ou transfert de stock entre établissements (FIN-STOCK-008, montant signé, id « transfert:<id> », statut estimé),
    * ou facture fournisseur Pennylane rangée par sa catégorie (FIN-PENNY-002, id « pennylane:<pièce>:<catégorie> »).
    */
-  source?: "expense" | "purchase" | "consumption" | "payroll_estimate" | "stock_transfer" | "pennylane";
+  source?: "expense" | "purchase" | "consumption" | "payroll_estimate" | "stock_transfer" | "pennylane" | "fee_estimate";
   establishmentId?: string;
   category: ExpenseCategory;
   periodStart: string;
@@ -123,6 +125,9 @@ export interface OperatingResult {
   /** Détail par salarié : seulement si l'appelant l'autorise (droit « team.view »). */
   payrollDetail?: PayrollDetailRow[];
 }
+
+/** Commissions des plateformes et redevances calculées depuis les ventes (v0.163, FIN-FEES-001). */
+export const FEE_ESTIMATE_SOURCE_LABEL = "Commissions et redevances calculées sur les ventes (taux réglés dans Finance › Commissions et redevances)";
 
 export const COGS_METHOD_LABEL: Record<CogsMethod | "mixed", string> = {
   stock_variation: "Consommation entre deux inventaires (stock initial + achats − stock final)",
@@ -220,11 +225,12 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     ...(payrollUsed ? [PAYROLL_SOURCE_LABEL] : []),
     ...(transferEvidence.length ? [TRANSFER_SOURCE_LABEL] : []),
     ...(usedExpenses.some((e) => e.source === "pennylane") ? [PENNYLANE_SOURCE_LABEL] : []),
+    ...(usedExpenses.some((e) => e.source === "fee_estimate") ? [FEE_ESTIMATE_SOURCE_LABEL] : []),
   ];
   const evidenceSales = batchIds.map((b) => `import:${b}`);
   const evidenceOf = (e: ExpenseInput) => {
     if (e.source === "payroll_estimate") return [`masse-salariale:${e.id.slice("masse:".length)}`];
-    if (e.source === "stock_transfer" || e.source === "pennylane") return [e.id];
+    if (e.source === "stock_transfer" || e.source === "pennylane" || e.source === "fee_estimate") return [e.id];
     if (e.source !== "consumption") return [`${e.source === "purchase" ? "achat" : "charge"}:${e.id}`];
     const [, a, b] = e.id.split(":");
     return [`inventaire:${a}`, `inventaire:${b}`];

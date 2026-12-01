@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Mail } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { D, formatEUR, Money } from "@/lib/finance";
+import { ORDER_STATUS_LABELS, OrderError, type OrderStatus } from "@/lib/services/orders";
+import { GROUP_STATUS, getOrderGroup, groupEmailText } from "@/lib/services/order-groups";
+import { listEstablishments } from "@/lib/services/structure";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, Label, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { addEstablishmentAction, cancelGroupAction, sendGroupAction } from "../actions";
+
+export const metadata: Metadata = { title: "Commande groupée" };
+const day = (d: string) => d.split("-").reverse().join("/");
+const fr = (v: D | string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
+const small = "inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-xs hover:border-accent";
+
+export default async function OrderGroupPage({ params }: { params: Promise<{ id: string }> }) {
+  const s = await requirePage("purchases.view");
+  const { id } = await params;
+  let d: Awaited<ReturnType<typeof getOrderGroup>>;
+  try { d = await getOrderGroup(s.ctx, id); } catch (e) { if (e instanceof OrderError) notFound(); throw e; }
+  const { group: g, supplier, orders, items, totals } = d;
+  const manage = hasPermission(s.ctx, "purchases.manage");
+  const draft = g.status === "draft";
+  const mail = g.status === "sent" && supplier.email ? groupEmailText(d, s.org.name) : null;
+  const mailto = mail ? `mailto:${supplier.email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}` : null;
+  const others = manage && draft ? (await listEstablishments(s.ctx)).map((x) => x.e).filter((e) => !orders.some((o) => o.establishment.id === e.id)) : [];
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Achats · commande groupée" title={`${g.number ?? "Commande groupée (brouillon)"} · ${supplier.name}`}
+        description={`${orders.length} établissement(s) · livraison le ${day(g.expectedDate)}${g.comment ? ` · ${g.comment}` : ""}`}
+        actions={<div className="flex flex-wrap items-center gap-2"><Badge tone={g.status === "sent" ? "warning" : g.status === "cancelled" ? "danger" : "neutral"}>{GROUP_STATUS[g.status]}</Badge>
+          {mailto && <a href={mailto} className={buttonClass("secondary", "sm")}><Mail className="h-4 w-4" /> E-mail au fournisseur</a>}
+          <Link href="/achats/commandes-groupees" className="text-sm text-muted hover:text-fg">← Commandes groupées</Link></div>} />
+      {g.status === "sent" && !supplier.email && <div className="mb-4"><Alert tone="info" title="Pas d'adresse e-mail sur la fiche du fournisseur : transmettez les bons imprimables de chaque établissement." /></div>}
+
+      <Card className="mb-6">
+        <CardTitle hint="Les frais de livraison de la commande unique sont répartis au prorata du montant de chaque établissement.">Bons par établissement</CardTitle>
+        <div className="overflow-x-auto"><table className={tableClass}>
+          <thead><tr><th>Établissement</th><th className="text-right">Produits</th><th className="text-right">Montant HT</th><th className="text-right">Part de livraison</th><th className="text-right">Total HT</th><th>Bon</th></tr></thead>
+          <tbody>{orders.map(({ order: o, establishment: e, lines }) => (
+            <tr key={o.id} data-group-order={e.name}><td className="font-medium">{e.name}</td><td className="num text-right">{lines.length}</td><td className="num text-right">{formatEUR(Money.of(o.linesHt))}</td>
+              <td className="num text-right">{formatEUR(Money.of(o.deliveryFeeHt))}</td><td className="num text-right font-medium">{formatEUR(Money.of(o.totalHt))}</td>
+              <td><Link href={`/achats/commandes/${o.id}`} className="text-accent">{o.number ?? (draft && manage ? "Compléter" : "Brouillon")}</Link> <Badge>{ORDER_STATUS_LABELS[o.status as OrderStatus]}</Badge></td></tr>
+          ))}
+            <tr className="font-semibold"><td>Total</td><td /><td className="num text-right">{formatEUR(totals.linesHt)}</td><td className="num text-right">{formatEUR(totals.feeHt)}</td><td className="num text-right">{formatEUR(totals.totalHt)}</td><td /></tr></tbody>
+        </table></div>
+        {manage && draft && others.length > 0 && (
+          <ActionForm action={addEstablishmentAction} hidden={{ id: g.id }} submit="Ajouter" buttonClass={small} className="mt-3 flex flex-wrap items-end gap-2 space-y-0">
+            <div><Label htmlFor="g-add">Ajouter un établissement</Label><Select id="g-add" name="establishmentId" className="h-8 text-xs">{others.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+          </ActionForm>
+        )}
+      </Card>
+
+      <Card className="mb-6"><CardTitle hint="Ce que le fournisseur prépare au total.">Total par produit</CardTitle>
+        {!items.length ? <p className="text-sm text-muted">Aucun produit pour l&apos;instant : complétez les bons des établissements.</p> : (
+          <ul className="divide-y divide-border text-sm">{items.map((i) => (
+            <li key={i.name} className="flex justify-between py-2"><span>{i.name}{i.supplierRef ? <span className="text-xs text-muted"> · réf. {i.supplierRef}</span> : null}</span>
+              <span className="num">{i.packs ? `${fr(i.packs)} ${(i.packLabel ?? "colis").toLowerCase()} de ${fr(i.packSize!)} ${i.unit}` : `${fr(i.quantity)} ${i.unit}`} · {formatEUR(i.lineHt.round())}</span></li>
+          ))}</ul>
+        )}
+      </Card>
+
+      {manage && draft && (
+        <div className="flex flex-wrap gap-3">
+          <ActionForm action={sendGroupAction} hidden={{ id: g.id }} submit="Valider la commande groupée" pending="Validation…" confirm="Valider et numéroter tous les bons ? Les bons vides seront retirés." />
+          <ActionForm action={cancelGroupAction} hidden={{ id: g.id }} submit="Annuler" buttonClass={small} confirm="Annuler la commande groupée et supprimer ses brouillons ?" />
+        </div>
+      )}
+      <p className="mt-4 text-[11px] text-muted">ALTAIR n&apos;envoie rien au fournisseur : après validation, l&apos;e-mail prérempli réunit les listes et adresses de chaque établissement. Chaque établissement réceptionne et reçoit sa facture séparément.</p>
+    </>
+  );
+}

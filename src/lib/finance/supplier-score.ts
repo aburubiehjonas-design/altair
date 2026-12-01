@@ -1,0 +1,74 @@
+import { D } from "./decimal";
+
+/**
+ * Note automatique d'un fournisseur (v0.162), sans aucune saisie : calculée à partir de ce qu'ALTAIR voit déjà.
+ * - Ponctualité : commandes reçues au plus tard à la date prévue (une commande envoyée et dépassée compte en retard) ;
+ * - Conformité : lignes reçues complètes (au-delà de la tolérance de réception) et sans hausse de prix à la livraison ;
+ * - Stabilité des prix : produits achetés au moins deux fois sans hausse au-delà du seuil d'alerte sur la période ;
+ * - Litiges : demandes d'avoir rapportées au nombre de commandes reçues.
+ * Pondération 35 / 35 / 20 / 10, recalculée sur les seuls critères mesurables. Note sur 5, au dixième.
+ */
+export const SUPPLIER_SCORE_WEIGHTS = { punctuality: 35, conformity: 35, prices: 20, disputes: 10 } as const;
+export type SupplierCriterion = keyof typeof SUPPLIER_SCORE_WEIGHTS;
+export const SUPPLIER_CRITERION_LABEL: Record<SupplierCriterion, string> = {
+  punctuality: "Ponctualité", conformity: "Conformité des livraisons", prices: "Stabilité des prix", disputes: "Litiges (avoirs)",
+};
+/** En dessous de ce nombre de commandes reçues, la note reste indicative. */
+export const SUPPLIER_SCORE_MIN_ORDERS = 5;
+
+export interface ScoreOrder { expectedDate: string; receivedDate: string | null; status: string }
+export interface ScoreLine { quantity: string; receivedQuantity: string | null; unitPriceHt: string; receivedUnitPriceHt: string | null }
+export interface ScorePrice { first: string; last: string }
+export interface CriterionResult { rate: D | null; good: number; total: number; detail: string }
+export interface SupplierScore {
+  criteria: Record<SupplierCriterion, CriterionResult>;
+  /** Note sur 5 (une décimale) ou null si aucun critère n'est mesurable. */
+  score: D | null;
+  reliability: "high" | "low" | "none";
+  receivedOrders: number;
+}
+
+const rate = (good: number, total: number) => (total ? new D(good).div(total) : null);
+
+export function scoreSupplier(input: {
+  orders: readonly ScoreOrder[]; lines: readonly ScoreLine[]; prices: readonly ScorePrice[]; disputes: number;
+  today: string; tolerancePct: string; riseThresholdPct: string;
+}): SupplierScore {
+  const received = input.orders.filter((o) => o.status === "received" && o.receivedDate);
+  const overdue = input.orders.filter((o) => (o.status === "sent" || o.status === "confirmed") && o.expectedDate < input.today);
+  const onTime = received.filter((o) => o.receivedDate! <= o.expectedDate).length;
+  const pTotal = received.length + overdue.length;
+
+  const tol = new D(1).minus(new D(input.tolerancePct).div(100));
+  const counted = input.lines.filter((l) => l.receivedQuantity !== null);
+  const conform = counted.filter((l) => {
+    const okQty = new D(l.receivedQuantity!).gte(new D(l.quantity).times(tol));
+    const okPrice = l.receivedUnitPriceHt === null || new D(l.receivedUnitPriceHt).lte(l.unitPriceHt);
+    return okQty && okPrice;
+  }).length;
+
+  const threshold = new D(input.riseThresholdPct).div(100);
+  const stable = input.prices.filter((p) => {
+    const first = new D(p.first);
+    return first.isZero() || new D(p.last).minus(first).div(first).lte(threshold);
+  }).length;
+
+  const disputesTotal = received.length;
+  const disputesGood = Math.max(0, disputesTotal - input.disputes);
+
+  const criteria: Record<SupplierCriterion, CriterionResult> = {
+    punctuality: { rate: rate(onTime, pTotal), good: onTime, total: pTotal, detail: `${onTime} livraison(s) à l'heure sur ${pTotal}${overdue.length ? ` (dont ${overdue.length} commande(s) attendue(s) et pas encore reçue(s))` : ""}` },
+    conformity: { rate: rate(conform, counted.length), good: conform, total: counted.length, detail: `${conform} ligne(s) conforme(s) sur ${counted.length} reçue(s) (quantité dans la tolérance de ${input.tolerancePct.replace(".", ",")} %, prix non relevé)` },
+    prices: { rate: rate(stable, input.prices.length), good: stable, total: input.prices.length, detail: `${stable} produit(s) sans hausse de plus de ${input.riseThresholdPct.replace(".", ",")} % sur ${input.prices.length} acheté(s) au moins deux fois` },
+    disputes: { rate: disputesTotal ? rate(disputesGood, disputesTotal) : null, good: disputesGood, total: disputesTotal, detail: `${input.disputes} demande(s) d'avoir pour ${disputesTotal} commande(s) reçue(s)` },
+  };
+  let weight = new D(0), sum = new D(0);
+  for (const k of Object.keys(SUPPLIER_SCORE_WEIGHTS) as SupplierCriterion[]) {
+    const r = criteria[k].rate;
+    if (!r) continue;
+    weight = weight.plus(SUPPLIER_SCORE_WEIGHTS[k]);
+    sum = sum.plus(r.times(SUPPLIER_SCORE_WEIGHTS[k]));
+  }
+  const score = weight.isZero() ? null : sum.div(weight).times(5).toDecimalPlaces(1, D.ROUND_HALF_UP);
+  return { criteria, score, reliability: score === null ? "none" : received.length >= SUPPLIER_SCORE_MIN_ORDERS ? "high" : "low", receivedOrders: received.length };
+}

@@ -60,12 +60,14 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       {ok === "recommande" && status === "draft" && <div className="mb-4"><Alert tone="success" title="Nouveau brouillon prérempli depuis la commande précédente.">Vérifiez les quantités et les prix (derniers prix connus), puis validez la commande.</Alert></div>}
       {ok === "envoyee" && o.number && status !== "draft" && <div className="mb-4"><Alert tone="success" title={`Commande ${o.number} enregistrée comme envoyée.`}>Transmettez-la au fournisseur : e-mail prérempli ou bon imprimable.</Alert></div>}
       {ok === "recue" && status === "received" && o.receivedHt && <div className="mb-4"><Alert tone="success" title={`Réception enregistrée : ${new D(o.receivedHt).toFixed(2).replace(".", ",")} € HT livrés. Le stock est à jour.`} /></div>}
+      {o.groupId && <div className="mb-4"><Alert tone="info" title="Ce bon fait partie d'une commande groupée.">Il garde ses propres lignes, sa réception et sa facture ; les frais de livraison sont répartis entre les établissements et l&apos;envoi se fait en une fois. <Link href={`/achats/commandes-groupees/${o.groupId}`} className="underline">Voir la commande groupée</Link></Alert></div>}
       {data.late && <div className="mb-4"><Alert tone="danger" title="Livraison en retard">La date souhaitée ({day(o.expectedDate)}) est dépassée et la commande n&apos;est pas réceptionnée.</Alert></div>}
       {status === "draft" && canManage && (
         <Card>
           <CardTitle hint={[supplier.minOrderHt ? `Minimum ${formatEUR(Money.of(supplier.minOrderHt))} HT` : null, supplier.orderCutoff ? `heure limite ${supplier.orderCutoff}` : null].filter(Boolean).join(" · ") || undefined}
             action={<form action={deleteDraftOrderAction}><input type="hidden" name="id" value={id} /><Button type="submit" variant="ghost" size="sm">Supprimer le brouillon</Button></form>}>Produits à commander</CardTitle>
-          <OrderEditor orderId={id} catalog={catalog} others={others} supplier={{ minOrderHt: supplier.minOrderHt, cutoff: supplier.orderCutoff, fee: feeRule(supplier) }}
+          <OrderEditor orderId={id} catalog={catalog} others={others} supplier={{ minOrderHt: o.groupId ? null : supplier.minOrderHt, cutoff: supplier.orderCutoff, fee: feeRule(supplier) }}
+            group={o.groupId ? { href: `/achats/commandes-groupees/${o.groupId}`, number: null } : null}
             initial={{ expectedDate: o.expectedDate, comment: o.comment ?? "", lines: lines.map((l) => ({ itemId: l.line.itemId, amount: l.line.packs ?? l.line.quantity, unitPriceHt: l.line.unitPriceHt })) }} />
           <p className="mt-4 text-[11px] text-muted">« Valider la commande » lui attribue un numéro. ALTAIR n&apos;envoie rien au fournisseur : vous la transmettez par l&apos;e-mail prérempli ou le bon imprimable.</p>
         </Card>
