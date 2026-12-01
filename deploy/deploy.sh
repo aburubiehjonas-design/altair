@@ -12,8 +12,14 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 [[ "$TOOLS_IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+(:[A-Za-z0-9._-]+|@sha256:[a-f0-9]{64})$ ]] || { echo "Image invalide"; exit 2; }
 
 # Jeton GHCR (lecture des images) reçu sur l'entrée standard : jamais en argument ni dans les journaux.
+# Lignes suivantes (facultatives) : identifiants de l'application Google d'ALTAIR (secrets GitHub), écrits dans .env.
+GOOGLE_ID=""; GOOGLE_SECRET=""
 if [ ! -t 0 ]; then
-  GHCR_TOKEN=$(cat)
+  STDIN_DATA=$(cat)
+  GHCR_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 1p)
+  GOOGLE_ID=$(printf '%s\n' "$STDIN_DATA" | sed -n 2p)
+  GOOGLE_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 3p)
+  unset STDIN_DATA
   if [ -n "$GHCR_TOKEN" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github-actions}" --password-stdin >/dev/null
     trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
@@ -25,6 +31,14 @@ PREVIOUS_IMAGE=$(grep '^ALTAIR_IMAGE=' .env | cut -d= -f2- || true)
 # Images de cette version exportées pour Docker Compose (indispensable au premier déploiement, quand .env ne les contient pas encore).
 export ALTAIR_IMAGE="$APP_IMAGE" ALTAIR_TOOLS_IMAGE="$TOOLS_IMAGE"
 set_var() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
+
+# Application Google d'ALTAIR (connexion en un clic) : écrite seulement si les deux valeurs ont la forme attendue.
+if [[ "$GOOGLE_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] && [[ "$GOOGLE_SECRET" =~ ^[A-Za-z0-9_-]{10,100}$ ]]; then
+  set_var GOOGLE_OAUTH_CLIENT_ID "$GOOGLE_ID"; set_var GOOGLE_OAUTH_CLIENT_SECRET "$GOOGLE_SECRET"; echo "Application Google : identifiants à jour dans .env"
+elif [ -n "$GOOGLE_ID$GOOGLE_SECRET" ]; then
+  echo "Application Google : identifiants ignorés (forme inattendue)" >&2
+fi
+unset GOOGLE_ID GOOGLE_SECRET
 
 # Clé de chiffrement des secrets applicatifs (double authentification…) : créée une seule fois, jamais remplacée.
 if ! grep -q '^ALTAIR_ENCRYPTION_KEY=[0-9a-f]\{64\}$' .env; then
@@ -43,8 +57,42 @@ fi
 docker pull -q "$APP_IMAGE"; docker pull -q "$TOOLS_IMAGE"
 $COMPOSE up -d --wait db
 ./backup.sh pre-deploy
-set_var ALTAIR_IMAGE "$APP_IMAGE"; set_var ALTAIR_TOOLS_IMAGE "$TOOLS_IMAGE"
 $COMPOSE --profile tools run --rm migrate
+
+# Contrôle d'affichage AVANT mise en service : la nouvelle image tourne à côté de l'ancienne (conteneur candidat,
+# aucun port publié, planificateur coupé) et ouvre la page d'accueil connectée de chaque société avec ses vraies données.
+# En cas d'échec, l'ancienne version reste en ligne sans coupure et les journaux du candidat sont imprimés CHIFFRÉS
+# (dépôt public) avec diag-public.pem ; la clé privée n'est pas sur le serveur.
+CANDIDATE="altair-candidate-$$"
+$COMPOSE run -d --no-deps --name "$CANDIDATE" -e ALTAIR_SCHEDULER=off app >/dev/null
+cleanup_candidate() { docker rm -f "$CANDIDATE" >/dev/null 2>&1 || true; }
+ready=0
+for i in $(seq 1 45); do
+  if docker exec "$CANDIDATE" node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; then ready=1; break; fi
+  sleep 2
+done
+check=1
+if [ "$ready" = 1 ]; then
+  set +e; docker exec -i -e RENDER_CHECK_PAGES="${RENDER_CHECK_PAGES:-/}" "$CANDIDATE" node - < render-check.js; check=$?; set -e
+else
+  echo "Contrôle d'affichage : la nouvelle version ne démarre pas" >&2
+fi
+if [ "$check" != 0 ]; then
+  if [ -f diag-public.pem ]; then
+    D=$(mktemp -d); docker logs --tail 600 "$CANDIDATE" > "$D/log" 2>&1 || true
+    openssl rand -hex 32 > "$D/k"
+    openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:"$D/k" -in "$D/log" -out "$D/log.enc"
+    openssl pkeyutl -encrypt -pubin -inkey diag-public.pem -pkeyopt rsa_padding_mode:oaep -in "$D/k" -out "$D/k.enc"
+    echo "--- DIAGNOSTIC CHIFFRÉ ---"; base64 -w0 "$D/k.enc"; echo; base64 -w0 "$D/log.enc"; echo; echo "--- FIN ---"
+    rm -rf "$D"
+  fi
+  cleanup_candidate
+  echo "Contrôle d'affichage en échec : la version en ligne reste $PREVIOUS_IMAGE" >&2
+  exit 1
+fi
+cleanup_candidate
+# .env ne désigne la nouvelle image qu'une fois le contrôle passé (les variables exportées suffisent jusque-là).
+set_var ALTAIR_IMAGE "$APP_IMAGE"; set_var ALTAIR_TOOLS_IMAGE "$TOOLS_IMAGE"
 $COMPOSE up -d $SERVICES
 
 for i in $(seq 1 30); do
@@ -52,7 +100,7 @@ for i in $(seq 1 30); do
     if [ "$MODE" = "shared" ] && ! ./check-coexistence.sh; then
       echo "Cohabitation non respectée : arrêt d'ALTAIR par précaution" >&2; $COMPOSE stop app; exit 1
     fi
-    echo "Déploiement réussi : $APP_IMAGE"; docker image prune -f >/dev/null; exit 0
+    echo "Déploiement réussi : $APP_IMAGE"; ./prune-images.sh 5 || true; exit 0
   fi
   sleep 2
 done

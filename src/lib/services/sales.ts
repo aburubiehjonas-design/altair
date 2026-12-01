@@ -128,12 +128,25 @@ async function ticketConflicts(organizationId: string, establishmentId: string, 
 export async function listSales(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
   assertPermission(ctx, "sales.view");
   if (!establishmentIds.length) return [];
-  return dbx.select().from(schema.salesEntries).where(and(
+  return dbx.select().from(schema.salesEntries).where(salesWhere(ctx, establishmentIds, period));
+}
+
+/** Colonnes utiles au résultat estimé seulement : 7 colonnes au lieu de 28 (20 000 lignes par mois et par groupe). */
+export async function listSalesTotals(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  const e = schema.salesEntries;
+  return dbx.select({ id: e.id, businessDate: e.businessDate, amountHt: e.amountHt, amountTtc: e.amountTtc, covers: e.covers, dataStatus: e.dataStatus, batchId: e.batchId })
+    .from(e).where(salesWhere(ctx, establishmentIds, period));
+}
+
+function salesWhere(ctx: AccessContext, establishmentIds: string[], period: Period) {
+  return and(
     eq(schema.salesEntries.organizationId, ctx.organizationId),
     inArray(schema.salesEntries.establishmentId, establishmentIds),
     gte(schema.salesEntries.businessDate, period.from),
     lte(schema.salesEntries.businessDate, period.to),
-  ));
+  );
 }
 
 export async function listImportBatches(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {

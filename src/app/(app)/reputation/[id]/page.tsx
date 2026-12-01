@@ -6,11 +6,13 @@ import Link from "next/link";
 import { SENTIMENT_LABEL, languageLabel, replyActionLabel, sentimentOf, sourceLabel, themeLabel, themesOf, toneLabel } from "@/lib/reputation/rules";
 import { reviewAssignees } from "@/lib/services/reputation-policy";
 import { ReviewError, getReview } from "@/lib/services/reputation";
+import { publicationsFor } from "@/lib/services/review-autopublish";
+import { cancelScheduledAction, editScheduledAction, publishNowAction } from "../google-actions";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader, Select } from "@/components/ui/primitives";
 import { assignReviewAction, deleteReviewAction, noteAction, replyAction } from "../actions";
 import { ReplyBox } from "../reply-box";
-import { Stars, frDay } from "../ui";
+import { GoogleReplyBadge, Stars, frDay } from "../ui";
 
 export const metadata: Metadata = { title: "Avis client" };
 const btn = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
@@ -21,9 +23,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const g = await getReview(s.ctx, id).catch((e) => { if (e instanceof ReviewError) notFound(); throw e; });
   const r = g.review;
-  const manage = hasPermission(s.ctx.role, "reviews.manage");
+  const manage = hasPermission(s.ctx, "reviews.manage");
   const sent = sentimentOf(r.rating);
   const people = manage ? await reviewAssignees(s.ctx, r.establishmentId) : [];
+  const pub = (await publicationsFor(s.ctx, [r.id])).get(r.id) ?? null;
+  const editable = !!pub && ["scheduled", "blocked", "failed"].includes(pub.status) && !r.replyText;
   return (
     <>
       <PageHeader eyebrow={`ALTAIR Réputation · ${g.establishmentName}`} title={`Avis de ${r.author ?? "un client anonyme"}`} description={`${sourceLabel(r.source)} · ${frDay(r.reviewedOn)}`} />
@@ -33,12 +37,30 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             <div className="mb-2 flex flex-wrap items-center gap-2"><Stars n={r.rating} /><Badge tone={sent === "negatif" ? "danger" : sent === "neutre" ? "warning" : "success"}>{SENTIMENT_LABEL[sent]}</Badge>
               {g.ruleAction && <Badge tone={g.ruleAction === "alerte" ? "danger" : g.ruleAction === "transmettre" ? "warning" : "neutral"}>Règle : {replyActionLabel(g.ruleAction)}</Badge>}
               {g.assignee && <Badge tone="info">Transmis à {g.assignee.id === s.ctx.userId ? "vous" : g.assignee.name}</Badge>}
+              <GoogleReplyBadge origin={r.replyOrigin} pub={pub} />
               {r.url && <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline">Voir sur {sourceLabel(r.source)}</a>}</div>
             <p className="whitespace-pre-line text-sm">{r.text ?? "Avis sans texte."}</p>
             {themesOf(r.text).length > 0 && <p className="mt-3 flex flex-wrap items-center gap-1 text-xs text-muted" data-review-themes>Thèmes repérés :{themesOf(r.text).map((t) => <Link key={t} href={`/reputation?t=${t}`} className="rounded-full bg-surface-2 px-2 py-0.5 hover:text-accent">{themeLabel(t)}</Link>)}</p>}
           </Card>
           {r.repliedAt && r.replyText && (
-            <Card><CardTitle hint={`Enregistrée le ${stamp(r.repliedAt)}`}>Votre réponse</CardTitle><p className="whitespace-pre-line text-sm">{r.replyText}</p></Card>
+            <Card><CardTitle hint={r.replyOrigin === "auto" ? `Publiée automatiquement sur Google le ${stamp(r.repliedAt)}` : r.replyOrigin === "google" ? `Lue sur Google (réponse du ${stamp(r.repliedAt)})` : `Enregistrée le ${stamp(r.repliedAt)}`}>Votre réponse</CardTitle><p className="whitespace-pre-line text-sm">{r.replyText}</p></Card>
+          )}
+          {editable && pub && (
+            <Card data-publication={pub.status}>
+              <CardTitle hint={pub.status === "blocked" ? `Rien n'a été publié : ${pub.blockedWords?.length ? `mot interdit (« ${pub.blockedWords.join(" », « ")} »)` : pub.lastError ?? "réponse bloquée"}. Corrigez pour la reprogrammer.`
+                : pub.status === "failed" ? `Dernière erreur : ${pub.lastError ?? "inconnue"}.` : `Publication automatique prévue le ${stamp(pub.nextAttemptAt ?? pub.scheduledFor ?? new Date())} (entre 8 h et 22 h).`}>Réponse automatique sur Google</CardTitle>
+              {manage ? (
+                <div className="space-y-3">
+                  <ActionForm action={editScheduledAction} hidden={{ id: r.id }} submit="Enregistrer la réponse prévue" buttonClass={btn}>
+                    <textarea name="text" aria-label="Réponse prévue" defaultValue={pub.text} maxLength={4000} className="min-h-28 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm" />
+                  </ActionForm>
+                  <div className="flex flex-wrap gap-3">
+                    {pub.status === "scheduled" && <ActionForm action={publishNowAction} hidden={{ id: r.id }} submit="Publier au prochain passage" buttonClass={btn} />}
+                    <ActionForm action={cancelScheduledAction} hidden={{ id: r.id }} submit="Annuler la publication" buttonClass={`${btn} text-danger`} confirm="Annuler la publication automatique de cette réponse ?" />
+                  </div>
+                </div>
+              ) : <p className="whitespace-pre-line text-sm">{pub.text}</p>}
+            </Card>
           )}
           {manage && (
             <Card data-assign>
@@ -71,7 +93,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               {!r.repliedAt && sent === "negatif" && <div className="mb-3"><Alert tone="warning" title="Répondez vite et avec calme : les futurs clients lisent surtout les réponses aux avis négatifs." /></div>}
               <ActionForm action={replyAction} hidden={{ id: r.id }} submit={r.repliedAt ? "Enregistrer" : "J'ai publié cette réponse"} buttonClass="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
                 <ReplyBox name="reply" initial={r.replyText ?? g.draft} forbiddenWords={g.forbiddenWords} />
-                <p className="text-xs text-muted" data-draft-method={g.draftMethod}>Brouillon préparé à partir d&apos;un modèle ({toneLabel(g.tone).toLowerCase()}, {languageLabel(g.language).toLowerCase()}) selon la règle {r.rating} ★ ({replyActionLabel(g.action).toLowerCase()}), sans IA (assistant non activé). Relisez, copiez sur {sourceLabel(r.source)}, puis enregistrez. ALTAIR ne publie rien lui-même. <Link href="/reputation/reponses" className="text-accent underline">Règles de réponse</Link></p>
+                <p className="text-xs text-muted" data-draft-method={g.draftMethod}>Brouillon préparé à partir d&apos;un modèle ({toneLabel(g.tone).toLowerCase()}, {languageLabel(g.language).toLowerCase()}) selon la règle {r.rating} ★ ({replyActionLabel(g.action).toLowerCase()}), sans IA (assistant non activé). Relisez, copiez sur {sourceLabel(r.source)}, puis enregistrez. Une réponse enregistrée ici n&apos;est pas publiée par ALTAIR (elle annule une publication automatique prévue). <Link href="/reputation/reponses" className="text-accent underline">Règles de réponse</Link></p>
               </ActionForm>
             </Card>
             <Card>

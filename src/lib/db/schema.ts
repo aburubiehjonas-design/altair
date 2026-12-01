@@ -8,7 +8,7 @@ import {
   pgTable, uuid, text, timestamp, boolean, integer, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer"]);
+export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer", "rh", "controller", "purchasing"]);
 export const dataStatusEnum = pgEnum("data_status", ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"]);
 export const importStatusEnum = pgEnum("import_status", ["completed", "rejected", "reverted"]);
 export const connectionStatusEnum = pgEnum("connection_status", ["not_configured", "pending_verification", "connected", "error", "disabled"]);
@@ -29,6 +29,8 @@ export const organizations = pgTable("organizations", {
   createdVia: text("created_via"),
   /** Liste « Bien démarrer » masquée par la direction (page d'accueil). */
   onboardingDismissedAt: timestamp("onboarding_dismissed_at", { withTimezone: true }),
+  /** Étapes de la configuration guidée (/configuration) déclarées « pas concerné » par la direction (clés de src/lib/services/setup-guide.ts). */
+  onboardingSkipped: jsonb("onboarding_skipped").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   /**
    * Société de test interne (essais du porteur sur des données réelles de test), distincte de la démonstration
    * (is_demo : données fictives de scripts/seed-demo.ts) et des restaurants en production (ni l'un ni l'autre).
@@ -58,6 +60,8 @@ export const users = pgTable("users", {
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
   /** E-mail de rappel des messages non lus (désactivable par la personne dans Messages). */
   messageEmails: boolean("message_emails").notNull().default(true),
+  /** Téléphone pour les SMS du centre de notifications (format +33…). Canal SMS simulé tant qu'aucun prestataire n'est choisi. */
+  notificationPhone: text("notification_phone"),
   /** Dernière version de la page « Nouveautés » consultée (pastille de la barre latérale, suit le compte d'un appareil à l'autre). */
   seenRelease: text("seen_release"),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
@@ -91,6 +95,9 @@ export const memberships = pgTable("memberships", {
   role: roleEnum("role").notNull(),
   /** true = accès à tous les établissements ; false = limité à membership_establishments */
   allEstablishments: boolean("all_establishments").notNull().default(true),
+  /** Accès ajoutés ou retirés à cette personne par le propriétaire, en plus des droits de son rôle (codes de permission). */
+  permissionsAdded: text("permissions_added").array().notNull().default(sql`'{}'::text[]`),
+  permissionsRemoved: text("permissions_removed").array().notNull().default(sql`'{}'::text[]`),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("memberships_user_org_uq").on(t.userId, t.organizationId)]);
 
@@ -272,6 +279,48 @@ export const salesServicePeriods = pgTable("sales_service_periods", {
 }, (t) => [
   uniqueIndex("sales_service_periods_name_uq").on(t.establishmentId, sql`lower(${t.name})`),
   check("sales_service_periods_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
+]);
+
+/**
+ * Profils d'import des fichiers de caisse (v0.133) : association colonnes du fichier → format ALTAIR v2, reconnue par la
+ * signature des en-têtes. Le même export se réimporte ensuite sans aucune saisie. Niveau organisation.
+ */
+export const salesImportProfiles = pgTable("sales_import_profiles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  headerSignature: text("header_signature").notNull(),
+  headers: jsonb("headers").$type<string[]>().notNull(),
+  mapping: jsonb("mapping").notNull(),
+  useCount: integer("use_count").notNull().default(0),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("sales_import_profiles_sig_uq").on(t.organizationId, t.headerSignature),
+  check("sales_import_profiles_name_ck", sql`length(${t.name}) BETWEEN 1 AND 80`),
+]);
+
+/**
+ * Serveurs de caisse reliés aux salariés (FIN-SALES-010) : association choisie par la direction pour un nom de serveur
+ * (clé normalisée) dans un établissement. employee_id NULL = « pas un salarié » (compte de caisse partagé, etc.).
+ * Les associations automatiques (un seul salarié correspond) ne sont pas stockées : elles sont recalculées à la lecture.
+ */
+export const salesServerLinks = pgTable("sales_server_links", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  serverKey: text("server_key").notNull(),
+  serverLabel: text("server_label").notNull(),
+  employeeId: uuid("employee_id").references(() => employees.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("sales_server_links_uq").on(t.establishmentId, t.serverKey),
+  index("sales_server_links_org_idx").on(t.organizationId),
+  check("sales_server_links_key_ck", sql`length(${t.serverKey}) BETWEEN 1 AND 120`),
 ]);
 
 export const expenseEntries = pgTable("expense_entries", {
@@ -741,9 +790,12 @@ export const stockExpiryLots = pgTable("stock_expiry_lots", {
   closedReason: text("closed_reason"),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   closedBy: uuid("closed_by").references(() => users.id),
+  /** Perte « péremption » qui a clos ce lot automatiquement : l'annulation de la perte rouvre le lot. */
+  lossId: uuid("loss_id").references((): AnyPgColumn => stockLosses.id, { onDelete: "set null" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
+  index("stock_expiry_lots_loss_idx").on(t.lossId).where(sql`${t.lossId} IS NOT NULL`),
   index("stock_expiry_lots_open_idx").on(t.organizationId, t.establishmentId, t.expiresOn).where(sql`${t.closedAt} IS NULL`),
   index("stock_expiry_lots_item_idx").on(t.establishmentId, t.itemId),
   check("stock_expiry_lots_kind_ck", sql`${t.kind} IN ('dlc', 'ddm')`),
@@ -797,6 +849,9 @@ export const purchaseOrders = pgTable("purchase_orders", {
   receivedDate: date("received_date"),
   receivedTime: text("received_time"),
   deliveryNoteNumber: text("delivery_note_number"),
+  /** Écarts fournisseur (bon de livraison lu, facture Pennylane) vus et traités : l'alerte s'éteint jusqu'au prochain document. */
+  supplierGapsAckAt: timestamp("supplier_gaps_ack_at", { withTimezone: true }),
+  supplierGapsAckBy: uuid("supplier_gaps_ack_by").references((): AnyPgColumn => users.id),
   receivedHt: money("received_ht"),
   receptionComment: text("reception_comment"),
   receivedBy: uuid("received_by").references(() => users.id),
@@ -957,6 +1012,8 @@ export const employees = pgTable("employees", {
   /** Compte ALTAIR du salarié (espace salarié, étape 5). */
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
   notes: text("notes"),
+  /** Masqué du planning (toujours dans les effectifs) : n'y apparaît plus sauf s'il a un shift ou une absence la semaine affichée. */
+  planningHidden: boolean("planning_hidden").notNull().default(false),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -1027,6 +1084,8 @@ export const shifts = pgTable("shifts", {
   /** Étiquette libre : Matin, Fermeture, Coupure… */
   tag: text("tag"),
   note: text("note"),
+  /** Couleur choisie pour le shift (clé de la palette SHIFT_COLORS) ; vide = couleur de l'équipe. */
+  color: text("color"),
   /** Heures réelles (étape 3) : saisies à la validation du shift. */
   actualStart: text("actual_start"),
   actualEnd: text("actual_end"),
@@ -1045,6 +1104,28 @@ export const shifts = pgTable("shifts", {
   index("shifts_emp_date_idx").on(t.employeeId, t.date),
   check("shifts_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
   check("shifts_break_ck", sql`${t.breakMinutes} >= 0 AND ${t.breakMinutes} <= 240`),
+]);
+
+/** Shifts prédéfinis d'un établissement (Matin 10:00–15:00…) pour planifier en un clic ou par glisser-déposer. */
+export const shiftTemplates = pgTable("shift_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  /** Équipe à laquelle le modèle est proposé en premier ; vide = toutes. */
+  team: text("team"),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  breakMinutes: integer("break_minutes").notNull().default(0),
+  tag: text("tag"),
+  color: text("color"),
+  position: integer("position").notNull().default(0),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("shift_templates_est_idx").on(t.establishmentId),
+  check("shift_templates_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
+  check("shift_templates_break_ck", sql`${t.breakMinutes} >= 0 AND ${t.breakMinutes} <= 240`),
 ]);
 
 /** Journée non travaillée au planning : repos, congé, absence (une ligne par jour, demi-journée possible). */
@@ -1120,6 +1201,73 @@ export const absenceRequests = pgTable("absence_requests", {
   index("absence_requests_emp_idx").on(t.employeeId),
   check("absence_requests_status_ck", sql`${t.status} IN ('en_attente', 'acceptee', 'refusee', 'annulee')`),
   check("absence_requests_dates_ck", sql`${t.endDate} >= ${t.startDate}`),
+]);
+
+/** Réglages des compteurs de congés d'un établissement (absence de ligne = jours ouvrables, heures sup payées). */
+export const leaveSettings = pgTable("leave_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** ouvrables (2,5 j/mois) ou ouvres (25/12 j/mois). */
+  cpUnit: text("cp_unit").notNull().default("ouvrables"),
+  /** Heures supplémentaires converties en repos compensateur de remplacement (au lieu d'être payées). */
+  overtimeAsRest: boolean("overtime_as_rest").notNull().default(false),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+}, (t) => [check("leave_settings_unit_ck", sql`${t.cpUnit} IN ('ouvrables', 'ouvres')`)]);
+
+/**
+ * Reprise ou correction d'un compteur (secours) : solde repris d'un ancien logiciel ou d'un bulletin, régularisation.
+ * Le calcul automatique reste la règle ; chaque ligne est datée, motivée et journalisée.
+ */
+export const leaveAdjustments = pgTable("leave_adjustments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  /** cp_n1, cp_n (jours) ou rc (heures). */
+  counter: text("counter").notNull(),
+  effectiveDate: date("effective_date").notNull(),
+  amount: numeric("amount", { precision: 8, scale: 2 }).notNull(),
+  reason: text("reason").notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("leave_adjustments_emp_idx").on(t.employeeId),
+  check("leave_adjustments_counter_ck", sql`${t.counter} IN ('cp_n1', 'cp_n', 'rc')`),
+  check("leave_adjustments_amount_ck", sql`${t.amount} <> 0 AND abs(${t.amount}) <= 500`),
+]);
+
+/**
+ * Échange de shift entre salariés (v0.101) : le demandeur propose de donner son shift à un collègue (cession),
+ * ou de l'échanger contre un shift du collègue (échange). Le collègue accepte ou refuse, puis un responsable valide :
+ * c'est seulement à ce moment que le planning change. Statuts : attente_collegue → attente_responsable → acceptee,
+ * ou refusee (par le collègue ou le responsable), annulee (par le demandeur), expiree (shift passé ou modifié entre-temps).
+ */
+export const shiftSwaps = pgTable("shift_swaps", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  shiftId: uuid("shift_id").references(() => shifts.id, { onDelete: "set null" }),
+  fromEmployeeId: uuid("from_employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  toEmployeeId: uuid("to_employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  /** Shift du collègue pris en retour (échange) ; null = cession simple. */
+  counterShiftId: uuid("counter_shift_id").references(() => shifts.id, { onDelete: "set null" }),
+  /** Horaires figés à la demande : si le shift change entre-temps, la demande expire au lieu d'échanger autre chose. */
+  shiftSnapshot: text("shift_snapshot").notNull(),
+  counterSnapshot: text("counter_snapshot"),
+  message: text("message"),
+  status: text("status").notNull().default("attente_collegue"),
+  colleagueAnsweredAt: timestamp("colleague_answered_at", { withTimezone: true }),
+  decidedBy: uuid("decided_by").references(() => users.id),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  decisionNote: text("decision_note"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("shift_swaps_est_status_idx").on(t.establishmentId, t.status),
+  index("shift_swaps_from_idx").on(t.fromEmployeeId),
+  index("shift_swaps_to_idx").on(t.toEmployeeId),
+  check("shift_swaps_status_ck", sql`${t.status} IN ('attente_collegue', 'attente_responsable', 'acceptee', 'refusee', 'annulee', 'expiree')`),
+  check("shift_swaps_people_ck", sql`${t.fromEmployeeId} <> ${t.toEmployeeId}`),
 ]);
 
 /** Conversation de la messagerie d'équipe : à deux, ou groupe avec un titre. */
@@ -1218,6 +1366,18 @@ export const emailAttachments = pgTable("email_attachments", {
   check("email_attachments_size_ck", sql`${t.size} >= 0 AND ${t.size} <= 5242880`),
 ]);
 
+/** Signature de l'employeur tracée une fois à l'écran (PNG, 100 Ko au plus), apposée sur les documents RH générés (v0.101). Une par société. */
+export const employerSignatures = pgTable("employer_signatures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  png: bytea("png").notNull(),
+  /** Nom du signataire au moment du tracé (représentant de l'employeur). */
+  signerName: text("signer_name").notNull(),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("employer_signatures_company_uq").on(t.companyId), check("employer_signatures_size_ck", sql`octet_length(${t.png}) <= 102400`)]);
+
 /**
  * Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base),
  * code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), journal de preuve.
@@ -1252,6 +1412,11 @@ export const signatureRequests = pgTable("signature_requests", {
   /** Journal de preuve : [{ at, event, ip, ua }] */
   events: jsonb("events").$type<{ at: string; event: string; ip?: string | null; ua?: string | null }[]>().notNull().default([]),
   fileId: uuid("file_id").references(() => employeeFiles.id, { onDelete: "set null" }),
+  /** Signature tracée à l'écran par le salarié (PNG, 100 Ko au plus), reproduite sur l'exemplaire scellé (v0.101). */
+  drawnSignature: bytea("drawn_signature"),
+  /** Relances automatiques envoyées (au plus 2) et date de la dernière (v0.101). */
+  remindersSent: integer("reminders_sent").notNull().default(0),
+  lastReminderAt: timestamp("last_reminder_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
@@ -1315,7 +1480,7 @@ export const temperatureReadings = pgTable("temperature_readings", {
   comment: text("comment"),
   /** Auteur du relevé manuel ; vide pour un relevé transmis par une sonde (sensor_id renseigné). */
   recordedBy: uuid("recorded_by").references(() => users.id),
-  /** Sonde connectée à l'origine du relevé (v0.102) : hors plage, l'action corrective est ouverte au registre (haccp_corrective_actions). */
+  /** Sonde connectée à l'origine du relevé (v0.133) : hors plage, l'action corrective est ouverte au registre (haccp_corrective_actions). */
   sensorId: uuid("sensor_id").references((): AnyPgColumn => temperatureSensors.id, { onDelete: "restrict" }),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
@@ -1330,7 +1495,7 @@ export const temperatureReadings = pgTable("temperature_readings", {
 ]);
 
 /**
- * Sondes de température connectées (v0.102) : une sonde est rattachée à un équipement et transmet ses mesures par un appel HTTPS
+ * Sondes de température connectées (v0.133) : une sonde est rattachée à un équipement et transmet ses mesures par un appel HTTPS
  * signé d'un jeton propre (empreinte SHA-256 seule en base, jeton montré une fois). Aucun fabricant n'est intégré ni vérifié :
  * c'est un point d'entrée générique (INTEGRATION_REGISTRY.md).
  */
@@ -1357,7 +1522,7 @@ export const temperatureSensors = pgTable("temperature_sensors", {
 ]);
 
 /**
- * Registre des actions correctives HACCP (v0.102) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette,
+ * Registre des actions correctives HACCP (v0.133) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette,
  * relevés ou nettoyage non faits la veille, lot à date limite dépassée encore en stock) ou à la main ; clos avec l'action menée.
  * `dedup_key` rend l'ouverture automatique idempotente (un écart = une ligne).
  */
@@ -1425,7 +1590,7 @@ export const receptionControlLines = pgTable("reception_control_lines", {
   tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
   dlc: date("dlc"),
   lotNumber: text("lot_number"),
-  /** Quantité reçue en unité de stock (v0.102, facultative) : avec un produit et une DLC, crée le lot à date limite du stock. */
+  /** Quantité reçue en unité de stock (v0.133, facultative) : avec un produit et une DLC, crée le lot à date limite du stock. */
   quantity: numeric("quantity", { precision: 19, scale: 4 }),
   stockLotId: uuid("stock_lot_id").references((): AnyPgColumn => stockExpiryLots.id, { onDelete: "set null" }),
   packagingOk: boolean("packaging_ok").notNull().default(true),
@@ -1491,11 +1656,20 @@ export const checklistTemplates = pgTable("checklist_templates", {
   items: jsonb("items").$type<string[]>().notNull(),
   /** Heure limite facultative (« HH:MM », heure de Paris) : passée sans check-list remplie, l'alerte devient importante. */
   dueBy: text("due_by"),
+  /** Moment du service (v0.127) : ouverture, service ou fermeture ; null = quand on veut. Sert à l'attribution depuis le planning. */
+  moment: text("moment"),
+  /** Équipe du planning concernée (Cuisine, Salle, Bar…) ; null = toute l'équipe. */
+  team: text("team"),
+  /** Indices (à partir de 0) des points qui exigent une photo de preuve. */
+  photoItems: jsonb("photo_items").$type<number[]>().notNull().default([]),
   position: integer("position").notNull().default(0),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
-}, (t) => [index("checklist_templates_est_idx").on(t.organizationId, t.establishmentId)]);
+}, (t) => [
+  index("checklist_templates_est_idx").on(t.organizationId, t.establishmentId),
+  check("checklist_templates_moment_ck", sql`${t.moment} IS NULL OR ${t.moment} IN ('ouverture', 'service', 'fermeture')`),
+]);
 
 /** Check-list remplie : réponses figées (libellé du point, oui / non / non évalué, commentaire). */
 export const checklistRuns = pgTable("checklist_runs", {
@@ -1510,12 +1684,27 @@ export const checklistRuns = pgTable("checklist_runs", {
   noCount: integer("no_count").notNull(),
   naCount: integer("na_count").notNull(),
   comment: text("comment"),
+  /** Moment du modèle au moment du passage (figé). */
+  moment: text("moment"),
+  photoCount: integer("photo_count").notNull().default(0),
   recordedBy: uuid("recorded_by").notNull().references(() => users.id),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
   createdAt: createdAt(),
 }, (t) => [index("checklist_runs_est_idx").on(t.organizationId, t.establishmentId, t.doneAt)]);
+
+/** Photo de preuve d'un point de check-list (v0.127) : jamais modifiée ni supprimée. */
+export const checklistRunPhotos = pgTable("checklist_run_photos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  runId: uuid("run_id").notNull().references(() => checklistRuns.id, { onDelete: "restrict" }),
+  itemIndex: integer("item_index").notNull(),
+  photo: bytea("photo").notNull(),
+  mime: text("mime").notNull(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("checklist_run_photos_uq").on(t.runId, t.itemIndex)]);
 
 /** Contrôles des huiles de friture (bac = équipement « friteuse ») : contrôle, filtrage ou changement. */
 export const oilChecks = pgTable("oil_checks", {
@@ -1624,6 +1813,10 @@ export const taskDefinitions = pgTable("task_definitions", {
   dueTime: text("due_time"),
   /** Personne désignée (sinon toute l'équipe). */
   assigneeUserId: uuid("assignee_user_id").references(() => users.id),
+  /** Équipe du planning (v0.127) : la tâche revient à qui travaille dans cette équipe ce jour-là (à l'heure limite si elle est fixée). */
+  team: text("team"),
+  /** Photo de preuve exigée pour cocher la tâche. */
+  photoRequired: boolean("photo_required").notNull().default(false),
   startsOn: date("starts_on", { mode: "string" }).notNull(),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -1645,6 +1838,8 @@ export const taskCompletions = pgTable("task_completions", {
   doneAt: timestamp("done_at", { withTimezone: true }).notNull().defaultNow(),
   doneBy: uuid("done_by").notNull().references(() => users.id),
   comment: text("comment"),
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
@@ -1875,12 +2070,15 @@ export const reservations = pgTable("reservations", {
   confirmationSentAt: timestamp("confirmation_sent_at", { withTimezone: true }),
   /** Rappel envoyé la veille par e-mail (une seule fois). */
   reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
+  /** Référence de la réservation chez la plateforme d'origine (TheFork, OpenTable, Google) : jamais deux réservations pour une même référence. */
+  externalRef: text("external_ref"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("reservations_day_idx").on(t.organizationId, t.establishmentId, t.day),
   index("reservations_customer_idx").on(t.customerId),
+  uniqueIndex("reservations_external_ref_uq").on(t.establishmentId, t.source, t.externalRef).where(sql`${t.externalRef} IS NOT NULL`),
   check("reservations_status_ck", sql`${t.status} IN ('en_attente', 'confirmee', 'arrivee', 'terminee', 'no_show', 'annulee')`),
   check("reservations_covers_ck", sql`${t.covers} BETWEEN 1 AND 500`),
   check("reservations_time_ck", sql`${t.time} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endsAt} > ${t.startsAt}`),
@@ -2035,6 +2233,8 @@ export const pennylaneRecords = pgTable("pennylane_records", {
   paymentStatus: text("payment_status").notNull().default("unknown"),
   currency: text("currency"),
   raw: jsonb("raw").notNull().default({}),
+  /** Lignes d'une facture fournisseur lues dans Pennylane (libellé, quantité, unité, prix HT) ; null = pas encore lues. */
+  lines: jsonb("lines").$type<{ label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null; vatRate: string | null }[]>(),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("pennylane_records_uq").on(t.establishmentId, t.kind, t.externalId),
@@ -2203,7 +2403,7 @@ export const fileDownloads = pgTable("file_downloads", {
   createdAt: createdAt(),
 }, (t) => [
   index("file_downloads_entity_idx").on(t.organizationId, t.entityId, t.createdAt),
-  // Fichiers générés à la demande (v0.102, ADR-110) : rapports PDF, documents RH, exports de données confidentiels.
+  // Fichiers générés à la demande (v0.99, ADR-110) : rapports PDF, documents RH, exports de données confidentiels.
   check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export')`),
   check("file_downloads_disposition_ck", sql`${t.disposition} IN ('inline', 'attachment', 'zip')`),
 ]);
@@ -2253,7 +2453,8 @@ export const reportSchedules = pgTable("report_schedules", {
   frequency: text("frequency").notNull(),
   /**
    * Type de rapport (v0.89) : « gestion » (rapport de gestion d'une période) ou « fermeture » (rapport journalier de fermeture
-   * de la veille : quotidien et un seul établissement, contrainte report_schedules_closing_ck).
+   * de la veille : quotidien et un seul établissement, contrainte report_schedules_closing_ck) ; v0.119 : « groupe » (résumé du
+   * tableau de bord groupe, tous les établissements accessibles ; l'hebdomadaire garde le jour d'envoi choisi dans `weekdays`).
    */
   kind: text("kind").notNull().default("gestion"),
   /** Nom du rapport (objet de l'e-mail). */
@@ -2276,7 +2477,7 @@ export const reportSchedules = pgTable("report_schedules", {
   check("report_schedules_freq_ck", sql`${t.frequency} IN ('daily', 'weekly', 'monthly')`),
   check("report_schedules_time_ck", sql`${t.sendTime} ~ '^(0[5-9]|1[0-9]|2[0-2]):(00|15|30|45)$'`),
   check("report_schedules_days_ck", sql`${t.frequency} <> 'daily' OR (CASE WHEN jsonb_typeof(${t.weekdays}) = 'array' THEN jsonb_array_length(${t.weekdays}) >= 1 ELSE false END)`),
-  check("report_schedules_kind_ck", sql`${t.kind} IN ('gestion', 'fermeture')`),
+  check("report_schedules_kind_ck", sql`${t.kind} IN ('gestion', 'fermeture', 'groupe')`),
   check("report_schedules_closing_ck", sql`${t.kind} <> 'fermeture' OR (${t.frequency} = 'daily' AND ${t.establishmentId} IS NOT NULL)`),
 ]);
 
@@ -2292,6 +2493,8 @@ export const marketingCampaigns = pgTable("marketing_campaigns", {
   segment: text("segment").notNull(),
   subject: text("subject").notNull(),
   body: text("body").notNull(),
+  /** Version SMS facultative (v0.111) : jamais envoyée par ALTAIR, exportée avec les numéros des clients d'accord SMS. */
+  smsText: text("sms_text"),
   status: text("status").notNull().default("brouillon"),
   recipientsCount: integer("recipients_count").notNull().default(0),
   sentAt: timestamp("sent_at", { withTimezone: true }),
@@ -2379,12 +2582,15 @@ export const clockEvents = pgTable("clock_events", {
   reviewedBy: uuid("reviewed_by").references(() => users.id),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   cancelReason: text("cancel_reason"),
+  /** Pointage par téléphone avec zone (v0.101) : distance à l'établissement et précision annoncée, en mètres. Jamais la position elle-même. */
+  geoDistanceM: integer("geo_distance_m"),
+  geoAccuracyM: integer("geo_accuracy_m"),
   createdAt: createdAt(),
 }, (t) => [
   index("clock_events_est_day_idx").on(t.establishmentId, t.day),
   index("clock_events_emp_day_idx").on(t.employeeId, t.day, t.at),
   check("clock_events_kind_ck", sql`${t.kind} IN ('in', 'break_start', 'break_end', 'out')`),
-  check("clock_events_source_ck", sql`${t.source} IN ('borne', 'manuel', 'hors_ligne', 'qr')`),
+  check("clock_events_source_ck", sql`${t.source} IN ('borne', 'manuel', 'hors_ligne', 'qr', 'telephone')`),
   check("clock_events_status_ck", sql`${t.status} IN ('ok', 'a_valider', 'annule')`),
 ]);
 /* ──────────────── Boîte à idées (v0.34.0) ──────────────── */
@@ -2460,6 +2666,82 @@ export const notifications = pgTable("notifications", {
   readAt: timestamp("read_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [index("notifications_user_idx").on(t.organizationId, t.userId, t.readAt, t.createdAt)]);
+
+/* ──────────────── Centre de notifications (v0.101.0) ──────────────── */
+
+/** Préférences par personne, par sujet et par canal (seuls les choix différents du réglage par défaut sont utiles). */
+export const notificationPreferences = pgTable("notification_preferences", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  category: text("category").notNull(),
+  channel: text("channel").notNull(),
+  enabled: boolean("enabled").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.organizationId, t.userId, t.category, t.channel] }),
+  check("notification_preferences_channel_ck", sql`${t.channel} IN ('in_app', 'email', 'push', 'sms')`),
+]);
+
+/** Modèles personnalisés par l'organisation (un par sujet et par canal) ; sans ligne : modèle par défaut. */
+export const notificationTemplates = pgTable("notification_templates", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  category: text("category").notNull(),
+  channel: text("channel").notNull(),
+  subject: text("subject").notNull().default(""),
+  body: text("body").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.organizationId, t.category, t.channel] }),
+  check("notification_templates_channel_ck", sql`${t.channel} IN ('email', 'push', 'sms')`),
+]);
+
+/** Appareils activés pour les notifications push (Web Push) : un par navigateur et par personne. */
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  /** Nom lisible de l'appareil (« Chrome sur Android »), tiré du navigateur. */
+  label: text("label").notNull().default("Appareil"),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint), index("push_subscriptions_user_idx").on(t.organizationId, t.userId)]);
+
+/**
+ * Historique des envois du centre de notifications, canal par canal (cloche, e-mail, push, SMS), et file des push à envoyer.
+ * Le texte n'est pas conservé : seulement le titre (200 caractères). Purgé après 180 jours.
+ */
+export const notificationDeliveries = pgTable("notification_deliveries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  category: text("category").notNull(),
+  channel: text("channel").notNull(),
+  status: text("status").notNull(),
+  title: text("title").notNull(),
+  /** Push en attente : texte et lien à envoyer (vidés après l'envoi). */
+  payload: jsonb("payload").$type<{ body: string; href: string | null } | null>(),
+  notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "set null" }),
+  emailOutboxId: uuid("email_outbox_id").references(() => emailOutbox.id, { onDelete: "set null" }),
+  pushSubscriptionId: uuid("push_subscription_id").references(() => pushSubscriptions.id, { onDelete: "set null" }),
+  /** Destinataire SMS masqué (+33 6 •• •• •• 12) : jamais le numéro complet dans l'historique. */
+  target: text("target"),
+  provider: text("provider"),
+  attempts: integer("attempts").notNull().default(0),
+  error: text("error"),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("notification_deliveries_org_idx").on(t.organizationId, t.createdAt),
+  index("notification_deliveries_user_idx").on(t.organizationId, t.userId, t.createdAt),
+  index("notification_deliveries_pending_idx").on(t.channel, t.status),
+  check("notification_deliveries_channel_ck", sql`${t.channel} IN ('in_app', 'email', 'push', 'sms')`),
+  check("notification_deliveries_status_ck", sql`${t.status} IN ('envoye', 'en_attente', 'echec', 'simule', 'desactive', 'indisponible')`),
+]);
 
 /** Micro-question après usage (« Cela vous a fait gagner du temps ? ») : une réponse par personne, par partie et par version. */
 export const feedbackPulses = pgTable("feedback_pulses", {
@@ -2549,6 +2831,8 @@ export const leads = pgTable("leads", {
   nextAction: text("next_action"),
   ownerUserId: uuid("owner_user_id").references(() => users.id, { onDelete: "set null" }),
   notes: text("notes"),
+  /** Menu prédéfini choisi par le client (formulaire en ligne) ou retenu par l'équipe. */
+  setMenuId: uuid("set_menu_id").references((): AnyPgColumn => setMenus.id, { onDelete: "set null" }),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
@@ -2712,7 +2996,7 @@ export const automationSettings = pgTable("automation_settings", {
 
 /* ───────── Réputation (avis clients) ───────── */
 
-/** Avis client saisi ou importé (Google, Tripadvisor…) ; ALTAIR ne publie rien sur les plateformes. */
+/** Avis client saisi, importé ou lu chez Google (v0.132) ; réponse publiée sur Google seulement par la publication automatique (ADR-141). */
 export const reviews = pgTable("reviews", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2737,9 +3021,17 @@ export const reviews = pgTable("reviews", {
   /** Alerte immédiate envoyée (cloche, et e-mail si la boîte est active) : jamais deux fois. */
   alertedAt: timestamp("alerted_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
+  /** Avis lu par API (v0.132) : identifiant Google (`reviewId`), nom de ressource (pour `updateReply`), dernière modification chez Google. */
+  externalId: text("external_id"),
+  externalName: text("external_name"),
+  externalUpdatedAt: timestamp("external_updated_at", { withTimezone: true }),
+  /** Origine de la réponse : saisie dans ALTAIR, lue chez Google, ou publiée automatiquement par ALTAIR. */
+  replyOrigin: text("reply_origin"),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("reviews_fingerprint_uq").on(t.establishmentId, t.fingerprint),
+  uniqueIndex("reviews_external_uq").on(t.establishmentId, t.source, t.externalId).where(sql`${t.externalId} IS NOT NULL`),
+  check("reviews_reply_origin_ck", sql`${t.replyOrigin} IS NULL OR ${t.replyOrigin} IN ('manuel', 'google', 'auto')`),
   index("reviews_est_day_idx").on(t.establishmentId, t.reviewedOn),
   index("reviews_assigned_idx").on(t.organizationId, t.assignedTo).where(sql`${t.assignedTo} IS NOT NULL`),
   check("reviews_rating_ck", sql`${t.rating} BETWEEN 1 AND 5`),
@@ -2783,6 +3075,111 @@ export const reputationSettings = pgTable("reputation_settings", {
   updatedBy: uuid("updated_by").references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Bouton « Réserver » par emplacement (Instagram, Google, site) : canal choisi et liens des pages du restaurant chez les plateformes.
+ * Le lien collé sur Instagram ou Google est toujours celui d'ALTAIR (/reserver/<jeton>/bouton/<emplacement>) ; changer de canal ne demande rien d'autre.
+ */
+export const bookingChannels = pgTable("booking_channels", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  instagramTarget: text("instagram_target").notNull().default("altair"),
+  googleTarget: text("google_target").notNull().default("altair"),
+  siteTarget: text("site_target").notNull().default("altair"),
+  theforkUrl: text("thefork_url"),
+  opentableUrl: text("opentable_url"),
+  zenchefUrl: text("zenchef_url"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("booking_channels_targets_ck", sql`${t.instagramTarget} IN ('altair', 'thefork', 'opentable', 'zenchef') AND ${t.googleTarget} IN ('altair', 'thefork', 'opentable', 'zenchef') AND ${t.siteTarget} IN ('altair', 'thefork', 'opentable', 'zenchef')`),
+  check("booking_channels_urls_ck", sql`(${t.theforkUrl} IS NULL OR ${t.theforkUrl} LIKE 'https://%') AND (${t.opentableUrl} IS NULL OR ${t.opentableUrl} LIKE 'https://%') AND (${t.zenchefUrl} IS NULL OR ${t.zenchefUrl} LIKE 'https://%')`),
+]);
+
+/** Clics sur le bouton « Réserver » par jour, emplacement et canal servi (aucune donnée personnelle). */
+export const bookingButtonClicks = pgTable("booking_button_clicks", {
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  placement: text("placement").notNull(),
+  target: text("target").notNull(),
+  clicks: integer("clicks").notNull().default(0),
+}, (t) => [
+  primaryKey({ columns: [t.establishmentId, t.day, t.placement, t.target] }),
+  check("booking_button_clicks_placement_ck", sql`${t.placement} IN ('instagram', 'google', 'site')`),
+  check("booking_button_clicks_target_ck", sql`${t.target} IN ('altair', 'thefork', 'opentable', 'zenchef')`),
+]);
+
+/** Réglage d'un niveau de publication automatique : activé, délai avant publication (heures). */
+export type AutopublishLevel = { enabled: boolean; delayHours: number };
+export type AutopublishLevels = Record<"1" | "2" | "3" | "4" | "5", AutopublishLevel>;
+
+/**
+ * Publication automatique des réponses aux avis Google (v0.132, ADR-141) : par établissement et par note, désactivée par défaut
+ * (sans ligne : rien n'est publié). Activation confirmée par un texte saisi ; `paused_reason` = mise en pause automatique.
+ */
+export const reviewAutopublish = pgTable("review_autopublish", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  levels: jsonb("levels").$type<AutopublishLevels>().notNull(),
+  enabledBy: uuid("enabled_by").references(() => users.id, { onDelete: "set null" }),
+  enabledAt: timestamp("enabled_at", { withTimezone: true }),
+  confirmation: text("confirmation"),
+  pausedReason: text("paused_reason"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Publication d'une réponse sur Google (une ligne par avis au plus : jamais deux publications). */
+export const reviewPublications = pgTable("review_publications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  reviewId: uuid("review_id").notNull().references(() => reviews.id, { onDelete: "cascade" }),
+  status: text("status").notNull(),
+  /** Note (1 à 5) pour laquelle la réponse a été rédigée : si l'avis change de note, la réponse n'est jamais publiée telle quelle. */
+  rating: integer("rating").notNull(),
+  text: text("text").notNull(),
+  scheduledFor: timestamp("scheduled_for", { withTimezone: true }),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  blockedWords: jsonb("blocked_words").$type<string[]>(),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  googleReplyState: text("google_reply_state"),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("review_publications_review_uq").on(t.reviewId),
+  index("review_publications_due_idx").on(t.status, t.nextAttemptAt),
+  check("review_publications_status_ck", sql`${t.status} IN ('scheduled', 'publishing', 'published', 'failed', 'blocked', 'cancelled', 'skipped')`),
+]);
+
+/**
+ * Lectures des réservations des plateformes (TheFork, OpenTable, Réserver avec Google) : compteurs seulement, aucune donnée client.
+ * origin : api (connecteur), fichier (secours CSV pivot), demo (transport simulé des tests et de la démonstration).
+ */
+export const partnerBookingImports = pgTable("partner_booking_imports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  partner: text("partner").notNull(),
+  origin: text("origin").notNull(),
+  created: integer("created").notNull().default(0),
+  updated: integer("updated").notNull().default(0),
+  cancelled: integer("cancelled").notNull().default(0),
+  unchanged: integer("unchanged").notNull().default(0),
+  skipped: integer("skipped").notNull().default(0),
+  /** Lignes non reprises et pourquoi (référence et motif, jamais le nom du client). */
+  notes: jsonb("notes").notNull().default([]),
+  error: text("error"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("partner_booking_imports_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
+  check("partner_booking_imports_partner_ck", sql`${t.partner} IN ('thefork', 'opentable', 'google')`),
+  check("partner_booking_imports_origin_ck", sql`${t.origin} IN ('api', 'fichier', 'demo')`),
+]);
 
 /** Réglages des réservations par établissement : rappel par e-mail la veille (désactivé par défaut). */
 export const reservationSettings = pgTable("reservation_settings", {
@@ -2848,6 +3245,16 @@ export const clockQrSettings = pgTable("clock_qr_settings", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   enabled: boolean("enabled").notNull().default(false),
   secret: text("secret").notNull(),
+  /** Pointage depuis le téléphone du salarié, sans passer par la borne (v0.101). */
+  phoneEnabled: boolean("phone_enabled").notNull().default(false),
+  /** Zone de pointage facultative : centre (degrés décimaux) et rayon en mètres. Sans centre, pas de contrôle de position. */
+  geoLat: numeric("geo_lat", { precision: 9, scale: 6 }),
+  geoLng: numeric("geo_lng", { precision: 9, scale: 6 }),
+  geoRadiusM: integer("geo_radius_m"),
+  /** Report automatique des heures pointées dans le planning chaque matin, avec les droits de `autoApplyBy`. */
+  autoApply: boolean("auto_apply").notNull().default(false),
+  autoApplyBy: uuid("auto_apply_by").references(() => users.id, { onDelete: "set null" }),
+  autoAppliedDay: date("auto_applied_day"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -2864,6 +3271,9 @@ export const platformSettings = pgTable("platform_settings", {
   signupOpen: boolean("signup_open").notNull().default(true),
   /** Organisation dont la boîte Gmail connectée envoie les e-mails de la plateforme (confirmation d'inscription). */
   mailOrganizationId: uuid("mail_organization_id").references(() => organizations.id, { onDelete: "set null" }),
+  /** Clés VAPID des notifications push (créées par ALTAIR au premier besoin ; clé privée chiffrée AES-256-GCM). */
+  vapidPublicKey: text("vapid_public_key"),
+  vapidPrivateEnc: text("vapid_private_enc"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
 }, (t) => [check("platform_settings_single_ck", sql`${t.id} = 1`)]);
@@ -3262,13 +3672,149 @@ export const duerpVersions = pgTable("duerp_versions", {
 ]);
 
 /**
- * Actions préparées par ALTAIR Intelligence (v0.102, niveau 2 « préparation avec validation humaine », §16).
+ * Photo (ou PDF) d'un bon de livraison, lue automatiquement par le service d'IA de l'organisation (clé Anthropic) :
+ * lignes extraites conservées telles que lues ; la comparaison avec la commande est recalculée à chaque affichage.
+ */
+export const deliveryNoteScans = pgTable("delivery_note_scans", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  orderId: uuid("order_id").notNull().references(() => purchaseOrders.id, { onDelete: "cascade" }),
+  content: bytea("content").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  /** lu (lignes extraites), echec (lecture impossible : voir error). */
+  status: text("status").notNull(),
+  extracted: jsonb("extracted").$type<{ supplierName: string | null; number: string | null; date: string | null; lines: { label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null }[] }>(),
+  error: text("error"),
+  costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull().default("0"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("delivery_note_scans_order_idx").on(t.orderId, t.createdAt),
+  index("delivery_note_scans_org_idx").on(t.organizationId, t.createdAt),
+  check("delivery_note_scans_status_ck", sql`${t.status} IN ('lu', 'echec')`),
+  check("delivery_note_scans_size_ck", sql`${t.size} > 0 AND ${t.size} <= 10485760`),
+]);
+
+/**
+ * Historique des correspondances Ventes ↔ fiches : association telle qu'elle était jusqu'au `valid_until` inclus, avant un
+ * changement appliqué « à partir de » la date suivante. Les ventes antérieures gardent l'ancienne association.
+ */
+export const salesProductRecipeHistory = pgTable("sales_product_recipe_history", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  matchKey: text("match_key").notNull(),
+  matchLabel: text("match_label").notNull(),
+  /** NULL = produit « hors stock » à l'époque. */
+  recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "restrict" }),
+  portionsPerSale: numeric("portions_per_sale", { precision: 10, scale: 4 }),
+  validUntil: date("valid_until", { mode: "string" }).notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("sales_product_recipe_history_uq").on(t.organizationId, t.matchKey, t.validUntil),
+]);
+
+/**
+ * Programme de fidélité d'un établissement (v0.109) : une récompense toutes les N visites honorées
+ * (réservations « arrivée » ou « terminée » à partir de la date de départ). Pas de points monétaires :
+ * la récompense est un libellé (« dessert offert »), jamais un montant comptable.
+ */
+export const loyaltyPrograms = pgTable("loyalty_programs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  active: boolean("active").notNull().default(true),
+  visitsPerReward: integer("visits_per_reward").notNull(),
+  rewardLabel: text("reward_label").notNull(),
+  /** Visites comptées à partir de ce jour (inclus). */
+  startsOn: date("starts_on", { mode: "string" }).notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("loyalty_programs_est_uq").on(t.establishmentId),
+  index("loyalty_programs_org_idx").on(t.organizationId),
+  check("loyalty_programs_visits_ck", sql`${t.visitsPerReward} BETWEEN 2 AND 50`),
+]);
+
+/**
+ * Mouvements de fidélité : ajustement manuel (visite non réservée, geste commercial, correction) ou récompense remise.
+ * `visits` est signé : une récompense retire le nombre de visites exigé au moment de la remise.
+ */
+export const loyaltyEvents = pgTable("loyalty_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  visits: integer("visits").notNull(),
+  label: text("label").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("loyalty_events_customer_idx").on(t.customerId, t.establishmentId),
+  index("loyalty_events_est_idx").on(t.establishmentId, t.createdAt),
+  check("loyalty_events_kind_ck", sql`${t.kind} IN ('ajustement', 'recompense')`),
+  check("loyalty_events_visits_ck", sql`${t.visits} <> 0 AND (${t.kind} <> 'recompense' OR ${t.visits} < 0)`),
+]);
+
+/**
+ * Référencement (v0.112) : fiche publique d'un établissement, source unique des informations à reprendre partout
+ * (Google, Apple Plans, Bing, TheFork, Tripadvisor, réseaux, site, assistants IA). Nom et adresse viennent de l'établissement.
+ */
+export const seoProfiles = pgTable("seo_profiles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  description: text("description"),
+  cuisines: text("cuisines").array().notNull().default(sql`'{}'::text[]`),
+  priceRange: text("price_range"),
+  phone: text("phone"),
+  email: text("email"),
+  website: text("website"),
+  menuUrl: text("menu_url"),
+  /** Liens publics : instagram, facebook, tiktok, tripadvisor, thefork, google (lien Maps). */
+  links: jsonb("links").$type<Partial<Record<string, string>>>().notNull().default({}),
+  keywords: text("keywords").array().notNull().default(sql`'{}'::text[]`),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("seo_profiles_est_uq").on(t.establishmentId),
+  index("seo_profiles_org_idx").on(t.organizationId),
+  check("seo_profiles_price_ck", sql`${t.priceRange} IS NULL OR ${t.priceRange} IN ('€', '€€', '€€€', '€€€€')`),
+]);
+
+/**
+ * Présence sur un annuaire : vérifiée par une personne (aucune API d'annuaire n'est reliée). L'empreinte des informations
+ * (nom, adresse, téléphone, site) au moment de la vérification permet de signaler tout seul une fiche à corriger.
+ */
+export const seoListings = pgTable("seo_listings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  directory: text("directory").notNull(),
+  url: text("url"),
+  status: text("status").notNull(),
+  napHash: text("nap_hash"),
+  checkedBy: uuid("checked_by").references(() => users.id, { onDelete: "set null" }),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("seo_listings_est_dir_uq").on(t.establishmentId, t.directory),
+  index("seo_listings_org_idx").on(t.organizationId),
+  check("seo_listings_status_ck", sql`${t.status} IN ('en_ligne', 'absent')`),
+]);
+
+/**
+ * Actions préparées par ALTAIR Intelligence (v0.100, niveau 2 « préparation avec validation humaine », §16).
  * Rien n'est envoyé ni modifié tant qu'une personne habilitée n'a pas validé ; le texte peut être corrigé avant.
  */
 export const aiActions = pgTable("ai_actions", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  /** negotiation_email */
+  /** negotiation_email, price_change (v0.101) */
   kind: text("kind").notNull(),
   /** Recommandation d'origine (ex. achats.hausse.<produit>) : une seule action en attente par recommandation. */
   sourceKey: text("source_key").notNull(),
@@ -3277,7 +3823,7 @@ export const aiActions = pgTable("ai_actions", {
   payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
   sourceHref: text("source_href"),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
-  /** pending, sent (mis en file d'envoi Gmail), done_manual (envoyé hors ALTAIR), discarded */
+  /** pending, sent (mis en file d'envoi Gmail), applied (appliqué dans ALTAIR), done_manual (traité hors ALTAIR), discarded */
   status: text("status").notNull().default("pending"),
   decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
@@ -3286,8 +3832,263 @@ export const aiActions = pgTable("ai_actions", {
 }, (t) => [
   index("ai_actions_org_idx").on(t.organizationId, t.status, t.createdAt),
   uniqueIndex("ai_actions_pending_uq").on(t.organizationId, t.sourceKey).where(sql`${t.status} = 'pending'`),
-  check("ai_actions_kind_ck", sql`${t.kind} IN ('negotiation_email')`),
-  check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'done_manual', 'discarded')`),
+  check("ai_actions_kind_ck", sql`${t.kind} IN ('negotiation_email', 'price_change')`),
+  check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'applied', 'done_manual', 'discarded')`),
   check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
   check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
+]);
+
+/* ──────────────── Service du jour (v0.127) : caisse, cahier de liaison, incidents ──────────────── */
+
+/**
+ * Comptage de caisse (fermeture ou ouverture) : billets et pièces comptés, total en décimal (pas de fond de caisse).
+ * Les ventes restent celles de la caisse officielle (Cashpad ou fichier importé) : rien n'y est modifié.
+ * Jamais modifié ni supprimé, annulable avec motif.
+ */
+export const cashCounts = pgTable("cash_counts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  /** Journée de service (Paris). */
+  businessDay: date("business_day", { mode: "string" }).notNull(),
+  /** fermeture, ouverture */
+  kind: text("kind").notNull(),
+  /** Nombre de billets et pièces par valeur (« 50 », « 0.20 »…). */
+  denominations: jsonb("denominations").$type<Record<string, number>>().notNull(),
+  countedTotal: numeric("counted_total", { precision: 12, scale: 2 }).notNull(),
+  comment: text("comment"),
+  /** Photo du ticket Z ou de l'enveloppe (facultative). */
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
+  countedBy: uuid("counted_by").notNull().references(() => users.id),
+  countedAt: timestamp("counted_at", { withTimezone: true }).notNull().defaultNow(),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("cash_counts_est_idx").on(t.organizationId, t.establishmentId, t.businessDay),
+  check("cash_counts_kind_ck", sql`${t.kind} IN ('fermeture', 'ouverture')`),
+  check("cash_counts_amounts_ck", sql`${t.countedTotal} >= 0`),
+]);
+
+/**
+ * Sortie d'espèces de la caisse pendant la journée (fournisseur payé en liquide, dépôt en banque, pourboires reversés, avance…).
+ * Déduite des espèces attendues au comptage de fermeture. Jamais modifiée ni supprimée, annulable avec motif.
+ */
+export const cashWithdrawals = pgTable("cash_withdrawals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  /** Journée de service (Paris). */
+  businessDay: date("business_day", { mode: "string" }).notNull(),
+  /** fournisseur, banque, pourboires, avance, autre */
+  kind: text("kind").notNull(),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  label: text("label").notNull(),
+  /** Photo du reçu ou du bordereau (facultative). */
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("cash_withdrawals_est_idx").on(t.organizationId, t.establishmentId, t.businessDay),
+  check("cash_withdrawals_kind_ck", sql`${t.kind} IN ('fournisseur', 'banque', 'pourboires', 'avance', 'autre')`),
+  check("cash_withdrawals_amount_ck", sql`${t.amount} > 0`),
+]);
+
+/** Cahier de liaison entre services : message horodaté, équipe visée facultative, photo facultative, suivi « à traiter ». */
+export const logbookEntries = pgTable("logbook_entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  /** info, a_traiter, client, livraison, equipe */
+  category: text("category").notNull().default("info"),
+  /** Équipe visée (null = tout le monde). */
+  team: text("team"),
+  body: text("body").notNull(),
+  important: boolean("important").notNull().default(false),
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
+  authorId: uuid("author_id").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  /** Pour un message « à traiter » : qui l'a traité, quand, comment. */
+  doneAt: timestamp("done_at", { withTimezone: true }),
+  doneBy: uuid("done_by").references(() => users.id),
+  doneNote: text("done_note"),
+}, (t) => [
+  index("logbook_entries_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
+  check("logbook_entries_category_ck", sql`${t.category} IN ('info', 'a_traiter', 'client', 'livraison', 'equipe')`),
+]);
+
+/** Lecture d'un message du cahier de liaison (« lu par »). */
+export const logbookReads = pgTable("logbook_reads", {
+  entryId: uuid("entry_id").notNull().references(() => logbookEntries.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.entryId, t.userId] })]);
+
+/** Registre des incidents (hors panne d'équipement, suivie en Maintenance) : client, accident, casse, vol, sécurité, hygiène… */
+export const incidents = pgTable("incidents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  kind: text("kind").notNull(),
+  severity: text("severity").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  /** Mesures prises sur le moment. */
+  actionsTaken: text("actions_taken"),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
+  status: text("status").notNull().default("ouvert"),
+  reportedBy: uuid("reported_by").notNull().references(() => users.id),
+  reportedAt: timestamp("reported_at", { withTimezone: true }).notNull().defaultNow(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  closedBy: uuid("closed_by").references(() => users.id),
+  followUp: text("follow_up"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("incidents_est_idx").on(t.organizationId, t.establishmentId, t.occurredAt),
+  check("incidents_kind_ck", sql`${t.kind} IN ('client', 'accident', 'casse', 'vol', 'securite', 'hygiene', 'livraison', 'autre')`),
+  check("incidents_severity_ck", sql`${t.severity} IN ('mineur', 'important', 'grave')`),
+  check("incidents_status_ck", sql`${t.status} IN ('ouvert', 'clos')`),
+  check("incidents_closed_ck", sql`${t.status} = 'ouvert' OR (${t.closedAt} IS NOT NULL AND ${t.followUp} IS NOT NULL)`),
+]);
+
+/**
+ * Recommandations ignorées (v0.117) : une recommandation écartée par une personne, avec sa raison, disparaît de la liste
+ * jusqu'à `until` (date exclue), puis revient si les chiffres la justifient toujours. Rien n'est supprimé des données.
+ */
+export const aiRecoDismissals = pgTable("ai_reco_dismissals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Identifiant stable de la recommandation (ex. achats.hausse.<produit>, carte.prix.<clé>). */
+  recoId: text("reco_id").notNull(),
+  /** Titre au moment où elle a été ignorée (lisible même si la recommandation a disparu depuis). */
+  title: text("title").notNull(),
+  reason: text("reason").notNull(),
+  until: date("until", { mode: "string" }).notNull(),
+  dismissedBy: uuid("dismissed_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("ai_reco_dismissals_uq").on(t.organizationId, t.recoId),
+  check("ai_reco_dismissals_reason_ck", sql`length(trim(${t.reason})) >= 3`),
+]);
+
+/**
+ * Menus prédéfinis (v0.113) : formules de la carte, menus de groupe et menus d'événement (Noël, Saint-Valentin…)
+ * avec leurs dates. Lignes par personne (prix TTC et taux de TVA), reprises telles quelles dans un devis.
+ */
+export const setMenus = pgTable("set_menus", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  category: text("category").notNull(),
+  occasion: text("occasion"),
+  description: text("description"),
+  lines: jsonb("lines").$type<{ label: string; description: string | null; unitPriceTtc: string; vatRate: string }[]>().notNull(),
+  minGuests: integer("min_guests"),
+  maxGuests: integer("max_guests"),
+  availableFrom: date("available_from", { mode: "string" }),
+  availableTo: date("available_to", { mode: "string" }),
+  /** Fiches techniques du menu (une portion par personne) : coût matière estimé. */
+  recipeIds: uuid("recipe_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  active: boolean("active").notNull().default(true),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("set_menus_est_idx").on(t.organizationId, t.establishmentId, t.category),
+  check("set_menus_category_ck", sql`${t.category} IN ('carte', 'groupe', 'evenement')`),
+  check("set_menus_guests_ck", sql`(${t.minGuests} IS NULL OR ${t.minGuests} > 0) AND (${t.maxGuests} IS NULL OR ${t.maxGuests} > 0) AND (${t.minGuests} IS NULL OR ${t.maxGuests} IS NULL OR ${t.minGuests} <= ${t.maxGuests})`),
+  check("set_menus_dates_ck", sql`${t.availableFrom} IS NULL OR ${t.availableTo} IS NULL OR ${t.availableFrom} <= ${t.availableTo}`),
+]);
+
+/* ──────────────── Réseaux sociaux (Instagram, Facebook) ──────────────── */
+
+/**
+ * Réglages de publication automatique d'un établissement : quelles sources génèrent des publications (menu du jour,
+ * événements et fermetures exceptionnelles, beaux avis), à quelle heure, sur quels réseaux, avec ou sans validation.
+ * Tout est désactivé par défaut. `updatedBy` signe les visuels générés automatiquement.
+ */
+export const socialSettings = pgTable("social_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  networks: text("networks").array().notNull().default(sql`ARRAY['instagram','facebook']::text[]`),
+  requireApproval: boolean("require_approval").notNull().default(true),
+  autoMenu: boolean("auto_menu").notNull().default(false),
+  menuTime: text("menu_time").notNull().default("11:00"),
+  autoEvents: boolean("auto_events").notNull().default(false),
+  eventTime: text("event_time").notNull().default("18:00"),
+  /** Fermetures exceptionnelles annoncées N jours avant. */
+  closureDaysBefore: integer("closure_days_before").notNull().default(3),
+  autoReviews: boolean("auto_reviews").notNull().default(false),
+  reviewMinRating: integer("review_min_rating").notNull().default(5),
+  reviewTime: text("review_time").notNull().default("17:30"),
+  hashtags: text("hashtags"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("social_settings_org_idx").on(t.organizationId),
+  check("social_settings_networks_ck", sql`${t.networks} <@ ARRAY['instagram','facebook']::text[] AND cardinality(${t.networks}) >= 1`),
+  check("social_settings_times_ck", sql`${t.menuTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.eventTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.reviewTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+  check("social_settings_rating_ck", sql`${t.reviewMinRating} BETWEEN 4 AND 5`),
+  check("social_settings_days_ck", sql`${t.closureDaysBefore} BETWEEN 0 AND 14`),
+]);
+
+/**
+ * Publication planifiée sur Instagram et/ou Facebook, à partir d'un visuel du Studio.
+ * `image` : PNG dessiné à partir du visuel (par le serveur, sinon par le navigateur). `publicToken` : adresse
+ * non devinable de l'image, que Meta lit au moment de la publication. Rien n'est publié tant que l'accès Meta
+ * n'est pas accordé et vérifié : la publication reste « planifiée, en attente d'accès ».
+ */
+export const socialPosts = pgTable("social_posts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  visualId: uuid("visual_id").references(() => studioVisuals.id, { onDelete: "set null" }),
+  /** manuel, menu_du_jour, evenement, fermeture, avis */
+  source: text("source").notNull(),
+  /** Origine d'une publication automatique (visuel, avis, fermeture) : jamais deux publications pour la même. */
+  sourceKey: text("source_key"),
+  networks: text("networks").array().notNull(),
+  caption: text("caption").notNull(),
+  scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+  /** a_valider, planifie, publie, partiel, echec, annule */
+  status: text("status").notNull(),
+  imageMime: text("image_mime"),
+  image: bytea("image"),
+  imageFormat: text("image_format"),
+  publicToken: text("public_token").notNull(),
+  approvedBy: uuid("approved_by").references(() => users.id, { onDelete: "set null" }),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  attempts: integer("attempts").notNull().default(0),
+  lastError: text("last_error"),
+  /** Identifiants et liens rendus par Meta, par réseau. */
+  external: jsonb("external").$type<Record<string, { id: string; permalink?: string | null }>>().notNull().default({}),
+  /** Statistiques lues chez Meta, par réseau (chaînes d'entiers) ; vide tant que rien n'a été lu. */
+  stats: jsonb("stats").$type<Record<string, Record<string, string>>>().notNull().default({}),
+  statsAt: timestamp("stats_at", { withTimezone: true }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("social_posts_cal_idx").on(t.organizationId, t.establishmentId, t.scheduledAt),
+  index("social_posts_due_idx").on(t.status, t.scheduledAt),
+  uniqueIndex("social_posts_source_uq").on(t.establishmentId, t.source, t.sourceKey).where(sql`${t.sourceKey} IS NOT NULL`),
+  uniqueIndex("social_posts_token_uq").on(t.publicToken),
+  check("social_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis')`),
+  check("social_posts_status_ck", sql`${t.status} IN ('a_valider', 'planifie', 'publie', 'partiel', 'echec', 'annule')`),
+  check("social_posts_networks_ck", sql`${t.networks} <@ ARRAY['instagram','facebook']::text[] AND cardinality(${t.networks}) >= 1`),
+  check("social_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL) AND (${t.imageMime} IS NULL OR ${t.imageMime} = 'image/png')`),
+  check("social_posts_format_ck", sql`${t.imageFormat} IS NULL OR ${t.imageFormat} IN ('carre', 'portrait', 'facebook')`),
+  check("social_posts_caption_ck", sql`char_length(${t.caption}) BETWEEN 1 AND 2200`),
 ]);

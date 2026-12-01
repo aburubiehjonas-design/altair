@@ -1,12 +1,14 @@
 /**
- * Suppression définitive d'un établissement (Administration, propriétaire seulement).
+ * Suppression définitive d'un établissement (Administration : propriétaire avec accès complet, ou super-administrateur de la plateforme dans son organisation ; voir structure-deletion-rights.ts).
  *
  * - Refusée s'il s'agit du dernier établissement de l'organisation.
  * - Confirmation forte : le nom exact de l'établissement doit être retapé.
  * - Tout ce qui dépend de l'établissement est effacé dans UNE transaction. Les dépendances sont lues dans le catalogue
  *   PostgreSQL (clés étrangères) : une table ajoutée plus tard est donc prise en compte sans modifier ce fichier.
  *   Les gardes « ajout seul » (HACCP, pertes, inventaires validés…) sont levées pour cette seule transaction et pour les seules
- *   lignes de cet établissement (migration 0059, réglage altair.purge_establishment). Le journal d'audit n'est jamais effacé.
+ *   lignes de cet établissement (migrations 0059 et 0077, réglage altair.purge_establishment). Le journal d'audit n'est jamais effacé.
+ * - Le parcours travaille sur un PÉRIMÈTRE d'établissements : la suppression d'une société (company-deletion.ts) part de la
+ *   société et efface tous ses établissements d'un coup avec le même code (previewScope / purgeScope).
  * - Fichiers : ALTAIR garde les photos et documents dans la base (colonnes bytea), pas sur le disque. Effacer les lignes
  *   efface donc aussi les fichiers ; il n'y a rien à supprimer ailleurs.
  * - Si une donnée d'un AUTRE établissement dépend d'une donnée à effacer, le lien est retiré quand il est facultatif ;
@@ -15,12 +17,13 @@
  */
 import { and, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { assertCanDeleteStructure, fullScope } from "./structure-deletion-rights";
 
-type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-type Conn = DB | Tx;
+export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+export type Conn = DB | Tx;
 
 export class EstablishmentDeletionError extends Error {
   constructor(message: string) { super(message); this.name = "EstablishmentDeletionError"; }
@@ -28,20 +31,22 @@ export class EstablishmentDeletionError extends Error {
 
 /** Libellés lisibles, regroupés par thème, pour l'écran de confirmation et le journal d'audit. */
 const GROUPS: { key: string; label: string; tables: Record<string, string> }[] = [
+  { key: "structure", label: "Sociétés et participations", tables: { companies: "société", company_holdings: "participations entre sociétés", establishments: "établissements" } },
   { key: "sales", label: "Ventes", tables: { sales_import_batches: "imports de ventes (caisse)", sales_entries: "lignes de ventes", sales_payments: "paiements de tickets", sales_service_periods: "horaires de service", monthly_budgets: "budgets mensuels" } },
   { key: "purchases", label: "Achats et factures", tables: { purchase_invoices: "factures d'achat", purchase_invoice_lines: "lignes de factures", purchase_orders: "bons de commande", purchase_order_lines: "lignes de commandes", credit_requests: "demandes d'avoir", credit_request_lines: "lignes d'avoir", credit_request_photos: "photos d'avoir", expense_entries: "charges saisies" } },
-  { key: "team", label: "Équipe et paie", tables: { employees: "salariés", employee_contracts: "contrats", employee_files: "documents des salariés", shifts: "créneaux de planning", planning_weeks: "semaines de planning", planning_absences: "absences au planning", absence_requests: "demandes d'absence", clock_events: "pointages", clock_pins: "codes de pointage", signature_requests: "demandes de signature", payroll_parameters: "paramètres de masse salariale" } },
-  { key: "haccp", label: "Hygiène (HACCP)", tables: { equipment: "équipements", temperature_readings: "relevés de température", reception_controls: "contrôles à réception", reception_control_lines: "lignes de contrôle à réception", cleaning_zones: "zones de nettoyage", cleaning_tasks: "tâches de nettoyage", cleaning_records: "nettoyages enregistrés", checklist_templates: "modèles de checklist", checklist_runs: "checklists remplies", oil_checks: "contrôles des huiles", trace_labels: "étiquettes de traçabilité", product_temperatures: "refroidissements et remises en température", temperature_sensors: "sondes de température", haccp_corrective_actions: "actions correctives HACCP" } },
+  { key: "team", label: "Équipe et paie", tables: { employees: "salariés", employee_contracts: "contrats", employee_files: "documents des salariés", shifts: "créneaux de planning", shift_templates: "shifts prédéfinis", planning_weeks: "semaines de planning", planning_absences: "absences au planning", absence_requests: "demandes d'absence", clock_events: "pointages", clock_pins: "codes de pointage", signature_requests: "demandes de signature", payroll_parameters: "paramètres de masse salariale" } },
+  { key: "haccp", label: "Hygiène (HACCP)", tables: { equipment: "équipements", temperature_readings: "relevés de température", reception_controls: "contrôles à réception", reception_control_lines: "lignes de contrôle à réception", cleaning_zones: "zones de nettoyage", cleaning_tasks: "tâches de nettoyage", cleaning_records: "nettoyages enregistrés", checklist_templates: "modèles de checklist", checklist_runs: "checklists remplies", checklist_run_photos: "photos de preuve des checklists", oil_checks: "contrôles des huiles", trace_labels: "étiquettes de traçabilité", product_temperatures: "refroidissements et remises en température", temperature_sensors: "sondes de température", haccp_corrective_actions: "actions correctives HACCP" } },
   { key: "documents", label: "Documents commerciaux", tables: { business_documents: "documents (factures clients, bons…)", business_document_versions: "fichiers remplacés des documents", quotes: "devis" } },
   { key: "stock", label: "Stock", tables: { inventories: "inventaires", inventory_lines: "lignes d'inventaire", item_stock_settings: "réglages de stock", stock_losses: "pertes", stock_rotation_settings: "réglages de rotation", stock_transfers: "transferts de stock", stock_transfer_lines: "lignes de transfert", purchase_control_settings: "seuils d'achat" } },
-  { key: "bank", label: "Banque et comptabilité", tables: { bank_accounts: "comptes bancaires", bank_imports: "imports bancaires", bank_transactions: "opérations bancaires", cash_plan_items: "lignes de prévision de trésorerie", pennylane_records: "pièces lues dans Pennylane", integration_connections: "connexions (Pennylane…)" } },
-  { key: "customers", label: "Salle, réservations et clients", tables: { floor_rooms: "salles", floor_items: "tables et éléments du plan", reservations: "réservations", reservation_tables: "tables réservées", reservation_services: "services de réservation", reservation_exceptions: "fermetures et exceptions", reservation_settings: "réglages de réservation", reviews: "avis clients", reputation_settings: "réglages des avis", reputation_policies: "règles de réponse aux avis", leads: "contacts commerciaux", lead_activities: "suivis commerciaux", marketing_campaigns: "campagnes", campaign_recipients: "destinataires de campagnes" } },
+  { key: "bank", label: "Banque et comptabilité", tables: { bank_accounts: "comptes bancaires", bank_imports: "imports bancaires", bank_transactions: "opérations bancaires", cash_plan_items: "lignes de prévision de trésorerie", pennylane_records: "pièces lues dans Pennylane", integration_connections: "connexions (Pennylane, fiche Google…)" } },
+  { key: "customers", label: "Salle, réservations et clients", tables: { floor_rooms: "salles", floor_items: "tables et éléments du plan", reservations: "réservations", reservation_tables: "tables réservées", reservation_services: "services de réservation", reservation_exceptions: "fermetures et exceptions", reservation_settings: "réglages de réservation", reviews: "avis clients", reputation_settings: "réglages des avis", reputation_policies: "règles de réponse aux avis", review_autopublish: "réglages de publication automatique sur Google", review_publications: "réponses publiées ou prévues sur Google", leads: "contacts commerciaux", lead_activities: "suivis commerciaux", marketing_campaigns: "campagnes", campaign_recipients: "destinataires de campagnes", loyalty_programs: "programmes de fidélité", loyalty_events: "mouvements de fidélité", set_menus: "menus prédéfinis", seo_profiles: "fiches de référencement", seo_listings: "suivi des annuaires" } },
   { key: "studio", label: "Studio", tables: { studio_brands: "charte graphique", studio_visuals: "visuels" } },
   { key: "compliance", label: "Conformité", tables: { establishment_regulatory_profiles: "profil réglementaire", compliance_items: "suivi des obligations", privacy_requests: "demandes RGPD de l'établissement", duerp_units: "unités de travail du DUERP", duerp_risks: "risques du DUERP", duerp_versions: "versions publiées du DUERP", posting_records: "affichages", inspection_shares: "liens temporaires pour le contrôleur" } },
-  { key: "tasks", label: "Tâches et maintenance", tables: { task_definitions: "tâches", task_completions: "tâches faites", maintenance_issues: "pannes signalées", maintenance_interventions: "interventions" } },
+  { key: "tasks", label: "Tâches, service et maintenance", tables: { task_definitions: "tâches", task_completions: "tâches faites", maintenance_issues: "pannes signalées", maintenance_interventions: "interventions", cash_counts: "comptages de caisse", cash_withdrawals: "sorties d'espèces", logbook_entries: "messages du cahier de liaison", incidents: "incidents" } },
 ];
 const TABLE_GROUP = new Map(GROUPS.flatMap((g) => Object.entries(g.tables).map(([t, label]) => [t, { group: g.key, label }] as const)));
-const INTERNAL = new Set(["establishments", "membership_establishments"]);
+/** Hors résumé : la fiche de l'établissement (évidente) et les accès des membres (comptés à part). */
+export const INTERNAL = new Set(["establishments", "membership_establishments"]);
 
 export interface DeletionGroup { key: string; label: string; total: number; items: { table: string; label: string; count: number }[] }
 export interface DeletionPreview { establishment: { id: string; name: string }; isLast: boolean; groups: DeletionGroup[]; total: number; accessesRemoved: number; blockers: string[] }
@@ -63,17 +68,30 @@ async function loadGraph(dbx: Conn) {
   return { fks, withEst };
 }
 
+/** Point de départ du parcours : l'établissement lui-même, ou la société qui porte les établissements du périmètre. */
+export interface PurgeRoot { table: "establishments" | "companies"; id: string; organizationId: string }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Tableau SQL d'UUID validés (`ARRAY[...]::uuid[]`, éventuellement vide : société sans établissement). */
+const uuidArray = (ids: string[]) => {
+  if (ids.some((id) => !UUID.test(id))) throw new EstablishmentDeletionError("Identifiant invalide : rien n'a été effacé.");
+  return `ARRAY[${ids.map((id) => `'${id}'`).join(", ")}]::uuid[]`;
+};
+
 /**
- * Parcourt les données qui dépendent de l'établissement, des plus profondes aux plus proches.
+ * Parcourt les données qui dépendent de la racine (établissement ou société), des plus profondes aux plus proches.
+ * `scope` = les établissements effacés ensemble (un seul pour un établissement, tous ceux de la société sinon).
  * mode « count » : ne fait que compter. mode « delete » : efface (enfants d'abord), et retire les liens facultatifs
- * depuis les autres établissements.
+ * depuis les établissements hors du périmètre. Les identifiants sont des UUID lus en base (jamais du texte saisi).
  */
-async function walk(dbx: Conn, establishmentId: string, mode: "count" | "delete") {
+async function walk(dbx: Conn, root: PurgeRoot, scope: string[], mode: "count" | "delete") {
   const { fks, withEst } = await loadGraph(dbx);
   const counts = new Map<string, number>();
   const seen = new Map<string, string[]>(); // mode « count » : une ligne atteinte par deux chemins n'est comptée qu'une fois
   const blockers: string[] = [];
-  const target = `'${establishmentId}'::uuid`;
+  const arr = uuidArray(scope);
+  const inScope = `= ANY (${arr})`;
+  const rootWhere = `id = ANY (${uuidArray([root.id])}) AND organization_id = ANY (${uuidArray([root.organizationId])})`;
   const count = async (table: string, where: string) => Number(((await dbx.execute(sql.raw(`SELECT count(*)::int AS n FROM ${q(table)} WHERE ${where}`))).rows[0] as { n: number }).n);
 
   async function visit(table: string, where: string, path: string[]) {
@@ -83,8 +101,8 @@ async function walk(dbx: Conn, establishmentId: string, mode: "count" | "delete"
       const refs = `${q(fk.col)} IN (SELECT ${q(fk.pcol)} FROM ${q(table)} WHERE ${where})`;
       let childWhere = refs;
       if (fk.col !== "establishment_id" && withEst.has(fk.child)) {
-        childWhere = `${refs} AND establishment_id = ${target}`;
-        const others = `${refs} AND establishment_id <> ${target}`;
+        childWhere = `${refs} AND establishment_id ${inScope}`;
+        const others = `${refs} AND establishment_id <> ALL (${arr})`;
         const n = await count(fk.child, others);
         if (n > 0) {
           if (fk.nullable && mode === "delete") await dbx.execute(sql.raw(`UPDATE ${q(fk.child)} SET ${q(fk.col)} = NULL WHERE ${others}`));
@@ -99,22 +117,41 @@ async function walk(dbx: Conn, establishmentId: string, mode: "count" | "delete"
       counts.set(table, (counts.get(table) ?? 0) + (r.rowCount ?? 0));
     }
   }
-  // Transferts de stock (FIN-STOCK-008) : l'autre établissement reste en place et son stock en dépend → toujours bloquant.
-  const transfers = await count("stock_transfers", `from_establishment_id = ${target} OR to_establishment_id = ${target}`);
+  // Transferts de stock (FIN-STOCK-008) : si l'autre établissement reste en place, son stock en dépend → bloquant.
+  // Un transfert entre deux établissements effacés ensemble (même société) est simplement effacé.
+  const transfers = await count("stock_transfers", `(from_establishment_id ${inScope}) <> (to_establishment_id ${inScope})`);
   if (transfers > 0) {
     blockers.push(`transferts de stock avec un autre établissement (${transfers})`);
     if (mode === "delete") return { counts, blockers };
   }
-  await visit("establishments", `id = ${target}`, ["establishments"]);
+  await visit(root.table, rootWhere, [root.table]);
   for (const [table, wheres] of seen) counts.set(table, await count(table, wheres.map((w) => `(${w})`).join(" OR ")));
   return { counts, blockers };
 }
 
-function summarize(counts: Map<string, number>) {
+/** Ce qui serait effacé pour ce périmètre (aucune modification). */
+export async function previewScope(dbx: Conn, root: PurgeRoot, scope: string[], internal: Set<string> = INTERNAL) {
+  const { counts, blockers } = await walk(dbx, root, scope, "count");
+  return { counts, blockers, ...summarize(counts, internal) };
+}
+
+/**
+ * Efface le périmètre, À APPELER DANS UNE TRANSACTION (la garde « ajout seul » n'est levée que pour ces établissements
+ * et cette transaction). En cas de blocage, rien n'est effacé et `blockers` n'est pas vide : l'appelant doit annuler.
+ */
+export async function purgeScope(tx: Tx, root: PurgeRoot, scope: string[]) {
+  uuidArray(scope);
+  await tx.execute(sql`SELECT set_config('altair.purge_establishment', ${scope.join(",")}, true)`);
+  const { counts, blockers } = await walk(tx, root, scope, "delete");
+  await tx.execute(sql`SELECT set_config('altair.purge_establishment', '', true)`);
+  return { counts, blockers };
+}
+
+export function summarize(counts: Map<string, number>, internal: Set<string> = INTERNAL) {
   const groups = new Map<string, DeletionGroup>(GROUPS.map((g) => [g.key, { key: g.key, label: g.label, total: 0, items: [] }]));
   groups.set("other", { key: "other", label: "Autres réglages et données", total: 0, items: [] });
   for (const [table, n] of counts) {
-    if (!n || INTERNAL.has(table)) continue;
+    if (!n || internal.has(table)) continue;
     const meta = TABLE_GROUP.get(table);
     const g = groups.get(meta?.group ?? "other")!;
     g.items.push({ table, label: meta?.label ?? table.replace(/_/g, " "), count: n });
@@ -125,9 +162,9 @@ function summarize(counts: Map<string, number>) {
 }
 
 async function guard(ctx: AccessContext, establishmentId: string, dbx: Conn) {
-  assertPermission(ctx, "structure.manage");
-  if (ctx.role !== "owner") throw new PermissionDeniedError("structure.manage");
-  const e = await requireEstablishment(ctx, establishmentId, dbx as DB);
+  // Propriétaire avec accès complet, ou super-administrateur de la plateforme (dans cette organisation seulement).
+  await assertCanDeleteStructure(ctx, dbx as DB);
+  const e = await requireEstablishment(fullScope(ctx), establishmentId, dbx as DB);
   const [n] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.establishments).where(eq(schema.establishments.organizationId, ctx.organizationId));
   return { e, isLast: (n?.n ?? 0) <= 1 };
 }
@@ -135,8 +172,8 @@ async function guard(ctx: AccessContext, establishmentId: string, dbx: Conn) {
 /** Ce qui sera effacé (aucune modification). */
 export async function previewEstablishmentDeletion(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<DeletionPreview> {
   const { e, isLast } = await guard(ctx, establishmentId, dbx);
-  const { counts, blockers } = await walk(dbx, e.id, "count");
-  return { establishment: { id: e.id, name: e.name }, isLast, blockers, ...summarize(counts) };
+  const p = await previewScope(dbx, { table: "establishments", id: e.id, organizationId: ctx.organizationId }, [e.id]);
+  return { establishment: { id: e.id, name: e.name }, isLast, blockers: p.blockers, groups: p.groups, total: p.total, accessesRemoved: p.accessesRemoved };
 }
 
 /** Efface l'établissement et tout ce qui en dépend, dans une seule transaction. */
@@ -149,10 +186,8 @@ export async function deleteEstablishment(ctx: AccessContext, input: { establish
     await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
     const [left] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.establishments).where(eq(schema.establishments.organizationId, ctx.organizationId));
     if ((left?.n ?? 0) <= 1) throw new EstablishmentDeletionError("C'est le dernier établissement de votre compte : il ne peut pas être supprimé.");
-    await tx.execute(sql`SELECT set_config('altair.purge_establishment', ${e.id}, true)`);
-    const { counts, blockers } = await walk(tx, e.id, "delete");
+    const { counts, blockers } = await purgeScope(tx, { table: "establishments", id: e.id, organizationId: ctx.organizationId }, [e.id]);
     if (blockers.length) throw new EstablishmentDeletionError(`Suppression impossible : des données d'un autre établissement en dépendent (${blockers.join(", ")}). Rien n'a été effacé.`);
-    await tx.execute(sql`SELECT set_config('altair.purge_establishment', '', true)`);
     const [still] = await tx.select({ id: schema.establishments.id }).from(schema.establishments)
       .where(and(eq(schema.establishments.id, e.id), eq(schema.establishments.organizationId, ctx.organizationId)));
     if (still) throw new EstablishmentDeletionError("Suppression incomplète : rien n'a été effacé.");

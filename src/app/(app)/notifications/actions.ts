@@ -1,0 +1,73 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import {
+  NotificationError, removePushSubscription, resetTemplate, savePushSubscription, saveTemplate, sendTestNotification, setNotificationPhone, setPreference, pushKeys,
+} from "@/lib/services/notification-center";
+import type { FormState } from "@/components/ui/action-form";
+
+async function guard(fn: () => Promise<string>, path: string): Promise<FormState> {
+  try {
+    const message = await fn();
+    revalidatePath(path);
+    return { status: "success", message };
+  } catch (e) {
+    if (e instanceof NotificationError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if ((e as { name?: string }).name === "ZodError") return { status: "error", message: "Données invalides." };
+    console.error("[notifications]", e);
+    return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+  }
+}
+
+export async function togglePreferenceAction(category: string, channel: string, enabled: boolean): Promise<FormState> {
+  const s = await requirePage();
+  return guard(async () => { await setPreference(s.ctx, { category, channel: channel as "email", enabled }); return enabled ? "Activé." : "Désactivé."; }, "/notifications/preferences");
+}
+
+export async function phoneAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage();
+  return guard(async () => { const p = await setNotificationPhone(s.ctx, String(f.get("phone") ?? "").slice(0, 40)); return p ? `Numéro enregistré : ${p}.` : "Numéro retiré."; }, "/notifications/preferences");
+}
+
+export async function testNotificationAction(_p: FormState): Promise<FormState> {
+  const s = await requirePage();
+  return guard(async () => {
+    const r = await sendTestNotification(s.ctx);
+    const parts = [r.inApp && "cloche", r.email && "e-mail (en file)", r.push && `push (${r.push} appareil${r.push > 1 ? "s" : ""})`, r.sms && "SMS simulé"].filter(Boolean);
+    return `Essai envoyé : ${parts.join(", ") || "aucun canal actif"}.`;
+  }, "/notifications/historique");
+}
+
+export async function pushPublicKeyAction(): Promise<string | null> {
+  await requirePage();
+  return (await pushKeys())?.publicKey ?? null;
+}
+
+export async function savePushAction(sub: { endpoint: string; keys: { p256dh: string; auth: string }; label: string }): Promise<FormState> {
+  const s = await requirePage();
+  return guard(async () => { await savePushSubscription(s.ctx, sub); return "Cet appareil recevra les notifications."; }, "/notifications/preferences");
+}
+
+export async function removePushAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage();
+  return guard(async () => { await removePushSubscription(s.ctx, String(f.get("id") ?? "")); return "Appareil retiré."; }, "/notifications/preferences");
+}
+
+export async function saveTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage();
+  return guard(async () => {
+    await saveTemplate(s.ctx, { category: String(f.get("category") ?? ""), channel: String(f.get("channel") ?? "") as "email", subject: String(f.get("subject") ?? ""), body: String(f.get("body") ?? "") });
+    return "Modèle enregistré.";
+  }, "/notifications/modeles");
+}
+
+export async function resetTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage();
+  return guard(async () => {
+    const ch = String(f.get("channel") ?? "");
+    if (ch !== "email" && ch !== "push" && ch !== "sms") throw new NotificationError("Canal inconnu.");
+    await resetTemplate(s.ctx, String(f.get("category") ?? ""), ch);
+    return "Modèle par défaut rétabli.";
+  }, "/notifications/modeles");
+}

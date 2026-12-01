@@ -17,12 +17,12 @@ export const metadata: Metadata = { title: "Résultat opérationnel estimé" };
 export default async function ResultPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("finance.view");
   const scope = await loadScope(s.ctx, await searchParams);
-  const canSales = hasPermission(s.ctx.role, "sales.view");
-  const canExpenses = hasPermission(s.ctx.role, "expenses.view");
-  const canDecide = hasPermission(s.ctx.role, "expenses.create");
-  const canStock = hasPermission(s.ctx.role, "stock.view");
-  const canTeam = hasPermission(s.ctx.role, "team.view");
-  const canPayrollSettings = hasPermission(s.ctx.role, "budget.manage");
+  const canSales = hasPermission(s.ctx, "sales.view");
+  const canExpenses = hasPermission(s.ctx, "expenses.view");
+  const canDecide = hasPermission(s.ctx, "expenses.create");
+  const canStock = hasPermission(s.ctx, "stock.view");
+  const canTeam = hasPermission(s.ctx, "team.view");
+  const canPayrollSettings = hasPermission(s.ctx, "budget.manage");
   const [r, sales, flags, expenses] = await Promise.all([
     getOperatingResult(s.ctx, scope.establishmentIds, scope.period),
     canSales ? getSalesMetrics(s.ctx, scope.establishmentIds, scope.period) : null,
@@ -232,7 +232,8 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
 
       {sales && (
         <section className="mt-8 space-y-4" aria-label="Ventes">
-          <h2 className="text-lg font-semibold">Ventes</h2>
+          <h2 className="flex flex-wrap items-center justify-between gap-2 text-lg font-semibold">Ventes
+            <Link href={`/ventes/analyse?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to })}`} className={buttonClass("secondary", "sm")}>Ventes détaillées (produits, heures, serveurs, tickets)</Link></h2>
           <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <FigureCard figure={sales.tickets} />
             <FigureCard figure={sales.averageTicketTtc} />

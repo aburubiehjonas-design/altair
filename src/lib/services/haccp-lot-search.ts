@@ -1,5 +1,5 @@
 /**
- * Traçabilité d'un lot (v0.102) : à partir d'un n° de lot (ou d'un nom de produit), retrouve d'un coup le contrôle à réception,
+ * Traçabilité d'un lot (v0.133) : à partir d'un n° de lot (ou d'un nom de produit), retrouve d'un coup le contrôle à réception,
  * les étiquettes photographiées et le lot à date limite du stock, pour répondre à un rappel produit sans fouiller.
  * Lecture seule ; droits HACCP (haccp.view) ; les données du stock affichées sont celles du lot (jamais de prix).
  */

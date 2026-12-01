@@ -57,7 +57,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
 
   if (kind === "purchase_order") {
     const p = d.payload as unknown as PurchaseOrderPayload;
-    const suppliers = pending && hasPermission(s.ctx.role, "purchases.view") ? await listSuppliers(s.ctx) : [];
+    const suppliers = pending && hasPermission(s.ctx, "purchases.view") ? await listSuppliers(s.ctx) : [];
     const total = purchaseOrderTotal(p.lines);
     return (
       <>
@@ -126,7 +126,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
               ))}</ul>
               <p className="text-sm">Total demandé (préparation) : <strong>{formatEUR(total)} HT</strong></p>
               {pending && <div className="min-w-0"><Label htmlFor="cr-comment">Commentaire</Label><Input id="cr-comment" name="comment" maxLength={1000} placeholder={`Préparé par l'automatisation « ${d.ruleName} »`} /></div>}
-              {pending && hasPermission(s.ctx.role, "stock.manage") && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="removeFromStock" className="h-4 w-4" />Retirer du stock la marchandise rendue (non coché par défaut)</label>}
+              {pending && hasPermission(s.ctx, "stock.manage") && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="removeFromStock" className="h-4 w-4" />Retirer du stock la marchandise rendue (non coché par défaut)</label>}
               {pending && <p className="text-xs text-muted">La demande est créée « À envoyer » : rien n&apos;est envoyé au fournisseur, vous l&apos;enverrez depuis la demande.</p>}
             </ActionForm>
           </Card>

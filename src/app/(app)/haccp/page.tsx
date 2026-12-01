@@ -18,8 +18,8 @@ export const metadata: Metadata = { title: "HACCP" };
 export default async function HaccpPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("haccp.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
-  const canRecord = hasPermission(s.ctx.role, "haccp.record");
-  const canManage = hasPermission(s.ctx.role, "haccp.manage");
+  const canRecord = hasPermission(s.ctx, "haccp.record");
+  const canManage = hasPermission(s.ctx, "haccp.manage");
   const all = scope.establishments.map((e) => e.id);
   const board = await haccpDashboard(s.ctx, all);
   const routines = new Map(await Promise.all(board.map(async (b) => [b.establishmentId, await routineStats(s.ctx, b.establishmentId)] as const)));
@@ -28,7 +28,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   const q = cur ? `?e=${cur.establishmentId}` : "";
   const rt = cur ? routines.get(cur.establishmentId)! : null;
   const tr = cur ? traces.get(cur.establishmentId)! : null;
-  const canTasks = hasPermission(s.ctx.role, "tasks.view"), canReport = hasPermission(s.ctx.role, "maintenance.report");
+  const canTasks = hasPermission(s.ctx, "tasks.view"), canReport = hasPermission(s.ctx, "maintenance.report");
   const tasksToday = cur && canTasks ? await dayTasks(s.ctx, cur.establishmentId) : null;
   const nc = cur ? cur.nonConform7d + rt!.nonConform7d + tr!.nonConform7d : 0;
   const [ca, service] = cur ? await Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId)]) : [null, null];

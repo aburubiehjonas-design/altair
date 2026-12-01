@@ -137,7 +137,7 @@ describe("liste « Bien démarrer » : étapes calculées sur les vraies donnée
     expect(g0.done).toBe(0);
     const step = (g: typeof g0, k: string) => g.steps.find((s) => s.key === k)!;
     expect(step(g0, "etablissement")).toMatchObject({ done: false, href: `/administration/etablissements/${cest}` });
-    expect(step(g0, "logiciels")).toMatchObject({ done: false, href: "/connect", optional: true });
+    expect(step(g0, "logiciels")).toMatchObject({ done: false, href: "/connect/comptes", optional: true });
     expect(step(g0, "rapports")).toMatchObject({ done: false, href: "/rapports" });
     expect(step(g0, "budget")).toMatchObject({ done: false, href: "/finance/budget" });
     expect(step(g0, "equipe")).toMatchObject({ done: false, href: "/administration" });

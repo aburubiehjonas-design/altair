@@ -1,5 +1,5 @@
 /**
- * Plan HACCP du jour tiré du planning (v0.102) : qui est présent aujourd'hui, et répartition automatique des postes
+ * Plan HACCP du jour tiré du planning (v0.133) : qui est présent aujourd'hui, et répartition automatique des postes
  * de nettoyage dus entre ces personnes (cuisine et plonge d'abord). Rien n'est enregistré : la répartition se recalcule
  * à chaque affichage à partir du planning et du plan de nettoyage, sans saisie.
  */

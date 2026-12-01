@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { assignableUsers, listTasks } from "@/lib/services/tasks";
+import { establishmentTeams } from "@/lib/services/service-day";
 import { TASK_CATEGORIES, TASK_FREQUENCIES, WEEKDAYS, describeTaskRule, taskCategoryLabel } from "@/lib/ops/rules";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -11,18 +12,18 @@ import { ArchiveTaskButton } from "./archive-button";
 import { TaskForm, type TaskInitial } from "./task-form";
 
 export const metadata: Metadata = { title: "Tâches prévues" };
-const blank: TaskInitial = { title: "", instructions: "", category: "cuisine", frequency: "daily", weekdays: [], monthDay: "", onceDate: "", dueTime: "", assigneeUserId: "" };
+const blank: TaskInitial = { title: "", instructions: "", category: "cuisine", frequency: "daily", weekdays: [], monthDay: "", onceDate: "", dueTime: "", assigneeUserId: "", team: "", photoRequired: false };
 
 export default async function TaskAdminPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const s = await requirePage("tasks.view");
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canManage = hasPermission(s.ctx.role, "tasks.manage");
-  const [rows, users] = est ? await Promise.all([listTasks(s.ctx, est.id, { includeArchived: true }), canManage ? assignableUsers(s.ctx) : []]) : [[], []];
+  const canManage = hasPermission(s.ctx, "tasks.manage");
+  const [rows, users, teams] = est ? await Promise.all([listTasks(s.ctx, est.id, { includeArchived: true }), canManage ? assignableUsers(s.ctx) : [], establishmentTeams(s.ctx, est.id)]) : [[], [], []];
   const editing = typeof sp.edit === "string" ? rows.find((r) => r.task.id === sp.edit)?.task : undefined;
   const initial: TaskInitial = editing ? { id: editing.id, title: editing.title, instructions: editing.instructions ?? "", category: editing.category, frequency: editing.frequency, weekdays: editing.weekdays ?? [],
-    monthDay: editing.monthDay ? String(editing.monthDay) : "", onceDate: editing.onceDate ?? "", dueTime: editing.dueTime ?? "", assigneeUserId: editing.assigneeUserId ?? "" } : blank;
+    monthDay: editing.monthDay ? String(editing.monthDay) : "", onceDate: editing.onceDate ?? "", dueTime: editing.dueTime ?? "", assigneeUserId: editing.assigneeUserId ?? "", team: editing.team ?? "", photoRequired: editing.photoRequired } : blank;
   const active = rows.filter((r) => !r.task.archivedAt), archived = rows.filter((r) => r.task.archivedAt);
   return (
     <>
@@ -31,7 +32,7 @@ export default async function TaskAdminPage({ searchParams }: { searchParams: Pr
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
           {canManage && <Card className="min-w-0 xl:self-start"><CardTitle>{editing ? "Modifier la tâche" : "Nouvelle tâche"}</CardTitle>
-            <TaskForm key={editing?.id ?? "new"} establishmentId={est.id} initial={initial} frequencies={TASK_FREQUENCIES} categories={TASK_CATEGORIES} weekdays={WEEKDAYS} users={users} />
+            <TaskForm key={editing?.id ?? "new"} establishmentId={est.id} initial={initial} frequencies={TASK_FREQUENCIES} categories={TASK_CATEGORIES} weekdays={WEEKDAYS} users={users} teams={teams} />
             {editing && <Link href={`/taches/gestion?e=${est.id}`} className="mt-3 inline-block text-xs text-muted hover:text-fg">Annuler la modification</Link>}</Card>}
           <Card className="min-w-0">
             <CardTitle hint={`${active.length} active(s)`}>Tâches</CardTitle>
@@ -41,7 +42,7 @@ export default async function TaskAdminPage({ searchParams }: { searchParams: Pr
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{t.title}</p>
                     <p className="text-xs text-muted">{describeTaskRule(t, t.dueTime)} · {taskCategoryLabel(t.category)}</p>
-                    {assignee && <p className="mt-1"><Badge>{assignee}</Badge></p>}
+                    {(assignee || t.team || t.photoRequired) && <p className="mt-1 flex flex-wrap gap-1">{assignee && <Badge>{assignee}</Badge>}{!assignee && t.team && <Badge tone="accent">Équipe {t.team} (selon le planning)</Badge>}{t.photoRequired && <Badge>Photo exigée</Badge>}</p>}
                   </div>
                   {canManage && <div className="flex shrink-0 items-center gap-3"><Link href={`/taches/gestion?e=${est.id}&edit=${t.id}`} className="text-xs text-accent hover:underline">Modifier</Link><ArchiveTaskButton id={t.id} archived={false} /></div>}
                 </li>

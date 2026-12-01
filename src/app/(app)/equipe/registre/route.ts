@@ -12,14 +12,14 @@ import { requestIp } from "@/lib/web/request-ip";
 export async function GET(req: Request) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx.role, "team.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "team.view")) return new Response("Accès refusé", { status: 403 });
   const wanted = new URL(req.url).searchParams.get("e");
   const ests = await listEstablishments(s.ctx);
   let ids: string[];
   try { ids = await resolveEstablishmentScope(s.ctx, wanted && ests.some((e) => e.e.id === wanted) ? wanted : "all"); } catch { return new Response("Accès refusé", { status: 403 }); }
   const rows = await personnelRegister(s.ctx, ids);
   // Titre de travail (ADR-095) : colonnes présentes pour tous, renseignées seulement pour team.sensitive (le service rend null sinon).
-  const body = registerCsv(rows, !hasPermission(s.ctx.role, "team.sensitive"));
+  const body = registerCsv(rows, !hasPermission(s.ctx, "team.sensitive"));
   const fileName = `altair-registre-du-personnel-${todayParis()}.csv`;
   // Journal des fichiers générés (ADR-110) : inscrit avant de remettre le fichier.
   await logGeneratedDownload(s.ctx, { permission: "team.view", source: "data_export", fileName, disposition: "attachment", bytes: body, ip: requestIp(req) });

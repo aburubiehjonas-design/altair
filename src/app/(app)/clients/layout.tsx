@@ -9,7 +9,9 @@ export default async function ClientsLayout({ children }: { children: ReactNode 
     <>
       <SubNav label="Sections clientèle" items={[
         { href: "/clients", label: "Fiches clients", exact: true },
-        ...(hasPermission(s.ctx.role, "customers.manage") ? [{ href: "/clients/nouveau", label: "Nouveau client" }] : []),
+        { href: "/clients/analyse", label: "Analyse" },
+        { href: "/clients/fidelite", label: "Fidélité" },
+        ...(hasPermission(s.ctx, "customers.manage") ? [{ href: "/clients/nouveau", label: "Nouveau client" }] : []),
       ]} />
       {children}
     </>

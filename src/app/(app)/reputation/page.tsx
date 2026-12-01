@@ -4,12 +4,13 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { REVIEW_SOURCES, isTheme, sentimentOf, sourceLabel, themeLabel } from "@/lib/reputation/rules";
 import { REVIEW_FILTERS, listReviews } from "@/lib/services/reputation";
+import { publicationsFor } from "@/lib/services/review-autopublish";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { addReviewAction, importReviewsAction } from "./actions";
-import { Stars, fr1, frDay } from "./ui";
+import { GoogleReplyBadge, Stars, fr1, frDay } from "./ui";
 
 export const metadata: Metadata = { title: "Réputation" };
 const LABEL: Record<string, string> = { a_repondre: "À répondre", negatifs: "Négatifs (1-2 ★)", tous: "Tous", transmis: "Transmis à moi" };
@@ -22,17 +23,18 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const today = todayParis();
   const filter = REVIEW_FILTERS.find((f) => f === sp.f) ?? "tous";
-  const manage = hasPermission(s.ctx.role, "reviews.manage");
+  const manage = hasPermission(s.ctx, "reviews.manage");
   const theme = typeof sp.t === "string" && isTheme(sp.t) ? sp.t : undefined;
   const { rows, stats, themes } = await listReviews(s.ctx, { selection: scope.selection, filter, theme }, today);
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const pubs = await publicationsFor(s.ctx, rows.map((r) => r.id));
   const trend = stats.average90 && stats.averagePrevious90 ? Number(stats.average90.replace(".", "")) - Number(stats.averagePrevious90.replace(".", "")) : null;
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
   const link = (f: string, t?: string) => `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}), ...(t ? { t } : {}) })}`;
   const max = Math.max(1, ...stats.distribution.map((d) => d.count));
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Croissance" title="Réputation" description="Vos avis Google, Tripadvisor, TheFork et autres au même endroit : note moyenne, avis à traiter, réponses préparées à copier sur la plateforme. ALTAIR ne publie rien à votre place." />
+      <PageHeader eyebrow="ALTAIR Croissance" title="Réputation" description="Vos avis Google, Tripadvisor, TheFork et autres au même endroit : note moyenne, avis à traiter, réponses préparées à copier sur la plateforme. Sur Google (une fois connecté), avis lus automatiquement et réponses publiées seulement si vous l'avez activé, note par note." />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card><p className="text-xs text-muted">Note moyenne</p><p className="num text-xl font-semibold" data-figure="reviews.average">{stats.average ? `${fr1(stats.average)} / 5` : "Donnée manquante"}</p><p className="text-xs text-muted">{stats.count} avis enregistré(s)</p></Card>
         <Card><p className="text-xs text-muted">90 derniers jours</p><p className="num text-xl font-semibold">{stats.average90 ? `${fr1(stats.average90)} / 5` : "Donnée manquante"}</p>
@@ -59,6 +61,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
                   <span className="flex flex-wrap items-center gap-2"><Stars n={r.rating} /><span className="text-sm font-medium">{r.author ?? "Anonyme"}</span>
                     <span className="text-xs text-muted">{sourceLabel(r.source)} · {frDay(r.reviewedOn)}{scope.selection === "all" ? ` · ${r.establishmentName}` : ""}</span>
                     {r.assignedTo && !r.repliedAt && <Badge tone="info">Transmis</Badge>}
+                    <GoogleReplyBadge origin={r.replyOrigin} pub={pubs.get(r.id)} />
                     <span className="ml-auto">{r.repliedAt ? <Badge tone="success">Répondu</Badge> : <Badge tone={sentimentOf(r.rating) === "negatif" ? "danger" : "warning"}>À répondre</Badge>}</span></span>
                   {r.text && <span className="mt-1 line-clamp-2 block text-sm text-fg/85">{r.text}</span>}
                   {r.themes.length > 0 && <span className="mt-1 flex flex-wrap gap-1">{r.themes.map((t) => <span key={t} className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">{themeLabel(t)}</span>)}</span>}

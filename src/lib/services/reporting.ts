@@ -6,7 +6,7 @@ import {
   type CogsPurchaseInput, type DataStatus, type ExpenseInput, type InventorySnapshot, type Period, type SalesMetrics,
 } from "@/lib/finance";
 import { expenseInputsForDedup, queryPurchaseLines } from "./expenses";
-import { listSalePayments, listSales } from "./sales";
+import { listSalePayments, listSales, listSalesTotals } from "./sales";
 import { familyRulesForMetrics, servicePeriodsForMetrics } from "./sales-settings";
 import { getOrganization } from "./structure";
 import { requireEstablishment } from "./scope";
@@ -59,7 +59,7 @@ export async function validatedInventorySnapshots(ctx: AccessContext, establishm
   }));
 }
 
-async function lastSalesImport(ctx: AccessContext, establishmentIds: string[], dbx: DB): Promise<string | null> {
+export async function lastSalesImport(ctx: AccessContext, establishmentIds: string[], dbx: DB): Promise<string | null> {
   const [last] = establishmentIds.length
     ? await dbx.select({ at: max(schema.salesImportBatches.createdAt) }).from(schema.salesImportBatches)
         .where(and(eq(schema.salesImportBatches.organizationId, ctx.organizationId), inArray(schema.salesImportBatches.establishmentId, establishmentIds)))
@@ -90,7 +90,7 @@ export async function getOperatingResult(ctx: AccessContext, establishmentIds: s
   const fetch: Period = { from: dedupWin.from < wide.from ? dedupWin.from : wide.from, to: dedupWin.to > wide.to ? dedupWin.to : wide.to };
   const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs] = await Promise.all([
     getOrganization(ctx, dbx),
-    listSales(ctx, establishmentIds, period, dbx),
+    listSalesTotals(ctx, establishmentIds, period, dbx),
     purchaseLines(ctx, establishmentIds, fetch, dbx),
     // Transferts entre établissements (FIN-STOCK-008) : montants signés, jamais des achats (exclus du double comptage).
     transferValuesByCategoryUnchecked(ctx, establishmentIds, fetch, dbx),
@@ -101,7 +101,7 @@ export async function getOperatingResult(ctx: AccessContext, establishmentIds: s
   const cogs = costOfGoodsInputs({ period, establishmentIds, inventories, purchases: [...purchases, ...transfers] });
   // Les charges « salaires et cotisations » saisies passent par FIN-PAYROLL-003 (et non FIN-RESULT-002).
   const dedup = detectDoubleCounting(expenses.filter((e) => !isPayrollCharge(e)), purchases, period);
-  const withDetail = hasPermission(ctx.role, "team.view");
+  const withDetail = hasPermission(ctx, "team.view");
   const payroll = computePayrollEstimate({
     period, establishmentIds, days: payrollInputs.days, versions: payrollInputs.versions, notes: payrollInputs.notes,
     // K-109 : sans « team.view », un établissement d'un seul salarié valorisé voit montants et heures masqués.
@@ -143,7 +143,7 @@ export async function getSalesMetrics(ctx: AccessContext, establishmentIds: stri
     payments: payments.map((p) => ({ establishmentId: p.establishmentId, businessDate: p.businessDate, ticketRef: p.ticketRef, method: p.method, amountTtc: p.amountTtc, status: p.dataStatus as DataStatus, batchId: p.batchId })),
     families,
     servicePeriods,
-    withServerDetail: hasPermission(ctx.role, "team.view"),
+    withServerDetail: hasPermission(ctx, "team.view"),
     lastSyncAt,
     isDemo: org?.isDemo ?? false,
   });

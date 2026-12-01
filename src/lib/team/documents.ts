@@ -23,13 +23,15 @@ export interface ContractData {
   id: string; kind: string; startDate: string; endDate: string | null; trialEndDate: string | null; position: string; level: string | null; step: string | null;
   category: string; weeklyHours: string | null; hourlyRateGross: string | null; monthlyGross: string | null; cddReason: string | null; replacedPerson: string | null; mealBenefit: string | null;
 }
-export type HrDocKind = "contrat" | "avenant" | "attestation" | "certificat" | "avertissement" | "fin_essai" | "renouvellement_essai" | "acompte";
+export type HrDocKind = "contrat" | "avenant" | "attestation" | "certificat" | "avertissement" | "fin_essai" | "renouvellement_essai" | "acompte" | "solde_tout_compte" | "releve_heures";
 export const HR_DOC_LABELS: Record<HrDocKind, string> = {
   contrat: "Contrat de travail", avenant: "Avenant au contrat", attestation: "Attestation employeur", certificat: "Certificat de travail",
   avertissement: "Avertissement", fin_essai: "Rupture de la période d'essai", renouvellement_essai: "Renouvellement de la période d'essai", acompte: "Demande d'acompte sur salaire",
+  solde_tout_compte: "Reçu pour solde de tout compte",
+  releve_heures: "Relevé d'heures mensuel",
 };
 /** Documents qui demandent une saisie au moment de la génération (dates, faits, montant). */
-export const HR_DOC_INPUTS: Partial<Record<HrDocKind, true>> = { avertissement: true, fin_essai: true, acompte: true };
+export const HR_DOC_INPUTS: Partial<Record<HrDocKind, true>> = { avertissement: true, fin_essai: true, acompte: true, solde_tout_compte: true, releve_heures: true };
 /** Contrats encadrés par un formulaire officiel (Cerfa, convention de stage) : pas de génération. */
 export const NOT_GENERATED: Record<string, string> = {
   apprentissage: "Le contrat d'apprentissage se fait sur le Cerfa officiel (n° 10103) transmis à l'OPCO.",

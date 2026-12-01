@@ -23,8 +23,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const q = await reportQuery(s.ctx, sp);
   let empty: string | null = null;
   const r = await managementReport(s.ctx, q.scope.selection, q.period, q.today).catch((e) => { if (e instanceof ReportError) { empty = e.message; return null; } throw e; });
-  const exports = EXPORTS.filter((x) => hasPermission(s.ctx.role, x.permission));
-  const manage = hasPermission(s.ctx.role, "reports.manage");
+  const exports = EXPORTS.filter((x) => hasPermission(s.ctx, x.permission));
+  const manage = hasPermission(s.ctx, "reports.manage");
   const [schedules, mail] = manage ? await Promise.all([listSchedules(s.ctx), activeMailConfig(s.ctx.organizationId)]) : [[], null];
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
   const href = (preset: string) => `/rapports?${new URLSearchParams({ e: q.scope.selection, p: preset })}`;
@@ -119,7 +119,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <li key={x.id} className="flex flex-wrap items-center gap-2 py-2" data-schedule>
                       <span className="min-w-0 flex-1">
                         <span className="font-medium">{scheduleLabel(x)}</span>
-                        <span className="block text-xs text-muted" data-schedule-kind={x.kind}>{x.kind === "fermeture" ? "Rapport de fermeture" : "Rapport de gestion"} · {establishment ?? "Tous les établissements"} · {x.recipients.join(", ")}{x.attachPdf ? " · PDF joint" : ""}{x.notifyInApp ? " · notification" : ""}{x.lastSentAt ? ` · dernier envoi le ${stamp(x.lastSentAt)}` : ""}</span>
+                        <span className="block text-xs text-muted" data-schedule-kind={x.kind}>{x.kind === "fermeture" ? "Rapport de fermeture" : x.kind === "groupe" ? "Résumé du groupe" : "Rapport de gestion"} · {establishment ?? "Tous les établissements"} · {x.recipients.join(", ")}{x.attachPdf ? " · PDF joint" : ""}{x.notifyInApp ? " · notification" : ""}{x.lastSentAt ? ` · dernier envoi le ${stamp(x.lastSentAt)}` : ""}</span>
                       </span>
                       <ActionForm action={removeScheduleAction} hidden={{ id: x.id }} submit="Supprimer" pending="…" className="space-y-1" buttonClass={`${small} text-danger hover:border-danger`} confirm="Supprimer cet envoi automatique ?" />
                     </li>
@@ -127,7 +127,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 )}
                 <ActionForm action={addScheduleAction} submit="Programmer l'envoi" pending="Enregistrement…" reset>
                   <div className="min-w-0"><Label htmlFor="sc-k" required>Type de rapport</Label>
-                    <Select id="sc-k" name="kind" defaultValue={preKind} className="h-11 w-full lg:h-9">{REPORT_KINDS.map((k) => <option key={k.code} value={k.code}>{k.code === "gestion" ? "Gestion (période)" : "Fermeture (un établissement, la veille, jours cochés)"}</option>)}</Select>
+                    <Select id="sc-k" name="kind" defaultValue={preKind} className="h-11 w-full lg:h-9">{REPORT_KINDS.filter((k) => k.code !== "groupe").map((k) => <option key={k.code} value={k.code}>{k.code === "gestion" ? "Gestion (période)" : "Fermeture (un établissement, la veille, jours cochés)"}</option>)}</Select>
                     <p className="mt-1 text-xs text-muted">Fermeture : choisissez « Chaque jour choisi » et un établissement ; le rapport porte sur la journée de la veille.</p></div>
                   <div><Label htmlFor="sc-n" required>Nom du rapport</Label><Input id="sc-n" name="name" defaultValue={preKind === "fermeture" ? "Rapport de fermeture" : "Rapport de gestion"} required minLength={2} maxLength={80} /></div>
                   <div className="grid gap-3 sm:grid-cols-2">

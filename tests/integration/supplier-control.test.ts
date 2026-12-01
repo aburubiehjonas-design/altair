@@ -1,0 +1,168 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createInvoice, createSupplier } from "@/lib/services/purchases";
+import { listItems } from "@/lib/services/stock";
+import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/orders";
+import { saveAiSettings, getAiSettings } from "@/lib/services/assistant";
+import { savePennylaneToken } from "@/lib/services/pennylane";
+import { SupplierControlError, acknowledgeSupplierGaps, deliveryNoteControl, pennylaneInvoiceControl, readDeliveryNoteFile, scanDeliveryNote, supplierGaps } from "@/lib/services/supplier-control";
+import { listAlerts } from "@/lib/services/alerts";
+import { suggestionsFromOrder } from "@/lib/services/credit-requests";
+import { matches } from "@/lib/automations/rules";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import type { Fetcher } from "@/lib/pennylane/client";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement ; lecture du bon et Pennylane simulés (aucun appel réseau).
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, M: Awaited<ReturnType<typeof makeTenant>>, V: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, po: string;
+const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+const KEY = "sk-ant-test-0123456789abcdefghijklmnop";
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const note = (content: unknown) => new Uint8Array([...PNG, ...Buffer.from(`ALTAIR-BL:${JSON.stringify(content)}`, "utf8")]);
+const BL = { fournisseur: "Primeurs Démo", numero: "BL-4521", date: TODAY, lignes: [
+  { libelle: "TOMATES GRAPPE CAT.1", quantite: "10", unite: "kg", prix_unitaire_ht: "2,90", montant_ht: "29,00" },
+  { libelle: "Salade batavia", quantite: "10", unite: "pce", prix_unitaire_ht: "0,95", montant_ht: "9,50" },
+  { libelle: "Persil plat", quantite: "1", unite: "botte", prix_unitaire_ht: "1,20", montant_ht: "1,20" },
+] };
+const res = (status: number, body: unknown): Awaited<ReturnType<Fetcher>> => ({ status, headers: { get: () => null }, text: async () => JSON.stringify(body) });
+const fake: Fetcher = async (url) => {
+  const path = new URL(url).pathname.replace(/^.*\/v2/, "");
+  if (path === "/me") return res(200, { company: { id: 1, name: "Primeurs SAS" } });
+  if (path === "/supplier_invoices") return res(200, { has_more: false, next_cursor: null, items: [
+    { id: 50, invoice_number: "PF-77", date: TODAY, amount: "40.95", payment_status: "to_be_paid", supplier: { name: "PRIMEURS DEMO" } },
+    { id: 51, invoice_number: "Z-1", date: TODAY, amount: "10.00", payment_status: "to_be_paid", supplier: { name: "Boucherie Martin" } },
+  ] });
+  if (path === "/supplier_invoices/50/invoice_lines") return res(200, { has_more: false, next_cursor: null, items: [
+    { label: "Tomates grappe", quantity: "10", unit: "kg", raw_currency_unit_price: "2.90", currency_amount_before_tax: "29.00" },
+    { label: "Salade batavia", quantity: "10", unit: "piece", raw_currency_unit_price: "0.95", currency_amount_before_tax: "9.50" },
+  ] });
+  if (path === "/supplier_invoices/51/invoice_lines") return res(200, { has_more: false, next_cursor: null, items: [] });
+  if (path === "/customer_invoices") return res(200, { has_more: false, next_cursor: null, items: [] });
+  return res(403, {});
+};
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Fournisseurs");
+  B = await makeTenant("Voisin");
+  M = await makeTenant("Fournisseurs", "manager");
+  V = await makeTenant("Fournisseurs", "viewer");
+  for (const x of [M, V]) {
+    await db.update(schema.memberships).set({ organizationId: A.ctx.organizationId }).where(eq(schema.memberships.userId, x.userId));
+    x.ctx.organizationId = A.ctx.organizationId;
+  }
+  const co = await createCompany(A.ctx, { legalName: "Fournisseurs SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Fournisseurs Paris" })).id;
+  const sup = (await createSupplier(A.ctx, { name: "Primeurs Démo" })).id;
+  const l = (label: string, unit: "kg" | "pièce", price: string) => ({ label, category: "food" as const, quantity: "1", unit, unitPriceHt: price, vatRate: "5,5", trackPrice: true });
+  await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "F-0", invoiceDate: "2026-11-02", lines: [l("Tomates grappe", "kg", "2.80"), l("Salade batavia", "pièce", "0.95"), l("Citrons", "kg", "3.00")] });
+  const items = await listItems(A.ctx);
+  const id = (n: string) => items.find((i) => i.name === n)!.id;
+  po = (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: TODAY })).id;
+  await saveOrderDraft(A.ctx, po, { expectedDate: TODAY, lines: [{ itemId: id("Tomates grappe"), amount: "10", unitPriceHt: "2.80" }, { itemId: id("Salade batavia"), amount: "12", unitPriceHt: "0.95" }, { itemId: id("Citrons"), amount: "2", unitPriceHt: "3.00" }] });
+  await sendOrder(A.ctx, po);
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Bon de livraison photographié", () => {
+  it("sans clé Anthropic : refus clair ; droits et isolation", async () => {
+    await expect(scanDeliveryNote(A.ctx, po, note(BL))).rejects.toThrow(/clé Anthropic/);
+    await expect(scanDeliveryNote(V.ctx, po, note(BL))).rejects.toThrow(PermissionDeniedError);
+    await expect(scanDeliveryNote(B.ctx, po, note(BL))).rejects.toThrow();
+    await saveAiSettings(A.ctx, { apiKey: KEY, monthlyCapUsd: "20" });
+    await expect(scanDeliveryNote(A.ctx, po, new Uint8Array([1, 2, 3]))).rejects.toThrow(SupplierControlError);
+  });
+
+  it("lu et comparé au détail près : prix, quantité, manquant, produit en plus ; réception préremplie ; notification immédiate", async () => {
+    const r = await scanDeliveryNote(A.ctx, po, note(BL));
+    expect(r.status).toBe("lu");
+    const c = await deliveryNoteControl(V.ctx, po);
+    const by = (n: string) => c.match!.lines.find((l) => (l.expected?.name ?? l.doc?.label) === n)!;
+    expect(by("Tomates grappe").gaps).toEqual(["prix"]);
+    expect(by("Tomates grappe").priceGap!.toString()).toBe("0.1");
+    expect(by("Salade batavia").gaps).toEqual(["quantite"]);
+    expect(by("Citrons").gaps).toEqual(["manquant"]);
+    expect(by("Persil plat").gaps).toEqual(["en_plus"]);
+    expect(c.match!.status).toBe("ecart");
+    expect(c.match!.impactHt.toFixed()).toBe("-5.70"); // +1,00 tomates −1,90 salade −6,00 citrons +1,20 persil
+    const o = (await getOrder(A.ctx, po))!;
+    const lineOf = (n: string) => o.lines.find((l) => l.name === n)!.line.id;
+    expect(c.prefill).toEqual({ [lineOf("Tomates grappe")]: { quantity: "10", unitPriceHt: "2.9" }, [lineOf("Salade batavia")]: { quantity: "10", unitPriceHt: "0.95" }, [lineOf("Citrons")]: { quantity: "0", unitPriceHt: null } });
+    expect(c.number).toBe("BL-4521");
+    const notes = await db.select().from(schema.notifications).where(and(eq(schema.notifications.userId, M.userId), eq(schema.notifications.kind, "ecart_fournisseur")));
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.title).toBe("Bon de livraison Primeurs Démo : 4 écarts");
+    expect(await db.select().from(schema.notifications).where(and(eq(schema.notifications.userId, V.userId), eq(schema.notifications.kind, "ecart_fournisseur")))).toHaveLength(0);
+    expect((await readDeliveryNoteFile(V.ctx, po, r.scanId))!.mime).toBe("image/png");
+    expect(await readDeliveryNoteFile(B.ctx, po, r.scanId).catch(() => null)).toBeNull();
+    expect(Number((await getAiSettings(A.ctx)).spentUsd)).toBeGreaterThan(0);
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "purchase_order.delivery_note_scan"));
+    expect(audit[0]!.after).toMatchObject({ status: "lu", lines: 3, number: "BL-4521" });
+  });
+
+  it("bon illisible : conservé en échec avec le motif", async () => {
+    const r = await scanDeliveryNote(A.ctx, po, note({ lignes: [] }));
+    expect(r).toMatchObject({ status: "echec" });
+    expect((await deliveryNoteControl(A.ctx, po)).match).toBeNull();
+    await scanDeliveryNote(A.ctx, po, note(BL));
+  });
+
+  it("alerte « écart fournisseur », déclencheur d'automatisation, écarts vus et traités", async () => {
+    const gaps = await supplierGaps(A.ctx, [est]);
+    expect(gaps.map((g) => [g.source, g.gapCount])).toEqual([["bon_de_livraison", 4]]);
+    const alerts = (await listAlerts(A.ctx, [est], TODAY)).filter((a) => a.kind === "ecart_fournisseur");
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]!.detail).toMatch(/1 manquant, 1 quantité différente, 1 prix différent, 1 produit non commandé/);
+    expect(matches({ trigger: "ecart_fournisseur", minSeverity: "warning" }, alerts[0]!)).toBe(true);
+    await expect(acknowledgeSupplierGaps(V.ctx, po)).rejects.toThrow(PermissionDeniedError);
+    await acknowledgeSupplierGaps(M.ctx, po);
+    expect(await supplierGaps(A.ctx, [est])).toEqual([]);
+    await db.update(schema.purchaseOrders).set({ supplierGapsAckAt: null, supplierGapsAckBy: null }).where(eq(schema.purchaseOrders.id, po));
+  });
+});
+
+describe("Facture Pennylane comparée à la commande", () => {
+  it("non connecté : état explicite", async () => {
+    expect((await pennylaneInvoiceControl(A.ctx, po)).state).toBe("non_connecte");
+  });
+
+  it("lignes lues à la synchronisation, facture retrouvée par fournisseur et date, prix comparés au centime", async () => {
+    const o = (await getOrder(A.ctx, po))!;
+    const id = (n: string) => o.lines.find((l) => l.name === n)!.line.id;
+    await receiveOrder(A.ctx, po, { receivedDate: TODAY, lines: [
+      { lineId: id("Tomates grappe"), receivedQuantity: "10", receivedUnitPriceHt: "2.90" },
+      { lineId: id("Salade batavia"), receivedQuantity: "10", receivedUnitPriceHt: "0.95" },
+      { lineId: id("Citrons"), receivedQuantity: "0", receivedUnitPriceHt: "3.00" },
+    ] });
+    await savePennylaneToken(A.ctx, est, "pl_test_0123456789abcdefWXYZ", db, fake);
+    const recs = await db.select({ n: schema.pennylaneRecords.number, lines: schema.pennylaneRecords.lines }).from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.establishmentId, est));
+    expect(recs.find((r) => r.n === "PF-77")!.lines).toHaveLength(2);
+    const c = await pennylaneInvoiceControl(V.ctx, po);
+    expect(c).toMatchObject({ state: "compare", how: "fournisseur et date", invoice: { number: "PF-77" } });
+    expect(c.match!.lines.map((l) => [l.expected?.name, l.gaps])).toEqual([["Tomates grappe", ["prix"]], ["Salade batavia", []], ["Citrons", []]]);
+    expect(c.match!.impactHt.toFixed()).toBe("1.00");
+    const gaps = await supplierGaps(A.ctx, [est]);
+    expect(gaps.map((g) => g.source).sort()).toEqual(["bon_de_livraison", "pennylane"]);
+    expect(gaps.find((g) => g.source === "pennylane")!.summary).toBe("Facture PF-77 : 1 prix différent · incidence +1,00 € HT");
+  });
+
+  it("demande d'avoir préremplie : écart de prix repris de la facture Pennylane, jamais en double", async () => {
+    const withReception = (await suggestionsFromOrder(A.ctx, po))!;
+    expect(withReception.suggestions.filter((x) => x.reason === "erreur_prix").map((x) => [x.label, x.note])).toEqual([["Tomates grappe", "Prix commandé 2,8 €"]]);
+    expect(withReception.pennylane).toEqual({ number: "PF-77", added: 0 });
+    // Prix saisi à la réception = prix commandé : seule la facture Pennylane révèle l'écart.
+    const o = (await getOrder(A.ctx, po))!;
+    const tomates = o.lines.find((l) => l.name === "Tomates grappe")!.line.itemId;
+    const po2 = (await createOrder(A.ctx, { establishmentId: est, supplierId: o.order.supplierId, expectedDate: TODAY })).id;
+    await saveOrderDraft(A.ctx, po2, { expectedDate: TODAY, lines: [{ itemId: tomates, amount: "10", unitPriceHt: "2.80" }] });
+    await sendOrder(A.ctx, po2);
+    const l2 = (await getOrder(A.ctx, po2))!.lines[0]!.line.id;
+    await receiveOrder(A.ctx, po2, { receivedDate: TODAY, lines: [{ lineId: l2, receivedQuantity: "10", receivedUnitPriceHt: "2.80" }] });
+    const r = (await suggestionsFromOrder(A.ctx, po2))!;
+    expect(r.suggestions.filter((x) => x.reason === "erreur_prix").map((x) => [x.label, x.quantity, x.unitPriceHt, x.note])).toEqual([["Tomates grappe", "10", "0.1", "Facture Pennylane PF-77 : 2,9 € au lieu de 2,8 € commandé"]]);
+    expect(r.pennylane).toEqual({ number: "PF-77", added: 1 });
+  });
+});

@@ -280,6 +280,8 @@ export const reservationSchema = z.object({
   /** Accepter malgré une capacité dépassée ou un service fermé (décision de la personne qui réserve). */
   force: z.boolean().default(false),
   sendEmail: z.boolean().default(false),
+  /** Référence chez la plateforme d'origine (import TheFork, OpenTable, Google) ; jamais saisie à la main. */
+  externalRef: z.string().trim().max(120).optional().nullable().transform((v) => v || null),
 });
 export type ReservationInput = z.input<typeof reservationSchema>;
 
@@ -372,7 +374,7 @@ export async function createReservation(ctx: AccessContext, input: ReservationIn
       const name = d.firstName ? `${d.firstName} ${d.name}` : d.name;
       const [row] = await tx.insert(schema.reservations).values({
         organizationId: ctx.organizationId, establishmentId: d.establishmentId, serviceId: slot.serviceId, customerId, day: d.day, time: d.time, startsAt: slot.startsAt, endsAt: slot.endsAt,
-        covers: d.covers, status: d.status, source: d.source, name, phone, email: d.email, request: d.request, internalNote: d.internalNote, createdBy: ctx.userId,
+        covers: d.covers, status: d.status, source: d.source, name, phone, email: d.email, request: d.request, internalNote: d.internalNote, externalRef: d.externalRef, createdBy: ctx.userId,
       }).returning();
       const labels = await attachTables(tx, ctx, d.establishmentId, row!.id, d.tableIds, slot.startsAt, slot.endsAt);
       let emailed = false;

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.102.0",
+    version: "0.133.0",
     date: "2026-11-30",
     title: "HACCP automatique",
     highlights: [
@@ -26,6 +26,329 @@ export const RELEASES = [
       { text: "Le nettoyage du jour est réparti automatiquement entre les personnes de cuisine présentes au planning : chacun voit « mes postes » sur la page HACCP.", href: "/haccp" },
       { text: "Un contrôle à réception avec produit, DLC et quantité ajoute le lot dans Stocks › Dates limites (plus de double saisie), et « Retrouver un lot » rassemble livraison, étiquettes et stock en cas de rappel produit.", href: "/haccp/tracabilite/lot" },
       { text: "Les jours sans personne au planning ne comptent pas comme des oublis. Les plages de température et les actions à mener restent à valider par un professionnel." },
+    ],
+  },
+  {
+    version: "0.132.0",
+    date: "2026-11-30",
+    title: "Réponses automatiques aux avis Google",
+    highlights: [
+      { text: "Une fois votre compte Google relié (bouton « Se connecter avec Google », le même pour tout ALTAIR), choisissez la fiche Google de chaque restaurant : vos avis Google arrivent tout seuls dans Réputation, sans import.", href: "/reputation/google" },
+      { text: "Pour chaque nombre d'étoiles, choisissez si la réponse préparée part automatiquement sur Google. C'est désactivé tant que vous ne l'activez pas, et une réponse avec un mot interdit n'est jamais publiée.", href: "/reputation/reponses" },
+      { text: "Google doit d'abord accorder l'accès à ALTAIR : la page indique les étapes à suivre. Tant que cet accès n'est pas accordé, rien n'est publié. Si vous déconnectez votre compte Google, les réponses prévues sont annulées et la publication automatique s'arrête." },
+    ],
+  },
+  {
+    version: "0.131.0",
+    date: "2026-11-30",
+    title: "Le résumé du groupe aussi par SMS",
+    highlights: [
+      { text: "Le résumé programmé de vos établissements peut aussi arriver par SMS ou sur votre téléphone : chiffre d'affaires, évolution et alertes urgentes en une ligne, avec le lien vers le détail. Activez-le dans Notifications, sujet « Résumé du groupe ».", href: "/groupe/resume" },
+      { text: "Les SMS restent simulés tant qu'aucun prestataire n'est choisi : rien n'est envoyé ni facturé.", href: "/notifications" },
+    ],
+  },
+  {
+    version: "0.130.0",
+    date: "2026-11-30",
+    title: "Toutes vos notifications au même endroit",
+    highlights: [
+      { text: "Choisissez, sujet par sujet, où ALTAIR vous prévient : dans ALTAIR, par e-mail, sur votre téléphone ou ordinateur (notification de l'application), ou par SMS.", href: "/notifications/preferences" },
+      { text: "Activez les notifications sur votre téléphone en un bouton : planning publié, absence acceptée, réservation en ligne, avis à traiter arrivent tout de suite.", href: "/notifications/preferences" },
+      { text: "L'historique des envois montre ce qui est parti, sur quel canal, et pourquoi quelque chose n'est pas parti.", href: "/notifications/historique" },
+      { text: "La direction peut personnaliser le texte des e-mails, notifications et SMS.", href: "/notifications/modeles" },
+    ],
+    fixes: ["Les SMS sont simulés tant qu'aucun prestataire n'est choisi : rien n'est envoyé ni facturé."],
+  },
+  {
+    version: "0.129.0",
+    date: "2026-11-30",
+    title: "Documents RH sans papier",
+    highlights: [
+      { text: "Tracez une fois la signature de l'employeur dans Équipe › Mentions employeur : elle est apposée toute seule sur les contrats, avenants, attestations, certificats et courriers générés.", href: "/equipe/employeur" },
+      { text: "Vos salariés signent maintenant au doigt sur leur téléphone ou la tablette : leur signature tracée apparaît sur l'exemplaire signé, en plus du code reçu par e-mail." },
+      { text: "Nouveau : le reçu pour solde de tout compte (montants du dernier bulletin, total en lettres) et le relevé d'heures du mois (planning, pointages et absences), tous deux à faire signer en ligne." },
+      { text: "Un salarié n'a pas signé ? ALTAIR le relance tout seul par e-mail 3 puis 7 jours après l'envoi." },
+      { text: "Onglet Documents de chaque salarié : le dossier numérique montre les pièces présentes et manquantes (contrat signé, DPAE, pièce d'identité, titre de travail, visite médicale…), avec l'échéance du titre de séjour." },
+    ],
+  },
+  {
+    version: "0.128.0",
+    date: "2026-11-30",
+    title: "Réservations TheFork, OpenTable et Google dans l'agenda",
+    highlights: [
+      { text: "Nouvel écran Réservations › Plateformes : les réservations prises sur TheFork, OpenTable et Google arriveront seules dans votre agenda, sans doublon, avec leurs modifications et annulations, dès que chaque plateforme donne son accès partenaire (pas encore le cas aujourd'hui).", href: "/reservations/plateformes" },
+      { text: "Un client déjà installé en salle n'est jamais modifié par une plateforme, et ALTAIR n'envoie aucun e-mail en double : la plateforme confirme elle-même." },
+      { text: "En attendant l'accès des plateformes, un fichier de secours permet de verser leurs réservations sans les ressaisir." },
+    ],
+  },
+  {
+    version: "0.127.0",
+    date: "2026-11-30",
+    title: "Le service du jour sans papier",
+    highlights: [
+      { text: "Nouvelle page « Mon service » : chacun voit ce qui lui revient aujourd'hui, attribué tout seul depuis le planning (l'ouverture à qui arrive le premier, la fermeture à qui part le dernier, les tâches de son équipe).", href: "/service" },
+      { text: "Check-lists d'ouverture et de fermeture pour la cuisine et la salle, avec photo de preuve sur les points importants (alarme, gaz coupé…). Une tâche peut aussi exiger une photo.", href: "/haccp/checklists" },
+      { text: "Une check-list pas faite à l'heure ? La personne désignée par le planning reçoit un rappel dans la cloche, puis les responsables 30 minutes plus tard." },
+      { text: "Comptage de caisse à la fermeture : on compte billets et pièces, le total se fait tout seul (sans fond de caisse). La direction voit l'écart avec les espèces des ventes, moins les sorties d'espèces notées dans la journée (fournisseur payé en liquide, dépôt en banque…).", href: "/service/caisse" },
+      { text: "Cahier de liaison entre les services (lu par qui, à traiter, photo) et registre des incidents (client, accident, casse, vol…) : tout remonte dans le rapport de fermeture du jour.", href: "/service/liaison" },
+    ],
+  },
+  {
+    version: "0.126.0",
+    date: "2026-11-30",
+    title: "Comptes à relier : la mise en route sans saisie",
+    highlights: [
+      { text: "Nouvel écran « Comptes à relier » : toutes les sources de vos chiffres au même endroit (entreprise, Pennylane, caisse, banque, Google, e-mail, Instagram et Facebook, plateformes de réservation), avec leur état réel et ce que chacune remplit toute seule.", href: "/connect/comptes" },
+      { text: "Tapez seulement votre SIRET : adresse, code APE, convention collective, raison sociale et dirigeant sont repris de l'annuaire public des entreprises. Ce que vous aviez déjà saisi n'est jamais remplacé." },
+      { text: "Connexion à Google en un clic (« Se connecter avec Google »), sans mot de passe à copier. Elle s'activera dès que l'application Google d'ALTAIR sera créée ; d'ici là, l'écran l'indique « en attente »." },
+      { text: "La liste « Bien démarrer » commence maintenant par « Relier vos comptes »." },
+    ],
+  },
+  {
+    version: "0.125.0",
+    date: "2026-11-30",
+    title: "Bouton « Réserver » au choix",
+    highlights: [
+      { text: "Collez une seule fois un lien ALTAIR derrière le bouton « Réserver » d'Instagram, de votre fiche Google et de votre site. Vous choisissez ensuite dans ALTAIR où il mène : votre page de réservation ALTAIR, TheFork, OpenTable ou Zenchef, et vous pouvez changer quand vous voulez.", href: "/reservations/horaires" },
+      { text: "Les réservations faites sur la page ALTAIR depuis Google ou Instagram arrivent toutes seules dans l'agenda avec leur origine. Vous voyez aussi le nombre de clics sur chaque bouton." },
+      { text: "Celles prises directement sur TheFork, OpenTable ou Zenchef restent chez eux pour l'instant : ALTAIR n'a pas encore d'accès partenaire vérifié." },
+    ],
+  },
+  {
+    version: "0.124.0",
+    date: "2026-11-30",
+    title: "Instagram et Facebook : publications planifiées et automatiques",
+    highlights: [
+      { text: "Nouveau module Réseaux sociaux : programmez un visuel du Studio sur Instagram et Facebook au jour et à l'heure choisis, et suivez tout dans un calendrier.", href: "/reseaux-sociaux" },
+      { text: "ALTAIR peut préparer tout seul vos publications : menu du jour, événements, fermetures exceptionnelles et beaux avis clients, à valider d'un geste ou publiés directement. Les images sont dessinées automatiquement à vos couleurs, et la cloche vous prévient quand une publication attend votre accord.", href: "/reseaux-sociaux/reglages" },
+      { text: "Les statistiques de chaque publication (personnes touchées, réactions, commentaires) s'afficheront ici. La publication démarrera dès que l'accès Meta sera accordé : en attendant, rien n'est publié.", href: "/reseaux-sociaux/statistiques" },
+    ],
+  },
+  {
+    version: "0.123.0",
+    date: "2026-11-30",
+    title: "Résumé du groupe envoyé par e-mail",
+    highlights: [
+      { text: "Recevez le résumé du groupe par e-mail automatiquement : choisissez la fréquence, le jour, l'heure et les destinataires parmi les membres de l'équipe. Les gérants peuvent aussi le programmer.", href: "/groupe/resume" },
+    ],
+  },
+  {
+    version: "0.122.0",
+    date: "2026-11-30",
+    title: "Suppression d'une société, d'une participation et d'une idée",
+    highlights: [
+      { text: "Une idée peut maintenant être supprimée par la direction ou par son auteur, après confirmation.", href: "/idees" },
+      { text: "Une participation entre deux sociétés peut être retirée depuis Administration. Quand une suppression est impossible (dernier établissement, seule société), la page explique pourquoi et quoi faire.", href: "/administration" },
+      { text: "Vous pouvez supprimer une société de votre compte depuis Administration : ALTAIR montre d'abord tout ce qui sera effacé et vous demande de retaper son nom.", href: "/administration" },
+      { text: "La société, ses établissements et toutes leurs données sont effacés en une fois ; le journal d'audit est conservé. La suppression d'un seul établissement reste disponible." },
+    ],
+  },
+  {
+    version: "0.121.0",
+    date: "2026-11-30",
+    title: "Application salarié : pointer depuis son téléphone et échanger ses shifts",
+    highlights: [
+      { text: "Vos salariés pointent depuis leur téléphone (ALTAIR installé sur l'écran d'accueil). Posez une zone autour du restaurant : en dehors, le pointage est refusé. ALTAIR ne garde jamais leur position, seulement la distance.", href: "/pointeuse/telephone" },
+      { text: "Un salarié peut donner un de ses shifts à un collègue ou l'échanger contre un des siens : le collègue accepte, puis vous validez, et le planning se met à jour tout seul.", href: "/equipe/demandes" },
+      { text: "Chaque matin, ALTAIR peut reporter les heures pointées de la veille dans le planning : elles alimentent les compteurs et la masse salariale réelle sans saisie.", href: "/pointeuse/telephone" },
+      { text: "Côté salarié, la barre du bas devient : Planning, Pointer, Échanges, Messages, Profil.", href: "/moi" },
+    ],
+    fixes: ["Dans le planning publié vu par un salarié, les heures réellement pointées des collègues ne sont plus transmises : chacun ne voit que les siennes."],
+  },
+  {
+    version: "0.120.0",
+    date: "2026-11-30",
+    title: "Compteurs de congés payés et repos compensateur",
+    highlights: [
+      { text: "Nouvelle page « Compteurs de congés payés » : pour chaque salarié, acquis, pris et solde N-1 et N, solde total et congés déjà posés à venir, avec filtres par établissement et par contrat, recherche et export CSV. Les soldes négatifs sont en rouge.", href: "/equipe/conges" },
+      { text: "Tout se calcule seul à partir des contrats et du planning : 2,5 jours par mois (ou 2,08 en jours ouvrés, au choix), période du 1er juin au 31 mai, arrondi à l'entier supérieur, arrêt maladie et congé sans solde pris en compte. Les CP pris s'imputent d'abord sur N-1." },
+      { text: "Détail par salarié : mois par mois, congés comptés, reprise d'un ancien solde si besoin (motif obligatoire, journalisée)." },
+      { text: "Repos compensateur : si vous convertissez les heures supplémentaires en repos, chaque semaine terminée crédite ses heures sup majorées d'après les heures validées ou pointées ; un jour de récupération au planning est décompté." },
+      { text: "Les demandes d'absence affichent le solde du salarié avant d'accepter, et chaque salarié voit son solde dans son espace.", href: "/equipe/demandes" },
+    ],
+  },
+  {
+    version: "0.119.0",
+    date: "2026-11-30",
+    title: "Tableau de bord du groupe",
+    highlights: [
+      { text: "Nouvelle page « Groupe » : tous vos établissements et sociétés côte à côte (chiffre d'affaires, couverts, ticket moyen, marges, food cost, masse salariale, objectif du mois, trésorerie, note des avis, conformité, alertes du jour), avec le total de chaque société et de l'ensemble.", href: "/groupe" },
+      { text: "Comparez avec la période précédente ou la même période l'an dernier ; le meilleur et le moins bon établissement sont signalés pour chaque indicateur, et un clic ouvre le détail du module.", href: "/groupe" },
+      { text: "Le résumé de la semaine du lundi est prêt à lire : ALTAIR le prépare mais ne l'envoie pas encore par e-mail.", href: "/groupe/resume" },
+    ],
+  },
+  {
+    version: "0.118.0",
+    date: "2026-11-30",
+    title: "Recommandations : ignorer ou marquer comme traitées",
+    highlights: [
+      { text: "Une recommandation qui ne vous concerne pas ? Ignorez-la avec une raison, pour 7, 30 ou 90 jours. Elle revient ensuite seulement si les chiffres la justifient encore.", href: "/intelligence/recommandations" },
+      { text: "Une fois l'e-mail envoyé ou le nouveau prix appliqué, la recommandation passe dans « Traitées récemment » : votre liste ne montre que ce qui reste à faire.", href: "/intelligence/recommandations" },
+    ],
+  },
+  {
+    version: "0.117.0",
+    date: "2026-11-30",
+    title: "Nouveau prix d'un plat proposé par ALTAIR",
+    highlights: [
+      { text: "Pour un plat très vendu mais peu rentable, cliquez sur « Préparer le nouveau prix » : ALTAIR propose un prix TTC qui rejoint la marge moyenne de vos plats, avec le calcul.", href: "/intelligence/recommandations" },
+      { text: "Ajustez le prix puis appliquez-le à la fiche technique en un clic. La caisse n'est pas modifiée : changez aussi le prix dans Cashpad.", href: "/intelligence/actions" },
+    ],
+  },
+  {
+    version: "0.116.0",
+    date: "2026-11-30",
+    title: "Masquer ou supprimer un salarié",
+    highlights: [
+      { text: "Sur la fiche d'un salarié, « Masquer du planning » : il reste dans l'équipe et le registre, mais n'encombre plus le planning tant que rien ne lui est posé.", href: "/equipe" },
+      { text: "Une fiche créée par erreur (sans contrat, pointage ni document) peut être supprimée définitivement. Les autres se sortent des effectifs, comme la loi l'exige." },
+    ],
+  },
+  {
+    version: "0.115.0",
+    date: "2026-11-30",
+    title: "Planning plus rapide",
+    highlights: [
+      { text: "Glissez un shift à la souris vers une autre personne ou un autre jour (Alt ou Ctrl pour le copier). Dans la vue Jour, faites glisser la barre pour décaler les horaires, ou son bord droit pour changer la fin.", href: "/planning" },
+      { text: "Shifts prédéfinis (Matin, Fermeture…) : créez-les une fois, puis glissez-les sur le planning ou ajoutez-les en un clic. ALTAIR vous propose vos horaires les plus fréquents.", href: "/planning/modeles" },
+      { text: "Couleurs par shift, salle et cuisine séparées par un bandeau dans la même vue (avec un filtre par équipe), numéro de semaine, heures du contrat, écart et cumul d'heures pour chaque salarié, bandeaux de repos et de congés." },
+      { text: "Supprimez les shifts de plusieurs personnes sur plusieurs jours en une fois, imprimez le planning en PDF (toutes équipes ou une seule) et dépubliez une semaine : les salariés sont prévenus par e-mail, à la publication comme au retrait." },
+      { text: "Sous le planning, les responsables voient les heures réellement pointées à la pointeuse. Les salariés ne les voient pas." },
+    ],
+  },
+  {
+    version: "0.114.0",
+    date: "2026-11-30",
+    title: "Rôles et accès sur mesure",
+    highlights: [
+      { text: "Nouveaux rôles : RH et planning, Contrôleur de gestion et Achats, en plus de Salarié, Responsable, Directeur et Propriétaire. Chacun ne voit que ce qui le concerne.", href: "/administration" },
+      { text: "Le propriétaire garde tous les accès et peut ajouter ou retirer chaque accès à une personne précise (par exemple montrer la banque à un responsable, ou lui retirer le marketing) : Administration, « Ajouter ou retirer des accès »." },
+      { text: "Sur la fiche d'un salarié, trois types d'accès : espace salarié complet, HACCP seulement, ou RH et planning. Un responsable ne peut pas donner un accès plus large que le sien." },
+    ],
+  },
+  {
+    version: "0.113.0",
+    date: "2026-11-30",
+    title: "Menus prédéfinis et menus d'événement",
+    highlights: [
+      { text: "Créez vos menus une fois pour toutes dans Commercial › Menus prédéfinis : formules de la carte, menus de groupe et menus d'événement (Noël, Saint-Valentin, Nouvel An…), avec prix par personne, nombre de convives et dates. Les dates des grandes occasions sont proposées toutes seules.", href: "/commercial/menus" },
+      { text: "Sur chaque demande de groupe, ALTAIR propose les menus qui correspondent à la date, au nombre de personnes et au budget. Un clic pour retenir un menu, un clic pour le devis déjà rempli." },
+      { text: "Vos clients voient vos menus de groupe et d'événement sur le formulaire de demande en ligne et peuvent en choisir un : la demande arrive avec le menu retenu." },
+    ],
+  },
+  {
+    version: "0.112.0",
+    date: "2026-11-30",
+    title: "Référencement",
+    highlights: [
+      { text: "Nouveau module Référencement : une seule fiche de votre restaurant, remplie automatiquement avec vos données (adresse, horaires de réservation, réservation en ligne, avis), à reprendre à l'identique sur Google, Apple Plans, Bing, TheFork, Tripadvisor et votre site.", href: "/referencement" },
+      { text: "Un score de visibilité vous dit quoi faire pour être mieux trouvé : description, mots-clés locaux, horaires, réponses aux avis, présence sur les annuaires." },
+      { text: "Le balisage pour Google et les assistants IA est généré tout seul, à coller sur votre site. Si votre téléphone ou votre adresse change, ALTAIR signale les annuaires à corriger." },
+    ],
+  },
+  {
+    version: "0.111.0",
+    date: "2026-11-30",
+    title: "Campagnes suggérées et version SMS",
+    highlights: [
+      { text: "Marketing propose chaque jour les campagnes utiles d'après vos clients : habitués à faire revenir, anniversaires, récompenses de fidélité, nouveaux clients. Un clic ouvre la campagne déjà rédigée, à relire.", href: "/marketing" },
+      { text: "Ajoutez une version SMS à une campagne : ALTAIR n'envoie pas de SMS, mais exporte les numéros des clients d'accord SMS avec le message personnalisé pour votre outil d'envoi." },
+      { text: "Une campagne envoyée affiche le chiffre estimé qu'elle a généré : couverts réservés par les destinataires dans les 30 jours × votre panier moyen (estimation, pas un chiffre comptable)." },
+    ],
+  },
+  {
+    version: "0.110.0",
+    date: "2026-11-30",
+    title: "Analyse de la clientèle",
+    highlights: [
+      { text: "Nouvelle page Clients › Analyse : clients venus sur 12 mois, nouveaux clients, taux de retour, visites par client, jours entre deux visites et taux de non-venue, calculés tout seuls à partir des réservations.", href: "/clients/analyse" },
+      { text: "La liste des habitués qui ne sont pas revenus depuis 90 jours, avec ceux que vous pouvez joindre par e-mail, et vos meilleurs clients de l'année." },
+      { text: "Croisement avec vos ventes importées : part des couverts servis à des clients connus et chiffre estimé qu'ils représentent (estimation, pas un chiffre comptable)." },
+    ],
+  },
+  {
+    version: "0.109.0",
+    date: "2026-11-30",
+    title: "Programme de fidélité",
+    highlights: [
+      { text: "Lancez un programme de fidélité par établissement : une récompense (dessert offert, coupe de champagne…) toutes les N visites. Les visites se comptent toutes seules à partir des réservations honorées, sans rien saisir.", href: "/clients/fidelite" },
+      { text: "La fiche client affiche sa carte de fidélité : visites, récompense disponible, bouton « Remettre » et historique. Une visite sans réservation peut être ajoutée à la main, avec un motif." },
+      { text: "Deux nouveaux publics de campagne : « Récompense de fidélité à offrir » et « À une visite d'une récompense ».", href: "/marketing/nouvelle" },
+    ],
+  },
+  {
+    version: "0.108.0",
+    date: "2026-11-30",
+    title: "Configuration guidée, sans saisie",
+    highlights: [
+      { text: "Une nouvelle page « Configuration guidée » reprend toutes les étapes de mise en route, en 5 phases, avec votre pourcentage d'avancement et la prochaine chose à faire.", href: "/configuration" },
+      { text: "ALTAIR liste ce qui manque, établissement par établissement : SIRET, code APE, convention collective, adresse, horaires." },
+      { text: "Réglez en une fois le type d'établissement et les horaires du midi et du soir." },
+      { text: "Une étape ne vous concerne pas (pas de salarié, pas de Pennylane…) ? Cliquez « Pas concerné » : elle compte comme terminée, et vous pouvez revenir dessus." },
+      { text: "Votre carte se crée toute seule à partir des ventes déjà importées : chaque produit vendu devient une fiche à son dernier prix, déjà reliée aux ventes. Vous cochez et validez.", href: "/configuration/carte" },
+      { text: "Vos fournisseurs sont repris des factures Pennylane, ou d'un fichier exporté de votre comptabilité.", href: "/configuration/fournisseurs" },
+      { text: "Importez tous vos salariés d'un coup depuis un fichier de votre logiciel de paie ou d'un tableur, avec un aperçu avant de valider.", href: "/configuration/salaries" },
+    ],
+  },
+  {
+    version: "0.107.0",
+    date: "2026-11-30",
+    title: "Pages plus rapides sur de gros volumes",
+    highlights: [
+      { text: "Le tableau de bord s'affiche deux fois plus vite avec un historique de ventes important (5 s ramenées à 2,3 s pour 550 000 lignes de ventes), le résultat estimé et les simulations d'investissement aussi.", href: "/" },
+      { text: "Les calculs restent exacts au centime : ils sont seulement faits plus efficacement." },
+    ],
+  },
+  {
+    version: "0.106.0",
+    date: "2026-11-30",
+    title: "Inventaire : stock attendu selon les ventes",
+    highlights: [
+      { text: "Pendant un inventaire, chaque produit associé à une fiche affiche aussi le stock attendu d'après les ventes de caisse, pour repérer tout de suite un écart.", href: "/stocks/inventaires" },
+    ],
+  },
+  {
+    version: "0.105.0",
+    date: "2026-11-30",
+    title: "Associations ventes ↔ fiches datées",
+    highlights: [
+      { text: "Quand vous changez la fiche associée à un produit vendu, le changement s'applique à partir d'aujourd'hui : les ventes d'avant gardent l'ancienne fiche, et votre stock théorique passé ne bouge plus.", href: "/menus/correspondances" },
+      { text: "Pour corriger une erreur, choisissez « Toutes les ventes (correction) » : l'association s'applique alors aussi au passé." },
+    ],
+  },
+  {
+    version: "0.104.0",
+    date: "2026-11-30",
+    title: "Demande d'avoir préremplie depuis Pennylane",
+    highlights: [
+      { text: "Quand la facture Pennylane d'une commande affiche un prix plus élevé que celui commandé, ou une quantité supérieure à ce qui a été reçu, la demande d'avoir reprend ces lignes toute seule, avec le détail de l'écart.", href: "/achats/avoirs" },
+    ],
+  },
+  {
+    version: "0.103.0",
+    date: "2026-11-30",
+    title: "Contrôle fournisseur au centime près, dates limites automatiques",
+    highlights: [
+      { text: "À la livraison, photographiez le bon de livraison depuis la commande : ALTAIR le lit tout seul et compare chaque ligne à votre commande. Produit manquant, quantité différente, prix différent au centime, produit non commandé : tout est signalé immédiatement.", href: "/achats/commandes" },
+      { text: "La réception se remplit toute seule avec ce qui est écrit sur le bon : vous vérifiez et validez." },
+      { text: "Dès que Pennylane est connecté, la facture du fournisseur est retrouvée et comparée ligne à ligne aux prix de votre commande, sans rien saisir." },
+      { text: "Chaque écart arrive en notification, dans le centre d'alertes, et peut déclencher une automatisation. La lecture utilise la clé d'IA de l'assistant (même plafond mensuel)." },
+      { text: "Quand vous déclarez une perte « péremption », les lots déjà périmés de ce produit sont clos automatiquement, du plus ancien au plus récent, à hauteur de la quantité jetée. Si vous annulez la perte, ils se rouvrent.", href: "/stocks/dates-limites" },
+      { text: "Quand vous validez un inventaire, les lots que le stock compté ne couvre plus (les plus anciens partent en premier) sont clos « écoulé ». Plus rien à fermer à la main." },
+    ],
+  },
+  {
+    version: "0.102.0",
+    date: "2026-11-30",
+    title: "Ventes détaillées, import automatique et serveurs reliés à l'équipe",
+    highlights: [
+      { text: "Nouvelle page Ventes détaillées : produits les plus vendus (quantité, prix moyen, présence dans les tickets, évolution), affluence par jour et par heure, ventes par service, par serveur, par table (rotation) et par canal, comparées à la période précédente ou à l'an dernier.", href: "/ventes/analyse" },
+      { text: "Retrouvez chaque ticket avec ses articles, ses remises, ses offerts et ses paiements. Recherche par numéro, produit ou code article, et repérage des tickets à vérifier (annulations, remboursements, paiements différents du total).", href: "/ventes/tickets" },
+      { text: "Importez l'export de votre caisse tel quel : la première fois, ALTAIR vous propose l'association des colonnes ; ensuite, chaque fichier du même format s'importe sans rien saisir.", href: "/ventes" },
+      { text: "Les tickets se retrouvent aussi dans la recherche générale, et la page Résultat mène directement au détail des ventes." },
+      { text: "Chaque nom de serveur de votre caisse est relié tout seul à sa fiche salarié quand le prénom ou le nom suffit. Sinon, vous choisissez une seule fois et ALTAIR s'en souvient.", href: "/ventes/serveurs" },
+      { text: "Nouveau classement des serveurs : chiffre d'affaires, tickets, ticket moyen, heures travaillées et CA par heure, calculés avec les heures validées, pointées ou planifiées, sans rien saisir." },
+      { text: "Un nom de caisse partagé peut être marqué « pas un salarié ». Les chiffres restent des estimations de gestion, jamais une évaluation officielle." },
     ],
   },
   {

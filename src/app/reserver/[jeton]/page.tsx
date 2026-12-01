@@ -2,16 +2,28 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
 import { publicBookingPage } from "@/lib/services/online-booking";
+import { isBookingPlacement } from "@/lib/reservations/channels";
 import { PublicBooking } from "./booking";
+import { headers } from "next/headers";
+import { publicJsonLd } from "@/lib/services/seo";
 
 export const metadata: Metadata = { title: "Réserver une table", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-export default async function ReservePage({ params }: { params: Promise<{ jeton: string }> }) {
+export default async function ReservePage({ params, searchParams }: { params: Promise<{ jeton: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { jeton } = await params;
+  const rawVia = (await searchParams).via;
+  const via = isBookingPlacement(rawVia) ? rawVia : null;
   const info = await publicBookingPage(jeton);
+  let ld: Record<string, unknown> | null = null;
+  if (info) {
+    const h = await headers();
+    const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+    ld = await publicJsonLd(info.establishmentId, info.organizationId, `${origin}/reserver/${jeton}`);
+  }
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8">
+      {ld && <script type="application/ld+json" data-jsonld dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(47_123_255/0.14),transparent_60%)]" />
       <div className="relative w-full max-w-md">
         {!info ? (
@@ -24,7 +36,7 @@ export default async function ReservePage({ params }: { params: Promise<{ jeton:
               <p className="mt-2 text-sm">Réserver une table</p>
               {info.message && <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-sm">{info.message}</p>}
             </div>
-            <div className="rounded-2xl border border-border bg-surface/80 p-6 backdrop-blur"><PublicBooking token={jeton} info={info} /></div>
+            <div className="rounded-2xl border border-border bg-surface/80 p-6 backdrop-blur"><PublicBooking token={jeton} info={info} via={via} /></div>
             {info.groups && <p className="mt-4 text-center text-sm">Groupe, privatisation ou séminaire ? <Link href={`/reserver/${jeton}/groupe`} className="text-accent underline" data-group-link>Faites une demande</Link></p>}
           </>
         )}
