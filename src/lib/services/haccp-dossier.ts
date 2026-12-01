@@ -99,7 +99,7 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
 
     { kind: "heading", text: "Relevés de température des équipements" },
     ...(readings.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Équipement", width: 2.4 }, { label: "T°", width: 1, align: "right" as const }, { label: "Plage", width: 1.6 }, { label: "Résultat, action", width: 3.4 }, { label: "Par", width: 1.6 }],
-      rows: asc(readings).map(({ reading: r, equipmentName, by }) => [fmtDateTime(r.readAt), equipmentName, t(r.temperature), formatRange(r.tempMin, r.tempMax), join(ok(r.conform), r.correctiveAction, r.comment) + cancelled(r), by]) }] : [none("températures")]),
+      rows: asc(readings).map(({ reading: r, equipmentName, by }) => [fmtDateTime(r.readAt), equipmentName, t(r.temperature), formatRange(r.tempMin, r.tempMax), join(ok(r.conform), r.correctiveAction, r.comment, r.enteredOffline ? `saisi hors ligne, reçu le ${fmtDateTime(r.createdAt)}` : null) + cancelled(r), by]) }] : [none("températures")]),
 
     { kind: "heading", text: "Contrôles à réception" },
     ...(receptionDetails.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Fournisseur, camion", width: 2.4 }, { label: "Produits contrôlés", width: 4.4 }, { label: "Décision, action", width: 2.4 }, { label: "Par", width: 1.4 }],

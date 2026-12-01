@@ -103,16 +103,41 @@ export const readingsSchema = z.object({
     temperature: z.string(),
     correctiveAction: optText(500),
     comment: optText(500),
+    /** Identifiant créé par l'appareil (relevé saisi hors ligne) : un renvoi du même relevé n'est jamais compté deux fois. */
+    clientRef: z.string().uuid("Relevé hors ligne invalide").optional().nullable(),
   })).max(200),
+  /** Saisie hors ligne (v0.170) : heure réelle du relevé sur l'appareil, acceptée seulement dans les 72 dernières heures. */
+  offline: z.object({ readAt: z.string().datetime({ offset: true, message: "Heure du relevé hors ligne invalide" }) }).optional().nullable(),
 });
 export type ReadingsInput = z.input<typeof readingsSchema>;
+/** Ancienneté maximale d'un relevé saisi hors ligne puis envoyé au retour du réseau. */
+export const OFFLINE_MAX_AGE_HOURS = 72;
 
-/** Tournée des équipements : enregistre les températures saisies (lignes vides ignorées). L'heure est celle de l'enregistrement. */
-export async function recordTemperatures(ctx: AccessContext, input: ReadingsInput, dbx: DB = defaultDb) {
+/**
+ * Tournée des équipements : enregistre les températures saisies (lignes vides ignorées). L'heure est celle de
+ * l'enregistrement, sauf pour une tournée saisie hors ligne (heure de l'appareil, 72 h au plus, marquée « hors ligne »).
+ */
+export async function recordTemperatures(ctx: AccessContext, input: ReadingsInput, dbx: DB = defaultDb, now: Date = new Date()) {
   assertPermission(ctx, "haccp.record");
   const data = readingsSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
-  const filled = data.entries.filter((e) => e.temperature.trim() !== "");
+  let readAt: Date | null = null;
+  if (data.offline) {
+    readAt = new Date(data.offline.readAt);
+    if (readAt.getTime() > now.getTime() + 5 * 60_000) throw new HaccpError("Heure du relevé dans le futur : vérifiez l'heure de l'appareil.");
+    if (readAt.getTime() < now.getTime() - OFFLINE_MAX_AGE_HOURS * 3600_000) throw new HaccpError(`Relevé hors ligne trop ancien (plus de ${OFFLINE_MAX_AGE_HOURS} h) : il n'est pas enregistré, refaites le relevé.`);
+    if (data.entries.some((e) => e.temperature.trim() !== "" && !e.clientRef)) throw new HaccpError("Relevé hors ligne invalide : rechargez la page.");
+  }
+  let filled = data.entries.filter((e) => e.temperature.trim() !== "");
+  const refs = filled.map((e) => e.clientRef).filter((r): r is string => !!r);
+  if (refs.length) {
+    // Renvoi d'un relevé déjà reçu (réseau coupé pendant la réponse) : ignoré, jamais en double.
+    const known = await dbx.select({ ref: schema.temperatureReadings.clientRef }).from(schema.temperatureReadings)
+      .where(and(eq(schema.temperatureReadings.organizationId, ctx.organizationId), inArray(schema.temperatureReadings.clientRef, refs)));
+    const seen = new Set(known.map((k) => k.ref));
+    filled = filled.filter((e) => !e.clientRef || !seen.has(e.clientRef));
+    if (!filled.length) return { count: 0, nonConform: 0, duplicates: refs.length };
+  }
   if (!filled.length) throw new HaccpError("Saisissez au moins une température.");
   if (new Set(filled.map((e) => e.equipmentId)).size !== filled.length) throw new HaccpError("Un équipement apparaît deux fois.");
   const eqs = await dbx.select().from(schema.equipment).where(and(eq(schema.equipment.organizationId, ctx.organizationId), inArray(schema.equipment.id, filled.map((e) => e.equipmentId))));
@@ -125,12 +150,14 @@ export async function recordTemperatures(ctx: AccessContext, input: ReadingsInpu
     const conform = isConform(t, q.tempMin, q.tempMax);
     if (!conform && !e.correctiveAction) throw new HaccpError(`${q.name} : température hors plage, indiquez l'action corrective (ex. porte fermée, produits déplacés, technicien appelé).`);
     return { organizationId: ctx.organizationId, establishmentId: data.establishmentId, equipmentId: q.id, temperature: t, tempMin: q.tempMin, tempMax: q.tempMax, conform,
-      correctiveAction: conform ? null : e.correctiveAction, comment: e.comment, recordedBy: ctx.userId };
+      correctiveAction: conform ? null : e.correctiveAction, comment: e.comment, recordedBy: ctx.userId,
+      clientRef: e.clientRef ?? null, ...(readAt ? { readAt, enteredOffline: true } : {}) };
   });
   return dbx.transaction(async (tx) => {
-    const inserted = await tx.insert(schema.temperatureReadings).values(rows).returning();
+    const inserted = await tx.insert(schema.temperatureReadings).values(rows).onConflictDoNothing().returning();
     for (const r of inserted) await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "temperature.record", entityType: "temperature_reading", entityId: r.id, after: r });
-    return { count: inserted.length, nonConform: inserted.filter((r) => !r.conform).length };
+    const duplicates = rows.length - inserted.length + (refs.length - filled.filter((e) => e.clientRef).length);
+    return { count: inserted.length, nonConform: inserted.filter((r) => !r.conform).length, ...(duplicates ? { duplicates } : {}) };
   });
 }
 
