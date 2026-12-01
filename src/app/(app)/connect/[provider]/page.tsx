@@ -33,7 +33,7 @@ export default async function ConnectorPage({ params, searchParams }: { params: 
   return (
     <>
       <PageHeader eyebrow="ALTAIR Connect" title={def.name}
-        description={`${def.category} · ${VERIFICATION_LABEL[def.verification]}. Aucune connexion n'est simulée : l'état ci-dessous vient des derniers appels réels.`}
+        description={`${def.category} · ${VERIFICATION_LABEL[def.verification]}. ${d.demo ? "Démonstration : affiché relié avec des données fictives, aucun appel réel." : "Aucune connexion n'est simulée : l'état ci-dessous vient des derniers appels réels."}`}
         actions={<Link href="/connect" className={buttonClass("secondary", "sm")}>← Tous les connecteurs</Link>} />
 
       {erased && (

@@ -12,7 +12,7 @@
 | 7 | Réservations, plan de salle, CRM, téléphonie | **Lot 6 terminé** — plan de salle modifiable (v0.24.0), réservations avec agenda, créneaux, horaires, exceptions, provenance et e-mails (v0.25.0), service en direct sur le plan et fiches clients avec consentements et RGPD (v0.26.0) ; acomptes, réservation en ligne, plateformes et téléphonie plus tard |
 | 8 | Marketing, studio IA, réseaux sociaux, réputation | **Commencée** — campagnes e-mail (v0.32.0), réputation (v0.40.0, thèmes des avis v0.46.0, règles de réponse par note, alertes 1 ★ / transmission 2 ★, comparatif et courbe mensuelle en v0.90 ; synchronisation des avis Google par le compte Google relié et publication automatique des réponses par note, désactivée par défaut, en attente de l'accès Google en v0.132 ; actualités Google programmées, préparées par l'IA ou par modèle, validées ou publiées automatiquement en v0.133), Studio de visuels sans service payant (v0.79.0), Réseaux sociaux : calendrier, publication planifiée et automatique Instagram et Facebook (v0.124.0, en attente d'accès Meta) |
 | 9 | Intelligence centrale, prévisions, audit | À faire |
-| 10 | Consolidation groupe, investissements, commercialisation | **Commencée** — simulations d'investissement (v0.37.0), tableau de bord groupe avec résumé hebdomadaire en aperçu (v0.119.0) |
+| 10 | Consolidation groupe, investissements, commercialisation | **Commencée** — simulations d'investissement (v0.37.0), tableau de bord groupe avec résumé hebdomadaire en aperçu (v0.119.0), bouton « Démonstration » tout relié pour présenter ALTAIR (v0.136) |
 | 11 | Applications mobiles, partenaires, international | À faire |
 
 ## Vue par priorités P0 à P5 (29/11/2026)

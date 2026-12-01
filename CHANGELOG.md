@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.136.0] — 01/12/2026 — Bouton « Démonstration » : ALTAIR tout relié
+### Ajouté
+- **Bouton « Démonstration » / « Quitter la démonstration »** dans le bandeau (demande du porteur), réservé au super-administrateur (`users.platform_admin`) : ouvre une organisation de démonstration personnelle (`is_demo = true`, adresse `altair-demo-u-<utilisateur>-<jour>-…`), créée et remplie au premier clic du jour (environ 20 s), réutilisée ensuite ; « Quitter » revient à la société de test (sinon la première organisation réelle). Bandeau « Environnement de démonstration » mis à jour.
+- **Tout affiché relié** en démonstration : « Comptes à relier » (8 comptes « Relié ») et centre des intégrations (chaque service relié et synchronisé, sans action de synchronisation ni de déconnexion). Affichage seulement : aucune connexion n'est enregistrée, aucun jeton.
+- **Contenu de démonstration complet** (`src/lib/demo/showcase.ts`) : ventes au ticket format v2 (produits, serveurs, services, moyens de paiement, remises, offerts) sur les 45 derniers jours et la même période N-1, une ligne par catégorie et par service ailleurs, du 1er janvier N-2 à aujourd'hui inclus ; 9 salariés de plus, plannings validés depuis janvier N-2 et semaines publiées, pointages des 14 derniers jours, coefficient de charges ; factures fournisseurs mensuelles sur 14 mois (6 fournisseurs, 21 produits, hausse de prix), réglées à l'échéance, et leurs copies « Pennylane » ; factures clients ; 20 fiches techniques reliées aux produits vendus ; pertes ; environ 130 avis sur deux ans avec réponses ; publications Instagram et Facebook publiées (statistiques fictives) et planifiées ; tâches cochées ; demandes commerciales gagnées et perdues ; toutes les familles de charges ; relevé bancaire jusqu'au jour même.
+### Modifié
+- **Démonstration de la CI et du poste local** (`pnpm db:seed-demo`) : même contenu de base déplacé dans `src/lib/demo/build.ts` ; historique des ventes, charges, budgets et banque étendu du 1er janvier N-2 au jour même (les ventes ne couvraient que 95 jours : les comparaisons N-1 et le mois en cours étaient vides le 1er du mois).
+### Sécurité
+- Aucun e-mail ne part d'une organisation de démonstration (`mail.ts`, comme une organisation suspendue) et aucune notification push (`notification-center.ts`), en plus des refus existants (publications Google, Meta, avis, campagnes).
+- Démonstration du jour précédent effacée par le parcours de suppression des sociétés (`purgeScope`), accès retirés et organisation suspendue ; journal d'audit conservé. Démonstration incomplète (erreur pendant le remplissage) : suspendue, jamais ouverte.
+### Tests
+- Intégration `demo-mode` (refus hors super-administrateur, isolement, historique N-2 → jour, données de chaque module, aucun accès enregistré, tout affiché relié, e-mails coupés, réutilisation le même jour, effacement de la veille, entrée et sortie de session).
+
 ## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
 ### Ajouté
 - **Réputation › Actualités Google** (`/reputation/actualites`, demande du porteur) : actualités publiées sur la fiche Google Business Profile de chaque établissement **aux jours choisis** (jours précis de la semaine) **ou N fois par semaine** (jours répartis par ALTAIR), à l'heure choisie. Calendrier des 14 prochains jours, file « à valider », « en échec ou bloquées », publiées des 30 derniers jours ; bandeau d'état honnête (en attente de l'accès API Google, compte Google non relié, fiche non choisie, démonstration, arrêt d'urgence).

@@ -23,7 +23,7 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader eyebrow="ALTAIR Connect" title="Centre des intégrations"
-        description="État réel de chaque connecteur. Aucune connexion n'est simulée : un connecteur non vérifié reste affiché comme tel, avec son mode de secours lorsqu'il existe." />
+        description={o.demo ? "Démonstration : tous les services sont affichés reliés et synchronisés, avec des données fictives. Aucun accès n'est enregistré, rien n'est lu ni envoyé chez les éditeurs." : "État réel de chaque connecteur. Aucune connexion n'est simulée : un connecteur non vérifié reste affiché comme tel, avec son mode de secours lorsqu'il existe."} />
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4" data-connect-summary>
         {[
           { label: "Services au catalogue", value: o.summary.catalogue },

@@ -141,6 +141,14 @@ export async function accountsToConnect(ctx: AccessContext, dbx: DB = defaultDb,
     action: null, fallback: { label: "Régler le bouton « Réserver »", href: "/reservations/horaires" },
   });
 
+  // Démonstration : tout est affiché relié (données fictives), sans aucun accès enregistré ni appel au service.
+  const [o] = await dbx.select({ d: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, org));
+  if (o?.d) for (const i of items) {
+    i.state = "connected";
+    i.detail = "Relié en démonstration : données fictives, aucun appel au service ni envoi.";
+    i.action = i.fallback ?? i.action;
+    i.fallback = null;
+  }
   const linked = items.filter((i) => i.state === "connected" || i.state === "fallback").length;
   return { items, linked, total: items.length, incompleteEstablishments };
 }

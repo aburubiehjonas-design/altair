@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.136.0",
+    date: "2026-12-01",
+    title: "Bouton « Démonstration » : ALTAIR tout relié",
+    highlights: [
+      { text: "Super-administrateur : un bouton « Démonstration » en haut de l'écran ouvre ALTAIR comme si tous vos comptes étaient reliés (caisse, Pennylane, banque, Google, Instagram et Facebook, plateformes de réservation), avec des chiffres sur chaque écran : ventes au ticket, achats, marges, fiches techniques, équipe et plannings, masse salariale, banque, avis, publications." },
+      { text: "Les données sont fictives, rangées dans une organisation de démonstration à part : elles ne se mélangent jamais avec vos vraies données, et rien n'est envoyé à l'extérieur (ni e-mail, ni SMS, ni publication). L'historique couvre les deux années précédentes et le mois en cours, pour voir les comparaisons N-1." },
+      { text: "Un clic sur « Quitter la démonstration » vous ramène à votre société. La démonstration se prépare en une vingtaine de secondes au premier clic de la journée, puis s'ouvre tout de suite." },
+    ],
+  },
+  {
     version: "0.133.0",
     date: "2026-11-30",
     title: "Actualités Google préparées pour vous",
