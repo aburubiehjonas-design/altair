@@ -1,5 +1,12 @@
 # Tâches
 
+## Terminé (01/12/2026, v0.160 « ALTAIR Mail »)
+- [x] Boîtes Gmail reliées par OAuth (plusieurs boîtes, par établissement ou organisation), lecture toutes les 30 minutes
+- [x] Boîte de réception centralisée triée, factures, devis et attestations lus, rapprochés (Pennylane, fournisseurs, pannes), vérifiés, classés dans Documents ou rattachés à une panne, notifications
+- [ ] Porteur : ajouter les adresses Gmail testeuses dans Google Cloud (Audience) et activer l'API Gmail dans le projet ALTAIR
+- [ ] Porteur : demander la validation Google du scope gmail.readonly avant d'ouvrir ALTAIR Mail à d'autres restaurants
+- [ ] Outlook (Microsoft Graph), modèles et réponses, envois programmés, transmission à Pennylane
+
 ## Terminé (01/12/2026, v0.156 « Suppression de la dernière société et du dernier établissement »)
 - [x] Administration : lien « Supprimer » aussi pour la dernière société et le dernier établissement, avertissement à la confirmation (ADR-167)
 - [x] Compte sans établissement : direction conduite à l'administration, les autres à leur profil

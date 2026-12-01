@@ -80,6 +80,8 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     { code: "compliance.manage", label: "Gérer la conformité et ses justificatifs" },
     { code: "privacy.view", label: "Voir le registre RGPD" },
     { code: "privacy.manage", label: "Traiter les demandes RGPD" },
+    { code: "mail.view", label: "Lire la boîte mail et les factures reçues", sensitive: true },
+    { code: "mail.manage", label: "Relier les boîtes Gmail, vérifier et classer les pièces reçues", sensitive: true },
   ] },
   { module: "Outils et administration", items: [
     { code: "ai.use", label: "Assistant IA (sur ses propres données)" },

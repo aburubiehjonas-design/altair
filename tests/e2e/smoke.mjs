@@ -161,8 +161,9 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await mfa.getByRole("checkbox", { name: /Imposer la double authentification/ }).check();
   await mfa.getByRole("button", { name: "Enregistrer" }).click();
   await mfa.getByText(/Activez d'abord la double authentification/).waitFor();
-  await p.goto(BASE + "/modules/gmail");
-  await p.getByText("Non développée").waitFor();
+  // ALTAIR Mail (v0.160) : plus de module « à venir » ; boîte de réception ouverte, connexion Google en attente sans application.
+  await p.goto(BASE + "/boite-mail/boites");
+  await p.getByRole("heading", { name: "Boîtes mail reliées" }).waitFor();
 });
 
 await step("budget mensuel : objectifs de l'année, budget contre réalisé, tuile d'accueil, lecture seule", async () => {
@@ -1807,7 +1808,8 @@ await step("comptes à relier : état réel de chaque source, Google en attente 
   const p = owner.page;
   await p.goto(BASE + "/connect/comptes");
   await p.locator("[data-accounts-progress]").waitFor();
-  assert.equal(await p.locator("[data-account]").count(), 8);
+  assert.equal(await p.locator("[data-account]").count(), 9);
+  assert.equal(await p.locator('[data-account="boite_mail"]').getAttribute("data-state"), "waiting");
   assert.equal(await p.locator('[data-account="google"]').getAttribute("data-state"), "waiting");
   assert.equal(await p.locator('[data-account="google"] [data-account-action]').count(), 0);
   assert.equal(await p.locator('[data-account="caisse"]').getAttribute("data-state"), "fallback");

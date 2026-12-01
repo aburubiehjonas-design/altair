@@ -125,6 +125,21 @@ export async function accountsToConnect(ctx: AccessContext, dbx: DB = defaultDb,
     action: { label: mail.state === "connected" ? "Voir la connexion" : "Relier Gmail", href: mail.state === "connected" ? `/connect/${MAIL_PROVIDER}` : "/equipe/emails" }, fallback: null,
   });
 
+  // ALTAIR Mail (v0.160) : boîtes Gmail reliées en lecture (une ou plusieurs), factures reçues repérées automatiquement.
+  const boxes = (await dbx.select({ email: schema.mailAccounts.email, status: schema.mailAccounts.status, lastError: schema.mailAccounts.lastError, establishmentId: schema.mailAccounts.establishmentId })
+    .from(schema.mailAccounts).where(eq(schema.mailAccounts.organizationId, org)))
+    .filter((b) => (b.establishmentId === null ? ctx.establishmentIds === null : ctx.establishmentIds === null || ctx.establishmentIds.includes(b.establishmentId)));
+  const boxOk = boxes.filter((b) => b.status === "connected"), boxBad = boxes.filter((b) => b.status !== "connected");
+  items.push({
+    key: "boite_mail", provider: "gmail_inbox", name: "Boîte mail (factures reçues)",
+    how: "Un clic sur « Se connecter avec Google » pour chaque boîte Gmail : ALTAIR lit les e-mails reçus, en lecture seule.",
+    fills: ["Boîte de réception commune", "Factures et attestations reçues", "Factures retrouvées dans Pennylane", "Factures des pannes"],
+    state: boxOk.length && !boxBad.length ? "connected" : boxes.length ? "failing" : gcfg.ok ? "ready" : "waiting",
+    detail: boxes.length ? `${boxOk.length} boîte(s) reliée(s)${boxBad.length ? `, ${boxBad.length} en échec : ${boxBad[0]!.lastError ?? "à relier à nouveau"}` : ""}.` : gcfg.ok ? "Lecture Gmail en attente de validation par Google : en mode test, adresses testeuses seulement." : gcfg.reason,
+    action: { label: boxes.length ? "Voir les boîtes" : "Relier une boîte Gmail", href: "/boite-mail/boites" },
+    fallback: { label: "Déposer une facture en PDF", href: "/documents" },
+  });
+
   const meta = connState(by("meta"));
   items.push({
     key: "reseaux", provider: "meta", name: "Instagram et Facebook",
