@@ -111,6 +111,11 @@ export const companies = pgTable("companies", {
   isHolding: boolean("is_holding").notNull().default(false),
   /** Mentions employeur des documents RH (lot 4, étape 4) : représentant, caisses, service de santé au travail. */
   hrSettings: jsonb("hr_settings").$type<{ representativeName?: string; representativeTitle?: string; representativeCivility?: string; rcsCity?: string; urssafNumber?: string; mobilityArea?: string; registeredAddress?: string; urssaf?: string; pensionFund?: string; healthInsurer?: string; welfareFund?: string; occupationalHealth?: string }>(),
+  /**
+   * Paramètres de l'impôt sur les sociétés estimé (vue Bénéfice, FIN-PROFIT-002), à valider par l'expert-comptable.
+   * Null : valeurs par défaut (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI). Montants et taux en chaînes décimales.
+   */
+  taxSettings: jsonb("tax_settings").$type<{ reducedRateEligible: boolean; reducedRatePct: string; reducedThreshold: string; normalRatePct: string; sourceNote: string | null; updatedAt: string }>(),
   createdAt: createdAt(),
 }, (t) => [index("companies_org_idx").on(t.organizationId), check("companies_siren_ck", sql`${t.siren} IS NULL OR ${t.siren} ~ '^[0-9]{9}$'`)]);
 

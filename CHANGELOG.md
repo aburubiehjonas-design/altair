@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.135.0] — 01/12/2026 — Bénéfice avant et après impôt par heure, jour, semaine et mois
+### Ajouté
+- **Finance › Bénéfice** (`/finance/benefice`, demande du porteur) : bénéfice avant impôt estimé (CA HT − coût des marchandises − masse salariale chargée − autres charges proratisées), impôt sur les sociétés estimé et bénéfice après impôt, par **heure** (un jour choisi), **jour**, **semaine ISO** ou **mois**, avec total de la période et marge nette. Aucune saisie : tout vient des ventes importées de la caisse, des achats et inventaires, du planning, des pointages et contrats, et des charges (FIN-PROFIT-001).
+- **Comparaison au choix** à chaque ligne et sur les cartes : même jour de semaine un an avant (J − 364), même date un an avant, période précédente (mois complet : mois précédent complet) ; écart en euros et en % (FIN-PROFIT-004). Une période sans vente reste « Donnée manquante ».
+- **Impôt sur les sociétés estimé** par société (FIN-PROFIT-002) : taux effectif = IS annuel du bénéfice de la période ramené à 365 jours (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI, valeurs par défaut) ÷ ce bénéfice ; paramètres modifiables (éligibilité au taux réduit, taux, plafond, origine) avec le droit « budget.manage », audités (`company.tax_settings.save` / `reset`), « à valider par l'expert-comptable ».
+- **Heure par heure** (FIN-PROFIT-003) : CA de l'heure d'après l'heure des tickets, masse salariale au prorata de la présence de l'équipe (shifts, heures réelles si validées), coût des marchandises au prorata du CA, autres charges réparties sur les heures ouvertes (5 h → 4 h, un service après minuit reste sur son jour), au centime par la méthode du plus fort reste ; ventes sans heure signalées.
+### Technique
+- `src/lib/finance/profit.ts` (moteur pur), `src/lib/services/profit.ts` ; `getOperatingResult` découpé en `loadOperatingInputs` (une lecture par fenêtre) + `operatingResultFromInputs` (calcul pur d'une sous-période), résultats inchangés ; `listSalesTotals` renvoie l'établissement. Migration 0100 (`benefice_impot`) : colonne `companies.tax_settings`. Module « Bénéfice » au registre. 120 tranches au plus par affichage.
+### Tests
+- Unitaires `profit` (IS, taux effectif, tranches, semaines ISO, comparaisons, 29 février, ligne de bénéfice, somme de sociétés, présence par heure, répartition au centime, Donnée manquante) ; intégration `profit` (égalité avec le résultat estimé, N-1, heure par heure, limite de tranches, paramètres d'impôt audités et isolés, droits).
+
 ## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
 ### Ajouté
 - **Réputation › Actualités Google** (`/reputation/actualites`, demande du porteur) : actualités publiées sur la fiche Google Business Profile de chaque établissement **aux jours choisis** (jours précis de la semaine) **ou N fois par semaine** (jours répartis par ALTAIR), à l'heure choisie. Calendrier des 14 prochains jours, file « à valider », « en échec ou bloquées », publiées des 30 derniers jours ; bandeau d'état honnête (en attente de l'accès API Google, compte Google non relié, fiche non choisie, démonstration, arrêt d'urgence).

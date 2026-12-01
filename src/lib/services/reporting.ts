@@ -77,6 +77,18 @@ export async function lastSalesImport(ctx: AccessContext, establishmentIds: stri
 export async function getOperatingResult(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const inputs = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
+  return operatingResultFromInputs(inputs, period, establishmentIds, hasPermission(ctx, "team.view"));
+}
+
+export type OperatingInputs = Awaited<ReturnType<typeof loadOperatingInputs>>;
+
+/**
+ * Lecture unique des données du résultat estimé pour une fenêtre (ventes, achats, inventaires, transferts, charges,
+ * heures). Interne : l'appelant a vérifié « finance.view » et chaque établissement. `operatingResultFromInputs` peut
+ * ensuite calculer n'importe quelle sous-période de la fenêtre sans relire la base (vue Bénéfice par jour, semaine, mois).
+ */
+export async function loadOperatingInputs(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
   const inventories = await validatedInventorySnapshots(ctx, establishmentIds, period, dbx);
   const dates = inventories.map((i) => i.countDate);
   const wide: Period = {
@@ -98,24 +110,34 @@ export async function getOperatingResult(ctx: AccessContext, establishmentIds: s
     lastSalesImport(ctx, establishmentIds, dbx),
     payrollCostInputs(ctx, establishmentIds, period, dbx),
   ]);
-  const cogs = costOfGoodsInputs({ period, establishmentIds, inventories, purchases: [...purchases, ...transfers] });
+  return { isDemo: org?.isDemo ?? false, inventories, expenses, sales, purchases, transfers, method, lastSyncAt, payrollInputs };
+}
+
+/** Calcul pur du résultat estimé d'une période (ou d'une sous-période de la fenêtre lue) pour des établissements. */
+export function operatingResultFromInputs(inp: OperatingInputs, period: Period, establishmentIds: string[], withDetail: boolean) {
+  const ests = new Set(establishmentIds);
+  const purchases = inp.purchases.filter((p) => ests.has(p.establishmentId));
+  const transfers = inp.transfers.filter((p) => ests.has(p.establishmentId));
+  const expenses = inp.expenses.filter((e) => !e.establishmentId || ests.has(e.establishmentId));
+  const cogs = costOfGoodsInputs({ period, establishmentIds, inventories: inp.inventories.filter((i) => ests.has(i.establishmentId)), purchases: [...purchases, ...transfers] });
   // Les charges « salaires et cotisations » saisies passent par FIN-PAYROLL-003 (et non FIN-RESULT-002).
   const dedup = detectDoubleCounting(expenses.filter((e) => !isPayrollCharge(e)), purchases, period);
-  const withDetail = hasPermission(ctx, "team.view");
+  const pi = inp.payrollInputs;
   const payroll = computePayrollEstimate({
-    period, establishmentIds, days: payrollInputs.days, versions: payrollInputs.versions, notes: payrollInputs.notes,
+    period, establishmentIds, days: pi.days.filter((d) => ests.has(d.establishmentId)), versions: pi.versions.filter((v) => ests.has(v.establishmentId)), notes: pi.notes.filter((n) => ests.has(n.establishmentId)),
     // K-109 : sans « team.view », un établissement d'un seul salarié valorisé voit montants et heures masqués.
-    payrollCharges: expenses.filter(isPayrollCharge), withDetail, confidential: false, employeeNames: withDetail ? payrollInputs.employeeNames : undefined, isDemo: org?.isDemo ?? false,
+    payrollCharges: expenses.filter(isPayrollCharge), withDetail, confidential: false, employeeNames: withDetail ? pi.employeeNames : undefined, isDemo: inp.isDemo,
   });
+  const sales = inp.sales.filter((s) => ests.has(s.establishmentId));
   return computeOperatingResult({
     period,
     sales: sales.map((s) => ({ id: s.id, businessDate: s.businessDate, amountHt: s.amountHt, amountTtc: s.amountTtc, covers: s.covers, status: s.dataStatus as DataStatus, batchId: s.batchId })),
     expenses: dedup.kept.concat(cogs.expenses, payroll.charges, payroll.expenses),
-    lastSyncAt,
-    isDemo: org?.isDemo ?? false,
+    lastSyncAt: inp.lastSyncAt,
+    isDemo: inp.isDemo,
     cogs: cogs.detail,
     doubleCount: dedup.flags,
-    valuationLabel: valuationLabel(method),
+    valuationLabel: valuationLabel(inp.method),
     payroll,
   });
 }

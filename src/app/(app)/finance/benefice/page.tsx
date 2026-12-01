@@ -1,0 +1,227 @@
+import Link from "next/link";
+import type { Metadata } from "next";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import {
+  Money, PROFIT_COMPARE_MODES, PROFIT_DISCLAIMER, PROFIT_GRANULARITIES, fmtRate, formatEUR, isProfitCompareMode, isProfitGranularity, profitDelta,
+  type Figure, type ProfitLine,
+} from "@/lib/finance";
+import { ProfitError, getProfitBreakdown, type ProfitBreakdown } from "@/lib/services/profit";
+import { Alert, Card, CardTitle, Input, Label, PageHeader, tableClass } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/action-form";
+import { FigureCard } from "@/components/finance/figure";
+import { ScopeFilter } from "@/components/shell/period-filter";
+import { loadScope } from "../../scope-data";
+import { resetTaxSettingsAction, saveTaxSettingsAction } from "./actions";
+
+export const metadata: Metadata = { title: "Bénéfice avant et après impôt" };
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+const frDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+const eur = (f: Figure) => (f.value === null ? <span className="text-xs text-muted">Donnée manquante</span> : formatEUR(Money.of(f.value)));
+const signed = (f: Figure) => {
+  if (f.value === null) return <span className="text-xs text-muted">Donnée manquante</span>;
+  const m = Money.of(f.value);
+  return <span className={m.isNegative() ? "text-danger" : ""}>{formatEUR(m)}</span>;
+};
+/** Montant retranché : « −x » ; un montant négatif (avoir, impôt en moins sur une perte) s'affiche « +x ». */
+const charge = (f: Figure) => {
+  if (f.value === null) return <span className="text-xs text-muted">Donnée manquante</span>;
+  const m = Money.of(f.value);
+  return m.isNegative() ? `+${formatEUR(m.negate())}` : `−${formatEUR(m)}`;
+};
+
+function Delta({ cur, prev }: { cur: Figure; prev: Figure | undefined }) {
+  if (!prev) return null;
+  const d = profitDelta(cur, prev);
+  if (!d) return <span className="text-xs text-muted">—</span>;
+  const m = Money.of(d.amount);
+  const tone = m.isZero() ? "text-muted" : m.isNegative() ? "text-danger" : "text-success";
+  return <span className={`text-xs ${tone}`}>{m.isNegative() ? "" : "+"}{formatEUR(m)}{d.pct !== null && <> ({m.isNegative() ? "" : "+"}{d.pct.replace(".", ",")} %)</>}</span>;
+}
+
+function LineCells({ line, prev }: { line: ProfitLine; prev?: ProfitLine }) {
+  return (
+    <>
+      <td className="num text-right">{eur(line.revenueHt)}{prev && <span className="block"><Delta cur={line.revenueHt} prev={prev.revenueHt} /></span>}</td>
+      <td className="num text-right text-muted">{charge(line.costOfGoods)}</td>
+      <td className="num text-right text-muted">{charge(line.payroll)}</td>
+      <td className="num text-right text-muted">{charge(line.otherCharges)}</td>
+      <td className="num text-right">{signed(line.profitBeforeTax)}</td>
+      <td className="num text-right text-muted">{charge(line.tax)}</td>
+      <td className="num text-right font-semibold">{signed(line.profitAfterTax)}{prev && <span className="block font-normal"><Delta cur={line.profitAfterTax} prev={prev.profitAfterTax} /></span>}</td>
+      <td className="num text-right text-muted">{line.netMargin.value === null ? "—" : `${line.netMargin.value.replace(".", ",")} %`}</td>
+    </>
+  );
+}
+
+const HEAD = (first: string, compare: boolean) => (
+  <thead>
+    <tr>
+      <th>{first}</th><th className="text-right">CA HT</th><th className="text-right">Marchandises</th><th className="text-right">Masse salariale</th><th className="text-right">Autres charges</th>
+      <th className="text-right">Avant impôt</th><th className="text-right">Impôt estimé</th><th className="text-right">Après impôt{compare && <span className="block normal-case tracking-normal">(écart vs comparaison)</span>}</th><th className="text-right">Marge nette</th>
+    </tr>
+  </thead>
+);
+
+export default async function ProfitPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("finance.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp);
+  const granularity = isProfitGranularity(one(sp.maille)) ? one(sp.maille) as "hour" | "day" | "week" | "month" : "day";
+  const compare = isProfitCompareMode(one(sp.cmp)) ? one(sp.cmp) as (typeof PROFIT_COMPARE_MODES)[number]["code"] : "same_weekday";
+  const hourDate = one(sp.jour) ?? null;
+  const canSales = hasPermission(s.ctx, "sales.view");
+
+  let data: ProfitBreakdown | null = null;
+  let error: string | null = null;
+  if (!canSales) error = "Le bénéfice se calcule à partir des ventes : il faut aussi le droit « Ventes » pour l'afficher.";
+  else if (!scope.error) {
+    try { data = await getProfitBreakdown(s.ctx, scope.establishmentIds, scope.period, { granularity, compare, hourDate }); }
+    catch (e) { if (e instanceof ProfitError) error = e.message; else throw e; }
+  }
+
+  const q = (over: Record<string, string>) => `/finance/benefice?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity, cmp: compare, ...(hourDate ? { jour: hourDate } : {}), ...over })}`;
+  const cmpLabel = PROFIT_COMPARE_MODES.find((m) => m.code === compare)!;
+  const prevLabel = data?.comparePeriod ? `${cmpLabel.label} (${frDate(data.comparePeriod.from)}${data.comparePeriod.to !== data.comparePeriod.from ? ` → ${frDate(data.comparePeriod.to)}` : ""})` : undefined;
+  const t = data?.total;
+
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Finance" title="Bénéfice avant et après impôt"
+        description="Combien le restaurant gagne, à l'heure, au jour, à la semaine et au mois, calculé tout seul à partir des ventes de la caisse, des achats et inventaires, du planning, des pointages et contrats, et des charges. Estimation de gestion : la comptabilité officielle reste Pennylane."
+        actions={<ScopeFilter action="/finance/benefice" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />} />
+      {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+
+      <nav className="mb-4 flex flex-wrap items-center gap-4" aria-label="Maille et comparaison">
+        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Maille">
+          {PROFIT_GRANULARITIES.map((g) => (
+            <Link key={g.code} href={q({ maille: g.code })} role="tab" aria-selected={g.code === granularity}
+              className={`rounded-lg border px-3 py-1.5 text-sm ${g.code === granularity ? "border-accent bg-accent/10 font-medium text-accent" : "border-border hover:border-accent/50"}`}>{g.label}</Link>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-1" aria-label="Comparer avec">
+          <span className="text-xs text-muted">Comparer avec :</span>
+          {PROFIT_COMPARE_MODES.map((m) => (
+            <Link key={m.code} href={q({ cmp: m.code })} title={m.hint} aria-current={m.code === compare ? "true" : undefined}
+              className={`rounded-lg border px-2.5 py-1 text-xs ${m.code === compare ? "border-accent bg-accent/10 font-medium text-accent" : "border-border hover:border-accent/50"}`}>{m.label}</Link>
+          ))}
+        </div>
+        {granularity === "hour" && (
+          <form method="get" action="/finance/benefice" className="flex items-end gap-2" aria-label="Choisir le jour">
+            {Object.entries({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: "hour", cmp: compare }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+            <div><Label htmlFor="b-jour">Jour détaillé</Label><Input id="b-jour" type="date" name="jour" min={scope.period.from} max={scope.period.to} defaultValue={data?.hourly?.date ?? scope.period.to} className="h-9 text-[13px]" /></div>
+            <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Voir</button>
+          </form>
+        )}
+      </nav>
+
+      {error && <Alert tone="warning" title={error} />}
+
+      {data && t && (
+        <>
+          <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4" data-section="profit-cards">
+            <FigureCard figure={t.line.revenueHt} previous={t.compare?.line.revenueHt} previousLabel={prevLabel} />
+            <FigureCard figure={t.line.profitBeforeTax} previous={t.compare?.line.profitBeforeTax} previousLabel={prevLabel} />
+            <FigureCard figure={t.line.tax} previous={t.compare?.line.tax} previousLabel={prevLabel} lowerIsBetter />
+            <FigureCard figure={t.line.profitAfterTax} previous={t.compare?.line.profitAfterTax} previousLabel={prevLabel} emphasis />
+          </div>
+
+          {data.hourly ? (
+            <Card className="mt-6" data-section="profit-hourly">
+              <CardTitle hint="CA de chaque heure d'après l'heure des tickets ; masse salariale selon la présence de l'équipe (shifts, heures réelles si validées) ; coût des marchandises au prorata du CA de l'heure ; autres charges réparties sur les heures ouvertes.">
+                Heure par heure, {frDate(data.hourly.date)}{data.hourly.compareDate && <span className="font-normal text-muted"> · comparé au {frDate(data.hourly.compareDate)}</span>}
+              </CardTitle>
+              {data.hourly.current.warnings.map((w) => <p key={w} className="mb-1 text-xs text-warning">{w}</p>)}
+              {data.hourly.current.available && (
+                <div className="overflow-x-auto">
+                  <table className={tableClass}>
+                    {HEAD("Heure", !!data.hourly.previous)}
+                    <tbody>
+                      {data.hourly.current.rows.map((r) => {
+                        const prev = data!.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line;
+                        return <tr key={r.hour} data-hour={r.hour}><td className="whitespace-nowrap">{r.label}</td><LineCells line={r.line} prev={prev} /></tr>;
+                      })}
+                      {data.hourly.current.untimedRow && <tr data-hour="untimed"><td className="whitespace-nowrap">Ventes sans heure</td><LineCells line={data.hourly.current.untimedRow} prev={data.hourly.previous?.untimedRow ?? undefined} /></tr>}
+                      <tr className="font-semibold"><td>Journée complète</td><LineCells line={data.rows[0]!.line} prev={data.rows[0]!.compare?.line} /></tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          ) : (
+            <Card className="mt-6" data-section="profit-table">
+              <CardTitle hint={cmpLabel.hint || undefined}>{PROFIT_GRANULARITIES.find((g) => g.code === granularity)!.label} par {granularity === "day" ? "jour" : granularity === "week" ? "semaine" : "mois"}{data.comparePeriod && <span className="font-normal text-muted"> · comparé : {cmpLabel.label.toLowerCase()}</span>}</CardTitle>
+              <div className="overflow-x-auto">
+                <table className={tableClass}>
+                  {HEAD(granularity === "day" ? "Jour" : granularity === "week" ? "Semaine" : "Mois", !!data.comparePeriod)}
+                  <tbody>
+                    {data.rows.map((r) => (
+                      <tr key={r.key} data-bucket={r.key}>
+                        <td className="whitespace-nowrap">
+                          {granularity === "day" ? <Link className="hover:text-accent hover:underline" href={q({ maille: "hour", jour: r.key })} title="Voir heure par heure">{r.label}</Link> : r.label}
+                          {r.compare && <span className="block text-[11px] text-muted">vs {frDate(r.compare.period.from)}{r.compare.period.to !== r.compare.period.from ? ` → ${frDate(r.compare.period.to)}` : ""}</span>}
+                        </td>
+                        <LineCells line={r.line} prev={r.compare?.line} />
+                      </tr>
+                    ))}
+                    <tr className="font-semibold"><td>{t.label}</td><LineCells line={t.line} prev={t.compare?.line} /></tr>
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+
+          <Card className="mt-6" data-section="profit-tax">
+            <CardTitle hint="L'impôt sur les sociétés est annuel : ALTAIR ramène le bénéfice de la période à une année, applique le taux réduit jusqu'au plafond puis le taux normal, et en déduit un taux effectif appliqué à chaque tranche. Ce n'est pas l'impôt déclaré.">Impôt sur les sociétés estimé</CardTitle>
+            <div className="space-y-4">
+              {data.taxes.map((x) => (
+                <div key={x.companyId} data-company={x.companyId} className="rounded-xl border border-border p-3">
+                  <p className="text-sm font-medium">{x.companyName}</p>
+                  <p className="text-xs text-muted">
+                    Taux effectif {fmtRate(x.current.ratePct)} · bénéfice annualisé {formatEUR(Money.of(x.current.annualisedProfit))} · IS annuel estimé {formatEUR(Money.of(x.current.annualTax))}
+                    {x.previous && data!.total.compare?.line.profitBeforeTax.value != null && <> · comparaison : taux {fmtRate(x.previous.ratePct)}</>}
+                  </p>
+                  <p className="text-xs">
+                    {x.current.settings.reducedRateEligible ? `${x.current.settings.reducedRatePct.replace(".", ",")} % jusqu'à ${formatEUR(Money.of(x.current.settings.reducedThreshold))} de bénéfice annuel, puis ${x.current.settings.normalRatePct.replace(".", ",")} %` : `${x.current.settings.normalRatePct.replace(".", ",")} % (pas de taux réduit)`}
+                    {x.current.settings.isDefault ? <span className="text-warning"> · valeurs par défaut, à confirmer par l&apos;expert-comptable</span> : x.current.settings.sourceNote ? <span className="text-muted"> · {x.current.settings.sourceNote}</span> : null}
+                  </p>
+                  {data!.canEditTax && (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-xs text-accent">Modifier les paramètres de l&apos;impôt</summary>
+                      <ActionForm action={saveTaxSettingsAction} hidden={{ companyId: x.companyId }} submit="Enregistrer" className="mt-2 space-y-3">
+                        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="reducedRateEligible" defaultChecked={x.current.settings.reducedRateEligible} /> Éligible au taux réduit PME (CA &lt; 10 M€, capital libéré, détenu à 75 % au moins par des personnes physiques)</label>
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <div><Label htmlFor={`t-r-${x.companyId}`} required>Taux réduit (%)</Label><Input id={`t-r-${x.companyId}`} name="reducedRatePct" inputMode="decimal" required defaultValue={x.current.settings.reducedRatePct.replace(".", ",")} /></div>
+                          <div><Label htmlFor={`t-p-${x.companyId}`} required>Plafond du taux réduit (€ de bénéfice par an)</Label><Input id={`t-p-${x.companyId}`} name="reducedThreshold" inputMode="decimal" required defaultValue={x.current.settings.reducedThreshold.replace(".", ",")} /></div>
+                          <div><Label htmlFor={`t-n-${x.companyId}`} required>Taux normal (%)</Label><Input id={`t-n-${x.companyId}`} name="normalRatePct" inputMode="decimal" required defaultValue={x.current.settings.normalRatePct.replace(".", ",")} /></div>
+                        </div>
+                        <div><Label htmlFor={`t-s-${x.companyId}`}>Origine</Label><Input id={`t-s-${x.companyId}`} name="sourceNote" maxLength={300} placeholder="ex. taux confirmés par le cabinet le 12/12/2026" defaultValue={x.current.settings.isDefault ? "" : x.current.settings.sourceNote ?? ""} /></div>
+                      </ActionForm>
+                      {!x.current.settings.isDefault && (
+                        <ActionForm action={resetTaxSettingsAction} hidden={{ companyId: x.companyId }} submit="Revenir aux valeurs par défaut" className="mt-2" buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-danger" />
+                      )}
+                    </details>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <section className="mt-6" aria-label="D'où viennent les chiffres">
+            <Alert tone="info" title="D'où viennent les chiffres">
+              <ul className="list-disc space-y-1 pl-4 text-xs">
+                <li>Chiffre d&apos;affaires : ventes de la caisse importées (<Link className="text-accent hover:underline" href="/ventes">Ventes</Link>). La caisse Cashpad n&apos;a pas d&apos;accès automatique vérifié pour l&apos;instant : dès qu&apos;elle sera reliée, les ventes et leur heure arriveront seules, sans rien changer ici.</li>
+                <li>Coût des marchandises : inventaires validés si deux encadrent la période, sinon factures d&apos;achat (reprises de Pennylane une fois relié, <Link className="text-accent hover:underline" href="/connect/comptes">Comptes à relier</Link>).</li>
+                <li>Masse salariale : planning publié, pointages et contrats de l&apos;équipe × coefficient de charges patronales (<Link className="text-accent hover:underline" href="/finance/masse-salariale">Masse salariale</Link>).</li>
+                <li>Autres charges : loyer, énergie, assurances… proratisées au jour (<Link className="text-accent hover:underline" href={`/finance/resultat?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to })}`}>détail dans Résultat estimé</Link>).</li>
+                <li>{PROFIT_DISCLAIMER}</li>
+              </ul>
+              {t.line.profitBeforeTax.warnings.filter((w) => w !== PROFIT_DISCLAIMER).slice(0, 6).map((w) => <p key={w} className="mt-1 text-xs text-warning">{w}</p>)}
+            </Alert>
+          </section>
+        </>
+      )}
+    </>
+  );
+}

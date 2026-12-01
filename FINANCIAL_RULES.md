@@ -343,5 +343,23 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 ### FIN-FORECAST-004 — présentation
 - Chaque valeur est une Figure (formule, sources, période, jours de référence en justificatifs). La page rappelle qu'il s'agit de prévisions de gestion et que la météo, les vacances et les événements ne sont pas pris en compte (K-169).
 
+## 21. Bénéfice avant et après impôt (v0.135, `src/lib/finance/profit.ts`, `src/lib/services/profit.ts`)
+Estimations de gestion : hors charges financières, amortissements et éléments exceptionnels ; jamais le résultat comptable (Pennylane) ni l'impôt déclaré.
+
+### FIN-PROFIT-001 — bénéfice avant impôt d'une tranche
+- Bénéfice avant impôt = résultat opérationnel estimé (§7) calculé **sur la tranche elle-même** (jour, semaine ISO rognée, mois rogné) par le même moteur : CA HT − coût des marchandises − charges de personnel (charges « payroll » retenues + masse salariale chargée estimée) − autres charges proratisées au jour.
+- Les données sont lues une fois pour la fenêtre affichée ; chaque tranche est un calcul pur. La somme des jours peut différer du total de la période de quelques centimes (arrondi par tranche) et quand la méthode du coût des marchandises change entre tranche et période (inventaires).
+
+### FIN-PROFIT-002 — impôt sur les sociétés estimé
+- IS annuel(B) = 0 si B ≤ 0 ; sinon taux réduit × min(B, plafond) + taux normal × max(B − plafond, 0) (taux normal seul si non éligible). Défaut : 15 %, 42 500 €, 25 % (art. 219 CGI, exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+- Taux effectif = IS annuel(bénéfice de la période × 365 ÷ jours) ÷ (bénéfice × 365 ÷ jours), calculé par société sur la période affichée ; impôt de chaque tranche = bénéfice de la tranche × taux effectif (une tranche en perte réduit l'impôt de la période). Plusieurs sociétés : somme des lignes de chaque société.
+
+### FIN-PROFIT-003 — détail à l'heure
+- CA HT de l'heure = ventes dont l'heure tombe dans l'heure ; ventes sans heure comptées dans le jour seulement (signalé).
+- Coût des marchandises de l'heure = CA de l'heure × (coût du jour ÷ CA du jour) ; masse salariale = masse du jour × minutes de présence de l'heure ÷ minutes de présence du jour (shifts assignés, non-venus exclus, heures réelles si validés ; à parts égales sur les heures de vente sans présence) ; autres charges = charges du jour ÷ heures ouvertes (présence ou ventes). Répartition au centime par plus fort reste (§ allocation). Journée de 5 h à 4 h.
+
+### FIN-PROFIT-004 — comparaisons
+- Même jour l'an dernier = J − 364 (même jour de semaine) ; même date = −12 mois (29/02 → 28/02) ; période précédente = même durée juste avant, ou mois précédent complet pour un mois complet. Chaque tranche est comparée à sa propre période ; l'impôt de la comparaison utilise le taux effectif de la période de comparaison.
+
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), pas de valorisation des majorations, congés payés, primes et avantages en nature (K-107), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).

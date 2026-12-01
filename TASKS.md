@@ -502,3 +502,9 @@
 - [x] Lien ALTAIR par emplacement (Instagram, Google, site) redirigé vers le canal choisi
 - [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
 - [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)
+
+## Terminé (v0.135, 01/12/2026, bénéfice avant et après impôt)
+- [x] Finance › Bénéfice : heure, jour, semaine, mois ; IS estimé paramétrable par société ; comparaisons J − 364, même date, période précédente
+- [ ] Catégories Pennylane rangées automatiquement dans les postes ALTAIR (« Non catégorisé » signalé) — demande du 01/12
+- [ ] Budget : objectifs calculés depuis l'an dernier avec un % de progression choisi — demande du 01/12
+- [ ] Météo (source publique gratuite) et fréquentation hôtelière Paris (INSEE) à côté des comparaisons — demande du 01/12

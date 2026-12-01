@@ -12,6 +12,7 @@ La page `/modules` affiche l'état de tous les modules ; `tests/unit/registries.
 | Finance (résultat) | 10 | 2 | En développement | Résultat opérationnel estimé, ratios |
 | Budget | 10 | 2 | Opérationnelle en production | Objectifs mensuels par établissement, budget contre réalisé estimé |
 | Prévisions | 10 | 2 | Développée | CA prévu jour par jour (même jour de semaine N-1, réservations) avec fourchette, seuil de rentabilité et point mort, simulateur « et si » (v0.97, `/finance/previsions`) |
+| Bénéfice | 10 | 2 | Développée (v0.135) | Bénéfice avant et après impôt estimé par heure, jour, semaine et mois depuis les ventes, achats, inventaires, masse salariale et charges ; IS estimé (taux réduit PME puis normal, paramétrables, à valider par l'expert-comptable) ; comparaison même jour / même date N-1 ou période précédente (`/finance/benefice`) |
 | Masse salariale | 10 | 2 | Développée (v0.82) | Masse salariale chargée estimée (planning publié, pointages, contrats × coefficient de charges patronales saisi, à valider par l'expert-comptable) dans le labor cost et le résultat, sans double comptage avec la paie saisie ; paramètres versionnés ; alerte masse salariale / CA. Estimation, pas la paie (`/finance/masse-salariale`) |
 | Charges | 10 | 2 | En développement | Saisie, suppression tracée |
 | Ventes | 13 | 2 | En développement | Import CSV ALTAIR v1, historique des lots |

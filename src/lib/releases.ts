@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.135.0",
+    date: "2026-12-01",
+    title: "Combien vous gagnez, à l'heure, au jour, à la semaine et au mois",
+    highlights: [
+      { text: "Nouvelle page Finance › Bénéfice : votre bénéfice avant et après impôt, calculé tout seul à partir des ventes de la caisse, des achats et inventaires, de la masse salariale (planning, pointages, contrats) et des charges. Choisissez l'heure, le jour, la semaine ou le mois.", href: "/finance/benefice" },
+      { text: "Comparez en un clic avec le même jour l'an dernier (un mardi face à un mardi), la même date l'an dernier ou la période précédente : l'écart s'affiche à chaque ligne." },
+      { text: "L'impôt sur les sociétés est estimé avec 15 % jusqu'à 42 500 € de bénéfice par an puis 25 %. Ces taux se modifient société par société et restent à confirmer par votre expert-comptable. Ce n'est pas le résultat comptable : Pennylane fait foi." },
+      { text: "Le détail heure par heure se remplit avec l'heure de chaque ticket de caisse ; dès que la caisse sera reliée, il se mettra à jour sans rien saisir." },
+    ],
+  },
+  {
     version: "0.133.0",
     date: "2026-11-30",
     title: "Actualités Google préparées pour vous",
