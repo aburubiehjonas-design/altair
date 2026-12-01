@@ -15,6 +15,7 @@ import { runContextSync } from "@/lib/services/context-data";
 import { runSignatureReminders } from "@/lib/services/signatures";
 import { runGoogleReviews } from "@/lib/services/google-business";
 import { runGooglePosts } from "@/lib/services/google-posts";
+import { runMailboxSyncs } from "@/lib/services/mailbox";
 import { todayParis } from "@/lib/web/scope";
 import { generateAutoPosts, refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/social";
 
@@ -83,6 +84,11 @@ export async function tick(now = new Date()) {
       const cx = await runContextSync(now, { hour: parisHour(now) });
       if (cx.insee !== null || cx.meteo !== null) console.info(`[planificateur] données publiques : INSEE ${cx.insee ?? "—"}, Météo-France ${cx.meteo ?? "—"}`);
     } catch (e) { console.error("[planificateur] données publiques", e); }
+    // ALTAIR Mail (v0.160) : boîtes Gmail reliées lues toutes les 30 minutes (factures, devis, attestations repérés).
+    try {
+      const mb = await runMailboxSyncs(now);
+      if (mb.ok || mb.failed) console.info(`[planificateur] boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`);
+    } catch (e) { console.error("[planificateur] boîtes mail", e); }
     const sy = await runAutoSyncs(now);
     if (sy.ok || sy.failed) console.info(`[planificateur] synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`);
     // Réseaux sociaux : publications automatiques (menu du jour, événements, fermetures, avis), publication des

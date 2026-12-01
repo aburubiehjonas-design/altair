@@ -4564,3 +4564,110 @@ export const clockEventPhotos = pgTable("clock_event_photos", {
   data: bytea("data").notNull(),
   createdAt: createdAt(),
 }, (t) => [index("clock_event_photos_org_idx").on(t.organizationId, t.createdAt), check("clock_event_photos_size_ck", sql`octet_length(${t.data}) <= 307200`)]);
+
+/* ──────────────── ALTAIR Mail (v0.160, §14) : boîtes Gmail reliées par OAuth, e-mails reçus et pièces lues ──────────────── */
+
+/**
+ * Boîte mail reliée (Gmail par OAuth, lecture seule ; Outlook à venir). Plusieurs boîtes par organisation.
+ * Boîte d'un établissement (visible par ceux qui y ont accès) ou de toute l'organisation (établissement null :
+ * visible seulement des personnes ayant accès à tous les établissements). Jetons chiffrés (secret-box), jamais affichés.
+ * Déconnexion : la boîte et tout ce qui en a été lu sont effacés (cascade) ; les copies déjà classées ailleurs restent.
+ */
+export const mailAccounts = pgTable("mail_accounts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
+  /** gmail (outlook à venir). */
+  provider: text("provider").notNull().default("gmail"),
+  email: text("email").notNull(),
+  /** connected, error (reliez à nouveau ou nouvel essai), disabled. */
+  status: text("status").notNull().default("connected"),
+  secretEnc: text("secret_enc"),
+  scopes: jsonb("scopes").$type<string[]>().notNull().default([]),
+  /** Date (ms) du plus récent e-mail lu : la lecture suivante repart de là (avec une marge). */
+  cursorMs: text("cursor_ms"),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  nextSyncAt: timestamp("next_sync_at", { withTimezone: true }),
+  consecutiveFailures: integer("consecutive_failures").notNull().default(0),
+  lastError: text("last_error"),
+  connectedBy: uuid("connected_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("mail_accounts_email_uq").on(t.organizationId, t.provider, sql`lower(${t.email})`),
+  check("mail_accounts_provider_ck", sql`${t.provider} IN ('gmail', 'outlook')`),
+  check("mail_accounts_status_ck", sql`${t.status} IN ('connected', 'error', 'disabled')`),
+  check("mail_accounts_failures_ck", sql`${t.consecutiveFailures} >= 0`),
+]);
+
+/** E-mail reçu dans une boîte reliée (copie en lecture : rien n'est modifié ni supprimé dans Gmail). */
+export const mailMessages = pgTable("mail_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  accountId: uuid("account_id").notNull().references(() => mailAccounts.id, { onDelete: "cascade" }),
+  externalId: text("external_id").notNull(),
+  threadId: text("thread_id"),
+  fromName: text("from_name"),
+  fromEmail: text("from_email"),
+  toText: text("to_text"),
+  subject: text("subject"),
+  snippet: text("snippet"),
+  /** Texte de l'e-mail (partie texte, ou HTML réduit au texte), tronqué ; affiché comme du texte, jamais comme du HTML. */
+  bodyText: text("body_text"),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+  /** facture, devis, attestation, reservation, commande, autre (règles fixes, mail/classify.ts). */
+  category: text("category").notNull().default("autre"),
+  attachmentCount: integer("attachment_count").notNull().default(0),
+  /** Ouvert dans ALTAIR (pas dans Gmail). */
+  readAt: timestamp("read_at", { withTimezone: true }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("mail_messages_ext_uq").on(t.accountId, t.externalId),
+  index("mail_messages_org_idx").on(t.organizationId, t.receivedAt),
+  check("mail_messages_category_ck", sql`${t.category} IN ('facture', 'devis', 'attestation', 'reservation', 'commande', 'autre')`),
+]);
+
+/**
+ * Pièce jointe gardée (PDF ou photo, 4,5 Mo au plus) d'un e-mail : facture, devis ou attestation détectés.
+ * Montants lus dans le PDF (Factur-X ou texte, sans IA) ; à vérifier par une personne avant tout usage.
+ */
+export const mailDocuments = pgTable("mail_documents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  messageId: uuid("message_id").notNull().references(() => mailMessages.id, { onDelete: "cascade" }),
+  /** Établissement retenu (boîte de l'établissement, facture Pennylane rapprochée, ou choisi à la vérification). */
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "set null" }),
+  partId: text("part_id").notNull(),
+  fileName: text("file_name"),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  sha256: text("sha256").notNull(),
+  /** facture, devis, attestation, autre. */
+  kind: text("kind").notNull(),
+  extracted: jsonb("extracted"),
+  supplierName: text("supplier_name"),
+  siret: text("siret"),
+  invoiceNumber: text("invoice_number"),
+  invoiceDate: date("invoice_date", { mode: "string" }),
+  amountHt: money("amount_ht"),
+  amountTtc: money("amount_ttc"),
+  /** a_verifier, verifiee, classee, ignoree. */
+  status: text("status").notNull().default("a_verifier"),
+  supplierId: uuid("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
+  pennylaneRecordId: uuid("pennylane_record_id").references(() => pennylaneRecords.id, { onDelete: "set null" }),
+  /** Panne en attente de facture proposée (même réparateur, devis validé). */
+  suggestedIssueId: uuid("suggested_issue_id").references(() => maintenanceIssues.id, { onDelete: "set null" }),
+  matchReason: text("match_reason"),
+  businessDocumentId: uuid("business_document_id").references(() => businessDocuments.id, { onDelete: "set null" }),
+  maintenanceInvoiceId: uuid("maintenance_invoice_id").references(() => maintenanceInvoices.id, { onDelete: "set null" }),
+  decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("mail_documents_part_uq").on(t.messageId, t.partId),
+  index("mail_documents_org_idx").on(t.organizationId, t.status, t.createdAt),
+  check("mail_documents_kind_ck", sql`${t.kind} IN ('facture', 'devis', 'attestation', 'autre')`),
+  check("mail_documents_status_ck", sql`${t.status} IN ('a_verifier', 'verifiee', 'classee', 'ignoree')`),
+  check("mail_documents_size_ck", sql`${t.size} <= 4718592`),
+]);

@@ -161,8 +161,9 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await mfa.getByRole("checkbox", { name: /Imposer la double authentification/ }).check();
   await mfa.getByRole("button", { name: "Enregistrer" }).click();
   await mfa.getByText(/Activez d'abord la double authentification/).waitFor();
-  await p.goto(BASE + "/modules/gmail");
-  await p.getByText("Non développée").waitFor();
+  // ALTAIR Mail (v0.160) : plus de module « à venir » ; boîte de réception ouverte, connexion Google en attente sans application.
+  await p.goto(BASE + "/boite-mail/boites");
+  await p.getByRole("heading", { name: "Boîtes mail reliées" }).waitFor();
 });
 
 await step("budget mensuel : objectifs de l'année, budget contre réalisé, tuile d'accueil, lecture seule", async () => {

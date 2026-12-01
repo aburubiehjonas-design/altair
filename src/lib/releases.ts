@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.160.0",
+    date: "2026-12-01",
+    title: "Boîte mail : vos e-mails et factures reçues dans ALTAIR",
+    highlights: [
+      { text: "Reliez une ou plusieurs boîtes Gmail en un clic (« Se connecter avec Google ») : ALTAIR lit les e-mails reçus toutes les 30 minutes, sans jamais rien modifier, supprimer ni envoyer dans Gmail.", href: "/boite-mail/boites" },
+      { text: "Boîte de réception commune à toutes vos boîtes, triée toute seule : factures, devis, attestations, réservations et groupes, commandes.", href: "/boite-mail" },
+      { text: "Factures, devis et attestations reçus en PDF : montants, numéro et date lus automatiquement (sans IA), facture retrouvée dans Pennylane, chez vos fournisseurs et dans les pannes qui attendent leur facture. Vous vérifiez, puis vous classez dans Documents ou rattachez à la panne en un clic.", href: "/boite-mail/factures" },
+      { text: "La direction est prévenue de chaque facture ou attestation reçue (cloche, e-mail, téléphone) : nouveau sujet « Boîte mail » dans vos préférences de notification.", href: "/notifications/preferences" },
+      { text: "En attendant la validation de Google, la lecture Gmail ne marche que pour les adresses ajoutées comme testeurs, et la boîte est à relier à nouveau tous les 7 jours." },
+    ],
+  },
+  {
     version: "0.159.0",
     date: "2026-12-01",
     title: "HACCP : suivi par jour, étiquettes en rafale, historique",

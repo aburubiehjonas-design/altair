@@ -43,7 +43,7 @@ describe("comptes à relier", () => {
   it("nouveau restaurant : rien n'est déclaré relié ; Google en attente sans application, caisse et banque en attente avec secours", async () => {
     const r = await accountsToConnect(A.ctx, db, { ...process.env, GOOGLE_OAUTH_CLIENT_ID: "" } as NodeJS.ProcessEnv);
     const st = Object.fromEntries(r.items.map((i) => [i.key, i.state]));
-    expect(st).toEqual({ entreprise: "ready", pennylane: "ready", caisse: "waiting", banque: "waiting", google: "waiting", email: "ready", reseaux: "waiting", reservations: "waiting" });
+    expect(st).toEqual({ entreprise: "ready", pennylane: "ready", caisse: "waiting", banque: "waiting", google: "waiting", email: "ready", boite_mail: "waiting", reseaux: "waiting", reservations: "waiting" });
     expect(r.linked).toBe(0);
     expect(r.items.find((i) => i.key === "google")!.action).toBeNull();
     expect(r.incompleteEstablishments.map((e) => e.name)).toEqual(["Le Soleil"]);

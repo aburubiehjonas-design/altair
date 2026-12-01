@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## [0.160.0] — 01/12/2026 — ALTAIR Mail : boîtes Gmail reliées, boîte de réception commune, factures reçues
+### Ajouté
+- **Boîtes Gmail reliées par OAuth** (`/boite-mail/boites`, `/connect/oauth/gmail`) : une ou plusieurs boîtes par organisation, boîte d'un établissement ou de toute l'organisation, code d'autorisation + PKCE, scope `gmail.readonly` (lecture seule), même adresse de retour que la connexion Google (`/connect/oauth/google/retour`, reconnue par le cookie et l'état) : aucune nouvelle adresse à déclarer chez Google. Jetons chiffrés, renouvelés et ré-enregistrés chiffrés. Lecture des 30 derniers jours à la connexion, puis toutes les 30 minutes par le planificateur (40 e-mails par passage), reprise espacée après une erreur, accès retiré = boîte « en échec » et direction prévenue une fois. Déconnexion : accès révoqué chez Google puis boîte, e-mails et pièces effacés d'ALTAIR (les copies classées restent).
+- **Boîte de réception centralisée** (`/boite-mail`) : toutes les boîtes visibles, filtre par boîte et par type, pagination, non lus dans ALTAIR ; e-mail affiché en texte seulement (HTML réduit au texte, jamais interprété) ; spam, corbeille, brouillons et envoyés ignorés.
+- **Tri par règles fixes** (`src/lib/mail/classify.ts`, sans IA) : facture, devis, attestation ou rapport, réservation ou groupe, commande ou livraison.
+- **Factures et pièces reçues** (`/boite-mail/factures`) : PDF et photos de factures, devis et attestations gardés (4,5 Mo au plus, logos et signatures ignorés), lus par le lecteur de la maintenance (Factur-X puis texte du PDF) ; rapprochement avec Pennylane (même numéro, sinon même tiers + même TTC + date à 15 jours, une seule possible), fournisseurs ALTAIR (SIRET ou nom) et pannes dont le devis validé attend sa facture. Vérification par une personne (établissement, type, fournisseur, numéro, date, HT, TTC), **classement dans Documents**, **rattachement à une panne**, ignorer ou remettre à vérifier. Rien n'est écrit dans Pennylane.
+- **Déclencheurs** : facture reçue → notification « à vérifier » ; attestation reçue → « à classer dans Documents » ; boîte en échec → alerte. Nouveau sujet « Boîte mail » du centre de notifications (cloche, e-mail, push). Au-delà de 5 pièces d'un coup, une seule notification récapitulative.
+- Droits `mail.view` (propriétaire, administrateur, directeur, comptable, responsable) et `mail.manage` (propriétaire, administrateur, directeur, comptable) ; une boîte d'organisation n'est visible que des personnes ayant accès à tous les établissements.
+- « Comptes à relier » : ligne « Boîte mail (factures reçues) » ; centre des intégrations : connecteur `gmail_inbox` documenté et daté (01/12/2026).
+- Migration `0116_courrier_gmail` (tables `mail_accounts`, `mail_messages`, `mail_documents`).
+### En attente
+- Validation de l'application Google pour le scope restreint `gmail.readonly` (vidéo, justification, évaluation de sécurité CASA annuelle) : en mode test, adresses testeuses seulement et accès valable 7 jours (K-270).
+- Outlook (Microsoft Graph), réponses et modèles d'e-mails, envois programmés, réponses par IA, transmission à Pennylane (écriture non ouverte).
+### Tests
+- `tests/unit/mail-gmail.test.ts` (analyse MIME Gmail, tri), `tests/integration/mailbox.test.ts` (connexion, lecture, rapprochements, notifications, vérification, classement, rattachement, accès retiré, déconnexion, droits).
+
 ## [0.159.0] — 01/12/2026 — HACCP : suivi par jour, rafale, historique
 ### Ajouté
 - **Suivi par jour** (`/haccp/suivi`) : sur 7 jours (navigation semaine par semaine), fait / prévu par module, calculé sans saisie : relevés de température (comptés jusqu'au nombre prévu par équipement), nettoyage quotidien (« chaque jour » et « après chaque service »), check-lists ; contrôles d'huile et étiquettes en nombre (aucun objectif paramétré). Jour sans personne au planning (alors que l'établissement en a un) marqué fermé.
