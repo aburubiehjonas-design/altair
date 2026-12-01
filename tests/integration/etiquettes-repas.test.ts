@@ -1,0 +1,148 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { db, pool } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createInvoice, createSupplier } from "@/lib/services/purchases";
+import { createProduct } from "@/lib/services/products";
+import { saveRecipe } from "@/lib/services/stock";
+import { createEmployee } from "@/lib/services/team";
+import { savePayrollParameters } from "@/lib/services/payroll-cost";
+import { cancelKitchenLabel, labelChoices, labelsForPrint, listKitchenLabels, printKitchenLabel, saveShelfLife } from "@/lib/services/kitchen-labels";
+import { listTraces } from "@/lib/services/haccp-trace";
+import { searchLot } from "@/lib/services/haccp-lot-search";
+import { cancelStaffMeal, mealBeneficiaryChoices, recordStaffMeals, staffMealRecap } from "@/lib/services/staff-meals";
+import { renderKitchenLabelsPdf } from "@/lib/haccp/label-pdf";
+import { compositionText } from "@/lib/haccp/kitchen-labels";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { PDFDocument } from "pdf-lib";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, cook: AccessContext, chef: AccessContext;
+let creme: string, beurre: string, sauce: string, plat: string, eva: string, max: string;
+const NOW = new Date("2026-12-01T10:30:00Z");
+const all = { from: "2020-01-01", to: "2030-12-31" };
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Étiquettes");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Étiquettes SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie" })).id;
+  cook = { ...A.ctx, role: "cuisine" };
+  chef = { ...A.ctx, role: "chef" };
+  const sup = (await createSupplier(A.ctx, { name: "Halles" })).id;
+  creme = (await createProduct(A.ctx, { name: "Crème fraîche", unit: "kg", category: "food", allergens: ["lait"] })).id;
+  beurre = (await createProduct(A.ctx, { name: "Beurre doux", unit: "kg", category: "food", allergens: ["lait"] })).id;
+  const farine = (await createProduct(A.ctx, { name: "Farine de blé", unit: "kg", category: "food", allergens: ["gluten"] })).id;
+  const poulet = (await createProduct(A.ctx, { name: "Suprême de volaille", unit: "kg", category: "food" })).id;
+  const l = (label: string, price: string) => ({ label, category: "food" as const, quantity: "10", unit: "kg" as const, unitPriceHt: price, vatRate: "5,5", trackPrice: true });
+  await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "H1", invoiceDate: "2026-11-01", lines: [l("Crème fraîche", "6.00"), l("Beurre doux", "10.00"), l("Farine de blé", "1.00"), l("Suprême de volaille", "12.00")] });
+  // Sauce : 50 g de farine, 400 g de crème, 100 g de beurre → crème, beurre, farine dans l'ordre décroissant.
+  sauce = (await saveRecipe(A.ctx, null, { name: "Sauce suprême", course: "preparation", portions: "4", lines: [
+    { itemId: farine, quantity: "50", unit: "g" }, { itemId: creme, quantity: "400", unit: "g" }, { itemId: beurre, quantity: "100", unit: "g" }] })).id;
+  plat = (await saveRecipe(A.ctx, null, { name: "Volaille sauce suprême", course: "plat", portions: "1", sellingPriceTtc: "19,00", vatRate: "0.10", lines: [
+    { itemId: poulet, quantity: "180", unit: "g" }, { subRecipeId: sauce, quantity: "1", unit: "portion" }] })).id;
+  eva = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Eva", birthName: "Exemple", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12" } })).id;
+  max = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Max", birthName: "Fictif", contract: { kind: "cdi", startDate: "2026-01-01", position: "Commis", weeklyHours: "35", hourlyRateGross: "12" } })).id;
+});
+afterAll(async () => { await pool.end(); });
+
+describe("étiquettes cuisine", () => {
+  it("préparation maison : durée obligatoire, composition INCO ordonnée, allergènes, lot automatique", async () => {
+    await expect(printKitchenLabel(cook, { establishmentId: est, kind: "production", recipeId: sauce }, NOW)).rejects.toThrow(/Durée de conservation/);
+    const a = await printKitchenLabel(cook, { establishmentId: est, kind: "production", recipeId: sauce, days: "3", quantity: "2 L" }, NOW);
+    expect(a.lotNumber).toBe("L261201-01");
+    expect(a.dlc).toBe("2026-12-04");
+    const b = await printKitchenLabel(cook, { establishmentId: est, kind: "production", recipeId: plat, days: 2, copies: 3, format: "102x152" }, NOW);
+    expect(b.lotNumber).toBe("L261201-02");
+    const [row] = (await listKitchenLabels(A.ctx, est, { search: "L261201-02" }, NOW));
+    expect(row!.allergens).toEqual(["gluten", "lait"]);
+    const { labels } = await labelsForPrint(A.ctx, [b.id]);
+    expect(compositionText(labels[0]!.ingredients)).toBe("Suprême de volaille, Sauce suprême [Crème fraîche (lait), Beurre doux (lait), Farine de blé (gluten)]");
+    // La durée n'est mémorisée que par un responsable HACCP.
+    await expect(printKitchenLabel(cook, { establishmentId: est, kind: "production", recipeId: sauce, days: "4", remember: true }, NOW)).rejects.toThrow(PermissionDeniedError);
+    await printKitchenLabel(chef, { establishmentId: est, kind: "production", recipeId: sauce, days: "4", remember: true }, NOW);
+    expect((await labelChoices(cook)).recipes.find((r) => r.id === sauce)!.shelfLifeDays).toBe(4);
+  });
+
+  it("produit entamé : DLC secondaire plafonnée à la DLC d'origine, traçabilité et recherche de lot alimentées", async () => {
+    await saveShelfLife(A.ctx, { target: "item", id: creme, days: "3" });
+    const r = await printKitchenLabel(cook, { establishmentId: est, kind: "ouverture", itemId: creme, originalDlc: "2026-12-03", supplierLot: "F-778" }, NOW);
+    expect(r.dlc).toBe("2026-12-03");
+    expect(r.capped).toBe(true);
+    await expect(printKitchenLabel(cook, { establishmentId: est, kind: "ouverture", itemId: creme, originalDlc: "2026-11-30" }, NOW)).rejects.toThrow(/dépassée/);
+    const traces = await listTraces(A.ctx, [est], all, { search: r.lotNumber });
+    expect(traces.map((t) => [t.usage, t.dlc, t.allergens])).toEqual([["ouverture", "2026-12-03", ["lait"]]]);
+    expect((await searchLot(A.ctx, [est], r.lotNumber)).labels.length).toBe(1);
+  });
+
+  it("plat témoin : 5 jours fixes, service, pas de traçabilité ; PDF au format du rouleau", async () => {
+    const t = await printKitchenLabel(cook, { establishmentId: est, kind: "temoin", recipeId: plat, service: "midi", format: "62x29", copies: 2 }, NOW);
+    expect(t.dlc).toBe("2026-12-06");
+    await expect(printKitchenLabel(cook, { establishmentId: est, kind: "temoin", recipeId: plat, days: "3" }, NOW)).rejects.toThrow(/5 jours/);
+    const data = await labelsForPrint(A.ctx, [t.id], { baseUrl: "https://exemple.test" });
+    const pdf = await PDFDocument.load(await renderKitchenLabelsPdf(data.labels, data.format));
+    expect(pdf.getPageCount()).toBe(2);
+    const { width, height } = pdf.getPage(0).getSize();
+    expect(Math.round(width / 72 * 25.4)).toBe(62);
+    expect(Math.round(height / 72 * 25.4)).toBe(29);
+    const big = await labelsForPrint(A.ctx, (await listKitchenLabels(A.ctx, est, { search: "L261201-02" }, NOW)).map((x) => x.id), { baseUrl: "https://exemple.test" });
+    const pdf2 = await PDFDocument.load(await renderKitchenLabelsPdf(big.labels, big.format));
+    expect(pdf2.getPageCount()).toBe(3);
+    expect(Math.round(pdf2.getPage(0).getSize().width / 72 * 25.4)).toBe(102);
+  });
+
+  it("annulation avec motif (étiquette et traçabilité), jamais modifiée, isolée par organisation", async () => {
+    const [first] = await listKitchenLabels(A.ctx, est, { search: "L261201-04" }, NOW);
+    await expect(cancelKitchenLabel(cook, first!.id, "erreur")).rejects.toThrow(PermissionDeniedError);
+    await cancelKitchenLabel(A.ctx, first!.id, "Mauvais produit");
+    await expect(cancelKitchenLabel(A.ctx, first!.id, "encore")).rejects.toThrow(/déjà annulée/);
+    expect((await listTraces(A.ctx, [est], all, { search: "L261201-04" }))[0]!.cancelledAt).not.toBeNull();
+    await expect(labelsForPrint(A.ctx, [first!.id])).rejects.toThrow(/annulée/);
+    await expect(db.execute(sql`update kitchen_labels set dlc = '2030-01-01' where id = ${first!.id}`)).rejects.toThrow();
+    await expect(db.execute(sql`delete from kitchen_labels where id = ${first!.id}`)).rejects.toThrow();
+    await expect(listKitchenLabels(B.ctx, est)).rejects.toThrow(PermissionDeniedError);
+    await expect(labelsForPrint(B.ctx, [first!.id])).rejects.toThrow();
+  });
+});
+
+describe("repas du personnel", () => {
+  it("offert, au coût, prix libre ; avantage en nature au forfait moins la participation", async () => {
+    await expect(recordStaffMeals(cook, { establishmentId: est, mealDate: "2026-12-01", employeeIds: [eva], recipeId: plat, pricing: "offert" }, NOW)).rejects.toThrow(PermissionDeniedError);
+    await savePayrollParameters(A.ctx, { establishmentId: est, effectiveFrom: "2026-01-01", mealValue: "4,25", sourceNote: "Valeur fictive de test" });
+    const offered = await recordStaffMeals(chef, { establishmentId: est, mealDate: "2026-12-01", service: "midi", employeeIds: [eva, max], recipeId: plat, pricing: "offert" }, NOW);
+    expect(offered.count).toBe(2);
+    // Coût : 180 g × 12 €/kg = 2,16 + ¼ sauce (0,05 + 2,40 + 1,00 = 3,45 → 0,8625) = 3,0225 → 3,02 €.
+    const atCost = await recordStaffMeals(chef, { establishmentId: est, mealDate: "2026-12-01", service: "soir", employeeIds: [eva], recipeId: plat, pricing: "cout" }, NOW);
+    expect(atCost.paid.toFixed()).toBe("3.02");
+    await recordStaffMeals(chef, { establishmentId: est, mealDate: "2026-12-01", employeeIds: [max], recipeId: plat, pricing: "prix_libre", amountPaid: "5,00" }, NOW);
+    await recordStaffMeals(chef, { establishmentId: est, mealDate: "2026-12-01", beneficiaryName: "Stagiaire école", recipeId: plat, pricing: "offert" }, NOW);
+    await expect(recordStaffMeals(chef, { establishmentId: est, mealDate: "2026-12-01", employeeIds: [max], recipeId: plat, pricing: "prix_libre" }, NOW)).rejects.toThrow(/montant/);
+    await expect(recordStaffMeals(chef, { establishmentId: est, mealDate: "2026-12-02", employeeIds: [max], recipeId: plat, pricing: "offert" }, NOW)).rejects.toThrow(/futur/);
+
+    const recap = await staffMealRecap(A.ctx, est, "2026-12");
+    const byName = Object.fromEntries(recap.people.map((p) => [p.name, p]));
+    expect(byName["Eva Exemple"]!.meals).toBe(2);
+    expect(byName["Eva Exemple"]!.paid.toFixed()).toBe("3.02");
+    expect(byName["Eva Exemple"]!.benefit.toFixed()).toBe("5.48"); // 4,25 + (4,25 − 3,02)
+    expect(byName["Max Fictif"]!.benefit.toFixed()).toBe("4.25"); // 4,25 + max(0 ; 4,25 − 5,00)
+    expect(byName["Stagiaire école (hors équipe)"]!.benefit.toFixed()).toBe("0.00");
+    expect(recap.totals.meals).toBe(5);
+    expect(recap.totals.cost.toFixed()).toBe("15.10");
+    expect(recap.topDishes[0]).toEqual({ name: "Volaille sauce suprême", count: 5 });
+  });
+
+  it("annulation tracée, choix des bénéficiaires, isolation", async () => {
+    const [m] = (await staffMealRecap(A.ctx, est, "2026-12")).people;
+    expect(m).toBeTruthy();
+    const rows = await db.execute(sql`select id from staff_meals where beneficiary_name is not null`);
+    const id = (rows.rows[0] as { id: string }).id;
+    await cancelStaffMeal(chef, id, "Saisi deux fois");
+    await expect(cancelStaffMeal(chef, id, "encore")).rejects.toThrow(/déjà annulé/);
+    expect((await staffMealRecap(A.ctx, est, "2026-12")).totals.meals).toBe(4);
+    await expect(db.execute(sql`update staff_meals set amount_paid = 0 where id = ${id}`)).rejects.toThrow();
+    expect((await mealBeneficiaryChoices(chef, est, "2026-12-01")).map((p) => p.firstName).sort()).toEqual(["Eva", "Max"]);
+    await expect(staffMealRecap(B.ctx, est, "2026-12")).rejects.toThrow(PermissionDeniedError);
+  });
+});

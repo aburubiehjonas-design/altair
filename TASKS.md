@@ -4,6 +4,13 @@
 - [x] Réponses automatiques aux e-mails : modèles, brouillons à relire, envoi sur clic (ADR-194)
 - [ ] Envoi dans le fil Gmail quand le scope gmail.send sera validé (K-296)
 
+## Terminé (01/12/2026, v0.170 « Étiquettes cuisine et repas du personnel »)
+- [x] Étiquettes préparation (INCO, allergènes en gras), produit entamé (DLC secondaire), plat témoin ; lot automatique ; PDF Brother 62 / 102 mm, AirPrint
+- [x] Durées de conservation par fiche et par produit ; étiquettes versées à la traçabilité
+- [x] Repas du personnel depuis la fiche (offert, au coût, prix libre), récapitulatif mensuel et avantage en nature estimé
+- [ ] Éventuel : impression directe sans boîte de dialogue (application Brother, b-PAC) si le porteur le souhaite
+- [ ] Éventuel : export des repas du personnel vers la paie à la place des repas cochés sur les shifts (décision du porteur)
+
 ## Terminé (01/12/2026, v0.160 « ALTAIR Mail »)
 - [x] Boîtes Gmail reliées par OAuth (plusieurs boîtes, par établissement ou organisation), lecture toutes les 30 minutes
 - [x] Boîte de réception centralisée triée, factures, devis et attestations lus, rapprochés (Pennylane, fournisseurs, pannes), vérifiés, classés dans Documents ou rattachés à une panne, notifications

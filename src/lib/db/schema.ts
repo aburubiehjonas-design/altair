@@ -559,11 +559,14 @@ export const purchaseItems = pgTable("purchase_items", {
   /** Allergènes réglementaires (codes de src/lib/recipes/allergens.ts) : contient / peut contenir des traces. */
   allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
   allergenTraces: text("allergen_traces").array().notNull().default(sql`'{}'::text[]`),
+  /** DLC secondaire (v0.170) : jours de conservation une fois le conditionnement ouvert (J+n), choisis par l'équipe. Null = à saisir. */
+  openedShelfLifeDays: smallint("opened_shelf_life_days"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
   index("purchase_items_org_idx").on(t.organizationId),
+  check("purchase_items_opened_life_ck", sql`${t.openedShelfLifeDays} IS NULL OR ${t.openedShelfLifeDays} BETWEEN 1 AND 60`),
   check("purchase_items_pack_ck", sql`${t.packSize} IS NULL OR ${t.packSize} > 0`),
   check("purchase_items_catalog_ck", sql`${t.catalogPriceHt} IS NULL OR ${t.catalogPriceHt} >= 0`),
   uniqueIndex("purchase_items_org_name_unit_uq").on(t.organizationId, sql`lower(${t.name})`, t.unit),
@@ -690,12 +693,16 @@ export const recipes = pgTable("recipes", {
   portionWeightG: integer("portion_weight_g"),
   qualityTolerancePct: smallint("quality_tolerance_pct"),
   platingStandard: text("plating_standard"),
+  /** Étiquettes cuisine (v0.170) : durée de conservation après fabrication (J+n) et consigne de conservation imprimée. Null = à saisir à l'impression. */
+  shelfLifeDays: smallint("shelf_life_days"),
+  storageNote: text("storage_note"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 }, (t) => [
   index("recipes_org_idx").on(t.organizationId),
+  check("recipes_shelf_life_ck", sql`${t.shelfLifeDays} IS NULL OR ${t.shelfLifeDays} BETWEEN 1 AND 90`),
   uniqueIndex("recipes_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
   check("recipes_portions_ck", sql`${t.portions} > 0`),
   check("recipes_yield_ck", sql`(${t.yieldQuantity} IS NULL AND ${t.yieldUnit} IS NULL) OR (${t.yieldQuantity} > 0 AND ${t.yieldUnit} IS NOT NULL)`),
@@ -5415,4 +5422,90 @@ export const salesChallenges = pgTable("sales_challenges", {
   check("sales_challenges_metric_ck", sql`${t.metric} IN ('quantite', 'ca_ht', 'ca_heure')`),
   check("sales_challenges_range_ck", sql`${t.toDay} >= ${t.fromDay} AND ${t.toDay} - ${t.fromDay} <= 366`),
   check("sales_challenges_target_ck", sql`${t.targetValue} IS NULL OR ${t.targetValue} > 0`),
+]);
+
+/* ──────────────── Étiquettes cuisine et repas du personnel (v0.170) ──────────────── */
+
+/** Ingrédient imprimé sur une étiquette (liste INCO) : allergènes « contient » de l'ingrédient, sous-ingrédients d'une préparation. */
+export type KitchenLabelIngredient = { name: string; allergens: string[]; parts?: KitchenLabelIngredient[] };
+
+/**
+ * Étiquette cuisine imprimée : préparation maison (DLC + liste INCO), produit entamé (DLC secondaire) ou plat témoin.
+ * N° de lot interne attribué automatiquement (L-AAMMJJ-NN, unique par établissement). Jamais modifiée : annulation avec motif.
+ * Production et entame créent aussi l'étiquette de traçabilité (trace_labels) pour le rappel des DLC et la recherche de lot.
+ */
+export const kitchenLabels = pgTable("kitchen_labels", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  kind: text("kind").notNull(),
+  recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
+  itemId: uuid("item_id").references(() => purchaseItems.id, { onDelete: "set null" }),
+  productLabel: text("product_label").notNull(),
+  lotNumber: text("lot_number").notNull(),
+  supplierLot: text("supplier_lot"),
+  producedAt: timestamp("produced_at", { withTimezone: true }).notNull(),
+  dlc: date("dlc", { mode: "string" }).notNull(),
+  /** DLC d'origine du fabricant (entame) : la DLC secondaire ne la dépasse jamais. */
+  originalDlc: date("original_dlc", { mode: "string" }),
+  shelfLifeDays: smallint("shelf_life_days").notNull(),
+  service: text("service"),
+  quantity: text("quantity"),
+  allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
+  allergenTraces: text("allergen_traces").array().notNull().default(sql`'{}'::text[]`),
+  ingredients: jsonb("ingredients").$type<KitchenLabelIngredient[]>().notNull().default([]),
+  storageNote: text("storage_note"),
+  format: text("format").notNull(),
+  copies: smallint("copies").notNull().default(1),
+  traceLabelId: uuid("trace_label_id").references(() => traceLabels.id, { onDelete: "set null" }),
+  printedBy: uuid("printed_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("kitchen_labels_est_idx").on(t.organizationId, t.establishmentId, t.producedAt),
+  uniqueIndex("kitchen_labels_lot_uq").on(t.establishmentId, t.lotNumber),
+  check("kitchen_labels_kind_ck", sql`${t.kind} IN ('production', 'ouverture', 'temoin')`),
+  check("kitchen_labels_format_ck", sql`${t.format} IN ('62x29', '62x100', '102x152')`),
+  check("kitchen_labels_copies_ck", sql`${t.copies} BETWEEN 1 AND 50 AND ${t.shelfLifeDays} BETWEEN 0 AND 90`),
+  check("kitchen_labels_service_ck", sql`${t.service} IS NULL OR ${t.service} IN ('midi', 'soir')`),
+]);
+
+/**
+ * Repas du personnel saisi depuis la fiche technique du plat : offert, au coût de revient ou à prix libre, par bénéficiaire.
+ * Coût matière et valeur forfaitaire du repas (paramètres de masse salariale) figés à la saisie. Annulation avec motif.
+ */
+export const staffMeals = pgTable("staff_meals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  mealDate: date("meal_date", { mode: "string" }).notNull(),
+  service: text("service"),
+  employeeId: uuid("employee_id").references(() => employees.id, { onDelete: "restrict" }),
+  /** Bénéficiaire hors équipe (stagiaire, livreur, invité) : nom libre, pas d'avantage en nature calculé. */
+  beneficiaryName: text("beneficiary_name"),
+  recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
+  dishLabel: text("dish_label").notNull(),
+  portions: numeric("portions", { precision: 10, scale: 2 }).notNull().default("1"),
+  pricing: text("pricing").notNull(),
+  /** Coût matière d'une portion au dernier prix d'achat, à la saisie ; null = coût inconnu. */
+  unitCost: numeric("unit_cost", { precision: 19, scale: 6 }),
+  totalCost: money("total_cost"),
+  amountPaid: money("amount_paid").notNull().default("0"),
+  /** Valeur forfaitaire du repas en vigueur ce jour-là (paramètres de masse salariale) ; null = non renseignée. */
+  mealValue: numeric("meal_value", { precision: 19, scale: 4 }),
+  comment: text("comment"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("staff_meals_est_idx").on(t.organizationId, t.establishmentId, t.mealDate),
+  index("staff_meals_emp_idx").on(t.employeeId, t.mealDate),
+  check("staff_meals_pricing_ck", sql`${t.pricing} IN ('offert', 'cout', 'prix_libre')`),
+  check("staff_meals_beneficiary_ck", sql`(${t.employeeId} IS NULL) <> (${t.beneficiaryName} IS NULL)`),
+  check("staff_meals_amounts_ck", sql`${t.portions} > 0 AND ${t.portions} <= 20 AND ${t.amountPaid} >= 0 AND (${t.pricing} <> 'offert' OR ${t.amountPaid} = 0)`),
+  check("staff_meals_service_ck", sql`${t.service} IS NULL OR ${t.service} IN ('midi', 'soir')`),
 ]);

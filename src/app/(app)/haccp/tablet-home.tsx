@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Camera, ClipboardList, Droplets, Flame, ListChecks, ShieldAlert, Sparkles, Thermometer, Truck } from "lucide-react";
+import { Camera, ClipboardList, Printer, Droplets, Flame, ListChecks, ShieldAlert, Sparkles, Thermometer, Truck } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { haccpDailyGrid, taskCounters, type TaskCounter } from "@/lib/services/haccp-daily";
 import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
@@ -30,6 +30,7 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
   ];
   const more = [
     { href: `/haccp/receptions/nouvelle${q}`, title: "Réception", icon: Truck },
+    { href: `/haccp/etiquettes${q}`, title: "Étiquettes", icon: Printer },
     { href: `/haccp/temperatures-produit${q}`, title: "T° produit", icon: Flame },
     { href: `/haccp/actions-correctives${q}`, title: ca.open ? `Actions correctives (${ca.open})` : "Actions correctives", icon: ShieldAlert },
   ];

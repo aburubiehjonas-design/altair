@@ -1,0 +1,147 @@
+/**
+ * Étiquettes cuisine en PDF au format exact du rouleau (Brother QL 62 mm ou 102 mm) : une page par étiquette et par
+ * exemplaire. Imprimable depuis un iPad ou un iPhone en AirPrint (QL-820NWB, QL-1110NWB) ou depuis un ordinateur
+ * (pilote Brother, « taille réelle »). Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
+ */
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
+import QRCode from "qrcode";
+import { compositionSegments, kitchenLabelKindLabel, labelFormat, allergenLine, type KitchenLabelIngredient, type Segment } from "./kitchen-labels";
+
+export interface LabelPrint {
+  kind: string; productLabel: string; lotNumber: string; supplierLot: string | null;
+  /** Date et heure lisibles (« 01/12/2026 14:05 »). */
+  producedAt: string; dlc: string; service: string | null; quantity: string | null;
+  allergens: readonly string[]; allergenTraces: readonly string[]; ingredients: readonly KitchenLabelIngredient[];
+  storageNote: string | null; establishment: string; printedBy: string; copies: number;
+  /** Lien encodé dans le QR code (recherche du lot dans ALTAIR) ; null = pas de QR code. */
+  qrUrl: string | null;
+}
+
+const MM = 72 / 25.4;
+const BLACK = rgb(0, 0, 0);
+const frDay = (iso: string) => iso.split("-").reverse().join("/");
+
+function cleaner(font: PDFFont) {
+  const charset = new Set(font.getCharacterSet());
+  return (t: string) => [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"').replace(/[–—]/g, "-").replace(/≤/g, "<=").replace(/≥/g, ">=")]
+    .map((c) => (charset.has(c.codePointAt(0)!) ? c : "?")).join("");
+}
+
+interface Fonts { reg: PDFFont; bold: PDFFont; clean: (t: string) => string }
+
+/** Texte riche (segments gras / normal) découpé en lignes ; renvoie le nombre de lignes posées (tronque avec « … » si la place manque). */
+function drawRich(page: PDFPage, f: Fonts, segs: readonly Segment[], x: number, yTop: number, width: number, size: number, maxLines: number): number {
+  const words: { t: string; bold: boolean; space: boolean }[] = [];
+  for (const s of segs) {
+    const parts = f.clean(s.text).split(/(\s+)/);
+    for (const p of parts) {
+      if (!p) continue;
+      if (/^\s+$/.test(p)) { if (words.length) words[words.length - 1]!.space = true; continue; }
+      words.push({ t: p, bold: s.bold, space: false });
+    }
+  }
+  const lines: { t: string; bold: boolean; space: boolean }[][] = [[]];
+  let w = 0;
+  for (const word of words) {
+    const font = word.bold ? f.bold : f.reg;
+    const ww = font.widthOfTextAtSize(word.t, size);
+    const sp = f.reg.widthOfTextAtSize(" ", size);
+    const cur = lines[lines.length - 1]!;
+    const prevSpace = cur.length && cur[cur.length - 1]!.space ? sp : 0;
+    if (cur.length && w + prevSpace + ww > width) { lines.push([word]); w = ww; } else { cur.push(word); w += prevSpace + ww; }
+  }
+  const lh = size * 1.18;
+  const shown = lines.slice(0, maxLines);
+  if (lines.length > maxLines && shown.length) {
+    const last = shown[shown.length - 1]!;
+    last.push({ t: "...", bold: false, space: false });
+  }
+  shown.forEach((line, i) => {
+    let cx = x;
+    const y = yTop - size - i * lh;
+    for (const word of line) {
+      const font = word.bold ? f.bold : f.reg;
+      page.drawText(word.t, { x: cx, y, size, font, color: BLACK });
+      cx += font.widthOfTextAtSize(word.t, size) + (word.space ? f.reg.widthOfTextAtSize(" ", size) : 0);
+    }
+  });
+  return shown.length;
+}
+
+function fitText(f: Fonts, text: string, font: PDFFont, size: number, width: number) {
+  let t = f.clean(text);
+  if (font.widthOfTextAtSize(t, size) <= width) return t;
+  while (t.length > 1 && font.widthOfTextAtSize(`${t}...`, size) > width) t = t.slice(0, -1);
+  return `${t}...`;
+}
+
+function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: number, qr: PDFImage | null) {
+  const W = wMm * MM, H = hMm * MM, pad = 2.5 * MM, inner = W - 2 * pad;
+  const small = hMm < 40;
+  const k = wMm >= 100 ? 1.55 : 1;
+  let y = H - pad;
+  const text = (t: string, size: number, bold = false, x = pad, width = inner) => {
+    page.drawText(fitText(f, t, bold ? f.bold : f.reg, size, width), { x, y: y - size, size, font: bold ? f.bold : f.reg, color: BLACK });
+    y -= size * 1.25;
+  };
+  const dlcTitle = l.kind === "temoin" ? "À garder jusqu'au" : l.kind === "ouverture" ? "DLC secondaire" : "À consommer jusqu'au";
+  const madeLabel = l.kind === "temoin" ? "Service du" : l.kind === "ouverture" ? "Ouvert le" : "Fabriqué le";
+  const allergens = allergenLine(l.allergens);
+
+  if (small) {
+    // 62 × 29 mm : nom, DLC en gros, lot, allergènes.
+    text(l.productLabel, 8.5, true);
+    text(`${l.kind === "temoin" ? "Garder" : "DLC"} ${frDay(l.dlc)}`, 12, true);
+    text(`${madeLabel} ${l.producedAt}${l.service ? ` (${l.service})` : ""} · ${l.lotNumber}`, 6);
+    if (allergens) text(`Allergènes : ${allergens}`, 6, true); else if (l.kind !== "ouverture") text("Allergènes : aucun déclaré", 6);
+    return;
+  }
+
+  text(`${kitchenLabelKindLabel(l.kind).toUpperCase()} · ${l.establishment}`, 6 * k);
+  // Nom du produit (2 lignes au plus).
+  y -= drawRich(page, f, [{ text: l.productLabel, bold: true }], pad, y, inner, 11 * k, 2) * 11 * k * 1.18 + 2;
+  // Bandeau DLC.
+  const boxH = 25 * k;
+  page.drawRectangle({ x: pad, y: y - boxH, width: inner, height: boxH, borderColor: BLACK, borderWidth: 1.2 });
+  page.drawText(f.clean(dlcTitle), { x: pad + 4, y: y - 7.5 * k, size: 6 * k, font: f.reg, color: BLACK });
+  page.drawText(frDay(l.dlc), { x: pad + 4, y: y - boxH + 4 * k, size: 13 * k, font: f.bold, color: BLACK });
+  y -= boxH + 4;
+  text(`${madeLabel} ${l.producedAt}${l.service ? ` · ${l.service}` : ""}`, 7 * k, true);
+  text(`Lot ${l.lotNumber}${l.supplierLot ? ` · lot fournisseur ${l.supplierLot}` : ""}`, 7 * k);
+  if (l.quantity) text(`Quantité : ${l.quantity}`, 7 * k);
+  if (l.storageNote) text(l.storageNote, 6.5 * k);
+  y -= 2;
+  const qrSize = qr ? (wMm >= 100 ? 22 : 14) * MM : 0;
+  const footer = 7 * k + (qr ? qrSize : 0);
+  const room = (sz: number) => Math.max(0, Math.floor((y - pad - footer) / (sz * 1.18)));
+  if (l.ingredients.length) {
+    const sz = 6 * k;
+    const lines = room(sz) - 2;
+    if (lines > 0) y -= drawRich(page, f, [{ text: "Ingrédients : ", bold: true }, ...compositionSegments(l.ingredients)], pad, y, inner, sz, lines) * sz * 1.18 + 2;
+  }
+  const asz = 6.5 * k;
+  const aLines = Math.max(1, Math.min(3, room(asz)));
+  y -= drawRich(page, f, [{ text: "Allergènes : ", bold: false }, { text: allergens || (l.kind === "ouverture" ? "voir l'emballage d'origine" : "aucun déclaré"), bold: !!allergens }], pad, y, inner, asz, aLines) * asz * 1.18;
+  if (l.allergenTraces.length && room(asz) > 0) y -= drawRich(page, f, [{ text: "Traces possibles : ", bold: false }, { text: allergenLine(l.allergenTraces), bold: true }], pad, y, inner, asz, 2) * asz * 1.18;
+  // Pied : auteur et QR code du lot.
+  page.drawText(fitText(f, `Par ${l.printedBy}`, f.reg, 5.5 * k, inner - qrSize - 4), { x: pad, y: pad, size: 5.5 * k, font: f.reg, color: BLACK });
+  if (qr) page.drawImage(qr, { x: W - pad - qrSize, y: pad, width: qrSize, height: qrSize });
+}
+
+export async function renderKitchenLabelsPdf(labels: readonly LabelPrint[], format: string): Promise<Uint8Array> {
+  const fmt = labelFormat(format);
+  const doc = await PDFDocument.create();
+  doc.setTitle(labels.length === 1 ? `Étiquette ${labels[0]!.productLabel} ${labels[0]!.lotNumber}` : `Étiquettes cuisine (${labels.length})`);
+  doc.setAuthor("ALTAIR");
+  const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const f: Fonts = { reg, bold, clean: cleaner(reg) };
+  const small = fmt.heightMm < 40;
+  for (const l of labels) {
+    const qr = !small && l.qrUrl ? await doc.embedPng(await QRCode.toBuffer(l.qrUrl, { type: "png", margin: 0, width: 240, errorCorrectionLevel: "M" })) : null;
+    for (let c = 0; c < Math.max(1, Math.min(50, l.copies)); c++) {
+      const page = doc.addPage([fmt.widthMm * MM, fmt.heightMm * MM]);
+      drawLabel(page, f, l, fmt.widthMm, fmt.heightMm, qr);
+    }
+  }
+  return doc.save();
+}

@@ -876,6 +876,13 @@
       "when": 1796138120998,
       "tag": "0124_reponses_mail",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1796138180998,
+      "tag": "0125_etiquettes_repas_personnel",
+      "breakpoints": true
     }
   ]
 }

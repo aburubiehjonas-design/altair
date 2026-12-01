@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.170.0",
+    date: "2026-12-01",
+    title: "Étiquettes cuisine et repas du personnel",
+    highlights: [
+      { text: "Étiquettes cuisine : choisissez la préparation, le produit entamé ou le plat témoin, ALTAIR calcule la DLC, donne un numéro de lot, écrit la composition depuis la fiche technique avec les allergènes en gras, et ouvre le PDF au format exact du rouleau Brother 62 mm ou 102 mm (impression AirPrint depuis l'iPad).", href: "/haccp/etiquettes" },
+      { text: "Chaque étiquette de préparation ou de produit entamé va toute seule dans la traçabilité : le rappel des DLC et la recherche d'un lot la retrouvent, et le QR code de l'étiquette ouvre cette recherche.", href: "/haccp/tracabilite/lot" },
+      { text: "Durées de conservation réglées une fois par fiche et par produit (J+n), reprises à chaque impression ; la DLC d'un produit entamé ne dépasse jamais celle du fabricant.", href: "/haccp/etiquettes/conservation" },
+      { text: "Repas du personnel : choisissez le plat et les salariés (ceux au planning en un clic), offert, au coût de revient ou à prix libre. Récapitulatif du mois par personne avec coût matière, montant payé et avantage en nature estimé, et les écarts avec les repas cochés sur les shifts.", href: "/menus/repas-personnel" },
+    ],
+  },
+  {
     version: "0.169.0",
     date: "2026-12-01",
     title: "Réponses aux e-mails préparées pour vous",

@@ -2,6 +2,8 @@
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-297 | Info | Étiquettes cuisine : impression par PDF (AirPrint ou impression système), pas d'envoi direct à l'imprimante Brother (b-PAC / SDK non utilisés). Ordre INCO : liquides comptés à densité 1, ingrédients à la pièce ou à la portion placés après les autres. Le plat témoin n'est pas versé à la traçabilité. | Imprimer en « taille réelle » sur ordinateur ; vérifier l'ordre d'une fiche avec ingrédients à la pièce. |
+| K-298 | Info | Repas du personnel : pas de sortie de stock théorique (le plat peut déjà passer en offert dans la caisse) ; l'avantage en nature est une estimation (valeur du repas − participation) à valider par le gestionnaire de paie, l'export de paie reste fondé sur les repas cochés sur les shifts. | Corriger les écarts signalés dans la colonne « Sur les shifts ». |
 | K-296 | Faible | Réponses aux e-mails : envoyées depuis la boîte d'envoi d'ALTAIR, pas depuis la boîte Gmail reliée (lecture seule) ; la réponse n'apparaît pas dans le fil Gmail et n'a pas d'en-tête « In-Reply-To » | Envoi par la boîte reliée quand le scope gmail.send sera validé par Google (fin de projet) |
 | K-292 | Info | Challenges : seules les ventes importées avec la colonne serveur (format v2) comptent ; un serveur au prénom ambigu apparaît sous son nom de caisse et sans heures (CA par heure : Donnée manquante) | Relier le nom dans Ventes › Serveurs ; Cashpad en direct quand l'accès existera |
 | K-293 | Info | Rapports personnalisés : la condition d'envoi ne porte que sur les indicateurs chiffrés du rapport de gestion (pas de condition sur la trésorerie, les devis, ni sur les rapports de fermeture et de groupe) | Étendre aux autres rapports si le porteur le demande |
