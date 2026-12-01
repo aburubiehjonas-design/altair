@@ -20,7 +20,7 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Codes PIN de pointage"
-        description="Chaque salarié pointe sur la borne avec un code personnel de 4 à 6 chiffres. Le code est chiffré : personne ne peut le relire, on peut seulement le remplacer. Après 5 erreurs, le pointage est bloqué 5 minutes."
+        description="Le code personnel de 4 à 6 chiffres ouvre la tablette HACCP (la borne de pointage, elle, se passe de code : photo et signature). Le code est chiffré : personne ne peut le relire, on peut seulement le remplacer. Après 5 erreurs, il est bloqué 5 minutes."
         actions={<EstablishmentPicker action="/pointeuse/codes" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : !list.length ? (
         <EmptyState title="Aucun salarié actif dans cet établissement">Ajoutez d&apos;abord les salariés dans Équipe.</EmptyState>
@@ -28,7 +28,7 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
         <div className="max-w-3xl space-y-4">
           <Card data-pin-policy>
             <p className="text-[15px] font-semibold text-fg">Qui choisit le code à 4 chiffres ?</p>
-            <p className="mt-1 text-sm text-muted">Le même code sert à pointer sur la borne et à ouvrir la tablette HACCP. Vous pouvez le fixer vous-même ci-dessous, ou laisser chaque salarié le choisir depuis son profil (Mon profil, sur son téléphone). Dans les deux cas, vous gardez la main pour le remplacer ou le supprimer.</p>
+            <p className="mt-1 text-sm text-muted">Ce code sert à ouvrir la tablette HACCP. Vous pouvez le fixer vous-même ci-dessous, ou laisser chaque salarié le choisir depuis son profil (Mon profil, sur son téléphone). Dans les deux cas, vous gardez la main pour le remplacer ou le supprimer.</p>
             <ActionForm action={pinPolicyAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="mt-3 flex flex-wrap items-center gap-4 space-y-0">
               <label className="flex items-center gap-2 text-sm"><input type="radio" name="byEmployee" value="0" defaultChecked={!policy.byEmployee} className="h-4 w-4" />Je fixe les codes moi-même</label>
               <label className="flex items-center gap-2 text-sm"><input type="radio" name="byEmployee" value="1" defaultChecked={policy.byEmployee} className="h-4 w-4" />Chaque salarié choisit son code</label>
@@ -41,7 +41,7 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" defaultChecked={qrOn} className="h-5 w-5" />Proposer le pointage par QR code sur la borne</label>
             </ActionForm>
           </Card>
-          <p className="text-sm text-muted">{withPin} salarié(s) sur {list.length} peuvent pointer.</p>
+          <p className="text-sm text-muted">{withPin} salarié(s) sur {list.length} ont un code.</p>
           <Card className="min-w-0">
             <ul className="divide-y divide-border">{list.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-3 py-3 sm:grid sm:grid-cols-[minmax(0,1fr)_20rem_6.5rem]">
@@ -53,7 +53,7 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
                   <input name="pin" data-secret inputMode="numeric" pattern="\d{4,6}" required minLength={4} maxLength={6} autoComplete="off" placeholder="4 à 6 chiffres" aria-label={`Nouveau code de ${p.name}`}
                     className="h-9 w-40 min-w-0 rounded-[10px] border border-border bg-field px-3 font-mono text-sm tracking-widest text-fg shadow-xs placeholder:font-sans placeholder:tracking-normal placeholder:text-muted sm:w-44" />
                 </ActionForm>
-                {p.hasPin && <ActionForm action={removePinAction} hidden={{ employeeId: p.id }} submit="Supprimer" confirm={`Supprimer le code de ${p.name} ? Il ne pourra plus pointer.`}
+                {p.hasPin && <ActionForm action={removePinAction} hidden={{ employeeId: p.id }} submit="Supprimer" confirm={`Supprimer le code de ${p.name} ? Il ne pourra plus ouvrir la tablette HACCP.`}
                   className="space-y-0 max-sm:ml-auto" buttonClass="h-9 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger" />}
               </li>
             ))}</ul>

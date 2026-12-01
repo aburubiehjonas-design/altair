@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
  * Cadre de signature au doigt, au stylet ou à la souris (v0.101). Le tracé est recadré, réduit et envoyé en PNG
  * dans un champ caché `name` (data URL) ; champ vide tant que rien n'est tracé.
  */
-export function SignaturePad({ name, label = "Tracez votre signature", initial = null }: { name: string; label?: string; initial?: string | null }) {
+export function SignaturePad({ name, label = "Tracez votre signature", initial = null, onChange, canvasClassName = "h-36" }: {
+  name: string; label?: string; initial?: string | null; onChange?: (dataUrl: string) => void; canvasClassName?: string;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const bounds = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
@@ -52,12 +54,13 @@ export function SignaturePad({ name, label = "Tracez votre signature", initial =
     const out = document.createElement("canvas");
     out.width = Math.max(40, Math.round(sw * k)); out.height = Math.max(20, Math.round(sh * k));
     out.getContext("2d")!.drawImage(c, sx, sy, sw, sh, 0, 0, sw * k, sh * k);
-    setValue(out.toDataURL("image/png")); setEmpty(false);
+    const url = out.toDataURL("image/png");
+    setValue(url); setEmpty(false); onChange?.(url);
   };
   const clear = () => {
     const c = canvas.current!;
     c.getContext("2d")!.clearRect(0, 0, c.width, c.height);
-    bounds.current = null; setValue(""); setEmpty(true);
+    bounds.current = null; setValue(""); setEmpty(true); onChange?.("");
   };
 
   return (
@@ -65,7 +68,7 @@ export function SignaturePad({ name, label = "Tracez votre signature", initial =
       <p className="mb-1 text-sm font-medium">{label}</p>
       {initial && empty && <p className="mb-1 text-xs text-muted">Signature enregistrée : <img src={initial} alt="Signature enregistrée" className="inline h-8 rounded bg-white px-1 align-middle" /></p>}
       <canvas ref={canvas} aria-label={label} role="img" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
-        className="h-36 w-full touch-none rounded-lg border border-dashed border-border bg-white" />
+        className={`${canvasClassName} w-full touch-none rounded-lg border border-dashed border-border bg-white`} />
       <div className="mt-1 flex items-center justify-between text-xs text-muted">
         <span>{empty ? "Signez dans le cadre avec le doigt, un stylet ou la souris." : "Signature tracée."}</span>
         <button type="button" onClick={clear} className="underline hover:text-fg">Effacer</button>

@@ -54,6 +54,7 @@ const createSchema = z.object({
   mode: z.enum(TABLET_MODES, { message: "Type de tablette invalide" }),
   name: z.string().trim().min(1, "Donnez un nom à la tablette (par exemple « Entrée du personnel »).").max(60, "60 caractères au maximum."),
   photoOnPunch: z.boolean().default(false),
+  signatureOnPunch: z.boolean().default(false),
 });
 
 async function loadOwned(ctx: AccessContext, id: string, dbx: DB) {
@@ -73,7 +74,7 @@ export async function createTablet(ctx: AccessContext, input: z.input<typeof cre
   const code = newPairingCode();
   const id = await dbx.transaction(async (tx) => {
     const [d] = await tx.insert(schema.tabletDevices).values({
-      organizationId: ctx.organizationId, establishmentId: v.establishmentId, mode: v.mode, name: v.name, photoOnPunch: v.mode === "pointeuse" && v.photoOnPunch,
+      organizationId: ctx.organizationId, establishmentId: v.establishmentId, mode: v.mode, name: v.name, photoOnPunch: v.mode === "pointeuse" && v.photoOnPunch, signatureOnPunch: v.mode === "pointeuse" && v.signatureOnPunch,
       pairingCodeHash: sha(code), pairingExpiresAt: new Date(now.getTime() + PAIRING_MINUTES * 60_000), createdBy: ctx.userId,
     }).returning({ id: schema.tabletDevices.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "tablet.create", entityType: "tablet_device", entityId: d!.id, after: { mode: v.mode, name: v.name, establishmentId: v.establishmentId } });
@@ -118,6 +119,16 @@ export async function setTabletPhoto(ctx: AccessContext, id: string, on: boolean
   });
 }
 
+/** Signature au doigt à chaque pointage (borne seulement). */
+export async function setTabletSignature(ctx: AccessContext, id: string, on: boolean, dbx: DB = defaultDb) {
+  const d = await loadOwned(ctx, id, dbx);
+  if (d.mode !== "pointeuse") throw new TabletError("La signature au pointage concerne seulement la borne de pointage.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.tabletDevices).set({ signatureOnPunch: on }).where(eq(schema.tabletDevices.id, d.id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "tablet.signature", entityType: "tablet_device", entityId: d.id, after: { signatureOnPunch: on } });
+  });
+}
+
 /** Tablettes des établissements accessibles, pour les types que la personne gère. */
 export async function listTablets(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb) {
   const modes = TABLET_MODES.filter((m) => hasPermission(ctx, TABLET_MANAGE_PERMISSION[m]));
@@ -132,7 +143,7 @@ export async function listTablets(ctx: AccessContext, now: Date = new Date(), db
     .filter((r) => modes.includes(r.d.mode as TabletMode) && (ctx.establishmentIds === null || ctx.establishmentIds.includes(r.d.establishmentId)))
     .map(({ d, est, by }) => ({
       id: d.id, name: d.name, mode: d.mode as TabletMode, establishmentId: d.establishmentId, establishmentName: est, createdByName: by,
-      photoOnPunch: d.photoOnPunch, paired: !!d.tokenHash, pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt,
+      photoOnPunch: d.photoOnPunch, signatureOnPunch: d.signatureOnPunch, paired: !!d.tokenHash, pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt,
       waitingCode: !d.tokenHash && !!d.pairingExpiresAt && d.pairingExpiresAt > now, pairingExpiresAt: d.pairingExpiresAt,
     }));
 }
@@ -153,7 +164,7 @@ export async function pairTablet(rawCode: string, now: Date = new Date(), dbx: D
 }
 
 export type TabletSession = {
-  device: { id: string; mode: TabletMode; name: string; photoOnPunch: boolean; establishmentId: string; establishmentName: string; organizationId: string };
+  device: { id: string; mode: TabletMode; name: string; photoOnPunch: boolean; signatureOnPunch: boolean; establishmentId: string; establishmentName: string; organizationId: string };
   ctx: AccessContext;
   user: { id: string; displayName: string; email: string };
   operator: { employeeId: string; name: string; until: Date } | null;
@@ -177,7 +188,7 @@ export async function loadTabletSession(token: string | null, operatorToken: str
   if (!d.lastSeenAt || now.getTime() - d.lastSeenAt.getTime() > 5 * 60_000) {
     await dbx.update(schema.tabletDevices).set({ lastSeenAt: now }).where(eq(schema.tabletDevices.id, d.id));
   }
-  const device = { id: d.id, mode, name: d.name, photoOnPunch: d.photoOnPunch, establishmentId: d.establishmentId, establishmentName: row.est, organizationId: d.organizationId };
+  const device = { id: d.id, mode, name: d.name, photoOnPunch: d.photoOnPunch, signatureOnPunch: d.signatureOnPunch, establishmentId: d.establishmentId, establishmentName: row.est, organizationId: d.organizationId };
   const base = { organizationId: d.organizationId, role: "staff" as const, establishmentIds: [d.establishmentId] };
   const tabletUser = { id: d.createdBy, displayName: `${TABLET_MODE_LABEL[mode]} · ${d.name}`, email: "" };
   if (mode === "pointeuse") return { device, ctx: { ...base, userId: d.createdBy, permissions: new Set(TABLET_PERMISSIONS.pointeuse) }, user: tabletUser, operator: null };

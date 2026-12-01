@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.176.0",
+    date: "2026-12-01",
+    title: "Pointeuse sur tablette et émargement",
+    highlights: [
+      { text: "La tablette de pointage affiche les shifts du jour : qui est en retard, qui est en service, qui a terminé. Chacun touche sa carte, voit son horaire, son repas et sa pause, puis « Commencer mon shift » ou « Terminer mon shift ».", href: "/pointeuse/borne" },
+      { text: "Plus de code à taper : à chaque pointage, une photo est prise automatiquement après un compte à rebours 3, 2, 1, puis le salarié signe au doigt. Photo et signature sont obligatoires.", href: "/pointeuse/borne" },
+      { text: "Nouvelle page Émargement : pour chaque shift, l'horaire prévu, l'heure pointée (en rouge si elle s'écarte), les photos d'arrivée et de départ, les heures réelles à vérifier. Cochez et validez : la paie prend ces heures.", href: "/pointeuse/emargement" },
+    ],
+  },
+  {
     version: "0.175.0",
     date: "2026-12-01",
     title: "Mode clair partout",

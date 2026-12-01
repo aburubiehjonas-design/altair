@@ -167,11 +167,11 @@ export async function kioskRoster(ctx: AccessContext, establishmentId: string, n
   };
 }
 
-const punchSchema = z.object({ establishmentId: z.string().uuid("Établissement invalide"), employeeId: z.string().uuid("Salarié invalide"), kind: kindSchema, pin: z.string() });
+const punchSchema = z.object({ establishmentId: z.string().uuid("Établissement invalide"), employeeId: z.string().uuid("Salarié invalide"), kind: kindSchema, pin: z.string().optional() });
 type PunchSource = "borne" | "qr" | "telephone";
 const PUNCH_AUDIT: Record<PunchSource, string> = { borne: "clock.punch", qr: "clock.punch_qr", telephone: "clock.punch_phone" };
 async function record(ctx: AccessContext, e: typeof schema.employees.$inferSelect, establishmentId: string, kind: ClockKind, now: Date, dbx: DB, resetPin = false, source: PunchSource = "borne",
-  geo: { distanceM: number; accuracyM: number } | null = null) {
+  geo: { distanceM: number; accuracyM: number } | null = null, mealTaken: boolean | null = null) {
   const day = serviceDay(now);
   const mine = await dayEvents(ctx, establishmentId, [day], dbx, e.id);
   const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
@@ -181,9 +181,9 @@ async function record(ctx: AccessContext, e: typeof schema.employees.$inferSelec
     if (resetPin) await tx.update(schema.clockPins).set({ failedAttempts: 0 }).where(eq(schema.clockPins.employeeId, e.id));
     const [row] = await tx.insert(schema.clockEvents).values({
       organizationId: ctx.organizationId, establishmentId, employeeId: e.id, kind, at: now, day, source, status: "ok", createdBy: ctx.userId,
-      geoDistanceM: geo?.distanceM ?? null, geoAccuracyM: geo?.accuracyM ?? null,
+      geoDistanceM: geo?.distanceM ?? null, geoAccuracyM: geo?.accuracyM ?? null, mealTaken,
     }).returning();
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: PUNCH_AUDIT[source], entityType: "clock_event", entityId: row!.id, after: { employeeId: e.id, kind, at: now.toISOString(), ...(geo ? { distanceM: geo.distanceM } : {}) } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: PUNCH_AUDIT[source], entityType: "clock_event", entityId: row!.id, after: { employeeId: e.id, kind, at: now.toISOString(), ...(geo ? { distanceM: geo.distanceM } : {}), ...(mealTaken !== null ? { mealTaken } : {}) } });
     return { id: row!.id, firstName: e.firstName, kind, time: parisHHMM(now) };
   });
 }
@@ -219,21 +219,52 @@ export async function verifyEmployeePin(ctx: AccessContext, employeeId: string, 
 }
 
 /** Pointage à la borne : code PIN vérifié, heure du serveur. */
-export async function punch(ctx: AccessContext, input: z.input<typeof punchSchema>, now: Date = new Date(), dbx: DB = defaultDb, photo: Uint8Array | null = null) {
+export async function punch(ctx: AccessContext, input: z.input<typeof punchSchema>, now: Date = new Date(), dbx: DB = defaultDb, photo: Uint8Array | null = null,
+  extra: { signature?: Uint8Array | null; mealTaken?: boolean | null } = {}) {
   assertPermission(ctx, "clock.kiosk");
   const v = punchSchema.parse(input);
   const shot = punchPhoto(photo);
+  const sign = punchSignature(extra.signature);
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const e = await loadEmployee(ctx, v.employeeId, dbx);
   if (e.establishmentId !== v.establishmentId || e.archivedAt) throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
-  await verifyEmployeePin(ctx, e.id, v.pin, now, dbx);
-  const r = await record(ctx, e, v.establishmentId, v.kind, now, dbx);
+  // Sans code (borne « shifts du jour », v0.176) : la photo et la signature font preuve, les deux sont obligatoires.
+  if (v.pin === undefined) { if (!shot || !sign) throw new ClockError("Photo et signature obligatoires pour pointer."); }
+  else await verifyEmployeePin(ctx, e.id, v.pin, now, dbx);
+  const r = await record(ctx, e, v.establishmentId, v.kind, now, dbx, false, "borne", null, v.kind === "out" && typeof extra.mealTaken === "boolean" ? extra.mealTaken : null);
+  const cutoff = new Date(now.getTime() - PHOTO_KEEP_DAYS * 86_400_000);
   if (shot) {
     await dbx.insert(schema.clockEventPhotos).values({ eventId: r.id, organizationId: ctx.organizationId, mime: shot.mime, data: shot.data });
     // Les photos ne servent qu'à lever un doute sur le moment : effacées après 31 jours.
-    await dbx.delete(schema.clockEventPhotos).where(and(eq(schema.clockEventPhotos.organizationId, ctx.organizationId), lte(schema.clockEventPhotos.createdAt, new Date(now.getTime() - PHOTO_KEEP_DAYS * 86_400_000))));
+    await dbx.delete(schema.clockEventPhotos).where(and(eq(schema.clockEventPhotos.organizationId, ctx.organizationId), lte(schema.clockEventPhotos.createdAt, cutoff)));
   }
-  return { ...r, photo: !!shot };
+  if (sign) {
+    await dbx.insert(schema.clockEventSignatures).values({ eventId: r.id, organizationId: ctx.organizationId, mime: sign.mime, data: sign.data });
+    // Même durée que les photos : la signature n'a d'utilité que le temps de valider l'émargement.
+    await dbx.delete(schema.clockEventSignatures).where(and(eq(schema.clockEventSignatures.organizationId, ctx.organizationId), lte(schema.clockEventSignatures.createdAt, cutoff)));
+  }
+  return { ...r, photo: !!shot, signature: !!sign };
+}
+
+export const MAX_PUNCH_SIGNATURE = 60 * 1024;
+/** Signature au doigt de la borne : image PNG reconnue par sa signature, 60 Ko au plus. null si absente. */
+export function punchSignature(bytes: Uint8Array | null | undefined): { data: Buffer; mime: string } | null {
+  if (!bytes || !bytes.length) return null;
+  if (bytes.length > MAX_PUNCH_SIGNATURE) throw new ClockError("Signature trop lourde : 60 Ko au maximum.");
+  if (sniffMime(bytes) !== "image/png") throw new ClockError("La signature doit être une image PNG.");
+  return { data: Buffer.from(bytes), mime: "image/png" };
+}
+
+/** Signature d'un pointage, pour le responsable (31 jours au plus). */
+export async function clockEventSignature(ctx: AccessContext, eventId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.manage");
+  if (!isUuid(eventId)) return null;
+  const [r] = await dbx.select({ p: schema.clockEventSignatures, est: schema.clockEvents.establishmentId }).from(schema.clockEventSignatures)
+    .innerJoin(schema.clockEvents, eq(schema.clockEvents.id, schema.clockEventSignatures.eventId))
+    .where(and(eq(schema.clockEventSignatures.eventId, eventId), eq(schema.clockEventSignatures.organizationId, ctx.organizationId)));
+  if (!r) return null;
+  await requireEstablishment(ctx, r.est, dbx);
+  return { mime: r.p.mime, data: r.p.data };
 }
 
 /* ───────────── Photo au pointage (facultative, borne appairée) ───────────── */
