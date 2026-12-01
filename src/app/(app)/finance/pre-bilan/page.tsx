@@ -59,7 +59,7 @@ export default async function PreBilanPage({ searchParams }: { searchParams: Pro
               <Select id="pb-y" name="annee" defaultValue={String(year)} className="h-9 text-[13px]">
                 {Array.from({ length: 6 }, (_, i) => thisYear - i).map((y) => <option key={y} value={y}>{y}</option>)}
               </Select></div>
-            <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Afficher</button>
+            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         } />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
@@ -133,7 +133,7 @@ export default async function PreBilanPage({ searchParams }: { searchParams: Pro
             <CardTitle hint="Contrôles automatiques pour arriver chez l'expert-comptable avec des chiffres complets.">Avant la clôture</CardTitle>
             <ul className="space-y-1.5 text-sm">
               {data.checks.map((c) => (
-                <li key={c.text} className="flex gap-2"><span aria-hidden className={c.ok === true ? "text-success" : c.ok === false ? "text-warning" : "text-muted"}>{c.ok === true ? "✓" : c.ok === false ? "!" : "○"}</span><span>{c.text}</span></li>
+                <li key={c.text} className="flex gap-2"><span aria-hidden className={`inline-block w-4 shrink-0 text-center font-semibold ${c.ok === true ? "text-success" : c.ok === false ? "text-warning" : "text-muted"}`}>{c.ok === true ? "✓" : c.ok === false ? "!" : "○"}</span><span>{c.text}</span></li>
               ))}
             </ul>
           </Card>

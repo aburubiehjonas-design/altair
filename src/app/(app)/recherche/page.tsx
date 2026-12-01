@@ -21,7 +21,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <label htmlFor="search-q" className="sr-only">Rechercher</label>
         <input id="search-q" name="q" type="search" defaultValue={q} minLength={2} maxLength={60} autoFocus placeholder="Ex. Lefèvre, saumon, D-2026-…" autoComplete="off"
           className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-surface-2 px-3 text-base sm:max-w-lg lg:h-10 lg:text-sm" />
-        <button type="submit" className="h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10">Rechercher</button>
+        <button type="submit" className="h-11 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10">Rechercher</button>
       </form>
       {q.length < 2 ? (
         <p className="text-sm text-muted">Tapez au moins 2 caractères.</p>

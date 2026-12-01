@@ -25,14 +25,14 @@ export function OilForm({ establishmentId, fryers, kinds, polarMax, tempMax }: {
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="equipmentId" value={fryer} />
       <input type="hidden" name="kind" value={kind} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Friteuse</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Friteuse</legend>
         <div className="grid grid-cols-2 gap-2">{fryers.map((f) => (
-          <button key={f.id} type="button" aria-pressed={fryer === f.id} onClick={() => setFryer(f.id)} className={`h-12 rounded-lg border text-sm font-medium ${fryer === f.id ? "border-accent bg-accent-soft" : "border-border"}`}>{f.name}</button>
+          <button key={f.id} type="button" aria-pressed={fryer === f.id} onClick={() => setFryer(f.id)} className={`h-12 rounded-[10px] border text-sm font-medium ${fryer === f.id ? "border-accent bg-accent-soft" : "border-border"}`}>{f.name}</button>
         ))}</div>
       </fieldset>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Type</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Type</legend>
         <div className="grid grid-cols-3 gap-2">{kinds.map((k) => (
-          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`min-h-12 rounded-lg border px-2 text-xs font-medium ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}>{k.label.split(" (")[0]}</button>
+          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`min-h-12 rounded-[10px] border px-2 text-xs font-medium ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}>{k.label.split(" (")[0]}</button>
         ))}</div>
       </fieldset>
       {kind === "controle" && (
@@ -44,7 +44,7 @@ export function OilForm({ establishmentId, fryers, kinds, polarMax, tempMax }: {
       {out && <div><Label htmlFor="oil-a" required>Action corrective</Label><Input id="oil-a" name="correctiveAction" required className={`${big} border-danger`} maxLength={500} placeholder="Ex. huile changée, thermostat baissé" /></div>}
       <div><Label htmlFor="oil-c">Commentaire</Label><Input id="oil-c" name="comment" className={big} maxLength={500} /></div>
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
-      <button type="submit" disabled={pending || !fryer} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Enregistrement…" : "Enregistrer"}</button>
+      <button type="submit" disabled={pending || !fryer} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 shadow-accent">{pending ? "Enregistrement…" : "Enregistrer"}</button>
     </form>
   );
 }

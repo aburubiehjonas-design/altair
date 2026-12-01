@@ -13,7 +13,7 @@ import { approvePostAction, cancelPostAction } from "./actions";
 import { ImageRenderer } from "./image-renderer";
 
 export const metadata: Metadata = { title: "Réseaux sociaux" };
-const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-8 lg:text-xs";
+const small = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-8 lg:text-xs";
 
 /** Lundi de la semaine d'un jour (AAAA-MM-JJ). */
 function monday(day: string) {
@@ -32,7 +32,7 @@ function PostCard({ p, manage, showEst }: { p: Post; manage: boolean; showEst: b
         {p.hasImage
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={`/reseaux-sociaux/image/${p.id}?v=${p.updatedAt.getTime()}`} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
-          : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-center text-[10px] text-muted">image à préparer</span>}
+          : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-center text-[11px] leading-tight text-muted">image à préparer</span>}
         <span className="min-w-0">
           <span className="block text-xs font-semibold">{p.time} · {p.networks.map(networkLabel).join(" + ")}</span>
           <span className="line-clamp-2 block text-sm">{p.visualTitle ?? p.caption.slice(0, 60)}</span>
@@ -77,7 +77,7 @@ export default async function SocialCalendarPage({ searchParams }: { searchParam
     <>
       <PageHeader eyebrow="ALTAIR Croissance" title="Réseaux sociaux"
         description="Calendrier des publications Instagram et Facebook, à partir des visuels du Studio. ALTAIR peut préparer tout seul le menu du jour, les événements, les fermetures exceptionnelles et les beaux avis, puis les publier à l'heure choisie."
-        actions={manage ? <Link href="/reseaux-sociaux/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Programmer</Link> : undefined} />
+        actions={manage ? <Link href="/reseaux-sociaux/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Programmer</Link> : undefined} />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Publication programmée." /></div>}
       {awaiting.length > 0 && (
         <div className="mb-4" data-meta-awaiting>
@@ -98,7 +98,7 @@ export default async function SocialCalendarPage({ searchParams }: { searchParam
       )}
       <div className="mb-3 flex items-center gap-2">
         <Link href={`/reseaux-sociaux?w=${addDaysIso(w, -7)}${q}`} className={small} aria-label="Semaine précédente"><ChevronLeft className="h-4 w-4" aria-hidden /></Link>
-        <p className="text-sm font-medium">Semaine du {frLongDay(w, today)}</p>
+        <p className="text-sm font-semibold text-fg">Semaine du {frLongDay(w, today)}</p>
         <Link href={`/reseaux-sociaux?w=${addDaysIso(w, 7)}${q}`} className={small} aria-label="Semaine suivante"><ChevronRight className="h-4 w-4" aria-hidden /></Link>
         {w !== monday(today) && <Link href={`/reseaux-sociaux?w=${today}${q}`} className={small}>Cette semaine</Link>}
       </div>
@@ -112,7 +112,7 @@ export default async function SocialCalendarPage({ searchParams }: { searchParam
           {days.map((d) => {
             const list = posts.filter((p) => p.day === d);
             return (
-              <section key={d} className={`rounded-2xl border p-2 ${d === today ? "border-accent" : "border-border"}`} aria-label={frLongDay(d, today)}>
+              <section key={d} className={`rounded-2xl border bg-surface-2/60 p-2 ${d === today ? "border-accent" : "border-border"}`} aria-label={frLongDay(d, today)}>
                 <h2 className="mb-2 text-xs font-semibold capitalize text-muted">{frLongDay(d, today)}</h2>
                 {list.length ? <div className="space-y-2">{list.map((p) => <PostCard key={p.id} p={p} manage={manage} showEst={showEst} />)}</div> : <p className="text-xs text-muted">—</p>}
               </section>

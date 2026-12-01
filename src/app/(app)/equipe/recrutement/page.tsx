@@ -49,24 +49,24 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
         </Alert></div>
       )}
 
-      <section aria-label="Indicateurs" className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><p className="text-xs text-muted">Postes ouverts</p><p className="num mt-1 text-2xl font-semibold">{openOpenings.length}</p></Card>
-        <Card><p className="text-xs text-muted">Candidats en cours</p><p className="num mt-1 text-2xl font-semibold">{stats.open}</p>
+      <section aria-label="Indicateurs" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card><p className="text-[13px] font-medium text-muted">Postes ouverts</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{openOpenings.length}</p></Card>
+        <Card><p className="text-[13px] font-medium text-muted">Candidats en cours</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.open}</p>
           <p className="mt-1 text-[11px] text-muted">{CANDIDATE_STAGES.filter((x) => x.open && stats.byStage[x.code]).map((x) => `${stats.byStage[x.code]} ${x.label.toLowerCase()}`).join(" · ") || "Aucun"}</p></Card>
-        <Card><p className="text-xs text-muted">Embauches</p><p className="num mt-1 text-2xl font-semibold">{stats.hired}</p></Card>
-        <Card><p className="text-xs text-muted">Délai moyen d&apos;embauche</p>
-          <p className="num mt-1 text-2xl font-semibold">{stats.averageDaysToHire === null ? "Donnée manquante" : `${stats.averageDaysToHire} j`}</p>
+        <Card><p className="text-[13px] font-medium text-muted">Embauches</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.hired}</p></Card>
+        <Card><p className="text-[13px] font-medium text-muted">Délai moyen d&apos;embauche</p>
+          <p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.averageDaysToHire === null ? "Donnée manquante" : `${stats.averageDaysToHire} j`}</p>
           <p className="mt-1 text-[11px] text-muted">De la candidature à l&apos;embauche, candidats suivis dans ALTAIR.</p></Card>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+      <div className="grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
         <Card>
           <CardTitle hint={showClosed ? "Toutes les étapes" : "En cours"} action={<Link href={qs(showClosed ? {} : { tous: "1" })} className="text-xs text-accent hover:underline">{showClosed ? "Voir seulement en cours" : "Voir aussi les clôturés"}</Link>}>Candidats</CardTitle>
           <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer les candidats">
             {scope.establishments.length > 1 && <div><label htmlFor="r-e" className={fieldLabel}>Établissement</label><Select id="r-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
             <div><label htmlFor="r-p" className={fieldLabel}>Poste</label><Select id="r-p" name="poste" defaultValue={p("poste")} className="h-9 text-[13px]"><option value="">Tous</option>{openings.map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</Select></div>
             <div><label htmlFor="r-s" className={fieldLabel}>Étape</label><Select id="r-s" name="etape" defaultValue={p("etape")} className="h-9 text-[13px]"><option value="">En cours</option>{CANDIDATE_STAGES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
-            <button className={small + " h-9"}>Filtrer</button>
+            <button className={small + " !h-10"}>Filtrer</button>
           </form>
           {!rows.length ? <EmptyState title="Aucun candidat">{canManage ? "Ajoutez chaque CV reçu (Indeed, France Travail, candidature déposée…) avec le formulaire à droite." : undefined}</EmptyState> : (
             <div className="overflow-x-auto">

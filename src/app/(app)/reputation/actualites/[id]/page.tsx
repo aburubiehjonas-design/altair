@@ -18,7 +18,7 @@ import { PostFields } from "../post-fields";
 
 export const metadata: Metadata = { title: "Actualité Google" };
 export const dynamic = "force-dynamic";
-const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+const small = "inline-flex h-11 items-center justify-center rounded-[10px] border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default async function GooglePostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -75,13 +75,13 @@ export default async function GooglePostPage({ params, searchParams }: { params:
             <CardTitle hint="Aperçu indicatif : l'affichage exact dépend de Google.">Aperçu</CardTitle>
             {p.hasImage
               // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={`/reputation/actualites/image/${p.id}?v=${p.updatedAt.getTime()}`} alt="Image de l'actualité" className="mb-2 max-h-72 w-auto rounded-lg" />
+              ? <img src={`/reputation/actualites/image/${p.id}?v=${p.updatedAt.getTime()}`} alt="Image de l'actualité" className="mb-2 max-h-72 w-auto rounded-xl" />
               : <p className="mb-2 text-xs text-muted">Sans image.</p>}
             {p.eventTitle && <p className="text-sm font-semibold">{p.eventTitle}</p>}
             {p.eventStartDate && <p className="text-xs text-muted">Du {p.eventStartDate}{p.eventStartTime ? ` ${p.eventStartTime}` : ""} au {p.eventEndDate}{p.eventEndTime ? ` ${p.eventEndTime}` : ""}</p>}
             <p className="whitespace-pre-wrap text-sm">{p.summary}</p>
             {p.offerCoupon && <p className="mt-1 text-xs">Code : <strong>{p.offerCoupon}</strong></p>}
-            {p.ctaType && <p className="mt-2"><span className="inline-flex rounded-full border border-accent px-3 py-1 text-xs text-accent">{CTA_LABELS[p.ctaType as "BOOK"] ?? p.ctaType}</span></p>}
+            {p.ctaType && <p className="mt-2"><span className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">{CTA_LABELS[p.ctaType as "BOOK"] ?? p.ctaType}</span></p>}
             {p.publishedAt && <p className="mt-3 text-xs">Publiée le {stamp(p.publishedAt)}{p.googleState ? ` (état Google : ${p.googleState})` : ""}.{p.searchUrl && <> <a href={p.searchUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline">Voir sur Google</a></>}</p>}
             {p.status === "publie" && !p.googleName && <p className="mt-3 text-xs text-muted">Exemple de démonstration : rien n&apos;a été envoyé à Google.</p>}
           </Card>

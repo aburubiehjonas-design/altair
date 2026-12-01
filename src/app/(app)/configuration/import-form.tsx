@@ -24,20 +24,20 @@ export function SetupImportForm({ action, children, hint }: { action: (s: Import
       {children}
       <div>
         <Label htmlFor="setup-file" required>Fichier CSV ou Excel (.xlsx)</Label>
-        <Input id="setup-file" name="file" type="file" required accept=".csv,.txt,.xlsx,text/csv" className="py-1.5 file:mr-3 file:rounded-md file:border-0 file:bg-surface-3 file:px-3 file:py-1 file:text-xs file:text-fg" />
+        <Input id="setup-file" name="file" type="file" required accept=".csv,.txt,.xlsx,text/csv" className="py-1.5 file:mr-3 file:rounded-lg file:border-0 file:bg-surface-3 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-fg" />
         <p className="mt-1 text-[11px] text-muted">{hint}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" name="mode" value="preview" disabled={pending} className="inline-flex h-9 items-center rounded-lg border border-border bg-surface-2 px-4 text-sm hover:border-border-strong disabled:opacity-50">{pending ? "Lecture…" : "Voir l'aperçu"}</button>
+        <button type="submit" name="mode" value="preview" disabled={pending} className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">{pending ? "Lecture…" : "Voir l'aperçu"}</button>
         <button type="submit" name="mode" value="import" disabled={pending || !r || !r.dryRun || (counts?.error ?? 0) > 0 || (counts?.new ?? 0) === 0}
-          className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Import…" : `Importer${counts?.new ? ` ${counts.new} ligne(s)` : ""}`}</button>
+          className="inline-flex h-9 items-center justify-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">{pending ? "Import…" : `Importer${counts?.new ? ` ${counts.new} ligne(s)` : ""}`}</button>
       </div>
       <div aria-live="polite" className="space-y-3">
         {s.message && <Alert tone={s.status === "success" ? "success" : s.status === "error" ? "danger" : "info"} title={s.message} />}
         {r && r.lines.length > 0 && (
           <>
             <p className="text-xs text-muted">Colonnes reconnues : {Object.values(r.columns).map((c) => `« ${c} »`).join(", ")}.</p>
-            <div className="max-h-96 overflow-auto rounded-lg border border-border">
+            <div className="max-h-96 overflow-auto rounded-xl border border-border">
               <table className={tableClass}>
                 <thead><tr><th>Ligne</th><th>Nom</th><th>État</th><th>Détail</th></tr></thead>
                 <tbody>{r.lines.map((l) => (

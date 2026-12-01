@@ -16,8 +16,8 @@ import { loadScope } from "../scope-data";
 import { markListingAction, saveSeoAction } from "./actions";
 
 export const metadata: Metadata = { title: "Référencement" };
-const btn = "inline-flex h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold lg:h-9";
-const area = "w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+const btn = "inline-flex h-11 items-center justify-center rounded-[10px] px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
+const area = "w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
 const FIELD_LABELS: Record<CopyField, string> = { name: "Nom", address: "Adresse", phone: "Téléphone", website: "Site internet", email: "E-mail", description: "Description",
   cuisines: "Cuisine", price: "Gamme de prix", hours: "Horaires", booking: "Lien de réservation", menu: "Lien de la carte" };
 function fieldValue(f: CopyField, i: SeoInput): string | null {
@@ -72,11 +72,11 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
         description={`${est.name} · une seule fiche, reprise automatiquement de vos données (établissement, horaires de réservation, réservation en ligne, avis), à l'identique sur Google, les annuaires, votre site et pour les assistants IA. ALTAIR ne publie rien et n'invente aucun avis ni aucune position.`} />
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">{scope.establishments.map((e) => (
-          <Link key={e.id} href={`/referencement?e=${e.id}`} className={`rounded-full border px-3 py-1.5 text-sm ${e.id === est.id ? "border-accent bg-accent-soft font-medium" : "border-border"}`}>{e.name}</Link>
+          <Link key={e.id} href={`/referencement?e=${e.id}`} className={`rounded-full border px-3 py-1.5 text-sm ${e.id === est.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}>{e.name}</Link>
         ))}</nav>
       )}
 
-      <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-[280px_1fr]">
+      <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
         <FigureCard figure={g.score} emphasis />
         <Card data-seo-checks>
           <CardTitle hint={`${g.checks.length - todo.length} critère(s) rempli(s) sur ${g.checks.length}`}>À faire pour être mieux trouvé</CardTitle>
@@ -97,13 +97,13 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
           <Card>
             <CardTitle hint="Nom et adresse : Administration › Établissements">Fiche publique</CardTitle>
             <p className="mb-3 text-sm"><b>{i.name}</b> · {[i.addressLine, [i.postalCode, i.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "adresse à compléter"}</p>
-            <div className="mb-4 rounded-xl bg-surface-2 p-3 text-xs">
+            <div className="mb-4 rounded-xl border border-border bg-surface-2/60 p-3 text-xs">
               <p className="mb-1 font-medium">Horaires repris des services de réservation</p>
               {i.hours.length ? <ul className="grid grid-cols-1 gap-0.5 sm:grid-cols-2">{hoursText(i.hours).map((l) => <li key={l} className="first-letter:uppercase">{l}</li>)}</ul> : <p className="text-muted">Aucun service actif : créez vos services dans Réservations › Horaires.</p>}
               <p className="mt-1 text-muted">Réservation en ligne : {i.bookingUrl ? "active, lien ajouté automatiquement" : "non active"}</p>
             </div>
             {manage ? (
-              <ActionForm action={saveSeoAction} hidden={{ establishmentId: est.id }} submit="Enregistrer la fiche" buttonClass={`${btn} w-full bg-accent text-white sm:w-auto`}>
+              <ActionForm action={saveSeoAction} hidden={{ establishmentId: est.id }} submit="Enregistrer la fiche" buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}>
                 <div><Label htmlFor="s-desc">Description</Label>
                   <textarea id="s-desc" name="description" maxLength={DESCRIPTION_MAX} defaultValue={p?.description ?? g.suggestions.description ?? ""} className={`${area} min-h-32`} />
                   {g.suggestions.description && <p className="mt-1 text-xs text-warning">Description proposée par ALTAIR à partir de votre fiche : relisez-la et personnalisez-la avant d&apos;enregistrer.</p>}</div>
@@ -141,19 +141,19 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
         <p className="mb-3 text-xs text-muted">État suivi automatiquement : un site est « détecté » dès qu&apos;un autre module le prouve (lien enregistré, bouton Réserver, avis reçus, compte relié) et passe « à mettre à jour » dès que le nom, l&apos;adresse, le téléphone ou le site changent. Les informations à coller sont reprises de votre fiche : rien à ressaisir. Contenu vérifié le 01/12/2026.</p>
         <nav aria-label="Catégorie" className="mb-2 flex flex-wrap gap-2">
           {[{ code: "", label: "Toutes" }, ...DIRECTORY_CATEGORIES].map((c) => (
-            <Link key={c.code || "all"} href={href({ cat: c.code, p: 1 })} className={`rounded-full border px-3 py-1.5 text-sm ${cat === c.code ? "border-accent bg-accent-soft font-medium" : "border-border"}`}>{c.label}</Link>
+            <Link key={c.code || "all"} href={href({ cat: c.code, p: 1 })} className={`rounded-full border px-3 py-1.5 text-sm ${cat === c.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}>{c.label}</Link>
           ))}
         </nav>
         <nav aria-label="État" className="mb-4 flex flex-wrap gap-2">
           {STATUS_FILTERS.map((f) => (
-            <Link key={f.code || "all"} href={href({ statut: f.code, p: 1 })} className={`rounded-full border px-3 py-1 text-xs ${statut === f.code ? "border-accent bg-accent-soft font-medium" : "border-border text-muted"}`}>{f.label}</Link>
+            <Link key={f.code || "all"} href={href({ statut: f.code, p: 1 })} className={`rounded-full border px-3 py-1 text-xs ${statut === f.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong text-muted"}`}>{f.label}</Link>
           ))}
         </nav>
         {pg.items.length === 0 ? <p className="text-sm text-muted">Aucun site dans ce filtre.</p> : (
           <ul className="space-y-3">{pg.items.map(({ def: d, row: l, detection, state, url }) => {
             const st = STATE_LABELS[state], cost = COSTS[d.cost];
             return (
-              <li key={d.code} className="rounded-xl border border-border p-3" data-directory={d.code} data-state={state}>
+              <li key={d.code} className="rounded-xl border border-border bg-surface-2/60 p-4" data-directory={d.code} data-state={state}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <a href={url ?? d.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-sm font-medium hover:text-accent">{d.label}<ExternalLink className="h-3.5 w-3.5" aria-hidden /></a>
                   <span className="flex flex-wrap gap-1.5"><Badge tone={cost.tone} title={d.costNote}>{cost.label}</Badge><Badge tone={st.tone}>{st.label}</Badge></span>
@@ -166,7 +166,7 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
                   <p className="mt-2 text-xs"><b>Coût :</b> {d.costNote}</p>
                   <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs">{d.steps.map((x) => <li key={x}>{x}</li>)}</ol>
                   <p className="mt-2 text-xs"><a href={d.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Lien officiel : {d.url}</a></p>
-                  <dl className="mt-2 space-y-1.5 rounded-xl bg-surface-2 p-2 text-xs">{d.fields.map((f) => {
+                  <dl className="mt-2 space-y-1.5 rounded-xl border border-border bg-surface p-3 text-xs">{d.fields.map((f) => {
                     const v = fieldValue(f, i);
                     return (
                       <div key={f} className="flex items-start justify-between gap-2">
@@ -179,10 +179,10 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
                 </details>
                 {manage && (
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "en_ligne", url: url ?? "" }} submit={state === "a_mettre_a_jour" ? "Corrigé" : "Inscrit et à jour"} buttonClass={`${btn} border border-border`} />
-                    {state !== "a_faire" && state !== "non_concerne" && <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "absent" }} submit="Pas inscrit" buttonClass={`${btn} border border-border text-muted`} />}
-                    {state !== "non_concerne" ? <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "non_concerne" }} submit="Non concerné" buttonClass={`${btn} border border-border text-muted`} />
-                      : <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "absent" }} submit="Remettre à faire" buttonClass={`${btn} border border-border text-muted`} />}
+                    <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "en_ligne", url: url ?? "" }} submit={state === "a_mettre_a_jour" ? "Corrigé" : "Inscrit et à jour"} buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`} />
+                    {state !== "a_faire" && state !== "non_concerne" && <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "absent" }} submit="Pas inscrit" buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 text-muted`} />}
+                    {state !== "non_concerne" ? <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "non_concerne" }} submit="Non concerné" buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 text-muted`} />
+                      : <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "absent" }} submit="Remettre à faire" buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 text-muted`} />}
                   </div>
                 )}
               </li>
@@ -191,11 +191,11 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
         )}
         {pg.pages > 1 && (
           <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center gap-2" data-pagination>
-            {pg.current > 1 && <Link href={href({ p: pg.current - 1 })} className="rounded-lg border border-border px-3 py-1.5 text-sm">Précédente</Link>}
+            {pg.current > 1 && <Link href={href({ p: pg.current - 1 })} className="rounded-[10px] border border-border bg-surface px-3 py-1.5 text-sm font-medium shadow-xs hover:border-border-strong hover:bg-surface-2">Précédente</Link>}
             {Array.from({ length: pg.pages }, (_, k) => k + 1).map((n) => (
-              <Link key={n} href={href({ p: n })} aria-current={n === pg.current ? "page" : undefined} className={`rounded-lg border px-3 py-1.5 text-sm ${n === pg.current ? "border-accent bg-accent-soft font-medium" : "border-border"}`}>{n}</Link>
+              <Link key={n} href={href({ p: n })} aria-current={n === pg.current ? "page" : undefined} className={`rounded-[10px] border px-3 py-1.5 text-sm ${n === pg.current ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}>{n}</Link>
             ))}
-            {pg.current < pg.pages && <Link href={href({ p: pg.current + 1 })} className="rounded-lg border border-border px-3 py-1.5 text-sm">Suivante</Link>}
+            {pg.current < pg.pages && <Link href={href({ p: pg.current + 1 })} className="rounded-[10px] border border-border bg-surface px-3 py-1.5 text-sm font-medium shadow-xs hover:border-border-strong hover:bg-surface-2">Suivante</Link>}
           </nav>
         )}
         <p className="mt-3 text-xs text-muted">Lecture automatique de la fiche Google et des positions : en attente de l&apos;accès Google Business Profile et Search Console (voir <Link href="/connect" className="text-accent hover:underline">Intégrations</Link>).</p>

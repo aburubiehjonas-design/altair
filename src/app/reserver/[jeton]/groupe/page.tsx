@@ -12,18 +12,18 @@ export default async function GroupPage({ params }: { params: Promise<{ jeton: s
   const info = await publicGroupPage(jeton);
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8">
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(47_123_255/0.14),transparent_60%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_60%)]" />
       <div className="relative w-full max-w-md">
         {!info ? (
-          <div className="rounded-2xl border border-border bg-surface/80 p-6 text-sm" role="alert">Les demandes de groupe en ligne ne sont pas disponibles pour le moment. Appelez directement le restaurant.</div>
+          <div className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 text-sm shadow-card" role="alert">Les demandes de groupe en ligne ne sont pas disponibles pour le moment. Appelez directement le restaurant.</div>
         ) : (
           <>
             <div className="mb-6 text-center">
-              <h1 className="text-2xl font-semibold">{info.restaurant}</h1>
+              <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{info.restaurant}</h1>
               <p className="mt-2 text-sm">Groupe, privatisation, séminaire ou fête</p>
               <p className="mt-1 text-xs text-muted">Décrivez votre projet : le restaurant vous recontacte avec une proposition. Rien n&apos;est réservé ni payé à ce stade.</p>
             </div>
-            <div className="rounded-2xl border border-border bg-surface/80 p-6 backdrop-blur"><GroupRequest token={jeton} info={info} /></div>
+            <div className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 shadow-card backdrop-blur"><GroupRequest token={jeton} info={info} /></div>
             <p className="mt-4 text-center text-sm"><Link href={`/reserver/${jeton}`} className="text-accent underline">Réserver une table classique</Link></p>
           </>
         )}

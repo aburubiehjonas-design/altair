@@ -13,7 +13,7 @@ import { archivePlanAction, planAction } from "../actions";
 
 export const metadata: Metadata = { title: "Flux prévus" };
 const day = (iso: string) => iso.split("-").reverse().join("/");
-const sel = "h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm lg:h-9";
+const sel = "h-11 w-full rounded-[10px] border border-border px-3 text-sm text-fg lg:h-9";
 
 export default async function PlanPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("bank.view");
@@ -27,21 +27,21 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     <>
       <PageHeader eyebrow="ALTAIR Banque" title="Flux prévus" actions={<EstablishmentPicker action="/banque/previsions" establishments={scope.establishments} selected={est.id} />}
         description="Les sorties et entrées que vous connaissez à l'avance (loyer, salaires, URSSAF, TVA, emprunt, subvention…) : elles entrent dans la prévision de trésorerie." />
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_380px]">
         <Card className="min-w-0 p-0">
           {items.length ? <ul className="divide-y divide-border">{items.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
-              <span className="min-w-0 flex-1"><span className="font-medium">{p.label}</span>
+              <span className="min-w-0 grow basis-full sm:basis-0"><span className="font-medium">{p.label}</span>
                 <span className="block text-xs text-muted">{bankCategoryLabel(p.category)} · {RECURRENCES.find((r) => r.code === p.recurrence)?.label} à partir du {day(p.startDate)}{p.endDate ? ` jusqu'au ${day(p.endDate)}` : ""}</span></span>
-              <span className={`num font-semibold ${Money.of(p.amount).isNegative() ? "" : "text-success"}`}>{formatEUR(Money.of(p.amount))}</span>
-              {manage && <ActionForm action={archivePlanAction} hidden={{ id: p.id }} submit="Retirer" className="space-y-1" buttonClass="h-9 rounded-lg border border-border px-2.5 text-xs hover:border-danger" />}
+              <span className={`num font-semibold max-sm:grow ${Money.of(p.amount).isNegative() ? "" : "text-success"}`}>{formatEUR(Money.of(p.amount))}</span>
+              {manage && <ActionForm action={archivePlanAction} hidden={{ id: p.id }} submit="Retirer" className="space-y-1 [&>button]:mb-0 [&>div:not(:empty)]:mt-2" buttonClass="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-3 text-xs" />}
             </li>
           ))}</ul> : <p className="p-4 text-sm text-muted">Aucun flux prévu.</p>}
         </Card>
         {manage && (
           <Card>
-            <h2 className="mb-3 font-semibold">Ajouter un flux</h2>
-            <ActionForm action={planAction} hidden={{ establishmentId: est.id }} submit="Ajouter" reset buttonClass="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10">
+            <h2 className="mb-3 text-[15px] font-semibold text-fg">Ajouter un flux</h2>
+            <ActionForm action={planAction} hidden={{ establishmentId: est.id }} submit="Ajouter" reset buttonClass="inline-flex h-12 w-full items-center justify-center rounded-[10px] bg-accent font-semibold text-white shadow-accent hover:bg-accent-strong px-4 text-sm lg:h-10">
               <div><Label htmlFor="p-label" required>Libellé</Label><Input id="p-label" name="label" required maxLength={120} placeholder="Ex. Loyer" /></div>
               <div className="grid grid-cols-2 gap-2">
                 <div><Label htmlFor="p-dir" required>Sens</Label><select id="p-dir" name="direction" className={sel}><option value="out">Sortie</option><option value="in">Entrée</option></select></div>

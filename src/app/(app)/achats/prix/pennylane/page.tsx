@@ -40,7 +40,7 @@ export default async function PennylanePricesPage({ searchParams }: { searchPara
       {err && <div className="mb-4"><Alert tone="danger" title={err} /></div>}
       {scope.establishments.length > 1 && (
         <form className="mb-4 flex items-end gap-2">
-          <div><label htmlFor="pp-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+          <div><label htmlFor="pp-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
             <Select id="pp-e" name="e" defaultValue={est ?? undefined} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
           <button className={buttonClass("secondary", "sm")}>Afficher</button>
         </form>

@@ -10,8 +10,8 @@ import { setLocationAction, syncNowAction } from "../google-actions";
 
 export const metadata: Metadata = { title: "Connexion Google" };
 export const dynamic = "force-dynamic";
-const btn = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
-const primary = "inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
+const btn = "inline-flex h-11 items-center justify-center rounded-[10px] border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
+const primary = "inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
 const stamp = (d: Date | string) => new Date(d).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default async function GooglePage() {
@@ -41,7 +41,7 @@ export default async function GooglePage() {
           <ol className="list-decimal space-y-2 pl-5 text-sm">
             <li>Créer un projet sur Google Cloud (console.cloud.google.com) et noter son <strong>numéro de projet</strong>.</li>
             <li>Demander l&apos;accès aux API Business Profile avec le formulaire « Application for Basic API Access » (fiche Google vérifiée et active depuis plus de 60 jours, site web renseigné sur la fiche). Tant que Google n&apos;a pas répondu, le quota est de 0 ; il passe à 300 requêtes par minute une fois l&apos;accès accordé.</li>
-            <li>Activer les API (My Business Account Management, Business Information, Google My Business) dans l&apos;application Google d&apos;ALTAIR (la même que pour « Se connecter avec Google », URI de redirection <code className="break-all rounded bg-surface-2 px-1">{redirectUri}</code>) et renseigner ses identifiants sur le serveur (DEPLOYMENT.md : GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET).</li>
+            <li>Activer les API (My Business Account Management, Business Information, Google My Business) dans l&apos;application Google d&apos;ALTAIR (la même que pour « Se connecter avec Google », URI de redirection <code className="break-all rounded-md bg-surface-2 px-1.5 py-0.5 text-[13px]">{redirectUri}</code>) et renseigner ses identifiants sur le serveur (DEPLOYMENT.md : GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET).</li>
           </ol>
           <p className="mt-3 text-xs text-muted">En attendant : saisissez ou importez vos avis dans <Link href="/reputation" className="text-accent underline">Réputation</Link>, les réponses se préparent selon vos <Link href="/reputation/reponses" className="text-accent underline">règles</Link> et se copient sur Google.</p>
         </Card>

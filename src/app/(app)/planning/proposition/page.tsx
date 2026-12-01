@@ -41,7 +41,7 @@ export default async function PlanningProposalPage({ searchParams }: { searchPar
               <form method="get" action="/planning/proposition" className="flex items-center gap-2">
                 <input type="hidden" name="semaine" value={monday} />
                 <Select name="e" defaultValue={est.id} aria-label="Établissement" className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
-                <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Afficher</button>
+                <button type="submit" className="h-9 rounded-[10px] px-3 text-sm text-fg border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
               </form>
             )}
             <Link href={`${base}&semaine=${addDays(monday, -7)}`} className={buttonClass("ghost", "sm") + " h-9"}>← Semaine précédente</Link>
@@ -67,7 +67,7 @@ export default async function PlanningProposalPage({ searchParams }: { searchPar
               {p.days.map((d, i) => (
                 <tr key={d.date} data-auto-day={d.date}>
                   <td className="whitespace-nowrap">{DAY_LABELS[i]} {shortDate(d.date)}</td>
-                  <td className="num text-right">{d.forecastHt === null ? <span className="text-xs text-muted">Donnée manquante</span> : <>{formatEUR(Money.of(d.forecastHt))} <span className="text-[10px] text-muted">({SOURCE[p.source[d.date] ?? "aucune"]})</span></>}</td>
+                  <td className="num text-right">{d.forecastHt === null ? <span className="text-xs text-muted">Donnée manquante</span> : <>{formatEUR(Money.of(d.forecastHt))} <span className="text-[11px] text-muted">({SOURCE[p.source[d.date] ?? "aucune"]})</span></>}</td>
                   <td className="text-xs">{d.labels.length ? d.labels.join(" · ") : <span className="text-muted">—</span>}</td>
                   <td className="num text-right">{d.neededMinutes === null ? "—" : fmtHours(d.neededMinutes)}</td>
                   <td className="num text-right">{fmtHours(d.existingMinutes)}</td>
@@ -90,13 +90,13 @@ export default async function PlanningProposalPage({ searchParams }: { searchPar
             buttonClass={canManage ? undefined : "hidden"} pending="Ajout…">
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
               {p.days.filter((d) => byDay(d.date).length).map((d) => (
-                <div key={d.date} className="rounded-lg border border-border p-3">
-                  <h3 className="mb-2 text-sm font-medium">{DAY_LABELS[p.days.indexOf(d)]} {shortDate(d.date)}</h3>
+                <div key={d.date} className="rounded-xl border border-border bg-surface-2/60 p-4">
+                  <h3 className="mb-2 text-[13px] font-semibold text-fg">{DAY_LABELS[p.days.indexOf(d)]} {shortDate(d.date)}</h3>
                   <ul className="space-y-1.5">
                     {byDay(d.date).map((x) => (
                       <li key={x.key} className="flex items-start gap-2 text-sm" data-auto-shift={x.employeeId ?? "a-pourvoir"}>
                         {canManage && <input type="checkbox" name="key" value={x.key} defaultChecked aria-label={`Garder ${x.startTime}–${x.endTime}`} className="mt-1" />}
-                        <span className={cn("rounded border px-1.5 py-0.5 text-[11px] font-medium", shiftColor({ team: x.team }).cls)}>{x.startTime}–{x.endTime}</span>
+                        <span className={cn("rounded-md border px-1.5 py-0.5 text-[11px] font-semibold", shiftColor({ team: x.team }).cls)}>{x.startTime}–{x.endTime}</span>
                         <span className="min-w-0">
                           <span className="block">{x.employeeName ?? <Badge tone="warning">À pourvoir · {x.team}</Badge>}</span>
                           <span className="block text-[11px] text-muted">{x.team} · {fmtHours(workedMinutes(x))}{x.breakMinutes ? ` (pause ${x.breakMinutes} min)` : ""} · {x.reason}</span>

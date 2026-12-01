@@ -34,11 +34,11 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
         actions={
           <form method="get" action="/pointeuse/paie" className="flex flex-wrap items-end gap-2">
             {scope.establishments.length > 1 && (
-              <div><label htmlFor="p-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
-                <select id="p-e" name="e" defaultValue={est?.id} className="h-9 rounded-lg border border-border bg-surface-2 px-3 text-sm">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
+              <div><label htmlFor="p-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
+                <select id="p-e" name="e" defaultValue={est?.id} className="h-10 rounded-[10px] border border-border bg-field px-3 pr-8 text-sm text-fg shadow-xs">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
             )}
-            <div><label htmlFor="p-m" className="mb-1 block text-[11px] text-muted">Mois</label><Input id="p-m" name="m" type="month" defaultValue={month} className="h-9 text-[13px]" /></div>
-            <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Afficher</button>
+            <div><label htmlFor="p-m" className="mb-1.5 block text-[13px] font-medium text-fg/90">Mois</label><Input id="p-m" name="m" type="month" defaultValue={month} className="w-auto" /></div>
+            <button type="submit" className="h-10 rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
           </form>
         } />
       {!est || !p ? <EmptyState title="Aucun établissement accessible" /> : (
@@ -58,11 +58,11 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
               </div>
               <div className="overflow-x-auto">
                 <table className={tableClass}>
-                  <thead><tr><th>Salarié</th><th>Contrat</th><th className="text-right">Travaillées</th><th className="text-right">Complém.</th><th className="text-right">+10 %</th><th className="text-right">+20 %</th><th className="text-right">+50 %</th><th className="text-right">Repas</th><th>Absences</th><th>Sources</th></tr></thead>
+                  <thead><tr><th>Salarié</th><th>Contrat</th><th className="!text-right">Travaillées</th><th className="!text-right">Complém.</th><th className="!text-right">+10 %</th><th className="!text-right">+20 %</th><th className="!text-right">+50 %</th><th className="!text-right">Repas</th><th>Absences</th><th>Sources</th></tr></thead>
                   <tbody>{p.rows.map((r) => (
                     <tr key={r.employee.id} data-payroll-row={r.employee.name}>
-                      <td><span className="font-medium">{r.employee.name}</span><span className="block text-xs text-muted">{r.employee.team}</span></td>
-                      <td className="text-xs">{r.contract ? `${contractKindLabel(r.contract.kind)}${r.contract.weeklyHours ? ` ${r.contract.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}` : <span className="text-warning">Aucun contrat</span>}</td>
+                      <td className="whitespace-nowrap"><span className="font-medium">{r.employee.name}</span><span className="block text-xs text-muted">{r.employee.team}</span></td>
+                      <td className="whitespace-nowrap text-xs">{r.contract ? `${contractKindLabel(r.contract.kind)}${r.contract.weeklyHours ? ` ${r.contract.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}` : <span className="text-warning">Aucun contrat</span>}</td>
                       <td className="num text-right font-medium">{hh(r.workedMin)}</td>
                       <td className="num text-right">{hh(r.split.complementary)}</td>
                       <td className="num text-right">{hh(r.split.ot10)}</td>

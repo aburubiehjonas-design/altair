@@ -57,7 +57,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
           )}
           {summary.byCategory.size > 0 && (
             <>
-              <h3 className="mb-2 mt-6 text-xs font-semibold uppercase tracking-wider text-muted">Par catégorie</h3>
+              <h3 className="mb-2 mt-6 text-[13px] font-semibold text-fg">Par catégorie</h3>
               <ul className="space-y-1 text-sm">{[...summary.byCategory.entries()].sort((a, b) => b[1].compare(a[1])).map(([c, v]) => <li key={c} className="flex justify-between gap-4"><span>{catLabel(c)}</span><span className="num">{formatEUR(v)}</span></li>)}</ul>
             </>
           )}

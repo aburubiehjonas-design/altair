@@ -39,12 +39,12 @@ export default async function IdeaPage({ params, searchParams }: { params: Promi
                 {it.body ? <p className="mt-3 whitespace-pre-line text-sm text-fg/90">{it.body}</p> : <p className="mt-3 text-sm text-muted">Pas de détails.</p>}
                 {it.hasScreenshot && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <a href={`/idees/capture/${it.id}`} target="_blank" rel="noopener"><img src={`/idees/capture/${it.id}`} alt="Capture jointe" className="mt-3 max-h-80 rounded-lg border border-border" /></a>
+                  <a href={`/idees/capture/${it.id}`} target="_blank" rel="noopener"><img src={`/idees/capture/${it.id}`} alt="Capture jointe" className="mt-3 max-h-80 rounded-xl border border-border" /></a>
                 )}
               </div>
             </div>
-            <div className="mt-4 rounded-lg bg-surface-2 px-3 py-2 text-sm">
-              <span className="font-medium text-fg">{st.label} :</span> <span className="text-fg/85">{it.statusNote ?? st.promise}</span>
+            <div className="mt-5 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-sm">
+              <span className="font-semibold text-fg">{st.label} :</span> <span className="text-fg/85">{it.statusNote ?? st.promise}</span>
               {it.status === "livree" && it.releaseVersion && <> <Link href="/nouveautes" className="text-accent hover:underline">Version {it.releaseVersion}</Link></>}
             </div>
           </Card>
@@ -53,7 +53,7 @@ export default async function IdeaPage({ params, searchParams }: { params: Promi
             {!f.thread.length ? <p className="text-sm text-muted">Pas encore d&apos;échange. Ajoutez un exemple concret : c&apos;est ce qui aide le plus.</p> : (
               <ol className="space-y-3">
                 {f.thread.map((c) => (
-                  <li key={c.id} className={`rounded-lg border px-3 py-2 text-sm ${c.kind === "reponse" ? "border-accent/40 bg-accent-soft" : "border-border"}`}>
+                  <li key={c.id} className={`rounded-xl border px-4 py-3 text-sm ${c.kind === "reponse" ? "border-accent/30 bg-accent-soft" : "border-border bg-surface-2/60"}`}>
                     <p className="text-xs text-muted">
                       <span className="font-medium text-fg">{c.userName}</span>
                       {c.kind === "reponse" && " · réponse de la direction"}

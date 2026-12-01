@@ -58,25 +58,25 @@ export function BarcodeScan({ onCode, label = "Scanner un code-barres" }: { onCo
 
   if (!open) return (
     <button type="button" onClick={() => { setError(null); setOpen(true); }} data-barcode-open
-      className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-fg hover:border-accent touch-manipulation lg:h-10">
+      className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 touch-manipulation lg:h-10">
       <ScanBarcode className="h-4 w-4" aria-hidden /> {label}
     </button>
   );
   return (
-    <div className="space-y-2 rounded-xl border border-accent/50 bg-surface-2 p-3" data-barcode-panel>
+    <div className="space-y-3 rounded-2xl border border-accent/40 bg-surface-2/60 p-4" data-barcode-panel>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium">{label}</p>
-        <button type="button" onClick={() => setOpen(false)} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:text-fg"><X className="h-4 w-4" /></button>
+        <p className="text-[15px] font-semibold text-fg">{label}</p>
+        <button type="button" onClick={() => setOpen(false)} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-[10px] text-muted hover:bg-surface-3 hover:text-fg"><X className="h-4 w-4" /></button>
       </div>
-      <video ref={video} muted playsInline className={camera === "on" ? "aspect-video w-full rounded-lg bg-black object-cover" : "hidden"} />
-      {camera === "on" && <p className="text-[11px] text-muted">Placez le code-barres dans le cadre : il est lu tout seul.</p>}
-      {camera === "unsupported" && <p className="text-[11px] text-muted">Ce navigateur ne lit pas les codes avec la caméra : tapez les chiffres sous le code-barres, ou utilisez une douchette.</p>}
-      {camera === "denied" && <p className="text-[11px] text-warning">Caméra indisponible ou refusée : tapez les chiffres sous le code-barres.</p>}
+      <video ref={video} muted playsInline className={camera === "on" ? "aspect-video w-full rounded-xl bg-[#070a18] object-cover" : "hidden"} />
+      {camera === "on" && <p className="text-xs text-muted">Placez le code-barres dans le cadre : il est lu tout seul.</p>}
+      {camera === "unsupported" && <p className="text-xs text-muted">Ce navigateur ne lit pas les codes avec la caméra : tapez les chiffres sous le code-barres, ou utilisez une douchette.</p>}
+      {camera === "denied" && <p className="text-xs text-warning">Caméra indisponible ou refusée : tapez les chiffres sous le code-barres.</p>}
       <div className="flex gap-2">
         <input ref={input} value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(typed); } }}
           inputMode="numeric" autoComplete="off" aria-label="Code-barres" placeholder="Ex. 3017620422003" data-barcode-input
-          className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-base text-fg placeholder:text-muted focus:border-accent focus:outline-none lg:h-10 lg:text-sm" />
-        <button type="button" onClick={() => submit(typed)} className="h-11 shrink-0 rounded-lg bg-accent px-4 text-sm font-semibold text-white lg:h-10">OK</button>
+          className="h-11 min-w-0 flex-1 rounded-[10px] border border-border px-3 text-base text-fg shadow-xs placeholder:text-muted lg:h-10 lg:text-sm" />
+        <button type="button" onClick={() => submit(typed)} className="h-11 shrink-0 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10">OK</button>
       </div>
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     </div>

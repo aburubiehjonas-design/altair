@@ -6,7 +6,7 @@ import { IDLE } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { setRecipePhotoAction } from "./photo-actions";
 
-const small = "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 text-sm hover:border-accent disabled:opacity-50";
+const small = "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Photo du plat : prise au téléphone, réduite avant l'envoi, rangée dans la médiathèque. */
 export function RecipePhoto({ recipeId, name, photoUrl, canManage }: { recipeId: string; name: string; photoUrl: string | null; canManage: boolean }) {
@@ -27,8 +27,8 @@ export function RecipePhoto({ recipeId, name, photoUrl, canManage }: { recipeId:
     <div>
       {photoUrl
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={photoUrl} alt={`Photo du plat : ${name}`} className="aspect-[4/3] w-full rounded-xl bg-surface-2 object-cover" data-recipe-photo />
-        : <div className="grid aspect-[4/3] w-full place-items-center rounded-xl border border-dashed border-border text-sm text-muted">Aucune photo du plat</div>}
+        ? <img src={photoUrl} alt={`Photo du plat : ${name}`} className="aspect-[4/3] w-full rounded-2xl border border-border bg-surface-2 object-cover" data-recipe-photo />
+        : <div className="grid aspect-[4/3] w-full place-items-center rounded-2xl border border-dashed border-border-strong bg-surface/60 text-sm text-muted">Aucune photo du plat</div>}
       {canManage && (
         <div className="mt-3 flex flex-wrap items-center gap-2 print:hidden">
           <label className={small}><ImagePlus size={16} aria-hidden /> {busy ? "Réduction…" : pending ? "Envoi…" : photoUrl ? "Changer la photo" : "Ajouter une photo"}

@@ -7,8 +7,8 @@ import { canvasMeasure, paint } from "@/lib/studio/paint";
 import { saveBrandAction, type StudioState } from "../actions";
 
 const idle: StudioState = { status: "idle", message: null };
-const primaryBtn = "inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50 lg:h-9";
-const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
+const primaryBtn = "inline-flex h-11 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-9";
+const small = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9";
 
 export function BrandForm({ establishmentId, brand, establishmentName, logoUrl, canManage }: { establishmentId: string; brand: Brand & { displayName: string | null }; establishmentName: string; logoUrl: string | null; canManage: boolean }) {
   const [v, setV] = useState({ displayName: brand.displayName ?? "", handle: brand.handle ?? "", contact: brand.contact ?? "", background: brand.background, primary: brand.primary, text: brand.text, font: brand.font as StudioFont });
@@ -49,18 +49,18 @@ export function BrandForm({ establishmentId, brand, establishmentName, logoUrl, 
       }}>
         <fieldset disabled={!canManage} className="space-y-4">
           <div>
-            <p className="mb-2 text-sm font-medium">Palettes de départ</p>
+            <p className="mb-2 text-[13px] font-medium text-fg/90">Palettes de départ</p>
             <div className="flex flex-wrap gap-2">{STUDIO_PALETTES.map((p) => (
               <button key={p.label} type="button" onClick={() => set({ background: p.background, primary: p.primary, text: p.text })} className={`${small} gap-2`}>
                 <span className="flex"><span className="h-4 w-4 rounded-l-full" style={{ background: p.background }} /><span className="h-4 w-4" style={{ background: p.primary }} /><span className="h-4 w-4 rounded-r-full border border-border" style={{ background: p.text }} /></span>{p.label}
               </button>
             ))}</div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {([["background", "Fond"], ["primary", "Couleur principale"], ["text", "Texte"]] as const).map(([k, label]) => (
               <div key={k}><Label htmlFor={`br-${k}`}>{label}</Label>
-                <div className="flex items-center gap-2"><input id={`br-${k}`} type="color" value={v[k]} onChange={(e) => set({ [k]: e.target.value })} className="h-11 w-14 cursor-pointer rounded-lg border border-border bg-surface lg:h-9" />
-                  <span className="font-mono text-xs text-muted">{v[k]}</span></div></div>
+                <div className="flex items-center gap-2"><input id={`br-${k}`} type="color" value={v[k]} onChange={(e) => set({ [k]: e.target.value })} className="h-11 w-14 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-[10px] border border-border bg-surface p-1 shadow-xs hover:border-border-strong lg:h-10 [&::-moz-color-swatch]:rounded-md [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-0" />
+                  <span className="min-w-0 truncate font-mono text-xs text-muted">{v[k]}</span></div></div>
             ))}
           </div>
           {ratio < 4.5 && <Alert tone="warning" title="Texte peu lisible">Le texte et le fond sont trop proches (contraste {ratio.toFixed(1).replace(".", ",")} : 1, 4,5 : 1 conseillé). Éclaircissez ou foncez l&apos;une des deux couleurs.</Alert>}
@@ -89,8 +89,8 @@ export function BrandForm({ establishmentId, brand, establishmentName, logoUrl, 
         <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
       </form>
       <div className="min-w-0">
-        <p className="mb-2 text-sm font-medium">Aperçu</p>
-        <canvas ref={canvas} aria-label="Aperçu de la charte" role="img" className="h-auto w-full rounded-xl shadow-lg" style={{ aspectRatio: "1 / 1" }} />
+        <p className="mb-2 text-[13px] font-medium text-fg/90">Aperçu</p>
+        <canvas ref={canvas} aria-label="Aperçu de la charte" role="img" className="h-auto w-full rounded-xl shadow-pop" style={{ aspectRatio: "1 / 1" }} />
       </div>
     </div>
   );

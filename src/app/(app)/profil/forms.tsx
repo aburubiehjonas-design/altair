@@ -36,7 +36,7 @@ function RecoveryCodes({ codes }: { codes: string[] }) {
   return (
     <div className="space-y-3">
       <Alert tone="warning" title="Notez ces codes de secours maintenant">Ils ne seront plus jamais affichés. Chacun permet une connexion si vous perdez votre téléphone. Rangez-les hors de l&apos;ordinateur (papier, coffre-fort de mots de passe).</Alert>
-      <ol className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-surface-2 p-3 font-mono text-sm sm:grid-cols-5">
+      <ol className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-surface-2/60 p-4 font-mono text-sm sm:grid-cols-5">
         {codes.map((c) => <li key={c} className="num">{c}</li>)}
       </ol>
       <div className="flex flex-wrap items-center gap-3">
@@ -62,7 +62,7 @@ export function EnrollMfa({ pending }: { pending: { secret: string; qrSvg: strin
         </ol>
         <div className="flex flex-wrap items-center gap-4">
           {/* SVG produit côté serveur par la bibliothèque qrcode à partir de l'URI otpauth : aucun contenu utilisateur. */}
-          <div className="h-44 w-44 rounded-lg bg-white p-2" role="img" aria-label="QR code de la double authentification" dangerouslySetInnerHTML={{ __html: s.qrSvg }} />
+          <div className="h-44 w-44 rounded-xl border border-border bg-white p-2 shadow-xs" role="img" aria-label="QR code de la double authentification" dangerouslySetInnerHTML={{ __html: s.qrSvg }} />
           <div className="min-w-0">
             <p className="text-xs text-muted">Clé à saisir manuellement</p>
             <p className="num break-all font-mono text-sm">{s.secret.replace(/(.{4})/g, "$1 ").trim()}</p>

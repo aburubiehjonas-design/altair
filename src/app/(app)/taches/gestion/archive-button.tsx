@@ -11,7 +11,7 @@ export function ArchiveTaskButton({ id, archived }: { id: string; archived: bool
   return (
     <form action={a} onSubmit={aSubmit} className="inline">
       <input type="hidden" name="id" value={id} /><input type="hidden" name="archived" value={archived ? "0" : "1"} />
-      <button type="submit" disabled={p} className="text-xs text-muted hover:text-danger">{archived ? "Réactiver" : "Archiver"}</button>
+      <button type="submit" disabled={p} className="inline-flex h-8 items-center rounded-[10px] px-2.5 text-[13px] font-semibold text-muted hover:bg-surface-2 hover:text-danger disabled:opacity-50">{archived ? "Réactiver" : "Archiver"}</button>
       {s.status === "error" && <span role="alert" className="ml-2 text-[11px] text-danger">{s.message}</span>}
     </form>
   );

@@ -16,7 +16,7 @@ export default async function NewReceptionPage({ searchParams }: { searchParams:
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const choices = await receptionChoices(s.ctx);
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="max-w-2xl">
       <PageHeader eyebrow="ALTAIR HACCP" title="Contrôle à réception"
         description="À la livraison : température des produits frais et surgelés, DLC, emballage et étiquetage. Les seuils réglementaires sont appliqués automatiquement."
         actions={<EstablishmentPicker action="/haccp/receptions/nouvelle" establishments={scope.establishments} selected={est?.id ?? ""} />} />

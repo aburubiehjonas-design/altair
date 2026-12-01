@@ -20,7 +20,7 @@ export function SlotDrop({ establishmentId, slot, label, filled }: { establishme
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="slot" value={slot} />
       <label
-        className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-2 text-xs font-medium transition-colors ${over ? "border-accent bg-accent-soft" : "border-border hover:border-accent"} ${pending ? "opacity-60" : ""}`}
+        className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-2 text-xs font-medium transition-colors ${over ? "border-accent bg-accent-soft" : "border-border-strong bg-surface/60 hover:border-accent"} ${pending ? "opacity-60" : ""}`}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); if (input.current && e.dataTransfer.files.length) { input.current.files = e.dataTransfer.files; send(); } }}>
         <Upload className="h-4 w-4" aria-hidden />
@@ -29,7 +29,7 @@ export function SlotDrop({ establishmentId, slot, label, filled }: { establishme
       </label>
       <details className="mt-1 text-[11px] text-muted">
         <summary className="cursor-pointer">Indiquer l&apos;échéance avant le dépôt</summary>
-        <input type="date" name="expiresOn" aria-label={`Échéance : ${label}`} className="mt-1 h-8 w-full rounded-md border border-border bg-surface px-2 text-xs" />
+        <input type="date" name="expiresOn" aria-label={`Échéance : ${label}`} className="mt-1 h-8 w-full rounded-[10px] border border-border px-2 text-xs text-fg" />
       </details>
       <div aria-live="polite">{state.message && <p className={`mt-1 text-[11px] ${state.status === "error" ? "text-danger" : "text-success"}`} data-slot-message>{state.message}</p>}</div>
     </form>

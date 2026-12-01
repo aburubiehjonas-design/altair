@@ -39,14 +39,14 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
           <Select id="bk-covers" value={covers} onChange={(e) => setCovers(Number(e.target.value))}>{Array.from({ length: info.maxCovers }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
       </div>
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">Heure</legend>
+        <legend className="mb-2 text-[13px] font-medium text-fg">Heure</legend>
         {loading || times === null ? <p className="text-sm text-muted">Recherche des disponibilités…</p>
           : !times.length ? <p className="text-sm text-muted" data-no-times>Aucune disponibilité ce jour-là pour {covers} personne{covers > 1 ? "s" : ""}. Essayez une autre date ou appelez le restaurant.</p>
           : services.map((sv) => (
             <div key={sv} className="mb-2"><p className="mb-1 text-xs text-muted">{sv}</p>
               <div className="flex flex-wrap gap-2">{times.filter((t) => t.service === sv).map((t) => (
                 <button key={t.time} type="button" onClick={() => setTime(t.time)} aria-pressed={time === t.time} data-time={t.time}
-                  className={`h-11 min-w-16 rounded-xl border px-3 text-sm font-medium ${time === t.time ? "border-accent bg-accent text-white" : "border-border hover:border-accent"}`}>{t.time.replace(":", " h ")}</button>
+                  className={`num h-11 min-w-16 rounded-[10px] border px-3 text-sm font-semibold ${time === t.time ? "border-accent bg-accent text-white shadow-accent" : "border-border bg-surface shadow-xs hover:border-accent"}`}>{t.time.replace(":", " h ")}</button>
               ))}</div></div>
           ))}
       </fieldset>
@@ -60,7 +60,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
           <div><Label htmlFor="bk-email">E-mail (pour recevoir la confirmation)</Label><Input id="bk-email" name="email" type="email" autoComplete="email" /></div>
           <div><Label htmlFor="bk-req">Une demande particulière ?</Label><Input id="bk-req" name="request" maxLength={300} placeholder="Anniversaire, chaise haute, allergie…" /></div>
           <p className="text-[11px] text-muted">Vos coordonnées servent uniquement à gérer cette réservation avec {info.restaurant}. Aucune publicité sans votre accord.</p>
-          {state.status === "error" && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">{state.message}</p>}
+          {state.status === "error" && <p role="alert" className="rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">{state.message}</p>}
           <Button type="submit" className="w-full" disabled={pending}>{pending ? "Envoi…" : info.autoConfirm ? `Réserver pour ${covers} à ${time.replace(":", " h ")}` : `Demander une table pour ${covers} à ${time.replace(":", " h ")}`}</Button>
         </div>
       )}

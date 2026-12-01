@@ -11,7 +11,7 @@ import { loadScope } from "../../scope-data";
 import { scheduleAction } from "../actions";
 
 export const metadata: Metadata = { title: "Programmer une publication" };
-const area = "min-h-48 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+const area = "min-h-48 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
 
 export default async function NewPostPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("marketing.manage");
@@ -57,7 +57,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
       <Card>
         <CardTitle hint="L'image est dessinée à partir du visuel au moment de l'enregistrement, aux couleurs de votre charte.">Publication</CardTitle>
         <ActionForm action={scheduleAction} hidden={{ visualId: v.id }} submit="Programmer" pending="Programmation…">
-          <fieldset><legend className="mb-1 text-sm font-medium">Réseaux</legend>
+          <fieldset><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Réseaux</legend>
             <div className="flex flex-wrap gap-4">{SOCIAL_NETWORKS.map((n) => (
               <label key={n.code} className="flex items-center gap-2 text-sm"><input type="checkbox" name="networks" value={n.code} defaultChecked={settings.networks.includes(n.code)} className="h-5 w-5" />{n.label}</label>
             ))}</div>

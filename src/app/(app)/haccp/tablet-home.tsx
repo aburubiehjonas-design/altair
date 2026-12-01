@@ -50,7 +50,7 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
       </section>
       <section aria-label="Modules" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {tiles.map((t) => (
-          <Link key={t.title} href={t.href} className="flex min-h-36 flex-col justify-between rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-accent touch-manipulation">
+          <Link key={t.title} href={t.href} className="lift flex min-h-36 flex-col justify-between rounded-2xl border border-border bg-surface p-4 shadow-xs touch-manipulation">
             <span className={cn("grid h-14 w-14 place-items-center rounded-2xl", t.tone)}><t.icon className="h-7 w-7" aria-hidden /></span>
             <span><span className="block text-lg font-semibold">{t.title}</span>{t.hint && <span className="block text-xs text-muted">{t.hint}</span>}</span>
           </Link>
@@ -58,7 +58,7 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
       </section>
       <section aria-label="Autres contrôles" className="grid gap-2 sm:grid-cols-3">
         {more.map((t) => (
-          <Link key={t.href} href={t.href} className="flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium hover:border-accent touch-manipulation">
+          <Link key={t.href} href={t.href} className="flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium shadow-xs hover:border-border-strong hover:bg-surface-2 touch-manipulation">
             <t.icon className="h-5 w-5 text-accent" aria-hidden />{t.title}
           </Link>
         ))}
@@ -71,7 +71,7 @@ function Counter({ label, c }: { label: string; c: TaskCounter }) {
   const pct = c.expected ? Math.round((c.done / c.expected) * 100) : 0;
   const bar = !c.expected ? "bg-border" : c.done >= c.expected ? "bg-success" : c.done > 0 ? "bg-warning" : "bg-danger";
   return (
-    <div className="rounded-xl border border-border bg-surface p-3" data-counter={label}>
+    <div className="rounded-2xl border border-border bg-surface p-3 shadow-xs" data-counter={label}>
       <p className="text-xs text-muted">{label}</p>
       <p className="num text-xl font-semibold">{c.expected ? <>{c.done}<span className="text-sm font-normal text-muted">/{c.expected}</span></> : <span className="text-sm font-normal text-muted">Rien de prévu</span>}</p>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden><div className={cn("h-full rounded-full", bar)} style={{ width: `${Math.min(pct, 100)}%` }} /></div>

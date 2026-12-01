@@ -19,12 +19,30 @@ import { loadScope } from "./scope-data";
 import { gettingStarted } from "@/lib/services/getting-started";
 import { GettingStarted } from "@/components/onboarding/getting-started";
 import type { ReactNode } from "react";
+import { Activity, ArrowUpRight, Bell, CalendarCheck, Landmark, Receipt, Share2, Star, Target, Users, type LucideIcon } from "lucide-react";
 import { getDashboardLayout } from "@/lib/services/dashboard-layout";
 import { teamDevelopmentTile } from "@/lib/services/team-development";
 import { blockDef, presetLabel, renderGroups, type BlockKey } from "@/lib/dashboard/layouts";
 
-const tile = "block rounded-[var(--radius-card)] border border-border bg-surface p-5 hover:border-accent";
+const tile = "lift group relative block h-full rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs";
+/** En-tête d'une tuile du centre de commande : pictogramme, libellé et flèche qui apparaît au survol. */
+function TileLabel({ icon: I, children }: { icon: LucideIcon; children: ReactNode }) {
+  return (
+    <p className="flex items-center gap-2.5 text-[13px] font-medium text-muted">
+      <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><I className="h-4 w-4" /></span>
+      <span className="min-w-0 flex-1">{children}</span>
+      <ArrowUpRight aria-hidden className="h-4 w-4 shrink-0 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
+    </p>
+  );
+}
+function SectionTitle({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
+  return <div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">{children}</h2>{hint && <p className="text-xs text-muted">{hint}</p>}</div>;
+}
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
+/** « mardi 1 décembre 2026 » à partir d'une date ISO (affichage seul). */
+const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+/** Salutation selon l'heure de Paris. */
+const greeting = () => (Number(new Date().toLocaleString("fr-FR", { hour: "2-digit", hour12: false, timeZone: "Europe/Paris" }).slice(0, 2)) >= 18 ? "Bonsoir" : "Bonjour");
 export const metadata: Metadata = { title: "Centre de commande" };
 const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "stock"], ["commande", "commande(s)"], ["reception", "écart(s) de réception"], ["avoir", "avoir(s)"], ["marge", "marge(s)"], ["fiche", "fiche(s) incomplète(s)"], ["masse_salariale", "masse salariale"], ["surstock", "surstock(s)"], ["peremption", "date(s) limite(s)"], ["ecart_fournisseur", "écart(s) fournisseur"], ["tresorerie", "trésorerie"]];
 
@@ -78,18 +96,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const large: Partial<Record<BlockKey, ReactNode>> = !r ? {} : {
     activite: (
-      <section aria-label="Activité" className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div><SectionTitle>Activité</SectionTitle><section aria-label="Activité" className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         <FigureCard figure={r.revenueTtc} previous={n1?.revenueTtc} previous2={n2?.revenueTtc} />
         <FigureCard figure={r.revenueHt} previous={n1?.revenueHt} previous2={n2?.revenueHt} />
         <FigureCard figure={r.covers} previous={n1?.covers} previous2={n2?.covers} />
         <FigureCard figure={r.averageTicketTtc} previous={n1?.averageTicketTtc} previous2={n2?.averageTicketTtc} />
         {m && <FigureCard figure={m.tickets} previous={m1?.tickets} previous2={m2?.tickets} />}
         {m && <FigureCard figure={m.averageTicketTtc} previous={m1?.averageTicketTtc} previous2={m2?.averageTicketTtc} />}
-      </section>
+      </section></div>
     ),
     rentabilite: (
-      <div className="space-y-2">
-        <section aria-label="Rentabilité" className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="space-y-3">
+        <SectionTitle hint="Estimations de gestion, jamais un résultat comptable">Rentabilité</SectionTitle>
+        <section aria-label="Rentabilité" className="stagger !mt-0 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           <FigureCard figure={r.operatingResult} previous={n1?.operatingResult} previous2={n2?.operatingResult} emphasis />
           <FigureCard figure={r.operatingMargin} previous={n1?.operatingMargin} previous2={n2?.operatingMargin} />
           <FigureCard figure={r.grossMargin} previous={n1?.grossMargin} previous2={n2?.grossMargin} />
@@ -120,16 +139,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const tiles: Partial<Record<BlockKey, ReactNode>> = {
     alertes: (
       <Link href="/alertes" className={tile}>
-        <p className="text-xs text-muted">Alertes</p>
-        <p className={`num mt-1 text-2xl font-semibold ${alertDanger ? "text-danger" : ""}`}>{alerts.length}</p>
-        <p className="mt-1 text-[11px] text-muted">{alerts.length ? alertSummary || "À consulter" : "Rien à signaler"}</p>
+        <TileLabel icon={Bell}>Alertes</TileLabel>
+        <p className={`num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em] ${alertDanger ? "text-danger" : ""}`}>{alerts.length}</p>
+        <p className="mt-2 text-xs leading-snug text-muted">{alerts.length ? alertSummary || "À consulter" : "Rien à signaler"}</p>
       </Link>
     ),
     jour: tiles0.activity && (
       <Link href={tiles0.activity.present !== null ? `/pointeuse${q}` : `/achats/commandes${q}`} className={tile} data-tile="activite">
-          <p className="text-xs text-muted">Activité aujourd&apos;hui</p>
-          <p className="num mt-1 text-2xl font-semibold">{tiles0.activity.present === null ? "—" : `${tiles0.activity.present} présent${tiles0.activity.present > 1 ? "s" : ""}`}{tiles0.activity.planned ? <span className="text-sm font-normal text-muted"> / {tiles0.activity.planned} prévu{tiles0.activity.planned > 1 ? "s" : ""}</span> : null}</p>
-          <ul className="mt-1 space-y-0.5 text-[11px] text-muted">
+          <TileLabel icon={Activity}>Activité aujourd&apos;hui</TileLabel>
+          <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{tiles0.activity.present === null ? "—" : `${tiles0.activity.present} présent${tiles0.activity.present > 1 ? "s" : ""}`}{tiles0.activity.planned ? <span className="text-sm font-normal tracking-normal text-muted"> / {tiles0.activity.planned} prévu{tiles0.activity.planned > 1 ? "s" : ""}</span> : null}</p>
+          <ul className="mt-2 space-y-0.5 text-xs leading-snug text-muted">
             {tiles0.activity.onBreak > 0 && <li>{tiles0.activity.onBreak} en pause</li>}
             {tiles0.activity.deliveries !== null && (
               <li className={tiles0.activity.lateDeliveries ? "text-warning" : ""} data-activity="livraisons">
@@ -147,53 +166,53 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ),
     budget: budget && (
       <Link href={`/finance/budget${q}`} className={tile} data-tile="budget">
-        <p className="text-xs text-muted">Budget du mois (CA HT)</p>
-        <p className={`num mt-1 text-2xl font-semibold ${budgetRevenue?.favourable === true ? "text-success" : budgetRevenue?.favourable === false ? "text-danger" : "text-muted"}`}>
+        <TileLabel icon={Target}>Budget du mois (CA HT)</TileLabel>
+        <p className={`num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em] ${budgetRevenue?.favourable === true ? "text-success" : budgetRevenue?.favourable === false ? "text-danger" : "text-muted"}`}>
           {budgetRevenue?.attainment ? `${budgetRevenue.attainment.replace(".", ",")} %` : "—"}
         </p>
-        <p className="mt-1 text-[11px] text-muted">{!budget.complete ? "Aucun objectif saisi pour ce mois : fixez-le dans Budget." : budgetRevenue?.attainment ? `de l'objectif à date (${budget.elapsed} j sur ${budget.daysInMonth}). Estimation, pas un résultat comptable.` : "Objectif saisi ; ventes du mois : Donnée manquante."}</p>
+        <p className="mt-2 text-xs leading-snug text-muted">{!budget.complete ? "Aucun objectif saisi pour ce mois : fixez-le dans Budget." : budgetRevenue?.attainment ? `de l'objectif à date (${budget.elapsed} j sur ${budget.daysInMonth}). Estimation, pas un résultat comptable.` : "Objectif saisi ; ventes du mois : Donnée manquante."}</p>
       </Link>
     ),
     banque: tiles0.bank && (
       <Link href={`/banque${q}`} className={tile} data-tile="banque">
-        <p className="text-xs text-muted">Solde bancaire</p>
-        <p className={`num mt-1 text-2xl font-semibold ${tiles0.bank.balance?.startsWith("-") ? "text-danger" : ""}`}>{tiles0.bank.balance === null ? "Donnée manquante" : formatEUR(Money.of(tiles0.bank.balance))}</p>
-        <p className="mt-1 text-[11px] text-muted">{tiles0.bank.balance === null ? "Importez un relevé bancaire pour suivre la trésorerie." : `Relevés importés${tiles0.bank.lastOperation ? `, dernière opération le ${frDay(tiles0.bank.lastOperation)}` : ""}${tiles0.bank.covered < tiles0.bank.total ? ` · ${tiles0.bank.covered} établissement(s) sur ${tiles0.bank.total}` : ""}. Pennylane reste la comptabilité officielle.`}</p>
+        <TileLabel icon={Landmark}>Solde bancaire</TileLabel>
+        <p className={`num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em] ${tiles0.bank.balance?.startsWith("-") ? "text-danger" : ""}`}>{tiles0.bank.balance === null ? "Donnée manquante" : formatEUR(Money.of(tiles0.bank.balance))}</p>
+        <p className="mt-2 text-xs leading-snug text-muted">{tiles0.bank.balance === null ? "Importez un relevé bancaire pour suivre la trésorerie." : `Relevés importés${tiles0.bank.lastOperation ? `, dernière opération le ${frDay(tiles0.bank.lastOperation)}` : ""}${tiles0.bank.covered < tiles0.bank.total ? ` · ${tiles0.bank.covered} établissement(s) sur ${tiles0.bank.total}` : ""}. Pennylane reste la comptabilité officielle.`}</p>
       </Link>
     ),
     factures: tiles0.bank && (
       <Link href={`/banque${q}`} className={tile} data-tile="factures">
-        <p className="text-xs text-muted">Factures fournisseurs à payer (30 j)</p>
-        <p className="num mt-1 text-2xl font-semibold">{tiles0.bank.payables === null ? "Donnée manquante" : formatEUR(Money.of(tiles0.bank.payables))}</p>
-        <p className={`mt-1 text-[11px] ${tiles0.bank.overdue ? "text-danger" : "text-muted"}`}>{tiles0.bank.payables === null ? "Calculé dès qu'un compte bancaire est créé." : tiles0.bank.overdue ? `${tiles0.bank.overdue} facture(s) en retard ou payée(s) hors relevé` : "Factures non payées saisies dans Achats"}</p>
+        <TileLabel icon={Receipt}>Factures fournisseurs à payer (30 j)</TileLabel>
+        <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{tiles0.bank.payables === null ? "Donnée manquante" : formatEUR(Money.of(tiles0.bank.payables))}</p>
+        <p className={`mt-2 text-xs leading-snug ${tiles0.bank.overdue ? "text-danger" : "text-muted"}`}>{tiles0.bank.payables === null ? "Calculé dès qu'un compte bancaire est créé." : tiles0.bank.overdue ? `${tiles0.bank.overdue} facture(s) en retard ou payée(s) hors relevé` : "Factures non payées saisies dans Achats"}</p>
       </Link>
     ),
     reservations: tiles0.bookings && (
       <Link href={`/reservations${q}`} className={tile} data-tile="reservations">
-        <p className="text-xs text-muted">Réservations aujourd&apos;hui</p>
-        <p className="num mt-1 text-2xl font-semibold">{tiles0.bookings.withServices ? `${tiles0.bookings.count} · ${tiles0.bookings.covers} couv.` : "Donnée manquante"}</p>
-        <p className="mt-1 text-[11px] text-muted">{!tiles0.bookings.withServices ? "Configurez les horaires de service dans Réservations." : tiles0.bookings.pending ? `${tiles0.bookings.pending} à confirmer` : "Toutes confirmées"}</p>
+        <TileLabel icon={CalendarCheck}>Réservations aujourd&apos;hui</TileLabel>
+        <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{tiles0.bookings.withServices ? `${tiles0.bookings.count} · ${tiles0.bookings.covers} couv.` : "Donnée manquante"}</p>
+        <p className="mt-2 text-xs leading-snug text-muted">{!tiles0.bookings.withServices ? "Configurez les horaires de service dans Réservations." : tiles0.bookings.pending ? `${tiles0.bookings.pending} à confirmer` : "Toutes confirmées"}</p>
       </Link>
     ),
     reseaux: social && (
       <Link href={`/reseaux-sociaux${q}`} className={tile} data-tile="reseaux">
-        <p className="text-xs text-muted">Réseaux sociaux (7 prochains jours)</p>
-        <p className="num mt-1 text-2xl font-semibold">{social.upcoming} publication{social.upcoming > 1 ? "s" : ""}</p>
-        <p className={`mt-1 text-[11px] ${social.toApprove ? "text-warning" : "text-muted"}`}>{social.toApprove ? `${social.toApprove} à valider` : social.next ? `Prochaine : ${frDay(social.next.day)} à ${social.next.time}${social.next.title ? ` · ${social.next.title}` : ""}` : "Programmez un visuel du Studio ou activez la préparation automatique."}</p>
+        <TileLabel icon={Share2}>Réseaux sociaux (7 prochains jours)</TileLabel>
+        <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{social.upcoming} publication{social.upcoming > 1 ? "s" : ""}</p>
+        <p className={`mt-2 text-xs leading-snug ${social.toApprove ? "text-warning" : "text-muted"}`}>{social.toApprove ? `${social.toApprove} à valider` : social.next ? `Prochaine : ${frDay(social.next.day)} à ${social.next.time}${social.next.title ? ` · ${social.next.title}` : ""}` : "Programmez un visuel du Studio ou activez la préparation automatique."}</p>
       </Link>
     ),
     avis: tiles0.reviews && (
       <Link href={`/reputation${q}`} className={tile} data-tile="avis">
-        <p className="text-xs text-muted">Avis clients</p>
-        <p className="num mt-1 text-2xl font-semibold">{tiles0.reviews.average === null ? "Donnée manquante" : `${tiles0.reviews.average.replace(".", ",")} / 5`}</p>
-        <p className={`mt-1 text-[11px] ${tiles0.reviews.lateNegative ? "text-danger" : "text-muted"}`}>{tiles0.reviews.count === 0 ? "Ajoutez ou importez vos avis dans Réputation." : tiles0.reviews.lateNegative ? `${tiles0.reviews.lateNegative} avis négatif(s) sans réponse depuis plus de 2 jours` : `${tiles0.reviews.count} avis · ${tiles0.reviews.unanswered} sans réponse`}</p>
+        <TileLabel icon={Star}>Avis clients</TileLabel>
+        <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{tiles0.reviews.average === null ? "Donnée manquante" : `${tiles0.reviews.average.replace(".", ",")} / 5`}</p>
+        <p className={`mt-2 text-xs leading-snug ${tiles0.reviews.lateNegative ? "text-danger" : "text-muted"}`}>{tiles0.reviews.count === 0 ? "Ajoutez ou importez vos avis dans Réputation." : tiles0.reviews.lateNegative ? `${tiles0.reviews.lateNegative} avis négatif(s) sans réponse depuis plus de 2 jours` : `${tiles0.reviews.count} avis · ${tiles0.reviews.unanswered} sans réponse`}</p>
       </Link>
     ),
     equipe: team && (
       <Link href={`/equipe/recrutement${q}`} className={tile} data-tile="equipe">
-        <p className="text-xs text-muted">Équipe</p>
-        <p className="num mt-1 text-2xl font-semibold">{team.candidates} candidat{team.candidates > 1 ? "s" : ""}</p>
-        <p className={`mt-1 text-[11px] ${team.trainingsExpired || team.reviewsLate || team.onboardingLate ? "text-warning" : "text-muted"}`}>
+        <TileLabel icon={Users}>Équipe</TileLabel>
+        <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{team.candidates} candidat{team.candidates > 1 ? "s" : ""}</p>
+        <p className={`mt-2 text-xs leading-snug ${team.trainingsExpired || team.reviewsLate || team.onboardingLate ? "text-warning" : "text-muted"}`}>
           {[team.openings ? `${team.openings} poste(s) ouvert(s)` : null, team.onboardingOpen ? `${team.onboardingOpen} intégration(s) en cours${team.onboardingLate ? ` (${team.onboardingLate} étape(s) en retard)` : ""}` : null,
             team.trainingsExpired ? `${team.trainingsExpired} formation(s) expirée(s)` : null, team.trainingsSoon ? `${team.trainingsSoon} à renouveler` : null,
             team.reviewsLate ? `${team.reviewsLate} entretien(s) en retard` : null].filter(Boolean).join(" · ") || "Rien à signaler"}
@@ -206,12 +225,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader
-        eyebrow={s.org.name}
-        title="Centre de commande"
-        description={<>{scopeLabel}. Chaque chiffre indique sa source, sa formule et son statut. Aucune estimation n&apos;est présentée comme un résultat comptable.</>}
-        actions={<ScopeFilter action="/" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />}
-      />
+      <header className="ink relative mb-8 overflow-hidden rounded-[24px] bg-side px-6 py-7 shadow-float sm:px-9 sm:py-9" data-hero>
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_90%_at_88%_0%,rgb(74_99_245/0.55),transparent_70%),radial-gradient(40%_70%_at_0%_100%,rgb(242_179_76/0.16),transparent_70%)]" />
+        <div aria-hidden className="grain-grid pointer-events-none absolute inset-0 opacity-40" />
+        <div className="relative flex flex-col gap-7 2xl:flex-row 2xl:items-end 2xl:justify-between">
+          <div className="min-w-0">
+            <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-accent"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-aube" />{s.org.name} · <span className="normal-case tracking-normal text-muted">{longDay(today)}</span></p>
+            <p className="mt-3 font-serif text-[38px] italic leading-[1.05] text-fg sm:text-[46px]">{greeting()}, {s.user.displayName.split(/\s+/)[0]}.</p>
+            <h1 className="mt-2 text-lg font-semibold tracking-[-0.01em] text-fg/90">Centre de commande</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">{scopeLabel}. Chaque chiffre indique sa source, sa formule et son statut. Aucune estimation n&apos;est présentée comme un résultat comptable.</p>
+          </div>
+          <ScopeFilter action="/" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />
+        </div>
+      </header>
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
       {startCard}
       {!r && layoutHas("activite", "rentabilite", "courbe") && <div className="mb-6"><Alert tone="info" title="Indicateurs financiers non accessibles avec votre rôle." /></div>}
@@ -220,10 +246,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           Importez un fichier de ventes depuis <Link href="/ventes" className="text-accent hover:underline">Ventes</Link> pour alimenter le tableau de bord.
         </Alert></div>
       )}
-      <div className="space-y-6" data-dashboard-layout={layout.preset}>
+      <div className="space-y-8" data-dashboard-layout={layout.preset}>
         {groups.map((g) => g.kind === "large" ? <div key={g.key} data-block={g.key}>{large[g.key]}</div> : (
-          <section key={g.keys.join("-")} aria-label="Alertes et autres modules" className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {g.keys.map((k) => tiles[k] ? <div key={k} className="contents">{tiles[k]}</div> : null)}
+          <section key={g.keys.join("-")} aria-label="Alertes et autres modules" className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {g.keys.map((k) => tiles[k] ? <div key={k}>{tiles[k]}</div> : null)}
           </section>
         ))}
         {!groups.length && <EmptyState title="Aucun bloc affiché" action={<Link href="/tableau-de-bord" className={buttonClass("secondary", "sm")}>Choisir les blocs</Link>}>Votre centre de commande est vide : choisissez une fonction ou les blocs à afficher.</EmptyState>}

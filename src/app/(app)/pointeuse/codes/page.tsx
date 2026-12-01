@@ -27,7 +27,7 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
       ) : (
         <div className="max-w-3xl space-y-4">
           <Card data-pin-policy>
-            <p className="font-medium">Qui choisit le code à 4 chiffres ?</p>
+            <p className="text-[15px] font-semibold text-fg">Qui choisit le code à 4 chiffres ?</p>
             <p className="mt-1 text-sm text-muted">Le même code sert à pointer sur la borne et à ouvrir la tablette HACCP. Vous pouvez le fixer vous-même ci-dessous, ou laisser chaque salarié le choisir depuis son profil (Mon profil, sur son téléphone). Dans les deux cas, vous gardez la main pour le remplacer ou le supprimer.</p>
             <ActionForm action={pinPolicyAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="mt-3 flex flex-wrap items-center gap-4 space-y-0">
               <label className="flex items-center gap-2 text-sm"><input type="radio" name="byEmployee" value="0" defaultChecked={!policy.byEmployee} className="h-4 w-4" />Je fixe les codes moi-même</label>
@@ -35,7 +35,7 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
             </ActionForm>
           </Card>
           <Card data-clock-qr>
-            <p className="font-medium">Pointage par QR code</p>
+            <p className="text-[15px] font-semibold text-fg">Pointage par QR code</p>
             <p className="mt-1 text-sm text-muted">La borne affiche en plus un QR code qui change toutes les 30 secondes. Le salarié le scanne avec son téléphone, connecté à son espace ALTAIR (son compte doit être relié à sa fiche salarié), et pointe sans code PIN. Il faut être devant la borne : une photo du code ne fonctionne plus après 2 minutes.</p>
             <ActionForm action={setQrAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="mt-3 flex flex-wrap items-center gap-3 space-y-0">
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" defaultChecked={qrOn} className="h-5 w-5" />Proposer le pointage par QR code sur la borne</label>
@@ -44,17 +44,17 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
           <p className="text-sm text-muted">{withPin} salarié(s) sur {list.length} peuvent pointer.</p>
           <Card className="min-w-0">
             <ul className="divide-y divide-border">{list.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
+              <li key={p.id} className="flex flex-wrap items-center gap-3 py-3 sm:grid sm:grid-cols-[minmax(0,1fr)_20rem_6.5rem]">
                 <div className="min-w-40 flex-1">
-                  <p className="font-medium">{p.name}</p>
+                  <p className="font-medium text-fg">{p.name}</p>
                   <p className="text-xs text-muted">{p.team} · {p.hasPin ? <Badge tone={p.locked ? "danger" : "success"}>{p.locked ? "Bloqué (trop d'erreurs)" : "Code actif"}</Badge> : <Badge tone="neutral">Pas de code</Badge>}</p>
                 </div>
                 <ActionForm action={setPinAction} hidden={{ employeeId: p.id }} submit={p.hasPin ? "Remplacer" : "Créer le code"} reset className="flex items-center gap-2 space-y-0">
                   <input name="pin" data-secret inputMode="numeric" pattern="\d{4,6}" required minLength={4} maxLength={6} autoComplete="off" placeholder="4 à 6 chiffres" aria-label={`Nouveau code de ${p.name}`}
-                    className="h-9 w-32 rounded-lg border border-border bg-surface-2 px-2 font-mono text-sm tracking-widest" />
+                    className="h-9 w-40 min-w-0 rounded-[10px] border border-border bg-field px-3 font-mono text-sm tracking-widest text-fg shadow-xs placeholder:font-sans placeholder:tracking-normal placeholder:text-muted sm:w-44" />
                 </ActionForm>
                 {p.hasPin && <ActionForm action={removePinAction} hidden={{ employeeId: p.id }} submit="Supprimer" confirm={`Supprimer le code de ${p.name} ? Il ne pourra plus pointer.`}
-                  className="space-y-0" buttonClass="h-9 rounded-lg border border-border px-3 text-xs text-muted hover:border-danger hover:text-danger" />}
+                  className="space-y-0 max-sm:ml-auto" buttonClass="h-9 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger" />}
               </li>
             ))}</ul>
           </Card>

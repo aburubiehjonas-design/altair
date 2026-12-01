@@ -36,17 +36,17 @@ export default async function HaccpDailyPage({ searchParams }: { searchParams: P
       {!est || !grid ? <EmptyState title="Aucun établissement accessible" /> : (
         <Card>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <Link href={link(shift(grid.days[0]!.day, -1))} aria-label="7 jours précédents" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border hover:border-accent"><ChevronLeft className="h-5 w-5" aria-hidden /></Link>
+            <Link href={link(shift(grid.days[0]!.day, -1))} aria-label="7 jours précédents" className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-border hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><ChevronLeft className="h-5 w-5" aria-hidden /></Link>
             <p className="text-sm text-muted">Du {grid.days[0]!.day.split("-").reverse().join("/")} au {last!.day.split("-").reverse().join("/")}</p>
-            {last!.today ? <span className="h-11 w-11" aria-hidden /> : <Link href={link(shift(last!.day, 7))} aria-label="7 jours suivants" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border hover:border-accent"><ChevronRight className="h-5 w-5" aria-hidden /></Link>}
+            {last!.today ? <span className="h-11 w-11" aria-hidden /> : <Link href={link(shift(last!.day, 7))} aria-label="7 jours suivants" className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-border hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><ChevronRight className="h-5 w-5" aria-hidden /></Link>}
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-separate border-spacing-1 text-sm">
+          <div className="overflow-x-auto [direction:rtl]">
+            <table className="w-full min-w-[640px] border-separate border-spacing-1 text-sm [direction:ltr]">
               <thead>
                 <tr>
-                  <th className="text-left text-xs font-medium text-muted">Module</th>
+                  <th className="sticky left-0 z-[1] bg-surface text-left text-xs font-semibold text-muted">Module</th>
                   {grid.days.map((d) => { const h = head(d.day); return (
-                    <th key={d.day} className={`rounded-lg px-1 py-1 text-center text-xs font-medium ${d.today ? "bg-accent-soft text-fg" : "text-muted"}`}>
+                    <th key={d.day} className={`rounded-lg px-1 py-1 text-center text-xs font-semibold ${d.today ? "bg-accent-soft text-fg" : "text-muted"}`}>
                       <span className="block uppercase">{h.wd}</span><span className="block">{h.dm}</span>
                     </th>); })}
                 </tr>
@@ -54,7 +54,7 @@ export default async function HaccpDailyPage({ searchParams }: { searchParams: P
               <tbody>
                 {grid.rows.map((r) => (
                   <tr key={r.module}>
-                    <th scope="row" className="pr-2 text-left font-medium"><Link href={r.href} className="hover:underline">{r.label}</Link></th>
+                    <th scope="row" className="sticky left-0 z-[1] bg-surface pr-2 text-left font-medium max-sm:text-[13px]"><Link href={r.href} className="hover:underline">{r.label}</Link></th>
                     {r.cells.map((c, i) => {
                       const d = grid.days[i]!, st = dailyStatus(c, d.open);
                       return (

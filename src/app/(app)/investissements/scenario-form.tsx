@@ -15,7 +15,7 @@ export interface ScenarioFormValue {
 }
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
-const area = "min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
 const clean = (v: string) => v.replace(/[\s  €%]/g, "").replace(",", ".");
 const ok = (v: string, signed = false) => v === "" || new RegExp(`^${signed ? "-?" : ""}\\d{1,10}(\\.\\d{1,3})?$`).test(v);
 
@@ -50,7 +50,7 @@ export function ScenarioForm({ id, initial, establishments, baselines = {} }: { 
           <div><Label htmlFor="s-est">Établissement concerné</Label><Select id="s-est" value={v.establishmentId} onChange={set("establishmentId")}><option value="">Aucun (nouveau lieu, rachat)</option>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
         </Card>
         <Card>
-          <h2 className="mb-3 text-sm font-semibold">Besoin de financement</h2>
+          <h2 className="mb-3 text-[15px] font-semibold text-fg">Besoin de financement</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {field("price", "Prix d'achat (€)", "Prix du fonds, des parts ou du projet")}
             {field("fees", "Frais d'acquisition (€)", "Droits d'enregistrement, avocat, expert-comptable, garanties : montant à demander à vos conseils")}
@@ -60,20 +60,20 @@ export function ScenarioForm({ id, initial, establishments, baselines = {} }: { 
           </div>
         </Card>
         <Card>
-          <h2 className="mb-3 text-sm font-semibold">Emprunt</h2>
+          <h2 className="mb-3 text-[15px] font-semibold text-fg">Emprunt</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {field("loanRatePct", "Taux annuel (%)", "Taux proposé par la banque, hors assurance")}
             {field("loanYears", "Durée (années)", undefined, "numeric")}
           </div>
         </Card>
         <Card>
-          <h2 className="mb-3 text-sm font-semibold">Rentabilité de l&apos;affaire (par an)</h2>
+          <h2 className="mb-3 text-[15px] font-semibold text-fg">Rentabilité de l&apos;affaire (par an)</h2>
           {(() => {
             const b = v.establishmentId ? baselines[v.establishmentId] : undefined;
             if (!b) return null;
             const plain = (x: string) => x.replace(/\.0+$|(\.\d*?)0+$/, "$1").replace(".", ",");
             return (
-              <div className="mb-4 rounded-xl border border-border bg-surface-2 p-3 text-sm" data-baseline>
+              <div className="mb-4 rounded-xl border border-border bg-surface-2/60 p-4 text-sm" data-baseline>
                 <p className="font-medium">Dans ALTAIR, du {frDate(b.from)} au {frDate(b.to)}</p>
                 <p className="mt-1 text-muted">
                   CA HT : {b.revenueHt ? eur(b.revenueHt) : "Donnée manquante"} · Résultat estimé : {b.result ? eur(b.result) : "Donnée manquante"}
@@ -101,19 +101,19 @@ export function ScenarioForm({ id, initial, establishments, baselines = {} }: { 
       </div>
       <div className="min-w-0 space-y-4 xl:sticky xl:top-4 xl:self-start">
         <Card aria-live="polite">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Simulation (estimation)</p>
+          <p className="mb-3 text-[15px] font-semibold text-fg">Simulation (estimation)</p>
           {sim ? (
             <dl className="space-y-1.5 text-sm">
               <div className="flex justify-between gap-2"><dt className="text-muted">Besoin total</dt><dd className="num">{eur(sim.needs)}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted">Emprunt</dt><dd className="num" data-sim-loan={sim.loan}>{eur(sim.loan)}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted">Mensualité</dt><dd className="num font-semibold" data-sim-monthly={sim.monthly}>{eur(sim.monthly)}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted">Disponible pour rembourser</dt><dd className="num">{eur(sim.available)}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted">Disponible pour rembourser</dt><dd className="num shrink-0 whitespace-nowrap text-right">{eur(sim.available)}</dd></div>
               <div className="flex items-center justify-between gap-2 border-t border-border pt-2"><dt className="text-muted">Couverture de la dette</dt><dd className="num text-lg font-semibold" data-sim-dscr={sim.dscr ?? ""}>{sim.dscr ? fr(sim.dscr) : "—"}</dd></div>
               <div className="flex justify-end"><Badge tone={VERDICT_TONE[sim.verdict]}>{VERDICT_LABEL[sim.verdict]}</Badge></div>
             </dl>
           ) : <p className="text-sm text-muted">Vérifiez les montants (chiffres seulement, ex. 250 000 ou 4,2) et la durée (1 à 30 ans).</p>}
         </Card>
-        <button type="submit" disabled={pending} className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Enregistrement…" : id ? "Enregistrer" : "Enregistrer la simulation"}</button>
+        <button type="submit" disabled={pending} className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-accent font-semibold text-white shadow-accent hover:bg-accent-strong px-4 text-sm disabled:opacity-50">{pending ? "Enregistrement…" : id ? "Enregistrer" : "Enregistrer la simulation"}</button>
         {state.message && <Alert tone={state.status === "success" ? "success" : "danger"} title={state.message} />}
       </div>
     </form>

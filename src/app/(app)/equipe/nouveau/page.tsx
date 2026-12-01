@@ -16,7 +16,7 @@ export default async function NewEmployeePage() {
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Nouveau salarié" description="Le matricule est attribué automatiquement. Le contrat saisi ici servira à générer le contrat de travail et le registre du personnel."
-        actions={<Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>} />
+        actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
       <Card className="max-w-4xl">
         <EmployeeForm establishments={ests.map((r) => ({ id: r.e.id, name: r.e.name }))} teams={[...new Set([...teams, ...DEFAULT_TEAMS])]} canSensitive={hasPermission(s.ctx, "team.sensitive")} />
       </Card>

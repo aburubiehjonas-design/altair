@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Input, Label, Select } from "@/components/ui/primitives";
 
-const area = "min-h-40 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+const area = "min-h-40 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
 const TOPICS = [{ code: "STANDARD", label: "Nouveauté" }, { code: "EVENT", label: "Événement" }, { code: "OFFER", label: "Offre" }];
 const CTAS = [{ code: "", label: "Aucun bouton" }, { code: "BOOK", label: "Réserver" }, { code: "ORDER", label: "Commander" }, { code: "SHOP", label: "Acheter" },
   { code: "LEARN_MORE", label: "En savoir plus" }, { code: "SIGN_UP", label: "S'inscrire" }, { code: "CALL", label: "Appeler (téléphone de la fiche)" }];
@@ -38,7 +38,7 @@ export function PostFields({ v, minDate }: { v: PostFieldValues; minDate?: strin
         {cta && cta !== "CALL" && <div><Label htmlFor="ctaUrl" required>Adresse du bouton (https://…)</Label><Input id="ctaUrl" name="ctaUrl" type="url" defaultValue={v.ctaUrl ?? ""} placeholder="https://" /></div>}
       </div>
       {(topic === "EVENT" || topic === "OFFER") && (
-        <fieldset className="grid gap-3 rounded-xl border border-border p-3 lg:grid-cols-2" data-event-fields>
+        <fieldset className="grid gap-3 rounded-xl border border-border bg-surface-2/60 p-4 lg:grid-cols-2" data-event-fields>
           <legend className="px-1 text-sm font-medium">{topic === "EVENT" ? "Événement" : "Offre"}</legend>
           <div className="lg:col-span-2"><Label htmlFor="eventTitle" required>Titre (58 caractères au plus)</Label><Input id="eventTitle" name="eventTitle" maxLength={58} defaultValue={v.eventTitle ?? ""} /></div>
           <div><Label htmlFor="eventStartDate" required>Début</Label><Input id="eventStartDate" name="eventStartDate" type="date" defaultValue={v.eventStartDate ?? ""} /></div>
@@ -48,7 +48,7 @@ export function PostFields({ v, minDate }: { v: PostFieldValues; minDate?: strin
           {topic === "OFFER" && <>
             <div><Label htmlFor="offerCoupon">Code promo (facultatif)</Label><Input id="offerCoupon" name="offerCoupon" maxLength={58} defaultValue={v.offerCoupon ?? ""} /></div>
             <div><Label htmlFor="offerUrl">Lien de l&apos;offre (facultatif, https://…)</Label><Input id="offerUrl" name="offerUrl" type="url" defaultValue={v.offerUrl ?? ""} /></div>
-            <div className="lg:col-span-2"><Label htmlFor="offerTerms">Conditions (facultatif)</Label><textarea id="offerTerms" name="offerTerms" maxLength={1000} defaultValue={v.offerTerms ?? ""} className="min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm" /></div>
+            <div className="lg:col-span-2"><Label htmlFor="offerTerms">Conditions (facultatif)</Label><textarea id="offerTerms" name="offerTerms" maxLength={1000} defaultValue={v.offerTerms ?? ""} className="min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm" /></div>
           </>}
         </fieldset>
       )}

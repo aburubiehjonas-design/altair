@@ -14,8 +14,8 @@ import { GoogleReplyBadge, Stars, fr1, frDay } from "./ui";
 
 export const metadata: Metadata = { title: "Réputation" };
 const LABEL: Record<string, string> = { a_repondre: "À répondre", negatifs: "Négatifs (1-2 ★)", tous: "Tous", transmis: "Transmis à moi" };
-const area = "min-h-24 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
-const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+const area = "min-h-24 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
+const small = "inline-flex h-11 items-center justify-center rounded-[10px] border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
 
 export default async function ReputationPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("reviews.view");
@@ -29,18 +29,18 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const pubs = await publicationsFor(s.ctx, rows.map((r) => r.id));
   const trend = stats.average90 && stats.averagePrevious90 ? Number(stats.average90.replace(".", "")) - Number(stats.averagePrevious90.replace(".", "")) : null;
-  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
+  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const link = (f: string, t?: string) => `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}), ...(t ? { t } : {}) })}`;
   const max = Math.max(1, ...stats.distribution.map((d) => d.count));
   return (
     <>
       <PageHeader eyebrow="ALTAIR Croissance" title="Réputation" description="Vos avis Google, Tripadvisor, TheFork et autres au même endroit : note moyenne, avis à traiter, réponses préparées à copier sur la plateforme. Sur Google (une fois connecté), avis lus automatiquement et réponses publiées seulement si vous l'avez activé, note par note." />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card><p className="text-xs text-muted">Note moyenne</p><p className="num text-xl font-semibold" data-figure="reviews.average">{stats.average ? `${fr1(stats.average)} / 5` : "Donnée manquante"}</p><p className="text-xs text-muted">{stats.count} avis enregistré(s)</p></Card>
-        <Card><p className="text-xs text-muted">90 derniers jours</p><p className="num text-xl font-semibold">{stats.average90 ? `${fr1(stats.average90)} / 5` : "Donnée manquante"}</p>
-          <p className={`text-xs ${trend === null ? "text-muted" : trend >= 0 ? "text-success" : "text-danger"}`}>{trend === null ? `${stats.count90} avis` : `${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}</p></Card>
-        <Card><p className="text-xs text-muted">Taux de réponse</p><p className="num text-xl font-semibold">{stats.responseRatePct === null ? "Donnée manquante" : `${stats.responseRatePct} %`}</p><p className="text-xs text-muted">{stats.unanswered} avis sans réponse</p></Card>
-        <Card><p className="text-xs text-muted">Avis négatifs en attente</p><p className={`num text-xl font-semibold ${stats.lateNegative ? "text-danger" : ""}`}>{stats.lateNegative}</p><p className="text-xs text-muted">1-2 ★ sans réponse depuis plus de 2 jours</p></Card>
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Card><p className="text-xs font-medium text-muted">Note moyenne</p><p className="num mt-2 text-[22px] font-bold leading-tight tracking-[-0.03em] text-fg" data-figure="reviews.average">{stats.average ? `${fr1(stats.average)} / 5` : "Donnée manquante"}</p><p className="mt-1.5 text-xs text-muted">{stats.count} avis enregistré(s)</p></Card>
+        <Card><p className="text-xs font-medium text-muted">90 derniers jours</p><p className="num mt-2 text-[22px] font-bold leading-tight tracking-[-0.03em] text-fg">{stats.average90 ? `${fr1(stats.average90)} / 5` : "Donnée manquante"}</p>
+          <p className={`mt-1.5 text-xs ${trend === null ? "text-muted" : trend >= 0 ? "text-success" : "text-danger"}`}>{trend === null ? `${stats.count90} avis` : `${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}</p></Card>
+        <Card><p className="text-xs font-medium text-muted">Taux de réponse</p><p className="num mt-2 text-[22px] font-bold leading-tight tracking-[-0.03em] text-fg">{stats.responseRatePct === null ? "Donnée manquante" : `${stats.responseRatePct} %`}</p><p className="mt-1.5 text-xs text-muted">{stats.unanswered} avis sans réponse</p></Card>
+        <Card><p className="text-xs font-medium text-muted">Avis négatifs en attente</p><p className={`num mt-2 text-[22px] font-bold leading-tight tracking-[-0.03em] ${stats.lateNegative ? "text-danger" : "text-fg"}`}>{stats.lateNegative}</p><p className="mt-1.5 text-xs text-muted">1-2 ★ sans réponse depuis plus de 2 jours</p></Card>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
@@ -57,14 +57,14 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
           ) : (
             <Card className="p-0">
               <ul className="divide-y divide-border">{rows.map((r) => (
-                <li key={r.id}><Link href={`/reputation/${r.id}`} className="block px-4 py-3 hover:bg-surface-2" data-review={r.author ?? ""}>
+                <li key={r.id}><Link href={`/reputation/${r.id}`} className="block px-4 py-3 hover:bg-surface-2/50" data-review={r.author ?? ""}>
                   <span className="flex flex-wrap items-center gap-2"><Stars n={r.rating} /><span className="text-sm font-medium">{r.author ?? "Anonyme"}</span>
                     <span className="text-xs text-muted">{sourceLabel(r.source)} · {frDay(r.reviewedOn)}{scope.selection === "all" ? ` · ${r.establishmentName}` : ""}</span>
                     {r.assignedTo && !r.repliedAt && <Badge tone="info">Transmis</Badge>}
                     <GoogleReplyBadge origin={r.replyOrigin} pub={pubs.get(r.id)} />
                     <span className="ml-auto">{r.repliedAt ? <Badge tone="success">Répondu</Badge> : <Badge tone={sentimentOf(r.rating) === "negatif" ? "danger" : "warning"}>À répondre</Badge>}</span></span>
                   {r.text && <span className="mt-1 line-clamp-2 block text-sm text-fg/85">{r.text}</span>}
-                  {r.themes.length > 0 && <span className="mt-1 flex flex-wrap gap-1">{r.themes.map((t) => <span key={t} className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">{themeLabel(t)}</span>)}</span>}
+                  {r.themes.length > 0 && <span className="mt-1 flex flex-wrap gap-1">{r.themes.map((t) => <span key={t} className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-muted">{themeLabel(t)}</span>)}</span>}
                 </Link></li>
               ))}</ul>
             </Card>
@@ -75,7 +75,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
             <CardTitle>Répartition</CardTitle>
             <ul className="space-y-1.5">{[...stats.distribution].reverse().map((d) => (
               <li key={d.stars} className="flex items-center gap-2 text-xs"><span className="w-8">{d.stars} ★</span>
-                <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full bg-warning" style={{ width: `${(d.count / max) * 100}%` }} /></span>
+                <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3"><span className="block h-full rounded-full bg-warning" style={{ width: `${(d.count / max) * 100}%` }} /></span>
                 <span className="num w-8 text-right">{d.count}</span></li>
             ))}</ul>
             {stats.bySource.length > 0 && <p className="mt-3 text-xs text-muted">{stats.bySource.map((b) => `${b.label} : ${fr1(b.average)} (${b.count})`).join(" · ")}</p>}
@@ -84,7 +84,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
             <CardTitle hint="Repérés par mots-clés dans le texte des avis des 12 derniers mois : indicatif, à vérifier en lisant les avis.">Ce dont parlent vos clients</CardTitle>
             {themes.themes.length === 0 ? <p className="text-sm text-muted">{themes.analysed ? "Aucun thème reconnu dans le texte des avis." : "Donnée manquante : aucun avis avec texte sur 12 mois."}</p> : (
               <ul className="space-y-2">{themes.themes.map((t) => (
-                <li key={t.code}><Link href={link("tous", t.code)} className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm hover:bg-surface-2" data-theme={t.code} aria-current={theme === t.code ? "page" : undefined}>
+                <li key={t.code}><Link href={link("tous", t.code)} className="-mx-2 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-surface-2" data-theme={t.code} aria-current={theme === t.code ? "page" : undefined}>
                   <span className="min-w-0 flex-1">{t.label}</span>
                   <span className="num text-xs text-muted">{t.count} avis</span>
                   {t.negative > 0 && <Badge tone="danger">{t.negative} négatif{t.negative > 1 ? "s" : ""}</Badge>}
@@ -115,7 +115,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
                 <ActionForm action={importReviewsAction} reset submit="Importer" pending="Import…" buttonClass={small}>
                   <input type="hidden" name="establishmentId" value={est.id} />
                   <div><Label htmlFor="imp-src">Plateforme par défaut</Label><Select id="imp-src" name="source" defaultValue="google">{REVIEW_SOURCES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
-                  <div><Label htmlFor="imp-file" required>Fichier</Label><input id="imp-file" name="file" type="file" accept=".csv,text/csv" required className="block w-full text-sm" /></div>
+                  <div><Label htmlFor="imp-file" required>Fichier</Label><input id="imp-file" name="file" type="file" accept=".csv,text/csv" required className="block w-full cursor-pointer overflow-hidden rounded-[10px] border border-border bg-field text-sm text-muted shadow-xs file:mr-3 file:h-10 file:cursor-pointer file:border-0 file:border-r file:border-solid file:border-border file:bg-surface-2 file:px-3 file:text-[13px] file:font-semibold file:text-fg hover:border-border-strong" /></div>
                   <p className="text-xs text-muted">Les avis déjà présents ne sont pas ajoutés deux fois.{scope.establishments.length > 1 ? ` Import dans : ${est.name}.` : ""}</p>
                 </ActionForm>
               </Card>

@@ -28,7 +28,7 @@ export default async function MailMessagePage({ params }: { params: Promise<{ id
           {!m.documents.length ? <p className="text-sm text-muted">Aucune facture, devis ou attestation en PDF ou photo dans cet e-mail.</p> : (
             <ul className="space-y-3">
               {m.documents.map((d) => (
-                <li key={d.id} className="rounded-lg border border-border p-3 text-sm">
+                <li key={d.id} className="rounded-xl border border-border bg-surface-2/60 p-4 text-sm">
                   <p className="font-medium">{docKindLabel(d.kind)} · {d.supplierName ?? "expéditeur"}</p>
                   <p className="text-xs text-muted">{d.fileName} · {d.amountTtc ? `${formatEUR(Money.of(d.amountTtc))} TTC` : "montant non lu"} · {DOC_STATUSES[d.status]}</p>
                   <div className="mt-2 flex gap-3 text-xs"><a href={`/boite-mail/piece/${d.id}`} target="_blank" rel="noopener" className="text-accent hover:underline">Ouvrir</a><Link href={`/boite-mail/factures?d=${d.id}`} className="text-accent hover:underline">Vérifier et classer</Link></div>

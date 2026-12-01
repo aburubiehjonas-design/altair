@@ -21,7 +21,7 @@ const fr = (v: string) => v.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "").repl
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const when = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(d);
 const eur = (m: Money) => formatEUR(m.round());
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-xs hover:border-accent";
+const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-[13px] font-semibold";
 const tone: Record<PriceRequestStatus, "neutral" | "warning" | "success" | "danger"> = { brouillon: "neutral", envoyee: "warning", attribuee: "success", annulee: "danger" };
 
 export default async function PriceRequestPage({ params }: { params: Promise<{ id: string }> }) {

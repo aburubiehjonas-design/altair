@@ -38,13 +38,13 @@ export default async function TemperaturesPage({ searchParams }: { searchParams:
         <input type="hidden" name="e" value={scope.selection} /><input type="hidden" name="from" value={scope.period.from} /><input type="hidden" name="to" value={scope.period.to} />
         <div>
           <label htmlFor="t-eq" className="mb-1 block text-[11px] text-muted">Équipement</label>
-          <select id="t-eq" name="eq" defaultValue={equipmentId ?? ""} className="h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm">
+          <select id="t-eq" name="eq" defaultValue={equipmentId ?? ""} className="h-9 min-w-48 rounded-[10px] border border-border px-3 pr-8 text-[13px] text-fg shadow-xs">
             <option value="">Tous</option>{eqs.map((e) => <option key={e.id} value={e.id}>{e.name}{e.archivedAt ? " (archivé)" : ""}</option>)}
           </select>
         </div>
-        <label className="flex h-9 items-center gap-2 text-sm"><input type="checkbox" name="nc" value="1" defaultChecked={nc} />Hors plage seulement</label>
-        <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Filtrer</button>
-        <a href={`/haccp/temperatures/export?${qs}`} className="ml-auto inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:border-accent"><Download className="h-4 w-4" aria-hidden />Export CSV</a>
+        <label className="flex h-9 items-center gap-2 px-1 text-[13px] font-medium text-fg"><input type="checkbox" className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]" name="nc" value="1" defaultChecked={nc} />Hors plage seulement</label>
+        <button type="submit" className="h-9 rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Filtrer</button>
+        <a href={`/haccp/temperatures/export?${qs}`} className="ml-auto inline-flex h-9 items-center gap-2 rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><Download className="h-4 w-4" aria-hidden />Export CSV</a>
       </form>
       <Card>
         <p className="mb-3 text-xs text-muted">{active.length} relevé(s) · {active.filter((r) => !r.reading.conform).length} hors plage{rows.length > active.length ? ` · ${rows.length - active.length} annulé(s)` : ""}</p>

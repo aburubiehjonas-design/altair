@@ -1,18 +1,41 @@
 import type { ReactNode } from "react";
-import { AltairMark } from "@/components/brand/logo";
+import Link from "next/link";
+import { BadgeCheck } from "lucide-react";
+import { AltairMark, AltairWordmark } from "@/components/brand/logo";
 
-/** Cadre commun des pages d'inscription (même présentation que la connexion). */
-export function AuthShell({ subtitle, children, wide }: { subtitle: string; children: ReactNode; wide?: boolean }) {
+const POINTS = ["Planning, ventes, achats, hygiène et rentabilité au même endroit", "Chaque chiffre affiche sa source et sa fiabilité", "Vos données protégées par la double authentification"];
+
+/**
+ * Cadre commun des pages publiques de compte (connexion, inscription, mot de passe) :
+ * panneau d'encre marine avec le slogan sur grand écran, formulaire sur papier clair. `title` remplace le titre de niveau 1 par défaut.
+ */
+export function AuthShell({ subtitle, children, wide, brandTitle = false, footer }: { subtitle: string; children: ReactNode; wide?: boolean; brandTitle?: boolean; footer?: ReactNode }) {
   return (
-    <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-10">
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(47_123_255/0.18),transparent_60%)]" />
-      <div className={`relative w-full ${wide ? "max-w-lg" : "max-w-sm"}`}>
-        <div className="mb-8 flex flex-col items-center text-center">
-          <AltairMark className="h-16 w-16" />
-          <p className="mt-4 text-xl font-semibold tracking-[0.4em] text-fg">ALTAIR</p>
-          <h1 className="mt-2 text-sm text-muted">{subtitle}</h1>
+    <main className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <aside className="ink relative hidden overflow-hidden bg-side lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_55%_at_85%_5%,rgb(74_99_245/0.55),transparent_70%),radial-gradient(45%_45%_at_0%_100%,rgb(242_179_76/0.14),transparent_70%)]" />
+        <div aria-hidden className="grain-grid pointer-events-none absolute inset-0 opacity-50" />
+        <Link href="/" className="relative w-fit" aria-label="ALTAIR, accueil"><AltairWordmark /></Link>
+        <div className="relative">
+          <p className="text-[44px] font-extrabold leading-[1.04] tracking-[-0.04em] xl:text-[54px]">Tout voir.<br />Tout comprendre.<br /><span className="font-serif font-normal italic tracking-[-0.02em] text-aube">Tout anticiper.</span></p>
+          <ul className="mt-8 space-y-3 text-sm text-muted">
+            {POINTS.map((t) => <li key={t} className="flex items-start gap-2.5"><BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />{t}</li>)}
+          </ul>
         </div>
-        <div className="rounded-2xl border border-border bg-surface/80 p-6 backdrop-blur">{children}</div>
+        <p className="relative text-xs text-muted">ALTAIR · Restaurant Operating System</p>
+      </aside>
+      <div className="relative flex items-center justify-center px-4 py-10 sm:px-8">
+        <div aria-hidden className="halo pointer-events-none absolute inset-x-0 top-0 h-72 lg:hidden" />
+        <div className={`page-enter relative w-full ${wide ? "max-w-lg" : "max-w-sm"}`}>
+          <div className="mb-7 flex flex-col items-center text-center lg:items-start lg:text-left">
+            <AltairMark className="h-14 w-14 lg:hidden" />
+            {brandTitle
+              ? <><h1 className="mt-4 font-display text-xl font-bold tracking-[0.36em] text-fg lg:mt-0 lg:text-[28px] lg:tracking-[-0.025em]"><span className="lg:hidden">ALTAIR</span><span className="hidden lg:inline">Bon retour parmi nous</span></h1><p className="mt-2 text-sm text-muted">{subtitle}</p></>
+              : <><p className="mt-4 font-display text-xl font-bold tracking-[0.36em] text-fg lg:hidden">ALTAIR</p><h1 className="mt-2 text-sm text-muted lg:mt-0 lg:font-display lg:text-[26px] lg:font-bold lg:leading-tight lg:tracking-[-0.025em] lg:text-fg">{subtitle}</h1></>}
+          </div>
+          <div className="rounded-[20px] border border-border bg-surface p-6 shadow-card sm:p-7">{children}</div>
+          {footer}
+        </div>
       </div>
     </main>
   );

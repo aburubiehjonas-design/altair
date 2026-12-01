@@ -22,11 +22,11 @@ export default async function PricesPage() {
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Historique des prix"
         description={<>Prix unitaires HT relevés sur les factures, réceptions et mercuriales. « Dernier achat » compare les deux dernières factures ; « Sur la fenêtre » compare au prix connu il y a {control.riseWindowDays} jours (seuil {fmtThreshold(threshold)} %, <Link href="/achats/reglages" className="underline">réglable</Link>). L&apos;impact annuel est une estimation de gestion, pas un résultat comptable.</>}
-        actions={<div className="flex items-center gap-3"><Link href="/achats/prix/pennylane" className="text-sm text-accent hover:underline">Prix depuis Pennylane</Link><Link href="/achats" className="text-sm text-muted hover:text-fg">← Achats</Link></div>} />
+        actions={<div className="flex items-center gap-3"><Link href="/achats/prix/pennylane" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Prix depuis Pennylane</Link><Link href="/achats" className="text-sm text-muted hover:text-fg">← Achats</Link></div>} />
       {rising.length > 0 && (
-        <Card className="mb-6 border-danger/40">
+        <Card className="mb-6 border-danger/25">
           <CardTitle hint={hint}>{rising.length} article(s) en hausse</CardTitle>
-          <ul className="flex flex-wrap gap-2">{rising.map((r) => <li key={r.item.id}><Link href={`/achats/prix/${r.item.id}`} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-sm hover:border-border-strong">{r.item.name} <ChangeBadge pct={r.measure.pct?.toFixed(1) ?? null} thresholdPct={threshold} /></Link></li>)}</ul>
+          <ul className="flex flex-wrap gap-2">{rising.map((r) => <li key={r.item.id}><Link href={`/achats/prix/${r.item.id}`} className="inline-flex items-center gap-2 rounded-[10px] border border-border bg-surface px-3 py-1.5 text-sm shadow-xs hover:border-border-strong hover:bg-surface-2">{r.item.name} <ChangeBadge pct={r.measure.pct?.toFixed(1) ?? null} thresholdPct={threshold} /></Link></li>)}</ul>
         </Card>
       )}
       <Card>

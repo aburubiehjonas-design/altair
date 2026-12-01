@@ -34,7 +34,7 @@ export default async function TaskAdminPage({ searchParams }: { searchParams: Pr
           {canManage && <Card className="min-w-0 xl:self-start"><CardTitle>{editing ? "Modifier la tâche" : "Nouvelle tâche"}</CardTitle>
             <TaskForm key={editing?.id ?? "new"} establishmentId={est.id} initial={initial} frequencies={TASK_FREQUENCIES} categories={TASK_CATEGORIES} weekdays={WEEKDAYS} users={users} teams={teams} />
             {editing && <Link href={`/taches/gestion?e=${est.id}`} className="mt-3 inline-block text-xs text-muted hover:text-fg">Annuler la modification</Link>}</Card>}
-          <Card className="min-w-0">
+          <Card className="min-w-0 xl:self-start">
             <CardTitle hint={`${active.length} active(s)`}>Tâches</CardTitle>
             {!active.length ? <EmptyState title="Aucune tâche prévue">Ajoutez par exemple : commande boucher le lundi et le jeudi avant 10 h, sortir les poubelles tous les soirs, inventaire le dernier jour du mois.</EmptyState> : (
               <ul className="divide-y divide-border">{active.map(({ task: t, assignee }) => (
@@ -44,7 +44,7 @@ export default async function TaskAdminPage({ searchParams }: { searchParams: Pr
                     <p className="text-xs text-muted">{describeTaskRule(t, t.dueTime)} · {taskCategoryLabel(t.category)}</p>
                     {(assignee || t.team || t.photoRequired) && <p className="mt-1 flex flex-wrap gap-1">{assignee && <Badge>{assignee}</Badge>}{!assignee && t.team && <Badge tone="accent">Équipe {t.team} (selon le planning)</Badge>}{t.photoRequired && <Badge>Photo exigée</Badge>}</p>}
                   </div>
-                  {canManage && <div className="flex shrink-0 items-center gap-3"><Link href={`/taches/gestion?e=${est.id}&edit=${t.id}`} className="text-xs text-accent hover:underline">Modifier</Link><ArchiveTaskButton id={t.id} archived={false} /></div>}
+                  {canManage && <div className="flex shrink-0 items-center gap-1"><Link href={`/taches/gestion?e=${est.id}&edit=${t.id}`} className="inline-flex h-8 items-center rounded-[10px] px-2.5 text-[13px] font-semibold text-accent hover:bg-accent-soft">Modifier</Link><ArchiveTaskButton id={t.id} archived={false} /></div>}
                 </li>
               ))}</ul>
             )}

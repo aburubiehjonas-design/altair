@@ -60,15 +60,15 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
             {tills.missing > 0 && tills.recap && <p className="mt-2 text-xs text-warning">{tills.missing} serveur(s) sans caisse connue : le total clôture caisse ne les compte pas encore.</p>}
             {tills.warnings.map((w) => <p key={w} className="mt-1 text-xs text-muted">{w}</p>)}
             <p className="mt-2 text-xs text-muted">Calculé automatiquement : chaque ticket de la caisse est rangé sous son serveur et son mode de paiement. Quand Cashpad sera relié, tout se remplit seul à la clôture. Pas de fond de caisse. Contrôle de gestion, pas un résultat comptable : Cashpad reste la caisse officielle.</p>
-            <details className="mt-4"><summary className="cursor-pointer text-sm font-medium text-accent">Saisir une caisse à la main (en secours)</summary>
+            <details className="mt-4"><summary className="cursor-pointer text-sm font-semibold text-accent">Saisir une caisse à la main (en secours)</summary>
               <div className="mt-3"><WaiterClosingForm establishmentId={est.id} waiters={tills.rows.map((r) => r.label)} buckets={TILL_BUCKETS} /></div>
             </details>
           </Card>
           {day.closing && (
             <Card>
               <CardTitle hint={`compté à ${fmtDateTime(day.closing.countedAt)} par ${day.rows.find((r) => r.id === day.closing!.id)?.by ?? ""}`}>Comptage de fermeture du jour</CardTitle>
-              <dl className="grid gap-3 text-sm sm:grid-cols-3">
-                <div><dt className="text-xs text-muted">Total compté</dt><dd className="text-lg font-semibold">{eur(day.closing.countedTotal)}</dd></div>
+              <dl className="grid gap-4 text-sm sm:grid-cols-3">
+                <div><dt className="text-xs text-muted">Total compté</dt><dd className="num mt-1 text-xl font-bold tracking-[-0.02em] text-fg">{eur(day.closing.countedTotal)}</dd></div>
                 {day.finance && <>
                   <div><dt className="text-xs text-muted">Espèces encaissées (ventes importées)</dt><dd>{day.cashSales ? formatEUR(day.cashSales) : "Donnée manquante"}</dd></div>
                   <div><dt className="text-xs text-muted">Sorties d&apos;espèces du jour</dt><dd>{formatEUR(day.withdrawals.total)}</dd></div>
@@ -86,8 +86,8 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
             {day.withdrawals.rows.length > 0 && (
               <ul className="mb-4 divide-y divide-border text-sm">
                 {day.withdrawals.rows.map((w) => (
-                  <li key={w.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2 ${w.cancelledAt ? "opacity-50" : ""}`}>
-                    <span className="font-semibold">{eur(w.amount)}</span>
+                  <li key={w.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-3 ${w.cancelledAt ? "opacity-50" : ""}`}>
+                    <span className="num font-semibold">{eur(w.amount)}</span>
                     <span className="min-w-0 flex-1">{w.label} <span className="text-xs text-muted">· {withdrawalKindLabel(w.kind)} · {w.by}, {fmtDateTime(w.recordedAt).split(" ").pop()}</span></span>
                     {w.hasPhoto && <a href={`/service/photo?type=sortie&id=${w.id}`} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">reçu</a>}
                     {w.cancelledAt ? <span className="text-xs"><Badge>annulée</Badge> {w.cancelReason}</span> : finance && <CancelForm id={w.id} action={cancelCashWithdrawalAction} />}

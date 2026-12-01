@@ -16,21 +16,21 @@ export default async function NewConversation({ searchParams }: { searchParams: 
   const teams = [...new Set(people.map((p) => p.team ?? "Direction et autres"))];
   return (
     <>
-      <PageHeader eyebrow="Messages" title="Nouveau message" actions={<Link href="/messages" className="text-sm text-muted hover:text-fg">Annuler</Link>} />
+      <PageHeader eyebrow="Messages" title="Nouveau message" actions={<Link href="/messages" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Annuler</Link>} />
       {!people.length ? <EmptyState title="Personne à qui écrire">Vos collègues apparaîtront ici dès que leur accès salarié sera ouvert (Équipe › fiche › Accès salarié).</EmptyState> : (
         <Card className="max-w-2xl">
           <ActionForm action={startConversationAction} submit="Envoyer" pending="Envoi…">
             <fieldset>
-              <legend className="mb-2 text-xs font-medium text-muted">Destinataires (plusieurs = groupe)</legend>
+              <legend className="mb-2 text-[13px] font-medium text-fg/90">Destinataires (plusieurs = groupe)</legend>
               <div className="space-y-3">
                 {teams.map((t) => (
                   <div key={t}>
                     <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">{t}</p>
-                    <div className="grid gap-1 sm:grid-cols-2">
+                    <div className="grid gap-2 sm:grid-cols-2">
                       {people.filter((p) => (p.team ?? "Direction et autres") === t).map((p) => (
-                        <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
+                        <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-fg hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
                           <input type="checkbox" name="userIds" value={p.id} defaultChecked={p.id === a} className="accent-[var(--color-accent)]" />
-                          <span className="min-w-0 flex-1 truncate">{p.name}</span><span className="text-[10px] text-muted">{p.team ? "" : ROLE_LABEL[p.role]}</span>
+                          <span className="min-w-0 flex-1 truncate">{p.name}</span><span className="text-[11px] text-muted">{p.team ? "" : ROLE_LABEL[p.role]}</span>
                         </label>
                       ))}
                     </div>
@@ -39,7 +39,7 @@ export default async function NewConversation({ searchParams }: { searchParams: 
               </div>
             </fieldset>
             <div><Label htmlFor="title">Nom du groupe</Label><Input id="title" name="title" maxLength={80} placeholder="Facultatif, ex. Cuisine du soir" /></div>
-            <div><Label htmlFor="first">Message</Label><textarea id="first" name="body" rows={3} maxLength={2000} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm focus:border-accent focus:outline-none" /></div>
+            <div><Label htmlFor="first">Message</Label><textarea id="first" name="body" rows={3} maxLength={2000} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg shadow-xs" /></div>
           </ActionForm>
         </Card>
       )}

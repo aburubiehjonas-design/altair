@@ -37,7 +37,7 @@ const dec = (v: string | null, unit: string) => (v ? `${String(Number(v)).replac
 const TABS = [{ key: "informations", label: "Informations" }, { key: "contrats", label: "Contrats et avenants" }, { key: "documents", label: "Documents" }] as const;
 const GENDER: Record<string, string> = { F: "Femme", M: "Homme", X: "Autre" };
 
-const small = "h-8 rounded-md border border-border bg-surface-2 px-2 text-xs";
+const small = "mt-1 h-8 rounded-[10px] border border-border px-2 text-xs text-fg";
 /** Saisie au moment de la génération : le PDF s'ouvre dans un nouvel onglet, rien n'est enregistré hormis la trace d'audit. */
 function DocInputForm({ employeeId, kind, contractId, today, canSign }: { employeeId: string; kind: string; contractId: string | null; today: string; canSign: boolean }) {
   return (
@@ -61,8 +61,8 @@ function DocInputForm({ employeeId, kind, contractId, today, canSign }: { employ
         {SETTLEMENT_LINES.map((l) => <label key={l.code} className="text-[11px] text-muted">{l.label} (€)<input name={`stc_${l.code}`} inputMode="decimal" className={`${small} block w-28`} /></label>)}
         <p className="w-full text-[11px] text-muted">Montants bruts du dernier bulletin de paie (logiciel de paie). Sans montant, le reçu sort en projet à compléter.</p>
       </>)}
-      <button type="submit" className="h-8 rounded-md border border-border px-2.5 text-xs hover:border-accent">Générer le PDF</button>
-      {canSign && <button type="submit" formAction={sendForSignatureAction} formTarget="_self" className="h-8 rounded-md bg-accent px-2.5 text-xs font-medium text-white hover:bg-accent-strong">Envoyer pour signature</button>}
+      <button type="submit" className="h-8 rounded-[10px] border border-border px-2.5 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Générer le PDF</button>
+      {canSign && <button type="submit" formAction={sendForSignatureAction} formTarget="_self" className="h-8 rounded-[10px] bg-accent px-2.5 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong">Envoyer pour signature</button>}
     </form>
   );
 }
@@ -105,8 +105,8 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         actions={<div className="flex flex-wrap items-start gap-3">
           {canPrivacyExport && (
             <details className="text-sm" data-privacy-export>
-              <summary className="cursor-pointer text-accent">Export RGPD (ZIP)</summary>
-              <div className="mt-2 max-w-xs rounded-xl border border-border bg-surface-2 p-3 text-xs">
+              <summary className="cursor-pointer font-medium text-accent hover:underline">Export RGPD (ZIP)</summary>
+              <div className="mt-2 max-w-xs rounded-xl border border-border bg-surface-2/60 p-4 text-xs">
                 <p className="mb-2">Cet export contient des données sensibles (numéro de sécurité sociale, IBAN, documents) : il est tracé dans le journal. Vérifiez-le avant de le remettre à la personne.</p>
                 <a href={`/conformite/rgpd/export?salarie=${e.id}`} className="font-medium text-accent hover:underline">Télécharger l&apos;export</a>
               </div>
@@ -116,10 +116,10 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         </div>} />
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Fiche salarié créée." /></div>}
       {sp.embauche && <div className="mb-4" data-hired><Alert tone="success" title={`Fiche salarié créée et parcours d'intégration démarré (${Number(sp.embauche) || 0} étapes).`}>Saisissez maintenant le contrat et la DPAE ; l&apos;intégration se suit dans <Link href="/equipe/integration" className="text-accent hover:underline">Équipe › Intégration</Link>.</Alert></div>}
-      <nav className="mb-4 flex gap-1 border-b border-border" aria-label="Sections de la fiche">
+      <nav className="mb-7 flex gap-1 overflow-x-auto border-b border-border" aria-label="Sections de la fiche">
         {TABS.map((t) => (
           <Link key={t.key} href={`/equipe/${e.id}?onglet=${t.key}`} aria-current={tab === t.key ? "page" : undefined}
-            className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab === t.key ? "border-accent font-medium text-fg" : "border-transparent text-muted hover:text-fg")}>{t.label}</Link>
+            className={cn("-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm", tab === t.key ? "border-accent font-semibold text-fg" : "border-transparent font-medium text-muted hover:text-fg")}>{t.label}</Link>
         ))}
       </nav>
 
@@ -192,12 +192,12 @@ export default async function EmployeePage({ params, searchParams }: { params: P
                     </ActionForm>
                   )}
                   {access.linked && access.active && (!!access.lastLoginAt || access.shared) && access.parts && (
-                    <ActionForm action={accessKindAction} hidden={{ employeeId: e.id }} submit="Enregistrer les accès" buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm hover:border-accent" className="min-w-0 flex-1">
+                    <ActionForm action={accessKindAction} hidden={{ employeeId: e.id }} submit="Enregistrer les accès" buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" className="min-w-0 flex-1">
                       <AccessPartsFields defaults={access.parts} />
                     </ActionForm>
                   )}
                   {access.linked && access.active && access.parts && (
-                    <ActionForm action={revokeAccessAction} hidden={{ employeeId: e.id }} submit="Retirer l'accès" confirm="Retirer l'accès de ce salarié ? Il ne pourra plus se connecter." buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm hover:border-danger hover:text-danger" />
+                    <ActionForm action={revokeAccessAction} hidden={{ employeeId: e.id }} submit="Retirer l'accès" confirm="Retirer l'accès de ce salarié ? Il ne pourra plus se connecter." buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger" />
                   )}
                 </div>
               )}
@@ -228,7 +228,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         <Card className="mb-6 max-w-3xl" id="dossier">
           <CardTitle hint="Calculé à partir de la fiche, des fichiers et des signatures : liste indicative ALTAIR, à valider par un professionnel">Dossier salarié numérique</CardTitle>
           <div className="mb-3 flex items-center gap-3">
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={dossier.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Dossier complet">
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={dossier.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Dossier complet">
               <div className={`h-full ${dossier.pct === 100 ? "bg-success" : "bg-accent"}`} style={{ width: `${dossier.pct}%` }} />
             </div>
             <span className="text-sm font-medium">{dossier.done} / {dossier.total} pièces</span>
@@ -271,13 +271,13 @@ export default async function EmployeePage({ params, searchParams }: { params: P
                     {canManage && !d.blocked && !d.missing.length && d.needsInput && <DocInputForm employeeId={e.id} kind={d.kind} contractId={d.contractId} today={today} canSign={canSign(d.kind)} />}
                     {canManage && !d.blocked && !d.missing.length && !d.needsInput && (
                       <div className="flex flex-wrap gap-2">
-                        <a href={href} target="_blank" rel="noopener" className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Voir le PDF</a>
-                        <a href={`${href}&dl=1`} className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Télécharger</a>
+                        <a href={href} target="_blank" rel="noopener" className="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Voir le PDF</a>
+                        <a href={`${href}&dl=1`} className="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Télécharger</a>
                         {canSign(d.kind) && (
                           <form action={sendForSignatureAction}>
                             <input type="hidden" name="employeeId" value={e.id} /><input type="hidden" name="type" value={d.kind} />
                             {d.contractId && <input type="hidden" name="c" value={d.contractId} />}
-                            <button type="submit" className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-strong">Envoyer pour signature</button>
+                            <button type="submit" className="rounded-lg bg-accent px-2.5 py-1 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong">Envoyer pour signature</button>
                           </form>
                         )}
                       </div>
@@ -314,10 +314,10 @@ export default async function EmployeePage({ params, searchParams }: { params: P
                       {x.status === "en_attente" && x.expiresAt < new Date() ? "Lien expiré" : SIGNATURE_STATUS_LABEL[x.status]}</Badge>
                   </div>
                   <div className="mt-2 flex flex-wrap items-start gap-2">
-                    <a href={`/equipe/signatures/${x.id}`} target="_blank" rel="noopener" className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">{x.status === "signe" ? "Voir l'exemplaire signé" : "Voir le document envoyé"}</a>
+                    <a href={`/equipe/signatures/${x.id}`} target="_blank" rel="noopener" className="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">{x.status === "signe" ? "Voir l'exemplaire signé" : "Voir le document envoyé"}</a>
                     {canManage && x.status === "en_attente" && <>
-                      <ActionForm action={resendSignatureAction} hidden={{ id: x.id, employeeId: e.id }} submit="Renvoyer le lien" pending="Envoi…" className="space-y-1" buttonClass="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent" />
-                      <ActionForm action={cancelSignatureAction} hidden={{ id: x.id, employeeId: e.id }} submit="Annuler" pending="…" className="space-y-1" confirm="Annuler cette demande de signature ?" buttonClass="rounded-md border border-border px-2.5 py-1 text-xs text-muted hover:text-fg" />
+                      <ActionForm action={resendSignatureAction} hidden={{ id: x.id, employeeId: e.id }} submit="Renvoyer le lien" pending="Envoi…" className="space-y-1" buttonClass="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
+                      <ActionForm action={cancelSignatureAction} hidden={{ id: x.id, employeeId: e.id }} submit="Annuler" pending="…" className="space-y-1" confirm="Annuler cette demande de signature ?" buttonClass="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg" />
                     </>}
                   </div>
                 </li>
@@ -336,8 +336,8 @@ export default async function EmployeePage({ params, searchParams }: { params: P
                 <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                   <span className="min-w-0"><span className="block truncate font-medium">{f.title}{f.duplicateOfId && <Badge tone="warning" className="ml-2" title="Même contenu qu'un fichier déjà déposé">Doublon</Badge>}{f.sensitivity !== "normal" && <Badge className="ml-2" title="Téléchargements enregistrés">{f.sensitivity === "restreint" ? "Accès restreint" : "Confidentiel"}</Badge>}</span><span className="text-xs text-muted">{fileCategoryLabel(f.category)} · {Math.max(1, Math.round(f.size / 1024))} Ko · {f.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}{!f.visibleToEmployee && " · non visible par le salarié"}</span></span>
                   <span className="flex items-center gap-2">
-                    <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Voir</a>
-                    {canManage && <ActionForm action={deleteFileAction} hidden={{ fileId: f.id, employeeId: e.id }} submit="Supprimer" confirm="Supprimer ce fichier ?" className="space-y-0" buttonClass="rounded-md border border-border px-2.5 py-1 text-xs text-muted hover:border-danger hover:text-danger" />}
+                    <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Voir</a>
+                    {canManage && <ActionForm action={deleteFileAction} hidden={{ fileId: f.id, employeeId: e.id }} submit="Supprimer" confirm="Supprimer ce fichier ?" className="space-y-0" buttonClass="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger" />}
                   </span>
                 </li>
               ))}
@@ -371,7 +371,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               <div className="space-y-5">
                 {chains.map(({ root, versions }) => (
                   <div key={root.id} className="overflow-x-auto">
-                    <h3 className="mb-1 text-sm font-semibold">{contractKindLabel(root.kind)} du {day(root.startDate)}</h3>
+                    <h3 className="mb-1 text-[15px] font-semibold text-fg">{contractKindLabel(root.kind)} du {day(root.startDate)}</h3>
                     <DpaeBlock contract={root} canManage={canManage && !e.archivedAt} today={today} overview={dpae.get(root.id) ?? null} />
                     <table className={tableClass}>
                       <thead><tr><th>Version</th><th>Période</th><th>Poste</th><th>Classification</th><th className="text-right">Durée</th><th className="text-right">Rémunération brute</th></tr></thead>
@@ -424,9 +424,9 @@ export default async function EmployeePage({ params, searchParams }: { params: P
 /** DPAE du contrat initial (ADR-094) : constat sur ce qui est enregistré dans ALTAIR, sans délai légal. */
 function DpaeBlock({ contract, canManage, today, overview: o }: { contract: { id: string; startDate: string; hireTime: string | null; dpaeStatus: string | null; dpaeDeclaredOn: string | null; dpaeReference: string | null; dpaeNote: string | null }; canManage: boolean; today: string; overview: DpaeOverview | null }) {
   const st = dpaeState(contract, today);
-  const btn = "inline-flex h-8 items-center rounded-lg bg-accent px-3 text-xs font-medium text-white hover:bg-accent-strong disabled:opacity-50";
+  const btn = "inline-flex h-8 items-center rounded-[10px] bg-accent px-3 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
   return (
-    <div className="mb-2 rounded-lg border border-border px-3 py-2 text-xs" data-dpae={st}>
+    <div className="mb-2 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-xs" data-dpae={st}>
       <p className="flex flex-wrap items-center gap-2">
         <span className="font-medium">DPAE</span>
         <Badge tone={st === "enregistree" ? "success" : st === "non_concernee_declaree" ? "info" : st === "non_enregistree_contrat_commence" ? "warning" : "neutral"}>{DPAE_STATE_LABEL[st]}</Badge>
@@ -440,7 +440,7 @@ function DpaeBlock({ contract, canManage, today, overview: o }: { contract: { id
       {o && !o.notApplicable && canManage && st !== "enregistree" && st !== "non_concernee_declaree" && (
         <div className="mt-2 space-y-2" data-dpae-un-clic>
           {o.blocking.filter((x) => !x.startsWith("Heure d'embauche")).length > 0 ? (
-            <div className="rounded-md bg-surface-2 p-2">
+            <div className="rounded-lg border border-border bg-surface p-3">
               <p className="mb-1 font-medium">Pour déclarer en un clic, complétez :</p>
               <ul className="list-disc pl-4">{o.blocking.filter((x) => !x.startsWith("Heure d'embauche")).map((m) => <li key={m}>{m}</li>)}</ul>
             </div>
@@ -451,7 +451,7 @@ function DpaeBlock({ contract, canManage, today, overview: o }: { contract: { id
           )}
           {o.missing.some((x) => x.startsWith("Numéro de sécurité sociale")) && <p className="text-muted">Numéro de sécurité sociale non renseigné : la DPAE se fait alors avec la date et le lieu de naissance.</p>}
           <p className="text-muted">{o.transport.reason} Tout est repris de la fiche et du contrat : rien à ressaisir. Dépôt sur <a href={DPAE_API.depositUrl} target="_blank" rel="noopener" className="text-accent hover:underline">net-entreprises.fr</a> ou urssaf.fr.</p>
-          <ActionForm action={attachDpaeReceiptAction} hidden={{ contractId: contract.id }} submit="Ranger l'accusé de réception" pending="Envoi…" reset buttonClass="inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs hover:border-accent" className="flex flex-wrap items-end gap-2 space-y-0">
+          <ActionForm action={attachDpaeReceiptAction} hidden={{ contractId: contract.id }} submit="Ranger l'accusé de réception" pending="Envoi…" reset buttonClass="inline-flex h-8 items-center rounded-[10px] border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" className="flex flex-wrap items-end gap-2 space-y-0">
             <div><Label htmlFor={`dpae-ar-${contract.id}`} required>Accusé de réception (PDF ou photo)</Label><Input id={`dpae-ar-${contract.id}`} name="file" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp" className="h-8 pt-1 text-xs" /></div>
             <div><Label htmlFor={`dpae-ard-${contract.id}`}>Date</Label><Input id={`dpae-ard-${contract.id}`} name="declaredOn" type="date" max={today} defaultValue={today} className="h-8" /></div>
             <div><Label htmlFor={`dpae-arr-${contract.id}`}>N° (facultatif)</Label><Input id={`dpae-arr-${contract.id}`} name="reference" maxLength={40} className="h-8 w-36" /></div>
@@ -460,8 +460,8 @@ function DpaeBlock({ contract, canManage, today, overview: o }: { contract: { id
       )}
       {canManage && (
         <details className="mt-2">
-          <summary className="cursor-pointer text-accent">Saisir à la main ou corriger</summary>
-          <ActionForm action={recordDpaeAction} hidden={{ contractId: contract.id }} submit="Enregistrer" className="mt-2 space-y-2" buttonClass="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-xs font-medium text-white">
+          <summary className="cursor-pointer font-medium text-accent hover:underline">Saisir à la main ou corriger</summary>
+          <ActionForm action={recordDpaeAction} hidden={{ contractId: contract.id }} submit="Enregistrer" className="mt-2 space-y-2" buttonClass="inline-flex h-8 items-center rounded-[10px] bg-accent px-3 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
             <div className="grid gap-2 sm:grid-cols-2">
               <div><Label htmlFor={`dpae-s-${contract.id}`}>État</Label>
                 <Select id={`dpae-s-${contract.id}`} name="status" defaultValue={contract.dpaeStatus ?? ""}>

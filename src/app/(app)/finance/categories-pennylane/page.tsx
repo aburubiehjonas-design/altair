@@ -62,7 +62,7 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
                         {canEdit && (
                           <td>
                             {!r.uncategorized && (
-                              <ActionForm action={setCategoryTargetAction} hidden={{ label: r.label }} submit="OK" className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-accent">
+                              <ActionForm action={setCategoryTargetAction} hidden={{ label: r.label }} submit="OK" className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-2.5 text-xs">
                                 <Select name="target" aria-label={`Poste ALTAIR pour ${r.label}`} defaultValue={r.origin === "manual" ? (r.target ?? "none") : "auto"} className="h-8 text-xs">
                                   <option value="auto">Automatique{r.suggested ? ` (${targetLabel(r.suggested)})` : " (aucun poste trouvé)"}</option>
                                   {CATEGORY_TARGETS.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}

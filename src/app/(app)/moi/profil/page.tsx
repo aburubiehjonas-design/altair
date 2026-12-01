@@ -43,7 +43,7 @@ export default async function MyProfile() {
   const fileLink = (f: (typeof files)[number]) => (
     <li key={f.id} className="flex items-center justify-between gap-3 py-2 text-sm">
       <span className="flex min-w-0 items-center gap-2"><FileText className="h-4 w-4 shrink-0 text-muted" aria-hidden /><span className="truncate">{f.title}</span></span>
-      <span className="flex gap-2"><a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Voir</a><a href={`/fichiers/${f.id}?dl=1`} className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Télécharger</a></span>
+      <span className="flex gap-2"><a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Voir</a><a href={`/fichiers/${f.id}?dl=1`} className="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Télécharger</a></span>
     </li>
   );
   return (
@@ -57,7 +57,7 @@ export default async function MyProfile() {
             {toSign.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span>{x.title}<span className="block text-xs text-muted">À signer avant le {x.expiresAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</span></span>
-                <Link href={`/moi/signer/${x.id}`} className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-strong">Lire et signer</Link>
+                <Link href={`/moi/signer/${x.id}`} className="inline-flex h-8 items-center rounded-[10px] bg-accent px-3 text-[13px] font-semibold text-white shadow-accent hover:bg-accent-strong">Lire et signer</Link>
               </li>
             ))}
           </ul>
@@ -67,11 +67,11 @@ export default async function MyProfile() {
         <Card className="mb-6" data-my-leave>
           <CardTitle hint={`Calcul automatique au ${day(todayParis())}, à titre indicatif : votre bulletin de paie fait foi`}>Mon solde de congés</CardTitle>
           {leave.cp.eligible && (
-            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-              <div><dt className="text-xs text-muted">Solde N-1</dt><dd className={`text-lg font-semibold tabular-nums ${isNegative(leave.cp.balancePrev) ? "text-danger" : ""}`}>{fmtDays(leave.cp.balancePrev)}</dd></div>
-              <div><dt className="text-xs text-muted">Solde N (en cours d&apos;acquisition)</dt><dd className={`text-lg font-semibold tabular-nums ${isNegative(leave.cp.balanceCur) ? "text-danger" : ""}`}>{fmtDays(leave.cp.balanceCur)}</dd></div>
-              <div><dt className="text-xs text-muted">Solde total</dt><dd className={`text-lg font-semibold tabular-nums ${isNegative(leave.cp.total) ? "text-danger" : ""}`}>{fmtDays(leave.cp.total)}</dd></div>
-              <div><dt className="text-xs text-muted">Après les congés déjà posés</dt><dd className="text-lg font-semibold tabular-nums">{fmtDays(leave.cp.projected)}</dd></div>
+            <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+              <div><dt className="text-[13px] font-medium text-muted">Solde N-1</dt><dd className={`num mt-1.5 text-[26px] font-bold leading-none tracking-[-0.035em] ${isNegative(leave.cp.balancePrev) ? "text-danger" : ""}`}>{fmtDays(leave.cp.balancePrev)}</dd></div>
+              <div><dt className="text-[13px] font-medium text-muted">Solde N (en cours d&apos;acquisition)</dt><dd className={`num mt-1.5 text-[26px] font-bold leading-none tracking-[-0.035em] ${isNegative(leave.cp.balanceCur) ? "text-danger" : ""}`}>{fmtDays(leave.cp.balanceCur)}</dd></div>
+              <div><dt className="text-[13px] font-medium text-muted">Solde total</dt><dd className={`num mt-1.5 text-[26px] font-bold leading-none tracking-[-0.035em] ${isNegative(leave.cp.total) ? "text-danger" : ""}`}>{fmtDays(leave.cp.total)}</dd></div>
+              <div><dt className="text-[13px] font-medium text-muted">Après les congés déjà posés</dt><dd className="num mt-1.5 text-[26px] font-bold leading-none tracking-[-0.035em]">{fmtDays(leave.cp.projected)}</dd></div>
             </dl>
           )}
           {(leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && <p className="mt-3 text-sm">Repos compensateur : <strong className={leave.rc.balanceMin < 0 ? "text-danger" : ""}>{fmtRestHours(leave.rc.balanceMin)}</strong></p>}
@@ -97,7 +97,7 @@ export default async function MyProfile() {
                   <span>{absenceLabel(r.kind)} · {r.startDate === r.endDate ? day(r.startDate) : `du ${day(r.startDate)} au ${day(r.endDate)}`}{r.part !== "journee" ? ` (${r.part === "matin" ? "matin" : "après-midi"})` : ""}
                     {r.decisionNote && <span className="block text-xs text-muted">Réponse : {r.decisionNote}</span>}</span>
                   <span className="flex items-center gap-2"><Badge tone={STATUS_TONE[r.status]}>{REQUEST_STATUS_LABEL[r.status]}</Badge>
-                    {r.status === "en_attente" && <ActionForm action={cancelRequestAction} hidden={{ id: r.id }} submit="Annuler" className="space-y-0" buttonClass="rounded-md border border-border px-2 py-0.5 text-xs text-muted hover:text-fg" />}</span>
+                    {r.status === "en_attente" && <ActionForm action={cancelRequestAction} hidden={{ id: r.id }} submit="Annuler" className="space-y-0" buttonClass="rounded-lg border border-border bg-surface px-2 py-0.5 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg" />}</span>
                 </li>
               ))}
             </ul>
@@ -107,25 +107,25 @@ export default async function MyProfile() {
         <Card>
           <CardTitle hint="Déposés par votre responsable">Bulletins de paie</CardTitle>
           {payslips.length ? <ul className="divide-y divide-border">{payslips.map(fileLink)}</ul> : <p className="text-sm text-muted">Aucun bulletin déposé pour l&apos;instant.</p>}
-          <h3 className="mb-1 mt-5 text-sm font-semibold">Documents</h3>
+          <h3 className="mb-1 mt-5 text-[15px] font-semibold text-fg">Documents</h3>
           <ul className="divide-y divide-border">
             <li className="flex items-center justify-between gap-3 py-2 text-sm">
               <span className="flex items-center gap-2"><FileText className="h-4 w-4 text-muted" aria-hidden />Attestation employeur <span className="text-xs text-muted">(datée du jour)</span></span>
-              <a href="/moi/document?type=attestation" target="_blank" rel="noopener" className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Générer</a>
+              <a href="/moi/document?type=attestation" target="_blank" rel="noopener" className="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Générer</a>
             </li>
             {left && (
               <li className="flex items-center justify-between gap-3 py-2 text-sm">
                 <span className="flex items-center gap-2"><FileText className="h-4 w-4 text-muted" aria-hidden />Certificat de travail</span>
-                <a href="/moi/document?type=certificat" target="_blank" rel="noopener" className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Générer</a>
+                <a href="/moi/document?type=certificat" target="_blank" rel="noopener" className="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Générer</a>
               </li>
             )}
             <li className="py-2 text-sm">
               <form method="get" action="/moi/document" target="_blank" className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="type" value="acompte" />
                 <span className="flex min-w-0 flex-1 items-center gap-2"><FileText className="h-4 w-4 text-muted" aria-hidden />Demande d&apos;acompte</span>
-                <label className="text-[11px] text-muted">Montant (€)<input name="amount" inputMode="decimal" className="block h-8 w-24 rounded-md border border-border bg-surface-2 px-2 text-xs" /></label>
-                <label className="text-[11px] text-muted">Mois<input type="month" name="month" className="block h-8 rounded-md border border-border bg-surface-2 px-2 text-xs" /></label>
-                <button type="submit" className="h-8 rounded-md border border-border px-2.5 text-xs hover:border-accent">Générer</button>
+                <label className="text-[11px] text-muted">Montant (€)<input name="amount" inputMode="decimal" className="mt-1 block h-8 w-24 rounded-[10px] border border-border px-2 text-xs text-fg" /></label>
+                <label className="text-[11px] text-muted">Mois<input type="month" name="month" className="mt-1 block h-8 rounded-[10px] border border-border px-2 text-xs text-fg" /></label>
+                <button type="submit" className="h-8 rounded-[10px] border border-border px-2.5 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Générer</button>
               </form>
             </li>
             {others.map(fileLink)}

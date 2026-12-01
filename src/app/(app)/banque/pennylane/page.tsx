@@ -28,7 +28,7 @@ const PAY: Record<string, string> = { paid: "Payée", unpaid: "À payer", partia
 const d = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 const eur = (v: string | null) => (v ? formatEUR(Money.of(v)) : "—");
 const when = (x: Date) => x.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const small = "h-11 rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
+const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
 
 export default async function PennylanePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("bank.view");
@@ -91,12 +91,12 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
           ) : <p className="text-sm text-muted">Seul le propriétaire du compte peut connecter Pennylane.</p>}
         </Card>
 
-        <div className="grid min-w-0 content-start gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 content-start gap-4 sm:grid-cols-2">
           <FigureCard figure={o.figures.supplierDue} />
           <FigureCard figure={o.figures.customerDue} />
           {o.counts.suppliers > 0 && (
             <Card className="sm:col-span-2">
-              <h2 className="mb-1 font-semibold">Écarts avec ALTAIR</h2>
+              <h2 className="mb-1 text-[15px] font-semibold text-fg">Écarts avec ALTAIR</h2>
               <ul className="space-y-1 text-sm">
                 <li>{o.gaps.missing} facture(s) fournisseur dans Pennylane absente(s) d&apos;ALTAIR</li>
                 <li>{o.gaps.paid} facture(s) payée(s) dans Pennylane mais à payer dans ALTAIR</li>
@@ -110,7 +110,7 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
 
       {o.supplierRows.length > 0 && (
         <Card className="mt-6 min-w-0">
-          <h2 className="mb-2 font-semibold">Factures fournisseurs Pennylane <span className="text-sm font-normal text-muted">({o.counts.suppliers})</span></h2>
+          <h2 className="mb-2 text-[15px] font-semibold text-fg">Factures fournisseurs Pennylane <span className="text-sm font-normal text-muted">({o.counts.suppliers})</span></h2>
           <ul className="divide-y divide-border text-sm">{o.supplierRows.slice(0, 100).map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-2 py-2" data-pl-invoice={r.number ?? r.externalId}>
               <span className="w-20 shrink-0 text-xs text-muted">{d(r.date)}</span>
@@ -118,7 +118,7 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
                 <span className="block text-xs text-muted">{PAY[r.paymentStatus]}{r.dueDate ? ` · échéance ${d(r.dueDate)}` : ""}{r.altair ? <> · ALTAIR : <Link href={`/achats/factures/${r.altair.id}`} className="text-accent hover:underline">{r.altair.supplier} n° {r.altair.number}</Link>{r.cmp === "amount_differs" ? ` (${eur(r.altair.ttc)})` : ""}</> : ""}</span></span>
               <span className="num font-medium">{eur(r.amount)}</span>
               <Badge tone={CMP[r.cmp].tone}>{CMP[r.cmp].label}</Badge>
-              {manage && r.cmp === "paid_in_pennylane" && r.altair && <ActionForm action={paidAction} hidden={{ invoiceId: r.altair.id, paidAt: today }} submit="Marquer payée dans ALTAIR" className="space-y-1" buttonClass="h-9 rounded-lg border border-border px-2.5 text-xs hover:border-accent" />}
+              {manage && r.cmp === "paid_in_pennylane" && r.altair && <ActionForm action={paidAction} hidden={{ invoiceId: r.altair.id, paidAt: today }} submit="Marquer payée dans ALTAIR" className="space-y-1" buttonClass="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs" />}
               {manage && r.cmp === "missing_in_altair" && <Link href={`/achats/factures/nouvelle?e=${est.id}`} className="text-xs text-accent hover:underline">Saisir dans ALTAIR</Link>}
             </li>
           ))}</ul>
@@ -127,7 +127,7 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
 
       {o.notInPennylane.length > 0 && (
         <Card className="mt-6 min-w-0">
-          <h2 className="mb-1 font-semibold">Factures d&apos;ALTAIR introuvables dans Pennylane</h2>
+          <h2 className="mb-1 text-[15px] font-semibold text-fg">Factures d&apos;ALTAIR introuvables dans Pennylane</h2>
           <p className="mb-2 text-xs text-muted">Pensez à les déposer dans Pennylane pour votre comptable.</p>
           <ul className="divide-y divide-border text-sm">{o.notInPennylane.slice(0, 50).map((a) => (
             <li key={a.id} className="flex items-center gap-2 py-2"><span className="w-20 shrink-0 text-xs text-muted">{d(a.date)}</span>
@@ -138,7 +138,7 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
 
       {o.customers.length > 0 && (
         <Card className="mt-6 min-w-0">
-          <h2 className="mb-2 font-semibold">Factures clients Pennylane <span className="text-sm font-normal text-muted">({o.counts.customers})</span></h2>
+          <h2 className="mb-2 text-[15px] font-semibold text-fg">Factures clients Pennylane <span className="text-sm font-normal text-muted">({o.counts.customers})</span></h2>
           <ul className="divide-y divide-border text-sm">{o.customers.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-2 py-2"><span className="w-20 shrink-0 text-xs text-muted">{d(r.date)}</span>
               <span className="min-w-0 flex-1 truncate">{r.label ?? r.number ?? r.externalId}</span><span className="text-xs text-muted">{PAY[r.paymentStatus]}</span><span className="num font-medium">{eur(r.amount)}</span></li>
@@ -148,7 +148,7 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
 
       {o.transactions.length > 0 && (
         <Card className="mt-6 min-w-0">
-          <h2 className="mb-2 font-semibold">Transactions Pennylane <span className="text-sm font-normal text-muted">({o.counts.transactions}, 50 dernières)</span></h2>
+          <h2 className="mb-2 text-[15px] font-semibold text-fg">Transactions Pennylane <span className="text-sm font-normal text-muted">({o.counts.transactions}, 50 dernières)</span></h2>
           <ul className="divide-y divide-border text-sm">{o.transactions.map((r) => (
             <li key={r.id} className="flex items-center gap-2 py-2"><span className="w-20 shrink-0 text-xs text-muted">{d(r.date)}</span>
               <span className="min-w-0 flex-1 truncate">{r.label ?? r.externalId}</span><span className={`num font-medium ${r.amount && !Money.of(r.amount).isNegative() ? "text-success" : ""}`}>{eur(r.amount)}</span></li>

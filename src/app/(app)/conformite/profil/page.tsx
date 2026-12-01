@@ -23,7 +23,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
         description="Ce que vous savez de votre établissement : il sert seulement à proposer quelles obligations semblent le concerner (à confirmer). Tout est facultatif."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="p-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+            <div><label htmlFor="p-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
               <Select id="p-e" name="e" defaultValue={id ?? ""} className="h-9 min-w-48 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
@@ -36,10 +36,10 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
           <div className="space-y-4">
             <Card>
               <CardTitle hint="Fiche de l'établissement">Rappel</CardTitle>
-              <dl className="space-y-1 text-sm">
-                <div className="flex justify-between gap-2"><dt className="text-muted">Type</dt><dd>{KIND[data.establishment.kind] ?? data.establishment.kind}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-muted">Code APE</dt><dd>{data.establishment.apeCode ?? "Donnée manquante"}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-muted">Convention collective (IDCC)</dt><dd>{data.establishment.idcc ?? "Donnée manquante"}</dd></div>
+              <dl className="space-y-2 text-sm">
+                <div className="flex justify-between gap-3"><dt className="text-muted">Type</dt><dd className="text-right">{KIND[data.establishment.kind] ?? data.establishment.kind}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Code APE</dt><dd className="text-right">{data.establishment.apeCode ?? "Donnée manquante"}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Convention collective (IDCC)</dt><dd className="text-right">{data.establishment.idcc ?? "Donnée manquante"}</dd></div>
               </dl>
               <p className="mt-2 text-[11px] text-muted">IDCC à confirmer avec l&apos;expert-comptable. <Link href="/administration" className="text-accent hover:underline">Modifier dans Administration</Link></p>
             </Card>

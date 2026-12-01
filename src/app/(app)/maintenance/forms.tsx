@@ -24,29 +24,29 @@ export function IssueForm({ equipment, severities, selected }: { equipment: { id
     <form action={submit} className="space-y-4">
       <input type="hidden" name="equipmentId" value={eq} />
       <input type="hidden" name="severity" value={sev} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Équipement</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Équipement</legend>
         <div className="grid grid-cols-2 gap-2">{equipment.map((e) => (
-          <button key={e.id} type="button" aria-pressed={eq === e.id} onClick={() => setEq(e.id)} className={`min-h-12 rounded-lg border px-2 text-left text-sm ${eq === e.id ? "border-accent bg-accent-soft" : "border-border"}`}>
-            <span className="block font-medium">{e.name}</span>{e.location && <span className="block text-[11px] text-muted">{e.location}</span>}
+          <button key={e.id} type="button" aria-pressed={eq === e.id} onClick={() => setEq(e.id)} className={`min-h-12 rounded-xl border px-3 text-left text-sm ${eq === e.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
+            <span className="block font-semibold text-fg">{e.name}</span>{e.location && <span className="block text-[11px] text-muted">{e.location}</span>}
           </button>
         ))}</div>
       </fieldset>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Gravité</legend>
-        <div className="grid grid-cols-3 gap-2">{severities.map((x) => (
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Gravité</legend>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{severities.map((x) => (
           <button key={x.code} type="button" aria-pressed={sev === x.code} onClick={() => setSev(x.code)}
-            className={`min-h-12 rounded-lg border px-2 text-xs font-medium ${sev === x.code ? (x.code === "bloquant" ? "border-danger bg-danger/10 text-danger" : "border-accent bg-accent-soft") : "border-border"}`}>{x.label}</button>
+            className={`min-h-12 rounded-xl border px-3 py-2 text-xs font-semibold leading-tight ${sev === x.code ? (x.code === "bloquant" ? "border-danger bg-danger/10 text-danger" : "border-accent bg-accent-soft text-fg") : "border-border bg-surface text-fg hover:border-border-strong hover:bg-surface-2"}`}>{x.label}</button>
         ))}</div>
       </fieldset>
       <div><Label htmlFor="is-t" required>Ce qui ne va pas</Label><Input id="is-t" name="title" required minLength={3} maxLength={160} className={big} placeholder="Ex. ne chauffe plus, fuite d'eau, bruit anormal" /></div>
-      <div><Label htmlFor="is-d">Détails</Label><textarea id="is-d" name="description" maxLength={2000} rows={3} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-base" /></div>
+      <div><Label htmlFor="is-d">Détails</Label><textarea id="is-d" name="description" maxLength={2000} rows={3} className="w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg shadow-xs" /></div>
       <div>
         <input id="is-photo" name="photoInput" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {preview ? <div className="flex items-center gap-3"><img src={preview} alt="Photo de la panne" className="h-20 w-20 rounded-lg border border-border object-cover" /><label htmlFor="is-photo" className="cursor-pointer text-sm text-accent">Reprendre la photo</label></div>
-          : <label htmlFor="is-photo" className="flex h-14 cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-border text-sm font-medium text-muted touch-manipulation">Ajouter une photo (facultatif)</label>}
+        {preview ? <div className="flex items-center gap-3"><img src={preview} alt="Photo de la panne" className="h-20 w-20 rounded-xl border border-border object-cover" /><label htmlFor="is-photo" className="cursor-pointer text-sm text-accent">Reprendre la photo</label></div>
+          : <label htmlFor="is-photo" className="flex h-14 cursor-pointer items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg touch-manipulation">Ajouter une photo (facultatif)</label>}
       </div>
       <Msg s={s} />
-      <button type="submit" disabled={pending || !eq} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Envoi…" : eq ? "Signaler la panne" : "Choisissez l'équipement"}</button>
+      <button type="submit" disabled={pending || !eq} className="h-14 w-full rounded-[10px] bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">{pending ? "Envoi…" : eq ? "Signaler la panne" : "Choisissez l'équipement"}</button>
     </form>
   );
 }
@@ -94,7 +94,7 @@ export function InterventionForm({ equipment, kinds, issueId, today, defaultKind
         <div><Label htmlFor="in-f">N° de facture</Label><Input id="in-f" name="invoiceRef" maxLength={80} /></div>
         <div><Label htmlFor="in-n">Prochain entretien</Label><Input id="in-n" name="nextDueOn" type="date" /></div>
       </div>
-      <p className="text-[11px] text-muted">Sans date de prochain entretien, ALTAIR la calcule avec la périodicité de la fiche (sauf pour une réparation).</p>
+      <p className="text-xs text-muted">Sans date de prochain entretien, ALTAIR la calcule avec la périodicité de la fiche (sauf pour une réparation).</p>
       {issueId && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="resolveIssue" defaultChecked />La panne est réparée</label>}
       <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer l'intervention"}</Button>
       <Msg s={s} />
@@ -124,7 +124,7 @@ export function DetailsForm({ initial }: { initial: DetailsInitial }) {
   );
 }
 
-const fileBox = "block w-full cursor-pointer rounded-xl border-2 border-dashed border-border px-3 py-3 text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:text-accent";
+const fileBox = "block w-full cursor-pointer rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 py-3 text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:text-[13px] file:font-semibold file:text-accent";
 
 /** Devis du réparateur : PDF lu automatiquement (montants, numéro, date) ; la saisie l'emporte toujours sur la lecture. */
 export function QuoteForm({ issueId, today, defaultRepairer }: { issueId: string; today: string; defaultRepairer?: string | null }) {
@@ -137,7 +137,7 @@ export function QuoteForm({ issueId, today, defaultRepairer }: { issueId: string
       <div>
         <Label htmlFor="qf-doc">Devis (PDF ou photo)</Label>
         <input id="qf-doc" name="document" type="file" accept="application/pdf,image/*" className={fileBox} />
-        <p className="mt-1 text-[11px] text-muted">Un PDF est lu automatiquement : montants, numéro et date. Laissez les champs vides pour les reprendre du PDF.</p>
+        <p className="mt-1.5 text-xs text-muted">Un PDF est lu automatiquement : montants, numéro et date. Laissez les champs vides pour les reprendre du PDF.</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div><Label htmlFor="qf-r">Réparateur</Label><Input id="qf-r" name="repairer" maxLength={120} defaultValue={defaultRepairer ?? ""} placeholder="Ex. Froid Service 75" /></div>
@@ -201,7 +201,7 @@ export function InvoiceForm({ issueId, equipmentId, today, withKind = false }: {
       <div>
         <Label htmlFor={`if-doc-${issueId ?? equipmentId}`}>Facture (PDF ou photo)</Label>
         <input id={`if-doc-${issueId ?? equipmentId}`} name="document" type="file" accept="application/pdf,image/*" className={fileBox} />
-        <p className="mt-1 text-[11px] text-muted">Un PDF est lu automatiquement (facture électronique ou texte). Laissez les champs vides pour les reprendre du PDF.</p>
+        <p className="mt-1.5 text-xs text-muted">Un PDF est lu automatiquement (facture électronique ou texte). Laissez les champs vides pour les reprendre du PDF.</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
         {withKind && <div><Label htmlFor="if-k">Type</Label><Select id="if-k" name="kind" defaultValue="entretien"><option value="entretien">Entretien</option><option value="reparation">Réparation</option><option value="controle">Contrôle réglementaire</option></Select></div>}

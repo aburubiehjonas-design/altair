@@ -35,7 +35,7 @@ export function SignerFlow({ id }: { id?: string }) {
   const docButton = (label: string, dl = false) => (
     <form method="post" action="/signer/document" target={dl ? undefined : "_blank"}>
       {hidden}{dl && <input type="hidden" name="dl" value="1" />}
-      <button type="submit" className="inline-flex h-10 w-full items-center justify-center rounded-lg border border-border px-4 text-sm font-medium hover:border-accent">{label}</button>
+      <button type="submit" className="inline-flex h-10 w-full items-center justify-center rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">{label}</button>
     </form>
   );
   const isSigned = info.status === "signe" || signed.status === "success";
@@ -43,8 +43,8 @@ export function SignerFlow({ id }: { id?: string }) {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-xs uppercase tracking-wide text-muted">{info.organization}</p>
-        <h2 className="mt-1 text-lg font-semibold">{info.title}</h2>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent">{info.organization}</p>
+        <h2 className="mt-1.5 text-[17px] font-bold leading-snug text-fg">{info.title}</h2>
         <p className="mt-1 text-sm text-muted">Signataire : {info.fullName} · {info.email}</p>
       </div>
 
@@ -60,18 +60,18 @@ export function SignerFlow({ id }: { id?: string }) {
       ) : (
         <>
           <section>
-            <p className="mb-2 text-sm font-medium">1. Lisez le document</p>
+            <p className="mb-2 text-sm font-semibold text-fg">1. Lisez le document</p>
             {docButton("Ouvrir le document (PDF)")}
           </section>
           <section>
-            <p className="mb-2 text-sm font-medium">2. Recevez votre code de signature par e-mail</p>
+            <p className="mb-2 text-sm font-semibold text-fg">2. Recevez votre code de signature par e-mail</p>
             <Button type="button" variant="secondary" className="w-full" disabled={codePending} onClick={() => startCode(async () => setCode(await sendCodeAction(loc)))}>
               {codePending ? "Envoi…" : code.status === "success" || info.codeSent ? "Renvoyer un code" : "Recevoir mon code"}
             </Button>
             {code.message && <div className="mt-2"><Alert tone={code.status === "success" ? "success" : "danger"} title={code.message} /></div>}
           </section>
           <form action={sign} onSubmit={signSubmit} className="space-y-3">
-            <p className="text-sm font-medium">3. Signez</p>
+            <p className="text-sm font-semibold text-fg">3. Signez</p>
             <div><Label htmlFor="sg-code" required>Code reçu (6 chiffres)</Label><Input id="sg-code" name="code" inputMode="numeric" pattern="\d{6}" maxLength={6} required autoComplete="one-time-code" /></div>
             <SignaturePad name="drawing" label="Tracez votre signature (recommandé)" />
             <div><Label htmlFor="sg-name" required>Vos prénom et nom</Label><Input id="sg-name" name="typedName" required placeholder={info.fullName} autoComplete="name" /></div>

@@ -12,7 +12,7 @@ import { duplicateScenarioAction, scenarioStatusAction } from "../actions";
 import { STATUS_TONE, VERDICT_TONE, eur, fr } from "../ui";
 
 export const metadata: Metadata = { title: "Simulation" };
-const btn = "inline-flex h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+const btn = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm disabled:opacity-50 lg:h-9";
 
 const EXPLAIN: Record<string, string> = {
   confortable: `L'argent disponible couvre les échéances avec une marge d'au moins ${DSCR_COMFORT.replace(".", ",")} fois : c'est le repère que demandent souvent les banques (à confirmer avec la vôtre).`,
@@ -43,11 +43,11 @@ export default async function ScenarioPage({ params }: { params: Promise<{ id: s
       </div>
       <div className="mb-6"><Alert tone={sim.verdict === "confortable" ? "success" : sim.verdict === "juste" ? "warning" : sim.verdict === "insuffisant" ? "danger" : "info"} title={`${VERDICT_LABEL[sim.verdict]}${sim.dscr ? ` : couverture de ${fr(sim.dscr)}` : ""}`}>{EXPLAIN[sim.verdict]}</Alert></div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card><p className="text-xs text-muted">Mensualité</p><p className="num text-xl font-semibold">{eur(sim.monthly)}</p><p className="text-xs text-muted">{eur(sim.annualDebt)} par an</p></Card>
-        <Card><p className="text-xs text-muted">Reste après remboursement</p><p className="num text-xl font-semibold">{eur(sim.afterDebt)}</p><p className="text-xs text-muted">par an, après votre rémunération</p></Card>
-        <Card><p className="text-xs text-muted">Prix / EBE</p><p className="num text-xl font-semibold">{fr(sim.multiple, " ×")}</p><p className="text-xs text-muted">années d&apos;EBE pour payer le prix</p></Card>
-        <Card><p className="text-xs text-muted">Emprunt possible</p><p className="num text-xl font-semibold">{eur(sim.maxLoanComfort)}</p><p className="text-xs text-muted">avec une couverture de {DSCR_COMFORT.replace(".", ",")} à ce taux et cette durée</p></Card>
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Card><p className="text-xs text-muted">Mensualité</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{eur(sim.monthly)}</p><p className="text-xs text-muted">{eur(sim.annualDebt)} par an</p></Card>
+        <Card><p className="text-xs text-muted">Reste après remboursement</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{eur(sim.afterDebt)}</p><p className="text-xs text-muted">par an, après votre rémunération</p></Card>
+        <Card><p className="text-xs text-muted">Prix / EBE</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{fr(sim.multiple, " ×")}</p><p className="text-xs text-muted">années d&apos;EBE pour payer le prix</p></Card>
+        <Card><p className="text-xs text-muted">Emprunt possible</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{eur(sim.maxLoanComfort)}</p><p className="text-xs text-muted">avec une couverture de {DSCR_COMFORT.replace(".", ",")} à ce taux et cette durée</p></Card>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">

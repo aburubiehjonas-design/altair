@@ -24,7 +24,7 @@ export default async function SocialIdeasPage({ searchParams }: { searchParams: 
       <PageHeader eyebrow="Réseaux sociaux" title="Idées et horaires"
         description="Quoi publier et quand, calculé à partir de vos données : statistiques des publications passées, heures de pointe de la caisse, plats les plus vendus et leurs photos, nouveautés de la carte, beaux avis et moments de l'année. Sans clé d'IA payante."
         actions={scope.establishments.length > 1 ? <ScopeFilter action="/reseaux-sociaux/idees" establishments={scope.establishments} selected={est.id} from={scope.period.from} to={scope.period.to} allowAll={false} /> : undefined} />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.3fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.3fr_1fr]">
         <Card data-section="ideas">
           <CardTitle hint={`Un sujet publié il y a moins de ${repeatDays} jours n'est pas reproposé (anti-répétition).`}>Idées de contenu</CardTitle>
           {!ideas.length ? <EmptyState title="Rien à proposer pour l'instant">Les idées arrivent avec les ventes, les fiches techniques, les avis et les moments de l&apos;année.</EmptyState> : (
@@ -34,7 +34,7 @@ export default async function SocialIdeasPage({ searchParams }: { searchParams: 
                 <li key={i.key} className="flex gap-3 py-3" data-idea={i.kind}>
                   <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><Icon size={18} aria-hidden /></span>
                   <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{i.title}</span><span className="block text-xs text-muted">{i.detail}</span></span>
-                  {i.href && <Link href={i.href} className="self-center text-sm text-accent hover:underline">Préparer</Link>}
+                  {i.href && <Link href={i.href} className="inline-flex self-center text-sm font-medium text-accent hover:underline">Préparer</Link>}
                 </li>
               );
             })}</ul>

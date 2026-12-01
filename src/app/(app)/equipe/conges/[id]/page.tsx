@@ -19,10 +19,10 @@ const partLabel = (p: string) => (p === "matin" ? " (matin)" : p === "apres_midi
 
 function Stat({ label, v, hint }: { label: string; v: string; hint?: string }) {
   return (
-    <div className="rounded-lg border border-border p-3">
-      <p className="text-[11px] uppercase tracking-wider text-muted">{label}</p>
-      <p className={cn("text-xl font-semibold tabular-nums", isNegative(v) && "text-danger")}>{fmtDays(v)}</p>
-      {hint && <p className="text-xs text-muted">{hint}</p>}
+    <div className="rounded-xl border border-border bg-surface-2/60 p-4">
+      <p className="text-xs font-medium text-muted">{label}</p>
+      <p className={cn("num mt-1.5 text-[22px] font-bold leading-none tracking-[-0.03em] text-fg", isNegative(v) && "text-danger")}>{fmtDays(v)}</p>
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   );
 }

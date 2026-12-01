@@ -25,13 +25,13 @@ export default async function PhoneClockSettings({ searchParams }: { searchParam
         <ActionForm action={setPhoneSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="max-w-2xl space-y-4">
           <Card data-phone-settings>
             <label className="flex items-start gap-2 text-sm font-medium">
-              <input type="checkbox" name="phoneEnabled" value="1" defaultChecked={st.phoneEnabled} className="mt-0.5 h-5 w-5" />
+              <input type="checkbox" name="phoneEnabled" value="1" defaultChecked={st.phoneEnabled} className="mt-0.5 h-5 w-5 shrink-0" />
               Autoriser le pointage depuis le téléphone du salarié
             </label>
             <p className="mt-1 pl-7 text-xs text-muted">Le compte du salarié doit être relié à sa fiche (Équipe › fiche › Accès salarié). Chaque pointage est marqué « Téléphone » dans la pointeuse.</p>
           </Card>
           <Card>
-            <p className="font-medium">Zone de pointage (facultative)</p>
+            <p className="text-[15px] font-semibold text-fg">Zone de pointage (facultative)</p>
             <p className="mt-1 text-sm text-muted">Avec une zone, le téléphone doit se trouver dans le cercle autour de l&apos;établissement : sinon le pointage est refusé et la tentative est tracée. Sans zone, le salarié peut pointer d&apos;où il veut. ALTAIR ne garde jamais la position du salarié, seulement sa distance à l&apos;établissement.</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <label className="text-sm">Latitude<Input id="geo-lat" name="lat" inputMode="decimal" defaultValue={st.zone?.lat.toFixed(6) ?? ""} placeholder="48.856600" className="mt-1" /></label>
@@ -43,7 +43,7 @@ export default async function PhoneClockSettings({ searchParams }: { searchParam
           </Card>
           <Card>
             <label className="flex items-start gap-2 text-sm font-medium">
-              <input type="checkbox" name="autoApply" value="1" defaultChecked={st.autoApply} className="mt-0.5 h-5 w-5" />
+              <input type="checkbox" name="autoApply" value="1" defaultChecked={st.autoApply} className="mt-0.5 h-5 w-5 shrink-0" />
               Reporter automatiquement les heures pointées dans le planning
             </label>
             <p className="mt-1 pl-7 text-xs text-muted">

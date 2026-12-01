@@ -38,13 +38,13 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
     <>
       {header}
       <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
-        <div><label htmlFor="d-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="d-e" name="e" defaultValue={est} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+        <div><label htmlFor="d-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="d-e" name="e" defaultValue={est} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
         <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
       </form>
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Card><p className="text-xs text-muted">Dates dépassées</p><p className="num mt-1 text-2xl font-semibold">{data.rows.filter((r) => r.state === "perime").length}</p><p className="mt-1 text-[11px] text-muted">Lots dont il resterait du stock (estimation)</p></Card>
-        <Card><p className="text-xs text-muted">À surveiller</p><p className="num mt-1 text-2xl font-semibold">{data.rows.filter((r) => r.state === "bientot").length}</p><p className="mt-1 text-[11px] text-muted">{data.alertDays === 0 ? "Date limite aujourd'hui" : `Date limite dans ${data.alertDays} jour(s) ou moins`}</p></Card>
-        <Card><p className="text-xs text-muted">Lots suivis</p><p className="num mt-1 text-2xl font-semibold">{data.rows.length}</p><p className="mt-1 text-[11px] text-muted">Non clos</p></Card>
+        <Card><p className="text-xs text-muted">Dates dépassées</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{data.rows.filter((r) => r.state === "perime").length}</p><p className="mt-1 text-xs text-muted">Lots dont il resterait du stock (estimation)</p></Card>
+        <Card><p className="text-xs text-muted">À surveiller</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{data.rows.filter((r) => r.state === "bientot").length}</p><p className="mt-1 text-xs text-muted">{data.alertDays === 0 ? "Date limite aujourd'hui" : `Date limite dans ${data.alertDays} jour(s) ou moins`}</p></Card>
+        <Card><p className="text-xs text-muted">Lots suivis</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{data.rows.length}</p><p className="mt-1 text-xs text-muted">Non clos</p></Card>
       </div>
 
       <Card className="mb-6">
@@ -59,17 +59,17 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
                 {data.rows.map((r) => (
                   <tr key={r.lot.id} id={`lot-${r.lot.id}`} data-expiry={r.item.name}>
                     <td><Link href={`/stocks/produits/${r.item.id}?e=${est}`} className="font-medium hover:text-accent">{r.item.name}</Link></td>
-                    <td className="num"><span className="text-[11px] text-muted">{expiryKindLabel(r.lot.kind)}</span> {day(r.lot.expiresOn)}</td>
+                    <td className="num"><span className="text-xs text-muted">{expiryKindLabel(r.lot.kind)}</span> {day(r.lot.expiresOn)}</td>
                     <td>{stateBadge(r)}</td>
                     <td className="num text-right">{formatQuantity(r.lot.quantity)} {r.item.unit}</td>
                     <td className="num text-right">{r.remaining === null ? <span className="text-xs text-muted" title="Aucun inventaire validé : stock du produit inconnu">Donnée manquante</span> : `${formatQuantity(r.remaining)} ${r.item.unit}`}</td>
-                    <td className="text-muted">{day(r.lot.receivedOn)}{r.lot.orderLineId && <span className="ml-1 text-[10px]">commande</span>}</td>
+                    <td className="text-muted">{day(r.lot.receivedOn)}{r.lot.orderLineId && <span className="ml-1 text-[11px]">commande</span>}</td>
                     <td className="text-muted">{r.lot.lotNumber ?? "—"}</td>
                     {canManage && (
                       <td>
                         <div className="flex flex-wrap items-center gap-2">
                           <ActionForm action={closeExpiryLotAction} hidden={{ id: r.lot.id }} submit="Clore" pending="…" className="flex items-center gap-1 space-y-0" buttonClass={small}>
-                            <select name="reason" aria-label={`Motif de clôture ${r.item.name}`} defaultValue={r.state === "perime" ? "perte" : "ecoule"} className="h-8 rounded-lg border border-border bg-surface-2 px-1 text-xs">
+                            <select name="reason" aria-label={`Motif de clôture ${r.item.name}`} defaultValue={r.state === "perime" ? "perte" : "ecoule"} className="h-8 rounded-[10px] border border-border px-2 text-xs text-fg">
                               {CLOSE_REASONS.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
                             </select>
                           </ActionForm>
@@ -83,7 +83,7 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
             </table>
           </div>
         )}
-        <p className="mt-3 text-[11px] text-muted">Clore un lot ne modifie pas le stock : un produit jeté se déclare en perte (motif « péremption ») pour sortir du stock.</p>
+        <p className="mt-3 text-xs text-muted">Clore un lot ne modifie pas le stock : un produit jeté se déclare en perte (motif « péremption ») pour sortir du stock.</p>
       </Card>
 
       {canManage && (
@@ -91,7 +91,7 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
           <Card>
             <CardTitle hint="Pour une livraison sans bon de commande, ou une préparation maison étiquetée.">Ajouter un lot</CardTitle>
             {!items.length ? <EmptyState title="Aucun produit">Créez d&apos;abord vos produits dans l&apos;onglet Stock.</EmptyState> : (
-              <ActionForm action={addExpiryLotAction} hidden={{ establishmentId: est }} submit="Ajouter le lot" reset className="grid gap-3 space-y-0 sm:grid-cols-3">
+              <ActionForm action={addExpiryLotAction} hidden={{ establishmentId: est }} submit="Ajouter le lot" reset className="grid items-end gap-3 space-y-0 sm:grid-cols-3 [&>button]:h-10 sm:[&>[aria-live]]:col-span-3">
                 <div className="sm:col-span-3"><Label htmlFor="x-item" required>Produit</Label><Select id="x-item" name="itemId" required>{items.map((i) => <option key={i.id} value={i.id}>{i.name} ({i.unit})</option>)}</Select></div>
                 <div><Label htmlFor="x-kind" required>Type de date</Label><Select id="x-kind" name="kind" defaultValue="dlc">{EXPIRY_KINDS.map((k) => <option key={k.code} value={k.code}>{k.label} : {k.long}</option>)}</Select></div>
                 <div><Label htmlFor="x-exp" required>Date limite</Label><Input id="x-exp" type="date" name="expiresOn" required /></div>
@@ -104,9 +104,9 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
           <Card>
             <CardTitle hint="Préférence de l'établissement, pas une règle sanitaire.">Préavis de l&apos;alerte</CardTitle>
             <ActionForm action={saveStockPreferencesAction} hidden={{ establishmentId: est }} submit="Enregistrer" className="flex flex-wrap items-end gap-3 space-y-0">
-              <div><label htmlFor="x-days" className="mb-1 block text-[11px] text-muted">Jours avant la date limite (0 à 30)</label><input id="x-days" name="expiryAlertDays" defaultValue={data.alertDays} inputMode="numeric" className="h-9 w-24 rounded-lg border border-border bg-surface-2 px-2 text-sm" /></div>
+              <div><label htmlFor="x-days" className="mb-1.5 block text-[13px] font-medium text-fg/90">Jours avant la date limite (0 à 30)</label><input id="x-days" name="expiryAlertDays" defaultValue={data.alertDays} inputMode="numeric" className="h-9 w-full rounded-[10px] border border-border px-3 text-sm text-fg" /></div>
             </ActionForm>
-            <p className="mt-2 text-[11px] text-muted">L&apos;alerte apparaît dans le centre d&apos;alertes et peut déclencher une automatisation (« Produit périmé ou proche de sa date limite »).</p>
+            <p className="mt-2 text-xs text-muted">L&apos;alerte apparaît dans le centre d&apos;alertes et peut déclencher une automatisation (« Produit périmé ou proche de sa date limite »).</p>
           </Card>
         </div>
       )}

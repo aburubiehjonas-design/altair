@@ -24,11 +24,11 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
         description="Chaque livraison contrôlée : fournisseur, température, DLC, emballage, décision et action corrective."
         actions={<>
           <ScopeFilter action="/haccp/receptions" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />
-          <a href={`/haccp/receptions/export?${qs}`} className={buttonClass("secondary")}><Download className="h-4 w-4" aria-hidden />Export CSV</a>
-          {hasPermission(s.ctx, "haccp.record") && <Link href={newHref} className={buttonClass()}><Plus className="h-4 w-4" aria-hidden />Contrôler une livraison</Link>}
+          <a href={`/haccp/receptions/export?${qs}`} className={`${buttonClass("secondary")} self-end`}><Download className="h-4 w-4" aria-hidden />Export CSV</a>
+          {hasPermission(s.ctx, "haccp.record") && <Link href={newHref} className={`${buttonClass()} self-end`}><Plus className="h-4 w-4" aria-hidden />Contrôler une livraison</Link>}
         </>} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
-      <Card>
+      <Card className="has-[>.border-dashed]:border-0 has-[>.border-dashed]:bg-transparent has-[>.border-dashed]:p-0 has-[>.border-dashed]:shadow-none">
         {!rows.length ? <EmptyState title="Aucun contrôle sur la période">Donnée manquante : aucune livraison contrôlée n&apos;a été enregistrée.</EmptyState> : (
           <div className="overflow-x-auto">
             <table className={tableClass}>

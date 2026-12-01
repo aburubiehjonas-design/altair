@@ -32,7 +32,7 @@ export default async function HaccpSettingsPage() {
               <dt className="text-muted">Fermeture</dt><dd>automatique après 3 minutes sans toucher l&apos;écran</dd>
             </dl>
             <form action={operatorEndAction} className="mt-4">
-              <button type="submit" className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-white touch-manipulation"><LogOut className="h-4 w-4" aria-hidden />Terminer et rendre la tablette</button>
+              <button type="submit" className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-white touch-manipulation shadow-accent hover:bg-accent-strong"><LogOut className="h-4 w-4" aria-hidden />Terminer et rendre la tablette</button>
             </form>
           </Card>
         )}

@@ -25,10 +25,10 @@ export default async function SocialStatsPage({ searchParams }: { searchParams: 
       <nav className="mb-4 flex gap-2 text-sm" aria-label="Réseau">
         {(["all", "instagram", "facebook"] as const).map((n) => (
           <Link key={n} href={`/reseaux-sociaux/statistiques?${q}&n=${n}`} aria-current={network === n ? "page" : undefined}
-            className={`rounded-xl border px-3 py-1.5 ${network === n ? "border-accent text-accent" : "border-border"}`}>{n === "all" ? "Tous les réseaux" : networkLabel(n)}</Link>
+            className={`rounded-full border px-3 py-1.5 font-medium ${network === n ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg"}`}>{n === "all" ? "Tous les réseaux" : networkLabel(n)}</Link>
         ))}
       </nav>
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5" data-social-figures>
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5" data-social-figures>
         {figures.map((f) => <FigureCard key={f.key} figure={f} />)}
       </div>
       {posts.length === 0 ? (

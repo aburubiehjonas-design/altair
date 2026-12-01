@@ -13,8 +13,8 @@ const FAMILY = ["Célibataire", "Marié(e)", "Pacsé(e)", "Concubinage", "Divorc
 
 function Section({ title, children, hint }: { title: string; children: ReactNode; hint?: string }) {
   return (
-    <fieldset className="space-y-3 rounded-lg border border-border p-4">
-      <legend className="px-1 text-sm font-semibold">{title}</legend>
+    <fieldset className="space-y-3 border-0 p-0">
+      <legend className="float-left mb-4 w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg [&+*]:clear-both">{title}</legend>
       {hint && <p className="text-xs text-muted">{hint}</p>}
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
     </fieldset>
@@ -41,7 +41,7 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
     </div>
   );
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-4">
+    <form action={a} onSubmit={aSubmit} className="space-y-8">
       {employee && <input type="hidden" name="id" value={employee.id} />}
       <Section title="Affectation">
         <div>
@@ -118,15 +118,15 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
         {field("emergencyPhone", "Téléphone du contact d'urgence", { type: "tel" })}
       </Section>
       {!employee && (
-        <fieldset className="space-y-3 rounded-lg border border-border p-4">
-          <legend className="px-1 text-sm font-semibold">Contrat de travail</legend>
+        <fieldset className="space-y-3 border-0 p-0">
+          <legend className="float-left mb-4 w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg [&+*]:clear-both">Contrat de travail</legend>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="withContract" checked={withContract} onChange={(e) => setWithContract(e.target.checked)} /> Saisir le contrat maintenant</label>
           {withContract && <ContractFields prefix="c_" errors={fe} />}
         </fieldset>
       )}
       <div>
         <Label htmlFor="e-notes">Notes internes</Label>
-        <textarea id="e-notes" name="notes" defaultValue={v("notes")} rows={2} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg" />
+        <textarea id="e-notes" name="notes" defaultValue={v("notes")} rows={2} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg" />
       </div>
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : employee ? "Enregistrer la fiche" : "Créer le salarié"}</Button>
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>

@@ -23,13 +23,13 @@ function Field({ id, name, label, hint, value, placeholder }: { id: string; name
     <div>
       <Label htmlFor={id}>{label}</Label>
       <Input id={id} name={name} inputMode="decimal" defaultValue={value} placeholder={placeholder} />
-      {hint && <p className="mt-1 text-[10px] text-muted">{hint}</p>}
+      {hint && <p className="mt-1 text-[11px] text-muted">{hint}</p>}
     </div>
   );
 }
 
 function Figures({ figures }: { figures: Figure[] }) {
-  return <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{figures.map((f, i) => <FigureCard key={f.key} figure={f} emphasis={i === 0} />)}</div>;
+  return <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{figures.map((f, i) => <FigureCard key={f.key} figure={f} emphasis={i === 0} />)}</div>;
 }
 
 export default async function SimulationsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -57,7 +57,7 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
               <option value="all">Tous les établissements</option>
               {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </Select>
-            <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Afficher</button>
+            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         ) : undefined} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}

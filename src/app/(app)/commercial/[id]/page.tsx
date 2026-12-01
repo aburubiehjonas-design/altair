@@ -21,7 +21,7 @@ import { LeadFields, STAGE_TONE, area } from "../ui";
 export const metadata: Metadata = { title: "Demande commerciale" };
 const eur = (v: string) => formatEUR(Money.of(v));
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+const small = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("quotes.view");
@@ -39,7 +39,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     <>
       <PageHeader eyebrow="ALTAIR Commercial" title={l.title}
         description={`${l.company ? `${l.company} · ` : ""}${l.contactName}${l.eventKind ? ` · ${eventKindLabel(l.eventKind)}` : ""}${l.eventDate ? ` le ${frDay(l.eventDate)}` : ""}${l.guests ? ` · ${l.guests} personnes` : ""}`}
-        actions={manage && !closed ? <Link href={quoteHref} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><FilePlus2 className="h-4 w-4" aria-hidden />Créer le devis</Link> : undefined} />
+        actions={manage && !closed ? <Link href={quoteHref} className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"><FilePlus2 className="h-4 w-4" aria-hidden />Créer le devis</Link> : undefined} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Badge tone={STAGE_TONE[l.stage] ?? "neutral"}>{stageLabel(l.stage)}</Badge>
         <span className="text-xs text-muted">Demande du {stamp(l.createdAt)} · origine : {sourceLabel(l.source)}{g.owner ? ` · suivie par ${g.owner}` : ""}{l.closedAt ? ` · clôturée le ${stamp(l.closedAt)}` : ""}</span>
@@ -73,7 +73,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <Card>
             <CardTitle>Historique</CardTitle>
             {manage && (
-              <ActionForm action={activityAction} hidden={hid} reset submit="Ajouter" buttonClass={small} className="mb-5 rounded-xl border border-border p-3">
+              <ActionForm action={activityAction} hidden={hid} reset submit="Ajouter" buttonClass={small} className="mb-5 rounded-xl border border-border bg-surface-2/60 p-4">
                 <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
                   <div><Label htmlFor="act-kind">Type</Label>
                     <Select id="act-kind" name="kind" defaultValue="appel">{ACTIVITY_KINDS.filter((k) => k.code !== "etape" && k.code !== "devis").map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select></div>
@@ -99,7 +99,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <Card data-lead-menus>
               <CardTitle hint="Choisis selon la date, le nombre de personnes et le budget de la demande.">Menus proposés</CardTitle>
               {menus.chosen && (
-                <div className="mb-3 rounded-xl border border-accent/40 bg-accent-soft p-3 text-sm" data-lead-chosen-menu>
+                <div className="mb-3 rounded-xl border border-accent/25 bg-accent-soft p-4 text-sm" data-lead-chosen-menu>
                   <p className="font-medium">Menu retenu : {menus.chosen.name}</p>
                   <p className="num text-xs text-muted">{eur(menus.chosen.perPerson)} TTC / pers.{menus.chosen.total ? ` · ${eur(menus.chosen.total)} pour ${l.guests} pers.` : ""}</p>
                   {manage && !closed && <div className="mt-2 flex flex-wrap gap-2">

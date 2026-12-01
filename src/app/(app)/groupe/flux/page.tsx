@@ -15,7 +15,7 @@ import { addFlowAction, cancelFlowAction, resolveSuggestionAction } from "./acti
 
 export const metadata: Metadata = { title: "Flux entre sociétés" };
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
-const label = "mb-1 block text-[11px] text-muted";
+const label = "mb-1.5 block text-[13px] font-medium text-fg/90";
 
 export default async function IntercompanyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("finance.view");
@@ -72,15 +72,15 @@ export default async function IntercompanyPage({ searchParams }: { searchParams:
             </Card>
           )}
 
-          <section aria-label="Montants à éliminer" className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Card><p className="text-xs text-muted">Flux de la période</p><p className="num mt-1 text-2xl font-semibold">{o.total === null ? "Aucun" : eur(o.total)}</p><p className="mt-1 text-[11px] text-muted">{e.count} opération(s), montants HT.</p></Card>
-            <Card><p className="text-xs text-muted">Chiffre d&apos;affaires et charges internes</p><p className="num mt-1 text-2xl font-semibold">{eur(e.internalRevenueAndCharges)}</p><p className="mt-1 text-[11px] text-muted">À retirer des deux côtés : s&apos;annulent dans le résultat d&apos;ensemble.</p></Card>
-            <Card><p className="text-xs text-muted">Dividendes internes</p><p className="num mt-1 text-2xl font-semibold">{eur(e.internalDividends)}</p><p className="mt-1 text-[11px] text-muted">Effet sur la somme des résultats : {eur(e.resultImpact)}.</p></Card>
-            <Card><p className="text-xs text-muted">Encours prêts et comptes courants</p><p className="num mt-1 text-2xl font-semibold">{o.balances.length ? eur(Money.sum(o.balances.map((b) => Money.of(b.amount))).toFixed()) : "Aucun"}</p><p className="mt-1 text-[11px] text-muted">Au {frDate(period.to)}, d&apos;après les flux enregistrés.</p></Card>
+          <section aria-label="Montants à éliminer" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card><p className="text-xs text-muted">Flux de la période</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{o.total === null ? "Aucun" : eur(o.total)}</p><p className="mt-1 text-[11px] text-muted">{e.count} opération(s), montants HT.</p></Card>
+            <Card><p className="text-xs text-muted">Chiffre d&apos;affaires et charges internes</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{eur(e.internalRevenueAndCharges)}</p><p className="mt-1 text-[11px] text-muted">À retirer des deux côtés : s&apos;annulent dans le résultat d&apos;ensemble.</p></Card>
+            <Card><p className="text-xs text-muted">Dividendes internes</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{eur(e.internalDividends)}</p><p className="mt-1 text-[11px] text-muted">Effet sur la somme des résultats : {eur(e.resultImpact)}.</p></Card>
+            <Card><p className="text-xs text-muted">Encours prêts et comptes courants</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{o.balances.length ? eur(Money.sum(o.balances.map((b) => Money.of(b.amount))).toFixed()) : "Aucun"}</p><p className="mt-1 text-[11px] text-muted">Au {frDate(period.to)}, d&apos;après les flux enregistrés.</p></Card>
           </section>
           <Alert tone="info" title="À valider par l'expert-comptable">{o.note} Les conventions entre sociétés (trésorerie, prestations, bail) doivent exister par écrit ; notez leur référence sur chaque flux.</Alert>
 
-          <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_22rem]">
+          <div className="mt-6 grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
             <Card>
               <CardTitle>Flux enregistrés</CardTitle>
               {!o.flows.length ? <p className="text-sm text-muted">Aucun flux sur la période.</p> : (
@@ -109,7 +109,7 @@ export default async function IntercompanyPage({ searchParams }: { searchParams:
               )}
               {o.balances.length > 0 && (
                 <>
-                  <h3 className="mb-2 mt-6 text-sm font-semibold">Encours au {frDate(period.to)}</h3>
+                  <h3 className="mb-2 mt-6 text-sm font-semibold text-fg">Encours au {frDate(period.to)}</h3>
                   <ul className="text-sm">{o.balances.map((b) => (
                     <li key={`${b.nature}${b.creditorId}${b.debtorId}`} className={b.negative ? "text-danger" : ""}>
                       {b.nature === "pret" ? "Prêt" : "Compte courant"} : {b.debtorName} doit <span className="num">{eur(b.amount)}</span> à {b.creditorName}{b.negative ? " (plus remboursé que versé : vérifiez les flux)" : ""}
@@ -119,7 +119,7 @@ export default async function IntercompanyPage({ searchParams }: { searchParams:
               )}
               {e.byKind.length > 0 && (
                 <>
-                  <h3 className="mb-2 mt-6 text-sm font-semibold">Par nature</h3>
+                  <h3 className="mb-2 mt-6 text-sm font-semibold text-fg">Par nature</h3>
                   <ul className="text-sm">{e.byKind.map((k) => <li key={k.kind}>{k.label} : <span className="num">{eur(k.amount)}</span></li>)}</ul>
                 </>
               )}

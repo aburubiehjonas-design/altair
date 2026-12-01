@@ -10,9 +10,9 @@ import { loadScope } from "../../scope-data";
 import { connectMetaAction, disconnectMetaAction, saveSettingsAction } from "../actions";
 
 export const metadata: Metadata = { title: "Publication automatique" };
-const box = "h-5 w-5";
-const row = "flex flex-wrap items-center gap-3 rounded-xl border border-border p-3";
-const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm text-danger hover:border-danger disabled:opacity-50 lg:h-9";
+const box = "h-5 w-5 shrink-0";
+const row = "flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-xl border border-border bg-surface-2/60 p-3";
+const small = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-danger shadow-xs hover:border-danger hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 
 export default async function SocialSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("marketing.view");
@@ -27,31 +27,31 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
     <>
       <PageHeader eyebrow="Réseaux sociaux" title="Automatique et connexion" description="Ce qu'ALTAIR prépare tout seul pour cet établissement, et la connexion à Instagram et Facebook."
         actions={scope.establishments.length > 1 ? <ScopeFilter action="/reseaux-sociaux/reglages" establishments={scope.establishments} selected={est.id} from={scope.period.from} to={scope.period.to} allowAll={false} /> : undefined} />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <Card>
           <CardTitle hint="Tout est désactivé au départ. Les visuels sont dessinés aux couleurs de votre charte du Studio.">Préparation automatique</CardTitle>
           <ActionForm action={saveSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="space-y-3">
             <fieldset disabled={!manage} className="space-y-3">
               <label className={row}><input type="checkbox" name="autoMenu" defaultChecked={st.autoMenu} className={box} />
-                <span className="flex-1 text-sm"><b>Menu du jour</b> : dès qu&apos;un visuel « Menu du jour » est enregistré dans le Studio dans la journée, il est publié à</span>
-                <Input aria-label="Heure du menu du jour" type="time" name="menuTime" defaultValue={st.menuTime} className="w-32" /></label>
+                <span className="min-w-0 flex-1 basis-[calc(100%-2.5rem)] text-sm leading-relaxed"><b>Menu du jour</b> : dès qu&apos;un visuel « Menu du jour » est enregistré dans le Studio dans la journée, il est publié à</span>
+                <Input aria-label="Heure du menu du jour" type="time" name="menuTime" defaultValue={st.menuTime} className="ml-8 w-36" /></label>
               <label className={row}><input type="checkbox" name="autoEvents" defaultChecked={st.autoEvents} className={box} />
-                <span className="flex-1 text-sm"><b>Événements et fermetures exceptionnelles</b> : nouveau visuel « Événement » du Studio, et fermeture d&apos;une journée entière notée dans le calendrier des réservations, annoncée</span>
-                <Input aria-label="Jours avant la fermeture" type="number" min={0} max={14} name="closureDaysBefore" defaultValue={st.closureDaysBefore} className="w-20" /><span className="text-sm">jour(s) avant, à</span>
-                <Input aria-label="Heure des événements" type="time" name="eventTime" defaultValue={st.eventTime} className="w-32" /></label>
+                <span className="min-w-0 flex-1 basis-[calc(100%-2.5rem)] text-sm leading-relaxed"><b>Événements et fermetures exceptionnelles</b> : nouveau visuel « Événement » du Studio, et fermeture d&apos;une journée entière notée dans le calendrier des réservations, annoncée</span>
+                <Input aria-label="Jours avant la fermeture" type="number" min={0} max={14} name="closureDaysBefore" defaultValue={st.closureDaysBefore} className="ml-8 w-20" /><span className="text-sm">jour(s) avant, à</span>
+                <Input aria-label="Heure des événements" type="time" name="eventTime" defaultValue={st.eventTime} className="w-36 max-sm:ml-8" /></label>
               <label className={row}><input type="checkbox" name="autoReviews" defaultChecked={st.autoReviews} className={box} />
-                <span className="flex-1 text-sm"><b>Beaux avis</b> : avis de Réputation avec un texte, note au moins</span>
-                <Select aria-label="Note minimale" name="reviewMinRating" defaultValue={String(st.reviewMinRating)} className="w-24"><option value="5">5 ★</option><option value="4">4 ★</option></Select>
+                <span className="min-w-0 flex-1 basis-[calc(100%-2.5rem)] text-sm leading-relaxed"><b>Beaux avis</b> : avis de Réputation avec un texte, note au moins</span>
+                <Select aria-label="Note minimale" name="reviewMinRating" defaultValue={String(st.reviewMinRating)} className="ml-8 w-24"><option value="5">5 ★</option><option value="4">4 ★</option></Select>
                 <span className="text-sm">au plus un par jour, à</span>
-                <Input aria-label="Heure des avis" type="time" name="reviewTime" defaultValue={st.reviewTime} className="w-32" /></label>
-              <fieldset><legend className="mb-1 text-sm font-medium">Réseaux</legend>
+                <Input aria-label="Heure des avis" type="time" name="reviewTime" defaultValue={st.reviewTime} className="w-36 max-sm:ml-8" /></label>
+              <fieldset><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Réseaux</legend>
                 <div className="flex flex-wrap gap-4">{SOCIAL_NETWORKS.map((n) => (
                   <label key={n.code} className="flex items-center gap-2 text-sm"><input type="checkbox" name="networks" value={n.code} defaultChecked={st.networks.includes(n.code)} className={box} />{n.label}</label>
                 ))}</div>
               </fieldset>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="requireApproval" defaultChecked={st.requireApproval} className={box} />Me demander de valider chaque publication préparée automatiquement (conseillé au début)</label>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="autoBestTimes" defaultChecked={st.autoBestTimes} className={box} />Publier les événements et les avis au meilleur horaire calculé pour chaque jour (voir Idées et horaires) plutôt qu&apos;aux heures fixes ci-dessus</label>
-              <div className="flex flex-wrap items-center gap-2 text-sm">
+              <label className="flex items-start gap-2.5 text-sm leading-5"><input type="checkbox" name="requireApproval" defaultChecked={st.requireApproval} className={box} />Me demander de valider chaque publication préparée automatiquement (conseillé au début)</label>
+              <label className="flex items-start gap-2.5 text-sm leading-5"><input type="checkbox" name="autoBestTimes" defaultChecked={st.autoBestTimes} className={box} />Publier les événements et les avis au meilleur horaire calculé pour chaque jour (voir Idées et horaires) plutôt qu&apos;aux heures fixes ci-dessus</label>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5 text-sm leading-relaxed">
                 <span>Anti-répétition : au plus</span>
                 <Input aria-label="Publications par jour au plus" type="number" min={1} max={5} name="maxPostsPerDay" defaultValue={st.maxPostsPerDay} className="w-20" />
                 <span>publication(s) par jour, et</span>

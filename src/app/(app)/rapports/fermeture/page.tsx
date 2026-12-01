@@ -11,8 +11,8 @@ import { Alert, Card, EmptyState, Input, PageHeader, Select, tableClass } from "
 import { closingQuery } from "./query";
 
 export const metadata: Metadata = { title: "Rapport de fermeture" };
-const btn = "inline-flex h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
-const small = "h-11 rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
+const btn = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm lg:h-9";
+const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
 
 function Cell({ f, strong = false }: { f: ClosingLine["figure"] | undefined; strong?: boolean }) {
   if (!f) return <td className="num text-right text-muted" />;
@@ -49,13 +49,13 @@ export default async function ClosingReportPage({ searchParams }: { searchParams
 
       <form method="get" action="/rapports/fermeture" className="mb-3 flex flex-wrap items-end gap-2" aria-label="Choisir la journée et l'établissement">
         {many && <div>
-          <label htmlFor="f-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+          <label htmlFor="f-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
           <Select id="f-e" name="e" defaultValue={q.establishmentId ?? ""} className="h-11 min-w-48 text-[13px] lg:h-9">
             {q.scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </Select>
         </div>}
         {!many && q.establishmentId && <input type="hidden" name="e" value={q.establishmentId} />}
-        <div><label htmlFor="f-jour" className="mb-1 block text-[11px] text-muted">Journée</label><Input id="f-jour" type="date" name="jour" defaultValue={q.day} max={q.today} className="h-11 text-[13px] lg:h-9" required /></div>
+        <div><label htmlFor="f-jour" className="mb-1.5 block text-[13px] font-medium text-fg/90">Journée</label><Input id="f-jour" type="date" name="jour" defaultValue={q.day} max={q.today} className="h-11 text-[13px] lg:h-9" required /></div>
         <button type="submit" className={small}>Afficher</button>
         <Link href={nav(addDaysIso(q.day, -1))} className={`${small} inline-flex items-center`} data-closing-prev>Veille</Link>
         {q.day < q.today && <Link href={nav(addDaysIso(q.day, 1))} className={`${small} inline-flex items-center`} data-closing-next>Jour suivant</Link>}
@@ -65,7 +65,7 @@ export default async function ClosingReportPage({ searchParams }: { searchParams
       {!r ? <EmptyState title={empty ?? "Rapport indisponible"}>Demandez à la direction d&apos;ajuster vos accès si besoin.</EmptyState> : (
         <div className="min-w-0 space-y-6">
           <div>
-            <h2 className="text-lg font-semibold first-letter:uppercase" data-closing-label>{r.label}</h2>
+            <h2 className="text-[17px] font-bold text-fg first-letter:uppercase" data-closing-label>{r.label}</h2>
             <p className="text-xs text-muted">{r.establishment.name} · comparaisons : veille (J-1), même jour de la semaine un an avant (N-1, jour) et, pour les ventes, même date un an avant (N-1, date). {ESTIMATE_DISCLAIMER}</p>
           </div>
           {r.isDemo && <Alert tone="demo" title="Organisation de démonstration">Données fictives.</Alert>}
@@ -75,13 +75,13 @@ export default async function ClosingReportPage({ searchParams }: { searchParams
             const cols = sectionColumns(sec);
             return (
               <Card key={sec.code} className="min-w-0 overflow-x-auto p-0" data-closing-section={sec.code}>
-                <h3 className="px-4 pt-4 font-semibold">{sec.title}</h3>
+                <h3 className="mb-3 text-[15px] font-semibold text-fg">{sec.title}</h3>
                 {sec.lines.length > 0 && (
                   <table className={tableClass}>
-                    <thead><tr><th>Indicateur</th><th className="text-right">Jour</th>{cols.map((c) => <th key={c.key} className="text-right">{c.label}</th>)}<th>Statut</th></tr></thead>
+                    <thead><tr><th>Indicateur</th><th className="!text-right">Jour</th>{cols.map((c) => <th key={c.key} className="!text-right">{c.label}</th>)}<th>Statut</th></tr></thead>
                     <tbody>{sec.lines.map((l) => (
                       <tr key={l.figure.key} data-closing-line={l.figure.key}>
-                        <td>{l.figure.label}</td>
+                        <td className="min-w-[14rem]">{l.figure.label}</td>
                         <Cell f={l.figure} strong />
                         {cols.map((c) => <Cell key={c.key} f={l[c.key]} />)}
                         <td className="text-xs text-muted">
@@ -94,18 +94,18 @@ export default async function ClosingReportPage({ searchParams }: { searchParams
                   </table>
                 )}
                 {sec.tables.map((t) => (
-                  <div key={t.title} className="px-4 pb-2 pt-3">
+                  <div key={t.title} className="pb-2 pt-4">
                     <h4 className="mb-1 text-sm font-medium">{t.title}</h4>
                     {t.rows.length ? (
                       <div className="overflow-x-auto"><table className={tableClass}>
-                        <thead><tr>{t.columns.map((c, i) => <th key={c} className={i ? "text-right" : undefined}>{c}</th>)}</tr></thead>
-                        <tbody>{t.rows.map((row, i) => <tr key={i}>{row.map((c, j) => <td key={j} className={j ? "num text-right" : undefined}>{c}</td>)}</tr>)}</tbody>
+                        <thead><tr>{t.columns.map((c, i) => <th key={c} className={i ? "!text-right" : undefined}>{c}</th>)}</tr></thead>
+                        <tbody>{t.rows.map((row, i) => <tr key={i}>{row.map((c, j) => <td key={j} className={j ? "num text-right" : "min-w-[12rem]"}>{c}</td>)}</tr>)}</tbody>
                       </table></div>
                     ) : <p className="text-xs text-muted">Donnée manquante : {t.empty ?? "aucune ligne"}</p>}
                   </div>
                 ))}
-                {sec.notes.length > 0 && <ul className="space-y-1 px-4 pb-4 pt-2 text-xs text-muted">{sec.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
-                {sec.code === "brouillons" && <p className="px-4 pb-4 text-xs"><Link href="/automatisations/brouillons" className="text-accent hover:underline">Ouvrir les brouillons à valider</Link></p>}
+                {sec.notes.length > 0 && <ul className="space-y-1 pt-3 text-xs text-muted">{sec.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+                {sec.code === "brouillons" && <p className="pt-3 text-xs"><Link href="/automatisations/brouillons" className="text-accent hover:underline">Ouvrir les brouillons à valider</Link></p>}
               </Card>
             );
           })}

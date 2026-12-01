@@ -7,7 +7,7 @@ type Info = NonNullable<Awaited<ReturnType<typeof priceRequestInfoAction>>>;
 const IDLE: AnswerState = { status: "idle", message: null };
 const fr = (v: string) => v.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "").replace(".", ",");
 const day = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${iso}T12:00:00Z`));
-const field = "h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm";
+const field = "h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg";
 
 /** Demande de prix vue par le fournisseur : liste, quantités, et réponse ligne par ligne (prix HT par unité). */
 export function PriceRequestView() {
@@ -23,18 +23,18 @@ export function PriceRequestView() {
   const [state, act, pending] = useActionState(answerAction.bind(null, token ?? ""), IDLE);
 
   if (info === undefined) return <p role="status" className="text-sm text-muted">Chargement de la demande…</p>;
-  if (!info || !token) return <p role="alert" className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted">Ce lien n&apos;est plus valable : le restaurant a peut-être déjà choisi ou envoyé un nouveau lien.</p>;
+  if (!info || !token) return <p role="alert" className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-muted shadow-xs">Ce lien n&apos;est plus valable : le restaurant a peut-être déjà choisi ou envoyé un nouveau lien.</p>;
   return (
     <div className="space-y-5">
       <header className="text-center">
-        <p className="text-xs uppercase tracking-[0.25em] text-muted">{info.restaurant}{info.city ? ` · ${info.city}` : ""}</p>
-        <h1 className="mt-2 text-2xl font-semibold">Demande de prix {info.number}</h1>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{info.restaurant}{info.city ? ` · ${info.city}` : ""}</p>
+        <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">Demande de prix {info.number}</h1>
         <p className="mt-1 text-sm text-muted">Pour {info.supplier} · réponse souhaitée avant le {day(info.replyBy)}{info.neededBy ? ` · livraison le ${day(info.neededBy)}` : ""}</p>
       </header>
-      {info.note && <section className="rounded-2xl border border-border bg-surface p-4 text-sm whitespace-pre-line">{info.note}</section>}
+      {info.note && <section className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs text-sm whitespace-pre-line">{info.note}</section>}
       {!info.open ? <Alert tone="warning" title="Cette demande est close : merci, le restaurant a déjà choisi." /> : (
         <form action={act} className="space-y-4">
-          <section className="rounded-2xl border border-border bg-surface p-4">
+          <section className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
             <p className="mb-3 text-xs text-muted">Indiquez votre prix hors taxes par unité (kg, litre, pièce…). Laissez vide un produit que vous ne pouvez pas fournir.</p>
             <ul className="divide-y divide-border">{info.lines.map((l) => (
               <li key={l.id} className="grid grid-cols-[1fr_9rem] items-center gap-3 py-3">
@@ -45,10 +45,10 @@ export function PriceRequestView() {
               </li>
             ))}</ul>
           </section>
-          <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
-            <label className="block text-sm"><span className="mb-1 block font-medium">Votre nom</span><input name="name" required minLength={2} maxLength={120} defaultValue={info.answeredName ?? ""} className={field} autoComplete="name" /></label>
-            <label className="block text-sm"><span className="mb-1 block font-medium">Message (facultatif)</span><textarea name="note" maxLength={1000} rows={2} className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm" placeholder="Franco à partir de 150 €, livraison mardi et vendredi…" /></label>
-            <button type="submit" disabled={pending} className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Envoi…" : info.answeredAt ? "Mettre à jour ma réponse" : "Envoyer ma réponse"}</button>
+          <section className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
+            <label className="block text-sm"><span className="mb-1.5 block text-[13px] font-medium">Votre nom</span><input name="name" required minLength={2} maxLength={120} defaultValue={info.answeredName ?? ""} className={field} autoComplete="name" /></label>
+            <label className="block text-sm"><span className="mb-1.5 block text-[13px] font-medium">Message (facultatif)</span><textarea name="note" maxLength={1000} rows={2} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg" placeholder="Franco à partir de 150 €, livraison mardi et vendredi…" /></label>
+            <button type="submit" disabled={pending} className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50">{pending ? "Envoi…" : info.answeredAt ? "Mettre à jour ma réponse" : "Envoyer ma réponse"}</button>
           </section>
           <div aria-live="polite">{state.message && <Alert tone={state.status === "success" ? "success" : "danger"} title={state.message} />}</div>
         </form>

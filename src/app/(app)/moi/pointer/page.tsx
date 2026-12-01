@@ -47,7 +47,7 @@ export default async function PunchPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader eyebrow="Mon espace" title="Pointer" description="Votre arrivée, vos pauses et votre départ, depuis votre téléphone. L'heure enregistrée est celle du serveur ALTAIR." />
-      <div className="max-w-md space-y-4">
+      <div className="max-w-md space-y-4 has-[>.border-dashed]:max-w-none">
         {!spots.length && (
           <EmptyState title="Votre compte n'est relié à aucune fiche salarié">Votre responsable ouvre cet accès depuis votre fiche (Équipe › fiche › Accès salarié).</EmptyState>
         )}

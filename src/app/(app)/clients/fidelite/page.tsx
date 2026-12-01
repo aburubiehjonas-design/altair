@@ -12,7 +12,7 @@ import { loadScope } from "../../scope-data";
 import { redeemRewardAction, saveLoyaltyProgramAction } from "../actions";
 
 export const metadata: Metadata = { title: "Fidélité" };
-const btn = "inline-flex h-12 items-center justify-center rounded-xl px-4 text-sm font-semibold lg:h-10";
+const btn = "inline-flex h-12 items-center justify-center rounded-[10px] px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 lg:h-10";
 const fmt = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${iso}T12:00:00Z`));
 
 export default async function LoyaltyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -30,7 +30,7 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
         description={`${est.name} · une récompense toutes les N visites. Les visites viennent des réservations honorées (client arrivé ou servi) ; rien n'est envoyé au client.`} />
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">{scope.establishments.map((e) => (
-          <Link key={e.id} href={`/clients/fidelite?e=${e.id}`} className={`rounded-full border px-3 py-1.5 text-sm ${e.id === est.id ? "border-accent bg-accent-soft font-medium" : "border-border"}`}>{e.name}</Link>
+          <Link key={e.id} href={`/clients/fidelite?e=${e.id}`} className={`rounded-full border px-3 py-1.5 text-sm font-medium ${e.id === est.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{e.name}</Link>
         ))}</nav>
       )}
       {p && !p.active && <div className="mb-4"><Alert tone="warning" title="Programme en pause : les visites continuent d'être comptées, mais aucune récompense ne peut être remise et les segments de campagne « fidélité » sont vides." /></div>}
@@ -38,9 +38,9 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_380px]">
         <div className="min-w-0 space-y-6">
           {o.totals && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               {([["Membres", o.totals.members, "au moins une visite comptée"], ["Récompenses à offrir", o.totals.rewardsAvailable, "disponibles maintenant"], ["À une visite", o.totals.oneVisitAway, "de leur prochaine récompense"], ["Remises en 30 jours", o.totals.rewardsLast30Days, "récompenses offertes"]] as [string, number, string][]).map(([k, v, h]) => (
-                <Card key={k}><p className="text-xs text-muted">{k}</p><p className="num text-xl font-semibold" data-loyalty-total={k}>{v}</p><p className="text-xs text-muted">{h}</p></Card>
+                <Card key={k}><p className="text-xs font-medium text-muted">{k}</p><p className="num mt-2.5 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg" data-loyalty-total={k}>{v}</p><p className="mt-2 text-xs text-muted">{h}</p></Card>
               ))}
             </div>
           )}
@@ -60,12 +60,12 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
                       <span className="block text-xs text-muted">{m.visits} visite(s){m.adjustments ? ` · ajustement ${m.adjustments > 0 ? "+" : ""}${m.adjustments}` : ""}{m.rewards ? ` · ${m.rewards} récompense(s) déjà remise(s)` : ""}</span>
                     </Link>
                     <span className="w-28" aria-label={`${m.state.progress} visites sur ${p.visitsPerReward}`}>
-                      <span className="block h-2 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round((m.state.progress * 100) / p.visitsPerReward)}%` }} /></span>
+                      <span className="block h-2 overflow-hidden rounded-full bg-surface-3"><span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round((m.state.progress * 100) / p.visitsPerReward)}%` }} /></span>
                       <span className="num block text-xs text-muted">{m.state.progress} / {p.visitsPerReward}</span>
                     </span>
                     {m.state.available > 0 ? <Badge tone="success"><Gift className="mr-0.5 inline h-3 w-3" aria-hidden />{m.state.available} à offrir</Badge> : <Badge tone="neutral">encore {m.state.toNext}</Badge>}
                     {manage && p.active && m.state.available > 0 && (
-                      <ActionForm action={redeemRewardAction} hidden={{ establishmentId: est.id, customerId: m.customerId }} submit="Remettre" buttonClass={`${btn} border border-border`}
+                      <ActionForm action={redeemRewardAction} hidden={{ establishmentId: est.id, customerId: m.customerId }} submit="Remettre" buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
                         confirm={`Remettre « ${p.rewardLabel} » à ${name} ?`} />
                     )}
                   </li>
@@ -78,9 +78,9 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
 
         <div className="space-y-4">
           <Card>
-            <h2 className="mb-1 font-semibold">Règle du programme</h2>
+            <h2 className="mb-1 text-[15px] font-semibold text-fg">Règle du programme</h2>
             {manage ? (
-              <ActionForm action={saveLoyaltyProgramAction} hidden={{ establishmentId: est.id }} submit={p ? "Enregistrer la règle" : "Lancer le programme"} buttonClass={`${btn} w-full bg-accent text-white`}>
+              <ActionForm action={saveLoyaltyProgramAction} hidden={{ establishmentId: est.id }} submit={p ? "Enregistrer la règle" : "Lancer le programme"} buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong`}>
                 <div><Label htmlFor="l-n" required>Nombre de visites pour une récompense</Label>
                   <Input id="l-n" name="visitsPerReward" type="number" inputMode="numeric" min={MIN_VISITS_PER_REWARD} max={MAX_VISITS_PER_REWARD} step={1} required defaultValue={p?.visitsPerReward ?? 10} /></div>
                 <div><Label htmlFor="l-r" required>Récompense</Label>
@@ -96,7 +96,7 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
             ) : <p className="text-sm text-muted">Un responsable peut lancer le programme.</p>}
           </Card>
           <Card>
-            <h2 className="mb-1 font-semibold">Faire revenir les membres</h2>
+            <h2 className="mb-1 text-[15px] font-semibold text-fg">Faire revenir les membres</h2>
             <p className="text-sm text-muted">Dans Marketing, les segments « Récompense de fidélité à offrir » et « À une visite d&apos;une récompense » ciblent ces clients, s&apos;ils ont donné leur accord e-mail.</p>
             {hasPermission(s.ctx, "marketing.manage") && <Link href="/marketing/nouvelle" className="mt-2 inline-block text-sm text-accent hover:underline">Préparer une campagne</Link>}
           </Card>

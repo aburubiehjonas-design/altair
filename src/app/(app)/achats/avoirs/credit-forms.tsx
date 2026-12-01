@@ -67,7 +67,7 @@ export function CreditRequestForm({ establishments, suppliers, items, reasons, d
       </div>
 
       <div className="rounded-xl border border-border">
-        <div className={`${GRID} hidden gap-x-2 border-b border-border bg-surface-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted lg:grid`} aria-hidden>
+        <div className={`${GRID} hidden gap-x-2 rounded-t-xl border-b border-border bg-surface-2/70 px-3 py-2.5 text-xs font-semibold text-muted lg:grid`} aria-hidden>
           <span>Produit</span><span>Motif</span><span>Quantité</span><span>Unité</span><span className="text-right">Prix HT</span><span className="text-right">Montant HT</span><span />
         </div>
         <ul className="divide-y divide-border/60">
@@ -81,12 +81,12 @@ export function CreditRequestForm({ establishments, suppliers, items, reasons, d
               <Stepper label={`Quantité ${i + 1}`} value={l.quantity} onChange={(v) => update(l.key, { quantity: v })} size="sm" />
               <Input aria-label={`Unité ${i + 1}`} value={l.unit} disabled={!!l.itemId} onChange={(e) => update(l.key, { unit: e.target.value })} className={`${cell} w-20! justify-self-end lg:justify-self-auto`} />
               <Input aria-label={`Prix HT ${i + 1}`} inputMode="decimal" value={l.unitPriceHt} onChange={(e) => update(l.key, { unitPriceHt: e.target.value })} placeholder="Prix HT" className={`${cell} w-28! text-right lg:w-full!`} />
-              <p className="num self-center text-right font-medium lg:font-normal">{amounts[i] ? formatEUR(amounts[i]!) : "—"}</p>
-              <button type="button" aria-label={`Retirer la ligne ${i + 1}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="col-span-2 flex h-9 items-center justify-center gap-1 rounded-lg text-xs text-muted hover:bg-surface-2 hover:text-danger lg:col-span-1 lg:w-9"><Trash2 className="h-4 w-4" aria-hidden /><span className="lg:hidden">Retirer la ligne</span></button>
+              <p className="num self-center text-right font-medium lg:h-9 lg:self-start lg:leading-9 lg:font-normal">{amounts[i] ? formatEUR(amounts[i]!) : "—"}</p>
+              <button type="button" aria-label={`Retirer la ligne ${i + 1}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="col-span-2 flex h-9 items-center justify-center gap-1 rounded-[10px] text-xs text-muted hover:bg-surface-2 hover:text-danger lg:col-span-1 lg:w-9"><Trash2 className="h-4 w-4" aria-hidden /><span className="lg:hidden">Retirer la ligne</span></button>
             </li>
           ))}
         </ul>
-        <div className="flex justify-between gap-3 border-t border-border px-3 py-2 font-semibold"><span>Total demandé HT</span><span className="num">{total ? formatEUR(total) : "—"}</span></div>
+        <div className="flex justify-between gap-3 border-t border-border px-3 py-3 font-semibold"><span>Total demandé HT</span><span className="num">{total ? formatEUR(total) : "—"}</span></div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="secondary" size="sm" onClick={() => setLines((ls) => [...ls, withKey(blank())])}><Plus className="h-4 w-4" /> Ajouter une ligne</Button>
@@ -98,7 +98,7 @@ export function CreditRequestForm({ establishments, suppliers, items, reasons, d
         )}
       </div>
       {canAdjustStock && removable.length > 0 && (
-        <label className="flex items-start gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+        <label className="flex items-start gap-2 rounded-xl border border-border bg-surface-2/60 px-3 py-2.5 text-sm">
           <input type="checkbox" className="mt-0.5 h-4 w-4" checked={removeFromStock} onChange={(e) => setRemoveFromStock(e.target.checked)} />
           <span><span className="font-medium">Retirer du stock / renvoyer au fournisseur</span><br /><span className="text-xs text-muted">{removable.length} ligne{removable.length > 1 ? "s" : ""} (abîmé, non conforme, date courte, autre) : enregistrée{removable.length > 1 ? "s" : ""} en perte « retour fournisseur ». Si la demande est annulée, la marchandise revient dans le stock.</span></span>
         </label>
@@ -145,8 +145,8 @@ export function CreditPhotoForm({ id }: { id: string }) {
       <input type="hidden" name="id" value={id} />
       <input id="cr-photo" name="photoInput" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {preview ? <div className="flex items-center gap-3"><img src={preview} alt="Photo à joindre" className="h-16 w-16 rounded-lg border border-border object-cover" /><label htmlFor="cr-photo" className="cursor-pointer text-sm text-accent">Reprendre la photo</label></div>
-        : <label htmlFor="cr-photo" className="flex h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-border text-sm font-medium text-muted touch-manipulation">Prendre ou choisir une photo</label>}
+      {preview ? <div className="flex items-center gap-3"><img src={preview} alt="Photo à joindre" className="h-16 w-16 rounded-xl border border-border object-cover" /><label htmlFor="cr-photo" className="cursor-pointer text-sm text-accent">Reprendre la photo</label></div>
+        : <label htmlFor="cr-photo" className="flex h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-border-strong text-sm font-medium text-muted hover:bg-surface-2 touch-manipulation">Prendre ou choisir une photo</label>}
       {photo && <Button type="submit" size="sm" disabled={pending}>{pending ? "Envoi…" : "Joindre la photo"}</Button>}
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
     </form>

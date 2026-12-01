@@ -19,7 +19,7 @@ export function ForgotForm() {
     <form action={action} onSubmit={actionSubmit} className="space-y-4">
       <p className="text-sm text-muted">Indiquez l&apos;adresse e-mail de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe.</p>
       <div><Label htmlFor="email" required>Adresse e-mail</Label><Input id="email" name="email" type="email" autoComplete="username" required /></div>
-      {state.error && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">{state.error}</p>}
+      {state.error && <p role="alert" className="rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-medium text-danger">{state.error}</p>}
       <Button type="submit" className="w-full" disabled={pending}>{pending ? "Envoi…" : "Recevoir le lien"}</Button>
       <p className="text-center text-sm"><Link href="/login" className="text-accent hover:underline">Retour à la connexion</Link></p>
     </form>

@@ -2,7 +2,7 @@ import { DOC_CATEGORIES, SENSITIVITY, sensitivityLabel } from "@/lib/business-do
 import { Input, Label, Select } from "@/components/ui/primitives";
 
 type D = { establishmentId: string; category: string; title: string; party: string | null; reference: string | null; issuedOn: string | null; expiresOn: string | null; reminderDays: number; annualCost: string | null; notes: string | null; noticeOn?: string | null; sensitivity?: string };
-const area = "min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg placeholder:text-muted lg:text-sm";
 
 /** Champs d'un document (ajout et modification). */
 export function DocFields({ d, establishments, category, hasFile, canRestricted = true }: { d?: D; establishments: { id: string; name: string }[]; category?: string; hasFile?: boolean; canRestricted?: boolean }) {
@@ -33,7 +33,7 @@ export function DocFields({ d, establishments, category, hasFile, canRestricted 
         </Select>
         <p className="mt-1 text-[11px] text-muted">Au minimum : selon la catégorie (banque et impôts en accès restreint ; bail, contrats et société confidentiels). Un niveau plus bas que celui de la catégorie n&apos;est pas appliqué. Les téléchargements des documents confidentiels et restreints sont enregistrés.</p></div>
       <div className="sm:col-span-2"><Label htmlFor="d-file">{hasFile ? "Remplacer le fichier" : "Fichier"} (PDF ou photo, 4,5 Mo au plus)</Label>
-        <input id="d-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" capture="environment" className="block w-full text-sm file:mr-3 file:h-11 file:rounded-xl file:border file:border-border file:bg-surface-2 file:px-4 file:text-sm lg:file:h-9" /></div>
+        <input id="d-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" capture="environment" className="block w-full text-sm file:mr-3 file:h-11 file:rounded-[10px] file:border file:border-solid file:border-border file:bg-surface file:px-4 file:text-sm file:font-semibold file:text-fg lg:file:h-9" /></div>
       <div className="sm:col-span-2"><Label htmlFor="d-notes">Notes</Label><textarea id="d-notes" name="notes" maxLength={2000} defaultValue={d?.notes ?? ""} className={area} placeholder="Garanties, préavis de résiliation, contact…" /></div>
     </div>
   );

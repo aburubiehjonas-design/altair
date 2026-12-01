@@ -18,6 +18,8 @@ const UNITS = ["kg", "g", "L", "cl", "pièce", "botte", "carton", "colis", "bout
 const norm = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
 const defaultVat = (cat: string) => (cat === "beverage" ? "0.20" : cat === "food" ? "0.055" : "0.20");
 const cell = "h-9 text-[13px]";
+/** Téléphone : chaque champ de ligne porte son libellé (l'en-tête du tableau est masqué). */
+const lab = "max-sm:p-0 max-sm:before:mb-1 max-sm:before:block max-sm:before:text-xs max-sm:before:font-medium max-sm:before:text-muted";
 
 let seq = 1;
 const newLine = (category: string): Line => ({ key: seq++, label: "", category, quantity: "1", unit: "kg", unitPriceHt: "", vatRate: defaultVat(category), trackPrice: true });
@@ -112,23 +114,23 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full min-w-[1080px] text-sm">
-          <thead className="bg-surface-2 text-[11px] uppercase tracking-wider text-muted">
-            <tr><th className="px-2 py-2 text-left">Désignation</th><th className="px-2 text-left">Catégorie</th><th className="px-2 text-left">Quantité</th><th className="px-2 text-left">Unité</th><th className="px-2 text-left">Prix unitaire HT</th><th className="px-2 text-left">TVA</th><th className="px-2 text-right">Total HT</th><th className="px-2 text-center" title="Suivre le prix de cet article">Suivi prix</th><th className="px-2"><span className="sr-only">Supprimer</span></th></tr>
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-sm max-sm:block sm:min-w-[1080px]">
+          <thead className="bg-surface-2/70 text-xs font-semibold text-muted max-sm:sr-only [&_th]:font-semibold">
+            <tr><th className="py-2.5 pl-3 pr-2 text-left">Désignation</th><th className="px-2 text-left">Catégorie</th><th className="px-2 text-left">Quantité</th><th className="px-2 text-left">Unité</th><th className="px-2 text-left">Prix unitaire HT</th><th className="px-2 text-left">TVA</th><th className="px-2 text-right">Total HT</th><th className="px-2 text-center" title="Suivre le prix de cet article">Suivi prix</th><th className="px-2"><span className="sr-only">Supprimer</span></th></tr>
           </thead>
-          <tbody>
+          <tbody className="max-sm:block">
             {lines.map((l, i) => (
-              <tr key={l.key} className="border-t border-border/60">
-                <td className="p-1.5"><Input aria-label={`Désignation ligne ${i + 1}`} list="known-items" value={l.label} onChange={(e) => pickItem(l.key, e.target.value)} className={cell + " min-w-56"} placeholder="Ex. Beurre doux AOP" /></td>
-                <td className="p-1.5"><Select aria-label={`Catégorie ligne ${i + 1}`} value={l.category} onChange={(e) => update(l.key, { category: e.target.value })} className={cell + " w-48"}>{EXPENSE_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></td>
-                <td className="p-1.5"><Input aria-label={`Quantité ligne ${i + 1}`} inputMode="decimal" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} className={cell + " w-24"} /></td>
-                <td className="p-1.5"><Select aria-label={`Unité ligne ${i + 1}`} value={l.unit} onChange={(e) => update(l.key, { unit: e.target.value })} className={cell + " w-32"}>{UNITS.map((u) => <option key={u}>{u}</option>)}</Select></td>
-                <td className="p-1.5"><Input aria-label={`Prix unitaire HT ligne ${i + 1}`} inputMode="decimal" value={l.unitPriceHt} onChange={(e) => update(l.key, { unitPriceHt: e.target.value })} className={cell + " w-28"} placeholder="0,00" /></td>
-                <td className="p-1.5"><Select aria-label={`TVA ligne ${i + 1}`} value={l.vatRate} onChange={(e) => update(l.key, { vatRate: e.target.value })} className={cell + " w-24"}>{FR_VAT_RATES.map((r) => <option key={r.code} value={r.rate}>{formatVatRate(r.rate)}</option>)}</Select></td>
-                <td className="num whitespace-nowrap px-2 text-right">{preview.ok ? formatEUR(preview.lineHt[i]!) : "—"}</td>
-                <td className="text-center"><input type="checkbox" aria-label={`Suivre le prix ligne ${i + 1}`} checked={l.trackPrice} onChange={(e) => update(l.key, { trackPrice: e.target.checked })} className="accent-[var(--accent)]" /></td>
-                <td className="p-1.5"><button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} disabled={lines.length === 1} className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-danger disabled:opacity-30" aria-label={`Supprimer la ligne ${i + 1}`}><Trash2 className="h-4 w-4" /></button></td>
+              <tr key={l.key} className="border-t border-border/60 max-sm:grid max-sm:grid-cols-2 max-sm:gap-3 max-sm:p-3 max-sm:first:border-t-0">
+                <td className={`p-2 pl-3 max-sm:col-span-2 ${lab} max-sm:before:content-['Désignation']`}><Input aria-label={`Désignation ligne ${i + 1}`} list="known-items" value={l.label} onChange={(e) => pickItem(l.key, e.target.value)} className={cell + " sm:min-w-56"} placeholder="Ex. Beurre doux AOP" /></td>
+                <td className={`p-2 max-sm:col-span-2 ${lab} max-sm:before:content-['Catégorie']`}><Select aria-label={`Catégorie ligne ${i + 1}`} value={l.category} onChange={(e) => update(l.key, { category: e.target.value })} className={cell + " w-full sm:w-48"}>{EXPENSE_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></td>
+                <td className={`p-2 ${lab} max-sm:before:content-['Quantité']`}><Input aria-label={`Quantité ligne ${i + 1}`} inputMode="decimal" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} className={cell + " w-full sm:w-24"} /></td>
+                <td className={`p-2 ${lab} max-sm:before:content-['Unité']`}><Select aria-label={`Unité ligne ${i + 1}`} value={l.unit} onChange={(e) => update(l.key, { unit: e.target.value })} className={cell + " w-full sm:w-32"}>{UNITS.map((u) => <option key={u}>{u}</option>)}</Select></td>
+                <td className={`p-2 ${lab} max-sm:before:content-['Prix_unitaire_HT']`}><Input aria-label={`Prix unitaire HT ligne ${i + 1}`} inputMode="decimal" value={l.unitPriceHt} onChange={(e) => update(l.key, { unitPriceHt: e.target.value })} className={cell + " w-full sm:w-28"} placeholder="0,00" /></td>
+                <td className={`p-2 ${lab} max-sm:before:content-['TVA']`}><Select aria-label={`TVA ligne ${i + 1}`} value={l.vatRate} onChange={(e) => update(l.key, { vatRate: e.target.value })} className={cell + " w-full sm:w-24"}>{FR_VAT_RATES.map((r) => <option key={r.code} value={r.rate}>{formatVatRate(r.rate)}</option>)}</Select></td>
+                <td className={`num whitespace-nowrap px-2 text-right max-sm:text-left max-sm:font-semibold ${lab} max-sm:before:font-sans max-sm:before:content-['Total_HT']`}>{preview.ok ? formatEUR(preview.lineHt[i]!) : "—"}</td>
+                <td className={`px-2 text-center max-sm:text-left ${lab} max-sm:before:content-['Suivi_prix']`}><input type="checkbox" aria-label={`Suivre le prix ligne ${i + 1}`} checked={l.trackPrice} onChange={(e) => update(l.key, { trackPrice: e.target.checked })} className="h-4 w-4 align-middle" /></td>
+                <td className="p-2 pr-3 max-sm:col-span-2 max-sm:flex max-sm:justify-end max-sm:border-t max-sm:border-border/60 max-sm:p-0 max-sm:pt-2"><button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} disabled={lines.length === 1} className="grid h-8 w-8 place-items-center rounded-[10px] text-fg/70 hover:bg-danger/8 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40" aria-label={`Supprimer la ligne ${i + 1}`}><Trash2 className="h-4 w-4" /></button></td>
               </tr>
             ))}
           </tbody>
@@ -147,9 +149,9 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
               <dt>Total TVA</dt><dd className="num text-right">{formatEUR(preview.t.vat)}</dd>
               <dt className="font-semibold">Total TTC</dt><dd className="num text-right font-semibold">{formatEUR(preview.t.ttc)}</dd>
             </dl>
-          ) : <p className="text-muted">Totaux : {preview.error}</p>}
+          ) : <p className="rounded-xl border border-dashed border-border bg-surface-2/60 px-3 py-2.5 text-[13px] leading-snug text-muted">Totaux : {preview.error}</p>}
           {preview.ok && preview.gap && !preview.gap.isZero() && (
-            <p className="mt-2 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-warning">Écart de {formatEUR(preview.gap)} avec le TTC imprimé. Vérifiez les lignes ; l&apos;écart sera conservé et signalé si vous enregistrez.</p>
+            <p className="mt-2 rounded-xl border border-warning/25 bg-warning/8 px-3 py-2 text-xs text-warning">Écart de {formatEUR(preview.gap)} avec le TTC imprimé. Vérifiez les lignes ; l&apos;écart sera conservé et signalé si vous enregistrez.</p>
           )}
         </div>
         <div className="space-y-2">
