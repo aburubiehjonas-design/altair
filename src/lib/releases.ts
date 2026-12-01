@@ -18,7 +18,7 @@ export type ReleaseNote = {
 export const RELEASES = [
   {
     version: "0.134.0",
-    date: "2026-11-30",
+    date: "2026-12-01",
     title: "Plus de check-lists d'ouverture et de fermeture",
     highlights: [
       { text: "Les check-lists d'ouverture et de fermeture sont retirées : plus de rappels, plus rien à remplir dans « Mon service ». Celles déjà créées sont archivées, pas effacées.", href: "/service" },
