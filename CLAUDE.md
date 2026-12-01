@@ -8,6 +8,7 @@ Langue de travail avec le porteur du projet : **français**.
 - Une estimation n'est jamais présentée comme un résultat comptable. Pennylane reste la comptabilité officielle ; Cashpad la caisse officielle (données fiscales jamais modifiées).
 - Ne jamais supposer qu'une API externe est accessible : mettre à jour `INTEGRATION_REGISTRY.md` et `src/lib/integrations/registry.ts` avec la source et la date de vérification.
 - Chaque service métier : `assertPermission` + filtrage `organization_id` + `requireEstablishment`, et `writeAudit` pour toute écriture.
+- Isolation RLS (ADR-170) : toute migration qui crée une table avec `organization_id` se termine par `SELECT altair_enable_tenant_rls();` (un test l'impose). Un traitement qui traverse volontairement plusieurs organisations depuis une page passe par `withoutTenant` (`src/lib/db/tenant.ts`).
 - Pas de bouton inutilisable : un module non commencé passe par `/modules/[slug]` (statut issu de `src/lib/modules/registry.ts`).
 - Secrets : uniquement dans `.env.local` (jamais commité, jamais demandés en conversation).
 - Données de démonstration : uniquement dans une organisation `is_demo = true` créée par `scripts/seed-demo.ts` ou par le bouton « Démonstration » du super-administrateur (même code : `src/lib/demo/build.ts`).

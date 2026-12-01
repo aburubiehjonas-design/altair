@@ -95,7 +95,7 @@ export function MissingFigureCard({ label, reason, href }: { label: string; reas
   return (
     <article className="flex flex-col rounded-[var(--radius-card)] border border-dashed border-border-strong bg-surface/40 p-4">
       <h3 className="text-xs font-medium text-muted">{label}</h3>
-      <p className="mt-2 text-2xl font-semibold text-muted/60">—</p>
+      <p className="mt-2 text-2xl font-semibold text-muted">—</p>
       <div className="mt-2"><StatusBadge status="missing" /></div>
       <p className="mt-2 text-[11px] text-muted">{reason}{href && <> · <a className="text-accent hover:underline" href={href}>Voir</a></>}</p>
     </article>

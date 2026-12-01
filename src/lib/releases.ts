@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.161.0",
+    date: "2026-12-01",
+    title: "Sécurité renforcée : chaque restaurant isolé, alerte de connexion, sauvegardes testées",
+    highlights: [
+      { text: "Vos données sont maintenant isolées aussi dans la base elle-même : même en cas d'erreur dans un écran, un autre restaurant ne peut ni voir ni modifier vos chiffres." },
+      { text: "Une connexion à votre compte depuis un téléphone ou un ordinateur jamais utilisé vous envoie une alerte (notification et e-mail) avec l'appareil, l'heure et l'adresse. La liste de vos appareils est dans votre profil, où vous pouvez en oublier un.", href: "/profil#appareils" },
+      { text: "Administration : nouvelle liste « Consultations sensibles » qui montre qui a ouvert les pages de finances, de banque ou de salaires, et quand.", href: "/administration" },
+      { text: "Réservations TheFork, OpenTable et Google : chaque lecture est notée dans l'historique du connecteur, et après une erreur ALTAIR réessaie tout seul en espaçant les essais.", href: "/connect" },
+      { text: "Sauvegardes : la dernière sauvegarde est restaurée chaque semaine pour vérifier qu'elle fonctionne. La copie chiffrée hors du serveur est prête et attend le choix du stockage." },
+    ],
+  },
+  {
     version: "0.159.0",
     date: "2026-12-01",
     title: "HACCP : suivi par jour, étiquettes en rafale, historique",

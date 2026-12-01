@@ -54,6 +54,20 @@ if [ "$MODE" = "shared" ]; then
   COMPOSE="docker compose -f docker-compose.prod.yml -f docker-compose.shared.yml --env-file .env"
   SERVICES="app"   # le reverse proxy existant du serveur gère le HTTPS
 fi
+# Tâches planifiées d'ALTAIR (utilisateur altair seulement, jamais celles de Klencio) : sauvegarde quotidienne et
+# test de restauration hebdomadaire (ADR-174). Ajoutées une fois, sans toucher aux autres lignes.
+ensure_cron() {
+  command -v crontab >/dev/null || return 0
+  local cur; cur=$(crontab -l 2>/dev/null || true)
+  local want=("0 3 * * * $PWD/backup.sh daily >> $PWD/backups/backup.log 2>&1" "30 4 * * 0 $PWD/restore-test.sh >> $PWD/backups/restore-test.log 2>&1")
+  local changed=0 line
+  for line in "${want[@]}"; do
+    local script; script=$(awk '{print $6}' <<< "$line")
+    if ! grep -qF "$script" <<< "$cur"; then cur=$(printf '%s\n%s' "$cur" "$line"); changed=1; fi
+  done
+  [ "$changed" = 1 ] && printf '%s\n' "$cur" | sed '/^$/d' | crontab - && echo "Tâches planifiées d'ALTAIR à jour (sauvegarde, test de restauration)"
+  return 0
+}
 docker pull -q "$APP_IMAGE"; docker pull -q "$TOOLS_IMAGE"
 $COMPOSE up -d --wait db
 ./backup.sh pre-deploy
@@ -100,7 +114,7 @@ for i in $(seq 1 30); do
     if [ "$MODE" = "shared" ] && ! ./check-coexistence.sh; then
       echo "Cohabitation non respectée : arrêt d'ALTAIR par précaution" >&2; $COMPOSE stop app; exit 1
     fi
-    echo "Déploiement réussi : $APP_IMAGE"; ./prune-images.sh 5 || true; exit 0
+    echo "Déploiement réussi : $APP_IMAGE"; ./prune-images.sh 5 || true; ensure_cron || true; exit 0
   fi
   sleep 2
 done

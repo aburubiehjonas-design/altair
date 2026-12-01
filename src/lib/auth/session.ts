@@ -8,6 +8,8 @@ import { getOrganization } from "@/lib/services/structure";
 import { hasPermission, mfaSetupRequired, type AccessContext, type Permission } from "./permissions";
 import { encryptionAvailable } from "./secret-box";
 import { loadTabletSession, tabletAllowedPath, type TabletSession } from "@/lib/services/tablets";
+import { bindTenant } from "@/lib/db/tenant";
+import { isSensitive, recordSensitiveView } from "@/lib/services/sensitive-views";
 
 const PROD = process.env.NODE_ENV === "production";
 export const SESSION_COOKIE = PROD ? "__Host-altair_session" : "altair_session";
@@ -34,6 +36,16 @@ export async function readSessionToken() {
 export async function requestMeta() {
   const h = await headers();
   return { ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null, userAgent: h.get("user-agent") };
+}
+
+/* Appareil connu du compte (alerte de connexion depuis un nouvel appareil, ADR-171) : jeton aléatoire, empreinte seule en base. */
+export const DEVICE_COOKIE = PROD ? "__Host-altair_device" : "altair_device";
+export async function readDeviceToken() {
+  return (await cookies()).get(DEVICE_COOKIE)?.value ?? null;
+}
+export async function setDeviceCookie(token: string) {
+  // 400 jours : durée maximale acceptée par les navigateurs ; renouvelée à chaque connexion.
+  (await cookies()).set(DEVICE_COOKIE, token, { httpOnly: true, secure: PROD, sameSite: "lax", path: "/", maxAge: 400 * 86400 });
 }
 
 /* Tablette appairée (borne de pointage, tablette HACCP) : jeton longue durée, et jeton court du salarié identifié par PIN. */
@@ -69,6 +81,8 @@ export const currentSession = cache(async () => {
   const orgs = await listUserOrganizations(s.user.id);
   const orgId = s.session.organizationId && orgs.some((o) => o.id === s.session.organizationId) ? s.session.organizationId : orgs[0]?.id ?? null;
   const ctx = orgId ? await loadAccessContext(s.user.id, orgId) : null;
+  // Accès vérifié : la suite de la requête ne voit plus, dans la base, que les lignes de cette organisation (RLS, ADR-170).
+  if (ctx) bindTenant(ctx.organizationId);
   const org = ctx ? await getOrganization(ctx) : null;
   return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName, mfaEnabled: !!s.user.totpEnabledAt, platformAdmin: s.user.platformAdmin }, sessionId: s.session.id, orgs, ctx, org, tablet: null as TabletSession | null };
 });
@@ -78,6 +92,7 @@ async function tabletAsSession() {
   if (!t) return null;
   // Seules les pages de la tablette s'ouvrent (pointage, ou HACCP une fois le salarié identifié) : ailleurs, pas de session.
   if (!tabletAllowedPath(t.device.mode, !!t.operator, (await headers()).get("x-altair-path") ?? "")) return null;
+  bindTenant(t.ctx.organizationId);
   const org = await getOrganization(t.ctx);
   if (!org) return null;
   return {
@@ -99,6 +114,11 @@ export async function requirePage(permission?: Permission) {
     if (path !== "/profil") redirect("/profil?2fa=obligatoire");
   }
   if (permission && !hasPermission(s.ctx, permission)) redirect(`/acces-refuse?permission=${encodeURIComponent(permission)}`);
+  // Page protégée par un droit sensible : consultation tracée (journal des consultations, ADR-172), jamais bloquante.
+  if (isSensitive(permission) && !s.tablet) {
+    const path = (await headers()).get("x-altair-path") ?? "";
+    await recordSensitiveView(s.ctx, permission, path).catch((e) => console.error("[audit] consultation sensible", e));
+  }
   return { ...s, ctx: s.ctx, org: s.org };
 }
 

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Test de restauration (K-012, ADR-174) — cron : 30 4 * * 0 /opt/altair/restore-test.sh
+# Restaure la dernière sauvegarde quotidienne dans une base temporaire (même conteneur PostgreSQL, base altair_restore_test),
+# vérifie qu'elle contient bien les organisations, les établissements et les migrations, puis l'efface. Ne touche jamais
+# la base de production. Résultat dans backups/restore-test.log ; signal de vie facultatif RESTORE_HEARTBEAT_URL.
+set -euo pipefail
+[ -z "${DOCKER_HOST:-}" ] && [ -S "/run/user/$(id -u)/docker.sock" ] && export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+cd "$(dirname "$(readlink -f "$0")")"
+env_get() { grep "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- || true; }
+HEARTBEAT=$(env_get RESTORE_HEARTBEAT_URL)
+ping_hb() { [[ "$HEARTBEAT" =~ ^https:// ]] && curl -fsS -m 10 --retry 3 -o /dev/null "$HEARTBEAT$1" || true; }
+COMPOSE="docker compose -f docker-compose.prod.yml --env-file .env"
+TEST_DB=altair_restore_test
+psql_db() { $COMPOSE exec -T db sh -c "psql -v ON_ERROR_STOP=1 -q -U \"\$POSTGRES_USER\" -d $1"; }
+cleanup() { echo "DROP DATABASE IF EXISTS $TEST_DB;" | psql_db postgres >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+fail() { echo "$(date -u +%FT%TZ) ÉCHEC : $1" | tee -a backups/restore-test.log >&2; ping_hb /fail; exit 1; }
+
+LATEST=$(ls -1t backups/altair-*-daily.sql.gz 2>/dev/null | head -1 || true)
+[ -n "$LATEST" ] || fail "aucune sauvegarde quotidienne trouvée"
+AGE_H=$(( ( $(date +%s) - $(stat -c %Y "$LATEST") ) / 3600 ))
+[ "$AGE_H" -le 48 ] || fail "dernière sauvegarde quotidienne trop ancienne (${AGE_H} h) : $LATEST"
+cleanup
+echo "CREATE DATABASE $TEST_DB;" | psql_db postgres >/dev/null || fail "création de la base temporaire"
+gunzip -c "$LATEST" | psql_db $TEST_DB >/dev/null || fail "restauration de $LATEST"
+COUNTS=$(echo "SELECT (SELECT count(*) FROM organizations) || ' ' || (SELECT count(*) FROM establishments) || ' ' || (SELECT count(*) FROM users) || ' ' || (SELECT count(*) FROM drizzle.__drizzle_migrations);" \
+  | $COMPOSE exec -T db sh -c "psql -At -U \"\$POSTGRES_USER\" -d $TEST_DB") || fail "lecture de la base restaurée"
+read -r ORGS ESTS USERS MIGS <<< "$COUNTS"
+[ "${ORGS:-0}" -ge 1 ] && [ "${USERS:-0}" -ge 1 ] && [ "${MIGS:-0}" -ge 1 ] || fail "base restaurée incomplète ($COUNTS)"
+echo "$(date -u +%FT%TZ) OK : $LATEST restaurée (organisations $ORGS, établissements $ESTS, comptes $USERS, migrations $MIGS)" | tee -a backups/restore-test.log
+ping_hb ""

@@ -19,6 +19,7 @@ import { todayParis } from "@/lib/web/scope";
 import { ReservationError, createReservation, setReservationStatus, updateReservation } from "./reservations";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { recordSyncRun, retryPending } from "./sync-journal";
 
 export class PartnerBookingError extends Error {}
 
@@ -155,7 +156,7 @@ export async function importPartnerFile(ctx: AccessContext, establishmentId: str
 }
 
 /** Lit une plateforme reliée et met l'agenda à jour. */
-export async function syncPartner(ctx: AccessContext, establishmentId: string, partner: BookingPartner, now: Date = new Date(), dbx: DB = defaultDb) {
+export async function syncPartner(ctx: AccessContext, establishmentId: string, partner: BookingPartner, now: Date = new Date(), dbx: DB = defaultDb, trigger: "manual" | "auto" = "manual") {
   assertPermission(ctx, "reservations.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const c = await connectionOf(dbx, ctx.organizationId, establishmentId, partner);
@@ -173,13 +174,18 @@ export async function syncPartner(ctx: AccessContext, establishmentId: string, p
     const msg = `Lecture ${partnerLabel(partner)} impossible : ${(e as Error).message}`.slice(0, 300);
     await dbx.update(IC).set({ lastError: msg }).where(eq(IC.id, c.id));
     await dbx.insert(IMP).values({ organizationId: ctx.organizationId, establishmentId, partner, origin: partnersMock() ? "demo" : "api", error: msg, createdBy: ctx.userId, createdAt: now });
+    // Journal des synchronisations et prochain essai espacé (15 min, 30 min, 1 h… puis suspendu ; ADR-173).
+    await recordSyncRun(dbx, c, { trigger, outcome: "error", startedAt: now, userId: trigger === "manual" ? ctx.userId : null, errors: { reservations: msg } });
     throw new PartnerBookingError(msg);
   }
   // Une plateforme ne parle que de ses propres réservations.
   const own = bookings.filter((b) => b.partner === partner);
   const [s] = await ingestPartnerBookings(ctx, establishmentId, own, partnersMock() ? "demo" : "api", now, dbx);
   await dbx.update(IC).set({ lastSyncAt: now, lastError: null }).where(eq(IC.id, c.id));
-  return s ?? { partner, created: 0, updated: 0, cancelled: 0, unchanged: 0, skipped: 0, notes: [] };
+  const res = s ?? { partner, created: 0, updated: 0, cancelled: 0, unchanged: 0, skipped: 0, notes: [] };
+  await recordSyncRun(dbx, c, { trigger, outcome: "success", startedAt: now, userId: trigger === "manual" ? ctx.userId : null,
+    counts: { created: res.created, updated: res.updated, cancelled: res.cancelled, unchanged: res.unchanged } });
+  return res;
 }
 
 /** Relie une plateforme (lecture automatique toutes les 15 minutes). Refusé tant que l'accès partenaire n'est pas vérifié. */
@@ -193,7 +199,7 @@ export async function connectPartner(ctx: AccessContext, establishmentId: string
   const cfg = { connectedBy: ctx.userId, mode: partnersMock() ? "demo" : "api" };
   await dbx.transaction(async (tx) => {
     const c = await connectionOf(tx as unknown as DB, ctx.organizationId, establishmentId, partner);
-    if (c) await tx.update(IC).set({ status: "connected", lastError: null, publicConfig: cfg }).where(eq(IC.id, c.id));
+    if (c) await tx.update(IC).set({ status: "connected", lastError: null, publicConfig: cfg, consecutiveFailures: 0, nextSyncAt: null }).where(eq(IC.id, c.id));
     else await tx.insert(IC).values({ organizationId: ctx.organizationId, establishmentId, provider: partnerProvider(partner), status: "connected", publicConfig: cfg });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "integration.partner_bookings.connect", entityType: "establishment", entityId: establishmentId, after: { partner, mode: cfg.mode } });
   });
@@ -222,6 +228,8 @@ export async function runPartnerBookingSyncs(now: Date = new Date(), dbx: DB = d
     const partner = BOOKING_PARTNERS.find((p) => p.provider === c.provider)!.code;
     const by = (c.publicConfig as { connectedBy?: string }).connectedBy;
     if (!c.establishmentId || !by) continue;
+    // Après un échec : on attend le prochain essai prévu ; suspendu après 6 échecs (reprise par une lecture manuelle).
+    if (retryPending(c, now)) continue;
     const [m] = await dbx.select({ id: schema.memberships.id, role: schema.memberships.role, all: schema.memberships.allEstablishments }).from(schema.memberships)
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .where(and(eq(schema.memberships.userId, by), eq(schema.memberships.organizationId, c.organizationId), sql`${schema.users.disabledAt} is null`));
@@ -237,7 +245,7 @@ export async function runPartnerBookingSyncs(now: Date = new Date(), dbx: DB = d
     }
     const ctx: AccessContext = { userId: by, organizationId: c.organizationId, role: m!.role, establishmentIds: [c.establishmentId] };
     try {
-      const s = await syncPartner(ctx, c.establishmentId, partner, now, dbx);
+      const s = await syncPartner(ctx, c.establishmentId, partner, now, dbx, "auto");
       changed += s.created + s.updated + s.cancelled;
     } catch (e) {
       if (!(e instanceof PartnerBookingError)) console.error("[réservations plateformes]", e);

@@ -24,6 +24,7 @@ import { purgeScope } from "@/lib/services/establishment-deletion";
 import { todayParis } from "@/lib/web/scope";
 import { populateDemoOrganization } from "./build";
 import { SHOWCASE_SLUG_PREFIX } from "./showcase-slug";
+import { withoutTenant } from "@/lib/db/tenant";
 
 export class DemoModeError extends Error {}
 
@@ -44,7 +45,7 @@ async function userDemos(userId: string, dbx: DB) {
 }
 
 /** Efface les données d'une démonstration périmée (sociétés et établissements), retire l'accès et la suspend. */
-export async function retireDemoOrganization(userId: string, organizationId: string, dbx: DB = defaultDb) {
+async function retireDemoOrganizationUnscoped(userId: string, organizationId: string, dbx: DB = defaultDb) {
   await dbx.transaction(async (tx) => {
     const [org] = await tx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, organizationId)).for("update");
     if (!org?.isDemo) throw new DemoModeError("Seule une organisation de démonstration peut être effacée ainsi.");
@@ -65,7 +66,7 @@ export async function retireDemoOrganization(userId: string, organizationId: str
  * Organisation de démonstration du jour pour ce super-administrateur : réutilisée si elle existe, sinon créée et remplie
  * (quelques secondes). Les démonstrations des jours précédents sont effacées.
  */
-export async function ensureDemoOrganization(user: DemoUser, today = todayParis(), dbx: DB = defaultDb): Promise<{ organizationId: string; created: boolean }> {
+async function ensureDemoOrganizationUnscoped(user: DemoUser, today = todayParis(), dbx: DB = defaultDb): Promise<{ organizationId: string; created: boolean }> {
   if (!user.platformAdmin) throw new DemoModeError("Le mode démonstration est réservé au super-administrateur.");
   const todayPrefix = demoSlugPrefix(user.id, today);
   const existing = await userDemos(user.id, dbx);
@@ -92,7 +93,7 @@ export async function ensureDemoOrganization(user: DemoUser, today = todayParis(
 }
 
 /** Ouvre la démonstration dans la session courante. */
-export async function enterDemoMode(user: DemoUser, sessionId: string, fromOrganizationId: string | null, dbx: DB = defaultDb) {
+async function enterDemoModeUnscoped(user: DemoUser, sessionId: string, fromOrganizationId: string | null, dbx: DB = defaultDb) {
   const { organizationId, created } = await ensureDemoOrganization(user, todayParis(), dbx);
   await dbx.update(schema.sessions).set({ organizationId }).where(and(eq(schema.sessions.id, sessionId), eq(schema.sessions.userId, user.id)));
   await writeAudit(dbx, { organizationId, userId: user.id, action: "demo.enter", entityType: "organization", entityId: organizationId, after: { from: fromOrganizationId, created } });
@@ -100,7 +101,7 @@ export async function enterDemoMode(user: DemoUser, sessionId: string, fromOrgan
 }
 
 /** Quitte la démonstration : retour à la société de test du super-administrateur (sinon sa première organisation réelle). */
-export async function leaveDemoMode(userId: string, sessionId: string, dbx: DB = defaultDb): Promise<string | null> {
+async function leaveDemoModeUnscoped(userId: string, sessionId: string, dbx: DB = defaultDb): Promise<string | null> {
   const O = schema.organizations;
   const [real] = await dbx.select({ id: O.id }).from(schema.memberships).innerJoin(O, eq(O.id, schema.memberships.organizationId))
     .where(and(eq(schema.memberships.userId, userId), eq(O.isDemo, false), isNull(O.suspendedAt)))
@@ -110,3 +111,15 @@ export async function leaveDemoMode(userId: string, sessionId: string, dbx: DB =
   await writeAudit(dbx, { organizationId: real.id, userId, action: "demo.leave", entityType: "organization", entityId: real.id });
   return real.id;
 }
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-170). */
+export const retireDemoOrganization = (...a: Parameters<typeof retireDemoOrganizationUnscoped>) => withoutTenant(() => retireDemoOrganizationUnscoped(...a));
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-170). */
+export const ensureDemoOrganization = (...a: Parameters<typeof ensureDemoOrganizationUnscoped>) => withoutTenant(() => ensureDemoOrganizationUnscoped(...a));
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-170). */
+export const enterDemoMode = (...a: Parameters<typeof enterDemoModeUnscoped>) => withoutTenant(() => enterDemoModeUnscoped(...a));
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-170). */
+export const leaveDemoMode = (...a: Parameters<typeof leaveDemoModeUnscoped>) => withoutTenant(() => leaveDemoModeUnscoped(...a));

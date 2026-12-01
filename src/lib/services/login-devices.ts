@@ -1,0 +1,110 @@
+/**
+ * Alerte de connexion depuis un nouvel appareil (P0 §24, ADR-171).
+ *
+ * Chaque navigateur reçoit, à la connexion, un cookie « appareil » (jeton aléatoire de 32 octets, 400 jours, httpOnly) ;
+ * seule son empreinte SHA-256 est gardée dans known_devices, avec le navigateur et le système lus dans l'en-tête
+ * User-Agent et la dernière adresse IP. Aucune géolocalisation, aucune empreinte matérielle.
+ *
+ * Connexion réussie (mot de passe, puis double authentification s'il y en a une) depuis un appareil inconnu du compte :
+ * - tout premier appareil du compte (première connexion, ou premier passage après la mise en service) : appris sans alerte ;
+ * - sinon : notification « Sécurité du compte » (cloche toujours, e-mail et téléphone selon les préférences) avec la date,
+ *   l'appareil et l'adresse IP, et le lien vers Profil › Appareils pour oublier l'appareil et fermer les autres sessions.
+ * L'alerte part par le centre de notifications de l'organisation active du compte (sa boîte Gmail) ; jamais par une autre.
+ */
+import { randomBytes } from "node:crypto";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { hashToken } from "./auth";
+import { writeAudit } from "./audit";
+import { dispatchNotification } from "./notification-center";
+
+type Meta = { ip: string | null; userAgent: string | null };
+const K = schema.knownDevices;
+/** Au-delà, les appareils les plus anciens sont oubliés (un compte partagé sur des tablettes ne grossit pas sans fin). */
+export const MAX_DEVICES_PER_USER = 30;
+
+/** « Chrome sur Windows », « Safari sur iPhone »… à partir de l'en-tête User-Agent (lecture approximative, jamais bloquante). */
+export function deviceLabel(ua: string | null | undefined): string {
+  const s = ua ?? "";
+  const browser = /Edg\//.test(s) ? "Edge" : /OPR\/|Opera/.test(s) ? "Opera" : /SamsungBrowser/.test(s) ? "Samsung Internet"
+    : /Firefox\/|FxiOS/.test(s) ? "Firefox" : /Chrome\/|CriOS/.test(s) ? "Chrome" : /Safari\//.test(s) ? "Safari" : null;
+  const os = /iPhone/.test(s) ? "iPhone" : /iPad/.test(s) ? "iPad" : /Android/.test(s) ? "Android" : /Windows/.test(s) ? "Windows"
+    : /Mac OS X|Macintosh/.test(s) ? "Mac" : /CrOS/.test(s) ? "Chromebook" : /Linux/.test(s) ? "Linux" : null;
+  if (browser && os) return `${browser} sur ${os}`;
+  return browser ?? os ?? "Appareil inconnu";
+}
+
+const parisDateTime = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "full", timeStyle: "short" }).format(d);
+
+export interface DeviceCheck {
+  /** Jeton à (re)poser dans le cookie « appareil ». */
+  token: string;
+  /** Appareil vu pour la première fois sur ce compte. */
+  isNew: boolean;
+  /** Une alerte a été envoyée (cloche, et e-mail selon les préférences). */
+  alerted: boolean;
+  /** Organisation dont la boîte Gmail doit envoyer l'e-mail en file (null : aucun e-mail). */
+  mailOrganizationId: string | null;
+}
+
+/**
+ * À appeler juste après une connexion réussie (session créée). `cookieToken` : jeton du cookie « appareil » présenté par le
+ * navigateur (null s'il n'en a pas). Ne lève jamais d'erreur pour la personne : une alerte manquée est journalisée.
+ */
+export async function noteLoginDevice(userId: string, cookieToken: string | null, meta: Meta, dbx: DB = defaultDb, now: Date = new Date()): Promise<DeviceCheck> {
+  const label = deviceLabel(meta.userAgent);
+  if (cookieToken && /^[A-Za-z0-9_-]{20,100}$/.test(cookieToken)) {
+    const known = await dbx.update(K).set({ lastSeenAt: now, lastIp: meta.ip, label })
+      .where(and(eq(K.userId, userId), eq(K.tokenHash, hashToken(cookieToken)))).returning({ id: K.id });
+    if (known.length) return { token: cookieToken, isNew: false, alerted: false, mailOrganizationId: null };
+  }
+  const token = randomBytes(32).toString("base64url");
+  return dbx.transaction(async (tx) => {
+    // Verrou du compte : deux connexions simultanées depuis deux nouveaux appareils ne sont pas toutes deux « le premier ».
+    await tx.execute(sql`select 1 from ${schema.users} where ${schema.users.id} = ${userId} for update`);
+    const [{ n } = { n: 0 }] = await tx.select({ n: sql<number>`count(*)::int` }).from(K).where(eq(K.userId, userId));
+    const first = n === 0;
+    const [row] = await tx.insert(K).values({ userId, tokenHash: hashToken(token), label, lastIp: meta.ip, firstSeenAt: now, lastSeenAt: now, alertedAt: first ? null : now }).returning({ id: K.id });
+    // Les plus anciens au-delà de la limite sont oubliés.
+    const extra = await tx.select({ id: K.id }).from(K).where(and(eq(K.userId, userId), ne(K.id, row!.id))).orderBy(desc(K.lastSeenAt)).offset(MAX_DEVICES_PER_USER - 1);
+    for (const e of extra) await tx.delete(K).where(eq(K.id, e.id));
+    const [m] = await tx.select({ org: schema.memberships.organizationId }).from(schema.memberships)
+      .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
+      .where(and(eq(schema.memberships.userId, userId), sql`${schema.organizations.suspendedAt} is null`)).orderBy(asc(schema.memberships.createdAt)).limit(1);
+    await writeAudit(tx, { organizationId: m?.org ?? null, userId, action: first ? "auth.device_learned" : "auth.new_device", entityType: "user", entityId: userId, ip: meta.ip, after: { device: label } });
+    if (first || !m) return { token, isNew: true, alerted: false, mailOrganizationId: null };
+    const when = parisDateTime(now);
+    const where = meta.ip ? ` depuis l'adresse IP ${meta.ip}` : "";
+    const r = await dispatchNotification(tx, m.org, [userId], {
+      category: "securite", kind: "connexion_nouvel_appareil",
+      title: `Nouvelle connexion à votre compte : ${label}`,
+      body: `Connexion le ${when}${where}. Si c'était vous, rien à faire. Sinon, changez votre mot de passe et fermez les autres sessions dans Profil.`,
+      href: "/profil#appareils",
+      email: ({ firstName, cfg }) => ({
+        subject: "Nouvelle connexion à votre compte ALTAIR",
+        text: [`Bonjour ${firstName},`, "",
+          `Votre compte ALTAIR vient d'être ouvert depuis un appareil jamais utilisé : ${label}, le ${when}${where}.`, "",
+          "Si c'était vous, il n'y a rien à faire.",
+          "Si ce n'était pas vous : changez tout de suite votre mot de passe, puis fermez les autres sessions et oubliez cet appareil :",
+          `${cfg.appUrl}/profil#appareils`, "",
+          "Pour votre sécurité, ALTAIR ne vous demandera jamais votre mot de passe par e-mail.", "", cfg.senderName].join("\n"),
+      }),
+    });
+    return { token, isNew: true, alerted: r.inApp + r.email + r.push > 0, mailOrganizationId: r.email ? m.org : null };
+  });
+}
+
+/** Appareils connus du compte (Profil › Appareils), le plus récent en premier. */
+export async function listKnownDevices(userId: string, currentToken: string | null, dbx: DB = defaultDb) {
+  const current = currentToken ? hashToken(currentToken) : null;
+  const rows = await dbx.select().from(K).where(eq(K.userId, userId)).orderBy(desc(K.lastSeenAt));
+  return rows.map((r) => ({ id: r.id, label: r.label, lastIp: r.lastIp, firstSeenAt: r.firstSeenAt, lastSeenAt: r.lastSeenAt, current: r.tokenHash === current }));
+}
+
+/** Oublie un appareil : la prochaine connexion depuis celui-ci déclenchera de nouveau l'alerte. */
+export async function forgetKnownDevice(userId: string, deviceId: string, meta: Meta, dbx: DB = defaultDb): Promise<boolean> {
+  if (!/^[0-9a-f-]{36}$/i.test(deviceId)) return false;
+  const del = await dbx.delete(K).where(and(eq(K.id, deviceId), eq(K.userId, userId))).returning({ label: K.label });
+  if (del.length) await writeAudit(dbx, { organizationId: null, userId, action: "account.device_forgotten", entityType: "user", entityId: userId, ip: meta.ip, after: { device: del[0]!.label } });
+  return del.length > 0;
+}

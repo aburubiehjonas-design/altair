@@ -1,0 +1,74 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { coreChecks, expectedMigrations, noteSchedulerTick, overall, pingHeartbeat, systemChecks } from "@/lib/services/supervision";
+import { withTenant } from "@/lib/db/tenant";
+import { PlatformAccessError } from "@/lib/services/platform";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Supervision technique (ADR-175). Données fictives.
+let A: Awaited<ReturnType<typeof makeTenant>>;
+const PROD = { NODE_ENV: "production" } as Record<string, string | undefined>;
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Plateforme");
+  await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, A.userId));
+});
+afterAll(async () => { await pool.end(); });
+
+describe("supervision", () => {
+  it("base joignable et toutes les migrations du dépôt appliquées", async () => {
+    const c = await coreChecks();
+    expect(c.find((x) => x.code === "base")!.status).not.toBe("panne");
+    expect(c.find((x) => x.code === "migrations")).toMatchObject({ status: "ok" });
+    expect(expectedMigrations()).toBeGreaterThan(100);
+    expect(expectedMigrations("/nulle/part")).toBeNull();
+  });
+
+  it("migration manquante en base : panne (la sonde de santé refuse alors la nouvelle version)", async () => {
+    const { rows } = await pool.query<{ id: number }>("SELECT id FROM drizzle.__drizzle_migrations ORDER BY id DESC LIMIT 1");
+    const saved = (await pool.query("SELECT * FROM drizzle.__drizzle_migrations WHERE id = $1", [rows[0]!.id])).rows[0];
+    await pool.query("DELETE FROM drizzle.__drizzle_migrations WHERE id = $1", [rows[0]!.id]);
+    try {
+      const c = await coreChecks();
+      expect(c.find((x) => x.code === "migrations")!.status).toBe("panne");
+      expect(overall(c)).toBe("panne");
+    } finally {
+      await pool.query("INSERT INTO drizzle.__drizzle_migrations (id, hash, created_at) VALUES ($1, $2, $3)", [saved.id, saved.hash, saved.created_at]);
+    }
+  });
+
+  it("planificateur en retard, e-mails bloqués, signal de vie absent : signalés", async () => {
+    const now = new Date();
+    noteSchedulerTick(new Date(now.getTime() - 50 * 60_000), 1200, null);
+    await db.insert(schema.emailOutbox).values({ organizationId: A.org.id, kind: "test", toEmail: "x@example.com", subject: "Test", text: "Test", createdAt: new Date(now.getTime() - 2 * 3_600_000) });
+    const c = await systemChecks(A.userId, now, PROD);
+    expect(c.find((x) => x.code === "planificateur")!.status).toBe("panne");
+    expect(c.find((x) => x.code === "emails")).toMatchObject({ status: "attention" });
+    expect(c.find((x) => x.code === "exterieur")!.status).toBe("attention");
+    noteSchedulerTick(new Date(now.getTime() - 5 * 60_000), 800, null);
+    const ok = await systemChecks(A.userId, now, { ...PROD, ALTAIR_HEARTBEAT_URL: "https://hc-ping.com/abc" });
+    expect(ok.find((x) => x.code === "planificateur")!.status).toBe("ok");
+    expect(ok.find((x) => x.code === "exterieur")!.status).toBe("ok");
+  });
+
+  it("console réservée aux administrateurs de la plateforme, lisible même depuis une organisation liée", async () => {
+    const B = await makeTenant("Client");
+    await expect(systemChecks(B.userId)).rejects.toThrow(PlatformAccessError);
+    // Sous isolation d'une organisation, la supervision voit quand même toute la plateforme (e-mails de A vus depuis B).
+    const c = await withTenant(B.org.id, () => systemChecks(A.userId, new Date(), PROD));
+    expect(c.find((x) => x.code === "emails")!.status).toBe("attention");
+  });
+
+  it("signal de vie : appelé seulement avec une adresse https, /fail en cas d'échec, jamais d'erreur levée", async () => {
+    const calls: string[] = [];
+    const fake = (async (u: string) => { calls.push(u); return new Response("OK"); }) as unknown as typeof fetch;
+    expect(await pingHeartbeat(false, {}, fake)).toBe(false);
+    expect(await pingHeartbeat(false, { ALTAIR_HEARTBEAT_URL: "http://pas-https.example" }, fake)).toBe(false);
+    expect(await pingHeartbeat(false, { ALTAIR_HEARTBEAT_URL: "https://hc-ping.com/abc" }, fake)).toBe(true);
+    expect(await pingHeartbeat(true, { ALTAIR_HEARTBEAT_URL: "https://hc-ping.com/abc/" }, fake)).toBe(true);
+    expect(calls).toEqual(["https://hc-ping.com/abc", "https://hc-ping.com/abc/fail"]);
+    const broken = (async () => { throw new Error("réseau"); }) as unknown as typeof fetch;
+    expect(await pingHeartbeat(false, { ALTAIR_HEARTBEAT_URL: "https://hc-ping.com/abc" }, broken)).toBe(false);
+  });
+});

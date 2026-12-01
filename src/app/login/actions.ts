@@ -4,7 +4,20 @@ import { z } from "zod";
 import { login, logout } from "@/lib/services/auth";
 import { completeMfaLogin } from "@/lib/services/account";
 import { SUSPENDED_MESSAGE } from "@/lib/services/platform";
-import { clearMfaCookie, clearSessionCookie, readMfaToken, readSessionToken, requestMeta, setMfaCookie, setSessionCookie } from "@/lib/auth/session";
+import { clearMfaCookie, clearSessionCookie, readDeviceToken, readMfaToken, readSessionToken, requestMeta, setDeviceCookie, setMfaCookie, setSessionCookie } from "@/lib/auth/session";
+import { noteLoginDevice } from "@/lib/services/login-devices";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
+
+/** Connexion réussie : appareil reconnu ou appris, alerte si l'appareil est nouveau (jamais bloquant pour la connexion). */
+async function checkDevice(userId: string) {
+  try {
+    const d = await noteLoginDevice(userId, await readDeviceToken(), await requestMeta());
+    await setDeviceCookie(d.token);
+    if (d.mailOrganizationId) deliverAfterResponse(d.mailOrganizationId);
+  } catch (e) {
+    console.error("[auth] contrôle de l'appareil", e);
+  }
+}
 
 export type LoginState = { error: string | null; email: string; unverified?: boolean };
 
@@ -37,6 +50,7 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
     redirect("/login/verification");
   }
   await setSessionCookie(result.token, result.expiresAt);
+  await checkDevice(result.userId);
   redirect("/");
 }
 
@@ -62,6 +76,7 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
   }
   await clearMfaCookie();
   await setSessionCookie(r.token, r.expiresAt);
+  await checkDevice(r.userId);
   redirect(r.usedRecoveryCode ? "/profil?secours=1" : "/");
 }
 

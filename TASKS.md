@@ -349,12 +349,12 @@
 - [x] Intégrer la consommation réelle (inventaires) au résultat estimé (K-019, v0.81)
 - [ ] T-014 Nettoyer authorized_keys de l'utilisateur altair (ne garder que la clé altair-deploy-3) — accord de Jonas requis
 - [ ] T-015 Mettre à jour les actions GitHub (Node 20 déprécié : checkout, setup-node, pnpm/action-setup, docker/*)
-- [ ] T-012 Copie des sauvegardes hors serveur (OVH Object Storage) et test de restauration planifié
-- [ ] T-013 Supervision (alerte si /api/health échoue) et journaux centralisés
+- [ ] T-012 Copie des sauvegardes hors serveur : code et chiffrement prêts (v0.161), test de restauration hebdomadaire en place ; **reste : choix du stockage par le porteur et réglage `BACKUP_REMOTE_*`**
+- [ ] T-013 Supervision : console et sonde des migrations faites (v0.161) ; **reste : ouvrir les comptes gratuits Healthchecks.io et UptimeRobot et régler les adresses de signal de vie**
 - [ ] T-001 Déposer le texte intégral du cahier des charges dans `docs/source/cahier-des-charges-v1.0.md`
 - [ ] T-004 Invitations de membres, réinitialisation de mot de passe (nécessite un prestataire e-mail)
 - [ ] T-005 Gestion des rôles et périmètres dans l'interface
-- [ ] T-006 Row Level Security PostgreSQL
+- [x] T-006 Row Level Security PostgreSQL (v0.161, ADR-170)
 - [x] T-008 Annulation d'un lot d'import (avec trace) (v0.51.0)
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
 - [x] Clôture automatique des lots à date limite (v0.103) : perte « péremption » et inventaire validé

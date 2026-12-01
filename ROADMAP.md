@@ -29,6 +29,8 @@ Ordre fixé par le cahier des charges (`ALTAIR_MASTER_PLAN.md`, « Ordre de prio
 
 Règle : un lot d'une priorité inférieure ne passe devant P0 que sur décision du porteur ; une intégration ou une règle juridique ne devient « Opérationnelle en production » qu'après un appel réel vérifié ou une validation professionnelle.
 
+Fondations P0 (v0.161, 01/12/2026) : isolation des restaurants dans la base (Row Level Security), alerte de connexion depuis un nouvel appareil, journal des consultations sensibles, journal et reprise espacée des réservations des plateformes, supervision (console, sonde des migrations, signal de vie), test de restauration hebdomadaire, contrôle d'accessibilité automatique. Suite : stockage hors serveur et comptes de surveillance extérieure (porteur).
+
 HACCP automatique (v0.136, 30/11/2026) : sondes de température prêtes à brancher, registre des actions correctives alimenté sans saisie, nettoyage réparti d'après le planning, traçabilité reliée aux lots à DLC du stock. DLC des entamés et préparations rappelées d'après les étiquettes. Suite : sonde réelle (accord du porteur). v0.159 : suivi par jour, rafale, historique et export Excel, filtre par zone.
 
 ## Prochaines étapes recommandées (ordre)

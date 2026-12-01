@@ -133,7 +133,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
               {d.services.map((b) => (
                 <div key={b.service.id} className="mt-2">
                   <p className="text-[11px] font-semibold text-muted">{b.service.name}{b.closed ? " · fermé" : ""}</p>
-                  {b.reservations.length === 0 ? <p className="text-[11px] text-muted/70">—</p> : (
+                  {b.reservations.length === 0 ? <p className="text-[11px] text-muted">—</p> : (
                     <ul className="space-y-1">{b.reservations.map((r) => (
                       <li key={r.id}><Link href={`/reservations/${r.id}`} className={`block rounded-lg bg-surface-2 px-2 py-1 text-xs hover:bg-surface-3 ${r.status === "annulee" || r.status === "no_show" ? "line-through opacity-60" : ""}`}>
                         <span className="font-semibold num">{r.time}</span> {r.name} · {r.covers}

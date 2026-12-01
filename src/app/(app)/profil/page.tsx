@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import QRCode from "qrcode";
-import { requirePage } from "@/lib/auth/session";
+import { readDeviceToken, requirePage } from "@/lib/auth/session";
+import { listKnownDevices } from "@/lib/services/login-devices";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { getSecurityStatus, pendingTotp } from "@/lib/services/account";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { InstallSteps } from "@/components/shell/install-hint";
 import { DisableMfa, EnrollMfa, PasswordForm, RegenerateCodes } from "./forms";
-import { revokeSessionsAction } from "./actions";
+import { forgetDeviceAction, revokeSessionsAction } from "./actions";
 
 export const metadata: Metadata = { title: "Mon profil" };
 
@@ -28,6 +29,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const st = await getSecurityStatus(s.user.id);
   const canEncrypt = encryptionAvailable();
   const pending = st.totpPending && canEncrypt ? await pendingTotp(s.user.id) : null;
+  const devices = await listKnownDevices(s.user.id, await readDeviceToken());
   const pendingQr = pending ? { secret: pending.secret, qrSvg: await QRCode.toString(pending.uri, { type: "svg", margin: 1 }) } : null;
 
   return (
@@ -91,6 +93,35 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           {st.sessions.length > 1 && (
             <form action={revokeSessionsAction} className="mt-4"><Button type="submit" size="sm" variant="secondary">Fermer les autres sessions</Button></form>
           )}
+        </Card>
+        <Card>
+          <div id="appareils" className="scroll-mt-24" />
+          <CardTitle hint="Un e-mail et une notification vous préviennent à chaque connexion depuis un appareil jamais utilisé">Appareils connus</CardTitle>
+          {devices.length === 0 ? (
+            <p className="text-sm text-muted">Aucun appareil enregistré pour l&apos;instant : celui-ci le sera à votre prochaine connexion (sans alerte pour le tout premier).</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <caption className="sr-only">Appareils depuis lesquels votre compte s&apos;est connecté</caption>
+                <thead><tr><th scope="col">Appareil</th><th scope="col">Dernière adresse IP</th><th scope="col">Première connexion</th><th scope="col">Dernière connexion</th><th scope="col"><span className="sr-only">Action</span></th></tr></thead>
+                <tbody>
+                  {devices.map((d) => (
+                    <tr key={d.id}>
+                      <td>{d.label}{d.current && <Badge tone="accent" className="ml-2">Cet appareil</Badge>}</td>
+                      <td className="num">{d.lastIp ?? "—"}</td><td>{fmt(d.firstSeenAt)}</td><td>{fmt(d.lastSeenAt)}</td>
+                      <td>
+                        <form action={forgetDeviceAction}>
+                          <input type="hidden" name="deviceId" value={d.id} />
+                          <Button type="submit" size="sm" variant="ghost" aria-label={`Oublier l'appareil ${d.label}`}>Oublier</Button>
+                        </form>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="mt-3 text-xs text-muted">Un appareil oublié redéclenche l&apos;alerte à sa prochaine connexion. Vous ne reconnaissez pas un appareil ? Changez votre mot de passe, puis fermez les autres sessions.</p>
         </Card>
         <Card>
           <CardTitle hint="Gratuit, sans App Store">ALTAIR sur votre téléphone</CardTitle>

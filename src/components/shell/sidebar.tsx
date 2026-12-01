@@ -60,7 +60,7 @@ export function Sidebar({ activePath, limited = false, haccpOnly = false, unread
       </div>
       <div className="flex-1 overflow-y-auto px-3 pb-6">
         <div className="mt-4">
-          <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted/70">Mon espace</p>
+          <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Mon espace</p>
           <ul>
             {(haccpOnly ? [...PERSONAL.filter((x) => HACCP_ONLY.includes(x.href)), { href: "/pointeuse/borne", label: "Pointeuse", icon: Timer, match: (p: string) => p.startsWith("/pointeuse") }, { href: "/profil", label: "Mon compte", icon: UserRound, match: (p: string) => p.startsWith("/profil") }]
               : PERSONAL.filter((x) => limited || !LIMITED_ONLY.includes(x.href))).map((x) => {
@@ -80,7 +80,7 @@ export function Sidebar({ activePath, limited = false, haccpOnly = false, unread
         </div>
         {!limited && GROUPS.map((g) => (
           <div key={g} className="mt-4">
-            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted/70">{g}</p>
+            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">{g}</p>
             <ul>
               {visibleModules().filter((m) => m.group === g).map((m) => {
                 const active = m.href === "/" ? activePath === "/" : activePath.startsWith(m.href);
@@ -95,7 +95,7 @@ export function Sidebar({ activePath, limited = false, haccpOnly = false, unread
                     >
                       <span className={active ? "text-accent" : ""}><Icon name={m.icon} /></span>
                       <span className="flex-1 truncate">{m.label}</span>
-                      {!started && <span className="text-[9px] font-medium text-muted/60" title={`Prévu en phase ${m.phase}`}>P{m.phase}</span>}
+                      {!started && <span className="text-[9px] font-medium text-muted" title={`Prévu en phase ${m.phase}`}>P{m.phase}</span>}
                       {draftBadge && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-semibold text-white" aria-label={`${drafts} brouillon(s) à valider`} title={`${drafts} brouillon(s) à valider`}>{drafts > 99 ? "99+" : drafts}</span>}
                     </Link>
                   </li>

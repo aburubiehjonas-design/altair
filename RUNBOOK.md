@@ -33,6 +33,33 @@ Les lignes de ventes sont immuables (pas de modification). Depuis v0.51.0, un im
 - Revenir à une version : `./deploy.sh ghcr.io/<owner>/altair:<sha> ghcr.io/<owner>/altair-tools:<sha>` (après `docker login ghcr.io`)
 - Sauvegarde manuelle : `./backup.sh manual`
 
+## Isolation des restaurants (RLS, ADR-170)
+- Symptôme d'une page vide ou d'une erreur « row-level security » après une mise à jour : un traitement qui traverse plusieurs organisations
+  n'a pas été placé dans `withoutTenant`. En urgence : ajouter `ALTAIR_RLS=off` dans `/opt/altair/.env` puis
+  `docker compose -f docker-compose.prod.yml --env-file .env up -d app` (comportement d'avant la v0.161), et corriger le code.
+- Vérifier en base : `SELECT count(*) FROM pg_policies WHERE policyname = 'tenant_isolation';` (171 à la v0.161).
+
+## Supervision (ADR-175)
+- Console : `/plateforme` › « Supervision du site » (base, migrations, planificateur, e-mails, connecteurs).
+- `/api/health` répond 503 si la base est injoignable ou si une migration de l'image manque : le déploiement garde alors l'ancienne version.
+- Surveillance extérieure (offres gratuites, comptes à ouvrir par le porteur) :
+  1. Healthchecks.io : créer 3 contrôles (« ALTAIR planificateur » période 15 min, grâce 30 min ; « ALTAIR sauvegarde » période 1 jour,
+     grâce 2 h ; « ALTAIR restauration » période 7 jours, grâce 1 jour), puis mettre leurs adresses dans `/opt/altair/.env` :
+     `ALTAIR_HEARTBEAT_URL=…`, `BACKUP_HEARTBEAT_URL=…`, `RESTORE_HEARTBEAT_URL=…` (le premier exige un redémarrage de l'app).
+  2. UptimeRobot : un moniteur HTTP(S) sur `https://altair.klencio.fr/api/health` toutes les 5 minutes.
+
+## Sauvegardes et reprise après sinistre (ADR-174)
+- Quotidienne 3 h (`backup.sh daily`), 14 jours sur le serveur ; test de restauration le dimanche 4 h 30 (`restore-test.sh`, résultat dans
+  `backups/restore-test.log`). Tâches posées par `deploy.sh` dans la crontab de l'utilisateur `altair` seulement.
+- Copie hors serveur (inactive tant que rien n'est réglé) : dans `/opt/altair/.env`, `BACKUP_REMOTE_TYPE` (fournisseur rclone :
+  `Scaleway`, `Other` pour OVH, `B2`…), `BACKUP_REMOTE_ENDPOINT`, `BACKUP_REMOTE_REGION`, `BACKUP_REMOTE_BUCKET`,
+  `BACKUP_REMOTE_ACCESS_KEY`, `BACKUP_REMOTE_SECRET_KEY`. Tester avec `./backup.sh manual`.
+- Clé privée de déchiffrement : dans les fichiers du projet (`altair-briefs/sauvegardes/backup-private.pem`), **jamais sur le serveur**.
+  En garder une seconde copie hors ligne (clé USB, gestionnaire de mots de passe).
+- Reprise : télécharger la dernière archive `altair-…-daily.tar`, puis `deploy/backup-decrypt.sh archive.tar backup-private.pem sortie/`
+  donne `base.sql.gz` et `env`. Sur le nouveau serveur : installer (`install-shared.sh`), remettre `env` en `/opt/altair/.env`,
+  démarrer la base, `gunzip -c base.sql.gz | docker compose … exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"`, puis déployer.
+
 ## Port 3000 occupé
 `fuser -k 3000/tcp` puis relancer.
 
