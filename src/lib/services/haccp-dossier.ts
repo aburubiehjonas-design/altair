@@ -13,6 +13,8 @@ import {
 } from "@/lib/haccp/rules";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import type { Period } from "@/lib/finance";
+import { listCorrectiveActions } from "./haccp-corrective";
+import { correctiveSourceLabel } from "@/lib/haccp/automation";
 import { decisionLabel, getReceptionControl, listEquipment, listReadings, listReceptionControls } from "./haccp";
 import { listChecklistRuns, listCleaningRecords, listOilChecks } from "./haccp-routines";
 import { listProductTemperatures, listTraces } from "./haccp-trace";
@@ -53,6 +55,7 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
   const tooMany = [["relevés de température", readings], ["contrôles à réception", receptions], ["nettoyage", cleaning], ["check-lists", checklists],
     ["huiles de friture", oils], ["traçabilité", traces], ["températures produit", productTemps]].filter(([, rows]) => (rows as unknown[]).length > maxRows).map(([label]) => label as string);
   if (tooMany.length) throw new HaccpError(`Trop d'enregistrements sur la période pour un seul dossier (${tooMany.join(", ")} : plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`);
+  const corrective = await listCorrectiveActions(ctx, ids, { status: "toutes", period, limit: maxRows }, dbx);
   const receptionDetails = await Promise.all(receptions.map((r) => getReceptionControl(ctx, r.control.id, dbx)));
   const asc = <T>(rows: T[]) => [...rows].reverse();
   const nc = (rows: { conform: boolean | null; cancelledAt: unknown }[]) => rows.filter((r) => r.conform === false && !r.cancelledAt).length;
@@ -75,6 +78,11 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
     { kind: "heading", text: "Synthèse" },
     { kind: "table", columns: [{ label: "Enregistrements", width: 3 }, { label: "Nombre", width: 1, align: "right" }, { label: "Non conformes", width: 1, align: "right" }],
       rows: counts.map((c) => [c.label, String(c.n), c.label === "Nettoyage" || c.label.startsWith("Traçabilité") ? "-" : String(c.nc)]), size: 9 },
+
+    { kind: "heading", text: "Actions correctives (registre)" },
+    ...(corrective.length ? [{ kind: "table" as const, columns: [{ label: "Détecté le", width: 2 }, { label: "Écart", width: 4 }, { label: "Origine", width: 2 }, { label: "Action menée", width: 3.4 }, { label: "Par", width: 1.4 }],
+      rows: asc(corrective).map(({ action: a, closedByName, createdByName }) => [fmtDateTime(a.detectedAt), a.title, `${correctiveSourceLabel(a.source)}${createdByName ? ` (${createdByName})` : " (automatique)"}`,
+        a.closedAt ? `${a.actionTaken} (le ${fmtDateTime(a.closedAt)})` : "À TRAITER", closedByName ?? "-"]) }] : [none("actions correctives")]),
 
     { kind: "heading", text: "Équipements suivis" },
     ...(equipment.length ? [{ kind: "table" as const, columns: [{ label: "Équipement", width: 3 }, { label: "Type", width: 2 }, { label: "Plage", width: 2 }, { label: "Relevés / jour", width: 1, align: "right" as const }, { label: "État", width: 1 }],

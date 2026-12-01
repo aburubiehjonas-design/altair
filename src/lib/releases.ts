@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.136.0",
+    date: "2026-11-30",
+    title: "HACCP automatique",
+    highlights: [
+      { text: "Sondes de température : une sonde connectée envoie elle-même la température d'un frigo ; chaque mesure devient un relevé HACCP, sans saisie. Le branchement est prêt, il reste à choisir un modèle de sonde compatible.", href: "/haccp/sondes" },
+      { text: "Nouveau registre des actions correctives : ALTAIR y ouvre tout seul chaque écart (sonde hors plage ou muette, relevés ou nettoyage de la veille oubliés, produit à DLC dépassée encore en stock). L'équipe note l'action menée pour le clore.", href: "/haccp/actions-correctives" },
+      { text: "Le nettoyage du jour est réparti automatiquement entre les personnes de cuisine présentes au planning : chacun voit « mes postes » sur la page HACCP.", href: "/haccp" },
+      { text: "Un contrôle à réception avec produit, DLC et quantité ajoute le lot dans Stocks › Dates limites (plus de double saisie), et « Retrouver un lot » rassemble livraison, étiquettes et stock en cas de rappel produit.", href: "/haccp/tracabilite/lot" },
+      { text: "Produits entamés et préparations maison : la date notée sur l'étiquette d'ouverture suffit, ALTAIR les rappelle la veille et le jour de leur DLC sur la page HACCP et dans les alertes.", href: "/haccp" },
+      { text: "Les jours sans personne au planning ne comptent pas comme des oublis. Les plages de température et les actions à mener restent à valider par un professionnel." },
+    ],
+  },
+  {
     version: "0.135.0",
     date: "2026-12-01",
     title: "Masse salariale : primes et repas comptés",
