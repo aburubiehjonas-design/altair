@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.134.0",
+    date: "2026-12-01",
+    title: "Menu allégé : « Intelligence » retirée",
+    highlights: [
+      { text: "La catégorie « Intelligence » ne s'affiche plus dans le menu. Les calculs qui servent aux autres modules continuent de fonctionner, et rien n'a été supprimé." },
+    ],
+  },
+  {
     version: "0.133.0",
     date: "2026-11-30",
     title: "Actualités Google préparées pour vous",

@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## [0.134.0] — 01/12/2026 — Menu : catégorie « Intelligence » retirée
+### Modifié
+- **« Intelligence » n'apparaît plus dans le menu** ni dans la liste des modules (demande du porteur). Les calculs restent en place pour les autres modules : recommandations lues par l'assistant, propositions de prix et e-mails de négociation déjà préparés, lecture des bons de livraison et textes des actualités Google avec la clé Anthropic. Les écrans existants restent ouverts par leur adresse et depuis Connexions (réglage de la clé), rien n'est supprimé.
+
 ## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
 ### Ajouté
 - **Réputation › Actualités Google** (`/reputation/actualites`, demande du porteur) : actualités publiées sur la fiche Google Business Profile de chaque établissement **aux jours choisis** (jours précis de la semaine) **ou N fois par semaine** (jours répartis par ALTAIR), à l'heure choisie. Calendrier des 14 prochains jours, file « à valider », « en échec ou bloquées », publiées des 30 derniers jours ; bandeau d'état honnête (en attente de l'accès API Google, compte Google non relié, fiche non choisie, démonstration, arrêt d'urgence).
