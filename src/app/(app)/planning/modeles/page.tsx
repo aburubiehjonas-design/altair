@@ -35,14 +35,14 @@ export default async function ShiftTemplatesPage({ searchParams }: { searchParam
           {!templates.length ? <p className="text-sm text-muted">Aucun pour l&apos;instant.</p> : (
             <ul className="divide-y divide-border" data-templates>
               {templates.map((t) => (
-                <li key={t.id} className="py-2">
+                <li key={t.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className={cn("rounded-md border px-2 py-1 text-xs font-medium", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>{t.name}</span>
+                    <span className={cn("rounded-lg border px-2 py-1 text-xs font-semibold", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>{t.name}</span>
                     <span className="num text-sm">{t.startTime}–{t.endTime}</span>
                     <span className="text-xs text-muted">{t.breakMinutes ? `pause ${t.breakMinutes} min · ` : ""}{fmtHours(workedMinutes(t))} · {t.team ?? "toutes équipes"}</span>
                     {canManage && <span className="ml-auto flex items-center gap-2"><Link href={`/planning/modeles?e=${est.id}&modifier=${t.id}`} className="text-xs text-accent hover:underline">Modifier</Link><DeleteTemplateButton c={c} id={t.id} /></span>}
                   </div>
-                  {canManage && editId === t.id && <div className="mt-3 rounded-lg border border-border p-3"><TemplateForm c={c} teams={teams} template={t} /></div>}
+                  {canManage && editId === t.id && <div className="mt-3 rounded-xl border border-border bg-surface-2/60 p-4"><TemplateForm c={c} teams={teams} template={t} /></div>}
                 </li>
               ))}
             </ul>

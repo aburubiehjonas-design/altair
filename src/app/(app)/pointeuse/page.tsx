@@ -35,15 +35,15 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
       {!est || !b ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Link href={q(shiftDay(day, -1))} className="rounded-lg border border-border px-3 py-1.5 hover:border-accent">← Veille</Link>
-            {day !== today && <Link href={q(today)} className="rounded-lg border border-border px-3 py-1.5 hover:border-accent">Aujourd&apos;hui</Link>}
-            {day < today && <Link href={q(shiftDay(day, 1))} className="rounded-lg border border-border px-3 py-1.5 hover:border-accent">Lendemain →</Link>}
-            <Link href={`/pointeuse/borne?e=${est.id}`} className="ml-auto rounded-lg bg-accent px-3 py-1.5 font-medium text-white">Ouvrir la borne</Link>
+            <Link href={q(shiftDay(day, -1))} className="inline-flex h-9 items-center rounded-[10px] border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">← Veille</Link>
+            {day !== today && <Link href={q(today)} className="inline-flex h-9 items-center rounded-[10px] border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Aujourd&apos;hui</Link>}
+            {day < today && <Link href={q(shiftDay(day, 1))} className="inline-flex h-9 items-center rounded-[10px] border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Lendemain →</Link>}
+            <Link href={`/pointeuse/borne?e=${est.id}`} className="ml-auto inline-flex h-9 items-center rounded-[10px] bg-accent px-3 font-semibold text-white shadow-accent hover:bg-accent-strong">Ouvrir la borne</Link>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Card><p className="text-xs text-muted">Présents</p><p className="text-2xl font-semibold">{b.present}</p></Card>
-            <Card><p className="text-xs text-muted">En pause</p><p className="text-2xl font-semibold">{b.onBreak}</p></Card>
-            <Card><p className="text-xs text-muted">Points d&apos;attention</p><p className={`text-2xl font-semibold ${b.withIssues ? "text-warning" : ""}`}>{b.withIssues}</p></Card>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card><p className="text-[13px] font-medium text-muted">Présents</p><p className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em] text-fg">{b.present}</p></Card>
+            <Card><p className="text-[13px] font-medium text-muted">En pause</p><p className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em] text-fg">{b.onBreak}</p></Card>
+            <Card><p className="text-[13px] font-medium text-muted">Points d&apos;attention</p><p className={`num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em] ${b.withIssues ? "text-warning" : "text-fg"}`}>{b.withIssues}</p></Card>
           </div>
           {!b.rows.length ? (
             <EmptyState title="Personne n'est prévu ni n'a pointé ce jour-là"
@@ -63,12 +63,12 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
                     )) : <span className="text-muted">Pas de shift</span>}</td>
                     <td><ul className="space-y-1">{r.events.map((e) => (
                       <li key={e.id} className={`flex flex-wrap items-center gap-1.5 text-xs ${e.status === "annule" ? "text-muted line-through" : ""}`}>
-                        <span className="font-mono">{parisHHMM(e.at)}</span> {CLOCK_KIND_LABEL[e.kind as ClockKind]}
+                        <span className="num font-mono">{parisHHMM(e.at)}</span> {CLOCK_KIND_LABEL[e.kind as ClockKind]}
                         {e.source !== "borne" && <Badge tone={e.source === "hors_ligne" ? "warning" : "neutral"} title={e.reason ?? undefined}>{CLOCK_SOURCE_LABEL[e.source]}{e.geoDistanceM !== null ? ` · à ${e.geoDistanceM} m` : ""}</Badge>}
                         {e.status === "a_valider" && <Badge tone="warning">À valider</Badge>}
                         {canManage && b.photos.includes(e.id) && <a href={`/pointeuse/photo/${e.id}`} target="_blank" rel="noopener" className="text-accent underline-offset-2 hover:underline">Photo</a>}
                         {e.status === "annule" && e.cancelReason && <span className="no-underline">({e.cancelReason})</span>}
-                        {canManage && e.status === "a_valider" && <ActionForm action={approveEventAction} hidden={{ id: e.id }} submit="Valider" className="inline-block space-y-0" buttonClass="h-6 rounded-md border border-border px-2 text-[11px] hover:border-accent" />}
+                        {canManage && e.status === "a_valider" && <ActionForm action={approveEventAction} hidden={{ id: e.id }} submit="Valider" className="inline-block space-y-0" buttonClass="h-6 rounded-md border border-border px-2 text-[11px] bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />}
                         {canManage && e.status !== "annule" && <CancelForm id={e.id} action={cancelEventAction} />}
                       </li>
                     ))}{!r.events.length && <li className="text-xs text-muted">Aucun</li>}</ul></td>
@@ -83,25 +83,25 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
           {canManage && (
             <div className="grid gap-6 lg:grid-cols-2">
               <Card>
-                <h2 className="mb-1 font-semibold">Reporter dans le planning</h2>
+                <h2 className="mb-1 text-[15px] font-semibold leading-snug text-fg">Reporter dans le planning</h2>
                 <p className="mb-3 text-xs text-muted">Valide les shifts de la journée avec les heures pointées (arrivée, départ, pauses). Les journées incomplètes ou avec un pointage à valider restent à faire à la main dans le planning.</p>
                 <ActionForm action={applyPlanningAction} hidden={{ establishmentId: est.id, day }} submit="Reporter les heures pointées" pending="Report…" />
               </Card>
               <Card>
-                <h2 className="mb-1 font-semibold">Ajouter un pointage oublié</h2>
+                <h2 className="mb-1 text-[15px] font-semibold leading-snug text-fg">Ajouter un pointage oublié</h2>
                 <p className="mb-3 text-xs text-muted">Il est marqué « Saisie du responsable » avec votre nom et le motif.</p>
                 {b.employees.length ? (
                   <ActionForm action={manualEventAction} hidden={{ day }} submit="Ajouter" reset>
                     <div className="grid gap-2 sm:grid-cols-3">
-                      <select name="employeeId" required aria-label="Salarié" className="h-10 rounded-lg border border-border bg-surface-2 px-2 text-sm">
+                      <select name="employeeId" required aria-label="Salarié" className="h-10 rounded-[10px] border border-border px-3 text-sm text-fg">
                         {b.employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                       </select>
-                      <select name="kind" aria-label="Type de pointage" className="h-10 rounded-lg border border-border bg-surface-2 px-2 text-sm">
+                      <select name="kind" aria-label="Type de pointage" className="h-10 rounded-[10px] border border-border px-3 text-sm text-fg">
                         {CLOCK_KINDS.map((k) => <option key={k} value={k}>{CLOCK_KIND_LABEL[k]}</option>)}
                       </select>
-                      <input type="time" name="time" required aria-label="Heure" className="h-10 rounded-lg border border-border bg-surface-2 px-2 text-sm" />
+                      <input type="time" name="time" required aria-label="Heure" className="h-10 rounded-[10px] border border-border px-3 text-sm text-fg" />
                     </div>
-                    <input name="reason" required minLength={3} maxLength={300} placeholder="Motif (ex. oubli de pointage, confirmé par le chef)" aria-label="Motif" className="h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm" />
+                    <input name="reason" required minLength={3} maxLength={300} placeholder="Motif (ex. oubli de pointage, confirmé par le chef)" aria-label="Motif" className="h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg" />
                   </ActionForm>
                 ) : <Alert tone="info" title="Aucun salarié actif dans cet établissement." />}
               </Card>

@@ -13,7 +13,7 @@ export function CategorySelect({ id, value, negative, locked }: { id: string; va
     <span className="inline-flex flex-col">
       <select aria-label="Catégorie" value={v} disabled={pending || locked}
         onChange={(e) => { const next = e.target.value; setV(next); setMsg(null); start(async () => { const r = await categoryAction(id, next || null); if (r.status === "error") { setMsg(r.message); setV(value ?? ""); } }); }}
-        className={`h-10 max-w-56 rounded-lg border bg-surface-2 px-2 text-xs lg:h-8 ${v ? "border-border" : "border-warning text-warning"}`}>
+        className={`h-10 max-w-56 rounded-[10px] border px-2 text-xs lg:h-8 ${v ? "border-border" : "border-warning text-warning"}`}>
         <option value="">À classer</option>
         {options.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
       </select>

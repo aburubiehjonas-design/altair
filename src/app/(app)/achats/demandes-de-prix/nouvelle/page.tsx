@@ -32,7 +32,7 @@ export default async function NewPriceRequestPage({ searchParams }: { searchPara
         actions={<Link href="/achats/demandes-de-prix" className="text-sm text-muted hover:text-fg">← Demandes de prix</Link>} />
       {scope.establishments.length > 1 && (
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Choisir l'établissement">
-          <div><label htmlFor="np-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="np-e" name="e" defaultValue={estId} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+          <div><label htmlFor="np-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="np-e" name="e" defaultValue={estId} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
           <button className={buttonClass("secondary", "sm") + " h-9"}>Changer</button>
         </form>
       )}
@@ -59,7 +59,7 @@ export default async function NewPriceRequestPage({ searchParams }: { searchPara
           <Card>
             <CardTitle hint="Cochés : ceux qui vendent au moins un produit à commander. La note vient de leurs commandes, livraisons et factures.">Fournisseurs consultés</CardTitle>
             <ul className="grid gap-2 sm:grid-cols-2">{catalog.suppliers.map((x) => (
-              <li key={x.id}><label className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <li key={x.id}><label className="flex items-center gap-2 rounded-xl border border-border bg-surface-2/60 px-3 py-2.5 text-sm">
                 <input type="checkbox" name="supplier" value={x.id} defaultChecked={x.suggested} className="h-4 w-4 accent-[rgb(var(--accent))]" />
                 <span className="min-w-0 flex-1"><span className="font-medium">{x.name}</span><span className="block text-xs text-muted">{x.items} produit(s) déjà vendu(s){x.email ? "" : " · pas d'e-mail : lien à transmettre"}</span></span>
                 <SupplierScoreBadge rating={ratings.get(x.id)} />
@@ -73,7 +73,7 @@ export default async function NewPriceRequestPage({ searchParams }: { searchPara
               <div><Label htmlFor="np-title">Titre (facultatif)</Label><Input id="np-title" name="title" maxLength={120} placeholder="Viandes de la semaine" /></div>
             </div>
             <div className="mt-3"><Label htmlFor="np-note">Message aux fournisseurs (facultatif)</Label>
-              <textarea id="np-note" name="note" maxLength={1000} rows={2} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm" placeholder="Livraison avant 10 h, quai rue de l'arrière." /></div>
+              <textarea id="np-note" name="note" maxLength={1000} rows={2} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg" placeholder="Livraison avant 10 h, quai rue de l'arrière." /></div>
           </Card>
         </ActionForm>
       )}

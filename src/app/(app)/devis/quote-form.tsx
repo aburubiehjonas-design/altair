@@ -15,7 +15,7 @@ export interface QuoteFormValue {
   validUntil: string; depositPercent: string; notes: string; terms: string; lines: Line[];
 }
 
-const area = "min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
 const eur = (v: string) => formatEUR(Money.of(v));
 const PRESETS: Line[] = [
   { label: "Menu", description: "Entrée, plat, dessert", quantity: "1", unitPriceTtc: "", vatRate: "10" },
@@ -46,7 +46,7 @@ export function QuoteForm({ id, initial, establishments, leadId }: { id: string 
       {!id && leadId && <input type="hidden" name="leadId" value={leadId} />}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
-          <h2 className="mb-3 font-semibold">Événement</h2>
+          <h2 className="mb-4 text-[15px] font-semibold text-fg">Événement</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2"><Label htmlFor="q-title" required>Objet</Label><Input id="q-title" required maxLength={160} value={v.title} onChange={(e) => set("title", e.target.value)} placeholder="Ex. Dîner d'entreprise, anniversaire 40 ans" /></div>
             <div><Label htmlFor="q-kind">Type</Label>
@@ -60,7 +60,7 @@ export function QuoteForm({ id, initial, establishments, leadId }: { id: string 
           </div>
         </Card>
         <Card className="min-w-0">
-          <h2 className="mb-3 font-semibold">Client</h2>
+          <h2 className="mb-4 text-[15px] font-semibold text-fg">Client</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div><Label htmlFor="q-cname" required>Nom et prénom</Label><Input id="q-cname" required maxLength={120} value={v.clientName} onChange={(e) => set("clientName", e.target.value)} autoComplete="off" /></div>
             <div><Label htmlFor="q-ccomp">Société</Label><Input id="q-ccomp" maxLength={120} value={v.clientCompany} onChange={(e) => set("clientCompany", e.target.value)} autoComplete="off" /></div>
@@ -73,43 +73,43 @@ export function QuoteForm({ id, initial, establishments, leadId }: { id: string 
 
       <Card className="min-w-0">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Lignes <span className="text-sm font-normal text-muted">(prix TTC)</span></h2>
+          <h2 className="text-[15px] font-semibold text-fg">Lignes <span className="text-sm font-normal text-muted">(prix TTC)</span></h2>
           <div className="flex flex-wrap gap-2">{PRESETS.map((p) => (
-            <button key={p.label} type="button" className="h-11 rounded-xl border border-border px-3 text-xs hover:border-accent lg:h-8"
+            <button key={p.label} type="button" className="h-11 rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs font-semibold lg:h-8"
               onClick={() => setV((o) => ({ ...o, lines: [...o.lines.filter((l) => l.label.trim() || l.unitPriceTtc.trim()), { ...p, quantity: guests && p.label !== "Privatisation de la salle" ? String(guests) : "1" }] }))}>+ {p.label}</button>
           ))}</div>
         </div>
         <ul className="space-y-3">{v.lines.map((l, i) => {
           const lineTotal = (() => { try { return l.quantity && l.unitPriceTtc ? computeQuote([l], null).ttc : null; } catch { return null; } })();
           return (
-            <li key={i} className="rounded-xl border border-border p-3" data-quote-line={i}>
+            <li key={i} className="rounded-xl border border-border bg-surface-2/60 p-3 sm:p-4" data-quote-line={i}>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_120px_120px_150px_auto]">
                 <div className="col-span-2 sm:col-span-1"><Label htmlFor={`l-${i}-label`}>Désignation</Label><Input id={`l-${i}-label`} maxLength={160} value={l.label} onChange={(e) => setLine(i, { label: e.target.value })} /></div>
                 <div><Label htmlFor={`l-${i}-qty`}>Quantité</Label>
                   <div className="flex items-center gap-1">
-                    <button type="button" aria-label="Moins" className="grid h-11 w-9 shrink-0 place-items-center rounded-lg border border-border lg:h-9" onClick={() => setLine(i, { quantity: String(Math.max(1, (Number(l.quantity.replace(",", ".")) || 1) - 1)) })}><Minus className="h-4 w-4" aria-hidden /></button>
+                    <button type="button" aria-label="Moins" className="grid h-11 w-9 shrink-0 place-items-center rounded-[10px] border border-border bg-surface text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg lg:h-9" onClick={() => setLine(i, { quantity: String(Math.max(1, (Number(l.quantity.replace(",", ".")) || 1) - 1)) })}><Minus className="h-4 w-4" aria-hidden /></button>
                     <Input id={`l-${i}-qty`} inputMode="decimal" value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} className="text-center" />
-                    <button type="button" aria-label="Plus" className="grid h-11 w-9 shrink-0 place-items-center rounded-lg border border-border lg:h-9" onClick={() => setLine(i, { quantity: String((Number(l.quantity.replace(",", ".")) || 0) + 1) })}><Plus className="h-4 w-4" aria-hidden /></button>
+                    <button type="button" aria-label="Plus" className="grid h-11 w-9 shrink-0 place-items-center rounded-[10px] border border-border bg-surface text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg lg:h-9" onClick={() => setLine(i, { quantity: String((Number(l.quantity.replace(",", ".")) || 0) + 1) })}><Plus className="h-4 w-4" aria-hidden /></button>
                   </div></div>
                 <div><Label htmlFor={`l-${i}-price`}>Prix unitaire TTC</Label><Input id={`l-${i}-price`} inputMode="decimal" value={l.unitPriceTtc} onChange={(e) => setLine(i, { unitPriceTtc: e.target.value })} placeholder="45,00" /></div>
                 <div><Label htmlFor={`l-${i}-vat`}>TVA</Label>
                   <Select id={`l-${i}-vat`} value={l.vatRate} onChange={(e) => setLine(i, { vatRate: e.target.value })}>{QUOTE_VAT_RATES.map((r) => <option key={r.value} value={r.value}>{r.value.replace(".", ",")} %</option>)}</Select></div>
                 <div className="flex items-end justify-between gap-2 sm:justify-end">
                   <span className="num pb-2 text-sm font-semibold">{lineTotal ? eur(lineTotal) : "—"}</span>
-                  <button type="button" aria-label="Supprimer la ligne" disabled={v.lines.length === 1} className="grid h-11 w-11 place-items-center rounded-lg border border-border text-danger disabled:opacity-30 lg:h-9 lg:w-9" onClick={() => setV((o) => ({ ...o, lines: o.lines.filter((_, j) => j !== i) }))}><Trash2 className="h-4 w-4" aria-hidden /></button>
+                  <button type="button" aria-label="Supprimer la ligne" disabled={v.lines.length === 1} className="grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 disabled:opacity-30 lg:h-9 lg:w-9" onClick={() => setV((o) => ({ ...o, lines: o.lines.filter((_, j) => j !== i) }))}><Trash2 className="h-4 w-4" aria-hidden /></button>
                 </div>
                 <div className="col-span-2 sm:col-span-5"><Input aria-label="Description de la ligne" maxLength={500} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} placeholder="Détail (facultatif) : composition du menu, horaires…" /></div>
               </div>
             </li>
           );
         })}</ul>
-        <button type="button" className="mt-3 h-11 rounded-xl border border-dashed border-border px-4 text-sm hover:border-accent lg:h-9" onClick={() => setV((o) => ({ ...o, lines: [...o.lines, { label: "", description: "", quantity: "1", unitPriceTtc: "", vatRate: "10" }] }))}>+ Ajouter une ligne</button>
+        <button type="button" className="mt-3 h-11 rounded-[10px] border border-dashed border-border-strong px-4 text-sm font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-9" onClick={() => setV((o) => ({ ...o, lines: [...o.lines, { label: "", description: "", quantity: "1", unitPriceTtc: "", vatRate: "10" }] }))}>+ Ajouter une ligne</button>
         <p className="mt-2 text-xs text-muted">TVA : 10 % pour les repas et boissons sans alcool consommés sur place, 20 % pour l&apos;alcool, la location de salle et l&apos;animation. À confirmer avec votre comptable.</p>
       </Card>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
-          <h2 className="mb-3 font-semibold">Acompte et conditions</h2>
+          <h2 className="mb-4 text-[15px] font-semibold text-fg">Acompte et conditions</h2>
           <div className="grid gap-3">
             <div className="max-w-48"><Label htmlFor="q-dep">Acompte (%)</Label><Input id="q-dep" inputMode="decimal" value={v.depositPercent} onChange={(e) => set("depositPercent", e.target.value)} placeholder="30" /></div>
             <div><Label htmlFor="q-notes">Précisions pour le client</Label><textarea id="q-notes" maxLength={2000} value={v.notes} onChange={(e) => set("notes", e.target.value)} className={area} placeholder="Déroulé, allergies signalées, mise en place…" /></div>
@@ -117,7 +117,7 @@ export function QuoteForm({ id, initial, establishments, leadId }: { id: string 
           </div>
         </Card>
         <Card className="min-w-0">
-          <h2 className="mb-3 font-semibold">Total</h2>
+          <h2 className="mb-4 text-[15px] font-semibold text-fg">Total</h2>
           {totals ? (
             <dl className="space-y-1 text-sm" data-quote-total={totals.ttc}>
               {totals.byRate.map((r) => <div key={r.rate} className="flex justify-between text-muted"><dt>TVA {r.rate.replace(".", ",")} % sur {eur(r.ht)} HT</dt><dd className="num">{eur(r.vat)}</dd></div>)}
@@ -128,7 +128,7 @@ export function QuoteForm({ id, initial, establishments, leadId }: { id: string 
             </dl>
           ) : <p className="text-sm text-muted">Complétez une ligne (désignation, quantité, prix) pour voir le total.</p>}
           <div className="mt-4 space-y-2">
-            <button type="submit" disabled={pending} className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Enregistrement…" : id ? "Enregistrer le devis" : "Créer le devis"}</button>
+            <button type="submit" disabled={pending} className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50">{pending ? "Enregistrement…" : id ? "Enregistrer le devis" : "Créer le devis"}</button>
             <div aria-live="polite">{state.status === "error" && state.message && <Alert tone="danger" title={state.message} />}</div>
           </div>
         </Card>

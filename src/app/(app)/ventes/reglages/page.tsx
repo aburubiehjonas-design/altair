@@ -11,8 +11,8 @@ import { archiveFamilyAction, deleteRuleAction, deleteServiceAction, saveFamilyA
 
 export const metadata: Metadata = { title: "Réglages des ventes" };
 
-const input = "h-9 w-full rounded-lg border border-border bg-surface-2 px-2 text-sm";
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs font-medium hover:border-accent";
+const input = "h-9 w-full rounded-[10px] border border-border px-3 text-sm text-fg";
+const small = "inline-flex h-8 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 export default async function SalesSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("sales.view");
@@ -62,7 +62,7 @@ export default async function SalesSettingsPage({ searchParams }: { searchParams
           )}
           {canFamilies && (
             <ActionForm action={saveFamilyAction} submit="Ajouter la famille" reset className="mt-4">
-              <label htmlFor="fam-new" className="block text-xs text-muted">Nouvelle famille</label>
+              <label htmlFor="fam-new" className="mb-1.5 block text-[13px] font-medium text-fg/90">Nouvelle famille</label>
               <input id="fam-new" name="name" maxLength={60} required placeholder="Ex. Vins" className={input} />
             </ActionForm>
           )}
@@ -90,9 +90,9 @@ export default async function SalesSettingsPage({ searchParams }: { searchParams
           {canFamilies && families.length > 0 && (
             <ActionForm action={setRuleAction} submit="Enregistrer la correspondance" reset className="mt-4">
               <div className="grid gap-2 sm:grid-cols-3">
-                <div><label htmlFor="r-kind" className="block text-xs text-muted">Type</label><select id="r-kind" name="kind" className={input}><option value="category">Catégorie</option><option value="product">Produit</option></select></div>
-                <div><label htmlFor="r-label" className="block text-xs text-muted">Libellé</label><input id="r-label" name="label" list="r-labels" required maxLength={120} className={input} /></div>
-                <div><label htmlFor="r-fam" className="block text-xs text-muted">Famille</label><select id="r-fam" name="familyId" required className={input}>{familyOptions}</select></div>
+                <div><label htmlFor="r-kind" className="mb-1.5 block text-[13px] font-medium text-fg/90">Type</label><select id="r-kind" name="kind" className={input}><option value="category">Catégorie</option><option value="product">Produit</option></select></div>
+                <div><label htmlFor="r-label" className="mb-1.5 block text-[13px] font-medium text-fg/90">Libellé</label><input id="r-label" name="label" list="r-labels" required maxLength={120} className={input} /></div>
+                <div><label htmlFor="r-fam" className="mb-1.5 block text-[13px] font-medium text-fg/90">Famille</label><select id="r-fam" name="familyId" required className={input}>{familyOptions}</select></div>
               </div>
               <datalist id="r-labels">{[...unmapped.categories, ...unmapped.products].map((l) => <option key={l} value={l} />)}</datalist>
             </ActionForm>
@@ -115,7 +115,7 @@ export default async function SalesSettingsPage({ searchParams }: { searchParams
           const mine = periods.filter((p) => p.establishmentId === e.id);
           return (
             <div key={e.id} className="mt-4" data-service-establishment={e.id}>
-              <h3 className="text-sm font-semibold">{e.name}</h3>
+              <h3 className="text-[15px] font-semibold text-fg">{e.name}</h3>
               {mine.length === 0 ? <p className="text-xs text-muted">Aucun horaire : le service n&apos;est pas déduit de l&apos;heure.</p> : (
                 <ul className="mt-1 divide-y divide-border">
                   {mine.map((p) => (
@@ -136,9 +136,9 @@ export default async function SalesSettingsPage({ searchParams }: { searchParams
               )}
               {canEdit && (
                 <ActionForm action={saveServiceAction} hidden={{ establishmentId: e.id }} submit="Ajouter le service" reset className="mt-2 flex flex-wrap items-end gap-2 space-y-0" buttonClass={small}>
-                  <div><label htmlFor={`sv-n-${e.id}`} className="block text-xs text-muted">Service</label><input id={`sv-n-${e.id}`} name="name" maxLength={40} required placeholder="Midi" className={`${input} w-32`} /></div>
-                  <div><label htmlFor={`sv-s-${e.id}`} className="block text-xs text-muted">Début</label><input id={`sv-s-${e.id}`} name="start" type="time" required className={`${input} w-28`} /></div>
-                  <div><label htmlFor={`sv-e-${e.id}`} className="block text-xs text-muted">Fin</label><input id={`sv-e-${e.id}`} name="end" type="time" required className={`${input} w-28`} /></div>
+                  <div><label htmlFor={`sv-n-${e.id}`} className="mb-1.5 block text-[13px] font-medium text-fg/90">Service</label><input id={`sv-n-${e.id}`} name="name" maxLength={40} required placeholder="Midi" className={`${input} w-32`} /></div>
+                  <div><label htmlFor={`sv-s-${e.id}`} className="mb-1.5 block text-[13px] font-medium text-fg/90">Début</label><input id={`sv-s-${e.id}`} name="start" type="time" required className={`${input} w-28`} /></div>
+                  <div><label htmlFor={`sv-e-${e.id}`} className="mb-1.5 block text-[13px] font-medium text-fg/90">Fin</label><input id={`sv-e-${e.id}`} name="end" type="time" required className={`${input} w-28`} /></div>
                 </ActionForm>
               )}
             </div>

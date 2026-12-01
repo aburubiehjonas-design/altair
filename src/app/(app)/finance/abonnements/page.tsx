@@ -31,15 +31,15 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
               <option value="all">Tous les établissements</option>
               {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </Select>
-            <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Afficher</button>
+            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         ) : undefined} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
       {!sources.invoices && <div className="mb-4"><Alert tone="info" title="Votre rôle ne donne pas accès aux factures d'achat : seuls les abonnements repérés dans les charges apparaissent." /></div>}
-      <div className="mb-6 grid gap-3 sm:grid-cols-3" data-subscription-totals>
-        <Card><p className="text-xs text-muted">Coût mensuel estimé (HT)</p><p className="num text-2xl font-semibold">{totals.count ? eur(totals.monthlyHt) : "Donnée manquante"}</p><p className="text-xs text-muted">{totals.count} abonnement(s) actif(s)</p></Card>
-        <Card><p className="text-xs text-muted">Coût annuel estimé (HT)</p><p className="num text-2xl font-semibold">{totals.count ? eur(totals.yearlyHt) : "Donnée manquante"}</p><p className="text-xs text-muted">Coût mensuel × 12</p></Card>
-        <Card><p className="text-xs text-muted">À regarder</p><p className="num text-2xl font-semibold">{totals.toCheck + totals.increases}</p><p className="text-xs text-muted">{totals.toCheck} sans paiement récent · {totals.increases} hausse(s) de prix</p></Card>
+      <div className="mb-6 grid gap-4 sm:grid-cols-3" data-subscription-totals>
+        <Card><p className="text-xs text-muted">Coût mensuel estimé (HT)</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{totals.count ? eur(totals.monthlyHt) : "Donnée manquante"}</p><p className="text-xs text-muted">{totals.count} abonnement(s) actif(s)</p></Card>
+        <Card><p className="text-xs text-muted">Coût annuel estimé (HT)</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{totals.count ? eur(totals.yearlyHt) : "Donnée manquante"}</p><p className="text-xs text-muted">Coût mensuel × 12</p></Card>
+        <Card><p className="text-xs text-muted">À regarder</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{totals.toCheck + totals.increases}</p><p className="text-xs text-muted">{totals.toCheck} sans paiement récent · {totals.increases} hausse(s) de prix</p></Card>
       </div>
       {list.length === 0 ? (
         <EmptyState title="Aucun abonnement repéré">Il faut au moins 3 paiements réguliers d&apos;un même fournisseur (2 pour un abonnement annuel), d&apos;un montant stable. Reliez Pennylane dans <Link href="/banque/pennylane" className="text-accent hover:underline">Comptabilité</Link> pour que les factures arrivent seules.</EmptyState>

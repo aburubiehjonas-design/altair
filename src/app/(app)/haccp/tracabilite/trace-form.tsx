@@ -46,18 +46,18 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
       {complete ? (
         complete.hasPhoto ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <a href={`/haccp/tracabilite/photo/${complete.id}`} target="_blank" rel="noopener"><img src={`/haccp/tracabilite/photo/${complete.id}`} alt="Photo de l'étiquette à compléter" className="max-h-64 w-full rounded-lg border border-border object-contain" /></a>
+          <a href={`/haccp/tracabilite/photo/${complete.id}`} target="_blank" rel="noopener"><img src={`/haccp/tracabilite/photo/${complete.id}`} alt="Photo de l'étiquette à compléter" className="max-h-64 w-full rounded-xl border border-border object-contain" /></a>
         ) : <p className="text-sm text-muted">Étiquette sans photo.</p>
       ) : <div>
         <input ref={fileRef} id="tr-photo" name="photoInput" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
         {preview ? (
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={preview} alt="Photo de l'étiquette" className="h-28 w-28 rounded-lg border border-border object-cover" />
+            <img src={preview} alt="Photo de l'étiquette" className="h-28 w-28 rounded-xl border border-border object-cover" />
             <div className="space-y-2 text-sm">
               <p className="text-success">Photo prête ({Math.round((photo?.size ?? 0) / 1024)} Ko)</p>
-              <button type="button" onClick={() => fileRef.current?.click()} className="h-10 rounded-lg border border-border px-3 hover:border-accent">Reprendre</button>
-              <button type="button" onClick={() => { setPhoto(null); setPreview((p) => { if (p) URL.revokeObjectURL(p); return null; }); if (fileRef.current) fileRef.current.value = ""; }} className="ml-2 h-10 rounded-lg px-3 text-muted hover:text-danger">Retirer</button>
+              <button type="button" onClick={() => fileRef.current?.click()} className="h-10 rounded-[10px] border border-border px-3 hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Reprendre</button>
+              <button type="button" onClick={() => { setPhoto(null); setPreview((p) => { if (p) URL.revokeObjectURL(p); return null; }); if (fileRef.current) fileRef.current.value = ""; }} className="ml-2 h-10 rounded-[10px] px-3 text-muted hover:text-danger">Retirer</button>
             </div>
           </div>
         ) : (
@@ -67,9 +67,9 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
           </label>
         )}
       </div>}
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Moment</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Moment</legend>
         <div className="grid grid-cols-3 gap-2">{usages.map((u) => (
-          <button key={u.code} type="button" aria-pressed={usage === u.code} onClick={() => setUsage(u.code)} className={`min-h-12 rounded-lg border px-2 text-xs font-medium ${usage === u.code ? "border-accent bg-accent-soft" : "border-border"}`}>{u.label}</button>
+          <button key={u.code} type="button" aria-pressed={usage === u.code} onClick={() => setUsage(u.code)} className={`min-h-12 rounded-[10px] border px-2 text-xs font-medium ${usage === u.code ? "border-accent bg-accent-soft" : "border-border"}`}>{u.label}</button>
         ))}</div>
       </fieldset>
       <div><Label htmlFor="tr-p" required>Produit</Label><Input id="tr-p" name="productLabel" required maxLength={160} list="tr-items" className={big} placeholder="Ex. crème fraîche 35 %" /></div>
@@ -80,7 +80,7 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
       </div>
       {usage !== "reception" && <p className="text-[11px] text-muted">Avec cette date, ALTAIR rappelle le produit la veille et le jour de sa DLC sur la page HACCP.</p>}
       {usage === "production" && <div><Label htmlFor="tr-pr">Préparation concernée</Label><Input id="tr-pr" name="productionName" maxLength={120} className={big} placeholder="Ex. blanquette du jour" /></div>}
-      <details className="rounded-lg border border-border p-3">
+      <details className="rounded-xl border border-border bg-surface-2/60 p-4">
         <summary className="cursor-pointer text-sm font-medium">Fournisseur, marque, poids</summary>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div><Label htmlFor="tr-s">Fournisseur</Label><Input id="tr-s" name="supplierName" maxLength={120} list="tr-sup" className={big} /></div>
@@ -89,7 +89,7 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
         </div>
         <datalist id="tr-sup">{suppliers.map((x) => <option key={x} value={x} />)}</datalist>
       </details>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Allergènes indiqués sur l'étiquette</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Allergènes indiqués sur l'étiquette</legend>
         <div className="flex flex-wrap gap-2">{allergens.map((a) => {
           const on = picked.includes(a.code);
           return (
@@ -101,7 +101,7 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
       </fieldset>
       <div><Label htmlFor="tr-c">Commentaire</Label><Input id="tr-c" name="comment" maxLength={500} className={big} /></div>
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
-      <button type="submit" disabled={pending || busy} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Enregistrement…" : complete ? "Enregistrer l'étiquette complétée" : "Enregistrer"}</button>
+      <button type="submit" disabled={pending || busy} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 shadow-accent">{pending ? "Enregistrement…" : complete ? "Enregistrer l'étiquette complétée" : "Enregistrer"}</button>
     </form>
   );
 }

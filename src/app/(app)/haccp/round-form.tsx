@@ -47,7 +47,7 @@ export function RoundForm({ establishmentId, rows }: { establishmentId: string; 
       <ul className="space-y-3">{rows.map((r) => <Row key={r.id} r={r} hidden={!visible(r)} />)}</ul>
       <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
         <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
-        <button type="submit" disabled={pending} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-lg hover:bg-accent-strong disabled:opacity-50">
+        <button type="submit" disabled={pending} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
           {pending ? "Enregistrement…" : "Enregistrer les relevés"}
         </button>
       </div>
@@ -65,7 +65,7 @@ function Row({ r, hidden }: { r: RoundRow; hidden?: boolean }) {
   const out = !Number.isNaN(t) && ((r.min !== null && t < num(r.min)) || (r.max !== null && t > num(r.max)));
   const done = r.todayCount >= r.expected;
   return (
-    <li hidden={hidden && !out} className={`rounded-xl border bg-surface p-4 ${out ? "border-danger" : "border-border"}`}>
+    <li hidden={hidden && !out} className={`rounded-2xl border bg-surface p-4 shadow-xs ${out ? "border-danger" : "border-border"}`}>
       <input type="hidden" name="equipmentId" value={r.id} />
       <input type="hidden" name={`t:${r.id}`} value={value} />
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -73,7 +73,7 @@ function Row({ r, hidden }: { r: RoundRow; hidden?: boolean }) {
           <p className="font-medium text-fg">{r.name}</p>
           <p className="text-xs text-muted">{r.location ? `${r.location} · ` : ""}Plage {r.range}</p>
         </div>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${done ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}>Aujourd&apos;hui {r.todayCount}/{r.expected}</span>
+        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${done ? "bg-success/12 text-success" : "bg-warning/12 text-warning"}`}>Aujourd&apos;hui {r.todayCount}/{r.expected}</span>
       </div>
       <p className="mt-1 text-[11px] text-muted">{r.last ? <>Dernier relevé : {r.last}{r.lastConform === false && <span className="text-danger"> (hors plage)</span>}</> : "Aucun relevé : donnée manquante"}</p>
       <div className="mt-3 flex items-center gap-2">
@@ -82,18 +82,18 @@ function Row({ r, hidden }: { r: RoundRow; hidden?: boolean }) {
         <input aria-label={`Température ${r.name}`} inputMode="decimal" autoComplete="off" enterKeyHint="next" value={digits}
           onChange={(e) => { const v = e.target.value; if (/^[-−]/.test(v)) setNeg(true); setDigits(v.replace(/[^\d,.]/g, "")); }}
           placeholder={negative ? "18" : "3,5"}
-          className={`h-14 min-w-0 flex-1 rounded-xl border bg-surface-2 px-4 text-right text-2xl font-semibold tabular-nums text-fg focus:outline-none ${out ? "border-danger" : "border-border focus:border-accent"}`} />
+          className={`h-14 min-w-0 flex-1 rounded-xl border px-4 text-right text-2xl font-semibold tabular-nums text-fg ${out ? "border-danger" : "border-border"}`} />
         <span className="w-8 text-lg text-muted">°C</span>
       </div>
       {out && (
         <div className="mt-3 space-y-1">
           <p className="text-sm font-medium text-danger">Hors plage : que faites-vous ?</p>
           <input name={`a:${r.id}`} list="haccp-actions" required aria-label={`Action corrective ${r.name}`} placeholder="Action corrective (obligatoire)"
-            className="h-12 w-full rounded-xl border border-danger bg-surface-2 px-3 text-sm text-fg" />
+            className="h-12 w-full rounded-xl border border-danger px-3 text-sm text-fg" />
         </div>
       )}
       <details className="mt-2"><summary className="cursor-pointer text-xs text-muted">Ajouter un commentaire</summary>
-        <input name={`c:${r.id}`} aria-label={`Commentaire ${r.name}`} maxLength={500} className="mt-2 h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm" />
+        <input name={`c:${r.id}`} aria-label={`Commentaire ${r.name}`} maxLength={500} className="mt-2 h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg" />
       </details>
     </li>
   );

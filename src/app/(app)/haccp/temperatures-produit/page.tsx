@@ -44,7 +44,7 @@ export default async function ProductTempPage({ searchParams }: { searchParams: 
             {running.length > 0 && <Card className="min-w-0 border-warning/50">
               <CardTitle hint="à terminer">En cours ({running.length})</CardTitle>
               <ul className="space-y-4">{running.map(({ row: p, by }) => (
-                <li key={p.id} className="rounded-lg border border-border p-3">
+                <li key={p.id} className="rounded-xl border border-border bg-surface-2/60 p-4">
                   <p className="font-medium">{p.productLabel} <span className="text-xs font-normal text-muted">· {productTempKindLabel(p.kind)}</span></p>
                   <p className="mb-2 text-xs text-muted">Départ {formatTemperature(p.startTemp)} à {fmtTime(p.startAt)} par {by}</p>
                   {canRecord ? <FinishForm id={p.id} kind={p.kind} startAt={new Date(p.startAt).toISOString()} establishmentId={est.id} /> : <p className="text-xs text-muted">En attente de la mesure de fin.</p>}

@@ -107,7 +107,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         description="Planifiez la semaine par équipe, glissez les shifts à la souris, posez repos et congés, dupliquez la semaine précédente puis publiez : chaque salarié reçoit ses horaires par e-mail. Les alertes rappellent les limites de la convention HCR." />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <form method="get" className="flex flex-wrap items-end gap-2" aria-label="Choisir l'établissement">
-          {scope.establishments.length > 1 && <div><label htmlFor="p-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="p-e" name="e" defaultValue={est.id} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
+          {scope.establishments.length > 1 && <div><label htmlFor="p-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="p-e" name="e" defaultValue={est.id} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
           <input type="hidden" name="semaine" value={monday} />
           {scope.establishments.length > 1 && <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>}
         </form>
@@ -117,10 +117,10 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           <Link href={weekHref(addDays(monday, 7))} className={buttonClass("ghost", "sm") + " h-9"} aria-label="Semaine suivante"><ChevronRight className="h-4 w-4" /></Link>
           <Link href={`${base}&semaine=${mondayOf(today)}${vue === "jour" ? `&vue=jour&jour=${today}` : ""}`} className={buttonClass("secondary", "sm") + " h-9"}>Aujourd&apos;hui</Link>
         </div>
-        <div className="flex gap-1 rounded-lg border border-border p-0.5 text-sm">
-          <Link href={`${base}&semaine=${monday}`} aria-current={vue === "semaine" ? "page" : undefined} className={cn("rounded-md px-3 py-1", vue === "semaine" ? "bg-surface-2 font-medium" : "text-muted")}>Semaine</Link>
-          <Link href={`${base}&semaine=${monday}&vue=jour&jour=${jour}`} aria-current={vue === "jour" ? "page" : undefined} className={cn("rounded-md px-3 py-1", vue === "jour" ? "bg-surface-2 font-medium" : "text-muted")}>Jour</Link>
-          <Link href={`${base}&semaine=${monday}&vue=heures`} aria-current={vue === "heures" ? "page" : undefined} className={cn("rounded-md px-3 py-1", vue === "heures" ? "bg-surface-2 font-medium" : "text-muted")}>Heures et budget</Link>
+        <div className="flex gap-1 rounded-[10px] border border-border bg-surface p-0.5 text-sm shadow-xs">
+          <Link href={`${base}&semaine=${monday}`} aria-current={vue === "semaine" ? "page" : undefined} className={cn("rounded-lg px-3 py-1", vue === "semaine" ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg")}>Semaine</Link>
+          <Link href={`${base}&semaine=${monday}&vue=jour&jour=${jour}`} aria-current={vue === "jour" ? "page" : undefined} className={cn("rounded-lg px-3 py-1", vue === "jour" ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg")}>Jour</Link>
+          <Link href={`${base}&semaine=${monday}&vue=heures`} aria-current={vue === "heures" ? "page" : undefined} className={cn("rounded-lg px-3 py-1", vue === "heures" ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg")}>Heures et budget</Link>
         </div>
       </div>
 
@@ -142,11 +142,11 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
       </Card>
 
       <div className="mb-4 flex flex-wrap items-center gap-2" data-planning-toolbar>
-        <div className="flex gap-1 rounded-lg border border-border p-0.5 text-xs" aria-label="Équipe affichée">
-          <Link href={`/planning?e=${est.id}&semaine=${monday}${vue !== "semaine" ? `&vue=${vue}` : ""}`} aria-current={!teamFilter ? "page" : undefined} className={cn("rounded-md px-2.5 py-1", !teamFilter ? "bg-surface-2 font-medium" : "text-muted")}>Toutes les équipes</Link>
+        <div className="flex flex-wrap gap-1 rounded-[10px] border border-border bg-surface p-0.5 text-xs shadow-xs" aria-label="Équipe affichée">
+          <Link href={`/planning?e=${est.id}&semaine=${monday}${vue !== "semaine" ? `&vue=${vue}` : ""}`} aria-current={!teamFilter ? "page" : undefined} className={cn("rounded-lg px-2.5 py-1", !teamFilter ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg")}>Toutes les équipes</Link>
           {w.teams.map((t) => (
             <Link key={t} href={`/planning?e=${est.id}&semaine=${monday}&equipe=${encodeURIComponent(t)}${vue !== "semaine" ? `&vue=${vue}` : ""}`} aria-current={teamFilter === t ? "page" : undefined}
-              className={cn("flex items-center gap-1.5 rounded-md px-2.5 py-1", teamFilter === t ? "bg-surface-2 font-medium" : "text-muted")}>
+              className={cn("flex items-center gap-1.5 rounded-lg px-2.5 py-1", teamFilter === t ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg")}>
               <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full border", shiftColor({ team: t }).cls)} />{t}
             </Link>
           ))}
@@ -158,7 +158,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         <Link href={`/planning/proposition?e=${est.id}&semaine=${monday}`} className={buttonClass("ghost", "sm") + " h-8"} data-auto-planning-link>Planning proposé</Link>
       </div>
       {canManage && vue === "semaine" && templates.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-1.5 text-xs" data-template-palette>
+        <div className="sticky top-14 z-10 -mx-2 mb-3 flex flex-wrap items-center gap-1.5 rounded-control bg-bg/90 px-2 py-2 text-xs backdrop-blur print:hidden" data-template-palette>
           <span className="text-muted">Glissez un shift prédéfini sur une case :</span>
           {templates.map((t) => (
             <DraggableTemplate key={t.id} id={t.id} title={`${t.startTime}–${t.endTime}${t.breakMinutes ? `, pause ${t.breakMinutes} min` : ""}`} className={cn("rounded-md border px-2 py-1", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>
@@ -178,12 +178,12 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         <Card className="overflow-x-auto p-0">
           <table className="w-full min-w-[980px] border-collapse text-sm">
             <thead>
-              <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted">
-                <th className="sticky left-0 z-10 w-52 bg-surface px-3 py-2 text-left font-semibold">Salarié</th>
+              <tr className="border-b border-border bg-surface-2/70 text-xs text-muted">
+                <th className="sticky left-0 z-10 w-52 bg-surface-2 px-3 py-2.5 text-left font-semibold">Salarié</th>
                 {w.days.map((d, i) => (
-                  <th key={d} className={cn("px-2 py-2 text-left font-semibold", d === today && "text-accent")}>
+                  <th key={d} className={cn("px-2 py-2.5 text-left font-semibold", d === today && "text-accent")}>
                     <Link href={`${base}&semaine=${monday}&vue=jour&jour=${d}`} className="hover:text-fg">{DAY_LABELS[i]!.slice(0, 3)} {shortDate(d)}</Link>
-                    <span className="block font-normal normal-case tracking-normal">{fmtHours(dayMinutes(d))}</span>
+                    <span className="num block font-normal">{fmtHours(dayMinutes(d))}</span>
                   </th>
                 ))}
               </tr>
@@ -248,7 +248,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                   <span aria-hidden>|</span>
                   <span title="Heures du contrat par semaine">{r.contractMinutes !== null ? fmtHours(r.contractMinutes) : "contrat ?"}</span>
                   {r.diffMinutes !== null && (
-                    <span title="Écart de la semaine avec le contrat" className={cn("rounded-full px-1.5", r.diffMinutes > 0 ? "bg-warning/15 text-warning" : r.diffMinutes < 0 ? "bg-danger/15 text-danger" : "bg-success/15 text-success")}>{signed(r.diffMinutes)}</span>
+                    <span title="Écart de la semaine avec le contrat" className={cn("rounded-full px-1.5 font-semibold", r.diffMinutes > 0 ? "bg-warning/12 text-warning" : r.diffMinutes < 0 ? "bg-danger/12 text-danger" : "bg-success/12 text-success")}>{signed(r.diffMinutes)}</span>
                   )}
                 </p>
                 {(() => {
@@ -273,7 +273,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                         const total = n + before;
                         return (
                           <Link key={a.id} href={canManage ? `${base}&semaine=${monday}&absence=${r.employee.id}&date=${d}` : "#"} title={`${absenceLabel(a.kind)}${PART[a.part] ?? ""}`} data-absence={a.kind}
-                            className={cn("-mx-1.5 block truncate px-2 py-0.5 text-[10px] font-medium text-white", a.kind === "repos_hebdo" ? "bg-zinc-600" : /conge|cp/i.test(a.kind) ? "bg-emerald-700" : "bg-slate-600", first && "ml-0 rounded-l-md", last && "mr-0 rounded-r-md")}>
+                            className={cn("-mx-1.5 block truncate px-2 py-0.5 text-[10px] font-medium", a.kind === "repos_hebdo" ? "bg-surface-3 text-fg" : /conge|cp/i.test(a.kind) ? "bg-success text-white" : "bg-fg/75 text-bg", first && "ml-0 rounded-l-md", last && "mr-0 rounded-r-md")}>
                             {first ? `${absenceLabel(a.kind)}${PART[a.part] ?? ""} (${total} jour${total > 1 ? "s" : ""})` : <span className="opacity-0">.</span>}
                           </Link>
                         );
@@ -327,7 +327,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         <div className="mb-4 flex flex-wrap gap-1">
           {w.days.map((d, i) => (
             <Link key={d} href={`${base}&semaine=${monday}&vue=jour&jour=${d}`} aria-current={d === jour ? "page" : undefined}
-              className={cn("rounded-md px-2.5 py-1 text-xs", d === jour ? "bg-accent text-white" : "text-muted hover:bg-surface-2")}>{DAY_LABELS[i]!.slice(0, 3)} {shortDate(d)}</Link>
+              className={cn("rounded-lg px-2.5 py-1 text-xs font-medium", d === jour ? "bg-accent text-white shadow-accent" : "text-muted hover:bg-surface-2 hover:text-fg")}>{DAY_LABELS[i]!.slice(0, 3)} {shortDate(d)}</Link>
           ))}
         </div>
         <CardTitle hint={`${dayShifts.length} shift(s) · ${fmtHours(dayMinutes(jour))}`} action={canManage ? <Link href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&ajout=equipe:${encodeURIComponent(w.teams[0] ?? "Salle")}&date=${jour}`} className="text-xs text-accent hover:underline">Ajouter un shift</Link> : undefined}>
@@ -340,7 +340,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
               if (!list.length) return null;
               return (
                 <div key={team}>
-                  <h3 className="mb-2 text-sm font-semibold">{team}</h3>
+                  <h3 className="mb-2 text-[13px] font-semibold text-fg">{team}</h3>
                   <div className="space-y-1.5">
                     {list.map((x) => {
                       const r = w.rows.find((y) => y.employee.id === x.employeeId);
@@ -348,7 +348,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                       return (
                         <div key={x.id} className="grid grid-cols-[9rem_1fr] items-center gap-2 text-xs">
                           <span className="truncate">{r ? `${r.employee.firstName} ${r.employee.lastName}` : <span className="text-warning">À pourvoir</span>}</span>
-                          <div className="relative h-7 rounded bg-surface-2">
+                          <div className="relative h-7 rounded-md bg-surface-2">
                             <TimelineBar id={x.id} href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&shift=${x.id}`} start={sp2.start} end={sp2.end} from={from} to={to}
                               label={`${x.startTime}–${x.endTime}${x.tag ? ` · ${x.tag}` : ""}`} className={shiftColor(x).cls} canEdit={canManage && !x.validatedAt} />
                           </div>
@@ -360,7 +360,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                 </div>
               );
             })}
-            <div className="grid grid-cols-[9rem_1fr] gap-2 text-[10px] text-muted"><span /><div className="flex justify-between"><span>6h</span><span>10h</span><span>14h</span><span>18h</span><span>22h</span><span>2h</span></div></div>
+            <div className="grid grid-cols-[9rem_1fr] gap-2 text-[11px] text-muted"><span /><div className="num flex justify-between"><span>6h</span><span>10h</span><span>14h</span><span>18h</span><span>22h</span><span>2h</span></div></div>
           </div>
         )}
       </Card>
@@ -383,9 +383,9 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             { label: "Coût brut en % du CA", prev: f.costPct ? pct(f.costPct) : "Donnée manquante", real: pct(t.costPct), hint: `coût brut estimé ${eur(t.allValidated ? t.realCost : t.plannedCost)} · chargé ${perf.loaded.coefficient ? `${eur(t.allValidated ? perf.loaded.real : perf.loaded.planned)} (charges ${perf.loaded.coefficient.replace(/\.?0+$/, "").replace(".", ",")} %, à valider par l'expert-comptable)` : "Donnée manquante : coefficient de charges à saisir dans Finance › Masse salariale"}` },
           ].map((k) => (
             <Card key={k.label}>
-              <p className="text-[11px] uppercase tracking-wider text-muted">{k.label}</p>
-              <p className="num mt-1 text-xl font-semibold">{k.real}</p>
-              <p className="num text-xs text-muted">Prévu : {k.prev}</p>
+              <p className="text-[13px] font-medium text-muted">{k.label}</p>
+              <p className="num mt-2 text-[22px] font-bold leading-tight tracking-[-0.03em] text-fg">{k.real}</p>
+              <p className="num mt-1 text-xs text-muted">Prévu : {k.prev}</p>
               {k.hint && <p className="mt-1 text-[11px] text-muted">{k.hint}</p>}
             </Card>
           ))}
@@ -398,7 +398,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         )}
         <Card className="overflow-x-auto">
           <CardTitle hint="Coût brut estimé = heures × taux horaire du contrat, hors charges, majorations et primes. Estimation de gestion, pas la paie.">Jour par jour</CardTitle>
-          <table className="w-full min-w-[860px] border-collapse text-sm [&_td]:border-b [&_td]:border-border/60 [&_td]:px-2 [&_td]:py-2 [&_th]:px-2 [&_th]:py-2 [&_th]:text-left [&_th]:text-[11px] [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-muted">
+          <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr]:transition-colors [&_tbody_tr:hover_td]:bg-surface-2/50">
             <thead><tr><th>Jour</th><th className="text-right">Planifié</th><th className="text-right">Réel</th><th>Validation</th><th className="text-right">CA HT</th><th className="text-right">Coût brut</th><th className="text-right">€ / h</th><th className="text-right">% du CA</th></tr></thead>
             <tbody>
               {perf.days.map((d, i) => {
@@ -423,7 +423,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         </Card>
         <Card className="overflow-x-auto">
           <CardTitle>Par salarié</CardTitle>
-          <table className="w-full min-w-[720px] border-collapse text-sm [&_td]:border-b [&_td]:border-border/60 [&_td]:px-2 [&_td]:py-2 [&_th]:px-2 [&_th]:py-2 [&_th]:text-left [&_th]:text-[11px] [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-muted">
+          <table className="w-full min-w-[720px] border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr]:transition-colors [&_tbody_tr:hover_td]:bg-surface-2/50">
             <thead><tr><th>Salarié</th><th className="text-right">Contrat</th><th className="text-right">Planifié</th><th className="text-right">Réel validé</th><th className="text-right">Shifts validés</th><th className="text-right">Repas</th><th className="text-right">Coût brut estimé</th></tr></thead>
             <tbody>
               {w.rows.map((r) => (

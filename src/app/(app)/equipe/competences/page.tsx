@@ -13,7 +13,7 @@ import { loadScope } from "../../scope-data";
 import { addSkillAction, archiveSkillAction, installSkillsAction, saveSkillGridAction } from "../developpement-actions";
 
 export const metadata: Metadata = { title: "Compétences" };
-const CELL = ["bg-surface-3 text-muted", "bg-warning/15 text-warning", "bg-info/15 text-info", "bg-success/15 text-success", "bg-accent-soft text-accent"];
+const CELL = ["bg-surface-3 text-muted", "bg-warning/12 text-warning", "bg-info/12 text-info", "bg-success/12 text-success", "bg-accent-soft text-accent"];
 
 function GridWrapper({ canManage, children }: { canManage: boolean; children: ReactNode }) {
   return canManage ? <ActionForm action={saveSkillGridAction} submit="Enregistrer la grille" buttonClass={buttonClass("primary", "sm")}>{children}</ActionForm> : <div>{children}</div>;
@@ -66,11 +66,11 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
                                 {canManage ? (
                                   <>
                                     <input type="hidden" name={`b:${e.id}:${k.id}`} value={lv === null ? "" : String(lv)} />
-                                    <select name={`l:${e.id}:${k.id}`} defaultValue={lv === null ? "" : String(lv)} aria-label={`${e.name}, ${k.name}`} className={`h-8 rounded-md border border-border px-1 text-xs ${lv === null ? "" : CELL[lv]}`}>
+                                    <select name={`l:${e.id}:${k.id}`} defaultValue={lv === null ? "" : String(lv)} aria-label={`${e.name}, ${k.name}`} className={`h-8 rounded-lg border border-border px-1 text-xs ${lv === null ? "" : CELL[lv]}`}>
                                       <option value="">—</option>{SKILL_LEVELS.map((l) => <option key={l.level} value={l.level}>{l.short} {l.label}</option>)}
                                     </select>
                                   </>
-                                ) : lv === null ? <span className="text-muted">—</span> : <span className={`inline-block rounded px-2 py-0.5 text-xs ${CELL[lv]}`} title={skillLevelLabel(lv)}>{SKILL_LEVELS[lv]!.short}</span>}
+                                ) : lv === null ? <span className="text-muted">—</span> : <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${CELL[lv]}`} title={skillLevelLabel(lv)}>{SKILL_LEVELS[lv]!.short}</span>}
                               </td>
                             );
                           })}

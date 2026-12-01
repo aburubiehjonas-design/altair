@@ -43,7 +43,7 @@ export function PhonePunch({ establishmentId, next, zoneRadius }: { establishmen
   return (
     <div className="mt-4 grid gap-3" data-phone-punch>
       {zoneRadius !== null && <p className="flex items-start gap-1.5 text-xs text-muted"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />Pointage accepté sur place seulement (zone de {zoneRadius} m). Votre position sert à ce contrôle puis n&apos;est pas gardée : seule la distance à l&apos;établissement est notée.</p>}
-      {result && <p role={result.ok ? "status" : "alert"} className={`rounded-lg border px-3 py-2 text-sm ${result.ok ? "border-success/40 bg-success/10 text-success" : "border-danger/40 bg-danger/5 text-danger"}`} data-phone-result={result.ok ? "ok" : "error"}>{result.message}</p>}
+      {result && <p role={result.ok ? "status" : "alert"} className={`rounded-[14px] border px-4 py-3 text-sm font-medium ${result.ok ? "border-success/25 bg-success/8 text-success" : "border-danger/25 bg-danger/8 text-danger"}`} data-phone-result={result.ok ? "ok" : "error"}>{result.message}</p>}
       {step && <p role="status" className="text-sm text-muted">{step}</p>}
       {!result?.ok && next.map((k) => (
         <button key={k} type="button" onClick={() => punch(k)} disabled={pending} className={`h-14 w-full rounded-2xl text-lg font-semibold text-white ${KIND_CLASS[k]} touch-manipulation disabled:opacity-50`}>{CLOCK_KIND_LABEL[k]}</button>

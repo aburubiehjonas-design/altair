@@ -38,7 +38,7 @@ export default async function AbsenceRequests() {
                 <div className="mt-3 flex flex-wrap items-start gap-2">
                   <ActionForm action={decideRequestAction} hidden={{ id: r.id, decision: "accept" }} submit="Accepter" className="space-y-1" />
                   <ActionForm action={decideRequestAction} hidden={{ id: r.id, decision: "refuse" }} submit="Refuser" className="flex flex-wrap items-start gap-2 space-y-0"
-                    buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm hover:border-danger hover:text-danger">
+                    buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger">
                     <label htmlFor={`note-${r.id}`} className="sr-only">Motif du refus</label>
                     <Input id={`note-${r.id}`} name="note" maxLength={500} placeholder="Motif du refus (facultatif)" className="h-9 w-56" />
                   </ActionForm>

@@ -65,13 +65,13 @@ export default async function ServersPage({ searchParams }: { searchParams: Prom
                     return (
                       <tr key={`${r.establishmentId}|${r.serverKey}`} data-server={r.serverKey}>
                         <td className="num">{r.rank || "—"}</td>
-                        <td>{r.serverLabel}{multi && <span className="block text-[11px] text-muted">{estName[r.establishmentId]}</span>}</td>
+                        <td>{r.serverLabel}{multi && <span className="block text-xs text-muted">{estName[r.establishmentId]}</span>}</td>
                         <td>
                           <span className="mr-1">{r.employeeName ?? (r.source === "manual" ? "Pas un salarié" : "—")}</span>
                           <Badge tone={tone}>{label}</Badge>
                           {canManage && (
                             <ActionForm action={setServerLinkAction} hidden={{ establishmentId: r.establishmentId, serverLabel: r.serverLabel }} submit="Enregistrer" pending="…" className="mt-1 flex items-center gap-1 space-y-0"
-                              buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-accent">
+                              buttonClass="h-8 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
                               <Select name="employeeId" aria-label={`Salarié pour ${r.serverLabel}`} defaultValue={r.source === "manual" ? (r.employeeId ?? "aucun") : "auto"} className="h-8 min-w-48 text-xs">
                                 <option value="auto">Automatique{r.source === "auto" && r.employeeName ? ` (${r.employeeName})` : ""}</option>
                                 {d.employees.filter((e) => e.establishmentId === r.establishmentId).map((e) => (
@@ -94,7 +94,7 @@ export default async function ServersPage({ searchParams }: { searchParams: Prom
                 </tbody>
               </table>
             </div>
-            <p className="mt-2 text-[11px] text-muted">★ salarié dont le nom correspond. Un ticket partagé compte pour chaque serveur. Les heures sont celles du salarié dans le même établissement sur la période.</p>
+            <p className="mt-2 text-xs text-muted">★ salarié dont le nom correspond. Un ticket partagé compte pour chaque serveur. Les heures sont celles du salarié dans le même établissement sur la période.</p>
           </Card>
         </>
       )}

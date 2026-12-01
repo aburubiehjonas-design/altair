@@ -16,7 +16,7 @@ function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel
         <thead><tr><th>Produit</th><th className="text-right">{expectedLabel}</th><th className="text-right">{docLabel}</th><th className="text-right">Prix attendu</th><th className="text-right">Prix {docLabel.toLowerCase()}</th><th className="text-right">Incidence HT</th><th>État</th></tr></thead>
         <tbody>
           {m.lines.map((l, i) => (
-            <tr key={l.expected?.lineId ?? `x${i}`} data-gap={l.gaps.join(" ") || "ok"} className={l.gaps.some((g) => g !== "a_verifier") ? "bg-warning/5" : ""}>
+            <tr key={l.expected?.lineId ?? `x${i}`} data-gap={l.gaps.join(" ") || "ok"} className={l.gaps.some((g) => g !== "a_verifier") ? "bg-warning/8" : ""}>
               <td>{l.expected?.name ?? <span className="italic">{l.doc?.label}</span>}{l.expected && l.doc && l.doc.label !== l.expected.name && <span className="block text-[11px] text-muted">lu : {l.doc.label}</span>}</td>
               <td className="num text-right">{l.expected ? `${formatQuantity(l.expected.quantity)} ${l.expected.unit}` : "—"}</td>
               <td className={`num text-right ${l.gaps.includes("quantite") || l.gaps.includes("manquant") ? "font-semibold text-warning" : ""}`}>{!l.doc ? "absent" : l.docQuantity === null ? <span className="text-xs text-muted">Donnée manquante</span> : `${formatQuantity(l.docQuantity)} ${l.expected?.unit ?? l.doc.unit ?? ""}`}</td>

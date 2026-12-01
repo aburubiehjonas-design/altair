@@ -27,11 +27,11 @@ export function QuoteClientView() {
   const [refusing, setRefusing] = useState(false);
 
   if (info === undefined) return <p role="status" className="text-sm text-muted">Chargement du devis…</p>;
-  if (!info || !token) return <p role="alert" className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted">Ce lien n&apos;est plus valable. Demandez un nouveau devis au restaurant.</p>;
+  if (!info || !token) return <p role="alert" className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-muted shadow-xs">Ce lien n&apos;est plus valable. Demandez un nouveau devis au restaurant.</p>;
   const pdf = (label: string, dl = false) => (
     <form method="post" action="/devis-client/document" target={dl ? undefined : "_blank"}>
       <input type="hidden" name="token" value={token} />{dl && <input type="hidden" name="dl" value="1" />}
-      <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-border px-4 text-sm font-medium hover:border-accent">{label}</button>
+      <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm font-semibold">{label}</button>
     </form>
   );
   const done = answer.status === "success";
@@ -40,13 +40,13 @@ export function QuoteClientView() {
   return (
     <div className="space-y-5">
       <header className="text-center">
-        <p className="text-xs uppercase tracking-[0.25em] text-muted">{info.restaurant}</p>
-        <h1 className="mt-2 text-2xl font-semibold">{info.title}</h1>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{info.restaurant}</p>
+        <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{info.title}</h1>
         <p className="mt-1 text-sm text-muted">Devis {info.number} pour {info.clientName} · valable jusqu&apos;au {day(info.validUntil)}</p>
         <p className="mt-1 text-sm">{eventKindLabel(info.eventKind)}{info.eventDate ? ` · ${day(info.eventDate)}` : ""}{info.eventTime ? ` à ${info.eventTime.replace(":", " h ")}` : ""}{info.guests ? ` · ${info.guests} personnes` : ""}</p>
       </header>
 
-      <section className="rounded-2xl border border-border bg-surface p-4">
+      <section className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
         <ul className="divide-y divide-border text-sm">{info.lines.map((l, i) => (
           <li key={i} className="flex gap-3 py-2">
             <span className="min-w-0 flex-1"><span className="font-medium">{l.label}</span>{l.description && <span className="block text-xs text-muted">{l.description}</span>}
@@ -62,7 +62,7 @@ export function QuoteClientView() {
       </section>
 
       {(info.notes || info.terms) && (
-        <section className="rounded-2xl border border-border bg-surface p-4 text-sm">
+        <section className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs text-sm">
           {info.notes && <p className="mb-3 whitespace-pre-line">{info.notes}</p>}
           {info.terms && <p className="whitespace-pre-line text-xs text-muted">{info.terms}</p>}
         </section>
@@ -75,11 +75,11 @@ export function QuoteClientView() {
         : status === "expire" ? <Alert tone="warning" title="Ce devis a expiré : contactez le restaurant pour le renouveler." />
         : status !== "envoye" ? <Alert tone="warning" title="Ce devis n'attend plus de réponse." />
         : (
-          <section className="rounded-2xl border border-accent/40 bg-surface p-4">
+          <section className="rounded-[var(--radius-card)] border border-accent/40 bg-surface p-5 shadow-card">
             {!refusing ? (
               <form action={act} onSubmit={actSubmit} className="space-y-3">
                 <input type="hidden" name="decision" value="accept" />
-                <h2 className="font-semibold">Donner votre accord</h2>
+                <h2 className="text-[15px] font-semibold text-fg">Donner votre accord</h2>
                 <div><Label htmlFor="ans-name" required>Vos prénom et nom</Label><Input id="ans-name" name="name" required minLength={3} maxLength={120} autoComplete="name" /></div>
                 <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" required className="mt-1 h-5 w-5" />
                   <span>Bon pour accord : j&apos;accepte ce devis de {eur(info.totalTtc)} TTC et ses conditions.</span></label>
@@ -90,7 +90,7 @@ export function QuoteClientView() {
             ) : (
               <form action={act} onSubmit={actSubmit} className="space-y-3">
                 <input type="hidden" name="decision" value="refuse" />
-                <h2 className="font-semibold">Ne pas donner suite</h2>
+                <h2 className="text-[15px] font-semibold text-fg">Ne pas donner suite</h2>
                 <div><Label htmlFor="ans-note">Un mot pour le restaurant (facultatif)</Label><Input id="ans-note" name="note" maxLength={500} placeholder="Ex. date changée, budget" /></div>
                 {answer.status === "error" && <Alert tone="danger" title={answer.message ?? "Erreur"} />}
                 <div className="flex gap-2">

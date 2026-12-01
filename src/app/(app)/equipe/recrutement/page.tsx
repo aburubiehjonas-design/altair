@@ -49,13 +49,13 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
         </Alert></div>
       )}
 
-      <section aria-label="Indicateurs" className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><p className="text-xs text-muted">Postes ouverts</p><p className="num mt-1 text-2xl font-semibold">{openOpenings.length}</p></Card>
-        <Card><p className="text-xs text-muted">Candidats en cours</p><p className="num mt-1 text-2xl font-semibold">{stats.open}</p>
+      <section aria-label="Indicateurs" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card><p className="text-[13px] font-medium text-muted">Postes ouverts</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{openOpenings.length}</p></Card>
+        <Card><p className="text-[13px] font-medium text-muted">Candidats en cours</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.open}</p>
           <p className="mt-1 text-[11px] text-muted">{CANDIDATE_STAGES.filter((x) => x.open && stats.byStage[x.code]).map((x) => `${stats.byStage[x.code]} ${x.label.toLowerCase()}`).join(" · ") || "Aucun"}</p></Card>
-        <Card><p className="text-xs text-muted">Embauches</p><p className="num mt-1 text-2xl font-semibold">{stats.hired}</p></Card>
-        <Card><p className="text-xs text-muted">Délai moyen d&apos;embauche</p>
-          <p className="num mt-1 text-2xl font-semibold">{stats.averageDaysToHire === null ? "Donnée manquante" : `${stats.averageDaysToHire} j`}</p>
+        <Card><p className="text-[13px] font-medium text-muted">Embauches</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.hired}</p></Card>
+        <Card><p className="text-[13px] font-medium text-muted">Délai moyen d&apos;embauche</p>
+          <p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.averageDaysToHire === null ? "Donnée manquante" : `${stats.averageDaysToHire} j`}</p>
           <p className="mt-1 text-[11px] text-muted">De la candidature à l&apos;embauche, candidats suivis dans ALTAIR.</p></Card>
       </section>
 

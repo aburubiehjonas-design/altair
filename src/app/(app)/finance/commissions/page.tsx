@@ -13,7 +13,7 @@ import { archiveFeeRuleAction, saveFeeRuleAction } from "./actions";
 export const metadata: Metadata = { title: "Commissions et redevances" };
 const fr = (v: string) => v.replace(/\.?0+$/, "").replace(".", ",");
 const frDay = (d: string) => d.split("-").reverse().join("/");
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-xs hover:border-accent";
+const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs";
 
 function RuleFields({ establishments, d }: { establishments: { id: string; name: string }[]; d: Partial<Record<string, string>> }) {
   const id = d.id ?? "new";

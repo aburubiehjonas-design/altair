@@ -63,7 +63,7 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
               </Select></div>
             <div><label htmlFor="ms-du" className="mb-1 block text-[11px] text-muted">Du</label><Input id="ms-du" name="from" type="date" defaultValue={period.from} className="h-9 text-[13px]" /></div>
             <div><label htmlFor="ms-au" className="mb-1 block text-[11px] text-muted">Au</label><Input id="ms-au" name="to" type="date" defaultValue={period.to} className="h-9 text-[13px]" /></div>
-            <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Afficher</button>
+            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         } />
       {!est ? <Alert tone="info" title="Aucun établissement accessible." /> : (
@@ -95,7 +95,7 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
                         <tr key={b.id} data-bonus={b.label}>
                           <td>{frDate(b.date)}</td><td>{b.firstName} {b.lastName}</td><td>{b.label}</td><td className="num text-right">{eur(b.amountGross)}</td>
                           <td>
-                            <ActionForm action={deletePayrollBonusAction} hidden={{ id: b.id }} submit="Supprimer" confirm="Supprimer cette prime ?" className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-danger">
+                            <ActionForm action={deletePayrollBonusAction} hidden={{ id: b.id }} submit="Supprimer" confirm="Supprimer cette prime ?" className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs">
                               <Input name="reason" required minLength={3} placeholder="Motif" aria-label="Motif de suppression" className="h-8 w-32 text-xs" />
                             </ActionForm>
                           </td>
@@ -138,7 +138,7 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
                         <td className="text-xs text-muted">{v.author}</td>
                         {canEdit && (
                           <td>
-                            <ActionForm action={deletePayrollParametersAction} hidden={{ id: v.id }} submit="Supprimer" confirm="Supprimer cette version ? Les calculs des périodes concernées changeront." className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-danger">
+                            <ActionForm action={deletePayrollParametersAction} hidden={{ id: v.id }} submit="Supprimer" confirm="Supprimer cette version ? Les calculs des périodes concernées changeront." className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs">
                               <Input name="reason" required minLength={3} placeholder="Motif" aria-label="Motif de suppression" className="h-8 w-32 text-xs" />
                             </ActionForm>
                           </td>

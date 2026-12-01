@@ -13,8 +13,8 @@ import { addScheduleAction, removeScheduleAction } from "./actions";
 import { reportQuery } from "./query";
 
 export const metadata: Metadata = { title: "Rapports" };
-const btn = "inline-flex h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
-const small = "h-11 rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
+const btn = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm lg:h-9";
+const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -34,7 +34,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const exports = EXPORTS.filter((x) => hasPermission(s.ctx, x.permission));
   const manage = hasPermission(s.ctx, "reports.manage");
   const [schedules, mail] = manage ? await Promise.all([listSchedules(s.ctx), activeMailConfig(s.ctx.organizationId)]) : [[], null];
-  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
+  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
   const href = (preset: string) => `/rapports?${new URLSearchParams({ e: q.scope.selection, p: preset, ...q.customQs })}`;
   const many = q.scope.establishments.length > 1;
   // Lien « Programmer l'envoi quotidien » depuis le rapport de fermeture : type et établissement présélectionnés.
@@ -75,7 +75,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
           <div className="min-w-0 space-y-6">
             <div>
-              <h2 className="text-lg font-semibold first-letter:uppercase" data-report-label>{r.label}</h2>
+              <h2 className="text-[17px] font-bold text-fg first-letter:uppercase" data-report-label>{r.label}</h2>
               {customized && <p className="mb-1 text-xs font-medium text-accent" data-report-custom>Aperçu du rapport personnalisé{audienceLabel ? ` · public : ${audienceLabel}` : ""} · {effective?.length ?? 0} indicateur(s)</p>}
               <p className="text-xs text-muted">{r.establishments.join(", ")} · période précédente : {periodLabel(r.previous)} · un an avant (N-1) : {periodLabel(r.lastYear)}. Chiffres estimés à partir des données d&apos;ALTAIR : la comptabilité officielle reste Pennylane.</p>
             </div>
@@ -83,7 +83,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               const hasPrev = sec.lines.some((l) => l.previous !== undefined);
               return (
                 <Card key={sec.title} className="min-w-0 overflow-x-auto p-0" data-report-section={sec.title}>
-                  <h3 className="px-4 pt-4 font-semibold">{sec.title}</h3>
+                  <h3 className="px-4 pt-4 text-[15px] font-semibold text-fg">{sec.title}</h3>
                   {sec.lines.length > 0 && (
                     <table className={tableClass}>
                       <thead><tr><th>Indicateur</th><th className="text-right">{hasPrev ? "Période" : "Valeur"}</th>{hasPrev && <><th className="text-right">Avant</th><th className="text-right">N-1</th></>}<th>Statut</th></tr></thead>
@@ -105,7 +105,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
           <div className="min-w-0 space-y-6">
             <Card className="min-w-0 space-y-3" id="personnaliser" data-report-customize>
-              <h2 className="font-semibold">Personnaliser le rapport</h2>
+              <h2 className="text-[15px] font-semibold text-fg">Personnaliser le rapport</h2>
               <p className="text-xs text-muted">Cochez les indicateurs voulus et donnez-leur un rang (1 = en premier). Le public retire en plus les données confidentielles : les serveurs et la cuisine ne voient jamais le résultat, les charges ni la trésorerie. Aucun indicateur coché = rapport complet.</p>
               <form method="get" action="/rapports" className="space-y-3">
                 <input type="hidden" name="e" value={q.scope.selection} />
@@ -140,11 +140,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
             {exports.length > 0 && (
               <Card className="min-w-0 space-y-3">
-                <h2 className="font-semibold">Exports pour Excel</h2>
+                <h2 className="text-[15px] font-semibold text-fg">Exports pour Excel</h2>
                 <p className="text-xs text-muted">Données de la période affichée : « Excel » donne un classeur .xlsx prêt à l'emploi (montants en nombres), « CSV » un fichier texte (séparateur « ; ») pour le comptable ou un autre logiciel.</p>
                 <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
                   {exports.map((x) => (
-                    <div key={x.code} className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-border p-2" data-export={x.code}>
+                    <div key={x.code} className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-surface-2/60 p-3" data-export={x.code}>
                       <span className="min-w-0 flex-1 text-sm">{x.label}</span>
                       <a href={`/rapports/export/${x.code}?${q.qs}${q.qs ? "&" : ""}format=xlsx`} className={btn} download aria-label={`${x.label} au format Excel`}><Sheet className="h-4 w-4" aria-hidden />Excel</a>
                       <a href={`/rapports/export/${x.code}?${q.qs}`} className={btn} download aria-label={`${x.label} au format CSV`}>CSV</a>
@@ -156,7 +156,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
             {manage && (
               <Card className="min-w-0 space-y-4" id="envoi">
-                <h2 className="font-semibold">Envoi automatique par e-mail</h2>
+                <h2 className="text-[15px] font-semibold text-fg">Envoi automatique par e-mail</h2>
                 {!mail && <Alert tone="warning" title="Boîte d'envoi non configurée">Configurez-la dans Équipe › E-mails : sans elle, aucun rapport ne part.</Alert>}
                 {schedules.length === 0 ? <p className="text-sm text-muted">Aucun envoi programmé.</p> : (
                   <ul className="divide-y divide-border text-sm">{schedules.map(({ s: x, establishment }) => (
@@ -183,7 +183,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   <fieldset className="min-w-0">
                     <legend className="mb-1.5 text-xs font-medium text-muted">Jours d&apos;envoi (seulement pour « chaque jour choisi » : le rapport porte sur la veille)</legend>
                     <div className="flex flex-wrap gap-1">{WEEKDAYS.map((w) => (
-                      <label key={w.n} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm hover:bg-surface-2 lg:min-h-9">
+                      <label key={w.n} className="flex min-h-11 items-center gap-1.5 rounded-[10px] px-2 text-sm hover:bg-surface-2 lg:min-h-9">
                         <input type="checkbox" name="weekdays" value={w.n} defaultChecked={w.n <= 5} className="h-4 w-4" />{w.short}
                       </label>
                     ))}</div>

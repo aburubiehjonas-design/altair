@@ -75,7 +75,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
                   </li>
                 ))}
               </ul>
-              {canRecord && <Link href={`/haccp/tracabilite${q}`} className="mt-3 inline-flex h-11 items-center rounded-lg border border-border px-4 text-sm font-medium">Voir la traçabilité</Link>}
+              {canRecord && <Link href={`/haccp/tracabilite${q}`} className="mt-3 inline-flex h-11 items-center rounded-[10px] border border-border px-4 text-sm font-semibold bg-surface shadow-xs text-fg hover:border-border-strong hover:bg-surface-2">Voir la traçabilité</Link>}
             </Card>
           )}
           {service && service.cleaning.length > 0 && (
@@ -91,7 +91,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
                   </li>
                 ))}
               </ul>
-              {canRecord && <Link href={`/haccp/nettoyage${q}`} className="mt-3 inline-flex h-11 items-center rounded-lg bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-medium text-white">Cocher les postes faits</Link>}
+              {canRecord && <Link href={`/haccp/nettoyage${q}`} className="mt-3 inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white">Cocher les postes faits</Link>}
             </Card>
           )}
           {cur.today.equipment === 0 ? (
@@ -133,7 +133,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               </table>
             </div>
           </Card>
-          <Link href={`/haccp/dossier${q}`} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm hover:border-accent"><FileDown className="h-4 w-4" aria-hidden />Dossier HACCP en PDF pour un contrôle</Link>
+          <Link href={`/haccp/dossier${q}`} className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-border px-4 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><FileDown className="h-4 w-4" aria-hidden />Dossier HACCP en PDF pour un contrôle</Link>
         </div>
       )}
     </>

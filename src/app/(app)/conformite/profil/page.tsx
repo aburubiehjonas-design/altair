@@ -23,7 +23,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
         description="Ce que vous savez de votre établissement : il sert seulement à proposer quelles obligations semblent le concerner (à confirmer). Tout est facultatif."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="p-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+            <div><label htmlFor="p-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
               <Select id="p-e" name="e" defaultValue={id ?? ""} className="h-9 min-w-48 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />

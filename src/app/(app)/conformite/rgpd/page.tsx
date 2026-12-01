@@ -115,7 +115,7 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Prom
           <li key={t.slug}>
             <details>
               <summary className="cursor-pointer font-medium">{t.label} <Badge tone="warning">Modèle à valider</Badge></summary>
-              <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-surface-2 p-3 text-xs">{t.text}</pre>
+              <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-surface-2/60 p-4 text-xs">{t.text}</pre>
             </details>
             <a href={`/conformite/rgpd/modeles/${t.slug}`} className="text-sm text-accent hover:underline">Télécharger (.txt)</a>
           </li>

@@ -18,7 +18,7 @@ export function InspectionShareView() {
   }, []);
 
   if (info === undefined) return <p role="status" className="text-sm text-muted">Chargement du dossier…</p>;
-  if (!info || !token) return <p role="alert" className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted">Ce lien n&apos;est plus valable. Demandez un nouveau lien à l&apos;établissement.</p>;
+  if (!info || !token) return <p role="alert" className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted shadow-xs">Ce lien n&apos;est plus valable. Demandez un nouveau lien à l&apos;établissement.</p>;
   return (
     <div className="space-y-5" data-testid="share-view">
       <header className="text-center">
@@ -26,7 +26,7 @@ export function InspectionShareView() {
         <h1 className="mt-2 text-2xl font-semibold">Dossier de contrôle : {info.inspector}</h1>
         <p className="mt-1 text-sm text-muted">Transmis par {info.createdByName}{info.label ? ` pour ${info.label}` : ""} · lien valable jusqu&apos;au {when(info.expiresAt)}</p>
       </header>
-      <section className="rounded-2xl border border-border bg-surface p-4 text-sm">
+      <section className="rounded-2xl border border-border bg-surface p-5 text-sm shadow-xs">
         <h2 className="font-semibold">Pièces transmises</h2>
         {info.documents.length === 0 && info.generated.length === 0 && <p className="mt-2 text-muted">Aucune pièce n&apos;est disponible pour cet organisme dans ALTAIR. Le dossier contient seulement un sommaire.</p>}
         <ul className="mt-2 divide-y divide-border">
@@ -35,7 +35,7 @@ export function InspectionShareView() {
         </ul>
         <form method="post" action="/controle/dossier" className="mt-4">
           <input type="hidden" name="token" value={token} />
-          <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-medium text-white hover:opacity-90">Télécharger le dossier (ZIP)</button>
+          <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white hover:opacity-90">Télécharger le dossier (ZIP)</button>
         </form>
       </section>
       <p className="text-center text-[11px] text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>

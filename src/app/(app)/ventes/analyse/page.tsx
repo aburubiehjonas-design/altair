@@ -28,7 +28,7 @@ function Delta({ cur, prev }: { cur: Figure; prev: Figure }) {
 
 function Coverage({ f }: { f: Figure }) {
   if (f.value === null) return null;
-  return <p className="mt-2 text-[11px] text-muted">Couverture : {formatFigure(f)} · {f.formula}{f.warnings[0] ? ` · ${f.warnings[0]}` : ""}</p>;
+  return <p className="mt-2 text-xs text-muted">Couverture : {formatFigure(f)} · {f.formula}{f.warnings[0] ? ` · ${f.warnings[0]}` : ""}</p>;
 }
 
 function GroupTable({ title, hint, g, first, testId, showDays = true, daysLabel = "Jours", extra }: {
@@ -49,7 +49,7 @@ function GroupTable({ title, hint, g, first, testId, showDays = true, daysLabel 
             <tbody>
               {g.rows.map((r) => (
                 <tr key={r.key}>
-                  <td>{r.label}{r.sharePct.value !== null && <span aria-hidden className="mt-1 block h-1.5 rounded bg-accent/70" style={{ width: `${Math.min(100, Math.max(1, Math.round(Number(r.sharePct.value))))}%` }} />}</td>
+                  <td>{r.label}{r.sharePct.value !== null && <span aria-hidden className="mt-1 block h-1.5 rounded-full bg-accent/70" style={{ width: `${Math.min(100, Math.max(1, Math.round(Number(r.sharePct.value))))}%` }} />}</td>
                   <td className="text-right"><V f={r.ht} /></td><td className="text-right"><V f={r.sharePct} /></td><td className="text-right"><V f={r.tickets} /></td>
                   <td className="text-right"><V f={r.averageTicketTtc} /></td><td className="text-right"><V f={r.covers} /></td><td className="text-right"><V f={r.itemsPerTicket} /></td>
                   {showDays && <><td className="text-right"><V f={r.days} /></td><td className="text-right"><V f={r.averageHtPerDay} /></td></>}
@@ -107,8 +107,8 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
         </span>} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
       <DetailFilterForm action="/ventes/analyse" establishments={scope.establishments} selection={scope.selection} period={scope.period} filters={d.filters} options={d.options} extra={{ tri: sort }}>
-        <div><label htmlFor="d-cmp" className="mb-1 block text-[11px] text-muted">Comparer à</label>
-          <select id="d-cmp" name="cmp" defaultValue={cmp} className="h-9 rounded-lg border border-border bg-surface-2 px-2 text-[13px]">
+        <div><label htmlFor="d-cmp" className="mb-1.5 block text-[13px] font-medium text-fg/90">Comparer à</label>
+          <select id="d-cmp" name="cmp" defaultValue={cmp} className="h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg">
             <option value="prec">Période précédente</option><option value="n1">Même période N-1</option><option value="aucune">Aucune</option>
           </select></div>
       </DetailFilterForm>
@@ -131,12 +131,12 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
               <FigureCard key={key} figure={k[key]} previous={pk?.[key]} previousLabel={cmpLabel} lowerIsBetter={lower} />
             ))}
           </section>
-          {compare && <p className="mt-2 text-[11px] text-muted">Comparaison : {cmpLabel.toLowerCase()} du {fmtDay(compare.from)} au {fmtDay(compare.to)}, mêmes filtres.</p>}
+          {compare && <p className="mt-2 text-xs text-muted">Comparaison : {cmpLabel.toLowerCase()} du {fmtDay(compare.from)} au {fmtDay(compare.to)}, mêmes filtres.</p>}
 
           <Card className="mt-6" data-section="products">
             <CardTitle hint="Produits tels que libellés dans la caisse (regroupés sans tenir compte des majuscules, accents et espaces). Prix moyen = encaissé après remise."
               action={<span className="flex flex-wrap gap-1 text-xs">{(Object.keys(SORTS) as SortKey[]).map((sk) => (
-                <Link key={sk} href={`/ventes/analyse?${q({ tri: sk })}`} className={sk === sort ? "rounded bg-accent/15 px-2 py-1 font-semibold text-accent" : "rounded px-2 py-1 text-muted hover:text-fg"}>{SORTS[sk]}</Link>
+                <Link key={sk} href={`/ventes/analyse?${q({ tri: sk })}`} className={sk === sort ? "rounded-full bg-accent-soft px-2.5 py-1 font-semibold text-accent" : "rounded-full px-2.5 py-1 font-medium text-muted hover:bg-surface-2 hover:text-fg"}>{SORTS[sk]}</Link>
               ))}</span>}>Produits vendus</CardTitle>
             {products.length === 0 ? <p className="text-sm text-muted">Donnée manquante : {d.products.coverage.warnings[0]}</p> : (
               <div className="max-h-[36rem] overflow-auto">
@@ -146,7 +146,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
                     {products.map((r) => (
                       <tr key={r.key} data-product={r.label}>
                         <td className="num text-xs text-muted">{r.rank}{r.previousRank !== null && r.previousRank !== r.rank && <span className={`ml-1 ${r.previousRank > r.rank ? "text-success" : "text-danger"}`} title={`Rang sur la période de comparaison : ${r.previousRank}`}>{r.previousRank > r.rank ? "▲" : "▼"}</span>}</td>
-                        <td>{r.label}{r.code && <span className="ml-1 text-[11px] text-muted">({r.code})</span>}</td>
+                        <td>{r.label}{r.code && <span className="ml-1 text-xs text-muted">({r.code})</span>}</td>
                         <td className="text-xs text-muted">{r.category ?? "—"}</td>
                         <td className="text-right"><V f={r.quantity} /></td><td className="text-right"><V f={r.ht} /></td><td className="text-right"><V f={r.sharePct} /></td>
                         <td className="text-right"><V f={r.averagePriceTtc} /></td><td className="text-right"><V f={r.tickets} /></td><td className="text-right"><V f={r.attachRatePct} /></td><td className="text-right"><V f={r.compTtc} /></td>
@@ -180,7 +180,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
                           const c = d.heatmap.cells.find((x) => x.weekday === w.weekday && x.hour === h)!;
                           const a = heat(c.averageHt.value);
                           return (
-                            <td key={h} className="num min-w-14 rounded px-1 py-1.5 text-center" style={{ background: a ? `color-mix(in oklab, var(--accent) ${Math.round(a * 85) + 8}%, transparent)` : undefined }}
+                            <td key={h} className="num min-w-14 rounded-md px-1 py-1.5 text-center" style={{ background: a ? `color-mix(in oklab, var(--accent) ${Math.round(a * 85) + 8}%, transparent)` : undefined }}
                               title={`${c.averageHt.label} : ${c.averageHt.value === null ? "Donnée manquante" : formatFigure(c.averageHt)} · total ${c.ht.value === null ? "—" : formatFigure(c.ht)} · ${c.tickets.value ?? 0} ticket(s) · ${c.averageHt.formula}`}
                               data-cell={`${w.weekday}-${h}`}>
                               {c.averageHt.value === null ? "" : formatEUR(Money.of(c.averageHt.value)).replace(/,\d\d/, "")}
@@ -218,7 +218,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
             </Card>
             <GroupTable title="Par canal" g={d.channels} first="Canal" testId="channels" />
           </div>
-          <p className="mt-6 text-[11px] text-muted">
+          <p className="mt-6 text-xs text-muted">
             <Badge tone="info">Gestion</Badge> Chiffres recalculés à partir des fichiers de caisse importés ({d.lineCount.toLocaleString("fr-FR")} ligne(s), dont {d.v2Lines.toLocaleString("fr-FR")} au format détaillé). Ce n&apos;est ni la comptabilité (Pennylane) ni la caisse officielle (Cashpad). Les jours de la semaine sont ceux de la date de service.
           </p>
         </>

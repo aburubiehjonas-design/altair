@@ -13,8 +13,8 @@ import { archiveAccountAction, deleteAccountAction, defaultRulesAction, removeRu
 
 export const metadata: Metadata = { title: "Comptes et règles" };
 const count = (v: unknown) => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null);
-const sel = "h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm lg:h-9";
-const btn = "inline-flex h-12 w-full items-center justify-center rounded-xl px-4 text-sm font-semibold lg:h-10";
+const sel = "h-11 w-full rounded-[10px] border border-border px-3 text-sm text-fg lg:h-9";
+const btn = "inline-flex h-12 w-full items-center justify-center rounded-[10px] px-4 text-sm font-semibold lg:h-10";
 const DIR: Record<string, string> = { in: "entrées", out: "sorties", any: "entrées et sorties" };
 
 function AccountFields({ a, today }: { a?: { id: string; name: string; bankName: string | null; ibanLast4: string | null; openingBalance: string; openingDate: string; alertThreshold: string }; today: string }) {
@@ -51,36 +51,36 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
           {accounts.map((a) => (
             <Card key={a.account.id}>
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-semibold">{a.account.name}{a.account.archivedAt && <span className="ml-2 text-xs font-normal text-muted">(archivé)</span>}</h2>
+                <h2 className="text-[15px] font-semibold text-fg">{a.account.name}{a.account.archivedAt && <span className="ml-2 text-xs font-normal text-muted">(archivé)</span>}</h2>
                 <span className="num font-semibold">{formatEUR(Money.of(a.balance))}</span>
               </div>
               {manage && !a.account.archivedAt ? (
-                <ActionForm action={saveAccountAction} hidden={{ id: a.account.id, establishmentId: est.id }} submit="Enregistrer" buttonClass={`${btn} border border-border`}><AccountFields a={a.account} today={today} /></ActionForm>
+                <ActionForm action={saveAccountAction} hidden={{ id: a.account.id, establishmentId: est.id }} submit="Enregistrer" buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}><AccountFields a={a.account} today={today} /></ActionForm>
               ) : <p className="text-sm text-muted">Solde de départ {formatEUR(Money.of(a.account.openingBalance))} au {a.account.openingDate.split("-").reverse().join("/")}.</p>}
-              {manage && <ActionForm action={archiveAccountAction} hidden={{ id: a.account.id, archived: a.account.archivedAt ? "0" : "1" }} submit={a.account.archivedAt ? "Réactiver" : "Archiver le compte"} className="mt-2 space-y-1" buttonClass="h-9 rounded-lg px-2 text-xs text-muted hover:text-fg" />}
-              {manage && <ActionForm action={deleteAccountAction} hidden={{ id: a.account.id, establishmentId: est.id }} submit="Supprimer le compte et ses opérations" confirm={`Supprimer définitivement le compte « ${a.account.name} », ses relevés et ses ${a.transactions} opération(s) ?`} className="mt-1 space-y-1" buttonClass="h-9 rounded-lg px-2 text-xs text-danger hover:underline" />}
+              {manage && <ActionForm action={archiveAccountAction} hidden={{ id: a.account.id, archived: a.account.archivedAt ? "0" : "1" }} submit={a.account.archivedAt ? "Réactiver" : "Archiver le compte"} className="mt-2 space-y-1" buttonClass="h-9 rounded-[10px] px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-fg" />}
+              {manage && <ActionForm action={deleteAccountAction} hidden={{ id: a.account.id, establishmentId: est.id }} submit="Supprimer le compte et ses opérations" confirm={`Supprimer définitivement le compte « ${a.account.name} », ses relevés et ses ${a.transactions} opération(s) ?`} className="mt-1 space-y-1" buttonClass="h-9 rounded-[10px] px-2.5 text-xs font-medium text-danger hover:bg-danger/8" />}
             </Card>
           ))}
           {manage && (
             <Card>
-              <h2 className="mb-3 font-semibold">{accounts.length ? "Ajouter un compte" : "Votre compte bancaire"}</h2>
-              <ActionForm action={saveAccountAction} hidden={{ establishmentId: est.id }} submit="Ajouter le compte" buttonClass={`${btn} bg-accent text-white`}><AccountFields today={today} /></ActionForm>
+              <h2 className="mb-3 text-[15px] font-semibold text-fg">{accounts.length ? "Ajouter un compte" : "Votre compte bancaire"}</h2>
+              <ActionForm action={saveAccountAction} hidden={{ establishmentId: est.id }} submit="Ajouter le compte" buttonClass={`${btn} bg-accent text-white shadow-accent hover:bg-accent-strong`}><AccountFields today={today} /></ActionForm>
             </Card>
           )}
         </div>
         <Card>
-          <h2 className="mb-1 font-semibold">Règles de classement</h2>
+          <h2 className="mb-1 text-[15px] font-semibold text-fg">Règles de classement</h2>
           <p className="mb-3 text-xs text-muted">Quand le libellé contient le mot, l&apos;opération est classée à l&apos;import. Le mot le plus long l&apos;emporte.</p>
           {rules.length ? <ul className="mb-4 divide-y divide-border text-sm">{rules.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-2 py-2">
               <span className="min-w-0 flex-1">« {r.keyword} » <span className="text-muted">({DIR[r.direction]})</span> → {bankCategoryLabel(r.category)}</span>
-              {manage && <ActionForm action={removeRuleAction} hidden={{ id: r.id }} submit="Retirer" className="space-y-1" buttonClass="h-9 rounded-lg border border-border px-2.5 text-xs" />}
+              {manage && <ActionForm action={removeRuleAction} hidden={{ id: r.id }} submit="Retirer" className="space-y-1" buttonClass="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs" />}
             </li>
           ))}</ul> : <p className="mb-3 text-sm text-muted">Aucune règle.</p>}
           {manage && (
             <>
-              {!rules.length && <ActionForm action={defaultRulesAction} submit="Ajouter les règles courantes (URSSAF, remise carte, EDF…)" className="mb-4 space-y-1" buttonClass={`${btn} border border-accent text-accent`} />}
-              <ActionForm action={ruleAction} hidden={{ apply: "1" }} submit="Ajouter la règle" reset buttonClass={`${btn} border border-border`}>
+              {!rules.length && <ActionForm action={defaultRulesAction} submit="Ajouter les règles courantes (URSSAF, remise carte, EDF…)" className="mb-4 space-y-1" buttonClass={`${btn} border border-accent/40 bg-accent-soft text-accent hover:border-accent`} />}
+              <ActionForm action={ruleAction} hidden={{ apply: "1" }} submit="Ajouter la règle" reset buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <div><Label htmlFor="r-kw" required>Mot du libellé</Label><Input id="r-kw" name="keyword" required minLength={2} maxLength={60} placeholder="Ex. METRO" /></div>
                   <div><Label htmlFor="r-dir">Sens</Label><select id="r-dir" name="direction" className={sel}><option value="any">Les deux</option><option value="out">Sorties</option><option value="in">Entrées</option></select></div>

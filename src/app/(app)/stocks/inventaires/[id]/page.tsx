@@ -72,7 +72,7 @@ export default async function InventoryPage({ params }: { params: Promise<{ id: 
       ) : (
         <Card>
           <CardTitle hint={inv.validatedAt ? `Validé le ${inv.validatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}` : undefined}
-            action={inv.totalValue ? <span className="num text-lg font-semibold">{formatEUR(Money.of(inv.totalValue))} HT</span> : undefined}>Stock compté</CardTitle>
+            action={inv.totalValue ? <span className="num text-[17px] font-bold tracking-[-0.02em] text-fg">{formatEUR(Money.of(inv.totalValue))} HT</span> : undefined}>Stock compté</CardTitle>
           {draft && <div className="mb-4"><Alert tone="info" title="Inventaire en cours de saisie" /></div>}
           {!lines.length ? <EmptyState title="Aucune ligne" /> : (
             <div className="overflow-x-auto">
@@ -91,7 +91,7 @@ export default async function InventoryPage({ params }: { params: Promise<{ id: 
               </table>
             </div>
           )}
-          <p className="mt-3 text-[11px] text-muted">Valeur = quantité × coût unitaire HT retenu à la validation selon la méthode de valorisation de l&apos;organisation (dernier prix, CUMP ou FIFO), arrondie au centime par ligne.</p>
+          <p className="mt-3 text-xs text-muted">Valeur = quantité × coût unitaire HT retenu à la validation selon la méthode de valorisation de l&apos;organisation (dernier prix, CUMP ou FIFO), arrondie au centime par ligne.</p>
         </Card>
       )}
     </>

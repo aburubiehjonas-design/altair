@@ -36,7 +36,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {active.map(({ template: t, lastDoneAt, doneToday }) => (
-                <div key={t.id} className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+                <div key={t.id} className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div><p className="font-semibold">{t.name}</p><p className="text-xs text-muted">{t.items.length} point(s) · {lastDoneAt ? `dernière le ${fmtDateTime(lastDoneAt)}` : "jamais remplie"}</p></div>
                     {(() => {

@@ -104,7 +104,7 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           <input aria-label="Rechercher un produit" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un produit ou une famille"
-            className="h-11 w-full rounded-lg border border-border bg-surface-2 pl-9 pr-3 text-sm text-fg placeholder:text-muted focus:border-accent focus:outline-none lg:h-10" />
+            className="h-11 w-full rounded-[10px] border border-border pl-9 pr-3 text-sm text-fg shadow-xs placeholder:text-muted lg:h-10" />
         </div>
         <BarcodeScan onCode={onScan} label="Scanner" />
         </div>
@@ -112,7 +112,7 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Catégorie">
           {[["", "Tout"] as const, ...categories].map(([code, label]) => (
             <button key={code || "all"} type="button" onClick={() => setCat(code)} aria-pressed={cat === code}
-              className={cn("h-9 shrink-0 rounded-full border px-3.5 text-[13px] font-medium touch-manipulation", cat === code ? "border-accent bg-accent-soft text-fg" : "border-border text-muted hover:text-fg")}>
+              className={cn("h-9 shrink-0 rounded-full border px-3.5 text-[13px] font-semibold touch-manipulation", cat === code ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg")}>
               {label}
             </button>
           ))}
@@ -120,14 +120,14 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
           <label className="flex items-center gap-2"><input type="checkbox" checked={onlyTodo} onChange={(e) => setOnlyTodo(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" /> Seulement les produits non comptés</label>
           <span className="flex items-center gap-2 text-muted">Regrouper par
-            <select aria-label="Regrouper par" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} className="h-8 rounded-lg border border-border bg-surface-2 px-2 text-[13px] text-fg">
+            <select aria-label="Regrouper par" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} className="h-8 rounded-[10px] border border-border px-2 text-[13px] text-fg">
               <option value="famille">famille</option><option value="zone">zone de stockage</option>
             </select>
           </span>
         </div>
       </div>
 
-      {!shown.length && <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted">{onlyTodo ? "Tous les produits affichés sont comptés." : "Aucun produit ne correspond."}</p>}
+      {!shown.length && <p className="rounded-2xl border border-dashed border-border-strong bg-surface/60 px-4 py-10 text-center text-sm text-muted">{onlyTodo ? "Tous les produits affichés sont comptés." : "Aucun produit ne correspond."}</p>}
 
       <div className="space-y-5">
         {ordered.map(([title, list]) => {
@@ -138,7 +138,7 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-accent">{title}</h3>
                 <span className={cn("num text-[11px]", done === list.length ? "text-success" : "text-muted")}>{done} / {list.length}</span>
               </header>
-              <ul className="divide-y divide-border/60 rounded-xl border border-border">
+              <ul className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
                 {list.map((r) => <CountLine key={r.itemId} r={r} entry={entries[r.itemId] ?? { packs: "", units: "" }} total={totalOf(r)} invalid={invalidOf(r)} onChange={(patch) => set(r.itemId, patch)} />)}
               </ul>
             </section>
@@ -162,7 +162,7 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
         {invalid && <p className="mt-2 text-xs text-danger">Une quantité est invalide (ex. 2,5).</p>}
         <div aria-live="polite" className="empty:hidden mt-2">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
       </div>
-      <p className="text-[11px] text-muted">La validation valorise chaque produit selon la méthode choisie (dernier prix, CUMP ou FIFO) à la date du comptage, puis fige l&apos;inventaire.</p>
+      <p className="text-xs text-muted">La validation valorise chaque produit selon la méthode choisie (dernier prix, CUMP ou FIFO) à la date du comptage, puis fige l&apos;inventaire.</p>
     </form>
   );
 }
@@ -175,7 +175,7 @@ function CountLine({ r, entry, total, invalid, onChange }: { r: CountRow; entry:
     <li className={cn("flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-4", total !== null && "bg-success/5")}>
       <div className="min-w-0 flex-1">
         <p className="font-medium leading-snug">{r.name}</p>
-        <p className="mt-0.5 text-[11px] text-muted">
+        <p className="mt-0.5 text-xs text-muted">
           Théorique : {r.theoretical === null ? "inconnu" : `${frNum(r.theoretical)} ${r.unit}`}
           {r.expected != null && <span className="ml-1.5" title="Stock théorique moins la consommation des ventes de caisse d'après les fiches (estimation)">· attendu selon les ventes : {frNum(r.expected)} {r.unit}</span>}
           {gap !== null && !gap.isZero() && <span className={cn("ml-1.5 font-medium", gap.lt(0) ? "text-warning" : "text-info")}>écart {gap.gt(0) ? "+" : "−"}{frNum(gap.abs())} {r.unit}</span>}
@@ -185,12 +185,12 @@ function CountLine({ r, entry, total, invalid, onChange }: { r: CountRow; entry:
       <div className="flex flex-wrap items-end gap-3">
         {pack && (
           <div>
-            <p className="mb-1 text-[10px] uppercase tracking-wider text-muted">{pack}</p>
+            <p className="mb-1 text-[11px] uppercase tracking-wider text-muted">{pack}</p>
             <Stepper label={`Colis ${r.name}`} value={entry.packs} onChange={(v) => onChange({ packs: v })} invalid={invalid && entry.packs !== "" && !isNum(entry.packs)} />
           </div>
         )}
         <div>
-          {pack && <p className="mb-1 text-[10px] uppercase tracking-wider text-muted">+ au détail</p>}
+          {pack && <p className="mb-1 text-[11px] uppercase tracking-wider text-muted">+ au détail</p>}
           <Stepper label={`Quantité ${r.name}`} value={entry.units} onChange={(v) => onChange({ units: v })} unit={r.unit} invalid={invalid && entry.units !== "" && !isNum(entry.units)} />
         </div>
         {pack && total !== null && <p className="num pb-3 text-xs text-muted lg:pb-2">= {frNum(total)} {r.unit}</p>}

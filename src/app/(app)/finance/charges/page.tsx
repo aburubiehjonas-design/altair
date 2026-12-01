@@ -83,7 +83,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
                         <td>
                           <details className="relative">
                             <summary className={buttonClass("ghost", "sm")}>Supprimer</summary>
-                            <form action={deleteExpenseAction} className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-lg border border-border bg-surface-2 p-3 shadow-xl">
+                            <form action={deleteExpenseAction} className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-2xl border border-border bg-surface p-4 shadow-pop">
                               <input type="hidden" name="id" value={r.id} />
                               <label htmlFor={`reason-${r.id}`} className="block text-xs text-muted">Motif (obligatoire, conservé dans l&apos;audit)</label>
                               <Input id={`reason-${r.id}`} name="reason" required minLength={3} className="h-8 text-xs" />

@@ -16,7 +16,7 @@ import { loadScope } from "../scope-data";
 import { setItemAction } from "./actions";
 
 export const metadata: Metadata = { title: "Conformité" };
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs hover:border-accent";
+const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 export default async function ConformitePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("compliance.view");
@@ -35,12 +35,12 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
         description="Score de préparation, référentiel des obligations avec leur source et leur statut de validation, mode S.O.S. contrôle. ALTAIR ne délivre aucune certification."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="c-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+            <div><label htmlFor="c-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
               <Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
       <Link href={scope.selection !== "all" ? `/conformite/sos?e=${scope.selection}` : "/conformite/sos"} data-testid="sos-button"
-        className="mb-5 flex items-center justify-between gap-3 rounded-xl border-2 border-danger bg-danger/10 px-4 py-3 text-sm font-semibold text-danger hover:bg-danger/15">
+        className="mb-5 flex items-center justify-between gap-3 rounded-2xl border-2 border-danger bg-danger/10 px-4 py-3 text-sm font-semibold text-danger hover:bg-danger/15">
         <span>UN CONTRÔLEUR EST DANS MON ÉTABLISSEMENT</span><span className="text-xs font-normal">Mode S.O.S. contrôle →</span>
       </Link>
       {hasPermission(s.ctx, "privacy.view") && <p className="mb-3 text-sm"><Link href="/conformite/rgpd" className="text-accent hover:underline">Données personnelles (RGPD)</Link> <span className="text-muted">: registre des demandes, exports individuels, modèles à valider.</span></p>}
@@ -50,12 +50,12 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
       {!overview.length && <EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState>}
       {overview.map((o) => (
         <section key={o.establishment.id} className="mb-10" data-establishment={o.establishment.name}>
-          <h2 className="mb-3 text-base font-semibold">{o.establishment.name}
+          <h2 className="mb-3 text-[17px] font-semibold text-fg">{o.establishment.name}
             {!o.profile && <span className="ml-2 text-xs font-normal text-muted">Profil réglementaire non renseigné · <Link href={`/conformite/profil?e=${o.establishment.id}`} className="text-accent hover:underline">le compléter</Link></span>}</h2>
           <Card className="mb-4" data-testid="readiness">
             <CardTitle hint="Indicateur interne d'ALTAIR : ce n'est pas une certification officielle">Score de préparation administrative</CardTitle>
             <div className="flex flex-wrap items-end gap-6">
-              <p className="num text-3xl font-semibold" title={READINESS_FORMULA}>
+              <p className="num text-[28px] font-bold leading-none tracking-[-0.035em]" title={READINESS_FORMULA}>
                 {o.readiness.computable ? <>{o.readiness.score}<span className="text-base font-normal text-muted"> / 100</span></> : <span className="text-base font-medium text-muted">Non vérifiable</span>}
               </p>
               <ul className="flex flex-wrap gap-1.5 text-xs">
@@ -68,7 +68,7 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
           {pieces.get(o.establishment.id) && (() => {
             const p = pieces.get(o.establishment.id)!;
             return (
-              <Link href={`/documents?e=${o.establishment.id}`} data-testid="pieces-summary" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm hover:border-accent">
+              <Link href={`/documents?e=${o.establishment.id}`} data-testid="pieces-summary" className="mb-4 flex flex-wrap items-center justify-between gap-3 lift rounded-2xl border border-border bg-surface px-4 py-3 text-sm shadow-xs">
                 <span><span className="font-semibold">Pièces de l&apos;établissement : {p.fourni} / {p.total} fournies</span>
                   {(p.echu > 0 || p.bientot > 0) && <span className="ml-2 text-xs text-warning">{[p.echu ? `${p.echu} échue(s)` : null, p.bientot ? `${p.bientot} à renouveler bientôt` : null].filter(Boolean).join(" · ")}</span>}
                   <span className="block text-xs text-muted">Les fichiers déposés sur leur ligne servent de justificatifs ci-dessous et dans le mode S.O.S. contrôle.</span></span>
@@ -82,7 +82,7 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
               r.controlsLate.length ? `${r.controlsLate.length} contrôle(s) échu(s)` : null, r.controlsSoon.length ? `${r.controlsSoon.length} contrôle(s) à prévoir` : null,
               r.vigilanceMissing.length ? `${r.vigilanceMissing.length} attestation(s) de vigilance à obtenir` : null].filter(Boolean);
             return (
-              <Link href={`/conformite/registres?e=${o.establishment.id}`} data-testid="registers-summary" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm hover:border-accent">
+              <Link href={`/conformite/registres?e=${o.establishment.id}`} data-testid="registers-summary" className="mb-4 flex flex-wrap items-center justify-between gap-3 lift rounded-2xl border border-border bg-surface px-4 py-3 text-sm shadow-xs">
                 <span><span className="font-semibold">Registres : EPI, incendie, contrôles, vigilance, immobilisations</span>
                   {issues.length ? <span className="ml-2 text-xs text-warning">{issues.join(" · ")}</span> : <span className="ml-2 text-xs text-success">rien d&apos;échu</span>}
                   <span className="block text-xs text-muted">Contrôles remplis depuis les rapports rangés dans Documents ; fournisseurs à attestation repérés dans les achats.</span></span>
@@ -147,7 +147,7 @@ function Rows({ rows, est, docs, manage }: { rows: OverviewRow[]; est: string; d
               <details className="mt-2">
                 <summary className="cursor-pointer text-xs text-accent">Ranger un justificatif, déclarer non applicable ou en cours</summary>
                 <div className="mt-2 grid gap-3 lg:grid-cols-4">
-                  <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "verifie" }} submit="Marquer vérifié" className="space-y-2 rounded-lg border border-border p-3" buttonClass={small}>
+                  <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "verifie" }} submit="Marquer vérifié" className="space-y-2 rounded-xl border border-border bg-surface-2/60 p-4" buttonClass={small}>
                     <div><Label htmlFor={`doc-${key}`} required>Justificatif (module Documents)</Label>
                       <Select id={`doc-${key}`} name="documentId" defaultValue={r.item?.documentId ?? proposed?.id ?? ""}>
                         <option value="">Choisir…</option>{docs.map((x) => <option key={x.id} value={x.id}>{x.title}{x.id === proposed?.id ? " (proposé)" : ""}</option>)}
@@ -155,14 +155,14 @@ function Rows({ rows, est, docs, manage }: { rows: OverviewRow[]; est: string; d
                       <Link href={`/documents/nouveau?e=${est}`} className="mt-1 inline-block text-[11px] text-accent hover:underline">Ajouter un document</Link></div>
                     <div><Label htmlFor={`note-${key}`}>Note</Label><Input id={`note-${key}`} name="note" maxLength={500} defaultValue={r.item?.note ?? ""} /></div>
                   </ActionForm>
-                  <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "non_applicable_declare" }} submit="Déclarer non applicable" className="space-y-2 rounded-lg border border-border p-3" buttonClass={small}>
+                  <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "non_applicable_declare" }} submit="Déclarer non applicable" className="space-y-2 rounded-xl border border-border bg-surface-2/60 p-4" buttonClass={small}>
                     <div><Label htmlFor={`reason-${key}`} required>Motif (déclaration de l&apos;établissement)</Label><Input id={`reason-${key}`} name="reason" maxLength={500} required defaultValue={r.item?.reason ?? ""} /></div>
                   </ActionForm>
-                  <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "en_cours" }} submit="Marquer en cours" className="space-y-2 rounded-lg border border-border p-3" buttonClass={small}>
+                  <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "en_cours" }} submit="Marquer en cours" className="space-y-2 rounded-xl border border-border bg-surface-2/60 p-4" buttonClass={small}>
                     <div><Label htmlFor={`prog-${key}`} required>Démarche engagée</Label><Input id={`prog-${key}`} name="note" maxLength={500} required defaultValue={r.item?.status === "en_cours" ? r.item.note ?? "" : ""} /></div>
                   </ActionForm>
                   {r.item && (
-                    <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "non_verifiable" }} submit="Revenir à non vérifiable" className="space-y-2 rounded-lg border border-border p-3" buttonClass={small}>
+                    <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "non_verifiable" }} submit="Revenir à non vérifiable" className="space-y-2 rounded-xl border border-border bg-surface-2/60 p-4" buttonClass={small}>
                       <p className="text-xs text-muted">Retire le justificatif ou la déclaration (l&apos;historique reste au journal).</p>
                     </ActionForm>
                   )}

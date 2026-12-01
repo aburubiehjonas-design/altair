@@ -13,7 +13,7 @@ export interface SetMenuFormValue {
   establishmentId: string; name: string; category: string; occasion: string; description: string; lines: Line[];
   minGuests: string; maxGuests: string; availableFrom: string; availableTo: string; recipeIds: string[]; active: boolean;
 }
-const area = "min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
 const VAT = ["10", "20", "5.5", "0"];
 const PRESETS: Line[] = [
   { label: "Menu entrée, plat, dessert", description: "", unitPriceTtc: "", vatRate: "10" },
@@ -44,7 +44,7 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
       {id && <input type="hidden" name="id" value={id} />}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
-          <h2 className="mb-3 font-semibold">Menu</h2>
+          <h2 className="mb-4 text-[15px] font-semibold text-fg">Menu</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2"><Label htmlFor="m-name" required>Nom</Label><Input id="m-name" required maxLength={120} value={v.name} onChange={(e) => set("name", e.target.value)} placeholder="Ex. Menu Saint-Valentin, Menu séminaire" /></div>
             <div><Label htmlFor="m-cat">Catégorie</Label>
@@ -62,12 +62,12 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
           </div>
         </Card>
         <Card className="min-w-0">
-          <h2 className="mb-3 font-semibold">Quand et pour qui</h2>
+          <h2 className="mb-4 text-[15px] font-semibold text-fg">Quand et pour qui</h2>
           <div className="grid grid-cols-2 gap-3">
             <div><Label htmlFor="m-from" required={v.category === "evenement"}>Proposé du</Label><Input id="m-from" type="date" value={v.availableFrom} onChange={(e) => set("availableFrom", e.target.value)} /></div>
             <div><Label htmlFor="m-to" required={v.category === "evenement"}>au</Label><Input id="m-to" type="date" value={v.availableTo} onChange={(e) => set("availableTo", e.target.value)} /></div>
             {dated && (dated.from !== v.availableFrom || dated.to !== v.availableTo) && (
-              <button type="button" className="col-span-2 h-11 rounded-xl border border-dashed border-border px-3 text-left text-xs hover:border-accent lg:h-8" onClick={() => setV((o) => ({ ...o, availableFrom: dated.from, availableTo: dated.to }))}>
+              <button type="button" className="col-span-2 h-11 rounded-[10px] border border-dashed border-border-strong px-3 text-left text-xs font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-8" onClick={() => setV((o) => ({ ...o, availableFrom: dated.from, availableTo: dated.to }))}>
                 Utiliser les dates de l&apos;occasion : {dated.from.split("-").reverse().join("/")}{dated.to !== dated.from ? ` au ${dated.to.split("-").reverse().join("/")}` : ""}</button>
             )}
             <p className="col-span-2 text-[11px] text-muted">Sans dates, le menu est proposé toute l&apos;année. Avec des dates, il s&apos;active et se termine tout seul.</p>
@@ -80,33 +80,33 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
 
       <Card className="min-w-0">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Prix par personne <span className="text-sm font-normal text-muted">(lignes reprises dans le devis, TTC)</span></h2>
+          <h2 className="text-[15px] font-semibold text-fg">Prix par personne <span className="text-sm font-normal text-muted">(lignes reprises dans le devis, TTC)</span></h2>
           <div className="flex flex-wrap gap-2">{PRESETS.map((p) => (
-            <button key={p.label} type="button" className="h-11 rounded-xl border border-border px-3 text-xs hover:border-accent lg:h-8"
+            <button key={p.label} type="button" className="h-11 rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs font-semibold lg:h-8"
               onClick={() => setV((o) => ({ ...o, lines: [...o.lines.filter((l) => l.label.trim() || l.unitPriceTtc.trim()), p].slice(0, 10) }))}>+ {p.label}</button>
           ))}</div>
         </div>
         <ul className="space-y-3">{v.lines.map((l, i) => (
-          <li key={i} className="rounded-xl border border-border p-3" data-menu-line={i}>
+          <li key={i} className="rounded-xl border border-border bg-surface-2/60 p-3 sm:p-4" data-menu-line={i}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_140px_120px_auto]">
               <div className="col-span-2 sm:col-span-1"><Label htmlFor={`ml-${i}-label`}>Désignation</Label><Input id={`ml-${i}-label`} maxLength={160} value={l.label} onChange={(e) => setLine(i, { label: e.target.value })} /></div>
               <div><Label htmlFor={`ml-${i}-price`}>Prix TTC / pers.</Label><Input id={`ml-${i}-price`} inputMode="decimal" value={l.unitPriceTtc} onChange={(e) => setLine(i, { unitPriceTtc: e.target.value })} placeholder="45,00" /></div>
               <div><Label htmlFor={`ml-${i}-vat`}>TVA</Label>
                 <Select id={`ml-${i}-vat`} value={l.vatRate} onChange={(e) => setLine(i, { vatRate: e.target.value })}>{VAT.map((r) => <option key={r} value={r}>{r.replace(".", ",")} %</option>)}</Select></div>
               <div className="flex items-end justify-end">
-                <button type="button" aria-label="Supprimer la ligne" disabled={v.lines.length === 1} className="grid h-11 w-11 place-items-center rounded-lg border border-border text-danger disabled:opacity-30 lg:h-9 lg:w-9" onClick={() => setV((o) => ({ ...o, lines: o.lines.filter((_, j) => j !== i) }))}><Trash2 className="h-4 w-4" aria-hidden /></button>
+                <button type="button" aria-label="Supprimer la ligne" disabled={v.lines.length === 1} className="grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 disabled:opacity-30 lg:h-9 lg:w-9" onClick={() => setV((o) => ({ ...o, lines: o.lines.filter((_, j) => j !== i) }))}><Trash2 className="h-4 w-4" aria-hidden /></button>
               </div>
               <div className="col-span-2 sm:col-span-4"><Input aria-label="Détail de la ligne" maxLength={500} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} placeholder="Détail (facultatif), repris dans le devis" /></div>
             </div>
           </li>
         ))}</ul>
-        {v.lines.length < 10 && <button type="button" className="mt-3 h-11 rounded-xl border border-dashed border-border px-4 text-sm hover:border-accent lg:h-9" onClick={() => setV((o) => ({ ...o, lines: [...o.lines, { label: "", description: "", unitPriceTtc: "", vatRate: "10" }] }))}>+ Ajouter une ligne</button>}
+        {v.lines.length < 10 && <button type="button" className="mt-3 h-11 rounded-[10px] border border-dashed border-border-strong px-4 text-sm font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-9" onClick={() => setV((o) => ({ ...o, lines: [...o.lines, { label: "", description: "", unitPriceTtc: "", vatRate: "10" }] }))}>+ Ajouter une ligne</button>}
         <p className="mt-3 text-sm">Prix par personne : <span className="num font-semibold" data-menu-per-person>{perPerson ? formatEUR(perPerson) : "—"}</span> TTC</p>
       </Card>
 
       {recipes.length > 0 && (
         <Card className="min-w-0">
-          <h2 className="mb-1 font-semibold">Fiches techniques du menu</h2>
+          <h2 className="mb-1 text-[15px] font-semibold text-fg">Fiches techniques du menu</h2>
           <p className="mb-3 text-xs text-muted">Une portion de chaque fiche par personne : ALTAIR estime le coût matière et le food cost du menu.</p>
           <div className="grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">{recipes.map((r) => (
             <label key={r.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.recipeIds.includes(r.id)}
@@ -116,7 +116,7 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
       )}
 
       <div className="space-y-2">
-        <button type="submit" disabled={pending} className="inline-flex h-11 items-center justify-center rounded-xl bg-accent shadow-accent px-6 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Enregistrement…" : id ? "Enregistrer le menu" : "Créer le menu"}</button>
+        <button type="submit" disabled={pending} className="inline-flex h-11 items-center justify-center rounded-[10px] bg-accent px-6 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50">{pending ? "Enregistrement…" : id ? "Enregistrer le menu" : "Créer le menu"}</button>
         <div aria-live="polite">{state.status === "error" && state.message && <Alert tone="danger" title={state.message} />}</div>
       </div>
     </form>

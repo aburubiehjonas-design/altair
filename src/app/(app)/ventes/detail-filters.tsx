@@ -28,7 +28,7 @@ export function detailQuery(base: { e: string; from: string; to: string }, f: Sa
   return q.toString();
 }
 
-const sel = "h-9 rounded-lg border border-border bg-surface-2 px-2 text-[13px]";
+const sel = "h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg";
 
 export function DetailFilterForm({ action, establishments, selection, period, filters, options, extra, children }: {
   action: string; establishments: { id: string; name: string }[]; selection: string; period: { from: string; to: string }; filters: SalesDetailFilters;
@@ -36,33 +36,33 @@ export function DetailFilterForm({ action, establishments, selection, period, fi
 }) {
   return (
     <form method="get" action={action} className="mb-6 flex flex-wrap items-end gap-2" aria-label="Filtres des ventes détaillées">
-      <div><label htmlFor="d-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+      <div><label htmlFor="d-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
         <select id="d-e" name="e" defaultValue={selection} className={sel}>
           {establishments.length > 1 && <option value="all">Tous</option>}
           {establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
         </select></div>
-      <div><label htmlFor="d-from" className="mb-1 block text-[11px] text-muted">Du</label><input id="d-from" type="date" name="from" defaultValue={period.from} required className={sel} /></div>
-      <div><label htmlFor="d-to" className="mb-1 block text-[11px] text-muted">Au</label><input id="d-to" type="date" name="to" defaultValue={period.to} required className={sel} /></div>
-      <div><label htmlFor="d-service" className="mb-1 block text-[11px] text-muted">Service</label>
+      <div><label htmlFor="d-from" className="mb-1.5 block text-[13px] font-medium text-fg/90">Du</label><input id="d-from" type="date" name="from" defaultValue={period.from} required className={sel} /></div>
+      <div><label htmlFor="d-to" className="mb-1.5 block text-[13px] font-medium text-fg/90">Au</label><input id="d-to" type="date" name="to" defaultValue={period.to} required className={sel} /></div>
+      <div><label htmlFor="d-service" className="mb-1.5 block text-[13px] font-medium text-fg/90">Service</label>
         <select id="d-service" name="service" defaultValue={filters.service ?? ""} className={sel}>
           <option value="">Tous</option>{options.services.map((s) => <option key={s} value={s}>{s}</option>)}
         </select></div>
-      <div><label htmlFor="d-jour" className="mb-1 block text-[11px] text-muted">Jour</label>
+      <div><label htmlFor="d-jour" className="mb-1.5 block text-[13px] font-medium text-fg/90">Jour</label>
         <select id="d-jour" name="jour" defaultValue={filters.weekday ? String(filters.weekday) : ""} className={sel}>
           <option value="">Tous</option>{WEEKDAYS.map((w, i) => <option key={w} value={i + 1}>{w}</option>)}
         </select></div>
-      <div><label htmlFor="d-canal" className="mb-1 block text-[11px] text-muted">Canal</label>
+      <div><label htmlFor="d-canal" className="mb-1.5 block text-[13px] font-medium text-fg/90">Canal</label>
         <select id="d-canal" name="canal" defaultValue={filters.channel ?? ""} className={sel}>
           <option value="">Tous</option>{options.channels.map((c) => <option key={c} value={c}>{CHANNEL_LABELS[c] ?? c}</option>)}
         </select></div>
       {options.servers.length > 0 && (
-        <div><label htmlFor="d-serveur" className="mb-1 block text-[11px] text-muted">Serveur</label>
+        <div><label htmlFor="d-serveur" className="mb-1.5 block text-[13px] font-medium text-fg/90">Serveur</label>
           <select id="d-serveur" name="serveur" defaultValue={filters.server ?? ""} className={sel}>
             <option value="">Tous</option>{options.servers.map((s) => <option key={s} value={s}>{s}</option>)}
           </select></div>
       )}
       {options.tables.length > 0 && (
-        <div><label htmlFor="d-table" className="mb-1 block text-[11px] text-muted">Table</label>
+        <div><label htmlFor="d-table" className="mb-1.5 block text-[13px] font-medium text-fg/90">Table</label>
           <select id="d-table" name="table" defaultValue={filters.table ?? ""} className={sel}>
             <option value="">Toutes</option>{options.tables.map((t) => <option key={t} value={t}>{t}</option>)}
           </select></div>

@@ -66,10 +66,10 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
               <dt className="text-muted">Marge HT par portion</dt><dd className="num text-right">{cost.marginPerPortionHt ? formatEUR(cost.marginPerPortionHt) : "—"}</dd>
               <dt className="font-medium">Prix conseillé TTC</dt><dd className="num text-right font-medium" title={suggestion ? `${formatEUR(suggestion.ht.round())} HT` : undefined}>{suggestion ? formatEUR(suggestion.ttcRounded) : "—"}</dd>
             </dl>
-            <p className="mt-1 text-[11px] text-muted">Prix conseillé : pour {pct(new D(margin))} de marge brute minimum{r.targetMarginPct ? "" : " (valeur par défaut)"}, arrondi aux 10 centimes supérieurs.</p>
+            <p className="mt-1 text-xs text-muted">Prix conseillé : pour {pct(new D(margin))} de marge brute minimum{r.targetMarginPct ? "" : " (valeur par défaut)"}, arrondi aux 10 centimes supérieurs.</p>
             {cost.missingPrices > 0 && <div className="mt-4"><Alert tone="warning" title={`${cost.missingPrices} ingrédient${cost.missingPrices > 1 ? "s" : ""} sans prix d'achat`}>Saisissez une facture ou un prix catalogue sur la fiche produit (ou complétez la préparation) pour obtenir le coût complet.</Alert></div>}
             {grossMargin && grossMargin.lt(margin) && <div className="mt-4"><Alert tone="warning" title="Marge sous l'objectif">Marge brute {pct(grossMargin)} pour un objectif de {pct(new D(margin))}{suggestion ? ` : prix conseillé ${formatEUR(suggestion.ttcRounded)} TTC` : ""}.</Alert></div>}
-            <p className="mt-4 text-[11px] text-muted">Statut : estimation de gestion, non validée par la comptabilité.</p>
+            <p className="mt-4 text-xs text-muted">Statut : estimation de gestion, non validée par la comptabilité.</p>
           </Card>
           <Card>
             <CardTitle hint="Ingrédients, préparations et ajouts de la cuisine">Allergènes</CardTitle>
@@ -98,8 +98,8 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
                     {lines.map((l, i) => (
                       <tr key={l.line.id}>
                         <td>{l.kind === "recipe" ? <Link href={`/menus/${l.line.subRecipeId}`} className="text-accent hover:underline">{l.name}</Link> : l.name}{l.kind === "recipe" && <Badge className="ml-2">préparation</Badge>}</td>
-                        <td className="num text-right">{formatQuantity(l.line.quantity)} {unitLabel(l.line.unit, l.line.quantity)}{l.line.wastePct && <span className="block text-[11px] text-muted" data-waste={l.line.wastePct}>net · perte {frDecimal(l.line.wastePct)} % · brut {formatQuantity(new D(grossQuantity(l.line.quantity, l.line.wastePct)).toDecimalPlaces(3, D.ROUND_UP).toString())}</span>}</td>
-                        <td className="num text-right">{l.kind === "recipe" ? <span className="text-xs text-muted">voir la fiche</span> : l.price ? <span title={l.price.source === "catalogue" ? "Prix catalogue (aucune facture)" : `${l.price.supplier}, facture du ${day(l.price.date)}`}>{formatUnitPrice(l.price.price)} / {l.itemUnit}{l.price.source === "catalogue" && <span className="ml-1 text-[10px] text-muted">cat.</span>}</span> : <span className="text-warning">Donnée manquante</span>}</td>
+                        <td className="num text-right">{formatQuantity(l.line.quantity)} {unitLabel(l.line.unit, l.line.quantity)}{l.line.wastePct && <span className="block text-xs text-muted" data-waste={l.line.wastePct}>net · perte {frDecimal(l.line.wastePct)} % · brut {formatQuantity(new D(grossQuantity(l.line.quantity, l.line.wastePct)).toDecimalPlaces(3, D.ROUND_UP).toString())}</span>}</td>
+                        <td className="num text-right">{l.kind === "recipe" ? <span className="text-xs text-muted">voir la fiche</span> : l.price ? <span title={l.price.source === "catalogue" ? "Prix catalogue (aucune facture)" : `${l.price.supplier}, facture du ${day(l.price.date)}`}>{formatUnitPrice(l.price.price)} / {l.itemUnit}{l.price.source === "catalogue" && <span className="ml-1 text-xs text-muted">cat.</span>}</span> : <span className="text-warning">Donnée manquante</span>}</td>
                         <td className="num text-right">{cost.lineCosts[i] ? formatEUR(cost.lineCosts[i]!.round()) : "—"}</td>
                         <td className="num text-right">{shares[i] ? <span className="inline-flex items-center gap-2"><span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-surface-3 sm:inline-block"><span className="block h-full bg-accent" style={{ width: `${shares[i]!.toNumber()}%` }} /></span>{pct(shares[i]!)}</span> : "—"}</td>
                       </tr>
@@ -126,7 +126,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
             <Card>
               <CardTitle>Fabrication</CardTitle>
               {r.steps.length > 0 && <ol className="list-decimal space-y-1.5 pl-5 text-sm">{r.steps.map((st, i) => <li key={i} className="whitespace-pre-line">{st}</li>)}</ol>}
-              {r.method && <><h3 className="mt-4 mb-1 text-sm font-semibold">Notes</h3><p className="whitespace-pre-line text-sm text-muted">{r.method}</p></>}
+              {r.method && <><h3 className="mt-5 mb-1.5 text-[15px] font-semibold text-fg">Notes</h3><p className="whitespace-pre-line text-sm text-muted">{r.method}</p></>}
             </Card>
           )}
         </div>

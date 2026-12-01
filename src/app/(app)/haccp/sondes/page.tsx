@@ -51,12 +51,12 @@ export default async function SensorsPage({ searchParams }: { searchParams: Prom
                           {canManage && (
                             <td className="space-y-2 text-right">
                               {!x.archivedAt && org?.isDemo && (
-                                <ActionForm action={simulateSensorAction} hidden={{ id: x.id }} submit="Envoyer une mesure de démonstration" buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-accent">
+                                <ActionForm action={simulateSensorAction} hidden={{ id: x.id }} submit="Envoyer une mesure de démonstration" buttonClass="h-8 rounded-[10px] border border-border bg-surface px-2 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
                                   <Input name="temperature" aria-label="Température de démonstration" placeholder="ex. 3,5" className="h-8 w-24 text-xs" />
                                 </ActionForm>
                               )}
-                              {!x.archivedAt && <ActionForm action={rotateSensorAction} hidden={{ id: x.id }} submit="Nouveau jeton" confirm="L'ancien jeton cessera de fonctionner. Continuer ?" buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-accent" />}
-                              <ActionForm action={archiveSensorAction} hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }} submit={x.archivedAt ? "Réactiver" : "Archiver"} buttonClass="h-8 rounded-md px-2 text-xs text-muted hover:text-fg" />
+                              {!x.archivedAt && <ActionForm action={rotateSensorAction} hidden={{ id: x.id }} submit="Nouveau jeton" confirm="L'ancien jeton cessera de fonctionner. Continuer ?" buttonClass="h-8 rounded-[10px] border border-border bg-surface px-2 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />}
+                              <ActionForm action={archiveSensorAction} hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }} submit={x.archivedAt ? "Réactiver" : "Archiver"} buttonClass="h-8 rounded-[10px] px-2 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg" />
                             </td>
                           )}
                         </tr>

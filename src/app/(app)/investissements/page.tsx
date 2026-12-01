@@ -18,7 +18,7 @@ export default async function InvestmentsPage() {
     <>
       <PageHeader eyebrow="ALTAIR Investissements" title="Simulations d'investissement"
         description="Rachat d'un fonds ou de parts, travaux, ouverture : besoin de financement, mensualité, couverture de la dette par l'EBE et prix rapporté à l'EBE. Des estimations pour préparer le rendez-vous avec la banque et l'expert-comptable."
-        actions={manage ? <Link href="/investissements/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle simulation</Link> : undefined} />
+        actions={manage ? <Link href="/investissements/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent font-semibold text-white shadow-accent hover:bg-accent-strong px-4 text-sm lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle simulation</Link> : undefined} />
       {rows.length === 0 ? (
         <EmptyState title="Aucune simulation" action={manage ? <Link href="/investissements/nouveau" className="text-sm text-accent hover:underline">Créer une simulation</Link> : undefined}>
           Un rachat se juge sur une question : l&apos;EBE de l&apos;affaire suffit-il à rembourser l&apos;emprunt et à vous rémunérer ? Saisissez les chiffres du cédant pour le savoir, puis comparez des variantes.
@@ -26,7 +26,7 @@ export default async function InvestmentsPage() {
       ) : (
         <>
           <ul className="space-y-3 lg:hidden">{rows.map((r) => (
-            <li key={r.id}><Link href={`/investissements/${r.id}`} className="block rounded-2xl border border-border bg-surface p-4 hover:border-accent" data-scenario={r.name}>
+            <li key={r.id}><Link href={`/investissements/${r.id}`} className="lift block rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs" data-scenario={r.name}>
               <span className="flex items-start justify-between gap-2"><span className="font-medium">{r.name}</span><Badge tone={VERDICT_TONE[r.sim.verdict]}>{VERDICT_LABEL[r.sim.verdict]}</Badge></span>
               <span className="mt-1 block text-xs text-muted">{scenarioKindLabel(r.kind)} · {scenarioStatusLabel(r.status)}{r.establishmentName ? ` · ${r.establishmentName}` : ""}</span>
               <span className="mt-2 grid grid-cols-3 gap-2 text-xs"><span><span className="block text-muted">Besoin</span><span className="num">{eur(r.sim.needs)}</span></span>

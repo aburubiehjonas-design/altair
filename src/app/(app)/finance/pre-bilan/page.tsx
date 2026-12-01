@@ -59,7 +59,7 @@ export default async function PreBilanPage({ searchParams }: { searchParams: Pro
               <Select id="pb-y" name="annee" defaultValue={String(year)} className="h-9 text-[13px]">
                 {Array.from({ length: 6 }, (_, i) => thisYear - i).map((y) => <option key={y} value={y}>{y}</option>)}
               </Select></div>
-            <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Afficher</button>
+            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         } />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}

@@ -43,8 +43,8 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
             <>
               <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
                 {scope.selection !== "all" && <input type="hidden" name="e" value={scope.selection} />}
-                <div><label htmlFor="c-a" className="mb-1 block text-[11px] text-muted">Inventaire initial</label><Select id="c-a" name="debut" defaultValue={a} className="h-9 text-[13px]">{validated.map((i) => <option key={i.inv.id} value={i.inv.id}>{day(i.inv.countDate)} · {i.establishmentName}</option>)}</Select></div>
-                <div><label htmlFor="c-b" className="mb-1 block text-[11px] text-muted">Inventaire final</label><Select id="c-b" name="fin" defaultValue={b} className="h-9 text-[13px]">{validated.map((i) => <option key={i.inv.id} value={i.inv.id}>{day(i.inv.countDate)} · {i.establishmentName}</option>)}</Select></div>
+                <div><label htmlFor="c-a" className="mb-1.5 block text-[13px] font-medium text-fg/90">Inventaire initial</label><Select id="c-a" name="debut" defaultValue={a} className="h-9 text-[13px]">{validated.map((i) => <option key={i.inv.id} value={i.inv.id}>{day(i.inv.countDate)} · {i.establishmentName}</option>)}</Select></div>
+                <div><label htmlFor="c-b" className="mb-1.5 block text-[13px] font-medium text-fg/90">Inventaire final</label><Select id="c-b" name="fin" defaultValue={b} className="h-9 text-[13px]">{validated.map((i) => <option key={i.inv.id} value={i.inv.id}>{day(i.inv.countDate)} · {i.establishmentName}</option>)}</Select></div>
                 <button className={buttonClass("secondary", "sm") + " h-9"}>Calculer</button>
               </form>
               {calcError && <Alert tone="warning" title={calcError} />}
@@ -57,7 +57,7 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
                       <tr className="font-semibold"><td>Total</td><td className="num text-right">{formatEUR(calc.total.opening)}</td><td className="num text-right">{formatEUR(calc.total.purchases)}</td><td className="num text-right">{formatEUR(calc.total.closing)}</td><td className="num text-right">{formatEUR(calc.total.consumption)}</td></tr>
                     </tbody>
                   </table>
-                  <p className="mt-3 text-[11px] text-muted">Du {day(calc.opening.inv.countDate)} au {day(calc.closing.inv.countDate)} · achats datés après l&apos;inventaire initial et jusqu&apos;au final inclus · statut : estimation de gestion (non validée par la comptabilité).</p>
+                  <p className="mt-3 text-xs text-muted">Du {day(calc.opening.inv.countDate)} au {day(calc.closing.inv.countDate)} · achats datés après l&apos;inventaire initial et jusqu&apos;au final inclus · statut : estimation de gestion (non validée par la comptabilité).</p>
                   {calc.total.consumption.isNegative() && <div className="mt-3"><Alert tone="warning" title="Consommation négative">Le stock final dépasse le stock initial plus les achats : une facture manque probablement, ou un comptage est erroné.</Alert></div>}
                 </div>
               )}
@@ -97,7 +97,7 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
       <Card className="mt-6">
         <CardTitle hint="Estimation de gestion, pas une écriture comptable">Méthode de valorisation du stock</CardTitle>
         {canSetMethod ? <ValuationForm current={method} /> : <p className="text-sm">Méthode actuelle : <strong>{valuationLabel(method)}</strong>. Seul le dirigeant peut la changer.</p>}
-        <p className="mt-3 text-[11px] text-muted">S&apos;applique à la valeur du stock en continu et aux prochains inventaires validés. Les fiches techniques restent calculées au dernier prix d&apos;achat, pour suivre les prix du jour.</p>
+        <p className="mt-3 text-xs text-muted">S&apos;applique à la valeur du stock en continu et aux prochains inventaires validés. Les fiches techniques restent calculées au dernier prix d&apos;achat, pour suivre les prix du jour.</p>
       </Card>
     </>
   );

@@ -31,13 +31,13 @@ export function HaccpLogin({ people }: { people: Person[] }) {
     else setPin((v) => (v.length < 6 ? v + k : v));
   };
 
-  if (!people.length) return <p className="rounded-2xl border border-border bg-surface p-6 text-center text-muted">Aucun salarié n&apos;a encore de code PIN. Le responsable les crée dans Pointeuse, « Codes PIN » : c&apos;est le même code pour pointer et pour l&apos;HACCP.</p>;
+  if (!people.length) return <p className="rounded-2xl border border-border bg-surface p-6 text-center text-muted shadow-xs">Aucun salarié n&apos;a encore de code PIN. Le responsable les crée dans Pointeuse, « Codes PIN » : c&apos;est le même code pour pointer et pour l&apos;HACCP.</p>;
 
   if (who) return (
-    <div className="mx-auto max-w-sm rounded-2xl border border-border bg-surface p-5">
+    <div className="mx-auto max-w-sm rounded-2xl border border-border bg-surface p-5 shadow-xs">
       <p className="text-center text-lg font-semibold">{who.label}</p>
       <p className="mb-4 text-center text-sm text-muted">Tapez votre code pour ouvrir l&apos;HACCP</p>
-      {error && <p role="alert" className="mb-3 rounded-lg bg-danger/15 p-3 text-center text-sm font-medium text-danger">{error}</p>}
+      {error && <p role="alert" className="mb-3 rounded-xl bg-danger/12 p-3 text-center text-sm font-medium text-danger">{error}</p>}
       <p className="mb-4 text-center font-mono text-3xl tracking-[0.5em]" aria-label={`${pin.length} chiffre(s) saisi(s)`}>{pin.replace(/./g, "•") || " "}</p>
       <div className="grid grid-cols-3 gap-3">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"].map((k) => (
@@ -47,13 +47,13 @@ export function HaccpLogin({ people }: { people: Person[] }) {
           </button>
         ))}
       </div>
-      <button type="button" onClick={() => { setWho(null); setPin(""); setError(null); }} className="mt-4 w-full rounded-lg py-2 text-sm text-muted hover:text-fg">Annuler</button>
+      <button type="button" onClick={() => { setWho(null); setPin(""); setError(null); }} className="mt-4 w-full rounded-[10px] py-2 text-sm text-muted hover:text-fg">Annuler</button>
     </div>
   );
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4">
+      <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 shadow-xs">
         <ShieldCheck className="h-8 w-8 shrink-0 text-accent" aria-hidden />
         <div><p className="text-lg font-semibold">Qui fait le relevé ?</p><p className="text-sm text-muted">Touchez votre nom puis tapez votre code. La tablette se referme seule après quelques minutes sans toucher l&apos;écran.</p></div>
       </div>
@@ -62,7 +62,7 @@ export function HaccpLogin({ people }: { people: Person[] }) {
           <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{t}</h2>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {people.filter((p) => p.team === t).map((p) => (
-              <li key={p.id}><button type="button" onClick={() => setWho(p)} className="h-16 w-full rounded-2xl border border-border bg-surface px-4 text-left text-lg font-semibold touch-manipulation hover:border-accent">{p.label}</button></li>
+              <li key={p.id}><button type="button" onClick={() => setWho(p)} className="h-16 w-full rounded-2xl border border-border bg-surface px-4 text-left text-lg font-semibold shadow-xs touch-manipulation hover:border-border-strong hover:bg-surface-2">{p.label}</button></li>
             ))}
           </ul>
         </section>

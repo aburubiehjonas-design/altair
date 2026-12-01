@@ -115,7 +115,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
       {!rows.length && <Alert tone="info" title="Aucun produit rattaché à ce fournisseur">Choisissez-le comme fournisseur habituel sur vos fiches produit, ou ajoutez un produit ci-dessous.</Alert>}
       {rows.length > 0 && (
         <div className="rounded-xl border border-border">
-          <div className={`${GRID} hidden border-b border-border bg-surface-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted lg:grid`} aria-hidden>
+          <div className={`${GRID} hidden rounded-t-xl border-b border-border bg-surface-2/70 px-3 py-2.5 text-xs font-semibold text-muted lg:grid`} aria-hidden>
             <span>Produit</span><span className="text-right">En stock</span><span className="text-right">En livraison</span><span className="text-right">Conseillé</span><span>Quantité commandée</span><span>Prix HT / unité</span><span className="text-right">Montant HT</span>
           </div>
           <ul className="divide-y divide-border/60">
@@ -125,7 +125,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
               const orderUnit = r.packSize ? `${r.packLabel ?? "colis"} × ${fmtQ(r.packSize)} ${r.unit}` : r.unit;
               const bad = v.amount !== "" && !okNum(v.amount);
               return (
-                <li key={r.itemId} className={`${GRID} grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 ${ht ? "bg-success/5" : ""}`}>
+                <li key={r.itemId} className={`${GRID} grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 ${ht ? "bg-success/8" : ""}`}>
                   <div className="order-1 min-w-0 lg:order-none">
                     <span className="font-medium">{r.name}</span>{r.supplierRef && <span className="ml-2 text-[11px] text-muted">{r.supplierRef}</span>}
                     {r.family && <p className="text-[11px] text-muted">{r.family}</p>}
@@ -144,7 +144,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
                   </div>
                   <div className="order-4 flex items-center justify-end gap-1 lg:order-none lg:justify-start">
                     <Input aria-label={`Prix ${r.name}`} value={v.price} onChange={(e) => set(r.itemId, { price: e.target.value })} inputMode="decimal" className="h-11 w-20! text-right lg:h-8 lg:w-24!" placeholder="0,00" />
-                    {r.priceSource && <span className={`text-[10px] ${r.priceSource === "offre" ? "text-accent" : "text-muted"}`} title={r.priceHint ?? undefined}>{PRICE_SOURCE_TAG[r.priceSource] ?? r.priceSource}</span>}
+                    {r.priceSource && <span className={`text-[11px] ${r.priceSource === "offre" ? "text-accent" : "text-muted"}`} title={r.priceHint ?? undefined}>{PRICE_SOURCE_TAG[r.priceSource] ?? r.priceSource}</span>}
                   </div>
                   <span className="num order-2 self-start text-right text-sm font-medium lg:order-none lg:self-auto lg:font-normal">{ht ? formatEUR(ht) : ""}</span>
                 </li>
@@ -171,7 +171,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
           </dl>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" name="intent" value="save" variant="secondary" disabled={p || invalid}>Enregistrer</Button>
-            {group ? <a href={group.href} className="inline-flex h-10 items-center rounded-lg border border-border px-4 text-sm hover:border-accent">Commande groupée{group.number ? ` ${group.number}` : ""} →</a>
+            {group ? <a href={group.href} className="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Commande groupée{group.number ? ` ${group.number}` : ""} →</a>
               : <Button type="submit" name="intent" value="send" disabled={p || invalid || !filled.length}>Valider la commande</Button>}
           </div>
         </div>
@@ -209,26 +209,26 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
           const priceGap = okNum(v.p) && !new D(norm(v.p)).eq(l.unitPriceHt);
           const setV = (patch: Partial<{ q: string; p: string }>) => setVals((x) => ({ ...x, [l.id]: { ...x[l.id]!, ...patch } }));
           return (
-            <li key={l.id} className={`flex flex-col gap-2 px-3 py-2.5 lg:flex-row lg:items-center lg:gap-4 ${gap || priceGap ? "bg-warning/5" : ""}`}>
+            <li key={l.id} className={`flex flex-col gap-2 px-3 py-2.5 lg:flex-row lg:items-center lg:gap-4 ${gap || priceGap ? "bg-warning/8" : ""}`}>
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{l.name}</p>
                 <p className="num text-[11px] text-muted">Commandé : {fmtQ(l.quantity)} {l.unit}{l.packs && ` (${fmtQ(l.packs)} ${l.packLabel})`} à {fmtQ(l.unitPriceHt)} €</p>
               </div>
               <div className="flex flex-wrap items-end gap-3">
-                <div><p className="mb-1 text-[10px] uppercase tracking-wider text-muted">Reçu</p>
+                <div><p className="mb-1 text-[11px] font-medium text-muted">Reçu</p>
                   <Stepper label={`Quantité reçue ${l.name}`} name={`rq:${l.id}`} value={v.q} onChange={(x) => setV({ q: x })} unit={l.unit} invalid={(v.q !== "" && !okNum(v.q)) || undefined} className={gap ? "[&_input]:border-warning" : ""} /></div>
-                <div><p className="mb-1 text-[10px] uppercase tracking-wider text-muted">Prix HT reçu</p>
+                <div><p className="mb-1 text-[11px] font-medium text-muted">Prix HT reçu</p>
                   <Input aria-label={`Prix reçu ${l.name}`} name={`rp:${l.id}`} value={v.p} onChange={(e) => setV({ p: e.target.value })} inputMode="decimal" className={`h-11 w-24! text-right lg:h-9 ${priceGap ? "border-warning" : ""}`} /></div>
-                <div className="w-full sm:w-auto"><p className="mb-1 text-[10px] uppercase tracking-wider text-muted">Remarque</p>
+                <div className="w-full sm:w-auto"><p className="mb-1 text-[11px] font-medium text-muted">Remarque</p>
                   <Input aria-label={`Remarque ${l.name}`} name={`rn:${l.id}`} className="h-11 w-full text-xs sm:w-48! lg:h-9" placeholder={gap ? "Ex. manquant, abîmé" : ""} /></div>
-                <div><p className="mb-1 text-[10px] uppercase tracking-wider text-muted">Date limite</p>
+                <div><p className="mb-1 text-[11px] font-medium text-muted">Date limite</p>
                   <div className="flex gap-1">
-                    <select aria-label={`Type de date limite ${l.name}`} name={`rk:${l.id}`} defaultValue="dlc" className="h-11 rounded-lg border border-border bg-surface-2 px-1 text-xs lg:h-9" title="DLC : date limite de consommation · DDM : date de durabilité minimale (ex-DLUO)">
+                    <select aria-label={`Type de date limite ${l.name}`} name={`rk:${l.id}`} defaultValue="dlc" className="h-11 rounded-[10px] border border-border px-1 text-xs text-fg lg:h-9" title="DLC : date limite de consommation · DDM : date de durabilité minimale (ex-DLUO)">
                       <option value="dlc">DLC</option><option value="ddm">DDM</option>
                     </select>
                     <Input aria-label={`Date limite ${l.name}`} type="date" name={`rd:${l.id}`} min={today} className="h-11 w-36! text-xs lg:h-9" />
                   </div></div>
-                <div><p className="mb-1 text-[10px] uppercase tracking-wider text-muted">N° de lot</p>
+                <div><p className="mb-1 text-[11px] font-medium text-muted">N° de lot</p>
                   <Input aria-label={`Numéro de lot ${l.name}`} name={`rl:${l.id}`} maxLength={60} className="h-11 w-28! text-xs lg:h-9" /></div>
               </div>
             </li>

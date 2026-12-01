@@ -12,7 +12,7 @@ import { Alert, Card, CardTitle, Input, Label, PageHeader, Select, buttonClass }
 import { addGroupSummaryAction, removeGroupSummaryAction } from "./actions";
 
 export const metadata: Metadata = { title: "Résumé du groupe" };
-const small = "h-11 rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
+const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default async function GroupSummaryPage() {
@@ -62,7 +62,7 @@ export default async function GroupSummaryPage() {
             <fieldset className="min-w-0">
               <legend className="mb-1.5 text-xs font-medium text-muted">Jours d&apos;envoi (seulement pour « chaque jour choisi »)</legend>
               <div className="flex flex-wrap gap-1">{WEEKDAYS.map((w) => (
-                <label key={w.n} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm hover:bg-surface-2 lg:min-h-9">
+                <label key={w.n} className="flex min-h-11 items-center gap-1.5 rounded-[10px] px-2 text-sm hover:bg-surface-2 lg:min-h-9">
                   <input type="checkbox" name="weekdays" value={w.n} defaultChecked={w.n <= 5} className="h-4 w-4" />{w.short}
                 </label>
               ))}</div>
@@ -72,7 +72,7 @@ export default async function GroupSummaryPage() {
               <fieldset className="min-w-0" data-recipient-members>
                 <legend className="mb-1.5 text-xs font-medium text-muted">Destinataires de l&apos;équipe</legend>
                 <div className="flex flex-wrap gap-1">{people.map((m) => (
-                  <label key={m.email} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm hover:bg-surface-2 lg:min-h-9">
+                  <label key={m.email} className="flex min-h-11 items-center gap-1.5 rounded-[10px] px-2 text-sm hover:bg-surface-2 lg:min-h-9">
                     <input type="checkbox" name="members" value={m.email} defaultChecked={m.email === s.user.email} className="h-4 w-4" />{m.name}<span className="text-xs text-muted">({ROLE_LABEL[m.role as keyof typeof ROLE_LABEL] ?? m.role})</span>
                   </label>
                 ))}</div>

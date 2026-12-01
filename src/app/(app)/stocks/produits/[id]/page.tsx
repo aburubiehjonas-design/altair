@@ -59,7 +59,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           {r && r.status !== "ok" && r.status !== "inconnu" && <div className="mt-4"><Alert tone={r.status === "rupture" ? "danger" : "warning"} title={r.status === "rupture" ? "Rupture de stock" : "Sous le stock minimum"}>{r.toOrder?.gt(0) ? `Commander ${formatQuantity(r.toOrder)} ${item.unit} pour revenir au stock cible.` : "Définissez un stock cible pour obtenir la quantité à commander."}</Alert></div>}
           {canManage && est && r && (
             <div className="mt-6 border-t border-border pt-4">
-              <h3 className="mb-2 text-sm font-semibold">Seuils pour {estName}</h3>
+              <h3 className="mb-3 text-[15px] font-semibold text-fg">Seuils pour {estName}</h3>
               <SettingsForm compact establishmentId={est} rows={[{ itemId: id, name: item.name, unit: item.unit, family: item.family, minStock: dec(r.minStock?.toString() ?? null), targetStock: dec(r.targetStock?.toString() ?? null) }]} />
             </div>
           )}

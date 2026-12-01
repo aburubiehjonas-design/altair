@@ -22,7 +22,7 @@ export default async function CorrectivePage({ searchParams }: { searchParams: P
   const rows = est ? await listCorrectiveActions(s.ctx, [est.id], { status }) : [];
   const tab = (v: string, label: string) => (
     <Link href={`/haccp/actions-correctives?e=${est?.id ?? ""}${v === "ouvertes" ? "" : `&vue=${v}`}`} aria-current={status === v ? "page" : undefined}
-      className={`rounded-lg border px-3 py-1.5 text-sm ${status === v ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}>{label}</Link>
+      className={`rounded-[10px] border px-3 py-1.5 text-sm ${status === v ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}>{label}</Link>
   );
   return (
     <>
@@ -44,7 +44,7 @@ export default async function CorrectivePage({ searchParams }: { searchParams: P
                 </div>
                 {a.detail && <p className="mt-2 text-sm text-muted">{a.detail}</p>}
                 {a.closedAt ? (
-                  <p className="mt-3 rounded-lg bg-surface-2 p-3 text-sm"><span className="font-medium">Action menée :</span> {a.actionTaken}<span className="block text-[11px] text-muted">{closedByName ?? "—"} · {fmtDateTime(new Date(a.closedAt))}</span></p>
+                  <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm"><span className="font-medium">Action menée :</span> {a.actionTaken}<span className="block text-[11px] text-muted">{closedByName ?? "—"} · {fmtDateTime(new Date(a.closedAt))}</span></p>
                 ) : canRecord && (
                   <ActionForm action={closeCorrectiveActionAction} hidden={{ id: a.id }} submit="Clore avec cette action" className="mt-3">
                     <Label htmlFor={`ca-${a.id}`} required>Action menée</Label>

@@ -25,7 +25,7 @@ export default async function PriceRequestsPage({ searchParams }: { searchParams
       <Card>
         {scope.establishments.length > 1 && (
           <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer les demandes">
-            <div><label htmlFor="dp-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="dp-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+            <div><label htmlFor="dp-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="dp-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Filtrer</button>
           </form>
         )}

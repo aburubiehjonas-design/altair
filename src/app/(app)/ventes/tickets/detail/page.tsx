@@ -40,7 +40,7 @@ export default async function TicketDetailPage({ searchParams }: { searchParams:
                 {t.lines.map((l) => (
                   <tr key={l.id}>
                     <td className="num">{l.soldTime ?? "—"}</td>
-                    <td>{l.product ?? l.category ?? "Donnée manquante"}{l.productCode && <span className="ml-1 text-[11px] text-muted">({l.productCode})</span>}{l.product && l.category && <span className="block text-[11px] text-muted">{l.category}</span>}</td>
+                    <td>{l.product ?? l.category ?? "Donnée manquante"}{l.productCode && <span className="ml-1 text-xs text-muted">({l.productCode})</span>}{l.product && l.category && <span className="block text-xs text-muted">{l.category}</span>}</td>
                     <td className="num text-right">{l.quantity ? l.quantity.replace(/\.?0+$/, "").replace(".", ",") : "—"}</td>
                     <td className="num text-right">{eur(l.amountHt)}</td>
                     <td className="num text-right text-xs">{eur(l.vatAmount)} <span className="text-muted">({rate(l.vatRate)})</span></td>

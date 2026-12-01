@@ -36,7 +36,7 @@ function Cell({ figure, previous, lowerIsBetter = false, rank, href, suffix = ""
           {previous!.value === null ? "comparaison : Donnée manquante" : c.text ? <span className={cn(c.direction === good ? "text-success" : c.direction && c.direction !== "flat" ? "text-danger" : "")}>{c.text}</span> : "stable"}
         </span>
       )}
-      {rank && <span className={cn("block text-[10px] font-medium", rank === "best" ? "text-success" : "text-danger")}>{rank === "best" ? "▲ le meilleur" : "▼ le moins bon"}</span>}
+      {rank && <span className={cn("block text-[11px] font-medium", rank === "best" ? "text-success" : "text-danger")}>{rank === "best" ? "▲ le meilleur" : "▼ le moins bon"}</span>}
     </td>
   );
 }

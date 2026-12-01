@@ -11,8 +11,8 @@ import { Alert, Card, EmptyState, Input, PageHeader, Select, tableClass } from "
 import { closingQuery } from "./query";
 
 export const metadata: Metadata = { title: "Rapport de fermeture" };
-const btn = "inline-flex h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
-const small = "h-11 rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
+const btn = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm lg:h-9";
+const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
 
 function Cell({ f, strong = false }: { f: ClosingLine["figure"] | undefined; strong?: boolean }) {
   if (!f) return <td className="num text-right text-muted" />;
@@ -65,7 +65,7 @@ export default async function ClosingReportPage({ searchParams }: { searchParams
       {!r ? <EmptyState title={empty ?? "Rapport indisponible"}>Demandez à la direction d&apos;ajuster vos accès si besoin.</EmptyState> : (
         <div className="min-w-0 space-y-6">
           <div>
-            <h2 className="text-lg font-semibold first-letter:uppercase" data-closing-label>{r.label}</h2>
+            <h2 className="text-[17px] font-bold text-fg first-letter:uppercase" data-closing-label>{r.label}</h2>
             <p className="text-xs text-muted">{r.establishment.name} · comparaisons : veille (J-1), même jour de la semaine un an avant (N-1, jour) et, pour les ventes, même date un an avant (N-1, date). {ESTIMATE_DISCLAIMER}</p>
           </div>
           {r.isDemo && <Alert tone="demo" title="Organisation de démonstration">Données fictives.</Alert>}
@@ -75,7 +75,7 @@ export default async function ClosingReportPage({ searchParams }: { searchParams
             const cols = sectionColumns(sec);
             return (
               <Card key={sec.code} className="min-w-0 overflow-x-auto p-0" data-closing-section={sec.code}>
-                <h3 className="px-4 pt-4 font-semibold">{sec.title}</h3>
+                <h3 className="px-4 pt-4 text-[15px] font-semibold text-fg">{sec.title}</h3>
                 {sec.lines.length > 0 && (
                   <table className={tableClass}>
                     <thead><tr><th>Indicateur</th><th className="text-right">Jour</th>{cols.map((c) => <th key={c.key} className="text-right">{c.label}</th>)}<th>Statut</th></tr></thead>

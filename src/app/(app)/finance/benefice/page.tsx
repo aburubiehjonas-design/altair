@@ -111,21 +111,21 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="Maille">
           {PROFIT_GRANULARITIES.map((g) => (
             <Link key={g.code} href={q({ maille: g.code })} role="tab" aria-selected={g.code === granularity}
-              className={`rounded-lg border px-3 py-1.5 text-sm ${g.code === granularity ? "border-accent bg-accent/10 font-medium text-accent" : "border-border hover:border-accent/50"}`}>{g.label}</Link>
+              className={`rounded-[10px] border px-3 py-1.5 text-sm ${g.code === granularity ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`}>{g.label}</Link>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1" aria-label="Comparer avec">
           <span className="text-xs text-muted">Comparer avec :</span>
           {PROFIT_COMPARE_MODES.map((m) => (
             <Link key={m.code} href={q({ cmp: m.code })} title={m.hint} aria-current={m.code === compare ? "true" : undefined}
-              className={`rounded-lg border px-2.5 py-1 text-xs ${m.code === compare ? "border-accent bg-accent/10 font-medium text-accent" : "border-border hover:border-accent/50"}`}>{m.label}</Link>
+              className={`rounded-full border px-2.5 py-1 text-xs ${m.code === compare ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`}>{m.label}</Link>
           ))}
         </div>
         {granularity === "hour" && (
           <form method="get" action="/finance/benefice" className="flex items-end gap-2" aria-label="Choisir le jour">
             {Object.entries({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: "hour", cmp: compare }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
             <div><Label htmlFor="b-jour">Jour détaillé</Label><Input id="b-jour" type="date" name="jour" min={scope.period.from} max={scope.period.to} defaultValue={data?.hourly?.date ?? scope.period.to} className="h-9 text-[13px]" /></div>
-            <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Voir</button>
+            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Voir</button>
           </form>
         )}
       </nav>
@@ -253,7 +253,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
                 {[{ title: "Période affichée", p: data.period }, ...(data.comparePeriod ? [{ title: "Période comparée", p: data.comparePeriod }] : [])].map(({ title, p }) => {
                   const c = contextSummary(context.weather, context.hotels, p);
                   return (
-                    <div key={title} className="rounded-xl border border-border p-3 text-sm">
+                    <div key={title} className="rounded-xl border border-border bg-surface-2/60 p-4 text-sm">
                       <p className="mb-1 text-xs text-muted">{title} ({frDate(p.from)}{p.to !== p.from ? ` → ${frDate(p.to)}` : ""})</p>
                       <p>Température maximale moyenne : {c.avgMaxTemp === null ? <span className="text-xs text-muted">Donnée manquante</span> : `${c.avgMaxTemp.replace(".", ",")} °C`}</p>
                       <p>Jours de pluie (1 mm ou plus) : {c.rainyDays === null ? <span className="text-xs text-muted">Donnée manquante</span> : `${c.rainyDays} sur ${c.knownDays}`}</p>
@@ -272,7 +272,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
             <CardTitle hint="L'impôt sur les sociétés est annuel : ALTAIR ramène le bénéfice de la période à une année, applique le taux réduit jusqu'au plafond puis le taux normal, et en déduit un taux effectif appliqué à chaque tranche. Ce n'est pas l'impôt déclaré.">Impôt sur les sociétés estimé</CardTitle>
             <div className="space-y-4">
               {data.taxes.map((x) => (
-                <div key={x.companyId} data-company={x.companyId} className="rounded-xl border border-border p-3">
+                <div key={x.companyId} data-company={x.companyId} className="rounded-xl border border-border bg-surface-2/60 p-4">
                   <p className="text-sm font-medium">{x.companyName}</p>
                   <p className="text-xs text-muted">
                     Taux effectif {fmtRate(x.current.ratePct)} · bénéfice annualisé {formatEUR(Money.of(x.current.annualisedProfit))} · IS annuel estimé {formatEUR(Money.of(x.current.annualTax))}
@@ -295,7 +295,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
                         <div><Label htmlFor={`t-s-${x.companyId}`}>Origine</Label><Input id={`t-s-${x.companyId}`} name="sourceNote" maxLength={300} placeholder="ex. taux confirmés par le cabinet le 12/12/2026" defaultValue={x.current.settings.isDefault ? "" : x.current.settings.sourceNote ?? ""} /></div>
                       </ActionForm>
                       {!x.current.settings.isDefault && (
-                        <ActionForm action={resetTaxSettingsAction} hidden={{ companyId: x.companyId }} submit="Revenir aux valeurs par défaut" className="mt-2" buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-danger" />
+                        <ActionForm action={resetTaxSettingsAction} hidden={{ companyId: x.companyId }} submit="Revenir aux valeurs par défaut" className="mt-2" buttonClass="h-8 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs" />
                       )}
                     </details>
                   )}

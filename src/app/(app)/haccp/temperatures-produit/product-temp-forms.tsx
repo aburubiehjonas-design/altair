@@ -25,9 +25,9 @@ export function StartForm({ establishmentId, kinds, products }: { establishmentI
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="kind" value={kind} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Contrôle</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Contrôle</legend>
         <div className="grid grid-cols-2 gap-2">{kinds.map((k) => (
-          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`min-h-14 rounded-lg border px-2 text-left text-xs ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}>
+          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`min-h-14 rounded-[10px] border px-2 text-left text-xs ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}>
             <span className="block font-semibold">{k.label}</span><span className="block text-[11px] text-muted">{k.rule}</span>
           </button>
         ))}</div>
@@ -40,7 +40,7 @@ export function StartForm({ establishmentId, kinds, products }: { establishmentI
       <div><Label htmlFor="pt-c">Commentaire</Label><Input id="pt-c" name="comment" maxLength={500} className={big} /></div>
       {def.twoStep && <p className="text-xs text-muted">L'heure de départ est enregistrée maintenant. Revenez prendre la température de fin : la durée est calculée automatiquement.</p>}
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
-      <button type="submit" disabled={pending} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Enregistrement…" : def.twoStep ? "Démarrer" : "Enregistrer"}</button>
+      <button type="submit" disabled={pending} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 shadow-accent">{pending ? "Enregistrement…" : def.twoStep ? "Démarrer" : "Enregistrer"}</button>
     </form>
   );
 }

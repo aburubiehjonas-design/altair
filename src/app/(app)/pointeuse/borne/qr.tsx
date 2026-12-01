@@ -22,8 +22,8 @@ export function KioskQr({ establishmentId }: { establishmentId: string }) {
   }, [establishmentId]);
   if (!qr) return null;
   return (
-    <div className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-surface p-4" data-kiosk-qr data-qr-url={qr.url}>
-      <div className="h-40 w-40 shrink-0 rounded-lg bg-white p-2" dangerouslySetInnerHTML={{ __html: qr.svg }} />
+    <div className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-surface p-4 shadow-xs" data-kiosk-qr data-qr-url={qr.url}>
+      <div className="h-40 w-40 shrink-0 rounded-xl bg-white p-2" dangerouslySetInnerHTML={{ __html: qr.svg }} />
       <div className="min-w-0 flex-1 text-sm">
         <p className="font-semibold">Pointer avec votre téléphone</p>
         <p className="mt-1 text-muted">Scannez ce code avec l&apos;appareil photo, connecté à votre espace ALTAIR. Il change toutes les 30 secondes : une photo du code ne fonctionne pas plus tard.</p>

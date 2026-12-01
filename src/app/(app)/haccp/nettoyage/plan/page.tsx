@@ -47,7 +47,7 @@ export default async function CleaningPlanPage({ searchParams }: { searchParams:
                           <ActionForm action={saveCleaningTaskAction} hidden={{ id: t.id, zoneId: t.zoneId, name: t.name, frequency: t.frequency, method: t.method ?? "" }} submit="OK" className="mt-1 flex items-center gap-2 space-y-0"
                             buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-2 text-xs">
                             <label htmlFor={`due-${t.id}`} className="text-[11px] text-muted">À faire avant</label>
-                            <input id={`due-${t.id}`} name="dueBy" type="time" defaultValue={t.dueBy ?? ""} className="h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm" data-due-for={t.name} />
+                            <input id={`due-${t.id}`} name="dueBy" type="time" defaultValue={t.dueBy ?? ""} className="h-9 rounded-[10px] border border-border px-2 text-sm text-fg" data-due-for={t.name} />
                           </ActionForm>
                         )}
                       </div>

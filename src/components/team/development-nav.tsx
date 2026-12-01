@@ -14,5 +14,5 @@ export function DevelopmentNav({ canManage }: { canManage: boolean }) {
   );
 }
 
-export const textareaClass = "w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm";
-export const fieldLabel = "mb-1 block text-[11px] text-muted";
+export const textareaClass = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
+export const fieldLabel = "mb-1.5 block text-[13px] font-medium text-fg/90";

@@ -112,9 +112,9 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
+      <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full min-w-[1080px] text-sm">
-          <thead className="bg-surface-2 text-[11px] uppercase tracking-wider text-muted">
+          <thead className="bg-surface-2/70 text-xs font-semibold text-muted [&_th]:font-semibold">
             <tr><th className="px-2 py-2 text-left">Désignation</th><th className="px-2 text-left">Catégorie</th><th className="px-2 text-left">Quantité</th><th className="px-2 text-left">Unité</th><th className="px-2 text-left">Prix unitaire HT</th><th className="px-2 text-left">TVA</th><th className="px-2 text-right">Total HT</th><th className="px-2 text-center" title="Suivre le prix de cet article">Suivi prix</th><th className="px-2"><span className="sr-only">Supprimer</span></th></tr>
           </thead>
           <tbody>
@@ -128,7 +128,7 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
                 <td className="p-1.5"><Select aria-label={`TVA ligne ${i + 1}`} value={l.vatRate} onChange={(e) => update(l.key, { vatRate: e.target.value })} className={cell + " w-24"}>{FR_VAT_RATES.map((r) => <option key={r.code} value={r.rate}>{formatVatRate(r.rate)}</option>)}</Select></td>
                 <td className="num whitespace-nowrap px-2 text-right">{preview.ok ? formatEUR(preview.lineHt[i]!) : "—"}</td>
                 <td className="text-center"><input type="checkbox" aria-label={`Suivre le prix ligne ${i + 1}`} checked={l.trackPrice} onChange={(e) => update(l.key, { trackPrice: e.target.checked })} className="accent-[var(--accent)]" /></td>
-                <td className="p-1.5"><button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} disabled={lines.length === 1} className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-danger disabled:opacity-30" aria-label={`Supprimer la ligne ${i + 1}`}><Trash2 className="h-4 w-4" /></button></td>
+                <td className="p-1.5"><button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} disabled={lines.length === 1} className="grid h-8 w-8 place-items-center rounded-[10px] text-muted hover:bg-surface-2 hover:text-danger disabled:opacity-30" aria-label={`Supprimer la ligne ${i + 1}`}><Trash2 className="h-4 w-4" /></button></td>
               </tr>
             ))}
           </tbody>
@@ -149,7 +149,7 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
             </dl>
           ) : <p className="text-muted">Totaux : {preview.error}</p>}
           {preview.ok && preview.gap && !preview.gap.isZero() && (
-            <p className="mt-2 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-warning">Écart de {formatEUR(preview.gap)} avec le TTC imprimé. Vérifiez les lignes ; l&apos;écart sera conservé et signalé si vous enregistrez.</p>
+            <p className="mt-2 rounded-xl border border-warning/25 bg-warning/8 px-3 py-2 text-xs text-warning">Écart de {formatEUR(preview.gap)} avec le TTC imprimé. Vérifiez les lignes ; l&apos;écart sera conservé et signalé si vous enregistrez.</p>
           )}
         </div>
         <div className="space-y-2">

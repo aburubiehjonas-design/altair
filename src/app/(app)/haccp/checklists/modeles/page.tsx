@@ -33,7 +33,7 @@ export default async function ChecklistTemplatePage({ searchParams }: { searchPa
             <div>
               <Label htmlFor="cl-items" required>Points de contrôle (un par ligne)</Label>
               <textarea id="cl-items" name="items" required rows={12} defaultValue={t?.items.map((x, i) => (t.photoItems?.includes(i) ? `${x} [photo]` : x)).join("\n") ?? ""} placeholder={"Mains lavées, tenue propre\nTempératures relevées\nAlarme activée [photo]"}
-                className="w-full rounded-lg border border-border bg-surface-2 p-3 text-sm text-fg focus:border-accent focus:outline-none" />
+                className="w-full rounded-[10px] border border-border p-3 text-sm text-fg" />
               <p className="mt-1 text-xs text-muted">Ajoutez « [photo] » à la fin d&apos;un point pour exiger une photo de preuve (prise avec le téléphone au moment du contrôle).</p>
             </div>
           </ActionForm>

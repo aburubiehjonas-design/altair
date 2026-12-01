@@ -4,7 +4,7 @@ import { LEAD_SOURCES } from "@/lib/commercial/rules";
 import { Input, Label, Select } from "@/components/ui/primitives";
 
 export const STAGE_TONE: Record<string, "success" | "warning" | "danger" | "neutral" | "info"> = { nouveau: "warning", contacte: "info", devis: "info", negociation: "info", gagne: "success", perdu: "neutral" };
-export const area = "min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+export const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
 
 export type LeadValues = {
   establishmentId: string; title: string; eventKind: string | null; eventDate: string | null; guests: number | null; budgetTtc: string | null;

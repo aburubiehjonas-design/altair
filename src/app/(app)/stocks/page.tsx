@@ -28,7 +28,7 @@ function theoCell(r: StockRow) {
   if (t.consumed === null || t.quantity === null) return <span className="text-xs font-normal text-muted" title={t.since ? "Aucune vente importée depuis le dernier inventaire." : "Aucun inventaire validé."}>Donnée manquante</span>;
   if (!t.covered) return <span className="text-xs text-muted" title={t.warnings.join(" ")}>non couvert</span>;
   const title = [`Stock en continu (${formatQuantity(r.quantity!)} : dernier inventaire + entrées − pertes) − consommation théorique (${formatQuantity(t.consumed)} ${r.item.unit}) depuis l'inventaire du ${day(t.since!)}.`, "Estimation de gestion : ventes × fiches techniques.", ...t.warnings].join(" ");
-  return <span title={title} className={t.quantity.lt(0) ? "text-danger" : undefined}>{formatQuantity(t.quantity)} {r.item.unit}{t.warnings.length > 0 && <span className="ml-1 text-[10px] text-warning" aria-label="Avertissement">!</span>}</span>;
+  return <span title={title} className={t.quantity.lt(0) ? "text-danger" : undefined}>{formatQuantity(t.quantity)} {r.item.unit}{t.warnings.length > 0 && <span className="ml-1 text-[11px] text-warning" aria-label="Avertissement">!</span>}</span>;
 }
 
 export default async function StockPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -62,22 +62,22 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           {canManage && <Link href="/stocks/produits/nouveau" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau produit</Link>}
         </div>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><p className="text-xs text-muted">Valeur du stock HT</p><p className="num mt-1 text-2xl font-semibold">{known.length ? formatEUR(totalValue) : "Donnée manquante"}</p><p className="mt-1 text-[11px] text-muted">{all[0] ? valuationLabel(all[0].method) : "Dernier prix d'achat"} · estimation de gestion</p></Card>
-        <Card><p className="text-xs text-muted">Produits en alerte</p><p className="num mt-1 text-2xl font-semibold">{known.length ? alerts : "—"}</p><p className="mt-1 text-[11px] text-muted">Rupture ou sous le minimum</p></Card>
-        <Card><p className="text-xs text-muted">Produits suivis</p><p className="num mt-1 text-2xl font-semibold">{all.length}</p><p className="mt-1 text-[11px] text-muted">Actifs</p></Card>
-        {coverage ? <FigureCard figure={{ ...coverage, label: "Couverture des ventes" }} /> : <Card><p className="text-xs text-muted">Couverture des ventes</p><p className="num mt-1 text-2xl font-semibold">Donnée manquante</p></Card>}
+        <Card><p className="text-xs text-muted">Valeur du stock HT</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{known.length ? formatEUR(totalValue) : "Donnée manquante"}</p><p className="mt-1 text-xs text-muted">{all[0] ? valuationLabel(all[0].method) : "Dernier prix d'achat"} · estimation de gestion</p></Card>
+        <Card><p className="text-xs text-muted">Produits en alerte</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{known.length ? alerts : "—"}</p><p className="mt-1 text-xs text-muted">Rupture ou sous le minimum</p></Card>
+        <Card><p className="text-xs text-muted">Produits suivis</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{all.length}</p><p className="mt-1 text-xs text-muted">Actifs</p></Card>
+        {coverage ? <FigureCard figure={{ ...coverage, label: "Couverture des ventes" }} /> : <Card><p className="text-xs text-muted">Couverture des ventes</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">Donnée manquante</p></Card>}
       </div>
       <Card>
         <form method="get" className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]" aria-label="Filtrer le stock">
-          <div><label htmlFor="s-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="s-e" name="e" defaultValue={est} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-          <div><label htmlFor="s-q" className="mb-1 block text-[11px] text-muted">Rechercher</label><Input id="s-q" name="q" defaultValue={one("q")} className="h-9 text-[13px]" placeholder="Nom ou référence" /></div>
-          <div><label htmlFor="s-f" className="mb-1 block text-[11px] text-muted">Famille</label><Select id="s-f" name="famille" defaultValue={fam} className="h-9 text-[13px]"><option value="">Toutes</option>{vocab.families.map((f) => <option key={f}>{f}</option>)}</Select></div>
-          <div><label htmlFor="s-z" className="mb-1 block text-[11px] text-muted">Zone</label><Select id="s-z" name="zone" defaultValue={zone} className="h-9 text-[13px]"><option value="">Toutes</option>{vocab.zones.map((z) => <option key={z}>{z}</option>)}</Select></div>
-          <div><label htmlFor="s-v" className="mb-1 block text-[11px] text-muted">Afficher</label><Select id="s-v" name="vue" defaultValue={view} className="h-9 text-[13px]"><option value="tous">Tous les produits</option><option value="alertes">En alerte</option><option value="sans-mouvement">Sans mouvement ({STALE_DAYS} j)</option></Select></div>
+          <div><label htmlFor="s-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="s-e" name="e" defaultValue={est} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+          <div><label htmlFor="s-q" className="mb-1.5 block text-[13px] font-medium text-fg/90">Rechercher</label><Input id="s-q" name="q" defaultValue={one("q")} className="h-9 text-[13px]" placeholder="Nom ou référence" /></div>
+          <div><label htmlFor="s-f" className="mb-1.5 block text-[13px] font-medium text-fg/90">Famille</label><Select id="s-f" name="famille" defaultValue={fam} className="h-9 text-[13px]"><option value="">Toutes</option>{vocab.families.map((f) => <option key={f}>{f}</option>)}</Select></div>
+          <div><label htmlFor="s-z" className="mb-1.5 block text-[13px] font-medium text-fg/90">Zone</label><Select id="s-z" name="zone" defaultValue={zone} className="h-9 text-[13px]"><option value="">Toutes</option>{vocab.zones.map((z) => <option key={z}>{z}</option>)}</Select></div>
+          <div><label htmlFor="s-v" className="mb-1.5 block text-[13px] font-medium text-fg/90">Afficher</label><Select id="s-v" name="vue" defaultValue={view} className="h-9 text-[13px]"><option value="tous">Tous les produits</option><option value="alertes">En alerte</option><option value="sans-mouvement">Sans mouvement ({STALE_DAYS} j)</option></Select></div>
           <div className="flex items-end"><button className={buttonClass("secondary", "sm") + " h-9 w-full"}>Filtrer</button></div>
         </form>
-        {all.some((r) => r.levelSource === "theorique") && <p className="mb-4 rounded-lg border border-info/30 bg-info/5 px-3 py-2 text-xs text-info">Réglage de l&apos;établissement : les états et les quantités à commander suivent le stock théorique (estimation ventes × fiches) quand il est calculable, marqué « théo. ». <Link href={`/stocks/seuils?e=${est}`} className="underline">Modifier</Link></p>}
-        {noInventory && <p className="mb-4 rounded-lg border border-info/30 bg-info/5 px-3 py-2 text-xs text-info">Aucun inventaire validé pour cet établissement : le stock part d&apos;un premier comptage. <Link href="/stocks/inventaires" className="underline">Faire un inventaire</Link></p>}
+        {all.some((r) => r.levelSource === "theorique") && <p className="mb-4 rounded-[14px] border border-info/25 bg-info/8 px-4 py-3 text-xs leading-relaxed text-info">Réglage de l&apos;établissement : les états et les quantités à commander suivent le stock théorique (estimation ventes × fiches) quand il est calculable, marqué « théo. ». <Link href={`/stocks/seuils?e=${est}`} className="underline">Modifier</Link></p>}
+        {noInventory && <p className="mb-4 rounded-[14px] border border-info/25 bg-info/8 px-4 py-3 text-xs leading-relaxed text-info">Aucun inventaire validé pour cet établissement : le stock part d&apos;un premier comptage. <Link href="/stocks/inventaires" className="underline">Faire un inventaire</Link></p>}
         {!all.length ? (
           <EmptyState title="Aucun produit" action={canManage ? <Link href="/stocks/produits/nouveau" className={buttonClass("secondary", "sm")}>Créer un produit</Link> : undefined}>
             Créez vos produits ici, ou ils seront ajoutés automatiquement depuis vos factures d&apos;achat (case « Suivi prix »).
@@ -91,21 +91,21 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                   <tr key={r.item.id}>
                     <td>
                       <Link href={`/stocks/produits/${r.item.id}?e=${est}`} className="font-medium hover:text-accent">{r.item.name}</Link>
-                      <div className="mt-0.5 flex flex-wrap gap-1">{r.item.family && <Badge>{r.item.family}</Badge>}{r.item.storageZone && <span className="text-[11px] text-muted">{r.item.storageZone}</span>}</div>
+                      <div className="mt-0.5 flex flex-wrap gap-1">{r.item.family && <Badge>{r.item.family}</Badge>}{r.item.storageZone && <span className="text-xs text-muted">{r.item.storageZone}</span>}</div>
                     </td>
                     <td className="num text-right font-medium">{r.quantity === null ? <span className="text-xs font-normal text-muted">Donnée manquante</span> : `${formatQuantity(r.quantity)} ${r.item.unit}`}</td>
                     <td className="num text-right" data-theoretical={r.item.name}>{theoCell(r)}</td>
                     <td className="num text-right text-muted">{r.minStock ? formatQuantity(r.minStock) : "—"}</td>
                     <td className="num text-right text-muted">{r.targetStock ? formatQuantity(r.targetStock) : "—"}</td>
                     <td className="num text-right">{r.toOrder && r.toOrder.gt(0) ? `${formatQuantity(r.toOrder)} ${r.item.unit}` : "—"}</td>
-                    <td className="num text-right">{r.price ? <span title={r.price.source === "catalogue" ? "Prix catalogue (aucune facture)" : `${r.price.supplier}, ${r.price.source === "pennylane" ? "facture Pennylane" : "facture"} du ${day(r.price.date)}`}>{formatUnitPrice(r.price.price)}{r.price.source === "catalogue" && <span className="ml-1 text-[10px] text-muted">cat.</span>}</span> : <span className="text-xs text-muted">Donnée manquante</span>}</td>
+                    <td className="num text-right">{r.price ? <span title={r.price.source === "catalogue" ? "Prix catalogue (aucune facture)" : `${r.price.supplier}, ${r.price.source === "pennylane" ? "facture Pennylane" : "facture"} du ${day(r.price.date)}`}>{formatUnitPrice(r.price.price)}{r.price.source === "catalogue" && <span className="ml-1 text-xs text-muted">cat.</span>}</span> : <span className="text-xs text-muted">Donnée manquante</span>}</td>
                     <td className="num text-right">{r.value ? <span title={r.unitCost && r.method !== "dernier_prix" ? `Coût unitaire retenu : ${formatUnitPrice(r.unitCost.toString())}` : undefined}>{formatEUR(r.value)}</span> : "—"}</td>
-                    <td>{statusBadge(r)}{r.levelSource === "theorique" && <span className="ml-1 text-[10px] text-muted" title="État et quantité à commander calculés sur le stock théorique (réglage de l'établissement)">théo.</span>}</td>
+                    <td>{statusBadge(r)}{r.levelSource === "theorique" && <span className="ml-1 text-xs text-muted" title="État et quantité à commander calculés sur le stock théorique (réglage de l'établissement)">théo.</span>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-3 text-[11px] text-muted">{rows.length} produit{rows.length > 1 ? "s" : ""} · stock au {day(today)} · « cat. » = prix catalogue saisi sur la fiche, faute de facture.</p>
+            <p className="mt-3 text-xs text-muted">{rows.length} produit{rows.length > 1 ? "s" : ""} · stock au {day(today)} · « cat. » = prix catalogue saisi sur la fiche, faute de facture.</p>
           </div>
         )}
       </Card>

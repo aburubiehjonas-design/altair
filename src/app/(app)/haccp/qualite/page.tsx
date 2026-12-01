@@ -13,9 +13,9 @@ import { recordDishCheckAction, setDishTargetAction } from "./actions";
 
 export const metadata: Metadata = { title: "Contrôle qualité des plats" };
 const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
-const area = "w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm";
-const radio = "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border px-3 py-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft";
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs hover:border-accent";
+const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
+const radio = "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-border px-3 py-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft";
+const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 export default async function QualitePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("haccp.view");
@@ -45,9 +45,9 @@ export default async function QualitePage({ searchParams }: { searchParams: Prom
                   <div><Label htmlFor="q-r" required>Plat</Label><Select id="q-r" name="recipeId" required className="h-12 text-base"><option value="">Choisir…</option>
                     {dishes.map((d) => <option key={d.id} value={d.id}>{d.name}{d.portionWeightG ? ` (${d.portionWeightG} g)` : ""}</option>)}</Select></div>
                   <div><Label htmlFor="q-w">Poids pesé (g)</Label><Input id="q-w" name="weightG" type="number" inputMode="numeric" min={1} max={20000} className="h-12 text-lg" placeholder="Ex. 320" /></div>
-                  <fieldset><legend className="mb-1 text-sm font-medium">Dressage conforme ? <span className="text-danger">*</span></legend>
+                  <fieldset><legend className="mb-1.5 text-[13px] font-medium text-fg">Dressage conforme ? <span className="text-danger">*</span></legend>
                     <div className="flex gap-2"><label className={radio}><input type="radio" name="platingOk" value="oui" required defaultChecked /> Oui</label><label className={radio}><input type="radio" name="platingOk" value="non" /> Non</label></div></fieldset>
-                  <fieldset><legend className="mb-1 text-sm font-medium">Température de service conforme ?</legend>
+                  <fieldset><legend className="mb-1.5 text-[13px] font-medium text-fg">Température de service conforme ?</legend>
                     <div className="flex gap-2"><label className={radio}><input type="radio" name="temperatureOk" value="oui" /> Oui</label><label className={radio}><input type="radio" name="temperatureOk" value="non" /> Non</label><label className={radio}><input type="radio" name="temperatureOk" value="" defaultChecked /> Non contrôlée</label></div></fieldset>
                   <div><Label htmlFor="q-c">Remarque (obligatoire si le dressage ne va pas)</Label><textarea id="q-c" name="comment" rows={2} maxLength={1000} className={area} placeholder="Ex. sauce débordante, garniture manquante" /></div>
                   <div><Label htmlFor="q-p">Photo de l&apos;assiette</Label><input id="q-p" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="block w-full text-sm" /></div>
@@ -102,7 +102,7 @@ export default async function QualitePage({ searchParams }: { searchParams: Prom
                       <div className="flex items-center gap-2">
                         {c.hasPhoto && <a href={`/haccp/qualite/photo?id=${c.id}`} target="_blank" rel="noreferrer">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={`/haccp/qualite/photo?id=${c.id}`} alt={`Assiette ${c.recipeName}`} className="h-14 w-20 rounded-lg border border-border object-cover" /></a>}
+                          <img src={`/haccp/qualite/photo?id=${c.id}`} alt={`Assiette ${c.recipeName}`} className="h-14 w-20 rounded-xl border border-border object-cover" /></a>}
                         <Badge tone={c.conform ? "success" : "danger"}>{c.conform ? "Conforme" : "Non conforme"}</Badge>
                       </div>
                     </li>

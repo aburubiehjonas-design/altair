@@ -45,11 +45,11 @@ export default async function TrainingsPage({ searchParams }: { searchParams: Pr
           Planifiez le recyclage ci-dessous (statut « Prévue ») : l&apos;alerte disparaît quand la nouvelle session est faite.
         </Alert></div>
       )}
-      <section aria-label="Indicateurs" className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><p className="text-xs text-muted">Formations réalisées</p><p className="num mt-1 text-2xl font-semibold">{summary.done}</p></Card>
-        <Card><p className="text-xs text-muted">Heures de formation</p><p className="num mt-1 text-2xl font-semibold">{summary.hours === null ? "Donnée manquante" : `${summary.hours.replace(".", ",")} h`}</p></Card>
-        <Card><p className="text-xs text-muted">Coût saisi</p><p className="num mt-1 text-2xl font-semibold">{costs.length ? formatEUR(Money.sum(costs)) : "Donnée manquante"}</p><p className="mt-1 text-[11px] text-muted">Montants saisis, hors prise en charge OPCO.</p></Card>
-        <Card><p className="text-xs text-muted">Formés à l&apos;hygiène</p><p className="num mt-1 text-2xl font-semibold">{staff.filter((x) => hygieneDone.has(x.employee.id)).length} / {staff.length}</p><p className="mt-1 text-[11px] text-muted">Au moins une personne formée par établissement (décret 2011-731).</p></Card>
+      <section aria-label="Indicateurs" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card><p className="text-[13px] font-medium text-muted">Formations réalisées</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{summary.done}</p></Card>
+        <Card><p className="text-[13px] font-medium text-muted">Heures de formation</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{summary.hours === null ? "Donnée manquante" : `${summary.hours.replace(".", ",")} h`}</p></Card>
+        <Card><p className="text-[13px] font-medium text-muted">Coût saisi</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{costs.length ? formatEUR(Money.sum(costs)) : "Donnée manquante"}</p><p className="mt-1 text-[11px] text-muted">Montants saisis, hors prise en charge OPCO.</p></Card>
+        <Card><p className="text-[13px] font-medium text-muted">Formés à l&apos;hygiène</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{staff.filter((x) => hygieneDone.has(x.employee.id)).length} / {staff.length}</p><p className="mt-1 text-[11px] text-muted">Au moins une personne formée par établissement (décret 2011-731).</p></Card>
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">

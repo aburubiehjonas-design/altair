@@ -27,19 +27,19 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Card className="mb-6">
           <CardTitle hint="Par défaut, le stock compté (dernier inventaire + entrées − pertes) fixe les états « rupture » et « sous le minimum » et les quantités à commander. Le stock théorique retire en plus les ventes × fiches depuis le dernier inventaire : plus réactif, mais une estimation, fiable seulement si les ventes sont bien associées aux fiches. La valeur du stock reste au stock compté.">Base des alertes et des quantités à commander</CardTitle>
           <ActionForm action={saveStockPreferencesAction} hidden={{ establishmentId: est }} submit="Enregistrer" className="flex flex-wrap items-end gap-3 space-y-0">
-            <div><label htmlFor="t-basis" className="mb-1 block text-[11px] text-muted">Stock de référence</label>
+            <div><label htmlFor="t-basis" className="mb-1.5 block text-[13px] font-medium text-fg/90">Stock de référence</label>
               <Select id="t-basis" name="levelBasis" defaultValue={prefs.levelBasis} className="h-9 text-[13px]">
                 <option value="compte">Stock compté (recommandé)</option>
                 <option value="theorique">Stock théorique quand il est calculable</option>
               </Select></div>
           </ActionForm>
-          {prefs.levelBasis === "theorique" && <p className="mt-2 text-[11px] text-muted">Un produit sans fiche associée à une vente, ou sans inventaire validé, reste sur le stock compté.</p>}
+          {prefs.levelBasis === "theorique" && <p className="mt-2 text-xs text-muted">Un produit sans fiche associée à une vente, ou sans inventaire validé, reste sur le stock compté.</p>}
         </Card>
       )}
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
-          <div><label htmlFor="t-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="t-e" name="e" defaultValue={est} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-          <div><label htmlFor="t-f" className="mb-1 block text-[11px] text-muted">Famille</label><Select id="t-f" name="famille" defaultValue={fam} className="h-9 text-[13px]"><option value="">Toutes</option>{families.map((f) => <option key={f}>{f}</option>)}</Select></div>
+          <div><label htmlFor="t-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="t-e" name="e" defaultValue={est} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+          <div><label htmlFor="t-f" className="mb-1.5 block text-[13px] font-medium text-fg/90">Famille</label><Select id="t-f" name="famille" defaultValue={fam} className="h-9 text-[13px]"><option value="">Toutes</option>{families.map((f) => <option key={f}>{f}</option>)}</Select></div>
           <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
         </form>
         <CardTitle hint="Laissez vide pour ne pas suivre de seuil.">{shown.length} produit{shown.length > 1 ? "s" : ""}</CardTitle>

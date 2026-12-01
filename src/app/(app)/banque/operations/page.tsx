@@ -28,7 +28,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
     listTransactions(s.ctx, { establishmentId: est.id, accountId: f.a || null, category: f.c || null, q: f.q, from: f.from || null, to: f.to || null, page }),
   ]);
   const qs = (o: Record<string, string>) => `/banque/operations?${new URLSearchParams({ e: est.id, ...Object.fromEntries(Object.entries({ ...f, ...o }).filter(([, v]) => v)) })}`;
-  const field = "h-11 rounded-xl border border-border bg-surface-2 px-3 text-sm lg:h-9";
+  const field = "h-11 rounded-[10px] border border-border px-3 text-sm text-fg lg:h-9";
   return (
     <>
       <PageHeader eyebrow="ALTAIR Banque" title="Opérations"
@@ -40,7 +40,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
         <label className="text-[11px] text-muted">Du<input type="date" name="from" defaultValue={f.from} className={`${field} mt-1 block w-full`} /></label>
         <label className="text-[11px] text-muted">Au<input type="date" name="to" defaultValue={f.to} className={`${field} mt-1 block w-full`} /></label>
         <label className="col-span-2 text-[11px] text-muted sm:col-span-1">Libellé<input name="q" defaultValue={f.q} placeholder="Ex. URSSAF" className={`${field} mt-1 block w-full`} /></label>
-        <button type="submit" className="col-span-2 h-11 rounded-xl border border-border px-4 text-sm sm:col-span-1 lg:h-9">Filtrer</button>
+        <button type="submit" className="col-span-2 h-11 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm sm:col-span-1 lg:h-9">Filtrer</button>
       </form>
       {list.rows.length === 0 ? <EmptyState title="Aucune opération">Importez un relevé de votre banque (CSV ou OFX) pour voir vos opérations.</EmptyState> : (
         <Card className="p-0">
@@ -63,9 +63,9 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
       )}
       {list.pages > 1 && (
         <nav aria-label="Pages" className="mt-4 flex items-center justify-center gap-3 text-sm">
-          {page > 1 && <Link href={qs({ p: String(page - 1) })} className="rounded-xl border border-border px-3 py-2">Précédente</Link>}
+          {page > 1 && <Link href={qs({ p: String(page - 1) })} className="rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 py-2">Précédente</Link>}
           <span className="text-muted">Page {page} sur {list.pages}</span>
-          {page < list.pages && <Link href={qs({ p: String(page + 1) })} className="rounded-xl border border-border px-3 py-2">Suivante</Link>}
+          {page < list.pages && <Link href={qs({ p: String(page + 1) })} className="rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 py-2">Suivante</Link>}
         </nav>
       )}
     </>

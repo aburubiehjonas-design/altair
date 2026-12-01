@@ -9,8 +9,8 @@ import { loadScope } from "../../scope-data";
 import { archiveRiskAction, archiveUnitAction, loadTemplateAction, publishAction, saveRiskAction, saveUnitAction } from "./actions";
 
 export const metadata: Metadata = { title: "DUERP" };
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs hover:border-accent";
-const area = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm";
+const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 type Risk = Awaited<ReturnType<typeof getDuerp>>["units"][number]["risks"][number];
@@ -49,7 +49,7 @@ export default async function DuerpPage({ searchParams }: { searchParams: Promis
         description="Évaluation des risques professionnels par unité de travail, avec l'historique des versions publiées."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="du-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+            <div><label htmlFor="du-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
               <Select id="du-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
@@ -58,7 +58,7 @@ export default async function DuerpPage({ searchParams }: { searchParams: Promis
         <>
           <div className="mb-5 grid gap-3 sm:grid-cols-4" data-testid="duerp-counts">
             {[["Risques", d.counts.risks], ["À évaluer", d.counts.toEvaluate], ["Priorité élevée", d.counts.high], ["Actions ouvertes", d.counts.openActions]].map(([l, n]) => (
-              <Card key={String(l)}><p className="text-xs text-muted">{l}</p><p className="num text-2xl font-semibold">{n}</p></Card>
+              <Card key={String(l)}><p className="text-xs text-muted">{l}</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{n}</p></Card>
             ))}
           </div>
 
@@ -95,7 +95,7 @@ export default async function DuerpPage({ searchParams }: { searchParams: Promis
                         <details className="mt-2">
                           <summary className="cursor-pointer text-xs text-accent">Évaluer ou modifier</summary>
                           <div className="mt-2 grid gap-3 lg:grid-cols-[1fr_auto]">
-                            <ActionForm action={saveRiskAction} hidden={{ id: r.id, unitId: u.id }} submit="Enregistrer" className="rounded-lg border border-border p-3" buttonClass={small}><RiskFields k={r.id} r={r} /></ActionForm>
+                            <ActionForm action={saveRiskAction} hidden={{ id: r.id, unitId: u.id }} submit="Enregistrer" className="rounded-xl border border-border bg-surface-2/60 p-4" buttonClass={small}><RiskFields k={r.id} r={r} /></ActionForm>
                             <ActionForm action={archiveRiskAction} hidden={{ id: r.id }} submit="Retirer ce risque" buttonClass={small} confirm="Retirer ce risque du brouillon ? Les versions publiées restent intactes." />
                           </div>
                         </details>
@@ -107,10 +107,10 @@ export default async function DuerpPage({ searchParams }: { searchParams: Promis
               {manage && (
                 <div className="mt-3 grid gap-3 lg:grid-cols-2">
                   <details><summary className="cursor-pointer text-xs text-accent">Ajouter un risque</summary>
-                    <ActionForm action={saveRiskAction} hidden={{ unitId: u.id }} submit="Ajouter" reset className="mt-2 rounded-lg border border-border p-3" buttonClass={small}><RiskFields k={`new-${u.id}`} /></ActionForm></details>
+                    <ActionForm action={saveRiskAction} hidden={{ unitId: u.id }} submit="Ajouter" reset className="mt-2 rounded-xl border border-border bg-surface-2/60 p-4" buttonClass={small}><RiskFields k={`new-${u.id}`} /></ActionForm></details>
                   <details><summary className="cursor-pointer text-xs text-accent">Modifier ou supprimer l&apos;unité</summary>
                     <div className="mt-2 space-y-2">
-                      <ActionForm action={saveUnitAction} hidden={{ establishmentId: d.establishment.id, id: u.id }} submit="Enregistrer" className="rounded-lg border border-border p-3" buttonClass={small}>
+                      <ActionForm action={saveUnitAction} hidden={{ establishmentId: d.establishment.id, id: u.id }} submit="Enregistrer" className="rounded-xl border border-border bg-surface-2/60 p-4" buttonClass={small}>
                         <div><Label htmlFor={`un-${u.id}`} required>Nom</Label><Input id={`un-${u.id}`} name="name" maxLength={80} required defaultValue={u.name} /></div>
                         <div><Label htmlFor={`ud-${u.id}`}>Description</Label><Input id={`ud-${u.id}`} name="description" maxLength={300} defaultValue={u.description ?? ""} /></div>
                         <div><Label htmlFor={`uh-${u.id}`}>Personnes exposées</Label><Input id={`uh-${u.id}`} name="headcount" type="number" min={0} defaultValue={u.headcount ?? ""} /></div>
@@ -136,7 +136,7 @@ export default async function DuerpPage({ searchParams }: { searchParams: Promis
           <Card>
             <CardTitle hint="Chaque version publiée est figée et reste téléchargeable">Versions publiées</CardTitle>
             {manage && d.counts.risks > 0 && (
-              <ActionForm action={publishAction} hidden={{ establishmentId: d.establishment.id }} submit="Publier une nouvelle version" reset className="mb-4 rounded-lg border border-border p-3" buttonClass={small}>
+              <ActionForm action={publishAction} hidden={{ establishmentId: d.establishment.id }} submit="Publier une nouvelle version" reset className="mb-4 rounded-xl border border-border bg-surface-2/60 p-4" buttonClass={small}>
                 <div><Label htmlFor="pub-note" required>Motif de cette version</Label><Input id="pub-note" name="note" maxLength={500} required placeholder="Création, mise à jour annuelle, accident, nouvel équipement…" /></div>
                 {d.counts.toEvaluate > 0 && <p className="text-xs text-warning">{d.counts.toEvaluate} risque(s) encore « à évaluer » : ils seront publiés tels quels.</p>}
               </ActionForm>

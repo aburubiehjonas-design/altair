@@ -18,7 +18,7 @@ export default async function SosPage({ searchParams }: { searchParams: Promise<
         description="Choisissez l'organisme : ALTAIR rassemble les pièces liées et prépare un dossier avec sommaire. Rien ici n'est un avis juridique."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="sos-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+            <div><label htmlFor="sos-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
               <Select id="sos-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
@@ -32,7 +32,7 @@ export default async function SosPage({ searchParams }: { searchParams: Promise<
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="sos-inspectors">
               {INSPECTORS.map((i) => (
                 <li key={i.code}>
-                  <Link href={`/conformite/sos/${i.code}?e=${est.id}`} className="block rounded-lg border border-border px-3 py-3 text-sm hover:border-accent">
+                  <Link href={`/conformite/sos/${i.code}?e=${est.id}`} className="block rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-sm hover:border-border-strong hover:bg-surface-2">
                     <span className="font-semibold">{i.label}</span>
                     <span className="mt-0.5 block text-xs text-muted">{i.role}</span>
                   </Link>

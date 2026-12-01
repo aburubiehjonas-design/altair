@@ -53,8 +53,8 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
     <form action={action} onSubmit={actionSubmit} className="space-y-5">
       <input type="hidden" name="payload" value={payload} />
       <datalist id="rc-items">{items.map((i) => <option key={i.id} value={i.name} />)}</datalist>
-      <section className="space-y-3 rounded-xl border border-border bg-surface p-4">
-        <h2 className="text-sm font-semibold">Livraison</h2>
+      <section className="space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-xs">
+        <h2 className="text-[15px] font-semibold text-fg">Livraison</h2>
         <div>
           <Label htmlFor="rc-sup" required>Fournisseur</Label>
           <Select id="rc-sup" className={big} value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
@@ -68,28 +68,28 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
           <div>
             <Label htmlFor="rc-truck">T° du camion (°C)</Label>
             <div className="flex gap-1">
-              <button type="button" onClick={() => setTruckNeg((v) => !v)} className="h-12 w-12 shrink-0 rounded-lg border border-border bg-surface-2 text-xl" aria-label="Changer le signe">{truckNeg ? "−" : "+"}</button>
+              <button type="button" onClick={() => setTruckNeg((v) => !v)} className="h-12 w-12 shrink-0 rounded-[10px] border border-border bg-surface-2 text-xl" aria-label="Changer le signe">{truckNeg ? "−" : "+"}</button>
               <Input id="rc-truck" className={big} inputMode="decimal" value={truck} onChange={(e) => { if (/^[-−]/.test(e.target.value)) setTruckNeg(true); setTruck(e.target.value.replace(/[^\d,.]/g, "")); }} placeholder="—" />
             </div>
           </div>
         </div>
         <fieldset className="min-w-0">
-          <legend className="mb-1.5 text-xs font-medium text-muted">Camion propre, produits bien rangés ?</legend>
+          <legend className="mb-1.5 text-[13px] font-medium text-fg">Camion propre, produits bien rangés ?</legend>
           <div className="flex gap-2">{(["oui", "non", ""] as const).map((v) => (
             <button key={v || "nc"} type="button" onClick={() => setVehicleClean(v)} aria-pressed={vehicleClean === v}
-              className={`h-11 flex-1 rounded-lg border text-sm ${vehicleClean === v ? (v === "non" ? "border-danger bg-danger/10 text-danger" : "border-accent bg-accent-soft text-fg") : "border-border"}`}>{v === "oui" ? "Oui" : v === "non" ? "Non" : "Non vérifié"}</button>
+              className={`h-11 flex-1 rounded-[10px] border text-sm ${vehicleClean === v ? (v === "non" ? "border-danger bg-danger/10 text-danger" : "border-accent bg-accent-soft text-fg") : "border-border"}`}>{v === "oui" ? "Oui" : v === "non" ? "Non" : "Non vérifié"}</button>
           ))}</div>
         </fieldset>
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold">Produits contrôlés</h2>
+        <h2 className="text-[15px] font-semibold text-fg">Produits contrôlés</h2>
         {lines.map((l, i) => {
           const pb = problems(l);
           const bad = pb.some((p) => p !== "température à saisir");
           const cat = categories.find((c) => c.code === l.category);
           return (
-            <div key={l.key} className={`space-y-3 rounded-xl border bg-surface p-4 ${bad ? "border-danger" : "border-border"}`}>
+            <div key={l.key} className={`space-y-3 rounded-2xl border bg-surface p-4 shadow-xs ${bad ? "border-danger" : "border-border"}`}>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-muted">Produit {i + 1}</p>
                 {lines.length > 1 && <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="text-muted hover:text-danger" aria-label={`Retirer le produit ${i + 1}`}><Trash2 className="h-4 w-4" /></button>}
@@ -104,7 +104,7 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
                   <div>
                     <Label htmlFor={`rc-t-${l.key}`} required>Température (°C)</Label>
                     <div className="flex gap-1">
-                      <button type="button" onClick={() => set(l.key, { neg: !l.neg })} className="h-12 w-12 shrink-0 rounded-lg border border-border bg-surface-2 text-xl" aria-label="Changer le signe">{l.neg ? "−" : "+"}</button>
+                      <button type="button" onClick={() => set(l.key, { neg: !l.neg })} className="h-12 w-12 shrink-0 rounded-[10px] border border-border bg-surface-2 text-xl" aria-label="Changer le signe">{l.neg ? "−" : "+"}</button>
                       <Input id={`rc-t-${l.key}`} className={big} inputMode="decimal" value={l.temp} onChange={(e) => set(l.key, { temp: e.target.value.replace(/[^\d,.]/g, ""), ...(/^[-−]/.test(e.target.value) ? { neg: true } : {}) })} />
                     </div>
                   </div>
@@ -128,18 +128,18 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
         </button>
       </section>
 
-      <section className="space-y-3 rounded-xl border border-border bg-surface p-4">
-        <h2 className="text-sm font-semibold">Décision</h2>
+      <section className="space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-xs">
+        <h2 className="text-[15px] font-semibold text-fg">Décision</h2>
         <div className="grid gap-2 sm:grid-cols-3">{[["accepte", "Acceptée"], ["accepte_reserve", "Avec réserves"], ["refuse", "Refusée"]].map(([v, label]) => (
           <button key={v} type="button" onClick={() => setDecision(v!)} aria-pressed={decision === v}
-            className={`h-12 rounded-lg border text-sm font-medium ${decision === v ? (v === "refuse" ? "border-danger bg-danger/10 text-danger" : v === "accepte" ? "border-success bg-success/10 text-success" : "border-warning bg-warning/10 text-warning") : "border-border"}`}>{label}</button>
+            className={`h-12 rounded-[10px] border text-sm font-medium ${decision === v ? (v === "refuse" ? "border-danger bg-danger/10 text-danger" : v === "accepte" ? "border-success bg-success/10 text-success" : "border-warning bg-warning/10 text-warning") : "border-border"}`}>{label}</button>
         ))}</div>
         {nonConform && <Alert tone="warning" title="Non-conformité : choisissez « Avec réserves » ou « Refusée » et indiquez l'action corrective." />}
         <div><Label htmlFor="rc-action" required={nonConform}>Action corrective</Label><Input id="rc-action" className={big} value={correctiveAction} onChange={(e) => setCorrectiveAction(e.target.value)} maxLength={1000} placeholder="Ex. produit refusé et repris par le livreur, avoir demandé" /></div>
         <div><Label htmlFor="rc-comment">Commentaire</Label><Input id="rc-comment" className={big} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} /></div>
       </section>
       <div aria-live="polite">{s.message && <Alert tone="danger" title={s.message} />}</div>
-      <button type="submit" disabled={pending} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Enregistrement…" : "Enregistrer le contrôle"}</button>
+      <button type="submit" disabled={pending} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 shadow-accent">{pending ? "Enregistrement…" : "Enregistrer le contrôle"}</button>
     </form>
   );
 }

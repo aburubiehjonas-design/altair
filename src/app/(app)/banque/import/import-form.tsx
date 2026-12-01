@@ -11,20 +11,20 @@ export function ImportForm({ accounts, establishmentId }: { accounts: { id: stri
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-4">
       <label className="block text-sm">Compte
-        <select name="accountId" required defaultValue={accounts[0]?.id} className="mt-1 block h-12 w-full rounded-xl border border-border bg-surface-2 px-3 text-base lg:h-10 lg:text-sm">
+        <select name="accountId" required defaultValue={accounts[0]?.id} className="mt-1 block h-12 w-full rounded-[10px] border border-border px-3 text-base text-fg lg:h-10 lg:text-sm">
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
       </label>
       <label className="block text-sm">Relevé (CSV ou OFX)
-        <input type="file" name="file" required accept=".csv,.txt,.ofx,.qfx,text/csv" className="mt-1 block w-full rounded-xl border border-dashed border-border-strong bg-surface-2 p-4 text-sm" />
+        <input type="file" name="file" required accept=".csv,.txt,.ofx,.qfx,text/csv" className="mt-1 block w-full rounded-xl border border-dashed border-border-strong bg-surface-2/60 p-4 text-sm text-fg" />
       </label>
-      <button type="submit" disabled={pending} className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto lg:h-10">{pending ? "Import en cours…" : "Importer le relevé"}</button>
+      <button type="submit" disabled={pending} className="inline-flex h-12 w-full items-center justify-center rounded-[10px] bg-accent font-semibold text-white shadow-accent hover:bg-accent-strong px-4 text-sm disabled:opacity-50 sm:w-auto lg:h-10">{pending ? "Import en cours…" : "Importer le relevé"}</button>
       <div aria-live="polite" className="space-y-2">
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message}>
           {s.status === "success" && s.detail && <>{s.detail.categorized} classée(s) automatiquement, {s.detail.matched} rapprochée(s) d&apos;une facture fournisseur. <Link href={`/banque/operations?e=${establishmentId}&c=a_classer`} className="text-accent underline">Classer les autres</Link></>}
         </Alert>}
         {s.detail && s.detail.errors.length > 0 && (
-          <ul className="max-h-48 overflow-auto rounded-xl border border-warning/50 p-3 text-xs">{s.detail.errors.map((e, i) => <li key={i}>Ligne {e.line} : {e.message}</li>)}</ul>
+          <ul className="max-h-48 overflow-auto rounded-xl border border-warning/25 bg-warning/8 p-3 text-xs">{s.detail.errors.map((e, i) => <li key={i}>Ligne {e.line} : {e.message}</li>)}</ul>
         )}
       </div>
     </form>

@@ -32,9 +32,9 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
   const openingReplaced = !!askedOpening && askedOpening.id !== openingId;
   const form = (
     <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Choisir les inventaires">
-      <div><label htmlFor="g-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="g-e" name="e" defaultValue={est} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-      <div><label htmlFor="g-a" className="mb-1 block text-[11px] text-muted">Inventaire initial</label><Select id="g-a" name="debut" defaultValue={openingId} className="h-9 text-[13px]">{invs.map((i) => <option key={i.id} value={i.id}>{day(i.countDate)}{i.label ? ` · ${i.label}` : ""}</option>)}</Select></div>
-      <div><label htmlFor="g-b" className="mb-1 block text-[11px] text-muted">Inventaire final</label><Select id="g-b" name="fin" defaultValue={closingId} className="h-9 text-[13px]">{invs.map((i) => <option key={i.id} value={i.id}>{day(i.countDate)}{i.label ? ` · ${i.label}` : ""}</option>)}</Select></div>
+      <div><label htmlFor="g-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="g-e" name="e" defaultValue={est} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+      <div><label htmlFor="g-a" className="mb-1.5 block text-[13px] font-medium text-fg/90">Inventaire initial</label><Select id="g-a" name="debut" defaultValue={openingId} className="h-9 text-[13px]">{invs.map((i) => <option key={i.id} value={i.id}>{day(i.countDate)}{i.label ? ` · ${i.label}` : ""}</option>)}</Select></div>
+      <div><label htmlFor="g-b" className="mb-1.5 block text-[13px] font-medium text-fg/90">Inventaire final</label><Select id="g-b" name="fin" defaultValue={closingId} className="h-9 text-[13px]">{invs.map((i) => <option key={i.id} value={i.id}>{day(i.countDate)}{i.label ? ` · ${i.label}` : ""}</option>)}</Select></div>
       <button className={buttonClass("secondary", "sm") + " h-9"}>Comparer</button>
     </form>
   );
@@ -83,7 +83,7 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
                 ))}
               </tbody>
             </table>
-            <p className="mt-3 text-[11px] text-muted">Réel = stock initial + entrées (factures hors commande − avoirs, réceptions) − stock final. Inexpliqué = réel − pertes − théorique : positif, plus consommé qu&apos;attendu (portions, gaspillage non déclaré, vol, ventes non importées). Produit non compté : compté 0. Théorique : composition actuelle des fiches appliquée aux ventes de la période. Estimation de gestion, Pennylane reste la comptabilité officielle.</p>
+            <p className="mt-3 text-xs text-muted">Réel = stock initial + entrées (factures hors commande − avoirs, réceptions) − stock final. Inexpliqué = réel − pertes − théorique : positif, plus consommé qu&apos;attendu (portions, gaspillage non déclaré, vol, ventes non importées). Produit non compté : compté 0. Théorique : composition actuelle des fiches appliquée aux ventes de la période. Estimation de gestion, Pennylane reste la comptabilité officielle.</p>
           </div>
         )}
       </Card>

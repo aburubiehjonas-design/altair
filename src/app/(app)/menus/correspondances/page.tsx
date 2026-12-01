@@ -15,8 +15,8 @@ import { deleteMappingAction, ignoreProductAction, setMappingAction } from "./ac
 export const metadata: Metadata = { title: "Ventes ↔ fiches" };
 
 const day = (d: string) => d.split("-").reverse().join("/");
-const input = "h-8 rounded-lg border border-border bg-surface-2 px-2 text-xs";
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs font-medium hover:border-accent";
+const input = "h-8 rounded-[10px] border border-border px-2 text-xs text-fg";
+const small = "inline-flex h-8 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 const courseLabel = (c: string | null) => COURSES.find((x) => x.code === c)?.label ?? "";
 const STATE_LABEL: Record<SoldProductRow["state"], string> = { mapped: "Associé", ignored: "Hors stock", unmapped: "Sans fiche", failed: "Non calculable" };
 
@@ -67,19 +67,19 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
       {!sold.showAmounts && <p className="mb-4 text-xs text-muted">Montants de vente non affichés : votre rôle ne donne pas accès au chiffre d&apos;affaires. Les quantités vendues restent visibles.</p>}
 
       <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Filtrer les ventes">
-        <div><label htmlFor="c-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
-          <select id="c-e" name="e" defaultValue={scope.selection} className="h-9 rounded-lg border border-border bg-surface-2 px-2 text-[13px]">
+        <div><label htmlFor="c-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
+          <select id="c-e" name="e" defaultValue={scope.selection} className="h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg">
             {scope.establishments.length > 1 && <option value="all">Tous</option>}{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select></div>
-        <div><label htmlFor="c-from" className="mb-1 block text-[11px] text-muted">Du</label><input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 rounded-lg border border-border bg-surface-2 px-2 text-[13px]" /></div>
-        <div><label htmlFor="c-to" className="mb-1 block text-[11px] text-muted">Au</label><input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 rounded-lg border border-border bg-surface-2 px-2 text-[13px]" /></div>
+        <div><label htmlFor="c-from" className="mb-1.5 block text-[13px] font-medium text-fg/90">Du</label><input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg" /></div>
+        <div><label htmlFor="c-to" className="mb-1.5 block text-[13px] font-medium text-fg/90">Au</label><input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg" /></div>
         <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
       </form>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <FigureCard figure={sold.coverage} />
-        <article className="rounded-[var(--radius-card)] border border-border bg-surface p-4"><h3 className="text-xs font-medium text-muted">Produits vendus sans fiche</h3><p className="num mt-2 text-2xl font-semibold">{sold.hasV2 ? unmapped.length : "Donnée manquante"}</p><p className="mt-2 text-[11px] text-muted">Sur la période, ventes au format v2</p></article>
-        <article className="rounded-[var(--radius-card)] border border-border bg-surface p-4"><h3 className="text-xs font-medium text-muted">Correspondances</h3><p className="num mt-2 text-2xl font-semibold">{mappings.length}</p><p className="mt-2 text-[11px] text-muted">Pour toute l&apos;organisation, dont {mappings.filter((m) => m.ignored).length} hors stock</p></article>
+        <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"><h3 className="text-xs font-medium text-muted">Produits vendus sans fiche</h3><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{sold.hasV2 ? unmapped.length : "Donnée manquante"}</p><p className="mt-2 text-xs text-muted">Sur la période, ventes au format v2</p></article>
+        <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"><h3 className="text-xs font-medium text-muted">Correspondances</h3><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{mappings.length}</p><p className="mt-2 text-xs text-muted">Pour toute l&apos;organisation, dont {mappings.filter((m) => m.ignored).length} hors stock</p></article>
       </div>
 
       {!sold.hasV2 ? (
@@ -130,7 +130,7 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
                   <tr key={m.id} data-mapping={m.matchLabel}>
                     <td className="font-medium">{m.matchLabel}</td>
                     <td className="text-muted">{m.matchCode ?? "—"}</td>
-                    <td>{m.ignored ? <Badge>Hors stock</Badge> : <><Link href={`/menus/${m.recipeId}`} className="hover:underline">{m.recipeName ?? "Fiche introuvable"}</Link>{m.course && <span className="ml-2 text-[11px] text-muted">{courseLabel(m.course)}</span>}{m.archived && <Badge tone="warning" className="ml-2">fiche archivée</Badge>}</>}</td>
+                    <td>{m.ignored ? <Badge>Hors stock</Badge> : <><Link href={`/menus/${m.recipeId}`} className="hover:underline">{m.recipeName ?? "Fiche introuvable"}</Link>{m.course && <span className="ml-2 text-xs text-muted">{courseLabel(m.course)}</span>}{m.archived && <Badge tone="warning" className="ml-2">fiche archivée</Badge>}</>}</td>
                     <td className="num text-right">{m.portionsPerSale ? formatQuantity(m.portionsPerSale) : "—"}</td>
                     {canMap && <td>{mappingForm(m.matchLabel, `m${i}`, { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale }, m.matchCode)}</td>}
                     {canMap && <td><ActionForm action={deleteMappingAction} hidden={{ id: m.id, scope: "aujourdhui" }} submit="Supprimer" pending="…" confirm={`Supprimer la correspondance « ${m.matchLabel} » ? Le produit redeviendra « sans fiche » à partir d'aujourd'hui ; les ventes d'avant gardent leur association.`} className="space-y-0" buttonClass={small} /></td>}
@@ -140,7 +140,7 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
             </table>
           </div>
         )}
-        {sold.rows.length > 0 && <p className="mt-3 text-[11px] text-muted">Période du {day(period.from)} au {day(period.to)} · {sold.rows.length} produit(s) vendu(s) dont {sold.rows.filter((r) => r.state === "mapped").length} associé(s), {sold.rows.filter((r) => r.state === "ignored").length} hors stock · {STATE_LABEL.failed.toLowerCase()} : {failed.length}.</p>}
+        {sold.rows.length > 0 && <p className="mt-3 text-xs text-muted">Période du {day(period.from)} au {day(period.to)} · {sold.rows.length} produit(s) vendu(s) dont {sold.rows.filter((r) => r.state === "mapped").length} associé(s), {sold.rows.filter((r) => r.state === "ignored").length} hors stock · {STATE_LABEL.failed.toLowerCase()} : {failed.length}.</p>}
       </Card>
     </>
   );

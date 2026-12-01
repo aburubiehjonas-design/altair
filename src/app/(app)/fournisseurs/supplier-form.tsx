@@ -93,7 +93,7 @@ export function SupplierForm({ supplier }: { supplier?: Values & { id: string } 
         <OrderConditions supplier={supplier} />
         <div className="sm:col-span-2">
           <Label htmlFor="s-notes">Notes (jours de livraison…)</Label>
-          <textarea id="s-notes" name="notes" defaultValue={v("notes")} rows={3} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg" />
+          <textarea id="s-notes" name="notes" defaultValue={v("notes")} rows={3} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg" />
         </div>
       </div>
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : supplier ? "Enregistrer les modifications" : "Créer le fournisseur"}</Button>

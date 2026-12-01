@@ -33,7 +33,7 @@ export function ValuationForm({ current }: { current: ValuationMethod }) {
       <fieldset className="space-y-2">
         <legend className="sr-only">Méthode de valorisation</legend>
         {VALUATION_METHODS.map((m) => (
-          <label key={m.code} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2.5 has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
+          <label key={m.code} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface px-4 py-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
             <input type="radio" name="method" value={m.code} defaultChecked={m.code === current} className="mt-1 h-4 w-4 accent-[var(--accent)]" />
             <span><span className="block text-sm font-medium">{m.label}</span><span className="block text-xs text-muted">{m.hint}</span></span>
           </label>

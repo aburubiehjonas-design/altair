@@ -25,7 +25,7 @@ export default async function ConformiteRhPage({ searchParams }: { searchParams:
         description="Titre de travail, prochaine visite médicale et DPAE, d'après les dates saisies dans les fiches salariés."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="r-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+            <div><label htmlFor="r-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
               <Select id="r-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />

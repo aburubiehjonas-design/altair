@@ -84,7 +84,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             <div><label htmlFor="p-h" className="mb-1 block text-[11px] text-muted">Horizon</label>
               <Select id="p-h" name="h" defaultValue={String(horizon)} className="h-9 text-[13px]">{HORIZONS.map((h) => <option key={h} value={h}>{h} jours</option>)}</Select></div>
             <input type="hidden" name="m" value={month} />
-            <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Afficher</button>
+            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         } />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
@@ -93,17 +93,17 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
         <CardTitle hint="Moyenne du même jour de semaine l'an dernier (la semaine correspondante et les 3 semaines avant et après), relevée par les couverts déjà réservés, puis corrigée des jours fériés, des vacances scolaires et de vos événements. Fourchette : moyenne ± écart type.">
           Chiffre d&apos;affaires prévu, du {fmtDay(forecast.period.from)} au {fmtDay(forecast.period.to)}
         </CardTitle>
-        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <FigureCard figure={forecast.total} emphasis />
-          <article className="rounded-[var(--radius-card)] border border-border bg-surface p-4" data-forecast-range>
+          <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs" data-forecast-range>
             <h3 className="text-xs font-medium text-muted">Fourchette sur la période</h3>
-            <p className="num mt-2 text-lg font-semibold">{forecast.totalLow === null ? <span className="text-muted">Donnée manquante</span> : `${eur(forecast.totalLow)} – ${eur(forecast.totalHigh)}`}</p>
+            <p className="num mt-2 text-xl font-bold tracking-[-0.02em]">{forecast.totalLow === null ? <span className="text-muted">Donnée manquante</span> : `${eur(forecast.totalLow)} – ${eur(forecast.totalHigh)}`}</p>
             <p className="mt-2 text-[11px] text-muted">Somme des bornes de chaque jour : hypothèse prudente.</p>
             {forecast.total.value === null && forecast.knownTotal !== null && <p className="mt-1 text-[11px] text-warning">Sur les {forecast.knownDays} jour(s) prévisibles seulement : {eur(forecast.knownTotal)}.</p>}
           </article>
-          <article className="rounded-[var(--radius-card)] border border-border bg-surface p-4">
+          <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
             <h3 className="text-xs font-medium text-muted">Couverts déjà réservés</h3>
-            <p className="num mt-2 text-lg font-semibold" data-forecast-reserved>{forecast.reservedCovers.toLocaleString("fr-FR")}</p>
+            <p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]" data-forecast-reserved>{forecast.reservedCovers.toLocaleString("fr-FR")}</p>
             <p className="mt-2 text-[11px] text-muted">Réservations en attente ou confirmées ; annulations et non-venues exclues. <Link className="text-accent hover:underline" href="/reservations">Réservations</Link></p>
           </article>
         </div>
@@ -156,13 +156,13 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             {forecast.events.map((ev) => (
               <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span><strong>{ev.label}</strong> · {fmtDay(ev.fromDay)}{ev.toDay !== ev.fromDay ? ` → ${fmtDay(ev.toDay)}` : ""} · {estName(ev.establishmentId)} · {ev.impactPct === null ? <span className="text-muted">effet non chiffré</span> : `${ev.impactPct.startsWith("-") ? "" : "+"}${Number(ev.impactPct).toLocaleString("fr-FR")} %`}{ev.note ? <span className="text-muted"> · {ev.note}</span> : null}</span>
-                {canEvents && <ActionForm action={deleteForecastEventAction} hidden={{ id: ev.id }} submit="Retirer" pending="…" className="space-y-0" buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-danger" confirm="Retirer cet événement des prévisions ?" />}
+                {canEvents && <ActionForm action={deleteForecastEventAction} hidden={{ id: ev.id }} submit="Retirer" pending="…" className="space-y-0" buttonClass="h-8 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs" confirm="Retirer cet événement des prévisions ?" />}
               </li>
             ))}
           </ul>
         )}
         {canEvents && (
-          <details className="rounded-lg border border-border p-3">
+          <details className="rounded-xl border border-border bg-surface-2/60 px-4 py-3">
             <summary className="cursor-pointer text-sm font-medium">Ajouter un événement</summary>
             <ActionForm action={addForecastEventAction} submit="Ajouter aux prévisions" reset className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div><Label htmlFor="ev-label">Événement</Label><Input id="ev-label" name="label" required placeholder="ex. Salon de l'agriculture" /></div>
@@ -186,12 +186,12 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             <form method="get" action="/finance/previsions" className="flex items-end gap-2" aria-label="Choisir le mois de référence">
               {Object.entries({ e: keep.e, d: keep.d, h: keep.h }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
               <Input aria-label="Mois de référence" name="m" type="month" defaultValue={month} className="h-9 text-[13px]" />
-              <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Changer</button>
+              <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Changer</button>
             </form>
           }>
           Seuil de rentabilité — {monthLabel(month)}
         </CardTitle>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <FigureCard figure={be.breakEvenRevenue} emphasis />
           <FigureCard figure={be.contributionMarginRate} />
           <FigureCard figure={be.fixedCharges} lowerIsBetter />
@@ -213,7 +213,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             <div key={l.key}>
               <Label htmlFor={`sim-${l.param}`}>{l.label}</Label>
               <Input id={`sim-${l.param}`} name={l.param} inputMode="decimal" defaultValue={str(sp[l.param])} placeholder={l.placeholder} />
-              <p className="mt-1 text-[10px] text-muted">{l.hint}</p>
+              <p className="mt-1 text-[11px] text-muted">{l.hint}</p>
             </div>
           ))}
           <div className="flex items-end gap-2">

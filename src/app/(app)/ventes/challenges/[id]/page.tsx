@@ -41,7 +41,7 @@ export default async function ChallengePage({ params }: { params: Promise<{ id: 
         <Card className="mb-6" data-challenge-target>
           <CardTitle>Objectif collectif</CardTitle>
           <p className="text-sm"><strong className="num">{scoreText(c.metric === "ca_heure" ? "ca_ht" : c.metric, board.total)}</strong> sur {scoreText(c.metric, board.targetValue)} · {board.progressPct.replace(".", ",")} %</p>
-          <div className="mt-2 h-2 rounded-full bg-border"><div className="h-2 rounded-full bg-accent" style={{ width: `${Math.min(100, Number(board.progressPct))}%` }} /></div>
+          <div className="mt-2 h-2 rounded-full bg-surface-3"><div className="h-2 rounded-full bg-accent" style={{ width: `${Math.min(100, Number(board.progressPct))}%` }} /></div>
         </Card>
       )}
 
@@ -80,10 +80,10 @@ export default async function ChallengePage({ params }: { params: Promise<{ id: 
 
       {hasPermission(s.ctx, "team.manage") && (
         <div className="mt-6">
-          <ActionForm action={deleteChallengeAction} hidden={{ id: c.id }} submit="Supprimer ce challenge" confirm="Supprimer ce challenge et son historique ?" buttonClass="h-9 rounded-lg border border-border px-3 text-sm hover:border-danger" />
+          <ActionForm action={deleteChallengeAction} hidden={{ id: c.id }} submit="Supprimer ce challenge" confirm="Supprimer ce challenge et son historique ?" buttonClass="h-9 rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-danger hover:bg-danger/8 hover:text-danger" />
         </div>
       )}
-      <p className="mt-4 text-[11px] text-muted">Ventes attribuées par la caisse ; récompenses à valider avec votre expert-comptable (traitement social et fiscal). ALTAIR ne verse rien.</p>
+      <p className="mt-4 text-xs text-muted">Ventes attribuées par la caisse ; récompenses à valider avec votre expert-comptable (traitement social et fiscal). ALTAIR ne verse rien.</p>
     </>
   );
 }

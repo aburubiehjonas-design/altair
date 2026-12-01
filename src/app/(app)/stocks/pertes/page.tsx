@@ -33,7 +33,7 @@ export default async function LossesPage({ searchParams }: { searchParams: Promi
           <Card>
             <CardTitle hint="Pertes non annulées de la période">Synthèse</CardTitle>
             <div className="flex flex-wrap items-baseline gap-6">
-              <div><p className="text-xs text-muted">Valeur HT</p><p className="num text-2xl font-semibold">{losses.rows.length ? formatEUR(losses.total) : "Donnée manquante"}</p></div>
+              <div><p className="text-xs text-muted">Valeur HT</p><p className="num text-[26px] font-bold leading-none tracking-[-0.035em]">{losses.rows.length ? formatEUR(losses.total) : "Donnée manquante"}</p></div>
               {losses.byReason.map((r) => <div key={r.reason}><p className="text-xs text-muted">{reasonLabel(r.reason)} ({r.count})</p><p className="num text-sm font-medium">{formatEUR(r.value)}</p></div>)}
             </div>
             {losses.unvalued > 0 && <p className="mt-3 text-xs text-warning">{losses.unvalued} perte(s) sans prix connu, non valorisée(s).</p>}
@@ -47,8 +47,8 @@ export default async function LossesPage({ searchParams }: { searchParams: Promi
                   <tbody>
                     {losses.rows.map(({ loss, name, unit, establishmentName }) => (
                       <tr key={loss.id} className={loss.cancelledAt ? "opacity-50" : undefined}>
-                        <td className="num">{day(loss.lossDate)}<p className="text-[11px] text-muted">{establishmentName}</p></td>
-                        <td><Link href={`/stocks/produits/${loss.itemId}?e=${loss.establishmentId}`} className="hover:text-accent">{name}</Link>{loss.comment && <p className="text-[11px] text-muted">{loss.comment}</p>}</td>
+                        <td className="num">{day(loss.lossDate)}<p className="text-xs text-muted">{establishmentName}</p></td>
+                        <td><Link href={`/stocks/produits/${loss.itemId}?e=${loss.establishmentId}`} className="hover:text-accent">{name}</Link>{loss.comment && <p className="text-xs text-muted">{loss.comment}</p>}</td>
                         <td>{reasonLabel(loss.reason)}{loss.cancelledAt && <p className="text-[11px]"><Badge>annulée</Badge> {loss.cancelReason}</p>}</td>
                         <td className="num text-right">{formatQuantity(loss.quantity)} {unit}</td>
                         <td className="num text-right">{loss.value ? formatEUR(Money.of(loss.value)) : <span className="text-xs text-muted">Donnée manquante</span>}</td>

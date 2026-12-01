@@ -34,7 +34,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_360px]">
           <Card><ImportForm accounts={accounts.map((a) => ({ id: a.account.id, name: a.account.name }))} establishmentId={est.id} /></Card>
           <Card>
-            <h2 className="mb-2 font-semibold">Formats acceptés</h2>
+            <h2 className="mb-2 text-[15px] font-semibold text-fg">Formats acceptés</h2>
             <ul className="list-disc space-y-1 pl-4 text-sm text-muted">
               <li>CSV des banques françaises : colonnes Date, Libellé et Montant (ou Débit et Crédit), Solde facultatif. Les lignes d&apos;en-tête de la banque sont ignorées.</li>
               <li>OFX (Money, Quicken) : proposé par la plupart des banques.</li>
@@ -42,12 +42,12 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
             </ul>
           </Card>
           <Card className="xl:col-span-2" data-bank-imports>
-            <h2 className="mb-1 font-semibold">Relevés importés</h2>
+            <h2 className="mb-1 text-[15px] font-semibold text-fg">Relevés importés</h2>
             <p className="mb-2 text-xs text-muted">Supprimer un relevé retire ses opérations partout (trésorerie, tableau de bord, rapports). Une facture que ce relevé avait marquée payée redevient à payer. Vous pouvez le réimporter ensuite.</p>
             {imports.length ? <ul className="divide-y divide-border text-sm">{imports.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-2 py-2" data-bank-import={i.fileName}>
                 <span className="min-w-0 flex-1 truncate"><span className="font-medium">{i.fileName}</span><span className="block text-xs text-muted">{i.account} · du {fr(i.periodFrom)} au {fr(i.periodTo)} · {i.operations} opération(s) · importé le {i.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</span></span>
-                {manage && <ActionForm action={deleteImportAction} hidden={{ id: i.id, establishmentId: est.id }} submit="Supprimer ce relevé" confirm={`Supprimer le relevé « ${i.fileName} » et ses ${i.operations} opération(s) ?`} className="space-y-1" buttonClass="h-9 rounded-lg border border-border px-2.5 text-xs text-danger hover:border-danger" />}
+                {manage && <ActionForm action={deleteImportAction} hidden={{ id: i.id, establishmentId: est.id }} submit="Supprimer ce relevé" confirm={`Supprimer le relevé « ${i.fileName} » et ses ${i.operations} opération(s) ?`} className="space-y-1" buttonClass="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-3 text-xs text-danger" />}
               </li>
             ))}</ul> : <p className="text-sm text-muted">Aucun relevé importé.</p>}
           </Card>

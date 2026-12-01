@@ -34,11 +34,11 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
         actions={
           <form method="get" action="/pointeuse/paie" className="flex flex-wrap items-end gap-2">
             {scope.establishments.length > 1 && (
-              <div><label htmlFor="p-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
-                <select id="p-e" name="e" defaultValue={est?.id} className="h-9 rounded-lg border border-border bg-surface-2 px-3 text-sm">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
+              <div><label htmlFor="p-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
+                <select id="p-e" name="e" defaultValue={est?.id} className="h-9 rounded-[10px] border border-border px-3 text-sm text-fg">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
             )}
-            <div><label htmlFor="p-m" className="mb-1 block text-[11px] text-muted">Mois</label><Input id="p-m" name="m" type="month" defaultValue={month} className="h-9 text-[13px]" /></div>
-            <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Afficher</button>
+            <div><label htmlFor="p-m" className="mb-1.5 block text-[13px] font-medium text-fg/90">Mois</label><Input id="p-m" name="m" type="month" defaultValue={month} className="h-9 text-[13px]" /></div>
+            <button type="submit" className="h-9 rounded-[10px] border border-border px-3 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
           </form>
         } />
       {!est || !p ? <EmptyState title="Aucun établissement accessible" /> : (

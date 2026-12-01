@@ -13,7 +13,7 @@ import { createTabletAction, renewTabletAction, revokeTabletAction, tabletPhotoA
 export const metadata: Metadata = { title: "Tablettes de l'établissement" };
 
 const when = (d: Date | null) => d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "jamais";
-const input = "h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm";
+const input = "h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg";
 
 export default async function TabletsPage() {
   const s = await requireAnyPage(["clock.manage", "haccp.manage"]);
@@ -23,7 +23,7 @@ export default async function TabletsPage() {
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Tablettes de l'établissement"
         description="Une borne de pointage à l'entrée du personnel et une tablette HACCP en cuisine, sans compte de gérant ouvert dessus. Chaque salarié s'y identifie avec son code PIN (le même pour pointer et pour l'HACCP)."
-        actions={<Link href="/aide/applications" className="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:border-accent">Guide d&apos;installation</Link>} />
+        actions={<Link href="/aide/applications" className="inline-flex h-9 items-center rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Guide d&apos;installation</Link>} />
       <div className="grid max-w-5xl gap-4 lg:grid-cols-[1fr_1.2fr]">
         <Card>
           <CardTitle hint="Le code s'affiche ici : tapez-le sur la tablette dans les 15 minutes.">Ajouter une tablette</CardTitle>
@@ -58,11 +58,11 @@ export default async function TabletsPage() {
                 <p className="text-xs text-muted">{t.establishmentName} · créée par {t.createdByName}{t.paired ? ` · vue le ${when(t.lastSeenAt)}` : ""}</p>
                 <div className="flex flex-wrap items-start gap-2">
                   <PairingForm action={renewTabletAction} hidden={{ id: t.id }} submit={t.paired ? "Réappairer (nouvelle tablette)" : "Nouveau code"} className="space-y-0"
-                    buttonClass="h-8 rounded-lg border border-border px-3 text-xs hover:border-accent disabled:opacity-50" />
+                    buttonClass="h-8 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50" />
                   {t.mode === "pointeuse" && <ActionForm action={tabletPhotoAction} hidden={{ id: t.id, on: t.photoOnPunch ? "0" : "1" }} submit={t.photoOnPunch ? "Sans photo" : "Avec photo"} className="space-y-0"
-                    buttonClass="h-8 rounded-lg border border-border px-3 text-xs hover:border-accent" />}
+                    buttonClass="h-8 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />}
                   <ActionForm action={revokeTabletAction} hidden={{ id: t.id }} submit="Retirer" confirm={`Retirer « ${t.name} » ? Elle n'aura plus accès à ALTAIR.`} className="space-y-0"
-                    buttonClass="h-8 rounded-lg border border-border px-3 text-xs text-muted hover:border-danger hover:text-danger" />
+                    buttonClass="h-8 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger" />
                 </div>
               </li>
             ))}</ul>
