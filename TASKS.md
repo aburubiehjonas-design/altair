@@ -437,6 +437,12 @@
 - [ ] Autres actions de niveau 2 : bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
+## Trésorerie et banque depuis Pennylane (01/12/2026, v0.144)
+- [x] Soldes des comptes bancaires lus dans Pennylane, relevés en secours
+- [x] Classement et rapprochement automatiques (factures fournisseurs et clients, journées de ventes)
+- [x] Prévision 30/60/90 jours, échéancier, TVA estimée, alertes « Trésorerie »
+- [ ] Premier jeton réel : confirmer les champs (K-074, K-253), utiliser `matched_invoices`
+- [ ] Salaires et URSSAF dans la prévision depuis le planning (K-073)
 ## Zéro papier : service du jour (30/11/2026, fil parallèle)
 - [x] v0.127 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
 - [x] Rappels automatiques dans la cloche d'une check-list en retard : à la personne désignée dès l'heure limite, aux responsables 30 minutes après

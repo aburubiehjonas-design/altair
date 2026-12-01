@@ -14,6 +14,7 @@ import { loadScope } from "../scope-data";
 export const metadata: Metadata = { title: "Alertes" };
 
 const sections = (priceHint: string): { kind: AlertKind; title: string; hint: string }[] => [
+  { kind: "tresorerie", title: "Trésorerie", hint: "Prévision sur 30 jours depuis Pennylane : passage sous le seuil, factures fournisseurs ou clients en retard, TVA estimée à payer sous 10 jours, Pennylane non relu depuis 3 jours" },
   { kind: "masse_salariale", title: "Masse salariale", hint: "Masse salariale estimée (planning, pointages, contrats, coefficient à valider par l'expert-comptable) au-dessus du seuil en % du CA HT du mois en cours" },
   { kind: "equipe", title: "Équipe", hint: "Contrat en cours payé sous le SMIC horaire brut (salariés majeurs ; apprentis et stagiaires non contrôlés)" },
   { kind: "conformite_rh", title: "Conformité RH", hint: "Dates saisies dans les fiches salariés : fin de validité du titre de travail, prochaine visite médicale, DPAE enregistrée ou non (rappel ALTAIR, pas un délai légal)" },

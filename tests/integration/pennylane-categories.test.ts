@@ -33,7 +33,9 @@ describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
     expect(recs.filter((x) => x.kind === "supplier_invoice").every((x) => Array.isArray(x.categories))).toBe(true);
     const o = await pennylaneCategoriesOverview(A.ctx, [est], today);
     const by = Object.fromEntries(o.rows.map((x) => [x.label, [x.target, x.origin, x.invoicesHt]]));
-    expect(by).toEqual({ "Non catégorisé": [null, "none", "300.00"], Food: ["food", "auto", "1110.05"], Beverage: ["beverage", "auto", "265.33"] });
+    expect(by).toEqual({ "Non catégorisé": [null, "none", "300.00"], Food: ["food", "auto", "1110.05"], Beverage: ["beverage", "auto", "265.33"],
+      // Catégorie vue seulement sur une transaction (prélèvement URSSAF du transport simulé, v0.144) : aucune facture.
+      "Charges sociales": ["payroll", "auto", "0.00"] });
     expect(o.unsorted).toHaveLength(1);
     expect(o.unsortedHt).toBe("300.00");
   });
