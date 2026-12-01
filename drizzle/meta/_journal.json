@@ -705,8 +705,15 @@
     {
       "idx": 100,
       "version": "7",
-      "when": 1796119323527,
-      "tag": "0100_tablettes",
+      "when": 1796116371124,
+      "tag": "0100_masse_salariale",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796120859227,
+      "tag": "0101_tablettes",
       "breakpoints": true
     }
   ]

@@ -6,7 +6,7 @@ import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D } from "@/lib/finance";
+import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
 import {
   ABSENCE_KINDS, TIME_RE, absenceLabel, isShiftColor, shiftColor, shortDate, addDays, fmtHours, checkEmployeeWeek, costPct, grossCost, hourlyRate, mondayOf, productivity, realWorkedMinutes, span, weekDates, workedMinutes, type ComplianceAlert,
@@ -452,8 +452,31 @@ export async function weekPerformance(ctx: AccessContext, establishmentId: strin
   const realCost = days.some((d) => d.realCost) ? sum(days.filter((d) => d.validatedCount).map((d) => d.realCost)) : null;
   const allValidated = days.every((d) => d.shiftCount === 0 || d.allValidated) && days.some((d) => d.shiftCount);
   const hoursBudgetMin = w.budget.hoursBudget ? Number(w.budget.hoursBudget.times(60).toFixed(0)) : null;
+  // Coût chargé estimé (K-038) : coût brut du jour × (1 + coefficient de charges patronales en vigueur ce jour-là),
+  // coefficient saisi dans Finance › Masse salariale (à valider par l'expert-comptable). Sans coefficient : null.
+  const p = schema.payrollParameters;
+  const versions = (await dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), eq(p.establishmentId, establishmentId), lte(p.effectiveFrom, addDays(w.monday, 6)))))
+    .map((v) => ({ establishmentId: v.establishmentId, effectiveFrom: v.effectiveFrom, employerChargePct: v.employerChargePct, sourceNote: v.sourceNote }));
+  const loadedOf = (pick: (d: (typeof days)[number]) => D | null, only: (d: (typeof days)[number]) => boolean) => {
+    let t = new D(0);
+    for (const d of days.filter(only)) {
+      const cost = pick(d);
+      if (cost === null) return null;
+      if (cost.isZero()) continue;
+      const v = chargeRateAt(versions, establishmentId, d.date);
+      if (!v?.employerChargePct) return null;
+      t = t.plus(cost.times(new D(1).plus(new D(v.employerChargePct).div(100))));
+    }
+    return t.toDecimalPlaces(2, D.ROUND_HALF_UP);
+  };
+  const coefNow = chargeRateAt(versions, establishmentId, addDays(w.monday, 6));
+  const loaded = {
+    coefficient: coefNow?.employerChargePct ?? null, sourceNote: coefNow?.sourceNote ?? null,
+    planned: plannedCost ? loadedOf((d) => d.plannedCost, () => true) : null,
+    real: realCost ? loadedOf((d) => d.realCost, (d) => d.validatedCount > 0) : null,
+  };
   return {
-    week: w, canSales, days, salesDaysCount: salesDays.length,
+    week: w, canSales, days, salesDaysCount: salesDays.length, loaded,
     totals: {
       plannedMinutes, realMinutes, validatedShifts: days.reduce((n, d) => n + d.validatedCount, 0), shifts: days.reduce((n, d) => n + d.shiftCount, 0), allValidated,
       plannedCost, realCost, salesHt, meals: w.rows.reduce((n, r) => n + r.meals, 0),
