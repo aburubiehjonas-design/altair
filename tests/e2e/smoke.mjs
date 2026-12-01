@@ -2163,13 +2163,20 @@ await step("référencement : fiche reprise des données, balisage schema.org, a
   await p.getByText(/Fiche enregistrée/).waitFor();
   await p.reload();
   assert.match(await p.locator("[data-jsonld]").inputValue(), /"@type": "Restaurant"/);
-  await p.locator('[data-directory="google"]').getByRole("button", { name: /En ligne et à jour|Corrigé/ }).click();
-  await p.locator('[data-directory="google"]').getByText("En ligne", { exact: true }).waitFor();
+  await p.locator('[data-directory="google"]').getByRole("button", { name: /Inscrit et à jour|Corrigé/ }).click();
+  await p.locator('[data-directory="google"]').getByText("Inscrit", { exact: true }).waitFor();
   await p.fill("#s-phone", "01 98 76 54 32");
   await p.getByRole("button", { name: "Enregistrer la fiche" }).click();
   await p.getByText(/Fiche enregistrée/).waitFor();
   await p.reload();
-  await p.locator('[data-directory="google"]').getByText("À corriger", { exact: true }).waitFor();
+  await p.locator('[data-directory="google"]').getByText("Fiche à mettre à jour", { exact: true }).waitFor();
+  // Catalogue paginé : page 2, filtre par catégorie.
+  await p.locator("[data-pagination]").getByRole("link", { name: "2", exact: true }).click();
+  await p.waitForURL(/[?&]p=2/);
+  await p.locator('[data-pagination] [aria-current="page"]', { hasText: "2" }).waitFor();
+  assert.equal(await p.locator('[data-directory="google"]').count(), 0);
+  await p.goto(BASE + "/referencement?cat=livraison#sites");
+  await p.locator('[data-directory="ubereats"]').waitFor();
   await shot(p, "44-referencement");
 });
 

@@ -1,0 +1,2 @@
+ALTER TABLE "seo_listings" DROP CONSTRAINT "seo_listings_status_ck";--> statement-breakpoint
+ALTER TABLE "seo_listings" ADD CONSTRAINT "seo_listings_status_ck" CHECK ("seo_listings"."status" IN ('en_ligne', 'absent', 'non_concerne'));

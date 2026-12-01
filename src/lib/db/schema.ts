@@ -3920,7 +3920,7 @@ export const seoListings = pgTable("seo_listings", {
 }, (t) => [
   uniqueIndex("seo_listings_est_dir_uq").on(t.establishmentId, t.directory),
   index("seo_listings_org_idx").on(t.organizationId),
-  check("seo_listings_status_ck", sql`${t.status} IN ('en_ligne', 'absent')`),
+  check("seo_listings_status_ck", sql`${t.status} IN ('en_ligne', 'absent', 'non_concerne')`),
 ]);
 
 /**

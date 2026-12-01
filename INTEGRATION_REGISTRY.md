@@ -42,6 +42,9 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 | Météo-France (données climatologiques quotidiennes) | 3 | 2 | Jeu de données data.gouv.fr « Données climatologiques de base - quotidiennes » (CSV compressés par département, quotidien pour les deux dernières années), Licence Ouverte 2.0 ; page lue le 01/12/2026 | D | Aucune | — | **Lecture automatique quotidienne (v0.143)**, station Paris-Montsouris ; jamais appelé depuis le développement (proxy), à confirmer en production (K-251). Open-Meteo écarté (non commercial uniquement) |
 | INSEE BDM (occupation des hôtels à Paris) | 3 | 2 | Service web SDMX `https://api.insee.fr/series/BDM/V1/data/SERIES_BDM/{idbank}`, accès ouvert, 30 appels/min/IP (fiche data.gouv.fr lue le 01/12/2026) ; série 010599005 | D | Aucune | — | **Lecture automatique quotidienne (v0.143)** ; aucun appel réel, chemin et fréquence à confirmer en production (K-251) |
 
+## Référencement : catalogue des sites (v0.153, 01/12/2026)
+Vérifié sur le web le 01/12/2026 ; source et date par site dans `src/lib/seo/directories.ts` (`source`, `checkedOn`, `api`). **Aucun appel** : aucune API d'annuaire n'est utilisée pour écrire une fiche. Constat : Apple Business Connect, TheFork, OpenTable, Zenchef, Uber Eats, Deliveroo, Just Eat = API réservée aux partenaires ; Tripadvisor Content API et Foursquare Places = lecture seule ; Yelp Fusion = payant ; Bing Places = import depuis Google dans son interface, sans API publique. Google (Business Profile) et Meta restent les seules synchronisations prévues (voir plus bas). État des sites calculé à partir des données ALTAIR (liens, avis, bouton Réserver, connexions).
+
 ## Bouton « Réserver » (v0.125, 30/11/2026)
 Un lien ALTAIR par emplacement (Instagram, Google, site) redirige vers la page ALTAIR, TheFork, OpenTable ou Zenchef selon le choix du restaurant (ADR-135). Ce n'est pas une intégration : aucune réservation n'est lue chez ces plateformes (K-209).
 

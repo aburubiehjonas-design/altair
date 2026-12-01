@@ -548,3 +548,8 @@
 - [ ] Pré-bilan : date de clôture par société, immobilisations et amortissements, bilan actif/passif depuis le grand livre Pennylane (K-250)
 - [x] Météo (Météo-France, Paris-Montsouris) et occupation des hôtels à Paris (INSEE) à côté des comparaisons — v0.143
 - [ ] Vérifier la première lecture Météo-France et INSEE en production (K-251) ; station et zone selon la ville de l'établissement
+
+## Terminé (v0.153, 01/12/2026, référencement élargi)
+- [x] Catalogue de 36 sites vérifiés (coût, étapes, lien officiel, API), paginé par 10, filtres catégorie et état
+- [x] Informations à copier reprises de la fiche, état détecté automatiquement, « Non concerné »
+- [ ] Synchronisation Google Business Profile (fiche) dès l'accès API accordé ; page Facebook et Instagram dès l'application Meta

@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.153.0",
+    date: "2026-12-01",
+    title: "Référencement : 36 sites où inscrire votre restaurant",
+    highlights: [
+      { text: "Référencement liste désormais 36 sites pour être vu partout : Google, Apple Plans, Bing, Waze, Tripadvisor, TheFork, Yelp, PagesJaunes, Uber Eats, Deliveroo, Instagram, TikTok, les guides (Michelin, Petit Futé, Le Fooding…) et les médias de sorties parisiens. La liste est rangée par catégorie et par pages (1, 2, 3, 4).", href: "/referencement#sites" },
+      { text: "Pour chaque site : à quoi il sert, s'il est gratuit ou payant, les étapes pour s'inscrire, le lien officiel et vos informations prêtes à copier (nom, adresse, téléphone, horaires, description…), sans rien ressaisir." },
+      { text: "L'état se suit tout seul : « Inscrit (détecté) » quand ALTAIR le voit déjà (lien enregistré, avis reçus, bouton Réserver, compte relié), « Fiche à mettre à jour » dès qu'une information change, « À faire » sinon. Un site qui ne vous concerne pas peut être marqué « Non concerné »." },
+    ],
+  },
+  {
     version: "0.152.0",
     date: "2026-12-01",
     title: "Menu allégé : « Intelligence », « Tâches » et « Marketing » retirées",
