@@ -19,6 +19,8 @@ export default async function HaccpLayout({ children }: { children: ReactNode })
         { href: "/haccp/huiles", label: "Huiles" },
         { href: "/haccp/temperatures-produit", label: "T° produit" },
         { href: "/haccp/tracabilite", label: "Traçabilité" },
+        { href: "/haccp/suivi", label: "Suivi par jour" },
+        { href: "/haccp/historique", label: "Historique" },
         { href: "/haccp/dossier", label: "Dossier PDF" },
         { href: "/haccp/equipements", label: "Équipements" },
         ...(tablets ? [{ href: "/tablettes", label: "Tablette" }] : []),

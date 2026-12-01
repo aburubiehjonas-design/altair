@@ -1,16 +1,18 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { recordTraceAction } from "../actions";
+import { completeTraceAction, recordTraceAction } from "../actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto as shrink } from "@/lib/web/shrink-photo";
 
 const idle: FormState = { status: "idle", message: null };
-export function TraceForm({ establishmentId, usages, allergens, items, suppliers }: {
+export function TraceForm({ establishmentId, usages, allergens, items, suppliers, complete }: {
   establishmentId: string; usages: readonly { code: string; label: string }[]; allergens: readonly { code: string; label: string }[]; items: string[]; suppliers: string[];
+  /** Compléter une étiquette prise en rafale : la photo d'origine est reprise. */
+  complete?: { id: string; usage: string; hasPhoto: boolean };
 }) {
-  const [s, dispatch, pending] = useActionState(recordTraceAction, idle);
-  const [usage, setUsage] = useState("reception");
+  const [s, dispatch, pending] = useActionState(complete ? completeTraceAction : recordTraceAction, idle);
+  const [usage, setUsage] = useState(complete?.usage ?? "reception");
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,7 +42,13 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
     <form ref={ref} action={submit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="usage" value={usage} />
-      <div>
+      {complete && <input type="hidden" name="completeId" value={complete.id} />}
+      {complete ? (
+        complete.hasPhoto ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <a href={`/haccp/tracabilite/photo/${complete.id}`} target="_blank" rel="noopener"><img src={`/haccp/tracabilite/photo/${complete.id}`} alt="Photo de l'étiquette à compléter" className="max-h-64 w-full rounded-lg border border-border object-contain" /></a>
+        ) : <p className="text-sm text-muted">Étiquette sans photo.</p>
+      ) : <div>
         <input ref={fileRef} id="tr-photo" name="photoInput" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
         {preview ? (
           <div className="flex items-center gap-3">
@@ -58,7 +66,7 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
             <span className="text-base font-semibold">{busy ? "Préparation de la photo…" : "Photographier l'étiquette"}</span>
           </label>
         )}
-      </div>
+      </div>}
       <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Moment</legend>
         <div className="grid grid-cols-3 gap-2">{usages.map((u) => (
           <button key={u.code} type="button" aria-pressed={usage === u.code} onClick={() => setUsage(u.code)} className={`min-h-12 rounded-lg border px-2 text-xs font-medium ${usage === u.code ? "border-accent bg-accent-soft" : "border-border"}`}>{u.label}</button>
@@ -93,7 +101,7 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
       </fieldset>
       <div><Label htmlFor="tr-c">Commentaire</Label><Input id="tr-c" name="comment" maxLength={500} className={big} /></div>
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
-      <button type="submit" disabled={pending || busy} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Enregistrement…" : "Enregistrer"}</button>
+      <button type="submit" disabled={pending || busy} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Enregistrement…" : complete ? "Enregistrer l'étiquette complétée" : "Enregistrer"}</button>
     </form>
   );
 }

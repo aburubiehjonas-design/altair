@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.159.0] — 01/12/2026 — HACCP : suivi par jour, rafale, historique
+### Ajouté
+- **Suivi par jour** (`/haccp/suivi`) : sur 7 jours (navigation semaine par semaine), fait / prévu par module, calculé sans saisie : relevés de température (comptés jusqu'au nombre prévu par équipement), nettoyage quotidien (« chaque jour » et « après chaque service »), check-lists ; contrôles d'huile et étiquettes en nombre (aucun objectif paramétré). Jour sans personne au planning (alors que l'établissement en a un) marqué fermé.
+- **Traçabilité en rafale** : mode « Rafale » sur `/haccp/tracabilite`, chaque photo d'étiquette est enregistrée aussitôt sans choisir le produit (« Étiquette à identifier ») ; bouton « Compléter » : un enregistrement détaillé reprend la photo d'origine et l'étiquette en rafale est annulée avec le motif « Complétée » (aucune modification d'un enregistrement HACCP). Ouvert au rôle Cuisine (`haccp.record`).
+- **Historique** (`/haccp/historique`) : un module à la fois (relevés, traçabilité, nettoyage, check-lists, huiles, températures produit), période, recherche sans accents, export Excel (CSV « ; », UTF-8).
+- **Filtre par zone** sur la tournée des relevés (zone = emplacement de l'équipement, ex. Cuisine, Sous-sol) ; une saisie hors plage reste affichée tant que l'action corrective n'est pas notée.
+### Non repris
+- Modifier l'historique ou les dates de saisie : un enregistrement HACCP ALTAIR ne se modifie jamais, il s'annule avec un motif (preuve en cas de contrôle).
+### Tests
+- `haccp-tablet.test.ts` (historique, suivi par jour, rafale complétée) ; scénario e2e « HACCP comme sur tablette ».
 ## [0.158.0] — 01/12/2026 — Cycle complet d'une panne et coûts de maintenance
 ### Ajouté
 - **Panne signalée = responsables prévenus** : la direction (droit « valider les devis ») et les responsables maintenance de l'établissement reçoivent une notification (nouveau sujet « Pannes et réparations » du centre de notifications : cloche, e-mail, téléphone ; SMS désactivé par défaut). La personne qui a signalé est prévenue quand la panne est réparée.

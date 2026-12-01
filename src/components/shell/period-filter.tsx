@@ -1,11 +1,14 @@
 import { Select, Input, buttonClass } from "@/components/ui/primitives";
 
 /** Filtre GET (établissement + période) partagé par les pages d'analyse. Sans JavaScript requis. */
-export function ScopeFilter({ establishments, selected, from, to, allowAll = true, action }: {
+export function ScopeFilter({ establishments, selected, from, to, allowAll = true, action, hidden }: {
   establishments: { id: string; name: string }[]; selected: string; from: string; to: string; allowAll?: boolean; action: string;
+  /** Paramètres conservés quand on change de période (ex. module ou recherche affichés). */
+  hidden?: Record<string, string>;
 }) {
   return (
     <form method="get" action={action} className="flex flex-wrap items-end gap-2" aria-label="Filtrer la période et l'établissement">
+      {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <div>
         <label htmlFor="f-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
         <Select id="f-e" name="e" defaultValue={selected} className="h-9 min-w-48 text-[13px]">
