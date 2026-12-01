@@ -2657,6 +2657,15 @@ await step("service du jour sur téléphone : cahier de liaison avec photo, comp
   await p.click("button:has-text('Enregistrer le comptage')");
   await p.getByText("Comptage enregistré : 152,00 €.").waitFor();
   await p.getByText("Comptage de fermeture du jour").waitFor();
+  await p.getByText("Clôture des caisses serveurs").waitFor();
+  await p.click("summary:has-text('Saisir une caisse à la main')");
+  await p.fill("#wc-waiter", "Nina (e2e)");
+  await p.fill("#wc-groupe", "40");
+  await p.fill("#wc-cb", "25,50");
+  await p.click("button:has-text('Ajouter à la clôture')");
+  await p.getByText("Caisse de Nina (e2e) notée : 65,50 €.", { exact: false }).waitFor();
+  await p.locator("tr", { hasText: "Nina (e2e)" }).getByText("65,50", { exact: false }).first().waitFor();
+  await p.locator("tfoot", { hasText: "Total clôture caisse" }).waitFor();
   const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(scrollW <= 392, `caisse : pas de défilement horizontal (${scrollW}px)`);
   await shot(p, "61-service-caisse-mobile");

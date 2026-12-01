@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Camera } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
-import { cashCountAction, cashWithdrawalAction, closeIncidentAction, logbookDoneAction, postLogbookAction, reportIncidentAction } from "./actions";
+import { cashCountAction, cashWithdrawalAction, waiterClosingAction, closeIncidentAction, logbookDoneAction, postLogbookAction, reportIncidentAction } from "./actions";
 
 type Opt = { code: string; label: string };
 const area = "w-full rounded-lg border border-border bg-surface-2 p-3 text-sm text-fg focus:border-accent focus:outline-none";
@@ -83,6 +83,19 @@ export function CashWithdrawalForm({ establishmentId, kinds }: { establishmentId
       </div>
       <div><Label htmlFor="cw-label" required>Pour quoi</Label><Input id="cw-label" name="label" required minLength={2} maxLength={200} placeholder="Ex. Pain du boulanger, dépôt Crédit Agricole, pourboires de la semaine" /></div>
       <PhotoField label="Photo du reçu ou du bordereau (facultative)" />
+    </ActionForm>
+  );
+}
+
+/** Saisie de secours de la caisse d'un serveur (quand la caisse officielle n'est pas encore reliée). */
+export function WaiterClosingForm({ establishmentId, waiters, buckets }: { establishmentId: string; waiters: readonly string[]; buckets: readonly Opt[] }) {
+  return (
+    <ActionForm action={waiterClosingAction} hidden={{ establishmentId }} submit="Ajouter à la clôture" reset>
+      <div className="max-w-sm"><Label htmlFor="wc-waiter" required>Serveur</Label><Input id="wc-waiter" name="waiter" required maxLength={120} list="wc-waiters" placeholder="Ex. Léa" />
+        <datalist id="wc-waiters">{waiters.map((w) => <option key={w} value={w} />)}</datalist></div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {buckets.map((b) => <div key={b.code}><Label htmlFor={`wc-${b.code}`}>{b.label} (€)</Label><Input id={`wc-${b.code}`} name={b.code} inputMode="decimal" placeholder="0,00" /></div>)}
+      </div>
     </ActionForm>
   );
 }

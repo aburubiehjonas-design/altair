@@ -34,6 +34,7 @@ import { listReadings, listReceptionControls, todayRound } from "./haccp";
 import { cleaningDueOn, listChecklistRuns, listChecklistTemplates, listOilChecks } from "./haccp-routines";
 import { dayTasks } from "./tasks";
 import { cashDay } from "./cash-counts";
+import { closingTillTotal } from "./waiter-closings";
 import { listIncidents } from "./incidents";
 import { listLogbook } from "./logbook";
 import { dutyLabel, incidentKindLabel, incidentSeverityLabel, logbookCategoryLabel } from "@/lib/ops/service";
@@ -357,6 +358,13 @@ async function serviceSection(ctx: AccessContext, est: string, d: string, main: 
   figures.push(countFigure("service.photos", "Photos de preuve", photos, opts(d, { formula: "Photos jointes ce jour aux check-lists, tâches, incidents, messages et comptages de caisse que votre rôle peut voir", sources: ["Service du jour"] })));
   if (can("finance.view") && can("cash.count") && can("sales.view")) {
     const c = await cashDay(ctx, est, d, dbx);
+    if (can("team.view")) {
+      const t = await closingTillTotal(ctx, est, d, dbx);
+      figures.push(eurFigure("service.till_total", "Total clôture caisse (tous les serveurs)", t.total, opts(d, { status: "real_unvalidated", reliability: t.missing ? "medium" : "high",
+        formula: "Σ caisses des serveurs (groupe + CB + espèces + autres) : ventes importées rangées par serveur et mode de paiement, ou saisie de secours",
+        sources: ["Ventes importées (caisse officielle)", "Clôture des caisses serveurs (Service du jour)"],
+        warnings: t.missing ? [`${t.missing} serveur(s) sans caisse connue, non comptés.`] : [], missingReason: "Aucune vente importée ni caisse saisie ce jour (Service › Caisse)." })));
+    }
     const src = ["Comptage de caisse (Service du jour)"];
     const missing = "Aucun comptage de caisse de fermeture ce jour (Service › Caisse).";
     figures.push(eurFigure("service.cash_counted", "Caisse comptée (fermeture)", c.closing ? c.closing.countedTotal : null, opts(d, { status: "real_unvalidated", reliability: "high", formula: "Σ billets et pièces × valeur, dernier comptage de fermeture non annulé", sources: src, missingReason: missing })));

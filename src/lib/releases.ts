@@ -19,8 +19,9 @@ export const RELEASES = [
   {
     version: "0.134.0",
     date: "2026-12-01",
-    title: "Plus de check-lists d'ouverture et de fermeture",
+    title: "Clôture de caisse par serveur",
     highlights: [
+      { text: "Chaque soir, la caisse de chaque serveur (groupe, CB, espèces, total) et le « Total clôture caisse » de tout le monde, calculés tout seuls à partir des ventes de la caisse. Plus rien à noter quand Cashpad sera relié ; en attendant, saisie à la main possible.", href: "/service/caisse" },
       { text: "Les check-lists d'ouverture et de fermeture sont retirées : plus de rappels, plus rien à remplir dans « Mon service ». Celles déjà créées sont archivées, pas effacées.", href: "/service" },
       { text: "« Mon service » garde vos tâches du jour, le comptage de caisse, les sorties d'espèces, le cahier de liaison et les incidents.", href: "/service" },
     ],
