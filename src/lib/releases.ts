@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.136.0",
+    date: "2026-12-01",
+    title: "Borne de pointage et tablette HACCP, sans compte ouvert",
+    highlights: [
+      { text: "Nouveau menu Tablettes : ajoutez la borne de pointage (entrée du personnel) et la tablette HACCP (cuisine). Un code de 8 caractères ou un QR code suffit pour appairer la tablette : aucun compte de gérant ne reste ouvert dessus, et « Retirer » coupe son accès à tout moment.", href: "/tablettes" },
+      { text: "Borne : plein écran, chacun touche son nom et tape son code PIN ; photo au pointage en option (visible du responsable, effacée après 31 jours). Le QR code pour pointer avec son téléphone reste proposé." },
+      { text: "Tablette HACCP : elle n'ouvre que l'HACCP. Le salarié touche son nom, tape son code PIN (le même que pour pointer) et chaque relevé porte son nom ; la tablette se referme seule après 3 minutes sans toucher l'écran." },
+      { text: "Guide pas à pas pour installer ALTAIR sur le téléphone de chaque salarié (planning, documents, messages de l'équipe) et sur les tablettes, avec un bouton « Installer l'application » sur Android.", href: "/aide/applications" },
+    ],
+  },
+  {
     version: "0.133.0",
     date: "2026-11-30",
     title: "Actualités Google préparées pour vous",

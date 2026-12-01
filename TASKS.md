@@ -502,3 +502,9 @@
 - [x] Lien ALTAIR par emplacement (Instagram, Google, site) redirigé vers le canal choisi
 - [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
 - [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)
+
+## Terminé (v0.136, 01/12/2026, tablettes de l'établissement)
+- [x] Menu Tablettes : borne de pointage et tablette HACCP appairées par code ou QR, réappairer, retirer
+- [x] Écran `/tablette` sans compte : borne plein écran (photo facultative), tablette HACCP avec code PIN du salarié et fermeture automatique
+- [x] Guide `/aide/applications` (téléphones des salariés, borne, tablette HACCP) et bouton « Installer l'application »
+- [ ] Relevés HACCP hors ligne sur la tablette (K-235) ; badge QR personnel (K-237)

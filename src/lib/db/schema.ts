@@ -4136,3 +4136,45 @@ export const googlePosts = pgTable("google_posts", {
   check("google_posts_cta_ck", sql`${t.ctaType} IS NULL OR ${t.ctaType} IN ('BOOK', 'ORDER', 'SHOP', 'LEARN_MORE', 'SIGN_UP', 'CALL')`),
   check("google_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL)`),
 ]);
+
+/**
+ * Tablettes de l'établissement (v0.136) : borne de pointage ou tablette HACCP appairée depuis l'administration,
+ * sans compte de gérant ouvert dessus. La tablette garde un jeton (cookie) dont seule l'empreinte est stockée.
+ * Elle agit avec les droits de la personne qui l'a créée, réduits à son usage (pointage ou HACCP).
+ */
+export const tabletDevices = pgTable("tablet_devices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  mode: text("mode").notNull(),
+  name: text("name").notNull(),
+  /** Photo facultative au pointage (borne seulement). */
+  photoOnPunch: boolean("photo_on_punch").notNull().default(false),
+  /** Code d'appairage à usage unique (empreinte), valable 15 minutes. */
+  pairingCodeHash: text("pairing_code_hash"),
+  pairingExpiresAt: timestamp("pairing_expires_at", { withTimezone: true }),
+  tokenHash: text("token_hash"),
+  pairedAt: timestamp("paired_at", { withTimezone: true }),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  /** Tablette HACCP : salarié identifié par son code PIN, pour quelques minutes. */
+  operatorEmployeeId: uuid("operator_employee_id").references(() => employees.id, { onDelete: "set null" }),
+  operatorTokenHash: text("operator_token_hash"),
+  operatorUntil: timestamp("operator_until", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("tablet_devices_org_idx").on(t.organizationId, t.establishmentId),
+  uniqueIndex("tablet_devices_token_uq").on(t.tokenHash),
+  uniqueIndex("tablet_devices_pairing_uq").on(t.pairingCodeHash),
+  check("tablet_devices_mode_ck", sql`${t.mode} IN ('pointeuse', 'haccp')`),
+]);
+
+/** Photo prise par la borne au moment du pointage (facultative), effacée après 31 jours. */
+export const clockEventPhotos = pgTable("clock_event_photos", {
+  eventId: uuid("event_id").primaryKey().references(() => clockEvents.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  mime: text("mime").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("clock_event_photos_org_idx").on(t.organizationId, t.createdAt), check("clock_event_photos_size_ck", sql`octet_length(${t.data}) <= 307200`)]);

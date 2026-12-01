@@ -9,7 +9,9 @@ import { LoginForm } from "./login-form";
 export const metadata: Metadata = { title: "Connexion" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ expire?: string; nouveau?: string; confirme?: string }> }) {
-  if (await currentSession()) redirect("/");
+  const existing = await currentSession();
+  // Une tablette appairée n'empêche pas un responsable de se connecter sur ce navigateur.
+  if (existing && !existing.tablet) redirect("/");
   const { expire, nouveau, confirme } = await searchParams;
   // Lien « Créer un compte » montré seulement quand l'inscription est vraiment possible (jamais un lien vers « indisponible »).
   const signupOpen = (await signupAvailability()).open;

@@ -1,7 +1,12 @@
 import type { ReactNode } from "react";
 import { SubNav } from "@/components/shell/sub-nav";
+import { currentSession } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 
-export default function HaccpLayout({ children }: { children: ReactNode }) {
+export default async function HaccpLayout({ children }: { children: ReactNode }) {
+  const s = await currentSession();
+  // Lien vers la gestion des tablettes : responsables HACCP connectés avec leur compte (jamais sur la tablette).
+  const tablets = !!s?.ctx && !s.tablet && hasPermission(s.ctx, "haccp.manage");
   return (
     <>
       <SubNav label="Sections HACCP" items={[
@@ -15,6 +20,7 @@ export default function HaccpLayout({ children }: { children: ReactNode }) {
         { href: "/haccp/tracabilite", label: "Traçabilité" },
         { href: "/haccp/dossier", label: "Dossier PDF" },
         { href: "/haccp/equipements", label: "Équipements" },
+        ...(tablets ? [{ href: "/tablettes", label: "Tablette" }] : []),
       ]} />
       {children}
     </>

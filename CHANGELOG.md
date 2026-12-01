@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.136.0] — 01/12/2026 — Tablettes de l'établissement : borne de pointage et tablette HACCP
+### Ajouté
+- **Tablettes** (`/tablettes`, demande du porteur : une tablette de pointage, une tablette HACCP, pour chaque restaurant inscrit) : création par un responsable (`clock.manage` pour la borne, `haccp.manage` pour la tablette HACCP), code d'appairage de 8 caractères à usage unique valable 15 minutes, avec lien et QR code ; liste des tablettes (appairée, vue le…, code en attente ou expiré), « Réappairer » (l'ancienne tablette est déconnectée), « Retirer » (accès coupé aussitôt). Liens depuis la Pointeuse et l'HACCP.
+- **Écran `/tablette`** (sans compte connecté) : appairage par code ; **borne de pointage** plein écran (code PIN, file hors ligne et QR code de la v0.101 inchangés) ; **tablette HACCP** : choix du nom, code PIN, puis l'HACCP seul avec un bandeau « Terminer » et fermeture automatique après 3 minutes sans toucher l'écran.
+- **Photo au pointage** (facultative, par borne) : caméra frontale pendant la saisie du code, JPEG réduit à 320 px (300 Ko au plus, type vérifié sur le contenu), visible du responsable depuis la pointeuse du jour (`/pointeuse/photo/[id]`), effacée après 31 jours. Aucune reconnaissance faciale. Sans caméra, le pointage se fait sans photo.
+- **Guide d'installation** (`/aide/applications`) : application salarié sur chaque téléphone (accès salarié, icône sur l'écran d'accueil, notifications), borne et tablette HACCP pas à pas (appairage, plein écran, Accès guidé sur iPad, épinglage sur Android). Bouton « Installer l'application » quand le navigateur le propose (Chrome, Edge).
+### Sécurité
+- La tablette garde un jeton dans un cookie `HttpOnly` (seule son empreinte est en base) ; l'appairage ferme le compte éventuellement ouvert sur le navigateur. Une session de tablette n'existe que sur ses pages (`/tablette`, et `/haccp` une fois un salarié identifié) : partout ailleurs, aucune session.
+- Borne : droits de la personne qui l'a créée **réduits au seul pointage** dans son établissement. Tablette HACCP : aucun droit sans salarié identifié ; ensuite les droits **du compte du salarié**, réduits à `haccp.view` et `haccp.record` dans l'établissement de la tablette, pendant 10 minutes glissantes. Un salarié sans accès ALTAIR (compte relié à sa fiche) ne peut pas s'identifier : ses relevés ne porteraient pas son nom.
+- Si la personne qui a créé la tablette perd le droit de la gérer (départ, rôle changé, établissement retiré), la tablette cesse de fonctionner. Code PIN : même blocage après 5 erreurs que la borne (vérification extraite dans `verifyEmployeePin`).
+### Technique
+- Migration 0100 (`tablettes`) : tables `tablet_devices` et `clock_event_photos`. `src/lib/services/tablets.ts`, `currentTablet` / `tabletAsSession` dans `src/lib/auth/session.ts`. ADR-145, K-235 à K-237.
+### Tests
+- Intégration `tablets` : droits et isolation, code à usage unique et expiré, réappairage et retrait, créateur privé de ses droits, droits réduits de la borne, photo (type, taille, lecture réservée au responsable), tablette HACCP (aucun droit sans salarié, salarié sans compte refusé, droits du salarié réduits, fenêtre de 10 minutes glissante, « Terminer »), pages ouvertes.
+
 ## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
 ### Ajouté
 - **Réputation › Actualités Google** (`/reputation/actualites`, demande du porteur) : actualités publiées sur la fiche Google Business Profile de chaque établissement **aux jours choisis** (jours précis de la semaine) **ou N fois par semaine** (jours répartis par ALTAIR), à l'heure choisie. Calendrier des 14 prochains jours, file « à valider », « en échec ou bloquées », publiées des 30 derniers jours ; bandeau d'état honnête (en attente de l'accès API Google, compte Google non relié, fiche non choisie, démonstration, arrêt d'urgence).
