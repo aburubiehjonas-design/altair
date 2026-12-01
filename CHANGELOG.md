@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.169.0] — 01/12/2026 — Réponses automatiques aux e-mails (brouillons à valider)
+### Ajouté
+- **Réponses à relire** (`/boite-mail/reponses`, MAIL-REPLY-001 à 003, `src/lib/mail/replies.ts`, `src/lib/services/mail-replies.ts`) : modèles par catégorie d'e-mail (réservation, facture, devis, attestation, commande, autre) avec mot-clé facultatif, 4 modèles proposés ; après chaque lecture d'une boîte, brouillon préparé pour les e-mails des 7 derniers jours qui correspondent (champs {prenom}, {expediteur}, {objet}, {etablissement}, {signature}) ; jamais pour une adresse automatique, une liste de diffusion, la boîte elle-même, ni deux fois dans une conversation. Notification « réponse prête à relire » (sujet Boîte mail). Envoi seulement sur clic « Envoyer » (droit `mail.manage`), après correction éventuelle, par la boîte d'envoi d'ALTAIR ; écarter possible ; audité ; jamais d'envoi en démonstration.
+### Technique
+- Migration 0124 (`reponses_mail`) : tables `mail_reply_templates`, `mail_reply_drafts` (un brouillon par e-mail), RLS activée.
+### Tests
+- Unitaire `mail-replies` ; intégration `mail-replies` (modèles, droits, isolation, adresses automatiques, conversation, envoi unique, démonstration).
+
 ## [0.168.0] — 01/12/2026 — Menu de gauche plus étroit
 ### Modifié
 - Menu latéral sur ordinateur : 208 px au lieu de 248 px (`src/app/(app)/layout.tsx`, grille `208px / minmax(0,1fr)`), pour laisser plus de place au contenu sur un portable.

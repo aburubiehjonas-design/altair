@@ -2,6 +2,7 @@
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-296 | Faible | Réponses aux e-mails : envoyées depuis la boîte d'envoi d'ALTAIR, pas depuis la boîte Gmail reliée (lecture seule) ; la réponse n'apparaît pas dans le fil Gmail et n'a pas d'en-tête « In-Reply-To » | Envoi par la boîte reliée quand le scope gmail.send sera validé par Google (fin de projet) |
 | K-292 | Info | Challenges : seules les ventes importées avec la colonne serveur (format v2) comptent ; un serveur au prénom ambigu apparaît sous son nom de caisse et sans heures (CA par heure : Donnée manquante) | Relier le nom dans Ventes › Serveurs ; Cashpad en direct quand l'accès existera |
 | K-293 | Info | Rapports personnalisés : la condition d'envoi ne porte que sur les indicateurs chiffrés du rapport de gestion (pas de condition sur la trésorerie, les devis, ni sur les rapports de fermeture et de groupe) | Étendre aux autres rapports si le porteur le demande |
 | K-294 | Faible | Automatisations : délai mesuré au passage du planificateur (15 minutes près) ; une situation validée n'est pas envoyée par e-mail (cloche et centre de notifications seulement) | Suffisant pour l'usage ; e-mail récapitulatif si demandé |

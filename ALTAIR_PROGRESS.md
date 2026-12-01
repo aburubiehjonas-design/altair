@@ -500,8 +500,8 @@ Manques principaux :
 | §14 Mail | Plusieurs comptes Gmail et Outlook | En attente d'accès API | v0.160 : plusieurs boîtes Gmail en lecture par OAuth (par établissement ou organisation), `mail_accounts`, testées ; Outlook non commencé | Validation Google (K-270), application Microsoft Entra | Outlook par Microsoft Graph | M |
 | §14 Mail | Boîte de réception centralisée | En attente d'accès API | v0.160 : `/boite-mail`, toutes les boîtes, tri par règles (facture, devis, attestation, réservation, commande), lecture toutes les 30 min, notifications ; `mailbox.test.ts` | Validation Google (K-270) | Répondre depuis ALTAIR (envoi par la boîte reliée) | M |
 | §14 Mail | Envois programmés | En développement | Pas de `send_at` | — | Champ « envoyer le » | S |
-| §14 Mail | Réponses automatiques | Non développée | Accusés de réception seulement | Lecture des e-mails | Règles validées | M |
-| §14 Mail | Modèles et signatures d'e-mail | En développement | Textes fixes (`mail/messages.ts`) | — | Modèles modifiables | S |
+| §14 Mail | Réponses automatiques | Développée | v0.169 : modèles par catégorie et mot-clé, brouillons préparés après chaque lecture, envoi seulement sur clic (`/boite-mail/reponses`, MAIL-REPLY-001 à 003, `mail-replies.test.ts`, ADR-194, K-296) | Validation Google (K-270) pour la lecture réelle | Envoi dans le fil Gmail (gmail.send) | S |
+| §14 Mail | Modèles et signatures d'e-mail | En développement | Textes fixes (`mail/messages.ts`) ; v0.169 : modèles de réponse modifiables (`mail_reply_templates`) | — | Modèles pour les autres e-mails | S |
 | §14 Mail | E-mails métier (devis, groupes, relances clients) | En développement | Devis et accusés ; pas de relance client par e-mail | Lecture des e-mails | Relance depuis Commercial | M |
 | §14 Mail | Relances fournisseurs et négociations | En développement | `mailto` prérempli seulement | — | Envoi par la boîte connectée | M |
 | 15.14 Coffre | Recherche dans les documents | En développement | Intitulé, organisme et référence seulement ; non testé | OCR | Plein texte PostgreSQL | M |
