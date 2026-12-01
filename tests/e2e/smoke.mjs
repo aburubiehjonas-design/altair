@@ -521,6 +521,7 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   await p.fill("#c_k-startDate", "2026-01-05");
   await p.fill("#c_k-weeklyHours", "39");
   await p.fill("#c_k-hourlyRateGross", "12,50");
+  assert.equal(await p.inputValue("#c_k-monthlyGross"), "2134,17", "salaire mensuel calculé (39 h, heures majorées HCR)");
   await p.click("button:has-text('Créer le salarié')");
   await p.waitForURL(/\/equipe\/[0-9a-f-]{36}\?cree=1/);
   await p.getByText("Fiche salarié créée.").waitFor();
@@ -2437,6 +2438,33 @@ await step("conformité : score non vérifiable, mode S.O.S. et dossier ZIP de l
   await g.ctx.close();
 });
 
+await step("masse salariale : prévu, réel, ratio et détail par jour", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/finance/masse-salariale?p=mois");
+  await g.page.locator("[data-section=payroll-tracking]").waitFor();
+  for (const k of ["payroll_planned_loaded", "payroll_actual_loaded", "payroll_variance", "payroll_projection", "labor_ratio_actual"]) await g.page.locator(`[data-figure=${k}]`).waitFor();
+  await g.page.locator("[data-section=payroll-days]").waitFor();
+  await g.page.getByText("Semaine prochaine").click();
+  await g.page.waitForURL(/p=semaine-suivante/);
+  await g.page.locator("[data-section=payroll-tracking]").waitFor();
+  await shot(g.page, "masse-salariale");
+  // Primes (FIN-PAYROLL-014) : ajout puis suppression avec motif.
+  await g.page.locator("[data-section=payroll-bonuses]").waitFor();
+  await g.page.selectOption("#pb-emp", { index: 1 });
+  await g.page.fill("#pb-label", "Prime e2e");
+  await g.page.fill("#pb-amount", "120");
+  await g.page.click("button:has-text('Ajouter la prime')");
+  await g.page.getByText("Prime ajoutée.").waitFor();
+  const row = g.page.locator("[data-bonus='Prime e2e']");
+  await row.waitFor();
+  await row.locator("input[name=reason]").fill("Test e2e");
+  g.page.once("dialog", (d) => d.accept());
+  await row.locator("button:has-text('Supprimer')").click();
+  await row.waitFor({ state: "detached" });
+  await g.ctx.close();
+});
+
 await step("configuration guidée : 5 phases, prochaine étape, « pas concerné » puis annulation", async () => {
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");
@@ -2623,6 +2651,23 @@ await step("lien contrôleur : création, consultation sans compte sur télépho
   await p.reload();
   await p.getByText("Ce lien n'est plus valable").waitFor();
   await ctx.close();
+  await g.ctx.close();
+});
+
+await step("planning : bandeau de coût par jour et semaine, ventes budgétées", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/planning");
+  const strip = g.page.locator("[data-section=planning-strip]");
+  await strip.waitFor();
+  await strip.getByText("Coût estimé des shifts").waitFor();
+  await strip.getByText("Ventes budgétées par jour (facultatif)").click();
+  const first = strip.locator("input[name^=d_]").first();
+  await first.fill("1234");
+  await strip.getByRole("button", { name: "Enregistrer" }).click();
+  await strip.getByText("Ventes budgétées enregistrées.").waitFor();
+  await strip.getByText(/1\D?234,00/).first().waitFor();
+  await shot(g.page, "planning-bandeau");
   await g.ctx.close();
 });
 
