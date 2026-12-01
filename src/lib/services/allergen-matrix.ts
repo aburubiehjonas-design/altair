@@ -1,0 +1,113 @@
+/**
+ * Matrice des allergènes (v0.170) : plats vendus × 14 allergènes réglementaires (règlement UE 1169/2011, annexe II),
+ * calculés depuis les produits et les sous-recettes des fiches techniques. Imprimable et datée, plus une page publique
+ * par établissement (QR à poser en salle) où le client filtre les plats selon ce qu'il ne mange pas.
+ * L'information reste sous la responsabilité de l'exploitant : un produit sans allergène déclaré est montré « à vérifier »
+ * dans la vue interne (jamais sur la page publique, qui le dit en une phrase).
+ */
+import { randomBytes } from "node:crypto";
+import { and, eq, inArray } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { ALLERGEN_CODES, mergeAllergens, type AllergenCode } from "@/lib/recipes/allergens";
+import { COURSES, loadRecipeGraphUnchecked } from "./stock";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+export type MatrixDish = {
+  id: string; name: string; course: string; courseLabel: string;
+  contains: AllergenCode[]; traces: AllergenCode[];
+  /** Produits de la fiche (sous-recettes comprises) sans aucun allergène ni trace déclaré : à vérifier. */
+  undeclared: string[];
+};
+
+/** Calcul sans contrôle de droits (l'appelant le fait) : carte vendue, hors préparations de base et fiches archivées. */
+export async function allergenDishesUnchecked(organizationId: string, dbx: DB = defaultDb): Promise<{ dishes: MatrixDish[]; updatedAt: Date | null }> {
+  const ctx = { organizationId } as AccessContext;
+  const graph = await loadRecipeGraphUnchecked(ctx, dbx);
+  const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
+  const I = schema.purchaseItems;
+  const items = itemIds.length ? await dbx.select({ id: I.id, name: I.name, allergens: I.allergens, traces: I.allergenTraces, updatedAt: I.updatedAt })
+    .from(I).where(and(eq(I.organizationId, organizationId), inArray(I.id, itemIds))) : [];
+  const itemsById = new Map(items.map((i) => [i.id, i]));
+  const byId = new Map(graph.map((g) => [g.recipe.id, g]));
+  const memo = new Map<string, { contains: AllergenCode[]; traces: AllergenCode[]; undeclared: Set<string> }>();
+  const walk = (rid: string, seen: Set<string> = new Set()): { contains: AllergenCode[]; traces: AllergenCode[]; undeclared: Set<string> } => {
+    const m = memo.get(rid);
+    if (m) return m;
+    const g = byId.get(rid);
+    if (!g || seen.has(rid)) return { contains: [], traces: [], undeclared: new Set() };
+    const next = new Set(seen).add(rid);
+    const undeclared = new Set<string>();
+    const parts = g.lines.map((l) => {
+      if (l.itemId) {
+        const it = itemsById.get(l.itemId);
+        if (it && !it.allergens.length && !it.traces.length) undeclared.add(it.name);
+        return { contains: it?.allergens ?? [], traces: it?.traces ?? [] };
+      }
+      if (!l.subRecipeId) return { contains: [], traces: [] };
+      const sub = walk(l.subRecipeId, next);
+      sub.undeclared.forEach((n) => undeclared.add(n));
+      return sub;
+    });
+    const merged = mergeAllergens([{ contains: g.recipe.allergens, traces: g.recipe.allergenTraces }, ...parts]);
+    const out = { ...merged, undeclared };
+    memo.set(rid, out);
+    return out;
+  };
+  const order = new Map<string, number>(COURSES.map((c, i) => [c.code, i]));
+  const live = graph.filter((g) => !g.recipe.archivedAt && g.recipe.sellingPriceTtc !== null && g.recipe.course !== "preparation");
+  const dishes = live.map((g) => {
+    const a = walk(g.recipe.id);
+    return { id: g.recipe.id, name: g.recipe.name, course: g.recipe.course, courseLabel: COURSES.find((c) => c.code === g.recipe.course)?.label ?? g.recipe.course,
+      contains: a.contains, traces: a.traces, undeclared: [...a.undeclared].sort((x, y) => x.localeCompare(y, "fr")) };
+  }).sort((a, b) => (order.get(a.course) ?? 99) - (order.get(b.course) ?? 99) || a.name.localeCompare(b.name, "fr"));
+  const stamps = [...graph.map((g) => g.recipe.updatedAt), ...items.map((i) => i.updatedAt)].filter((d): d is Date => !!d).map((d) => new Date(d).getTime());
+  return { dishes, updatedAt: stamps.length ? new Date(Math.max(...stamps)) : null };
+}
+
+export async function allergenMatrix(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "recipes.view");
+  return allergenDishesUnchecked(ctx.organizationId, dbx);
+}
+
+const P = schema.allergenPages;
+
+export async function getAllergenPage(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "recipes.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [row] = await dbx.select().from(P).where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)));
+  return row ?? null;
+}
+
+/** Active la page publique (crée l'adresse au premier appel), la désactive, ou change d'adresse (l'ancien QR ne marche plus). */
+export async function setAllergenPage(ctx: AccessContext, establishmentId: string, action: "activer" | "desactiver" | "nouvelle_adresse", dbx: DB = defaultDb) {
+  assertPermission(ctx, "recipes.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    const [cur] = await tx.select().from(P).where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)));
+    const token = randomBytes(15).toString("base64url");
+    let after;
+    if (!cur) {
+      if (action === "desactiver") return null;
+      [after] = await tx.insert(P).values({ organizationId: ctx.organizationId, establishmentId, token, enabled: true, createdBy: ctx.userId }).returning();
+    } else {
+      [after] = await tx.update(P).set({ enabled: action !== "desactiver", ...(action === "nouvelle_adresse" ? { token } : {}), updatedAt: new Date() })
+        .where(eq(P.id, cur.id)).returning();
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: `allergen_page.${action}`, entityType: "allergen_page", entityId: after!.id, before: cur ?? null, after });
+    return after!;
+  });
+}
+
+/** Page publique (sans connexion) : null si l'adresse est inconnue ou désactivée. */
+export async function publicAllergenMenu(token: string, dbx: DB = defaultDb) {
+  if (!/^[A-Za-z0-9_-]{16,40}$/.test(token)) return null;
+  const [row] = await dbx.select({ page: P, name: schema.establishments.name, city: schema.establishments.city }).from(P)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId)).where(and(eq(P.token, token), eq(P.enabled, true)));
+  if (!row) return null;
+  const { dishes, updatedAt } = await allergenDishesUnchecked(row.page.organizationId, dbx);
+  return { establishmentName: row.name, city: row.city, updatedAt, dishes: dishes.map(({ undeclared: _u, ...d }) => d) };
+}
+
+export const ALL_ALLERGENS: readonly AllergenCode[] = ALLERGEN_CODES;

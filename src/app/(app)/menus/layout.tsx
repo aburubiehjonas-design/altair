@@ -8,9 +8,10 @@ export default async function MenusLayout({ children }: { children: ReactNode })
   return (
     <>
       <SubNav label="Sections des menus" items={[
-        { href: "/menus", label: "Fiches techniques", exact: true, match: ["/menus/"], exclude: ["/menus/correspondances", "/menus/engineering"] },
+        { href: "/menus", label: "Fiches techniques", exact: true, match: ["/menus/"], exclude: ["/menus/correspondances", "/menus/engineering", "/menus/allergenes"] },
         { href: "/menus/correspondances", label: "Ventes ↔ fiches" },
         { href: "/menus/engineering", label: "Menu engineering" },
+        { href: "/menus/allergenes", label: "Allergènes" },
         // Formules, menus de groupe et d'événement : gérés avec les devis (Commercial).
         ...(hasPermission(s.ctx, "quotes.view") ? [{ href: "/commercial/menus", label: "Mes menus et événements" }] : []),
       ]} />

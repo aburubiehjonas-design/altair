@@ -1,0 +1,100 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import QRCode from "qrcode";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { allergenMatrix, getAllergenPage } from "@/lib/services/allergen-matrix";
+import { ALLERGENS } from "@/lib/recipes/allergens";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { PrintButton } from "@/components/ui/print-button";
+import { loadScope } from "../../scope-data";
+import { EstablishmentPicker } from "../../haccp/ui";
+import { setAllergenPageAction } from "./actions";
+
+export const metadata: Metadata = { title: "Matrice des allergènes" };
+
+const fmt = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
+
+export default async function AllergenMatrixPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("recipes.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const { dishes, updatedAt } = await allergenMatrix(s.ctx);
+  const page = est ? await getAllergenPage(s.ctx, est.id) : null;
+  const canManage = hasPermission(s.ctx, "recipes.manage");
+  const h = await headers();
+  const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  const url = page?.enabled ? `${origin}/allergenes/${page.token}` : null;
+  const qr = url ? await QRCode.toString(url, { type: "svg", margin: 1 }) : null;
+  const toCheck = dishes.filter((d) => d.undeclared.length);
+  const today = fmt(new Date());
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Menus" title="Matrice des allergènes"
+        description="Les 14 allergènes à déclaration obligatoire pour chaque plat vendu, calculés depuis vos fiches techniques (produits et sous-recettes). Une recette ou un produit changé met la matrice à jour aussitôt : imprimez-la datée pour la salle et le contrôle, ou posez le QR sur les tables."
+        actions={<div className="flex flex-wrap items-center gap-2 print:hidden">{est && <EstablishmentPicker action="/menus/allergenes" establishments={scope.establishments} selected={est.id} />}<PrintButton label="Imprimer la matrice" /></div>} />
+      <style>{"@media print { @page { size: A4 landscape; margin: 10mm; } }"}</style>
+      {!dishes.length ? <EmptyState title="Aucun plat vendu">Ajoutez un prix de vente à vos fiches techniques (hors préparations de base) pour qu&apos;elles apparaissent ici.</EmptyState> : (
+        <div className="space-y-6">
+          {toCheck.length > 0 && (
+            <div className="print:hidden">
+              <Alert tone="warning" title={`${toCheck.length} plat(s) contiennent des produits sans allergène déclaré`}>
+                Vérifiez sur l&apos;étiquette du fournisseur et cochez les allergènes de ces produits (ou rien s&apos;ils n&apos;en ont pas) : {[...new Set(toCheck.flatMap((d) => d.undeclared))].slice(0, 12).join(", ")}{new Set(toCheck.flatMap((d) => d.undeclared)).size > 12 ? "…" : ""}.
+              </Alert>
+            </div>
+          )}
+          <div className="overflow-x-auto rounded-xl border border-border bg-surface print:overflow-visible print:border-0">
+            <p className="hidden p-2 text-sm print:block"><strong>{est?.name ?? ""}</strong> · Allergènes à déclaration obligatoire (règlement UE 1169/2011) · Édité le {today}{updatedAt ? ` · fiches mises à jour le ${fmt(updatedAt)}` : ""}</p>
+            <table className="w-full min-w-[900px] border-collapse text-sm print:min-w-0 print:text-[9px]">
+              <thead>
+                <tr className="border-b border-border">
+                  <th scope="col" className="sticky left-0 z-10 bg-surface p-2 text-left font-semibold">Plat</th>
+                  {ALLERGENS.map((a) => <th key={a.code} scope="col" className="h-28 w-8 p-1 align-bottom text-[11px] font-medium text-muted print:h-20"><span className="inline-block -rotate-[60deg] origin-bottom-left translate-x-3 whitespace-nowrap">{a.label}</span></th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {dishes.map((d, i) => (
+                  <tr key={d.id} className={`border-b border-border/60 ${i % 2 ? "bg-surface-2/40" : ""}`}>
+                    <th scope="row" className="sticky left-0 z-10 bg-surface p-2 text-left font-normal">
+                      <span className="font-medium text-fg">{d.name}</span> <span className="text-[11px] text-muted">{d.courseLabel}</span>
+                      {d.undeclared.length > 0 && <span className="ml-1 text-[11px] text-warning print:hidden" title={`Sans allergène déclaré : ${d.undeclared.join(", ")}`}>à vérifier</span>}
+                    </th>
+                    {ALLERGENS.map((a) => {
+                      const c = d.contains.includes(a.code), t = d.traces.includes(a.code);
+                      return <td key={a.code} className="p-1 text-center" aria-label={`${a.label} : ${c ? "contient" : t ? "traces" : "non"}`}>{c ? <span className="font-bold text-danger">●</span> : t ? <span className="text-warning">○</span> : <span className="text-muted/40">·</span>}</td>;
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="p-2 text-[11px] text-muted">● contient · ○ peut contenir (traces) · Édité le {today}{updatedAt ? ` · dernière modification des fiches le ${fmt(updatedAt)}` : ""}. Information à vérifier par l&apos;exploitant ; en cas d&apos;allergie, le client le signale au personnel.</p>
+          </div>
+        </div>
+      )}
+      {est && (
+        <Card className="mt-6 max-w-3xl print:hidden">
+          <CardTitle>Page allergènes pour les clients</CardTitle>
+          <p className="text-sm text-muted">Une adresse publique, sans connexion, qui affiche la carte de {est.name} avec ses allergènes. Le client coche ce qu&apos;il ne mange pas et voit les plats qui lui conviennent. Les produits « à vérifier » n&apos;y sont jamais signalés : complétez-les d&apos;abord.</p>
+          {url && qr ? (
+            <div className="mt-3 flex flex-wrap items-start gap-4">
+              <div className="h-36 w-36 rounded-lg bg-white p-2" dangerouslySetInnerHTML={{ __html: qr }} aria-label="QR code de la page allergènes" />
+              <div className="min-w-0 space-y-2 text-sm">
+                <a href={url} target="_blank" rel="noopener noreferrer" className="break-all text-accent hover:underline">{url}</a>
+                <p className="text-[11px] text-muted">Imprimez cette page ou faites une capture du QR pour le poser en salle.</p>
+              </div>
+            </div>
+          ) : <p className="mt-2 text-sm">Page désactivée.</p>}
+          {canManage && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {!page?.enabled && <ActionForm action={setAllergenPageAction} hidden={{ establishmentId: est.id, do: "activer" }} submit="Activer la page publique" />}
+              {page?.enabled && <ActionForm action={setAllergenPageAction} hidden={{ establishmentId: est.id, do: "nouvelle_adresse" }} submit="Changer d'adresse" confirm="L'ancien QR ne fonctionnera plus. Continuer ?" buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:bg-surface-2" />}
+              {page?.enabled && <ActionForm action={setAllergenPageAction} hidden={{ establishmentId: est.id, do: "desactiver" }} submit="Désactiver" buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:bg-surface-2" />}
+            </div>
+          )}
+        </Card>
+      )}
+    </>
+  );
+}
