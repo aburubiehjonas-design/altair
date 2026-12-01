@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.174.0",
+    date: "2026-12-01",
+    title: "Nouveau design sur les derniers écrans",
+    highlights: [
+      { text: "Les écrans arrivés aujourd'hui (réponses aux e-mails, étiquettes cuisine, repas du personnel, commandes du jour, hygiène, annulation d'une réservation par le client) prennent à leur tour le nouveau design. Rien ne change dans leur fonctionnement.", href: "/" },
+    ],
+  },
+  {
     version: "0.173.0",
     date: "2026-12-01",
     title: "Nouveau visage d'ALTAIR",

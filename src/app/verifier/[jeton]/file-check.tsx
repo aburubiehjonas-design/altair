@@ -17,13 +17,13 @@ export function FileCheck({ sha256 }: { sha256: string }) {
   }
   return (
     <div className="mt-6">
-      <label htmlFor="v-file" className="mb-2 block text-sm font-medium text-fg">Déposez le PDF reçu pour le comparer</label>
+      <label htmlFor="v-file" className="mb-1.5 block text-[13px] font-medium text-fg/90">Déposez le PDF reçu pour le comparer</label>
       <input id="v-file" type="file" accept="application/pdf,.pdf" onChange={(e) => check(e.target.files?.[0])}
-        className="block w-full rounded-lg border border-border bg-surface-2 p-3 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-white" />
+        className="block w-full rounded-[10px] border border-border p-3 text-sm text-fg file:mr-3 file:rounded-[10px] file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-[13px] file:font-semibold file:text-white hover:file:bg-accent-strong" />
       <div aria-live="polite" className="mt-4">
         {r.state === "busy" && <p className="text-sm text-muted">Vérification…</p>}
-        {r.state === "ok" && <p className="rounded-xl border border-success/60 bg-success/10 p-4 text-sm font-medium text-success">Document authentique : « {r.name} » est identique au dossier édité par ALTAIR.</p>}
-        {r.state === "ko" && <p className="rounded-xl border border-danger/60 bg-danger/10 p-4 text-sm font-medium text-danger">Ce fichier ne correspond pas : il a été modifié depuis son édition, ou ce n&apos;est pas le dossier portant ce numéro.</p>}
+        {r.state === "ok" && <p className="rounded-[14px] border border-success/25 bg-success/8 px-4 py-3 text-sm font-semibold text-success">Document authentique : « {r.name} » est identique au dossier édité par ALTAIR.</p>}
+        {r.state === "ko" && <p className="rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-semibold text-danger">Ce fichier ne correspond pas : il a été modifié depuis son édition, ou ce n&apos;est pas le dossier portant ce numéro.</p>}
         {r.state === "error" && <p className="text-sm text-danger">Lecture du fichier impossible. Réessayez avec le PDF d&apos;origine.</p>}
       </div>
     </div>

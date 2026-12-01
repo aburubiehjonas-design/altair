@@ -50,20 +50,20 @@ export function MealForm({ establishmentId, recipes, people, today, defaultServi
         <div><Label htmlFor="sm-portions">Portions</Label><Input id="sm-portions" name="portions" inputMode="decimal" defaultValue="1" className={big} /></div>
       </div>
       <fieldset>
-        <legend className="mb-1 flex w-full items-center justify-between text-sm font-medium">
+        <legend className="mb-1.5 flex w-full items-center justify-between text-[13px] font-medium text-fg/90">
           <span>Pour qui ?</span>
           <span className="flex gap-3 text-xs font-normal">
-            {working.length > 0 && <button type="button" className="text-accent hover:underline" onClick={() => setPicked(working)}>Toute l&apos;équipe au planning ({working.length})</button>}
-            {picked.length > 0 && <button type="button" className="text-muted hover:underline" onClick={() => setPicked([])}>Aucun</button>}
+            {working.length > 0 && <button type="button" className="font-medium text-accent hover:underline" onClick={() => setPicked(working)}>Toute l&apos;équipe au planning ({working.length})</button>}
+            {picked.length > 0 && <button type="button" className="text-muted hover:text-fg hover:underline" onClick={() => setPicked([])}>Aucun</button>}
           </span>
         </legend>
         {!people.length ? <p className="text-xs text-muted">Aucun salarié dans cet établissement.</p> : (
-          <div className="grid max-h-64 grid-cols-1 gap-1 overflow-y-auto rounded-lg border border-border p-2 sm:grid-cols-2">
+          <div className="grid max-h-64 grid-cols-1 gap-1 overflow-y-auto rounded-xl border border-border p-2 sm:grid-cols-2">
             {people.map((x) => (
               <label key={x.id} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm ${picked.includes(x.id) ? "bg-accent-soft" : "hover:bg-surface-2"}`}>
                 <input type="checkbox" name="employeeId" value={x.id} checked={picked.includes(x.id)} onChange={() => toggle(x.id)} className="h-5 w-5" />
                 <span className="min-w-0 flex-1 truncate">{x.name}</span>
-                {x.working && <span className="rounded bg-success/10 px-1.5 text-[10px] text-success">au planning</span>}
+                {x.working && <span className="whitespace-nowrap rounded-full bg-success/12 px-2 py-0.5 text-[11px] font-semibold leading-4 text-success">au planning</span>}
               </label>
             ))}
           </div>
@@ -71,24 +71,24 @@ export function MealForm({ establishmentId, recipes, people, today, defaultServi
         <Input name="beneficiaryName" maxLength={80} placeholder="Autre bénéficiaire (stagiaire, livreur…)" aria-label="Autre bénéficiaire" className="mt-2 h-11" />
       </fieldset>
       <div>
-        <span className="mb-1 block text-sm font-medium">Prix</span>
+        <span className="mb-1.5 block text-[13px] font-medium text-fg/90">Prix</span>
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Prix du repas">
           {PRICINGS.map((x) => (
             <button key={x.code} type="button" role="radio" aria-checked={pricing === x.code} onClick={() => setPricing(x.code)}
-              className={`min-h-14 rounded-xl border px-2 text-sm touch-manipulation ${pricing === x.code ? "border-accent bg-accent-soft font-medium" : "border-border text-muted hover:border-accent"}`}>
-              {x.label}<span className="block text-[10px] font-normal text-muted">{x.hint}</span>
+              className={`min-h-14 rounded-[10px] border px-2 text-sm touch-manipulation ${pricing === x.code ? "border-accent bg-accent-soft font-semibold text-fg" : "border-border bg-surface text-muted shadow-xs hover:border-border-strong hover:bg-surface-2"}`}>
+              {x.label}<span className="block text-[11px] font-normal text-muted">{x.hint}</span>
             </button>
           ))}
         </div>
         {pricing === "prix_libre" && <div className="mt-2"><Label htmlFor="sm-paid" required>Montant payé par repas (€)</Label><Input id="sm-paid" name="amountPaid" inputMode="decimal" placeholder="ex. 3,50" className={big} required /></div>}
         {pricing === "cout" && recipe && !recipe.costPerPortion && <p className="mt-2 text-xs text-warning">Coût inconnu : renseignez les prix d&apos;achat de la fiche, ou choisissez un autre mode.</p>}
       </div>
-      <p className="rounded-lg bg-surface-2 p-3 text-xs text-muted">
+      <p className="rounded-xl bg-surface-2/60 p-3 text-xs leading-relaxed text-muted">
         {mealValue ? <>Avantage en nature estimé par repas : valeur du repas ({mealValue}) moins la participation payée, jamais négatif. À valider par votre gestionnaire de paie.</>
           : <>Valeur du repas non renseignée (Finance, paramètres de masse salariale) : l&apos;avantage en nature ne sera pas calculé.</>}
       </p>
       <Input name="comment" maxLength={300} placeholder="Commentaire (facultatif)" aria-label="Commentaire" className="h-11" />
-      <button type="submit" disabled={p} className="inline-flex h-14 w-full items-center justify-center rounded-xl bg-accent px-4 text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 touch-manipulation">
+      <button type="submit" disabled={p} className="inline-flex h-14 w-full select-none items-center justify-center gap-2 rounded-[10px] bg-accent px-4 text-base font-semibold tracking-[-0.005em] text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none touch-manipulation">
         {p ? "Enregistrement…" : picked.length > 1 ? `Enregistrer ${picked.length} repas` : "Enregistrer le repas"}
       </button>
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>

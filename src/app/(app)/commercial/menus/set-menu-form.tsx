@@ -126,19 +126,19 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
       {recipes.length > 0 && (
         <Card className="min-w-0" data-formula-courses>
           <h2 className="mb-1 text-[15px] font-semibold text-fg">Composition et coût de la formule</h2>
-          <p className="mb-3 text-xs text-muted">Une étape par moment du repas (entrée, plat, dessert…). Mettez plusieurs plats dans une étape quand le client choisit, avec un supplément si un plat coûte plus cher : ALTAIR calcule le coût du choix le moins cher au plus cher, et la marge de chaque cas.</p>
+          <p className="mb-3 text-[13px] leading-snug text-muted">Une étape par moment du repas (entrée, plat, dessert…). Mettez plusieurs plats dans une étape quand le client choisit, avec un supplément si un plat coûte plus cher : ALTAIR calcule le coût du choix le moins cher au plus cher, et la marge de chaque cas.</p>
           <ol className="space-y-3">{v.courses.map((c, i) => {
             const code = COURSE_CODE[c.label.trim().toLowerCase()] ?? null;
             const first = code ? recipes.filter((r) => r.course === code) : [];
             const others = recipes.filter((r) => !first.includes(r));
             const cc = preview?.courses.find((x) => x.label === c.label);
             return (
-              <li key={i} className="rounded-xl border border-border p-3" data-course={i}>
+              <li key={i} className="rounded-xl border border-border bg-surface-2/60 p-3 sm:p-4" data-course={i}>
                 <div className="mb-2 flex flex-wrap items-end gap-2">
                   <div className="min-w-40 flex-1"><Label htmlFor={`mc-${i}`}>Étape</Label>
                     <Input id={`mc-${i}`} list="course-presets" maxLength={60} value={c.label} onChange={(e) => setCourse(i, { label: e.target.value })} placeholder="Entrée" /></div>
                   {cc?.min && cc.max && <span className="num pb-2 text-xs text-muted">{cc.min.equals(cc.max) ? formatEUR(cc.min) : <>{formatEUR(cc.min)} à {formatEUR(cc.max)}</>}</span>}
-                  <button type="button" aria-label={`Retirer l'étape ${c.label || i + 1}`} className="grid h-11 w-11 place-items-center rounded-lg border border-border text-danger lg:h-9 lg:w-9"
+                  <button type="button" aria-label={`Retirer l'étape ${c.label || i + 1}`} className="grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 lg:h-9 lg:w-9"
                     onClick={() => setV((o) => ({ ...o, courses: o.courses.filter((_, j) => j !== i) }))}><Trash2 className="h-4 w-4" aria-hidden /></button>
                 </div>
                 <ul className="space-y-2">{c.choices.map((x, k) => {
@@ -154,12 +154,12 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
                         <span className="mt-0.5 block text-[11px] text-muted">{x.recipeId ? (r?.cost ? `coût ${formatEUR(Money.of(r.cost))}` : "coût : Donnée manquante") : ""}</span></div>
                       <div><Label htmlFor={`mc-${i}-${k}-sup`}>Supplément TTC</Label>
                         <Input id={`mc-${i}-${k}-sup`} inputMode="decimal" value={x.supplementTtc} onChange={(e) => setChoice(i, k, { supplementTtc: e.target.value })} placeholder="0,00" /><span className="mt-0.5 block text-[11px]">&nbsp;</span></div>
-                      <button type="button" aria-label="Retirer ce plat" className="mb-5 grid h-11 w-11 place-items-center rounded-lg border border-border text-danger lg:h-9 lg:w-9"
+                      <button type="button" aria-label="Retirer ce plat" className="mb-5 grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 lg:h-9 lg:w-9"
                         onClick={() => setCourse(i, { choices: c.choices.filter((_, j) => j !== k) })}><Trash2 className="h-4 w-4" aria-hidden /></button>
                     </li>
                   );
                 })}</ul>
-                {c.choices.length < MAX_CHOICES && <button type="button" className="mt-2 h-11 rounded-xl border border-dashed border-border px-3 text-xs hover:border-accent lg:h-8"
+                {c.choices.length < MAX_CHOICES && <button type="button" className="mt-2 h-11 rounded-[10px] border border-dashed border-border-strong px-3 text-xs font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-8"
                   onClick={() => setCourse(i, { choices: [...c.choices, { recipeId: "", supplementTtc: "" }] })}>+ {c.choices.length ? "Ajouter un plat au choix" : "Ajouter un plat"}</button>}
               </li>
             );
@@ -167,11 +167,11 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
           <datalist id="course-presets">{COURSE_PRESETS.map((p) => <option key={p} value={p} />)}</datalist>
           {v.courses.length < MAX_COURSES && (
             <div className="mt-3 flex flex-wrap gap-2">{COURSE_PRESETS.filter((p) => !v.courses.some((c) => c.label === p)).slice(0, 4).map((p) => (
-              <button key={p} type="button" className="h-11 rounded-xl border border-dashed border-border px-3 text-xs hover:border-accent lg:h-8" onClick={() => setV((o) => ({ ...o, courses: [...o.courses, { label: p, choices: [] }] }))}>+ {p}</button>
-            ))}<button type="button" className="h-11 rounded-xl border border-dashed border-border px-3 text-xs hover:border-accent lg:h-8" onClick={() => setV((o) => ({ ...o, courses: [...o.courses, { label: "", choices: [] }] }))}>+ Autre étape</button></div>
+              <button key={p} type="button" className="h-11 rounded-[10px] border border-dashed border-border-strong px-3 text-xs font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-8" onClick={() => setV((o) => ({ ...o, courses: [...o.courses, { label: p, choices: [] }] }))}>+ {p}</button>
+            ))}<button type="button" className="h-11 rounded-[10px] border border-dashed border-border-strong px-3 text-xs font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-8" onClick={() => setV((o) => ({ ...o, courses: [...o.courses, { label: "", choices: [] }] }))}>+ Autre étape</button></div>
           )}
           {preview && (
-            <dl className="mt-4 grid gap-x-6 gap-y-1 rounded-xl bg-surface-2 p-3 text-sm sm:grid-cols-2" data-formula-preview>
+            <dl className="mt-4 grid gap-x-6 gap-y-1 rounded-xl bg-surface-2/60 p-3 text-sm text-fg sm:grid-cols-2 sm:p-4" data-formula-preview>
               <dt className="text-muted">Coût matière par personne</dt>
               <dd className="num text-right font-medium">{preview.costMin && preview.costMax ? (preview.costMin.equals(preview.costMax) ? formatEUR(preview.costMin) : <>{formatEUR(preview.costMin)} à {formatEUR(preview.costMax)}</>) : "Donnée manquante"}</dd>
               <dt className="text-muted">Coût moyen (choix à parts égales)</dt><dd className="num text-right">{preview.costAvg ? formatEUR(preview.costAvg) : "Donnée manquante"}</dd>

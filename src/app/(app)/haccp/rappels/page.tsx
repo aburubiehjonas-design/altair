@@ -33,12 +33,12 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
         {r.gtins.length > 0 && <div><dt className="inline font-medium text-fg">Codes-barres : </dt><dd className="inline">{r.gtins.slice(0, 6).map((g) => g.replace(/^0+(?=\d{13})/, "")).join(", ")}{r.gtins.length > 6 ? "…" : ""}</dd></div>}
         {r.distributors && <div><dt className="inline font-medium text-fg">Distributeurs : </dt><dd className="inline">{r.distributors}</dd></div>}
       </dl>
-      {r.ficheUrl && <a href={r.ficheUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm text-accent hover:underline">Fiche officielle RappelConso</a>}
+      {r.ficheUrl && <a href={r.ficheUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-medium text-accent hover:underline">Fiche officielle RappelConso</a>}
       {r.action && (r.action.closedAt ? (
-        <p className="mt-3 rounded-lg bg-surface-2 p-3 text-sm"><span className="font-medium">Action menée :</span> {r.action.actionTaken}<span className="block text-[11px] text-muted">{fmtDateTime(new Date(r.action.closedAt))}</span></p>
+        <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm text-fg"><span className="font-medium">Action menée :</span> {r.action.actionTaken}<span className="mt-1 block text-[11px] text-muted">{fmtDateTime(new Date(r.action.closedAt))}</span></p>
       ) : canRecord && (
         <ActionForm action={closeCorrectiveActionAction} hidden={{ id: r.action.id }} submit="Clore avec cette action" className="mt-3">
-          <label htmlFor={`rc-${r.action.id}`} className="text-sm font-medium">Action menée</label>
+          <label htmlFor={`rc-${r.action.id}`} className="block text-[13px] font-medium text-fg/90">Action menée</label>
           <Input id={`rc-${r.action.id}`} name="actionTaken" required maxLength={1000} list="rc-actions" placeholder="Ex. stock vérifié : lot non présent, rien à faire" />
         </ActionForm>
       ))}
@@ -70,20 +70,20 @@ export default async function RecallsPage({ searchParams }: { searchParams: Prom
               <option value="Lot présent : détruit, perte déclarée dans le stock" />
               <option value="Produit déjà consommé avant le rappel : rien à retirer" />
             </datalist>
-            <h2 className="text-sm font-semibold text-fg">Concernent vos produits ({open.length} à traiter)</h2>
+            <h2 className="text-[15px] font-semibold text-fg">Concernent vos produits ({open.length} à traiter)</h2>
             {!data.mine.length ? (
               <EmptyState title="Aucun rappel ne concerne vos produits">
                 {data.state?.lastSuccessAt ? `Dernière vérification le ${fmtDateTime(new Date(data.state.lastSuccessAt))}.` : "La veille démarre au premier passage du matin : Donnée manquante pour l'instant."}
               </EmptyState>
             ) : [...open, ...closed].map((r) => <RecallCard key={r.id} r={r} canRecord={canRecord} />)}
-            <h2 className="pt-2 text-sm font-semibold text-fg">{data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"} ({data.recent.length})</h2>
+            <h2 className="pt-2 text-[15px] font-semibold text-fg">{data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"} ({data.recent.length})</h2>
             {!data.recent.length ? <EmptyState title={data.search ? "Aucun rappel trouvé" : "Aucun rappel lu"}>{data.search ? "Aucune fiche récente ne correspond à cette recherche." : "Donnée manquante : la première lecture a lieu au premier passage du matin."}</EmptyState>
               : data.recent.map((r) => <RecallCard key={r.id} r={r} canRecord={false} />)}
           </div>
           <div className="space-y-4 xl:self-start">
             <Card>
               <CardTitle>Veille</CardTitle>
-              <ul className="space-y-1 text-sm">
+              <ul className="space-y-1 text-sm text-fg">
                 <li>Dernière lecture réussie : <span className="font-medium">{data.state?.lastSuccessAt ? fmtDateTime(new Date(data.state.lastSuccessAt)) : "Donnée manquante"}</span></li>
                 {data.state?.lastError && <li className="text-danger">Dernière erreur : {data.state.lastError}</li>}
                 <li>Rappels alimentaires publiés sur 30 jours : <span className="font-medium">{data.last30}</span></li>
@@ -91,14 +91,14 @@ export default async function RecallsPage({ searchParams }: { searchParams: Prom
               {canRecord && (
                 <ActionForm action={checkRecallsNowAction} hidden={{ establishmentId: est.id }} submit="Comparer maintenant à mes produits" pending="Comparaison…" className="mt-3" />
               )}
-              <p className="mt-3 text-[11px] text-muted">Source : API publique RappelConso (data.economie.gouv.fr). Plus vos produits ont un code-barres et vos étiquettes un numéro de lot, plus la comparaison est sûre. « À vérifier » = même marque et un mot du nom en commun.</p>
+              <p className="mt-3 text-[11px] leading-relaxed text-muted">Source : API publique RappelConso (data.economie.gouv.fr). Plus vos produits ont un code-barres et vos étiquettes un numéro de lot, plus la comparaison est sûre. « À vérifier » = même marque et un mot du nom en commun.</p>
             </Card>
             <Card>
               <CardTitle>Chercher un produit</CardTitle>
               <form action="/haccp/rappels" className="flex gap-2">
                 <input type="hidden" name="e" value={est.id} />
                 <Input name="q" defaultValue={q} placeholder="Nom, marque ou code-barres" maxLength={80} aria-label="Produit, marque ou code-barres" />
-                <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:bg-surface-2">Chercher</button>
+                <button type="submit" className="h-10 shrink-0 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Chercher</button>
               </form>
               {q && <Link href={`/haccp/rappels?e=${est.id}`} className="mt-2 inline-block text-[11px] text-muted hover:text-fg">Effacer la recherche</Link>}
               <p className="mt-2 text-[11px] text-muted">Recherche dans les rappels de 30 jours lus par ALTAIR.</p>

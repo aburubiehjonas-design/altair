@@ -11,17 +11,17 @@ export function ShelfRow({ target, id, name, days, storageNote, canManage }: { t
   const [s, a, p] = useActionState(saveShelfLifeAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   if (!canManage) return (
-    <li className="flex items-center justify-between gap-3 py-2 text-sm"><span>{name}</span><span className="text-muted">{days ? `J+${days}` : "Donnée manquante"}{storageNote ? ` · ${storageNote}` : ""}</span></li>
+    <li className="flex items-center justify-between gap-3 py-2.5 text-sm"><span>{name}</span><span className="text-muted">{days ? `J+${days}` : "Donnée manquante"}{storageNote ? ` · ${storageNote}` : ""}</span></li>
   );
   return (
-    <li className="py-2">
+    <li className="py-2.5">
       <form action={a} onSubmit={aSubmit} className="flex flex-wrap items-center gap-2 text-sm">
         <input type="hidden" name="target" value={target} />
         <input type="hidden" name="id" value={id} />
-        <span className="min-w-40 flex-1 font-medium">{name}</span>
-        <label className="flex items-center gap-1 text-muted">J+<input name="days" defaultValue={days ?? ""} inputMode="numeric" pattern="[0-9]*" maxLength={2} aria-label={`Jours de conservation de ${name}`} placeholder="?" className="h-10 w-14 rounded-lg border border-border bg-surface-2 px-2 text-center text-fg" /></label>
-        {target === "recipe" && <input name="storageNote" defaultValue={storageNote ?? ""} maxLength={120} aria-label={`Consigne de conservation de ${name}`} placeholder="ex. Entre 0 et 3 °C" className="h-10 w-48 rounded-lg border border-border bg-surface-2 px-2" />}
-        <button type="submit" disabled={p} className="h-10 rounded-lg border border-border px-3 hover:border-accent disabled:opacity-50">{p ? "…" : "OK"}</button>
+        <span className="min-w-40 flex-1 font-medium text-fg">{name}</span>
+        <label className="flex items-center gap-1 text-muted">J+<input name="days" defaultValue={days ?? ""} inputMode="numeric" pattern="[0-9]*" maxLength={2} aria-label={`Jours de conservation de ${name}`} placeholder="?" className="num h-10 w-14 rounded-[10px] border border-border px-2 text-center text-fg" /></label>
+        {target === "recipe" && <input name="storageNote" defaultValue={storageNote ?? ""} maxLength={120} aria-label={`Consigne de conservation de ${name}`} placeholder="ex. Entre 0 et 3 °C" className="h-10 w-48 rounded-[10px] border border-border px-3 text-fg" />}
+        <button type="submit" disabled={p} className="h-10 rounded-[10px] border border-border bg-surface px-3 font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">{p ? "…" : "OK"}</button>
         {s.message && <span className={`text-xs ${s.status === "success" ? "text-success" : "text-danger"}`} role={s.status === "error" ? "alert" : undefined}>{s.message}</span>}
       </form>
     </li>

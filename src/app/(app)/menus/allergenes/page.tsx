@@ -45,31 +45,31 @@ export default async function AllergenMatrixPage({ searchParams }: { searchParam
               </Alert>
             </div>
           )}
-          <div className="overflow-x-auto rounded-xl border border-border bg-surface print:overflow-visible print:border-0">
+          <div className="overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface shadow-xs print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
             <p className="hidden p-2 text-sm print:block"><strong>{est?.name ?? ""}</strong> · Allergènes à déclaration obligatoire (règlement UE 1169/2011) · Édité le {today}{updatedAt ? ` · fiches mises à jour le ${fmt(updatedAt)}` : ""}</p>
             <table className="w-full min-w-[900px] border-collapse text-sm print:min-w-0 print:text-[9px]">
               <thead>
                 <tr className="border-b border-border">
-                  <th scope="col" className="sticky left-0 z-10 bg-surface p-2 text-left font-semibold">Plat</th>
-                  {ALLERGENS.map((a) => <th key={a.code} scope="col" className="h-28 w-8 p-1 align-bottom text-[11px] font-medium text-muted print:h-20"><span className="inline-block -rotate-[60deg] origin-bottom-left translate-x-3 whitespace-nowrap">{a.label}</span></th>)}
+                  <th scope="col" className="sticky left-0 z-10 bg-surface px-3 py-2.5 text-left align-bottom text-xs font-semibold text-muted">Plat</th>
+                  {ALLERGENS.map((a) => <th key={a.code} scope="col" className="h-28 w-8 p-1 align-bottom text-[11px] font-semibold text-muted print:h-20"><span className="inline-block -rotate-[60deg] origin-bottom-left translate-x-3 whitespace-nowrap">{a.label}</span></th>)}
                 </tr>
               </thead>
               <tbody>
                 {dishes.map((d, i) => (
                   <tr key={d.id} className={`border-b border-border/60 ${i % 2 ? "bg-surface-2/40" : ""}`}>
-                    <th scope="row" className="sticky left-0 z-10 bg-surface p-2 text-left font-normal">
+                    <th scope="row" className="sticky left-0 z-10 bg-surface px-3 py-2 text-left font-normal">
                       <span className="font-medium text-fg">{d.name}</span> <span className="text-[11px] text-muted">{d.courseLabel}</span>
                       {d.undeclared.length > 0 && <span className="ml-1 text-[11px] text-warning print:hidden" title={`Sans allergène déclaré : ${d.undeclared.join(", ")}`}>à vérifier</span>}
                     </th>
                     {ALLERGENS.map((a) => {
                       const c = d.contains.includes(a.code), t = d.traces.includes(a.code);
-                      return <td key={a.code} className="p-1 text-center" aria-label={`${a.label} : ${c ? "contient" : t ? "traces" : "non"}`}>{c ? <span className="font-bold text-danger">●</span> : t ? <span className="text-warning">○</span> : <span className="text-muted/40">·</span>}</td>;
+                      return <td key={a.code} className="p-1 text-center" aria-label={`${a.label} : ${c ? "contient" : t ? "traces" : "non"}`}>{c ? <span className="font-bold text-danger">●</span> : t ? <span className="text-warning">○</span> : <span className="text-border-strong">·</span>}</td>;
                     })}
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="p-2 text-[11px] text-muted">● contient · ○ peut contenir (traces) · Édité le {today}{updatedAt ? ` · dernière modification des fiches le ${fmt(updatedAt)}` : ""}. Information à vérifier par l&apos;exploitant ; en cas d&apos;allergie, le client le signale au personnel.</p>
+            <p className="px-3 py-2.5 text-xs text-muted">● contient · ○ peut contenir (traces) · Édité le {today}{updatedAt ? ` · dernière modification des fiches le ${fmt(updatedAt)}` : ""}. Information à vérifier par l&apos;exploitant ; en cas d&apos;allergie, le client le signale au personnel.</p>
           </div>
         </div>
       )}
@@ -79,18 +79,18 @@ export default async function AllergenMatrixPage({ searchParams }: { searchParam
           <p className="text-sm text-muted">Une adresse publique, sans connexion, qui affiche la carte de {est.name} avec ses allergènes. Le client coche ce qu&apos;il ne mange pas et voit les plats qui lui conviennent. Les produits « à vérifier » n&apos;y sont jamais signalés : complétez-les d&apos;abord.</p>
           {url && qr ? (
             <div className="mt-3 flex flex-wrap items-start gap-4">
-              <div className="h-36 w-36 rounded-lg bg-white p-2" dangerouslySetInnerHTML={{ __html: qr }} aria-label="QR code de la page allergènes" />
+              <div className="h-36 w-36 rounded-xl border border-border bg-white p-2" dangerouslySetInnerHTML={{ __html: qr }} aria-label="QR code de la page allergènes" />
               <div className="min-w-0 space-y-2 text-sm">
-                <a href={url} target="_blank" rel="noopener noreferrer" className="break-all text-accent hover:underline">{url}</a>
-                <p className="text-[11px] text-muted">Imprimez cette page ou faites une capture du QR pour le poser en salle.</p>
+                <a href={url} target="_blank" rel="noopener noreferrer" className="break-all font-medium text-accent hover:underline">{url}</a>
+                <p className="text-xs text-muted">Imprimez cette page ou faites une capture du QR pour le poser en salle.</p>
               </div>
             </div>
-          ) : <p className="mt-2 text-sm">Page désactivée.</p>}
+          ) : <p className="mt-2 text-sm text-muted">Page désactivée.</p>}
           {canManage && (
             <div className="mt-3 flex flex-wrap gap-2">
               {!page?.enabled && <ActionForm action={setAllergenPageAction} hidden={{ establishmentId: est.id, do: "activer" }} submit="Activer la page publique" />}
-              {page?.enabled && <ActionForm action={setAllergenPageAction} hidden={{ establishmentId: est.id, do: "nouvelle_adresse" }} submit="Changer d'adresse" confirm="L'ancien QR ne fonctionnera plus. Continuer ?" buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:bg-surface-2" />}
-              {page?.enabled && <ActionForm action={setAllergenPageAction} hidden={{ establishmentId: est.id, do: "desactiver" }} submit="Désactiver" buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:bg-surface-2" />}
+              {page?.enabled && <ActionForm action={setAllergenPageAction} hidden={{ establishmentId: est.id, do: "nouvelle_adresse" }} submit="Changer d'adresse" confirm="L'ancien QR ne fonctionnera plus. Continuer ?" buttonClass="inline-flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50" />}
+              {page?.enabled && <ActionForm action={setAllergenPageAction} hidden={{ establishmentId: est.id, do: "desactiver" }} submit="Désactiver" buttonClass="inline-flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50" />}
             </div>
           )}
         </Card>
