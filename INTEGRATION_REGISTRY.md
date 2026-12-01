@@ -5,6 +5,8 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 
 | Connecteur | Priorité | Phase | API officielle | Vérif. | Authentification | Mode de secours | État |
 |---|---|---|---|---|---|---|---|
+| Pennylane | 1 | 2 | API publique v2 avec scopes (pennylane.readme.io), lue le 28/11/2026, champs des comptes, transactions et factures relus le 30/11/2026 | D | Jeton d'entreprise « Lecture seule » saisi dans ALTAIR (chiffré) | — | **Connecteur lecture seule livré (v0.28.0)**, accès réel à confirmer |
+| Cashpad | 1 | 2 | Aucune API publique trouvée ; intégrations tierces (Pennylane, agrégateurs type Chift) | ? | Inconnue | **Import CSV ALTAIR v1 ou v2 enrichi (opérationnel ; format pivot, aucune hypothèse sur l'export natif)** | Non configuré |
 | Pennylane | 1 | 2 | API publique v2 avec scopes (pennylane.readme.io), lue le 28/11/2026 | D | Jeton d'entreprise « Lecture seule » saisi dans ALTAIR (chiffré) | — | **Connecteur lecture seule livré (v0.28.0)**, accès réel à confirmer |
 | Cashpad | 1 | 2 | Aucune API publique trouvée ; intégrations tierces (Pennylane, agrégateurs type Chift) | ? | Inconnue | **Import CSV ALTAIR v1 ou v2 enrichi, ou export de caisse tel quel avec association de colonnes mémorisée (opérationnel ; aucune hypothèse sur l'export natif)** | Non configuré |
 | Gmail (envoi) | 1 | 6 | SMTP smtp.gmail.com:465 avec mot de passe d'application (support.google.com/mail/answer/185833 lu le 28/11/2026 : 16 caractères, validation en deux étapes obligatoire, révoqué au changement de mot de passe, « non recommandé » par Google ; hôte et port SMTP absents des pages d'aide lues, confirmés par le test réel) | **V** (28/11/2026, e-mail de test reçu depuis la production) | Mot de passe d'application chiffré dans ALTAIR | Liens copiables | **Opérationnel** (Équipe › E-mails et signature) |
@@ -70,6 +72,11 @@ Depuis v0.139 (catégories, lu le 01/12/2026 : pennylane.readme.io/reference/get
 Sources consultées le 27/11/2026 : https://pennylane.readme.io/docs/v2-scopes, guides « Import a Supplier Invoice via API », changelog « V2 - New Scope : Transactions & Bank accounts ».
 Questions ouvertes : type d'accès disponible avec l'abonnement du pilote (jeton entreprise ou application partenaire), scopes accordés,
 limites de débit, webhooks, coût éventuel, accès lecture seule possible, accès expert-comptable.
+
+Relu le 30/11/2026 (v0.144, pages `.md` de la référence : getbankaccounts, gettransactions, getsupplierinvoices, getcustomerinvoices) :
+`GET /bank_accounts` (scope `bank_accounts:readonly`) → id, name, currency, balance (chaîne) ; transaction → id, date, label, amount (euros), bank_account { id }, customer / supplier { id }, categories [{ label }], matched_invoices { url } ;
+factures → amount (TTC euros), currency_amount_before_tax, tax (décrit « taxable amount », ambigu : ALTAIR calcule TTC − HT), remaining_amount_with_tax, deadline, paid ;
+fournisseurs `payment_status` (to_be_paid … fully_paid, paid_offline), clients `status` (upcoming, late, paid, draft, cancelled…). Aucun endpoint de déclaration de TVA. Toujours aucun appel réel.
 
 ## Cashpad — à vérifier
 Sources consultées le 27/11/2026 : page d'intégration Cashpad sur pennylane.com ; documentation Chift « connectors/pos/cashpad » (agrégateur tiers, payant, non évalué).

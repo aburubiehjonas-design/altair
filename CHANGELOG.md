@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.144.0] — 01/12/2026 — Trésorerie automatique depuis Pennylane
+### Ajouté
+- **Prévision et échéances** (`/banque/tresorerie`) : tout est lu dans Pennylane, en lecture seule, sans saisie. Solde des comptes bancaires Pennylane (nouvelle liste `GET /bank_accounts`, droit « bank_accounts:readonly ») ; secours signalé : relevés importés dans ALTAIR.
+- **Classement automatique** des transactions Pennylane des 90 derniers jours : catégorie posée dans Pennylane reconnue, sinon règles ALTAIR (mot du libellé → catégorie).
+- **Rapprochement automatique** : transaction ↔ facture fournisseur ou client Pennylane (montant exact, numéro ou nom dans le libellé, échéance) et remise carte ou dépôt d'espèces ↔ journée de ventes de la caisse (exact = sûr ; carte à 3 % près = « commission ? »). Recalculé à chaque affichage, rien n'est écrit dans Pennylane.
+- **Prévision 30, 60 ou 90 jours** : solde + factures à payer et à encaisser à leur échéance (retards comptés le premier jour) + flux prévus + encaissements de ventes estimés (moyenne par jour de la semaine) + **TVA estimée** à son échéance.
+- **Échéancier** fournisseurs, clients, TVA et flux prévus ; **TVA estimée** par période (collectée : caisse + factures clients ; déductible : factures fournisseurs ; extrapolée si la période est en cours) d'après le régime et le jour d'échéance réglés une fois (à confirmer avec l'expert-comptable).
+- **Alertes « Trésorerie »** (centre d'alertes, tableau de bord, automatisations) : passage sous le seuil dans les 30 jours, factures fournisseurs ou clients en retard, TVA à payer sous 10 jours, Pennylane non relu depuis 3 jours, 10 transactions ou plus non classées.
+### Corrigé
+- Une facture client Pennylane en brouillon, annulée, en devis ou en bon de commande n'est plus comptée comme une somme à encaisser.
+### Technique
+- Migration 0106 (`treasury_settings`, colonnes `tax` et `bank_account_ref` de `pennylane_records`, sorte `bank_account`). `src/lib/bank/cash-rules.ts`, `src/lib/services/cash-position.ts`. Champs Pennylane relus le 30/11/2026 sur la référence officielle. ADR-155, K-252, K-253.
+### Tests
+- `cash-rules.test.ts` (unitaires), `cash-position.test.ts` (intégration : solde, classement, rapprochements, échéancier, TVA, prévision, alertes, droits, déconnexion).
 ## [0.143.0] — 01/12/2026 — Météo et occupation hôtelière de Paris
 ### Ajouté
 - **Contexte à Paris** dans Finance › Bénéfice (demande du porteur) : météo du jour (température maximale, pluie) sous chaque jour et son jour comparé ; encadré température maximale moyenne, jours de pluie (≥ 1 mm) et taux d'occupation des hôtels à Paris par mois, pour la période et la période comparée. « Donnée manquante » tant qu'une valeur n'est pas publiée.

@@ -2230,7 +2230,7 @@ export const pennylaneRecords = pgTable("pennylane_records", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
-  /** supplier_invoice, customer_invoice, transaction. */
+  /** supplier_invoice, customer_invoice, transaction, bank_account (v0.144 : compte bancaire, solde dans amount). */
   kind: text("kind").notNull(),
   externalId: text("external_id").notNull(),
   number: text("number"),
@@ -2243,6 +2243,10 @@ export const pennylaneRecords = pgTable("pennylane_records", {
   /** paid, unpaid, partial, unknown. */
   paymentStatus: text("payment_status").notNull().default("unknown"),
   currency: text("currency"),
+  /** TVA de la facture (TTC − HT lus dans Pennylane) ; null si non fournie. */
+  tax: money("tax"),
+  /** Transaction : identifiant Pennylane du compte bancaire. */
+  bankAccountRef: text("bank_account_ref"),
   raw: jsonb("raw").notNull().default({}),
   /** Lignes d'une facture fournisseur lues dans Pennylane (libellé, quantité, unité, prix HT) ; null = pas encore lues. */
   lines: jsonb("lines").$type<{ label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null; vatRate: string | null }[]>(),
@@ -2255,7 +2259,26 @@ export const pennylaneRecords = pgTable("pennylane_records", {
 }, (t) => [
   uniqueIndex("pennylane_records_uq").on(t.establishmentId, t.kind, t.externalId),
   index("pennylane_records_date_idx").on(t.organizationId, t.establishmentId, t.kind, t.date),
-  check("pennylane_records_kind_ck", sql`${t.kind} IN ('supplier_invoice', 'customer_invoice', 'transaction')`),
+  check("pennylane_records_kind_ck", sql`${t.kind} IN ('supplier_invoice', 'customer_invoice', 'transaction', 'bank_account')`),
+]);
+
+/**
+ * Réglages de trésorerie par établissement (v0.144) : régime de TVA et jour d'échéance (à confirmer avec l'expert-comptable,
+ * ALTAIR n'invente aucune date légale), seuil d'alerte du solde lu dans Pennylane.
+ */
+export const treasurySettings = pgTable("treasury_settings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** monthly, quarterly ; null = non renseigné (échéance de TVA « Donnée manquante »). */
+  vatRegime: text("vat_regime"),
+  vatDueDay: smallint("vat_due_day"),
+  alertThreshold: money("alert_threshold"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("treasury_settings_est_uq").on(t.establishmentId),
+  check("treasury_settings_vat_ck", sql`(${t.vatRegime} IS NULL OR ${t.vatRegime} IN ('monthly', 'quarterly')) AND (${t.vatDueDay} IS NULL OR ${t.vatDueDay} BETWEEN 1 AND 31)`),
 ]);
 
 /**

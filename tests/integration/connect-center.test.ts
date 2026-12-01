@@ -54,7 +54,7 @@ describe("centre des connexions", () => {
     expect(h).toHaveLength(2);
     expect(h.every((r) => r.trigger === "manual" && r.outcome === "partial" && r.userId === A.ctx.userId)).toBe(true);
     expect(h[0]!.counts).toMatchObject({ supplier_invoice: 1, customer_invoice: 0, transaction: 0 });
-    expect(Object.keys(h[0]!.errors as object)).toEqual(["transaction"]);
+    expect(Object.keys(h[0]!.errors as object)).toEqual(["transaction", "bank_account"]);
     const d = await connectorDetail(A.ctx, "pennylane");
     const c1 = d!.connections.find((c) => c.establishmentId === est1)!;
     expect(c1).toMatchObject({ health: "healthy", autoSync: false, nextSyncAt: null });

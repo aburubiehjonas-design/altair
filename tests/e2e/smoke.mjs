@@ -1632,12 +1632,21 @@ await step("Pennylane en lecture seule : connexion par jeton (simulé), comparai
   await p.reload();
   await p.getByText("Connecté (lecture seule)").first().waitFor();
   await p.locator("[data-pl-invoice='PL-F-001']").getByText("Absente d'ALTAIR").waitFor();
-  await p.getByText(/Transactions bancaires : Droit manquant/).waitFor();
+  await p.getByText(/Comptes bancaires et soldes/).first().waitFor();
   assert.ok(!(await p.content()).includes("jeton_e2e_lecture_seule_0123456789"), "le jeton n'est jamais réaffiché");
   await p.locator("[data-figure='pennylane.supplier_due']").waitFor();
   await shot(p, "35-pennylane");
   await p.getByRole("button", { name: "Lire Pennylane maintenant" }).click();
   await p.getByText(/Lecture terminée/).waitFor();
+  // Trésorerie automatique (v0.144) : solde, transactions classées et échéancier lus dans Pennylane.
+  await p.goto(BASE + "/banque/tresorerie");
+  await p.locator("[data-figure='cash.balance']").getByText(/18\s?450,25/).waitFor();
+  await p.getByText("Compte courant démo").first().waitFor();
+  await p.getByText("PRLV URSSAF").waitFor();
+  await p.getByRole("link", { name: "90 jours" }).click();
+  await p.waitForURL(/h=90/);
+  await shot(p, "35b-tresorerie");
+  await p.goto(BASE + "/banque/pennylane");
   p.once("dialog", (d) => d.accept());
   await p.getByRole("button", { name: "Déconnecter Pennylane et effacer les pièces lues" }).click();
   await p.getByText(/Pennylane déconnecté\. Jeton effacé et \d+ pièce\(s\)/).waitFor();
@@ -1659,8 +1668,9 @@ await step("centre des connexions : santé, historique, synchronisation automati
   await p.waitForURL(BASE + "/connect/pennylane");
   const row = p.locator('li[data-health="healthy"]');
   await row.waitFor();
-  await p.locator("[data-sync-history]").getByText("Partielle").first().waitFor();
-  await p.locator("[data-missing]").getByText(/Transactions bancaires non lues/).first().waitFor();
+  // Depuis v0.144 le transport simulé fournit aussi transactions et comptes bancaires : synchronisation complète.
+  await p.locator("[data-sync-history]").getByText("Réussie").first().waitFor();
+  await p.locator("[data-held]").getByText(/Comptes bancaires et soldes/).first().waitFor();
   await row.locator('select[name="enabled"]').selectOption("1");
   await row.locator('select[name="intervalHours"]').selectOption("6");
   await row.getByRole("button", { name: "Enregistrer" }).click();
