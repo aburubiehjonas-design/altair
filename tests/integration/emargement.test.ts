@@ -1,0 +1,113 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createEmployee } from "@/lib/services/team";
+import { createShift } from "@/lib/services/planning";
+import { ClockError, clockEventSignature, punch, punchSignature, setPin } from "@/lib/services/clock";
+import { EmargementError, emargementDay, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/emargement";
+import { payrollMonth } from "@/lib/services/payroll";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { db, pool, schema } from "@/lib/db/pool";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement.
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, ana: string, bob: string, cyd: string, dan: string;
+const DAY = "2026-11-24";
+const t = (hhmm: string) => new Date(`${DAY}T${hhmm}:00+01:00`);
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+// PNG minimal (signature 89 50 4E 47 0D 0A 1A 0A) : suffit au contrôle de type.
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]);
+const contract = { kind: "cdi" as const, startDate: "2026-01-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "12" };
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Emargement");
+  B = await makeTenant("Voisin");
+  const co = await createCompany(A.ctx, { legalName: "Emargement SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Emargement Paris" })).id;
+  ana = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Ana", birthName: "Exemple", contract })).id;
+  bob = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Bob", birthName: "Fictif", contract })).id;
+  cyd = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Cyd", birthName: "Essai", contract })).id;
+  dan = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Dan", birthName: "Test", contract })).id;
+  for (const [id, pin] of [[ana, "4827"], [bob, "5931"], [cyd, "6142"], [dan, "7350"]] as const) await setPin(A.ctx, id, pin);
+  await createShift(A.ctx, { establishmentId: est, employeeId: ana, date: DAY, startTime: "11:00", endTime: "22:00", breakMinutes: 30 });
+  await createShift(A.ctx, { establishmentId: est, employeeId: bob, date: DAY, startTime: "12:00", endTime: "22:00", breakMinutes: 30 });
+  // Cyd en coupure : midi et soir.
+  await createShift(A.ctx, { establishmentId: est, employeeId: cyd, date: DAY, startTime: "10:00", endTime: "15:00", breakMinutes: 0 });
+  await createShift(A.ctx, { establishmentId: est, employeeId: cyd, date: DAY, startTime: "18:00", endTime: "23:00", breakMinutes: 0 });
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Émargement", () => {
+  it("borne : shifts du jour, retards, salarié sans shift, sans donnée sensible", async () => {
+    const kitchen = as("cuisine");
+    await punch(kitchen, { establishmentId: est, employeeId: ana, kind: "in", pin: "4827" }, t("11:12"), undefined, JPEG, { signature: PNG });
+    const b = await kioskBoard(kitchen, est, t("12:30"));
+    expect(b.day).toBe(DAY);
+    const card = (id: string) => b.cards.find((c) => c.employeeId === id)!;
+    expect(card(ana)).toMatchObject({ name: "Ana EXEMPLE", initials: "AE", status: "en_cours", clocked: { in: "11:12", out: null }, next: ["break_start", "out"] });
+    expect(card(bob)).toMatchObject({ status: "en_retard", planned: [{ start: "12:00", end: "22:00", breakMinutes: 30 }] });
+    expect(card(cyd).planned).toHaveLength(2);
+    expect(card(dan)).toMatchObject({ status: "sans_shift", planned: [] });
+    expect(b.late).toBe(2); // Bob et Cyd (10 h)
+    expect(JSON.stringify(b)).not.toMatch(/hourlyRate|birthDate|email/);
+    await expect(kioskBoard(as("staff"), est, t("12:30"))).rejects.toThrow(PermissionDeniedError);
+    await expect(kioskBoard(B.ctx, est, t("12:30"))).rejects.toThrow();
+  });
+
+  it("signature : PNG seulement, 60 Ko au plus, visible du responsable seulement", async () => {
+    expect(() => punchSignature(JPEG)).toThrow(ClockError);
+    expect(() => punchSignature(new Uint8Array(61 * 1024).fill(1))).toThrow(/60 Ko/);
+    const [ev] = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.employeeId, ana));
+    const sig = await clockEventSignature(A.ctx, ev!.id);
+    expect(sig?.mime).toBe("image/png");
+    await expect(clockEventSignature(as("cuisine"), ev!.id)).rejects.toThrow(PermissionDeniedError);
+    expect(await clockEventSignature(B.ctx, ev!.id)).toBeNull();
+  });
+
+  it("départ : repas déclaré, heures réelles proposées avec la pause prévue", async () => {
+    await punch(as("cuisine"), { establishmentId: est, employeeId: ana, kind: "out", pin: "4827" }, t("22:03"), undefined, null, { mealTaken: true });
+    await punch(as("cuisine"), { establishmentId: est, employeeId: cyd, kind: "in", pin: "6142" }, t("10:02"));
+    await punch(as("cuisine"), { establishmentId: est, employeeId: cyd, kind: "out", pin: "6142" }, t("15:01"));
+    await punch(as("cuisine"), { establishmentId: est, employeeId: cyd, kind: "in", pin: "6142" }, t("18:20"));
+    await punch(as("cuisine"), { establishmentId: est, employeeId: cyd, kind: "out", pin: "6142" }, t("23:00"));
+    const b = await emargementDay(A.ctx, est, DAY, t("23:30"));
+    const row = (id: string) => b.rows.filter((r) => r.employee.id === id);
+    const [a] = row(ana);
+    expect(a).toMatchObject({ status: "a_traiter", mealTaken: true, real: { start: "11:12", end: "22:03", breakMinutes: 30, breakClocked: false, source: "pointage" }, duration: 621 });
+    expect(a!.clocked.in).toMatchObject({ time: "11:12", offPlan: true, photo: true, signature: true });
+    expect(a!.clocked.out).toMatchObject({ time: "22:03", offPlan: false, photo: false });
+    const [bobRow] = row(bob);
+    expect(bobRow).toMatchObject({ status: "a_traiter", real: null, clocked: { in: null, out: null } });
+    const c = row(cyd);
+    expect(c.map((r) => r.real && `${r.real.start}-${r.real.end}`)).toEqual(["10:02-15:01", "18:20-23:00"]);
+    expect(b.rows.some((r) => r.employee.id === dan)).toBe(false);
+    expect(b.toProcess).toBe(4);
+    await expect(emargementDay(as("chef"), est, DAY)).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("validation en lot : heures réelles et « pas venu » passent dans le planning et la paie", async () => {
+    const b = await emargementDay(A.ctx, est, DAY, t("23:30"));
+    const a = b.rows.find((r) => r.employee.id === ana)!, bb = b.rows.find((r) => r.employee.id === bob)!;
+    await expect(validateEmargement(as("rh"), [])).rejects.toThrow(EmargementError);
+    const r = await validateEmargement(A.ctx, [
+      { shiftId: a.shiftId!, actualStart: "11:12", actualEnd: "22:03", actualBreakMinutes: 30, meals: 1 },
+      { shiftId: bb.shiftId!, noShow: true },
+      { shiftId: a.shiftId!, actualStart: "22:00", actualEnd: "22:00" },
+    ]);
+    expect(r.validated).toBe(2);
+    expect(r.errors).toHaveLength(1);
+    const after = await emargementDay(A.ctx, est, DAY, t("23:30"));
+    expect(after.rows.find((x) => x.employee.id === ana)).toMatchObject({ status: "valide", real: { source: "valide", start: "11:12" }, meals: 1 });
+    expect(after.rows.find((x) => x.employee.id === bob)).toMatchObject({ status: "absent_valide", noShow: true });
+    const pay = await payrollMonth(A.ctx, est, "2026-11");
+    expect(pay.rows.find((x) => x.employee.id === ana)).toMatchObject({ workedMin: 621, meals: 1, days: { validated: 1 } });
+    expect(pay.rows.find((x) => x.employee.id === bob)?.noShows).toBe(1);
+    await expect(validateEmargement(as("chef"), [{ shiftId: a.shiftId! }])).rejects.toThrow(PermissionDeniedError);
+    await reopenEmargement(A.ctx, a.shiftId!);
+    expect((await emargementDay(A.ctx, est, DAY, t("23:30"))).rows.find((x) => x.employee.id === ana)!.status).toBe("a_traiter");
+  });
+});

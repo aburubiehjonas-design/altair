@@ -1286,22 +1286,28 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await shot(m, "48-cuisine-panne-mobile");
   const issueUrl = m.url().replace(/\?.*$/, "");
   // Borne de pointage sur la tablette de cuisine : Camille pointe son arrivée avec son code.
+  // Borne « shifts du jour » (v0.175) : carte, détail du shift, « Commencer mon shift », code (faux puis bon, sans tout refaire).
   await m.goto(BASE + "/pointeuse/borne");
-  const tile = m.locator("li", { hasText: "Camille E." });
-  await tile.getByRole("button", { name: "Arrivée" }).click();
+  const tile = m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" });
+  await tile.getByRole("button").click();
+  await m.getByRole("dialog").getByText("Détails du shift").waitFor();
+  await m.getByRole("button", { name: "Commencer mon shift" }).click();
   for (const d of ["1", "2", "3", "4"]) await m.getByRole("button", { name: d, exact: true }).click();
   await m.getByRole("button", { name: "Valider le code" }).click();
   await m.getByRole("alert").filter({ hasText: "Code incorrect." }).waitFor();
-  await tile.getByRole("button", { name: "Arrivée" }).click();
   for (const d of ["4", "8", "2", "7"]) await m.getByRole("button", { name: d, exact: true }).click();
   await m.getByRole("button", { name: "Valider le code" }).click();
-  await m.getByRole("status").filter({ hasText: /Bonjour Camille : arrivée à/ }).waitFor();
-  await m.locator("li", { hasText: "Camille E." }).getByText(/Présent depuis/).waitFor();
+  await m.getByRole("status").filter({ hasText: /Bon service Camille : arrivée enregistrée à/ }).waitFor();
+  await m.locator('[data-kiosk-card="en_cours"]', { hasText: "Camille EXEMPLE" }).waitFor();
   await shot(m, "50-pointeuse-borne-mobile");
   await ctx.close();
   await p.goto(BASE + "/pointeuse");
   await p.locator("tr", { hasText: "Camille Exemple" }).getByText("Présent", { exact: true }).waitFor();
   await shot(p, "51-pointeuse-jour");
+  // Émargement : la ligne de Camille montre l'heure pointée.
+  await p.goto(BASE + "/pointeuse/emargement");
+  await p.locator("tr", { hasText: "Camille EXEMPLE" }).getByText(/^en cours$/i).first().waitFor();
+  await shot(p, "51b-emargement");
   await p.goto(BASE + "/pointeuse/semaine");
   await p.locator("tr", { hasText: "Camille Exemple" }).waitFor();
   await p.goto(BASE + "/pointeuse/codes");

@@ -4,9 +4,10 @@ import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
 import { ActionForm } from "@/components/ui/action-form";
 import { currentTablet } from "@/lib/auth/session";
-import { kioskRoster, getQrEnabled } from "@/lib/services/clock";
+import { getQrEnabled } from "@/lib/services/clock";
+import { kioskBoard } from "@/lib/services/emargement";
 import { TABLET_MODE_LABEL, tabletPeople } from "@/lib/services/tablets";
-import { Kiosk } from "../(app)/pointeuse/borne/kiosk";
+import { ShiftKiosk } from "../(app)/pointeuse/borne/shift-kiosk";
 import { KioskQr } from "../(app)/pointeuse/borne/qr";
 import { pairAction } from "./actions";
 import { HaccpLogin } from "./haccp-login";
@@ -54,12 +55,13 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
     );
   }
 
-  const roster = await kioskRoster(t.ctx, t.device.establishmentId);
+  const board = await kioskBoard(t.ctx, t.device.establishmentId);
   const qr = await getQrEnabled(t.ctx, t.device.establishmentId);
   return (
-    <main className="mx-auto min-h-dvh max-w-[1400px] px-4 py-6" data-tablet="pointeuse">
+    <main className="mx-auto min-h-dvh max-w-[1600px] px-3 py-3" data-tablet="pointeuse">
       <TabletHeader title={TABLET_MODE_LABEL.pointeuse} name={t.device.name} establishment={t.device.establishmentName} />
-      <Kiosk establishmentId={t.device.establishmentId} establishmentName={roster.establishment.name} initial={roster.people} photo={t.device.photoOnPunch} />
+      <ShiftKiosk establishmentId={t.device.establishmentId} establishmentName={board.establishment.name} initial={{ cards: board.cards, late: board.late, syncedAt: board.syncedAt }}
+        photo={t.device.photoOnPunch} signature={t.device.signatureOnPunch} />
       {qr && <KioskQr establishmentId={t.device.establishmentId} />}
     </main>
   );
@@ -67,7 +69,7 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
 
 function TabletHeader({ title, name, establishment }: { title: string; name: string; establishment: string }) {
   return (
-    <header className="mb-5 flex items-center gap-3">
+    <header className="mb-3 flex items-center gap-3">
       <AltairMark className="h-9 w-9" />
       <div className="min-w-0">
         <p className="text-sm font-semibold">{title}</p>

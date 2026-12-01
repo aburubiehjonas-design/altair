@@ -40,7 +40,7 @@ export default async function InstallGuidePage() {
 
         <Card data-guide="borne">
           <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><Timer className="h-5 w-5 text-accent" aria-hidden />2. La borne de pointage (tablette à l&apos;entrée du personnel)</h2>
-          <p className="mb-4 text-sm text-muted">Chaque salarié touche son nom, choisit Arrivée, Pause ou Départ et tape son code PIN. Sans réseau, les pointages sont gardés et envoyés au retour (à valider). Le salarié peut aussi scanner le QR code de la borne avec son téléphone.</p>
+          <p className="mb-4 text-sm text-muted">Chaque salarié touche la carte de son shift du jour, « Commencer mon shift » ou « Terminer mon shift », et tape son code PIN (photo et signature si vous les activez). Sans réseau, les pointages sont gardés et envoyés au retour (à valider). Le salarié peut aussi scanner le QR code de la borne avec son téléphone.</p>
           <ol className="space-y-3">
             <Step n={1}>{manager ? <>Créer les codes PIN : <Link href="/pointeuse/codes" className="text-accent hover:underline">Pointeuse, Codes PIN</Link> (4 à 6 chiffres, à donner de vive voix). </> : <>Le responsable crée un code PIN pour chaque salarié. </>}C&apos;est le même code pour la tablette HACCP.</Step>
             <Step n={2}>{manager ? <><Link href="/tablettes" className="text-accent hover:underline">Tablettes</Link>, « Ajouter une tablette », usage « Borne de pointage ». </> : <>Le responsable ajoute la tablette dans le menu Tablettes. </>}Un code de 8 caractères et un QR code s&apos;affichent (valables 15 minutes).</Step>
