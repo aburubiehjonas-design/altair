@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.187.0",
+    date: "2026-12-02",
+    title: "Un bénéfice estimé plus juste",
+    highlights: [
+      { text: "Le coût de la paie dans le bénéfice estimé compte maintenant les majorations d'heures supplémentaires et complémentaires, les primes, la provision de congés payés et les repas, et plus seulement les heures au taux de base." },
+      { text: "Le matériel et les travaux inscrits au registre des immobilisations sont répartis sur leur durée d'usage au lieu d'être comptés en entier le jour de l'achat. Liez chaque bien à sa facture dans Conformité, Registres, Immobilisations : sans ce lien, le résultat vous prévient que l'achat peut être compté deux fois.", href: "/conformite/registres" },
+      { text: "Les chiffres des mois déjà clôturés peuvent différer du recalcul actuel : la page Clôtures explique pourquoi.", href: "/finance/clotures" },
+      { text: "L'export de paie gagne des colonnes en fin de fichier, sans décaler les colonnes existantes. Ces chiffres restent des estimations : Pennylane reste la comptabilité officielle." },
+    ],
+  },
+  {
     version: "0.186.0",
     date: "2026-12-02",
     title: "Chacun voit ce qui concerne son métier",

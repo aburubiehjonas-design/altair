@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [À numéroter] — 02/12/2026 — Un bénéfice estimé plus juste (lot 8 du plan 90/100)
+## [0.187.0] — 02/12/2026 — Un bénéfice estimé plus juste (lot 8 du plan 90/100)
 ### Modifié
 - **Immobilisations** : un bien inscrit au registre des immobilisations n'est plus compté en charge le jour de son achat ; son coût est réparti sur sa durée d'usage (dotation estimée, jusqu'à sa cession). Le plan officiel reste celui de l'expert-comptable.
 - **Impôt** : une société déclarée non soumise à l'impôt sur les sociétés n'a plus d'impôt estimé. Le pré-bilan parle de « résultat estimé après impôt (hors intérêts d'emprunt et exceptionnel) » et ne se présente plus comme le compte 12.
