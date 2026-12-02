@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ROLES, hasPermission, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
 import { visibleModules } from "@/lib/modules/registry";
-import { MODULE_ENTRY, PERSONAL_ENTRIES, TAB_ENTRY, navigationFor } from "@/lib/shell/navigation";
+import { MODULE_ENTRY, PERSONAL_ENTRIES, TAB_ENTRY, landingFor, navigationFor } from "@/lib/shell/navigation";
 import { tabLabel } from "@/components/shell/tab-bar";
 import { DASHBOARD_PRESETS } from "@/lib/dashboard/layouts";
 import { JOB_PROFILES, profilePermissions } from "@/lib/auth/job-profiles";
@@ -114,5 +114,24 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
     expect(paie.personal).toContain("/profil");
     expect(paie.personal).not.toContain("/pointeuse/borne");
     expect(paie.modules).toEqual(expect.arrayContaining(["rh", "planning", "pointeuse"]));
+  });
+
+  it("page d'arrivée de chaque rôle et de chaque profil métier : toujours une page permise", () => {
+    const subjects: [string, AccessContext][] = [
+      ...ROLES.map((r): [string, AccessContext] => [r, ctxOf(r)]),
+      ...JOB_PROFILES.map((p): [string, AccessContext] => [p.code, { ...ctxOf(p.role), permissions: new Set(profilePermissions(p)) }]),
+    ];
+    for (const [name, ctx] of subjects) for (const hasEmployee of [true, false]) {
+      const to = landingFor(ctx, { hasEmployee });
+      const need = pagePermission(to);
+      expect(need, `${name} → ${to}`).not.toBeUndefined();
+      if (need) expect(hasPermission(ctx, need), `${name} → ${to}`).toBe(true);
+    }
+    expect(landingFor({ ...ctxOf("rh"), permissions: new Set(profilePermissions(JOB_PROFILES.find((x) => x.code === "paie")!)) }, { hasEmployee: false })).toBe("/equipe");
+  });
+
+  it("compte Cuisine sans la borne : au moins trois onglets", () => {
+    const perms = new Set(profilePermissions({ code: "x", label: "x", role: "cuisine", add: [], remove: ["clock.kiosk"], hint: "" }));
+    expect(navigationFor({ ...ctxOf("cuisine"), permissions: perms }, { hasEmployee: false }).tabs.length).toBeGreaterThanOrEqual(3);
   });
 });

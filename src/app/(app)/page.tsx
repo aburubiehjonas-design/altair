@@ -21,6 +21,7 @@ import { GettingStarted } from "@/components/onboarding/getting-started";
 import type { ReactNode } from "react";
 import { Activity, ArrowUpRight, Bell, CalendarCheck, Landmark, Receipt, Share2, Star, Target, Users, type LucideIcon } from "lucide-react";
 import { requestDashboardLayout } from "./request-cache";
+import { landingFor } from "@/lib/shell/navigation";
 import { teamDevelopmentTile } from "@/lib/services/team-development";
 import { blockDef, presetLabel, renderGroups, type BlockKey } from "@/lib/dashboard/layouts";
 
@@ -49,8 +50,8 @@ const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "s
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s0 = await requirePage();
   // Compte « Employé » : son espace remplace le centre de commande.
-  if (!hasPermission(s0.ctx, "dashboard.view") && hasPermission(s0.ctx, "self.view")) redirect("/moi");
-  if (!hasPermission(s0.ctx, "dashboard.view") && hasPermission(s0.ctx, "haccp.view")) redirect("/haccp");
+  // Compte sans centre de commande : sa page d'arrivée (espace salarié, HACCP, ou premier onglet permis, MET-011).
+  if (!hasPermission(s0.ctx, "dashboard.view")) redirect(landingFor(s0.ctx, { hasEmployee: false }));
   const s = await requirePage("dashboard.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowEmpty: true, closedDays: true });
   const canFinance = hasPermission(s.ctx, "finance.view");

@@ -39,7 +39,7 @@ export const JOB_PROFILES: readonly JobProfile[] = [
     hint: "Réseaux sociaux, avis, référencement, clientèle, réservations ; sans finance, banque, achats, devis, stock ni fiches techniques." },
   { code: "paie", label: "Gestionnaire de paie (externe)", role: "rh", add: [], readOnly: true,
     remove: ["self.view", "team.manage", "team.sensitive", "clock.manage", "clock.kiosk", "messages.use", "feedback.use", "maintenance.report", "tasks.view", "maintenance.view"],
-    hint: "Lit, pour préparer la paie, les fiches des salariés avec leurs contrats et salaires, les bulletins et pièces déposés (sauf santé), le planning, les pointages, les absences, les documents et la conformité ; ne modifie rien. L'export de préparation de paie demande le droit de gestion de la pointeuse : à cocher seulement si vous l'acceptez." },
+    hint: "Lit, pour préparer la paie, les fiches des salariés avec leurs contrats et salaires, les bulletins et pièces déposés (sauf santé), le planning, les pointages, les absences, les documents, la conformité et l'administration (sociétés et établissements) ; ne modifie rien. L'export de préparation de paie demande le droit de gestion de la pointeuse : à cocher seulement si vous l'acceptez." },
 ];
 
 /** Accès exacts d'un profil : ceux de son rôle, plus les ajouts, moins les retraits. */

@@ -110,11 +110,24 @@ export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; 
     // Compte sans tableau de bord : un module déjà présent dans l'espace personnel n'est pas répété.
     .filter((m) => !limited || !personal.includes(m.href))
     .map((m) => m.slug);
-  const fn = kiosk ? "kiosque" : limited ? (can("team.view") ? "rh" : can("purchases.view") ? "achats" : "salarie")
+  const fn = kiosk ? "kiosque" : limited ? (can("team.view") ? "rh" : can("purchases.view") ? "achats" : noSelf ? "kiosque" : "salarie")
     : opts.preset && opts.preset !== "perso" ? opts.preset : (ctx.role === "purchasing" ? "achats" : suggestedPreset(ctx.role));
   const pick = (set: readonly string[]) => set.filter((h) => h in TAB_ENTRY && can(TAB_ENTRY[h]!));
   let tabs = pick(TAB_SETS[fn] ?? TAB_SETS.complet!);
   // Fonction sans assez d'onglets accessibles : complétée par les écrans du quotidien accessibles.
   if (tabs.length < 4) for (const h of pick([...(TAB_SETS.complet ?? []), ...(TAB_SETS.salarie ?? [])])) if (tabs.length < 5 && !tabs.includes(h)) tabs = [...tabs, h];
   return { limited, kiosk, personal, modules, tabs: tabs.slice(0, 5), search: !limited };
+}
+
+/**
+ * Page d'arrivée d'un compte (après connexion, logo, changement d'organisation) : le centre de commande s'il est ouvert,
+ * sinon l'espace salarié, le HACCP, ou le premier onglet permis ; jamais « Accès refusé ».
+ */
+export function landingFor(ctx: AccessContext, opts: { hasEmployee: boolean }): string {
+  const can = (p: Permission) => hasPermission(ctx, p);
+  if (can("dashboard.view")) return "/";
+  if (can("self.view")) return "/moi";
+  if (can("haccp.view")) return "/haccp";
+  const nav = navigationFor(ctx, opts);
+  return nav.tabs[0] ?? nav.personal[0] ?? "/profil";
 }
