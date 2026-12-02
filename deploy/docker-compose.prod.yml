@@ -7,6 +7,35 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    # Réglages (TEC-004) pour un conteneur de 2 Go : mémoire partagée, tri en mémoire, transactions oubliées coupées,
+    # requêtes de plus de 2 s inscrites au journal de PostgreSQL (docker compose logs db).
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${ALTAIR_PG_SHARED_BUFFERS:-384MB}
+      - -c
+      - effective_cache_size=${ALTAIR_PG_CACHE_SIZE:-1GB}
+      - -c
+      - work_mem=${ALTAIR_PG_WORK_MEM:-8MB}
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - idle_in_transaction_session_timeout=120s
+      - -c
+      - log_min_duration_statement=${ALTAIR_PG_SLOW_MS:-2000}
+      # Jamais de valeur de paramètre (nom de client, montant…) dans le journal des requêtes lentes ou en erreur.
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+    # Journal du conteneur borné (5 fichiers de 10 Mo) : le disque partagé du VPS ne se remplit pas.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    # Mémoire partagée des requêtes parallèles (64 Mo par défaut dans Docker, trop juste).
+    shm_size: 256mb
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-altair}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}
@@ -52,6 +81,17 @@ services:
       ALTAIR_SECRET_FORMAT: ${ALTAIR_SECRET_FORMAT:-v1}
       # Interrupteur d'urgence du cloisonnement en base (RLS, ADR-180) : ALTAIR_RLS=off dans .env puis redémarrage de l'application.
       ALTAIR_RLS: ${ALTAIR_RLS:-on}
+      # Interrupteurs d'exploitation du RUNBOOK (TEC-003) : transmis au processus, sinon ils n'ont aucun effet.
+      # ALTAIR_SCHEDULER=off arrête le planificateur ; ALTAIR_MAIL_TRANSPORT=log et ALTAIR_PUSH_TRANSPORT=log coupent tout envoi réel ;
+      # ALTAIR_CONTEXT_SYNC=off et ALTAIR_RAPPELCONSO=off coupent la lecture des données publiques ; signal de vie extérieur.
+      ALTAIR_SCHEDULER: ${ALTAIR_SCHEDULER:-on}
+      ALTAIR_HEARTBEAT_URL: ${ALTAIR_HEARTBEAT_URL:-}
+      ALTAIR_MAIL_TRANSPORT: ${ALTAIR_MAIL_TRANSPORT:-}
+      ALTAIR_PUSH_TRANSPORT: ${ALTAIR_PUSH_TRANSPORT:-}
+      ALTAIR_CONTEXT_SYNC: ${ALTAIR_CONTEXT_SYNC:-}
+      ALTAIR_RAPPELCONSO: ${ALTAIR_RAPPELCONSO:-}
+      # Délai maximal d'une requête SQL de l'application (TEC-004), en millisecondes.
+      ALTAIR_DB_STATEMENT_TIMEOUT_MS: ${ALTAIR_DB_STATEMENT_TIMEOUT_MS:-30000}
       ALTAIR_PLATFORM_MAIL_ORG: ${ALTAIR_PLATFORM_MAIL_ORG:-}
       # Adresse publique (liens des e-mails, retour de la connexion Google) et application Google d'ALTAIR.
       ALTAIR_DOMAIN: ${ALTAIR_DOMAIN:-}

@@ -131,3 +131,15 @@ describe("Pointeuse", () => {
     await expect(kioskRoster(B.ctx, est)).rejects.toThrow(PermissionDeniedError);
   });
 });
+
+describe("Pointeuse : appuis simultanés (TEC-006)", () => {
+  it("trois « arrivée » simultanées pour le même salarié : un seul pointage enregistré", async () => {
+    const zoe = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Zoé", birthName: "Course", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12" } })).id;
+    await setPin(A.ctx, zoe, "6284");
+    const at = t("10:00", "2026-11-24");
+    const results = await Promise.allSettled([0, 1, 2].map(() => punch(as("cuisine"), { establishmentId: est, employeeId: zoe, kind: "in", pin: "6284" }, at)));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const events = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.employeeId, zoe));
+    expect(events.map((e) => e.kind)).toEqual(["in"]);
+  });
+});

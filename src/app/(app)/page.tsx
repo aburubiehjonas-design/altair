@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getOperatingResult, getSalesMetrics } from "@/lib/services/reporting";
+import { getOperatingResult, getTicketMetrics } from "@/lib/services/reporting";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { RevenueChart } from "@/components/finance/revenue-chart";
@@ -76,7 +76,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const layout = await getDashboardLayout(s.ctx);
   const [results, metrics, alerts, tiles0, team, budget] = await Promise.all([
     canFinance ? Promise.all(periods.map((p) => getOperatingResult(s.ctx, scope.establishmentIds, p))) : [null, null, null],
-    canFinance && canSales ? Promise.all(periods.map((p) => getSalesMetrics(s.ctx, scope.establishmentIds, p))) : [null, null, null],
+    // Tickets et ticket moyen calculés en base (TEC-001) : aucune ligne de vente chargée pour les 3 périodes.
+    canFinance && canSales ? Promise.all(periods.map((p) => getTicketMetrics(s.ctx, scope.establishmentIds, p))) : [null, null, null],
     listAlerts(s.ctx, scope.establishmentIds, today), dashboardTiles(s.ctx, scope.establishmentIds, scope.selection, today),
     layout.blocks.some((b) => b.key === "equipe" && b.visible) ? teamDevelopmentTile(s.ctx, scope.establishmentIds, today) : null,
     canFinance ? budgetVsActual(s.ctx, scope.establishmentIds, today.slice(0, 7), today) : null,

@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.185.0",
+    date: "2026-12-02",
+    title: "ALTAIR plus stable quand il y a beaucoup de données",
+    highlights: [
+      { text: "Le chiffre d'affaires, les couverts et le ticket moyen sont calculés directement par la base : les écrans restent rapides même avec une longue période de ventes." },
+      { text: "Au-delà de 80 000 lignes de vente sur la période choisie, les écrans de détail demandent de réduire la période au lieu de ralentir tout le site." },
+      { text: "Un envoi automatique qui échoue n'empêche plus les suivants, et deux appuis simultanés sur la pointeuse n'enregistrent plus deux arrivées." },
+    ],
+  },
+  {
     version: "0.184.0",
     date: "2026-12-02",
     title: "Clôture mensuelle : un mois terminé ne change plus en silence",

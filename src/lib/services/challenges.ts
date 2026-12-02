@@ -8,10 +8,10 @@
 import { and, desc, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { CHALLENGE_PRESETS, challengeState, computeChallenge, isChallengeMetric, isChallengePreset, type ChallengeBoard, type ChallengeLine } from "@/lib/team/challenges";
-import { listSales } from "./sales";
-import { getServerProductivity } from "./server-productivity";
+import { listChallengeSales } from "./sales";
+import { serverHours } from "./server-productivity";
 import { loadAccessContext } from "./access";
 import { dispatchNotification } from "./notification-center";
 import { requireEstablishment } from "./scope";
@@ -97,9 +97,10 @@ export async function challengeBoard(ctx: AccessContext, id: string, today: stri
 
 async function liveBoard(ctx: AccessContext, c: typeof C.$inferSelect, dbx: DB): Promise<ChallengeBoard> {
   const period = { from: c.fromDay, to: c.toDay };
-  const [sales, prod] = await Promise.all([listSales(ctx, [c.establishmentId], period, dbx), getServerProductivity(ctx, [c.establishmentId], period, dbx)]);
-  const lines: ChallengeLine[] = sales.map((s) => ({ establishmentId: s.establishmentId, businessDate: String(s.businessDate), serverName: s.serverName, product: s.product, category: s.category, quantity: s.quantity, amountHt: s.amountHt }));
-  const servers = prod.rows.map((r) => ({ serverKey: r.serverKey, label: r.serverLabel, employeeId: r.employeeId, employeeName: r.employeeName, minutes: r.minutes.value === null ? null : Number(r.minutes.value) }));
+  // Ventes agrégées en base (serveur × produit × famille) : aucune limite de volume, même sur une longue période (TEC-001).
+  const sales = await listChallengeSales(ctx, [c.establishmentId], period, dbx);
+  const lines: ChallengeLine[] = sales.map((s) => ({ establishmentId: s.establishmentId, businessDate: s.businessDate, serverName: s.serverName, product: s.product, category: s.category, quantity: s.quantity, amountHt: s.amountHt, lines: s.lines, withoutQuantity: s.withoutQuantity }));
+  const servers = await serverHours(ctx, [c.establishmentId], period, lines.map((l) => ({ establishmentId: l.establishmentId, label: l.serverName ?? "" })), dbx);
   return computeChallenge({ establishmentId: c.establishmentId, metric: c.metric as never, keywords: c.keywords, categories: c.categories, fromDay: c.fromDay, toDay: c.toDay, rewards: c.rewards, targetValue: c.targetValue }, lines, servers);
 }
 
@@ -126,7 +127,7 @@ export async function challengeRecords(ctx: AccessContext, establishmentIds: str
  * Clôture des challenges terminés (planificateur, une fois par jour) : classement figé avec les droits du créateur,
  * notification du résultat. Un créateur sans droit de lecture : clôturé sans classement (signalé dans les résultats vides).
  */
-export async function runChallengeClosing(today: string, dbx: DB = defaultDb) {
+export async function runChallengeClosing(today: string, dbx: DB = defaultDb, board: typeof liveBoard = liveBoard) {
   const due = await dbx.select().from(C).where(and(isNull(C.closedAt), lt(C.toDay, today)));
   let closed = 0;
   for (const c of due) {
@@ -134,10 +135,15 @@ export async function runChallengeClosing(today: string, dbx: DB = defaultDb) {
       const ctx = await loadAccessContext(c.createdBy, c.organizationId, dbx);
       let results: NonNullable<typeof c.results> = [];
       if (ctx) {
+        // Créateur sans droit de lecture des ventes : clôturé sans classement. Toute autre erreur (base indisponible…)
+        // laisse le challenge ouvert : il sera clôturé à la passe suivante, jamais figé sur un classement vide (TEC-007).
         try {
-          const b = await liveBoard(ctx, c, dbx);
+          const b = await board(ctx, c, dbx);
           results = b.rows.map((r) => ({ rank: r.rank, label: r.label, employeeId: r.employeeId, employeeName: r.employeeName, score: r.score, reward: r.reward }));
-        } catch { results = []; }
+        } catch (e) {
+          if (!(e instanceof PermissionDeniedError)) throw e;
+          results = [];
+        }
       }
       await dbx.transaction(async (tx) => {
         const done = await tx.update(C).set({ results, closedAt: new Date() }).where(and(eq(C.id, c.id), isNull(C.closedAt))).returning({ id: C.id });

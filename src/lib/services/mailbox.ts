@@ -356,7 +356,8 @@ export async function runMailboxSyncs(now: Date = new Date(), dbx: DB = defaultD
     .where(and(inArray(A.status, ["connected", "error"]), lte(A.nextSyncAt, now), eq(schema.organizations.isDemo, false))).limit(20);
   let ok = 0, failed = 0;
   for (const d of due) {
-    try { await syncMailAccount(d.id, { dbx, now, env }); ok++; } catch { failed++; }
+    // L'erreur est journalisée (TEC-008) ; l'état de la boîte (« erreur », reprise) est tenu par syncMailAccount.
+    try { await syncMailAccount(d.id, { dbx, now, env }); ok++; } catch (e) { failed++; console.error("[boîtes mail] lecture en échec", d.id, e instanceof Error ? e.message : e); }
   }
   return { ok, failed };
 }

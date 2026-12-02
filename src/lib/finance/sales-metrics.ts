@@ -405,3 +405,45 @@ export function computeSalesMetrics(input: {
     unavailable,
   };
 }
+
+/** Totaux de tickets calculés en base (TEC-001) : mêmes définitions que computeSalesMetrics, sans charger les lignes. */
+export interface TicketTotals {
+  /** Couples (établissement, date, référence sans espaces autour) distincts. */
+  tickets: number;
+  ttc: string;
+  ht: string;
+  lines: number;
+  /** Lignes au format v1 (référence supposée être un numéro de ticket). */
+  v1Lines: number;
+  statuses: readonly DataStatus[];
+  batchIds: readonly string[];
+}
+
+/**
+ * Nombre de tickets et tickets moyens TTC et HT depuis des totaux agrégés en base : mêmes valeurs, mêmes formules,
+ * mêmes avertissements que computeSalesMetrics (test d'équivalence). Sert au Centre de commande (3 périodes).
+ */
+export function ticketFiguresFromTotals(input: { period: Period; totals: TicketTotals; lastSyncAt: string | null; isDemo: boolean; now?: string }): Pick<SalesMetrics, "tickets" | "averageTicketTtc" | "averageTicketHt"> {
+  const { period, totals: t } = input;
+  const base = { period, lastSyncAt: input.lastSyncAt, computedAt: input.now ?? new Date().toISOString(), isDemo: input.isDemo, validation: "not_validated" as const };
+  const sources = ["Ventes importées (CSV) — module ALTAIR Ventes ; Cashpad reste la caisse officielle"];
+  const evidence = t.batchIds.map((b) => `import:${b}`);
+  const none = t.lines === 0;
+  const status: DataStatus = none ? "missing" : weakestStatus([...t.statuses]);
+  const noSales = ["Aucune vente importée sur la période."];
+  const fig = (key: string, label: string, value: string | null, unit: Figure["unit"], reliability: Reliability, formula: string, warnings: string[]): Figure => ({
+    ...base, key, label, value, unit, status: value === null ? "missing" : status, reliability: value === null ? "none" : reliability, formula, sources, evidence, warnings: value === null && none ? noSales : warnings,
+  });
+  const ttc = Money.of(t.ttc), ht = Money.of(t.ht);
+  const refWarning = "Suppose que la colonne « reference » du fichier est un numéro de ticket : si elle identifie chaque ligne, le nombre de tickets est surestimé.";
+  const allV2 = !none && t.v1Lines === 0;
+  const mixed = t.v1Lines > 0 && t.v1Lines < t.lines;
+  const ticketReliability: Reliability = allV2 ? "high" : "medium";
+  const ticketWarnings = allV2 ? [] : mixed ? [`${t.v1Lines} ligne(s) au format v1 sur ${t.lines} : pour elles, ${refWarning.charAt(0).toLowerCase()}${refWarning.slice(1)}`] : [refWarning];
+  const ticketSuffix = allV2 ? " — numéros de ticket réels (format v2)" : mixed ? " — numéros de ticket réels pour les lignes au format v2" : "";
+  return {
+    tickets: fig("tickets", "Nombre de tickets", none ? null : String(t.tickets), "count", ticketReliability, `Nombre de couples (établissement, date, référence) distincts${ticketSuffix}`, ticketWarnings),
+    averageTicketTtc: fig("average_ticket_per_ticket_ttc", "Ticket moyen TTC", none || t.tickets === 0 ? null : ttc.div(t.tickets).round().toFixed(), "EUR", ticketReliability, `CA TTC ÷ nombre de tickets, arrondi au centime${ticketSuffix}`, ticketWarnings),
+    averageTicketHt: fig("average_ticket_per_ticket_ht", "Ticket moyen HT", none || t.tickets === 0 ? null : ht.div(t.tickets).round().toFixed(), "EUR", ticketReliability, `CA HT ÷ nombre de tickets, arrondi au centime${ticketSuffix}`, ticketWarnings),
+  };
+}

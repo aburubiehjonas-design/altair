@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.185.0] — 02/12/2026 — Stabilité et tenue en charge (lot 5 du plan 90/100)
+### Modifié
+- **Centre de commande et résultat estimé** : chiffre d'affaires, couverts, tickets et ticket moyen calculés directement par la base (mêmes chiffres au centime, vérifiés par des tests), au lieu de charger chaque ligne de vente. Un groupe de plusieurs restaurants sur une année ne met plus le serveur en difficulté.
+- **Écrans de détail des ventes** : au-delà de 80 000 lignes de vente sur la période choisie, un message demande de réduire la période ou le nombre d'établissements.
+- **Envois automatiques** : une étape du planificateur qui échoue (HACCP, avis, réseaux sociaux…) n'empêche plus les suivantes (e-mails, rapports, sorties de salariés) ; la supervision nomme l'étape en échec. Une seule passe à la fois, même avec plusieurs processus.
+- **Pointeuse** : deux appuis simultanés (borne et téléphone) n'enregistrent plus deux arrivées.
+- **Challenges** : une coupure passagère de la base ne fige plus un classement vide ; le challenge est clôturé à la passe suivante. Le classement est calculé par la base, donc sans limite de volume, même sur une longue période.
+- **Base de données** : délai maximal par requête, réglages de mémoire, requêtes lentes journalisées sans les valeurs des paramètres, journal du conteneur borné, index ajoutés (migration qui abandonne en 10 s si une table est occupée) sur les liens entre tables ; les interrupteurs d'urgence de la procédure d'exploitation sont bien transmis à l'application.
+- **Lectures en échec** : primes, flux entre sociétés et parcours d'un salarié affichent « Donnée manquante » au lieu d'une liste vide.
+
 ## [0.184.0] — 02/12/2026 — Le passé ne change plus en silence (lot 4 du plan 90/100)
 ### Ajouté
 - **Clôtures** (Finance › Clôtures) : un mois terminé se clôture établissement par établissement. Ses chiffres (chiffre d'affaires, coût des marchandises, marge, masse salariale, charges, résultat estimé) sont figés. Ensuite, aucune facture, avoir, charge, vente importée, inventaire, transfert, shift, absence ou contrat ne peut être saisi ou modifié dans ce mois sans le rouvrir avec un motif. La nouvelle clôture chiffre ce qui a changé, et l'écran montre l'écart entre les chiffres figés et le calcul du jour (données Pennylane ou caisse arrivées après).

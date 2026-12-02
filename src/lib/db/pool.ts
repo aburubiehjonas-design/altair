@@ -32,12 +32,24 @@ class TenantPool extends Pool {
   }
 }
 
+/**
+ * Limites des connexions (TEC-004) : une requête ne monopolise plus une connexion sans fin (délai maximal, 30 s par défaut,
+ * réglable par ALTAIR_DB_STATEMENT_TIMEOUT_MS jusqu'à 2 min), une transaction oubliée est coupée, une page n'attend pas indéfiniment
+ * une connexion libre. Les migrations et sauvegardes passent par leurs propres connexions, sans ce délai.
+ */
+export function poolLimits(env: Record<string, string | undefined> = process.env) {
+  const raw = Number(env.ALTAIR_DB_STATEMENT_TIMEOUT_MS);
+  // Borné entre 1 s et 2 min : une valeur absurde (0 = illimité, 1 h…) ne rend jamais une connexion monopolisable.
+  const statementTimeout = Number.isInteger(raw) && raw >= 1000 ? Math.min(raw, 120_000) : 30_000;
+  return { max: 10, statement_timeout: statementTimeout, idle_in_transaction_session_timeout: 60_000, connectionTimeoutMillis: 15_000 };
+}
+
 /** Connexion créée à la première utilisation (et non à l'import) : le build n'exige pas de base. */
 function getPool(): Pool {
   if (!globalForDb.altairPool) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL manquant : copier .env.example vers .env.local");
-    globalForDb.altairPool = new TenantPool({ connectionString: url, max: 10 });
+    globalForDb.altairPool = new TenantPool({ connectionString: url, ...poolLimits() });
   }
   return globalForDb.altairPool;
 }

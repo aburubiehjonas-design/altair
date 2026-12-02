@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import type { Figure } from "@/lib/finance";
 import { getServerProductivity } from "@/lib/services/server-productivity";
+import { SalesVolumeError } from "@/lib/services/sales";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { formatFigure } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
@@ -28,7 +29,8 @@ export default async function ServersPage({ searchParams }: { searchParams: Prom
   }
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
-  const d = await getServerProductivity(s.ctx, scope.establishmentIds, scope.period);
+  const d = await getServerProductivity(s.ctx, scope.establishmentIds, scope.period).catch((e: unknown) => { if (e instanceof SalesVolumeError) return e; throw e; });
+  if (d instanceof SalesVolumeError) return <><PageHeader eyebrow="ALTAIR Ventes" title="Serveurs et productivité" /><div data-sales-volume><Alert tone="warning" title="Période trop volumineuse">{d.message}</Alert></div></>;
   const canManage = hasPermission(s.ctx, "team.manage");
   const estName = Object.fromEntries(scope.establishments.map((e) => [e.id, e.name]));
   const multi = new Set(d.rows.map((r) => r.establishmentId)).size > 1;
