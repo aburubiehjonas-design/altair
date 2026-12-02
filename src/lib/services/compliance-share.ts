@@ -72,7 +72,7 @@ export async function listInspectionShares(ctx: AccessContext, establishmentId: 
   assertPermission(ctx, "compliance.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const rows = await dbx.select({ id: S.id, inspectorCode: S.inspectorCode, label: S.label, createdByName: S.createdByName, createdAt: S.createdAt, expiresAt: S.expiresAt,
-    revokedAt: S.revokedAt, accessCount: S.accessCount, lastAccessAt: S.lastAccessAt })
+    revokedAt: S.revokedAt, accessCount: S.accessCount, lastAccessAt: S.lastAccessAt, workPermits: S.workPermits })
     .from(S).where(and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, est.id))).orderBy(desc(S.createdAt)).limit(50);
   return rows.map((r) => ({ ...r, state: shareState(r, now), inspectorLabel: inspectorByCode(r.inspectorCode)?.label ?? r.inspectorCode }));
 }

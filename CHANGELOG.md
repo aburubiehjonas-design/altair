@@ -21,6 +21,7 @@
 - **Formulaire de réservation** : un champ « Allergies » avec une case d'accord ; une fiche client plus ancienne garde ses allergies, signalées « accord à recueillir », et décocher l'accord les efface.
 - **Données personnelles** : photos et signatures de pointage effacées chaque jour après 31 jours ; allergies d'un client enregistrées seulement avec son accord explicite ; page « Vos données et vos droits » sous le formulaire de réservation ; délai de réponse d'un mois indiqué et proposé comme date visée.
 - **Planning** : nouvelles alertes (pause, salariés mineurs, travail de nuit, moyenne sur 12 semaines, jours fériés et 1er mai), chacune avec son article de loi, à valider avec l'expert-comptable.
+- **Second contrôle** : allergies d'une réservation en ligne écrites sur la fiche client (avec la date d'accord), plus dans la demande ; répartition à compléter aussi sur le contrat initial ; avenants de temps partiel mieux choisis ; pause comptée sur des shifts rapprochés du même jour et pause de nuit déduite au prorata.
 
 ## [À numéroter] — 02/12/2026 — Un bénéfice estimé plus juste (lot 8 du plan 90/100)
 ### Modifié

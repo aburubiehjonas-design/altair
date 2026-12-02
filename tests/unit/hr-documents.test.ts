@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amendmentChanges, amendmentDoc, attestationDoc, certificateDoc, contractDoc, frDate, missingFor, monthlyPay, type ContractData, type Employer, type Person } from "@/lib/team/documents";
+import { amendmentChanges, amendmentDoc, partTimeTermsChanged, attestationDoc, certificateDoc, contractDoc, frDate, missingFor, monthlyPay, type ContractData, type Employer, type Person } from "@/lib/team/documents";
 import { renderPdf } from "@/lib/documents/pdf";
 import { cdiDoc, hoursAmendmentDoc } from "@/lib/team/templates";
 
@@ -113,6 +113,12 @@ describe("documents RH", () => {
     const a = text(amendmentDoc(em, p, cdi, pt, next, 2));
     expect(a).not.toContain("mise à jour administrative");
     expect(a).toContain("Cette répartition peut être modifiée");
+    // Répartition absente de la version précédente (temps partiel saisi avant le lot 9, complété depuis) : pas un changement.
+    const legacy = { ...pt, partTimeSchedule: null };
+    expect(partTimeTermsChanged(legacy, { ...legacy, startDate: "2026-05-01", partTimeSchedule: "lundi à jeudi, 7 h" })).toBe(false);
+    expect(amendmentChanges(legacy, { ...legacy, startDate: "2026-05-01", partTimeSchedule: "lundi à jeudi, 7 h" })).toEqual([]);
+    // Intitulé et répartition changés ensemble : les clauses de temps partiel restent requises (pas d'avenant « intitulé » seul).
+    expect(partTimeTermsChanged(pt, { ...next, position: "Chef de partie" })).toBe(true);
   });
 
   it("règlement intérieur cité seulement s'il existe", () => {

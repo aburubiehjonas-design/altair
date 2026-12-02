@@ -307,6 +307,10 @@ export async function endContract(ctx: AccessContext, contractId: string, input:
   });
 }
 
+/** Version à temps partiel à qui il manque la répartition (ou, sous 24 h, le motif) pour éditer le contrat ou l'avenant. */
+export const partTimeTermsMissing = (c: { kind: string; weeklyHours: string | null; partTimeSchedule: string | null; partTimeDerogation: string | null }) =>
+  c.kind !== "extra" && !!c.weeklyHours && new D(c.weeklyHours).lt(35) && (!c.partTimeSchedule?.trim() || (new D(c.weeklyHours).lt(24) && !c.partTimeDerogation?.trim()));
+
 /**
  * Temps partiel déjà embauché (lot 9) : complète la répartition des heures entre les jours et, sous 24 h, le motif de la
  * dérogation, sur la version du contrat telle qu'elle a été signée. Ne change ni la durée ni la paie : seulement ce qu'il faut
@@ -322,12 +326,16 @@ export async function setContractPartTimeTerms(ctx: AccessContext, contractId: s
   const clean = (v: string | null | undefined, max: number) => { const t = (v ?? "").trim(); if (t.length > max) throw new TeamError(`${max} caractères au plus.`); return t || null; };
   const partTimeSchedule = clean(input.partTimeSchedule, 400), partTimeDerogation = clean(input.partTimeDerogation, 200);
   if (!partTimeSchedule) throw new TeamError("Indiquez la répartition des heures entre les jours de la semaine.");
-  return dbx.transaction(async (tx) => {
+  const row = await dbx.transaction(async (tx) => {
     const [row] = await tx.update(schema.employeeContracts).set({ partTimeSchedule, partTimeDerogation, updatedAt: new Date() }).where(eq(schema.employeeContracts.id, contractId)).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "contract.part_time_terms", entityType: "employee_contract", entityId: contractId,
       before: { partTimeSchedule: c.partTimeSchedule, partTimeDerogation: c.partTimeDerogation }, after: { partTimeSchedule, partTimeDerogation } });
     return row!;
   });
+  // Le contrat écrit s'édite depuis la version initiale de la chaîne : dire vrai sur ce qui manque encore.
+  const all = await dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.employeeId, c.employeeId), eq(schema.employeeContracts.organizationId, ctx.organizationId)));
+  const root = contractChains(all).find((ch) => ch.versions.some((v) => v.id === contractId))?.root ?? row;
+  return { ...row, rootStillMissing: partTimeTermsMissing(root) };
 }
 
 /** Réintègre un salarié sorti (nouveau contrat à venir) ou le sort des effectifs (accès et code PIN retirés, voir employee-exit.ts). */

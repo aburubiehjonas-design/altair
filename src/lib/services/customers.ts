@@ -251,6 +251,19 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
   });
 }
 
+/**
+ * Allergies déclarées par le client lui-même sur le formulaire de réservation, case d'accord cochée (REG-016) : ajoutées à la
+ * fiche, accord daté du jour. Le journal garde le fait, jamais le contenu (donnée de santé).
+ */
+export async function recordOnlineAllergies(ctx: AccessContext, customerId: string, allergies: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  const c = await loadCustomer(ctx, customerId, dbx);
+  if (c.anonymizedAt) return;
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.customers).set({ allergies: joinText(c.allergies, allergies.trim()), allergiesConsentAt: now, updatedAt: now }).where(and(eq(schema.customers.id, customerId), eq(schema.customers.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: null, action: "customer.allergies_online", entityType: "customer", entityId: customerId, after: { fields: ["allergies", "allergiesConsent"], source: "reservation_en_ligne" } });
+  });
+}
+
 /** Lignes d'export (fiches non anonymisées, établissements accessibles). */
 export async function exportCustomers(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");

@@ -63,6 +63,11 @@ describe("planning", () => {
     expect(msgs([sh(MON, "20:00", "02:00", 20), sh("2026-11-25", "20:00", "02:00", 20)]).some((m) => /2 shifts avec 3 h ou plus entre 22 h et 7 h/.test(m))).toBe(true);
     expect(msgs([sh(MON, "21:00", "01:00", 60), sh("2026-11-25", "21:00", "01:00", 60)]).some((m) => /entre 22 h et 7 h/.test(m))).toBe(false);
     // Moyenne sur 12 semaines au-delà de 46 h.
+    // Deux shifts du même jour séparés de moins que la pause due : une seule période pour la pause.
+    expect(msgs([sh(MON, "10:00", "14:00"), sh(MON, "14:10", "17:00")]).some((m) => /Pause de 20 min/.test(m))).toBe(true);
+    expect(msgs([sh(MON, "10:00", "14:00"), sh(MON, "18:00", "22:00")]).some((m) => m.startsWith("Pause"))).toBe(false);
+    // Pause de nuit déduite au prorata : 21 h – 2 h avec 60 min = 5 h de nuit × 4/5 = 3 h 12 (≥ 3 h) ; 22 h – 1 h avec 60 min = 2 h.
+    expect(msgs([sh(MON, "21:00", "02:00", 60), sh("2026-11-25", "21:00", "02:00", 60)]).some((m) => /2 shifts avec 3 h ou plus entre 22 h et 7 h/.test(m))).toBe(true);
     const week = weekDates(MON).slice(0, 5).map((d) => sh(d, "10:00", "20:00", 60)); // 45 h
     expect(msgs(week, { previousWeeksMinutes: Array(11).fill(47 * 60) }).some((m) => /sur 12 semaines : 46 h au plus/.test(m))).toBe(true);
     expect(msgs(week, { previousWeeksMinutes: Array(11).fill(45 * 60) }).some((m) => /12 semaines/.test(m))).toBe(false);

@@ -19,6 +19,7 @@ import { eventKindLabel } from "@/lib/quotes/rules";
 import { createLead } from "./commercial";
 import { todayParis } from "@/lib/web/scope";
 import { ReservationError, availability, createReservation } from "./reservations";
+import { recordOnlineAllergies } from "./customers";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { notify } from "./feedback";
 import { writeAudit } from "./audit";
@@ -146,8 +147,6 @@ export async function publicBook(token: string, input: z.input<typeof publicBook
   const d = publicBookingSchema.parse(input);
   if (d.website) throw new PublicBookingError("Demande refusée.");
   if (d.allergies && !d.allergiesConsent) throw new PublicBookingError("Allergies : cochez la case d'accord pour que le restaurant puisse les connaître, ou laissez le champ vide.");
-  const parisDate = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris" }).format(now);
-  const request = [d.request, d.allergies ? `Allergies (accord du client donné en ligne le ${parisDate}) : ${d.allergies}` : null].filter(Boolean).join(" · ") || null;
   await throttle(meta, dbx);
   if (d.covers > p.s.onlineMaxCovers) throw new PublicBookingError(`Au-delà de ${p.s.onlineMaxCovers} personnes, appelez le restaurant.`);
   const times = await openTimes(p, d.day, d.covers, now, dbx);
@@ -155,9 +154,12 @@ export async function publicBook(token: string, input: z.input<typeof publicBook
   const status = p.s.onlineAutoConfirm ? "confirmee" as const : "en_attente" as const;
   const { reservation } = await createReservation(p.ctx, {
     establishmentId: p.e.id, day: d.day, time: d.time, covers: d.covers, name: d.name, firstName: d.firstName, phone: d.phone, email: d.email,
-    source: isBookingPlacement(via) ? placementSource(via) : "site", status, request,
+    source: isBookingPlacement(via) ? placementSource(via) : "site", status, request: d.request,
     internalNote: isBookingPlacement(via) && via !== "site" ? `Réservation en ligne (bouton ${via === "google" ? "Google" : "Instagram"})` : "Réservation en ligne", sendEmail: status === "confirmee" && !!d.email,
   }, dbx);
+  // REG-016 : allergies déclarées avec l'accord coché, écrites sur la fiche client avec la date d'accord (jamais dans la demande
+  // libre de la réservation) : le retrait de l'accord sur la fiche les efface donc vraiment.
+  if (d.allergies && reservation.customerId) await recordOnlineAllergies(p.ctx, reservation.customerId, d.allergies, now, dbx);
   if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking" });
   // Accusé de réception au client quand la réservation attend la confirmation de l'équipe.
   if (status === "en_attente" && d.email) {

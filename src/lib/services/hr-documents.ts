@@ -13,7 +13,7 @@ import { D } from "@/lib/finance";
 import { SETTLEMENT_LINES, WARNING_KINDS, advanceRequestDoc, finalSettlementDoc, timesheetDoc, cdiDoc, extraDoc, hoursAmendmentDoc, titleAmendmentDoc, trialEndDoc, trialRenewalDoc, warningDoc, workAttestationDoc } from "@/lib/team/templates";
 import { categoryLabel, contractChains, contractKindLabel } from "@/lib/team/hr";
 import { monthDays, timesheetDays } from "@/lib/team/timesheet";
-import { HR_DOC_INPUTS, HR_DOC_LABELS, NOT_GENERATED, amendmentDoc, attestationDoc, certificateDoc, contractDoc, missingFor, type ContractData, type Employer, type HrDocKind, type Person } from "@/lib/team/documents";
+import { HR_DOC_INPUTS, HR_DOC_LABELS, NOT_GENERATED, amendmentDoc, attestationDoc, partTimeTermsChanged, certificateDoc, contractDoc, missingFor, type ContractData, type Employer, type HrDocKind, type Person } from "@/lib/team/documents";
 import { apeField, siretField } from "@/lib/structure/identifiers";
 import { DrawnSignatureError, parseDrawnSignature, withEmployerSignature } from "@/lib/documents/drawn-signature";
 import { writeAudit } from "./audit";
@@ -284,8 +284,10 @@ async function generate(ctx: AccessContext, employeeId: string, kind: HrDocKind,
       const same = (a: unknown, b: unknown) => (a ?? "") === (b ?? "");
       const payOrHours = !same(prev.weeklyHours, next.weeklyHours) || !same(prev.hourlyRateGross, next.hourlyRateGross) || !same(prev.monthlyGross, next.monthlyGross);
       const otherTerms = !same(prev.kind, next.kind) || !same(prev.level, next.level) || !same(prev.step, next.step) || !same(prev.category, next.category) || !same(prev.mealBenefit, next.mealBenefit) || (next.kind !== "cdi" && !same(prev.endDate, next.endDate));
+      // Temps partiel (passage, durée, répartition ou motif) : jamais l'avenant « purement formel » de changement d'intitulé.
+      const partTime = partTimeTermsChanged(prev, next);
       blocks = !otherTerms && payOrHours && prev.position === next.position ? hoursAmendmentDoc(employer, person, toData(chain.root), prev, next, now)
-        : !otherTerms && !payOrHours && prev.position !== next.position ? titleAmendmentDoc(employer, person, toData(chain.root), prev, next, now)
+        : !otherTerms && !payOrHours && !partTime && prev.position !== next.position ? titleAmendmentDoc(employer, person, toData(chain.root), prev, next, now)
         : amendmentDoc(employer, person, toData(chain.root), prev, next, i);
     } else {
       const last = chain.versions[chain.versions.length - 1]!;

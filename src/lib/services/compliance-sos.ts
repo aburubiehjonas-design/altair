@@ -76,7 +76,7 @@ export async function sosFile(ctx: AccessContext, establishmentId: string, code:
 const ninetyDaysBefore = (today: string) => new Date(Date.parse(`${today}T00:00:00Z`) - 89 * 86_400_000).toISOString().slice(0, 10);
 
 /** Sommaire du dossier (PDF) : organisme, établissement, pièces incluses, manques, rubriques à documenter. */
-async function summaryPdf(f: SosFile, included: { path: string; label: string }[], meta: { today: string; author: string; haccpPeriod: { from: string; to: string } | null; external?: boolean; permitHidden?: boolean | null }) {
+async function summaryPdf(f: SosFile, included: { path: string; label: string }[], meta: { today: string; author: string; haccpPeriod: { from: string; to: string } | null; external?: boolean; permitHidden?: boolean | null; permitReason?: "auteur" | "lien" | "organisme" }) {
   const blocks: Block[] = [
     { kind: "title", text: `Dossier de contrôle : ${f.inspector.label}` },
     { kind: "subtitle", text: `${f.establishment.name} · préparé le ${fr(meta.today)} par ${meta.author}` },
@@ -89,9 +89,11 @@ async function summaryPdf(f: SosFile, included: { path: string; label: string }[
     included.length ? { kind: "table", columns: [{ label: "Fichier", width: 3 }, { label: "Contenu", width: 2 }], rows: included.map((i) => [i.path, i.label]) }
       : { kind: "para", text: "Aucune pièce disponible dans ALTAIR pour cet organisme." },
   ];
-  if (meta.permitHidden === true) blocks.push({ kind: "para", text: f.inspector.workPermits
+  if (meta.permitHidden === true) blocks.push({ kind: "para", text: meta.permitReason === "auteur"
     ? "Registre du personnel : titres de travail non communiqués, l'auteur du dossier n'a pas accès aux données sensibles des salariés. Ils sont disponibles auprès de la direction."
-    : "Registre du personnel : titres de travail non communiqués à cet organisme (réservés aux agents chargés du contrôle du travail illégal)." });
+    : meta.permitReason === "lien"
+      ? "Registre du personnel : titres de travail non communiqués par ce lien (créé sans eux). Ils sont disponibles auprès de la direction."
+      : "Registre du personnel : titres de travail non communiqués à cet organisme (réservés aux agents chargés du contrôle du travail illégal)." });
   if (meta.permitHidden !== null && meta.permitHidden !== undefined) blocks.push({ kind: "para", text: "Registre du personnel : ALTAIR ne gère pas les intérimaires ni les salariés mis à disposition ; leur partie du registre est tenue hors d'ALTAIR." });
   if (meta.haccpPeriod) blocks.push({ kind: "para", text: `Dossier HACCP : période du ${fr(meta.haccpPeriod.from)} au ${fr(meta.haccpPeriod.to)}.` });
   if (meta.external) {
@@ -138,6 +140,7 @@ export async function sosDossier(ctx: AccessContext, establishmentId: string, co
   // Pièces générées : elles sont produites ici, avant la trace, pour que la trace dise exactement ce que contient l'archive.
   const generated: ZipEntry[] = [];
   let permitHidden: boolean | null = null;
+  let permitReason: "auteur" | "lien" | "organisme" | undefined;
   const included: { path: string; label: string }[] = [];
   if (haccpPeriod) {
     const h = await haccpDossier(ctx, f.establishment.id, haccpPeriod, new Date(), dbx);
@@ -157,13 +160,15 @@ export async function sosDossier(ctx: AccessContext, establishmentId: string, co
     const rows = await personnelRegister(ctx, [f.establishment.id], dbx);
     const name = safeZipName(["Personnel", `registre-du-personnel-${opts.today}.csv`], used);
     // REG-008 : le titre de travail est une mention du registre ; remis aux agents habilités, tracé dans le journal.
-    permitHidden = !hasPermission(ctx, "team.sensitive") || (!!opts.external && !(f.inspector.workPermits && opts.workPermits));
+    const sensitive = hasPermission(ctx, "team.sensitive");
+    permitHidden = !sensitive || (!!opts.external && !(f.inspector.workPermits && opts.workPermits));
+    permitReason = !sensitive ? "auteur" : opts.external && f.inspector.workPermits && !opts.workPermits ? "lien" : "organisme";
     generated.push({ name, bytes: new TextEncoder().encode(registerCsv(rows, permitHidden)), compress: true });
     const interns = rows.filter((r) => r.c.kind === "stage").length;
     included.push({ path: name, label: `Registre unique du personnel (${rows.length} ligne${rows.length > 1 ? "s" : ""}${interns ? `, dont ${interns} dans la partie « Stagiaires »` : ""}), titres de travail ${permitHidden ? "non communiqués" : "inclus"}` });
   }
   for (const p of planned) included.push({ path: p.path, label: `${docCategoryLabel(p.d.category)} · ${dueLabel(p.d.due.state, p.d.due.days)}` });
-  const summary = await summaryPdf(f, included, { today: opts.today, author: opts.author, haccpPeriod, external: opts.external, permitHidden });
+  const summary = await summaryPdf(f, included, { today: opts.today, author: opts.author, haccpPeriod, external: opts.external, permitHidden, permitReason });
 
   const logged = planned.filter((p) => mustLogDownload(p.d.sensitivity)).map((p) => ({
     organizationId: ctx.organizationId, userId: ctx.userId, source: "sos_zip", entityId: p.d.id, fileName: p.path.slice(-200), sha256: p.d.sha256,

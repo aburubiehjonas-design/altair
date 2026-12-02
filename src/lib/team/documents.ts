@@ -183,9 +183,12 @@ export function partTimeClauses(c: ContractData, salarie: string): string[] {
 }
 
 /** Un avenant qui passe à temps partiel, ou qui en change la durée ou la répartition, reprend les clauses obligatoires (L3123-6). */
+// Une répartition ou un motif absents de la version précédente (temps partiel saisi avant le lot 9, complété depuis) ne sont pas un
+// changement : l'avenant déjà signé n'en parlait pas et ne doit pas se régénérer autrement.
+const termChanged = (a: string | null | undefined, b: string | null | undefined) => !!a?.trim() && a.trim() !== (b ?? "").trim();
 export const partTimeTermsChanged = (prev: ContractData, next: ContractData) => isPartTime(next) && (
   !isPartTime(prev) || (prev.weeklyHours ?? "") !== (next.weeklyHours ?? "")
-  || (prev.partTimeSchedule ?? "").trim() !== (next.partTimeSchedule ?? "").trim() || (prev.partTimeDerogation ?? "").trim() !== (next.partTimeDerogation ?? "").trim());
+  || termChanged(prev.partTimeSchedule, next.partTimeSchedule) || termChanged(prev.partTimeDerogation, next.partTimeDerogation));
 export const partTimeArticle = (prev: ContractData, next: ContractData, who: string, heading: string): Block[] =>
   partTimeTermsChanged(prev, next) ? [{ kind: "heading", text: heading }, ...partTimeClauses(next, who).map((text) => ({ kind: "para" as const, text }))] : [];
 
@@ -200,8 +203,8 @@ export function amendmentChanges(prev: ContractData, next: ContractData): string
   if ((prev.hourlyRateGross ?? "") !== (next.hourlyRateGross ?? "") || (prev.monthlyGross ?? "") !== (next.monthlyGross ?? "") || (pg && ng && !pg.eq(ng)))
     out.push(`Rémunération : ${next.monthlyGross ? `${eur(new D(next.monthlyGross))} brut par mois` : next.hourlyRateGross ? `${eur(new D(next.hourlyRateGross))} brut de l'heure${ng ? `, soit ${eur(ng)} brut par mois` : ""}` : "non précisée"}${pg ? ` (au lieu de ${eur(pg)} brut par mois)` : ""}.`);
   if ((prev.endDate ?? "") !== (next.endDate ?? "") && next.kind !== "cdi" && next.endDate) out.push(`Terme du contrat : ${frDate(next.endDate)}.`);
-  if (isPartTime(next) && (prev.partTimeSchedule ?? "").trim() !== (next.partTimeSchedule ?? "").trim()) out.push(`Répartition des heures entre les jours de la semaine : ${next.partTimeSchedule?.trim() || "non précisée"}${prev.partTimeSchedule?.trim() ? ` (au lieu de : ${prev.partTimeSchedule.trim()})` : ""}.`);
-  if (isPartTime(next) && (prev.partTimeDerogation ?? "").trim() !== (next.partTimeDerogation ?? "").trim() && next.partTimeDerogation?.trim()) out.push(`Motif de la durée inférieure à ${PART_TIME_MIN_HOURS} heures par semaine : ${next.partTimeDerogation.trim()}.`);
+  if (isPartTime(next) && termChanged(prev.partTimeSchedule, next.partTimeSchedule)) out.push(`Répartition des heures entre les jours de la semaine : ${next.partTimeSchedule?.trim() || "non précisée"}${prev.partTimeSchedule?.trim() ? ` (au lieu de : ${prev.partTimeSchedule.trim()})` : ""}.`);
+  if (isPartTime(next) && termChanged(prev.partTimeDerogation, next.partTimeDerogation) && next.partTimeDerogation?.trim()) out.push(`Motif de la durée inférieure à ${PART_TIME_MIN_HOURS} heures par semaine : ${next.partTimeDerogation.trim()}.`);
   if (prev.kind !== next.kind) out.push(`Nature du contrat : ${contractKindLabel(next.kind)} (au lieu de ${contractKindLabel(prev.kind)}).`);
   if ((prev.mealBenefit ?? "") !== (next.mealBenefit ?? "")) out.push(`Repas : ${next.mealBenefit === "nature" ? "avantage en nature" : next.mealBenefit === "indemnite" ? "indemnité compensatrice" : "aucun"}.`);
   return out;

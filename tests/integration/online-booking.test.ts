@@ -4,6 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createRoom, saveLayout } from "@/lib/services/floor-plan";
 import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations";
+import { updateCustomer } from "@/lib/services/customers";
 import { getOnlineSettings, publicBook, publicBookingPage, publicTimes, saveOnlineSettings } from "@/lib/services/online-booking";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -76,6 +77,16 @@ describe("réservation en ligne", () => {
     // REG-016 : une allergie n'est transmise qu'avec la case d'accord cochée.
     await expect(publicBook(token, guest({ time: "19:30", allergies: "Arachide" }), META, NOW)).rejects.toThrow(/cochez la case d'accord/);
     await expect(publicBook(token, guest({ time: "19:30", name: "X" }), META, NOW)).rejects.toThrow(/Votre nom/);
+    // Allergies avec accord : écrites sur la fiche client avec la date d'accord, jamais dans la demande ; retrait de l'accord = effacement.
+    await publicBook(token, guest({ time: "21:30", name: "Allergique", phone: "0677889900", email: null, allergies: "Arachide", allergiesConsent: true }), { ...META, ip: "198.51.100.9" }, NOW);
+    const [ra] = await db.select().from(schema.reservations).where(eq(schema.reservations.name, "Allergique"));
+    expect(ra!.request ?? "").not.toMatch(/Arachide/);
+    const [cu] = await db.select().from(schema.customers).where(eq(schema.customers.id, ra!.customerId!));
+    expect(cu).toMatchObject({ allergies: "Arachide", allergiesConsentAt: NOW });
+    const [logA] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, cu!.id), eq(schema.auditLog.action, "customer.allergies_online")));
+    expect(JSON.stringify(logA!.after)).not.toMatch(/Arachide/);
+    const off = await updateCustomer(A.ctx, cu!.id, { lastName: cu!.lastName, firstName: cu!.firstName, phone: cu!.phone, email: cu!.email, allergies: "Arachide", allergiesConsent: false } as never);
+    expect(off).toMatchObject({ allergies: null, allergiesConsentAt: null });
     await saveOnlineSettings(A.ctx, settings({ autoConfirm: true }));
     const ip2 = { ...META, ip: "198.51.100.8" };
     expect((await publicBook(token, guest({ time: "19:30", name: "Auto" }), ip2, NOW)).status).toBe("confirmee");
