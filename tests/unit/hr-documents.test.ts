@@ -64,6 +64,35 @@ describe("documents RH", () => {
       "Nom du représentant de l'employeur (Équipe › Employeur)", "SIRET de l'établissement ou SIREN de la société", "Date de naissance du salarié"]);
   });
 
+  it("REG-006 : temps partiel, répartition écrite et motif sous 24 h, sinon le contrat est bloqué", () => {
+    const pt: ContractData = { ...cdi, weeklyHours: "20" };
+    expect(missingFor("contrat", em, p, pt)).toEqual([
+      "Répartition des heures entre les jours de la semaine (contrat à temps partiel)", "Motif de la durée inférieure à 24 h par semaine (temps partiel)"]);
+    const done: ContractData = { ...pt, partTimeSchedule: "lundi 5 h, mardi 5 h, vendredi 5 h, samedi 5 h", partTimeDerogation: "Demande écrite et motivée du salarié (cumul de plusieurs activités)" };
+    expect(missingFor("contrat", em, p, done)).toEqual([]);
+    const t = text(contractDoc(em, p, done));
+    expect(t).toContain("répartie entre les jours de la semaine comme suit : lundi 5 h, mardi 5 h, vendredi 5 h, samedi 5 h");
+    expect(t).toContain("Cette répartition peut être modifiée en cas de surcroît temporaire d'activité");
+    expect(t).toContain("communiqués par écrit");
+    expect(t).toContain("article L. 3123-7 du Code du travail) : Demande écrite et motivée du salarié (cumul de plusieurs activités)");
+    // 24 h : pas de motif demandé ; temps plein : rien.
+    expect(missingFor("contrat", em, p, { ...pt, weeklyHours: "24", partTimeSchedule: "du lundi au jeudi, 6 h" })).toEqual([]);
+    expect(missingFor("contrat", em, p, cdi)).toEqual([]);
+  });
+
+  it("REG-007 : un contrat d'extra exige caisse de retraite et prévoyance ; REG-005 : durée de conservation exigée si caméras", () => {
+    const extra: ContractData = { ...cdi, kind: "extra", endDate: "2026-01-05", trialEndDate: null, weeklyHours: null };
+    expect(missingFor("contrat", em, p, extra)).toEqual(["Organisme de prévoyance (Équipe › Employeur), obligatoire dans le contrat d'extra"]);
+    expect(missingFor("contrat", { ...em, pensionFund: null }, p, extra)).toHaveLength(2);
+    expect(missingFor("contrat", { ...em, cameras: true }, p, cdi)).toEqual(["Durée de conservation des images de vidéosurveillance (Équipe › Employeur)"]);
+    expect(missingFor("contrat", { ...em, cameras: true, cctvRetentionDays: "30" }, p, cdi)).toEqual([]);
+  });
+
+  it("règlement intérieur cité seulement s'il existe", () => {
+    expect(text(contractDoc(em, p, cdi))).not.toContain("règlement intérieur");
+    expect(text(contractDoc({ ...em, internalRules: true }, p, cdi))).toContain("respecter le règlement intérieur, les consignes");
+  });
+
   it("rend un PDF valide, accents et caractères hors police remplacés", async () => {
     const bytes = await renderPdf(contractDoc(em, p, cdi), { title: "Contrat", author: em.companyName, footer: "Test" });
     expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe("%PDF-");
