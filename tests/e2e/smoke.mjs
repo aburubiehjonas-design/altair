@@ -1066,7 +1066,7 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   assert.equal(await p.getByText("relevé(s) enregistré(s)").count(), 0, "bloqué tant que l'action corrective manque");
   await p.getByLabel("Action corrective Frigo cuisine (démo)").fill("Porte mal fermée : refermée, contrôle refait 30 min après");
   await p.click("button:has-text('Enregistrer les relevés')");
-  await p.getByText("2 relevé(s) enregistré(s), dont 1 hors plage avec action corrective.").waitFor();
+  await p.getByText("2 relevé(s) enregistré(s), dont 1 hors plage : action corrective ouverte et responsables prévenus.").waitFor();
   const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(scrollW <= 392, `relevés : pas de défilement horizontal (${scrollW}px)`);
   await shot(p, "40-haccp-releves-mobile");
