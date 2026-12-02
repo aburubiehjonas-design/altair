@@ -72,8 +72,19 @@ export function conditionsAllowNow(c: RuleConditions, isoWeekday: number, hhmm: 
 export function keywordMatches(c: RuleConditions, s: { title: string; detail?: string | null }): boolean {
   if (!c.keyword) return true;
   const k = normalizeLabelKey(c.keyword);
-  return !k || normalizeLabelKey(`${s.title} ${s.detail ?? ""}`).includes(k);
+  if (!k) return true;
+  // « liste(s) de contrôle » se lit « liste de contrôle » : le pluriel entre parenthèses ne fait pas rater un mot-clé.
+  const text = normalizeLabelKey(`${s.title} ${s.detail ?? ""}`.replace(/\(s\)/g, ""));
+  return text.includes(k) || (KEYWORD_ALIASES[k] ?? []).some((a) => text.includes(normalizeLabelKey(a)));
 }
+
+/**
+ * Anciens mots des titres d'alerte (v0.186 : « check-list » devient « liste de contrôle ») : une règle enregistrée avec
+ * l'ancien mot continue de se déclencher. Clés normalisées comme `normalizeLabelKey`.
+ */
+const KEYWORD_ALIASES: Record<string, readonly string[]> = Object.fromEntries(
+  ["check-list", "check-lists", "checklist", "checklists", "check list", "check lists"].map((w) => [normalizeLabelKey(w), ["liste de contrôle", "listes de contrôle"]]),
+);
 
 /** AUTO-ADV-002 : la situation vue pour la première fois à `firstSeen` a-t-elle assez duré ? */
 export const delayElapsed = (firstSeen: Date, now: Date, delayMinutes: number) => delayMinutes <= 0 || now.getTime() - firstSeen.getTime() >= delayMinutes * 60_000;

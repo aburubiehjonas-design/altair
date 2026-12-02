@@ -35,4 +35,9 @@ describe("centre de commande par fonction", () => {
     expect(suggestedPreset("chef")).toBe("cuisine");
     expect(suggestedPreset("viewer")).toBe("complet");
   });
+  it("fonction choisie telle quelle : suit la définition actuelle (bloc ajouté depuis visible)", () => {
+    const old = resolveLayout({ preset: "direction", blocks: [{ key: "factures", visible: false }, { key: "banque", visible: true }] });
+    expect(old.preset).toBe("direction");
+    expect(old.blocks.find((b) => b.key === "factures")?.visible).toBe(true);
+  });
 });

@@ -30,10 +30,17 @@ describe("Profils métier (MET-011)", () => {
     }
     // Inversement, aucun profil ne promet « ne modifie rien » sans être vérifié en lecture seule.
     for (const p of JOB_PROFILES.filter((x) => /ne modifie rien/.test(x.hint))) expect(p.readOnly, p.code).toBe(true);
+    // « self.view » ouvre l'espace salarié, où l'on écrit : il n'est pas une lecture seule.
+    expect(isReadPermission("self.view")).toBe(false);
+    expect(profilePermissions(JOB_PROFILES.find((p) => p.code === "paie")!)).not.toContain("self.view");
   });
   it("le marketing n'a ni achats, ni devis, ni stock ; le maître d'hôtel n'a pas la borne de pointage", () => {
     const mk = profilePermissions(JOB_PROFILES.find((p) => p.code === "marketing")!);
     for (const x of ["purchases.view", "quotes.view", "stock.view", "recipes.view", "bank.view", "sales.view"] as const) expect(mk).not.toContain(x);
     expect(profilePermissions(JOB_PROFILES.find((p) => p.code === "maitre_hotel")!)).not.toContain("clock.kiosk");
+    // Ce que l'indication promet est vrai : le réceptionnaire n'annule pas de facture d'achat.
+    const rec = JOB_PROFILES.find((p) => p.code === "receptionnaire")!;
+    expect(rec.hint).toMatch(/n'annule pas de facture d'achat/);
+    expect(profilePermissions(rec)).not.toContain("purchases.cancel");
   });
 });

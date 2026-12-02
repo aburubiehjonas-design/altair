@@ -240,7 +240,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
       </header>
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
-      {scope.defaulted && !scope.error && <p className="mb-4 text-xs text-muted">Période par défaut : jours clos seulement ({scope.period.from.split("-").reverse().join("/")} au {scope.period.to.split("-").reverse().join("/")}), la journée en cours n&apos;étant pas terminée{scope.period.from.slice(0, 7) !== todayParis().slice(0, 7) ? <> ; en tout début de mois, le mois précédent entier. <Link className="underline" href={`/?from=${todayParis().slice(0, 8)}01&to=${todayParis()}`}>Voir le mois en cours</Link></> : "."}</p>}
+      {scope.defaulted && !scope.error && <p className="mb-4 text-xs text-muted">Période par défaut : jours clos seulement ({scope.period.from.split("-").reverse().join("/")} au {scope.period.to.split("-").reverse().join("/")}), la journée en cours n&apos;étant pas terminée{scope.period.from.slice(0, 7) !== todayParis().slice(0, 7) ? <> ; en tout début de mois, le mois précédent entier. <Link className="underline" href={`/?e=${scope.selection}&from=${todayParis().slice(0, 8)}01&to=${todayParis()}`}>Voir le mois en cours</Link></> : "."}</p>}
       {startCard}
       {!r && layoutHas("activite", "rentabilite", "courbe") && <div className="mb-6"><Alert tone="info" title="Indicateurs financiers non accessibles avec votre rôle." /></div>}
       {r && r.revenueHt.value === null && layoutHas("activite", "rentabilite", "courbe") && (

@@ -92,10 +92,14 @@ export interface NavPlan {
 export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; preset?: PresetCode | null }): NavPlan {
   const can = (p: Permission | null) => p === null || hasPermission(ctx, p);
   const limited = !can("dashboard.view");
-  const kiosk = limited && !can("self.view");
+  // Compte « Cuisine » partagé : sans tableau de bord ni espace salarié, avec la borne. Un compte en lecture seule
+  // (profil paie) n'a pas d'espace salarié non plus, sans être une borne.
+  const kiosk = limited && !can("self.view") && can("clock.kiosk");
+  const noSelf = !can("self.view");
   const personal = PERSONAL_ENTRIES.filter((e) => {
-    if ("kioskOnly" in e && e.kioskOnly) return kiosk && can(e.permission);
-    if (kiosk && e.permission === "self.view") return false;
+    // « Mon compte » (/profil : mot de passe, double authentification) pour tout compte sans espace salarié.
+    if ("kioskOnly" in e && e.kioskOnly) return (e.permission === null ? noSelf : kiosk) && can(e.permission);
+    if (noSelf && e.permission === "self.view") return false;
     if (!can(e.permission)) return false;
     if (!limited) return e.office && (!e.needsEmployee || opts.hasEmployee);
     return true;

@@ -24,7 +24,7 @@ export const RELEASES = [
       { text: "Le menu et les onglets du téléphone ne proposent plus que les pages ouvertes à votre compte : plus aucun lien ne mène à « Accès refusé ». Si un accès manque, la page dit lequel et qui peut l'accorder." },
       { text: "L'accueil s'ouvre sur la vue de votre fonction (direction, finance, salle, cuisine…) et compare des jours terminés : en tout début de mois, le mois précédent entier, avec un lien vers le mois en cours." },
       { text: "Huit profils métier (maître d'hôtel, serveur, barman, commis, réceptionnaire, maintenance, marketing, gestionnaire de paie) se posent en un clic sur la fiche d'accès d'une personne. Le profil paie est en lecture seule." },
-      { text: "La finance tient en 7 entrées de menu, le HACCP sépare le terrain des registres, et les « check-lists » s'appellent désormais « listes de contrôle »." },
+      { text: "La finance tient en 9 entrées de menu au lieu de 16, le HACCP sépare le terrain des registres, et les « check-lists » s'appellent désormais « listes de contrôle »." },
     ],
   },
   {

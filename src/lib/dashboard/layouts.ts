@@ -64,11 +64,13 @@ export function presetBlocks(code: Exclude<PresetCode, "perso">): LayoutBlock[] 
  */
 export function resolveLayout(saved: { preset: string; blocks: readonly { key: string; visible: boolean }[] } | null, fallback: Exclude<PresetCode, "perso"> = "complet"): { preset: PresetCode; blocks: LayoutBlock[] } {
   if (!saved) return { preset: fallback, blocks: presetBlocks(fallback) };
+  // Fonction choisie telle quelle (pas « Personnalisé ») : elle suit la définition actuelle de la fonction, y compris un
+  // bloc ajouté depuis (ex. « Factures à payer » dans Direction, v0.186).
+  if (isPreset(saved.preset)) return { preset: saved.preset, blocks: presetBlocks(saved.preset) };
   const seen = new Set<string>();
   const blocks: LayoutBlock[] = [];
   for (const b of saved.blocks) if (isBlockKey(b.key) && !seen.has(b.key)) { seen.add(b.key); blocks.push({ key: b.key, visible: !!b.visible }); }
-  const base = isPreset(saved.preset) ? presetBlocks(saved.preset) : presetBlocks("complet");
-  for (const b of base) if (!seen.has(b.key)) blocks.push({ key: b.key, visible: isPreset(saved.preset) ? b.visible : false });
+  for (const b of presetBlocks("complet")) if (!seen.has(b.key)) blocks.push({ key: b.key, visible: false });
   return { preset: saved.preset === "perso" || isPreset(saved.preset) ? (saved.preset as PresetCode) : "perso", blocks };
 }
 
