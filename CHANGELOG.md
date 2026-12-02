@@ -12,7 +12,7 @@
 ### Tests
 - Nouveaux : `tests/integration/registres-inviolables.test.ts`, `tests/integration/key-rotation.test.ts`, `tests/integration/db-roles.test.ts`, `tests/unit/secret-box.test.ts`. Migration rejouée sur une copie de base qui avait déjà un journal (766 lignes chaînées, chaîne intègre). Parcours e2e exécuté avec le compte de base de l'application.
 
-## [À numéroter] — 02/12/2026 — Fiabilité des chiffres financiers (lot 3 du plan 90/100)
+## [0.180.0] — 02/12/2026 — Fiabilité des chiffres financiers (lot 3 du plan 90/100)
 ### Modifié
 - **Factures Pennylane et achats ALTAIR** : une facture d'achat saisie dans ALTAIR n'écarte plus toutes les factures Pennylane du même poste ; seule sa jumelle (même numéro et même fournisseur ou montant, sinon même fournisseur et même HT à 3 jours près) est écartée et signalée. Les achats de marchandises lus dans Pennylane entrent dans le coût des marchandises comme des achats datés.
 - **Étalement des factures Pennylane** (Finance › Catégories Pennylane) : chaque catégorie peut être étalée sur 1, 3, 6 ou 12 mois (loyer trimestriel, assurance annuelle, CFE). Les parts mensuelles sont égales au centime et remplacent les charges saisies du même poste sur toute la période couverte. Réglage journalisé ; effacé à la déconnexion de Pennylane.
@@ -22,7 +22,7 @@
 - **Impôt sur les sociétés estimé** : le taux effectif se calcule sur l'exercice en cours (mois de clôture de la société, exercice civil par défaut) jusqu'à la fin de la période affichée ; il ne varie plus selon qu'on regarde un jour ou un mois. L'exercice retenu est affiché. Seuls les jours où ALTAIR a des ventes sont ramenés à une année : un exercice commencé avant l'arrivée des données est signalé « exercice partiel » (fiabilité basse). Sans aucune vente sur l'exercice, le taux et l'impôt restent « Donnée manquante », jamais 0.
 - **Relecture du lot 3** : la jumelle ALTAIR d'une facture Pennylane étalée est cherchée sur toute la période de la pièce (une facture d'assurance saisie en janvier écarte aussi les parts de février à décembre). Rapprochement une pour une, avoirs distingués des factures. Une facture Pennylane qui ressemble à un achat ALTAIR sans correspondre exactement est mise « à confirmer » et n'est pas comptée (la marchandise n'est jamais comptée deux fois). Un shift validé n'affiche plus les boutons « Enregistrer » et « Supprimer ». Les étalements effacés à la déconnexion de Pennylane sont gardés au journal.
 ### Base de données
-- Migration à numéroter (`drizzle/0130_etalement_pennylane.sql`) : table `pennylane_category_spreads` (isolation par organisation activée).
+- Migration 0130 (`drizzle/0130_etalement_pennylane.sql`) : table `pennylane_category_spreads` (isolation par organisation activée).
 ### Tests
 - Nouveau : `tests/unit/finance-invariants.test.ts` (répartition, TVA, résultat = CA − charges, Σ jours = période, étalement, à graine fixe). Nouveau : `tests/integration/pennylane-jumelles.test.ts`. Complétés : `pennylane-categories` (unitaire et intégration), `payroll-cost`, `profit` (unitaire et intégration), `masse-salariale`, `real-hours`, `emargement`.
 
