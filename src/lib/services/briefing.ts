@@ -87,7 +87,8 @@ export async function listOutages(ctx: AccessContext, establishmentId: string, d
 
 /**
  * Fiche de briefing d'un jour. Réservations : avec reservations.view. Allergies et VIP des clients : avec customers.view, et
- * les allergies seulement si le client a donné son accord (REG-016). Effectif : planning du jour. Liaison : avec logbook.use.
+ * les allergies d'une fiche ancienne sans accord restent affichées (sécurité du repas), signalées « accord à recueillir » (REG-016).
+ * Effectif : planning du jour. Liaison : avec logbook.use.
  */
 export async function serviceBriefing(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "tasks.view");
@@ -100,7 +101,7 @@ export async function serviceBriefing(ctx: AccessContext, establishmentId: strin
   let reservations: null | {
     closed: boolean; totals: { count: number; covers: number; pending: number };
     services: { name: string; count: number; covers: number; closed: boolean }[];
-    watch: { time: string; name: string; covers: number; vip: boolean; allergies: string | null; request: string | null; tables: string }[];
+    watch: { time: string; name: string; covers: number; vip: boolean; allergies: string | null; consentMissing: boolean; request: string | null; tables: string }[];
   } = null;
   if (can("reservations.view")) {
     const a = await dayAgenda(ctx, establishmentId, day, dbx);
@@ -112,7 +113,7 @@ export async function serviceBriefing(ctx: AccessContext, establishmentId: strin
       : [];
     const watch = counted.map((r) => {
       const cu = customers.find((x) => x.id === r.customerId);
-      return { time: r.time, name: r.name, covers: r.covers, vip: !!cu?.vip, allergies: cu?.consent ? cu.allergies : null, request: r.request, tables: r.tables.map((t) => t.label).join(", ") };
+      return { time: r.time, name: r.name, covers: r.covers, vip: !!cu?.vip, allergies: cu?.allergies ?? null, consentMissing: !!cu?.allergies && !cu.consent, request: r.request, tables: r.tables.map((t) => t.label).join(", ") };
     }).filter((r) => r.vip || r.allergies || r.request || r.covers >= 8).sort((x, y) => x.time.localeCompare(y.time));
     reservations = {
       closed: !!a.closedDay, totals: a.totals,

@@ -8,6 +8,7 @@ import { cancelCashCount, cancelCashWithdrawal, recordCashCount, recordCashWithd
 import { cancelWaiterClosing, recordWaiterClosing } from "@/lib/services/waiter-closings";
 import { markLogbookDone, postLogbookEntry } from "@/lib/services/logbook";
 import { closeIncident, reportIncident } from "@/lib/services/incidents";
+import { declareOutage, restoreOutage } from "@/lib/services/briefing";
 import { CASH_DENOMINATIONS } from "@/lib/ops/service";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -78,4 +79,14 @@ export async function reportIncidentAction(_p: FormState, f: FormData): Promise<
 }
 export async function closeIncidentAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("maintenance.manage", async (ctx) => { await closeIncident(ctx, str(f, "id"), str(f, "followUp")); return "Incident clos."; });
+}
+
+export async function declareOutageAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("logbook.use", async (ctx) => {
+    const r = await declareOutage(ctx, { establishmentId: str(f, "establishmentId"), label: str(f, "label"), note: str(f, "note") });
+    return r.notified ? `Plat signalé épuisé : ${r.notified} personne(s) prévenue(s).` : "Plat signalé épuisé (personne d'autre au planning à prévenir).";
+  });
+}
+export async function restoreOutageAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("logbook.use", async (ctx) => { await restoreOutage(ctx, str(f, "id")); return "Plat de nouveau disponible : l'équipe est prévenue."; });
 }
