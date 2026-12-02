@@ -176,11 +176,14 @@ async function record(ctx: AccessContext, e: typeof schema.employees.$inferSelec
   const day = serviceDay(now);
   // Mois clos (FIN-004) : la nuit du 1er, la journée de service peut encore appartenir au mois clôturé.
   await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, day, (m) => new ClockError(m));
-  const mine = await dayEvents(ctx, establishmentId, [day], dbx, e.id);
-  const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
-  if (!allowedNext(last).includes(kind)) throw new ClockError("Ce pointage ne suit pas le précédent : actualisez la borne.");
-  if (last && now.getTime() - mine[mine.length - 1]!.at.getTime() < 60_000) throw new ClockError("Pointage déjà enregistré il y a moins d'une minute.");
   return dbx.transaction(async (tx) => {
+    // Course au pointage (TEC-006) : verrou par salarié, puis relecture du dernier pointage DANS la transaction.
+    // Deux appuis simultanés (borne + téléphone, réseau lent) passent l'un après l'autre : le second voit le premier.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`clock:${e.id}`}))`);
+    const mine = await dayEvents(ctx, establishmentId, [day], tx as unknown as DB, e.id);
+    const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
+    if (!allowedNext(last).includes(kind)) throw new ClockError("Ce pointage ne suit pas le précédent : actualisez la borne.");
+    if (last && now.getTime() - mine[mine.length - 1]!.at.getTime() < 60_000) throw new ClockError("Pointage déjà enregistré il y a moins d'une minute.");
     if (resetPin) await tx.update(schema.clockPins).set({ failedAttempts: 0 }).where(eq(schema.clockPins.employeeId, e.id));
     const [row] = await tx.insert(schema.clockEvents).values({
       organizationId: ctx.organizationId, establishmentId, employeeId: e.id, kind, at: now, day, source, status: "ok", createdBy: ctx.userId,

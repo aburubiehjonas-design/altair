@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { ImportIssue } from "@/lib/imports/sales-csv";
@@ -127,19 +127,45 @@ async function ticketConflicts(organizationId: string, establishmentId: string, 
   return out;
 }
 
+/** Lignes de vente chargées au plus pour un calcul ligne à ligne (TEC-001) : environ 200 Mo de mémoire au pire (2,4 Ko par ligne mesurés). */
+export const SALES_DETAIL_MAX_LINES = 80_000;
+
+/** Volume trop grand pour un écran de détail : message à afficher tel quel (jamais un arrêt du serveur). */
+export class SalesVolumeError extends Error { override name = "SalesVolumeError"; }
+
+/**
+ * Lignes de vente d'une période, pour les écrans de détail (analyse, tickets, serveurs, indicateurs).
+ * Garde-fou mémoire (TEC-001) : au-delà de SALES_DETAIL_MAX_LINES, refus avec un message clair au lieu de faire tomber le
+ * serveur. Les totaux (résultat estimé, Centre de commande) sont calculés en base et ne passent pas par ici.
+ */
 export async function listSales(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
   assertPermission(ctx, "sales.view");
   if (!establishmentIds.length) return [];
+  const [{ n } = { n: 0 }] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.salesEntries).where(salesWhere(ctx, establishmentIds, period));
+  if (n > SALES_DETAIL_MAX_LINES) {
+    throw new SalesVolumeError(`La période choisie compte ${n.toLocaleString("fr-FR")} lignes de vente : c'est trop pour le détail ligne à ligne (${SALES_DETAIL_MAX_LINES.toLocaleString("fr-FR")} au plus). Réduisez la période ou le nombre d'établissements.`);
+  }
   return dbx.select().from(schema.salesEntries).where(salesWhere(ctx, establishmentIds, period));
 }
 
-/** Colonnes utiles au résultat estimé seulement : 8 colonnes au lieu de 28 (20 000 lignes par mois et par groupe). */
+/**
+ * Totaux utiles au résultat estimé, AGRÉGÉS EN BASE (TEC-001) : une ligne par établissement, jour, statut, import, canal,
+ * moyen de paiement et « couverts renseignés ou non », au lieu d'une ligne par article vendu. Sommes en `numeric`
+ * (exactes au centime, aucun flottant) ; `lines` garde le nombre de lignes de vente (avertissements « N ligne(s) sans couverts »).
+ * Un groupe de 15 restaurants sur un an : quelques dizaines de milliers de lignes au lieu de plusieurs millions.
+ */
 export async function listSalesTotals(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
   assertPermission(ctx, "sales.view");
   if (!establishmentIds.length) return [];
   const e = schema.salesEntries;
-  return dbx.select({ id: e.id, establishmentId: e.establishmentId, businessDate: e.businessDate, amountHt: e.amountHt, amountTtc: e.amountTtc, covers: e.covers, dataStatus: e.dataStatus, batchId: e.batchId, channel: e.channel, paymentMethod: e.paymentMethod })
-    .from(e).where(salesWhere(ctx, establishmentIds, period));
+  const coversMissing = sql`(${e.covers} IS NULL)`;
+  return dbx.select({
+    id: sql<string>`min(${e.id}::text)`, establishmentId: e.establishmentId, businessDate: e.businessDate,
+    amountHt: sql<string>`sum(${e.amountHt})::text`, amountTtc: sql<string>`sum(${e.amountTtc})::text`,
+    covers: sql<number | null>`sum(${e.covers})::int`, lines: sql<number>`count(*)::int`,
+    dataStatus: e.dataStatus, batchId: e.batchId, channel: e.channel, paymentMethod: e.paymentMethod,
+  }).from(e).where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.establishmentId, e.businessDate, e.dataStatus, e.batchId, e.channel, e.paymentMethod, coversMissing);
 }
 
 function salesWhere(ctx: AccessContext, establishmentIds: string[], period: Period) {

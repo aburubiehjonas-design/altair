@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/reporting";
+import { SalesVolumeError } from "@/lib/services/sales";
 import { doubleCountFlags, listExpenses } from "@/lib/services/expenses";
 import { COGS_METHOD_LABEL, EXPENSE_CATEGORIES, Money, fmtPayrollHours, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
@@ -23,12 +24,15 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
   const canStock = hasPermission(s.ctx, "stock.view");
   const canTeam = hasPermission(s.ctx, "team.view");
   const canPayrollSettings = hasPermission(s.ctx, "budget.manage");
-  const [r, sales, flags, expenses] = await Promise.all([
+  const [r, salesOrVolume, flags, expenses] = await Promise.all([
     getOperatingResult(s.ctx, scope.establishmentIds, scope.period),
-    canSales ? getSalesMetrics(s.ctx, scope.establishmentIds, scope.period) : null,
+    // Période trop volumineuse pour le détail ligne à ligne (TEC-001) : message, le résultat reste calculé en base.
+    canSales ? getSalesMetrics(s.ctx, scope.establishmentIds, scope.period).catch((e: unknown) => { if (e instanceof SalesVolumeError) return e.message; throw e; }) : null,
     canExpenses ? doubleCountFlags(s.ctx, scope.establishmentIds, scope.period) : null,
     canExpenses ? listExpenses(s.ctx, scope.establishmentIds, scope.period) : [],
   ]);
+  const sales = typeof salesOrVolume === "string" ? null : salesOrVolume;
+  const volumeNotice = typeof salesOrVolume === "string" ? salesOrVolume : null;
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
   const expenseLabel = new Map(expenses.map((e) => [e.id, e.label]));
   const flagged = flags ? [...flags.values()] : [];
@@ -60,6 +64,7 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
         description="Compte de résultat de gestion simplifié : CA HT importé moins coût des marchandises (variation de stock si deux inventaires validés encadrent la période, sinon achats à la date de facture) et charges HT saisies, proratisées au jour. Ce n'est pas le résultat comptable (Pennylane fait foi)."
         actions={<ScopeFilter action="/finance/resultat" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+      {volumeNotice && <div className="mb-4" data-sales-volume><Alert tone="info" title="Indicateurs de ventes détaillés non affichés">{volumeNotice}</Alert></div>}
       <div className="grid items-start gap-4 sm:grid-cols-3">
         <FigureCard figure={r.revenueHt} />
         <FigureCard figure={r.chargesHt} />

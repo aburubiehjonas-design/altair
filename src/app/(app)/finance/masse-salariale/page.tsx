@@ -44,9 +44,10 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
   const [versions, tr, bonuses, people] = est ? await Promise.all([
     getPayrollParameters(s.ctx, est.id),
     getPayrollTracking(s.ctx, est.id, period, today).catch((e: unknown) => { if (e instanceof PayrollTrackingError) return e.message; throw e; }),
-    canBonus ? listPayrollBonuses(s.ctx, est.id, period).catch(() => []) : Promise.resolve([]),
+    // Lecture en échec : « Donnée manquante », jamais « aucune prime » (TEC-008).
+    canBonus ? listPayrollBonuses(s.ctx, est.id, period).catch((e: unknown) => { console.error("[masse salariale] primes illisibles", e); return null; }) : Promise.resolve([]),
     canBonus ? listEmployees(s.ctx, [est.id]) : Promise.resolve([]),
-  ]) : [[], null, [], []];
+  ]) : [[], null, [], []] as const;
   const t = typeof tr === "string" ? null : tr;
   // Une version sans coefficient (seuil seul) reprend le coefficient de la version précédente (`chargeRateAt`).
   const current = versions.find((v) => v.effectiveFrom <= today && v.employerChargePct !== null) ?? null;
@@ -86,7 +87,7 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
           {canBonus && (
             <Card className="mt-6" data-section="payroll-bonuses">
               <CardTitle hint="Saisie de secours tant que la paie n'est pas importée : chaque prime s'ajoute au prévu et au réel de son jour, chargée avec le coefficient en vigueur. Les repas pris sur place sont valorisés tout seuls (repas validés au planning × valeur du repas des paramètres).">Primes de la période</CardTitle>
-              {bonuses.length === 0 ? <p className="text-sm text-muted">Aucune prime saisie du {frDate(period.from)} au {frDate(period.to)}.</p> : (
+              {bonuses === null ? <p className="text-sm text-warning" data-bonuses-missing>Donnée manquante : les primes de la période n&apos;ont pas pu être lues. Rechargez la page.</p> : bonuses.length === 0 ? <p className="text-sm text-muted">Aucune prime saisie du {frDate(period.from)} au {frDate(period.to)}.</p> : (
                 <div className="overflow-x-auto">
                   <table className={tableClass}>
                     <thead><tr><th>Date</th><th>Salarié</th><th>Libellé</th><th className="text-right">Montant brut</th><th><span className="sr-only">Actions</span></th></tr></thead>

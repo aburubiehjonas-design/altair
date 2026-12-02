@@ -3,7 +3,7 @@ import { isCategoryTarget, pennylaneChargeLines, replacedByPennylane, type Altai
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  Money, addDays, computeOperatingResult, computePayrollEstimate, computeSalesMetrics, costOfGoodsInputs, dedupPurchaseWindow, detectDoubleCounting, isPayrollCharge, valuationLabel,
+  Money, addDays, computeOperatingResult, computePayrollEstimate, computeSalesMetrics, ticketFiguresFromTotals, costOfGoodsInputs, dedupPurchaseWindow, detectDoubleCounting, isPayrollCharge, valuationLabel,
   type CogsPurchaseInput, type DataStatus, type ExpenseInput, type InventorySnapshot, type Period, type SalesMetrics,
 } from "@/lib/finance";
 import { expenseInputsForDedup, purchaseDocHeaders, queryPurchaseLines } from "./expenses";
@@ -182,7 +182,7 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
   if (feeReplaced) extraWarnings.push(`${feeReplaced} commission(s) ou redevance(s) estimée(s) remplacée(s) par les charges réelles du même poste sur les jours qu'elles couvrent.`);
   return computeOperatingResult({
     period,
-    sales: sales.map((s) => ({ id: s.id, businessDate: s.businessDate, amountHt: s.amountHt, amountTtc: s.amountTtc, covers: s.covers, status: s.dataStatus as DataStatus, batchId: s.batchId })),
+    sales: sales.map((s) => ({ id: s.id, businessDate: s.businessDate, amountHt: s.amountHt, amountTtc: s.amountTtc, covers: s.covers, status: s.dataStatus as DataStatus, batchId: s.batchId, lines: s.lines })),
     expenses: dedup.kept.concat(cogs.expenses, payroll.charges, payroll.expenses, fees.expenses),
     lastSyncAt: inp.lastSyncAt,
     isDemo: inp.isDemo,
@@ -256,6 +256,31 @@ export async function pennylaneChargeInputs(ctx: AccessContext, establishmentIds
     invoices: rows.filter((r) => r.date).map((r) => ({ id: r.id, establishmentId: r.establishmentId, date: r.date!, number: r.number, thirdParty: r.thirdParty, raw: (r.raw ?? {}) as Record<string, unknown>, categories: r.categories ?? null })),
     mapping,
   };
+}
+
+/**
+ * Tickets et tickets moyens calculés EN BASE (TEC-001) : le Centre de commande n'a besoin que de ces chiffres pour ses
+ * trois périodes ; plus aucune ligne de vente n'est chargée en mémoire pour eux. Mêmes valeurs que getSalesMetrics.
+ */
+export async function getTicketMetrics(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+  assertPermission(ctx, "sales.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const ref = sql`regexp_replace(${e.ticketRef}, '^[[:space:]]+|[[:space:]]+$', '', 'g')`;
+  const [org, lastSyncAt, rows] = await Promise.all([
+    getOrganization(ctx, dbx), lastSalesImport(ctx, establishmentIds, dbx),
+    establishmentIds.length ? dbx.select({
+      tickets: sql<number>`count(DISTINCT (${e.establishmentId}, ${e.businessDate}, ${ref}))::int`,
+      ttc: sql<string>`coalesce(sum(${e.amountTtc}), 0)::text`, ht: sql<string>`coalesce(sum(${e.amountHt}), 0)::text`,
+      lines: sql<number>`count(*)::int`, v1Lines: sql<number>`(count(*) FILTER (WHERE coalesce(${e.formatVersion}, 1) <> 2))::int`,
+      statuses: sql<string[] | null>`array_agg(DISTINCT ${e.dataStatus}::text)`, batchIds: sql<string[] | null>`array_agg(DISTINCT ${e.batchId}::text)`,
+    }).from(e).where(and(eq(e.organizationId, ctx.organizationId), inArray(e.establishmentId, establishmentIds), gte(e.businessDate, period.from), lte(e.businessDate, period.to))) : Promise.resolve([]),
+  ]);
+  const r = rows[0];
+  return ticketFiguresFromTotals({
+    period, lastSyncAt, isDemo: org?.isDemo ?? false,
+    totals: { tickets: r?.tickets ?? 0, ttc: r?.ttc ?? "0", ht: r?.ht ?? "0", lines: r?.lines ?? 0, v1Lines: r?.v1Lines ?? 0, statuses: (r?.statuses ?? []) as DataStatus[], batchIds: r?.batchIds ?? [] },
+  });
 }
 
 /**

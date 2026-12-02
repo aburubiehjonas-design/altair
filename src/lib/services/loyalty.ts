@@ -4,6 +4,7 @@
  * correction) est borné, motivé et tracé ; la remise d'une récompense retire N visites du solde.
  * Rien n'est envoyé au client ; aucune valeur monétaire n'est attribuée aux récompenses.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -66,20 +67,19 @@ export async function saveProgram(ctx: AccessContext, input: ProgramInput, dbx: 
 async function counts(organizationId: string, program: Program, today: string, customerIds: string[] | null, dbx: DB) {
   const r = schema.reservations, le = schema.loyaltyEvents, c = schema.customers;
   const onlyCustomers = (col: typeof r.customerId | typeof le.customerId) => (customerIds ? (customerIds.length ? inArray(col, customerIds) : sql`false`) : undefined);
-  const [visits, events] = await Promise.all([
-    dbx.select({ customerId: r.customerId, n: sql<number>`count(*)::int` }).from(r)
+  const [visits, events] = await allFor(dbx, [
+    () => dbx.select({ customerId: r.customerId, n: sql<number>`count(*)::int` }).from(r)
       .innerJoin(c, eq(c.id, r.customerId))
       .where(and(eq(r.organizationId, organizationId), eq(r.establishmentId, program.establishmentId), inArray(r.status, [...VISIT_STATUSES]),
         gte(r.day, program.startsOn), lte(r.day, today), isNull(c.anonymizedAt), onlyCustomers(r.customerId)))
       .groupBy(r.customerId),
-    dbx.select({ customerId: le.customerId,
+    () => dbx.select({ customerId: le.customerId,
       adjustments: sql<number>`coalesce(sum(${le.visits}) filter (where ${le.kind} = 'ajustement'), 0)::int`,
       consumed: sql<number>`coalesce(-sum(${le.visits}) filter (where ${le.kind} = 'recompense'), 0)::int`,
       rewards: sql<number>`count(*) filter (where ${le.kind} = 'recompense')::int` })
       .from(le).innerJoin(c, eq(c.id, le.customerId))
       .where(and(eq(le.organizationId, organizationId), eq(le.establishmentId, program.establishmentId), isNull(c.anonymizedAt), onlyCustomers(le.customerId)))
-      .groupBy(le.customerId),
-  ]);
+      .groupBy(le.customerId)]);
   const m = new Map<string, { visits: number; adjustments: number; consumed: number; rewards: number }>();
   for (const v of visits) if (v.customerId) m.set(v.customerId, { visits: v.n, adjustments: 0, consumed: 0, rewards: 0 });
   for (const e of events) {

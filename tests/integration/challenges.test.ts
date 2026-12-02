@@ -67,6 +67,10 @@ describe("Challenges commerciaux (SALES-CHALLENGE-001 à 003)", () => {
 
   it("clôture le lendemain de la fin : classement figé, notification, records ; une seule fois", async () => {
     expect((await runChallengeClosing("2026-11-30")).closed).toBe(0);
+    // TEC-007 : une erreur passagère (base indisponible) ne fige pas un classement vide ; réessai à la passe suivante.
+    const failing = async () => { throw new Error("connexion perdue"); };
+    expect((await runChallengeClosing("2026-12-01", db, failing)).closed).toBe(0);
+    expect((await listChallenges(A.ctx, [est])).every((x) => x.closedAt === null)).toBe(true);
     expect((await runChallengeClosing("2026-12-01")).closed).toBe(2);
     expect((await runChallengeClosing("2026-12-01")).closed).toBe(0);
     const [c] = (await listChallenges(A.ctx, [est])).filter((x) => x.name === "Bières de novembre");

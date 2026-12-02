@@ -22,6 +22,7 @@ import { runGooglePosts } from "@/lib/services/google-posts";
 import { runMailboxSyncs } from "@/lib/services/mailbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/supervision";
+import { pool } from "@/lib/db/pool";
 import { generateAutoPosts, refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/social";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
@@ -45,117 +46,145 @@ export const parisIsoWeekday = (now = new Date()) => WD[new Intl.DateTimeFormat(
 const g = globalThis as { __altairScheduler?: NodeJS.Timeout };
 let running = false;
 
+/** Une étape de la passe : un nom (journal, supervision) et le traitement. */
+export interface SchedulerStep { name: string; run: () => Promise<unknown> }
+
 /**
- * Une passe : automatisations (7 h – 22 h : signalements et brouillons à valider), brouillons expirés, rappels de réservation de la veille,
- * e-mails restés en file (campagnes de plus de 50 destinataires, nouvel essai après une erreur), puis rapports programmés dus
- * (à l'heure choisie, heure de Paris, entre 5 h et 22 h 45).
+ * Exécute les étapes dans l'ordre, chacune isolée (TEC-002) : une étape qui lève est journalisée avec son nom et sa durée,
+ * les suivantes s'exécutent quand même (la file d'e-mails, les rapports et les sorties de salariés ne dépendent plus de l'HACCP).
+ */
+export async function runSchedulerSteps(steps: SchedulerStep[], log: Pick<Console, "error" | "warn"> = console): Promise<{ failed: { name: string; error: string }[]; slow: string[] }> {
+  const failed: { name: string; error: string }[] = [];
+  const slow: string[] = [];
+  for (const step of steps) {
+    const t0 = Date.now();
+    try {
+      await step.run();
+    } catch (e) {
+      failed.push({ name: step.name, error: (e instanceof Error ? e.message : String(e)).slice(0, 200) });
+      log.error(`[planificateur] étape « ${step.name} » en échec (${Date.now() - t0} ms)`, e);
+    }
+    const ms = Date.now() - t0;
+    if (ms > 60_000) { slow.push(step.name); log.warn(`[planificateur] étape « ${step.name} » lente : ${Math.round(ms / 1000)} s`); }
+  }
+  return { failed, slow };
+}
+
+/** Clé du verrou PostgreSQL du planificateur (TEC-010) : une seule passe à la fois, même avec plusieurs processus. */
+export const SCHEDULER_LOCK_KEY = 74_102_026;
+
+/**
+ * Verrou de session sur une connexion dédiée : null si un autre processus tient déjà la passe.
+ * La connexion est gardée pendant la passe (le verrou vit avec elle) puis rendue par `release`.
+ */
+export async function acquireSchedulerLock(p: Pick<typeof pool, "connect"> = pool): Promise<{ release: () => Promise<void> } | null> {
+  const client = await p.connect();
+  try {
+    const r = await client.query<{ ok: boolean }>("SELECT pg_try_advisory_lock($1) AS ok", [SCHEDULER_LOCK_KEY]);
+    if (!r.rows[0]?.ok) { client.release(); return null; }
+  } catch (e) { client.release(e as Error); throw e; }
+  return {
+    release: async () => {
+      try { await client.query("SELECT pg_advisory_unlock($1)", [SCHEDULER_LOCK_KEY]); client.release(); }
+      catch (e) { client.release(e as Error); }
+    },
+  };
+}
+
+const info = (msg: string) => console.info(`[planificateur] ${msg}`);
+
+/** Les étapes d'une passe, dans l'ordre (les automatisations avant l'envoi de la file pour que leurs e-mails partent dans la même passe). */
+export function schedulerSteps(now: Date): SchedulerStep[] {
+  return [
+    // HACCP : écarts détectés (sondes muettes, relevés et nettoyage de la veille, DLC dépassées) ouverts au registre,
+    // avant les automatisations pour qu'elles les signalent dans la même passe.
+    { name: "HACCP", run: async () => { const h = await runHaccpAutomation(now); if (h.opened) info(`HACCP : ${h.opened} action(s) corrective(s) ouverte(s)`); } },
+    { name: "automatisations", run: async () => {
+      const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
+      if (a.notified || a.drafts) info(`automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`);
+    } },
+    // Avis Google (v0.132) : synchronisation et publication des réponses dues (8 h – 22 h) ; rien sans identifiant Google.
+    { name: "avis Google", run: async () => { const gr = await runGoogleReviews(now); if (gr.added || gr.published) info(`avis Google : ${gr.added} nouvel(s) avis, ${gr.published} réponse(s) publiée(s)`); } },
+    { name: "actualités Google", run: async () => {
+      const gp = await runGooglePosts(now, publicAppUrl());
+      if (gp.generated || gp.published || gp.failed || gp.expired) info(`actualités Google : ${gp.generated} préparée(s), ${gp.published} publiée(s), ${gp.failed} en échec, ${gp.expired} expirée(s)`);
+    } },
+    // Challenges des serveurs terminés (v0.167) : classement figé et résultat notifié, une fois.
+    { name: "challenges", run: async () => { const ch = await runChallengeClosing(todayParis(now)); if (ch.closed) info(`challenges clôturés : ${ch.closed}`); } },
+    // Brouillons en attente depuis plus de 14 jours : « expiré » (tourne aussi pendant l'arrêt d'urgence).
+    { name: "brouillons expirés", run: async () => { const xp = await expireStaleDrafts(now); if (xp) info(`brouillons expirés : ${xp}`); } },
+    // Réservations des plateformes reliées (TheFork, OpenTable, Google) versées dans l'agenda avant les rappels.
+    { name: "réservations des plateformes", run: async () => { const pb = await runPartnerBookingSyncs(now); if (pb.changed) info(`réservations des plateformes : ${pb.changed} création(s), modification(s) ou annulation(s)`); } },
+    { name: "rappels de réservation", run: async () => { const rr = await runReservationReminders(todayParis(now), parisHour(now)); if (rr.sent) info(`rappels de réservation : ${rr.sent}`); } },
+    // Commandes du jour (v0.171) : à partir de 7 h, une fois par jour et par établissement.
+    { name: "commandes du jour", run: async () => { const orr = await runOrderReminders(now); if (orr.sent) info(`rappels « commandes du jour » : ${orr.sent}`); } },
+    { name: "messages non lus", run: async () => { const mr = await runMessageReminders(now, parisHour(now)); if (mr.sent) info(`rappels de messages non lus : ${mr.sent}`); } },
+    // Données publiques (v0.143) : météo de Paris et occupation des hôtels (INSEE), au plus une fois par jour.
+    { name: "données publiques", run: async () => {
+      const cx = await runContextSync(now, { hour: parisHour(now) });
+      if (cx.insee !== null || cx.meteo !== null) info(`données publiques : INSEE ${cx.insee ?? "—"}, Météo-France ${cx.meteo ?? "—"}`);
+    } },
+    // Veille RappelConso (v0.172) : un produit concerné ouvre une action corrective HACCP et prévient les responsables.
+    { name: "RappelConso", run: async () => {
+      const rc = await runRecallWatch(now, { hour: parisHour(now) });
+      if (rc.fetched !== null || rc.opened) info(`RappelConso : ${rc.fetched ?? "—"} fiche(s) lue(s), ${rc.opened} établissement(s) concerné(s)`);
+    } },
+    { name: "nuisibles", run: async () => { const pc = await runPestReminders(now); if (pc.opened) info(`nuisibles : ${pc.opened} rappel(s) ouvert(s)`); } },
+    // ALTAIR Mail (v0.160) : boîtes Gmail reliées lues toutes les 30 minutes.
+    { name: "boîtes mail", run: async () => { const mb = await runMailboxSyncs(now); if (mb.ok || mb.failed) info(`boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`); } },
+    { name: "synchronisations automatiques", run: async () => { const sy = await runAutoSyncs(now); if (sy.ok || sy.failed) info(`synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`); } },
+    // Réseaux sociaux : publications automatiques, images, publication (accès Meta vérifié seulement), statistiques.
+    { name: "réseaux sociaux", run: async () => {
+      const sg = await generateAutoPosts(now);
+      const si = await renderPendingImages();
+      if (si) info(`réseaux sociaux : ${si} image(s) dessinée(s)`);
+      const sp = await runSocialPublisher(now, publicAppUrl());
+      const ss = await refreshSocialStats(now);
+      if (sg || sp.published || sp.failed || ss) info(`réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`);
+    } },
+    // Documents RH pas encore signés : relance 3 puis 7 jours après l'envoi (9 h – 20 h).
+    { name: "relances de signature", run: async () => { const sig = await runSignatureReminders(now, parisHour(now)); if (sig.sent) info(`relances de signature : ${sig.sent}`); } },
+    { name: "file d'e-mails", run: async () => { const m = await deliverAllPending(); if (m.sent || m.failed) info(`e-mails envoyés : ${m.sent}, en échec : ${m.failed}`); } },
+    { name: "notifications push", run: async () => { const pp = await deliverPendingPush(undefined, now); if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`); } },
+    { name: "historique des notifications", run: async () => { const pd = await purgeOldDeliveries(now); if (pd) info(`historique des notifications de plus de 180 jours effacé : ${pd}`); } },
+    // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
+    { name: "inscriptions non confirmées", run: async () => { const pu = await purgeUnverifiedSignups(now); if (pu) info(`inscriptions non confirmées supprimées : ${pu}`); } },
+    // Salariés dont le dernier contrat est terminé : sortis des effectifs, accès ALTAIR et code PIN retirés.
+    { name: "sorties de salariés", run: async () => { const ex = await runEmployeeExits(todayParis(now)); if (ex) info(`salariés sortis des effectifs (accès et code PIN retirés) : ${ex}`); } },
+    // Pointeuse : heures pointées de la veille reportées dans le planning (à partir de 6 h, établissements qui l'ont activé).
+    { name: "report des pointages", run: async () => {
+      const ca = await runClockAutoApply(now);
+      if (ca.applied) info(`heures pointées reportées dans le planning : ${ca.applied} shift(s), ${ca.establishments} établissement(s)`);
+    } },
+    // Heure minimale 05:00 imposée par la contrainte report_schedules_time_ck ; les envois existants partent à 07:00 (défaut).
+    { name: "rapports programmés", run: async () => {
+      const r = await runDueSchedules(todayParis(now), publicAppUrl(), undefined, { hhmm: parisHHMM(now), isoWeekday: parisIsoWeekday(now) });
+      if (r.sent || r.skipped) info(`rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);
+    } },
+  ];
+}
+
+/**
+ * Une passe : chaque étape isolée (TEC-002), une seule passe à la fois sur tous les processus (verrou PostgreSQL, TEC-010).
+ * La supervision reçoit la liste des étapes en échec.
  */
 export async function tick(now = new Date()) {
   if (running) return;
   running = true;
   const started = Date.now();
   let failure: unknown = null;
+  let lock: Awaited<ReturnType<typeof acquireSchedulerLock>> = null;
   try {
-    // HACCP : écarts détectés (sondes muettes, relevés et nettoyage de la veille, DLC dépassées) ouverts au registre,
-    // avant les automatisations pour qu'elles les signalent dans la même passe.
-    const h = await runHaccpAutomation(now);
-    if (h.opened) console.info(`[planificateur] HACCP : ${h.opened} action(s) corrective(s) ouverte(s)`);
-    // Automatisations d'abord : leurs e-mails partent dans la même passe.
-    const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
-    if (a.notified || a.drafts) console.info(`[planificateur] automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`);
-    // Avis Google (v0.132) : synchronisation (25 min au plus) et publication automatique des réponses dues (8 h – 22 h).
-    // Rien sans identifiant client Google configuré ; organisations de démonstration exclues ; arrêt d'urgence respecté.
-    const gr = await runGoogleReviews(now);
-    if (gr.added || gr.published) console.info(`[planificateur] avis Google : ${gr.added} nouvel(s) avis, ${gr.published} réponse(s) publiée(s)`);
-    // Actualités Google (v0.136) : brouillons expirés, préparation (IA ou modèle) des créneaux à venir, publication des actualités
-    // validées (8 h – 22 h). Sans accès Google : rien n'est envoyé (« en attente d'accès »). Une erreur ici n'arrête pas la passe.
-    try {
-      const gp = await runGooglePosts(now, publicAppUrl());
-      if (gp.generated || gp.published || gp.failed || gp.expired) console.info(`[planificateur] actualités Google : ${gp.generated} préparée(s), ${gp.published} publiée(s), ${gp.failed} en échec, ${gp.expired} expirée(s)`);
-    } catch (e) { console.error("[planificateur] actualités Google", e); }
-    // Challenges des serveurs terminés (v0.167) : classement figé et résultat notifié, une fois.
-    try {
-      const ch = await runChallengeClosing(todayParis(now));
-      if (ch.closed) console.info(`[planificateur] challenges clôturés : ${ch.closed}`);
-    } catch (e) { console.error("[planificateur] challenges", e); }
-    // Brouillons en attente depuis plus de 14 jours : « expiré » (rangement, tourne aussi pendant l'arrêt d'urgence).
-    const xp = await expireStaleDrafts(now);
-    if (xp) console.info(`[planificateur] brouillons expirés : ${xp}`);
-    // Réservations des plateformes reliées (TheFork, OpenTable, Google) versées dans l'agenda avant les rappels.
-    const pb = await runPartnerBookingSyncs(now);
-    if (pb.changed) console.info(`[planificateur] réservations des plateformes : ${pb.changed} création(s), modification(s) ou annulation(s)`);
-    // Rappels des réservations du lendemain (établissements qui l'ont activé), avant l'envoi de la file.
-    const rr = await runReservationReminders(todayParis(now), parisHour(now));
-    if (rr.sent) console.info(`[planificateur] rappels de réservation : ${rr.sent}`);
-    // Commandes du jour (v0.171) : à partir de 7 h, fournisseurs à commander aujourd'hui, une fois par jour et par établissement.
-    try {
-      const orr = await runOrderReminders(now);
-      if (orr.sent) console.info(`[planificateur] rappels « commandes du jour » : ${orr.sent}`);
-    } catch (e) { console.error("[planificateur] commandes du jour", e); }
-    // Messages d'équipe non lus depuis plus de 30 minutes (7 h – 22 h).
-    const mr = await runMessageReminders(now, parisHour(now));
-    if (mr.sent) console.info(`[planificateur] rappels de messages non lus : ${mr.sent}`);
-    // Connecteurs en synchronisation automatique (ALTAIR Connect) : lecture due, reprise progressive après une erreur.
-    // Données publiques (v0.143) : météo de Paris (Météo-France) et occupation des hôtels (INSEE), au plus une fois par jour.
-    try {
-      const cx = await runContextSync(now, { hour: parisHour(now) });
-      if (cx.insee !== null || cx.meteo !== null) console.info(`[planificateur] données publiques : INSEE ${cx.insee ?? "—"}, Météo-France ${cx.meteo ?? "—"}`);
-    } catch (e) { console.error("[planificateur] données publiques", e); }
-    // Veille RappelConso (v0.172) : rappels « alimentation » lus une fois par jour (après 6 h), croisés à chaque passe avec
-    // les produits de chaque établissement ; un produit concerné ouvre une action corrective HACCP et prévient les responsables.
-    try {
-      const rc = await runRecallWatch(now, { hour: parisHour(now) });
-      if (rc.fetched !== null || rc.opened) console.info(`[planificateur] RappelConso : ${rc.fetched ?? "—"} fiche(s) lue(s), ${rc.opened} établissement(s) concerné(s)`);
-    } catch (e) { console.error("[planificateur] RappelConso", e); }
-    // Nuisibles (v0.172) : passage prévu au contrat en retard ou contrat échu → une action corrective par contrat et par mois.
-    try {
-      const pc = await runPestReminders(now);
-      if (pc.opened) console.info(`[planificateur] nuisibles : ${pc.opened} rappel(s) ouvert(s)`);
-    } catch (e) { console.error("[planificateur] nuisibles", e); }
-    // ALTAIR Mail (v0.160) : boîtes Gmail reliées lues toutes les 30 minutes (factures, devis, attestations repérés).
-    try {
-      const mb = await runMailboxSyncs(now);
-      if (mb.ok || mb.failed) console.info(`[planificateur] boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`);
-    } catch (e) { console.error("[planificateur] boîtes mail", e); }
-    const sy = await runAutoSyncs(now);
-    if (sy.ok || sy.failed) console.info(`[planificateur] synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`);
-    // Réseaux sociaux : publications automatiques (menu du jour, événements, fermetures, avis), publication des
-    // publications dues (seulement avec un accès Meta vérifié), puis statistiques. Une erreur ici n'arrête pas la passe.
-    try {
-      const sg = await generateAutoPosts(now);
-      const si = await renderPendingImages();
-      if (si) console.info(`[planificateur] réseaux sociaux : ${si} image(s) dessinée(s)`);
-      const sp = await runSocialPublisher(now, publicAppUrl());
-      const ss = await refreshSocialStats(now);
-      if (sg || sp.published || sp.failed || ss) console.info(`[planificateur] réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`);
-    } catch (e) { console.error("[planificateur] réseaux sociaux", e); }
-    // Documents RH pas encore signés : relance 3 puis 7 jours après l'envoi (9 h – 20 h).
-    const sig = await runSignatureReminders(now, parisHour(now));
-    if (sig.sent) console.info(`[planificateur] relances de signature : ${sig.sent}`);
-    const m = await deliverAllPending();
-    if (m.sent || m.failed) console.info(`[planificateur] e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
-    // Notifications push restées en file (nouvel essai après une erreur du service de notification).
-    const pp = await deliverPendingPush(undefined, now);
-    if (pp.sent || pp.failed) console.info(`[planificateur] notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`);
-    const pd = await purgeOldDeliveries(now);
-    if (pd) console.info(`[planificateur] historique des notifications de plus de 180 jours effacé : ${pd}`);
-    // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
-    const pu = await purgeUnverifiedSignups(now);
-    if (pu) console.info(`[planificateur] inscriptions non confirmées supprimées : ${pu}`);
-    // Salariés dont le dernier contrat est terminé : sortis des effectifs, accès ALTAIR et code PIN retirés.
-    const ex = await runEmployeeExits(todayParis(now));
-    if (ex) console.info(`[planificateur] salariés sortis des effectifs (accès et code PIN retirés) : ${ex}`);
-    // Pointeuse : heures pointées de la veille reportées dans le planning (à partir de 6 h, établissements qui l'ont activé).
-    const ca = await runClockAutoApply(now);
-    if (ca.applied) console.info(`[planificateur] heures pointées reportées dans le planning : ${ca.applied} shift(s), ${ca.establishments} établissement(s)`);
-    // Heure minimale 05:00 imposée par la contrainte report_schedules_time_ck ; les envois existants partent à 07:00 (défaut).
-    const r = await runDueSchedules(todayParis(now), publicAppUrl(), undefined, { hhmm: parisHHMM(now), isoWeekday: parisIsoWeekday(now) });
-    if (r.sent || r.skipped) console.info(`[planificateur] rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);
+    lock = await acquireSchedulerLock();
+    if (!lock) { info("passe déjà en cours dans un autre processus : ignorée"); return; }
+    const r = await runSchedulerSteps(schedulerSteps(now));
+    if (r.failed.length) failure = new Error(`Étape(s) en échec : ${r.failed.map((f) => `${f.name} (${f.error})`).join(" ; ")}`);
   } catch (e) {
     failure = e;
     console.error("[planificateur]", e);
   } finally {
     running = false;
+    if (lock) await lock.release();
     // Supervision (ADR-185) : état de la passe pour la console, et signal de vie extérieur s'il est configuré.
     noteSchedulerTick(now, Date.now() - started, failure);
     void pingHeartbeat(!!failure);

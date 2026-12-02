@@ -8,7 +8,7 @@
 import { and, desc, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { CHALLENGE_PRESETS, challengeState, computeChallenge, isChallengeMetric, isChallengePreset, type ChallengeBoard, type ChallengeLine } from "@/lib/team/challenges";
 import { listSales } from "./sales";
 import { getServerProductivity } from "./server-productivity";
@@ -126,7 +126,7 @@ export async function challengeRecords(ctx: AccessContext, establishmentIds: str
  * Clôture des challenges terminés (planificateur, une fois par jour) : classement figé avec les droits du créateur,
  * notification du résultat. Un créateur sans droit de lecture : clôturé sans classement (signalé dans les résultats vides).
  */
-export async function runChallengeClosing(today: string, dbx: DB = defaultDb) {
+export async function runChallengeClosing(today: string, dbx: DB = defaultDb, board: typeof liveBoard = liveBoard) {
   const due = await dbx.select().from(C).where(and(isNull(C.closedAt), lt(C.toDay, today)));
   let closed = 0;
   for (const c of due) {
@@ -134,10 +134,15 @@ export async function runChallengeClosing(today: string, dbx: DB = defaultDb) {
       const ctx = await loadAccessContext(c.createdBy, c.organizationId, dbx);
       let results: NonNullable<typeof c.results> = [];
       if (ctx) {
+        // Créateur sans droit de lecture des ventes : clôturé sans classement. Toute autre erreur (base indisponible…)
+        // laisse le challenge ouvert : il sera clôturé à la passe suivante, jamais figé sur un classement vide (TEC-007).
         try {
-          const b = await liveBoard(ctx, c, dbx);
+          const b = await board(ctx, c, dbx);
           results = b.rows.map((r) => ({ rank: r.rank, label: r.label, employeeId: r.employeeId, employeeName: r.employeeName, score: r.score, reward: r.reward }));
-        } catch { results = []; }
+        } catch (e) {
+          if (!(e instanceof PermissionDeniedError)) throw e;
+          results = [];
+        }
       }
       await dbx.transaction(async (tx) => {
         const done = await tx.update(C).set({ results, closedAt: new Date() }).where(and(eq(C.id, c.id), isNull(C.closedAt))).returning({ id: C.id });

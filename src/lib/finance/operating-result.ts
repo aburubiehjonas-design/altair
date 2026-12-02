@@ -38,6 +38,8 @@ export interface SaleInput {
   covers: number | null;
   status: DataStatus;
   batchId: string;
+  /** Nombre de lignes de vente représentées (ventes agrégées en base, TEC-001) ; 1 par défaut. */
+  lines?: number;
 }
 
 export interface ExpenseInput {
@@ -156,6 +158,9 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const revenueHt = Money.sum(s.map((x) => Money.of(x.amountHt)));
   const revenueTtc = Money.sum(s.map((x) => Money.of(x.amountTtc)));
   const coversKnown = s.filter((x) => x.covers !== null);
+  // Comptes en lignes de vente (une entrée peut regrouper plusieurs lignes agrégées en base).
+  const lineCount = (rows: SaleInput[]) => rows.reduce((a, x) => a + (x.lines ?? 1), 0);
+  const allLines = lineCount(s), knownLines = lineCount(coversKnown);
   const covers = coversKnown.reduce((a, x) => a + (x.covers ?? 0), 0);
   const salesStatus = s.length ? weakestStatus(s.map((x) => x.status)) : "missing";
   const batchIds = [...new Set(s.map((x) => x.batchId))];
@@ -332,14 +337,14 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     },
     covers: {
       ...base, key: "covers", label: "Couverts", value: coversKnown.length ? String(covers) : null, unit: "count",
-      status: coversKnown.length ? salesStatus : "missing", reliability: coversKnown.length === s.length && s.length ? "high" : coversKnown.length ? "medium" : "none",
+      status: coversKnown.length ? salesStatus : "missing", reliability: knownLines === allLines && allLines ? "high" : knownLines ? "medium" : "none",
       formula: "Σ couverts renseignés", sources: salesSources, validation: "not_validated", evidence: evidenceSales,
-      warnings: coversKnown.length < s.length ? [`${s.length - coversKnown.length} ligne(s) de vente sans nombre de couverts.`] : [],
+      warnings: knownLines < allLines ? [`${allLines - knownLines} ligne(s) de vente sans nombre de couverts.`] : [],
     },
     averageTicketTtc: {
       ...base, key: "average_ticket_ttc", label: "Panier moyen TTC par couvert",
-      value: covers > 0 && coversKnown.length === s.length ? revenueTtc.div(covers).round().toFixed() : null, unit: "EUR_per_cover",
-      status: covers > 0 && coversKnown.length === s.length ? salesStatus : "missing", reliability: covers > 0 && coversKnown.length === s.length ? "high" : "none",
+      value: covers > 0 && knownLines === allLines ? revenueTtc.div(covers).round().toFixed() : null, unit: "EUR_per_cover",
+      status: covers > 0 && knownLines === allLines ? salesStatus : "missing", reliability: covers > 0 && knownLines === allLines ? "high" : "none",
       formula: "CA TTC ÷ couverts (calculé seulement si toutes les lignes ont des couverts)", sources: salesSources, validation: "not_validated", evidence: evidenceSales, warnings: [],
     },
     chargesHt: {

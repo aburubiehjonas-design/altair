@@ -1,0 +1,33 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { poolLimits } from "@/lib/db/pool";
+
+// TEC-003 : les interrupteurs du RUNBOOK atteignent le processus ; TEC-004 : délais de requête et réglages de la base.
+const compose = readFileSync("deploy/docker-compose.prod.yml", "utf8");
+const appBlock = compose.slice(compose.indexOf("\n  app:"), compose.indexOf("\n  caddy:"));
+const dbBlock = compose.slice(compose.indexOf("\n  db:"), compose.indexOf("\n  migrate:"));
+
+describe("déploiement : variables d'exploitation transmises à l'application", () => {
+  it.each(["ALTAIR_RLS", "ALTAIR_SCHEDULER", "ALTAIR_HEARTBEAT_URL", "ALTAIR_MAIL_TRANSPORT", "ALTAIR_PUSH_TRANSPORT", "ALTAIR_CONTEXT_SYNC", "ALTAIR_RAPPELCONSO", "ALTAIR_DB_STATEMENT_TIMEOUT_MS"])("%s", (name) => {
+    expect(appBlock).toMatch(new RegExp(`\\n\\s+${name}: \\$\\{${name}:-`));
+  });
+
+  it("aucun transport simulé (mock) transmis en production", () => {
+    expect(appBlock).not.toMatch(/_TRANSPORT:.*mock/);
+    expect(appBlock).not.toMatch(/ALTAIR_(AI|META|PENNYLANE|OCR|GMAIL|BOOKING_PARTNERS)_TRANSPORT/);
+  });
+
+  it("PostgreSQL réglé : mémoire, transactions oubliées coupées, requêtes lentes journalisées", () => {
+    for (const k of ["shared_buffers=", "work_mem=", "idle_in_transaction_session_timeout=", "log_min_duration_statement="]) expect(dbBlock).toContain(k);
+    expect(dbBlock).toMatch(/shm_size: \d+mb/);
+  });
+});
+
+describe("connexions de l'application (TEC-004)", () => {
+  it("délai maximal par défaut, réglable, jamais sous une seconde", () => {
+    expect(poolLimits({})).toMatchObject({ statement_timeout: 30_000, idle_in_transaction_session_timeout: 60_000, connectionTimeoutMillis: 15_000 });
+    expect(poolLimits({ ALTAIR_DB_STATEMENT_TIMEOUT_MS: "45000" }).statement_timeout).toBe(45_000);
+    expect(poolLimits({ ALTAIR_DB_STATEMENT_TIMEOUT_MS: "5" }).statement_timeout).toBe(30_000);
+    expect(poolLimits({ ALTAIR_DB_STATEMENT_TIMEOUT_MS: "abc" }).statement_timeout).toBe(30_000);
+  });
+});

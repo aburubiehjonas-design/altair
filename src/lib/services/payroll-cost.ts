@@ -3,6 +3,7 @@
  * pointages), des contrats et des paramètres versionnés par établissement (coefficient de charges patronales, seuil
  * d'alerte). Le calcul est fait par le moteur pur `computePayrollEstimate` ; ce n'est ni la paie ni la comptabilité.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, inArray, isNotNull, lte, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -37,30 +38,27 @@ const fullName = (e: { firstName: string; lastName: string; birthName: string })
 export async function payrollCostInputs(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<PayrollCostInputs> {
   if (!establishmentIds.length) return { days: [], versions: [], notes: [], employeeNames: {} };
   const s = schema.shifts, w = schema.planningWeeks, c = schema.clockEvents, p = schema.payrollParameters;
-  const [shifts, weeks, events, params] = await Promise.all([
-    dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, establishmentIds), isNotNull(s.employeeId), gte(s.date, period.from), lte(s.date, period.to))),
-    dbx.select({ establishmentId: w.establishmentId, weekStart: w.weekStart }).from(w).where(and(eq(w.organizationId, ctx.organizationId), inArray(w.establishmentId, establishmentIds),
+  const [shifts, weeks, events, params] = await allFor(dbx, [
+    () => dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, establishmentIds), isNotNull(s.employeeId), gte(s.date, period.from), lte(s.date, period.to))),
+    () => dbx.select({ establishmentId: w.establishmentId, weekStart: w.weekStart }).from(w).where(and(eq(w.organizationId, ctx.organizationId), inArray(w.establishmentId, establishmentIds),
       gte(w.weekStart, mondayOf(period.from)), lte(w.weekStart, period.to), isNotNull(w.publishedAt))),
-    dbx.select().from(c).where(and(eq(c.organizationId, ctx.organizationId), inArray(c.establishmentId, establishmentIds), gte(c.day, period.from), lte(c.day, period.to),
+    () => dbx.select().from(c).where(and(eq(c.organizationId, ctx.organizationId), inArray(c.establishmentId, establishmentIds), gte(c.day, period.from), lte(c.day, period.to),
       inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at)),
-    dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds), lte(p.effectiveFrom, period.to))),
-  ]);
+    () => dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds), lte(p.effectiveFrom, period.to)))]);
   const ids = [...new Set([...shifts.map((x) => x.employeeId!), ...events.map((e) => e.employeeId)])];
   // FIN-006 : la règle « le réel d'un site prime sur le planning d'un autre » doit voir les heures réelles des mêmes
   // salariés dans TOUS les établissements de l'organisation, sinon un site seul compte un planning que le groupe écarte
   // (Σ établissements ≠ groupe). Ces lignes ne servent qu'à ce test : elles ne sont jamais chiffrées ni renvoyées.
-  const [otherShifts, otherEvents] = ids.length ? await Promise.all([
-    dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), notInArray(s.establishmentId, establishmentIds), inArray(s.employeeId, ids),
+  const [otherShifts, otherEvents] = ids.length ? await allFor(dbx, [
+    () => dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), notInArray(s.establishmentId, establishmentIds), inArray(s.employeeId, ids),
       isNotNull(s.validatedAt), gte(s.date, period.from), lte(s.date, period.to))),
-    dbx.select().from(c).where(and(eq(c.organizationId, ctx.organizationId), notInArray(c.establishmentId, establishmentIds), inArray(c.employeeId, ids),
-      gte(c.day, period.from), lte(c.day, period.to), inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at)),
-  ]) : [[], []];
-  const [contracts, people] = ids.length ? await Promise.all([
-    dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, ctx.organizationId), inArray(schema.employeeContracts.employeeId, ids),
+    () => dbx.select().from(c).where(and(eq(c.organizationId, ctx.organizationId), notInArray(c.establishmentId, establishmentIds), inArray(c.employeeId, ids),
+      gte(c.day, period.from), lte(c.day, period.to), inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at))]) : [[], []];
+  const [contracts, people] = ids.length ? await allFor(dbx, [
+    () => dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, ctx.organizationId), inArray(schema.employeeContracts.employeeId, ids),
       lte(schema.employeeContracts.startDate, period.to))).orderBy(asc(schema.employeeContracts.startDate)),
-    dbx.select({ id: schema.employees.id, firstName: schema.employees.firstName, lastName: schema.employees.lastName, birthName: schema.employees.birthName })
-      .from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids))),
-  ]) : [[], []];
+    () => dbx.select({ id: schema.employees.id, firstName: schema.employees.firstName, lastName: schema.employees.lastName, birthName: schema.employees.birthName })
+      .from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids)))]) : [[], []];
 
   const published = new Set(weeks.map((x) => `${x.establishmentId}|${x.weekStart}`));
   const groups = new Map<string, { est: string; emp: string; day: string; shifts: DayShift[]; events: DayClockEvent[] }>();
@@ -186,10 +184,9 @@ export async function laborAlertThresholds(ctx: AccessContext, establishmentIds:
   const out = new Map<string, { pct: string; source: "parametre" | "budget" }>();
   if (!establishmentIds.length) return out;
   const p = schema.payrollParameters, b = schema.monthlyBudgets;
-  const [params, budgets] = await Promise.all([
-    dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds), lte(p.effectiveFrom, today))).orderBy(desc(p.effectiveFrom)),
-    dbx.select().from(b).where(and(eq(b.organizationId, ctx.organizationId), inArray(b.establishmentId, establishmentIds), eq(b.month, `${today.slice(0, 7)}-01`))),
-  ]);
+  const [params, budgets] = await allFor(dbx, [
+    () => dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds), lte(p.effectiveFrom, today))).orderBy(desc(p.effectiveFrom)),
+    () => dbx.select().from(b).where(and(eq(b.organizationId, ctx.organizationId), inArray(b.establishmentId, establishmentIds), eq(b.month, `${today.slice(0, 7)}-01`)))]);
   for (const id of establishmentIds) {
     const v = params.find((x) => x.establishmentId === id && x.laborAlertPct !== null);
     if (v?.laborAlertPct) { out.set(id, { pct: v.laborAlertPct, source: "parametre" }); continue; }
@@ -206,7 +203,7 @@ export async function laborAlertThresholds(ctx: AccessContext, establishmentIds:
 export async function payrollOverlapFlags(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<Map<string, PayrollOverlap>> {
   assertPermission(ctx, "expenses.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const [expenses, inputs] = await Promise.all([expenseInputsForDedup(ctx, establishmentIds, period, dbx), payrollCostInputs(ctx, establishmentIds, period, dbx)]);
+  const [expenses, inputs] = await allFor(dbx, [() => expenseInputsForDedup(ctx, establishmentIds, period, dbx), () => payrollCostInputs(ctx, establishmentIds, period, dbx)]);
   const charges: ExpenseForDedup[] = expenses.filter(isPayrollCharge);
   return new Map(detectPayrollOverlap(charges, inputs.days, period, payrollInjectable(inputs.days, inputs.versions)).overlaps.map((o) => [o.expenseId, o]));
 }

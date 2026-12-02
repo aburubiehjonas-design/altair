@@ -4,6 +4,7 @@
  * Les fiches sont créées automatiquement à la réservation (téléphone ou e-mail) ou à la main.
  * Un compte limité à certains établissements ne voit que les clients venus (ou attendus) dans ses établissements.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -99,11 +100,10 @@ export async function listCustomers(ctx: AccessContext, opts: { q?: string; filt
   }
   const where = and(...conds);
   const page = Math.max(1, Math.min(1000, Math.floor(opts.page ?? 1)));
-  const [rows, totals] = await Promise.all([
-    dbx.select({ c, bookings: st.bookings, visits: st.visits, noShows: st.noShows, lastVisit: st.lastVisit, nextBooking: st.nextBooking }).from(c).leftJoin(st, eq(st.customerId, c.id)).where(where)
+  const [rows, totals] = await allFor(dbx, [
+    () => dbx.select({ c, bookings: st.bookings, visits: st.visits, noShows: st.noShows, lastVisit: st.lastVisit, nextBooking: st.nextBooking }).from(c).leftJoin(st, eq(st.customerId, c.id)).where(where)
       .orderBy(sql`${st.lastVisit} desc nulls last`, asc(c.lastName), asc(c.id)).limit(50).offset((page - 1) * 50),
-    dbx.select({ total: sql<number>`count(*)::int` }).from(c).leftJoin(st, eq(st.customerId, c.id)).where(where),
-  ]);
+    () => dbx.select({ total: sql<number>`count(*)::int` }).from(c).leftJoin(st, eq(st.customerId, c.id)).where(where)]);
   const total = totals[0]?.total ?? 0;
   return { rows: rows.map((r) => ({ ...r.c, bookings: r.bookings ?? 0, visits: r.visits ?? 0, noShows: r.noShows ?? 0, lastVisit: r.lastVisit, nextBooking: r.nextBooking })), total, page, pages: Math.max(1, Math.ceil(total / 50)) };
 }
