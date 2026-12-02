@@ -14,7 +14,7 @@
 ### Tests
 - Nouveau : `tests/unit/finance-invariants.test.ts` (répartition, TVA, résultat = CA − charges, Σ jours = période, étalement, à graine fixe). Nouveau : `tests/integration/pennylane-jumelles.test.ts`. Complétés : `pennylane-categories` (unitaire et intégration), `payroll-cost`, `profit` (unitaire et intégration), `masse-salariale`, `real-hours`, `emargement`.
 
-## [À numéroter] — 02/12/2026 — Allergènes et HACCP fiabilisés (lot 2 du plan 90/100)
+## [0.179.0] — 02/12/2026 — Allergènes et HACCP fiabilisés (lot 2 du plan 90/100)
 ### Modifié
 - **Page allergènes publique** : un plat dont un ingrédient n'a pas d'allergènes vérifiés (même si certains sont déjà cochés) n'est plus jamais présenté « Convient » ni « Aucun des 14 allergènes » ; il affiche « Demandez au personnel ». Un composant introuvable compte comme non vérifié. La matrice imprimée signale aussi « à vérifier ».
 - **Produits** : nouvelle case « J'ai vérifié les allergènes sur l'étiquette ou la fiche technique du fournisseur » (date et auteur enregistrés). Modifier les allergènes sans cocher à nouveau annule la vérification.
@@ -23,11 +23,11 @@
 - **Seuils de réception** : chaque catégorie indique sa source (arrêté du 21 décembre 2009, valeur de référence, ou étiquette du fabricant). Nouvelle catégorie « Plats cuisinés et préparations élaborés à l'avance » à +3 °C ; produits laitiers : température de l'étiquette (8 °C par défaut). Les 180 °C des huiles sont présentés comme une recommandation. Les équipements rappellent la plage selon le contenu.
 - **Registres infalsifiables en base** : actions correctives HACCP (seule la clôture, une fois), passages du prestataire nuisibles signés (annulation motivée seule) et pointages (validation ou annulation motivée seule) ne peuvent plus être réécrits ni supprimés, même par un accès direct à la base.
 ### Base de données
-- Migration à numéroter (`drizzle/0129_allergenes_et_releves.sql`) : colonnes `purchase_items.allergens_verified_at` / `allergens_verified_by`, source `releve_hors_plage`, déclencheurs `haccp_corrective_actions_guard`, `pest_control_visits_guard`, `clock_events_guard` (purge d'établissement toujours permise).
+- Migration 0129 (`drizzle/0129_allergenes_et_releves.sql`) : colonnes `purchase_items.allergens_verified_at` / `allergens_verified_by`, source `releve_hors_plage`, déclencheurs `haccp_corrective_actions_guard`, `pest_control_visits_guard`, `clock_events_guard` (purge d'établissement toujours permise).
 ### Tests
 - Nouveaux : `tests/integration/haccp-registers-immutable.test.ts`, `tests/unit/haccp-thresholds.test.ts` ; complétés : `allergen-matrix`, `haccp`, `haccp-auto`. Parcours navigateur (serveur local, base isolée) : coupure serveur → relevé gardé puis envoyé une seule fois.
 
-## [À numéroter] — 02/12/2026 — Sécurité : durcissement de l'authentification et des accès (lot 1 du plan 90/100)
+## [0.178.0] — 02/12/2026 — Sécurité : durcissement de l'authentification et des accès (lot 1 du plan 90/100)
 ### Modifié
 - **Double authentification** : toujours obligatoire pour les rôles de direction (propriétaire, administrateur, directeur, gérant, comptable, RH, contrôleur) de toute organisation réelle, sans réglage permettant de la retirer, et pour le super-administrateur de la plateforme ; elle s'applique désormais aussi aux téléchargements (PDF, exports, photos). Seule l'organisation de démonstration en est dispensée.
 - **Chemin de la requête** : les contrôles d'accès des pages ne font plus confiance à une information transmise par le navigateur (contrôle signé côté serveur).

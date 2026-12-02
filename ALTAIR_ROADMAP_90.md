@@ -240,7 +240,7 @@ Tous les risques de `AUDIT_ALTAIR.md` restent ouverts tant que les lots ne sont 
 - **2026-12-02** : lot 1 corrigé sur la branche (8 anomalies sur 9 prouvées par des tests qui échouent sans la correction) ;
   SEC-002 prouvé sur un serveur de production local (base d'audit isolée). Suite ciblée : 160 fichiers, 1 123 tests verts ;
   typecheck et build verts. Aucun déploiement.
-- **2026-12-02** : lot 2 (allergènes et HACCP) corrigé sur la branche : 5 anomalies sur 5, dont le P0 REG-002. Migration à numéroter.
+- **2026-12-02** : lot 2 (allergènes et HACCP) corrigé sur la branche : 5 anomalies sur 5, dont le P0 REG-002. Migration 0129.
 
 ## Prochaines étapes
 
