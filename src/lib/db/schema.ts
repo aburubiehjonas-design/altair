@@ -2876,6 +2876,27 @@ export const pennylaneCategorySpreads = pgTable("pennylane_category_spreads", {
   check("pennylane_category_spreads_months_ck", sql`${t.months} IN (1, 3, 6, 12)`),
 ]);
 
+/**
+ * Clôture mensuelle par établissement (FIN-004) : le mois clos refuse toute écriture datée dedans (facture, avoir, charge,
+ * shift, absence, contrat, inventaire, import de ventes) tant qu'il n'est pas rouvert avec un motif. Les chiffres publiés
+ * sont figés dans `snapshot` (valeurs des Figure principales) ; l'écart avec le calcul du jour est montré, jamais masqué.
+ */
+export const periodCloses = pgTable("period_closes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** Mois clos, AAAA-MM. */
+  month: text("month").notNull(),
+  snapshot: jsonb("snapshot").$type<Record<string, string | null>>().notNull(),
+  note: text("note"),
+  /** Null si le compte a été supprimé depuis (la clôture reste, son auteur est au journal d'audit). */
+  closedBy: uuid("closed_by").references(() => users.id, { onDelete: "set null" }),
+  closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("period_closes_uq").on(t.organizationId, t.establishmentId, t.month),
+  check("period_closes_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+]);
+
 /** Devis (lot 8, étape 1) : privatisations, groupes, séminaires, traiteur. Prix saisis TTC, TVA ventilée par taux. */
 export const quotes = pgTable("quotes", {
   id: uuid("id").primaryKey().defaultRandom(),

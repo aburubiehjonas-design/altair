@@ -37,7 +37,7 @@ async function fill(ctx: typeof A.ctx, est: string, tag: string) {
   const emp = (await createEmployee(ctx, { establishmentId: est, team: "Cuisine", firstName: "Lina", birthName: `Exemple${tag}`,
     contract: { kind: "cdi", startDate: "2026-01-05", position: "Commis", weeklyHours: "39", hourlyRateGross: "13" } })).id;
   const [c0] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, emp));
-  await addContract(ctx, emp, { kind: "cdi", startDate: "2026-06-01", position: "Commis", weeklyHours: "35", hourlyRateGross: "13", amendsId: c0!.id });
+  await addContract(ctx, emp, { kind: "cdi", startDate: "2026-06-01", position: "Commis", weeklyHours: "35", hourlyRateGross: "13", amendsId: c0!.id, retroReason: "Avenant saisi après coup (test)" });
   await createShift(ctx, { establishmentId: est, employeeId: emp, date: "2026-11-30", startTime: "09:00", endTime: "15:00", breakMinutes: "30", tag: "Matin" });
   await savePayrollParameters(ctx, { establishmentId: est, effectiveFrom: "2026-01-01", employerChargePct: "42", sourceNote: "Taux fictif" });
   const frigo = (await saveEquipment(ctx, null, { establishmentId: est, name: `Frigo ${tag}`, kind: "refrigerateur", tempMin: "0", tempMax: "4" })).id;

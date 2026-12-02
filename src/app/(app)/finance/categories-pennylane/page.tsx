@@ -116,10 +116,9 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
                     <tbody>
                       {review.toConfirm.map((t) => (
                         <tr key={t.recordId} data-to-confirm={t.recordId} className="align-top">
-                          <td className="text-sm">{t.supplier ?? "—"} · {t.number ?? "sans numéro"}<span className="block text-xs text-muted">{frDate(t.date)} · <span className="num">{formatEUR(Money.of(t.amountHt))}</span> HT</span></td>
+                          <td className="text-sm">{t.staleDecision && <span className="mb-1 block text-xs font-semibold text-warning">Décision précédente caduque : une livraison couverte a disparu d&apos;ALTAIR.</span>}{t.supplier ?? "—"} · {t.number ?? "sans numéro"}<span className="block text-xs text-muted">{frDate(t.date)} · <span className="num">{formatEUR(Money.of(t.amountHt))}</span> HT</span></td>
                           {t.statement ? (
                             <td className="text-sm" data-statement={t.recordId}>
-                              {t.staleDecision && <span className="mb-1 block text-xs font-semibold text-warning">Décision précédente caduque : une livraison couverte a disparu d&apos;ALTAIR.</span>}
                               Relevé : {t.statement.deliveries.length} livraisons saisies dans ALTAIR
                               <ul className="mt-1 space-y-0.5 text-xs text-muted">
                                 {t.statement.deliveries.map((dl) => <li key={dl.invoiceId}>{frDate(dl.date)} · {dl.number ?? "sans numéro"} · <span className="num">{dl.totalHt ? formatEUR(Money.of(dl.totalHt)) : "Donnée manquante"}</span> HT</li>)}

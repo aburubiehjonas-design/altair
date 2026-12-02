@@ -18,6 +18,7 @@ import { writeAudit } from "./audit";
 import { dispatchNotification } from "./notification-center";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { requireEstablishment } from "./scope";
+import { assertPeriodOpen } from "./period-guard";
 
 export class PlanningError extends Error {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -57,9 +58,14 @@ async function loadEmployeeIn(ctx: AccessContext, employeeId: string, establishm
   return e;
 }
 
+/** Mois clos (FIN-004) : le planning et les heures d'un mois clôturé ne bougent plus (erreur affichée par l'écran du planning). */
+const openPeriod = (dbx: DB, ctx: AccessContext, establishmentId: string, range: string | { from: string; to: string }) =>
+  assertPeriodOpen(dbx, ctx.organizationId, establishmentId, range, (m) => new PlanningError(m));
+
 async function resolveShift(ctx: AccessContext, input: ShiftInput, dbx: DB) {
   const data = shiftSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
+  await openPeriod(dbx, ctx, data.establishmentId, data.date);
   let team = data.team;
   if (data.employeeId) team = (await loadEmployeeIn(ctx, data.employeeId, data.establishmentId, dbx)).team;
   if (!team) throw new PlanningError("Équipe obligatoire pour un shift à pourvoir.");
@@ -77,11 +83,12 @@ export async function createShift(ctx: AccessContext, input: ShiftInput, dbx: DB
   });
 }
 
-async function loadShift(ctx: AccessContext, id: string, dbx: DB) {
+async function loadShift(ctx: AccessContext, id: string, dbx: DB, opts: { write?: boolean } = { write: true }) {
   if (!isUuid(id)) throw new PlanningError("Shift introuvable.");
   const [s] = await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.id, id), eq(schema.shifts.organizationId, ctx.organizationId)));
   if (!s) throw new PlanningError("Shift introuvable.");
   await requireEstablishment(ctx, s.establishmentId, dbx);
+  if (opts.write !== false) await openPeriod(dbx, ctx, s.establishmentId, s.date);
   return s;
 }
 
@@ -136,6 +143,7 @@ export async function setAbsence(ctx: AccessContext, input: { employeeId: string
   const from = isoDate.parse(input.date), until = input.until ? isoDate.parse(input.until) : from;
   if (until < from) throw new PlanningError("La fin précède le début.");
   if (!ABSENCE_KINDS.some((k) => k.code === input.kind)) throw new PlanningError("Type d'absence obligatoire.");
+  await openPeriod(dbx, ctx, e.establishmentId, { from, to: until });
   const part = input.part && ["journee", "matin", "apres_midi"].includes(input.part) ? input.part : "journee";
   const days: string[] = [];
   for (let d = from; d <= until && days.length <= 62; d = addDays(d, 1)) days.push(d);
@@ -157,6 +165,7 @@ export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = de
     .where(and(eq(schema.planningAbsences.id, id), eq(schema.planningAbsences.organizationId, ctx.organizationId)));
   if (!a) throw new PlanningError("Absence introuvable.");
   await requireEstablishment(ctx, a.est, dbx);
+  await openPeriod(dbx, ctx, a.est, a.a.date);
   await dbx.transaction(async (tx) => {
     await tx.delete(schema.planningAbsences).where(eq(schema.planningAbsences.id, id));
     await markChanged(tx, ctx, a.est, a.a.date);
@@ -242,6 +251,7 @@ export async function duplicateWeek(ctx: AccessContext, establishmentId: string,
   await requireEstablishment(ctx, establishmentId, dbx);
   const from = mondayOf(isoDate.parse(fromDate)), to = mondayOf(isoDate.parse(toDate));
   if (from === to) throw new PlanningError("Choisissez une autre semaine.");
+  await openPeriod(dbx, ctx, establishmentId, { from: to, to: addDays(to, 6) });
   const offset = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
   const src = await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, from), lte(schema.shifts.date, addDays(from, 6))));
   if (!src.length) throw new PlanningError("La semaine source ne contient aucun shift.");
@@ -278,6 +288,14 @@ export async function setWeekPublished(ctx: AccessContext, establishmentId: stri
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate));
+  // La publication décide si les heures prévues comptent dans la masse salariale : semaine d'un mois clos figée.
+  // Republier une semaine déjà publiée pour la même équipe (après un changement d'un jour ouvert) ne change rien aux jours
+  // du mois clos : autorisé. Publier une nouvelle équipe ou retirer la publication change ces jours : refusé.
+  const [already] = await dbx.select({ publishedAt: schema.planningWeeks.publishedAt, publishedTeams: schema.planningWeeks.publishedTeams }).from(schema.planningWeeks)
+    .where(and(eq(schema.planningWeeks.organizationId, ctx.organizationId), eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)));
+  const teamArg = opts.team?.trim() || null;
+  const keepsPublished = published && !!already?.publishedAt && (!already.publishedTeams || (!!teamArg && already.publishedTeams.includes(teamArg)));
+  if (!keepsPublished) await openPeriod(dbx, ctx, establishmentId, { from: monday, to: addDays(monday, 6) });
   const team = opts.team?.trim() || null;
   let emailed = 0;
   let nowPublished = false;
@@ -471,6 +489,7 @@ export async function validateDay(ctx: AccessContext, establishmentId: string, d
   await requireEstablishment(ctx, establishmentId, dbx);
   const d = isoDate.parse(date);
   if (d > todayParis()) throw new PlanningError("Une journée ne se valide qu'une fois arrivée.");
+  await openPeriod(dbx, ctx, establishmentId, d);
   const meals = Math.min(3, Math.max(0, opts.mealsPerShift ?? 0));
   return dbx.transaction(async (tx) => {
     const rows = await tx.update(schema.shifts).set({
@@ -592,6 +611,8 @@ export async function deleteShifts(ctx: AccessContext, establishmentId: string, 
   if (!dates.length) throw new PlanningError("Choisissez au moins un jour.");
   if (!ids.length && !input.includeUnassigned) throw new PlanningError("Choisissez au moins un salarié ou les shifts à pourvoir.");
   if (dates.length > 31) throw new PlanningError("31 jours au maximum en une fois.");
+  const sorted = [...dates].sort();
+  await openPeriod(dbx, ctx, establishmentId, { from: sorted[0]!, to: sorted[sorted.length - 1]! });
   const who = or(
     ids.length ? inArray(schema.shifts.employeeId, ids) : undefined,
     input.includeUnassigned ? and(sql`${schema.shifts.employeeId} is null`, input.team ? eq(schema.shifts.team, input.team) : undefined) : undefined,
@@ -614,7 +635,8 @@ export async function deleteShifts(ctx: AccessContext, establishmentId: string, 
  */
 export async function moveShift(ctx: AccessContext, id: string, to: { employeeId?: string | null; team?: string | null; date?: string; startTime?: string; endTime?: string; copy?: boolean }, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  const s = await loadShift(ctx, id, dbx);
+  // Une copie lit le shift d'origine sans le modifier : elle peut partir d'un mois clos (la cible est contrôlée à la création).
+  const s = await loadShift(ctx, id, dbx, { write: !to.copy });
   if (s.validatedAt && !to.copy) throw new PlanningError("Ce shift est validé : annulez d'abord la validation pour le déplacer.");
   const employeeId = to.employeeId === undefined ? s.employeeId : to.employeeId;
   const input: ShiftInput = {

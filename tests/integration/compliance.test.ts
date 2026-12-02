@@ -280,7 +280,7 @@ describe("suivi RH (titre de travail, visite médicale, DPAE)", () => {
   });
 
   it("DPAE : avenant refusé, date future refusée, « non concerné » sans motif refusé, chaque saisie auditée", async () => {
-    const amend = await addContract(A.ctx, ana, { kind: "cdi", startDate: plus(-5), position: "Cheffe de rang", weeklyHours: "35", hourlyRateGross: "14", amendsId: anaContract });
+    const amend = await addContract(A.ctx, ana, { kind: "cdi", startDate: plus(-5), position: "Cheffe de rang", weeklyHours: "35", hourlyRateGross: "14", amendsId: anaContract, retroReason: "Avenant saisi après coup (test)" });
     await expect(recordDpae(A.ctx, amend.id, { status: "enregistree", declaredOn: plus(-5) })).rejects.toThrow(/contrat initial/);
     await expect(recordDpae(A.ctx, anaContract, { status: "enregistree", declaredOn: plus(1) })).rejects.toThrow(/futur/);
     await expect(recordDpae(A.ctx, anaContract, { status: "enregistree" })).rejects.toThrow(/date/);

@@ -6,6 +6,7 @@ import { SALES_SOURCE, parseSalesImport, type SalesFormat, type SalesFormatChoic
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { assertPeriodOpen } from "./period-guard";
 
 export type ImportOutcome =
   | { ok: true; batchId: string; rows: number; totals: { ht: string; ttc: string; vat: string }; warnings: ImportIssue[]; format: SalesFormat; payments: number }
@@ -58,6 +59,7 @@ export async function importSalesFile(
   if (ticketDup.length) return { ok: false, errors: ticketDup, warnings: parsed.warnings };
 
   const dates = parsed.rows.map((r) => r.businessDate).sort();
+  await assertPeriodOpen(dbx, ctx.organizationId, input.establishmentId, { from: dates[0]!, to: dates[dates.length - 1]! }, (m) => new SalesError(m));
   const v2 = parsed.format === "v2";
   const batchId = await dbx.transaction(async (tx) => {
     const [batch] = await tx.insert(schema.salesImportBatches).values({
@@ -187,6 +189,7 @@ export async function revertImport(ctx: AccessContext, batchId: string, reason: 
   if (!b) throw new SalesError("Import introuvable.");
   await requireEstablishment(ctx, b.establishmentId, dbx);
   if (b.status !== "completed") throw new SalesError("Cet import est déjà annulé.");
+  await assertPeriodOpen(dbx, ctx.organizationId, b.establishmentId, { from: b.periodFrom, to: b.periodTo }, (m) => new SalesError(m));
   return dbx.transaction(async (tx) => {
     const removed = await tx.delete(schema.salesEntries).where(and(eq(schema.salesEntries.batchId, b.id), eq(schema.salesEntries.organizationId, ctx.organizationId))).returning({ id: schema.salesEntries.id });
     const removedPayments = await tx.delete(schema.salesPayments).where(and(eq(schema.salesPayments.batchId, b.id), eq(schema.salesPayments.organizationId, ctx.organizationId))).returning({ id: schema.salesPayments.id });

@@ -546,7 +546,10 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   await p.click("text=Contrats et avenants");
   await p.fill("#k-startDate", "2026-06-01");
   await p.fill("#k-weeklyHours", "35");
+  // Avenant daté dans le passé (FIN-013) : motif obligatoire, effet chiffré affiché après enregistrement.
+  await p.fill('input[name="retroReason"]', "Passage à 35 h convenu en mai");
   await p.getByRole("button", { name: "Enregistrer l'avenant" }).click();
+  await p.locator("[data-retro-impact]").waitFor();
   await p.getByText("Avenant 1").waitFor();
   await p.getByText("05/01/2026 → 31/05/2026").waitFor();
   await p.goto(BASE + "/equipe?q=" + first);

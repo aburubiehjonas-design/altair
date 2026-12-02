@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { D } from "@/lib/finance";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchases";
+import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/purchases";
 import { importSalesFile } from "@/lib/services/sales";
 import { createInventory, listItems, recipeVersionHistory, saveRecipe, saveInventoryCounts, validateInventory, StockError } from "@/lib/services/stock";
 import { saveStockSettings, stockLevels } from "@/lib/services/products";
@@ -113,6 +113,11 @@ describe("Fiches techniques versionnées (K-115)", () => {
     const t = m.groups.flatMap((g) => g.items).find((i) => i.label === "Tarte")!;
     // Farine 1,20 €/kg : 10 × 0,12 € + 10 × 0,18 € = 3,00 € pour 20 ventes = 0,15 € par vente.
     expect(t.unitCost!.toFixed()).toBe("0.15");
+    // FIN-014 : une hausse de prix de décembre ne change pas la marge de novembre (prix connus à la fin du mois de la vente).
+    const later = await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "F-DEC", invoiceDate: "2026-12-01", lines: [line("Farine", "2.40", "5")] });
+    const again = (await menuEngineering(A.ctx, [est], NOV)).groups.flatMap((g) => g.items).find((i) => i.label === "Tarte")!;
+    expect(again.unitCost!.toFixed()).toBe("0.15");
+    await cancelInvoice(A.ctx, { id: later.id, reason: "test FIN-014" });
   });
 
   it("isolation : un autre client ne voit pas les versions", async () => {

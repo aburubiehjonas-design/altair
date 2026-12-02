@@ -9,6 +9,7 @@ import {
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import type { AltairPurchaseDoc } from "@/lib/pennylane/categories";
+import { assertPeriodOpen } from "./period-guard";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
 const decimalStr = z.string().trim().transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
@@ -47,6 +48,8 @@ export async function createExpense(ctx: AccessContext, input: z.input<typeof ex
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const b = fromHT(Money.of(data.amountHt), parseVatRate(data.vatRate));
   const periodEnd = data.recurrence === "none" ? data.periodEnd! : firstOccurrenceEnd(data.periodStart, data.recurrence);
+  // Mois clos (FIN-004) : la charge, ou chaque occurrence d'une charge récurrente, ne peut pas y tomber.
+  await assertPeriodOpen(dbx, ctx.organizationId, data.establishmentId, { from: data.periodStart, to: data.recurrence === "none" ? periodEnd : data.recurrenceUntil ?? "9999-12-31" });
   const [row] = await dbx.transaction(async (tx) => {
     const r = await tx.insert(schema.expenseEntries).values({
       organizationId: ctx.organizationId, establishmentId: data.establishmentId, category: data.category, label: data.label,
@@ -70,6 +73,7 @@ export async function deleteExpense(ctx: AccessContext, input: { id: string; rea
     .where(and(eq(schema.expenseEntries.id, input.id), eq(schema.expenseEntries.organizationId, ctx.organizationId), isNull(schema.expenseEntries.deletedAt)));
   if (!before) throw new Error("Charge introuvable.");
   await requireEstablishment(ctx, before.establishmentId, dbx);
+  await assertPeriodOpen(dbx, ctx.organizationId, before.establishmentId, { from: before.periodStart, to: before.recurrence === "none" ? before.periodEnd : before.recurrenceUntil ?? "9999-12-31" });
   await dbx.transaction(async (tx) => {
     await tx.update(schema.expenseEntries).set({ deletedAt: new Date(), deletedBy: ctx.userId, deletionReason: reason.slice(0, 300) })
       .where(eq(schema.expenseEntries.id, input.id));
@@ -175,6 +179,7 @@ export async function setDoubleCountDecision(ctx: AccessContext, input: { id: st
   const [before] = await dbx.select().from(x).where(and(eq(x.id, input.id), eq(x.organizationId, ctx.organizationId), isNull(x.deletedAt)));
   if (!before) throw new DoubleCountDecisionError("Charge introuvable.");
   await requireEstablishment(ctx, before.establishmentId, dbx);
+  await assertPeriodOpen(dbx, ctx.organizationId, before.establishmentId, { from: before.periodStart, to: before.recurrence === "none" ? before.periodEnd : before.recurrenceUntil ?? "9999-12-31" });
   if (!isDedupCategory(before.category)) throw new DoubleCountDecisionError("Seules les charges « achats alimentaires », « boissons » ou « salaires et cotisations » peuvent recouper un calcul d'ALTAIR (factures d'achat ou masse salariale estimée).");
   const reason = input.reason?.trim().slice(0, 300) || null;
   await dbx.transaction(async (tx) => {

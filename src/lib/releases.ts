@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.184.0",
+    date: "2026-12-02",
+    title: "Clôture mensuelle : un mois terminé ne change plus en silence",
+    highlights: [
+      { text: "Dans Finance › Clôtures, vous clôturez un mois terminé, établissement par établissement. Ses chiffres sont gardés tels quels, et toute saisie datée dans ce mois est refusée tant que vous ne le rouvrez pas avec un motif." },
+      { text: "Un avenant qui prend effet dans le passé demande un motif, et son effet sur la masse salariale déjà écoulée est chiffré et inscrit au journal." },
+      { text: "Le SMIC est daté (12,51 € de l'heure depuis le 1er décembre 2026) et la marge de chaque plat est calculée aux prix d'achat du mois de la vente." },
+    ],
+  },
+  {
     version: "0.183.0",
     date: "2026-12-02",
     title: "Factures Pennylane : vous tranchez les cas douteux",

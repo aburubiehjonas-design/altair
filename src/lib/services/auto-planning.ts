@@ -15,6 +15,7 @@ import { AUTO_HISTORY_WEEKS, proposePlanning, type AutoPlanningResult } from "@/
 import { calendarForecast } from "./forecast-calendar";
 import { requireEstablishment } from "./scope";
 import { writeAudit } from "./audit";
+import { assertPeriodOpen } from "./period-guard";
 
 export class AutoPlanningError extends Error {}
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
@@ -103,6 +104,8 @@ export async function applyAutoPlanning(ctx: AccessContext, establishmentId: str
   const p = await autoPlanningProposal(ctx, establishmentId, anyDate, dbx);
   const chosen = keys === "all" ? p.shifts : p.shifts.filter((s) => keys.includes(s.key));
   if (!chosen.length) throw new AutoPlanningError(keys === "all" ? "Aucun shift à ajouter : le planning couvre déjà le besoin." : "Proposition périmée : rechargez la page.");
+  const days = chosen.map((s) => s.date).sort();
+  await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, { from: days[0]!, to: days[days.length - 1]! }, (m) => new AutoPlanningError(m));
   return dbx.transaction(async (tx) => {
     let n = 0;
     for (const s of chosen) {
