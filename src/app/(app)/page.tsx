@@ -256,7 +256,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         {!groups.length && <EmptyState title="Aucun bloc affiché" action={<Link href="/tableau-de-bord" className={buttonClass("secondary", "sm")}>Choisir les blocs</Link>}>Votre centre de commande est vide : choisissez une fonction ou les blocs à afficher.</EmptyState>}
       </div>
       <p className="mt-6 text-[11px] text-muted" data-layout-hint>
-        Affichage : {presetLabel(layout.preset)}{!layout.saved && layout.suggested !== "complet" ? ` · suggestion pour votre fonction : ${presetLabel(layout.suggested)}` : ""} · <Link href="/tableau-de-bord" className="text-accent hover:underline">Personnaliser le centre de commande</Link>
+        Affichage : {presetLabel(layout.preset)}{!layout.saved && layout.suggested !== "complet" ? " (proposé pour votre fonction)" : ""} · <Link href="/tableau-de-bord" className="text-accent hover:underline">Personnaliser le centre de commande</Link>
       </p>
     </>
   );

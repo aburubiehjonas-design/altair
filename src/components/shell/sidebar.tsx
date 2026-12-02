@@ -26,13 +26,13 @@ const PERSONAL = [
   { href: "/maintenance/panne", label: "Signaler une panne", icon: Wrench, match: (p: string) => p.startsWith("/maintenance") },
   { href: "/idees", label: "Idées et suggestions", icon: Lightbulb, match: (p: string) => p.startsWith("/idees") },
   { href: "/moi/profil", label: "Mon profil", icon: UserRound, match: (p: string) => p.startsWith("/moi/profil") },
+  { href: "/pointeuse/borne", label: "Pointeuse", icon: Timer, match: (p: string) => p.startsWith("/pointeuse") },
+  { href: "/profil", label: "Mon compte", icon: UserRound, match: (p: string) => p.startsWith("/profil") },
 ];
-/** Compte « Cuisine » : son service du jour, l'HACCP, les tâches, les pannes et la borne de pointage. */
-const HACCP_ONLY = ["/service", "/haccp", "/taches", "/maintenance/panne", "/idees"];
-const LIMITED_ONLY = ["/service", "/moi/equipe", "/haccp", "/taches", "/maintenance/panne"];
 
 /**
- * `limited` : compte « Employé », seul l'espace personnel est proposé ; `haccpOnly` : compte « Cuisine ». `unread` : messages non lus.
+ * `personal` et `modules` : entrées accessibles, calculées depuis les droits réels (`navigationFor`, MET-001/002) ;
+ * `limited` : compte sans tableau de bord (pas de recherche). `unread` : messages non lus.
  * `drafts` : brouillons d'automatisation à valider (K-144) ; s'il y en a, l'entrée « Automatisations » mène à `/automatisations/brouillons`
  * (page ouverte à toute personne pouvant valider un brouillon) et porte une pastille.
  * `platformAdmin` : lien vers la console de la plateforme (le droit est revérifié côté serveur sur la page) ; `testOrganization` : pastille « Société de test ».
@@ -42,7 +42,7 @@ const item = (active: boolean, started = true) =>
 const pill = "nav-extra grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold text-white";
 const groupTitle = "nav-group-title px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted";
 
-export function Sidebar({ activePath, limited = false, haccpOnly = false, unread = 0, drafts = 0, seenRelease = null, platformAdmin = false, testOrganization = false }: { activePath: string; limited?: boolean; haccpOnly?: boolean; unread?: number; drafts?: number; seenRelease?: string | null; platformAdmin?: boolean; testOrganization?: boolean }) {
+export function Sidebar({ activePath, personal, modules, limited = false, unread = 0, drafts = 0, seenRelease = null, platformAdmin = false, testOrganization = false }: { activePath: string; personal: readonly string[]; modules: readonly string[]; limited?: boolean; unread?: number; drafts?: number; seenRelease?: string | null; platformAdmin?: boolean; testOrganization?: boolean }) {
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col bg-surface">
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 px-4">
@@ -70,8 +70,7 @@ export function Sidebar({ activePath, limited = false, haccpOnly = false, unread
         <div className="nav-group mt-4">
           <p className={groupTitle}>Mon espace</p>
           <ul>
-            {(haccpOnly ? [...PERSONAL.filter((x) => HACCP_ONLY.includes(x.href)), { href: "/pointeuse/borne", label: "Pointeuse", icon: Timer, match: (p: string) => p.startsWith("/pointeuse") }, { href: "/profil", label: "Mon compte", icon: UserRound, match: (p: string) => p.startsWith("/profil") }]
-              : PERSONAL.filter((x) => limited || !LIMITED_ONLY.includes(x.href))).map((x) => {
+            {PERSONAL.filter((x) => personal.includes(x.href)).map((x) => {
               const active = x.match(activePath);
               return (
                 <li key={x.href}>
@@ -85,11 +84,11 @@ export function Sidebar({ activePath, limited = false, haccpOnly = false, unread
             })}
           </ul>
         </div>
-        {!limited && GROUPS.map((g) => (
+        {GROUPS.map((g) => ({ g, list: visibleModules().filter((m) => m.group === g && modules.includes(m.slug)) })).filter((x) => x.list.length).map(({ g, list }) => (
           <div key={g} className="nav-group mt-5">
             <p className={groupTitle}>{g}</p>
             <ul>
-              {visibleModules().filter((m) => m.group === g).map((m) => {
+              {list.map((m) => {
                 const active = m.href === "/" ? activePath === "/" : activePath.startsWith(m.href);
                 const started = isModuleStarted(m);
                 const draftBadge = m.slug === "automatisations" && drafts > 0;

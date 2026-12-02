@@ -5,7 +5,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { acceptInvite } from "@/lib/services/employee-space";
 import { loadAccessContext } from "@/lib/services/access";
-import { inviteMember, listMembers, memberResetLink, removeMember, resendInvite, updateMember } from "@/lib/services/members";
+import { accessAdmins, inviteMember, listMembers, memberResetLink, removeMember, resendInvite, updateMember } from "@/lib/services/members";
 import { completePasswordReset, createResetToken, resetInfo } from "@/lib/services/password-reset";
 import type { DB } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -42,6 +42,11 @@ describe("membres de l'organisation", () => {
     expect(paul).toMatchObject({ role: "manager", all: false, editable: true, establishments: [{ id: est1, name: "Le Bistrot" }] });
     expect(list.find((m) => m.self)!.editable).toBe(false);
     await expect(resendInvite(A.ctx, paul.id)).rejects.toThrow(/déjà connectée/);
+    // « Accès refusé » (UX-001) : le gérant voit le nom des personnes qui gèrent les accès, jamais une autre organisation.
+    const admins = await accessAdmins(ctx);
+    expect(admins.length).toBeGreaterThan(0);
+    expect(admins).not.toContain("Paul Gérant");
+    expect((await accessAdmins(B.ctx))).not.toEqual(expect.arrayContaining(admins));
   });
 
   it("changement de rôle et de périmètre, sessions fermées, garde-fous", async () => {

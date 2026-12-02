@@ -36,7 +36,7 @@ export type PresetCode = (typeof DASHBOARD_PRESETS)[number]["code"] | "perso";
 export const isPreset = (v: unknown): v is Exclude<PresetCode, "perso"> => DASHBOARD_PRESETS.some((p) => p.code === v);
 export const presetLabel = (c: string) => (c === "perso" ? "Personnalisé" : DASHBOARD_PRESETS.find((p) => p.code === c)?.label ?? c);
 
-/** Fonction proposée selon le rôle (simple suggestion : l'affichage par défaut reste « Complet » tant que rien n'est choisi). */
+/** Fonction proposée selon le rôle : appliquée par défaut tant que la personne n'a rien choisi (UX-003). */
 export function suggestedPreset(role: Role): Exclude<PresetCode, "perso"> {
   switch (role) {
     case "owner": case "admin": case "director": return "direction";
@@ -59,10 +59,11 @@ export function presetBlocks(code: Exclude<PresetCode, "perso">): LayoutBlock[] 
 
 /**
  * Disposition effective : celle enregistrée (blocs inconnus retirés, doublons ignorés), complétée par les blocs ajoutés
- * depuis dans ALTAIR (affichés si la fonction choisie les contient, masqués sinon). Sans enregistrement : « Complet ».
+ * depuis dans ALTAIR (affichés si la fonction choisie les contient, masqués sinon). Sans enregistrement : la fonction
+ * proposée pour le rôle (`fallback`, « Complet » par défaut).
  */
-export function resolveLayout(saved: { preset: string; blocks: readonly { key: string; visible: boolean }[] } | null): { preset: PresetCode; blocks: LayoutBlock[] } {
-  if (!saved) return { preset: "complet", blocks: presetBlocks("complet") };
+export function resolveLayout(saved: { preset: string; blocks: readonly { key: string; visible: boolean }[] } | null, fallback: Exclude<PresetCode, "perso"> = "complet"): { preset: PresetCode; blocks: LayoutBlock[] } {
+  if (!saved) return { preset: fallback, blocks: presetBlocks(fallback) };
   const seen = new Set<string>();
   const blocks: LayoutBlock[] = [];
   for (const b of saved.blocks) if (isBlockKey(b.key) && !seen.has(b.key)) { seen.add(b.key); blocks.push({ key: b.key, visible: !!b.visible }); }

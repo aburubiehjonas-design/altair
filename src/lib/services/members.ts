@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { MFA_REQUIRED_ROLES, PERMISSIONS, ROLE_LABEL, ROLE_PERMISSIONS, assertPermission, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
+import { MFA_REQUIRED_ROLES, PERMISSIONS, ROLE_LABEL, ROLE_PERMISSIONS, assertPermission, hasPermission, memberSubject, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
 import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { memberInvitationMail } from "@/lib/mail/messages";
 import { writeAudit } from "./audit";
@@ -61,6 +61,17 @@ function withinCallerScope(ctx: AccessContext, all: boolean, establishmentIds: r
   if (ctx.establishmentIds === null) return true;
   const allowed = new Set(ctx.establishmentIds);
   return !all && establishmentIds.every((id) => allowed.has(id));
+}
+
+/**
+ * Personnes à qui demander un accès (UX-001) : prénom et nom des membres actifs qui gèrent les droits, sans e-mail ni rôle.
+ * Ouvert à tout membre de l'organisation (c'est l'information affichée sur « Accès refusé »).
+ */
+export async function accessAdmins(ctx: AccessContext, dbx: DB = defaultDb): Promise<string[]> {
+  const m = schema.memberships, u = schema.users;
+  const rows = await dbx.select({ name: u.displayName, role: m.role, added: m.permissionsAdded, removed: m.permissionsRemoved }).from(m).innerJoin(u, eq(u.id, m.userId))
+    .where(and(eq(m.organizationId, ctx.organizationId), isNull(u.disabledAt), ne(u.id, ctx.userId))).orderBy(asc(u.displayName));
+  return rows.filter((r) => hasPermission(memberSubject({ role: r.role, permissionsAdded: r.added, permissionsRemoved: r.removed }), "members.manage")).map((r) => r.name).slice(0, 3);
 }
 
 export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
