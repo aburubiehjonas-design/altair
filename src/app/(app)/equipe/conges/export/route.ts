@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { leaveCounters, type ContractFilter } from "@/lib/services/leave";
 import { listEstablishments } from "@/lib/services/structure";
@@ -11,7 +11,7 @@ import { requestIp } from "@/lib/web/request-ip";
 
 /** Export CSV des compteurs de congés (une ligne par salarié), mêmes filtres que l'écran. */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "team.view")) return new Response("Accès refusé", { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);

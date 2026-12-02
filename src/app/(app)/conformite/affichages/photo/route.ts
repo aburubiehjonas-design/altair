@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { ComplianceError } from "@/lib/services/compliance";
 import { readPostingPhoto } from "@/lib/services/compliance-postings";
@@ -7,7 +7,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Photo justificative d'une affiche installée (?e=<établissement>&code=<affiche>). */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "compliance.view")) return new Response("Accès refusé", { status: 403 });
   const sp = new URL(req.url).searchParams;

@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { beginGoogleConnect, GoogleAccountError } from "@/lib/services/google-account";
 
@@ -7,7 +7,7 @@ const GOOGLE_FLOW_COOKIE = "altair_google_oauth";
 
 /** « Se connecter avec Google » : prépare la demande (état + PKCE dans un cookie chiffré) et envoie vers la page de Google. */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return Response.redirect(new URL("/login", req.url), 302);
   if (!hasPermission(s.ctx, "connect.manage")) return new Response("Accès refusé", { status: 403 });
   try {

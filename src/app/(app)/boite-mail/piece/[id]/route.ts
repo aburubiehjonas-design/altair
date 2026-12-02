@@ -1,10 +1,10 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readMailDocumentFile } from "@/lib/services/mailbox";
 
 /** Pièce jointe gardée d'un e-mail : servie seulement aux personnes qui voient la boîte. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "mail.view")) return new Response("Accès refusé", { status: 403 });
   try {

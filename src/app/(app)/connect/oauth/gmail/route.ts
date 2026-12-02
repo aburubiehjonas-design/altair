@@ -1,11 +1,11 @@
 import { cookies } from "next/headers";
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { GMAIL_FLOW_COOKIE, MailboxError, beginGmailConnect } from "@/lib/services/mailbox";
 
 /** « Relier une boîte Gmail » : demande protégée (état + PKCE dans un cookie chiffré), puis page de Google. ?e= établissement de la boîte. */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return Response.redirect(new URL("/login", req.url), 302);
   if (!hasPermission(s.ctx, "mail.manage")) return new Response("Accès refusé", { status: 403 });
   const e = new URL(req.url).searchParams.get("e");

@@ -63,15 +63,15 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 
 | ID | Gravité | Lot | Problème | Annexe | Statut | Correction / fichiers | Preuve |
 |---|---|---|---|---|---|---|---|
-| SEC-002 | P0 (reclassé) | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
-| SEC-003 | P1 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
-| SEC-004 | P1 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
-| SEC-005 | P2 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
-| SEC-007 | P2 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
-| SEC-008 | P2 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
-| SEC-011 | P3 | 1 | Code d'appairage de tablette sans limitation d'essais | annexe privée | ⏳ Ouvert | — | — |
-| SEC-012 | P3 | 1 | Compteur d'essais 2FA non atomique | annexe privée | ⏳ Ouvert | — | — |
-| SEC-013 | P3 | 1 | Une action visant une ressource d'une autre organisation renvoie une erreur 500 | annexe privée | ⏳ Ouvert | — | — |
+| SEC-002 | P0 (reclassé) | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Contrôle signé côté serveur du chemin de la requête | tests/unit/trusted-path.test.ts ; sonde HTTP sur serveur de production local isolé (8 requêtes forgées refusées, accès légitimes intacts) |
+| SEC-003 | P1 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Données sensibles des documents RH réservées au droit dédié | tests/integration/hr-documents.test.ts (échoue sans la correction) |
+| SEC-004 | P1 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Révocation systématique à l'échéance, notification si accès conservé | tests/integration/employee-exit.test.ts (12/12, échoue sans la correction) |
+| SEC-005 | P2 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Réponses identiques, verrouillage par adresse + connexion | tests/integration/login-hardening.test.ts (3/3, échoue sans la correction) |
+| SEC-007 | P2 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Garde commune des routes de téléchargement | tests/integration/require-mfa.test.ts ; typecheck |
+| SEC-008 | P2 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | 2FA étendue (gérant, super-administrateur, nouvelles organisations) | tests/integration/require-mfa.test.ts |
+| SEC-011 | P3 | 1 | Code d'appairage de tablette sans limitation d'essais | annexe privée | ✅ Corrigé (branche, non déployé) | Essais d'appairage limités par connexion | tests/integration/tablets.test.ts |
+| SEC-012 | P3 | 1 | Compteur d'essais 2FA non atomique | annexe privée | ✅ Corrigé (branche, non déployé) | Réservation atomique de l'essai | tests/integration/account.test.ts (échoue sans la correction) |
+| SEC-013 | P3 | 1 | Une action visant une ressource d'une autre organisation renvoie une erreur 500 | annexe privée | ✅ Corrigé (branche, non déployé) | Ressource introuvable sans erreur 500 sur les boutons simples | tests/unit/quiet-action.test.ts |
 | REG-002 | P0 | 2 | Page allergènes publique : un plat dont un produit n'a aucun allergène renseigné s'affiche « Convient » au client allergique | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
 | MET-004 | P1 | 2 | Température non conforme saisie à la main : personne n'est prévenu, aucune action corrective ouverte | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
 | MET-005 | P1 | 2 | Saisie HACCP perdue si le serveur est injoignable alors que le téléphone se croit « en ligne » | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
@@ -237,6 +237,9 @@ Tous les risques de `AUDIT_ALTAIR.md` restent ouverts tant que les lots ne sont 
 
 - **2026-12-02** : Jonas valide l'audit et fixe l'objectif 90/100. Création de ce registre, ordre des lots établi.
   Début du lot 1.
+- **2026-12-02** : lot 1 corrigé sur la branche (8 anomalies sur 9 prouvées par des tests qui échouent sans la correction) ;
+  SEC-002 prouvé sur un serveur de production local (base d'audit isolée). Suite ciblée : 160 fichiers, 1 123 tests verts ;
+  typecheck et build verts. Aucun déploiement.
 
 ## Prochaines étapes
 

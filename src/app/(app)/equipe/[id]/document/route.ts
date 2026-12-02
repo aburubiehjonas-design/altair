@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DOC_OPTION_KEYS, HrDocumentError, generateHrDocument } from "@/lib/services/hr-documents";
 import type { HrDocKind } from "@/lib/team/documents";
@@ -11,7 +11,7 @@ const LOGGED: HrDocKind[] = ["contrat", "avenant", "avertissement", "fin_essai",
 const OPTION_KEYS = DOC_OPTION_KEYS;
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   const { id } = await params;
   const url = new URL(req.url);

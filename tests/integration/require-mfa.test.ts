@@ -19,12 +19,16 @@ describe("double authentification imposée à la direction", () => {
     expect(mfaSetupRequired(org, "owner", false)).toBe(true);
     expect(mfaSetupRequired(org, "director", false)).toBe(true);
     expect(mfaSetupRequired(org, "accountant", false)).toBe(true);
-    expect(mfaSetupRequired(org, "manager", false)).toBe(false);
+    expect(mfaSetupRequired(org, "manager", false)).toBe(true);
     expect(mfaSetupRequired(org, "staff", false)).toBe(false);
     expect(mfaSetupRequired(org, "owner", true)).toBe(false);
     expect(mfaSetupRequired({ requireMfa: false, isDemo: false }, "owner", false)).toBe(false);
     expect(mfaSetupRequired({ requireMfa: true, isDemo: true }, "owner", false)).toBe(false);
     expect(mfaSetupRequired(null, "owner", false)).toBe(false);
+    // Super-administrateur de la plateforme : toujours, quelle que soit l'organisation, sauf 2FA déjà active.
+    expect(mfaSetupRequired({ requireMfa: false, isDemo: false }, "staff", false, true)).toBe(true);
+    expect(mfaSetupRequired(null, "owner", false, true)).toBe(true);
+    expect(mfaSetupRequired({ requireMfa: false, isDemo: true }, "owner", true, true)).toBe(false);
   });
 
   it("réglage : réservé aux gestionnaires des membres, impossible sans l'avoir soi-même, journalisé", async () => {

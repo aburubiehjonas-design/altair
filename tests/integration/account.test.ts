@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { login, getSession, THROTTLE_MAX_FAILURES } from "@/lib/services/auth";
 import {
@@ -94,6 +94,16 @@ describe("Double authentification", () => {
     if (r.ok !== "mfa") throw new Error("mfa attendu");
     for (let i = 0; i < 4; i++) await completeMfaLogin(r.challengeToken, "111111", meta);
     expect(await completeMfaLogin(r.challengeToken, "111111", meta)).toMatchObject({ ok: false, reason: "expired" });
+  });
+
+  it("des essais simultanés ne dépassent jamais le plafond du défi", async () => {
+    const m = { ip: "198.51.100.9", userAgent: null };
+    const r = await login(email, P, m);
+    if (r.ok !== "mfa") throw new Error("mfa attendu");
+    const results = await Promise.all(Array.from({ length: 12 }, () => completeMfaLogin(r.challengeToken, "111111", m)));
+    expect(results.filter((x) => x.ok === false && x.reason === "invalid")).toHaveLength(4);
+    const fails = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.userId, T.userId), eq(schema.auditLog.action, "auth.mfa_failed"), eq(schema.auditLog.ip, "198.51.100.9")));
+    expect(fails).toHaveLength(5);
   });
 
   it("code de secours : usage unique, insensible à la casse et au tiret", async () => {

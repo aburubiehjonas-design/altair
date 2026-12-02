@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { clearSessionCookie, clearTabletOperatorCookie, currentTablet, readSessionToken, setTabletCookie, setTabletOperatorCookie, TABLET_OPERATOR_COOKIE } from "@/lib/auth/session";
+import { requestMeta, clearSessionCookie, clearTabletOperatorCookie, currentTablet, readSessionToken, setTabletCookie, setTabletOperatorCookie, TABLET_OPERATOR_COOKIE } from "@/lib/auth/session";
 import { logout } from "@/lib/services/auth";
 import { TabletError, endOperator, pairTablet, startOperator } from "@/lib/services/tablets";
 import { cookies } from "next/headers";
@@ -10,7 +10,7 @@ import type { FormState } from "@/components/ui/action-form";
 export async function pairAction(_p: FormState, f: FormData): Promise<FormState> {
   let token: string;
   try {
-    token = (await pairTablet(String(f.get("code") ?? ""))).token;
+    token = (await pairTablet(String(f.get("code") ?? ""), new Date(), undefined, (await requestMeta()).ip)).token;
   } catch (e) {
     if (e instanceof TabletError) return { status: "error", message: e.message };
     console.error("[tablette:appairage]", e);

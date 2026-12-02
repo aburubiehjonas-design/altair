@@ -56,6 +56,21 @@ describe("Documents RH", () => {
     expect(logs).toHaveLength(3);
   });
 
+  it("NIR et titre de travail réservés au droit « données sensibles » dans les contrats", async () => {
+    const text = async (bytes: Uint8Array) => {
+      const { getDocumentProxy, extractText } = await import("unpdf");
+      return (await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true })).text;
+    };
+    const nirEmp = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", gender: "F", firstName: "Lina", birthName: "Fictive", birthDate: "1985-05-01",
+      addressLine: "4 rue Fictive", postalCode: "75000", city: "Paris", socialSecurity: "285057800608441",
+      contract: { kind: "cdi", startDate: "2026-02-02", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12,8" } })).id;
+    const [c] = await db.select({ id: schema.employeeContracts.id }).from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, nirEmp));
+    const owner = await text((await generateHrDocument(A.ctx, nirEmp, "contrat", c!.id)).bytes);
+    expect(owner).toContain("2 85 05 78 006 084 41");
+    const manager = await text((await generateHrDocument(as("manager"), nirEmp, "contrat", c!.id)).bytes);
+    expect(manager).not.toContain("006 084");
+  });
+
   it("certificat de travail après la sortie ; droits et isolement", async () => {
     await endContract(A.ctx, a1, { endDate: "2026-10-31", endReason: "demission" });
     expect((await availableDocuments(A.ctx, emp)).map((d) => d.kind)).toContain("certificat");

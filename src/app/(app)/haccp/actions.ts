@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -68,9 +69,11 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function archiveEquipmentAction(f: FormData): Promise<void> {
-  const s = await requirePage("haccp.manage");
-  await setEquipmentArchived(s.ctx, str(f, "id"), f.get("archived") === "1");
-  revalidatePath("/haccp", "layout");
+  return quietAction("archiveEquipmentAction", async () => {
+    const s = await requirePage("haccp.manage");
+    await setEquipmentArchived(s.ctx, str(f, "id"), f.get("archived") === "1");
+    revalidatePath("/haccp", "layout");
+  });
 }
 
 export async function createReceptionAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -119,9 +122,11 @@ export async function saveCleaningTaskAction(_p: FormState, f: FormData): Promis
   });
 }
 export async function archiveCleaningAction(f: FormData): Promise<void> {
-  const s = await requirePage("haccp.manage");
-  await archiveCleaning(s.ctx, str(f, "kind") === "zone" ? "zone" : "task", str(f, "id"), f.get("archived") === "1");
-  revalidatePath("/haccp", "layout");
+  return quietAction("archiveCleaningAction", async () => {
+    const s = await requirePage("haccp.manage");
+    await archiveCleaning(s.ctx, str(f, "kind") === "zone" ? "zone" : "task", str(f, "id"), f.get("archived") === "1");
+    revalidatePath("/haccp", "layout");
+  });
 }
 export async function cleaningPresetAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.manage", async (ctx) => { await createCleaningPreset(ctx, str(f, "establishmentId")); return "Plan de nettoyage type créé : adaptez les zones, postes et produits."; });
@@ -161,9 +166,11 @@ export async function saveChecklistTemplateAction(_p: FormState, f: FormData): P
   redirect(`/haccp/checklists?e=${est}`);
 }
 export async function archiveChecklistTemplateAction(f: FormData): Promise<void> {
-  const s = await requirePage("haccp.manage");
-  await archiveChecklistTemplate(s.ctx, str(f, "id"), f.get("archived") === "1");
-  revalidatePath("/haccp", "layout");
+  return quietAction("archiveChecklistTemplateAction", async () => {
+    const s = await requirePage("haccp.manage");
+    await archiveChecklistTemplate(s.ctx, str(f, "id"), f.get("archived") === "1");
+    revalidatePath("/haccp", "layout");
+  });
 }
 
 export async function recordOilAction(_p: FormState, f: FormData): Promise<FormState> {

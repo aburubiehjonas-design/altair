@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -35,9 +36,11 @@ export async function saveProductAction(_p: ProductState, f: FormData): Promise<
 }
 
 export async function archiveProductAction(f: FormData): Promise<void> {
-  const s = await requirePage("stock.manage");
-  await setProductArchived(s.ctx, str(f, "id"), str(f, "archived") === "1");
-  revalidatePath("/stocks", "layout");
+  return quietAction("archiveProductAction", async () => {
+    const s = await requirePage("stock.manage");
+    await setProductArchived(s.ctx, str(f, "id"), str(f, "archived") === "1");
+    revalidatePath("/stocks", "layout");
+  });
 }
 
 /** Seuils : champs `min:<itemId>` et `target:<itemId>` pour un établissement. */

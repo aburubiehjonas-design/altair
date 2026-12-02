@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -45,10 +46,12 @@ export async function saveCountsAction(_p: StockState, f: FormData): Promise<Sto
 }
 
 export async function deleteDraftAction(f: FormData): Promise<void> {
-  const s = await requirePage("stock.manage");
-  await deleteDraftInventory(s.ctx, String(f.get("id") ?? ""));
-  revalidatePath("/stocks", "layout");
-  redirect("/stocks/inventaires");
+  return quietAction("deleteDraftAction", async () => {
+    const s = await requirePage("stock.manage");
+    await deleteDraftInventory(s.ctx, String(f.get("id") ?? ""));
+    revalidatePath("/stocks", "layout");
+    redirect("/stocks/inventaires");
+  });
 }
 
 export async function saveRecipeAction(_p: StockState, f: FormData): Promise<StockState> {
@@ -64,16 +67,20 @@ export async function saveRecipeAction(_p: StockState, f: FormData): Promise<Sto
 }
 
 export async function archiveRecipeAction(f: FormData): Promise<void> {
-  const s = await requirePage("recipes.manage");
-  await setRecipeArchived(s.ctx, String(f.get("id") ?? ""), f.get("archived") === "1");
-  revalidatePath("/menus", "layout");
+  return quietAction("archiveRecipeAction", async () => {
+    const s = await requirePage("recipes.manage");
+    await setRecipeArchived(s.ctx, String(f.get("id") ?? ""), f.get("archived") === "1");
+    revalidatePath("/menus", "layout");
+  });
 }
 
 export async function duplicateRecipeAction(f: FormData): Promise<void> {
-  const s = await requirePage("recipes.manage");
-  const copy = await duplicateRecipe(s.ctx, String(f.get("id") ?? ""));
-  revalidatePath("/menus", "layout");
-  redirect(`/menus/${copy.id}?copie=1`);
+  return quietAction("duplicateRecipeAction", async () => {
+    const s = await requirePage("recipes.manage");
+    const copy = await duplicateRecipe(s.ctx, String(f.get("id") ?? ""));
+    revalidatePath("/menus", "layout");
+    redirect(`/menus/${copy.id}?copie=1`);
+  });
 }
 
 export async function setValuationAction(_p: StockState, f: FormData): Promise<StockState> {

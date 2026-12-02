@@ -52,7 +52,7 @@ export async function isThrottled(ip: string | null, dbx: DB = defaultDb): Promi
 }
 
 /** Événements comptés par adresse IP : échecs de connexion ou de double authentification, demandes d'inscription et de renvoi du lien. */
-export type ThrottleKind = "login" | "mfa" | "signup" | "signup_resend" | "share";
+export type ThrottleKind = "login" | "login_account" | "mfa" | "signup" | "signup_resend" | "share" | "tablet_pair";
 /** Types comptés comme échecs par isThrottled. */
 const FAILURE_KINDS: ThrottleKind[] = ["login", "mfa"];
 
@@ -85,28 +85,37 @@ export async function createSession(userId: string, meta: Meta, dbx: DB = defaul
   return { ok: true as const, token, expiresAt, userId };
 }
 
+/**
+ * Clé de verrouillage d'un couple (adresse saisie, adresse IP) : un tiers ne peut pas verrouiller un compte depuis une
+ * autre connexion, et une adresse inconnue se comporte exactement comme une adresse existante.
+ */
+function accountKey(normalizedEmail: string, ip: string | null): string {
+  return `acct:${createHash("sha256").update(normalizedEmail).digest("hex").slice(0, 32)}|${ip ?? "?"}`;
+}
+
 export async function login(email: string, password: string, meta: Meta, dbx: DB = defaultDb): Promise<LoginResult> {
   if (await isThrottled(meta.ip, dbx)) return { ok: false, reason: "throttled" };
   const normalized = email.trim().toLowerCase();
+  const key = accountKey(normalized, meta.ip);
   const [user] = await dbx.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${normalized}`).limit(1);
-  if (!user) {
-    dummyHash ??= hashPassword("altair-dummy-password-0");
-    await verifyPassword(await dummyHash, password);
-    await recordFailure(meta.ip, "login", dbx);
-    return { ok: false, reason: "invalid" };
-  }
-  if (user.disabledAt) return { ok: false, reason: "disabled" };
-  if (user.lockedUntil && user.lockedUntil > new Date()) return { ok: false, reason: "locked" };
+  // Le mot de passe est toujours vérifié (empreinte factice si l'adresse est inconnue) : même travail, même durée,
+  // et aucun état du compte (désactivé, verrouillé) n'est annoncé avant un mot de passe correct.
+  dummyHash ??= hashPassword("altair-dummy-password-0");
+  const valid = user ? await verifyPassword(user.passwordHash, password) : (await verifyPassword(await dummyHash, password), false);
+  const lockedHere = (await countRecent(key, "login_account", LOCK_MINUTES, dbx)) >= MAX_FAILED_LOGINS;
+  if (lockedHere) return { ok: false, reason: "locked" };
 
-  const valid = await verifyPassword(user.passwordHash, password);
-  if (!valid) {
-    const failed = user.failedLoginCount + 1;
-    const lock = failed >= MAX_FAILED_LOGINS ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null;
-    await dbx.update(schema.users).set({ failedLoginCount: lock ? 0 : failed, lockedUntil: lock }).where(eq(schema.users.id, user.id));
-    await writeAudit(dbx, { organizationId: null, userId: user.id, action: lock ? "auth.locked" : "auth.failed", entityType: "user", entityId: user.id, ip: meta.ip });
+  if (!user || !valid) {
     await recordFailure(meta.ip, "login", dbx);
+    await dbx.insert(schema.authThrottle).values({ ip: key, kind: "login_account" });
+    const lock = (await countRecent(key, "login_account", LOCK_MINUTES, dbx)) >= MAX_FAILED_LOGINS;
+    if (user) {
+      await dbx.update(schema.users).set({ failedLoginCount: sql`${schema.users.failedLoginCount} + 1` }).where(eq(schema.users.id, user.id));
+      await writeAudit(dbx, { organizationId: null, userId: user.id, action: lock ? "auth.locked" : "auth.failed", entityType: "user", entityId: user.id, ip: meta.ip });
+    }
     return { ok: false, reason: lock ? "locked" : "invalid" };
   }
+  if (user.disabledAt) return { ok: false, reason: "disabled" };
   // Inscription publique : pas de connexion tant que l'adresse e-mail n'est pas confirmée (dit seulement après le bon mot de passe).
   if (user.emailVerificationPending) return { ok: false, reason: "unverified" };
   // Organisation(s) suspendue(s) par la plateforme : connexion refusée avec un message explicatif (dit après le bon mot de passe).

@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { SpaceError, readEmployeeFile } from "@/lib/services/employee-space";
 import { requestIp } from "@/lib/web/request-ip";
 
@@ -7,7 +7,7 @@ import { requestIp } from "@/lib/web/request-ip";
  * fichier lui est visible. Les fichiers confidentiels et restreints sont inscrits au journal des téléchargements.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   const { id } = await params;
   try {

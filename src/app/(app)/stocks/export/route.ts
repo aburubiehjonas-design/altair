@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { stockLevels } from "@/lib/services/products";
 import { listEstablishments } from "@/lib/services/structure";
@@ -14,7 +14,7 @@ const cell = (v: string | null | undefined) => {
 const num = (v: { toString(): string } | null | undefined) => (v == null ? "" : v.toString().replace(".", ","));
 
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "stock.view")) return new Response("Accès refusé", { status: 403 });
   const ests = await listEstablishments(s.ctx);

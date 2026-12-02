@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [À numéroter] — 02/12/2026 — Sécurité : durcissement de l'authentification et des accès (lot 1 du plan 90/100)
+### Modifié
+- **Double authentification** : obligatoire aussi pour le rôle gérant, pour le super-administrateur de la plateforme et par défaut pour toute nouvelle organisation ; elle s'applique désormais aussi aux téléchargements (PDF, exports, photos).
+- **Chemin de la requête** : les contrôles d'accès des pages ne font plus confiance à une information transmise par le navigateur (contrôle signé côté serveur).
+- **Connexion** : même réponse et même durée de traitement quelle que soit l'adresse saisie ; le verrouillage après plusieurs échecs ne touche plus que la connexion qui échoue (un tiers ne peut plus verrouiller un compte).
+- **Double authentification à la connexion** : nombre d'essais par code strictement plafonné, même avec des envois simultanés.
+- **Tablettes** : nombre d'essais de code d'appairage limité par connexion.
+- **Sortie d'un salarié** : à l'échéance, le planificateur retire toujours l'accès et ferme les sessions (sauf propriétaire) ; si un accès est conservé faute de droits suffisants, les responsables des membres reçoivent une notification « Accès à retirer ».
+- **Contrats et avenants** : le numéro de sécurité sociale et le titre de travail n'apparaissent que pour les personnes ayant le droit « données sensibles » (ou le salarié lui-même).
+- **Boutons simples** : une ressource introuvable n'affiche plus de page d'erreur technique ; l'événement est journalisé sobrement.
+### À savoir
+- Après la mise en ligne, les comptes propriétaire, administrateur, gérant et super-administrateur sans double authentification sont dirigés vers `/profil` pour l'activer.
+### Tests
+- Nouveaux : `tests/integration/login-hardening.test.ts`, `tests/unit/trusted-path.test.ts`, `tests/unit/quiet-action.test.ts` ; complétés : `account`, `tablets`, `employee-exit`, `hr-documents`, `require-mfa`.
+
 ## [0.177.0] — 01/12/2026 — Nouvelle direction artistique : ivoire, bordeaux et nouvel emblème
 ### Modifié
 - **Design system v3 « Ivoire et bordeaux »** (`DESIGN_SYSTEM.md`, demande du porteur) : palette ivoire (`#FAF7F2`), bordeaux (`#9B1C31`), anthracite (`#1F1A1B`) et or (`#B8862F`) à la place du bleu et du marine ; tout passe par les jetons de `src/app/globals.css`, aucun écran réécrit. Erreurs en rouge orangé pour rester distinctes du bordeaux de la marque.

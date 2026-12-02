@@ -17,6 +17,7 @@ import { writeAudit } from "./audit";
 import { loadAccessContext } from "./access";
 import { requireEstablishment } from "./scope";
 import { ClockError, verifyEmployeePin } from "./clock";
+import { countRecent, recordFailure } from "./auth";
 
 export class TabletError extends Error {}
 
@@ -151,14 +152,22 @@ export async function listTablets(ctx: AccessContext, now: Date = new Date(), db
 /* ───────────── Côté tablette (sans compte connecté) ───────────── */
 
 /** Appairage : le code tapé sur la tablette donne un jeton longue durée (cookie). Le code ne sert qu'une fois. */
-export async function pairTablet(rawCode: string, now: Date = new Date(), dbx: DB = defaultDb) {
+export const PAIRING_MAX_FAILURES = 10;
+export async function pairTablet(rawCode: string, now: Date = new Date(), dbx: DB = defaultDb, ip: string | null = null) {
+  // Essais limités par connexion : un code ne se devine pas en boucle.
+  if ((await countRecent(ip, "tablet_pair", PAIRING_MINUTES, dbx)) >= PAIRING_MAX_FAILURES) {
+    throw new TabletError(`Trop d'essais depuis cette connexion. Réessayez dans ${PAIRING_MINUTES} minutes.`);
+  }
   const code = normalizePairingCode(rawCode);
   if (code.length !== 8) throw new TabletError("Le code fait 8 caractères, par exemple K7PM-4QXT.");
   const token = randomBytes(32).toString("base64url");
   const [d] = await dbx.update(schema.tabletDevices).set({ tokenHash: sha(token), pairedAt: now, lastSeenAt: now, pairingCodeHash: null, pairingExpiresAt: null })
     .where(and(eq(schema.tabletDevices.pairingCodeHash, sha(code)), gt(schema.tabletDevices.pairingExpiresAt, now), isNull(schema.tabletDevices.revokedAt)))
     .returning();
-  if (!d) throw new TabletError("Code inconnu ou expiré : créez un nouveau code dans ALTAIR, menu Tablettes.");
+  if (!d) {
+    await recordFailure(ip, "tablet_pair", dbx);
+    throw new TabletError("Code inconnu ou expiré : créez un nouveau code dans ALTAIR, menu Tablettes.");
+  }
   await writeAudit(dbx, { organizationId: d.organizationId, userId: d.createdBy, action: "tablet.paired", entityType: "tablet_device", entityId: d.id });
   return { token, mode: d.mode as TabletMode, name: d.name };
 }
