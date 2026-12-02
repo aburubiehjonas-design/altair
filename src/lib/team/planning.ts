@@ -159,10 +159,19 @@ function extraChecks(employeeId: string, monday: string, own: { s: PlannedShift;
   const age = (date: string) => (opts.birthDate ? ageOn(opts.birthDate, date) : null);
   const isMinor = (date: string) => { const a = age(date); return a !== null && a < 18; };
   // Pause : 20 min dès que le travail atteint 6 h (L3121-16) ; jeune travailleur : 30 min au-delà de 4 h 30 (L3162-3). Temps travaillé, pause déduite.
-  for (const x of inWeek) {
-    const minor = isMinor(x.s.date), worked = workedMinutes(x.s);
+  // Deux shifts du même jour séparés de moins que la pause due forment une seule période de travail (l'écart compte comme pause).
+  const periods: { s: PlannedShift; worked: number; pause: number }[] = [];
+  for (const x of [...inWeek].sort((a, b) => a.start - b.start)) {
+    const last = periods.at(-1), lastEnd = last ? (last as { end?: number }).end ?? 0 : 0;
+    const pauseMin = isMinor(x.s.date) ? 30 : 20;
+    if (last && last.s.date === x.s.date && x.start - lastEnd >= 0 && x.start - lastEnd < pauseMin) {
+      last.worked += workedMinutes(x.s); last.pause += x.s.breakMinutes + (x.start - lastEnd); (last as { end?: number }).end = x.end;
+    } else periods.push(Object.assign({ s: x.s, worked: workedMinutes(x.s), pause: x.s.breakMinutes }, { end: x.end }));
+  }
+  for (const x of periods) {
+    const minor = isMinor(x.s.date), worked = x.worked;
     const needs = minor ? worked > 270 : worked >= 360, pauseMin = minor ? 30 : 20;
-    if (needs && x.s.breakMinutes < pauseMin) out.push({ employeeId, date: x.s.date, level: "warning",
+    if (needs && x.pause < pauseMin) out.push({ employeeId, date: x.s.date, level: "warning",
       message: `Pause de ${pauseMin} min prévue ${minor ? "au-delà de 4 h 30" : "dès 6 h"} de travail le ${shortDate(x.s.date)} (${minor ? "art. L3162-3" : "art. L3121-16"}, ${VALIDATE})` });
   }
   const minorShifts = inWeek.filter((x) => isMinor(x.s.date));
@@ -193,8 +202,8 @@ function extraChecks(employeeId: string, monday: string, own: { s: PlannedShift;
     }
   }
   // Travail de nuit (adulte) : statut de travailleur de nuit dès 3 h entre 22 h et 7 h au moins deux fois dans la semaine (L3122-5, convention HCR).
-  // La pause est déduite du temps de nuit (au plus juste, son horaire n'étant pas connu).
-  const nights = inWeek.filter((x) => !isMinor(x.s.date)).map((x) => ({ x, n: Math.max(0, overlapDaily(x.start, x.end, 22 * 60, 7 * 60) - x.s.breakMinutes) })).filter((v) => v.n >= 3 * 60);
+  // La pause est déduite du temps de nuit au prorata de la part de nuit du shift (son horaire n'étant pas connu).
+  const nights = inWeek.filter((x) => !isMinor(x.s.date)).map((x) => { const o = overlapDaily(x.start, x.end, 22 * 60, 7 * 60); return { x, n: x.end > x.start ? o - Math.round(x.s.breakMinutes * o / (x.end - x.start)) : o }; }).filter((v) => v.n >= 3 * 60);
   if (nights.length >= 2) out.push({ employeeId, date: null, level: "warning",
     message: `${nights.length} shifts avec 3 h ou plus entre 22 h et 7 h cette semaine (${nights.map((v) => shortDate(v.x.s.date)).join(", ")}) : travail de nuit, contreparties prévues par la convention HCR (art. L3122-5 et suivants, ${VALIDATE})` });
   // Moyenne sur 12 semaines consécutives : 46 h au plus dans la convention HCR (avenant n° 2 du 5 février 2007).

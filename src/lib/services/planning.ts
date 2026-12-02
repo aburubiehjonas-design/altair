@@ -226,16 +226,17 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
   const rowIds = rows.map((r) => r.employee.id);
   const history = rowIds.length ? await dbx.select({ employeeId: schema.shifts.employeeId, date: schema.shifts.date, startTime: schema.shifts.startTime, endTime: schema.shifts.endTime, breakMinutes: schema.shifts.breakMinutes })
     .from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.employeeId, rowIds), gte(schema.shifts.date, addDays(monday, -77)), lte(schema.shifts.date, addDays(monday, -1)))) : [];
-  // Semaines où l'organisation n'avait aucun planning : inconnues (null), pas « 0 h ».
+  // Semaines où cet établissement n'avait aucun planning (et le salarié aucun shift ailleurs) : inconnues (null), pas « 0 h ».
   const plannedWeeks = new Set((await dbx.selectDistinct({ w: sql<string>`to_char(date_trunc('week', ${schema.shifts.date}::timestamp), 'YYYY-MM-DD')` }).from(schema.shifts)
-    .where(and(eq(schema.shifts.organizationId, ctx.organizationId), gte(schema.shifts.date, addDays(monday, -77)), lte(schema.shifts.date, addDays(monday, -1))))).map((r) => r.w));
+    .where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, addDays(monday, -77)), lte(schema.shifts.date, addDays(monday, -1))))).map((r) => r.w));
   const alerts: ComplianceAlert[] = [];
   for (const r of rows) {
     const mine = history.filter((h) => h.employeeId === r.employee.id);
     const previousWeeksMinutes = Array.from({ length: 11 }, (_, i) => {
       const from = addDays(monday, -7 * (11 - i)), to = addDays(from, 6);
-      if (!plannedWeeks.has(from)) return null;
-      return mine.filter((h) => h.date >= from && h.date <= to).reduce((n, h) => n + workedMinutes(h), 0);
+      const week = mine.filter((h) => h.date >= from && h.date <= to);
+      if (!plannedWeeks.has(from) && !week.length) return null;
+      return week.reduce((n, h) => n + workedMinutes(h), 0);
     });
     alerts.push(...checkEmployeeWeek(r.employee.id, r.employee.team, monday, [...prevShifts, ...shiftRows], absences,
       { birthDate: r.employee.birthDate, previousWeeksMinutes }));

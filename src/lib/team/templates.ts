@@ -217,8 +217,8 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
     para(`La durée hebdomadaire de travail est fixée à ${hrs(h)} heures, soit ${monthly} heures par mois.`);
     for (const t of partTimeClauses(c, s)) para(t);
   }
-  para(`La nature de l'activité entraîne la nécessité de travailler le samedi et le dimanche et en coupure, ce que ${s} accepte.`);
   if (full) {
+    para(`La nature de l'activité entraîne la nécessité de travailler le samedi et le dimanche et en coupure, ce que ${s} accepte.`);
     para(`${N} a droit à deux jours de repos dans les conditions de la convention collective nationale des HCR. Les horaires et jours de repos sont déterminés par l'Employeur. ${N} est ${g(p, "tenu", "tenue")} de les respecter.`);
     para(`Conformément aux dispositions de la convention collective des HCR, en cas de besoin de service et / ou de réorganisation, les horaires de ${N} pourront être modifiés sans que cela ne constitue une modification de son contrat de travail, ce que ${N} déclare accepter expressément.`);
     para(`${N} devra cependant en être ${g(p, "avisé", "avisée")} au plus tôt et au moins 8 jours à l'avance. Ce délai pourra être réduit pour faire face à des circonstances exceptionnelles.`);

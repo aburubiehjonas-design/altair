@@ -107,9 +107,9 @@ export async function endContractAction(_p: ActionState, f: FormData): Promise<A
 export async function partTimeTermsAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    await setContractPartTimeTerms(s.ctx, str(f, "contractId"), { partTimeSchedule: str(f, "partTimeSchedule"), partTimeDerogation: str(f, "partTimeDerogation") });
+    const r = await setContractPartTimeTerms(s.ctx, str(f, "contractId"), { partTimeSchedule: str(f, "partTimeSchedule"), partTimeDerogation: str(f, "partTimeDerogation") });
     revalidatePath("/equipe", "layout");
-    return { ...idle, status: "success", message: "Répartition enregistrée : le contrat écrit peut être édité." };
+    return { ...idle, status: "success", message: r.rootStillMissing ? "Répartition enregistrée sur cette version. Le contrat initial n'est pas encore complet : complétez aussi sa répartition." : "Répartition enregistrée. Les autres informations obligatoires du contrat restent vérifiées à sa génération." };
   } catch (e) { return toError(e); }
 }
 

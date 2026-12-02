@@ -141,5 +141,12 @@ describe("Temps partiel déjà embauché (lot 9)", () => {
     await expect(setContractPartTimeTerms(as("staff"), c.id, { partTimeSchedule: "x" })).rejects.toThrow(PermissionDeniedError);
     const full = await createEmployee(A.ctx, { ...base(), firstName: "Paul", contract: cdi });
     await expect(setContractPartTimeTerms(A.ctx, (await getEmployee(A.ctx, full.id))!.contracts[0]!.id, { partTimeSchedule: "lundi" })).rejects.toThrow(/pas à temps partiel/);
+    // Avenant complété mais contrat initial encore incomplet : le service le dit (le contrat écrit s'édite depuis la version initiale).
+    const e2 = await createEmployee(A.ctx, { ...base(), firstName: "Léa", contract: { ...cdi, weeklyHours: "20" } });
+    const root = (await getEmployee(A.ctx, e2.id))!.contracts[0]!;
+    const amend = await addContract(A.ctx, e2.id, { ...cdi, weeklyHours: "24", startDate: "2027-03-01", partTimeSchedule: "lundi à jeudi, 6 h", amendsId: root.id });
+    expect((await setContractPartTimeTerms(A.ctx, amend.id, { partTimeSchedule: "lundi à jeudi, 6 h" })).rootStillMissing).toBe(true);
+    expect((await setContractPartTimeTerms(A.ctx, root.id, { partTimeSchedule: "lundi à vendredi, 4 h" })).rootStillMissing).toBe(true); // 20 h : motif encore requis
+    expect((await setContractPartTimeTerms(A.ctx, root.id, { partTimeSchedule: "lundi à vendredi, 4 h", partTimeDerogation: "Demande écrite (études)" })).rootStillMissing).toBe(false);
   });
 });
