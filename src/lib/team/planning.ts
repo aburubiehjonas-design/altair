@@ -91,7 +91,7 @@ export interface ComplianceAlert { employeeId: string; date: string | null; leve
  * Contrôles d'une semaine pour un salarié. `shifts` peut inclure la veille (dimanche précédent) pour le repos de 11 h.
  */
 export function checkEmployeeWeek(employeeId: string, team: string, monday: string, shifts: PlannedShift[], absences: PlannedAbsence[],
-  opts: { birthDate?: string | null; previousWeeksMinutes?: readonly number[] } = {}): ComplianceAlert[] {
+  opts: { birthDate?: string | null; previousWeeksMinutes?: readonly (number | null)[] } = {}): ComplianceAlert[] {
   const out: ComplianceAlert[] = [];
   const days = weekDates(monday);
   const own = shifts.filter((s) => s.employeeId === employeeId)
@@ -120,7 +120,7 @@ export function checkEmployeeWeek(employeeId: string, team: string, monday: stri
   for (const a of absences.filter((x) => x.employeeId === employeeId && x.part === "journee" && days.includes(x.date))) {
     if (inWeek.some((x) => x.s.date === a.date)) out.push({ employeeId, date: a.date, level: "danger", message: `Shift planifié le ${shortDate(a.date)} malgré : ${absenceLabel(a.kind)}` });
   }
-  out.push(...extraChecks(employeeId, monday, inWeek, total, opts));
+  out.push(...extraChecks(employeeId, monday, own, inWeek, total, opts));
   return out;
 }
 
@@ -152,54 +152,66 @@ const overlapDaily = (start: number, end: number, from: number, to: number) => {
   return n;
 };
 
-function extraChecks(employeeId: string, monday: string, inWeek: { s: PlannedShift; start: number; end: number }[], total: number,
-  opts: { birthDate?: string | null; previousWeeksMinutes?: readonly number[] }): ComplianceAlert[] {
+function extraChecks(employeeId: string, monday: string, own: { s: PlannedShift; start: number; end: number }[], inWeek: { s: PlannedShift; start: number; end: number }[], total: number,
+  opts: { birthDate?: string | null; previousWeeksMinutes?: readonly (number | null)[] }): ComplianceAlert[] {
   const out: ComplianceAlert[] = [];
-  const minorAge = opts.birthDate ? ageOn(opts.birthDate, monday) : null;
-  const minor = minorAge !== null && minorAge < 18;
-  // Pause : 20 min dès 6 h de travail (L3121-16) ; jeune travailleur : 30 min dès 4 h 30 (L3162-3).
-  const pauseAfter = minor ? 270 : 360, pauseMin = minor ? 30 : 20;
+  // Âge au jour de chaque shift (pas au lundi) : un salarié qui a 18 ans en cours de semaine n'est plus mineur dès ce jour-là.
+  const age = (date: string) => (opts.birthDate ? ageOn(opts.birthDate, date) : null);
+  const isMinor = (date: string) => { const a = age(date); return a !== null && a < 18; };
+  // Pause : 20 min dès que le travail atteint 6 h (L3121-16) ; jeune travailleur : 30 min au-delà de 4 h 30 (L3162-3). Temps travaillé, pause déduite.
   for (const x of inWeek) {
-    const len = x.end - x.start;
-    if (len > pauseAfter && x.s.breakMinutes < pauseMin) out.push({ employeeId, date: x.s.date, level: "warning",
-      message: `Pause de ${pauseMin} min prévue dès ${minor ? "4 h 30" : "6 h"} de travail le ${shortDate(x.s.date)} (${minor ? "art. L3162-3" : "art. L3121-16"}, ${VALIDATE})` });
+    const minor = isMinor(x.s.date), worked = workedMinutes(x.s);
+    const needs = minor ? worked > 270 : worked >= 360, pauseMin = minor ? 30 : 20;
+    if (needs && x.s.breakMinutes < pauseMin) out.push({ employeeId, date: x.s.date, level: "warning",
+      message: `Pause de ${pauseMin} min prévue ${minor ? "au-delà de 4 h 30" : "dès 6 h"} de travail le ${shortDate(x.s.date)} (${minor ? "art. L3162-3" : "art. L3121-16"}, ${VALIDATE})` });
   }
-  if (minor) {
+  const minorShifts = inWeek.filter((x) => isMinor(x.s.date));
+  if (minorShifts.length) {
     // Jeunes travailleurs (L3162-1, L3163-2, L3164-1) : 8 h par jour, 35 h par semaine, nuit interdite, repos de 12 h (14 h avant 16 ans).
-    const days = [...new Set(inWeek.map((x) => x.s.date))];
-    for (const d of days) {
+    for (const d of [...new Set(minorShifts.map((x) => x.s.date))]) {
       const m = inWeek.filter((x) => x.s.date === d).reduce((n, x) => n + workedMinutes(x.s), 0);
-      if (m > 8 * 60) out.push({ employeeId, date: d, level: "danger", message: `Salarié de ${minorAge} ans : ${fmtHours(m)} le ${shortDate(d)}, 8 h maximum par jour (art. L3162-1, ${VALIDATE})` });
+      if (m > 8 * 60) out.push({ employeeId, date: d, level: "danger", message: `Salarié de ${age(d)} ans : ${fmtHours(m)} le ${shortDate(d)}, 8 h maximum par jour (art. L3162-1, ${VALIDATE})` });
     }
-    if (total > 35 * 60) out.push({ employeeId, date: null, level: "danger", message: `Salarié de ${minorAge} ans : ${fmtHours(total)} planifiées, 35 h maximum par semaine (art. L3162-1, ${VALIDATE})` });
-    const [from, to] = minorAge! < 16 ? [20 * 60, 6 * 60] : [22 * 60, 6 * 60];
-    for (const x of inWeek) {
+    // 35 h par semaine : quand le salarié est mineur toute la semaine ; sinon, heures des jours où il l'est encore.
+    const minorTotal = minorShifts.reduce((n, x) => n + workedMinutes(x.s), 0);
+    const sundayAge = age(addDays(monday, 6))!;
+    const weekMinutes = sundayAge < 18 ? total : minorTotal;
+    if (weekMinutes > 35 * 60) out.push({ employeeId, date: null, level: "danger", message: `Salarié de ${age(monday)} ans : ${fmtHours(weekMinutes)} planifiées, 35 h maximum par semaine (art. L3162-1, ${VALIDATE})` });
+    for (const x of minorShifts) {
+      const a = age(x.s.date)!;
+      const [from, to] = a < 16 ? [20 * 60, 6 * 60] : [22 * 60, 6 * 60];
       if (overlapDaily(x.start, x.end, from, to) > 0) out.push({ employeeId, date: x.s.date, level: "danger",
-        message: `Salarié de ${minorAge} ans planifié la nuit le ${shortDate(x.s.date)} (interdit entre ${minorAge! < 16 ? "20 h" : "22 h"} et 6 h, art. L3163-2 ; dérogation possible jusqu'à 23 h 30 dans la restauration pour les 16-18 ans, ${VALIDATE})` });
+        message: `Salarié de ${a} ans planifié la nuit le ${shortDate(x.s.date)} (interdit entre ${a < 16 ? "20 h" : "22 h"} et 6 h, art. L3163-2 ; dérogation possible jusqu'à 23 h 30 dans la restauration pour les 16-18 ans, ${VALIDATE})` });
     }
-    const rest = minorAge! < 16 ? 14 * 60 : 12 * 60;
-    for (let i = 1; i < inWeek.length; i++) {
-      const prev = inWeek[i - 1]!, cur = inWeek[i]!;
+    // Repos quotidien : y compris entre le dimanche précédent et le lundi.
+    for (let i = 1; i < own.length; i++) {
+      const prev = own[i - 1]!, cur = own[i]!;
+      if (!inWeek.includes(cur) || !isMinor(cur.s.date)) continue;
+      const a = age(cur.s.date)!, rest = a < 16 ? 14 * 60 : 12 * 60;
       if (cur.s.date !== prev.s.date && cur.start - prev.end >= 0 && cur.start - prev.end < rest)
-        out.push({ employeeId, date: cur.s.date, level: "danger", message: `Salarié de ${minorAge} ans : repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)}, ${fmtHours(rest)} minimum (art. L3164-1, ${VALIDATE})` });
-    }
-  } else {
-    // Travail de nuit (adulte) : signalé pour les contreparties prévues par la convention (L3122-2 et suivants).
-    for (const x of inWeek) {
-      const n = overlapDaily(x.start, x.end, 22 * 60, 7 * 60);
-      if (n >= 3 * 60) out.push({ employeeId, date: x.s.date, level: "warning", message: `${fmtHours(n)} de travail entre 22 h et 7 h le ${shortDate(x.s.date)} : travail de nuit, contreparties prévues par la convention HCR (art. L3122-2 et suivants, ${VALIDATE})` });
+        out.push({ employeeId, date: cur.s.date, level: "danger", message: `Salarié de ${a} ans : repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)}, ${fmtHours(rest)} minimum (art. L3164-1, ${VALIDATE})` });
     }
   }
+  // Travail de nuit (adulte) : statut de travailleur de nuit dès 3 h entre 22 h et 7 h au moins deux fois dans la semaine (L3122-5, convention HCR).
+  // La pause est déduite du temps de nuit (au plus juste, son horaire n'étant pas connu).
+  const nights = inWeek.filter((x) => !isMinor(x.s.date)).map((x) => ({ x, n: Math.max(0, overlapDaily(x.start, x.end, 22 * 60, 7 * 60) - x.s.breakMinutes) })).filter((v) => v.n >= 3 * 60);
+  if (nights.length >= 2) out.push({ employeeId, date: null, level: "warning",
+    message: `${nights.length} shifts avec 3 h ou plus entre 22 h et 7 h cette semaine (${nights.map((v) => shortDate(v.x.s.date)).join(", ")}) : travail de nuit, contreparties prévues par la convention HCR (art. L3122-5 et suivants, ${VALIDATE})` });
   // Moyenne sur 12 semaines consécutives : 46 h au plus dans la convention HCR (avenant n° 2 du 5 février 2007).
-  if (opts.previousWeeksMinutes && opts.previousWeeksMinutes.length >= 11) {
-    const twelve = [...opts.previousWeeksMinutes.slice(-11), total];
+  // Une semaine sans aucun planning dans l'organisation est inconnue (null), pas « 0 h » : pas de moyenne calculée sur des trous.
+  if (opts.previousWeeksMinutes && opts.previousWeeksMinutes.length >= 11 && opts.previousWeeksMinutes.slice(-11).every((m) => m !== null)) {
+    const twelve = [...(opts.previousWeeksMinutes.slice(-11) as number[]), total];
     const avg = twelve.reduce((a, b) => a + b, 0) / 12;
     if (avg > 46 * 60) out.push({ employeeId, date: null, level: "danger", message: `Moyenne de ${fmtHours(Math.round(avg))} par semaine sur 12 semaines : 46 h au plus (convention HCR, avenant n° 2, ${VALIDATE})` });
   }
   // Jours fériés : 1er mai chômé et payé, travaillé seulement si l'activité ne peut s'interrompre, payé double (L3133-4 à L3133-6).
-  const years = new Set(inWeek.map((x) => Number(x.s.date.slice(0, 4))));
+  // Un shift qui passe minuit touche aussi le jour suivant (ex. 30 avril 20 h – 1 h : une heure le 1er mai).
+  const touched = new Set(inWeek.flatMap((x) => { const base = Date.parse(`${monday}T00:00:00Z`) / 60_000; const out: string[] = [];
+    for (let d = Math.floor(x.start / 1440); d * 1440 < x.end; d++) out.push(new Date((base + d * 1440) * 60_000).toISOString().slice(0, 10));
+    return out; }));
+  const years = new Set([...touched].map((d) => Number(d.slice(0, 4))));
   const holidays = new Map([...years].flatMap((y) => [...frenchHolidays(y)]));
-  for (const d of new Set(inWeek.map((x) => x.s.date))) {
+  for (const d of [...touched].sort()) {
     const h = holidays.get(d);
     if (!h) continue;
     out.push({ employeeId, date: d, level: "warning", message: h === "1er mai"

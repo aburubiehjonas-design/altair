@@ -307,6 +307,29 @@ export async function endContract(ctx: AccessContext, contractId: string, input:
   });
 }
 
+/**
+ * Temps partiel déjà embauché (lot 9) : complète la répartition des heures entre les jours et, sous 24 h, le motif de la
+ * dérogation, sur la version du contrat telle qu'elle a été signée. Ne change ni la durée ni la paie : seulement ce qu'il faut
+ * pour éditer le contrat écrit (art. L3123-6). Un changement de répartition décidé ensuite passe par un avenant.
+ */
+export async function setContractPartTimeTerms(ctx: AccessContext, contractId: string, input: { partTimeSchedule?: string | null; partTimeDerogation?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  const [c] = await dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId)));
+  const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
+  if (!c || !emp) throw new TeamError("Contrat introuvable.");
+  if (c.kind === "extra" || !c.weeklyHours || !new D(c.weeklyHours).lt(35)) throw new TeamError("Ce contrat n'est pas à temps partiel.");
+  const clean = (v: string | null | undefined, max: number) => { const t = (v ?? "").trim(); if (t.length > max) throw new TeamError(`${max} caractères au plus.`); return t || null; };
+  const partTimeSchedule = clean(input.partTimeSchedule, 400), partTimeDerogation = clean(input.partTimeDerogation, 200);
+  if (!partTimeSchedule) throw new TeamError("Indiquez la répartition des heures entre les jours de la semaine.");
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.employeeContracts).set({ partTimeSchedule, partTimeDerogation, updatedAt: new Date() }).where(eq(schema.employeeContracts.id, contractId)).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "contract.part_time_terms", entityType: "employee_contract", entityId: contractId,
+      before: { partTimeSchedule: c.partTimeSchedule, partTimeDerogation: c.partTimeDerogation }, after: { partTimeSchedule, partTimeDerogation } });
+    return row!;
+  });
+}
+
 /** Réintègre un salarié sorti (nouveau contrat à venir) ou le sort des effectifs (accès et code PIN retirés, voir employee-exit.ts). */
 export async function setEmployeeArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");

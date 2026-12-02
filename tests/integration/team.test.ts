@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { TeamError, addContract, createEmployee, endContract, getEmployee, listEmployees, personnelRegister, setEmployeeArchived, teamNames, updateEmployee } from "@/lib/services/team";
+import { TeamError, addContract, createEmployee, endContract, getEmployee, listEmployees, personnelRegister, setContractPartTimeTerms, setEmployeeArchived, teamNames, updateEmployee } from "@/lib/services/team";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -124,5 +124,22 @@ describe("Fiches salariés", () => {
       await addContract(A.ctx, id, { ...cdi, kind: "extra", startDate: "2027-01-01", endDate: "2027-01-01", cddReason: "usage" });
       expect(await personnelRegister(A.ctx, [est])).toHaveLength(2);
     });
+  });
+});
+
+describe("Temps partiel déjà embauché (lot 9)", () => {
+  it("complète la répartition sur le contrat signé, journalisée, sans avenant ; refusée pour un temps plein ou une autre organisation", async () => {
+    const e = await createEmployee(A.ctx, { ...base(), firstName: "Inès", contract: { ...cdi, weeklyHours: "20" } });
+    const c = (await getEmployee(A.ctx, e.id)).contracts[0]!;
+    await expect(setContractPartTimeTerms(A.ctx, c.id, { partTimeSchedule: "" })).rejects.toThrow(/répartition/);
+    const row = await setContractPartTimeTerms(A.ctx, c.id, { partTimeSchedule: "lundi à jeudi, 5 h", partTimeDerogation: "Demande écrite de la salariée (études)" });
+    expect(row.partTimeSchedule).toBe("lundi à jeudi, 5 h");
+    expect(row.weeklyHours).toBe("20.00");
+    const [log] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, c.id), eq(schema.auditLog.action, "contract.part_time_terms")));
+    expect(log).toBeTruthy();
+    await expect(setContractPartTimeTerms(B.ctx, c.id, { partTimeSchedule: "x" })).rejects.toThrow(TeamError);
+    await expect(setContractPartTimeTerms(as("staff"), c.id, { partTimeSchedule: "x" })).rejects.toThrow(PermissionDeniedError);
+    const full = await createEmployee(A.ctx, { ...base(), firstName: "Paul", contract: cdi });
+    await expect(setContractPartTimeTerms(A.ctx, (await getEmployee(A.ctx, full.id)).contracts[0]!.id, { partTimeSchedule: "lundi" })).rejects.toThrow(/pas à temps partiel/);
   });
 });

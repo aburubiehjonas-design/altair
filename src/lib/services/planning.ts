@@ -226,11 +226,15 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
   const rowIds = rows.map((r) => r.employee.id);
   const history = rowIds.length ? await dbx.select({ employeeId: schema.shifts.employeeId, date: schema.shifts.date, startTime: schema.shifts.startTime, endTime: schema.shifts.endTime, breakMinutes: schema.shifts.breakMinutes })
     .from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.employeeId, rowIds), gte(schema.shifts.date, addDays(monday, -77)), lte(schema.shifts.date, addDays(monday, -1)))) : [];
+  // Semaines où l'organisation n'avait aucun planning : inconnues (null), pas « 0 h ».
+  const plannedWeeks = new Set((await dbx.selectDistinct({ w: sql<string>`to_char(date_trunc('week', ${schema.shifts.date}::timestamp), 'YYYY-MM-DD')` }).from(schema.shifts)
+    .where(and(eq(schema.shifts.organizationId, ctx.organizationId), gte(schema.shifts.date, addDays(monday, -77)), lte(schema.shifts.date, addDays(monday, -1))))).map((r) => r.w));
   const alerts: ComplianceAlert[] = [];
   for (const r of rows) {
     const mine = history.filter((h) => h.employeeId === r.employee.id);
     const previousWeeksMinutes = Array.from({ length: 11 }, (_, i) => {
       const from = addDays(monday, -7 * (11 - i)), to = addDays(from, 6);
+      if (!plannedWeeks.has(from)) return null;
       return mine.filter((h) => h.date >= from && h.date <= to).reduce((n, h) => n + workedMinutes(h), 0);
     });
     alerts.push(...checkEmployeeWeek(r.employee.id, r.employee.team, monday, [...prevShifts, ...shiftRows], absences,
@@ -242,7 +246,9 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
   const costKnown = rows.filter((r) => r.minutes > 0).every((r) => r.cost !== null);
   const cost = rows.reduce((t, r) => (r.cost ? t.plus(r.cost) : t), new D(0));
   const teams = [...new Set([...rows.map((r) => r.employee.team), ...unassigned.map((s) => s.team)])];
+  const averageMissingWeeks = Array.from({ length: 11 }, (_, i) => addDays(monday, -7 * (11 - i))).filter((w) => !plannedWeeks.has(w)).length;
   return {
+    averageMissingWeeks,
     monday, days, rows, hidden, unassigned, teams, alerts, plannedMinutes, cost: costKnown ? cost : null, costPartial: !costKnown ? cost : null,
     status: week?.publishedAt ? (week.changedAt ? "modifie" : "publie") : "brouillon" as "brouillon" | "publie" | "modifie",
     publishedAt: week?.publishedAt ?? null, shiftCount: shiftRows.length,

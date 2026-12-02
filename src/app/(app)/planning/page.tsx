@@ -227,6 +227,9 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           </ul>
         </Card>
       )}
+      {w.averageMissingWeeks > 0 && w.rows.length > 0 && (
+        <p className="mt-3 text-xs text-muted" data-testid="hcr-average-missing">Moyenne sur 12 semaines (46 h au plus, convention HCR) : Donnée manquante, {w.averageMissingWeeks} des 11 semaines précédentes sans planning dans ALTAIR.</p>
+      )}
     </>
   );
 
