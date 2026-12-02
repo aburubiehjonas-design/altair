@@ -193,10 +193,10 @@ describe("Avenant rétroactif (FIN-013)", () => {
     const amend = { kind: "cdi", startDate: addDays(today, -10), position: "Cuisinière", weeklyHours: "35", hourlyRateGross: "14", amendsId: current.id };
     await expect(addContract(A.ctx, cook, amend as never)).rejects.toThrow(/motif/);
     const row = await addContract(A.ctx, cook, { ...amend, retroReason: "Revalorisation négociée le mois dernier" } as never);
-    expect(row.retroImpact).toMatchObject({ from: addDays(today, -10), to: addDays(today, -1), weeks: 2, grossDelta: "6.00" });
+    expect(row.retroImpact).toMatchObject({ from: addDays(today, -10), to: addDays(today, -1), weeks: 2, grossDelta: "6.60" }); // 6 h × 1 € × 1,10 (congés payés)
     const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "contract.amend"), eq(schema.auditLog.entityId, row.id)));
     expect(audit!.reason).toBe("Revalorisation négociée le mois dernier");
-    expect((audit!.after as { retroImpact: { grossDelta: string } }).retroImpact.grossDelta).toBe("6.00");
+    expect((audit!.after as { retroImpact: { grossDelta: string } }).retroImpact.grossDelta).toBe("6.60");
     // Avenant à venir : ni motif ni calcul.
     const next = await addContract(A.ctx, cook, { kind: "cdi", startDate: addDays(today, 30), position: "Cuisinière", weeklyHours: "35", hourlyRateGross: "15", amendsId: row.id } as never);
     expect(next.retroImpact).toBeNull();

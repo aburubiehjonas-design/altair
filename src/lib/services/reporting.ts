@@ -175,7 +175,7 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
   const dedup = detectDoubleCounting(expenses.filter((e) => !isPayrollCharge(e)), allPurchases, period);
   const pi = inp.payrollInputs;
   const payroll = computePayrollEstimate({
-    period, establishmentIds, days: pi.days.filter((d) => ests.has(d.establishmentId)), versions: pi.versions.filter((v) => ests.has(v.establishmentId)), notes: pi.notes.filter((n) => ests.has(n.establishmentId)),
+    period, establishmentIds, days: pi.days.filter((d) => ests.has(d.establishmentId)), bonuses: (pi.bonuses ?? []).filter((x) => ests.has(x.establishmentId)), versions: pi.versions.filter((v) => ests.has(v.establishmentId)), notes: pi.notes.filter((n) => ests.has(n.establishmentId)),
     // K-109 : sans « team.view », un établissement d'un seul salarié valorisé voit montants et heures masqués.
     payrollCharges: expenses.filter(isPayrollCharge), withDetail, confidential: false, employeeNames: withDetail ? pi.employeeNames : undefined, isDemo: inp.isDemo,
   });

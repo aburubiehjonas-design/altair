@@ -10,7 +10,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D, detectPayrollOverlap, isPayrollCharge, payrollInjectable,
-  type ChargeRateVersion, type ExpenseForDedup, type PayrollDayInput, type PayrollNotes, type PayrollOverlap, type Period,
+  type ChargeRateVersion, type ExpenseForDedup, type PayrollBonusInput, type PayrollDayInput, type PayrollNotes, type PayrollOverlap, type Period,
 } from "@/lib/finance";
 import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
 import { isActiveOn } from "@/lib/team/hr";
@@ -26,6 +26,8 @@ export interface PayrollCostInputs {
   versions: ChargeRateVersion[];
   notes: PayrollNotes[];
   employeeNames: Record<string, string>;
+  /** Primes brutes saisies sur la période (FIN-011), ajoutées à la masse salariale estimée. */
+  bonuses: PayrollBonusInput[];
 }
 
 const fullName = (e: { firstName: string; lastName: string; birthName: string }) => `${e.firstName} ${e.lastName || e.birthName}`.trim();
@@ -36,16 +38,18 @@ const fullName = (e: { firstName: string; lastName: string; birthName: string })
  * Les heures sont rattachées à l'établissement du shift ou du pointage, pas au rattachement actuel du salarié.
  */
 export async function payrollCostInputs(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<PayrollCostInputs> {
-  if (!establishmentIds.length) return { days: [], versions: [], notes: [], employeeNames: {} };
-  const s = schema.shifts, w = schema.planningWeeks, c = schema.clockEvents, p = schema.payrollParameters;
-  const [shifts, weeks, events, params] = await allFor(dbx, [
+  if (!establishmentIds.length) return { days: [], versions: [], notes: [], employeeNames: {}, bonuses: [] };
+  const s = schema.shifts, w = schema.planningWeeks, c = schema.clockEvents, p = schema.payrollParameters, b = schema.payrollBonuses;
+  const [shifts, weeks, events, params, bonuses] = await allFor(dbx, [
     () => dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, establishmentIds), isNotNull(s.employeeId), gte(s.date, period.from), lte(s.date, period.to))),
     () => dbx.select({ establishmentId: w.establishmentId, weekStart: w.weekStart }).from(w).where(and(eq(w.organizationId, ctx.organizationId), inArray(w.establishmentId, establishmentIds),
       gte(w.weekStart, mondayOf(period.from)), lte(w.weekStart, period.to), isNotNull(w.publishedAt))),
     () => dbx.select().from(c).where(and(eq(c.organizationId, ctx.organizationId), inArray(c.establishmentId, establishmentIds), gte(c.day, period.from), lte(c.day, period.to),
       inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at)),
-    () => dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds), lte(p.effectiveFrom, period.to)))]);
-  const ids = [...new Set([...shifts.map((x) => x.employeeId!), ...events.map((e) => e.employeeId)])];
+    () => dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds), lte(p.effectiveFrom, period.to))),
+    () => dbx.select({ establishmentId: b.establishmentId, employeeId: b.employeeId, date: b.date, amountGross: b.amountGross }).from(b)
+      .where(and(eq(b.organizationId, ctx.organizationId), inArray(b.establishmentId, establishmentIds), gte(b.date, period.from), lte(b.date, period.to)))]);
+  const ids = [...new Set([...shifts.map((x) => x.employeeId!), ...events.map((e) => e.employeeId), ...bonuses.map((x) => x.employeeId)])];
   // FIN-006 : la règle « le réel d'un site prime sur le planning d'un autre » doit voir les heures réelles des mêmes
   // salariés dans TOUS les établissements de l'organisation, sinon un site seul compte un planning que le groupe écarte
   // (Σ établissements ≠ groupe). Ces lignes ne servent qu'à ce test : elles ne sont jamais chiffrées ni renvoyées.
@@ -103,6 +107,7 @@ export async function payrollCostInputs(ctx: AccessContext, establishmentIds: st
     versions: params.map((v) => ({ establishmentId: v.establishmentId, effectiveFrom: v.effectiveFrom, employerChargePct: v.employerChargePct, sourceNote: v.sourceNote })),
     notes: [...notes.values()],
     employeeNames: Object.fromEntries(people.map((x) => [x.id, fullName(x)])),
+    bonuses: bonuses.map((x) => ({ establishmentId: x.establishmentId, employeeId: x.employeeId, date: x.date, amountGross: String(x.amountGross) })),
   };
 }
 

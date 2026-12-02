@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chooseDayMinutes, type DayShift } from "@/lib/team/day-hours";
 import { hourlyRate, hourlyRateWithMethod } from "@/lib/team/planning";
 import {
-  computeOperatingResult, computePayrollEstimate, detectPayrollOverlap, eachDay, toDecimal,
+  Money, computeOperatingResult, computePayrollEstimate, detectPayrollOverlap, eachDay, premiumMinutePct, toDecimal,
   type ChargeRateVersion, type ExpenseForDedup, type PayrollDayInput, type SaleInput,
 } from "@/lib/finance";
 
@@ -16,8 +16,10 @@ const ev = (kind: string, hhmm: string, status = "ok") => ({ kind, at: new Date(
 const day = (date: string, minutes: number, over: Partial<PayrollDayInput> = {}): PayrollDayInput =>
   ({ establishmentId: E, employeeId: "eva", date, minutes, method: "validated", rate: "12", rateMethod: "hourly", contractWeeklyMinutes: 35 * 60, ...over });
 const v = (effectiveFrom: string, pct: string | null, est = E): ChargeRateVersion => ({ establishmentId: est, effectiveFrom, employerChargePct: pct, sourceNote: pct ? "Taux du cabinet (fictif)" : null });
+// Mécanique de base sans provision de congés payés (paidLeavePct "0") ; la provision, les majorations et les primes
+// (FIN-011) ont leurs propres tests plus bas.
 const estimate = (days: PayrollDayInput[], versions: ChargeRateVersion[], extra: Partial<Parameters<typeof computePayrollEstimate>[0]> = {}) =>
-  computePayrollEstimate({ period, establishmentIds: [E], days, versions, payrollCharges: [], notes: [], withDetail: false, isDemo: false, now, ...extra });
+  computePayrollEstimate({ period, establishmentIds: [E], days, versions, payrollCharges: [], notes: [], withDetail: false, isDemo: false, now, paidLeavePct: "0", ...extra });
 const charge = (id: string, from: string, to: string, ht: string, decision: ExpenseForDedup["decision"] = null, status: ExpenseForDedup["status"] = "real_unvalidated"): ExpenseForDedup =>
   ({ id, establishmentId: E, category: "payroll", periodStart: from, periodEnd: to, amountHt: ht, status, supplier: null, decision, label: "Paie novembre" });
 const sale = (date: string, ht: string): SaleInput => ({ id: `s-${date}`, businessDate: date, amountHt: ht, amountTtc: ht, covers: 1, status: "real_unvalidated", batchId: "b1" });
@@ -123,7 +125,7 @@ describe("FIN-PAYROLL-002 : masse salariale chargée", () => {
     expect(w).toMatch(/2 pointage\(s\) à valider ignoré\(s\)/);
     expect(w).toMatch(/7 h sans taux horaire \(1 salarié/);
     expect(w).toMatch(/7 h valorisées au salaire mensuel converti/);
-    expect(w).toMatch(/Non inclus : majorations.*congés payés.*primes.*intérimaires/);
+    expect(w).toMatch(/Inclus : majorations.*congés payés.*primes saisies\. Non inclus : avantages en nature.*intérimaires/);
     expect(p.detail).toEqual(expect.arrayContaining([
       { establishmentId: E, employeeId: "dir", name: "Dirigeant Fictif", minutes: 420, missingMinutes: 420, grossHt: null, rateMethod: null },
       { establishmentId: E, employeeId: "max", name: "Max Fictif", minutes: 420, missingMinutes: 0, grossHt: "83.16", rateMethod: "monthly_converted" },
@@ -132,13 +134,14 @@ describe("FIN-PAYROLL-002 : masse salariale chargée", () => {
     expect(estimate([day("2026-11-02", 420)], [v("2026-01-01", "42")]).detail).toBeUndefined();
   });
 
-  it("heures majorées signalées (tranches HCR via splitWeek), non valorisées", () => {
+  it("heures majorées signalées (tranches HCR via splitWeek) et valorisées (FIN-011)", () => {
     const week = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"].map((d) => day(d, 8 * 60));
     const p = estimate(week, [v("2026-01-01", "42")]);
     expect(p.byEstablishment[0]!.overtime).toEqual({ complementary: 0, ot10: 4 * 60, ot20: 60, ot50: 0 });
-    expect(p.byEstablishment[0]!.warnings.join(" ")).toMatch(/Majorations non valorisées \(comptées au taux normal\) : 4 h à \+10 %, 1 h à \+20 %/);
+    expect(p.byEstablishment[0]!.warnings.join(" ")).toMatch(/4 h à \+10 %, 1 h à \+20 % ; majorations valorisées pour la part au-delà du contrat \(7,20 € brut\)/);
     expect(p.byEstablishment[0]!.reliability).toBe("medium");
-    expect(p.grossHt.value).toBe("480.00");
+    // 40 h × 12 = 480 ; majorations 4 h × 12 × 10 % + 1 h × 12 × 20 % = 7,20.
+    expect(p.grossHt.value).toBe("487.20");
   });
 });
 
@@ -317,5 +320,42 @@ describe("Labor cost et résultat avec la masse salariale estimée", () => {
     expect(r.operatingResult.reliability).toBe("low");
     expect(r.operatingResult.warnings.join(" ")).toMatch(/intérim/);
     expect(r.laborCostRatio.value).toBe("16.00"); // (120 + 200) ÷ 2 000
+  });
+});
+
+describe("FIN-011 : majorations, primes et congés payés dans la masse salariale", () => {
+  it("premiumMinutePct : seules les heures au-delà du contrat sont majorées", () => {
+    expect(premiumMinutePct(35 * 60, 35 * 60).toString()).toBe("0");
+    // 35 h de contrat, 44 h travaillées : 4 h à 10 %, 4 h à 20 %, 1 h à 50 %.
+    expect(premiumMinutePct(44 * 60, 35 * 60).toString()).toBe(String(240 * 10 + 240 * 20 + 60 * 50));
+    // 39 h de contrat (déjà payées au mois) : 41 h travaillées → 2 h à 20 % seulement.
+    expect(premiumMinutePct(41 * 60, 39 * 60).toString()).toBe(String(120 * 20));
+    // Temps partiel 24 h : 28 h travaillées → 2 h 24 (dixième) à 10 %, 1 h 36 à 25 %.
+    expect(premiumMinutePct(28 * 60, 24 * 60).toString()).toBe(String(144 * 10 + 96 * 25));
+    // Extra (sans contrat hebdomadaire) : majoré au-delà de 35 h.
+    expect(premiumMinutePct(37 * 60, null).toString()).toBe(String(120 * 10));
+  });
+
+  it("provision de congés payés de 10 % sur le brut et la chargée, jour par jour ; primes ajoutées à leur date", () => {
+    const days = [day("2026-11-02", 600), day("2026-11-03", 600)];
+    const base = estimate(days, [v("2026-01-01", "40")]);
+    expect(base.grossHt.value).toBe("240.00");
+    const p = computePayrollEstimate({ period, establishmentIds: [E], days, versions: [v("2026-01-01", "40")], payrollCharges: [], notes: [], withDetail: false, isDemo: false, now,
+      bonuses: [{ establishmentId: E, employeeId: "eva", date: "2026-11-03", amountGross: "100.00" }, { establishmentId: F, employeeId: "x", date: "2026-11-03", amountGross: "999.00" }] });
+    // (240 + 100) × 1,10 = 374 ; chargée × 1,40 = 523,60.
+    expect(p.grossHt.value).toBe("374.00");
+    expect(p.loadedHt.value).toBe("523.60");
+    const w = p.byEstablishment[0]!.warnings.join(" ");
+    expect(w).toMatch(/Primes saisies comprises : 100,00 € brut/);
+    expect(w).toMatch(/Provision de congés payés comprise : 34,00 € brut/);
+    expect(Money.sum(p.expenses.map((e) => Money.of(e.amountHt))).round().toFixed()).toBe("523.60");
+  });
+
+  it("une prime d'un jour remplacé par une charge « salaires » saisie n'est pas comptée deux fois", () => {
+    const p = estimate([day("2026-11-02", 600), day("2026-11-03", 600)], [v("2026-01-01", "40")], {
+      payrollCharges: [charge("c1", "2026-11-03", "2026-11-03", "50.00")],
+      bonuses: [{ establishmentId: E, employeeId: "eva", date: "2026-11-03", amountGross: "100.00" }],
+    });
+    expect(p.grossHt.value).toBe("120.00");
   });
 });
