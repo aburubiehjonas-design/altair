@@ -288,6 +288,8 @@ export async function setWeekPublished(ctx: AccessContext, establishmentId: stri
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate));
+  // La publication décide si les heures prévues comptent dans la masse salariale : semaine d'un mois clos figée.
+  await openPeriod(dbx, ctx, establishmentId, { from: monday, to: addDays(monday, 6) });
   const team = opts.team?.trim() || null;
   let emailed = 0;
   let nowPublished = false;

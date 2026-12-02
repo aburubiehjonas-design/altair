@@ -1,7 +1,7 @@
 /**
  * Garde des mois clos (FIN-004), sans dépendance vers le calcul du résultat : importable depuis tout service d'écriture.
  */
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt, lte } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 
 export class PeriodClosedError extends Error { override name = "PeriodClosedError"; }
@@ -21,7 +21,8 @@ export const monthLabel = (month: string) => {
 
 /** Mois clos d'un établissement qui touchent la plage (jours inclus, AAAA-MM-JJ). Interne : l'appelant a vérifié les droits. */
 export async function closedMonthsIn(dbx: DB, organizationId: string, establishmentId: string, from: string, to: string): Promise<string[]> {
-  if (!DAY.test(from) || !DAY.test(to)) return [];
+  // Date illisible : refus (jamais « aucun mois clos » par défaut).
+  if (!DAY.test(from) || !DAY.test(to)) throw new PeriodClosedError("Date illisible : impossible de vérifier que le mois n'est pas clôturé.");
   const [a, b] = from <= to ? [from, to] : [to, from];
   const C = schema.periodCloses;
   const rows = await dbx.select({ month: C.month }).from(C)
@@ -42,3 +43,40 @@ export async function assertPeriodOpen(dbx: DB, organizationId: string, establis
   throw toError(`${names} ${closed.length > 1 ? "sont clôturés" : "est clôturé"} pour cet établissement : rouvrez le mois dans Finance › Clôtures (avec un motif) avant de modifier une écriture qui le concerne.`);
 }
 
+
+/**
+ * Plage de jours dont le coût des marchandises dépend d'une écriture de stock datée `date` (facture, avoir, réception,
+ * inventaire, transfert) : avec la consommation entre inventaires, l'intervalle encadré par l'inventaire validé précédent
+ * et le suivant est recalculé en entier. Sans inventaire suivant, seuls les jours à partir de `date` bougent.
+ * `inventory` : l'écriture est elle-même un inventaire (il découpe l'intervalle qui le contient).
+ */
+export async function stockIntervalOf(dbx: DB, organizationId: string, establishmentId: string, date: string): Promise<{ from: string; to: string }> {
+  if (!DAY.test(date)) throw new PeriodClosedError("Date illisible : impossible de vérifier que le mois n'est pas clôturé.");
+  const I = schema.inventories;
+  const base = and(eq(I.organizationId, organizationId), eq(I.establishmentId, establishmentId), eq(I.status, "validated"));
+  const [[prev], [next]] = await Promise.all([
+    dbx.select({ d: I.countDate }).from(I).where(and(base, lt(I.countDate, date))).orderBy(desc(I.countDate)).limit(1),
+    dbx.select({ d: I.countDate }).from(I).where(and(base, gte(I.countDate, date))).orderBy(asc(I.countDate)).limit(1),
+  ]);
+  const dayAfter = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  return { from: prev ? dayAfter(prev.d) : date, to: next ? next.d : date };
+}
+
+/** Garde d'une écriture de stock : refusée si l'intervalle d'inventaires qu'elle modifie touche un mois clos. */
+export async function assertStockPeriodOpen(dbx: DB, organizationId: string, establishmentId: string, date: string, toError: (message: string) => Error = (m) => new PeriodClosedError(m)) {
+  const r = await stockIntervalOf(dbx, organizationId, establishmentId, date);
+  await assertPeriodOpen(dbx, organizationId, establishmentId, { from: r.from < date ? r.from : date, to: r.to > date ? r.to : date }, (m) => toError(`${m} (Le coût des marchandises est calculé entre deux inventaires : cette écriture modifie toute la période qu'ils encadrent.)`));
+}
+
+/**
+ * Garde des heures d'un salarié sur une plage : tous les établissements où il a des shifts ou des pointages dans la plage
+ * (la paie suit l'établissement du shift), plus `extra` (son établissement de rattachement).
+ */
+export async function assertEmployeePeriodOpen(dbx: DB, organizationId: string, employeeId: string, range: { from: string; to: string }, extra: string[], toError: (message: string) => Error = (m) => new PeriodClosedError(m)) {
+  const S = schema.shifts, C = schema.clockEvents;
+  const [a, b] = await Promise.all([
+    dbx.selectDistinct({ e: S.establishmentId }).from(S).where(and(eq(S.organizationId, organizationId), eq(S.employeeId, employeeId), gte(S.date, range.from), lte(S.date, range.to))),
+    dbx.selectDistinct({ e: C.establishmentId }).from(C).where(and(eq(C.organizationId, organizationId), eq(C.employeeId, employeeId), gte(C.day, range.from), lte(C.day, range.to))),
+  ]);
+  for (const e of new Set([...extra, ...a.map((x) => x.e), ...b.map((x) => x.e)])) await assertPeriodOpen(dbx, organizationId, e, range, toError);
+}

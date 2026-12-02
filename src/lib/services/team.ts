@@ -13,7 +13,7 @@ import { writeAudit } from "./audit";
 import { belowSmic } from "@/lib/team/minimum-wage";
 import { requireEstablishment } from "./scope";
 import { offboardEmployee, type ExitOutcome } from "./employee-exit";
-import { assertPeriodOpen } from "./period-guard";
+import { assertEmployeePeriodOpen } from "./period-guard";
 import { D, addDays, computePayrollEstimate } from "@/lib/finance";
 import { payrollCostInputs } from "./payroll-cost";
 
@@ -208,7 +208,8 @@ export async function addContract(ctx: AccessContext, employeeId: string, input:
   const overlap = contracts.filter((c) => c.id !== amended?.id).find((c) => c.startDate <= (data.endDate ?? "9999-12-31") && (c.endDate ?? "9999-12-31") >= data.startDate);
   if (overlap) throw new TeamError(`Un contrat couvre déjà cette période (depuis le ${overlap.startDate.split("-").reverse().join("/")}).`);
   // Mois clos (FIN-004) : un contrat ou un avenant qui prend effet dans un mois clôturé en changerait la masse salariale.
-  await assertPeriodOpen(dbx, ctx.organizationId, emp.establishmentId, { from: data.startDate, to: data.endDate ?? "9999-12-31" }, (m) => new TeamError(m));
+  // La paie suit l'établissement des shifts et pointages : chaque établissement où le salarié a travaillé sur la plage est contrôlé.
+  await assertEmployeePeriodOpen(dbx, ctx.organizationId, employeeId, { from: data.startDate, to: data.endDate ?? "9999-12-31" }, [emp.establishmentId], (m) => new TeamError(m));
   const now = today();
   const retro = amended && data.startDate < now ? { from: data.startDate, to: [addDays(now, -1), data.endDate ?? "9999-12-31"].sort()[0]! } : null;
   const retroReason = retro ? (input.retroReason ?? "").trim() : null;
@@ -290,7 +291,7 @@ export async function endContract(ctx: AccessContext, contractId: string, input:
   if (endDate < c.startDate) throw new TeamError("La fin précède le début du contrat.");
   // Mois clos : la nouvelle fin ne peut pas retirer ou ajouter des jours payés dans un mois clôturé.
   const [lo, hi] = [endDate, c.endDate ?? "9999-12-31"].sort() as [string, string];
-  await assertPeriodOpen(dbx, ctx.organizationId, emp.establishmentId, { from: addDays(lo, 1), to: hi }, (m) => new TeamError(m));
+  if (lo !== hi) await assertEmployeePeriodOpen(dbx, ctx.organizationId, c.employeeId, { from: addDays(lo, 1), to: hi }, [emp.establishmentId], (m) => new TeamError(m));
   return dbx.transaction(async (tx): Promise<{ exited: ExitOutcome | null }> => {
     const [row] = await tx.update(schema.employeeContracts).set({ endDate, endReason: input.endReason, updatedAt: new Date() }).where(eq(schema.employeeContracts.id, contractId)).returning();
     const later = await tx.select({ id: schema.employeeContracts.id }).from(schema.employeeContracts)

@@ -110,6 +110,8 @@ export async function undoPennylaneMatch(ctx: AccessContext, recordId: string, d
   const [d] = await dbx.select().from(X).where(and(eq(X.organizationId, ctx.organizationId), eq(X.pennylaneRecordId, recordId)));
   if (!d) throw new PennylaneMatchError("Aucune décision à annuler.");
   await requireEstablishment(ctx, d.establishmentId, dbx);
+  const [rec] = await dbx.select({ date: schema.pennylaneRecords.date }).from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, d.pennylaneRecordId));
+  if (rec?.date) await assertPeriodOpen(dbx, ctx.organizationId, d.establishmentId, rec.date, (m) => new PennylaneMatchError(m));
   await dbx.transaction(async (tx) => {
     await tx.delete(X).where(eq(X.id, d.id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.match.undo", entityType: "pennylane_match_decisions", entityId: recordId,

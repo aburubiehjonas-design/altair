@@ -2,10 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createExpense, deleteExpense } from "@/lib/services/expenses";
-import { createInvoice, createSupplier, PurchaseError } from "@/lib/services/purchases";
+import { createExpense, deleteExpense, setDoubleCountDecision } from "@/lib/services/expenses";
+import { addManualEvent, approveEvent, cancelEvent, ClockError } from "@/lib/services/clock";
+import { createInventory, StockError } from "@/lib/services/stock";
+import { PennylaneMatchError, undoPennylaneMatch } from "@/lib/services/pennylane-matches";
+import { cancelInvoice, createInvoice, createSupplier, PurchaseError } from "@/lib/services/purchases";
 import { createEmployee, addContract, TeamError } from "@/lib/services/team";
-import { createShift, PlanningError, setAbsence, validateShift } from "@/lib/services/planning";
+import { createShift, PlanningError, setAbsence, setWeekPublished, validateShift } from "@/lib/services/planning";
 import { addDays } from "@/lib/finance";
 import { PeriodCloseError, PeriodClosedError, closePeriod, periodCloseOverview, reopenPeriod } from "@/lib/services/period-close";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -89,6 +92,57 @@ describe("Clôture mensuelle des périodes (FIN-004)", () => {
     expect(sep.drift.costOfGoods).toBe("-1000.00");
     expect(o.open.some((m) => m.month === "2026-09")).toBe(false);
     expect(o.open.some((m) => m.month === "2026-11")).toBe(true);
+  });
+});
+
+describe("Mois clos : chemins d'écriture indirects (FIN-004, revue d'intégration)", () => {
+  it("pointages : saisie manuelle, annulation et validation d'un pointage de septembre refusées", async () => {
+    await expect(addManualEvent(A.ctx, { employeeId: cook, kind: "in", day: "2026-09-10", time: "09:00", reason: "Badge oublié" })).rejects.toThrow(ClockError);
+    await expect(addManualEvent(A.ctx, { employeeId: cook, kind: "in", day: "2026-09-10", time: "09:00", reason: "Badge oublié" })).rejects.toThrow(/clôturé/);
+    const base = { organizationId: A.org.id, establishmentId: est, employeeId: cook, kind: "in", at: new Date("2026-09-11T07:00:00Z"), day: "2026-09-11", createdBy: A.userId };
+    const [ok] = await db.insert(schema.clockEvents).values({ ...base, source: "borne", status: "ok" }).returning();
+    const [pending] = await db.insert(schema.clockEvents).values({ ...base, source: "hors_ligne", status: "a_valider" }).returning();
+    await expect(cancelEvent(A.ctx, ok!.id, "Erreur de badge")).rejects.toThrow(/clôturé/);
+    await expect(approveEvent(A.ctx, pending!.id)).rejects.toThrow(/clôturé/);
+  });
+
+  it("publication d'une semaine qui touche septembre refusée (elle décide si les heures prévues comptent)", async () => {
+    await expect(setWeekPublished(A.ctx, est, "2026-09-30", true)).rejects.toBeInstanceOf(PlanningError);
+    await expect(setWeekPublished(A.ctx, est, "2026-09-30", false)).rejects.toThrow(/clôturé/);
+  });
+
+  it("annulation d'une décision de rapprochement Pennylane datée dans le mois clos refusée", async () => {
+    const [inv] = await db.select().from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.invoiceNumber, "F-1"));
+    const [rec] = await db.insert(schema.pennylaneRecords).values({ organizationId: A.org.id, establishmentId: est, kind: "supplier_invoice", externalId: "pl-sep-1", number: "PL-1", date: "2026-09-10", amount: "1055.00" }).returning();
+    await db.insert(schema.pennylaneMatchDecisions).values({ organizationId: A.org.id, establishmentId: est, pennylaneRecordId: rec!.id, purchaseInvoiceId: inv!.id, decision: "distinct", decidedBy: A.userId });
+    await expect(undoPennylaneMatch(A.ctx, rec!.id)).rejects.toBeInstanceOf(PennylaneMatchError);
+    await expect(undoPennylaneMatch(A.ctx, rec!.id)).rejects.toThrow(/clôturé/);
+  });
+
+  it("décision de double comptage d'une charge de septembre refusée", async () => {
+    const [energy] = await db.select().from(schema.expenseEntries).where(eq(schema.expenseEntries.label, "Électricité"));
+    await expect(setDoubleCountDecision(A.ctx, { id: energy!.id, decision: "keep" })).rejects.toBeInstanceOf(PeriodClosedError);
+  });
+
+  it("stock : une écriture d'octobre dans l'intervalle d'inventaires qui commence en septembre est refusée, après l'inventaire suivant elle passe", async () => {
+    const inv = (countDate: string) => ({ organizationId: A.org.id, establishmentId: est, countDate, status: "validated", totalValue: "500.00", createdBy: A.userId, validatedBy: A.userId, validatedAt: new Date() });
+    // Table en ajout seul : ces inventaires restent (dernier test qui lit le coût des marchandises de cet établissement).
+    await db.insert(schema.inventories).values([inv("2026-09-25"), inv("2026-10-20")]);
+    await expect(invoice("2026-10-05", "300.00", "F-oct-2")).rejects.toThrow(/entre deux inventaires/);
+    await expect(createInventory(A.ctx, { establishmentId: est, countDate: "2026-10-10" })).rejects.toBeInstanceOf(StockError);
+    const [oct] = await db.select().from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.invoiceNumber, "F-oct"));
+    await expect(cancelInvoice(A.ctx, { id: oct!.id, reason: "Doublon de saisie" })).rejects.toBeInstanceOf(PurchaseError);
+    // Après le dernier inventaire validé, seuls les jours à partir de la facture bougent : octobre est ouvert.
+    await invoice("2026-10-25", "300.00", "F-oct-3");
+  });
+
+  it("contrat : un salarié rattaché à l'autre établissement mais planifié en septembre ici ne peut pas avoir d'avenant sur septembre", async () => {
+    const moved = (await createEmployee(A.ctx, { establishmentId: est2, team: "Salle", firstName: "Marc", birthName: "Exemple", email: "marc@exemple.test", phone: "0600000001",
+      contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" } })).id;
+    await db.insert(schema.shifts).values({ organizationId: A.org.id, establishmentId: est, employeeId: moved, team: "Salle", date: "2026-09-12", startTime: "11:00", endTime: "15:00", createdBy: A.userId });
+    const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, moved));
+    await expect(addContract(A.ctx, moved, { kind: "cdi", startDate: "2026-09-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "14", amendsId: c!.id, retroReason: "Revalorisation" } as never))
+      .rejects.toThrow(/clôturé/);
   });
 });
 

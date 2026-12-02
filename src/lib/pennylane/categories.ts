@@ -442,7 +442,12 @@ export function pennylaneChargeLines(input: {
       // sinon toute la fenêtre de 35 jours : le premier ensemble qui correspond est proposé. C'est toujours « à confirmer » :
       // la personne tranche en voyant les livraisons, aucune exclusion d'office.
       const after = (d: string | null) => (d ? window.filter((x) => x.date > d) : window);
-      const deliveries = [after(latestBefore(statements, inv)), after(latestBefore(positives, inv)), window].find(matches) ?? null;
+      // Pièces positives du fournisseur dans la fenêtre, de la plus récente à la plus ancienne : une facture ordinaire
+      // postérieure au vrai relevé précédent ne masque pas la borne de celui-ci.
+      const lo = window[0]?.date ?? inv.date;
+      const plain = (positives.get(inv.establishmentId) ?? []).filter((s) => s.date < inv.date && s.date >= lo && sameSupplier(s.supplier, inv.thirdParty))
+        .map((s) => s.date).sort().reverse().slice(0, 5);
+      const deliveries = [after(latestBefore(statements, inv)), ...plain.map(after), window].find(matches) ?? null;
       if (deliveries) {
         for (const d of deliveries) statementUsed.add(d.invoiceId);
         pushBound(statements, inv);

@@ -179,6 +179,7 @@ export async function setDoubleCountDecision(ctx: AccessContext, input: { id: st
   const [before] = await dbx.select().from(x).where(and(eq(x.id, input.id), eq(x.organizationId, ctx.organizationId), isNull(x.deletedAt)));
   if (!before) throw new DoubleCountDecisionError("Charge introuvable.");
   await requireEstablishment(ctx, before.establishmentId, dbx);
+  await assertPeriodOpen(dbx, ctx.organizationId, before.establishmentId, { from: before.periodStart, to: before.recurrence === "none" ? before.periodEnd : before.recurrenceUntil ?? "9999-12-31" });
   if (!isDedupCategory(before.category)) throw new DoubleCountDecisionError("Seules les charges « achats alimentaires », « boissons » ou « salaires et cotisations » peuvent recouper un calcul d'ALTAIR (factures d'achat ou masse salariale estimée).");
   const reason = input.reason?.trim().slice(0, 300) || null;
   await dbx.transaction(async (tx) => {

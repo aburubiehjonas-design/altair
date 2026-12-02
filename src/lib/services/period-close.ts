@@ -21,6 +21,7 @@ export { PeriodClosedError, assertPeriodOpen, closedMonthsIn, monthBounds, month
 export class PeriodCloseError extends Error {}
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Clés figées à la clôture (valeurs des Figure du résultat estimé du mois). */
 export const SNAPSHOT_KEYS = ["revenueHt", "costOfGoods", "grossMargin", "payrollLoaded", "chargesHt", "operatingResult"] as const;
@@ -47,6 +48,7 @@ export function snapshotDelta(before: Record<string, string | null | undefined>,
 export async function closePeriod(ctx: AccessContext, input: { establishmentId: string; month: string; note?: string | null; today: string }, dbx: DB = defaultDb) {
   assertPermission(ctx, "budget.manage");
   assertPermission(ctx, "finance.view");
+  if (!UUID.test(input.establishmentId)) throw new PeriodCloseError("Établissement introuvable.");
   await requireEstablishment(ctx, input.establishmentId, dbx);
   if (!MONTH.test(input.month)) throw new PeriodCloseError("Mois invalide.");
   if (monthBounds(input.month).to >= input.today) throw new PeriodCloseError("Seul un mois terminé peut être clôturé.");
@@ -75,6 +77,7 @@ export async function closePeriod(ctx: AccessContext, input: { establishmentId: 
 /** Rouvre un mois clos : motif obligatoire, instantané gardé au journal (pour chiffrer l'écart à la prochaine clôture). */
 export async function reopenPeriod(ctx: AccessContext, input: { establishmentId: string; month: string; reason: string }, dbx: DB = defaultDb) {
   assertPermission(ctx, "budget.manage");
+  if (!UUID.test(input.establishmentId)) throw new PeriodCloseError("Établissement introuvable.");
   await requireEstablishment(ctx, input.establishmentId, dbx);
   const reason = input.reason?.trim() ?? "";
   if (reason.length < 5) throw new PeriodCloseError("Indiquez le motif de la réouverture (5 caractères au moins).");
@@ -107,7 +110,7 @@ export async function periodCloseOverview(ctx: AccessContext, establishmentIds: 
   for (let i = 1; i <= 12; i++) { const d = new Date(Date.UTC(ty, tm - 1 - i, 1)); months.push(d.toISOString().slice(0, 7)); }
   const C = schema.periodCloses;
   const rows = await dbx.select({ c: C, who: schema.users.displayName }).from(C).leftJoin(schema.users, eq(schema.users.id, C.closedBy))
-    .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.establishmentId, establishmentIds), gte(C.month, months[months.length - 1]!))).orderBy(desc(C.month));
+    .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.establishmentId, establishmentIds))).orderBy(desc(C.month)).limit(36);
   const closed: PeriodCloseRow[] = [];
   for (const { c, who } of rows) {
     const current = await snapshotOf(ctx, c.establishmentId, c.month, dbx);

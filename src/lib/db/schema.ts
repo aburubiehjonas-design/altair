@@ -2889,7 +2889,8 @@ export const periodCloses = pgTable("period_closes", {
   month: text("month").notNull(),
   snapshot: jsonb("snapshot").$type<Record<string, string | null>>().notNull(),
   note: text("note"),
-  closedBy: uuid("closed_by").notNull().references(() => users.id),
+  /** Null si le compte a été supprimé depuis (la clôture reste, son auteur est au journal d'audit). */
+  closedBy: uuid("closed_by").references(() => users.id, { onDelete: "set null" }),
   closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("period_closes_uq").on(t.organizationId, t.establishmentId, t.month),

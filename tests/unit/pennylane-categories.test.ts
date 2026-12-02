@@ -183,6 +183,12 @@ describe("Charges du résultat (FIN-PENNY-002)", () => {
       { ...inv("m", "2026-05-30", "2000.00", food), number: "REL-05", thirdParty: "Boucherie Lenoir" }], mapping: new Map(),
       altairPurchases: [doc("f1", "2026-04-26", "Boucherie Lenoir", "", "1000.00"), doc("f2", "2026-05-08", "Boucherie Lenoir", "", "800.00"), doc("f3", "2026-05-20", "Boucherie Lenoir", "", "1200.00")] });
     expect(plainBound.skipped.map((x) => [x.recordId, x.reason, x.statementOf])).toEqual([["m", "to_confirm", ["f2", "f3"]]]);
+    // Une facture ordinaire plus récente du fournisseur ne masque pas la borne d'avant (le second recours essaie chaque pièce).
+    const later = pennylaneChargeLines({ invoices: [{ ...inv("a", "2026-04-30", "45.00", food), number: "F-9", thirdParty: "Boucherie Lenoir" },
+      { ...inv("x", "2026-05-15", "30.00", food), number: "F-10", thirdParty: "Boucherie Lenoir" },
+      { ...inv("m", "2026-05-30", "2000.00", food), number: "REL-05", thirdParty: "Boucherie Lenoir" }], mapping: new Map(),
+      altairPurchases: [doc("f1", "2026-04-26", "Boucherie Lenoir", "", "1000.00"), doc("f2", "2026-05-08", "Boucherie Lenoir", "", "800.00"), doc("f3", "2026-05-20", "Boucherie Lenoir", "", "1200.00")] });
+    expect(later.skipped.map((x) => [x.recordId, x.reason, x.statementOf])).toEqual([["m", "to_confirm", ["f2", "f3"]]]);
   });
 
   it("NEW-001 : 5 000 pièces Pennylane face à 5 000 achats ALTAIR, rapprochées en temps quasi linéaire", () => {
