@@ -45,7 +45,7 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
   const s = await requirePage("dashboard.view");
   const sp = await searchParams;
   const ests = await listEstablishments(s.ctx);
-  const parsed = parseScope(sp, ests.map((r) => r.e.id));
+  const parsed = parseScope(sp, ests.map((r) => r.e.id), { closedDays: true });
   const mode = isCompareMode(one(sp, "cmp")) ? (one(sp, "cmp") as (typeof COMPARE_MODES)[number]["code"]) : "precedente";
   const today = todayParis();
 

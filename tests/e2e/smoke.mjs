@@ -609,7 +609,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
 await step("planning rapide : shift prédéfini, glisser-déposer, suppression en masse, impression, dépublier", async () => {
   const p = owner.page;
   await p.goto(BASE + "/planning?semaine=2026-11-23");
-  await p.getByRole("link", { name: "Shifts prédéfinis" }).click();
+  await p.getByRole("link", { name: "Horaires types" }).click();
   await p.waitForURL(/\/planning\/modeles/);
   await p.waitForLoadState("networkidle");
   await p.fill("#tp-new-name", "Matin e2e");

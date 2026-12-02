@@ -10,6 +10,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { MFA_REQUIRED_ROLES, PERMISSIONS, ROLE_LABEL, ROLE_PERMISSIONS, assertPermission, hasPermission, memberSubject, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
 import { encryptionAvailable } from "@/lib/auth/secret-box";
+import { findProfile, profilePermissions } from "@/lib/auth/job-profiles";
 import { memberInvitationMail } from "@/lib/mail/messages";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -309,6 +310,15 @@ export async function setMemberPermissions(ctx: AccessContext, membershipId: str
       before: { added: before.m.permissionsAdded, removed: before.m.permissionsRemoved }, after: custom });
   });
   return custom;
+}
+
+/** Applique un profil métier (MET-011) au membre : ses accès deviennent ceux du profil, modifiables ensuite case par case. */
+export async function applyJobProfile(ctx: AccessContext, membershipId: string, code: string, dbx: DB = defaultDb) {
+  const m = await getMemberAccess(ctx, membershipId, dbx);
+  const p = findProfile(code);
+  if (!p) throw new MemberError("Profil métier inconnu.");
+  if (p.role !== m.role) throw new MemberError(`Ce profil s'applique au rôle « ${ROLE_LABEL[p.role]} ». Changez d'abord le rôle de la personne.`);
+  return setMemberPermissions(ctx, membershipId, profilePermissions(p), dbx);
 }
 
 /** Revenir aux droits du rôle, sans accès personnalisé. */

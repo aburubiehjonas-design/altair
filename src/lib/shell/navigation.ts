@@ -29,6 +29,14 @@ export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
   configuration: ["structure.manage"], integrations: ["connect.view"], administration: ["structure.view"],
 };
 
+/** Pages hors menu rattachées à une entrée du menu (entrée active quand on y est, UX-006). */
+export const MENU_ALSO: Record<string, readonly string[]> = {
+  finance: ["/finance/masse-salariale", "/finance/commissions"],
+  budget: ["/finance/previsions", "/finance/simulations", "/finance/abonnements"],
+  clotures: ["/finance/pre-bilan", "/finance/categories-pennylane"],
+  haccp: [],
+};
+
 /** Entrées de l'espace personnel : `office` = aussi proposée aux comptes de bureau (sinon déjà dans les modules). */
 export const PERSONAL_ENTRIES = [
   { href: "/moi", permission: "self.view", office: true, needsEmployee: true },
@@ -93,6 +101,7 @@ export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; 
     return true;
   }).map((e): string => e.href);
   const modules = visibleModules()
+    .filter((m) => m.menu !== false)
     .filter((m) => (MODULE_ENTRY[m.slug] ?? null)?.every(can) ?? false)
     // Compte sans tableau de bord : un module déjà présent dans l'espace personnel n'est pas répété.
     .filter((m) => !limited || !personal.includes(m.href))

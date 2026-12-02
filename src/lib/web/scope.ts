@@ -6,11 +6,30 @@ export function todayParis(now = new Date()): string {
 
 export const MAX_PERIOD_DAYS = 366 * 3;
 
-/** Lit e/from/to depuis l'URL avec valeurs par défaut sûres (mois en cours jusqu'à aujourd'hui). */
-export function parseScope(sp: Record<string, string | string[] | undefined>, establishmentIds: string[]): { selection: string; period: Period; error: string | null } {
+/**
+ * Période par défaut des écrans de comparaison (accueil, groupe ; UX-002) : jours CLOS seulement. Du 1er à hier ;
+ * les 5 premiers jours du mois, le mois précédent entier (un ou deux jours entamés ne se comparent pas à un mois plein).
+ */
+export function closedDaysPeriod(today: string): Period {
+  const [y, m, d] = today.split("-").map(Number) as [number, number, number];
+  if (d <= 5) {
+    const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
+    const last = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+    const mm = String(pm).padStart(2, "0");
+    return { from: `${py}-${mm}-01`, to: `${py}-${mm}-${String(last).padStart(2, "0")}` };
+  }
+  return { from: `${today.slice(0, 8)}01`, to: `${today.slice(0, 8)}${String(d - 1).padStart(2, "0")}` };
+}
+
+/**
+ * Lit e/from/to depuis l'URL avec valeurs par défaut sûres : mois en cours jusqu'à aujourd'hui, ou jours clos seulement
+ * (`closedDays`, écrans qui comparent des périodes).
+ */
+export function parseScope(sp: Record<string, string | string[] | undefined>, establishmentIds: string[], opts: { closedDays?: boolean; today?: string } = {}): { selection: string; period: Period; error: string | null; defaulted: boolean } {
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
-  const today = todayParis();
-  const def: Period = { from: `${today.slice(0, 8)}01`, to: today };
+  const today = opts.today ?? todayParis();
+  const def: Period = opts.closedDays ? closedDaysPeriod(today) : { from: `${today.slice(0, 8)}01`, to: today };
+  const defaulted = !one("from") && !one("to");
   let period: Period = { from: one("from") || def.from, to: one("to") || def.to };
   let error: string | null = null;
   try {
@@ -23,5 +42,5 @@ export function parseScope(sp: Record<string, string | string[] | undefined>, es
   const raw = one("e");
   const fallback = establishmentIds.length > 1 ? "all" : establishmentIds[0] ?? "all";
   const selection = raw === "all" || establishmentIds.includes(raw) ? raw : fallback;
-  return { selection, period, error };
+  return { selection, period, error, defaulted };
 }

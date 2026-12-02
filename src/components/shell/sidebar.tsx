@@ -5,6 +5,7 @@ import { AltairWordmark } from "@/components/brand/logo";
 import { NavCollapse } from "./nav-collapse";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { WhatsNewLink } from "./whats-new";
+import { MENU_ALSO } from "@/lib/shell/navigation";
 
 const GROUPS: ModuleDef["group"][] = ["Pilotage", "Finance", "Opérations", "Équipe", "Clients", "Croissance", "Système"];
 
@@ -89,7 +90,7 @@ export function Sidebar({ activePath, personal, modules, limited = false, unread
             <p className={groupTitle}>{g}</p>
             <ul>
               {list.map((m) => {
-                const active = m.href === "/" ? activePath === "/" : activePath.startsWith(m.href);
+                const active = m.href === "/" ? activePath === "/" : activePath.startsWith(m.href) || (MENU_ALSO[m.slug] ?? []).some((h) => activePath.startsWith(h));
                 const started = isModuleStarted(m);
                 const draftBadge = m.slug === "automatisations" && drafts > 0;
                 return (

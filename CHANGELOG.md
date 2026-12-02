@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [À numéroter] — 02/12/2026 — Chaque métier voit ce qui le concerne (lot 7 du plan 90/100)
+### Modifié
+- **Menu selon les droits** : le menu, l'espace personnel et les onglets du téléphone ne proposent plus que les pages ouvertes au compte. Les rôles « RH et planning » et « Achats » retrouvent leurs modules ; un chef ne voit plus la finance ; plus aucun lien ne mène à « Accès refusé ».
+- **Onglets du téléphone par fonction** : direction (accueil, alertes, résultat, groupe, rapports), finance, salle, cuisine, RH, achats, marketing ou salarié.
+- **Accueil** : sans réglage personnel, le centre de commande s'ouvre sur la fonction proposée pour le rôle. La période par défaut ne compte que les jours terminés (le mois précédent entier jusqu'au 5 du mois), pour éviter les comparaisons absurdes en début de mois ; même chose sur la page Groupe.
+- **« Accès refusé »** : l'accès manquant est écrit en clair, avec le nom des personnes qui peuvent l'accorder.
+- **HACCP** : six onglets de terrain (aujourd'hui, relevés, réceptions, nettoyage, étiquettes, actions correctives) et une page « Registres et réglages » pour le reste.
+- **Finance** : 7 entrées dans le menu au lieu de 13 ; chaque rubrique (résultat, budget et prévisions, clôtures et bilan) a ses onglets.
+- **Profils métier** : maître d'hôtel, serveur, barman, commis ou plongeur, réceptionnaire, maintenance, marketing, gestionnaire de paie, appliqués en un clic sur la fiche d'accès d'un membre puis modifiables.
+- **Libellés** : « Horaires types », « Rentabilité de la carte », « Listes de contrôle », « Compte cuisine partagé » ; un montant caché par le rôle s'affiche « Non visible avec votre rôle ».
+- **Accessibilité sur téléphone** : tableaux défilants accessibles au clavier et nommés ; contrôle automatique étendu au format téléphone.
+
 ## [À numéroter] — 02/12/2026 — Stabilité et tenue en charge (lot 5 du plan 90/100)
 ### Modifié
 - **Centre de commande et résultat estimé** : chiffre d'affaires, couverts, tickets et ticket moyen calculés directement par la base (mêmes chiffres au centime, vérifiés par des tests), au lieu de charger chaque ligne de vente. Un groupe de plusieurs restaurants sur une année ne met plus le serveur en difficulté.

@@ -7,6 +7,10 @@ describe("centre de commande par fonction", () => {
     expect(l.preset).toBe("complet");
     expect(l.blocks.map((b) => b.key)).toEqual(DASHBOARD_BLOCKS.map((b) => b.key));
     expect(l.blocks.every((b) => b.visible)).toBe(true);
+    // UX-003 : la fonction proposée pour le rôle s'applique tant que rien n'est enregistré.
+    const chef = resolveLayout(null, suggestedPreset("chef"));
+    expect(chef.preset).toBe("cuisine");
+    expect(chef.blocks.filter((b) => b.visible).map((b) => b.key)).toEqual(presetBlocks("cuisine").filter((b) => b.visible).map((b) => b.key));
   });
   it("une fonction affiche ses blocs d'abord, les autres restent disponibles masqués", () => {
     const b = presetBlocks("finance");

@@ -12,21 +12,21 @@ import { loadScope } from "../../scope-data";
 import { DeleteTemplateButton, TemplateForm } from "../editors";
 import { SuggestionButton } from "./suggestion";
 
-export const metadata: Metadata = { title: "Shifts prédéfinis" };
+export const metadata: Metadata = { title: "Horaires types" };
 
 export default async function ShiftTemplatesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("team.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  if (!est) return <><PageHeader eyebrow="ALTAIR Équipe" title="Shifts prédéfinis" /><EmptyState title="Aucun établissement" /></>;
+  if (!est) return <><PageHeader eyebrow="ALTAIR Équipe" title="Horaires types" /><EmptyState title="Aucun établissement" /></>;
   const canManage = hasPermission(s.ctx, "team.manage");
   const [templates, teams, suggestions] = await Promise.all([listShiftTemplates(s.ctx, est.id), teamNames(s.ctx), canManage ? suggestShiftTemplates(s.ctx, est.id, todayParis()) : Promise.resolve([])]);
   const c = { establishmentId: est.id, vue: "semaine" };
   const editId = typeof sp.modifier === "string" ? sp.modifier : null;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Shifts prédéfinis"
+      <PageHeader eyebrow="ALTAIR Équipe" title="Horaires types"
         description={`Vos horaires habituels pour ${est.name}. Sur le planning, glissez-les sur une case ou choisissez-les en un clic à l'ajout d'un shift.`}
         actions={<Link href={`/planning?e=${est.id}`} className="text-sm text-muted hover:text-fg">← Retour au planning</Link>} />
       <div className="grid items-start gap-6 xl:grid-cols-2">

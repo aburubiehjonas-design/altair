@@ -5,7 +5,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { acceptInvite } from "@/lib/services/employee-space";
 import { loadAccessContext } from "@/lib/services/access";
-import { accessAdmins, inviteMember, listMembers, memberResetLink, removeMember, resendInvite, updateMember } from "@/lib/services/members";
+import { accessAdmins, applyJobProfile, inviteMember, listMembers, memberResetLink, removeMember, resendInvite, updateMember } from "@/lib/services/members";
 import { completePasswordReset, createResetToken, resetInfo } from "@/lib/services/password-reset";
 import type { DB } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -47,6 +47,16 @@ describe("membres de l'organisation", () => {
     expect(admins.length).toBeGreaterThan(0);
     expect(admins).not.toContain("Paul Gérant");
     expect((await accessAdmins(B.ctx))).not.toEqual(expect.arrayContaining(admins));
+    // Profil métier (MET-011) : réservé au rôle du profil, applique les accès exacts, journalisé.
+    await expect(applyJobProfile(A.ctx, paul.id, "commis")).rejects.toThrow(/rôle « Salarié »/);
+    const z = await inviteMember(A.ctx, { name: "Zoé Commis", email: "zoe@test.local", role: "staff", allEstablishments: true });
+    const zoe = (await listMembers(A.ctx)).find((m) => m.email === "zoe@test.local")!;
+    expect(z).toBeTruthy();
+    const applied = await applyJobProfile(A.ctx, zoe.id, "commis");
+    expect(applied).toEqual({ added: [], removed: ["cash.count"] });
+    const zctx = (await loadAccessContext(zoe.userId, A.org.id))!;
+    expect(zctx.permissions?.has("cash.count")).toBe(false);
+    await expect(applyJobProfile(ctx, zoe.id, "commis")).rejects.toThrow();
   });
 
   it("changement de rôle et de périmètre, sessions fermées, garde-fous", async () => {

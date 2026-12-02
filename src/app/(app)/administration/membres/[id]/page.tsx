@@ -7,7 +7,8 @@ import { PERMISSION_GROUPS } from "@/lib/auth/permission-catalog";
 import { MemberError, getMemberAccess } from "@/lib/services/members";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
-import { resetMemberPermissionsAction, setMemberPermissionsAction } from "../../member-actions";
+import { applyJobProfileAction, resetMemberPermissionsAction, setMemberPermissionsAction } from "../../member-actions";
+import { profilesForRole } from "@/lib/auth/job-profiles";
 
 export const metadata: Metadata = { title: "Accès d'un membre" };
 
@@ -26,6 +27,18 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
       <PageHeader eyebrow="Administration" title={`Accès de ${m.name}`}
         description={`Rôle : ${ROLE_LABEL[m.role]}. Cochez ou décochez chaque accès : ce qui diffère du rôle est signalé. Les changements s'appliquent dès sa prochaine page, sans reconnexion.`}
         actions={<Link href="/administration" className="text-sm text-muted hover:text-fg">← Retour aux membres</Link>} />
+      {profilesForRole(m.role).length > 0 && (
+        <Card className="mb-4">
+          <CardTitle hint="Remplit les cases ci-dessous d'un coup ; chaque accès reste modifiable ensuite.">Profil métier</CardTitle>
+          <ActionForm action={applyJobProfileAction} hidden={{ id: m.id }} submit="Appliquer ce profil" className="flex flex-wrap items-end gap-3">
+            <label className="text-sm" htmlFor="profile">Métier
+              <select id="profile" name="profile" className="mt-1 block h-9 rounded-lg border border-border bg-surface px-2 text-sm">
+                {profilesForRole(m.role).map((p) => <option key={p.code} value={p.code}>{p.label} : {p.hint}</option>)}
+              </select>
+            </label>
+          </ActionForm>
+        </Card>
+      )}
       <ActionForm action={setMemberPermissionsAction} hidden={{ id: m.id }} submit="Enregistrer les accès" className="space-y-4">
         <div className="grid gap-4 lg:grid-cols-2">
           {PERMISSION_GROUPS.map((g) => (

@@ -48,7 +48,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               <BigLink href={`/haccp/releves${q}`} title="Faire les relevés de température" hint={cur.today.equipment ? `${cur.today.done}/${cur.today.expected} relevés faits aujourd'hui` : "Aucun équipement suivi"} icon={<Thermometer className="h-6 w-6" aria-hidden />} />
               <BigLink href={`/haccp/receptions/nouvelle${q}`} title="Contrôler une livraison" hint="Température, DLC, emballage, décision" icon={<Truck className="h-6 w-6" aria-hidden />} />
               <BigLink href={`/haccp/nettoyage${q}`} title="Nettoyage" hint={rt!.cleaning.tasks ? `${rt!.cleaning.dueToday} poste(s) à faire` : "Plan de nettoyage à créer"} icon={<Sparkles className="h-6 w-6" aria-hidden />} />
-              <BigLink href={`/haccp/checklists${q}`} title="Check-lists" hint={rt!.checklists.templates ? (rt!.checklists.notDoneToday.length ? `À faire : ${rt!.checklists.notDoneToday.join(", ")}` : "Toutes faites aujourd'hui") : "Check-lists à créer"} icon={<ListChecks className="h-6 w-6" aria-hidden />} />
+              <BigLink href={`/haccp/checklists${q}`} title="Listes de contrôle" hint={rt!.checklists.templates ? (rt!.checklists.notDoneToday.length ? `À faire : ${rt!.checklists.notDoneToday.join(", ")}` : "Toutes faites aujourd'hui") : "Listes de contrôle à créer"} icon={<ListChecks className="h-6 w-6" aria-hidden />} />
               <BigLink href={`/haccp/huiles${q}`} title="Huiles de friture" hint={rt!.oils.fryers ? `${rt!.oils.fryers} bac(s)` : "Aucune friteuse"} icon={<Droplets className="h-6 w-6" aria-hidden />} />
               <BigLink href={`/haccp/temperatures-produit${q}`} title="Températures produit" hint={tr!.productTemps.inProgress ? `${tr!.productTemps.inProgress} refroidissement(s) ou remise(s) en T° en cours` : "Refroidissement, remise en T°, cœur"} icon={<Flame className="h-6 w-6" aria-hidden />} />
               <BigLink href={`/haccp/tracabilite${q}`} title="Traçabilité" hint="Photo de l'étiquette, lot, DLC, allergènes" icon={<Camera className="h-6 w-6" aria-hidden />} />
@@ -115,7 +115,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
           )}
           <Card>
             <CardTitle hint="Vert : dernier enregistrement de moins de 2 jours · orange : moins de 4 jours · rouge : plus de 4 jours">État des enregistrements</CardTitle>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="État des enregistrements HACCP (défilement horizontal)">
               <table className={tableClass}>
                 <thead><tr><th>Établissement</th><th>Températures</th><th>Réceptions</th><th>Nettoyage</th><th>Check-lists</th><th>Huiles</th><th>T° produit</th><th>Traçabilité</th><th>Relevés du jour</th></tr></thead>
                 <tbody>

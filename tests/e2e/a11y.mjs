@@ -19,6 +19,8 @@ const PAGES = [
   "/", "/finance/resultat", "/ventes", "/achats", "/stocks", "/planning", "/equipe", "/haccp", "/reservations",
   "/clients", "/banque", "/connect", "/conformite", "/documents", "/administration", "/profil", "/notifications", "/aide",
 ];
+/** Format téléphone (UX-007) : écrans de terrain, direction puis gérant. */
+const PHONE_PAGES = ["/haccp", "/haccp/registres", "/service/caisse", "/planning", "/stocks", "/acces-refuse?permission=finance.view"];
 const BLOCKING = new Set(["critical", "serious"]);
 
 const browser = await chromium.launch();
@@ -53,6 +55,17 @@ for (const scheme of ["light"]) { // thème clair unique depuis le 01/12/2026
   await page.waitForURL(BASE + "/");
   for (const url of PAGES) await audit(page, url, scheme);
   await ctx.close();
+  for (const email of ["demo.direction@altair.local", "demo.gerant@altair.local"]) {
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR", colorScheme: scheme });
+    const p = await phone.newPage();
+    await p.goto(BASE + "/login");
+    await p.fill("#email", email);
+    await p.fill("#password", PW);
+    await p.click("button[type=submit]");
+    await p.waitForURL((u) => !u.pathname.startsWith("/login"));
+    for (const url of PHONE_PAGES) await audit(p, url, `${scheme} téléphone ${email.split("@")[0]}`);
+    await phone.close();
+  }
 }
 await browser.close();
 for (const l of report) console.log(l);

@@ -279,7 +279,7 @@ async function haccpSection(ctx: AccessContext, est: string, d: string, main: bo
     countFigure("haccp.readings_missing", "Équipements avec relevé manquant", round.length ? missingEq.length : null, roundOpts),
     countFigure("haccp.cleaning_due", "Postes de nettoyage dus", cleaning.length ? dueTasks.length : null, cleanOpts),
     countFigure("haccp.cleaning_missed", "Postes dus non nettoyés", cleaning.length ? dueTasks.filter((c) => c.doneOn === 0).length : null, cleanOpts),
-    countFigure("haccp.checklists_missed", "Check-lists non faites", templates.length ? notDone.length : null, opts(d, { formula: "Check-lists actives sans passage non annulé ce jour", sources: src, warnings: cfgWarn, reliability: cfgRel, missingReason: "Aucune check-list configurée." })),
+    countFigure("haccp.checklists_missed", "Listes de contrôle non faites", templates.length ? notDone.length : null, opts(d, { formula: "Listes de contrôle actives sans passage non annulé ce jour", sources: src, warnings: cfgWarn, reliability: cfgRel, missingReason: "Aucune check-list configurée." })),
     countFigure("haccp.non_conformities", "Non-conformités du jour", nc.length, opts(d, { formula: "Relevés, réceptions, check-lists et huiles non conformes du jour (annulations exclues)", sources: src })),
   ];
   if (!main) return { figures, tables: [], notes: [] };
@@ -287,7 +287,7 @@ async function haccpSection(ctx: AccessContext, est: string, d: string, main: bo
   if (missingEq.length) tables.push({ title: "Relevés manquants", columns: ["Équipement", "Faits", "Attendus"], rows: missingEq.map((r) => [r.equipment.name, String(r.todayCount), String(r.expected)]) });
   const missed = dueTasks.filter((c) => c.doneOn === 0);
   if (missed.length) tables.push({ title: "Nettoyages non faits", columns: ["Poste", "Zone"], rows: missed.slice(0, 15).map((c) => [c.task.name, c.zone]) });
-  if (notDone.length) tables.push({ title: "Check-lists non faites", columns: ["Check-list"], rows: notDone.map((t) => [t.template.name]) });
+  if (notDone.length) tables.push({ title: "Listes de contrôle non faites", columns: ["Liste de contrôle"], rows: notDone.map((t) => [t.template.name]) });
   if (nc.length) tables.push({ title: "Non-conformités", columns: ["Heure", "Type", "Détail"], rows: nc.slice(0, 20).map((x) => [parisHHMM(new Date(x.at)), x.type, x.detail]) });
   // Les comparaisons (J-1, même jour N-1) portent toujours sur des jours passés : la réserve s'affiche même pour aujourd'hui.
   return { figures, tables, notes: [PAST_CONFIG] };

@@ -60,7 +60,7 @@ export default async function PlanningProposalPage({ searchParams }: { searchPar
           {p.productivity.source === "habituelle" && <span className="text-muted"> (votre productivité des 8 dernières semaines ; fixez un objectif dans la <Link className="text-accent hover:underline" href="/finance/masse-salariale">masse salariale</Link>)</span>}
         </p>
         {p.warnings.map((w) => <div key={w} className="mb-2"><Alert tone="warning" title={w} /></div>)}
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Planning proposé (défilement horizontal)">
           <table className={tableClass}>
             <thead><tr><th>Jour</th><th className="text-right">CA HT prévu</th><th>Calendrier</th><th className="text-right">Heures nécessaires</th><th className="text-right">Déjà posées</th><th className="text-right">Proposées</th><th className="text-right">Habituelles</th><th>Note</th></tr></thead>
             <tbody>

@@ -9,7 +9,7 @@ import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tab
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 
-export const metadata: Metadata = { title: "Menu engineering" };
+export const metadata: Metadata = { title: "Rentabilité de la carte" };
 
 const pct = (d: { times(n: number): { toDecimalPlaces(n: number): { toString(): string } } } | null) => (d ? `${d.times(100).toDecimalPlaces(1).toString().replace(".", ",")} %` : "—");
 const QUADRANT_TONE = { star: "success", plowhorse: "warning", puzzle: "info", dog: "danger" } as const;
@@ -36,7 +36,7 @@ export default async function MenuEngineeringPage({ searchParams }: { searchPara
   if (!hasPermission(s.ctx, "sales.view")) {
     return (
       <>
-        <PageHeader eyebrow="ALTAIR Menus" title="Menu engineering" />
+        <PageHeader eyebrow="ALTAIR Menus" title="Rentabilité de la carte" />
         <Alert tone="info" title="Votre rôle ne donne pas accès au chiffre d'affaires (droit « consulter les ventes ») : la matrice de menu engineering, qui affiche prix moyens et marges, n'est pas disponible." >
           Les fiches techniques et les correspondances Ventes ↔ fiches restent consultables. Demandez l&apos;accès aux ventes à la direction si nécessaire.
         </Alert>
@@ -50,7 +50,7 @@ export default async function MenuEngineeringPage({ searchParams }: { searchPara
   const m = await menuEngineering(s.ctx, scope.establishmentIds, period);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Menus" title="Menu engineering"
+      <PageHeader eyebrow="ALTAIR Menus" title="Rentabilité de la carte"
         description="Popularité × marge unitaire de chaque produit vendu, par type de plat : Étoiles, Chevaux de labour, Énigmes et Poids morts. Estimation de gestion, pas un résultat comptable." />
       <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Période et périmètre">
         <div><label htmlFor="m-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>

@@ -12,7 +12,7 @@ import { cancelReadingAction } from "../actions";
 import { CancelForm } from "../cancel-form";
 import { fmtDateTime } from "../ui";
 
-export const metadata: Metadata = { title: "Relevés de température" };
+export const metadata: Metadata = { title: "Historique des températures" };
 
 export default async function TemperaturesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("haccp.view");
@@ -30,7 +30,7 @@ export default async function TemperaturesPage({ searchParams }: { searchParams:
   const qs = new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, ...(equipmentId ? { eq: equipmentId } : {}), ...(nc ? { nc: "1" } : {}) }).toString();
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Relevés de température"
+      <PageHeader eyebrow="ALTAIR HACCP" title="Historique des températures"
         description="Historique complet des relevés. Un relevé ne se modifie pas : en cas d'erreur, il est annulé avec un motif et reste visible."
         actions={<ScopeFilter action="/haccp/temperatures" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}

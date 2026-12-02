@@ -12,7 +12,7 @@ import { loadScope } from "../../scope-data";
 import { archiveChecklistTemplateAction } from "../actions";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
 
-export const metadata: Metadata = { title: "Check-lists" };
+export const metadata: Metadata = { title: "Listes de contrôle" };
 const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
 export default async function ChecklistsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -25,7 +25,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
   const active = templates.filter((t) => !t.template.archivedAt);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Check-lists"
+      <PageHeader eyebrow="ALTAIR HACCP" title="Listes de contrôle"
         description="Ouverture, fermeture, réception… Chaque point reçoit Oui, Non ou Non évalué ; un « Non » demande ce qui a été fait."
         actions={<><EstablishmentPicker action="/haccp/checklists" establishments={scope.establishments} selected={est?.id ?? ""} />
           {canManage && est && <Link href={`/haccp/checklists/modeles?e=${est.id}`} className={buttonClass("secondary") + " self-end"}>Nouvelle check-list</Link>}</>} />
