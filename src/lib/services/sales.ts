@@ -141,9 +141,11 @@ export class SalesVolumeError extends Error { override name = "SalesVolumeError"
 export async function listSales(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
   assertPermission(ctx, "sales.view");
   if (!establishmentIds.length) return [];
-  const [{ n } = { n: 0 }] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.salesEntries).where(salesWhere(ctx, establishmentIds, period));
+  // Comptage borné : la base s'arrête à SALES_DETAIL_MAX_LINES + 1 lignes au lieu de tout compter.
+  const capped = dbx.select({ one: sql`1` }).from(schema.salesEntries).where(salesWhere(ctx, establishmentIds, period)).limit(SALES_DETAIL_MAX_LINES + 1).as("capped");
+  const [{ n } = { n: 0 }] = await dbx.select({ n: sql<number>`count(*)::int` }).from(capped);
   if (n > SALES_DETAIL_MAX_LINES) {
-    throw new SalesVolumeError(`La période choisie compte ${n.toLocaleString("fr-FR")} lignes de vente : c'est trop pour le détail ligne à ligne (${SALES_DETAIL_MAX_LINES.toLocaleString("fr-FR")} au plus). Réduisez la période ou le nombre d'établissements.`);
+    throw new SalesVolumeError(`La période choisie compte plus de ${SALES_DETAIL_MAX_LINES.toLocaleString("fr-FR")} lignes de vente : c'est trop pour le détail ligne à ligne. Réduisez la période ou le nombre d'établissements.`);
   }
   return dbx.select().from(schema.salesEntries).where(salesWhere(ctx, establishmentIds, period));
 }
@@ -166,6 +168,23 @@ export async function listSalesTotals(ctx: AccessContext, establishmentIds: stri
     dataStatus: e.dataStatus, batchId: e.batchId, channel: e.channel, paymentMethod: e.paymentMethod,
   }).from(e).where(salesWhere(ctx, establishmentIds, period))
     .groupBy(e.establishmentId, e.businessDate, e.dataStatus, e.batchId, e.channel, e.paymentMethod, coversMissing);
+}
+
+/**
+ * Ventes attribuées à un serveur, AGRÉGÉES EN BASE pour les challenges (TEC-001) : une ligne par établissement, serveur,
+ * produit et famille. `quantity` = somme des quantités renseignées (null si aucune), `withoutQuantity` = lignes sans
+ * quantité, `lines` = lignes de vente. Aucune limite de volume : quelques milliers de groupes au plus sur un an.
+ */
+export async function listChallengeSales(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  const e = schema.salesEntries;
+  return dbx.select({
+    establishmentId: e.establishmentId, businessDate: sql<string>`min(${e.businessDate})::text`, serverName: e.serverName, product: e.product, category: e.category,
+    quantity: sql<string | null>`sum(${e.quantity})::text`, withoutQuantity: sql<number>`(count(*) FILTER (WHERE ${e.quantity} IS NULL))::int`,
+    lines: sql<number>`count(*)::int`, amountHt: sql<string>`sum(${e.amountHt})::text`,
+  }).from(e).where(and(salesWhere(ctx, establishmentIds, period), sql`btrim(coalesce(${e.serverName}, '')) <> ''`))
+    .groupBy(e.establishmentId, e.serverName, e.product, e.category);
 }
 
 function salesWhere(ctx: AccessContext, establishmentIds: string[], period: Period) {

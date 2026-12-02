@@ -6,8 +6,8 @@
 - **Écrans de détail des ventes** : au-delà de 80 000 lignes de vente sur la période choisie, un message demande de réduire la période ou le nombre d'établissements.
 - **Envois automatiques** : une étape du planificateur qui échoue (HACCP, avis, réseaux sociaux…) n'empêche plus les suivantes (e-mails, rapports, sorties de salariés) ; la supervision nomme l'étape en échec. Une seule passe à la fois, même avec plusieurs processus.
 - **Pointeuse** : deux appuis simultanés (borne et téléphone) n'enregistrent plus deux arrivées.
-- **Challenges** : une coupure passagère de la base ne fige plus un classement vide ; le challenge est clôturé à la passe suivante.
-- **Base de données** : délai maximal par requête, réglages de mémoire, requêtes lentes journalisées, index ajoutés sur les liens entre tables ; les interrupteurs d'urgence de la procédure d'exploitation sont bien transmis à l'application.
+- **Challenges** : une coupure passagère de la base ne fige plus un classement vide ; le challenge est clôturé à la passe suivante. Le classement est calculé par la base, donc sans limite de volume, même sur une longue période.
+- **Base de données** : délai maximal par requête, réglages de mémoire, requêtes lentes journalisées sans les valeurs des paramètres, journal du conteneur borné, index ajoutés (migration qui abandonne en 10 s si une table est occupée) sur les liens entre tables ; les interrupteurs d'urgence de la procédure d'exploitation sont bien transmis à l'application.
 - **Lectures en échec** : primes, flux entre sociétés et parcours d'un salarié affichent « Donnée manquante » au lieu d'une liste vide.
 
 ## [À numéroter] — 02/12/2026 — Le passé ne change plus en silence (lot 4 du plan 90/100)

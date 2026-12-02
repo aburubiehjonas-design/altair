@@ -174,9 +174,10 @@ export async function tick(now = new Date()) {
   const started = Date.now();
   let failure: unknown = null;
   let lock: Awaited<ReturnType<typeof acquireSchedulerLock>> = null;
+  let skipped = false;
   try {
     lock = await acquireSchedulerLock();
-    if (!lock) { info("passe déjà en cours dans un autre processus : ignorée"); return; }
+    if (!lock) { skipped = true; info("passe déjà en cours dans un autre processus : ignorée"); return; }
     const r = await runSchedulerSteps(schedulerSteps(now));
     if (r.failed.length) failure = new Error(`Étape(s) en échec : ${r.failed.map((f) => `${f.name} (${f.error})`).join(" ; ")}`);
   } catch (e) {
@@ -186,8 +187,11 @@ export async function tick(now = new Date()) {
     running = false;
     if (lock) await lock.release();
     // Supervision (ADR-185) : état de la passe pour la console, et signal de vie extérieur s'il est configuré.
-    noteSchedulerTick(now, Date.now() - started, failure);
-    void pingHeartbeat(!!failure);
+    // Une passe ignorée (autre processus déjà en cours) n'est pas comptée comme réussie : c'est l'autre passe qui signale.
+    if (!skipped) {
+      noteSchedulerTick(now, Date.now() - started, failure);
+      void pingHeartbeat(!!failure);
+    }
   }
 }
 

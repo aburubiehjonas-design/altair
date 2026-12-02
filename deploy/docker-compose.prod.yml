@@ -23,6 +23,17 @@ services:
       - idle_in_transaction_session_timeout=120s
       - -c
       - log_min_duration_statement=${ALTAIR_PG_SLOW_MS:-2000}
+      # Jamais de valeur de paramètre (nom de client, montant…) dans le journal des requêtes lentes ou en erreur.
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+    # Journal du conteneur borné (5 fichiers de 10 Mo) : le disque partagé du VPS ne se remplit pas.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     # Mémoire partagée des requêtes parallèles (64 Mo par défaut dans Docker, trop juste).
     shm_size: 256mb
     environment:

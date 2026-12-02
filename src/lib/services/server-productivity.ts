@@ -58,6 +58,32 @@ export async function getServerProductivity(ctx: AccessContext, establishmentIds
 }
 
 /**
+ * Serveurs reliés et minutes travaillées, SANS charger les lignes de vente (challenges, TEC-001) : mêmes règles
+ * d'association et d'heures que `getServerProductivity` (minutes null si le serveur n'est relié à personne ou sans heure).
+ */
+export async function serverHours(ctx: AccessContext, establishmentIds: string[], period: Period, servers: readonly { establishmentId: string; label: string }[], dbx: DB = defaultDb) {
+  await guard(ctx, establishmentIds, dbx);
+  if (!establishmentIds.length || !servers.length) return [];
+  const L = schema.salesServerLinks;
+  const [stored, employees, payroll] = await Promise.all([
+    dbx.select().from(L).where(and(eq(L.organizationId, ctx.organizationId), inArray(L.establishmentId, establishmentIds))),
+    employeesOf(ctx, establishmentIds, dbx),
+    payrollCostInputs(ctx, establishmentIds, period, dbx),
+  ]);
+  const uniq = new Map<string, { establishmentId: string; label: string }>();
+  for (const s of servers) {
+    const label = s.label.trim();
+    const k = `${s.establishmentId}|${normalizeLabelKey(label)}`;
+    if (label && !uniq.has(k)) uniq.set(k, { establishmentId: s.establishmentId, label });
+  }
+  const names = Object.fromEntries(employees.map((e) => [e.id, `${e.firstName} ${e.lastName}`.trim()]));
+  return resolveServerLinks([...uniq.values()], stored, employees).map((l) => {
+    const minutes = l.employeeId ? payroll.days.filter((d) => d.employeeId === l.employeeId && d.establishmentId === l.establishmentId && d.date >= period.from && d.date <= period.to).reduce((a, d) => a + d.minutes, 0) : 0;
+    return { establishmentId: l.establishmentId, serverKey: l.serverKey, label: l.serverLabel, employeeId: l.employeeId, employeeName: l.employeeId ? names[l.employeeId] ?? null : null, minutes: minutes > 0 ? minutes : null };
+  });
+}
+
+/**
  * Enregistre l'association d'un nom de caisse : un salarié de l'établissement, « pas un salarié » (null),
  * ou « auto » pour revenir à l'association automatique (suppression de l'association enregistrée).
  */

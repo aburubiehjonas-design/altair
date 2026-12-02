@@ -83,4 +83,27 @@ describe("Challenges commerciaux (SALES-CHALLENGE-001 à 003)", () => {
     await deleteChallenge(A.ctx, c!.id);
     expect((await listChallenges(A.ctx, [est])).map((x) => x.name)).toEqual(["CA par heure"]);
   });
+
+  it("gros volume (TEC-001) : classement calculé en base au-delà du plafond du détail ligne à ligne, sans erreur", async () => {
+    const { SALES_DETAIL_MAX_LINES } = await import("@/lib/services/sales");
+    const co = await createCompany(A.ctx, { legalName: "Volume SAS" });
+    const est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Grande brasserie" })).id;
+    const r = await importSalesFile(A.ctx, { establishmentId: est2, fileName: "ventes-v2.csv", content: FIXTURE, today: "2026-11-29" });
+    if (!r.ok) throw new Error(JSON.stringify(r.errors));
+    const [b] = await db.select({ id: schema.salesImportBatches.id }).from(schema.salesImportBatches).where(eq(schema.salesImportBatches.establishmentId, est2));
+    const n = SALES_DETAIL_MAX_LINES + 1; // impair : (n + 1) / 2 lignes avec quantité 2, (n - 1) / 2 sans quantité
+    await pool.query(`INSERT INTO sales_entries (organization_id, establishment_id, batch_id, business_date, ticket_ref, amount_ht, vat_rate, vat_amount, amount_ttc, row_hash, server_name, product, quantity)
+      SELECT $1, $2, $3, DATE '2026-12-01' + (g % 31), 'D-' || g, 10, 0.1, 1, 11, 'chall-volume-' || g, CASE WHEN g % 5 = 0 THEN ' Marc ' ELSE 'Marc' END, 'Bière pression', CASE WHEN g % 2 = 1 THEN 2 END
+      FROM generate_series(1, $4::int) g`, [A.org.id, est2, b!.id, n]);
+    const c = await createChallenge(A.ctx, { name: "Bières de décembre", fromDay: "2026-12-01", toDay: "2026-12-31", establishmentId: est2, metric: "quantite", keywords: "bière" });
+    const { board } = await challengeBoard(A.ctx, c.id, "2026-12-15");
+    expect(board.rows).toHaveLength(1);
+    expect(board.rows[0]).toMatchObject({ label: "Marc", rank: 1, lines: n, linesWithoutQuantity: (n - 1) / 2, score: String((n + 1) + (n - 1) / 2), ht: `${n * 10}.00` });
+    expect(board.matchedLines).toBe(n);
+    expect(board.warnings.join(" ")).toMatch(new RegExp(`${(n - 1) / 2} ligne\\(s\\) sans quantité`));
+    // Clôture du même challenge : pas d'erreur de volume, classement figé.
+    expect((await runChallengeClosing("2027-01-01")).closed).toBe(1);
+    const [done] = (await listChallenges(A.ctx, [est2]));
+    expect(done!.results).toEqual([expect.objectContaining({ rank: 1, label: "Marc", score: String((n + 1) + (n - 1) / 2) })]);
+  }, 120_000);
 });
