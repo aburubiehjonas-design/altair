@@ -174,6 +174,8 @@ const PUNCH_AUDIT: Record<PunchSource, string> = { borne: "clock.punch", qr: "cl
 async function record(ctx: AccessContext, e: typeof schema.employees.$inferSelect, establishmentId: string, kind: ClockKind, now: Date, dbx: DB, resetPin = false, source: PunchSource = "borne",
   geo: { distanceM: number; accuracyM: number } | null = null, mealTaken: boolean | null = null) {
   const day = serviceDay(now);
+  // Mois clos (FIN-004) : la nuit du 1er, la journée de service peut encore appartenir au mois clôturé.
+  await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, day, (m) => new ClockError(m));
   const mine = await dayEvents(ctx, establishmentId, [day], dbx, e.id);
   const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
   if (!allowedNext(last).includes(kind)) throw new ClockError("Ce pointage ne suit pas le précédent : actualisez la borne.");
@@ -387,6 +389,7 @@ export async function punchOffline(ctx: AccessContext, input: z.input<typeof off
   if (at.getTime() > now.getTime() + 2 * 60_000) throw new ClockError("Heure du pointage dans le futur : vérifiez l'heure de la tablette.");
   if (now.getTime() - at.getTime() > OFFLINE_MAX_AGE_HOURS * 3600_000) throw new ClockError("Pointage hors ligne trop ancien : à saisir par le responsable.");
   const day = serviceDay(at);
+  await assertPeriodOpen(dbx, ctx.organizationId, v.establishmentId, day, (m) => new ClockError(m));
   const kind = v.kind;
   const [dup] = await dbx.select({ id: schema.clockEvents.id }).from(schema.clockEvents)
     .where(and(eq(schema.clockEvents.employeeId, e.id), eq(schema.clockEvents.at, at), ne(schema.clockEvents.status, "annule")));

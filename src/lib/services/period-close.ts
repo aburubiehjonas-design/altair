@@ -110,7 +110,7 @@ export async function periodCloseOverview(ctx: AccessContext, establishmentIds: 
   for (let i = 1; i <= 12; i++) { const d = new Date(Date.UTC(ty, tm - 1 - i, 1)); months.push(d.toISOString().slice(0, 7)); }
   const C = schema.periodCloses;
   const rows = await dbx.select({ c: C, who: schema.users.displayName }).from(C).leftJoin(schema.users, eq(schema.users.id, C.closedBy))
-    .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.establishmentId, establishmentIds))).orderBy(desc(C.month)).limit(36);
+    .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.establishmentId, establishmentIds), inArray(C.month, months))).orderBy(desc(C.month));
   const closed: PeriodCloseRow[] = [];
   for (const { c, who } of rows) {
     const current = await snapshotOf(ctx, c.establishmentId, c.month, dbx);

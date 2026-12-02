@@ -177,7 +177,7 @@ export async function createInventory(ctx: AccessContext, input: { establishment
   assertPermission(ctx, "stock.manage");
   const data = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), countDate: isoDate, label: z.string().trim().max(80).optional().transform((v) => v || null) }).parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
-  await assertStockPeriodOpen(dbx, ctx.organizationId, data.establishmentId, data.countDate, (m) => new StockError(m));
+  await assertStockPeriodOpen(dbx, ctx.organizationId, data.establishmentId, data.countDate, (m) => new StockError(m), { inventory: true });
   return dbx.transaction(async (tx) => {
     const [row] = await tx.insert(schema.inventories).values({ ...data, organizationId: ctx.organizationId, createdBy: ctx.userId }).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "inventory.create", entityType: "inventory", entityId: row!.id, after: row });
@@ -244,7 +244,7 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
   const data = await getInventory(ctx, id, dbx);
   if (!data) throw new StockError("Inventaire introuvable.");
   if (data.inv.status !== "draft") throw new StockError("Inventaire déjà validé.");
-  await assertStockPeriodOpen(dbx, ctx.organizationId, data.inv.establishmentId, data.inv.countDate, (m) => new StockError(m));
+  await assertStockPeriodOpen(dbx, ctx.organizationId, data.inv.establishmentId, data.inv.countDate, (m) => new StockError(m), { inventory: true });
   if (!data.lines.length) throw new StockError("Aucune quantité saisie.");
   const prices = await lastPrices(ctx, [data.inv.establishmentId], data.inv.countDate, data.lines.map((l) => l.line.itemId), dbx);
   const missing = data.lines.filter((l) => !prices.has(l.line.itemId)).map((l) => l.name);

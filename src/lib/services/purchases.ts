@@ -7,7 +7,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm"
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, EXPENSE_CATEGORY_CODES, Money, assertFeeTiers, computePurchaseTotals, dueDateFrom, parseVatRate, priceChangePct, type Period } from "@/lib/finance";
+import { COGS_CATEGORIES, D, EXPENSE_CATEGORY_CODES, Money, assertFeeTiers, computePurchaseTotals, dueDateFrom, parseVatRate, priceChangePct, type Period } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { assertStockPeriodOpen } from "./period-guard";
@@ -178,7 +178,8 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
   assertPermission(ctx, "purchases.manage");
   const data = invoiceSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
-  await assertStockPeriodOpen(dbx, ctx.organizationId, data.establishmentId, data.invoiceDate, (m) => new PurchaseError(m));
+  await assertStockPeriodOpen(dbx, ctx.organizationId, data.establishmentId, data.invoiceDate, (m) => new PurchaseError(m),
+    { cogs: data.lines.some((l) => (COGS_CATEGORIES as readonly string[]).includes(l.category)) });
   const supplier = await getSupplier(ctx, data.supplierId, dbx);
   if (!supplier) throw new PurchaseError("Fournisseur introuvable.");
   let purchaseOrderId = data.purchaseOrderId;
@@ -243,7 +244,9 @@ export async function cancelInvoice(ctx: AccessContext, input: { id: string; rea
     eq(schema.purchaseInvoices.id, input.id), eq(schema.purchaseInvoices.organizationId, ctx.organizationId), isNull(schema.purchaseInvoices.cancelledAt)));
   if (!before) throw new PurchaseError("Facture introuvable ou déjà annulée.");
   await requireEstablishment(ctx, before.establishmentId, dbx);
-  await assertStockPeriodOpen(dbx, ctx.organizationId, before.establishmentId, before.invoiceDate, (m) => new PurchaseError(m));
+  const cats = await dbx.selectDistinct({ c: schema.purchaseInvoiceLines.category }).from(schema.purchaseInvoiceLines).where(eq(schema.purchaseInvoiceLines.invoiceId, before.id));
+  await assertStockPeriodOpen(dbx, ctx.organizationId, before.establishmentId, before.invoiceDate, (m) => new PurchaseError(m),
+    { cogs: cats.some((x) => (COGS_CATEGORIES as readonly string[]).includes(x.c)) });
   await dbx.transaction(async (tx) => {
     await tx.update(schema.purchaseInvoices).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancellationReason: reason.slice(0, 300) })
       .where(eq(schema.purchaseInvoices.id, input.id));

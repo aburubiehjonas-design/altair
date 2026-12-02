@@ -50,7 +50,7 @@ export async function assertPeriodOpen(dbx: DB, organizationId: string, establis
  * et le suivant est recalculé en entier. Sans inventaire suivant, seuls les jours à partir de `date` bougent.
  * `inventory` : l'écriture est elle-même un inventaire (il découpe l'intervalle qui le contient).
  */
-export async function stockIntervalOf(dbx: DB, organizationId: string, establishmentId: string, date: string): Promise<{ from: string; to: string }> {
+export async function stockIntervalOf(dbx: DB, organizationId: string, establishmentId: string, date: string, opts: { inventory?: boolean } = {}): Promise<{ from: string; to: string }> {
   if (!DAY.test(date)) throw new PeriodClosedError("Date illisible : impossible de vérifier que le mois n'est pas clôturé.");
   const I = schema.inventories;
   const base = and(eq(I.organizationId, organizationId), eq(I.establishmentId, establishmentId), eq(I.status, "validated"));
@@ -59,12 +59,18 @@ export async function stockIntervalOf(dbx: DB, organizationId: string, establish
     dbx.select({ d: I.countDate }).from(I).where(and(base, gte(I.countDate, date))).orderBy(asc(I.countDate)).limit(1),
   ]);
   const dayAfter = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  // Sans inventaire suivant, aucune chaîne ne couvre la date : seule elle bouge (les achats comptent au jour de leur date).
+  // Un inventaire, lui, crée la chaîne avec le précédent : tout l'intervalle depuis le précédent est recalculé.
+  if (!next && !opts.inventory) return { from: date, to: date };
   return { from: prev ? dayAfter(prev.d) : date, to: next ? next.d : date };
 }
 
 /** Garde d'une écriture de stock : refusée si l'intervalle d'inventaires qu'elle modifie touche un mois clos. */
-export async function assertStockPeriodOpen(dbx: DB, organizationId: string, establishmentId: string, date: string, toError: (message: string) => Error = (m) => new PeriodClosedError(m)) {
-  const r = await stockIntervalOf(dbx, organizationId, establishmentId, date);
+export async function assertStockPeriodOpen(dbx: DB, organizationId: string, establishmentId: string, date: string, toError: (message: string) => Error = (m) => new PeriodClosedError(m),
+  opts: { inventory?: boolean; cogs?: boolean } = {}) {
+  // Écriture hors coût des marchandises (charges, investissements…) : seul son jour compte.
+  if (opts.cogs === false) return assertPeriodOpen(dbx, organizationId, establishmentId, date, toError);
+  const r = await stockIntervalOf(dbx, organizationId, establishmentId, date, { inventory: opts.inventory });
   await assertPeriodOpen(dbx, organizationId, establishmentId, { from: r.from < date ? r.from : date, to: r.to > date ? r.to : date }, (m) => toError(`${m} (Le coût des marchandises est calculé entre deux inventaires : cette écriture modifie toute la période qu'ils encadrent.)`));
 }
 

@@ -289,7 +289,13 @@ export async function setWeekPublished(ctx: AccessContext, establishmentId: stri
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate));
   // La publication décide si les heures prévues comptent dans la masse salariale : semaine d'un mois clos figée.
-  await openPeriod(dbx, ctx, establishmentId, { from: monday, to: addDays(monday, 6) });
+  // Republier une semaine déjà publiée pour la même équipe (après un changement d'un jour ouvert) ne change rien aux jours
+  // du mois clos : autorisé. Publier une nouvelle équipe ou retirer la publication change ces jours : refusé.
+  const [already] = await dbx.select({ publishedAt: schema.planningWeeks.publishedAt, publishedTeams: schema.planningWeeks.publishedTeams }).from(schema.planningWeeks)
+    .where(and(eq(schema.planningWeeks.organizationId, ctx.organizationId), eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)));
+  const teamArg = opts.team?.trim() || null;
+  const keepsPublished = published && !!already?.publishedAt && (!already.publishedTeams || (!!teamArg && already.publishedTeams.includes(teamArg)));
+  if (!keepsPublished) await openPeriod(dbx, ctx, establishmentId, { from: monday, to: addDays(monday, 6) });
   const team = opts.team?.trim() || null;
   let emailed = 0;
   let nowPublished = false;

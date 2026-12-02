@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createExpense, deleteExpense, setDoubleCountDecision } from "@/lib/services/expenses";
 import { addManualEvent, approveEvent, cancelEvent, ClockError } from "@/lib/services/clock";
 import { createInventory, StockError } from "@/lib/services/stock";
-import { PennylaneMatchError, undoPennylaneMatch } from "@/lib/services/pennylane-matches";
+import { PennylaneMatchError, decidePennylaneMatch, undoPennylaneMatch } from "@/lib/services/pennylane-matches";
 import { cancelInvoice, createInvoice, createSupplier, PurchaseError } from "@/lib/services/purchases";
 import { createEmployee, addContract, TeamError } from "@/lib/services/team";
 import { createShift, PlanningError, setAbsence, setWeekPublished, validateShift } from "@/lib/services/planning";
@@ -134,6 +134,27 @@ describe("Mois clos : chemins d'écriture indirects (FIN-004, revue d'intégrati
     await expect(cancelInvoice(A.ctx, { id: oct!.id, reason: "Doublon de saisie" })).rejects.toBeInstanceOf(PurchaseError);
     // Après le dernier inventaire validé, seuls les jours à partir de la facture bougent : octobre est ouvert.
     await invoice("2026-10-25", "300.00", "F-oct-3");
+    // Achat hors coût des marchandises (énergie) dans le même intervalle : seul son jour compte, octobre est ouvert.
+    await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "F-oct-energie", invoiceDate: "2026-10-05",
+      lines: [{ label: "Gaz", category: "energy", quantity: "1", unit: "pièce", unitPriceHt: "80.00", vatRate: "20", trackPrice: false }] });
+    // Rapprochement Pennylane d'une pièce dans l'intervalle (relecture d'intégration) : même garde qu'une facture ALTAIR.
+    const [rec] = await db.insert(schema.pennylaneRecords).values({ organizationId: A.org.id, establishmentId: est, kind: "supplier_invoice", externalId: "pl-oct-1", number: "PL-OCT", date: "2026-10-05", amount: "300.00" }).returning();
+    await expect(decidePennylaneMatch(A.ctx, { recordId: rec!.id, purchaseInvoiceId: oct!.id, decision: "distinct" })).rejects.toThrow(/entre deux inventaires/);
+  });
+
+  it("sans inventaire après un mois clos, les achats du mois suivant restent possibles ; un nouvel inventaire, lui, est refusé", async () => {
+    // Autre établissement : inventaire le 31/10, aucun ensuite, novembre clôturé.
+    await db.insert(schema.inventories).values({ organizationId: A.org.id, establishmentId: est2, countDate: "2026-10-31", status: "validated", totalValue: "800.00", createdBy: A.userId, validatedBy: A.userId, validatedAt: new Date() });
+    await createShift(A.ctx, { establishmentId: est2, employeeId: cook, date: "2026-12-01", startTime: "09:00", endTime: "15:00" }).catch(() => null);
+    await setWeekPublished(A.ctx, est2, "2026-11-30", true);
+    await closePeriod(A.ctx, { establishmentId: est2, month: "2026-11", today: TODAY });
+    await invoice("2026-12-01", "500.00", "F-dec-1", est2);
+    const [dec] = await db.select().from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.invoiceNumber, "F-dec-1"));
+    await cancelInvoice(A.ctx, { id: dec!.id, reason: "Erreur de saisie" });
+    await expect(createInventory(A.ctx, { establishmentId: est2, countDate: "2026-12-01" })).rejects.toThrow(/Novembre 2026 est clôturé/);
+    // Semaine à cheval, déjà publiée : la republier (après un changement de décembre) est permis ; la retirer ne l'est pas.
+    await setWeekPublished(A.ctx, est2, "2026-11-30", true);
+    await expect(setWeekPublished(A.ctx, est2, "2026-11-30", false)).rejects.toThrow(/clôturé/);
   });
 
   it("contrat : un salarié rattaché à l'autre établissement mais planifié en septembre ici ne peut pas avoir d'avenant sur septembre", async () => {
