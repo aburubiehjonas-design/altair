@@ -20,7 +20,7 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Codes PIN de pointage"
-        description="Le code personnel de 4 à 6 chiffres ouvre la tablette HACCP (la borne de pointage, elle, se passe de code : photo et signature). Le code est chiffré : personne ne peut le relire, on peut seulement le remplacer. Après 5 erreurs, il est bloqué 5 minutes."
+        description="Le code personnel de 4 à 6 chiffres ouvre la tablette HACCP (la borne de pointage, elle, se passe de code : signature au doigt, photo seulement si l'option est activée sur la tablette). Le code est chiffré : personne ne peut le relire, on peut seulement le remplacer. Après 5 erreurs, il est bloqué 5 minutes."
         actions={<EstablishmentPicker action="/pointeuse/codes" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : !list.length ? (
         <EmptyState title="Aucun salarié actif dans cet établissement">Ajoutez d&apos;abord les salariés dans Équipe.</EmptyState>

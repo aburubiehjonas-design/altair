@@ -160,6 +160,12 @@ describe("Suppression d'un établissement", () => {
     const names = Object.keys(unzipSync(await collectStream(zipStream(arch.entries))));
     expect(names).toEqual(expect.arrayContaining(["00-lisez-moi.txt", `Personnel/registre-du-personnel-${today}.csv`]));
     expect(names.some((n) => n.startsWith("HACCP/"))).toBe(true);
+    // Contrôle du lot 9 : le décompte du temps de travail sous conservation est dans l'archive, jour par jour et semaine par semaine.
+    const files = unzipSync(await collectStream(zipStream(arch.entries)));
+    const daily = names.find((n) => n.startsWith("Temps de travail/decompte-quotidien-"));
+    expect(daily).toBeTruthy();
+    expect(new TextDecoder().decode(files[daily!])).toMatch(/2026-11-30;[^;]*;09:00;15:00;30;5\.50/);
+    expect(names.some((n) => n.startsWith("Temps de travail/decompte-hebdomadaire-"))).toBe(true);
     expect((await previewEstablishmentDeletion(A.ctx, paris)).exportedAt).not.toBeNull();
     const r = await deleteEstablishment(A.ctx, { establishmentId: paris, confirmName: "Bistrot Paris" });
     expect(r.total).toBeGreaterThan(10);

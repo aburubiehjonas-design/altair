@@ -282,9 +282,16 @@ export const PHOTO_KEEP_DAYS = 31;
  */
 export async function purgeClockProofs(now: Date = new Date(), dbx: DB = defaultDb): Promise<number> {
   const cutoff = new Date(now.getTime() - PHOTO_KEEP_DAYS * 86_400_000);
-  const photos = await dbx.delete(schema.clockEventPhotos).where(lte(schema.clockEventPhotos.createdAt, cutoff)).returning({ id: schema.clockEventPhotos.eventId });
-  const signs = await dbx.delete(schema.clockEventSignatures).where(lte(schema.clockEventSignatures.createdAt, cutoff)).returning({ id: schema.clockEventSignatures.eventId });
-  return photos.length + signs.length;
+  return dbx.transaction(async (tx) => {
+    const photos = await tx.delete(schema.clockEventPhotos).where(lte(schema.clockEventPhotos.createdAt, cutoff)).returning({ org: schema.clockEventPhotos.organizationId });
+    const signs = await tx.delete(schema.clockEventSignatures).where(lte(schema.clockEventSignatures.createdAt, cutoff)).returning({ org: schema.clockEventSignatures.organizationId });
+    // Trace par organisation (nombres seulement) : l'effacement automatique se prouve comme un effacement manuel.
+    const byOrg = new Map<string, { photos: number; signatures: number }>();
+    for (const r of photos) { const v = byOrg.get(r.org) ?? { photos: 0, signatures: 0 }; v.photos++; byOrg.set(r.org, v); }
+    for (const r of signs) { const v = byOrg.get(r.org) ?? { photos: 0, signatures: 0 }; v.signatures++; byOrg.set(r.org, v); }
+    for (const [org, v] of byOrg) await writeAudit(tx, { organizationId: org, userId: null, action: "clock.proofs_purge", entityType: "organization", entityId: org, after: { ...v, olderThanDays: PHOTO_KEEP_DAYS, cutoff: cutoff.toISOString() } });
+    return photos.length + signs.length;
+  });
 }
 export const MAX_PUNCH_PHOTO = 300 * 1024;
 
