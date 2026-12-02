@@ -157,12 +157,8 @@ export const fmtPayrollHours = (min: number) => {
  */
 export function premiumMinutePct(worked: number, contract: number | null): D {
   const w = splitWeek(worked, contract);
-  let pct = new D(w.ot10).times(10).plus(new D(w.ot20).times(20)).plus(new D(w.ot50).times(50));
-  if (contract !== null && contract < 35 * 60 && w.complementary > 0) {
-    const at10 = Math.min(w.complementary, Math.floor(contract / 10));
-    pct = pct.plus(new D(at10).times(10)).plus(new D(w.complementary - at10).times(25));
-  }
-  return pct;
+  return new D(w.comp10).times(10).plus(new D(w.comp25).times(25))
+    .plus(new D(w.ot10).times(10)).plus(new D(w.ot20).times(20)).plus(new D(w.ot50).times(50));
 }
 
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;

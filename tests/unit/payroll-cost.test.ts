@@ -137,7 +137,7 @@ describe("FIN-PAYROLL-002 : masse salariale chargée", () => {
   it("heures majorées signalées (tranches HCR via splitWeek) et valorisées (FIN-011)", () => {
     const week = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"].map((d) => day(d, 8 * 60));
     const p = estimate(week, [v("2026-01-01", "42")]);
-    expect(p.byEstablishment[0]!.overtime).toEqual({ complementary: 0, ot10: 4 * 60, ot20: 60, ot50: 0 });
+    expect(p.byEstablishment[0]!.overtime).toEqual({ complementary: 0, comp10: 0, comp25: 0, ot10: 4 * 60, ot20: 60, ot50: 0 });
     expect(p.byEstablishment[0]!.warnings.join(" ")).toMatch(/4 h à \+10 %, 1 h à \+20 % ; majorations valorisées \(7,20 € brut\)/);
     expect(p.byEstablishment[0]!.reliability).toBe("medium");
     // 40 h × 12 = 480 ; majorations 4 h × 12 × 10 % + 1 h × 12 × 20 % = 7,20.

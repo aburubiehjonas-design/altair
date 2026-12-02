@@ -1,21 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { decimalHours, mondaysOfMonth, splitWeek } from "@/lib/team/payroll";
+import { decimalHours, mondaysOfMonth, splitWeek, splitWeekAcross } from "@/lib/team/payroll";
 
 const h = (n: number) => n * 60;
 
 describe("paie : tranches HCR", () => {
   it("temps plein 35 h : majorations par tranche", () => {
-    expect(splitWeek(h(35), h(35))).toEqual({ complementary: 0, ot10: 0, ot20: 0, ot50: 0 });
-    expect(splitWeek(h(39), h(35))).toEqual({ complementary: 0, ot10: h(4), ot20: 0, ot50: 0 });
-    expect(splitWeek(h(45.5), h(39))).toEqual({ complementary: 0, ot10: h(4), ot20: h(4), ot50: h(2.5) });
+    expect(splitWeek(h(35), h(35))).toEqual({ complementary: 0, comp10: 0, comp25: 0, ot10: 0, ot20: 0, ot50: 0 });
+    expect(splitWeek(h(39), h(35))).toEqual({ complementary: 0, comp10: 0, comp25: 0, ot10: h(4), ot20: 0, ot50: 0 });
+    expect(splitWeek(h(45.5), h(39))).toEqual({ complementary: 0, comp10: 0, comp25: 0, ot10: h(4), ot20: h(4), ot50: h(2.5) });
   });
   it("temps partiel : complémentaires jusqu'à 35 h, puis supplémentaires", () => {
-    expect(splitWeek(h(28), h(24))).toEqual({ complementary: h(4), ot10: 0, ot20: 0, ot50: 0 });
-    expect(splitWeek(h(37), h(24))).toEqual({ complementary: h(11), ot10: h(2), ot20: 0, ot50: 0 });
-    expect(splitWeek(h(20), h(24))).toEqual({ complementary: 0, ot10: 0, ot20: 0, ot50: 0 });
+    expect(splitWeek(h(28), h(24))).toEqual({ complementary: h(4), comp10: 144, comp25: 96, ot10: 0, ot20: 0, ot50: 0 });
+    expect(splitWeek(h(37), h(24))).toEqual({ complementary: h(11), comp10: 144, comp25: 516, ot10: h(2), ot20: 0, ot50: 0 });
+    expect(splitWeek(h(20), h(24))).toEqual({ complementary: 0, comp10: 0, comp25: 0, ot10: 0, ot20: 0, ot50: 0 });
+  });
+  it("FIN-012 : semaine répartie entre établissements de la même société, heures majorées au jour où elles tombent", () => {
+    // 20 h en A (lundi, mardi) puis 25 h en B (mercredi à vendredi), contrat 35 h : les 10 h au-delà de 35 h sont en B.
+    const parts = splitWeekAcross([
+      { date: "2026-11-02", establishmentId: "A", minutes: h(10) }, { date: "2026-11-03", establishmentId: "A", minutes: h(10) },
+      { date: "2026-11-04", establishmentId: "B", minutes: h(9) }, { date: "2026-11-05", establishmentId: "B", minutes: h(8) }, { date: "2026-11-06", establishmentId: "B", minutes: h(8) },
+    ], h(35));
+    expect(parts.get("A")).toEqual({ complementary: 0, comp10: 0, comp25: 0, ot10: 0, ot20: 0, ot50: 0 });
+    expect(parts.get("B")).toEqual({ complementary: 0, comp10: 0, comp25: 0, ot10: h(4), ot20: h(4), ot50: h(2) });
+    // Temps partiel 24 h : le cumul franchit le contrat dans B, ventilé 10 % puis 25 %.
+    const pt = splitWeekAcross([{ date: "2026-11-02", establishmentId: "A", minutes: h(20) }, { date: "2026-11-03", establishmentId: "B", minutes: h(8) }], h(24));
+    expect(pt.get("B")).toMatchObject({ complementary: h(4), comp10: 144, comp25: 96 });
   });
   it("extra (sans durée) : pas d'heures complémentaires", () => {
-    expect(splitWeek(h(40), null)).toEqual({ complementary: 0, ot10: h(4), ot20: h(1), ot50: 0 });
+    expect(splitWeek(h(40), null)).toEqual({ complementary: 0, comp10: 0, comp25: 0, ot10: h(4), ot20: h(1), ot50: 0 });
   });
   it("semaines du mois et heures décimales", () => {
     expect(mondaysOfMonth("2026-11")).toEqual(["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"]);
