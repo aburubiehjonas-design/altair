@@ -22,7 +22,7 @@ const BASELINE = "_test_baseline";
 
 /**
  * Remise à zéro rapide (ADR CI) : les migrations ne sont rejouées qu'une fois par empreinte.
- * Ensuite, chaque fichier de test vide toutes les tables (TRUNCATE, aucun déclencheur ne s'y oppose)
+ * Ensuite, chaque fichier de test vide toutes les tables (TRUNCATE, autorisé pour la seule transaction de remise à zéro des tests)
  * et recopie les lignes posées par les migrations (référentiels), gardées dans le schéma _test_baseline.
  * ~30 ms au lieu de ~1,3 s par fichier.
  */
@@ -36,7 +36,7 @@ export async function resetTestDatabase() {
        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')`);
     const q = (t: string) => `"${t.replaceAll('"', '""')}"`;
     const restore = rows.filter((r) => r.seeded).map((r) => `INSERT INTO public.${q(r.t)} SELECT * FROM ${BASELINE}.${q(r.t)};`).join("\n");
-    await pool.query(`BEGIN; TRUNCATE TABLE ${rows.map((r) => `public.${q(r.t)}`).join(", ")} RESTART IDENTITY CASCADE;\n${restore}\nCOMMIT;`);
+    await pool.query(`BEGIN; SET LOCAL altair.allow_truncate = 'tests'; TRUNCATE TABLE ${rows.map((r) => `public.${q(r.t)}`).join(", ")} RESTART IDENTITY CASCADE;\n${restore}\nCOMMIT;`);
     return;
   }
   await pool.query(`DROP SCHEMA IF EXISTS ${BASELINE} CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;`);

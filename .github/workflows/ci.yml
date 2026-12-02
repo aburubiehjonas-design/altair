@@ -129,7 +129,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm exec playwright install --with-deps chromium
+      # Rôle applicatif (SEC-006) : l'application e2e tourne SANS les droits du propriétaire, comme en production.
       - run: pnpm db:migrate
+        env:
+          ALTAIR_APP_DB_USER: altair_app
+          ALTAIR_APP_DB_PASSWORD: ci_only_app_password_0123456789
       - run: pnpm db:seed-demo
       - uses: actions/cache@v4
         with:
@@ -139,7 +143,7 @@ jobs:
       - run: pnpm build
       - name: Démarrer l'application
         run: |
-          nohup pnpm start > "$RUNNER_TEMP/server.log" 2>&1 &
+          DATABASE_URL=postgres://altair_app:ci_only_app_password_0123456789@localhost:5432/altair_e2e nohup pnpm start > "$RUNNER_TEMP/server.log" 2>&1 &
           for i in $(seq 1 60); do curl -sf -o /dev/null "$BASE_URL/login" && exit 0; sleep 2; done
           cat "$RUNNER_TEMP/server.log"; exit 1
       - name: Parcours e2e

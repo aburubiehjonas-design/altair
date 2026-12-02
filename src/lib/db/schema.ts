@@ -5,7 +5,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
-  pgTable, uuid, text, timestamp, boolean, integer, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
+  pgTable, uuid, text, timestamp, boolean, integer, bigint, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer", "rh", "controller", "purchasing"]);
@@ -467,7 +467,15 @@ export const auditLog = pgTable("audit_log", {
   after: jsonb("after"),
   ip: text("ip"),
   createdAt: createdAt(),
-}, (t) => [index("audit_org_idx").on(t.organizationId, t.createdAt)]);
+  /**
+   * Chaînage d'empreintes (TRA-001) : posés par le déclencheur `altair_audit_chain` en base, jamais par l'application.
+   * Une chaîne par organisation (« plateforme » sans organisation) ; chaque ligne porte l'empreinte de la précédente.
+   */
+  chainKey: text("chain_key"),
+  chainSeq: bigint("chain_seq", { mode: "number" }),
+  prevHash: text("prev_hash"),
+  rowHash: text("row_hash"),
+}, (t) => [index("audit_org_idx").on(t.organizationId, t.createdAt), uniqueIndex("audit_chain_idx").on(t.chainKey, t.chainSeq)]);
 
 /** Étape de double authentification entre le mot de passe et la session (jeton haché, 5 minutes). */
 export const mfaChallenges = pgTable("mfa_challenges", {

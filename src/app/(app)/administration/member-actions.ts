@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MemberError, inviteMember, memberResetLink, removeMember, resendInvite, resetMemberPermissions, setMemberPermissions, updateMember } from "@/lib/services/members";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { verifyAuditChain } from "@/lib/services/audit-chain";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -84,4 +85,15 @@ export async function resetMemberPermissionsAction(_p: FormState, f: FormData): 
   revalidatePath("/administration");
   revalidatePath(`/administration/membres/${str(f, "id")}`);
   return { status: "success", message: "Accès ramenés à ceux du rôle." };
+}
+
+/** Vérifie l'intégrité du journal d'audit chaîné (TRA-001), droit « audit.view ». Lecture seule. */
+export async function verifyAuditChainAction(_p: FormState, _f: FormData): Promise<FormState> {
+  const s = await requirePage("audit.view");
+  try {
+    const r = await verifyAuditChain(s.ctx);
+    return r.ok
+      ? { status: "success", message: `Journal intègre : ${r.lines} ligne(s) vérifiée(s), aucune modification ni suppression.${r.last ? ` Dernière ligne n° ${r.last.seq}, empreinte ${r.last.hash} : notez-les, une prochaine vérification doit montrer un numéro au moins égal et la même empreinte pour cette ligne.` : ""}` }
+      : { status: "error", message: `Journal altéré${r.broken!.seq === null ? "" : ` à la ligne n° ${r.broken!.seq}`} (${r.broken!.reason}). Prévenez l'exploitant : la dernière sauvegarde fait foi.` };
+  } catch (e) { return fail(e); }
 }

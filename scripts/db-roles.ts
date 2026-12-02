@@ -1,0 +1,61 @@
+/**
+ * Rôle PostgreSQL de l'application (SEC-006). L'application ne se connecte plus avec le compte qui possède la base :
+ * elle utilise un rôle de connexion sans superutilisateur, qui ne possède aucune table et n'a que la lecture et
+ * l'écriture des lignes (ni TRUNCATE, ni création ou suppression de table, ni désactivation des déclencheurs). Il peut
+ * passer sous le rôle `altair_tenant` (isolation des restaurants) et contourne la RLS hors organisation liée, comme
+ * avant (planificateur, scripts, pages publiques). Les migrations restent faites par le propriétaire.
+ *
+ * Appelé après chaque migration (scripts/migrate.ts), donc idempotent : les droits des nouvelles tables sont accordés
+ * à chaque déploiement. Le mot de passe vient de l'environnement (jamais du dépôt).
+ */
+import type { Pool } from "pg";
+
+const NAME = /^[a-z_][a-z0-9_]{2,40}$/;
+
+export async function ensureAppRole(pool: Pool, user: string, password: string): Promise<void> {
+  if (!NAME.test(user)) throw new Error("Nom de rôle applicatif invalide (lettres minuscules, chiffres, _).");
+  if (password.length < 24) throw new Error("Mot de passe du rôle applicatif trop court (24 caractères au moins).");
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    // Rôle d'isolation des restaurants (migration 0121) : recréé s'il manque, par exemple après une restauration sur un
+    // nouveau serveur (une sauvegarde ne contient pas les rôles et aucune migration ne reste à jouer).
+    if (!(await c.query("SELECT 1 FROM pg_roles WHERE rolname = 'altair_tenant'")).rowCount) {
+      await c.query("CREATE ROLE altair_tenant NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+    }
+    for (const g of [
+      "GRANT USAGE ON SCHEMA public TO altair_tenant",
+      "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO altair_tenant",
+      "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO altair_tenant",
+    ]) await c.query(g);
+    const exists = (await c.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [user])).rowCount;
+    const verb = exists ? "ALTER" : "CREATE";
+    const { rows } = await c.query<{ q: string }>(
+      `SELECT format('${verb} ROLE %I LOGIN NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD %L', $1::text, $2::text) AS q`, [user, password]);
+    await c.query(rows[0]!.q);
+    const db = (await c.query<{ d: string }>("SELECT current_database() AS d")).rows[0]!.d;
+    const grants = [
+      "GRANT CONNECT ON DATABASE %I TO %I",
+      "GRANT USAGE ON SCHEMA public TO %2$I",
+      "REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %2$I",
+      "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %2$I",
+      "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO %2$I",
+      "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO %2$I",
+      "GRANT altair_tenant TO %2$I",
+    ];
+    // Contrôle des migrations de /api/health (garde-fou du déploiement) : lecture seule du registre de Drizzle.
+    if ((await c.query("SELECT 1 FROM pg_namespace WHERE nspname = 'drizzle'")).rowCount) {
+      grants.push("GRANT USAGE ON SCHEMA drizzle TO %2$I", "GRANT SELECT ON ALL TABLES IN SCHEMA drizzle TO %2$I");
+    }
+    for (const g of grants) {
+      const { rows: r } = await c.query<{ q: string }>("SELECT format($1, $2::text, $3::text) AS q", [g, db, user]);
+      await c.query(r[0]!.q);
+    }
+    await c.query("COMMIT");
+  } catch (e) {
+    await c.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    c.release();
+  }
+}
