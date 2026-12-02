@@ -10,7 +10,7 @@
 ### Base de données
 - Migration 0131 (`drizzle/0131_registres_inviolables.sql`) : colonnes de chaînage du journal (rétroactives pour les lignes existantes), fonctions de vérification, gardes.
 ### Tests
-- Nouveaux : `tests/integration/registres-inviolables.test.ts`, `tests/integration/key-rotation.test.ts`, `tests/integration/db-roles.test.ts`, `tests/unit/secret-box.test.ts`. Migration rejouée sur une copie de base qui avait déjà un journal (766 lignes chaînées, chaîne intègre). Parcours e2e exécuté avec le compte de base de l'application.
+- Nouveaux : `tests/integration/registres-inviolables.test.ts`, `tests/integration/key-rotation.test.ts`, `tests/integration/db-roles.test.ts`, `tests/unit/secret-box.test.ts`. Migration rejouée sur une copie de base qui avait déjà un journal (766 lignes chaînées, chaîne intègre). Chaînage des lignes existantes en un seul parcours linéaire (`tests/integration/registres-chainage-initial.test.ts` : plusieurs organisations, lignes sans organisation, horodatages égaux ; 50 000 lignes en 1,9 s, 200 000 lignes d'une même chaîne en 6,1 s). Parcours e2e exécuté avec le compte de base de l'application.
 
 ## [0.180.0] — 02/12/2026 — Fiabilité des chiffres financiers (lot 3 du plan 90/100)
 ### Modifié
