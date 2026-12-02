@@ -13,8 +13,7 @@ import { Badge } from "@/components/ui/primitives";
 import { InstallHint } from "@/components/shell/install-hint";
 import { ActiveSidebar } from "./active-sidebar";
 import { seenRelease } from "@/lib/services/account";
-import { myEmployee } from "@/lib/services/employee-space";
-import { getDashboardLayout } from "@/lib/services/dashboard-layout";
+import { requestDashboardLayout, requestMyEmployee } from "./request-cache";
 import { navigationFor } from "@/lib/shell/navigation";
 import { enterDemoAction, leaveDemoAction, switchOrganizationAction } from "./actions";
 import { DemoToggle } from "@/components/shell/demo-toggle";
@@ -43,7 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Pastille « brouillons à valider » (K-144) : comptage filtré par droits et établissements, 0 sans droit.
   const [unread, notes, seen, drafts, me, layout] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId),
     limited ? 0 : countPendingDrafts(s.ctx),
-    hasPermission(s.ctx, "self.view") ? myEmployee(s.ctx) : null, limited ? null : getDashboardLayout(s.ctx)]);
+    hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null, limited ? null : requestDashboardLayout(s.ctx)]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
   const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null });
   return (

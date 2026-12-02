@@ -25,7 +25,7 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
     { href: `/haccp/tracabilite${q}`, title: "Traçabilité", hint: hint("tracabilite", "étiquette(s)"), icon: Camera, tone: "bg-sky-500/15 text-sky-600" },
     { href: `/haccp/releves${q}`, title: "Températures", hint: hint("temperatures", "relevé(s)"), icon: Thermometer, tone: "bg-rose-500/15 text-rose-600" },
     { href: `/haccp/nettoyage${q}`, title: "Plan de nettoyage", hint: hint("nettoyage", "poste(s)"), icon: Sparkles, tone: "bg-emerald-500/15 text-emerald-600" },
-    { href: `/haccp/checklists${q}`, title: "Checklist", hint: hint("checklists", "check-list(s)"), icon: ListChecks, tone: "bg-violet-500/15 text-violet-600" },
+    { href: `/haccp/checklists${q}`, title: "Listes de contrôle", hint: hint("checklists", "liste(s) de contrôle"), icon: ListChecks, tone: "bg-violet-500/15 text-violet-600" },
     { href: `/haccp/huiles${q}`, title: "Huiles", hint: hint("huiles", "contrôle(s)"), icon: Droplets, tone: "bg-amber-500/15 text-amber-600" },
   ];
   const more = [

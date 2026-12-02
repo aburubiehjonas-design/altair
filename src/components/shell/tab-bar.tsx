@@ -39,10 +39,18 @@ export function activeTab(path: string, tabs: readonly string[]): string | null 
   return hits.sort((a, b) => b.length - a.length)[0] ?? null;
 }
 
+/** Deux onglets ne portent jamais le même nom : avec le planning de l'équipe, celui du salarié devient « Mon planning ». */
+export function tabLabel(href: string, hrefs: readonly string[]): { label: string } {
+  const base = TAB_DEFS[href]?.label ?? href;
+  if (href === "/moi" && hrefs.includes("/planning")) return { label: "Mon planning" };
+  if (href === "/pointeuse/borne" && hrefs.includes("/moi/pointer")) return { label: "Borne" };
+  return { label: base };
+}
+
 export function TabBar({ tabs: hrefs, unread = 0 }: { tabs: readonly string[]; unread?: number }) {
   const path = usePathname();
   const current = activeTab(path, hrefs);
-  const tabs = hrefs.filter((h) => TAB_DEFS[h]).map((href) => ({ href, ...TAB_DEFS[href]!, match: () => href === current }));
+  const tabs = hrefs.filter((h) => TAB_DEFS[h]).map((href) => ({ href, ...TAB_DEFS[href]!, ...tabLabel(href, hrefs), match: () => href === current }));
   const item = "flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold touch-manipulation";
   return (
     <nav aria-label="Raccourcis" className="print:hidden fixed inset-x-0 bottom-0 z-30 flex h-[var(--tabbar-h)] border-t border-border bg-surface/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(13_18_48/0.25)] backdrop-blur-xl lg:hidden">

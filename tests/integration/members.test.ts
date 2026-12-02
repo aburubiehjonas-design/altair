@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
@@ -43,8 +43,12 @@ describe("membres de l'organisation", () => {
     expect(list.find((m) => m.self)!.editable).toBe(false);
     await expect(resendInvite(A.ctx, paul.id)).rejects.toThrow(/déjà connectée/);
     // « Accès refusé » (UX-001) : le gérant voit le nom des personnes qui gèrent les accès, jamais une autre organisation.
+    // Une invitation jamais ouverte n'est pas citée ; le propriétaire vient en premier.
+    expect(await accessAdmins(ctx)).toEqual([]);
+    await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, A.ctx.userId));
     const admins = await accessAdmins(ctx);
-    expect(admins.length).toBeGreaterThan(0);
+    const [owner] = await db.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, A.ctx.userId));
+    expect(admins[0]).toBe(owner!.name);
     expect(admins).not.toContain("Paul Gérant");
     expect((await accessAdmins(B.ctx))).not.toEqual(expect.arrayContaining(admins));
     // Profil métier (MET-011) : réservé au rôle du profil, applique les accès exacts, journalisé.
@@ -56,6 +60,8 @@ describe("membres de l'organisation", () => {
     expect(applied).toEqual({ added: [], removed: ["cash.count"] });
     const zctx = (await loadAccessContext(zoe.userId, A.org.id))!;
     expect(zctx.permissions?.has("cash.count")).toBe(false);
+    const [log] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "member.permissions"), eq(schema.auditLog.entityId, zoe.id)));
+    expect(log!.after).toMatchObject({ profile: { code: "commis", label: "Commis, plongeur" } });
     await expect(applyJobProfile(ctx, zoe.id, "commis")).rejects.toThrow();
   });
 

@@ -59,8 +59,8 @@ describe("plan de nettoyage", () => {
   });
 });
 
-describe("check-lists", () => {
-  it("check-list créée puis remplissage oui / non / non évalué (pas de check-list type d'ouverture ni de fermeture)", async () => {
+describe("listes de contrôle", () => {
+  it("liste de contrôle créée puis remplissage oui / non / non évalué (pas de liste de contrôle type d'ouverture ni de fermeture)", async () => {
     await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Contrôles cuisine", items: ["Frigos relevés", "Frigo 2 relevé", "Plans désinfectés", "Poubelles vidées"] });
     const [open] = await listChecklistTemplates(A.ctx, est);
     expect(open!.template.name).toBe("Contrôles cuisine");
@@ -75,7 +75,7 @@ describe("check-lists", () => {
     const t = await listChecklistTemplates(A.ctx, est);
     expect(Number(t[0]!.doneToday)).toBe(1);
   });
-  it("modifier un modèle ne change pas les check-lists déjà remplies", async () => {
+  it("modifier un modèle ne change pas les listes de contrôle déjà remplies", async () => {
     const [open] = await listChecklistTemplates(A.ctx, est);
     await saveChecklistTemplate(A.ctx, open!.template.id, { establishmentId: est, name: "Contrôles du matin", items: ["Point unique"] });
     const runs = await listChecklistRuns(A.ctx, [est], all);
@@ -111,7 +111,7 @@ describe("huiles de friture", () => {
 });
 
 describe("tableau de bord", () => {
-  it("synthèse nettoyage, check-lists et huiles", async () => {
+  it("synthèse nettoyage, listes de contrôle et huiles", async () => {
     const s = await routineStats(A.ctx, est);
     expect(s.cleaning.total).toBe(1);
     expect(s.cleaning.freshness).toBe("ok");
@@ -122,7 +122,7 @@ describe("tableau de bord", () => {
     expect(s.nonConform7d).toBe(1);
   });
 
-  it("heure limite d'une check-list : contrôle de saisie et retard du jour", async () => {
+  it("heure limite d'une liste de contrôle : contrôle de saisie et retard du jour", async () => {
     await expect(saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Midi", items: ["Point"], dueBy: "25:00" })).rejects.toThrow(/Heure limite/);
     const t = await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Avant service", items: ["Point"], dueBy: "11:30" });
     expect(t.dueBy).toBe("11:30");

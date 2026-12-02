@@ -46,7 +46,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("photo de preuve sur une check-list HACCP", () => {
+describe("photo de preuve sur une liste de contrôle HACCP", () => {
   it("un point « photo » exige une photo de preuve, gardée et relisible", async () => {
     const closeId = (await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Contrôles cuisine", items: ["Gaz coupé", "Chambre froide fermée"], photoItems: [0, 9] })).id;
     expect((await getChecklistTemplate(A.ctx, closeId)).photoItems).toEqual([0]);
@@ -180,14 +180,14 @@ describe("cahier de liaison et incidents", () => {
 });
 
 describe("rapport de fermeture", () => {
-  it("la section Service reprend caisse, incidents, cahier et photos (sans check-list d'ouverture ni de fermeture)", async () => {
+  it("la section Service reprend caisse, incidents, cahier et photos (sans liste de contrôle d'ouverture ni de fermeture)", async () => {
     const r = await closingReport(A.ctx, est, today);
     const sec = r.sections.find((s) => s.code === "service")!;
     const v = (k: string) => sec.lines.find((l) => l.figure.key === k)?.figure;
     expect(v("service.opening_missed")).toBeUndefined();
     expect(v("service.incidents")!.value).toBe("1");
     expect(v("service.logbook")!.value).toBe("1");
-    expect(v("service.photos")!.value).toBe("5"); // 2 check-list + 1 tâche + 1 message + 1 ticket de caisse
+    expect(v("service.photos")!.value).toBe("5"); // 2 liste de contrôle + 1 tâche + 1 message + 1 ticket de caisse
     expect([v("service.cash_counted")!.value, v("service.cash_gap")!.value, v("service.cash_gap")!.status]).toEqual(["211.70", "165.70", "estimated"]);
     expect(v("service.cash_withdrawals")!.value).toBe("20.00");
     expect(v("service.till_total")!.value).toBe("165.50"); // Julie 110 (caisse) + Omar 55,50 (saisi)

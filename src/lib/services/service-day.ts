@@ -1,7 +1,7 @@
 /**
  * Service du jour (v0.127) : chaque personne voit ce qui lui revient aujourd'hui, attribué automatiquement depuis le planning.
  * - La logique du plan de nettoyage et des tâches reste celle des modules existants, rien n'est dupliqué.
- * - Pas de check-list d'ouverture ni de fermeture (retirées à la demande du porteur, ADR-162).
+ * - Pas de liste de contrôle d'ouverture ni de fermeture (retirées à la demande du porteur, ADR-162).
  * - Tâches du jour désignées à une personne ou à une équipe du planning.
  * - Cahier de liaison non lu, incidents ouverts, comptage de caisse à la fermeture.
  * Lecture seule : aucune écriture, donc aucun journal d'audit ici.
@@ -87,7 +87,7 @@ export async function myServiceDay(ctx: AccessContext, establishmentId: string, 
 }
 export type MyServiceDay = Awaited<ReturnType<typeof myServiceDay>>;
 
-/** Équipes proposées pour une check-list ou une tâche : celles des salariés de l'établissement, puis les équipes types. */
+/** Équipes proposées pour une liste de contrôle ou une tâche : celles des salariés de l'établissement, puis les équipes types. */
 export async function establishmentTeams(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<string[]> {
   await requireEstablishment(ctx, establishmentId, dbx);
   const rows = await dbx.selectDistinct({ team: schema.employees.team }).from(schema.employees)

@@ -5,7 +5,7 @@
  * Le lien d'invitation (7 jours, une seule utilisation) mène à /bienvenue, comme pour l'espace salarié.
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { MFA_REQUIRED_ROLES, PERMISSIONS, ROLE_LABEL, ROLE_PERMISSIONS, assertPermission, hasPermission, memberSubject, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
@@ -70,8 +70,10 @@ function withinCallerScope(ctx: AccessContext, all: boolean, establishmentIds: r
  */
 export async function accessAdmins(ctx: AccessContext, dbx: DB = defaultDb): Promise<string[]> {
   const m = schema.memberships, u = schema.users;
+  // Comptes actifs déjà connectés (pas une invitation jamais ouverte), propriétaire en premier.
   const rows = await dbx.select({ name: u.displayName, role: m.role, added: m.permissionsAdded, removed: m.permissionsRemoved }).from(m).innerJoin(u, eq(u.id, m.userId))
-    .where(and(eq(m.organizationId, ctx.organizationId), isNull(u.disabledAt), ne(u.id, ctx.userId))).orderBy(asc(u.displayName));
+    .where(and(eq(m.organizationId, ctx.organizationId), isNull(u.disabledAt), isNotNull(u.lastLoginAt), ne(u.id, ctx.userId)))
+    .orderBy(sql`${m.role} <> 'owner'`, asc(u.displayName));
   return rows.filter((r) => hasPermission(memberSubject({ role: r.role, permissionsAdded: r.added, permissionsRemoved: r.removed }), "members.manage")).map((r) => r.name).slice(0, 3);
 }
 
@@ -295,7 +297,7 @@ export async function getMemberAccess(ctx: AccessContext, membershipId: string, 
  * Le propriétaire fixe les droits exacts d'une personne : `granted` = toutes les cases cochées.
  * On enregistre l'écart avec le rôle (ajouts, retraits) pour qu'un droit ajouté plus tard au rôle reste suivi.
  */
-export async function setMemberPermissions(ctx: AccessContext, membershipId: string, granted: readonly string[], dbx: DB = defaultDb) {
+export async function setMemberPermissions(ctx: AccessContext, membershipId: string, granted: readonly string[], dbx: DB = defaultDb, profile?: { code: string; label: string }) {
   assertPermission(ctx, "members.manage");
   if (ctx.role !== "owner") throw new MemberError("Seul le propriétaire personnalise les accès d'une personne.");
   const before = await loadMember(ctx, membershipId, dbx);
@@ -307,7 +309,7 @@ export async function setMemberPermissions(ctx: AccessContext, membershipId: str
     await tx.update(schema.memberships).set({ permissionsAdded: custom.added, permissionsRemoved: custom.removed }).where(eq(schema.memberships.id, membershipId));
     // Les droits sont relus à chaque page : la personne n'a pas besoin de se reconnecter.
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.permissions", entityType: "membership", entityId: membershipId,
-      before: { added: before.m.permissionsAdded, removed: before.m.permissionsRemoved }, after: custom });
+      before: { added: before.m.permissionsAdded, removed: before.m.permissionsRemoved }, after: profile ? { ...custom, profile } : custom });
   });
   return custom;
 }
@@ -318,7 +320,7 @@ export async function applyJobProfile(ctx: AccessContext, membershipId: string, 
   const p = findProfile(code);
   if (!p) throw new MemberError("Profil métier inconnu.");
   if (p.role !== m.role) throw new MemberError(`Ce profil s'applique au rôle « ${ROLE_LABEL[p.role]} ». Changez d'abord le rôle de la personne.`);
-  return setMemberPermissions(ctx, membershipId, profilePermissions(p), dbx);
+  return setMemberPermissions(ctx, membershipId, profilePermissions(p), dbx, { code: p.code, label: p.label });
 }
 
 /** Revenir aux droits du rôle, sans accès personnalisé. */

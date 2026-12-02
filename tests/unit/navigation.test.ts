@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { ROLES, hasPermission, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
 import { visibleModules } from "@/lib/modules/registry";
 import { MODULE_ENTRY, PERSONAL_ENTRIES, TAB_ENTRY, navigationFor } from "@/lib/shell/navigation";
+import { tabLabel } from "@/components/shell/tab-bar";
+import { DASHBOARD_PRESETS } from "@/lib/dashboard/layouts";
 
 /** Droit exigé par `requirePage` dans la page d'un chemin (null : page ouverte à tout compte connecté). */
 function pagePermission(href: string): Permission | null | undefined {
@@ -51,6 +53,12 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
         }
         expect(nav.tabs.length, role).toBeGreaterThanOrEqual(3);
         expect(new Set(nav.tabs).size).toBe(nav.tabs.length);
+        // Deux onglets ne portent jamais le même nom, quelle que soit la fonction choisie.
+        for (const preset of [null, ...DASHBOARD_PRESETS.map((x) => x.code)]) {
+          const tabs = navigationFor(ctx, { hasEmployee, preset }).tabs;
+          const labels = tabs.map((h) => tabLabel(h, tabs).label);
+          expect(new Set(labels).size, `${role} ${preset} ${labels.join(",")}`).toBe(labels.length);
+        }
       }
     }
   });

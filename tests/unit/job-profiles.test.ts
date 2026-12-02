@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PERMISSIONS, ROLE_PERMISSIONS } from "@/lib/auth/permissions";
-import { JOB_PROFILES, profilePermissions } from "@/lib/auth/job-profiles";
+import { JOB_PROFILES, isReadPermission, profilePermissions } from "@/lib/auth/job-profiles";
 
 describe("Profils métier (MET-011)", () => {
   it("accès connus, codes uniques, aucun droit de direction ajouté", () => {
@@ -19,5 +19,21 @@ describe("Profils métier (MET-011)", () => {
     const mk = profilePermissions(JOB_PROFILES.find((p) => p.code === "marketing")!);
     expect(mk).toContain("marketing.manage");
     expect(mk).not.toContain("finance.view");
+  });
+  it("un profil annoncé « ne modifie rien » n'a que des droits de lecture", () => {
+    const ro = JOB_PROFILES.filter((p) => p.readOnly);
+    expect(ro.map((p) => p.code)).toContain("paie");
+    for (const p of ro) {
+      const writes = profilePermissions(p).filter((x) => !isReadPermission(x));
+      expect(writes, p.code).toEqual([]);
+      expect(p.hint, p.code).toMatch(/ne modifie rien/);
+    }
+    // Inversement, aucun profil ne promet « ne modifie rien » sans être vérifié en lecture seule.
+    for (const p of JOB_PROFILES.filter((x) => /ne modifie rien/.test(x.hint))) expect(p.readOnly, p.code).toBe(true);
+  });
+  it("le marketing n'a ni achats, ni devis, ni stock ; le maître d'hôtel n'a pas la borne de pointage", () => {
+    const mk = profilePermissions(JOB_PROFILES.find((p) => p.code === "marketing")!);
+    for (const x of ["purchases.view", "quotes.view", "stock.view", "recipes.view", "bank.view", "sales.view"] as const) expect(mk).not.toContain(x);
+    expect(profilePermissions(JOB_PROFILES.find((p) => p.code === "maitre_hotel")!)).not.toContain("clock.kiosk");
   });
 });

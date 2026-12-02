@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.186.0",
+    date: "2026-12-02",
+    title: "Chacun voit ce qui concerne son métier",
+    highlights: [
+      { text: "Le menu et les onglets du téléphone ne proposent plus que les pages ouvertes à votre compte : plus aucun lien ne mène à « Accès refusé ». Si un accès manque, la page dit lequel et qui peut l'accorder." },
+      { text: "L'accueil s'ouvre sur la vue de votre fonction (direction, finance, salle, cuisine…) et compare des jours terminés : en tout début de mois, le mois précédent entier, avec un lien vers le mois en cours." },
+      { text: "Huit profils métier (maître d'hôtel, serveur, barman, commis, réceptionnaire, maintenance, marketing, gestionnaire de paie) se posent en un clic sur la fiche d'accès d'une personne. Le profil paie est en lecture seule." },
+      { text: "La finance tient en 7 entrées de menu, le HACCP sépare le terrain des registres, et les « check-lists » s'appellent désormais « listes de contrôle »." },
+    ],
+  },
+  {
     version: "0.185.0",
     date: "2026-12-02",
     title: "ALTAIR plus stable quand il y a beaucoup de données",

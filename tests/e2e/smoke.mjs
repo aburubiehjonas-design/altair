@@ -88,7 +88,10 @@ await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traç
   assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
   await owner.page.locator('[data-figure="operating_result"] summary').click();
   assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
-  for (const t of ["banque", "factures", "reservations", "avis"]) assert.ok(await owner.page.locator(`[data-tile="${t}"]`).isVisible(), `tuile ${t}`);
+  // Sans réglage personnel, le propriétaire a l'accueil « Direction » (lot 7, UX-003) : trésorerie, factures, avis ; pas les réservations.
+  await owner.page.locator("[data-dashboard-layout=direction]").waitFor();
+  for (const t of ["banque", "factures", "avis"]) assert.ok(await owner.page.locator(`[data-tile="${t}"]`).isVisible(), `tuile ${t}`);
+  assert.equal(await owner.page.locator('[data-tile="reservations"]').count(), 0, "la fonction Direction masque les réservations");
   assert.equal(await owner.page.locator('main a[href^="/modules/"]').count(), 0, "aucun lien vers un module « à venir » sur le centre de commande");
   await shot(owner.page, "02-dashboard");
 });
@@ -1019,8 +1022,10 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   const tabs = p.getByRole("navigation", { name: "Raccourcis" });
   await tabs.waitFor();
   await p.getByText("Installez ALTAIR sur votre iPhone").waitFor();
-  await tabs.getByRole("link", { name: "Inventaire" }).click();
-  await p.waitForURL(/\/stocks\/inventaires$/);
+  // Onglets de la fonction Direction (lot 7) ; l'inventaire s'ouvre depuis le menu Stocks.
+  await tabs.getByRole("link", { name: "Résultat" }).waitFor();
+  assert.equal(await tabs.getByRole("link", { name: "Inventaire" }).count(), 0);
+  await p.goto(BASE + "/stocks/inventaires");
   await p.fill("#n-label", "E2E téléphone");
   await p.getByRole("button", { name: /Commencer l.inventaire/ }).click();
   await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}/);
@@ -1095,7 +1100,7 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   await ctx.close();
 });
 
-await step("HACCP sur téléphone : nettoyage, check-list avec un « Non », contrôle d'huile non conforme", async () => {
+await step("HACCP sur téléphone : nettoyage, liste de contrôle avec un « Non », contrôle d'huile non conforme", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
   const p = await ctx.newPage();
   await p.goto(BASE + "/login");
@@ -1114,9 +1119,9 @@ await step("HACCP sur téléphone : nettoyage, check-list avec un « Non », con
   await p.click("button:has-text('Tout le reste en « Oui »')");
   await p.locator('[role="radiogroup"]').nth(1).getByRole("radio", { name: "Non", exact: true }).click();
   await p.getByPlaceholder("Ce qui a été fait (obligatoire)").fill("Frigo 2 relevé plus tard");
-  await p.click("button:has-text('Valider la check-list')");
+  await p.click("button:has-text('Valider la liste de contrôle')");
   await p.waitForURL(/resultats\/[0-9a-f-]+\?ok=1/);
-  await p.getByText("Check-list enregistrée.").waitFor();
+  await p.getByText("Liste de contrôle enregistrée.").waitFor();
   await p.getByText("Frigo 2 relevé plus tard").waitFor();
   await shot(p, "43-haccp-checklist-mobile");
   await p.goto(BASE + "/haccp/huiles"); await pick();
@@ -3181,7 +3186,7 @@ await step("équipe : recrutement jusqu'à l'embauche, intégration, formations,
   // Attendre l'enregistrement avant de quitter la page (sinon l'accueil peut encore lire l'ancienne disposition).
   await p.locator("[data-preset=finance]").getByRole("button", { name: "Utiliser" }).waitFor();
   await p.goto(BASE + "/");
-  await p.locator("[data-dashboard-layout=complet]").waitFor();
+  await p.locator("[data-dashboard-layout=direction]").waitFor();
   await ctx.close();
 });
 

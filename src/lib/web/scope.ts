@@ -30,7 +30,9 @@ export function parseScope(sp: Record<string, string | string[] | undefined>, es
   const today = opts.today ?? todayParis();
   const def: Period = opts.closedDays ? closedDaysPeriod(today) : { from: `${today.slice(0, 8)}01`, to: today };
   const defaulted = !one("from") && !one("to");
-  let period: Period = { from: one("from") || def.from, to: one("to") || def.to };
+  // Une seule borne dans l'adresse : l'autre est complétée sans la règle des jours clos (du 1er du mois de « to », ou jusqu'à aujourd'hui).
+  const from = one("from"), to = one("to");
+  let period: Period = defaulted ? def : { from: from || `${to.slice(0, 8)}01`, to: to || today };
   let error: string | null = null;
   try {
     assertPeriod(period);
