@@ -68,20 +68,22 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 -- Lignes existantes : chaînées une fois, dans l'ordre de création (seule mise à jour jamais faite sur le journal).
 ALTER TABLE audit_log DISABLE TRIGGER audit_log_append_only;
 --> statement-breakpoint
--- Lignes existantes : chaînées une fois, dans l'ordre de création, en une seule mise à jour ensembliste (requête récursive
--- par chaîne). Seule mise à jour jamais faite sur le journal.
-WITH RECURSIVE ordered AS (
-  SELECT a.id, COALESCE(a.organization_id::text, 'plateforme') AS k,
-    row_number() OVER (PARTITION BY COALESCE(a.organization_id::text, 'plateforme') ORDER BY a.created_at, a.id) AS s
-  FROM audit_log a
-), chain AS (
-  SELECT o.id, o.k, o.s, 'origine'::text AS p, altair_audit_row_hash('origine', o.k, o.s, (SELECT x FROM audit_log x WHERE x.id = o.id)) AS h
-  FROM ordered o WHERE o.s = 1
-  UNION ALL
-  SELECT o.id, o.k, o.s, c.h, altair_audit_row_hash(c.h, o.k, o.s, (SELECT x FROM audit_log x WHERE x.id = o.id))
-  FROM chain c JOIN ordered o ON o.k = c.k AND o.s = c.s + 1
-)
-UPDATE audit_log a SET chain_key = c.k, chain_seq = c.s, prev_hash = c.p, row_hash = c.h FROM chain c WHERE a.id = c.id;
+-- Lignes existantes : chaînées une fois, dans l'ordre de création (clé, created_at, id), en UN seul parcours trié : rang et
+-- empreinte précédente gardés en variables, remis à zéro à chaque changement de chaîne. Coût linéaire (une mise à jour par
+-- ligne, par la clé primaire). Seule mise à jour jamais faite sur le journal.
+DO $chain$
+DECLARE r audit_log; k text; prev_k text := NULL; s bigint := 0; p text := 'origine'; h text;
+BEGIN
+  FOR r IN SELECT * FROM audit_log a ORDER BY COALESCE(a.organization_id::text, 'plateforme'), a.created_at, a.id LOOP
+    k := COALESCE(r.organization_id::text, 'plateforme');
+    IF prev_k IS DISTINCT FROM k THEN s := 0; p := 'origine'; prev_k := k; END IF;
+    s := s + 1;
+    h := altair_audit_row_hash(p, k, s, r);
+    UPDATE audit_log SET chain_key = k, chain_seq = s, prev_hash = p, row_hash = h WHERE id = r.id;
+    p := h;
+  END LOOP;
+END
+$chain$;
 --> statement-breakpoint
 ALTER TABLE audit_log ENABLE TRIGGER audit_log_append_only;
 --> statement-breakpoint
