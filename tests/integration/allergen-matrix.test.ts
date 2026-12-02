@@ -8,7 +8,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, estB: string, selId: string;
+let est: string, estB: string, selId: string, farineId: string, beurreId: string;
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -19,7 +19,7 @@ beforeAll(async () => {
   const farine = await createProduct(A.ctx, { name: "Farine T55", unit: "kg", category: "food", allergens: ["gluten"] });
   const beurre = await createProduct(A.ctx, { name: "Beurre", unit: "kg", category: "food", allergens: ["lait"], allergenTraces: ["fruits_coque"] });
   const sel = await createProduct(A.ctx, { name: "Sel", unit: "kg", category: "food" });
-  selId = sel.id;
+  selId = sel.id; farineId = farine.id; beurreId = beurre.id;
   const pate = await saveRecipe(A.ctx, null, { name: "Pâte brisée", course: "preparation", portions: "1", lines: [{ itemId: farine.id, quantity: "0.2", unit: "kg" }, { itemId: beurre.id, quantity: "0.1", unit: "kg" }] });
   await saveRecipe(A.ctx, null, { name: "Tarte salée", course: "plat", portions: "6", sellingPriceTtc: "14", lines: [{ subRecipeId: pate.id, quantity: "1", unit: "portion" }, { itemId: sel.id, quantity: "0.01", unit: "kg" }] });
 });
@@ -29,7 +29,7 @@ describe("matrice des allergènes", () => {
   it("calcule les allergènes à travers les sous-recettes et signale les produits non renseignés", async () => {
     const { dishes } = await allergenMatrix(A.ctx);
     expect(dishes.map((d) => d.name)).toEqual(["Tarte salée"]);
-    expect(dishes[0]).toMatchObject({ contains: ["gluten", "lait"], traces: ["fruits_coque"], undeclared: ["Sel"] });
+    expect(dishes[0]).toMatchObject({ contains: ["gluten", "lait"], traces: ["fruits_coque"], undeclared: ["Beurre", "Farine T55", "Sel"] });
   });
   it("page publique : activée, lisible sans connexion, sans le détail interne ; désactivable et changeable", async () => {
     expect(await getAllergenPage(A.ctx, est)).toBeNull();
@@ -52,7 +52,12 @@ describe("matrice des allergènes", () => {
     const v = await updateProduct(A.ctx, selId, { name: "Sel", unit: "kg", category: "food", allergensVerified: true });
     expect(v.allergensVerifiedAt).not.toBeNull();
     expect(v.allergensVerifiedBy).toBe(A.ctx.userId);
-    expect((await allergenMatrix(A.ctx)).dishes[0]!.undeclared).toEqual([]);
+    // Un produit avec un allergène coché mais non vérifié laisse le plat « à vérifier » (la liste peut être incomplète).
+    expect((await allergenMatrix(A.ctx)).dishes[0]!.undeclared).toEqual(["Beurre", "Farine T55"]);
+    expect((await publicAllergenMenu(p!.token))?.dishes[0]).toMatchObject({ unverified: true });
+    await updateProduct(A.ctx, farineId, { name: "Farine T55", unit: "kg", category: "food", allergens: ["gluten"], allergensVerified: true });
+    await updateProduct(A.ctx, beurreId, { name: "Beurre", unit: "kg", category: "food", allergens: ["lait"], allergenTraces: ["fruits_coque"], allergensVerified: true });
+    expect((await allergenMatrix(A.ctx)).dishes[0]).toMatchObject({ contains: ["gluten", "lait"], traces: ["fruits_coque"], undeclared: [] });
     expect((await publicAllergenMenu(p!.token))?.dishes[0]).toMatchObject({ unverified: false });
     // Un changement d'allergènes sans nouvelle vérification annule la vérification.
     const c = await updateProduct(A.ctx, selId, { name: "Sel", unit: "kg", category: "food", allergenTraces: ["celeri"] });

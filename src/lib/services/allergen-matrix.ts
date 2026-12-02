@@ -44,7 +44,9 @@ export async function allergenDishesUnchecked(organizationId: string, dbx: DB = 
       if (l.itemId) {
         const it = itemsById.get(l.itemId);
         if (!it) undeclared.add("Produit introuvable");
-        else if (!it.allergens.length && !it.traces.length && !it.verifiedAt) undeclared.add(it.name);
+        // Allergènes non vérifiés sur l'étiquette ou la fiche fournisseur : la liste peut être incomplète, même si un
+        // allergène est déjà coché. Le plat reste « Demandez au personnel », jamais « Convient » (REG-002).
+        else if (!it.verifiedAt) undeclared.add(it.name);
         return { contains: it?.allergens ?? [], traces: it?.traces ?? [] };
       }
       if (!l.subRecipeId) { undeclared.add("Ligne sans produit"); return { contains: [], traces: [] }; }

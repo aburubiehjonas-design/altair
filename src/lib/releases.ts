@@ -31,7 +31,7 @@ export const RELEASES = [
     date: "2026-12-02",
     title: "Connexion et accès renforcés",
     highlights: [
-      { text: "La double authentification devient obligatoire pour les propriétaires, administrateurs et gérants : à la prochaine connexion, ALTAIR vous demande de l'activer dans votre profil avec une application d'authentification.", href: "/profil" },
+      { text: "La double authentification devient obligatoire pour toute la direction (propriétaire, administrateur, directeur, gérant, comptable, RH, contrôleur) : à la prochaine connexion, ALTAIR vous demande de l'activer dans votre profil avec une application d'authentification. Ce réglage ne peut plus être retiré ; seule la démonstration en est dispensée.", href: "/profil" },
       { text: "Un salarié sorti perd son accès à la fin de son contrat, et les données sensibles des contrats ne sont visibles que par les personnes autorisées.", href: "/equipe" },
     ],
   },

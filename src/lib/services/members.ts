@@ -232,7 +232,8 @@ export async function removeMember(ctx: AccessContext, membershipId: string, dbx
 export async function getMfaPolicy(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "members.manage");
   const [o] = await dbx.select({ requireMfa: schema.organizations.requireMfa, isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
-  return { requireMfa: o?.requireMfa ?? false, isDemo: o?.isDemo ?? false, roles: MFA_REQUIRED_ROLES };
+  // Organisation réelle : toujours obligatoire pour la direction, quel que soit l'ancien réglage.
+  return { requireMfa: o ? !o.isDemo || o.requireMfa : false, isDemo: o?.isDemo ?? false, roles: MFA_REQUIRED_ROLES };
 }
 
 /**
@@ -241,6 +242,10 @@ export async function getMfaPolicy(ctx: AccessContext, dbx: DB = defaultDb) {
  */
 export async function setRequireMfa(ctx: AccessContext, requireMfa: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "members.manage");
+  if (!requireMfa) {
+    const [o] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+    if (!o?.isDemo) throw new MemberError("La double authentification est obligatoire pour la direction : elle ne peut pas être retirée.");
+  }
   if (requireMfa) {
     if (!encryptionAvailable()) throw new MemberError("La double authentification n'est pas disponible sur ce serveur (clé de chiffrement absente).");
     const [me] = await dbx.select({ at: schema.users.totpEnabledAt }).from(schema.users).where(eq(schema.users.id, ctx.userId));
