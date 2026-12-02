@@ -8,7 +8,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays } from "@/lib/finance";
 import {
-  CATEGORY_TARGETS, categoryKey, isCategoryTarget, isUncategorized, splitByCategories, suggestTarget, supplierInvoiceHt,
+  CATEGORY_TARGETS, SPREAD_MONTHS, categoryKey, isCategoryTarget, isUncategorized, splitByCategories, suggestTarget, supplierInvoiceHt,
   type CategoryTarget, type PennylaneCategoryLink,
 } from "@/lib/pennylane/categories";
 import { requireEstablishment } from "./scope";
@@ -23,6 +23,8 @@ export interface CategoryRow {
   target: CategoryTarget | null;
   origin: "manual" | "auto" | "none";
   suggested: CategoryTarget | null;
+  /** Étalement des factures de la catégorie, en mois (1 = mois de la facture). */
+  spread: number;
   uncategorized: boolean;
   invoices: number;
   invoicesHt: string;
@@ -47,15 +49,17 @@ export async function pennylaneCategoriesOverview(ctx: AccessContext, establishm
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const since = addDays(today, -365);
-  const R = schema.pennylaneRecords, M = schema.pennylaneCategoryMappings, C = schema.integrationConnections;
+  const R = schema.pennylaneRecords, M = schema.pennylaneCategoryMappings, C = schema.integrationConnections, S = schema.pennylaneCategorySpreads;
   if (!establishmentIds.length) return { rows: [], unsorted: [], unsortedHt: "0.00", notRead: 0, invoicesRead: 0, connected: false, since };
-  const [records, maps, conns] = await Promise.all([
+  const [records, maps, conns, spreadRows] = await Promise.all([
     dbx.select({ id: R.id, kind: R.kind, date: R.date, number: R.number, thirdParty: R.thirdParty, amount: R.amount, raw: R.raw, categories: R.categories }).from(R)
       .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, establishmentIds), inArray(R.kind, ["supplier_invoice", "transaction"]), gte(R.date, since)))
       .orderBy(desc(R.date)),
     dbx.select({ key: M.categoryKey, label: M.label, target: M.target }).from(M).where(eq(M.organizationId, ctx.organizationId)),
     dbx.select({ id: C.id }).from(C).where(and(eq(C.organizationId, ctx.organizationId), eq(C.provider, "pennylane"), inArray(C.establishmentId, establishmentIds))),
+    dbx.select({ key: S.categoryKey, months: S.months }).from(S).where(eq(S.organizationId, ctx.organizationId)),
   ]);
+  const spreadOf = new Map(spreadRows.map((x) => [x.key, x.months]));
   const manual = new Map(maps.map((m) => [m.key, { label: m.label, target: isCategoryTarget(m.target) ? m.target : null }]));
   const mapping = new Map([...manual].map(([k, v]) => [k, v.target]));
   const rows = new Map<string, CategoryRow & { ht: Money; tx: Money }>();
@@ -65,7 +69,7 @@ export async function pennylaneCategoriesOverview(ctx: AccessContext, establishm
     if (!r) {
       const m = manual.get(key);
       const suggested = suggestTarget(l.label);
-      r = { key, label: l.label, target: m ? m.target : suggested, origin: m ? "manual" : suggested ? "auto" : "none", suggested, uncategorized: isUncategorized(l.label),
+      r = { key, label: l.label, target: m ? m.target : suggested, origin: m ? "manual" : suggested ? "auto" : "none", suggested, spread: spreadOf.get(key) ?? 1, uncategorized: isUncategorized(l.label),
         invoices: 0, invoicesHt: "0", transactions: 0, transactionsAmount: "0", ht: Money.zero(), tx: Money.zero() };
       rows.set(key, r);
     }
@@ -132,6 +136,27 @@ export async function setPennylaneCategoryTarget(ctx: AccessContext, input: { la
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.category.map", entityType: "pennylane_category_mappings", entityId: before?.id ?? null,
       before: before ? { label: before.label, target: before.target } : null, after: { label, target: input.target } });
+  });
+}
+
+/**
+ * Étalement des factures d'une catégorie Pennylane (loyer trimestriel, assurance annuelle…) : 1, 3, 6 ou 12 mois à partir
+ * du mois de la facture. Droit « budget.manage ». Audit `pennylane.category.spread` (ancienne et nouvelle valeur).
+ */
+export async function setPennylaneCategorySpread(ctx: AccessContext, input: { label: string; months: number }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "budget.manage");
+  const label = input.label.trim().slice(0, 200);
+  if (!label) throw new PennylaneCategoryError("Catégorie introuvable.");
+  if (!(SPREAD_MONTHS as readonly number[]).includes(input.months)) throw new PennylaneCategoryError("Étalement invalide : 1, 3, 6 ou 12 mois.");
+  const key = categoryKey(label);
+  const S = schema.pennylaneCategorySpreads;
+  await dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(S).where(and(eq(S.organizationId, ctx.organizationId), eq(S.categoryKey, key)));
+    if (input.months === 1) { if (before) await tx.delete(S).where(eq(S.id, before.id)); }
+    else await tx.insert(S).values({ organizationId: ctx.organizationId, categoryKey: key, label, months: input.months, updatedBy: ctx.userId })
+      .onConflictDoUpdate({ target: [S.organizationId, S.categoryKey], set: { label, months: input.months, updatedBy: ctx.userId, updatedAt: new Date() } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.category.spread", entityType: "pennylane_category_spreads", entityId: before?.id ?? null,
+      before: { label, months: before?.months ?? 1 }, after: { label, months: input.months } });
   });
 }
 

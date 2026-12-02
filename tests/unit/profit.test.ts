@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, computeOperatingResult, corporateTaxOnAnnual, effectiveTaxRate, isoWeek,
+  DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, computeOperatingResult, corporateTaxOnAnnual, effectiveTaxRate, fiscalYearToDate, isoWeek,
   profitBuckets, profitLineFromResult, staffMinutesByHour, sumProfitLines, type ExpenseInput, type SaleInput,
 } from "@/lib/finance";
 
@@ -23,6 +23,15 @@ describe("Impôt sur les sociétés estimé (FIN-PROFIT-002)", () => {
     expect(r.annualTax).toBe("8250.00");
     expect(r.ratePct).toBe("16.5");
     expect(effectiveTaxRate(Money.of("-200"), 30, DEFAULT_CORPORATE_TAX).ratePct).toBe("0");
+  });
+
+  it("FIN-010 : le taux se fonde sur l'exercice en cours, quelle que soit la fenêtre affichée", () => {
+    expect(fiscalYearToDate("2026-11-28", null)).toEqual({ from: "2026-01-01", to: "2026-11-28" });
+    expect(fiscalYearToDate("2026-11-28", 12)).toEqual({ from: "2026-01-01", to: "2026-11-28" });
+    expect(fiscalYearToDate("2026-11-28", 6)).toEqual({ from: "2026-07-01", to: "2026-11-28" });
+    expect(fiscalYearToDate("2026-03-10", 6)).toEqual({ from: "2025-07-01", to: "2026-03-10" });
+    expect(fiscalYearToDate("2026-07-01", 6)).toEqual({ from: "2026-07-01", to: "2026-07-01" });
+    expect(fiscalYearToDate("2026-01-31", 1)).toEqual({ from: "2025-02-01", to: "2026-01-31" });
   });
 });
 

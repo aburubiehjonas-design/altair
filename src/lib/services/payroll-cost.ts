@@ -3,7 +3,7 @@
  * pointages), des contrats et des paramètres versionnés par établissement (coefficient de charges patronales, seuil
  * d'alerte). Le calcul est fait par le moteur pur `computePayrollEstimate` ; ce n'est ni la paie ni la comptabilité.
  */
-import { and, asc, desc, eq, gte, inArray, isNotNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lte, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -46,6 +46,15 @@ export async function payrollCostInputs(ctx: AccessContext, establishmentIds: st
     dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds), lte(p.effectiveFrom, period.to))),
   ]);
   const ids = [...new Set([...shifts.map((x) => x.employeeId!), ...events.map((e) => e.employeeId)])];
+  // FIN-006 : la règle « le réel d'un site prime sur le planning d'un autre » doit voir les heures réelles des mêmes
+  // salariés dans TOUS les établissements de l'organisation, sinon un site seul compte un planning que le groupe écarte
+  // (Σ établissements ≠ groupe). Ces lignes ne servent qu'à ce test : elles ne sont jamais chiffrées ni renvoyées.
+  const [otherShifts, otherEvents] = ids.length ? await Promise.all([
+    dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), notInArray(s.establishmentId, establishmentIds), inArray(s.employeeId, ids),
+      isNotNull(s.validatedAt), gte(s.date, period.from), lte(s.date, period.to))),
+    dbx.select().from(c).where(and(eq(c.organizationId, ctx.organizationId), notInArray(c.establishmentId, establishmentIds), inArray(c.employeeId, ids),
+      gte(c.day, period.from), lte(c.day, period.to), inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at)),
+  ]) : [[], []];
   const [contracts, people] = ids.length ? await Promise.all([
     dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, ctx.organizationId), inArray(schema.employeeContracts.employeeId, ids),
       lte(schema.employeeContracts.startDate, period.to))).orderBy(asc(schema.employeeContracts.startDate)),
@@ -69,7 +78,12 @@ export async function payrollCostInputs(ctx: AccessContext, establishmentIds: st
   const chosen = [...groups.values()].map((g) => ({ g, h: chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: published.has(`${g.est}|${mondayOf(g.day)}`) }) }));
   // FIN-PAYROLL-001 entre établissements : des heures validées ou pointées un jour dans un établissement priment sur le
   // planning (ni validé, ni pointé) du même salarié le même jour dans un autre (réaffectation sans déplacer le shift).
-  const real = new Set(chosen.filter(({ h }) => (h.method === "validated" || h.method === "clock") && h.minutes > 0).map(({ g }) => `${g.emp}|${g.day}`));
+  const isReal = (h: ReturnType<typeof chooseDayMinutes>) => (h.method === "validated" || h.method === "clock") && h.minutes > 0;
+  const real = new Set(chosen.filter(({ h }) => isReal(h)).map(({ g }) => `${g.emp}|${g.day}`));
+  const elsewhere = new Map<string, { shifts: DayShift[]; events: DayClockEvent[] }>();
+  for (const x of otherShifts) { const k = `${x.establishmentId}|${x.employeeId}|${x.date}`; const g = elsewhere.get(k) ?? { shifts: [], events: [] }; g.shifts.push(x); elsewhere.set(k, g); }
+  for (const e of otherEvents) { const k = `${e.establishmentId}|${e.employeeId}|${e.day}`; const g = elsewhere.get(k) ?? { shifts: [], events: [] }; g.events.push(e); elsewhere.set(k, g); }
+  for (const [k, g] of elsewhere) if (isReal(chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: false }))) real.add(k.split("|").slice(1).join("|"));
   for (const { g, h } of chosen) {
     const n = notes.get(g.est) ?? { establishmentId: g.est, draftMinutes: 0, pendingClock: 0, supersededMinutes: 0 };
     n.draftMinutes += h.draftMinutes;

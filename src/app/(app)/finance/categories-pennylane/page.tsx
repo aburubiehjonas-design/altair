@@ -3,12 +3,12 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
-import { CATEGORY_TARGETS } from "@/lib/pennylane/categories";
+import { CATEGORY_TARGETS, SPREAD_MONTHS, spreadLabel } from "@/lib/pennylane/categories";
 import { pennylaneCategoriesOverview } from "@/lib/services/pennylane-categories";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../scope-data";
-import { setCategoryTargetAction } from "./actions";
+import { setCategorySpreadAction, setCategoryTargetAction } from "./actions";
 
 export const metadata: Metadata = { title: "Catégories Pennylane" };
 
@@ -47,7 +47,7 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
             {o.rows.length === 0 ? <p className="text-sm text-muted">Aucune catégorie lue pour l&apos;instant.</p> : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>
-                  <thead><tr><th>Catégorie Pennylane</th><th className="text-right">Factures (HT)</th><th className="text-right">Opérations bancaires</th><th>Poste ALTAIR</th>{canEdit && <th><span className="sr-only">Modifier</span></th>}</tr></thead>
+                  <thead><tr><th>Catégorie Pennylane</th><th className="text-right">Factures (HT)</th><th className="text-right">Opérations bancaires</th><th>Poste ALTAIR</th><th>Étalement</th>{canEdit && <th><span className="sr-only">Modifier</span></th>}</tr></thead>
                   <tbody>
                     {o.rows.map((r) => (
                       <tr key={r.key} data-category={r.key}>
@@ -58,6 +58,15 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
                           {r.uncategorized ? <Badge tone="warning">Non catégorisé : à catégoriser dans Pennylane</Badge>
                             : r.target === null ? <Badge tone="warning">À ranger</Badge>
                               : <>{targetLabel(r.target)} <Badge tone={r.origin === "manual" ? "info" : "neutral"}>{r.origin === "manual" ? "choisi" : "automatique"}</Badge></>}
+                        </td>
+                        <td>
+                          {canEdit && !r.uncategorized && r.target !== null && r.target !== "food" && r.target !== "beverage" && r.target !== "payroll" && r.target !== "ignore" ? (
+                            <ActionForm action={setCategorySpreadAction} hidden={{ label: r.label }} submit="OK" className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-2.5 text-xs">
+                              <Select name="months" aria-label={`Étalement des factures ${r.label}`} defaultValue={String(r.spread)} className="h-8 text-xs">
+                                {SPREAD_MONTHS.map((m) => <option key={m} value={m}>{spreadLabel(m)}</option>)}
+                              </Select>
+                            </ActionForm>
+                          ) : <span className="text-xs text-muted">{r.spread > 1 ? spreadLabel(r.spread) : "—"}</span>}
                         </td>
                         {canEdit && (
                           <td>

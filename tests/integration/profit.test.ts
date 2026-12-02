@@ -70,6 +70,19 @@ describe("Vue Bénéfice (FIN-PROFIT-001 à 004)", () => {
     expect((await corporateTaxSettings(A.ctx, [co])).get(co)!.isDefault).toBe(true);
   });
 
+  it("FIN-010 : taux d'impôt fondé sur l'exercice en cours, identique quelle que soit la fenêtre", async () => {
+    const day = await getProfitBreakdown(A.ctx, [est], { from: "2026-12-02", to: "2026-12-02" }, { granularity: "day", compare: "none" });
+    const two = await getProfitBreakdown(A.ctx, [est], { from: "2026-12-01", to: "2026-12-02" }, { granularity: "day", compare: "none" });
+    expect(day.taxes[0]!.current.basis).toEqual({ from: "2026-01-01", to: "2026-12-02" });
+    expect(day.taxes[0]!.current.ratePct).toBe(two.taxes[0]!.current.ratePct);
+    expect(day.total.line.tax.formula).toMatch(/exercice en cours, du 01\/01\/2026 au 02\/12\/2026/);
+    // Clôture en juin : l'exercice commence le 1er juillet.
+    await db.update(schema.companies).set({ calendarSettings: { fiscalYearEndMonth: 6, corporateTax: true, dsnDay: null } }).where(eq(schema.companies.id, co));
+    const june = await getProfitBreakdown(A.ctx, [est], { from: "2026-12-02", to: "2026-12-02" }, { granularity: "day", compare: "none" });
+    expect(june.taxes[0]!.current.basis).toEqual({ from: "2026-07-01", to: "2026-12-02" });
+    await db.update(schema.companies).set({ calendarSettings: null }).where(eq(schema.companies.id, co));
+  });
+
   it("droits : un serveur ne voit pas le bénéfice", async () => {
     const W = await makeTenant("Serveur", "staff");
     await expect(getProfitBreakdown(W.ctx, [], { from: "2026-12-01", to: "2026-12-02" }, { granularity: "day", compare: "none" })).rejects.toBeInstanceOf(PermissionDeniedError);

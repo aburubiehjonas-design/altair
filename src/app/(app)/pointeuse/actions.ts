@@ -158,5 +158,5 @@ export async function validateEmargementAction(items: EmargementItem[]): Promise
   } catch (e) { return { ok: false, message: e instanceof EmargementError ? e.message : errorMessage(e, "emargement") }; }
 }
 export async function reopenEmargementAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("clock.manage", "emargement", async (ctx) => { await reopenEmargement(ctx, str(f, "shiftId")); return "Shift rouvert : il repasse « à traiter »."; });
+  return run("clock.manage", "emargement", async (ctx) => { await reopenEmargement(ctx, str(f, "shiftId"), str(f, "reason")); return "Shift rouvert : il repasse « à traiter »."; });
 }

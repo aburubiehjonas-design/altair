@@ -239,14 +239,21 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const ratioStatus: DataStatus = !s.length ? "missing" : "estimated";
 
   const isCogs = (code: ExpenseCategory | "prime") => code === "food" || code === "beverage";
-  const mkRatio = (key: string, label: string, code: ExpenseCategory | "prime", value: Money): Figure => ({
+  // Prime cost (FIN-007) : jamais calculé sans masse salariale ni sans aucun coût des marchandises ; partiel = fiabilité faible.
+  const primeMissing = [...(!byCat.has("food") ? ["food cost"] : []), ...(!byCat.has("beverage") ? ["beverage cost"] : []), ...(!byCat.has("payroll") ? ["masse salariale"] : [])];
+  const primeImpossible = !byCat.has("payroll") || (!byCat.has("food") && !byCat.has("beverage"));
+  const mkRatio = (key: string, label: string, code: ExpenseCategory | "prime", value: Money): Figure => code === "prime" && primeImpossible ? {
+    ...base, key, label, value: null, unit: "percent", status: "missing", reliability: "none",
+    formula: `${label} = (food + beverage + masse salariale) ÷ CA HT × 100`, sources: [...salesSources, ...expenseSources], validation: "not_validated", evidence: [],
+    warnings: [`Donnée manquante : composante(s) absente(s) sur la période (${primeMissing.join(", ")}).`],
+  } : ({
     ...base,
     key,
     label,
     value: s.length && (code === "prime" || byCat.has(code)) ? pct(value, revenueHt) : null,
     unit: "percent",
     status: s.length && (code === "prime" || byCat.has(code)) ? ratioStatus : "missing",
-    reliability: code !== "prime" && !byCat.has(code) ? "none"
+    reliability: code === "prime" && primeMissing.length ? "low" : code !== "prime" && !byCat.has(code) ? "none"
       : (code === "payroll" || code === "prime") && payrollUsed ? capPay(cogsDetail.length && code === "prime" ? capRel(reliability) : reliability)
         : cogsDetail.length && (isCogs(code) || code === "prime") ? capRel(reliability) : reliability,
     formula: cogsDetail.length && isCogs(code)
@@ -260,7 +267,8 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     warnings: code === "payroll" && pay && !byCat.has(code) ? ["Aucune charge saisie pour cette catégorie sur la période.", ...(pay.hasGross ? [COEFFICIENT_MISSING_RESULT] : [])]
       : code !== "prime" && !byCat.has(code) ? ["Aucune charge saisie pour cette catégorie sur la période."]
         : cogsDetail.length && isCogs(code) ? cogsWarnings.filter((w) => !COGS_OTHER[code as string]?.test(w))
-          : code === "payroll" && payrollUsed && pay ? [...pay.warnings, ...payrollWarnings, PAYROLL_ESTIMATE_DISCLAIMER_RESULT] : [],
+          : code === "payroll" && payrollUsed && pay ? [...pay.warnings, ...payrollWarnings, PAYROLL_ESTIMATE_DISCLAIMER_RESULT]
+            : code === "prime" && primeMissing.length ? [`Prime cost partiel : composante absente sur la période (${primeMissing.join(", ")}).`] : [],
   });
   const payrollMethodLabel = !pay ? "" : payrollUsed
     ? "masse salariale = heures validées, sinon pointées, sinon planning publié × taux horaire brut du contrat × (1 + coefficient de charges patronales à valider par l'expert-comptable)"
@@ -348,7 +356,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     operatingMargin: {
       ...base, key: "operating_margin", label: "Marge opérationnelle estimée", value: s.length ? pct(result, revenueHt) : null, unit: "percent",
       status: s.length ? "estimated" : "missing", reliability: resultRel, formula: "Résultat opérationnel estimé ÷ CA HT × 100",
-      sources: [...salesSources, ...expenseSources], validation: "not_validated", evidence: [], warnings: [],
+      sources: [...salesSources, ...expenseSources], validation: "not_validated", evidence: [], warnings,
     },
     foodCostRatio: mkRatio("food_cost", "Food cost", "food", cat("food")),
     beverageCostRatio: mkRatio("beverage_cost", "Beverage cost", "beverage", cat("beverage")),

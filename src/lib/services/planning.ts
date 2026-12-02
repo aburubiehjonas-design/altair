@@ -85,9 +85,26 @@ async function loadShift(ctx: AccessContext, id: string, dbx: DB) {
   return s;
 }
 
+/**
+ * Un shift validé porte des heures réelles qui alimentent la paie et le coût du personnel (FIN-005) : on ne le modifie
+ * ni ne le supprime en silence. Il faut d'abord annuler la validation, avec un motif écrit et journalisé.
+ */
+function assertNotValidated(s: { validatedAt: Date | null }, what: string) {
+  if (s.validatedAt) throw new PlanningError(`Ce shift est validé : annulez d'abord la validation (motif obligatoire) pour ${what}.`);
+}
+
+/** Motif d'annulation ou de correction d'une validation : écrit, 5 à 500 caractères. */
+export function validationReason(raw: string | null | undefined) {
+  const r = (raw ?? "").trim();
+  if (r.length < 5) throw new PlanningError("Motif obligatoire (5 caractères au moins) : il reste dans le journal.");
+  if (r.length > 500) throw new PlanningError("Motif : 500 caractères au plus.");
+  return r;
+}
+
 export async function updateShift(ctx: AccessContext, id: string, input: ShiftInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const before = await loadShift(ctx, id, dbx);
+  assertNotValidated(before, "le modifier");
   const data = await resolveShift(ctx, input, dbx);
   return dbx.transaction(async (tx) => {
     const [row] = await tx.update(schema.shifts).set({ ...data, updatedAt: new Date() }).where(eq(schema.shifts.id, id)).returning();
@@ -101,6 +118,7 @@ export async function updateShift(ctx: AccessContext, id: string, input: ShiftIn
 export async function deleteShift(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const before = await loadShift(ctx, id, dbx);
+  assertNotValidated(before, "le supprimer");
   await dbx.transaction(async (tx) => {
     await tx.delete(schema.shifts).where(eq(schema.shifts.id, id));
     await markChanged(tx, ctx, before.establishmentId, before.date);
@@ -410,6 +428,8 @@ export const validationSchema = z.object({
   actualBreakMinutes: z.union([z.number(), z.string()]).optional().nullable().transform((v) => (v === undefined || v === null || v === "" ? null : Number(v)))
     .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 240), "Pause entre 0 et 240 minutes"),
   meals: z.union([z.number(), z.string()]).optional().transform((v) => (v === undefined || v === "" ? 0 : Number(v))).refine((v) => Number.isInteger(v) && v >= 0 && v <= 3, "Repas : 0 à 3"),
+  /** Obligatoire pour corriger un shift déjà validé (FIN-005). */
+  reason: z.string().optional().nullable(),
 });
 export type ValidationInput = z.input<typeof validationSchema>;
 
@@ -420,6 +440,7 @@ export async function validateShift(ctx: AccessContext, id: string, input: Valid
   if (!before.employeeId) throw new PlanningError("Un shift à pourvoir ne se valide pas : affectez d'abord un salarié.");
   if (before.date > todayParis()) throw new PlanningError("Un shift ne se valide qu'une fois le jour arrivé.");
   const v = validationSchema.parse(input);
+  const reason = before.validatedAt ? validationReason(v.reason) : null;
   const actual = { startTime: v.actualStart ?? before.startTime, endTime: v.actualEnd ?? before.endTime };
   if (actual.startTime === actual.endTime && !v.noShow) throw new PlanningError("Heures réelles : la fin doit différer du début.");
   if (!v.noShow && (v.actualBreakMinutes ?? before.breakMinutes) >= span(actual).end - span(actual).start) throw new PlanningError("La pause dépasse la durée travaillée.");
@@ -428,17 +449,19 @@ export async function validateShift(ctx: AccessContext, id: string, input: Valid
       actualStart: v.noShow ? null : actual.startTime, actualEnd: v.noShow ? null : actual.endTime, actualBreakMinutes: v.noShow ? null : v.actualBreakMinutes ?? before.breakMinutes,
       meals: v.noShow ? 0 : v.meals, noShow: v.noShow, validatedAt: new Date(), validatedBy: ctx.userId, updatedAt: new Date(),
     }).where(eq(schema.shifts.id, id)).returning();
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.validate", entityType: "shift", entityId: id, before, after: row });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: reason ? "shift.validation_corrected" : "shift.validate", entityType: "shift", entityId: id, before, after: reason ? { ...row, reason } : row });
     return row!;
   });
 }
 
-export async function unvalidateShift(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+export async function unvalidateShift(ctx: AccessContext, id: string, reasonInput: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
+  const reason = validationReason(reasonInput);
   const before = await loadShift(ctx, id, dbx);
+  if (!before.validatedAt) throw new PlanningError("Ce shift n'est pas validé.");
   await dbx.transaction(async (tx) => {
     await tx.update(schema.shifts).set({ actualStart: null, actualEnd: null, actualBreakMinutes: null, meals: 0, noShow: false, validatedAt: null, validatedBy: null, updatedAt: new Date() }).where(eq(schema.shifts.id, id));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.unvalidate", entityType: "shift", entityId: id, before });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.unvalidate", entityType: "shift", entityId: id, before, after: { reason } });
   });
 }
 

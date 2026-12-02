@@ -126,24 +126,33 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
   const inventories = inp.inventories.filter((i) => ests.has(i.establishmentId));
   // Factures Pennylane catégorisées (FIN-PENNY-002) : jamais en double avec les achats ALTAIR ; elles remplacent les charges
   // saisies du même poste sur la même période (la saisie n'est qu'un secours).
+  // Rapprochement pièce à pièce (FIN-001) : seule la même facture n'est comptée qu'une fois ; les achats de marchandises
+  // Pennylane absents d'ALTAIR entrent dans le coût des marchandises.
+  const docs = [...new Map(purchases.filter((p) => p.source !== "transfer").map((p) => [p.invoiceId, { invoiceId: p.invoiceId, establishmentId: p.establishmentId, date: p.date, supplier: p.supplier, number: p.number ?? null, totalHt: p.invoiceTotalHt ?? null }])).values()];
   const penny = pennylaneChargeLines({
     invoices: inp.pennylane.invoices.filter((x) => ests.has(x.establishmentId)),
     mapping: inp.pennylane.mapping,
-    altairPurchaseKeys: new Set(purchases.map((p) => `${p.establishmentId}|${p.category}`)),
-    inventoryEstablishments: new Set(inventories.map((i) => i.establishmentId)),
+    altairPurchases: docs,
+    spreads: inp.pennylane.spreads,
   });
+  const pennyPurchases = penny.purchases.map((p) => ({ ...p, status: "real_unvalidated" as DataStatus, source: "pennylane" as const }));
+  const allPurchases = [...purchases, ...pennyPurchases];
   const touches = (a: string, b: string) => a <= period.to && b >= period.from;
   const pennyLines = penny.lines.filter((l) => touches(l.periodStart, l.periodEnd));
-  const replaced = replacedByPennylane(inp.expenses.filter((e) => !e.establishmentId || ests.has(e.establishmentId)), pennyLines);
+  // Les achats de marchandises Pennylane remplacent aussi une saisie du même poste sur les jours qu'ils couvrent.
+  const pennyCover = [...pennyLines, ...penny.purchases.filter((p) => touches(p.date, p.date)).map((p) => ({ id: p.invoiceId, recordId: p.invoiceId, establishmentId: p.establishmentId, category: p.category, date: p.date, periodStart: p.date, periodEnd: p.date, amountHt: p.amountHt, label: "", supplier: p.supplier }))];
+  const replaced = replacedByPennylane(inp.expenses.filter((e) => !e.establishmentId || ests.has(e.establishmentId)), pennyCover);
   const expenses = [
     ...replaced.kept,
     ...pennyLines.map((l) => ({ id: l.id, source: "pennylane" as const, establishmentId: l.establishmentId, category: l.category, periodStart: l.periodStart, periodEnd: l.periodEnd,
       amountHt: l.amountHt, status: "real_unvalidated" as DataStatus, supplier: l.supplier, decision: null, label: l.label })),
   ];
   const extraWarnings = pennylaneWarnings(penny.skipped.filter((x) => x.date >= period.from && x.date <= period.to), replaced.replaced.filter((e) => touches(e.periodStart, e.periodEnd)).length);
-  const cogs = costOfGoodsInputs({ period, establishmentIds, inventories, purchases: [...purchases, ...transfers] });
+  const pennyCogs = pennyPurchases.filter((p) => p.date >= period.from && p.date <= period.to);
+  if (pennyCogs.length) extraWarnings.push(`${Money.sum(pennyCogs.map((p) => Money.of(p.amountHt))).round().toFixed().replace(".", ",")} € HT d'achats de marchandises lus dans Pennylane (${new Set(pennyCogs.map((p) => p.invoiceId.split(":")[1])).size} facture(s) absente(s) des achats ALTAIR) inclus dans le coût des marchandises.`);
+  const cogs = costOfGoodsInputs({ period, establishmentIds, inventories, purchases: [...allPurchases, ...transfers] });
   // Les charges « salaires et cotisations » saisies passent par FIN-PAYROLL-003 (et non FIN-RESULT-002).
-  const dedup = detectDoubleCounting(expenses.filter((e) => !isPayrollCharge(e)), purchases, period);
+  const dedup = detectDoubleCounting(expenses.filter((e) => !isPayrollCharge(e)), allPurchases, period);
   const pi = inp.payrollInputs;
   const payroll = computePayrollEstimate({
     period, establishmentIds, days: pi.days.filter((d) => ests.has(d.establishmentId)), versions: pi.versions.filter((v) => ests.has(v.establishmentId)), notes: pi.notes.filter((n) => ests.has(n.establishmentId)),
@@ -156,7 +165,7 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
   const monthOf = (d: string) => ({ periodStart: `${d.slice(0, 7)}-01`, periodEnd: addDays(`${addDays(`${d.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1) });
   const real: RealCharge[] = [
     ...dedup.kept.map((e) => ({ establishmentId: e.establishmentId, category: e.category, periodStart: e.periodStart, periodEnd: e.periodEnd })),
-    ...purchases.map((p) => ({ establishmentId: p.establishmentId, category: p.category, ...monthOf(p.date) })),
+    ...allPurchases.map((p) => ({ establishmentId: p.establishmentId, category: p.category, ...monthOf(p.date) })),
   ];
   const fees = estimateFees({ rules: (inp.feeRules ?? []).filter((r) => ests.has(r.establishmentId)), sales, real, period });
   const feeReplaced = fees.detail.filter((d) => d.replacedDays > 0).length;
@@ -189,6 +198,8 @@ function pennylaneWarnings(skipped: readonly PennylaneSkipped[], replacedCount: 
   if (noHt.n) out.push(`${noHt.n} facture(s) Pennylane sans montant HT lisible : non comptées.`);
   const pay = sum(["payroll"]);
   if (pay.n) out.push(`${fmt(pay.total)} € HT de factures Pennylane « personnel » non ajoutés : la masse salariale vient du planning, des pointages et des contrats.`);
+  const twins = sum(["altair_purchases"]);
+  if (twins.n) out.push(`${twins.n} facture(s) Pennylane déjà présente(s) dans les achats ALTAIR (${fmt(twins.total)} € HT) : chaque pièce n'est comptée qu'une fois.`);
   if (replacedCount) out.push(`${replacedCount} charge(s) saisie(s) remplacée(s) par les factures Pennylane du même poste (conservées, non comptées).`);
   return out;
 }
@@ -199,16 +210,21 @@ function pennylaneWarnings(skipped: readonly PennylaneSkipped[], replacedCount: 
  */
 export async function pennylaneChargeInputs(ctx: AccessContext, establishmentIds: string[], window: Period, dbx: DB = defaultDb) {
   const mapping = new Map<string, CategoryTarget | null>();
-  if (!establishmentIds.length) return { invoices: [] as PennylaneInvoiceInput[], mapping };
-  const R = schema.pennylaneRecords, M = schema.pennylaneCategoryMappings;
-  const from = `${window.from.slice(0, 7)}-01`;
-  const [rows, maps] = await Promise.all([
+  const spreads = new Map<string, number>();
+  if (!establishmentIds.length) return { invoices: [] as PennylaneInvoiceInput[], mapping, spreads };
+  const R = schema.pennylaneRecords, M = schema.pennylaneCategoryMappings, S = schema.pennylaneCategorySpreads;
+  // Une pièce étalée (jusqu'à 12 mois) peut couvrir la fenêtre : lecture depuis 11 mois avant son début.
+  const from = `${addDays(`${window.from.slice(0, 7)}-01`, -334).slice(0, 7)}-01`;
+  const [rows, maps, spreadRows] = await Promise.all([
     dbx.select({ id: R.id, establishmentId: R.establishmentId, date: R.date, number: R.number, thirdParty: R.thirdParty, raw: R.raw, categories: R.categories }).from(R)
       .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, establishmentIds), eq(R.kind, "supplier_invoice"), gte(R.date, from), lte(R.date, addDays(window.to, 31)))),
     dbx.select({ key: M.categoryKey, target: M.target }).from(M).where(eq(M.organizationId, ctx.organizationId)),
+    dbx.select({ key: S.categoryKey, months: S.months }).from(S).where(eq(S.organizationId, ctx.organizationId)),
   ]);
   for (const m of maps) mapping.set(m.key, isCategoryTarget(m.target) ? m.target : null);
+  for (const r of spreadRows) spreads.set(r.key, r.months);
   return {
+    spreads,
     invoices: rows.filter((r) => r.date).map((r) => ({ id: r.id, establishmentId: r.establishmentId, date: r.date!, number: r.number, thirdParty: r.thirdParty, raw: (r.raw ?? {}) as Record<string, unknown>, categories: r.categories ?? null })),
     mapping,
   };

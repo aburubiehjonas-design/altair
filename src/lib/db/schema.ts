@@ -2821,6 +2821,23 @@ export const pennylaneCategoryMappings = pgTable("pennylane_category_mappings", 
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("pennylane_category_mappings_uq").on(t.organizationId, t.categoryKey)]);
 
+/**
+ * Étalement des factures Pennylane d'une catégorie (loyer trimestriel, assurance ou CFE annuelles) : la pièce est répartie
+ * en parts mensuelles égales à partir du mois de sa date (1 = mois de la facture, par défaut).
+ */
+export const pennylaneCategorySpreads = pgTable("pennylane_category_spreads", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  categoryKey: text("category_key").notNull(),
+  label: text("label").notNull(),
+  months: smallint("months").notNull(),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("pennylane_category_spreads_uq").on(t.organizationId, t.categoryKey),
+  check("pennylane_category_spreads_months_ck", sql`${t.months} IN (1, 3, 6, 12)`),
+]);
+
 /** Devis (lot 8, étape 1) : privatisations, groupes, séminaires, traiteur. Prix saisis TTC, TVA ventilée par taux. */
 export const quotes = pgTable("quotes", {
   id: uuid("id").primaryKey().defaultRandom(),

@@ -116,7 +116,7 @@ export async function expenseInputsForDedup(ctx: AccessContext, establishmentIds
 export async function queryPurchaseLines(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB): Promise<CogsPurchaseInput[]> {
   if (!establishmentIds.length) return [];
   const i = schema.purchaseInvoices, l = schema.purchaseInvoiceLines;
-  const rows = await dbx.select({ invoiceId: i.id, establishmentId: i.establishmentId, kind: i.kind, date: i.invoiceDate, status: i.dataStatus, category: l.category, lineHt: l.lineHt, supplier: schema.suppliers.name })
+  const rows = await dbx.select({ invoiceId: i.id, establishmentId: i.establishmentId, kind: i.kind, date: i.invoiceDate, status: i.dataStatus, category: l.category, lineHt: l.lineHt, supplier: schema.suppliers.name, number: i.invoiceNumber, totalHt: i.totalHt })
     .from(l).innerJoin(i, eq(i.id, l.invoiceId)).innerJoin(schema.suppliers, eq(schema.suppliers.id, i.supplierId))
     .where(and(eq(i.organizationId, ctx.organizationId), eq(l.organizationId, ctx.organizationId), inArray(i.establishmentId, establishmentIds), gte(i.invoiceDate, period.from), lte(i.invoiceDate, period.to), isNull(i.cancelledAt)));
   const grouped = new Map<string, CogsPurchaseInput & { total: Money }>();
@@ -125,7 +125,7 @@ export async function queryPurchaseLines(ctx: AccessContext, establishmentIds: s
     const key = `${r.invoiceId}:${r.category}`;
     const cur = grouped.get(key);
     if (cur) { cur.total = cur.total.add(amount); continue; }
-    grouped.set(key, { invoiceId: r.invoiceId, establishmentId: r.establishmentId, category: r.category as ExpenseCategory, date: r.date, amountHt: "0", supplier: r.supplier, status: r.status as DataStatus, total: amount });
+    grouped.set(key, { invoiceId: r.invoiceId, establishmentId: r.establishmentId, category: r.category as ExpenseCategory, date: r.date, amountHt: "0", supplier: r.supplier, status: r.status as DataStatus, number: r.number, invoiceTotalHt: r.kind === "credit_note" ? Money.of(r.totalHt).negate().toFixed() : r.totalHt, total: amount });
   }
   return [...grouped.values()].map(({ total, ...p }) => ({ ...p, amountHt: total.toFixed() }));
 }

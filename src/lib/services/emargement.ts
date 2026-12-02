@@ -194,7 +194,7 @@ export async function validateEmargement(ctx: AccessContext, items: z.input<type
 }
 
 /** Rouvre un shift validé (les heures réelles sont effacées, le shift repasse « à traiter »). */
-export async function reopenEmargement(ctx: AccessContext, shiftId: string, dbx: DB = defaultDb) {
+export async function reopenEmargement(ctx: AccessContext, shiftId: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "clock.manage");
-  await unvalidateShift(ctx, shiftId, dbx);
+  await unvalidateShift(ctx, shiftId, reason, dbx);
 }

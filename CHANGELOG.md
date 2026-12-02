@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [À numéroter] — 02/12/2026 — Fiabilité des chiffres financiers (lot 3 du plan 90/100)
+### Modifié
+- **Factures Pennylane et achats ALTAIR** : une facture d'achat saisie dans ALTAIR n'écarte plus toutes les factures Pennylane du même poste ; seule sa jumelle (même numéro et même fournisseur ou montant, sinon même fournisseur et même HT à 3 jours près) est écartée et signalée. Les achats de marchandises lus dans Pennylane entrent dans le coût des marchandises comme des achats datés.
+- **Étalement des factures Pennylane** (Finance › Catégories Pennylane) : chaque catégorie peut être étalée sur 1, 3, 6 ou 12 mois (loyer trimestriel, assurance annuelle, CFE). Les parts mensuelles sont égales au centime et remplacent les charges saisies du même poste sur toute la période couverte. Réglage journalisé ; effacé à la déconnexion de Pennylane.
+- **Prime cost** : affiché « Donnée manquante » si la masse salariale manque ou si aucun achat food ni beverage n'existe sur la période ; partiel, il est signalé avec une fiabilité faible.
+- **Shift validé** : il ne peut plus être modifié ni supprimé. Corriger les heures validées ou annuler la validation (planning et émargement) demande un motif écrit, conservé au journal avec les valeurs avant et après.
+- **Masse salariale par établissement** : un salarié planifié dans un établissement et pointé le même jour dans un autre n'est plus compté sur le premier, qu'on regarde un site seul ou le groupe (la somme des établissements égale le total groupe).
+- **Impôt sur les sociétés estimé** : le taux effectif se calcule sur l'exercice en cours (mois de clôture de la société, exercice civil par défaut) jusqu'à la fin de la période affichée ; il ne varie plus selon qu'on regarde un jour ou un mois. L'exercice retenu est affiché.
+### Base de données
+- Migration à numéroter (`drizzle/0130_etalement_pennylane.sql`) : table `pennylane_category_spreads` (isolation par organisation activée).
+### Tests
+- Nouveau : `tests/unit/finance-invariants.test.ts` (répartition, TVA, résultat = CA − charges, Σ jours = période, étalement, à graine fixe). Complétés : `pennylane-categories` (unitaire et intégration), `payroll-cost`, `profit` (unitaire et intégration), `masse-salariale`, `real-hours`, `emargement`.
+
 ## [À numéroter] — 02/12/2026 — Allergènes et HACCP fiabilisés (lot 2 du plan 90/100)
 ### Modifié
 - **Page allergènes publique** : un plat dont un ingrédient n'a pas d'allergènes vérifiés n'est plus jamais présenté « Convient » ni « Aucun des 14 allergènes » ; il affiche « Demandez au personnel ». Un composant introuvable compte comme non vérifié. La matrice imprimée signale aussi « à vérifier ».

@@ -39,6 +39,8 @@ export const PROFIT_COMPARE_MODES: { code: ProfitCompareMode; label: string; hin
 export const isProfitGranularity = (v: unknown): v is ProfitGranularity => PROFIT_GRANULARITIES.some((g) => g.code === v);
 export const isProfitCompareMode = (v: unknown): v is ProfitCompareMode => PROFIT_COMPARE_MODES.some((m) => m.code === v);
 
+const frDate = (d: string) => d.split("-").reverse().join("/");
+
 /* ───────────── Impôt sur les sociétés (FIN-PROFIT-002) ───────────── */
 
 export interface CorporateTaxSettings {
@@ -85,14 +87,29 @@ export interface EffectiveTaxRate {
   annualisedProfit: string;
   annualTax: string;
   settings: CorporateTaxSettings;
+  /** Période dont le bénéfice fixe le taux : l'exercice en cours jusqu'à la fin de la période affichée (FIN-010). */
+  basis?: Period;
 }
 
-export function effectiveTaxRate(periodProfit: Money, periodDays: number, s: CorporateTaxSettings): EffectiveTaxRate {
+export function effectiveTaxRate(periodProfit: Money, periodDays: number, s: CorporateTaxSettings, basis?: Period): EffectiveTaxRate {
   if (periodDays <= 0) throw new Error("Période vide");
   const annualised = periodProfit.mul(new D(365).div(periodDays));
   const tax = corporateTaxOnAnnual(annualised, s);
   const rate = annualised.isNegative() || annualised.isZero() ? new D(0) : tax.amount.div(annualised.amount).times(100);
-  return { ratePct: rate.toString(), annualisedProfit: annualised.round().toFixed(), annualTax: tax.round().toFixed(), settings: s };
+  return { ratePct: rate.toString(), annualisedProfit: annualised.round().toFixed(), annualTax: tax.round().toFixed(), settings: s, ...(basis ? { basis } : {}) };
+}
+
+/**
+ * Exercice en cours à la date `to`, de son premier jour jusqu'à `to` (FIN-010). L'IS est progressif sur le bénéfice de
+ * l'EXERCICE : le taux effectif ne doit pas dépendre de la fenêtre affichée (un bon samedi annualisé ne passe pas au
+ * taux normal). Mois de clôture inconnu : exercice civil (clôture en décembre), signalé à l'écran.
+ */
+export function fiscalYearToDate(to: string, fiscalYearEndMonth: number | null): Period {
+  const end = fiscalYearEndMonth && fiscalYearEndMonth >= 1 && fiscalYearEndMonth <= 12 ? fiscalYearEndMonth : 12;
+  const startMonth = (end % 12) + 1;
+  const y = Number(to.slice(0, 4)), m = Number(to.slice(5, 7));
+  const startYear = m >= startMonth ? y : y - 1;
+  return { from: `${startYear}-${String(startMonth).padStart(2, "0")}-01`, to };
 }
 
 /* ───────────── Tranches et comparaisons (FIN-PROFIT-004) ───────────── */
@@ -219,7 +236,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
       formula: "CA HT − coût des marchandises − masse salariale − autres charges proratisées (résultat opérationnel estimé de la tranche)",
       warnings: [...base.warnings.filter((w) => !w.startsWith("Estimation de gestion")), PROFIT_DISCLAIMER] }),
     tax: fig(base, { key: "corporate_tax", label: "Impôt sur les sociétés estimé", value: taxAmount ? taxAmount.toFixed() : null, status: before ? "estimated" : "missing", reliability: before ? minRel(rel, tax.settings.isDefault ? "medium" : "high") : "none",
-      formula: `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice de la période ramené à 365 jours, soit ${tax.annualisedProfit.replace(".", ",")} € : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${tax.settings.reducedThreshold} € puis ` : ""}${tax.settings.normalRatePct} %)`,
+      formula: `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, soit ${tax.annualisedProfit.replace(".", ",")} € : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${tax.settings.reducedThreshold} € puis ` : ""}${tax.settings.normalRatePct} %)`,
       sources: [tax.settings.sourceNote ?? "Paramètres d'impôt de la société (Finance › Bénéfice)"], warnings: taxWarnings }),
     profitAfterTax: fig(base, { key: "profit_after_tax", label: "Bénéfice après impôt estimé", value: after ? after.toFixed() : null, status: base.status, reliability: before ? minRel(rel, tax.settings.isDefault ? "medium" : "high") : "none",
       formula: "Bénéfice avant impôt estimé − impôt sur les sociétés estimé", warnings: [PROFIT_DISCLAIMER, ...taxWarnings] }),

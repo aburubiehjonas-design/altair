@@ -32,11 +32,14 @@ export interface CogsPurchaseInput {
   amountHt: string;
   supplier: string | null;
   status: DataStatus;
+  /** Numéro et total HT de la facture (rapprochement pièce à pièce avec Pennylane, FIN-001). */
+  number?: string | null;
+  invoiceTotalHt?: string | null;
   /**
    * « transfer » = transfert de stock entre établissements (FIN-STOCK-008) : montant signé (sortie négative, entrée positive),
    * invoiceId = « transfert:<id> ». Jamais un achat : exclu des achats, de l'historique des prix et du double comptage.
    */
-  source?: "purchase" | "transfer";
+  source?: "purchase" | "transfer" | "pennylane";
 }
 
 export interface CogsSegment {
@@ -97,7 +100,7 @@ export function inventoryChain(inventories: readonly InventorySnapshot[], period
 }
 
 const purchaseExpense = (p: CogsPurchaseInput): ExpenseInput => ({
-  id: p.invoiceId, source: p.source === "transfer" ? "stock_transfer" : "purchase", establishmentId: p.establishmentId, category: p.category,
+  id: p.invoiceId, source: p.source === "transfer" ? "stock_transfer" : p.source === "pennylane" ? "pennylane" : "purchase", establishmentId: p.establishmentId, category: p.category,
   periodStart: p.date, periodEnd: p.date, amountHt: p.amountHt, status: p.source === "transfer" ? "estimated" : p.status,
 });
 const isTransfer = (p: CogsPurchaseInput) => p.source === "transfer";

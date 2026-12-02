@@ -136,7 +136,7 @@ export interface PennylaneChargeLine {
   establishmentId: string;
   category: ExpenseCategory;
   date: string;
-  /** Période imputée : jour de la facture (marchandises) ou mois civil de la facture (autres charges : loyer, énergie…). */
+  /** Période imputée : un mois civil (la pièce est étalée en parts mensuelles égales selon la catégorie, 1 mois par défaut). */
   periodStart: string;
   periodEnd: string;
   amountHt: string;
@@ -144,50 +144,113 @@ export interface PennylaneChargeLine {
   supplier: string | null;
 }
 
+/** Achat de marchandises lu dans Pennylane et absent des factures d'achat ALTAIR : il entre dans le coût des marchandises. */
+export interface PennylanePurchase {
+  invoiceId: string;
+  establishmentId: string;
+  category: ExpenseCategory;
+  date: string;
+  amountHt: string;
+  supplier: string | null;
+}
+
+/** Facture d'achat ALTAIR (en-tête) servant au rapprochement pièce à pièce avec Pennylane. */
+export interface AltairPurchaseDoc {
+  invoiceId: string;
+  establishmentId: string;
+  date: string;
+  supplier: string | null;
+  number: string | null;
+  totalHt: string | null;
+}
+
+export const SPREAD_MONTHS = [1, 3, 6, 12] as const;
+export type SpreadMonths = (typeof SPREAD_MONTHS)[number];
+export const spreadLabel = (m: number) => (m === 1 ? "Mois de la facture" : m === 3 ? "Trimestre (3 mois)" : m === 6 ? "Semestre (6 mois)" : "Année (12 mois)");
+
+const monthStart = (d: string) => `${d.slice(0, 7)}-01`;
+const addMonths = (first: string, n: number) => {
+  const [y, m] = first.split("-").map(Number) as [number, number];
+  const t = new Date(Date.UTC(y, m - 1 + n, 1));
+  return t.toISOString().slice(0, 10);
+};
 const monthOf = (d: string) => {
   const [y, m] = d.split("-").map(Number) as [number, number];
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return { periodStart: `${d.slice(0, 7)}-01`, periodEnd: `${d.slice(0, 7)}-${String(last).padStart(2, "0")}` };
 };
 
-export interface PennylaneSkipped { recordId: string; establishmentId: string; date: string; amountHt: string; label: string; reason: "uncategorized" | "unmapped" | "no_category" | "no_ht" | "payroll" | "altair_purchases" | "ignored" }
+export interface PennylaneSkipped { recordId: string; establishmentId: string; date: string; amountHt: string; label: string; reason: "uncategorized" | "unmapped" | "no_category" | "no_ht" | "payroll" | "altair_purchases" | "ignored"; matchedInvoiceId?: string }
+
+const normRef = (v: string | null | undefined) => (v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^0+/, "");
+const LEGAL = /\b(sas|sasu|sarl|eurl|sa|snc|sci|ets|etablissements|societe|ste|groupe|france)\b/g;
+const normName = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(LEGAL, " ").replace(/\s+/g, " ").trim();
+const sameSupplier = (a: string | null, b: string | null) => { const x = normName(a), y = normName(b); return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x)))); };
+const dayGap = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
+const sameAmount = (a: string | null, b: string) => a !== null && new D(a).abs().minus(new D(b).abs()).abs().lte("0.01");
 
 /**
- * Factures fournisseurs Pennylane catégorisées → charges HT par poste ALTAIR, datées du jour de la facture.
+ * Rapprochement pièce à pièce (FIN-001) : la facture Pennylane est la même pièce qu'une facture d'achat ALTAIR du même
+ * établissement si le numéro correspond (avec le même fournisseur ou le même total HT), ou, sans numéro commun, si le
+ * fournisseur et le total HT sont identiques à 3 jours près. Jamais un rapprochement « par poste » : une facture ALTAIR
+ * n'écarte jamais d'autres factures Pennylane.
+ */
+export function matchAltairPurchase(inv: { establishmentId: string; date: string; number: string | null; thirdParty: string | null }, ht: string, docs: readonly AltairPurchaseDoc[]): AltairPurchaseDoc | null {
+  const ref = normRef(inv.number);
+  const mine = docs.filter((d) => d.establishmentId === inv.establishmentId);
+  return mine.find((d) => ref.length >= 3 && normRef(d.number) === ref && (sameSupplier(d.supplier, inv.thirdParty) || sameAmount(d.totalHt, ht)))
+    ?? mine.find((d) => sameSupplier(d.supplier, inv.thirdParty) && sameAmount(d.totalHt, ht) && dayGap(d.date, inv.date) <= 3)
+    ?? null;
+}
+
+/**
+ * Factures fournisseurs Pennylane catégorisées → charges HT par poste ALTAIR.
  * - « ignorer » : rien ; « Non catégorisé », sans correspondance, sans catégorie lue ou sans HT : signalé, non compté.
  * - Personnel (« payroll ») : signalé, non compté (la masse salariale vient du planning, des pointages et des contrats).
- * - Un poste pour lequel l'établissement a déjà des factures d'achat ALTAIR (ou des inventaires pour les marchandises)
- *   dans la fenêtre : non compté (mêmes factures, jamais deux fois).
+ * - Même pièce qu'une facture d'achat ALTAIR (rapprochement pièce à pièce) : non comptée, signalée avec son montant.
+ * - Marchandises (food, beverage) : achats datés du jour de la facture, qui entrent dans le coût des marchandises
+ *   (avec ou sans inventaire), à côté des factures d'achat ALTAIR.
+ * - Autres postes : étalés en parts mensuelles égales selon la catégorie (loyer trimestriel, assurance annuelle…).
  */
 export function pennylaneChargeLines(input: {
   invoices: readonly PennylaneInvoiceInput[];
   mapping: ReadonlyMap<string, CategoryTarget | null>;
-  /** « établissement|catégorie » ayant des factures d'achat ALTAIR dans la fenêtre. */
-  altairPurchaseKeys: ReadonlySet<string>;
-  /** Établissements dont le coût des marchandises vient des inventaires. */
-  inventoryEstablishments: ReadonlySet<string>;
-}): { lines: PennylaneChargeLine[]; skipped: PennylaneSkipped[] } {
-  const lines: PennylaneChargeLine[] = [], skipped: PennylaneSkipped[] = [];
+  /** Factures d'achat ALTAIR des établissements (en-têtes), pour le rapprochement pièce à pièce. */
+  altairPurchases: readonly AltairPurchaseDoc[];
+  /** Étalement par clé de catégorie (mois), 1 par défaut. */
+  spreads?: ReadonlyMap<string, number>;
+}): { lines: PennylaneChargeLine[]; purchases: PennylanePurchase[]; skipped: PennylaneSkipped[] } {
+  const lines: PennylaneChargeLine[] = [], purchases: PennylanePurchase[] = [], skipped: PennylaneSkipped[] = [];
   for (const inv of input.invoices) {
     const ht = supplierInvoiceHt(inv.raw);
     const base = { recordId: inv.id, establishmentId: inv.establishmentId, date: inv.date };
     if (!ht) { skipped.push({ ...base, amountHt: "0", label: inv.number ?? "Facture", reason: "no_ht" }); continue; }
     if (inv.categories === null) { skipped.push({ ...base, amountHt: ht, label: "Catégories pas encore lues", reason: "no_category" }); continue; }
+    const twin = matchAltairPurchase(inv, ht, input.altairPurchases);
     const { parts, unsorted } = splitByCategories(Money.of(ht), inv.categories, input.mapping);
+    if (twin) {
+      skipped.push({ ...base, amountHt: ht, label: inv.number ?? "Facture", reason: "altair_purchases", matchedInvoiceId: twin.invoiceId });
+      continue;
+    }
     for (const u of unsorted) skipped.push({ ...base, amountHt: u.amountHt.toFixed(), label: u.label, reason: u.reason });
     for (const p of parts) {
       const amountHt = p.amountHt.toFixed();
       if (p.target === "ignore") { skipped.push({ ...base, amountHt, label: p.label, reason: "ignored" }); continue; }
       if (p.target === "payroll") { skipped.push({ ...base, amountHt, label: p.label, reason: "payroll" }); continue; }
-      const cogs = p.target === "food" || p.target === "beverage";
-      if (input.altairPurchaseKeys.has(`${inv.establishmentId}|${p.target}`) || (cogs && input.inventoryEstablishments.has(inv.establishmentId))) {
-        skipped.push({ ...base, amountHt, label: p.label, reason: "altair_purchases" }); continue;
+      if (p.target === "food" || p.target === "beverage") {
+        purchases.push({ invoiceId: `pennylane:${inv.id}:${p.target}`, establishmentId: inv.establishmentId, category: p.target, date: inv.date, amountHt, supplier: inv.thirdParty });
+        continue;
       }
-      const period = cogs ? { periodStart: inv.date, periodEnd: inv.date } : monthOf(inv.date);
-      lines.push({ id: `pennylane:${inv.id}:${p.target}`, recordId: inv.id, establishmentId: inv.establishmentId, category: p.target, date: inv.date, ...period, amountHt, label: p.label, supplier: inv.thirdParty });
+      const months = input.spreads?.get(categoryKey(p.label)) ?? 1;
+      const shares = months > 1 ? allocate(p.amountHt, Array.from({ length: months }, () => 1)) : [p.amountHt];
+      shares.forEach((share, i) => {
+        const first = addMonths(monthStart(inv.date), i);
+        lines.push({ id: months > 1 ? `pennylane:${inv.id}:${p.target}:${i + 1}` : `pennylane:${inv.id}:${p.target}`, recordId: inv.id, establishmentId: inv.establishmentId,
+          category: p.target as ExpenseCategory, date: inv.date, ...monthOf(first), amountHt: share.toFixed(), label: months > 1 ? `${p.label} (${i + 1}/${months})` : p.label, supplier: inv.thirdParty });
+      });
     }
   }
-  return { lines, skipped };
+  return { lines, purchases, skipped };
 }
 
 /** Charges saisies à la main remplacées par Pennylane : même établissement, même poste, périodes qui se chevauchent. */

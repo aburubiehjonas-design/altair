@@ -10,7 +10,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  D, DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, daysInPeriod, effectiveTaxRate, profitBuckets, profitLineFromResult,
+  D, DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, daysInPeriod, effectiveTaxRate, fiscalYearToDate, profitBuckets, profitLineFromResult,
   dishProfits, staffMinutesByHour, sumProfitLines, type DishInput,
   type CorporateTaxSettings, type EffectiveTaxRate, type HourlyProfit, type Period, type ProfitBucket, type ProfitCompareMode, type ProfitGranularity, type ProfitLine, type ProfitRow,
 } from "@/lib/finance";
@@ -123,17 +123,17 @@ export interface ProfitBreakdown {
   canEditTax: boolean;
 }
 
-interface Group { companyId: string; companyName: string; establishmentIds: string[]; settings: CorporateTaxSettings }
+interface Group { companyId: string; companyName: string; establishmentIds: string[]; settings: CorporateTaxSettings; fiscalYearEndMonth: number | null }
 
 async function companyGroups(ctx: AccessContext, establishmentIds: string[], dbx: DB): Promise<Group[]> {
   if (!establishmentIds.length) return [];
-  const rows = await dbx.select({ id: schema.establishments.id, companyId: schema.establishments.companyId, companyName: schema.companies.legalName })
+  const rows = await dbx.select({ id: schema.establishments.id, companyId: schema.establishments.companyId, companyName: schema.companies.legalName, calendar: schema.companies.calendarSettings })
     .from(schema.establishments).innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))
     .where(and(eq(schema.establishments.organizationId, ctx.organizationId), inArray(schema.establishments.id, establishmentIds)));
   const settings = await corporateTaxSettings(ctx, [...new Set(rows.map((r) => r.companyId))], dbx);
   const groups = new Map<string, Group>();
   for (const r of rows) {
-    const g = groups.get(r.companyId) ?? { companyId: r.companyId, companyName: r.companyName, establishmentIds: [], settings: settings.get(r.companyId) ?? DEFAULT_CORPORATE_TAX };
+    const g = groups.get(r.companyId) ?? { companyId: r.companyId, companyName: r.companyName, establishmentIds: [], settings: settings.get(r.companyId) ?? DEFAULT_CORPORATE_TAX, fiscalYearEndMonth: r.calendar?.fiscalYearEndMonth ?? null };
     g.establishmentIds.push(r.id);
     groups.set(r.companyId, g);
   }
@@ -171,15 +171,22 @@ export async function getProfitBreakdown(
   ]);
   const withDetail = hasPermission(ctx, "team.view");
 
-  // Taux effectif par société, sur la période affichée (et sur sa période de comparaison).
-  const rateOf = (inp: OperatingInputs, p: Period, g: Group) => {
-    const r = operatingResultFromInputs(inp, p, g.establishmentIds, withDetail);
-    return effectiveTaxRate(Money.of(r.operatingResult.value ?? "0"), daysInPeriod(p), g.settings);
+  // Taux effectif par société sur l'exercice en cours jusqu'à la fin de la période affichée (FIN-010) : le même jour
+  // donne le même taux qu'on regarde le jour, la semaine ou le mois. Les entrées de l'exercice sont lues une fois.
+  const taxWindows = async (to: string) => {
+    const basis = groups.map((g) => fiscalYearToDate(to, g.fiscalYearEndMonth));
+    return { basis, inputs: basis.length ? await loadOperatingInputs(ctx, establishmentIds, envelope(basis), dbx) : null };
   };
-  const taxes: CompanyTax[] = groups.map((g) => ({
+  const [curTax, prevTax] = await Promise.all([taxWindows(viewPeriod.to), prev && comparePeriod ? taxWindows(comparePeriod.to) : null]);
+  const rateOf = (w: Awaited<ReturnType<typeof taxWindows>>, i: number, g: Group) => {
+    const p = w.basis[i]!;
+    const r = operatingResultFromInputs(w.inputs!, p, g.establishmentIds, withDetail);
+    return effectiveTaxRate(Money.of(r.operatingResult.value ?? "0"), daysInPeriod(p), g.settings, p);
+  };
+  const taxes: CompanyTax[] = groups.map((g, i) => ({
     companyId: g.companyId, companyName: g.companyName, establishmentIds: g.establishmentIds,
-    current: rateOf(cur, viewPeriod, g),
-    previous: prev && comparePeriod ? rateOf(prev, comparePeriod, g) : null,
+    current: rateOf(curTax, i, g),
+    previous: prevTax ? rateOf(prevTax, i, g) : null,
   }));
 
   const lineFor = (inp: OperatingInputs, p: Period, which: "current" | "previous"): ProfitLine =>

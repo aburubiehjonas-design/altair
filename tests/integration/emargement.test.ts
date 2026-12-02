@@ -119,7 +119,8 @@ describe("Émargement", () => {
     expect(pay.rows.find((x) => x.employee.id === ana)).toMatchObject({ workedMin: 621, meals: 1, days: { validated: 1 } });
     expect(pay.rows.find((x) => x.employee.id === bob)?.noShows).toBe(1);
     await expect(validateEmargement(as("chef"), [{ shiftId: a.shiftId! }])).rejects.toThrow(PermissionDeniedError);
-    await reopenEmargement(A.ctx, a.shiftId!);
+    await expect(reopenEmargement(A.ctx, a.shiftId!, "")).rejects.toThrow(/Motif obligatoire/);
+    await reopenEmargement(A.ctx, a.shiftId!, "Heure d'arrivée à revoir");
     expect((await emargementDay(A.ctx, est, DAY, t("23:30"))).rows.find((x) => x.employee.id === ana)!.status).toBe("a_traiter");
   });
 });
