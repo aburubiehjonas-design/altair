@@ -61,4 +61,24 @@ describe("challenges des serveurs (SALES-CHALLENGE-001 à 003)", () => {
     expect(challengeState({ fromDay: "2026-12-01", toDay: "2026-12-31" }, "2026-12-31")).toBe("en_cours");
     expect(challengeState({ fromDay: "2026-12-01", toDay: "2026-12-31" }, "2027-01-01")).toBe("termine");
   });
+
+  it("lignes agrégées en base : même classement que ligne à ligne (nulls mélangés, remboursement, deux orthographes)", () => {
+    const raw = [
+      L("Julie", "Double expresso", "2", "4"), L("Julie", "Double expresso", null, "2"), L("Julie", "Double expresso", "-1", "-2"),
+      L(" julie ", "Double expresso", "3", "6"), L("Marc", "Double whisky", null, "9"), L("Marc", "Double whisky", null, "9"),
+    ];
+    // Ce que renvoie listChallengeSales : un groupe par (serveur tel qu'écrit, produit, famille).
+    const agg: ChallengeLine[] = [
+      { ...L("Julie", "Double expresso", "1", "4"), lines: 3, withoutQuantity: 1 },
+      { ...L(" julie ", "Double expresso", "3", "6"), lines: 1, withoutQuantity: 0 },
+      { ...L("Marc", "Double whisky", null, "18"), lines: 2, withoutQuantity: 2 },
+    ];
+    for (const metric of ["quantite", "ca_ht"] as const) {
+      const a = computeChallenge(def({ metric }), raw, []), b = computeChallenge(def({ metric }), agg, []);
+      expect(b.rows).toEqual(a.rows);
+      expect([b.total, b.matchedLines, b.warnings]).toEqual([a.total, a.matchedLines, a.warnings]);
+    }
+    const q = computeChallenge(def(), agg, []);
+    expect(q.rows.map((r) => [r.label, r.score, r.lines, r.linesWithoutQuantity])).toEqual([["Julie", "5", 4, 1], ["Marc", "2", 2, 2]]);
+  });
 });

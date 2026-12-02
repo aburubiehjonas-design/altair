@@ -25,7 +25,7 @@ export const blockDef = (k: BlockKey) => DASHBOARD_BLOCKS.find((b) => b.key === 
 
 export const DASHBOARD_PRESETS = [
   { code: "complet", label: "Complet", hint: "Tous les blocs (affichage par défaut)", blocks: DASHBOARD_BLOCKS.map((b) => b.key) as BlockKey[] },
-  { code: "direction", label: "Direction", hint: "Résultat, alertes, trésorerie, budget, équipe, avis", blocks: ["rentabilite", "alertes", "jour", "banque", "budget", "activite", "equipe", "avis", "courbe"] },
+  { code: "direction", label: "Direction", hint: "Résultat, alertes, trésorerie, factures à payer, budget, équipe, avis", blocks: ["rentabilite", "alertes", "jour", "banque", "factures", "budget", "activite", "equipe", "avis", "courbe"] },
   { code: "finance", label: "Finance et comptabilité", hint: "Résultat, trésorerie, factures, budget", blocks: ["rentabilite", "banque", "factures", "budget", "courbe", "alertes"] },
   { code: "exploitation", label: "Exploitation (salle)", hint: "Réservations, activité, avis, alertes, équipe", blocks: ["reservations", "jour", "activite", "alertes", "avis", "equipe", "reseaux"] },
   { code: "cuisine", label: "Cuisine", hint: "Alertes (stocks, prix, dates limites), réservations, équipe", blocks: ["alertes", "jour", "reservations", "equipe", "rentabilite"] },
@@ -36,7 +36,7 @@ export type PresetCode = (typeof DASHBOARD_PRESETS)[number]["code"] | "perso";
 export const isPreset = (v: unknown): v is Exclude<PresetCode, "perso"> => DASHBOARD_PRESETS.some((p) => p.code === v);
 export const presetLabel = (c: string) => (c === "perso" ? "Personnalisé" : DASHBOARD_PRESETS.find((p) => p.code === c)?.label ?? c);
 
-/** Fonction proposée selon le rôle (simple suggestion : l'affichage par défaut reste « Complet » tant que rien n'est choisi). */
+/** Fonction proposée selon le rôle : appliquée par défaut tant que la personne n'a rien choisi (UX-003). */
 export function suggestedPreset(role: Role): Exclude<PresetCode, "perso"> {
   switch (role) {
     case "owner": case "admin": case "director": return "direction";
@@ -59,15 +59,18 @@ export function presetBlocks(code: Exclude<PresetCode, "perso">): LayoutBlock[] 
 
 /**
  * Disposition effective : celle enregistrée (blocs inconnus retirés, doublons ignorés), complétée par les blocs ajoutés
- * depuis dans ALTAIR (affichés si la fonction choisie les contient, masqués sinon). Sans enregistrement : « Complet ».
+ * depuis dans ALTAIR (affichés si la fonction choisie les contient, masqués sinon). Sans enregistrement : la fonction
+ * proposée pour le rôle (`fallback`, « Complet » par défaut).
  */
-export function resolveLayout(saved: { preset: string; blocks: readonly { key: string; visible: boolean }[] } | null): { preset: PresetCode; blocks: LayoutBlock[] } {
-  if (!saved) return { preset: "complet", blocks: presetBlocks("complet") };
+export function resolveLayout(saved: { preset: string; blocks: readonly { key: string; visible: boolean }[] } | null, fallback: Exclude<PresetCode, "perso"> = "complet"): { preset: PresetCode; blocks: LayoutBlock[] } {
+  if (!saved) return { preset: fallback, blocks: presetBlocks(fallback) };
+  // Fonction choisie telle quelle (pas « Personnalisé ») : elle suit la définition actuelle de la fonction, y compris un
+  // bloc ajouté depuis (ex. « Factures à payer » dans Direction, v0.186).
+  if (isPreset(saved.preset)) return { preset: saved.preset, blocks: presetBlocks(saved.preset) };
   const seen = new Set<string>();
   const blocks: LayoutBlock[] = [];
   for (const b of saved.blocks) if (isBlockKey(b.key) && !seen.has(b.key)) { seen.add(b.key); blocks.push({ key: b.key, visible: !!b.visible }); }
-  const base = isPreset(saved.preset) ? presetBlocks(saved.preset) : presetBlocks("complet");
-  for (const b of base) if (!seen.has(b.key)) blocks.push({ key: b.key, visible: isPreset(saved.preset) ? b.visible : false });
+  for (const b of presetBlocks("complet")) if (!seen.has(b.key)) blocks.push({ key: b.key, visible: false });
   return { preset: saved.preset === "perso" || isPreset(saved.preset) ? (saved.preset as PresetCode) : "perso", blocks };
 }
 

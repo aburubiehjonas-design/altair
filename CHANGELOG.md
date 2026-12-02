@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.186.0] — 02/12/2026 — Chaque métier voit ce qui le concerne (lot 7 du plan 90/100)
+### Modifié
+- **Menu selon les droits** : le menu, l'espace personnel et les onglets du téléphone ne proposent plus que les pages ouvertes au compte. Les rôles « RH et planning » et « Achats » retrouvent leurs modules ; un chef ne voit plus la finance ; plus aucun lien ne mène à « Accès refusé ».
+- **Onglets du téléphone par fonction** : direction (accueil, alertes, résultat, groupe, rapports), finance, salle, cuisine, RH, achats, marketing ou salarié.
+- **Accueil** : sans réglage personnel, le centre de commande s'ouvre sur la fonction proposée pour le rôle. La période par défaut ne compte que les jours terminés (le mois précédent entier jusqu'au 5 du mois), pour éviter les comparaisons absurdes en début de mois ; même chose sur la page Groupe.
+- **« Accès refusé »** : l'accès manquant est écrit en clair, avec le nom des personnes qui peuvent l'accorder.
+- **HACCP** : six onglets de terrain (aujourd'hui, relevés, réceptions, nettoyage, étiquettes, actions correctives) et une page « Registres et réglages » pour le reste.
+- **Finance** : 9 entrées dans le menu au lieu de 16 ; chaque rubrique (résultat, budget et prévisions, clôtures et bilan) a ses onglets.
+- **Profils métier** : maître d'hôtel, serveur, barman, commis ou plongeur, réceptionnaire, maintenance, marketing, gestionnaire de paie, appliqués en un clic sur la fiche d'accès d'un membre puis modifiables.
+- **Libellés** : « Horaires types », « Rentabilité de la carte », « Listes de contrôle », « Compte cuisine partagé » ; un montant caché par le rôle s'affiche « Non visible avec votre rôle ».
+- **Accessibilité sur téléphone** : tableaux défilants accessibles au clavier et nommés ; contrôle automatique étendu au format téléphone.
+- **Relecture d'intégration** : le profil « Gestionnaire de paie » ne garde que des droits de lecture (vérifié par un test pour tout profil annoncé ainsi) ; le profil Marketing perd achats, devis, stock et fiches techniques ; le maître d'hôtel n'a plus la borne de pointage ; le journal nomme le profil appliqué ; « Accès refusé » ne cite que des comptes déjà connectés, propriétaire en premier ; une adresse avec une seule date est complétée sans la règle des jours clos ; deux onglets du téléphone ne portent jamais le même nom ; l'accueil « Direction » montre les factures à payer ; « check-list » devient « liste de contrôle » partout ; mise en page et accueil lisent une seule fois la disposition et la fiche salarié. Seconde relecture : le profil paie dit clairement qu'il lit contrats, salaires et pièces (sauf santé) et n'a plus d'espace salarié (« Mon compte » reste accessible) ; l'indication du réceptionnaire correspond à ses droits ; une règle d'automatisation enregistrée avec le mot « check-list » continue de se déclencher ; une fonction d'accueil choisie suit sa définition actuelle (Direction gagne « Factures à payer ») ; le lien « mois en cours » garde l'établissement choisi. Troisième relecture : un compte sans centre de commande arrive toujours sur une page qui lui est ouverte (le gestionnaire de paie sur l'équipe) ; le mot-clé d'une règle est comparé au texte de la même façon (pluriels, « (s) ») ; un compte cuisine sans borne garde ses onglets.
+
 ## [0.185.0] — 02/12/2026 — Stabilité et tenue en charge (lot 5 du plan 90/100)
 ### Modifié
 - **Centre de commande et résultat estimé** : chiffre d'affaires, couverts, tickets et ticket moyen calculés directement par la base (mêmes chiffres au centime, vérifiés par des tests), au lieu de charger chaque ligne de vente. Un groupe de plusieurs restaurants sur une année ne met plus le serveur en difficulté.

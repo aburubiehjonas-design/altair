@@ -28,6 +28,6 @@ describe("disposition du centre de commande", () => {
     // Un comptable ne voit pas le bloc Réservations, même s'il l'a choisi.
     expect((await getDashboardLayout({ ...A.ctx, role: "accountant" })).allowed("reservations")).toBe(false);
     await resetDashboardLayout(A.ctx);
-    expect((await getDashboardLayout(A.ctx)).preset).toBe("complet");
+    expect((await getDashboardLayout(A.ctx)).preset).toBe("direction"); // UX-003 : retour à la fonction proposée pour le rôle
   });
 });

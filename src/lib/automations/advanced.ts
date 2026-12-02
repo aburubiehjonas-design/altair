@@ -71,8 +71,20 @@ export function conditionsAllowNow(c: RuleConditions, isoWeekday: number, hhmm: 
 /** AUTO-ADV-001 : filtre par mot-clé (titre ou détail, sans accents ni majuscules). */
 export function keywordMatches(c: RuleConditions, s: { title: string; detail?: string | null }): boolean {
   if (!c.keyword) return true;
-  const k = normalizeLabelKey(c.keyword);
-  return !k || normalizeLabelKey(`${s.title} ${s.detail ?? ""}`).includes(k);
+  const k = keywordKey(c.keyword);
+  if (!k) return true;
+  const text = keywordKey(`${s.title} ${s.detail ?? ""}`);
+  // Ancien mot des titres d'alerte (v0.186 : « check-list » devient « liste de contrôle ») : remplacé dans le mot-clé,
+  // pour qu'une règle enregistrée avant continue de se déclencher. Un mot partiel (« check ») ne retrouve pas le nouveau.
+  return text.includes(k) || text.includes(k.replace(/\bcheck ?list\b/g, "liste de controle"));
+}
+
+/**
+ * Forme comparée du mot-clé et du texte, des deux côtés à l'identique : sans accents ni majuscules, « (s) » retiré et
+ * pluriels ramenés au singulier (« panne(s) bloquante(s) », « listes de contrôle » et « liste de contrôle » se valent).
+ */
+function keywordKey(x: string): string {
+  return normalizeLabelKey(x.replace(/\(s\)/gi, "")).replace(/([a-z]{3,})s\b/g, "$1");
 }
 
 /** AUTO-ADV-002 : la situation vue pour la première fois à `firstSeen` a-t-elle assez duré ? */

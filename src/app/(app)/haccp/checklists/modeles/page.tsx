@@ -7,7 +7,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../../scope-data";
 import { saveChecklistTemplateAction } from "../../actions";
 
-export const metadata: Metadata = { title: "Modèle de check-list" };
+export const metadata: Metadata = { title: "Modèle de liste de contrôle" };
 
 export default async function ChecklistTemplatePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("haccp.manage");
@@ -18,17 +18,17 @@ export default async function ChecklistTemplatePage({ searchParams }: { searchPa
   const t = est && editId ? (await listChecklistTemplates(s.ctx, est.id, { includeArchived: true })).find((x) => x.template.id === editId)?.template : undefined;
   return (
     <div className="max-w-2xl">
-      <PageHeader eyebrow="ALTAIR HACCP" title={t ? `Modifier « ${t.name} »` : "Nouvelle check-list"}
-        description="Un point de contrôle par ligne. Les check-lists déjà remplies gardent leurs points d'origine."
+      <PageHeader eyebrow="ALTAIR HACCP" title={t ? `Modifier « ${t.name} »` : "Nouvelle liste de contrôle"}
+        description="Un point de contrôle par ligne. Les listes de contrôle déjà remplies gardent leurs points d'origine."
         actions={est && <Link href={`/haccp/checklists?e=${est.id}`} className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour</Link>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <Card>
-          <ActionForm action={saveChecklistTemplateAction} hidden={{ establishmentId: est.id, ...(t ? { id: t.id } : {}) }} submit={t ? "Enregistrer" : "Créer la check-list"}>
+          <ActionForm action={saveChecklistTemplateAction} hidden={{ establishmentId: est.id, ...(t ? { id: t.id } : {}) }} submit={t ? "Enregistrer" : "Créer la liste de contrôle"}>
             <div><Label htmlFor="cl-name" required>Nom</Label><Input id="cl-name" name="name" required maxLength={80} defaultValue={t?.name ?? ""} placeholder="Ex. Fin de service, Contrôle hebdomadaire" /></div>
             <div className="[&>input]:max-w-48">
               <Label htmlFor="cl-due">À faire avant (facultatif)</Label>
               <Input id="cl-due" name="dueBy" type="time" defaultValue={t?.dueBy ?? ""} />
-              <p className="mt-1 text-xs text-muted">Passé cette heure sans check-list remplie, l&apos;alerte devient importante.</p>
+              <p className="mt-1 text-xs text-muted">Passé cette heure sans liste de contrôle remplie, l&apos;alerte devient importante.</p>
             </div>
             <div>
               <Label htmlFor="cl-items" required>Points de contrôle (un par ligne)</Label>

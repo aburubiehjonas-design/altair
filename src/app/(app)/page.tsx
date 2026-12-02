@@ -20,7 +20,8 @@ import { gettingStarted } from "@/lib/services/getting-started";
 import { GettingStarted } from "@/components/onboarding/getting-started";
 import type { ReactNode } from "react";
 import { Activity, ArrowUpRight, Bell, CalendarCheck, Landmark, Receipt, Share2, Star, Target, Users, type LucideIcon } from "lucide-react";
-import { getDashboardLayout } from "@/lib/services/dashboard-layout";
+import { requestDashboardLayout } from "./request-cache";
+import { landingFor } from "@/lib/shell/navigation";
 import { teamDevelopmentTile } from "@/lib/services/team-development";
 import { blockDef, presetLabel, renderGroups, type BlockKey } from "@/lib/dashboard/layouts";
 
@@ -49,10 +50,10 @@ const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "s
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s0 = await requirePage();
   // Compte « Employé » : son espace remplace le centre de commande.
-  if (!hasPermission(s0.ctx, "dashboard.view") && hasPermission(s0.ctx, "self.view")) redirect("/moi");
-  if (!hasPermission(s0.ctx, "dashboard.view") && hasPermission(s0.ctx, "haccp.view")) redirect("/haccp");
+  // Compte sans centre de commande : sa page d'arrivée (espace salarié, HACCP, ou premier onglet permis, MET-011).
+  if (!hasPermission(s0.ctx, "dashboard.view")) redirect(landingFor(s0.ctx, { hasEmployee: false }));
   const s = await requirePage("dashboard.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowEmpty: true });
+  const scope = await loadScope(s.ctx, await searchParams, { allowEmpty: true, closedDays: true });
   const canFinance = hasPermission(s.ctx, "finance.view");
   const start = hasPermission(s.ctx, "structure.manage") ? await gettingStarted(s.ctx) : null;
   const startCard = start?.show ? <GettingStarted steps={start.steps} done={start.done} total={start.total} /> : null;
@@ -73,7 +74,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const social = hasPermission(s.ctx, "marketing.view") ? await socialTile(s.ctx, scope.establishmentIds) : null;
   const periods = [scope.period, sameLastYear(scope.period), sameYearsBack(scope.period, 2)] as const;
   // Tout est lancé en même temps : les lectures en base se chevauchent au lieu de s'enchaîner.
-  const layout = await getDashboardLayout(s.ctx);
+  const layout = await requestDashboardLayout(s.ctx);
   const [results, metrics, alerts, tiles0, team, budget] = await Promise.all([
     canFinance ? Promise.all(periods.map((p) => getOperatingResult(s.ctx, scope.establishmentIds, p))) : [null, null, null],
     // Tickets et ticket moyen calculés en base (TEC-001) : aucune ligne de vente chargée pour les 3 périodes.
@@ -240,6 +241,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
       </header>
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+      {scope.defaulted && !scope.error && <p className="mb-4 text-xs text-muted">Période par défaut : jours clos seulement ({scope.period.from.split("-").reverse().join("/")} au {scope.period.to.split("-").reverse().join("/")}), la journée en cours n&apos;étant pas terminée{scope.period.from.slice(0, 7) !== todayParis().slice(0, 7) ? <> ; en tout début de mois, le mois précédent entier. <Link className="underline" href={`/?e=${scope.selection}&from=${todayParis().slice(0, 8)}01&to=${todayParis()}`}>Voir le mois en cours</Link></> : "."}</p>}
       {startCard}
       {!r && layoutHas("activite", "rentabilite", "courbe") && <div className="mb-6"><Alert tone="info" title="Indicateurs financiers non accessibles avec votre rôle." /></div>}
       {r && r.revenueHt.value === null && layoutHas("activite", "rentabilite", "courbe") && (
@@ -256,7 +258,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         {!groups.length && <EmptyState title="Aucun bloc affiché" action={<Link href="/tableau-de-bord" className={buttonClass("secondary", "sm")}>Choisir les blocs</Link>}>Votre centre de commande est vide : choisissez une fonction ou les blocs à afficher.</EmptyState>}
       </div>
       <p className="mt-6 text-[11px] text-muted" data-layout-hint>
-        Affichage : {presetLabel(layout.preset)}{!layout.saved && layout.suggested !== "complet" ? ` · suggestion pour votre fonction : ${presetLabel(layout.suggested)}` : ""} · <Link href="/tableau-de-bord" className="text-accent hover:underline">Personnaliser le centre de commande</Link>
+        Affichage : {presetLabel(layout.preset)}{!layout.saved && layout.suggested !== "complet" ? " (proposé pour votre fonction)" : ""} · <Link href="/tableau-de-bord" className="text-accent hover:underline">Personnaliser le centre de commande</Link>
       </p>
     </>
   );

@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { acceptInvite } from "@/lib/services/employee-space";
 import { loadAccessContext } from "@/lib/services/access";
-import { inviteMember, listMembers, memberResetLink, removeMember, resendInvite, updateMember } from "@/lib/services/members";
+import { accessAdmins, applyJobProfile, inviteMember, listMembers, memberResetLink, removeMember, resendInvite, updateMember } from "@/lib/services/members";
 import { completePasswordReset, createResetToken, resetInfo } from "@/lib/services/password-reset";
 import type { DB } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -42,6 +42,27 @@ describe("membres de l'organisation", () => {
     expect(paul).toMatchObject({ role: "manager", all: false, editable: true, establishments: [{ id: est1, name: "Le Bistrot" }] });
     expect(list.find((m) => m.self)!.editable).toBe(false);
     await expect(resendInvite(A.ctx, paul.id)).rejects.toThrow(/déjà connectée/);
+    // « Accès refusé » (UX-001) : le gérant voit le nom des personnes qui gèrent les accès, jamais une autre organisation.
+    // Une invitation jamais ouverte n'est pas citée ; le propriétaire vient en premier.
+    expect(await accessAdmins(ctx)).toEqual([]);
+    await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, A.ctx.userId));
+    const admins = await accessAdmins(ctx);
+    const [owner] = await db.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, A.ctx.userId));
+    expect(admins[0]).toBe(owner!.name);
+    expect(admins).not.toContain("Paul Gérant");
+    expect((await accessAdmins(B.ctx))).not.toEqual(expect.arrayContaining(admins));
+    // Profil métier (MET-011) : réservé au rôle du profil, applique les accès exacts, journalisé.
+    await expect(applyJobProfile(A.ctx, paul.id, "commis")).rejects.toThrow(/rôle « Salarié »/);
+    const z = await inviteMember(A.ctx, { name: "Zoé Commis", email: "zoe@test.local", role: "staff", allEstablishments: true });
+    const zoe = (await listMembers(A.ctx)).find((m) => m.email === "zoe@test.local")!;
+    expect(z).toBeTruthy();
+    const applied = await applyJobProfile(A.ctx, zoe.id, "commis");
+    expect(applied).toEqual({ added: [], removed: ["cash.count"] });
+    const zctx = (await loadAccessContext(zoe.userId, A.org.id))!;
+    expect(zctx.permissions?.has("cash.count")).toBe(false);
+    const [log] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "member.permissions"), eq(schema.auditLog.entityId, zoe.id)));
+    expect(log!.after).toMatchObject({ profile: { code: "commis", label: "Commis, plongeur" } });
+    await expect(applyJobProfile(ctx, zoe.id, "commis")).rejects.toThrow();
   });
 
   it("changement de rôle et de périmètre, sessions fermées, garde-fous", async () => {

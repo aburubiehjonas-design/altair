@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MemberError, inviteMember, memberResetLink, removeMember, resendInvite, resetMemberPermissions, setMemberPermissions, updateMember } from "@/lib/services/members";
+import { MemberError, inviteMember, memberResetLink, removeMember, resendInvite, resetMemberPermissions, applyJobProfile, setMemberPermissions, updateMember } from "@/lib/services/members";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { verifyAuditChain } from "@/lib/services/audit-chain";
 import type { FormState } from "@/components/ui/action-form";
@@ -76,6 +76,16 @@ export async function setMemberPermissionsAction(_p: FormState, f: FormData): Pr
     revalidatePath("/administration");
     revalidatePath(`/administration/membres/${str(f, "id")}`);
     return { status: "success", message: !r.added.length && !r.removed.length ? "Accès enregistrés : identiques à ceux du rôle." : `Accès enregistrés : ${r.added.length} ajouté(s), ${r.removed.length} retiré(s) par rapport au rôle.` };
+  } catch (e) { return fail(e); }
+}
+
+export async function applyJobProfileAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  try {
+    const r = await applyJobProfile(s.ctx, str(f, "id"), str(f, "profile"));
+    revalidatePath("/administration");
+    revalidatePath(`/administration/membres/${str(f, "id")}`);
+    return { status: "success", message: `Profil appliqué : ${r.added.length} accès ajouté(s), ${r.removed.length} retiré(s) par rapport au rôle.` };
   } catch (e) { return fail(e); }
 }
 

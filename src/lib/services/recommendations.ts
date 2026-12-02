@@ -141,7 +141,7 @@ export async function listRecommendations(ctx: AccessContext, establishmentIds: 
               sources: ["Ventes importées (format v2)", "Fiches techniques"], period, reliability: me.coverage.reliability === "high" ? "medium" : "low",
               warnings: ["Une hausse de prix peut réduire les ventes : volume supposé constant."] }),
             hypotheses: ["Volumes des 90 derniers jours maintenus sur 12 mois.", "Coût matière au prix d'achat actuel."],
-            confidence: "moyenne", sources: ["Menu engineering (ventes × fiches techniques)"], href: "/menus/engineering", establishment: null,
+            confidence: "moyenne", sources: ["Rentabilité de la carte (ventes × fiches techniques)"], href: "/menus/engineering", establishment: null,
             proposal: { kind: "price_change", matchKey: i.key },
           });
         } else if (i.quadrant === "dog") {
@@ -151,7 +151,7 @@ export async function listRecommendations(ctx: AccessContext, establishmentIds: 
             finding: `${num(i.quantity.toDecimalPlaces(0).toFixed(0))} vendus en ${MENU_WINDOW_DAYS} jours, marge unitaire ${i.unitMargin ? eur(i.unitMargin.round()) : "Donnée manquante"} sous la moyenne des ${g.label.toLowerCase()}.`,
             action: advice("dog"), impact: null,
             hypotheses: ["Classement Kasavana et Smith par type de plat (règle des 70 %)."],
-            confidence: "moyenne", sources: ["Menu engineering (ventes × fiches techniques)"], href: "/menus/engineering", establishment: null,
+            confidence: "moyenne", sources: ["Rentabilité de la carte (ventes × fiches techniques)"], href: "/menus/engineering", establishment: null,
           });
         }
       }

@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { closedDaysPeriod, parseScope } from "@/lib/web/scope";
+
+describe("Période par défaut des écrans de comparaison (UX-002)", () => {
+  it("jours clos : du 1er à hier ; les 5 premiers jours, le mois précédent entier", () => {
+    expect(closedDaysPeriod("2026-12-02")).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+    expect(closedDaysPeriod("2026-01-05")).toEqual({ from: "2025-12-01", to: "2025-12-31" });
+    expect(closedDaysPeriod("2028-03-01")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+    expect(closedDaysPeriod("2026-12-06")).toEqual({ from: "2026-12-01", to: "2026-12-05" });
+    expect(closedDaysPeriod("2026-12-31")).toEqual({ from: "2026-12-01", to: "2026-12-30" });
+  });
+  it("parseScope : jours clos seulement si demandé, période choisie respectée", () => {
+    expect(parseScope({}, ["e"], { today: "2026-12-02" })).toMatchObject({ period: { from: "2026-12-01", to: "2026-12-02" }, defaulted: true });
+    expect(parseScope({}, ["e"], { today: "2026-12-02", closedDays: true })).toMatchObject({ period: { from: "2026-11-01", to: "2026-11-30" }, defaulted: true });
+    expect(parseScope({ from: "2026-12-01", to: "2026-12-02" }, ["e"], { closedDays: true, today: "2026-12-02" })).toMatchObject({ period: { from: "2026-12-01", to: "2026-12-02" }, defaulted: false });
+  });
+  it("une seule borne dans l'adresse : l'autre est complétée sans la règle des jours clos", () => {
+    expect(parseScope({ from: "2026-12-01" }, ["e"], { closedDays: true, today: "2026-12-02" })).toMatchObject({ period: { from: "2026-12-01", to: "2026-12-02" }, error: null });
+    expect(parseScope({ to: "2026-10-15" }, ["e"], { closedDays: true, today: "2026-12-02" })).toMatchObject({ period: { from: "2026-10-01", to: "2026-10-15" }, error: null });
+  });
+});

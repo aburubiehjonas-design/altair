@@ -48,7 +48,7 @@ describe("historique par module", () => {
 });
 
 describe("suivi jour par jour", () => {
-  it("relevés comptés jusqu'au nombre prévu par équipement, nettoyage quotidien, check-lists sans modèle", async () => {
+  it("relevés comptés jusqu'au nombre prévu par équipement, nettoyage quotidien, listes de contrôle sans modèle", async () => {
     const g = await haccpDailyGrid(cuisine, est, { days: 7 });
     expect(g.days).toHaveLength(7);
     expect(g.days.at(-1)).toMatchObject({ day: today(), today: true, open: true });

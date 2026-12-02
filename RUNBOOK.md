@@ -92,7 +92,7 @@ Les lignes de ventes sont immuables (pas de modification). Depuis v0.51.0, un im
 - Variables lues par l'application (toutes transmises au conteneur, test `deploy-runbook-env`), à mettre dans `/opt/altair/.env`
   puis `up -d app` : `ALTAIR_RLS=off` (urgence isolation), `ALTAIR_SCHEDULER=off` (arrêt du planificateur),
   `ALTAIR_MAIL_TRANSPORT=log` et `ALTAIR_PUSH_TRANSPORT=log` (aucun envoi réel), `ALTAIR_CONTEXT_SYNC=off`, `ALTAIR_RAPPELCONSO=off`,
-  `ALTAIR_HEARTBEAT_URL=…`, `ALTAIR_DB_STATEMENT_TIMEOUT_MS` (délai maximal d'une requête, 30 000 par défaut, borné entre 1 000 et 120 000).
+  `ALTAIR_HEARTBEAT_URL=…`, `ALTAIR_DB_STATEMENT_TIMEOUT_MS` (délai maximal d'une requête en millisecondes, 30 000 par défaut, plafonné à 120 000 ; une valeur sous 1 000 revient à 30 000).
 - Planificateur : une seule passe à la fois sur tous les processus (verrou PostgreSQL) ; chaque étape est isolée, la console de
   supervision affiche les étapes en échec (« Étape(s) en échec : … »).
 - PostgreSQL est démarré avec des réglages explicites (mémoire partagée 384 Mo, `work_mem` 8 Mo, transactions oubliées coupées

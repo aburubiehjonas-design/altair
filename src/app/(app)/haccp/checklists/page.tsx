@@ -12,7 +12,7 @@ import { loadScope } from "../../scope-data";
 import { archiveChecklistTemplateAction } from "../actions";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
 
-export const metadata: Metadata = { title: "Check-lists" };
+export const metadata: Metadata = { title: "Listes de contrôle" };
 const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
 export default async function ChecklistsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -25,14 +25,14 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
   const active = templates.filter((t) => !t.template.archivedAt);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Check-lists"
+      <PageHeader eyebrow="ALTAIR HACCP" title="Listes de contrôle"
         description="Ouverture, fermeture, réception… Chaque point reçoit Oui, Non ou Non évalué ; un « Non » demande ce qui a été fait."
         actions={<><EstablishmentPicker action="/haccp/checklists" establishments={scope.establishments} selected={est?.id ?? ""} />
-          {canManage && est && <Link href={`/haccp/checklists/modeles?e=${est.id}`} className={buttonClass("secondary") + " self-end"}>Nouvelle check-list</Link>}</>} />
+          {canManage && est && <Link href={`/haccp/checklists/modeles?e=${est.id}`} className={buttonClass("secondary") + " self-end"}>Nouvelle liste de contrôle</Link>}</>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
           {!active.length ? (
-            <EmptyState title="Aucune check-list">{canManage ? <Link href={`/haccp/checklists/modeles?e=${est.id}`} className="text-accent hover:underline">Créer une check-list</Link> : "Demandez à votre responsable de créer les check-lists."}</EmptyState>
+            <EmptyState title="Aucune liste de contrôle">{canManage ? <Link href={`/haccp/checklists/modeles?e=${est.id}`} className="text-accent hover:underline">Créer une liste de contrôle</Link> : "Demandez à votre responsable de créer les listes de contrôle."}</EmptyState>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {active.map(({ template: t, lastDoneAt, doneToday }) => (
@@ -62,10 +62,10 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
           )}
           <Card>
             <CardTitle hint="30 derniers jours">Historique</CardTitle>
-            {!runs.length ? <EmptyState title="Aucune check-list remplie">Donnée manquante.</EmptyState> : (
+            {!runs.length ? <EmptyState title="Aucune liste de contrôle remplie">Donnée manquante.</EmptyState> : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>
-                  <thead><tr><th>Date et heure</th><th>Check-list</th><th>Résumé</th><th>Fait par</th></tr></thead>
+                  <thead><tr><th>Date et heure</th><th>Liste de contrôle</th><th>Résumé</th><th>Fait par</th></tr></thead>
                   <tbody>{runs.map(({ run: r, by }) => (
                     <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
                       <td className="num whitespace-nowrap"><Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">{fmtDateTime(r.doneAt)}</Link></td>

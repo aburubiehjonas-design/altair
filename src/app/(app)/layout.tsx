@@ -13,6 +13,8 @@ import { Badge } from "@/components/ui/primitives";
 import { InstallHint } from "@/components/shell/install-hint";
 import { ActiveSidebar } from "./active-sidebar";
 import { seenRelease } from "@/lib/services/account";
+import { requestDashboardLayout, requestMyEmployee } from "./request-cache";
+import { navigationFor } from "@/lib/shell/navigation";
 import { enterDemoAction, leaveDemoAction, switchOrganizationAction } from "./actions";
 import { DemoToggle } from "@/components/shell/demo-toggle";
 import { logoutAction } from "../login/actions";
@@ -37,14 +39,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     </div>
   );
   const limited = !hasPermission(s.ctx, "dashboard.view");
-  const haccpOnly = limited && !hasPermission(s.ctx, "self.view");
   // Pastille « brouillons à valider » (K-144) : comptage filtré par droits et établissements, 0 sans droit.
-  const [unread, notes, seen, drafts] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId), limited ? 0 : countPendingDrafts(s.ctx)]);
+  const [unread, notes, seen, drafts, me, layout] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId),
+    limited ? 0 : countPendingDrafts(s.ctx),
+    hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null, limited ? null : requestDashboardLayout(s.ctx)]);
+  // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
+  const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null });
   return (
     <div className="app-grid min-h-dvh lg:grid">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(280px,86vw)] -translate-x-full overflow-hidden border-r border-border bg-surface transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
-        <ActiveSidebar limited={limited} haccpOnly={haccpOnly} unread={unread} drafts={drafts} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
+        <ActiveSidebar personal={nav.personal} modules={nav.modules} limited={limited} unread={unread} drafts={drafts} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
       </aside>
       <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-[#1d1a1b]/45 backdrop-blur-[2px] peer-checked:block lg:hidden" aria-hidden />
       <div className="min-w-0">
@@ -98,7 +103,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+1.5rem)] text-[11px] text-muted lg:px-8">ALTAIR <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
       </div>
       {hasPermission(s.ctx, "feedback.use") && <PulsePrompt version={CURRENT_RELEASE.version} />}
-      <TabBar limited={limited} haccpOnly={haccpOnly} unread={unread} />
+      <TabBar tabs={nav.tabs} unread={unread} />
     </div>
   );
 }

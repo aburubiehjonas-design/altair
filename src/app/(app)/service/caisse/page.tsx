@@ -23,6 +23,8 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const finance = hasPermission(s.ctx, "finance.view");
+  // Montants des ventes par serveur : réservés aux droits ventes + équipe. Sans eux, ce n'est pas une donnée absente (UX-008).
+  const missing = hasPermission(s.ctx, "sales.view") && hasPermission(s.ctx, "team.view") ? "Donnée manquante" : "Non visible avec votre rôle";
   const today = todayParis();
   const [day, history, tills] = est ? await Promise.all([
     cashDay(s.ctx, est.id, today), finance ? listCashCounts(s.ctx, est.id, minus(today, 30), today) : Promise.resolve([]), waiterClosingDay(s.ctx, est.id, today),
@@ -39,21 +41,21 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
           <Card className="min-w-0">
             <CardTitle hint={tills.salesImported ? "rempli tout seul depuis la caisse" : "chaque soir"}>Clôture des caisses serveurs</CardTitle>
             {!tills.rows.length ? <EmptyState title="Aucun serveur pour l'instant">Les caisses apparaissent toutes seules dès que les ventes du jour arrivent de la caisse. Sinon, ajoutez-les ci-dessous.</EmptyState> : (
-              <div className="overflow-x-auto"><table className={tableClass}>
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Clôture des caisses serveurs (défilement horizontal)"><table className={tableClass}>
                 <thead><tr><th>Serveur</th>{buckets.map((b) => <th key={b.code} className="num">{b.label}</th>)}<th className="num">Total</th><th></th></tr></thead>
                 <tbody>{tills.rows.map((r) => (
                   <tr key={r.key}>
                     <td>{r.label}{r.onDuty && !r.amounts && <span className="block text-[11px] text-muted">au planning</span>}</td>
-                    {buckets.map((b) => <td key={b.code} className="num">{r.amounts ? formatEUR(r.amounts[b.code].round()) : "Donnée manquante"}</td>)}
-                    <td className="num font-semibold">{r.total ? formatEUR(r.total.round()) : "Donnée manquante"}
+                    {buckets.map((b) => <td key={b.code} className="num">{r.amounts ? formatEUR(r.amounts[b.code].round()) : missing}</td>)}
+                    <td className="num font-semibold">{r.total ? formatEUR(r.total.round()) : missing}
                       {r.gap && !r.gap.round().isZero() && <span className="block text-[11px] font-normal text-warning">écart / caisse : {formatEUR(r.gap.round())}</span>}</td>
                     <td className="text-xs">{r.source === "caisse" ? <Badge>caisse</Badge> : r.source === "saisie" ? <span><Badge>saisi</Badge> {r.manual?.by}{finance && r.manual && <CancelForm id={r.manual.id} action={cancelWaiterClosingAction} />}</span> : null}</td>
                   </tr>
                 ))}</tbody>
                 <tfoot><tr className="font-semibold">
                   <td>Total clôture caisse</td>
-                  {buckets.map((b) => <td key={b.code} className="num">{tills.recap ? formatEUR(tills.recap[b.code].round()) : "Donnée manquante"}</td>)}
-                  <td className="num text-lg">{tills.recap ? formatEUR(tills.recap.total.round()) : "Donnée manquante"}</td><td></td>
+                  {buckets.map((b) => <td key={b.code} className="num">{tills.recap ? formatEUR(tills.recap[b.code].round()) : missing}</td>)}
+                  <td className="num text-lg">{tills.recap ? formatEUR(tills.recap.total.round()) : missing}</td><td></td>
                 </tr></tfoot>
               </table></div>
             )}
@@ -105,7 +107,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
             <Card className="min-w-0">
               <CardTitle hint="30 derniers jours">Historique des comptages</CardTitle>
               {!history.length ? <EmptyState title="Aucun comptage">Donnée manquante.</EmptyState> : (
-                <div className="overflow-x-auto"><table className={tableClass}>
+                <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Historique des comptages (défilement horizontal)"><table className={tableClass}>
                   <thead><tr><th>Journée</th><th>Compté</th><th>Par</th><th></th></tr></thead>
                   <tbody>{history.map((r) => (
                     <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>

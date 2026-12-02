@@ -2025,7 +2025,7 @@ export const receptionControlLines = pgTable("reception_control_lines", {
   note: text("note"),
 }, (t) => [index("reception_control_lines_ctl_idx").on(t.controlId)]);
 
-/* ──────────────── HACCP (lot 5, étape 2) : nettoyage, check-lists, huiles ──────────────── */
+/* ──────────────── HACCP (lot 5, étape 2) : nettoyage, listes de contrôle, huiles ──────────────── */
 
 /** Plan de nettoyage : zones (cuisine, plonge, bar…) et postes à nettoyer avec leur fréquence et leur méthode. */
 export const cleaningZones = pgTable("cleaning_zones", {
@@ -2072,7 +2072,7 @@ export const cleaningRecords = pgTable("cleaning_records", {
   createdAt: createdAt(),
 }, (t) => [index("cleaning_records_est_idx").on(t.organizationId, t.establishmentId, t.doneAt), index("cleaning_records_task_idx").on(t.taskId, t.doneAt)]);
 
-/** Modèles de check-lists (ouverture, fermeture…) et leurs points de contrôle. */
+/** Modèles de listes de contrôle (ouverture, fermeture…) et leurs points de contrôle. */
 export const checklistTemplates = pgTable("checklist_templates", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2080,7 +2080,7 @@ export const checklistTemplates = pgTable("checklist_templates", {
   name: text("name").notNull(),
   /** Points de contrôle, dans l'ordre. */
   items: jsonb("items").$type<string[]>().notNull(),
-  /** Heure limite facultative (« HH:MM », heure de Paris) : passée sans check-list remplie, l'alerte devient importante. */
+  /** Heure limite facultative (« HH:MM », heure de Paris) : passée sans liste de contrôle remplie, l'alerte devient importante. */
   dueBy: text("due_by"),
   /** Moment du service (v0.127) : ouverture, service ou fermeture ; null = quand on veut. Sert à l'attribution depuis le planning. */
   moment: text("moment"),
@@ -2097,7 +2097,7 @@ export const checklistTemplates = pgTable("checklist_templates", {
   check("checklist_templates_moment_ck", sql`${t.moment} IS NULL OR ${t.moment} IN ('ouverture', 'service', 'fermeture')`),
 ]);
 
-/** Check-list remplie : réponses figées (libellé du point, oui / non / non évalué, commentaire). */
+/** Liste de contrôle remplie : réponses figées (libellé du point, oui / non / non évalué, commentaire). */
 export const checklistRuns = pgTable("checklist_runs", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2120,7 +2120,7 @@ export const checklistRuns = pgTable("checklist_runs", {
   createdAt: createdAt(),
 }, (t) => [index("checklist_runs_est_idx").on(t.organizationId, t.establishmentId, t.doneAt)]);
 
-/** Photo de preuve d'un point de check-list (v0.127) : jamais modifiée ni supprimée. */
+/** Photo de preuve d'un point de liste de contrôle (v0.127) : jamais modifiée ni supprimée. */
 export const checklistRunPhotos = pgTable("checklist_run_photos", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),

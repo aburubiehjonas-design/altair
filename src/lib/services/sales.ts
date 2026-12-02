@@ -184,7 +184,9 @@ export async function listChallengeSales(ctx: AccessContext, establishmentIds: s
     quantity: sql<string | null>`sum(${e.quantity})::text`, withoutQuantity: sql<number>`(count(*) FILTER (WHERE ${e.quantity} IS NULL))::int`,
     lines: sql<number>`count(*)::int`, amountHt: sql<string>`sum(${e.amountHt})::text`,
   }).from(e).where(and(salesWhere(ctx, establishmentIds, period), sql`btrim(coalesce(${e.serverName}, '')) <> ''`))
-    .groupBy(e.establishmentId, e.serverName, e.product, e.category);
+    .groupBy(e.establishmentId, e.serverName, e.product, e.category)
+    // Ordre fixe : l'orthographe affichée d'un serveur non relié (première rencontrée) ne change pas d'un affichage à l'autre.
+    .orderBy(e.establishmentId, e.serverName, e.product, e.category);
 }
 
 function salesWhere(ctx: AccessContext, establishmentIds: string[], period: Period) {

@@ -109,7 +109,7 @@ export const FRESHNESS_LABEL: Record<Freshness, string> = { ok: "À jour", late:
 /** Une date de livraison est conforme si la DLC n'est pas dépassée à la réception. */
 export const dlcExpired = (dlc: string, onDate: string) => dlc < onDate;
 
-/* ──────────────── Nettoyage, check-lists, huiles (étape 2) ──────────────── */
+/* ──────────────── Nettoyage, listes de contrôle, huiles (étape 2) ──────────────── */
 
 export type CleaningFrequency = "service" | "jour" | "semaine" | "mois";
 export const CLEANING_FREQUENCIES: readonly { code: CleaningFrequency; label: string; days: number }[] = [
@@ -199,7 +199,7 @@ export function productTempCheck(kind: ProductTempKind, startTemp: string, endTe
 }
 
 export type ChecklistDue = "faite" | "a_faire" | "en_retard";
-/** État du jour d'une check-list : faite, à faire, ou en retard si l'heure limite (« HH:MM », Paris) est passée. */
+/** État du jour d'une liste de contrôle : faite, à faire, ou en retard si l'heure limite (« HH:MM », Paris) est passée. */
 export function checklistDue(dueBy: string | null, doneToday: boolean, nowHHMM: string): ChecklistDue {
   if (doneToday) return "faite";
   return dueBy && nowHHMM >= dueBy ? "en_retard" : "a_faire";

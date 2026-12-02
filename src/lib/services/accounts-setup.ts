@@ -90,7 +90,7 @@ export async function accountsToConnect(ctx: AccessContext, dbx: DB = defaultDb,
   items.push({
     key: "caisse", provider: "cashpad", name: "Caisse : Cashpad ou autre",
     how: "Connexion directe dès que l'éditeur de la caisse ouvre son accès. En attendant, déposez l'export de la caisse : les colonnes sont reconnues et mémorisées.",
-    fills: ["Ventes et tableau de bord", "Menu engineering", "Stock théorique", "Masse salariale rapportée au CA"],
+    fills: ["Ventes et tableau de bord", "Rentabilité de la carte", "Stock théorique", "Masse salariale rapportée au CA"],
     state: sales.length ? "fallback" : "waiting", detail: sales.length ? "Ventes déjà reçues par fichier exporté de la caisse." : "Accès à l'API de Cashpad pas encore obtenu (aucune connexion simulée).",
     action: null, fallback: { label: "Importer un export de caisse", href: "/ventes" },
   });

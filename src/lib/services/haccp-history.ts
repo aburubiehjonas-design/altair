@@ -15,7 +15,7 @@ export const HISTORY_MODULES = [
   { code: "temperatures", label: "Relevés de température", search: "Un équipement" },
   { code: "tracabilite", label: "Traçabilité", search: "Un produit, un lot, une marque" },
   { code: "nettoyage", label: "Nettoyage", search: "Une zone, un poste" },
-  { code: "checklists", label: "Check-lists", search: "Nom de la check-list" },
+  { code: "checklists", label: "Listes de contrôle", search: "Nom de la liste de contrôle" },
   { code: "huiles", label: "Huiles de friture", search: "Une friteuse" },
   { code: "produit", label: "Températures produit", search: "Un produit" },
 ] as const;

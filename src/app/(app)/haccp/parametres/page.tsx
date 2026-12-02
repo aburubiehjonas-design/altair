@@ -21,7 +21,7 @@ export default async function HaccpSettingsPage() {
   ];
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Paramètres" description={t ? "Cette tablette sert uniquement à l'HACCP. Le paramétrage (équipements, plan de nettoyage, check-lists, codes des salariés) se fait depuis le compte du responsable." : "Listes de référence de l'HACCP."} />
+      <PageHeader eyebrow="ALTAIR HACCP" title="Paramètres" description={t ? "Cette tablette sert uniquement à l'HACCP. Le paramétrage (équipements, plan de nettoyage, listes de contrôle, codes des salariés) se fait depuis le compte du responsable." : "Listes de référence de l'HACCP."} />
       <div className="max-w-2xl space-y-4">
         {t && (
           <Card data-tablet-settings>

@@ -15,7 +15,7 @@ export async function getDashboardLayout(ctx: AccessContext, dbx: DB = defaultDb
   assertPermission(ctx, "dashboard.view");
   const l = schema.dashboardLayouts;
   const [row] = await dbx.select().from(l).where(and(eq(l.userId, ctx.userId), eq(l.organizationId, ctx.organizationId)));
-  const resolved = resolveLayout(row ?? null);
+  const resolved = resolveLayout(row ?? null, suggestedPreset(ctx.role));
   return {
     ...resolved, saved: !!row, suggested: suggestedPreset(ctx.role),
     /** Blocs que le rôle peut voir : les autres ne sont ni affichés ni proposés. */

@@ -243,7 +243,7 @@ function TemplateQuickAdd({ c, templates, defaults }: { c: Ctx; templates: { id:
       <Hidden c={c} />
       <input type="hidden" name="date" value={defaults.date} />
       {defaults.employeeId ? <input type="hidden" name="employeeId" value={defaults.employeeId} /> : <input type="hidden" name="team" value={defaults.team ?? ""} />}
-      <p className="text-[13px] font-medium text-fg">Shifts prédéfinis : un clic suffit</p>
+      <p className="text-[13px] font-medium text-fg">Horaires types : un clic suffit</p>
       <div className="flex flex-wrap gap-1.5">
         {templates.map((t) => (
           <button key={t.id} type="submit" name="templateId" value={t.id} disabled={p} className="rounded-lg border border-border bg-surface px-2 py-1 text-xs font-medium text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50">

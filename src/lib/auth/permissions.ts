@@ -17,7 +17,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   accountant: "Comptable",
   chef: "Chef de cuisine",
   staff: "Salarié",
-  cuisine: "Cuisine (HACCP seulement)",
+  cuisine: "Compte cuisine partagé",
   viewer: "Lecture seule",
 };
 

@@ -159,7 +159,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         <a href={`/planning/pdf?e=${est.id}&semaine=${monday}${eq}`} target="_blank" rel="noopener" className={buttonClass("secondary", "sm") + " h-8 gap-1.5"} data-print><Printer className="h-3.5 w-3.5" />Imprimer{teamFilter ? ` (${teamFilter})` : ""}</a>
         {w.hasPublishedPdf && <a href={`/planning/pdf?e=${est.id}&semaine=${monday}&publie=1`} target="_blank" rel="noopener" className={buttonClass("ghost", "sm") + " h-8"} data-published-pdf>PDF publié</a>}
         {canManage && <Link href={`${base}&semaine=${monday}&panneau=suppression${vue !== "semaine" ? `&vue=${vue}` : ""}`} className={buttonClass("ghost", "sm") + " h-8 gap-1.5"}><Trash2 className="h-3.5 w-3.5" />Supprimer plusieurs shifts</Link>}
-        <Link href={`/planning/modeles?e=${est.id}`} className={buttonClass("ghost", "sm") + " h-8"}>Shifts prédéfinis</Link>
+        <Link href={`/planning/modeles?e=${est.id}`} className={buttonClass("ghost", "sm") + " h-8"}>Horaires types</Link>
         <Link href={`/planning/proposition?e=${est.id}&semaine=${monday}`} className={buttonClass("ghost", "sm") + " h-8"} data-auto-planning-link>Planning proposé</Link>
       </div>
       {canManage && vue === "semaine" && templates.length > 0 && (
@@ -180,7 +180,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           Le planning affiche les salariés de {est.name} sous contrat cette semaine.
         </EmptyState>
       ) : vue === "semaine" ? (
-        <Card className="overflow-x-auto p-0">
+        <Card className="overflow-x-auto p-0" tabIndex={0} role="region" aria-label="Planning de la semaine (défilement horizontal)">
           <table className="w-full min-w-[980px] table-fixed border-collapse text-sm">
             <thead>
               <tr className="border-b border-border bg-surface-2/70 text-xs text-muted">
@@ -401,7 +401,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             <BudgetForm c={c} week={monday} salesForecastHt={w.budget.salesForecastHt ? w.budget.salesForecastHt.toFixed(2).replace(".", ",") : ""} hoursBudget={w.budget.hoursBudget ? w.budget.hoursBudget.toString().replace(".", ",") : ""} />
           </Card>
         )}
-        <Card className="overflow-x-auto">
+        <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="Jour par jour (défilement horizontal)">
           <CardTitle hint="Coût brut estimé = heures × taux horaire du contrat, hors charges, majorations et primes. Estimation de gestion, pas la paie.">Jour par jour</CardTitle>
           <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr]:transition-colors [&_tbody_tr:hover_td]:bg-surface-2/50">
             <thead><tr><th>Jour</th><th className="!text-right">Planifié</th><th className="!text-right">Réel</th><th>Validation</th><th className="!text-right">CA HT</th><th className="!text-right">Coût brut</th><th className="!text-right">€ / h</th><th className="!text-right">% du CA</th></tr></thead>
@@ -426,7 +426,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             </tbody>
           </table>
         </Card>
-        <Card className="overflow-x-auto">
+        <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="Par salarié (défilement horizontal)">
           <CardTitle>Par salarié</CardTitle>
           <table className="w-full min-w-[720px] border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr]:transition-colors [&_tbody_tr:hover_td]:bg-surface-2/50">
             <thead><tr><th>Salarié</th><th className="!text-right">Contrat</th><th className="!text-right">Planifié</th><th className="!text-right">Réel validé</th><th className="!text-right">Shifts validés</th><th className="!text-right">Repas</th><th className="!text-right">Coût brut estimé</th></tr></thead>

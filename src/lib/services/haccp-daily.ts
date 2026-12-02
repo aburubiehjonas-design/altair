@@ -1,6 +1,6 @@
 /**
  * Suivi HACCP jour par jour (v0.159) : pour chaque jour, ce qui est fait sur ce qui est attendu, module par module,
- * calculé à partir des enregistrements et du paramétrage (équipements, plan de nettoyage, check-lists). Rien à saisir.
+ * calculé à partir des enregistrements et du paramétrage (équipements, plan de nettoyage, listes de contrôle). Rien à saisir.
  * Un jour sans personne au planning (alors que l'établissement en a un) est marqué fermé.
  */
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -104,7 +104,7 @@ export async function haccpDailyGrid(ctx: AccessContext, establishmentId: string
     rows: [
       { module: "temperatures", label: "Relevés de température", href: `/haccp/releves${q}`, cells: days.map((d) => ({ done: readDone.get(d) ?? 0, expected: exp(equip, d) })) },
       { module: "nettoyage", label: "Nettoyage quotidien", href: `/haccp/nettoyage${q}`, cells: days.map((d) => ({ done: cleanDone.get(d) ?? 0, expected: exp(tasks, d) })) },
-      { module: "checklists", label: "Check-lists", href: `/haccp/checklists${q}`, cells: days.map((d) => ({ done: runDone.get(d) ?? 0, expected: exp(templates, d) })) },
+      { module: "checklists", label: "Listes de contrôle", href: `/haccp/checklists${q}`, cells: days.map((d) => ({ done: runDone.get(d) ?? 0, expected: exp(templates, d) })) },
       { module: "huiles", label: "Contrôles d'huile", href: `/haccp/huiles${q}`, cells: days.map((d) => ({ done: oilDone.get(d) ?? 0, expected: null })) },
       { module: "tracabilite", label: "Étiquettes (traçabilité)", href: `/haccp/tracabilite${q}`, cells: days.map((d) => ({ done: labelDone.get(d) ?? 0, expected: null })) },
     ],

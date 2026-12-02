@@ -14,7 +14,7 @@ const OPTIONS: { v: A; label: string; on: string }[] = [
   { v: "na", label: "Non évalué", on: "border-border-strong bg-surface-3 text-fg" },
 ];
 
-/** Remplissage d'une check-list au doigt : trois gros boutons par point, commentaire obligatoire sur « Non ». */
+/** Remplissage d'une liste de contrôle au doigt : trois gros boutons par point, commentaire obligatoire sur « Non ». */
 export function ChecklistFillForm({ templateId, items, photoItems = [] }: { templateId: string; items: string[]; photoItems?: number[] }) {
   const [s, action, pending] = useActionState(submitChecklistAction, idle);
   const actionSubmit = useKeptSubmit(s, action);
@@ -49,7 +49,7 @@ export function ChecklistFillForm({ templateId, items, photoItems = [] }: { temp
       <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
         <div aria-live="polite">{s.message && <Alert tone="danger" title={s.message} />}</div>
         <button type="submit" disabled={pending || done < items.length} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
-          {pending ? "Enregistrement…" : done < items.length ? `${done}/${items.length} points remplis` : "Valider la check-list"}
+          {pending ? "Enregistrement…" : done < items.length ? `${done}/${items.length} points remplis` : "Valider la liste de contrôle"}
         </button>
       </div>
     </form>
