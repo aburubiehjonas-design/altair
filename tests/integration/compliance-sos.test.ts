@@ -4,6 +4,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createEmployee } from "@/lib/services/team";
 import { addDocument } from "@/lib/services/business-docs";
 import { ComplianceError, complianceOverview, setComplianceItem, setObligationActive, validateObligation } from "@/lib/services/compliance";
 import { sosDossier, sosFile } from "@/lib/services/compliance-sos";
@@ -135,6 +136,29 @@ describe("mode S.O.S. contrôle (§15.2)", () => {
     expect(owner.files.some((n) => n.includes("Prêt"))).toBe(false);
     expect((await sosDossier(A.ctx, paris, "fiscal", { today: T, author: "Test" })).files.some((n) => n.includes("Prêt"))).toBe(true);
     expect(banque).toBeTruthy();
+  });
+
+  it("REG-008 : titre de travail remis aux agents du contrôle du travail illégal, même par lien ; partie stagiaires", async () => {
+    await createEmployee(A.ctx, { establishmentId: paris, team: "Salle", firstName: "Ana", birthName: "Exemple", nationality: "brésilienne", workPermitType: "Titre de séjour salarié", workPermitNumber: "TS-0001", workPermitExpiry: plus(300),
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12" } } as never);
+    await createEmployee(A.ctx, { establishmentId: paris, team: "Cuisine", firstName: "Téo", birthName: "Stagiaire", contract: { kind: "stage", startDate: "2026-02-02", endDate: "2026-03-27", position: "Stagiaire cuisine" } } as never);
+    const csv = async (code: string, external: boolean) => {
+      const out = await sosDossier(A.ctx, paris, code, { today: T, author: "Test", external });
+      const z = unzipSync(await collectStream(zipStream(out.entries)));
+      return strFromU8(z[Object.keys(z).find((n) => n.startsWith("Personnel/registre"))!]!);
+    };
+    for (const code of ["inspection_travail", "urssaf", "police_nationale"]) {
+      const c = await csv(code, true);
+      expect(c).toContain("Titre de séjour salarié TS-0001");
+      expect(c).not.toContain("Non communiqué");
+    }
+    const lines = (await csv("inspection_travail", false)).split("\r\n");
+    expect(lines[0]).toMatch(/^\uFEFF?Partie du registre;N° d'ordre/);
+    expect(lines.at(-1)).toMatch(/^Stagiaires;1;/);
+    // Sans le droit « données sensibles » (gérant) : titre non communiqué.
+    const m = await sosDossier({ ...A.ctx, role: "manager" }, paris, "inspection_travail", { today: T, author: "Test" });
+    const mz = unzipSync(await collectStream(zipStream(m.entries)));
+    expect(strFromU8(mz[Object.keys(mz).find((n) => n.startsWith("Personnel/registre"))!]!)).toContain("Non communiqué (droit restreint)");
   });
 
   it("droits du dossier : documents.view requis, registre seulement avec team.view", async () => {

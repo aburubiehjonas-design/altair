@@ -22,12 +22,25 @@ import { type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { assertCanDeleteStructure, fullScope } from "./structure-deletion-rights";
+import { RETENTION_EXPORT_HOURS, asDeleter, recentRetentionExport, retentionStatus, type RetentionItem } from "./retention-archive";
 
 export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export type Conn = DB | Tx;
 
 export class EstablishmentDeletionError extends Error {
   constructor(message: string) { super(message); this.name = "EstablishmentDeletionError"; }
+}
+
+/**
+ * REG-009 : tant qu'une durée de conservation légale court (registre, paie, temps de travail, DUERP, HACCP), la
+ * suppression exige l'archive de conservation téléchargée dans les dernières 24 heures (journal d'audit).
+ */
+export async function assertRetentionExported(ctx: AccessContext, establishmentId: string, dbx: Conn, now: Date = new Date()) {
+  const today = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const status = await retentionStatus(asDeleter(ctx), establishmentId, today, dbx as DB);
+  if (!status.length) return;
+  if (await recentRetentionExport(ctx, establishmentId, now, dbx as DB)) return;
+  throw new EstablishmentDeletionError(`Des pièces doivent encore être conservées (${status.map((s) => s.what.toLowerCase()).join(", ")}) : téléchargez d'abord l'archive de conservation (valable ${RETENTION_EXPORT_HOURS} heures). Rien n'a été effacé.`);
 }
 
 /** Libellés lisibles, regroupés par thème, pour l'écran de confirmation et le journal d'audit. */
@@ -50,7 +63,9 @@ const TABLE_GROUP = new Map(GROUPS.flatMap((g) => Object.entries(g.tables).map((
 export const INTERNAL = new Set(["establishments", "membership_establishments"]);
 
 export interface DeletionGroup { key: string; label: string; total: number; items: { table: string; label: string; count: number }[] }
-export interface DeletionPreview { establishment: { id: string; name: string }; isLast: boolean; groups: DeletionGroup[]; total: number; accessesRemoved: number; blockers: string[] }
+export interface DeletionPreview { establishment: { id: string; name: string }; isLast: boolean; groups: DeletionGroup[]; total: number; accessesRemoved: number; blockers: string[];
+  /** REG-009 : pièces encore sous durée de conservation, et dernier téléchargement de l'archive (moins de 24 h). */
+  retention: RetentionItem[]; exportedAt: Date | null }
 
 interface Fk { child: string; col: string; parent: string; pcol: string; action: string; nullable: boolean }
 
@@ -174,7 +189,10 @@ async function guard(ctx: AccessContext, establishmentId: string, dbx: Conn) {
 export async function previewEstablishmentDeletion(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<DeletionPreview> {
   const { e, isLast } = await guard(ctx, establishmentId, dbx);
   const p = await previewScope(dbx, { table: "establishments", id: e.id, organizationId: ctx.organizationId }, [e.id]);
-  return { establishment: { id: e.id, name: e.name }, isLast, blockers: p.blockers, groups: p.groups, total: p.total, accessesRemoved: p.accessesRemoved };
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const retention = await retentionStatus(asDeleter(ctx), e.id, today, dbx);
+  const exportedAt = retention.length ? await recentRetentionExport(ctx, e.id, new Date(), dbx) : null;
+  return { establishment: { id: e.id, name: e.name }, isLast, blockers: p.blockers, groups: p.groups, total: p.total, accessesRemoved: p.accessesRemoved, retention, exportedAt };
 }
 
 /** Efface l'établissement et tout ce qui en dépend, dans une seule transaction. */
@@ -182,6 +200,7 @@ export async function deleteEstablishment(ctx: AccessContext, input: { establish
   return dbx.transaction(async (tx) => {
     const { e } = await guard(ctx, input.establishmentId, tx);
     if (input.confirmName.trim() !== e.name.trim()) throw new EstablishmentDeletionError(`Pour confirmer, retapez exactement le nom de l'établissement : « ${e.name} ».`);
+    await assertRetentionExported(ctx, e.id, tx);
     // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
     await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
     const { counts, blockers } = await purgeScope(tx, { table: "establishments", id: e.id, organizationId: ctx.organizationId }, [e.id]);

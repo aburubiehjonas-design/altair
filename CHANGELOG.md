@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [À numéroter] — 02/12/2026 — Contrats, registres et planning plus conformes (lot 9 du plan 90/100)
+### Modifié
+- **Borne de pointage** : la signature suffit ; la photo est désactivée par défaut et reste une option par tablette.
+- **Contrats générés** : article vidéosurveillance seulement si l'établissement déclare des caméras (avec durée de conservation) ; données personnelles fondées sur le contrat et la loi ; temps partiel avec répartition des horaires et dérogation sous 24 h ; contrat d'extra avec retraite, prévoyance et complémentaire santé ; règlement intérieur cité seulement s'il existe.
+- **Registre du personnel remis à un contrôleur** : titre de travail communiqué aux contrôleurs habilités ; partie « Stagiaires » séparée.
+- **Suppression d'un établissement ou d'une société** : tant qu'une durée légale de conservation court, il faut d'abord télécharger l'archive de conservation (registre, DUERP, HACCP, heures de 12 mois, documents des salariés).
+- **Planning** : nouvelles alertes (pause, salariés mineurs, travail de nuit, moyenne sur 12 semaines, jours fériés et 1er mai), chacune avec son article de loi, à valider avec l'expert-comptable.
+
 ## [À numéroter] — 02/12/2026 — Un bénéfice estimé plus juste (lot 8 du plan 90/100)
 ### Modifié
 - **Immobilisations** : un bien inscrit au registre des immobilisations n'est plus compté en charge le jour de son achat ; son coût est réparti sur sa durée d'usage (dotation estimée, jusqu'à sa cession). Le plan officiel reste celui de l'expert-comptable.

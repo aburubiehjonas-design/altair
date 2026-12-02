@@ -121,7 +121,7 @@ export async function publicShareView(token: string, today: string, ip: string |
   const generated = [
     ...(f.haccp ? ["Dossier HACCP des 90 derniers jours (généré par ALTAIR)"] : []),
     ...(f.inspector.duerp ? ["Dernière version publiée du DUERP, si elle existe"] : []),
-    ...(f.register ? ["Registre unique du personnel (sans données sensibles)"] : []),
+    ...(f.register ? [f.inspector.workPermits ? "Registre unique du personnel (titres de travail compris, accès tracé)" : "Registre unique du personnel (sans titres de travail)"] : []),
   ];
   return {
     establishment: f.establishment.name, inspector: f.inspector.label, label: share.label, createdByName: share.createdByName, expiresAt: share.expiresAt,
