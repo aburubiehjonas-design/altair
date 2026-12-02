@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { myEmployee, publishedWeek } from "@/lib/services/employee-space";
+import { publishedWeek } from "@/lib/services/employee-space";
+import { requestMyEmployee } from "../request-cache";
 import { mySignatures } from "@/lib/services/signatures";
 import { DAY_LABELS, absenceLabel, absenceShort, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
@@ -20,7 +21,7 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
   const today = todayParis();
   const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : today;
   const view: View = sp.vue === "jour" || sp.vue === "semaine" ? sp.vue : "shifts";
-  const me = await myEmployee(s.ctx);
+  const me = await requestMyEmployee(s.ctx);
   if (!me) {
     return (
       <>

@@ -161,12 +161,12 @@ describe("rapport de fermeture : contenu et comparaisons", () => {
     await expect(closingReport(A.ctx, est, "2026-02-31", NOW)).rejects.toThrow(/invalide/);
   });
 
-  it("HACCP : équipement et check-list créés après le jour exclus des comparaisons ; réserve K-145 visible même aujourd'hui", async () => {
+  it("HACCP : équipement et liste de contrôle créés après le jour exclus des comparaisons ; réserve K-145 visible même aujourd'hui", async () => {
     const uid = A.ctx.userId, org = A.ctx.organizationId;
     await db.insert(schema.equipment).values({ organizationId: org, establishmentId: est2, name: "Frigo neuf", kind: "frigo", tempTracked: true, tempMax: "4.0", readingsPerDay: 2, createdBy: uid, createdAt: new Date("2026-11-30T08:00:00Z") });
     await db.insert(schema.checklistTemplates).values([
       { organizationId: org, establishmentId: est2, name: "Ouverture", items: ["Lumières"], createdBy: uid, createdAt: new Date("2026-11-01T08:00:00Z") },
-      { organizationId: org, establishmentId: est2, name: "Nouvelle check-list", items: ["Point"], createdBy: uid, createdAt: new Date("2026-11-30T08:00:00Z") },
+      { organizationId: org, establishmentId: est2, name: "Nouvelle liste de contrôle", items: ["Point"], createdBy: uid, createdAt: new Date("2026-11-30T08:00:00Z") },
     ]);
     const r = await closingReport(A.ctx, est2, "2026-11-30", NOW);
     const expected = line(r, "haccp", "haccp.readings_expected")!;

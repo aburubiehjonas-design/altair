@@ -3,7 +3,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { readChecklistPhoto } from "@/lib/services/haccp-routines";
 import { photoHeaders } from "@/lib/services/photo-proof";
 
-/** Photo de preuve d'un point de check-list : servie seulement aux personnes qui ont accès à l'établissement. */
+/** Photo de preuve d'un point de liste de contrôle : servie seulement aux personnes qui ont accès à l'établissement. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string; index: string }> }) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });

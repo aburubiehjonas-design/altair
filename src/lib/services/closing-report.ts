@@ -48,8 +48,8 @@ export { ReportError };
 
 const SALES_SOURCES = ["Ventes importées (fichier de caisse, module Ventes)"];
 const NO_SALES = "Aucune vente importée pour cette journée : Cashpad n'est pas connecté, importez le fichier de caisse (Ventes).";
-const PAST_CONFIG = "Jours passés (y compris les comparaisons J-1 et N-1) : attendus selon la configuration actuelle (équipements, postes, check-lists, hors éléments créés après le jour) : elle n'est pas historisée (K-145).";
-/** Jour civil de Paris d'un horodatage (création d'un équipement, d'une check-list). */
+const PAST_CONFIG = "Jours passés (y compris les comparaisons J-1 et N-1) : attendus selon la configuration actuelle (équipements, postes, listes de contrôle, hors éléments créés après le jour) : elle n'est pas historisée (K-145).";
+/** Jour civil de Paris d'un horodatage (création d'un équipement, d'une liste de contrôle). */
 const parisDayOf = (t: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(t);
 
 /** Ancre horaire d'un jour civil de Paris (midi UTC : toujours le même jour à Paris, été comme hiver). */
@@ -254,13 +254,13 @@ async function haccpSection(ctx: AccessContext, est: string, d: string, main: bo
     todayRound(ctx, est, at, dbx), cleaningDueOn(ctx, est, d, dbx), listChecklistTemplates(ctx, est, { now: at }, dbx),
     listReadings(ctx, [est], period, { nonConformOnly: true }, dbx), listReceptionControls(ctx, [est], period, dbx), listChecklistRuns(ctx, [est], period, dbx), listOilChecks(ctx, [est], period, dbx),
   ]);
-  // Équipements et check-lists créés après le jour exclus des attendus (comme les postes de nettoyage, cleaningDueOn) ;
+  // Équipements et listes de contrôle créés après le jour exclus des attendus (comme les postes de nettoyage, cleaningDueOn) ;
   // le reste (archivages, fréquences, suivi en température) suit la configuration actuelle (K-145) : fiabilité moyenne.
   const round = roundAll.filter((r) => parisDayOf(r.equipment.createdAt) <= d);
   const templates = templatesAll.filter((t) => parisDayOf(t.template.createdAt) <= d);
   const cfgWarn = past ? [PAST_CONFIG] : [];
   const cfgRel = past ? ("medium" as const) : undefined;
-  const src = ["Registres HACCP d'ALTAIR (relevés, nettoyage, check-lists, huiles, réceptions)"];
+  const src = ["Registres HACCP d'ALTAIR (relevés, nettoyage, listes de contrôle, huiles, réceptions)"];
   const expected = round.reduce((t, r) => t + r.expected, 0), done = round.reduce((t, r) => t + r.todayCount, 0);
   const missingEq = round.filter((r) => r.todayCount < r.expected);
   const roundOpts = opts(d, { formula: "Relevés non annulés du jour / relevés par jour attendus des équipements suivis", sources: src, warnings: cfgWarn, reliability: cfgRel, missingReason: "Aucun équipement suivi en température." });
@@ -270,7 +270,7 @@ async function haccpSection(ctx: AccessContext, est: string, d: string, main: bo
   const nc = [
     ...readingsNc.filter((r) => !r.reading.cancelledAt).map((r) => ({ at: r.reading.readAt, type: "Température", detail: `${r.equipmentName} : ${r.reading.temperature.replace(".", ",")} °C` })),
     ...receptions.filter((r) => !r.control.cancelledAt && !r.control.conform).map((r) => ({ at: r.control.receivedAt, type: "Réception", detail: `${r.control.supplierName} : ${r.nonConformLines} ligne(s) non conforme(s)` })),
-    ...runs.filter((r) => !r.run.cancelledAt && r.run.noCount > 0).map((r) => ({ at: r.run.doneAt, type: "Check-list", detail: `${r.run.templateName} : ${r.run.noCount} point(s) non conforme(s)` })),
+    ...runs.filter((r) => !r.run.cancelledAt && r.run.noCount > 0).map((r) => ({ at: r.run.doneAt, type: "Liste de contrôle", detail: `${r.run.templateName} : ${r.run.noCount} point(s) non conforme(s)` })),
     ...oils.filter((o) => !o.check.cancelledAt && !o.check.conform).map((o) => ({ at: o.check.checkedAt, type: "Huile de friture", detail: o.fryer })),
   ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
   const figures = [
@@ -279,8 +279,8 @@ async function haccpSection(ctx: AccessContext, est: string, d: string, main: bo
     countFigure("haccp.readings_missing", "Équipements avec relevé manquant", round.length ? missingEq.length : null, roundOpts),
     countFigure("haccp.cleaning_due", "Postes de nettoyage dus", cleaning.length ? dueTasks.length : null, cleanOpts),
     countFigure("haccp.cleaning_missed", "Postes dus non nettoyés", cleaning.length ? dueTasks.filter((c) => c.doneOn === 0).length : null, cleanOpts),
-    countFigure("haccp.checklists_missed", "Listes de contrôle non faites", templates.length ? notDone.length : null, opts(d, { formula: "Listes de contrôle actives sans passage non annulé ce jour", sources: src, warnings: cfgWarn, reliability: cfgRel, missingReason: "Aucune check-list configurée." })),
-    countFigure("haccp.non_conformities", "Non-conformités du jour", nc.length, opts(d, { formula: "Relevés, réceptions, check-lists et huiles non conformes du jour (annulations exclues)", sources: src })),
+    countFigure("haccp.checklists_missed", "Listes de contrôle non faites", templates.length ? notDone.length : null, opts(d, { formula: "Listes de contrôle actives sans passage non annulé ce jour", sources: src, warnings: cfgWarn, reliability: cfgRel, missingReason: "Aucune liste de contrôle configurée." })),
+    countFigure("haccp.non_conformities", "Non-conformités du jour", nc.length, opts(d, { formula: "Relevés, réceptions, listes de contrôle et huiles non conformes du jour (annulations exclues)", sources: src })),
   ];
   if (!main) return { figures, tables: [], notes: [] };
   const tables: ClosingTable[] = [];
@@ -355,7 +355,7 @@ async function serviceSection(ctx: AccessContext, est: string, d: string, main: 
       .where(and(eq(cw.organizationId, ctx.organizationId), eq(cw.establishmentId, est), eq(cw.businessDay, d), sql`${cw.cancelledAt} IS NULL AND ${cw.photo} IS NOT NULL`));
     photos += Number(n!.n) + Number(w!.n);
   }
-  figures.push(countFigure("service.photos", "Photos de preuve", photos, opts(d, { formula: "Photos jointes ce jour aux check-lists, tâches, incidents, messages et comptages de caisse que votre rôle peut voir", sources: ["Service du jour"] })));
+  figures.push(countFigure("service.photos", "Photos de preuve", photos, opts(d, { formula: "Photos jointes ce jour aux listes de contrôle, tâches, incidents, messages et comptages de caisse que votre rôle peut voir", sources: ["Service du jour"] })));
   if (can("finance.view") && can("cash.count") && can("sales.view")) {
     const c = await cashDay(ctx, est, d, dbx);
     if (can("team.view")) {

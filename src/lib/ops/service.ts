@@ -41,7 +41,7 @@ export function shiftSpan(s: Pick<DutyShift, "startTime" | "endTime">) {
 const sameTeam = (a: string, b: string) => a.trim().toLocaleLowerCase("fr") === b.trim().toLocaleLowerCase("fr");
 
 /**
- * Personnes à qui revient une check-list ou une tâche un jour donné, d'après le planning :
+ * Personnes à qui revient une liste de contrôle ou une tâche un jour donné, d'après le planning :
  * - ouverture : celles qui commencent le plus tôt (dans l'équipe visée, ou toute l'équipe) ;
  * - fermeture : celles qui finissent le plus tard ;
  * - service (ou sans moment) : toutes celles de l'équipe ce jour-là, ou seulement celles présentes à l'heure limite si elle est fixée.

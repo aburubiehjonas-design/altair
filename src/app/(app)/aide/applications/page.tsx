@@ -53,7 +53,7 @@ export default async function InstallGuidePage() {
 
         <Card data-guide="haccp">
           <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><ClipboardCheck className="h-5 w-5 text-accent" aria-hidden />3. La tablette HACCP (en cuisine)</h2>
-          <p className="mb-4 text-sm text-muted">La tablette n&apos;ouvre que l&apos;HACCP : relevés de température, réceptions, nettoyage, check-lists, huiles, traçabilité. Chaque relevé porte le nom du salarié qui l&apos;a fait.</p>
+          <p className="mb-4 text-sm text-muted">La tablette n&apos;ouvre que l&apos;HACCP : relevés de température, réceptions, nettoyage, listes de contrôle, huiles, traçabilité. Chaque relevé porte le nom du salarié qui l&apos;a fait.</p>
           <ol className="space-y-3">
             <Step n={1}>Chaque salarié qui fait des relevés a un accès ALTAIR (étape 1, case « HACCP » cochée) et un code à 4 chiffres : fixé par le responsable dans Pointeuse › Codes PIN, ou choisi par le salarié dans Mon profil si vous l&apos;avez permis.</Step>
             <Step n={2}>{manager ? <><Link href="/tablettes" className="text-accent hover:underline">Tablettes</Link>, « Ajouter une tablette », usage « Tablette HACCP ». </> : <>Le responsable ajoute la tablette HACCP dans le menu Tablettes. </>}Puis, sur la tablette, comme la borne : <span className="font-mono">altair.klencio.fr/tablette</span>, le code, l&apos;icône, l&apos;accès guidé.</Step>

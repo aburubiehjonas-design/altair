@@ -25,7 +25,7 @@ export const blockDef = (k: BlockKey) => DASHBOARD_BLOCKS.find((b) => b.key === 
 
 export const DASHBOARD_PRESETS = [
   { code: "complet", label: "Complet", hint: "Tous les blocs (affichage par défaut)", blocks: DASHBOARD_BLOCKS.map((b) => b.key) as BlockKey[] },
-  { code: "direction", label: "Direction", hint: "Résultat, alertes, trésorerie, budget, équipe, avis", blocks: ["rentabilite", "alertes", "jour", "banque", "budget", "activite", "equipe", "avis", "courbe"] },
+  { code: "direction", label: "Direction", hint: "Résultat, alertes, trésorerie, factures à payer, budget, équipe, avis", blocks: ["rentabilite", "alertes", "jour", "banque", "factures", "budget", "activite", "equipe", "avis", "courbe"] },
   { code: "finance", label: "Finance et comptabilité", hint: "Résultat, trésorerie, factures, budget", blocks: ["rentabilite", "banque", "factures", "budget", "courbe", "alertes"] },
   { code: "exploitation", label: "Exploitation (salle)", hint: "Réservations, activité, avis, alertes, équipe", blocks: ["reservations", "jour", "activite", "alertes", "avis", "equipe", "reseaux"] },
   { code: "cuisine", label: "Cuisine", hint: "Alertes (stocks, prix, dates limites), réservations, équipe", blocks: ["alertes", "jour", "reservations", "equipe", "rentabilite"] },

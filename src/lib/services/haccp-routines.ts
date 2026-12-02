@@ -1,5 +1,5 @@
 /**
- * HACCP (lot 5, étape 2) : plan de nettoyage, check-lists, huiles de friture.
+ * HACCP (lot 5, étape 2) : plan de nettoyage, listes de contrôle, huiles de friture.
  * Mêmes règles que les relevés : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  */
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -26,7 +26,7 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 async function scopeAll(ctx: AccessContext, ids: string[], dbx: DB) { for (const id of ids) await requireEstablishment(ctx, id, dbx); }
 
-/** Annulation tracée commune (actes de nettoyage, check-lists, huiles). */
+/** Annulation tracée commune (actes de nettoyage, listes de contrôle, huiles). */
 async function cancelRow(ctx: AccessContext, table: typeof schema.cleaningRecords | typeof schema.checklistRuns | typeof schema.oilChecks, entity: string, id: string, reason: string, dbx: DB) {
   assertPermission(ctx, "haccp.manage");
   const why = reason.trim();
@@ -253,11 +253,11 @@ export async function listCleaningRecords(ctx: AccessContext, establishmentIds: 
 
 export const cancelCleaningRecord = (ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) => cancelRow(ctx, schema.cleaningRecords, "cleaning_record", id, reason, dbx);
 
-/* ──────────────── Check-lists ──────────────── */
+/* ──────────────── Listes de contrôle ──────────────── */
 
 export const checklistTemplateSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
-  name: z.string().trim().min(1, "Nom de la check-list obligatoire").max(80),
+  name: z.string().trim().min(1, "Nom de la liste de contrôle obligatoire").max(80),
   items: z.array(z.string().trim().max(200)).transform((a) => a.filter(Boolean)).refine((a) => a.length > 0, "Ajoutez au moins un point de contrôle").refine((a) => a.length <= 60, "60 points au maximum"),
   dueBy: z.string().trim().optional().transform((v) => v || null)
     .refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure limite invalide (ex. 10:30)"),
@@ -268,9 +268,9 @@ export const checklistTemplateSchema = z.object({
 });
 
 async function loadTemplate(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new HaccpError("Check-list introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Liste de contrôle introuvable.");
   const [t] = await dbx.select().from(schema.checklistTemplates).where(and(eq(schema.checklistTemplates.id, id), eq(schema.checklistTemplates.organizationId, ctx.organizationId)));
-  if (!t) throw new HaccpError("Check-list introuvable.");
+  if (!t) throw new HaccpError("Liste de contrôle introuvable.");
   await requireEstablishment(ctx, t.establishmentId, dbx);
   return t;
 }
@@ -301,7 +301,7 @@ export async function saveChecklistTemplate(ctx: AccessContext, id: string | nul
   return dbx.transaction(async (tx) => {
     if (id) {
       const before = await loadTemplate(ctx, id, tx as unknown as DB);
-      if (before.establishmentId !== data.establishmentId) throw new HaccpError("Une check-list reste dans son établissement.");
+      if (before.establishmentId !== data.establishmentId) throw new HaccpError("Une liste de contrôle reste dans son établissement.");
       const [row] = await tx.update(schema.checklistTemplates).set({ name: data.name, items: data.items, dueBy: data.dueBy, ...extra }).where(eq(schema.checklistTemplates.id, id)).returning();
       await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "checklist_template.update", entityType: "checklist_template", entityId: id, before, after: row });
       return row!;
@@ -323,21 +323,21 @@ export async function archiveChecklistTemplate(ctx: AccessContext, id: string, a
 }
 
 export const checklistRunSchema = z.object({
-  templateId: z.string().uuid("Check-list invalide"),
+  templateId: z.string().uuid("Liste de contrôle invalide"),
   answers: z.array(z.object({ answer: z.enum(["oui", "non", "na"], { message: "Répondez à chaque point" }), comment: optText(300) })),
   comment: optText(1000),
 });
 
 /**
- * Check-list remplie : un « Non » exige un commentaire (ce qui a été fait). Réponses et libellés figés.
+ * Liste de contrôle remplie : un « Non » exige un commentaire (ce qui a été fait). Réponses et libellés figés.
  * v0.127 : un point marqué « photo de preuve » exige une photo quand il est répondu « Oui » ou « Non » ; une photo est acceptée sur tout point.
  */
 export async function submitChecklist(ctx: AccessContext, input: z.input<typeof checklistRunSchema>, dbx: DB = defaultDb, photos: Record<number, Uint8Array> = {}) {
   assertPermission(ctx, "haccp.record");
   const data = checklistRunSchema.parse(input);
   const t = await loadTemplate(ctx, data.templateId, dbx);
-  if (t.archivedAt) throw new HaccpError("Cette check-list est archivée.");
-  if (data.answers.length !== t.items.length) throw new HaccpError("La check-list a changé pendant la saisie : rechargez la page.");
+  if (t.archivedAt) throw new HaccpError("Cette liste de contrôle est archivée.");
+  if (data.answers.length !== t.items.length) throw new HaccpError("La liste de contrôle a changé pendant la saisie : rechargez la page.");
   const missing = data.answers.findIndex((a, i) => a.answer === "non" && !a.comment && i >= 0);
   if (missing >= 0) throw new HaccpError(`« ${t.items[missing]} » : réponse « Non », indiquez ce qui a été fait.`);
   const proofs: { index: number; data: Buffer; mime: string }[] = [];
@@ -486,13 +486,13 @@ export async function routineStats(ctx: AccessContext, establishmentId: string, 
 
 export async function getChecklistRun(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
-  if (!isUuid(id)) throw new HaccpError("Check-list introuvable.");
+  if (!isUuid(id)) throw new HaccpError("Liste de contrôle introuvable.");
   const r = schema.checklistRuns;
   const [row] = await dbx.select({ run: r, establishmentName: schema.establishments.name, by: schema.users.displayName }).from(r)
     .innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
     .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
     .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)));
-  if (!row) throw new HaccpError("Check-list introuvable.");
+  if (!row) throw new HaccpError("Liste de contrôle introuvable.");
   await requireEstablishment(ctx, row.run.establishmentId, dbx);
   return row;
 }

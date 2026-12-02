@@ -6,10 +6,17 @@
  */
 import { ROLE_PERMISSIONS, type Permission, type Role } from "./permissions";
 
-export interface JobProfile { code: string; label: string; role: Role; add: readonly Permission[]; remove: readonly Permission[]; hint: string }
+export interface JobProfile {
+  code: string; label: string; role: Role; add: readonly Permission[]; remove: readonly Permission[]; hint: string;
+  /** Profil annoncé « ne modifie rien » : uniquement des droits de lecture (« .view »), vérifié par un test. */
+  readOnly?: boolean;
+}
+
+/** Droit de pure lecture : consulter, sans rien créer, modifier, valider ni envoyer. */
+export const isReadPermission = (p: Permission) => p.endsWith(".view");
 
 export const JOB_PROFILES: readonly JobProfile[] = [
-  { code: "maitre_hotel", label: "Maître d'hôtel", role: "staff", add: ["reservations.view", "reservations.manage", "floor.view", "customers.view", "clock.kiosk"], remove: [],
+  { code: "maitre_hotel", label: "Maître d'hôtel", role: "staff", add: ["reservations.view", "reservations.manage", "floor.view", "customers.view"], remove: [],
     hint: "Salle : réservations, plan de salle, fiches clients (allergies), comptage de caisse." },
   { code: "serveur", label: "Serveur, chef de rang", role: "staff", add: ["reservations.view", "floor.view"], remove: [],
     hint: "Service du jour, réservations et plan de salle en lecture, comptage de sa caisse." },
@@ -21,10 +28,12 @@ export const JOB_PROFILES: readonly JobProfile[] = [
     hint: "Réceptions et contrôles à réception, stock ; ne crée pas de fiche technique et n'annule pas de commande." },
   { code: "maintenance", label: "Responsable maintenance", role: "staff", add: ["maintenance.manage", "documents.view"], remove: ["cash.count"],
     hint: "Registre des équipements, pannes, interventions ; pas de caisse." },
-  { code: "marketing", label: "Marketing et communication", role: "viewer", add: ["marketing.manage", "reviews.manage", "customers.view"], remove: ["finance.view", "bank.view", "expenses.view", "purchases.view", "sales.view"],
-    hint: "Réseaux sociaux, avis, référencement, clientèle ; sans finance ni banque." },
-  { code: "paie", label: "Gestionnaire de paie (externe)", role: "rh", add: [], remove: ["team.manage", "messages.use", "maintenance.report", "tasks.view"],
-    hint: "Lecture des fiches, contrats, heures et absences pour préparer la paie ; ne modifie rien." },
+  { code: "marketing", label: "Marketing et communication", role: "viewer", add: ["marketing.manage", "reviews.manage", "customers.view"],
+    remove: ["finance.view", "bank.view", "expenses.view", "purchases.view", "sales.view", "quotes.view", "stock.view", "recipes.view"],
+    hint: "Réseaux sociaux, avis, référencement, clientèle, réservations ; sans finance, banque, achats, devis, stock ni fiches techniques." },
+  { code: "paie", label: "Gestionnaire de paie (externe)", role: "rh", add: [], readOnly: true,
+    remove: ["team.manage", "team.sensitive", "clock.manage", "clock.kiosk", "messages.use", "feedback.use", "maintenance.report", "tasks.view", "maintenance.view"],
+    hint: "Lecture des fiches, du planning, des pointages et des absences ; ne modifie rien. Salaires, pièces sensibles et export de préparation de paie demandent des droits de modification : à cocher un par un seulement si vous l'acceptez." },
 ];
 
 /** Accès exacts d'un profil : ceux de son rôle, plus les ajouts, moins les retraits. */

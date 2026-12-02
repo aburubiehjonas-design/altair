@@ -55,7 +55,7 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
     listCleaningRecords(ctx, ids, period, dbx, limit), listChecklistRuns(ctx, ids, period, dbx, limit), listOilChecks(ctx, ids, period, dbx, limit),
     listTraces(ctx, ids, period, { limit }, dbx), listProductTemperatures(ctx, ids, period, { limit }, dbx),
   ]);
-  const tooMany = [["relevés de température", readings], ["contrôles à réception", receptions], ["nettoyage", cleaning], ["check-lists", checklists],
+  const tooMany = [["relevés de température", readings], ["contrôles à réception", receptions], ["nettoyage", cleaning], ["listes de contrôle", checklists],
     ["huiles de friture", oils], ["traçabilité", traces], ["températures produit", productTemps]].filter(([, rows]) => (rows as unknown[]).length > maxRows).map(([label]) => label as string);
   if (tooMany.length) throw new HaccpError(`Trop d'enregistrements sur la période pour un seul dossier (${tooMany.join(", ")} : plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`);
   const PV = schema.pestControlVisits;
@@ -123,9 +123,9 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
       rows: asc(cleaning).map(({ record: r, zone, task, frequency, by }) => [fmtDateTime(r.doneAt), zone, task, cleaningFrequencyLabel(frequency), (r.comment ?? "") + cancelled(r), by]) }] : [none("nettoyage")]),
 
     { kind: "heading", text: "Listes de contrôle" },
-    ...(checklists.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Check-list", width: 2 }, { label: "Oui / Non / N.É.", width: 1.6 }, { label: "Points « Non »", width: 4.4 }, { label: "Par", width: 1.4 }],
+    ...(checklists.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Liste de contrôle", width: 2 }, { label: "Oui / Non / N.É.", width: 1.6 }, { label: "Points « Non »", width: 4.4 }, { label: "Par", width: 1.4 }],
       rows: asc(checklists).map(({ run: r, by }) => [fmtDateTime(r.doneAt), r.templateName, `${r.yesCount} / ${r.noCount} / ${r.naCount}`,
-        (r.answers.filter((a) => a.answer === "non").map((a) => join(a.label, a.comment)).join("\n") || "-") + cancelled(r), by]) }] : [none("check-lists")]),
+        (r.answers.filter((a) => a.answer === "non").map((a) => join(a.label, a.comment)).join("\n") || "-") + cancelled(r), by]) }] : [none("listes de contrôle")]),
 
     { kind: "heading", text: "Traçabilité des étiquettes" },
     ...(traces.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Produit", width: 3 }, { label: "Lot, DLC", width: 2.2 }, { label: "Utilisation", width: 2 }, { label: "Allergènes", width: 2 }, { label: "Par", width: 1.4 }],

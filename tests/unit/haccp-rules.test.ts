@@ -88,7 +88,7 @@ describe("tableau PDF", () => {
   });
 });
 
-describe("check-list : heure limite", () => {
+describe("liste de contrôle : heure limite", () => {
   it("faite, à faire, en retard", () => {
     expect(checklistDue("10:00", true, "12:00")).toBe("faite");
     expect(checklistDue("10:00", false, "09:59")).toBe("a_faire");

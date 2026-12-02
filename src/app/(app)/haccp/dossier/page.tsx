@@ -19,7 +19,7 @@ export default async function DossierPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Dossier HACCP"
-        description="Tous les enregistrements d'un établissement sur une période, en un PDF scellé à présenter lors d'un contrôle sanitaire : températures, réceptions, températures produit, huiles, nettoyage, check-lists, traçabilité, nuisibles et actions correctives." />
+        description="Tous les enregistrements d'un établissement sur une période, en un PDF scellé à présenter lors d'un contrôle sanitaire : températures, réceptions, températures produit, huiles, nettoyage, listes de contrôle, traçabilité, nuisibles et actions correctives." />
       {!scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : (
         <Card className="max-w-xl">
           <CardTitle>Éditer le dossier</CardTitle>

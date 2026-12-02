@@ -18,7 +18,7 @@ const sections = (priceHint: string): { kind: AlertKind; title: string; hint: st
   { kind: "masse_salariale", title: "Masse salariale", hint: "Masse salariale estimée (planning, pointages, contrats, coefficient à valider par l'expert-comptable) au-dessus du seuil en % du CA HT du mois en cours" },
   { kind: "equipe", title: "Équipe", hint: "Contrat en cours payé sous le SMIC horaire brut (salariés majeurs ; apprentis et stagiaires non contrôlés)" },
   { kind: "conformite_rh", title: "Conformité RH", hint: "Dates saisies dans les fiches salariés : fin de validité du titre de travail, prochaine visite médicale, DPAE enregistrée ou non (rappel ALTAIR, pas un délai légal)" },
-  { kind: "haccp", title: "HACCP", hint: "Non-conformités des 7 derniers jours, relevés, check-lists et nettoyage du jour" },
+  { kind: "haccp", title: "HACCP", hint: "Non-conformités des 7 derniers jours, relevés, listes de contrôle et nettoyage du jour" },
   { kind: "tache", title: "Tâches", hint: "Tâches du jour dont l'heure limite est passée" },
   { kind: "maintenance", title: "Maintenance", hint: "Pannes en cours et entretiens en retard" },
   { kind: "registre", title: "Registres de conformité", hint: "Exercice d'évacuation à refaire, contrôle réglementaire échu, attestation de vigilance manquante pour un fournisseur au-dessus de 5 000 € HT sur 12 mois (périodicités à valider)" },

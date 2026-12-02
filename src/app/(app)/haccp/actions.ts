@@ -109,7 +109,7 @@ export async function cancelReceptionAction(_p: FormState, f: FormData): Promise
   return { status: "success", message: "Contrôle annulé (il reste visible avec le motif)." };
 }
 
-/* ──────────────── Étape 2 : nettoyage, check-lists, huiles ──────────────── */
+/* ──────────────── Étape 2 : nettoyage, listes de contrôle, huiles ──────────────── */
 
 async function run(perm: "haccp.record" | "haccp.manage", fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>): Promise<FormState> {
   const s = await requirePage(perm);
@@ -167,7 +167,7 @@ export async function submitChecklistAction(_p: FormState, f: FormData): Promise
   redirect(`/haccp/checklists/resultats/${id}?ok=1`);
 }
 export async function cancelChecklistAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("haccp.manage", async (ctx) => { await cancelChecklistRun(ctx, str(f, "id"), str(f, "reason")); return "Check-list annulée (elle reste visible avec le motif)."; });
+  return run("haccp.manage", async (ctx) => { await cancelChecklistRun(ctx, str(f, "id"), str(f, "reason")); return "Liste de contrôle annulée (elle reste visible avec le motif)."; });
 }
 export async function saveChecklistTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("haccp.manage");

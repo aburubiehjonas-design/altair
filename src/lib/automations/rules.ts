@@ -16,7 +16,7 @@ export type TriggerGroup = "alerte" | "commercial" | "evenement" | "finance" | "
  * `once` : signalée une seule fois par occurrence (et non chaque jour tant qu'elle dure).
  */
 export const TRIGGERS = [
-  { code: "haccp", label: "HACCP : non-conformité, relevé ou check-list à faire", source: "alerte", group: "alerte", once: false },
+  { code: "haccp", label: "HACCP : non-conformité, relevé ou liste de contrôle à faire", source: "alerte", group: "alerte", once: false },
   { code: "tache", label: "Tâches en retard", source: "alerte", group: "alerte", once: false },
   { code: "maintenance", label: "Panne signalée ou entretien en retard", source: "alerte", group: "alerte", once: false },
   { code: "stock", label: "Produit sous le minimum ou en rupture", source: "alerte", group: "alerte", once: false },

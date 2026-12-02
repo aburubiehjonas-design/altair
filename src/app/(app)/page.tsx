@@ -20,7 +20,7 @@ import { gettingStarted } from "@/lib/services/getting-started";
 import { GettingStarted } from "@/components/onboarding/getting-started";
 import type { ReactNode } from "react";
 import { Activity, ArrowUpRight, Bell, CalendarCheck, Landmark, Receipt, Share2, Star, Target, Users, type LucideIcon } from "lucide-react";
-import { getDashboardLayout } from "@/lib/services/dashboard-layout";
+import { requestDashboardLayout } from "./request-cache";
 import { teamDevelopmentTile } from "@/lib/services/team-development";
 import { blockDef, presetLabel, renderGroups, type BlockKey } from "@/lib/dashboard/layouts";
 
@@ -73,7 +73,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const social = hasPermission(s.ctx, "marketing.view") ? await socialTile(s.ctx, scope.establishmentIds) : null;
   const periods = [scope.period, sameLastYear(scope.period), sameYearsBack(scope.period, 2)] as const;
   // Tout est lancé en même temps : les lectures en base se chevauchent au lieu de s'enchaîner.
-  const layout = await getDashboardLayout(s.ctx);
+  const layout = await requestDashboardLayout(s.ctx);
   const [results, metrics, alerts, tiles0, team, budget] = await Promise.all([
     canFinance ? Promise.all(periods.map((p) => getOperatingResult(s.ctx, scope.establishmentIds, p))) : [null, null, null],
     // Tickets et ticket moyen calculés en base (TEC-001) : aucune ligne de vente chargée pour les 3 périodes.
@@ -240,7 +240,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
       </header>
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
-      {scope.defaulted && !scope.error && <p className="mb-4 text-xs text-muted">Période par défaut : jours clos seulement ({scope.period.from.split("-").reverse().join("/")} au {scope.period.to.split("-").reverse().join("/")}), la journée en cours n&apos;étant pas terminée{scope.period.from.slice(0, 7) !== todayParis().slice(0, 7) ? " ; en tout début de mois, le mois précédent entier" : ""}.</p>}
+      {scope.defaulted && !scope.error && <p className="mb-4 text-xs text-muted">Période par défaut : jours clos seulement ({scope.period.from.split("-").reverse().join("/")} au {scope.period.to.split("-").reverse().join("/")}), la journée en cours n&apos;étant pas terminée{scope.period.from.slice(0, 7) !== todayParis().slice(0, 7) ? <> ; en tout début de mois, le mois précédent entier. <Link className="underline" href={`/?from=${todayParis().slice(0, 8)}01&to=${todayParis()}`}>Voir le mois en cours</Link></> : "."}</p>}
       {startCard}
       {!r && layoutHas("activite", "rentabilite", "courbe") && <div className="mb-6"><Alert tone="info" title="Indicateurs financiers non accessibles avec votre rôle." /></div>}
       {r && r.revenueHt.value === null && layoutHas("activite", "rentabilite", "courbe") && (
