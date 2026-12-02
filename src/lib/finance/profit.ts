@@ -4,7 +4,7 @@
  *
  * - FIN-PROFIT-001 : bénéfice avant impôt estimé = résultat opérationnel estimé de la tranche (CA HT − coût des marchandises
  *   − masse salariale chargée − autres charges proratisées), calculé par `computeOperatingResult` sur la tranche elle-même.
- *   Hors charges financières, amortissements et éléments exceptionnels : ce n'est pas le résultat comptable (Pennylane fait foi).
+ *   Hors charges financières et éléments exceptionnels (amortissements : estimation en ligne droite du registre) : ce n'est pas le résultat comptable (Pennylane fait foi).
  * - FIN-PROFIT-002 : impôt sur les sociétés estimé = bénéfice de la tranche × taux effectif ; taux effectif = IS annuel du
  *   bénéfice de la période affichée ramené à 365 jours (taux réduit PME jusqu'au plafond, puis taux normal) ÷ ce bénéfice annualisé.
  *   Bénéfice de la période ≤ 0 : taux 0 (aucun impôt). Paramètres par société, à valider par l'expert-comptable.
@@ -209,7 +209,7 @@ const minRel = (...r: Reliability[]) => r.reduce((a, b) => (RANK[b] < RANK[a] ? 
 const money = (f: Figure) => (f.value === null ? null : Money.of(f.value));
 const pctOf = (num: Money, den: Money) => (den.isZero() ? null : num.amount.div(den.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2));
 
-export const PROFIT_DISCLAIMER = "Estimation de gestion : hors charges financières, amortissements et éléments exceptionnels ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.";
+export const PROFIT_DISCLAIMER = "Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.";
 
 function fig(base: Figure, over: Partial<Figure> & Pick<Figure, "key" | "label" | "value" | "formula">): Figure {
   return { ...base, unit: "EUR", status: "estimated", validation: "not_validated", warnings: [], ...over };

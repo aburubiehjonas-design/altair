@@ -181,7 +181,7 @@ export interface RetroImpact { from: string; to: string; weeks: number; grossDel
 /** Masse salariale estimée d'un établissement sur une plage (brut, chargé), lue dans la transaction en cours. */
 async function payrollTotals(ctx: AccessContext, establishmentId: string, period: { from: string; to: string }, dbx: DB) {
   const pi = await payrollCostInputs(ctx, [establishmentId], period, dbx);
-  const e = computePayrollEstimate({ period, establishmentIds: [establishmentId], days: pi.days, versions: pi.versions, notes: pi.notes, payrollCharges: [], withDetail: false, isDemo: false });
+  const e = computePayrollEstimate({ period, establishmentIds: [establishmentId], days: pi.days, contextDays: pi.contextDays, bonuses: pi.bonuses, versions: pi.versions, notes: pi.notes, payrollCharges: [], withDetail: false, isDemo: false });
   return { gross: e.grossHt.value, loaded: e.loadedHt.value };
 }
 

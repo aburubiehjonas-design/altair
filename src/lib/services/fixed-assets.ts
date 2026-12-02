@@ -17,6 +17,7 @@ import {
 } from "@/lib/admin/assets";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { assertPeriodOpen } from "./period-guard";
 
 export class AssetError extends Error {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -50,6 +51,8 @@ export async function createAsset(ctx: AccessContext, input: AssetInput, dbx: DB
   assertPermission(ctx, "purchases.manage");
   const d = assetSchema.parse(input);
   await requireEstablishment(ctx, d.establishmentId, dbx);
+  // Le registre alimente le résultat (dotations, facture retirée le jour de l'achat) : pas d'inscription dans un mois clôturé.
+  await assertPeriodOpen(dbx, ctx.organizationId, d.establishmentId, { from: d.acquiredOn, to: "9999-12-31" }, (m) => new AssetError(m));
   if (d.financing === "achat") {
     if (!d.amountHt || toDecimal(d.amountHt).lte(0)) throw new AssetError("Indiquez le coût d'acquisition HT.");
   } else {
@@ -101,6 +104,7 @@ export async function disposeAsset(ctx: AccessContext, id: string, input: { disp
   await requireEstablishment(ctx, a.establishmentId, dbx);
   if (a.disposedOn) throw new AssetError("Ce bien est déjà sorti du registre.");
   if (input.disposedOn < a.acquiredOn) throw new AssetError("La sortie ne peut pas précéder l'acquisition.");
+  await assertPeriodOpen(dbx, ctx.organizationId, a.establishmentId, { from: input.disposedOn, to: "9999-12-31" }, (m) => new AssetError(m));
   await dbx.transaction(async (tx) => {
     await tx.update(fa).set({ disposedOn: input.disposedOn, disposalReason: reason.slice(0, 300), updatedAt: new Date() }).where(eq(fa.id, id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "asset.dispose", entityType: "fixed_asset", entityId: id, before: { disposedOn: null }, after: { disposedOn: input.disposedOn, reason } });

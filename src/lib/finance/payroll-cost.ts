@@ -114,6 +114,11 @@ export interface PayrollEstimateInput {
   days: readonly PayrollDayInput[];
   /** Primes brutes de la période (FIN-011). */
   bonuses?: readonly PayrollBonusInput[];
+  /**
+   * Jours hors de la période mais dans une semaine qui la touche : ils ne sont jamais chiffrés, ils servent seulement à
+   * savoir où commencent les heures supplémentaires d'une semaine coupée par la fin du mois (mois A + mois B = A..B).
+   */
+  contextDays?: readonly PayrollDayInput[];
   /** Taux de provision des congés payés, en % (défaut : règle du dixième). "0" : sans provision (tests de la mécanique de base). */
   paidLeavePct?: string;
   versions: readonly ChargeRateVersion[];
@@ -132,7 +137,7 @@ export interface PayrollEstimateInput {
 }
 
 export const PAYROLL_ESTIMATE_DISCLAIMER = "Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.";
-export const PAYROLL_NOT_INCLUDED = "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, repas validés (avantage en nature, à la valeur paramétrée). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié.";
+export const PAYROLL_NOT_INCLUDED = "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, cotisations patronales sur les repas validés (avantage en nature : la nourriture est dans le coût des marchandises). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié.";
 export const PAYROLL_SOURCES = [
   "Shifts validés, pointages et planning publié — module ALTAIR Équipe",
   "Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe",
@@ -219,9 +224,6 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     const perEmployee = new Map<string, { minutes: number; missing: number; gross: D; method: RateMethod | null }>();
     for (const d of counted) {
       hours[d.method] += d.minutes;
-      const wk = `${d.employeeId}|${mondayKey(d.date)}`;
-      const w = weeks.get(wk) ?? { minutes: 0, contract: d.contractWeeklyMinutes, gross: new D(0), valued: 0, lastDay: d.date };
-      weeks.set(wk, { ...w, minutes: w.minutes + d.minutes, contract: d.contractWeeklyMinutes, lastDay: d.date > w.lastDay ? d.date : w.lastDay });
       const pe = perEmployee.get(d.employeeId) ?? { minutes: 0, missing: 0, gross: new D(0), method: null };
       pe.minutes += d.minutes;
       perEmployee.set(d.employeeId, pe);
@@ -234,9 +236,6 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       const g = toDecimal(d.rate, "taux horaire").times(d.minutes).div(60);
       gross = gross.plus(g);
       valued += d.minutes;
-      const wv = weeks.get(wk)!;
-      wv.gross = wv.gross.plus(g);
-      wv.valued += d.minutes;
       pe.gross = pe.gross.plus(g);
       pe.method = d.rateMethod;
       if (d.rateMethod === "monthly_converted") monthlyConverted += d.minutes;
@@ -247,7 +246,24 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       loaded = loaded.plus(l);
       loadedByDay.set(d.date, (loadedByDay.get(d.date) ?? new D(0)).plus(l));
     }
-    // FIN-011 : majorations des heures supplémentaires et complémentaires, au taux moyen de la semaine, rattachées au dernier jour travaillé.
+    // FIN-011 : majorations des heures supplémentaires et complémentaires, au taux moyen de la semaine, rattachées au dernier
+    // jour travaillé. La semaine est lue en entier (jours de la période, jours hors période fournis) : une semaine coupée par
+    // la fin du mois n'est majorée qu'une fois, dans le mois qui contient son dernier jour travaillé. Durée du contrat :
+    // celle de ce dernier jour.
+    const weekPool = [...input.days, ...(input.contextDays ?? [])].filter((d) => d.establishmentId === est && d.minutes > 0);
+    const seen = new Set<string>();
+    for (const d of weekPool) {
+      const id = `${d.employeeId}|${d.date}|${d.method}|${d.minutes}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const wk = `${d.employeeId}|${mondayKey(d.date)}`;
+      const w = weeks.get(wk) ?? { minutes: 0, contract: null, gross: new D(0), valued: 0, lastDay: "" };
+      w.minutes += d.minutes;
+      if (d.date >= w.lastDay) { w.lastDay = d.date; w.contract = d.contractWeeklyMinutes; }
+      if (d.rate !== null) { w.gross = w.gross.plus(toDecimal(d.rate, "taux horaire").times(d.minutes).div(60)); w.valued += d.minutes; }
+      weeks.set(wk, w);
+    }
+    for (const [k, w] of weeks) if (!inWindow(w.lastDay) || replaced.has(w.lastDay)) weeks.delete(k);
     let premium = new D(0);
     for (const w of weeks.values()) {
       if (!w.valued) continue;
@@ -264,10 +280,22 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       }
     }
     // Primes saisies (hors jours remplacés par une charge « salaires » saisie).
-    let bonusTotal = new D(0), mealTotal = new D(0);
+    let bonusTotal = new D(0), mealTotal = new D(0), mealCharges = new D(0);
+    const mealChargesByDay = new Map<string, D>();
     for (const b of (input.bonuses ?? []).filter((x) => x.establishmentId === est && inWindow(x.date) && !replaced.has(x.date))) {
       const amount = toDecimal(b.amountGross, "prime");
-      if (b.kind === "repas") mealTotal = mealTotal.plus(amount); else bonusTotal = bonusTotal.plus(amount);
+      if (b.kind === "repas") {
+        // Repas en nature : la nourriture est déjà dans le coût des marchandises et l'avantage est repris sur le net du
+        // salarié ; seul coût en plus pour l'employeur, les cotisations patronales sur l'avantage (jamais deux fois le repas).
+        mealTotal = mealTotal.plus(amount);
+        const v = chargeRateAt(input.versions, est, b.date);
+        if (!v || v.employerChargePct === null) continue;
+        const l = amount.times(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100));
+        mealCharges = mealCharges.plus(l);
+        mealChargesByDay.set(b.date, (mealChargesByDay.get(b.date) ?? new D(0)).plus(l));
+        continue;
+      }
+      bonusTotal = bonusTotal.plus(amount);
       gross = gross.plus(amount);
       const v = chargeRateAt(input.versions, est, b.date);
       if (!v || v.employerChargePct === null) continue;
@@ -281,6 +309,8 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     gross = gross.plus(leave);
     loaded = loaded.times(new D(1).plus(cp));
     for (const [d, v] of loadedByDay) loadedByDay.set(d, v.times(new D(1).plus(cp)));
+    loaded = loaded.plus(mealCharges);
+    for (const [d, v] of mealChargesByDay) loadedByDay.set(d, (loadedByDay.get(d) ?? new D(0)).plus(v));
     const overtime = [...weeks.values()].reduce((s, w) => addSplits(s, splitWeek(w.minutes, w.contract)), EMPTY_SPLIT);
     const missingRate = [...missing.entries()].map(([employeeId, minutes]) => ({ employeeId, minutes })).sort((a, b) => b.minutes - a.minutes);
     const draftMinutes = note?.draftMinutes ?? 0, pendingClock = note?.pendingClock ?? 0, superseded = note?.supersededMinutes ?? 0;
@@ -329,16 +359,16 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     }
     if (replaced.size) warnings.push(`${replaced.size} jour(s) remplacé(s) par une charge « salaires et cotisations » saisie.`);
     if (bonusTotal.gt(0)) warnings.push(`Primes saisies comprises : ${Money.of(bonusTotal).round().toFixed().replace(".", ",")} € brut.`);
-    if (mealTotal.gt(0)) warnings.push(`Repas validés compris (avantage en nature) : ${Money.of(mealTotal).round().toFixed().replace(".", ",")} € brut.`);
+    if (mealTotal.gt(0)) warnings.push(`Repas validés (avantage en nature, ${Money.of(mealTotal).round().toFixed().replace(".", ",")} €) : seules les cotisations patronales sur l'avantage sont comptées${mealCharges.gt(0) ? ` (${Money.of(mealCharges).round().toFixed().replace(".", ",")} €)` : ""}, la nourriture étant déjà dans le coût des marchandises.`);
     if (note?.unvaluedMeals) warnings.push(`${note.unvaluedMeals} repas validé(s) non valorisé(s) : renseignez la valeur du repas dans les paramètres de masse salariale.`);
-    if (hasGross && leave.gt(0)) warnings.push(`Provision de congés payés comprise : ${Money.of(leave).round().toFixed().replace(".", ",")} € brut (10 % de la rémunération, règle du dixième).`);
+    if (hasGross && leave.gt(0)) warnings.push(`Provision de congés payés comprise : ${Money.of(leave).round().toFixed().replace(".", ",")} € brut (${pctLabel(input.paidLeavePct ?? PAID_LEAVE_PROVISION_PCT)} de la rémunération, règle du dixième).`);
     if (shown?.employerChargePct && hasGross) coefWarnings.unshift(`Coefficient de charges patronales : ${pctLabel(shown.employerChargePct)} (à valider par l'expert-comptable${shown.sourceNote ? ` — ${shown.sourceNote}` : ""}).`);
     warnings.push(PAYROLL_NOT_INCLUDED);
 
     const grossHt: Figure = {
       ...base, key: "payroll_gross", label: "Masse salariale brute estimée", value: hasGross ? Money.of(gross).round().toFixed() : null, unit: "EUR",
       status: hasGross ? "estimated" : "missing", reliability: grossRel,
-      formula: "(Σ heures retenues × taux horaire brut du contrat en vigueur le jour travaillé + majorations des heures supplémentaires et complémentaires + primes saisies + repas validés) × (1 + provision de congés payés, 10 % par défaut), arrondi au centime sur le total",
+      formula: "(Σ heures retenues × taux horaire brut du contrat en vigueur le jour travaillé + majorations des heures supplémentaires et complémentaires + primes saisies) × (1 + provision de congés payés, 10 % par défaut), arrondi au centime sur le total",
       sources: PAYROLL_SOURCES, evidence: [], warnings: hasGross ? [...warnings, PAYROLL_ESTIMATE_DISCLAIMER]
         : replaced.size && !counted.length ? ["Masse salariale estimée entièrement remplacée par des charges « salaires et cotisations » saisies sur la période."]
           : ["Aucune heure valorisable sur la période (ni shift validé, ni pointage, ni planning publié avec un taux).", ...warnings.filter((w) => w !== PAYROLL_NOT_INCLUDED)],
@@ -346,7 +376,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     const loadedHt: Figure = {
       ...base, key: "payroll_loaded", label: "Masse salariale chargée estimée", value: loadedOk ? Money.of(loaded).round().toFixed() : null, unit: "EUR",
       status: loadedOk ? "estimated" : "missing", reliability: loadedRel,
-      formula: "Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé (à valider par l'expert-comptable)",
+      formula: "Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)",
       sources: [...PAYROLL_SOURCES, CHARGE_RATE_SOURCE], evidence: [],
       warnings: !hasGross ? grossHt.warnings : loadedOk ? [...coefficient.warnings, ...warnings, PAYROLL_ESTIMATE_DISCLAIMER] : coefWarnings,
     };
@@ -424,7 +454,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
   const loadedHt: Figure = {
     ...base, key: "payroll_loaded", label: "Masse salariale chargée estimée", value: withLoaded.length ? sum(withLoaded, "loadedHt") : null, unit: "EUR",
     status: withLoaded.length ? "estimated" : "missing", reliability: totalRel(withLoaded, "loadedHt"),
-    formula: "Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé (à valider par l'expert-comptable)",
+    formula: "Masse salariale brute estimée × (1 + coefficient de charges patronales ÷ 100), coefficient en vigueur le jour travaillé, + cotisations patronales sur les repas validés (à valider par l'expert-comptable)",
     sources: [...PAYROLL_SOURCES, CHARGE_RATE_SOURCE], evidence: [...new Set(withLoaded.flatMap((e) => e.loadedHt.evidence))],
     warnings: withLoaded.length ? [...totalWarnings, PAYROLL_ESTIMATE_DISCLAIMER] : withGross.length ? [COEFFICIENT_MISSING] : grossHt.warnings,
   };

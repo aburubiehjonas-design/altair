@@ -108,4 +108,16 @@ describe("préparation de la paie : changements en cours de mois", () => {
     expect(b).toMatchObject({ workedMin: 25 * 60, elsewhereMin: 20 * 60 });
     expect(b.split).toMatchObject({ ot10: 4 * 60, ot20: 4 * 60, ot50: 2 * 60 });
   });
+
+  it("FIN-012 : un planning non validé de l'autre établissement ne déplace pas le seuil des heures supplémentaires, il est signalé", async () => {
+    const max = (await createEmployee(A.ctx, { establishmentId: est2, team: "Salle", firstName: "Max", birthName: "Essai", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "12" } })).id;
+    // Semaine du 16 novembre : 3 shifts de 10 h planifiés au Bistrot (lundi à mercredi), jamais validés ni pointés,
+    // puis mutation à la Brasserie : 2 × 10 h validées (jeudi, vendredi).
+    for (const date of ["2026-11-16", "2026-11-17", "2026-11-18"]) await createShift(A.ctx, { establishmentId: est2, employeeId: max, date, startTime: "10:00", endTime: "20:00" });
+    await db.update(schema.employees).set({ establishmentId: est }).where(eq(schema.employees.id, max));
+    for (const date of ["2026-11-19", "2026-11-20"]) await validateShift(A.ctx, (await createShift(A.ctx, { establishmentId: est, employeeId: max, date, startTime: "10:00", endTime: "20:00" })).id, {});
+    const a = (await payrollMonth(A.ctx, est, "2026-11")).rows.find((x) => x.employee.id === max)!;
+    expect(a).toMatchObject({ workedMin: 20 * 60, elsewhereMin: 0, elsewherePendingMin: 30 * 60 });
+    expect(a.split).toMatchObject({ ot10: 0, ot20: 0, ot50: 0 });
+  });
 });

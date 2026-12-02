@@ -156,6 +156,32 @@ describe("immobilisations et crédit-bail", () => {
     expect((await listAssets(A.ctx, est, today)).totals.grossHt).toBe("0.00");
     await expect(listAssets(B.ctx, est, today)).rejects.toThrow(PermissionDeniedError);
   });
+
+  it("FIN-008 : bien lié à sa pièce Pennylane jumelle d'une facture ALTAIR : la facture ALTAIR n'est plus comptée en plus de la dotation", async () => {
+    const [sup] = await db.insert(schema.suppliers).values({ organizationId: A.ctx.organizationId, name: "Cuisiniste Exemple", createdBy: A.ctx.userId }).returning();
+    const altair = await invoice(sup!.id, "2026-03-02", "12000", { category: "cleaning_maintenance" });
+    const [num] = await db.select({ n: schema.purchaseInvoices.invoiceNumber }).from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.id, altair));
+    const [rec] = await db.insert(schema.pennylaneRecords).values({ organizationId: A.ctx.organizationId, establishmentId: est, kind: "supplier_invoice", externalId: "pl-four", number: num!.n,
+      thirdParty: "Cuisiniste Exemple", date: "2026-03-02", raw: { currency_amount_before_tax: "12000" }, categories: [{ id: "2", label: "Matériel et outillage", weight: "1", groupId: null }] }).returning();
+    const march = { from: "2026-03-01", to: "2026-03-31" };
+    const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+    expect(cat(await getOperatingResult(A.ctx, [est], march), "cleaning_maintenance")).toBe("12000.00");
+    await createAsset(A.ctx, { establishmentId: est, label: "Four à sole", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-03-02", amountHt: "12000", pennylaneRecordId: rec!.id });
+    const after = await getOperatingResult(A.ctx, [est], march);
+    // Avant correctif : 12 000 € d'achat ALTAIR + la dotation. Après : la dotation seule (moins de 1 000 € sur mars).
+    expect(cat(after, "cleaning_maintenance")).toBeNull();
+    const dot = Money.of(cat(after, "other")!);
+    expect(dot.compare(Money.of("0")) > 0 && dot.compare(Money.of("1000")) < 0).toBe(true);
+  });
+
+  it("FIN-008 : bien saisi à la main sans pièce liée : aucune dotation (son coût reste dans les charges), avertissement", async () => {
+    const june = { from: "2026-06-01", to: "2026-06-30" };
+    const before = await getOperatingResult(A.ctx, [est], june);
+    await createAsset(A.ctx, { establishmentId: est, label: "Trancheuse", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-06-01", amountHt: "2400" });
+    const after = await getOperatingResult(A.ctx, [est], june);
+    expect(after.chargesHt.value).toBe(before.chargesHt.value);
+    expect(after.chargesHt.warnings.join(" ")).toMatch(/1 bien\(s\) du registre des immobilisations sans facture d'achat ni pièce Pennylane liée : aucune dotation comptée/);
+  });
 });
 
 describe("calendrier fiscal et social", () => {

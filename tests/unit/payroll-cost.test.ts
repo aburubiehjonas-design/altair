@@ -125,7 +125,7 @@ describe("FIN-PAYROLL-002 : masse salariale chargée", () => {
     expect(w).toMatch(/2 pointage\(s\) à valider ignoré\(s\)/);
     expect(w).toMatch(/7 h sans taux horaire \(1 salarié/);
     expect(w).toMatch(/7 h valorisées au salaire mensuel converti/);
-    expect(w).toMatch(/Inclus : majorations.*congés payés.*primes saisies, repas validés.*Non inclus : absences.*intérimaires/);
+    expect(w).toMatch(/Inclus : majorations.*congés payés.*primes saisies, cotisations patronales sur les repas validés.*Non inclus : absences.*intérimaires/);
     expect(p.detail).toEqual(expect.arrayContaining([
       { establishmentId: E, employeeId: "dir", name: "Dirigeant Fictif", minutes: 420, missingMinutes: 420, grossHt: null, rateMethod: null },
       { establishmentId: E, employeeId: "max", name: "Max Fictif", minutes: 420, missingMinutes: 0, grossHt: "83.16", rateMethod: "monthly_converted" },
@@ -349,6 +349,31 @@ describe("FIN-011 : majorations, primes et congés payés dans la masse salarial
     expect(w).toMatch(/Primes saisies comprises : 100,00 € brut/);
     expect(w).toMatch(/Provision de congés payés comprise : 34,00 € brut/);
     expect(Money.sum(p.expenses.map((e) => Money.of(e.amountHt))).round().toFixed()).toBe("523.60");
+  });
+
+  it("semaine coupée par la fin du mois : majorée une fois, dans le mois de son dernier jour (novembre + décembre = la plage)", () => {
+    // Semaine du lundi 30 novembre : 10 h le 30, puis 10 h les 1er, 2 et 3 décembre = 40 h.
+    const all = [day("2026-11-30", 600), day("2026-12-01", 600), day("2026-12-02", 600), day("2026-12-03", 600)];
+    const nov = { from: "2026-11-01", to: "2026-11-30" }, dec = { from: "2026-12-01", to: "2026-12-31" };
+    const run = (p: typeof nov) => estimate(all.filter((d) => d.date >= p.from && d.date <= p.to), [v("2026-01-01", "40")],
+      { period: p, contextDays: all.filter((d) => d.date < p.from || d.date > p.to) });
+    const n = run(nov), d = run(dec), both = run({ from: "2026-11-01", to: "2026-12-31" });
+    // Novembre : 10 h × 12 = 120, la semaine finit en décembre. Décembre : 30 h × 12 = 360 + majorations de la semaine
+    // entière (4 h à +10 % et 1 h à +20 % = 7,20).
+    expect(n.grossHt.value).toBe("120.00");
+    expect(d.grossHt.value).toBe("367.20");
+    expect(both.grossHt.value).toBe("487.20");
+    expect(d.byEstablishment[0]!.overtime).toMatchObject({ ot10: 240, ot20: 60 });
+    expect(n.byEstablishment[0]!.overtime).toMatchObject({ ot10: 0, ot20: 0 });
+    // Sans les jours hors période, décembre ne voyait que 30 h : aucune majoration (l'erreur corrigée).
+    expect(estimate(all.slice(1), [v("2026-01-01", "40")], { period: dec }).grossHt.value).toBe("360.00");
+  });
+
+  it("repas validés : seules les cotisations patronales sur l'avantage s'ajoutent (la nourriture est dans le coût des marchandises)", () => {
+    const p = estimate([day("2026-11-02", 600)], [v("2026-01-01", "40")], { bonuses: [{ establishmentId: E, employeeId: "eva", date: "2026-11-02", amountGross: "9.00", kind: "repas" }] });
+    expect(p.grossHt.value).toBe("120.00");
+    expect(p.loadedHt.value).toBe("171.60"); // 120 × 1,40 + 9 × 40 %
+    expect(Money.sum(p.expenses.map((e) => Money.of(e.amountHt))).round().toFixed()).toBe("171.60");
   });
 
   it("une prime d'un jour remplacé par une charge « salaires » saisie n'est pas comptée deux fois", () => {
