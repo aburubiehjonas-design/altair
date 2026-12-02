@@ -1,0 +1,244 @@
+# ALTAIR — Feuille de route « 90/100 »
+
+> Registre permanent de la mission de correction lancée par Jonas le 2 décembre 2026, après l'audit intégral
+> (`AUDIT_ALTAIR.md`). Ce fichier est le **point de reprise** : une nouvelle conversation doit pouvoir continuer
+> à partir d'ici sans autre contexte.
+
+| Repère | Valeur |
+|---|---|
+| Version auditée | 0.177.0 (commit `c4f630a`, 1er décembre 2026) |
+| Version actuelle | 0.177.0 (aucune correction déployée) |
+| Note initiale | **54/100** (méthode : moyenne simple des 25 domaines de `AUDIT_ALTAIR.md` §2) |
+| Note actuelle | 54/100 (inchangée tant qu'une correction n'est pas prouvée) |
+| Objectif | **90/100 minimum**, aucun P0 ouvert, aucun domaine essentiel sous 90, même méthode de notation |
+| Anomalies initiales | 109 : 7 P0, 32 P1, 49 P2, 21 P3 (après reclassements ci-dessous) |
+
+## Règles de la mission
+
+- **Priorité au restaurant pilote** de Jonas ; architecture conservée pour le multi-établissements. Les travaux
+  purement commerciaux sont reportés (voir « Reportés »).
+- **Méthode par anomalie** : cause réelle → reproduction (test qui échoue) → impacts → correction → tests de
+  non-régression → exécution → vérification du comportement → documentation → mise à jour de ce registre → preuve.
+- **Statuts** : ⏳ Ouvert · 🔧 En cours · ✅ Corrigé et prouvé · 🚀 Déployé · 🧾 Justifié (dépend d'un tiers,
+  d'une validation juridique ou d'une décision de Jonas) · ⛔ Bloqué.
+- **Aucune modification destructive** de données ; migrations additives uniquement.
+- **Déploiement** : chaque fusion sur `main` déclenche aujourd'hui un déploiement automatique
+  (`.github/workflows`, job `deploy`). Pendant la mission, **rien n'est fusionné sans l'accord de Jonas**, lot par lot,
+  avec sauvegarde préalable et retour arrière (image précédente conservée, contrôle de rendu avant bascule).
+- **Confidentialité** : le dépôt est public. Les détails des failles non corrigées restent dans les fichiers privés du
+  projet (`altair-audit/securite.md`). Les messages de commit restent neutres.
+- **Notation** : la méthode initiale ne change pas. Ce qui n'est pas testé, les intégrations non vérifiées et les
+  validations juridiques manquantes restent signalés et plafonnent la note du domaine concerné.
+
+## Reclassements décidés
+
+| ID | Avant | Après | Motif |
+|---|---|---|---|
+| FIN-004 | P1 | **P0** | Demande de Jonas (2 décembre) : l'historique ne doit jamais changer silencieusement |
+| SEC-002 | P1 | **P0** | Exploitation triviale depuis une tablette en libre accès (synthèse de l'audit) |
+| MET-001 | P0 | **P1** | Contournable en tapant l'adresse (synthèse de l'audit) |
+
+## Ordre de traitement (lots)
+
+| Lot | Thème | Pourquoi à ce rang | État |
+|---|---|---|---|
+| 1 | Sécurité applicative (authentification, 2FA, tablettes, sorties de salariés, données sensibles) | Failles exploitables en production | ⏳ |
+| 2 | Allergènes et HACCP (alertes de température, aucune saisie perdue) | Sécurité des clients et preuves sanitaires | ⏳ |
+| 3 | Fiabilité financière (rapprochement Pennylane, périodicités, prime cost, shifts validés, cohérence groupe) | Chiffres faux sans signal | ⏳ |
+| 4 | Clôture des périodes, instantanés, historisation (dates d'effet, motifs, impact), SMIC daté | Le passé ne doit plus changer silencieusement | ⏳ |
+| 5 | Stabilité et performance (agrégats SQL, planificateur, délais, index, concurrence) | Le serveur ne doit pas tomber | ⏳ |
+| 6 | Base, journal d'audit inviolable, RLS effective, sauvegardes chiffrées et externalisées, reprise | Protection des données et continuité | ⏳ |
+| 7 | Rôles et navigation par métier | Chaque poste ne voit que ce qui le concerne | ⏳ |
+| 8 | Comptabilité de gestion (dotations, intérêts, IS, masse salariale complète, EBE, seuil) | Résultat juste | ⏳ |
+| 9 | RH et planning réglementaires (pointeuse non biométrique, contrats, registre, conservation, mineurs, pauses, nuit, fériés) | Responsabilité d'employeur | ⏳ |
+| 10 | Exploitation quotidienne (briefings, flash, ruptures, remplacements, accidents, écarts de caisse, débriefings) | Outil central de la journée | ⏳ |
+| 11 | Mode Contrôle administratif complet | Préparer tous les contrôles | ⏳ |
+| 12 | Intégrations (statuts honnêtes, imports fiables, OCR, IA, Cashpad après le 04/12) | Moins de saisie, aucune corruption | ⏳ |
+| 13 | Qualité, démonstration, documents éditeur | Fondations futures | ⏳ |
+| 14 | Nouvel audit intégral, même exigence | Mesure finale | ⏳ |
+
+## Registre des 109 anomalies initiales
+
+Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · statut · correction et fichiers · preuve.
+
+| ID | Gravité | Lot | Problème | Annexe | Statut | Correction / fichiers | Preuve |
+|---|---|---|---|---|---|---|---|
+| SEC-002 | P0 (reclassé) | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| SEC-003 | P1 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| SEC-004 | P1 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| SEC-005 | P2 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| SEC-007 | P2 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| SEC-008 | P2 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| SEC-011 | P3 | 1 | Code d'appairage de tablette sans limitation d'essais | annexe privée | ⏳ Ouvert | — | — |
+| SEC-012 | P3 | 1 | Compteur d'essais 2FA non atomique | annexe privée | ⏳ Ouvert | — | — |
+| SEC-013 | P3 | 1 | Une action visant une ressource d'une autre organisation renvoie une erreur 500 | annexe privée | ⏳ Ouvert | — | — |
+| REG-002 | P0 | 2 | Page allergènes publique : un plat dont un produit n'a aucun allergène renseigné s'affiche « Convient » au client allergique | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| MET-004 | P1 | 2 | Température non conforme saisie à la main : personne n'est prévenu, aucune action corrective ouverte | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| MET-005 | P1 | 2 | Saisie HACCP perdue si le serveur est injoignable alors que le téléphone se croit « en ligne » | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| REG-011 | P2 | 2 | Seuils HACCP : une recommandation attribuée à un décret, des plages plus larges que l'arrêté, et la promesse « seuils réglementaires appliqués automatiquement » | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| REG-012 | P2 | 2 | « Aucune modification ni suppression possible » imprimé sur le dossier HACCP, mais non garanti pour deux rubriques | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| FIN-001 | P0 | 3 | Une seule facture d'achat ALTAIR efface silencieusement toutes les factures Pennylane du même poste | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-002 | P1 | 3 | Facture Pennylane non mensuelle (trimestrielle) + charge saisie mensuelle : double comptage | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-003 | P1 | 3 | Charges annuelles Pennylane (assurance, CFE, contrats annuels) concentrées sur un mois | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-005 | P1 | 3 | Un shift validé (heures réelles de paie) peut être modifié ou supprimé sans dévalidation ni motif | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-007 | P1 | 3 | Prime cost affiché « 0,00 % » (ou partiel) quand les composantes manquent, sans avertissement | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-006 | P2 | 3 | Σ des établissements ≠ total groupe pour la masse salariale (mutation le même jour) | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-010 | P2 | 3 | Taux d'IS dépendant de la fenêtre affichée | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-020 | P2 | 3 | Couverture de tests financiers : bonne sur les règles, absente sur les invariants transverses | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-004 | P0 (reclassé) | 4 | Aucun verrouillage de période : le passé change silencieusement (facture tardive, avenant rétroactif, correction d'heures) | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| REG-004 | P1 | 4 | SMIC codé en dur périmé (12,31 € alors qu'il est de 12,51 €) ; contrôle aveugle au-delà de 35 h et pour les mineurs | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| FIN-013 | P2 | 4 | Avenant de contrat : date d'effet libre dans le passé, sans motif ni alerte de recalcul | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-014 | P2 | 4 | Coût matière des plats vendus recalculé aux prix d'achat actuels | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-018 | P3 | 4 | Pré-bilan : valorisation des stocks par défaut au « dernier prix d'achat » | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| TEC-001 | P0 | 5 | Les écrans Ventes et le Centre de commande chargent toutes les lignes de vente en mémoire Node : 6 à 7 Go pour 15 restaurants × 1 an → arrêt brutal du serveur (conteneur limité à 1 Go) | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-002 | P1 | 5 | Une erreur dans une étape du planificateur annule toutes les étapes suivantes de la passe (e-mails, rapports, push, sorties de salariés…) | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-003 | P1 | 5 | L'interrupteur d'urgence RLS et le signal de vie du planificateur décrits dans le RUNBOOK ne sont pas transmis au conteneur | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-004 | P1 | 5 | Aucun délai maximal de requête ni réglage PostgreSQL ; pool de 10 connexions partagé par les pages et le planificateur | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| INT-005 | P2 | 5 | Planificateur : une étape qui échoue arrête toutes les suivantes (e-mails, push, rapports) | docs/audit/integrations.md | ⏳ Ouvert | — | — |
+| TEC-005 | P2 | 5 | Requêtes en cascade (N+1) sur la liste des alertes et les tuiles du Centre de commande | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-006 | P2 | 5 | Course au pointage : deux pointages « arrivée » simultanés sont enregistrés pour le même salarié | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-007 | P2 | 5 | Clôture d'un challenge : une erreur passagère fige définitivement un classement vide | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-008 | P2 | 5 | Erreurs avalées sans trace | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-009 | P2 | 5 | Requêtes concurrentes sur une même connexion (avertissement pg, cassera avec pg@9) | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-010 | P2 | 5 | Planificateur dans le processus web, sans verrou distribué | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-011 | P2 | 5 | 471 clés étrangères sans index (dont 77 vers `establishments`, 58 vers `organizations`, 230 vers `users`) | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| SEC-001 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| SEC-006 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| SEC-009 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| TRA-001 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| SEC-010 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| TEC-013 | P2 | 6 | Volumétrie et sauvegardes non dimensionnées pour plusieurs dizaines de restaurants | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TRA-002 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| TRA-003 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| TRA-004 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| TRA-005 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| TRA-006 | P3 | 6 | Pièces RH supprimées physiquement | annexe privée | ⏳ Ouvert | — | — |
+| MET-001 | P1 (reclassé) | 7 | Les rôles « RH et planning » et « Achats » n'ont aucun accès à leurs modules depuis le menu | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| MET-002 | P1 | 7 | Le menu n'est pas filtré par droits : jusqu'à 52 % des entrées mènent à « Accès refusé » | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| MET-011 | P2 | 7 | Pas de rôles métier fins (salle, cuisine, maintenance, marketing, paie) | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| UX-001 | P2 | 7 | Page « Accès refusé » technique | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| UX-002 | P2 | 7 | Période par défaut « mois en cours » : comparaisons absurdes en début de mois | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| UX-003 | P2 | 7 | Accueil « par fonction » non appliqué par défaut ; tuiles hors sujet | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| UX-004 | P2 | 7 | Barre d'onglets mobile identique pour tous les rôles « bureau » | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| UX-005 | P2 | 7 | Navigation HACCP surchargée (18-19 onglets) et pages en doublon | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| UX-006 | P2 | 7 | Menu propriétaire de 54 entrées ; modules masqués encore vivants | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| UX-007 | P3 | 7 | Violations d'accessibilité sur mobile non couvertes par le test officiel | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| UX-008 | P3 | 7 | Vocabulaire et libellés | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| FIN-008 | P1 | 8 | Achats d'équipement (immobilisations) passés intégralement en charge du jour, dotations absentes | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-009 | P1 | 8 | « Bénéfice après impôt » / « Résultat net (compte 12) » sans intérêts ni dotations, IS appliqué même à une société non soumise | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-011 | P1 | 8 | Masse salariale du résultat sous-estimée (majorations, congés payés, primes, repas) et coefficient unique | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-012 | P2 | 8 | Préparation de paie : heures complémentaires non ventilées 10 %/25 %, heures sup calculées par établissement | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-015 | P2 | 8 | Seuil de rentabilité : commissions de plateformes et redevances classées en charges fixes | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-016 | P3 | 8 | Charges « prévisionnelles » (forecast) mélangées au résultat réalisé | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-017 | P3 | 8 | Simulations stratégiques : hypothèses par défaut silencieuses et « résultat après remboursement » | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| FIN-019 | P3 | 8 | Répartition des charges fixes sur jours calendaires (jours de fermeture inclus) | docs/audit/finance.md | ⏳ Ouvert | — | — |
+| REG-001 | P0 | 9 | La borne de pointage impose une photo et une signature à chaque pointage (pratique jugée excessive par la CNIL) | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| REG-005 | P1 | 9 | Contrats générés (CDI, extra) : clauses fausses ou à risque sur la vidéosurveillance, les données personnelles et la discipline | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| REG-006 | P1 | 9 | Temps partiel : la répartition de la durée entre les jours est renvoyée au planning (exigence de L3123-6 non respectée) | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| REG-007 | P1 | 9 | CDD d'usage (extra) : mention obligatoire manquante (caisse de retraite complémentaire), dispense de mutuelle pré-rédigée, clause de prolongation floue | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| REG-008 | P1 | 9 | Registre unique remis au contrôleur sans titre de travail ; pas de partie stagiaires ni intérimaires | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| REG-009 | P1 | 9 | La suppression d'un établissement efface des registres à conservation légale (HACCP, registre du personnel, DUERP, paie) | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| REG-010 | P1 | 9 | Planning : contrôles HCR incomplets (mineurs, pause, nuit, moyenne sur 12 semaines, jours fériés, 1er mai) | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| REG-016 | P2 | 9 | RGPD restaurants : modèles incomplets (photo, signature, géolocalisation, allergies), purge non garantie | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| MET-003 | P1 | 10 | Accident du travail / incident grave : aucune alerte, aucune notification | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| MET-006 | P2 | 10 | Pas de parcours « absence imprévue → remplacement » | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| MET-007 | P2 | 10 | Modifications concurrentes du planning : dernier qui enregistre gagne, sans avertissement | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| MET-008 | P2 | 10 | Flash de mi-journée (CA 12 h, flash 16 h, affluence) impossible aujourd'hui | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| MET-009 | P2 | 10 | Pas de briefing de service, pas de « rupture de plat » (86) vers la salle | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| MET-012 | P2 | 10 | Vue groupe : finance et avis seulement, rien d'opérationnel | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| IA-001 | P3 | 10 | Aucun briefing ni débriefing de service | docs/audit/integrations.md | ⏳ Ouvert | — | — |
+| IA-002 | P3 | 10 | L'assistant n'est disponible qu'avec une clé payante et n'est pas « par poste » | docs/audit/integrations.md | ⏳ Ouvert | — | — |
+| MET-013 | P3 | 10 | Feuille de caisse / écart de caisse : pas d'alerte | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| CTL-001 | P1 | 11 | Les dossiers URSSAF et inspection du travail ignorent les données sociales qu'ALTAIR détient | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| CTL-002 | P2 | 11 | Dossier remis au contrôleur non scellé, période non choisie, pas de sélection pièce par pièce | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| CTL-003 | P2 | 11 | Aucun registre des contrôles reçus et de leurs suites | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| REG-013 | P2 | 11 | Référentiel de conformité entièrement inactif : ALTAIR ne peut dire « ce qui manque » pour aucun contrôle | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| REG-014 | P2 | 11 | Caisse : libellé « attestation de l'éditeur » périmé ; la saisie manuelle de clôture par serveur doit être qualifiée | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| REG-015 | P2 | 11 | Origine des viandes et « fait maison » : aucune donnée structurée | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| CTL-004 | P3 | 11 | Lien contrôleur : traçabilité perfectible | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| REG-017 | P3 | 11 | Points mineurs | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| INT-001 | P1 | 12 | La lecture IA des bons de livraison échouera dès qu'une clé Anthropic sera ajoutée (`tool_choice` forcé refusé par Claude Opus 5.5) | docs/audit/integrations.md | ⏳ Ouvert | — | — |
+| INT-002 | P1 | 12 | Lecture OCR gratuite des BL : une ligne commençant par un code article numérique court est ignorée | docs/audit/integrations.md | ⏳ Ouvert | — | — |
+| INT-003 | P1 | 12 | Import des ventes : deux lignes identiques légitimes bloquent tout le fichier | docs/audit/integrations.md | ⏳ Ouvert | — | — |
+| INT-004 | P2 | 12 | La démonstration « tout relié » affiche comme synchronisés des services qui n'ont aucune API | docs/audit/integrations.md | ⏳ Ouvert | — | — |
+| INT-006 | P2 | 12 | Gmail SMTP : aucun compteur du quota journalier | docs/audit/integrations.md | ⏳ Ouvert | — | — |
+| INT-009 | P2 | 12 | Logiciels cités par le porteur absents du registre (Combo, Traqfood, Yokitup, Sunday, grossistes, énergie, Silae, PayFit) | docs/audit/integrations.md | ⏳ Ouvert | — | — |
+| INT-007 | P3 | 12 | Pennylane : relecture complète à chaque synchronisation, aucune suppression propagée | docs/audit/integrations.md | ⏳ Ouvert | — | — |
+| INT-008 | P3 | 12 | Météo : observations passées seulement, Paris seulement, non utilisées par la prévision | docs/audit/integrations.md | ⏳ Ouvert | — | — |
+| INT-010 | P3 | 12 | `AI_GOVERNANCE.md` obsolète | docs/audit/integrations.md | ⏳ Ouvert | — | — |
+| REG-003 | P0 | 13 | ALTAIR en tant qu'éditeur : mentions légales, CGU et politique de confidentialité incomplètes ; pas de contrat de sous-traitance (art. 28 RGPD) | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| MET-010 | P2 | 13 | Démo trop pauvre pour les métiers cuisine/stocks : la démonstration dessert la vente | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
+| TEC-015 | P2 | 13 | Tests : pas de mesure de couverture, pas de test de volume, e2e non bloquant | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-012 | P3 | 13 | L'image de production embarque tout le dépôt (sources, tests, documents, scripts de déploiement) | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-014 | P3 | 13 | Code mort et duplications mineures | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-016 | P3 | 13 | 34 modules sur 50 encore « en développement » dans le registre | docs/audit/technique.md | ⏳ Ouvert | — | — |
+## Nouvelles anomalies découvertes pendant les corrections
+
+| ID | Gravité | Lot | Problème | Statut | Correction | Preuve |
+|---|---|---|---|---|---|---|
+| — | — | — | Aucune pour l'instant | — | — | — |
+
+## Décisions nécessitant l'accord de Jonas
+
+| # | Décision | État |
+|---|---|---|
+| D1 | Déploiement en production de chaque lot (sauvegarde + retour arrière) | À demander à la fin de chaque lot |
+| D2 | Mode d'identification à la pointeuse sans photo systématique (badge QR personnel, code, ou photo facultative) | À demander au lot 9 |
+| D3 | Stockage externe payant des sauvegardes chiffrées (≈ 0,01 €/Go/mois) | À redemander au lot 6 (refusé « pas maintenant » le 1er décembre) |
+| D4 | Validation juridique des modèles de contrats, CGU, confidentialité et DPA | Juriste à désigner par Jonas |
+| D5 | Accès API Cashpad | Rendez-vous Cashpad le 4 décembre |
+
+## Dépendances externes
+
+Cashpad (API), Pennylane (jeton et données réelles), Google Cloud (OAuth, avis, Gmail lecture : repoussé à la fin par
+Jonas), Meta (App Review), stockage externe des sauvegardes, juriste (contrats, RGPD), prestataire SMS éventuel.
+
+## Reportés (commercialisation future)
+
+Mentions légales et CGU commerciales complètes, DPA pour des clients externes, démonstration commerciale, tarification.
+Ces points restent ouverts (REG-003, MET-010) et pèsent dans la note tant qu'ils ne sont pas traités.
+
+## Notes par domaine
+
+| Domaine | Audit initial | Actuelle | Preuve de l'évolution |
+|---|---|---|---|
+| Direction générale | 62 | 62 | — |
+| Gestion multi-établissements | 55 | 55 | — |
+| Exploitation | 55 | 55 | — |
+| Salle | 48 | 48 | — |
+| Cuisine | 60 | 60 | — |
+| Ressources humaines | 50 | 50 | — |
+| Planning | 65 | 65 | — |
+| Paie | 56 | 56 | — |
+| Finance | 60 | 60 | — |
+| Comptabilité | 40 | 40 | — |
+| Hygiène | 70 | 70 | — |
+| Maintenance | 68 | 68 | — |
+| Stocks | 55 | 55 | — |
+| Achats | 55 | 55 | — |
+| Marketing | 42 | 42 | — |
+| Intelligence artificielle | 52 | 52 | — |
+| Automatisations | 60 | 60 | — |
+| Conformité réglementaire | 48 | 48 | — |
+| Traçabilité | 64 | 64 | — |
+| Expérience utilisateur | 58 | 58 | — |
+| Sécurité | 55 | 55 | — |
+| Architecture technique | 60 | 60 | — |
+| Performance | 30 | 30 | — |
+| Fiabilité des données | 50 | 50 | — |
+| Capacité de déploiement à grande échelle | 25 | 25 | — |
+| **Note globale** | **54** | **54** | — |
+
+## Risques restants
+
+Tous les risques de `AUDIT_ALTAIR.md` restent ouverts tant que les lots ne sont pas déployés.
+
+## Journal de la mission
+
+- **2026-12-02** : Jonas valide l'audit et fixe l'objectif 90/100. Création de ce registre, ordre des lots établi.
+  Début du lot 1.
+
+## Prochaines étapes
+
+1. Lot 1 : corriger et prouver les anomalies de sécurité applicative ; demander l'accord de déploiement.
+2. Lot 2 : allergènes et HACCP.
