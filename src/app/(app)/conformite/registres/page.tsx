@@ -15,7 +15,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
-import { addAssetAction, addEntryAction, cancelEntryAction, disposeAssetAction, linkAssetAction } from "./actions";
+import { addAssetAction, addEntryAction, cancelEntryAction, disposeAssetAction, linkAssetAction, unlinkAssetAction } from "./actions";
 
 export const metadata: Metadata = { title: "Registres" };
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
@@ -173,7 +173,7 @@ async function Assets({ establishmentId, today, manage }: { establishmentId: str
   const [reg, sug, choices] = await Promise.all([listAssets(s.ctx, establishmentId, today), assetSuggestions(s.ctx, establishmentId, today), registerChoices(s.ctx, establishmentId)]);
   // FIN-008 : un bien acheté sans pièce liée est amorti ; sa facture, si elle est aussi en charge, se lie ici (choix de l'utilisateur).
   const canLink = hasPermission(s.ctx, "purchases.manage");
-  const linkable = canLink ? reg.items.filter((a) => a.financing === "achat" && !a.disposedOn && !a.purchaseInvoiceId && !a.pennylaneRecordId) : [];
+  const linkable = canLink ? reg.items.filter((a) => a.financing === "achat" && !a.purchaseInvoiceId && !a.pennylaneRecordId) : [];
   const candidates = new Map(await Promise.all(linkable.map(async (a) => [a.id, await assetLinkCandidates(s.ctx, a.id)] as const)));
   return (
     <div className="space-y-6">
@@ -225,6 +225,11 @@ async function Assets({ establishmentId, today, manage }: { establishmentId: str
                     )}
                     {a.financing !== "achat" && <p className="mt-2 text-xs">Fin du contrat le {fr(a.leaseEndOn)}{a.leaseResidualHt ? ` · option d'achat ${eur(a.leaseResidualHt)} HT` : ""}.</p>}
                     {a.notes && <p className="mt-1 text-xs text-muted">{a.notes}</p>}
+                    {canLink && a.financing === "achat" && (a.purchaseInvoiceId || a.pennylaneRecordId) && (
+                      <ActionForm action={unlinkAssetAction} hidden={{ id: a.id }} submit="Retirer le lien à la pièce d'achat" buttonClass={small} className="mt-2 space-y-0">
+                        <p className="text-xs text-muted">Lié à {a.purchaseInvoiceId ? "une facture des achats" : "une pièce Pennylane"} : elle n&apos;est pas comptée en charge. Si ce n&apos;est pas la bonne pièce, retirez le lien puis choisissez la bonne.</p>
+                      </ActionForm>
+                    )}
                     {candidates.has(a.id) && (
                       <div className="mt-2 rounded-[10px] border border-warning/30 bg-warning/5 p-2 text-xs" data-asset-link>
                         <p className="mb-1">Aucune pièce d&apos;achat liée : le bien est amorti. Si sa facture est aussi comptée en charge (achats ou Pennylane), choisissez-la pour qu&apos;elle ne soit pas comptée deux fois. Une charge saisie à la main se corrige dans Finance › Charges.</p>
@@ -233,7 +238,7 @@ async function Assets({ establishmentId, today, manage }: { establishmentId: str
                             <div className="min-w-56 flex-1"><Label htmlFor={`l-${a.id}`} required>Pièce d&apos;achat (90 jours autour de l&apos;acquisition)</Label>
                               <Select id={`l-${a.id}`} name="doc" required defaultValue="">
                                 <option value="" disabled>Choisir…</option>
-                                {candidates.get(a.id)!.map((c) => <option key={c.id} value={`${c.kind}:${c.id}`}>{c.kind === "pennylaneRecordId" ? "Pennylane" : "Achats"} · {c.supplierName ?? "?"} · {c.number ?? "sans numéro"} · {c.date ? fr(c.date) : "?"} · {c.totalHt ? `${eur(c.totalHt)} HT` : "montant inconnu"}</option>)}
+                                {candidates.get(a.id)!.map((c) => <option key={c.id} value={`${c.kind}:${c.id}`}>{c.kind === "pennylaneRecordId" ? "Pennylane" : "Achats"} · {c.supplierName ?? "?"} · {c.number ?? "sans numéro"} · {c.date ? fr(c.date) : "?"} · {c.totalHt ? `${eur(c.totalHt)} HT` : c.totalTtc ? `${eur(c.totalTtc)} TTC (taxe inconnue)` : "montant inconnu"}</option>)}
                               </Select></div>
                           </ActionForm>
                         ) : <p className="text-muted">Aucune facture d&apos;achat ni pièce Pennylane à 90 jours de l&apos;acquisition.</p>}
