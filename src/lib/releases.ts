@@ -17,6 +17,46 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.185.0",
+    date: "2026-12-02",
+    title: "ALTAIR plus stable quand il y a beaucoup de données",
+    highlights: [
+      { text: "Le chiffre d'affaires, les couverts et le ticket moyen sont calculés directement par la base : les écrans restent rapides même avec une longue période de ventes." },
+      { text: "Au-delà de 80 000 lignes de vente sur la période choisie, les écrans de détail demandent de réduire la période au lieu de ralentir tout le site." },
+      { text: "Un envoi automatique qui échoue n'empêche plus les suivants, et deux appuis simultanés sur la pointeuse n'enregistrent plus deux arrivées." },
+    ],
+  },
+  {
+    version: "0.184.0",
+    date: "2026-12-02",
+    title: "Clôture mensuelle : un mois terminé ne change plus en silence",
+    highlights: [
+      { text: "Dans Finance › Clôtures, vous clôturez un mois terminé, établissement par établissement. Ses chiffres sont gardés tels quels, et toute saisie datée dans ce mois est refusée tant que vous ne le rouvrez pas avec un motif." },
+      { text: "Un avenant qui prend effet dans le passé demande un motif, et son effet sur la masse salariale déjà écoulée est chiffré et inscrit au journal." },
+      { text: "Le SMIC est daté (12,51 € de l'heure depuis le 1er décembre 2026) et la marge de chaque plat est calculée aux prix d'achat du mois de la vente." },
+    ],
+  },
+  {
+    version: "0.183.0",
+    date: "2026-12-02",
+    title: "Factures Pennylane : vous tranchez les cas douteux",
+    highlights: [
+      { text: "Une facture Pennylane qui ressemble à un achat déjà saisi dans ALTAIR est listée « à confirmer » : vous indiquez si c'est la même pièce ou une pièce distincte, et votre choix est gardé. Tant que vous n'avez pas tranché, elle n'est pas comptée et c'est signalé sur chaque mois concerné.", href: "/finance/categories-pennylane" },
+      { text: "Un relevé mensuel d'un fournisseur est rapproché de ses livraisons saisies une à une : ALTAIR affiche les livraisons, leur total et l'écart, puis vous confirmez." },
+      { text: "Les avoirs lus dans Pennylane sont déduits du coût. Quand l'impôt d'un plat ne peut pas être estimé, il s'affiche « Donnée manquante » et non 0 %." },
+    ],
+  },
+  {
+    version: "0.182.0",
+    date: "2026-12-02",
+    title: "Journal des actions consultable et mieux cloisonné",
+    highlights: [
+      { text: "Nouvelle page Journal dans Administration : qui a fait quoi et quand, avec un export. Les données personnelles y sont masquées.", href: "/administration/journal" },
+      { text: "Les exports et les PDF téléchargés sont désormais tracés dans le journal." },
+      { text: "Le cloisonnement entre restaurants s'applique à chaque action, export et téléchargement, plus seulement à l'affichage des pages." },
+    ],
+  },
+  {
     version: "0.181.0",
     date: "2026-12-02",
     title: "Base de données et registres mieux protégés",
