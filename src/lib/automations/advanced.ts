@@ -71,20 +71,21 @@ export function conditionsAllowNow(c: RuleConditions, isoWeekday: number, hhmm: 
 /** AUTO-ADV-001 : filtre par mot-clé (titre ou détail, sans accents ni majuscules). */
 export function keywordMatches(c: RuleConditions, s: { title: string; detail?: string | null }): boolean {
   if (!c.keyword) return true;
-  const k = normalizeLabelKey(c.keyword);
+  const k = keywordKey(c.keyword);
   if (!k) return true;
-  // « liste(s) de contrôle » se lit « liste de contrôle » : le pluriel entre parenthèses ne fait pas rater un mot-clé.
-  const text = normalizeLabelKey(`${s.title} ${s.detail ?? ""}`.replace(/\(s\)/g, ""));
-  return text.includes(k) || (KEYWORD_ALIASES[k] ?? []).some((a) => text.includes(normalizeLabelKey(a)));
+  const text = keywordKey(`${s.title} ${s.detail ?? ""}`);
+  // Ancien mot des titres d'alerte (v0.186 : « check-list » devient « liste de contrôle ») : remplacé dans le mot-clé,
+  // pour qu'une règle enregistrée avant continue de se déclencher. Un mot partiel (« check ») ne retrouve pas le nouveau.
+  return text.includes(k) || text.includes(k.replace(/\bcheck ?list\b/g, "liste de controle"));
 }
 
 /**
- * Anciens mots des titres d'alerte (v0.186 : « check-list » devient « liste de contrôle ») : une règle enregistrée avec
- * l'ancien mot continue de se déclencher. Clés normalisées comme `normalizeLabelKey`.
+ * Forme comparée du mot-clé et du texte, des deux côtés à l'identique : sans accents ni majuscules, « (s) » retiré et
+ * pluriels ramenés au singulier (« panne(s) bloquante(s) », « listes de contrôle » et « liste de contrôle » se valent).
  */
-const KEYWORD_ALIASES: Record<string, readonly string[]> = Object.fromEntries(
-  ["check-list", "check-lists", "checklist", "checklists", "check list", "check lists"].map((w) => [normalizeLabelKey(w), ["liste de contrôle", "listes de contrôle"]]),
-);
+function keywordKey(x: string): string {
+  return normalizeLabelKey(x.replace(/\(s\)/gi, "")).replace(/([a-z]{3,})s\b/g, "$1");
+}
 
 /** AUTO-ADV-002 : la situation vue pour la première fois à `firstSeen` a-t-elle assez duré ? */
 export const delayElapsed = (firstSeen: Date, now: Date, delayMinutes: number) => delayMinutes <= 0 || now.getTime() - firstSeen.getTime() >= delayMinutes * 60_000;

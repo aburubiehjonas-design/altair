@@ -12,4 +12,12 @@ describe("Mot-clé d'une règle d'automatisation (AUTO-ADV-001)", () => {
     expect(keywordMatches({ keyword: "check-list" }, { title: "Brasserie : relevé de température manquant" })).toBe(false);
     expect(keywordMatches({ keyword: "huile" }, nc)).toBe(true);
   });
+  it("mot-clé et texte normalisés à l'identique : « (s) », pluriels, mots réservés", () => {
+    const panne = { title: "Brasserie : 2 panne(s) bloquante(s)" };
+    for (const keyword of ["panne(s) bloquante(s)", "pannes bloquantes", "panne bloquante"]) expect(keywordMatches({ keyword }, panne), keyword).toBe(true);
+    expect(keywordMatches({ keyword: "check-list(s) en retard" }, { title: "Brasserie : liste(s) de contrôle en retard" })).toBe(true);
+    expect(keywordMatches({ keyword: "check" }, { title: "Brasserie : liste(s) de contrôle en retard" })).toBe(false); // mot partiel (KNOWN_ISSUES)
+    expect(keywordMatches({ keyword: "listes de contrôle" }, { title: "Brasserie : liste(s) de contrôle en retard" })).toBe(true);
+    for (const keyword of ["constructor", "toString", "__proto__", "hasOwnProperty"]) expect(() => keywordMatches({ keyword }, panne), keyword).not.toThrow();
+  });
 });
