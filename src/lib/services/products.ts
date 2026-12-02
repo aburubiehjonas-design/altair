@@ -50,6 +50,8 @@ export const productSchema = z.object({
   catalogPriceHt: decimalStr("Prix catalogue", 6),
   allergens: z.array(z.string()).max(14).optional().default([]).transform((v) => normalizeAllergens(v)),
   allergenTraces: z.array(z.string()).max(14).optional().default([]).transform((v) => normalizeAllergens(v)),
+  /** Allergènes vérifiés sur l'étiquette ou la fiche du fournisseur. Absent = inchangé (remis à zéro si les allergènes changent). */
+  allergensVerified: z.boolean().optional(),
 }).transform((d) => ({ ...d, allergenTraces: d.allergenTraces.filter((c) => !d.allergens.includes(c)) }));
 export type ProductInput = z.input<typeof productSchema>;
 
@@ -66,11 +68,11 @@ const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" 
 
 export async function createProduct(ctx: AccessContext, input: ProductInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
-  const data = productSchema.parse(input);
+  const { allergensVerified, ...data } = productSchema.parse(input);
   await checkSupplier(ctx, data.defaultSupplierId, dbx);
   try {
     return await dbx.transaction(async (tx) => {
-      const [row] = await tx.insert(schema.purchaseItems).values({ ...data, organizationId: ctx.organizationId, catalogPriceDate: data.catalogPriceHt ? today() : null }).returning();
+      const [row] = await tx.insert(schema.purchaseItems).values({ ...data, allergensVerifiedAt: allergensVerified ? new Date() : null, allergensVerifiedBy: allergensVerified ? ctx.userId : null, organizationId: ctx.organizationId, catalogPriceDate: data.catalogPriceHt ? today() : null }).returning();
       await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.create", entityType: "purchase_item", entityId: row!.id, after: row });
       return row!;
     });
@@ -113,16 +115,21 @@ async function usageCount(itemId: string, dbx: DB) {
 export async function updateProduct(ctx: AccessContext, id: string, input: ProductInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
   if (!isUuid(id)) throw new ProductError("Produit introuvable.");
-  const data = productSchema.parse(input);
+  const { allergensVerified, ...data } = productSchema.parse(input);
   const [before] = await dbx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!before) throw new ProductError("Produit introuvable.");
   if (data.unit !== before.unit && (await usageCount(id, dbx)) > 0) throw new ProductError(`L'unité de stock (${before.unit}) ne peut plus changer : ce produit est déjà utilisé.`);
   await checkSupplier(ctx, data.defaultSupplierId, dbx);
+  const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  const allergensChanged = !sameSet(data.allergens, before.allergens) || !sameSet(data.allergenTraces, before.allergenTraces);
+  const keepVerification = !!before.allergensVerifiedAt && !allergensChanged && allergensVerified !== false;
+  const verification = keepVerification ? { allergensVerifiedAt: before.allergensVerifiedAt, allergensVerifiedBy: before.allergensVerifiedBy }
+    : allergensVerified ? { allergensVerifiedAt: new Date(), allergensVerifiedBy: ctx.userId } : { allergensVerifiedAt: null, allergensVerifiedBy: null };
   const priceChanged = (data.catalogPriceHt ?? null) !== null && (before.catalogPriceHt === null || !new D(before.catalogPriceHt).eq(data.catalogPriceHt!));
   try {
     return await dbx.transaction(async (tx) => {
       const [row] = await tx.update(schema.purchaseItems).set({
-        ...data, updatedAt: new Date(),
+        ...data, ...verification, updatedAt: new Date(),
         catalogPriceDate: data.catalogPriceHt === null ? null : priceChanged ? today() : before.catalogPriceDate,
       }).where(eq(schema.purchaseItems.id, id)).returning();
       if (priceChanged) await tx.insert(schema.catalogPriceChanges).values({ organizationId: ctx.organizationId, itemId: id, supplierId: row!.defaultSupplierId, oldPriceHt: before.catalogPriceHt, newPriceHt: data.catalogPriceHt!, effectiveDate: today(), source: "manual", createdBy: ctx.userId });

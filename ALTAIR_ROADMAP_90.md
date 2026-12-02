@@ -72,11 +72,11 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 | SEC-011 | P3 | 1 | Code d'appairage de tablette sans limitation d'essais | annexe privée | ✅ Corrigé (branche, non déployé) | Essais d'appairage limités par connexion | tests/integration/tablets.test.ts |
 | SEC-012 | P3 | 1 | Compteur d'essais 2FA non atomique | annexe privée | ✅ Corrigé (branche, non déployé) | Réservation atomique de l'essai | tests/integration/account.test.ts (échoue sans la correction) |
 | SEC-013 | P3 | 1 | Une action visant une ressource d'une autre organisation renvoie une erreur 500 | annexe privée | ✅ Corrigé (branche, non déployé) | Ressource introuvable sans erreur 500 sur les boutons simples | tests/unit/quiet-action.test.ts |
-| REG-002 | P0 | 2 | Page allergènes publique : un plat dont un produit n'a aucun allergène renseigné s'affiche « Convient » au client allergique | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
-| MET-004 | P1 | 2 | Température non conforme saisie à la main : personne n'est prévenu, aucune action corrective ouverte | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
-| MET-005 | P1 | 2 | Saisie HACCP perdue si le serveur est injoignable alors que le téléphone se croit « en ligne » | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
-| REG-011 | P2 | 2 | Seuils HACCP : une recommandation attribuée à un décret, des plages plus larges que l'arrêté, et la promesse « seuils réglementaires appliqués automatiquement » | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
-| REG-012 | P2 | 2 | « Aucune modification ni suppression possible » imprimé sur le dossier HACCP, mais non garanti pour deux rubriques | docs/audit/reglementaire.md | ⏳ Ouvert | — | — |
+| REG-002 | P0 | 2 | Page allergènes publique : un plat dont un produit n'a aucun allergène renseigné s'affiche « Convient » au client allergique | docs/audit/reglementaire.md | ✅ Corrigé (branche, non déployé) | Vérification des allergènes par produit ; jamais « Convient » sans vérification | tests/integration/allergen-matrix.test.ts |
+| MET-004 | P1 | 2 | Température non conforme saisie à la main : personne n'est prévenu, aucune action corrective ouverte | docs/audit/metier-ux.md | ✅ Corrigé (branche, non déployé) | Action corrective suivie + notification « Hygiène » à chaque relevé hors plage | tests/integration/haccp.test.ts (échoue sans la correction) |
+| MET-005 | P1 | 2 | Saisie HACCP perdue si le serveur est injoignable alors que le téléphone se croit « en ligne » | docs/audit/metier-ux.md | ✅ Corrigé (branche, non déployé) | Identifiant posé sur l'appareil, tournée gardée si l'envoi échoue, renvoi sans doublon | parcours Playwright sur serveur local isolé (coupure → gardé → envoyé une fois) ; cache de page : K-304 justifié |
+| REG-011 | P2 | 2 | Seuils HACCP : une recommandation attribuée à un décret, des plages plus larges que l'arrêté, et la promesse « seuils réglementaires appliqués automatiquement » | docs/audit/reglementaire.md | ✅ Corrigé (branche, non déployé) | Seuil + source par catégorie, +3 °C préparations, huiles = recommandation | tests/unit/haccp-thresholds.test.ts |
+| REG-012 | P2 | 2 | « Aucune modification ni suppression possible » imprimé sur le dossier HACCP, mais non garanti pour deux rubriques | docs/audit/reglementaire.md | ✅ Corrigé (branche, non déployé) | Déclencheurs en base sur actions correctives, passages nuisibles, pointages | tests/integration/haccp-registers-immutable.test.ts |
 | FIN-001 | P0 | 3 | Une seule facture d'achat ALTAIR efface silencieusement toutes les factures Pennylane du même poste | docs/audit/finance.md | ⏳ Ouvert | — | — |
 | FIN-002 | P1 | 3 | Facture Pennylane non mensuelle (trimestrielle) + charge saisie mensuelle : double comptage | docs/audit/finance.md | ⏳ Ouvert | — | — |
 | FIN-003 | P1 | 3 | Charges annuelles Pennylane (assurance, CFE, contrats annuels) concentrées sur un mois | docs/audit/finance.md | ⏳ Ouvert | — | — |
@@ -240,6 +240,7 @@ Tous les risques de `AUDIT_ALTAIR.md` restent ouverts tant que les lots ne sont 
 - **2026-12-02** : lot 1 corrigé sur la branche (8 anomalies sur 9 prouvées par des tests qui échouent sans la correction) ;
   SEC-002 prouvé sur un serveur de production local (base d'audit isolée). Suite ciblée : 160 fichiers, 1 123 tests verts ;
   typecheck et build verts. Aucun déploiement.
+- **2026-12-02** : lot 2 (allergènes et HACCP) corrigé sur la branche : 5 anomalies sur 5, dont le P0 REG-002. Migration à numéroter.
 
 ## Prochaines étapes
 

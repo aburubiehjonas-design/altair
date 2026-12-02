@@ -2,8 +2,8 @@
  * Matrice des allergènes (v0.172) : plats vendus × 14 allergènes réglementaires (règlement UE 1169/2011, annexe II),
  * calculés depuis les produits et les sous-recettes des fiches techniques. Imprimable et datée, plus une page publique
  * par établissement (QR à poser en salle) où le client filtre les plats selon ce qu'il ne mange pas.
- * L'information reste sous la responsabilité de l'exploitant : un produit sans allergène déclaré est montré « à vérifier »
- * dans la vue interne (jamais sur la page publique, qui le dit en une phrase).
+ * L'information reste sous la responsabilité de l'exploitant. Un produit sans allergène déclaré et non vérifié est « à vérifier » :
+ * en interne il est nommé ; sur la page publique, le plat n'est jamais présenté comme convenant (« demandez au personnel »).
  */
 import { randomBytes } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
@@ -17,7 +17,7 @@ import { requireEstablishment } from "./scope";
 export type MatrixDish = {
   id: string; name: string; course: string; courseLabel: string;
   contains: AllergenCode[]; traces: AllergenCode[];
-  /** Produits de la fiche (sous-recettes comprises) sans aucun allergène ni trace déclaré : à vérifier. */
+  /** Produits de la fiche (sous-recettes comprises) sans allergène ni trace déclaré et non vérifiés, ou composants introuvables : à vérifier. */
   undeclared: string[];
 };
 
@@ -27,7 +27,7 @@ export async function allergenDishesUnchecked(organizationId: string, dbx: DB = 
   const graph = await loadRecipeGraphUnchecked(ctx, dbx);
   const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
   const I = schema.purchaseItems;
-  const items = itemIds.length ? await dbx.select({ id: I.id, name: I.name, allergens: I.allergens, traces: I.allergenTraces, updatedAt: I.updatedAt })
+  const items = itemIds.length ? await dbx.select({ id: I.id, name: I.name, allergens: I.allergens, traces: I.allergenTraces, verifiedAt: I.allergensVerifiedAt, updatedAt: I.updatedAt })
     .from(I).where(and(eq(I.organizationId, organizationId), inArray(I.id, itemIds))) : [];
   const itemsById = new Map(items.map((i) => [i.id, i]));
   const byId = new Map(graph.map((g) => [g.recipe.id, g]));
@@ -36,16 +36,18 @@ export async function allergenDishesUnchecked(organizationId: string, dbx: DB = 
     const m = memo.get(rid);
     if (m) return m;
     const g = byId.get(rid);
-    if (!g || seen.has(rid)) return { contains: [], traces: [], undeclared: new Set() };
+    // Fiche introuvable ou boucle : la composition est inconnue, donc jamais « sans allergène ».
+    if (!g || seen.has(rid)) return { contains: [], traces: [], undeclared: new Set([g ? `${g.recipe.name} (composition en boucle)` : "Sous-recette introuvable"]) };
     const next = new Set(seen).add(rid);
     const undeclared = new Set<string>();
     const parts = g.lines.map((l) => {
       if (l.itemId) {
         const it = itemsById.get(l.itemId);
-        if (it && !it.allergens.length && !it.traces.length) undeclared.add(it.name);
+        if (!it) undeclared.add("Produit introuvable");
+        else if (!it.allergens.length && !it.traces.length && !it.verifiedAt) undeclared.add(it.name);
         return { contains: it?.allergens ?? [], traces: it?.traces ?? [] };
       }
-      if (!l.subRecipeId) return { contains: [], traces: [] };
+      if (!l.subRecipeId) { undeclared.add("Ligne sans produit"); return { contains: [], traces: [] }; }
       const sub = walk(l.subRecipeId, next);
       sub.undeclared.forEach((n) => undeclared.add(n));
       return sub;
@@ -107,7 +109,7 @@ export async function publicAllergenMenu(token: string, dbx: DB = defaultDb) {
     .innerJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId)).where(and(eq(P.token, token), eq(P.enabled, true)));
   if (!row) return null;
   const { dishes, updatedAt } = await allergenDishesUnchecked(row.page.organizationId, dbx);
-  return { establishmentName: row.name, city: row.city, updatedAt, dishes: dishes.map(({ undeclared: _u, ...d }) => d) };
+  return { establishmentName: row.name, city: row.city, updatedAt, dishes: dishes.map(({ undeclared, ...d }) => ({ ...d, unverified: undeclared.length > 0 })) };
 }
 
 export const ALL_ALLERGENS: readonly AllergenCode[] = ALLERGEN_CODES;

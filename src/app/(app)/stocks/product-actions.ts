@@ -22,6 +22,7 @@ const productInput = (f: FormData): ProductInput => ({
   name: str(f, "name"), unit: str(f, "unit") as ProductInput["unit"], category: str(f, "category"), family: str(f, "family"), storageZone: str(f, "storageZone"),
   packLabel: str(f, "packLabel"), packSize: str(f, "packSize"), defaultSupplierId: str(f, "defaultSupplierId"), supplierRef: str(f, "supplierRef"), barcode: str(f, "barcode"), catalogPriceHt: str(f, "catalogPriceHt"),
   allergens: f.getAll("allergens").map(String), allergenTraces: f.getAll("allergenTraces").map(String),
+  allergensVerified: f.has("allergensVerifiedShown") ? f.get("allergensVerified") === "1" : undefined,
 });
 
 export async function saveProductAction(_p: ProductState, f: FormData): Promise<ProductState> {

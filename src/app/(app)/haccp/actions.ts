@@ -34,6 +34,22 @@ export async function recordTemperaturesAction(_p: FormState, f: FormData): Prom
   return { status: "success", message: `${r.count} relevé(s) enregistré(s)${r.nonConform ? `, dont ${r.nonConform} hors plage avec action corrective` : ", tous conformes"}.` };
 }
 
+/**
+ * Tournée envoyée en direct, avec les identifiants créés sur l'appareil : si la réponse se perd (réseau coupé), l'appareil
+ * garde la tournée et la renvoie ; le serveur ne la compte jamais deux fois. `retry` : panne technique, l'appareil la garde.
+ */
+export async function submitRoundAction(batch: OfflineBatch): Promise<{ ok: boolean; retry: boolean; message: string }> {
+  const s = await requirePage("haccp.record");
+  try {
+    const r = await recordTemperatures(s.ctx, { establishmentId: String(batch?.establishmentId ?? ""), entries: Array.isArray(batch?.entries) ? batch.entries : [] });
+    revalidatePath("/haccp", "layout");
+    return { ok: true, retry: false, message: `${r.count} relevé(s) enregistré(s)${r.nonConform ? `, dont ${r.nonConform} hors plage : action corrective ouverte et responsables prévenus` : ", tous conformes"}.` };
+  } catch (e) {
+    const f = toError(e);
+    return { ok: false, retry: f.message === "Erreur technique : rien n'a été enregistré.", message: f.message ?? "Envoi impossible." };
+  }
+}
+
 /** Envoi d'une tournée saisie hors ligne et gardée sur l'appareil (v0.172). `retry` : l'appareil la garde et réessaiera. */
 export type OfflineBatch = { establishmentId: string; readAt: string; entries: { equipmentId: string; temperature: string; correctiveAction: string; comment: string; clientRef: string }[] };
 export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<{ ok: boolean; retry: boolean; message: string }> {

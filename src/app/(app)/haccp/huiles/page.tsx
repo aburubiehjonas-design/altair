@@ -25,7 +25,7 @@ export default async function OilsPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Huiles de friture"
-        description={`Contrôle des bacs : composés polaires ${OIL_POLAR_MAX} % au plus (décret n° 2008-184), friture à ${OIL_TEMP_MAX} °C au plus. Filtrages et changements d'huile tracés.`}
+        description={`Contrôle des bacs : composés polaires ${OIL_POLAR_MAX} % au plus, friture à ${OIL_TEMP_MAX} °C au plus (recommandation). Filtrages et changements d'huile tracés.`}
         actions={<EstablishmentPicker action="/haccp/huiles" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : !fryers.length ? (
         <EmptyState title="Aucune friteuse" action={canManage ? <Link href={`/haccp/equipements?e=${est.id}`} className="text-sm text-accent hover:underline">Ajouter une friteuse dans Équipements (type « Friteuse »)</Link> : undefined}>

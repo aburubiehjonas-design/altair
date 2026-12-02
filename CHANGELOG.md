@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [À numéroter] — 02/12/2026 — Allergènes et HACCP fiabilisés (lot 2 du plan 90/100)
+### Modifié
+- **Page allergènes publique** : un plat dont un ingrédient n'a pas d'allergènes vérifiés n'est plus jamais présenté « Convient » ni « Aucun des 14 allergènes » ; il affiche « Demandez au personnel ». Un composant introuvable compte comme non vérifié. La matrice imprimée signale aussi « à vérifier ».
+- **Produits** : nouvelle case « J'ai vérifié les allergènes sur l'étiquette ou la fiche technique du fournisseur » (date et auteur enregistrés). Modifier les allergènes sans cocher à nouveau annule la vérification.
+- **Température hors plage saisie à la main** : une action corrective suivie est ouverte (à clôturer après retour dans la plage) et les responsables HACCP reçoivent une notification « Hygiène » (nouvelle catégorie de source : relevé hors plage).
+- **Tournée des températures** : chaque relevé reçoit son identifiant sur l'appareil avant l'envoi. Si le serveur ne répond pas (Wi-Fi sans Internet, réseau saturé), la tournée est gardée sur l'appareil au lieu d'afficher une page d'erreur, puis renvoyée automatiquement (nouvel essai chaque minute), sans doublon. Une erreur de saisie laisse le formulaire rempli.
+- **Seuils de réception** : chaque catégorie indique sa source (arrêté du 21 décembre 2009, valeur de référence, ou étiquette du fabricant). Nouvelle catégorie « Plats cuisinés et préparations élaborés à l'avance » à +3 °C ; produits laitiers : température de l'étiquette (8 °C par défaut). Les 180 °C des huiles sont présentés comme une recommandation. Les équipements rappellent la plage selon le contenu.
+- **Registres infalsifiables en base** : actions correctives HACCP (seule la clôture, une fois), passages du prestataire nuisibles signés (annulation motivée seule) et pointages (validation ou annulation motivée seule) ne peuvent plus être réécrits ni supprimés, même par un accès direct à la base.
+### Base de données
+- Migration à numéroter (`drizzle/0129_allergenes_et_releves.sql`) : colonnes `purchase_items.allergens_verified_at` / `allergens_verified_by`, source `releve_hors_plage`, déclencheurs `haccp_corrective_actions_guard`, `pest_control_visits_guard`, `clock_events_guard` (purge d'établissement toujours permise).
+### Tests
+- Nouveaux : `tests/integration/haccp-registers-immutable.test.ts`, `tests/unit/haccp-thresholds.test.ts` ; complétés : `allergen-matrix`, `haccp`, `haccp-auto`. Parcours navigateur (serveur local, base isolée) : coupure serveur → relevé gardé puis envoyé une seule fois.
+
 ## [À numéroter] — 02/12/2026 — Sécurité : durcissement de l'authentification et des accès (lot 1 du plan 90/100)
 ### Modifié
 - **Double authentification** : obligatoire aussi pour le rôle gérant, pour le super-administrateur de la plateforme et par défaut pour toute nouvelle organisation ; elle s'applique désormais aussi aux téléchargements (PDF, exports, photos).

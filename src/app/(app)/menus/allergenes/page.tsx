@@ -41,7 +41,7 @@ export default async function AllergenMatrixPage({ searchParams }: { searchParam
           {toCheck.length > 0 && (
             <div className="print:hidden">
               <Alert tone="warning" title={`${toCheck.length} plat(s) contiennent des produits sans allergène déclaré`}>
-                Vérifiez sur l&apos;étiquette du fournisseur et cochez les allergènes de ces produits (ou rien s&apos;ils n&apos;en ont pas) : {[...new Set(toCheck.flatMap((d) => d.undeclared))].slice(0, 12).join(", ")}{new Set(toCheck.flatMap((d) => d.undeclared)).size > 12 ? "…" : ""}.
+                Vérifiez sur l&apos;étiquette du fournisseur, cochez les allergènes de ces produits puis « J&apos;ai vérifié les allergènes » (même s&apos;ils n&apos;en ont aucun). D&apos;ici là, ces plats ne sont jamais présentés comme sans allergène : {[...new Set(toCheck.flatMap((d) => d.undeclared))].slice(0, 12).join(", ")}{new Set(toCheck.flatMap((d) => d.undeclared)).size > 12 ? "…" : ""}.
               </Alert>
             </div>
           )}
@@ -59,7 +59,7 @@ export default async function AllergenMatrixPage({ searchParams }: { searchParam
                   <tr key={d.id} className={`border-b border-border/60 ${i % 2 ? "bg-surface-2/40" : ""}`}>
                     <th scope="row" className="sticky left-0 z-10 bg-surface px-3 py-2 text-left font-normal">
                       <span className="font-medium text-fg">{d.name}</span> <span className="text-[11px] text-muted">{d.courseLabel}</span>
-                      {d.undeclared.length > 0 && <span className="ml-1 text-[11px] text-warning print:hidden" title={`Sans allergène déclaré : ${d.undeclared.join(", ")}`}>à vérifier</span>}
+                      {d.undeclared.length > 0 && <span className="ml-1 text-[11px] text-warning" title={`Sans allergène déclaré : ${d.undeclared.join(", ")}`}>à vérifier</span>}
                     </th>
                     {ALLERGENS.map((a) => {
                       const c = d.contains.includes(a.code), t = d.traces.includes(a.code);
