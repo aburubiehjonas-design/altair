@@ -106,6 +106,8 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
         title="Tableau de bord groupe"
         description={<>Tous vos établissements et sociétés côte à côte, {periodLabel(g.period)}, comparés {mode === "n1" ? "à la même période un an avant" : "à la période précédente"} ({periodLabel(g.previous)}). Chaque chiffre vient du module qui le calcule ; cliquez pour voir le détail.</>}
         actions={
+          <div className="flex flex-wrap items-end gap-3">
+          <Link href="/groupe/exploitation" className={buttonClass("secondary", "sm")} data-testid="group-operations-link">Exploitation du jour</Link>
           <form method="get" action="/groupe" className="flex flex-wrap items-end gap-2" aria-label="Période et comparaison">
             <div><label htmlFor="g-from" className="mb-1 block text-[11px] text-muted">Du</label><Input id="g-from" type="date" name="from" defaultValue={g.period.from} className="h-9 text-[13px]" required /></div>
             <div><label htmlFor="g-to" className="mb-1 block text-[11px] text-muted">Au</label><Input id="g-to" type="date" name="to" defaultValue={g.period.to} className="h-9 text-[13px]" required /></div>
@@ -113,6 +115,7 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
               <Select id="g-cmp" name="cmp" defaultValue={mode} className="h-9 text-[13px]">{COMPARE_MODES.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}</Select></div>
             <button type="submit" className={buttonClass("secondary", "sm") + " h-9"}>Appliquer</button>
           </form>
+          </div>
         }
       />
       <GroupNav />
