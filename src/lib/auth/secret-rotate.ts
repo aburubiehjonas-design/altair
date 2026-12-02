@@ -1,6 +1,6 @@
 /**
  * Rechiffrement de tous les secrets avec la clé courante (SEC-010). Parcourt chaque colonne texte « *_enc » du schéma
- * public et rechiffre les valeurs qui ne sont pas au format v2 de la clé courante. Ligne par ligne, idempotent :
+ * public et rechiffre les valeurs qui ne s'ouvrent pas avec la clé courante (ou pas au format écrit). Ligne par ligne, idempotent :
  * relancer après une interruption reprend là où il le faut. Exécuté par le propriétaire de la base (script).
  */
 import type { Pool } from "pg";
@@ -21,8 +21,10 @@ export async function resealAll(pool: Pool, opts: { dryRun?: boolean } = {}): Pr
       if (!needsReseal(r.v)) continue;
       let next: string;
       try { next = seal(open(r.v)); } catch { report.failed.push({ table: t, column: c, id: r.id }); continue; }
-      if (!opts.dryRun) await pool.query(`UPDATE ${q(t)} SET ${q(c)} = $1 WHERE id::text = $2 AND ${q(c)} = $3`, [next, r.id, r.v]);
-      report.resealed++;
+      if (opts.dryRun) { report.resealed++; continue; }
+      // Compté seulement si la ligne a vraiment changé (une valeur modifiée entre-temps n'est pas écrasée).
+      const u = await pool.query(`UPDATE ${q(t)} SET ${q(c)} = $1 WHERE id::text = $2 AND ${q(c)} = $3`, [next, r.id, r.v]);
+      if (u.rowCount) report.resealed++;
     }
   }
   return report;

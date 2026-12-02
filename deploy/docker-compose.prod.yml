@@ -31,6 +31,7 @@ services:
       # Script de rotation de la clé (scripts/rotate-encryption-key.ts), lancé dans ce conteneur.
       ALTAIR_ENCRYPTION_KEY: ${ALTAIR_ENCRYPTION_KEY:-}
       ALTAIR_ENCRYPTION_KEYS_OLD: ${ALTAIR_ENCRYPTION_KEYS_OLD:-}
+      ALTAIR_SECRET_FORMAT: ${ALTAIR_SECRET_FORMAT:-v1}
     depends_on:
       db: { condition: service_healthy }
     networks: [internal]
@@ -48,6 +49,7 @@ services:
       ALTAIR_ENCRYPTION_KEY: ${ALTAIR_ENCRYPTION_KEY:-}
       # Rotation de la clé (SEC-010) : anciennes clés encore acceptées en lecture, le temps du rechiffrement.
       ALTAIR_ENCRYPTION_KEYS_OLD: ${ALTAIR_ENCRYPTION_KEYS_OLD:-}
+      ALTAIR_SECRET_FORMAT: ${ALTAIR_SECRET_FORMAT:-v1}
       ALTAIR_PLATFORM_MAIL_ORG: ${ALTAIR_PLATFORM_MAIL_ORG:-}
       # Adresse publique (liens des e-mails, retour de la connexion Google) et application Google d'ALTAIR.
       ALTAIR_DOMAIN: ${ALTAIR_DOMAIN:-}

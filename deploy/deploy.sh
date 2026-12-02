@@ -47,11 +47,21 @@ if ! grep -q '^ALTAIR_ENCRYPTION_KEY=[0-9a-f]\{64\}$' .env; then
   echo "ALTAIR_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env; echo "Clé de chiffrement créée dans .env"
 fi
 
-# Rôle de connexion de l'application (SEC-006) : créé une seule fois, puis ses droits sont remis à jour à chaque migration.
-# Le compte propriétaire (POSTGRES_USER) ne sert plus qu'aux migrations et aux sauvegardes.
-if ! grep -q '^ALTAIR_APP_DB_PASSWORD=[0-9a-f]\{48\}$' .env; then
-  [ -n "$(tail -c1 .env)" ] && echo >> .env
-  set_var ALTAIR_APP_DB_USER altair_app; set_var ALTAIR_APP_DB_PASSWORD "$(openssl rand -hex 24)"; echo "Rôle applicatif de la base préparé dans .env"
+# Rôle de connexion de l'application (SEC-006) : ses droits sont remis à jour à chaque migration. Le compte propriétaire
+# (POSTGRES_USER) ne sert plus qu'aux migrations et aux sauvegardes.
+# Interrupteur d'urgence PERSISTANT : ALTAIR_APP_DB=off dans .env => l'application reprend le compte propriétaire, et
+# aucun déploiement ne recrée le rôle tant que la ligne reste (RUNBOOK).
+# Les lignes ALTAIR_APP_DB_USER / _PASSWORD ne sont écrites dans .env qu'APRÈS une migration réussie (le rôle existe
+# alors) : un `up -d app` lancé après un échec garde l'ancien compte.
+APP_DB_NEW=0
+if grep -q '^ALTAIR_APP_DB=off$' .env; then
+  sed -i '/^ALTAIR_APP_DB_USER=/d; /^ALTAIR_APP_DB_PASSWORD=/d' .env
+  unset ALTAIR_APP_DB_USER ALTAIR_APP_DB_PASSWORD
+  echo "Compte applicatif de la base désactivé (ALTAIR_APP_DB=off) : l'application utilise le compte propriétaire"
+elif grep -q '^ALTAIR_APP_DB_PASSWORD=[0-9a-f]\{48\}$' .env; then
+  export ALTAIR_APP_DB_USER=altair_app ALTAIR_APP_DB_PASSWORD="$(grep '^ALTAIR_APP_DB_PASSWORD=' .env | cut -d= -f2-)"
+else
+  export ALTAIR_APP_DB_USER=altair_app ALTAIR_APP_DB_PASSWORD="$(openssl rand -hex 24)"; APP_DB_NEW=1
 fi
 
 MODE=$(grep '^ALTAIR_MODE=' .env | cut -d= -f2- || true)
@@ -79,6 +89,10 @@ docker pull -q "$APP_IMAGE"; docker pull -q "$TOOLS_IMAGE"
 $COMPOSE up -d --wait db
 ./backup.sh pre-deploy
 $COMPOSE --profile tools run --rm migrate
+if [ "$APP_DB_NEW" = 1 ]; then
+  [ -n "$(tail -c1 .env)" ] && echo >> .env
+  set_var ALTAIR_APP_DB_USER "$ALTAIR_APP_DB_USER"; set_var ALTAIR_APP_DB_PASSWORD "$ALTAIR_APP_DB_PASSWORD"; echo "Compte applicatif de la base créé (écrit dans .env)"
+fi
 
 # Contrôle d'affichage AVANT mise en service : la nouvelle image tourne à côté de l'ancienne (conteneur candidat,
 # aucun port publié, planificateur coupé) et ouvre la page d'accueil connectée de chaque société avec ses vraies données.

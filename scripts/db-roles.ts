@@ -18,6 +18,16 @@ export async function ensureAppRole(pool: Pool, user: string, password: string):
   const c = await pool.connect();
   try {
     await c.query("BEGIN");
+    // Rôle d'isolation des restaurants (migration 0121) : recréé s'il manque, par exemple après une restauration sur un
+    // nouveau serveur (une sauvegarde ne contient pas les rôles et aucune migration ne reste à jouer).
+    if (!(await c.query("SELECT 1 FROM pg_roles WHERE rolname = 'altair_tenant'")).rowCount) {
+      await c.query("CREATE ROLE altair_tenant NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+    }
+    for (const g of [
+      "GRANT USAGE ON SCHEMA public TO altair_tenant",
+      "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO altair_tenant",
+      "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO altair_tenant",
+    ]) await c.query(g);
     const exists = (await c.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [user])).rowCount;
     const verb = exists ? "ALTER" : "CREATE";
     const { rows } = await c.query<{ q: string }>(
@@ -33,6 +43,10 @@ export async function ensureAppRole(pool: Pool, user: string, password: string):
       "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO %2$I",
       "GRANT altair_tenant TO %2$I",
     ];
+    // Contrôle des migrations de /api/health (garde-fou du déploiement) : lecture seule du registre de Drizzle.
+    if ((await c.query("SELECT 1 FROM pg_namespace WHERE nspname = 'drizzle'")).rowCount) {
+      grants.push("GRANT USAGE ON SCHEMA drizzle TO %2$I", "GRANT SELECT ON ALL TABLES IN SCHEMA drizzle TO %2$I");
+    }
     for (const g of grants) {
       const { rows: r } = await c.query<{ q: string }>("SELECT format($1, $2::text, $3::text) AS q", [g, db, user]);
       await c.query(r[0]!.q);

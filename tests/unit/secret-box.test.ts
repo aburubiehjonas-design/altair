@@ -3,9 +3,9 @@ import { createCipheriv, randomBytes } from "node:crypto";
 import { keyId, needsReseal, open, seal } from "@/lib/auth/secret-box";
 
 const A = "a".repeat(64), B = "b".repeat(64);
-const saved = { k: process.env.ALTAIR_ENCRYPTION_KEY, o: process.env.ALTAIR_ENCRYPTION_KEYS_OLD };
-afterEach(() => { process.env.ALTAIR_ENCRYPTION_KEY = saved.k; process.env.ALTAIR_ENCRYPTION_KEYS_OLD = saved.o; });
-const use = (k: string, old = "") => { process.env.ALTAIR_ENCRYPTION_KEY = k; process.env.ALTAIR_ENCRYPTION_KEYS_OLD = old; };
+const saved = { k: process.env.ALTAIR_ENCRYPTION_KEY, o: process.env.ALTAIR_ENCRYPTION_KEYS_OLD, f: process.env.ALTAIR_SECRET_FORMAT };
+afterEach(() => { process.env.ALTAIR_ENCRYPTION_KEY = saved.k; process.env.ALTAIR_ENCRYPTION_KEYS_OLD = saved.o; if (saved.f === undefined) delete process.env.ALTAIR_SECRET_FORMAT; else process.env.ALTAIR_SECRET_FORMAT = saved.f; });
+const use = (k: string, old = "", format: "v1" | "v2" = "v2") => { process.env.ALTAIR_ENCRYPTION_KEY = k; process.env.ALTAIR_ENCRYPTION_KEYS_OLD = old; process.env.ALTAIR_SECRET_FORMAT = format; };
 
 /** Ancien format v1 (avant SEC-010), fabriqué comme l'ancien code le faisait. */
 function sealV1(plain: string, hex: string) {
@@ -41,6 +41,22 @@ describe("secrets chiffrés et rotation de clé (SEC-010)", () => {
     expect(open(re)).toBe("FR7612345");
     expect(() => open(old)).toThrow(/clé inconnue/);
     expect(() => open(v1)).toThrow(/illisible/);
+  });
+
+  it("par défaut cette version écrit v1 (lisible par l'image précédente, retour arrière possible)", () => {
+    use(A, "", "v1");
+    const s = seal("JBSWY3DPEHPK3PXP");
+    expect(s).toMatch(/^v1\./);
+    expect(open(s)).toBe("JBSWY3DPEHPK3PXP");
+    // Ouvrable par l'ancien code (clé seule, format v1) : c'est exactement ce qu'il fait.
+    expect(open(sealV1("ancien", A))).toBe("ancien");
+    expect(needsReseal(s)).toBe(false);
+    // Rotation en v1 : un v1 de l'ancienne clé est à rechiffrer, un v2 aussi (format non écrit).
+    const v2 = (use(A), seal("x"));
+    use(B, A, "v1");
+    expect(needsReseal(sealV1("ancien", A))).toBe(true);
+    expect(needsReseal(v2)).toBe(true);
+    expect(needsReseal(seal("x"))).toBe(false);
   });
 
   it("secret altéré ou mal formé refusé", () => {

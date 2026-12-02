@@ -65,6 +65,13 @@ describe("journal d'audit chaîné (TRA-001)", () => {
       return (await q("SELECT * FROM altair_audit_verify($1)", [A.org.id])).rows;
     });
     expect(removed[0]).toMatchObject({ reason: "ligne manquante" });
+    // Ligne glissée sans chaînage (déclencheur coupé) : signalée.
+    const unchained = await inRolledBack(async (q) => {
+      await q("ALTER TABLE audit_log DISABLE TRIGGER audit_log_chain");
+      await q("INSERT INTO audit_log (organization_id, action, entity_type) VALUES ($1, 'pirate', 'test')", [A.org.id]);
+      return (await q("SELECT * FROM altair_audit_verify($1)", [A.org.id])).rows;
+    });
+    expect(unchained).toMatchObject([{ reason: "ligne non chaînée" }]);
     expect(await verify(A.org.id)).toEqual([]);
   });
 
@@ -85,7 +92,7 @@ describe("journal d'audit chaîné (TRA-001)", () => {
 describe("vérification depuis l'application", () => {
   it("droit « audit.view », chaîne intègre, aucune écriture", async () => {
     const before = (await chain()).length;
-    expect(await verifyAuditChain(A.ctx)).toMatchObject({ ok: true, lines: before, broken: null });
+    expect(await verifyAuditChain(A.ctx)).toMatchObject({ ok: true, lines: before, broken: null, last: { seq: before, hash: expect.stringMatching(/^[0-9a-f]{16}$/) } });
     expect((await chain()).length).toBe(before);
     await expect(verifyAuditChain({ ...A.ctx, role: "staff" })).rejects.toBeInstanceOf(PermissionDeniedError);
   });

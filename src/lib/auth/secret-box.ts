@@ -2,9 +2,10 @@
  * Chiffrement des secrets applicatifs au repos (AES-256-GCM).
  * Clé : ALTAIR_ENCRYPTION_KEY (64 caractères hexadécimaux), générée sur le serveur par deploy.sh, jamais versionnée.
  *
- * Rotation (SEC-010) : chaque secret porte l'identifiant de la clé qui l'a chiffré (empreinte publique, 8 caractères).
- * Format stocké : v2.<identifiant>.<iv>.<tag>.<chiffré> (base64url). L'ancien format v1.<iv>.<tag>.<chiffré> (sans
- * identifiant) reste lisible. Pour changer de clé : la nouvelle dans ALTAIR_ENCRYPTION_KEY, l'ancienne dans
+ * Rotation (SEC-010) : les formats v1.<iv>.<tag>.<chiffré> et v2.<identifiant>.<iv>.<tag>.<chiffré> (base64url, identifiant =
+ * empreinte publique de la clé, 8 caractères) sont lus tous les deux, avec la clé courante ou une ancienne clé.
+ * Cette version ÉCRIT ENCORE v1 (retour arrière : l'image précédente ne lit que v1) ; v2 s'écrit avec
+ * ALTAIR_SECRET_FORMAT=v2, et deviendra le format par défaut quand le retour arrière vers une image v1 ne sera plus utile. Pour changer de clé : la nouvelle dans ALTAIR_ENCRYPTION_KEY, l'ancienne dans
  * ALTAIR_ENCRYPTION_KEYS_OLD (liste séparée par des virgules), puis `scripts/rotate-encryption-key.ts` rechiffre tout
  * avec la nouvelle ; l'ancienne peut ensuite être retirée (RUNBOOK.md, « Changer la clé de chiffrement »).
  */
@@ -30,12 +31,16 @@ function keyring(): Buffer[] {
 
 export const encryptionAvailable = () => HEX.test(process.env.ALTAIR_ENCRYPTION_KEY ?? "");
 
+/** Format écrit : v1 par défaut dans cette version (lisible par l'image précédente), v2 si ALTAIR_SECRET_FORMAT=v2. */
+export const writeFormat = (env: Record<string, string | undefined> = process.env): "v1" | "v2" => ((env.ALTAIR_SECRET_FORMAT ?? "").trim() === "v2" ? "v2" : "v1");
+
 export function seal(plain: string): string {
   const k = current();
   const iv = randomBytes(12);
   const c = createCipheriv("aes-256-gcm", k, iv);
   const enc = Buffer.concat([c.update(plain, "utf8"), c.final()]);
-  return ["v2", keyId(k), iv.toString("base64url"), c.getAuthTag().toString("base64url"), enc.toString("base64url")].join(".");
+  const body = [iv.toString("base64url"), c.getAuthTag().toString("base64url"), enc.toString("base64url")];
+  return writeFormat() === "v2" ? ["v2", keyId(k), ...body].join(".") : ["v1", ...body].join(".");
 }
 
 function decrypt(k: Buffer, iv: string, tag: string, enc: string): string {
@@ -63,8 +68,15 @@ export function open(sealed: string): string {
   throw new Error("Secret chiffré illisible");
 }
 
-/** Vrai si le secret n'est pas chiffré avec la clé courante au format actuel (à rechiffrer lors d'une rotation). */
+/** Vrai si le secret n'est pas chiffré avec la clé courante au format écrit (à rechiffrer lors d'une rotation). */
 export function needsReseal(sealed: string): boolean {
   const parts = sealed.split(".");
-  return !(parts[0] === "v2" && parts[1] === keyId(current()));
+  const k = current();
+  if (parts[0] === "v2" && parts.length === 5) return writeFormat() !== "v2" || parts[1] !== keyId(k);
+  if (parts[0] === "v1" && parts.length === 4 && parts.every(Boolean)) {
+    if (writeFormat() === "v2") return true;
+    // v1 sans identifiant : à rechiffrer seulement s'il ne s'ouvre pas avec la clé courante.
+    try { decrypt(k, parts[1]!, parts[2]!, parts[3]!); return false; } catch { return true; }
+  }
+  return true;
 }

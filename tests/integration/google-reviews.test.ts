@@ -142,7 +142,7 @@ describe("compte Google relié (connexion unique google_account)", () => {
     expect((await linkGoogle()).email).toBe("bistrot@gmail.com");
     const rows = await db.select().from(schema.integrationConnections).where(and(eq(schema.integrationConnections.organizationId, A.ctx.organizationId), eq(schema.integrationConnections.provider, GOOGLE_ACCOUNT_PROVIDER)));
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.secretEnc).toMatch(/^v2\./);
+    expect(rows[0]!.secretEnc).toMatch(/^v1\./);
     expect(rows[0]!.secretEnc).not.toContain(REFRESH);
     expect(rows[0]!.publicConfig).toMatchObject({ connectedBy: A.userId, businessProfile: true });
     const st = await getGoogleStatus(A.ctx);

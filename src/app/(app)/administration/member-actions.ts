@@ -93,7 +93,7 @@ export async function verifyAuditChainAction(_p: FormState, _f: FormData): Promi
   try {
     const r = await verifyAuditChain(s.ctx);
     return r.ok
-      ? { status: "success", message: `Journal intègre : ${r.lines} ligne(s) vérifiée(s), aucune modification ni suppression.` }
-      : { status: "error", message: `Journal altéré à la ligne n° ${r.broken!.seq} (${r.broken!.reason}). Prévenez l'exploitant : la sauvegarde hors serveur fait foi.` };
+      ? { status: "success", message: `Journal intègre : ${r.lines} ligne(s) vérifiée(s), aucune modification ni suppression.${r.last ? ` Dernière ligne n° ${r.last.seq}, empreinte ${r.last.hash} : notez-les, une prochaine vérification doit montrer un numéro au moins égal et la même empreinte pour cette ligne.` : ""}` }
+      : { status: "error", message: `Journal altéré${r.broken!.seq === null ? "" : ` à la ligne n° ${r.broken!.seq}`} (${r.broken!.reason}). Prévenez l'exploitant : la dernière sauvegarde fait foi.` };
   } catch (e) { return fail(e); }
 }
