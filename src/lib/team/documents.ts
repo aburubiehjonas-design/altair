@@ -105,7 +105,8 @@ export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: Contract
       if (!em.pensionFund) m.push("Caisse de retraite complémentaire (Équipe › Employeur), obligatoire dans le contrat d'extra");
       if (!em.welfareFund) m.push("Organisme de prévoyance (Équipe › Employeur), obligatoire dans le contrat d'extra");
     }
-    if (em.cameras && !em.cctvRetentionDays) m.push("Durée de conservation des images de vidéosurveillance (Équipe › Employeur)");
+    // Seuls le CDI et le contrat d'extra portent l'article « Vidéosurveillance » : ni le CDD, ni le saisonnier, ni l'avenant.
+    if (kind === "contrat" && (c?.kind === "cdi" || c?.kind === "extra") && em.cameras && !em.cctvRetentionDays) m.push("Durée de conservation des images de vidéosurveillance (Équipe › Employeur)");
   }
   return m;
 }
@@ -140,7 +141,8 @@ export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
   art("Durée du travail");
   if (c.weeklyHours) {
     const h = new D(c.weeklyHours);
-    b.push({ kind: "para", text: `La durée hebdomadaire de travail est fixée à ${hoursTxt(h)} heures${pay.hours ? `, soit ${hoursTxt(pay.hours)} heures par mois` : ""}. Les horaires sont fixés par le planning communiqué par l'Employeur ; ils peuvent varier selon les besoins du service dans le respect des durées maximales et des repos prévus par la convention HCR.` });
+    // Temps partiel : la répartition fixée au contrat et ses cas de modification (clauses ci-dessous) remplacent les horaires variables du temps plein.
+    b.push({ kind: "para", text: `La durée hebdomadaire de travail est fixée à ${hoursTxt(h)} heures${pay.hours ? `, soit ${hoursTxt(pay.hours)} heures par mois` : ""}.${isPartTime(c) ? "" : " Les horaires sont fixés par le planning communiqué par l'Employeur ; ils peuvent varier selon les besoins du service dans le respect des durées maximales et des repos prévus par la convention HCR."}` });
     if (h.gt(35)) b.push({ kind: "para", text: `Les heures accomplies au-delà de 35 heures par semaine sont des heures supplémentaires, rémunérées avec les majorations prévues par la convention collective.` });
     if (h.lt(35)) for (const text of partTimeClauses(c, salarie(p))) b.push({ kind: "para", text });
   } else b.push({ kind: "para", text: `Les horaires de travail sont ceux de la mission, fixés par l'Employeur et communiqués à ${salarie(p)}.` });
@@ -180,6 +182,13 @@ export function partTimeClauses(c: ContractData, salarie: string): string[] {
   return out;
 }
 
+/** Un avenant qui passe à temps partiel, ou qui en change la durée ou la répartition, reprend les clauses obligatoires (L3123-6). */
+export const partTimeTermsChanged = (prev: ContractData, next: ContractData) => isPartTime(next) && (
+  !isPartTime(prev) || (prev.weeklyHours ?? "") !== (next.weeklyHours ?? "")
+  || (prev.partTimeSchedule ?? "").trim() !== (next.partTimeSchedule ?? "").trim() || (prev.partTimeDerogation ?? "").trim() !== (next.partTimeDerogation ?? "").trim());
+export const partTimeArticle = (prev: ContractData, next: ContractData, who: string, heading: string): Block[] =>
+  partTimeTermsChanged(prev, next) ? [{ kind: "heading", text: heading }, ...partTimeClauses(next, who).map((text) => ({ kind: "para" as const, text }))] : [];
+
 /** Avenant : liste uniquement ce qui change entre deux versions. */
 export function amendmentChanges(prev: ContractData, next: ContractData): string[] {
   const out: string[] = [];
@@ -191,6 +200,8 @@ export function amendmentChanges(prev: ContractData, next: ContractData): string
   if ((prev.hourlyRateGross ?? "") !== (next.hourlyRateGross ?? "") || (prev.monthlyGross ?? "") !== (next.monthlyGross ?? "") || (pg && ng && !pg.eq(ng)))
     out.push(`Rémunération : ${next.monthlyGross ? `${eur(new D(next.monthlyGross))} brut par mois` : next.hourlyRateGross ? `${eur(new D(next.hourlyRateGross))} brut de l'heure${ng ? `, soit ${eur(ng)} brut par mois` : ""}` : "non précisée"}${pg ? ` (au lieu de ${eur(pg)} brut par mois)` : ""}.`);
   if ((prev.endDate ?? "") !== (next.endDate ?? "") && next.kind !== "cdi" && next.endDate) out.push(`Terme du contrat : ${frDate(next.endDate)}.`);
+  if (isPartTime(next) && (prev.partTimeSchedule ?? "").trim() !== (next.partTimeSchedule ?? "").trim()) out.push(`Répartition des heures entre les jours de la semaine : ${next.partTimeSchedule?.trim() || "non précisée"}${prev.partTimeSchedule?.trim() ? ` (au lieu de : ${prev.partTimeSchedule.trim()})` : ""}.`);
+  if (isPartTime(next) && (prev.partTimeDerogation ?? "").trim() !== (next.partTimeDerogation ?? "").trim() && next.partTimeDerogation?.trim()) out.push(`Motif de la durée inférieure à ${PART_TIME_MIN_HOURS} heures par semaine : ${next.partTimeDerogation.trim()}.`);
   if (prev.kind !== next.kind) out.push(`Nature du contrat : ${contractKindLabel(next.kind)} (au lieu de ${contractKindLabel(prev.kind)}).`);
   if ((prev.mealBenefit ?? "") !== (next.mealBenefit ?? "")) out.push(`Repas : ${next.mealBenefit === "nature" ? "avantage en nature" : next.mealBenefit === "indemnite" ? "indemnité compensatrice" : "aucun"}.`);
   return out;
@@ -205,7 +216,8 @@ export function amendmentDoc(em: Employer, p: Person, root: ContractData, prev: 
     { kind: "heading", text: "Article 1 · Objet" },
     { kind: "para", text: `D'un commun accord, les parties conviennent de modifier comme suit le contrat de travail, à compter du ${frDate(next.startDate)} :` },
     { kind: "list", items: changes.length ? changes : ["Aucune modification de fond : mise à jour administrative du contrat."] },
-    { kind: "heading", text: "Article 2 · Autres dispositions" },
+    ...partTimeArticle(prev, next, salarie(p), "Article 2 · Temps partiel"),
+    { kind: "heading", text: `Article ${partTimeTermsChanged(prev, next) ? 3 : 2} · Autres dispositions` },
     { kind: "para", text: "Toutes les autres clauses du contrat de travail et de ses avenants antérieurs demeurent inchangées." },
     { kind: "para", text: `Fait en deux exemplaires originaux${em.city ? `, à ${em.city}` : ""}, le ____________________.` },
     { kind: "signatures", left: ["L'Employeur", em.representativeName ?? "", em.representativeTitle ?? ""], right: [Salarie(p), `${p.firstName} ${p.lastName}`, "« Lu et approuvé »"] },

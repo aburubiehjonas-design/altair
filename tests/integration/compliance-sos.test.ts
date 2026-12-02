@@ -143,7 +143,7 @@ describe("mode S.O.S. contrôle (§15.2)", () => {
       contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12" } } as never);
     await createEmployee(A.ctx, { establishmentId: paris, team: "Cuisine", firstName: "Téo", birthName: "Stagiaire", contract: { kind: "stage", startDate: "2026-02-02", endDate: "2026-03-27", position: "Stagiaire cuisine" } } as never);
     const csv = async (code: string, external: boolean) => {
-      const out = await sosDossier(A.ctx, paris, code, { today: T, author: "Test", external });
+      const out = await sosDossier(A.ctx, paris, code, { today: T, author: "Test", external, workPermits: true });
       const z = unzipSync(await collectStream(zipStream(out.entries)));
       return strFromU8(z[Object.keys(z).find((n) => n.startsWith("Personnel/registre"))!]!);
     };

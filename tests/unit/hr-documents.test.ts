@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { amendmentChanges, attestationDoc, certificateDoc, contractDoc, frDate, missingFor, monthlyPay, type ContractData, type Employer, type Person } from "@/lib/team/documents";
+import { amendmentChanges, amendmentDoc, attestationDoc, certificateDoc, contractDoc, frDate, missingFor, monthlyPay, type ContractData, type Employer, type Person } from "@/lib/team/documents";
 import { renderPdf } from "@/lib/documents/pdf";
+import { cdiDoc, hoursAmendmentDoc } from "@/lib/team/templates";
 
 // Données fictives.
 const em: Employer = { companyName: "Exemple Restauration SAS", legalForm: "SAS", siren: "123456789", siret: "12345678900011", apeCode: "5610A", establishmentName: "Le Bistrot Exemple",
@@ -86,6 +87,32 @@ describe("documents RH", () => {
     expect(missingFor("contrat", { ...em, pensionFund: null }, p, extra)).toHaveLength(2);
     expect(missingFor("contrat", { ...em, cameras: true }, p, cdi)).toEqual(["Durée de conservation des images de vidéosurveillance (Équipe › Employeur)"]);
     expect(missingFor("contrat", { ...em, cameras: true, cctvRetentionDays: "30" }, p, cdi)).toEqual([]);
+    // Le CDD, le saisonnier et l'avenant n'ont pas l'article : la durée n'est pas exigée pour eux.
+    expect(missingFor("contrat", { ...em, cameras: true }, p, { ...cdi, kind: "cdd", endDate: "2026-06-30", cddReason: "accroissement" })).toEqual([]);
+    expect(missingFor("avenant", { ...em, cameras: true }, p, cdi)).toEqual([]);
+  });
+
+  it("lot 9 : temps partiel dans le CDI, les avenants et le changement de répartition", () => {
+    const pt: ContractData = { ...cdi, weeklyHours: "28", partTimeSchedule: "mardi à samedi, 5 h 36" };
+    // CDI à temps partiel : ni « horaires modifiables sans avenant », ni « 8 jours réductibles ».
+    const c = text(cdiDoc(em, p, pt, { team: "Cuisine", mobilityArea: null }, new Date("2026-01-02T10:00:00Z")));
+    expect(c).toContain("répartie entre les jours de la semaine comme suit : mardi à samedi, 5 h 36");
+    expect(c).not.toContain("sans que cela ne constitue une modification de son contrat");
+    expect(c).not.toContain("au moins 8 jours à l'avance");
+    expect(text(cdiDoc(em, p, cdi, { team: "Cuisine", mobilityArea: null }, new Date("2026-01-02T10:00:00Z")))).toContain("au moins 8 jours à l'avance");
+    // CDD à temps partiel : pas d'horaires « variables selon les besoins du service ».
+    expect(text(contractDoc(em, p, { ...pt, kind: "cdd", endDate: "2026-06-30", cddReason: "accroissement" }))).not.toContain("ils peuvent varier selon les besoins du service");
+    // Passage à temps partiel par avenant : les clauses L3123-6 figurent dans l'avenant.
+    const h = text(hoursAmendmentDoc(em, p, cdi, cdi, { ...pt, startDate: "2026-04-01" }, new Date("2026-03-20T10:00:00Z")));
+    expect(h).toContain("TEMPS PARTIEL");
+    expect(h).toContain("mardi à samedi, 5 h 36");
+    expect(h).toContain("ARTICLE 5 — ACCORD EXPRÈS");
+    // Avenant qui ne change que la répartition : ce n'est pas une « mise à jour administrative ».
+    const next = { ...pt, startDate: "2026-05-01", partTimeSchedule: "lundi à jeudi, 7 h" };
+    expect(amendmentChanges(pt, next)).toEqual(["Répartition des heures entre les jours de la semaine : lundi à jeudi, 7 h (au lieu de : mardi à samedi, 5 h 36)."]);
+    const a = text(amendmentDoc(em, p, cdi, pt, next, 2));
+    expect(a).not.toContain("mise à jour administrative");
+    expect(a).toContain("Cette répartition peut être modifiée");
   });
 
   it("règlement intérieur cité seulement s'il existe", () => {

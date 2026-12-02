@@ -113,12 +113,13 @@ export async function createPrivacyRequest(ctx: AccessContext, input: z.input<ty
   }
   if (!label) throw new PrivacyError("Indiquez le nom de la personne.");
   if (!establishmentId && ctx.establishmentIds !== null) throw new PrivacyError("Choisissez l'établissement concerné.");
+  const targetOn = v.targetOn ?? addMonthsClamped(v.receivedOn, 1);
   return dbx.transaction(async (tx) => {
     const [r] = await tx.insert(P).values({ organizationId: ctx.organizationId, establishmentId, subjectKind: v.subjectKind, employeeId, customerId, subjectLabel: label,
-      requestType: v.requestType, channel: v.channel, receivedOn: v.receivedOn, targetOn: v.targetOn ?? addMonthsClamped(v.receivedOn, 1), createdBy: ctx.userId }).returning({ id: P.id });
+      requestType: v.requestType, channel: v.channel, receivedOn: v.receivedOn, targetOn, createdBy: ctx.userId }).returning({ id: P.id });
     // Aucune donnée personnelle dans l'audit : identifiants, type et dates seulement.
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "privacy_request.create", entityType: "privacy_request", entityId: r!.id,
-      after: { type: v.requestType, subjectKind: v.subjectKind, employeeId, customerId, receivedOn: v.receivedOn, targetOn: v.targetOn } });
+      after: { type: v.requestType, subjectKind: v.subjectKind, employeeId, customerId, receivedOn: v.receivedOn, targetOn } });
     return r!.id;
   });
 }

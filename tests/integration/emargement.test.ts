@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
 import { createShift } from "@/lib/services/planning";
@@ -134,5 +134,8 @@ describe("Émargement", () => {
     expect(await purgeClockProofs(new Date())).toBe(0);
     expect(await purgeClockProofs(new Date(Date.now() + 32 * 86_400_000))).toBeGreaterThanOrEqual(n);
     expect(await count()).toBe(0);
+    // Trace dans le journal de l'organisation (nombres seulement, aucun contenu).
+    const [log] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "clock.proofs_purge")));
+    expect((log!.after as { signatures: number }).signatures).toBeGreaterThan(0);
   });
 });

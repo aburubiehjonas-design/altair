@@ -10,7 +10,8 @@
  * - Le lien n'ouvre que le dossier de l'organisme choisi, avec les droits de son auteur au moment de la consultation :
  *   un auteur retiré de l'organisation ou privé des droits rend le lien inopérant.
  * - Le sommaire transmis ne contient pas le suivi interne (manques, référentiel à valider) ; le registre du personnel
- *   est transmis sans les données sensibles (NIR, titre de séjour).
+ *   n'est jamais transmis avec le NIR ; les titres de travail (type, numéro, échéance) le sont seulement si l'organisme
+ *   y a droit et si l'auteur du lien a team.sensitive, choix figé à la création du lien (work_permits).
  */
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
@@ -51,6 +52,7 @@ export async function createInspectionShare(ctx: AccessContext, input: CreateSha
   const label = input.label?.trim() ? input.label.trim().slice(0, 120) : null;
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(now.getTime() + input.hours * 3_600_000);
+  const workPermits = !!inspector.workPermits && hasPermission(ctx, "team.sensitive");
   return dbx.transaction(async (tx) => {
     // Verrou par établissement : le plafond de liens actifs tient même avec deux créations simultanées.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`inspection_share:${est.id}`}))`);
@@ -58,9 +60,9 @@ export async function createInspectionShare(ctx: AccessContext, input: CreateSha
       .where(and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, est.id), isNull(S.revokedAt), gt(S.expiresAt, now)));
     if (n >= MAX_ACTIVE_SHARES) throw new ComplianceError(`${MAX_ACTIVE_SHARES} liens actifs au plus : révoquez un lien avant d'en créer un autre.`);
     const [row] = await tx.insert(S).values({ organizationId: ctx.organizationId, establishmentId: est.id, inspectorCode: inspector.code, tokenHash: hashToken(token),
-      label, createdBy: ctx.userId, createdByName: (input.authorName || "Responsable").slice(0, 120), expiresAt }).returning({ id: S.id });
+      label, createdBy: ctx.userId, createdByName: (input.authorName || "Responsable").slice(0, 120), expiresAt, workPermits }).returning({ id: S.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "compliance.share_create", entityType: "inspection_share", entityId: row!.id,
-      after: { establishmentId: est.id, inspector: inspector.code, hours: input.hours, label, expiresAt: expiresAt.toISOString() } });
+      after: { establishmentId: est.id, inspector: inspector.code, hours: input.hours, label, expiresAt: expiresAt.toISOString(), workPermits } });
     return { id: row!.id, token, expiresAt };
   });
 }
@@ -121,7 +123,8 @@ export async function publicShareView(token: string, today: string, ip: string |
   const generated = [
     ...(f.haccp ? ["Dossier HACCP des 90 derniers jours (généré par ALTAIR)"] : []),
     ...(f.inspector.duerp ? ["Dernière version publiée du DUERP, si elle existe"] : []),
-    ...(f.register ? [f.inspector.workPermits ? "Registre unique du personnel (titres de travail compris, accès tracé)" : "Registre unique du personnel (sans titres de travail)"] : []),
+    // Ce que le dossier contient vraiment : choix figé au lien, et droit actuel de son auteur.
+    ...(f.register ? [share.workPermits && hasPermission(ctx, "team.sensitive") ? "Registre unique du personnel (titres de travail compris, accès tracé)" : "Registre unique du personnel (sans titres de travail)"] : []),
   ];
   return {
     establishment: f.establishment.name, inspector: f.inspector.label, label: share.label, createdByName: share.createdByName, expiresAt: share.expiresAt,
@@ -133,7 +136,7 @@ export async function publicShareView(token: string, today: string, ip: string |
 /** Dossier ZIP transmis au contrôleur (même contenu que le mode S.O.S., sommaire sans suivi interne). Tracé. */
 export async function publicShareDossier(token: string, today: string, ip: string | null, now = new Date(), dbx: DB = defaultDb) {
   const { share, ctx } = await resolveShare(token, now, dbx);
-  const out = await sosDossier(ctx, share.establishmentId, share.inspectorCode, { today, author: `${share.createdByName} (lien contrôleur)`, ip, external: true }, dbx);
+  const out = await sosDossier(ctx, share.establishmentId, share.inspectorCode, { today, author: `${share.createdByName} (lien contrôleur)`, ip, external: true, workPermits: share.workPermits }, dbx);
   await recordAccess(share, "dossier", ip, dbx);
   return out;
 }

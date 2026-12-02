@@ -130,6 +130,9 @@ export const publicBookingSchema = z.object({
   phone: z.string().trim().min(6, "Votre téléphone").max(30),
   email: z.string().trim().toLowerCase().max(200).optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
   request: z.string().trim().max(300).optional().nullable().transform((v) => v || null),
+  /** Allergies (REG-016, donnée de santé) : transmises au restaurant seulement avec l'accord explicite coché par le client. */
+  allergies: z.string().trim().max(200).optional().nullable().transform((v) => v || null),
+  allergiesConsent: z.boolean().optional(),
   /** Champ piège invisible : rempli seulement par les robots. */
   website: z.string().optional().nullable(),
 });
@@ -142,6 +145,9 @@ export async function publicBook(token: string, input: z.input<typeof publicBook
   if (!p) throw new PublicBookingError("La réservation en ligne n'est pas disponible. Appelez le restaurant.");
   const d = publicBookingSchema.parse(input);
   if (d.website) throw new PublicBookingError("Demande refusée.");
+  if (d.allergies && !d.allergiesConsent) throw new PublicBookingError("Allergies : cochez la case d'accord pour que le restaurant puisse les connaître, ou laissez le champ vide.");
+  const parisDate = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris" }).format(now);
+  const request = [d.request, d.allergies ? `Allergies (accord du client donné en ligne le ${parisDate}) : ${d.allergies}` : null].filter(Boolean).join(" · ") || null;
   await throttle(meta, dbx);
   if (d.covers > p.s.onlineMaxCovers) throw new PublicBookingError(`Au-delà de ${p.s.onlineMaxCovers} personnes, appelez le restaurant.`);
   const times = await openTimes(p, d.day, d.covers, now, dbx);
@@ -149,7 +155,7 @@ export async function publicBook(token: string, input: z.input<typeof publicBook
   const status = p.s.onlineAutoConfirm ? "confirmee" as const : "en_attente" as const;
   const { reservation } = await createReservation(p.ctx, {
     establishmentId: p.e.id, day: d.day, time: d.time, covers: d.covers, name: d.name, firstName: d.firstName, phone: d.phone, email: d.email,
-    source: isBookingPlacement(via) ? placementSource(via) : "site", status, request: d.request,
+    source: isBookingPlacement(via) ? placementSource(via) : "site", status, request,
     internalNote: isBookingPlacement(via) && via !== "site" ? `Réservation en ligne (bouton ${via === "google" ? "Google" : "Instagram"})` : "Réservation en ligne", sendEmail: status === "confirmee" && !!d.email,
   }, dbx);
   if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking" });

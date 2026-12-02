@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { TeamError, addContract, createEmployee, deleteEmployee, endContract, recordDpae, setEmployeeArchived, setEmployeePlanningHidden, updateEmployee } from "@/lib/services/team";
+import { TeamError, addContract, createEmployee, deleteEmployee, endContract, recordDpae, setContractPartTimeTerms, setEmployeeArchived, setEmployeePlanningHidden, updateEmployee } from "@/lib/services/team";
 import type { FormState } from "@/components/ui/action-form";
 import type { ExitOutcome } from "@/lib/services/employee-exit";
 
@@ -101,6 +101,15 @@ export async function endContractAction(_p: ActionState, f: FormData): Promise<A
     const r = await endContract(s.ctx, str(f, "contractId"), { endDate: str(f, "endDate"), endReason: str(f, "endReason") });
     revalidatePath("/equipe", "layout");
     return { ...idle, status: "success", message: r.exited ? `Fin de contrat enregistrée. ${exitMessage(r.exited)}` : "Fin de contrat enregistrée." };
+  } catch (e) { return toError(e); }
+}
+
+export async function partTimeTermsAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("team.manage");
+  try {
+    await setContractPartTimeTerms(s.ctx, str(f, "contractId"), { partTimeSchedule: str(f, "partTimeSchedule"), partTimeDerogation: str(f, "partTimeDerogation") });
+    revalidatePath("/equipe", "layout");
+    return { ...idle, status: "success", message: "Répartition enregistrée : le contrat écrit peut être édité." };
   } catch (e) { return toError(e); }
 }
 

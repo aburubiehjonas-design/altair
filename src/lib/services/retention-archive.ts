@@ -5,7 +5,10 @@
  * légale qui court encore (registre du personnel, bulletins de paie, décompte du temps de travail, DUERP, relevés HACCP).
  * Tant qu'une de ces durées court, la suppression exige que l'archive de conservation ait été téléchargée dans les
  * dernières 24 heures : registre, DUERP, dossier HACCP de la dernière année, préparation de paie de 12 mois et documents
- * des salariés (bulletins, contrats). Le téléchargement est tracé dans le journal d'audit, conservé après la suppression.
+ * des salariés (bulletins, contrats). Le décompte du temps de travail couvre les 366 jours déclarés sous conservation : décompte
+ * quotidien et hebdomadaire par salarié (prévu et réel), chaque pointage et son émargement (signature encore présente ou
+ * effacée après 31 jours, avec la signature elle-même tant qu'elle existe), puis les totaux mensuels de paie (13 mois).
+ * Le téléchargement est tracé dans le journal d'audit, conservé après la suppression.
  */
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -13,11 +16,12 @@ import { type AccessContext } from "@/lib/auth/permissions";
 import { RETENTION_RULES } from "@/lib/admin/calendar";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { registerCsv } from "@/lib/team/register-csv";
-import { addDays } from "@/lib/team/planning";
+import { addDays, isoWeekNumber, mondayOf, realWorkedMinutes, workedMinutes } from "@/lib/team/planning";
 import { writeAudit } from "./audit";
 import { personnelRegister } from "./team";
 import { duerpPdf } from "./compliance-duerp";
-import { haccpDossier } from "./haccp-dossier";
+import { DOSSIER_MAX_ROWS, haccpDossier } from "./haccp-dossier";
+import { HaccpError } from "@/lib/haccp/errors";
 import { payrollMonth } from "./payroll";
 import { requireEstablishment } from "./scope";
 import { assertCanDeleteStructure, fullScope } from "./structure-deletion-rights";
@@ -109,16 +113,66 @@ export async function retentionArchive(ctx: AccessContext, establishmentId: stri
   for (const v of await dbx.select().from(V).where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, est.id))).orderBy(V.versionNo)) {
     add(["Prévention", `duerp-version-${v.versionNo}.pdf`], await duerpPdf(v), false);
   }
-  const h = await haccpDossier(full, est.id, { from: addDays(opts.today, -364), to: opts.today }, opts.now ?? new Date(), dbx);
-  add(["HACCP", `dossier-haccp-${addDays(opts.today, -364)}-${opts.today}.pdf`], h.bytes, false);
-  for (let i = 0; i < 12; i++) {
+  // HACCP : un dossier pour l'année ; au-delà du plafond de lignes d'un dossier, un dossier par mois (jamais d'échec qui bloquerait la suppression).
+  const yFrom = addDays(opts.today, -365);
+  try {
+    const h = await haccpDossier(full, est.id, { from: yFrom, to: opts.today }, opts.now ?? new Date(), dbx);
+    add(["HACCP", `dossier-haccp-${yFrom}-${opts.today}.pdf`], h.bytes, false);
+  } catch (err) {
+    if (!(err instanceof HaccpError) || !/Trop d'enregistrements/.test(err.message)) throw err;
+    for (let from = yFrom; from <= opts.today;) {
+      const next = addDays(`${from.slice(0, 7)}-01`, 32).slice(0, 7) + "-01";
+      const to = addDays(next, -1) < opts.today ? addDays(next, -1) : opts.today;
+      const h = await haccpDossier(full, est.id, { from, to }, opts.now ?? new Date(), dbx, DOSSIER_MAX_ROWS * 12);
+      add(["HACCP", `dossier-haccp-${from}-${to}.pdf`], h.bytes, false);
+      from = next;
+    }
+  }
+  // Décompte du temps de travail (C. trav. D3171-8, 1 an) : 366 jours, jour par jour et semaine par semaine, prévu et réel.
+  const tFrom = addDays(opts.today, -366);
+  const sh = schema.shifts, emp = schema.employees;
+  const shifts = await dbx.select({ s: sh, first: emp.firstName, last: emp.lastName }).from(sh).innerJoin(emp, eq(emp.id, sh.employeeId))
+    .where(and(eq(sh.organizationId, ctx.organizationId), eq(sh.establishmentId, est.id), gte(sh.date, tFrom))).orderBy(emp.lastName, emp.firstName, sh.date, sh.startTime);
+  const csv = (head: string, rows: (string | number)[][]) => enc("\ufeff" + [head, ...rows.map((r) => r.map((v) => String(v).replace(/[;\r\n]/g, " ")).join(";"))].join("\r\n"));
+  const h2 = (min: number | null) => (min === null ? "" : (min / 60).toFixed(2));
+  if (shifts.length) {
+    add(["Temps de travail", `decompte-quotidien-${tFrom}-${opts.today}.csv`], csv("Salarié;Date;Équipe;Début prévu;Fin prévue;Pause prévue (min);Heures prévues;Début réel;Fin réelle;Pause réelle (min);Heures réelles;Absent;Validé le",
+      shifts.map(({ s: x, first, last }) => [`${last} ${first}`, x.date, x.team, x.startTime, x.endTime, x.breakMinutes, h2(workedMinutes(x)), x.actualStart ?? "", x.actualEnd ?? "", x.actualBreakMinutes ?? "",
+        h2(realWorkedMinutes(x)), x.noShow ? "oui" : "", x.validatedAt ? x.validatedAt.toISOString().slice(0, 10) : ""])));
+    const weeks = new Map<string, { name: string; week: string; planned: number; real: number; unknown: number }>();
+    for (const { s: x, first, last } of shifts) {
+      const k = `${x.employeeId}|${mondayOf(x.date)}`;
+      const w = weeks.get(k) ?? { name: `${last} ${first}`, week: `${mondayOf(x.date)} (semaine ${isoWeekNumber(x.date)})`, planned: 0, real: 0, unknown: 0 };
+      w.planned += workedMinutes(x);
+      const r = realWorkedMinutes(x);
+      if (r === null) w.unknown++; else w.real += r;
+      weeks.set(k, w);
+    }
+    add(["Temps de travail", `decompte-hebdomadaire-${tFrom}-${opts.today}.csv`], csv("Salarié;Semaine du;Heures prévues;Heures réelles validées;Shifts non validés",
+      [...weeks.values()].map((w) => [w.name, w.week, h2(w.planned), h2(w.real), w.unknown])));
+  }
+  const ce = schema.clockEvents, sig = schema.clockEventSignatures, ph = schema.clockEventPhotos;
+  const clocks = await dbx.select({ id: ce.id, day: ce.day, kind: ce.kind, at: ce.at, source: ce.source, status: ce.status, reason: ce.reason, first: emp.firstName, last: emp.lastName,
+    sig: sig.data, sigMime: sig.mime, photo: sql<boolean>`${ph.eventId} IS NOT NULL` })
+    .from(ce).innerJoin(emp, eq(emp.id, ce.employeeId)).leftJoin(sig, eq(sig.eventId, ce.id)).leftJoin(ph, eq(ph.eventId, ce.id))
+    .where(and(eq(ce.organizationId, ctx.organizationId), eq(ce.establishmentId, est.id), gte(ce.day, tFrom))).orderBy(emp.lastName, emp.firstName, ce.at);
+  if (clocks.length) {
+    const KIND: Record<string, string> = { in: "Arrivée", break_start: "Début de pause", break_end: "Fin de pause", out: "Départ" };
+    const paris = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+    add(["Temps de travail", `pointages-et-emargements-${tFrom}-${opts.today}.csv`], csv("Salarié;Date;Pointage;Heure (Paris);Origine;État;Motif;Émargement (signature)",
+      clocks.map((c) => [`${c.last} ${c.first}`, String(c.day), KIND[c.kind] ?? c.kind, paris(c.at), c.source, c.status, c.reason ?? "",
+        c.sig ? `signée (Emargements/${c.id.slice(0, 8)}.png)` : "aucune ou effacée après 31 jours"])));
+    for (const c of clocks) if (c.sig) add(["Temps de travail", "Emargements", `${c.id.slice(0, 8)}.png`], c.sig, false);
+  }
+  // Totaux mensuels de paie : 13 mois, pour couvrir aussi les premières semaines des 366 jours.
+  for (let i = 0; i < 13; i++) {
     const d = new Date(Date.UTC(Number(opts.today.slice(0, 4)), Number(opts.today.slice(5, 7)) - 1 - i, 1));
     const month = d.toISOString().slice(0, 7);
     const p = await payrollMonth(full, est.id, month, dbx);
     if (!p.rows.length) continue;
     const csv = ["Salarié;Équipe;Heures travaillées;Heures prévues;Jours validés;Jours pointés;Jours d'après le planning",
       ...p.rows.map((r) => [r.employee.name, r.employee.team, (r.workedMin / 60).toFixed(2), (r.plannedMin / 60).toFixed(2), r.days.validated, r.days.clock, r.days.planned].join(";"))].join("\r\n");
-    add(["Temps de travail", `heures-${month}.csv`], enc("﻿" + csv));
+    add(["Temps de travail", `heures-${month}.csv`], enc("\ufeff" + csv));
   }
   const e = schema.employees, f = schema.employeeFiles;
   const files = await dbx.select({ id: f.id, title: f.title, fileName: f.fileName, data: f.data, first: e.firstName, last: e.lastName, birth: e.birthName })

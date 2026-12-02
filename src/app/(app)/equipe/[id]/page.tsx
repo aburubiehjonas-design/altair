@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Money, formatEUR } from "@/lib/finance";
+import { D, Money, formatEUR } from "@/lib/finance";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { recordSensitiveView } from "@/lib/services/sensitive-views";
@@ -24,7 +24,8 @@ import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select, tableC
 import { cn } from "@/components/ui/cn";
 import { EmployeeForm } from "../employee-form";
 import { SMIC_REFERENCE, belowSmic } from "@/lib/team/minimum-wage";
-import { AddContractForm, ArchiveEmployeeForm, DeleteEmployeeForm, EndContractForm, PlanningHiddenForm } from "../contract-forms";
+import { AddContractForm, ArchiveEmployeeForm, DeleteEmployeeForm, EndContractForm, PartTimeTermsForm, PlanningHiddenForm } from "../contract-forms";
+import { PART_TIME_MIN_HOURS, isPartTime } from "@/lib/team/documents";
 import { recordDpaeAction } from "../actions";
 import { attachDpaeReceiptAction, declareDpaeAction } from "../dpae-actions";
 import { dpaeOverview, type DpaeOverview } from "@/lib/services/dpae";
@@ -407,6 +408,12 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           </Card>
           {canManage && !e.archivedAt && (
             <div className="space-y-6">
+              {current && isPartTime(current) && (
+                <Card>
+                  <CardTitle hint="article L3123-6 du Code du travail">Temps partiel : répartition des heures</CardTitle>
+                  <PartTimeTermsForm contractId={current.id} schedule={current.partTimeSchedule} derogation={current.partTimeDerogation} below24={new D(current.weeklyHours!).lt(PART_TIME_MIN_HOURS)} />
+                </Card>
+              )}
               {current && (
                 <Card>
                   <CardTitle>Avenant au contrat en cours</CardTitle>

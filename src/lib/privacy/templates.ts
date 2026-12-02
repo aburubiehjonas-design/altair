@@ -24,7 +24,7 @@ export const TREATMENTS = [
   },
   {
     key: "clients", label: "Fichier clients et réservations", subjects: "Clients",
-    data: ["nom, téléphone, e-mail", "allergies (donnée de santé, enregistrées seulement avec l'accord explicite du client, daté) et préférences saisies", "historique des réservations", "consentements marketing (date et origine)"],
+    data: ["nom, téléphone, e-mail", "allergies (donnée de santé : accord explicite du client, daté ; fiches antérieures signalées « accord à recueillir ») et préférences saisies", "historique des réservations", "consentements marketing (date et origine)"],
     tables: ["customers", "reservations"],
   },
   {
@@ -102,7 +102,7 @@ export function privacyNoticeTemplate(f: TemplateFacts, audience: NoticeAudience
     `Pour exercer vos droits : ${TO_COMPLETE}`,
     `Réclamation auprès de l'autorité de contrôle : ${TO_COMPLETE}`);
   if (audience === "client") lines.push("", "Vous pouvez retirer à tout moment votre accord pour recevoir nos e-mails, avec le lien de désabonnement présent dans chaque message.",
-    "Allergies : si vous nous les signalez, elles ne sont enregistrées qu'avec votre accord explicite, pour préparer vos repas ; vous pouvez le retirer à tout moment et elles sont alors effacées.");
+    "Allergies : depuis la mise en place du recueil d'accord, elles ne sont enregistrées qu'avec votre accord explicite et daté, pour préparer vos repas ; vous pouvez le retirer à tout moment et elles sont alors effacées. Les allergies notées avant cette date sont gardées pour la sécurité de votre repas et signalées « accord à recueillir » jusqu'à votre réponse.");
   else lines.push("", "Pointage : la borne enregistre l'heure et votre signature ; une photo n'est prise que si l'établissement a activé cette option sur la tablette. Signatures et photos sont effacées automatiquement après 31 jours. Le pointage par téléphone n'enregistre que la distance à l'établissement au moment du pointage, jamais votre position ni un suivi.");
   return [...lines, ...footer].join("\n");
 }
@@ -160,7 +160,7 @@ export function bookingNotice(restaurant: string, address: string | null): strin
     `Responsable du traitement : ${restaurant}${address ? `, ${address}` : ""}. ALTAIR héberge les données pour le compte du restaurant.`,
     "Données collectées : nom, prénom, téléphone, e-mail (facultatif), date, heure et nombre de couverts, demande particulière.",
     "Finalité : gérer votre réservation (confirmation, rappel, modification, annulation) ; base légale : les mesures prises à votre demande avant votre venue.",
-    "Allergies : si vous en signalez une, elle sert uniquement à préparer votre repas ; le restaurant ne l'enregistre dans votre fiche qu'avec votre accord explicite, que vous pouvez retirer à tout moment.",
+    "Allergies : le champ prévu n'est transmis qu'avec votre accord explicite (case à cocher, datée) ; elles servent uniquement à préparer votre repas. Vous pouvez retirer cet accord à tout moment auprès du restaurant : elles sont alors effacées de votre fiche client. N'en écrivez pas dans la « demande particulière ».",
     "Aucune publicité ne vous est envoyée sans votre accord ; vous pouvez le retirer à tout moment avec le lien de désabonnement.",
     "Durée de conservation : selon la politique du restaurant, à lui demander.",
     `Vos droits : accès, rectification, effacement, opposition, en vous adressant au restaurant. ${RESPONSE_DELAY_TEXT}`,

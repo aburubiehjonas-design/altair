@@ -6,7 +6,7 @@
 import { D, Money, formatEUR } from "@/lib/finance";
 import type { Block } from "@/lib/documents/pdf";
 import { timesheetBlocks, monthLabel, type TimesheetDay } from "./timesheet";
-import { frDate, monthlyPay, partTimeClauses, type ContractData, type Employer, type Person } from "./documents";
+import { frDate, monthlyPay, partTimeArticle, partTimeClauses, partTimeTermsChanged, type ContractData, type Employer, type Person } from "./documents";
 
 /* ── Accords et identités ──────────────────────────────────────────────── */
 
@@ -218,10 +218,15 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
     for (const t of partTimeClauses(c, s)) para(t);
   }
   para(`La nature de l'activité entraîne la nécessité de travailler le samedi et le dimanche et en coupure, ce que ${s} accepte.`);
-  para(`${N} a droit à deux jours de repos dans les conditions de la convention collective nationale des HCR. Les horaires et jours de repos sont déterminés par l'Employeur. ${N} est ${g(p, "tenu", "tenue")} de les respecter.`);
-  para(`Conformément aux dispositions de la convention collective des HCR, en cas de besoin de service et / ou de réorganisation, les horaires de ${N} pourront être modifiés sans que cela ne constitue une modification de son contrat de travail, ce que ${N} déclare accepter expressément.`);
-  para(`${N} devra cependant en être ${g(p, "avisé", "avisée")} au plus tôt et au moins 8 jours à l'avance. Ce délai pourra être réduit pour faire face à des circonstances exceptionnelles.`);
-  para("Il est rappelé qu'entrent dans le domaine de l'exceptionnel, les situations qui revêtent la nécessité d'une intervention rapide, non prévisible et qui ne peut être différée, telles que : les arrivées ou départs importants de clients non prévus, des retards ou des décalages dans les arrivées et départs, les conditions météorologiques, le surcroît d'activité pour pallier les absences imprévues du personnel.");
+  if (full) {
+    para(`${N} a droit à deux jours de repos dans les conditions de la convention collective nationale des HCR. Les horaires et jours de repos sont déterminés par l'Employeur. ${N} est ${g(p, "tenu", "tenue")} de les respecter.`);
+    para(`Conformément aux dispositions de la convention collective des HCR, en cas de besoin de service et / ou de réorganisation, les horaires de ${N} pourront être modifiés sans que cela ne constitue une modification de son contrat de travail, ce que ${N} déclare accepter expressément.`);
+    para(`${N} devra cependant en être ${g(p, "avisé", "avisée")} au plus tôt et au moins 8 jours à l'avance. Ce délai pourra être réduit pour faire face à des circonstances exceptionnelles.`);
+    para("Il est rappelé qu'entrent dans le domaine de l'exceptionnel, les situations qui revêtent la nécessité d'une intervention rapide, non prévisible et qui ne peut être différée, telles que : les arrivées ou départs importants de clients non prévus, des retards ou des décalages dans les arrivées et départs, les conditions météorologiques, le surcroît d'activité pour pallier les absences imprévues du personnel.");
+  } else {
+    // Temps partiel (L3123-6) : jours et horaires fixés par la répartition du contrat, modifiables seulement dans les cas prévus ci-dessus, 7 jours ouvrés à l'avance.
+    para(`${N} a droit à deux jours de repos dans les conditions de la convention collective nationale des HCR. Ses jours et horaires de travail sont ceux de la répartition prévue au présent article ; ils ne sont modifiés que dans les cas et délais qui y sont fixés.`);
+  }
   if (h && h.gt(35)) para(`Au-delà de la durée contractuelle fixée au présent article, ${N} pourra être ${g(p, "amené", "amenée")} à effectuer des heures supplémentaires sans qu'${il(p)} puisse s'y opposer. En revanche, il est expressément rappelé que seules les heures supplémentaires expressément sollicitées par l'Employeur, au-delà de la durée contractuelle, seront considérées comme telles et rémunérées comme telles, dans le respect des dispositions de la convention collective nationale des HCR.`);
   else if (full) para(`${N} pourra être ${g(p, "amené", "amenée")} à effectuer des heures supplémentaires sans qu'${il(p)} puisse s'y opposer. En revanche, il est expressément rappelé que seules les heures supplémentaires expressément sollicitées par l'Employeur seront considérées comme telles.`);
   para(`${N} déclare sur l'honneur ne pas exercer une autre activité salariée dont la durée aurait pour effet un non-respect de la durée maximale du travail autorisée, selon les dispositions légales et conventionnelles en vigueur.`);
@@ -418,7 +423,8 @@ export function hoursAmendmentDoc(em: Employer, p: Person, root: ContractData, p
     { kind: "list", items: [`Ancien salaire brut mensuel : ${pp.gross ? eur(pp.gross) : "____________ €"}`, `Nouveau salaire brut mensuel : ${np.gross ? eur(np.gross) : "____________ €"}`] },
     ...(next.weeklyHours && new D(next.weeklyHours).gt(35) ? [{ kind: "para" as const, text: "Ce salaire brut inclut les majorations applicables aux heures supplémentaires, conformément à la convention collective nationale des Hôtels, Cafés, Restaurants (HCR) du 30 avril 1997." }] : []),
     { kind: "para", text: "Cette rémunération continuera de lui être versée à l'échéance de chaque mois." },
-    { kind: "heading", text: `ARTICLE 4 — ACCORD EXPRÈS ${g(p, "DU SALARIÉ", "DE LA SALARIÉE", "DU SALARIÉ")}` },
+    ...partTimeArticle(prev, next, salarie(p), "ARTICLE 4 — TEMPS PARTIEL : RÉPARTITION ET MODIFICATIONS"),
+    { kind: "heading", text: `ARTICLE ${partTimeTermsChanged(prev, next) ? 5 : 4} — ACCORD EXPRÈS ${g(p, "DU SALARIÉ", "DE LA SALARIÉE", "DU SALARIÉ")}` },
     { kind: "para", text: `${N} accepte expressément les modifications portant sur sa durée du travail et sa rémunération. Le présent avenant est conclu d'un commun accord entre les Parties et entre en vigueur à la date mentionnée ci-dessus.` },
     ...signatures(em, p, { esign: esignNote(p, "avenant") }),
   ];

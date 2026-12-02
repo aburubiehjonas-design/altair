@@ -73,6 +73,8 @@ describe("réservation en ligne", () => {
 
   it("garde-fous : champ piège, limite par IP, confirmation automatique, lien renouvelé, compte retiré", async () => {
     await expect(publicBook(token, guest({ time: "19:30", website: "spam" }), META, NOW)).rejects.toThrow(/refusée/);
+    // REG-016 : une allergie n'est transmise qu'avec la case d'accord cochée.
+    await expect(publicBook(token, guest({ time: "19:30", allergies: "Arachide" }), META, NOW)).rejects.toThrow(/cochez la case d'accord/);
     await expect(publicBook(token, guest({ time: "19:30", name: "X" }), META, NOW)).rejects.toThrow(/Votre nom/);
     await saveOnlineSettings(A.ctx, settings({ autoConfirm: true }));
     const ip2 = { ...META, ip: "198.51.100.8" };
