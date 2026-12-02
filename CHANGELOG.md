@@ -5,7 +5,9 @@
 - **Borne de pointage** : la signature suffit ; la photo est désactivée par défaut et reste une option par tablette.
 - **Contrats générés** : article vidéosurveillance seulement si l'établissement déclare des caméras (avec durée de conservation) ; données personnelles fondées sur le contrat et la loi ; temps partiel avec répartition des horaires et dérogation sous 24 h ; contrat d'extra avec retraite, prévoyance et complémentaire santé ; règlement intérieur cité seulement s'il existe.
 - **Registre du personnel remis à un contrôleur** : titre de travail communiqué aux contrôleurs habilités ; partie « Stagiaires » séparée.
-- **Suppression d'un établissement ou d'une société** : tant qu'une durée légale de conservation court, il faut d'abord télécharger l'archive de conservation (registre, DUERP, HACCP, heures de 12 mois, documents des salariés).
+- **Suppression d'un établissement ou d'une société** : tant qu'une durée légale de conservation court, il faut d'abord télécharger l'archive de conservation (registre, DUERP, HACCP, décompte quotidien et hebdomadaire des heures, pointages et émargements de l'année, totaux de 13 mois, documents des salariés).
+- **Temps partiel déjà embauché** : la répartition des heures se complète sur la fiche du salarié ; les avenants qui passent à temps partiel ou changent la répartition en reprennent les clauses.
+- **Formulaire de réservation** : un champ « Allergies » avec une case d'accord ; une fiche client plus ancienne garde ses allergies, signalées « accord à recueillir », et décocher l'accord les efface.
 - **Données personnelles** : photos et signatures de pointage effacées chaque jour après 31 jours ; allergies d'un client enregistrées seulement avec son accord explicite ; page « Vos données et vos droits » sous le formulaire de réservation ; délai de réponse d'un mois indiqué et proposé comme date visée.
 - **Planning** : nouvelles alertes (pause, salariés mineurs, travail de nuit, moyenne sur 12 semaines, jours fériés et 1er mai), chacune avec son article de loi, à valider avec l'expert-comptable.
 
