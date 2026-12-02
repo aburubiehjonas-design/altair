@@ -17,6 +17,26 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.183.0",
+    date: "2026-12-02",
+    title: "Factures Pennylane : vous tranchez les cas douteux",
+    highlights: [
+      { text: "Une facture Pennylane qui ressemble à un achat déjà saisi dans ALTAIR est listée « à confirmer » : vous indiquez si c'est la même pièce ou une pièce distincte, et votre choix est gardé. Tant que vous n'avez pas tranché, elle n'est pas comptée et c'est signalé sur chaque mois concerné.", href: "/finance/categories-pennylane" },
+      { text: "Un relevé mensuel d'un fournisseur est rapproché de ses livraisons saisies une à une : ALTAIR affiche les livraisons, leur total et l'écart, puis vous confirmez." },
+      { text: "Les avoirs lus dans Pennylane sont déduits du coût. Quand l'impôt d'un plat ne peut pas être estimé, il s'affiche « Donnée manquante » et non 0 %." },
+    ],
+  },
+  {
+    version: "0.182.0",
+    date: "2026-12-02",
+    title: "Journal des actions consultable et mieux cloisonné",
+    highlights: [
+      { text: "Nouvelle page Journal dans Administration : qui a fait quoi et quand, avec un export. Les données personnelles y sont masquées.", href: "/administration/journal" },
+      { text: "Les exports et les PDF téléchargés sont désormais tracés dans le journal." },
+      { text: "Le cloisonnement entre restaurants s'applique à chaque action, export et téléchargement, plus seulement à l'affichage des pages." },
+    ],
+  },
+  {
     version: "0.181.0",
     date: "2026-12-02",
     title: "Base de données et registres mieux protégés",

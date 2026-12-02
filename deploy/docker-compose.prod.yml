@@ -50,6 +50,8 @@ services:
       # Rotation de la clé (SEC-010) : anciennes clés encore acceptées en lecture, le temps du rechiffrement.
       ALTAIR_ENCRYPTION_KEYS_OLD: ${ALTAIR_ENCRYPTION_KEYS_OLD:-}
       ALTAIR_SECRET_FORMAT: ${ALTAIR_SECRET_FORMAT:-v1}
+      # Interrupteur d'urgence du cloisonnement en base (RLS, ADR-180) : ALTAIR_RLS=off dans .env puis redémarrage de l'application.
+      ALTAIR_RLS: ${ALTAIR_RLS:-on}
       ALTAIR_PLATFORM_MAIL_ORG: ${ALTAIR_PLATFORM_MAIL_ORG:-}
       # Adresse publique (liens des e-mails, retour de la connexion Google) et application Google d'ALTAIR.
       ALTAIR_DOMAIN: ${ALTAIR_DOMAIN:-}

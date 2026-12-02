@@ -1,5 +1,32 @@
 # Journal des modifications
 
+## [0.183.0] — 02/12/2026 — Chiffres financiers : suites de la relecture (lot 3 bis du plan 90/100)
+### Modifié
+- **Factures Pennylane « à confirmer »** (Finance › Catégories Pennylane) : nouvelle liste avec, pour chaque facture, l'achat ALTAIR qui lui ressemble et deux boutons, « Même pièce » (non comptée) ou « Pièce distincte, à compter ». La décision est gardée, journalisée et annulable. Les critères de ressemblance sont resserrés : un numéro seul ou un montant seul à plusieurs jours ne suffisent plus, et un achat ALTAIR ne retient qu'une seule facture Pennylane.
+- **Relevé mensuel d'un fournisseur** : une facture Pennylane qui récapitule des livraisons déjà saisies une à une dans ALTAIR passe « à confirmer » (jamais exclue d'office sur une somme) : l'écran montre les livraisons concernées, leur total et l'écart. Seules les livraisons postérieures à la pièce précédente du fournisseur sont prises en compte. « Même marchandise » enregistre toutes les livraisons couvertes.
+- **Export du journal d'audit plafonné** : au-delà de 20 000 événements, l'écran prévient et le nom du fichier indique qu'il est tronqué.
+- **Signalements** : une facture « à confirmer » étalée sur plusieurs mois est signalée dans chacun d'eux, avec son fournisseur, sa date et son montant.
+- **Avoirs Pennylane** : déduits du coût au lieu d'y être ajoutés.
+- **Bénéfice par plat** : sans taux d'impôt connu, l'impôt et le bénéfice après impôt affichent « Donnée manquante » (et non 0 %).
+- **Impôt estimé** : une fermeture en début d'exercice (après des ventes en décembre) n'est plus prise pour un « exercice partiel ».
+- **Rapidité** : le rapprochement Pennylane / ALTAIR est indexé et calculé une seule fois par écran.
+### Base de données
+- Migration 0133 (`drizzle/0133_decisions_jumelles.sql`) : table des décisions « même pièce / pièce distincte », isolée par restaurant.
+### Tests
+- Mis à jour : `tests/unit/pennylane-categories.test.ts` (dont 5 000 × 5 000 pièces), `tests/unit/dish-profit.test.ts`, `tests/integration/pennylane-jumelles.test.ts`, `tests/integration/profit.test.ts`.
+
+## [0.182.0] — 02/12/2026 — Base de données et registres renforcés (lot 6 du plan 90/100, partie 2)
+### Modifié
+- **Cloisonnement entre restaurants dans la base** : renforcé pour chaque page, action et téléchargement d'une personne connectée (détail dans l'annexe privée de l'audit).
+- **Journal d'audit complet** (Administration › « Journal complet, filtres et export ») : chaque événement note désormais l'établissement concerné, le motif saisi, le canal (écran ou automatique), l'adresse IP et le navigateur. Écran filtrable par période, établissement, auteur, objet et action, paginé, avec les valeurs avant et après ; export CSV, lui-même tracé. Un directeur limité à certains établissements ne voit que les leurs. Les données personnelles restent masquées dans le journal.
+- **Consultations et exports tracés** : l'ouverture d'une fiche salarié par une personne qui voit les données RH sensibles est inscrite au journal des consultations ; les exports HACCP (relevés, contrôles à réception, historique, dossier PDF), l'agenda des échéances (.ics), l'export du stock, le planning, les devis et le DUERP en PDF sont inscrits au journal des fichiers générés.
+- **Sauvegardes** : format compressé de PostgreSQL (plus rapide, restauration sélective possible), relu en entier après chaque sauvegarde ; les anciennes sauvegardes restent restaurables. Règle des index et contraintes dans les migrations documentée (RUNBOOK.md).
+### Base de données
+- Migration 0132 (`drizzle/0132_journal_contexte.sql`) : quatre colonnes ajoutées au journal (vides pour les lignes existantes, dont l'empreinte ne change pas) et un index.
+### Tests
+- Nouveaux : `tests/integration/journal-audit.test.ts`, `tests/unit/export-routes-traces.test.ts`. Migrations rejouées sur une copie de base avec journal (766 lignes, chaînes intègres après la migration). Sauvegarde au nouveau format restaurée dans une base vide.
+- Nouveau : `tests/integration/rls-requete.test.ts`. Mesure sur une copie de base, application complète parcourue (116 pages et actions) : toutes les requêtes faites pour une personne connectée sont cloisonnées, hors ouverture de session et connexion.
+
 ## [0.181.0] — 02/12/2026 — Base de données et registres renforcés (lot 6 du plan 90/100, partie 1)
 ### Modifié
 - **Journal d'audit infalsifiable** : chaque ligne porte l'empreinte de la précédente ; une modification ou une suppression faite hors de l'application devient détectable. Bouton « Vérifier l'intégrité du journal » dans Administration.

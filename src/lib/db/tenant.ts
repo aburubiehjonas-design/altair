@@ -2,7 +2,7 @@
  * Isolation des restaurants dans la base (Row Level Security, K-003, ADR-180) : seconde barrière derrière le filtrage
  * `organization_id` des services.
  *
- * Principe : quand une organisation est « liée » à l'exécution en cours (page ou action d'une personne connectée,
+ * Principe : quand une organisation est « liée » à la requête en cours (mémoire de requête de Next.js, SEC-001) (page ou action d'une personne connectée,
  * ou bloc `withTenant`), chaque connexion prise dans le pool passe sous le rôle PostgreSQL `altair_tenant`, avec
  * `app.org_id` = l'organisation. Les politiques `tenant_isolation` (migration 0121) ne laissent alors voir et écrire
  * QUE les lignes de cette organisation, même si une requête oublie son filtre.
@@ -16,6 +16,10 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { cache } from "react";
+// Mémoire de requête de Next.js (partagée par le serveur et le code de l'application, fichier « .external ») : c'est elle
+// que suivent cookies() et headers(), donc elle couvre toute la requête, pages rendues en parallèle, actions et routes
+// comprises (SEC-001 : un enterWith fait dans une fonction appelée ne remonte pas toujours à l'appelant).
+import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 
 type Scope = { orgId: string | null };
 
@@ -29,6 +33,15 @@ const bound = new AsyncLocalStorage<Scope>();
  */
 const requestScope = cache((): Scope => ({ orgId: null }));
 
+/** Organisation liée à chaque requête Next.js en cours (la requête est la clé : rien ne survit à sa fin). */
+const byRequest = new WeakMap<object, Scope>();
+function nextRequest(): object | null {
+  try {
+    const s = workUnitAsyncStorage.getStore() as { type?: string } | undefined;
+    return s && s.type === "request" ? s : null;
+  } catch { return null; }
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function rlsEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -38,6 +51,8 @@ export function rlsEnabled(env: Record<string, string | undefined> = process.env
 /** Lie l'organisation de la session à la suite de la requête (appelé par la session, une fois l'accès vérifié). */
 export function bindTenant(orgId: string): void {
   if (!UUID.test(orgId)) return;
+  const req = nextRequest();
+  if (req) byRequest.set(req, { orgId });
   try { requestScope().orgId = orgId; } catch { /* hors rendu React */ }
   bound.enterWith({ orgId });
 }
@@ -61,6 +76,9 @@ export function withoutTenant<T>(fn: () => PromiseLike<T>): Promise<T> {
 export function currentTenant(): string | null {
   const e = explicit.getStore();
   if (e) return e.orgId;
+  // Dans une requête Next.js, seule la liaison de CETTE requête compte (aucun reste d'une autre exécution).
+  const req = nextRequest();
+  if (req) return byRequest.get(req)?.orgId ?? null;
   const b = bound.getStore();
   if (b) return b.orgId;
   try { return requestScope().orgId; } catch { return null; }

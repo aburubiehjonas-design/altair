@@ -50,7 +50,9 @@ export function dishProfits(dishes: readonly DishInput[], period: ProfitLine): D
   const rev = m(period.revenueHt), pay = m(period.payroll), other = m(period.otherCharges);
   const overheadRate = rev && !rev.isZero() && pay && other ? pay.add(other).amount.div(rev.amount) : null;
   const before = m(period.profitBeforeTax), tax = m(period.tax);
-  const taxRate = before && tax && before.amount.gt(0) ? tax.amount.div(before.amount) : before ? new D(0) : null;
+  // Taux effectif de la période (impôt ÷ bénéfice avant impôt). Impôt inconnu (taux « Donnée manquante ») ou bénéfice nul :
+  // taux inconnu, jamais 0 % (NEW-005) ; les plats affichent alors « Donnée manquante » après impôt.
+  const taxRate = before && tax && !before.amount.isZero() ? tax.amount.div(before.amount) : null;
 
   const rows: DishProfitRow[] = dishes.map((d) => {
     const q = d.quantity;

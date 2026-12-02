@@ -1,4 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
+import { logGeneratedDownload } from "@/lib/services/file-downloads";
+import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
 import { HISTORY_MODULES, haccpHistory, isHistoryModule } from "@/lib/services/haccp-history";
 import { resolveEstablishmentScope } from "@/lib/services/scope";
@@ -28,5 +30,8 @@ export async function GET(req: Request) {
     cell(r.action), cell(r.comment), cell(r.by), r.cancelledAt ? fmtDateTime(r.cancelledAt) : "", cell(r.cancelReason),
   ].join(";"));
   const body = "﻿" + [head.join(";"), ...lines].join("\r\n");
-  return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="altair-haccp-${m}-${scope.period.from}-${scope.period.to}-${todayParis()}.csv"`, "Cache-Control": "no-store" } });
+  const fileName = `altair-haccp-${m}-${scope.period.from}-${scope.period.to}-${todayParis()}.csv`;
+  // Journal des fichiers générés (TRA-005) : inscrit avant de remettre le fichier.
+  await logGeneratedDownload(s.ctx, { permission: "haccp.view", source: "data_export", fileName, disposition: "attachment", bytes: body, ip: requestIp(req) });
+  return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "Cache-Control": "no-store" } });
 }

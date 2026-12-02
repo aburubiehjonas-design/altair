@@ -102,16 +102,16 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 | TEC-009 | P2 | 5 | Requêtes concurrentes sur une même connexion (avertissement pg, cassera avec pg@9) | docs/audit/technique.md | ⏳ Ouvert | — | — |
 | TEC-010 | P2 | 5 | Planificateur dans le processus web, sans verrou distribué | docs/audit/technique.md | ⏳ Ouvert | — | — |
 | TEC-011 | P2 | 5 | 471 clés étrangères sans index (dont 77 vers `establishments`, 58 vers `organizations`, 230 vers `users`) | docs/audit/technique.md | ⏳ Ouvert | — | — |
-| SEC-001 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | 🔧 En cours | — | — |
+| SEC-001 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Détail dans l'annexe privée | tests/integration/rls-requete.test.ts (échoue sans le correctif) ; mesure sur application complète dans l'annexe privée |
 | SEC-006 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Rôle de base applicatif séparé, droits sur les lignes seulement ; propriétaire réservé aux migrations ; CI e2e sous ce rôle | 114 pages + actions parcourues sous ce rôle sur une copie de base ; refus TRUNCATE / DDL / désactivation des déclencheurs vérifiés ; CI e2e |
-| SEC-009 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | 🔧 En cours (attend D3) | Copie hors serveur chiffrée prête, à activer après choix du stockage (D3) ; copies locales en clair justifiées (même disque que la base vivante, ADR) | — |
+| SEC-009 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏸️ Justifié (décision D3 du porteur, 02/12) | Copie hors serveur chiffrée prête, à activer dès que le stockage est ouvert (D3 refusé pour l'instant) ; copies locales en clair justifiées (même disque que la base vivante, ADR) | — |
 | TRA-001 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Journal chaîné par organisation, vérification dans Administration, TRUNCATE refusé sur 42 registres | tests/integration/registres-inviolables.test.ts (modification et suppression détectées) ; chaînage rétroactif vérifié sur une copie de base de 766 lignes |
 | SEC-010 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Identifiant de clé dans chaque secret, anciennes clés en lecture, script de rechiffrement, procédure RUNBOOK | tests/unit/secret-box.test.ts ; tests/integration/key-rotation.test.ts |
-| TEC-013 | P2 | 6 | Volumétrie et sauvegardes non dimensionnées pour plusieurs dizaines de restaurants | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-013 | P2 | 6 | Volumétrie et sauvegardes non dimensionnées pour plusieurs dizaines de restaurants | docs/audit/technique.md | 🔧 Partiel (branche) | `pg_dump -Fc` relu en entier, restauration ancien et nouveau format ; politique d'index (CONCURRENTLY hors transaction, NOT VALID puis VALIDATE) dans RUNBOOK.md. Reste : copie hors serveur (décision D3 reportée par le porteur) et archivage WAL au-delà d'environ 50 restaurants | dump -Fc restauré dans une base vide (130 migrations, chaînes intègres) ; contrôle d'intégrité testé sur fichier tronqué |
 | TRA-002 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Téléchargements et consultations en ajout seul en base (pointages : lot 2) | tests/integration/registres-inviolables.test.ts |
-| TRA-003 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
-| TRA-004 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
-| TRA-005 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| TRA-003 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Détail dans l'annexe privée | tests/integration/journal-audit.test.ts ; migration rejouée sur copie (766 lignes, chaînes intègres) |
+| TRA-004 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | 🔧 En cours (branche) | Données personnelles masquées à l'écriture (empreinte à clé) ; reste : lignes antérieures et durée de conservation | tests/unit/audit-masking.test.ts |
+| TRA-005 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Détail dans l'annexe privée | tests/unit/export-routes-traces.test.ts, tests/unit/haccp-dossier-route.test.ts |
 | TRA-006 | P3 | 6 | Pièces RH supprimées physiquement | annexe privée | ⏳ Ouvert | — | — |
 | MET-001 | P1 (reclassé) | 7 | Les rôles « RH et planning » et « Achats » n'ont aucun accès à leurs modules depuis le menu | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
 | MET-002 | P1 | 7 | Le menu n'est pas filtré par droits : jusqu'à 52 % des entrées mènent à « Accès refusé » | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
@@ -176,7 +176,12 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 
 | ID | Gravité | Lot | Problème | Statut | Correction | Preuve |
 |---|---|---|---|---|---|---|
-| — | — | — | Aucune pour l'instant | — | — | — |
+| NEW-001 | P2 | 3 bis | Rapprochement Pennylane / achats ALTAIR en O(pièces × achats), recalculé pour chaque tranche de la vue Bénéfice (latent tant que Pennylane a peu de pièces) | ✅ Corrigé (branche, non déployé) | Index des achats ALTAIR par numéro et par date ; calcul fait une fois par écran et par établissement, réutilisé par chaque tranche | tests/unit/pennylane-categories.test.ts (5 000 × 5 000 pièces) |
+| NEW-002 | P2 | 3 bis | Quasi-jumelles : critères trop larges (numéro seul, montant seul à 3 jours), pas une pour une, sans décision « même pièce / distincte » gardée par pièce | ✅ Corrigé (branche, non déployé) | Critères resserrés, quasi-jumelles une pour une ; décision « même pièce / pièce distincte » gardée par pièce (migration 0133), journalisée, annulable, écran Finance › Catégories Pennylane | tests/unit/pennylane-categories.test.ts, tests/integration/pennylane-jumelles.test.ts |
+| NEW-003 | P2 | 3 bis | « À confirmer » signalé seulement dans la période de la date de facture, en total sans liste ; une pièce étalée manque sans avertissement dans les autres mois | ✅ Corrigé (branche, non déployé) | Signalement sur chaque mois couvert par la pièce étalée, liste nominative (5 premières) | tests/integration/pennylane-jumelles.test.ts |
+| NEW-004 | P3 | 3 bis | Exercice partiel déclenché par une simple absence de ventes en début d'exercice (fermeture), alors qu'ALTAIR avait des données avant | ✅ Corrigé (branche, non déployé) | Fermeture reconnue si ventes dans les 60 jours avant l'exercice et trou d'au plus 92 jours ; sinon exercice partiel | tests/integration/profit.test.ts |
+| NEW-005 | P2 | 3 bis | Avoir Pennylane reconnu par drapeau : signé pour le rapprochement mais compté positif dans le coût ; bénéfice par plat affiche 0 % d'impôt quand le taux manque | ✅ Corrigé (branche, non déployé) | Avoir signé dans le coût ; taux d'impôt par plat null si impôt inconnu ou bénéfice nul | tests/unit/pennylane-categories.test.ts, tests/unit/dish-profit.test.ts |
+| NEW-006 | P2 | 3 bis | Relevé mensuel Pennylane face à des livraisons saisies une à une dans ALTAIR : compté deux fois (signalé à l'écran seulement) | ✅ Corrigé (branche, non déployé) | Relevé reconnu (≥ 2 livraisons du même fournisseur après sa pièce précédente, 35 jours au plus, ordre des dates) : toujours « à confirmer » avec livraisons, total et écart ; « même pièce » enregistre toutes les livraisons couvertes | tests/unit/pennylane-categories.test.ts, tests/integration/pennylane-jumelles.test.ts |
 
 ## Décisions nécessitant l'accord de Jonas
 
@@ -184,7 +189,7 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 |---|---|---|
 | D1 | Déploiement en production de chaque lot (sauvegarde + retour arrière) | À demander à la fin de chaque lot |
 | D2 | Mode d'identification à la pointeuse sans photo systématique (badge QR personnel, code, ou photo facultative) | À demander au lot 9 |
-| D3 | Stockage externe payant des sauvegardes chiffrées (≈ 0,01 €/Go/mois) | À redemander au lot 6 (refusé « pas maintenant » le 1er décembre) |
+| D3 | Stockage externe payant des sauvegardes chiffrées (≈ 0,01 €/Go/mois) | Refusé « pas maintenant » le 1er et le 2 décembre (carte du 02/12, 10:51 UTC) : SEC-009 reste ouvert et justifié par la décision du porteur ; à reproposer au re-audit (lot 14) |
 | D4 | Validation juridique des modèles de contrats, CGU, confidentialité et DPA | Juriste à désigner par Jonas |
 | D5 | Accès API Cashpad | Rendez-vous Cashpad le 4 décembre |
 
@@ -241,6 +246,15 @@ Tous les risques de `AUDIT_ALTAIR.md` restent ouverts tant que les lots ne sont 
   SEC-002 prouvé sur un serveur de production local (base d'audit isolée). Suite ciblée : 160 fichiers, 1 123 tests verts ;
   typecheck et build verts. Aucun déploiement.
 - **2026-12-02** : lot 2 (allergènes et HACCP) corrigé sur la branche : 5 anomalies sur 5, dont le P0 REG-002. Migration 0129.
+- **2026-12-02** : lots 1 et 2 en production (v0.179), lot 3 en production après relecture et corrections (v0.180). Lot base et
+  registres partie 1 approuvé par Jonas, corrigé après relecture (commit ca99503). D3 refusé à nouveau (« pas maintenant »).
+  Partie 2 sur la branche : cloisonnement par requête, masquage des données personnelles du journal. Six suites de la
+  relecture du lot 3 inscrites (NEW-001 à 006, lot « 3 bis »).
+- **2026-12-02** : partie 2 complétée sur la branche : journal d'audit complet (contexte, écran filtrable, export tracé,
+  migration 0132 sans changement des empreintes existantes), consultations de fiches salariés et exports tracés,
+  sauvegardes au format custom et politique d'index. TEC-013 reste partiel (copie hors serveur liée à D3, WAL plus tard).
+- **2026-12-02** : partie 1 du lot base en production (v0.181, main 4cf86ae) après chaînage initial rendu linéaire.
+  Lot 3 bis corrigé sur la branche (NEW-001 à 006, migration 0133).
 
 ## Prochaines étapes
 

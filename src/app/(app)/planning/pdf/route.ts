@@ -1,4 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
+import { logGeneratedDownload } from "@/lib/services/file-downloads";
+import { requestIp } from "@/lib/web/request-ip";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { publishedPlanningPdf, weekPlanningPdf } from "@/lib/services/planning";
 
@@ -13,6 +15,7 @@ export async function GET(req: Request) {
   try {
     const pdf = q.get("publie") ? await publishedPlanningPdf(s.ctx, est, week) : await weekPlanningPdf(s.ctx, est, week, { team });
     if (!pdf) return new Response("Aucune version publiée pour cette semaine", { status: 404 });
+    await logGeneratedDownload(s.ctx, { permission: "team.view", source: "generated_report", fileName: pdf.fileName, disposition: q.get("telecharger") ? "attachment" : "inline", bytes: pdf.bytes, ip: requestIp(req) });
     return new Response(Buffer.from(pdf.bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${q.get("telecharger") ? "attachment" : "inline"}; filename="${pdf.fileName}"`, "Cache-Control": "no-store" } });
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });

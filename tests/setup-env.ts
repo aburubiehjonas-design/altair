@@ -1,4 +1,7 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { config } from "dotenv";
+// Comme le serveur Next.js au démarrage : sa mémoire de requête (cookies(), headers(), isolation SEC-001) repose dessus.
+(globalThis as { AsyncLocalStorage?: unknown }).AsyncLocalStorage ??= AsyncLocalStorage;
 config({ path: ".env.local" });
 process.env.ALTAIR_ENV = "test";
 if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;

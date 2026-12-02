@@ -466,6 +466,15 @@ export const auditLog = pgTable("audit_log", {
   before: jsonb("before"),
   after: jsonb("after"),
   ip: text("ip"),
+  /**
+   * Contexte de l'événement (TRA-003), posé par `writeAudit` : établissement concerné (sans clé étrangère : le journal
+   * survit à la suppression d'un établissement et n'est jamais modifié), motif saisi, canal (« web », « systeme »…) et
+   * navigateur de la personne. Les lignes antérieures les ont vides (empreintes inchangées).
+   */
+  establishmentId: uuid("establishment_id"),
+  reason: text("reason"),
+  source: text("source"),
+  userAgent: text("user_agent"),
   createdAt: createdAt(),
   /**
    * Chaînage d'empreintes (TRA-001) : posés par le déclencheur `altair_audit_chain` en base, jamais par l'application.
@@ -475,7 +484,7 @@ export const auditLog = pgTable("audit_log", {
   chainSeq: bigint("chain_seq", { mode: "number" }),
   prevHash: text("prev_hash"),
   rowHash: text("row_hash"),
-}, (t) => [index("audit_org_idx").on(t.organizationId, t.createdAt), uniqueIndex("audit_chain_idx").on(t.chainKey, t.chainSeq)]);
+}, (t) => [index("audit_org_idx").on(t.organizationId, t.createdAt), index("audit_org_est_idx").on(t.organizationId, t.establishmentId, t.createdAt), uniqueIndex("audit_chain_idx").on(t.chainKey, t.chainSeq)]);
 
 /** Étape de double authentification entre le mot de passe et la session (jeton haché, 5 minutes). */
 export const mfaChallenges = pgTable("mfa_challenges", {
@@ -2833,6 +2842,27 @@ export const pennylaneCategoryMappings = pgTable("pennylane_category_mappings", 
  * Étalement des factures Pennylane d'une catégorie (loyer trimestriel, assurance ou CFE annuelles) : la pièce est répartie
  * en parts mensuelles égales à partir du mois de sa date (1 = mois de la facture, par défaut).
  */
+/**
+ * Décision sur une quasi-jumelle (NEW-002) : la facture Pennylane est-elle la même pièce que la facture d'achat ALTAIR
+ * (« same » : non comptée, l'achat ALTAIR fait foi) ou une pièce distincte (« distinct » : comptée) ? Une décision par
+ * pièce Pennylane, effacée avec elle (déconnexion de Pennylane) ou avec la facture ALTAIR. Journalisée.
+ */
+export const pennylaneMatchDecisions = pgTable("pennylane_match_decisions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  pennylaneRecordId: uuid("pennylane_record_id").notNull().references(() => pennylaneRecords.id, { onDelete: "cascade" }),
+  purchaseInvoiceId: uuid("purchase_invoice_id").notNull().references(() => purchaseInvoices.id, { onDelete: "cascade" }),
+  decision: text("decision").notNull(),
+  /** Relevé mensuel (NEW-006) : toutes les factures d'achat ALTAIR couvertes par la pièce, quand « même pièce ». */
+  coveredInvoiceIds: jsonb("covered_invoice_ids").$type<string[]>(),
+  decidedBy: uuid("decided_by").notNull().references(() => users.id),
+  decidedAt: timestamp("decided_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("pennylane_match_decisions_uq").on(t.organizationId, t.pennylaneRecordId),
+  check("pennylane_match_decisions_ck", sql`${t.decision} IN ('same', 'distinct')`),
+]);
+
 export const pennylaneCategorySpreads = pgTable("pennylane_category_spreads", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),

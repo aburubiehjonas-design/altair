@@ -1,4 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
+import { logGeneratedDownload } from "@/lib/services/file-downloads";
+import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { dossierPeriodError } from "@/lib/services/haccp-dossier";
@@ -23,7 +25,9 @@ export async function GET(req: Request) {
   try {
     const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${req.headers.get("x-forwarded-proto") ?? "https"}://${req.headers.get("x-forwarded-host") ?? req.headers.get("host")}`;
     const d = await sealedHaccpDossier(s.ctx, e, period, origin);
-    return new Response(new Uint8Array(d.bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="dossier-haccp-${slug(d.establishmentName)}-${from}-${to}-${todayParis()}.pdf"`, "Cache-Control": "no-store" } });
+    const fileName = `dossier-haccp-${slug(d.establishmentName)}-${from}-${to}-${todayParis()}.pdf`;
+    await logGeneratedDownload(s.ctx, { permission: "haccp.view", source: "generated_report", fileName, disposition: "attachment", bytes: new Uint8Array(d.bytes), ip: requestIp(req) });
+    return new Response(new Uint8Array(d.bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${fileName}"`, "Cache-Control": "no-store" } });
   } catch (error) {
     // Refus métier (période trop chargée, établissement introuvable…) : le motif est transmis tel quel, il dit quoi faire.
     if (error instanceof HaccpError) return new Response(error.message, { status: 422, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });

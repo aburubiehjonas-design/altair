@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { recordSensitiveView } from "@/lib/services/sensitive-views";
 import { listEstablishments } from "@/lib/services/structure";
 import { END_REASONS, employeeDeletionBlockers, getEmployee, teamNames } from "@/lib/services/team";
 import { availableDocuments, employeeDossier } from "@/lib/services/hr-documents";
@@ -78,6 +79,9 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const tab = sp.onglet === "contrats" ? "contrats" : sp.onglet === "documents" ? "documents" : "informations";
   let data;
   try { data = await getEmployee(s.ctx, id, { reveal: sp.voir === "1" }); } catch { notFound(); }
+  // Fiche ouverte par un membre qui voit les données RH sensibles (NIR, IBAN, santé, salaires) : consultation tracée
+  // (TRA-005), chemin construit côté serveur, jamais bloquante.
+  if (data && hasPermission(s.ctx, "team.sensitive")) await recordSensitiveView(s.ctx, "team.sensitive", `/equipe/${data.employee?.id ?? id}`).catch((e) => console.error("[audit] consultation sensible", e));
   if (!data) notFound();
   const { employee: e, contracts, current } = data;
   const blockers = hasPermission(s.ctx, "team.manage") ? await employeeDeletionBlockers(s.ctx, e.id) : [];
