@@ -122,7 +122,7 @@ Scripts et sorties de mesure : `(dossier de travail de l'audit)/technique/`
 | Domaine | Note | Justification vérifiable |
 |---|---|---|
 | **Architecture technique** | **60/100** | + Couche services cohérente (permission + organisation + établissement + audit), RLS 209/213 tables, numeric partout, déclencheurs append-only, migrations additives, numérotations sûres, file d'e-mails SKIP LOCKED, pas de fuite mémoire. − Agrégations financières faites en JavaScript sur des lignes brutes (TEC-001), planificateur monolithique non isolé dans le processus web (TEC-002/010), aucun délai de requête (TEC-004), courses ponctuelles (TEC-006). |
-| **Performance** | **30/100** | Bon au mois sur 1 restaurant (0,2-0,5 s), mais 4-6 s pour 1 restaurant sur un an, 4-6 s pour 17 établissements sur un mois, 23-110 s et 3-7 Go sur un an (TESTÉ). N+1 : 1 485 requêtes pour les alertes de 17 établissements. Aucun cache, aucun agrégat pré-calculé. |
+| **Performance** | **30/100** | Bon au mois sur 1 restaurant (0,2-0,5 s), lent au-delà ; mesures détaillées dans l'annexe privée (TESTÉ). N+1 : 1 485 requêtes pour les alertes de 17 établissements. Aucun cache, aucun agrégat pré-calculé. |
 | **Capacité de déploiement à grande échelle** | **25/100** | Une seule instance possible (planificateur sans verrou), conteneur 1 Go/1 CPU sur VPS partagé, sauvegarde quotidienne locale sans PITR ni copie hors serveur active, interrupteurs d'urgence non câblés (TEC-003), pas de métriques ni de traces. Le processus de déploiement lui-même est bon (candidat, santé, retour arrière). |
 | **Qualité des tests** | **70/100** | 2 111 tests verts sur vrai PostgreSQL, 169/177 services testés, tests de concurrence, CI répartie, e2e large. − Pas de couverture mesurée, aucun test de volume ni de charge, e2e non bloquant, une course non couverte (pointage). |
 
@@ -132,7 +132,7 @@ Scripts et sorties de mesure : `(dossier de travail de l'audit)/technique/`
 
 | Restaurants | Verdict | Conditions |
 |---|---|---|
-| **1** | ✅ Oui | Écrans au mois < 0,5 s. Attention : une analyse sur un an consomme ≈ 400 Mo par requête (TESTÉ) ; deux personnes en même temps sur « l'année » approchent la limite de 1 Go. Brider la période de détail suffit. |
+| **1** | ✅ Oui | Écrans au mois < 0,5 s. Analyses longues à borner (détail dans l'annexe privée). |
 | **15** (un groupe ou 15 clients) | ⚠️ Pas en l'état si c'est **un groupe** de 15 avec ventes détaillées : la vue « année, tous établissements » ne tient pas la charge (TEC-001, TESTÉ, détail dans l'annexe privée). 15 clients indépendants d'un restaurant : oui, avec limitation de période. | Corriger TEC-001 (au minimum : borne de période + pagination SQL des tickets), TEC-002, TEC-003, TEC-004. |
 | **50** | ❌ Non sans travaux | TEC-001 réécrit en SQL, N+1 corrigés (TEC-005), planificateur isolé (TEC-010), sauvegarde hors serveur active, PostgreSQL réglé ; ≈ 5 Go de données/an (extrapolé). VPS dédié recommandé (pas partagé avec un autre site). |
 | **100** | ❌ Non sans travaux | En plus : worker séparé, `pg_stat_statements` + alertes, PITR, 2 instances web derrière le proxy (exige le verrou du planificateur), tables d'agrégats journaliers. ≈ 10 Go/an. |

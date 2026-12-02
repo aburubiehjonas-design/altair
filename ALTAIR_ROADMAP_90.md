@@ -90,7 +90,7 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 | FIN-013 | P2 | 4 | Avenant de contrat : date d'effet libre dans le passé, sans motif ni alerte de recalcul | docs/audit/finance.md | ⏳ Ouvert | — | — |
 | FIN-014 | P2 | 4 | Coût matière des plats vendus recalculé aux prix d'achat actuels | docs/audit/finance.md | ⏳ Ouvert | — | — |
 | FIN-018 | P3 | 4 | Pré-bilan : valorisation des stocks par défaut au « dernier prix d'achat » | docs/audit/finance.md | ⏳ Ouvert | — | — |
-| TEC-001 | P0 | 5 | Les écrans Ventes et le Centre de commande chargent toutes les lignes de vente en mémoire Node : 6 à 7 Go pour 15 restaurants × 1 an → arrêt brutal du serveur (conteneur limité à 1 Go) | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-001 | P0 | 5 | Tenue en charge des écrans Ventes et du Centre de commande sur un groupe (détail dans l'annexe privée) | annexe privée | ⏳ Ouvert | — | — |
 | TEC-002 | P1 | 5 | Une erreur dans une étape du planificateur annule toutes les étapes suivantes de la passe (e-mails, rapports, push, sorties de salariés…) | docs/audit/technique.md | ⏳ Ouvert | — | — |
 | TEC-003 | P1 | 5 | L'interrupteur d'urgence RLS et le signal de vie du planificateur décrits dans le RUNBOOK ne sont pas transmis au conteneur | docs/audit/technique.md | ⏳ Ouvert | — | — |
 | TEC-004 | P1 | 5 | Aucun délai maximal de requête ni réglage PostgreSQL ; pool de 10 connexions partagé par les pages et le planificateur | docs/audit/technique.md | ⏳ Ouvert | — | — |
