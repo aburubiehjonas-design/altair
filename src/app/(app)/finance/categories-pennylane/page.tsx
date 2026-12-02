@@ -119,6 +119,7 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
                           <td className="text-sm">{t.supplier ?? "—"} · {t.number ?? "sans numéro"}<span className="block text-xs text-muted">{frDate(t.date)} · <span className="num">{formatEUR(Money.of(t.amountHt))}</span> HT</span></td>
                           {t.statement ? (
                             <td className="text-sm" data-statement={t.recordId}>
+                              {t.staleDecision && <span className="mb-1 block text-xs font-semibold text-warning">Décision précédente caduque : une livraison couverte a disparu d&apos;ALTAIR.</span>}
                               Relevé : {t.statement.deliveries.length} livraisons saisies dans ALTAIR
                               <ul className="mt-1 space-y-0.5 text-xs text-muted">
                                 {t.statement.deliveries.map((dl) => <li key={dl.invoiceId}>{frDate(dl.date)} · {dl.number ?? "sans numéro"} · <span className="num">{dl.totalHt ? formatEUR(Money.of(dl.totalHt)) : "Donnée manquante"}</span> HT</li>)}
@@ -147,6 +148,7 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
                     {review.decided.map((d) => (
                       <li key={d.recordId} className="flex flex-wrap items-center gap-2">
                         <Badge tone={d.decision === "same" ? "neutral" : "accent"}>{d.decision === "same" ? "Même pièce" : "Pièce distincte"}</Badge>
+                        {d.stale && <Badge tone="warning">Caduque : une livraison couverte a disparu, à trancher de nouveau</Badge>}
                         <span>{d.supplier ?? "—"} · {d.number ?? "sans numéro"}{d.date ? ` · ${frDate(d.date)}` : ""} ↔ ALTAIR {d.coveredCount > 1 ? `${d.coveredCount} livraisons (relevé)` : d.altairNumber ?? "sans numéro"}</span>
                         <span className="text-xs text-muted">{d.decidedBy ?? "Compte supprimé"}, le {d.decidedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</span>
                         {canEdit && <ActionForm action={undoMatchAction} hidden={{ recordId: d.recordId }} submit="Annuler" pending="…" buttonClass="text-xs font-semibold text-danger hover:underline" className="inline" />}

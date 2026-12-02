@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createInvoice, createSupplier } from "@/lib/services/purchases";
+import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/purchases";
 import { getOperatingResult } from "@/lib/services/reporting";
 import { setPennylaneCategorySpread } from "@/lib/services/pennylane-categories";
 import { Money } from "@/lib/finance";
@@ -124,7 +124,8 @@ describe("Pennylane et achats ALTAIR : chaque pièce comptée une fois", () => {
     // Livraisons couvertes contrôlées : liste qui n'inclut pas la facture désignée, ou facture d'une autre organisation : refus.
     await expect(decidePennylaneMatch(A.ctx, { recordId: rec.id, purchaseInvoiceId: d1.id, decision: "same", coveredInvoiceIds: [d2.id, d3.id] })).rejects.toBeInstanceOf(PennylaneMatchError);
     await expect(decidePennylaneMatch(A.ctx, { recordId: rec.id, purchaseInvoiceId: d1.id, decision: "same", coveredInvoiceIds: [d1.id, d2.id, "00000000-0000-4000-8000-000000000000"] })).rejects.toBeInstanceOf(PennylaneMatchError);
-    await decidePennylaneMatch(A.ctx, { recordId: rec.id, purchaseInvoiceId: d1.id, decision: "same", coveredInvoiceIds: [d1.id, d2.id, d3.id] });
+    // Identifiants en majuscules : acceptés et appliqués (ramenés en minuscules).
+    await decidePennylaneMatch(A.ctx, { recordId: rec.id, purchaseInvoiceId: d1.id.toUpperCase(), decision: "same", coveredInvoiceIds: [d1.id, d2.id, d3.id].map((x) => x.toUpperCase()) });
     const [row] = await db.select().from(schema.pennylaneMatchDecisions).where(eq(schema.pennylaneMatchDecisions.pennylaneRecordId, rec.id));
     expect(row!.coveredInvoiceIds).toEqual([d1.id, d2.id, d3.id]);
     expect(await cogs()).toBe("1225.50");
@@ -132,6 +133,12 @@ describe("Pennylane et achats ALTAIR : chaque pièce comptée une fois", () => {
     await pennylaneInvoice({ number: "F-77", thirdParty: "Boucherie Lenoir", date: "2026-10-14", ht: "395.50", label: "Food" });
     expect(await cogs()).toBe("1621.00");
     const decided = (await pennylaneMatchReview(A.ctx, [est], "2026-10-31")).decided.find((d) => d.recordId === rec.id)!;
-    expect(decided.coveredCount).toBe(3);
+    expect(decided).toMatchObject({ coveredCount: 3, stale: false });
+    // Une livraison couverte annulée dans ALTAIR : décision caduque, le relevé revient « à confirmer », jamais compté en entier.
+    await cancelInvoice(A.ctx, { id: d3.id, reason: "Saisie en double" });
+    const after = await pennylaneMatchReview(A.ctx, [est], "2026-10-31");
+    expect(after.toConfirm.find((t) => t.recordId === rec.id)).toMatchObject({ staleDecision: true });
+    expect(after.decided.find((d) => d.recordId === rec.id)).toMatchObject({ stale: true });
+    expect(await cogs()).toBe("1201.00"); // 410 + 395,50 (ALTAIR) + 395,50 (F-77), le relevé n'est pas compté
   });
 });

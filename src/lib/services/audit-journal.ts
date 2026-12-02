@@ -112,7 +112,7 @@ export async function exportAuditLogCsv(ctx: AccessContext, f: AuditFilters, dbx
   );
   const stamp = new Date().toISOString().slice(0, 10);
   // Export plafonné : le nom du fichier le dit, pour qu'un fichier incomplet ne passe jamais pour le journal entier.
-  return { fileName: truncated ? `journal-audit-${stamp}-tronque-${AUDIT_EXPORT_MAX}-premieres-lignes.csv` : `journal-audit-${stamp}.csv`, body, rows: kept.length, truncated };
+  return { fileName: truncated ? `journal-audit-${stamp}-tronque-${AUDIT_EXPORT_MAX}-plus-recents.csv` : `journal-audit-${stamp}.csv`, body, rows: kept.length, truncated };
 }
 
 /** Établissements proposés dans le filtre : ceux auxquels le membre a accès. */
