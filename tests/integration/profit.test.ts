@@ -89,6 +89,19 @@ describe("Vue Bénéfice (FIN-PROFIT-001 à 004)", () => {
     await db.update(schema.companies).set({ calendarSettings: null }).where(eq(schema.companies.id, co));
   });
 
+  it("NEW-004 : fermeture en début d'exercice après des ventes en décembre = exercice complet, pas « partiel »", async () => {
+    const co2 = (await createCompany(A.ctx, { legalName: "Fermeture SAS" })).id;
+    const est2 = (await createEstablishment(A.ctx, { companyId: co2, name: "Fermeture Lyon" })).id;
+    const csv = ["type_ligne;date;heure;reference;categorie;montant_ttc;taux_tva;montant_ht",
+      "vente;2025-12-20;12:15;F1;Cuisine;110,00;10;100,00",
+      "vente;2026-02-10;12:30;F2;Cuisine;220,00;10;200,00"].join("\n");
+    expect((await importSalesFile(A.ctx, { establishmentId: est2, fileName: "f.csv", content: csv, today: "2026-12-03" })).ok).toBe(true);
+    const v = await getProfitBreakdown(A.ctx, [est2], { from: "2026-02-10", to: "2026-02-10" }, { granularity: "day", compare: "none" });
+    // Fermé du 1er janvier au 9 février (40 jours) alors qu'ALTAIR avait des ventes le 20 décembre : jours comptés.
+    expect(v.taxes[0]!.current).toMatchObject({ covered: { from: "2026-01-01", to: "2026-02-10" }, partial: false });
+    expect(v.total.line.tax.warnings.join(" ")).not.toMatch(/Exercice partiel/);
+  });
+
   it("FIN-010 : aucune vente sur l'exercice, taux d'impôt « Donnée manquante » et jamais 0", async () => {
     await createExpense(A.ctx, { establishmentId: est, category: "rent", label: "Loyer 2024", periodStart: "2024-06-01", periodEnd: "2024-06-30", amountHt: "300", vatRate: "20", dataStatus: "real_unvalidated" });
     const v = await getProfitBreakdown(A.ctx, [est], { from: "2024-06-01", to: "2024-06-02" }, { granularity: "day", compare: "none" });

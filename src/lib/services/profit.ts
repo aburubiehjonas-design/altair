@@ -5,7 +5,7 @@
  * pointages et contrats, charges) : aucune saisie dans cette vue, sauf les paramètres de l'impôt (repli à valider par
  * l'expert-comptable). Ce n'est ni le résultat comptable (Pennylane) ni l'impôt déclaré.
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, lt, max } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -140,6 +140,8 @@ async function companyGroups(ctx: AccessContext, establishmentIds: string[], dbx
   return [...groups.values()].sort((a, b) => a.companyName.localeCompare(b.companyName, "fr"));
 }
 
+/** Jours entre deux dates AAAA-MM-JJ (b − a). */
+const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 const envelope = (ps: Period[]): Period => ({ from: ps.map((p) => p.from).sort()[0]!, to: ps.map((p) => p.to).sort().pop()! });
 
 /**
@@ -178,22 +180,39 @@ export async function getProfitBreakdown(
     return { basis, inputs: basis.length ? await loadOperatingInputs(ctx, establishmentIds, envelope(basis), dbx) : null };
   };
   const [curTax, prevTax] = await Promise.all([taxWindows(viewPeriod.to), prev && comparePeriod ? taxWindows(comparePeriod.to) : null]);
-  const rateOf = (w: Awaited<ReturnType<typeof taxWindows>>, i: number, g: Group) => {
+  const S = schema.salesEntries;
+  /** Dernière vente des établissements avant une date (null : aucune). */
+  const lastSaleBefore = async (ids: string[], before: string) => ids.length
+    ? (await dbx.select({ d: max(S.businessDate) }).from(S).where(and(eq(S.organizationId, ctx.organizationId), inArray(S.establishmentId, ids), lt(S.businessDate, before))))[0]?.d ?? null
+    : null;
+  const rateOf = async (w: Awaited<ReturnType<typeof taxWindows>>, i: number, g: Group) => {
     const p = w.basis[i]!;
     // FIN-010 : seuls les jours couverts par ALTAIR (depuis la première vente de l'exercice) sont annualisés ; avant, ALTAIR
     // ne sait rien et compter ces jours comme nuls ferait baisser le taux. Aucune vente sur l'exercice : taux manquant.
     const ests = new Set(g.establishmentIds);
     const first = w.inputs!.sales.filter((s) => ests.has(s.establishmentId) && s.businessDate >= p.from && s.businessDate <= p.to).map((s) => s.businessDate).sort()[0];
     if (!first) return missingTaxRate(g.settings, p);
-    const covered: Period = { from: first, to: p.to };
+    // NEW-004 : un début d'exercice sans ventes est une FERMETURE (jours comptés, exercice complet) quand ALTAIR avait des
+    // ventes dans les 60 jours précédant l'exercice et que le trou dure au plus 92 jours. Sinon (données arrivées en cours
+    // d'exercice, ou trou trop long pour une fermeture), seuls les jours couverts sont annualisés et l'exercice est « partiel ».
+    let from = first;
+    if (first > p.from && dayDiff(p.from, first) <= 92) {
+      const before = await lastSaleBefore(g.establishmentIds, p.from);
+      if (before && dayDiff(before, p.from) <= 60) from = p.from;
+    }
+    const covered: Period = { from, to: p.to };
     const r = operatingResultFromInputs(w.inputs!, covered, g.establishmentIds, withDetail);
     if (r.operatingResult.value === null) return missingTaxRate(g.settings, p);
     return effectiveTaxRate(Money.of(r.operatingResult.value), daysInPeriod(covered), g.settings, p, covered);
   };
+  const [curRates, prevRates] = await Promise.all([
+    Promise.all(groups.map((g, i) => rateOf(curTax, i, g))),
+    prevTax ? Promise.all(groups.map((g, i) => rateOf(prevTax, i, g))) : null,
+  ]);
   const taxes: CompanyTax[] = groups.map((g, i) => ({
     companyId: g.companyId, companyName: g.companyName, establishmentIds: g.establishmentIds,
-    current: rateOf(curTax, i, g),
-    previous: prevTax ? rateOf(prevTax, i, g) : null,
+    current: curRates[i]!,
+    previous: prevRates ? prevRates[i]! : null,
   }));
 
   const lineFor = (inp: OperatingInputs, p: Period, which: "current" | "previous"): ProfitLine =>
