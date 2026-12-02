@@ -48,11 +48,13 @@ describe("préparation de la paie", () => {
     expect(p).toMatchObject({ from: "2026-11-02", to: "2026-12-06", weeks: 5 });
     const e = p.rows.find((r) => r.employee.id === eva)!;
     expect(e).toMatchObject({ workedMin: 40 * 60, days: { validated: 5, clock: 0, planned: 0 }, meals: 2, absences: { conge_paye: 2 } });
-    expect(e.split).toEqual({ complementary: 0, ot10: 4 * 60, ot20: 60, ot50: 0 });
+    expect(e.split).toEqual({ complementary: 0, comp10: 0, comp25: 0, ot10: 4 * 60, ot20: 60, ot50: 0 });
     const m = p.rows.find((r) => r.employee.id === max)!;
     // 7 h 30 pointées + 3 × 7 h prévues = 28 h 30 ; contrat 24 h → 4 h 30 complémentaires.
     expect(m).toMatchObject({ workedMin: 28 * 60 + 30, plannedMin: 28 * 60, days: { validated: 0, clock: 1, planned: 3 }, absences: { maladie: 0.5 } });
     expect(m.split.complementary).toBe(4 * 60 + 30);
+    // FIN-012 : jusqu'au dixième du contrat (2 h 24) à +10 %, le reste (2 h 06) à +25 %.
+    expect(m.split).toMatchObject({ comp10: 144, comp25: 126 });
     expect(p.absenceKinds.map((k) => k.code)).toEqual(expect.arrayContaining(["conge_paye", "maladie"]));
   });
 
@@ -87,5 +89,21 @@ describe("préparation de la paie : changements en cours de mois", () => {
     const r = (await payrollMonth(A.ctx, est, "2026-11")).rows.find((x) => x.employee.id === leo);
     expect(r).toMatchObject({ workedMin: 7 * 60, days: { validated: 1 } });
     expect((await payrollMonth(A.ctx, est2, "2026-11")).rows.find((x) => x.employee.id === leo)).toBeUndefined();
+  });
+
+  it("FIN-012 : semaine faite dans deux établissements de la même société, heures majorées là où elles tombent", async () => {
+    const zoe = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Zoé", birthName: "Exemple", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12" } })).id;
+    // Semaine du 23 novembre : 2 × 10 h à la Brasserie (lundi, mardi), puis 3 × 8 h 20 au Bistrot (mercredi à vendredi) = 45 h.
+    for (const [date, e, end] of [["2026-11-23", est, "20:00"], ["2026-11-24", est, "20:00"], ["2026-11-25", est2, "18:20"], ["2026-11-26", est2, "18:20"], ["2026-11-27", est2, "18:20"]] as const) {
+      const s = await createShift(A.ctx, { establishmentId: e, employeeId: zoe, date, startTime: "10:00", endTime: end });
+      await validateShift(A.ctx, s.id, {});
+    }
+    const a = (await payrollMonth(A.ctx, est, "2026-11")).rows.find((x) => x.employee.id === zoe)!;
+    expect(a).toMatchObject({ workedMin: 20 * 60, elsewhereMin: 25 * 60 });
+    expect(a.split).toEqual({ complementary: 0, comp10: 0, comp25: 0, ot10: 0, ot20: 0, ot50: 0 });
+    const b = (await payrollMonth(A.ctx, est2, "2026-11")).rows.find((x) => x.employee.id === zoe)!;
+    // 45 h dans la semaine : 4 h à +10 %, 4 h à +20 %, 2 h à +50 %, toutes faites au Bistrot.
+    expect(b).toMatchObject({ workedMin: 25 * 60, elsewhereMin: 20 * 60 });
+    expect(b.split).toMatchObject({ ot10: 4 * 60, ot20: 4 * 60, ot50: 2 * 60 });
   });
 });

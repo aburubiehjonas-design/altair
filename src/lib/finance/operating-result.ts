@@ -174,10 +174,13 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   // Charges proratisées
   const byCat = new Map<ExpenseCategory, { amount: Money; ids: Set<string> }>();
   const usedExpenses: ExpenseInput[] = [];
+  // FIN-016 : part des charges saisies « prévisionnelles » dans le résultat, chiffrée et affichée à part.
+  let forecastPart = Money.zero();
   for (const e of expenses) {
     const f = prorataFactor({ from: e.periodStart, to: e.periodEnd }, period);
     if (f.isZero()) continue;
     usedExpenses.push(e);
+    if (e.status === "forecast") forecastPart = forecastPart.add(Money.of(e.amountHt).mul(f));
     // Une charge récurrente arrive en plusieurs échéances (même id) : « entries » compte les charges, pas les échéances.
     const cur = byCat.get(e.category) ?? { amount: Money.zero(), ids: new Set<string>() };
     cur.ids.add(e.id);
@@ -308,6 +311,8 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     ? [`${excluded.length} charge(s) exclue(s) pour double comptage probable avec les factures d'achat : ${excludedAmount.toFixed().replace(".", ",")} € HT (conservées, voir le détail).`]
     : [];
   const extra = [...(input.extraWarnings ?? [])];
+  const forecastWarning = forecastPart.isZero() ? [] : [`Dont ${forecastPart.round().toFixed().replace(".", ",")} € HT de charges prévisionnelles (montants prévus, pas encore constatés) : ce résultat mêle du réalisé et du prévu.`];
+  extra.unshift(...forecastWarning);
   warnings.splice(warnings.length - 1, 0, ...cogsWarnings, ...excludedWarning, ...payrollWarnings, ...extra);
 
   // Marge brute (FIN-MARGIN-001)
@@ -357,12 +362,12 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     },
     operatingResult: {
       ...base, key: "operating_result", label: "Résultat opérationnel estimé", value: s.length ? result.toFixed() : null, unit: "EUR",
-      status: s.length ? "estimated" : "missing", reliability: resultRel, formula: `CA HT − charges d'exploitation HT proratisées${cogsNote}`,
+      status: s.length ? (forecastPart.isZero() ? "estimated" : "forecast") : "missing", reliability: resultRel, formula: `CA HT − charges d'exploitation HT proratisées${cogsNote}`,
       sources: [...salesSources, ...expenseSources], validation: "not_validated", evidence: [...evidenceSales, ...evidenceExp], warnings,
     },
     operatingMargin: {
       ...base, key: "operating_margin", label: "Marge opérationnelle estimée", value: s.length ? pct(result, revenueHt) : null, unit: "percent",
-      status: s.length ? "estimated" : "missing", reliability: resultRel, formula: "Résultat opérationnel estimé ÷ CA HT × 100",
+      status: s.length ? (forecastPart.isZero() ? "estimated" : "forecast") : "missing", reliability: resultRel, formula: "Résultat opérationnel estimé ÷ CA HT × 100",
       sources: [...salesSources, ...expenseSources], validation: "not_validated", evidence: [], warnings,
     },
     foodCostRatio: mkRatio("food_cost", "Food cost", "food", cat("food")),

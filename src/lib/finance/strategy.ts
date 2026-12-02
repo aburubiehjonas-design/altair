@@ -172,6 +172,14 @@ export function simulateSecondSite(b: StrategyBase, input: SecondSiteInput) {
   const share = (parse(input.repaymentSharePct, "Part du résultat pour rembourser", { min: "10", max: "100" }) ?? new D(60)).div(100);
   const months = Number(years.times(12).toDecimalPlaces(0, D.ROUND_HALF_UP).toFixed(0));
   const warnings: string[] = [];
+  // FIN-017 : une hypothèse non saisie est dite, jamais appliquée en silence.
+  const defaults = [
+    input.loanRatePct ? null : "taux de l'emprunt 4 %",
+    input.loanYears ? null : "durée 7 ans",
+    input.repaymentSharePct ? null : "60 % du résultat consacré au remboursement",
+    input.revenueRatioPct ? null : "chiffre d'affaires égal à celui du site actuel",
+  ].filter(Boolean);
+  if (defaults.length) warnings.push(`Hypothèses par défaut, à remplacer par les vôtres : ${defaults.join(", ")}.`);
   if (!base) warnings.push("Pas de chiffre d'affaires sur les 3 derniers mois : importez vos ventes pour simuler.");
   if (rent === null) warnings.push("Loyer du nouveau site non saisi : celui de votre restaurant actuel est repris.");
 
@@ -199,7 +207,8 @@ export function simulateSecondSite(b: StrategyBase, input: SecondSiteInput) {
       makeFig(b, "site2_revenue", "CA HT mensuel prévu du nouveau site", revenue2, "EUR", "CA HT mensuel actuel × ratio saisi", warnings),
       makeFig(b, "site2_result", "Résultat mensuel prévu du nouveau site (avant emprunt)", result2, "EUR", "CA prévu − coûts variables et masse salariale aux ratios actuels − charges fixes actuelles hors loyer − loyer du nouveau site", warnings),
       makeFig(b, "site2_payment", "Mensualité de l'emprunt", payment, "EUR", "Capital × t ÷ (1 − (1 + t)^−n), t = taux annuel ÷ 12, n = mois ; capital = coût du projet − apport", invest ? [] : ["Coût du projet non saisi."]),
-      makeFig(b, "site2_after_loan", "Résultat mensuel après remboursement", afterLoan, "EUR", "Résultat prévu − mensualité", warnings),
+      makeFig(b, "site2_after_loan", "Trésorerie mensuelle disponible après échéance", afterLoan, "EUR", "Résultat prévu avant emprunt − mensualité (capital + intérêts)",
+        [...warnings, "Flux de trésorerie, pas un résultat comptable : la mensualité mêle capital et intérêts, et ni l'impôt sur les sociétés ni l'amortissement du projet ne sont déduits."]),
       makeFig(b, "site2_payback", "Retour sur investissement (mois)", payback, "count", "Coût du projet ÷ résultat mensuel prévu avant emprunt", warnings),
       makeFig(b, "site2_capacity", "Investissement possible (apport compris)", capacity, "EUR", `Apport + capital empruntable avec une mensualité de ${share.times(100).toFixed(0)} % du résultat prévu du nouveau site`, warnings),
     ],

@@ -90,6 +90,19 @@ describe("Résultat opérationnel estimé", () => {
   });
 });
 
+describe("FIN-016 : charges prévisionnelles distinguées du réalisé", () => {
+  it("le résultat devient « prévisionnel » et chiffre la part prévue", () => {
+    const sales = [sale("2026-11-02", "10000.00", "11000.00")];
+    const real = computeOperatingResult({ period, now, isDemo: false, lastSyncAt: null, sales, expenses: [exp("rent", "2026-11-01", "2026-11-30", "3000.00")] });
+    expect(real.operatingResult).toMatchObject({ value: "7000.00", status: "estimated" });
+    const mixed = computeOperatingResult({ period, now, isDemo: false, lastSyncAt: null, sales,
+      expenses: [exp("rent", "2026-11-01", "2026-11-30", "3000.00"), { ...exp("energy", "2026-11-01", "2026-11-30", "600.00"), status: "forecast" }] });
+    expect(mixed.operatingResult).toMatchObject({ value: "6400.00", status: "forecast" });
+    expect(mixed.operatingResult.warnings.join(" ")).toMatch(/Dont 600,00 € HT de charges prévisionnelles/);
+    expect(mixed.operatingMargin.status).toBe("forecast");
+  });
+});
+
 describe("Coût des marchandises et marge brute sans inventaire (FIN-PURCH-001, FIN-MARGIN-001)", () => {
   const base = { period, now, isDemo: false, lastSyncAt: null, sales: [sale("2026-11-02", "1000.00", "1100.00", 40)] };
   it("sans détail de méthode : champs existants inchangés, coût des marchandises = food + beverage", () => {

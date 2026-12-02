@@ -250,8 +250,12 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
           warnings: ["Masse salariale : Donnée manquante (aucun planning publié, pointage ou contrat avec taux, ni charge « salaires » saisie). Le bénéfice est surestimé."] }),
     otherCharges: fig(base, { key: "other_charges_ht", label: "Autres charges (loyer, énergie, assurances…)", value: r.chargesHt.value === null ? null : other.round().toFixed(),
       status: r.chargesHt.value === null ? "missing" : r.chargesHt.status, reliability: r.chargesHt.reliability,
-      formula: "Charges d'exploitation HT proratisées au jour − coût des marchandises − charges de personnel", sources: r.chargesHt.sources,
-      warnings: r.missingCategories.filter((c) => c === "rent" || c === "energy").length ? ["Loyer ou énergie absents sur la période : le bénéfice est surestimé."] : [] }),
+      formula: "Charges d'exploitation HT proratisées au jour calendaire (jours de fermeture compris) − coût des marchandises − charges de personnel", sources: r.chargesHt.sources,
+      warnings: [
+        ...(r.missingCategories.filter((c) => c === "rent" || c === "energy").length ? ["Loyer ou énergie absents sur la période : le bénéfice est surestimé."] : []),
+        // FIN-019 : convention dite à l'écran ; sur un mois ou une semaine entière, le total est le même quelle que soit la répartition.
+        ...(r.revenueHt.value === null && !other.isZero() && !other.isNegative() ? ["Jour sans vente (fermeture ?) : il porte sa part des charges fixes, réparties par jour calendaire. Comparez plutôt des semaines ou des mois entiers."] : []),
+      ] }),
     profitBeforeTax: fig(base, { key: "profit_before_tax", label: "Bénéfice avant impôt estimé", value: before ? before.round().toFixed() : null, status: base.status, reliability: rel,
       formula: "CA HT − coût des marchandises − masse salariale − autres charges proratisées (résultat opérationnel estimé de la tranche)",
       warnings: [...base.warnings.filter((w) => !w.startsWith("Estimation de gestion")), PROFIT_DISCLAIMER] }),
