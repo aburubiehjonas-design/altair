@@ -67,13 +67,15 @@ export async function createAsset(ctx: AccessContext, input: AssetInput, dbx: DB
   }
   if (d.purchaseInvoiceId) {
     const [i] = await dbx.select({ id: schema.purchaseInvoices.id }).from(schema.purchaseInvoices)
-      .where(and(eq(schema.purchaseInvoices.id, d.purchaseInvoiceId), eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, d.establishmentId)));
-    if (!i) throw new AssetError("Facture introuvable dans cet établissement.");
+      .where(and(eq(schema.purchaseInvoices.id, d.purchaseInvoiceId), eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, d.establishmentId),
+        eq(schema.purchaseInvoices.kind, "invoice"), isNull(schema.purchaseInvoices.cancelledAt)));
+    if (!i) throw new AssetError("Facture d'achat introuvable dans cet établissement (avoir ou facture annulée exclus).");
   }
   if (d.pennylaneRecordId) {
     const [p] = await dbx.select({ id: schema.pennylaneRecords.id }).from(schema.pennylaneRecords)
-      .where(and(eq(schema.pennylaneRecords.id, d.pennylaneRecordId), eq(schema.pennylaneRecords.organizationId, ctx.organizationId), eq(schema.pennylaneRecords.establishmentId, d.establishmentId)));
-    if (!p) throw new AssetError("Facture Pennylane introuvable dans cet établissement.");
+      .where(and(eq(schema.pennylaneRecords.id, d.pennylaneRecordId), eq(schema.pennylaneRecords.organizationId, ctx.organizationId), eq(schema.pennylaneRecords.establishmentId, d.establishmentId),
+        eq(schema.pennylaneRecords.kind, "supplier_invoice")));
+    if (!p) throw new AssetError("Facture fournisseur Pennylane introuvable dans cet établissement.");
   }
   try {
     return await dbx.transaction(async (tx) => {
@@ -178,12 +180,18 @@ export async function unlinkAssetDocument(ctx: AccessContext, assetId: string, d
   await requireEstablishment(ctx, a.establishmentId, dbx);
   if (!a.purchaseInvoiceId && !a.pennylaneRecordId) throw new AssetError("Ce bien n'est lié à aucune pièce d'achat.");
   let docDate: string | null = null;
-  if (a.purchaseInvoiceId) docDate = (await dbx.select({ d: schema.purchaseInvoices.invoiceDate }).from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.id, a.purchaseInvoiceId)))[0]?.d ?? null;
-  if (a.pennylaneRecordId) docDate = (await dbx.select({ d: schema.pennylaneRecords.date }).from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, a.pennylaneRecordId)))[0]?.d ?? null;
+  if (a.purchaseInvoiceId) docDate = (await dbx.select({ d: schema.purchaseInvoices.invoiceDate }).from(schema.purchaseInvoices)
+    .where(and(eq(schema.purchaseInvoices.id, a.purchaseInvoiceId), eq(schema.purchaseInvoices.organizationId, ctx.organizationId))))[0]?.d ?? null;
+  if (a.pennylaneRecordId) docDate = (await dbx.select({ d: schema.pennylaneRecords.date }).from(schema.pennylaneRecords)
+    .where(and(eq(schema.pennylaneRecords.id, a.pennylaneRecordId), eq(schema.pennylaneRecords.organizationId, ctx.organizationId))))[0]?.d ?? null;
   const first = [a.acquiredOn, docDate].filter((x): x is string => !!x).sort()[0]!;
   await assertPeriodOpen(dbx, ctx.organizationId, a.establishmentId, { from: first, to: "9999-12-31" }, (m) => new AssetError(m));
   await dbx.transaction(async (tx) => {
-    await tx.update(fa).set({ purchaseInvoiceId: null, pennylaneRecordId: null, updatedAt: new Date() }).where(and(eq(fa.id, assetId), eq(fa.organizationId, ctx.organizationId)));
+    // Retrait atomique : seulement si le lien est toujours celui qui a été lu (et contrôlé pour la période).
+    const same = (col: typeof fa.purchaseInvoiceId | typeof fa.pennylaneRecordId, v: string | null) => (v ? eq(col, v) : isNull(col));
+    const done = await tx.update(fa).set({ purchaseInvoiceId: null, pennylaneRecordId: null, updatedAt: new Date() })
+      .where(and(eq(fa.id, assetId), eq(fa.organizationId, ctx.organizationId), same(fa.purchaseInvoiceId, a.purchaseInvoiceId), same(fa.pennylaneRecordId, a.pennylaneRecordId))).returning({ id: fa.id });
+    if (!done.length) throw new AssetError("Le lien de ce bien vient de changer : rechargez la page.");
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "asset.unlink", entityType: "fixed_asset", entityId: assetId,
       before: { purchaseInvoiceId: a.purchaseInvoiceId, pennylaneRecordId: a.pennylaneRecordId }, after: { purchaseInvoiceId: null, pennylaneRecordId: null } });
   });

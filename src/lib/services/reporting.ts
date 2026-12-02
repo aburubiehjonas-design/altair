@@ -156,8 +156,23 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
   memo.set(memoKey, penny);
   // Bien lié à sa pièce Pennylane alors que la même facture existe dans les achats ALTAIR (jumelle FIN-001) : la facture
   // ALTAIR est aussi retirée, sinon le bien serait compté en entier ET amorti (une jumelle simple, jamais un relevé).
-  // Pièce d'un bien qui récapitule plusieurs factures ALTAIR (acompte et solde, « même pièce » confirmé) : toutes sortent.
-  for (const x of penny.skipped) if (x.reason === "altair_purchases" && assetRecords.has(x.recordId)) for (const id of x.statementOf ?? (x.matchedInvoiceId ? [x.matchedInvoiceId] : [])) assetInvoices.add(id);
+  // Pièce d'un bien qui récapitule plusieurs factures ALTAIR (« même pièce » confirmé) : elles sortent seulement si leur total
+  // HT égale au centime le coût des biens liés à cette pièce (acompte et solde d'un four). Un relevé mixte (bien et
+  // marchandises) ne retire rien : il est signalé, la facture ALTAIR du bien est à lier à la place.
+  const docTotal = new Map(docs.map((d) => [d.invoiceId, d.totalHt] as const));
+  const assetCostByRecord = new Map<string, Money>();
+  for (const a of assets) if (a.pennylaneRecordId && a.amountHt) assetCostByRecord.set(a.pennylaneRecordId, (assetCostByRecord.get(a.pennylaneRecordId) ?? Money.of(0)).add(Money.of(a.amountHt)));
+  const mixedStatements: { label: string; assets: string; count: number; total: string | null; dates: string[] }[] = [];
+  for (const x of penny.skipped) {
+    if (x.reason !== "altair_purchases" || !assetRecords.has(x.recordId)) continue;
+    if (!x.statementOf) { if (x.matchedInvoiceId) assetInvoices.add(x.matchedInvoiceId); continue; }
+    const totals = x.statementOf.map((id) => docTotal.get(id) ?? null);
+    const total = totals.every((t) => t !== null) ? Money.sum(totals.map((t) => Money.of(t!))) : null;
+    const cost = assetCostByRecord.get(x.recordId) ?? null;
+    if (total && cost && total.equals(cost)) { for (const id of x.statementOf) assetInvoices.add(id); continue; }
+    mixedStatements.push({ label: x.label, assets: assets.filter((a) => a.pennylaneRecordId === x.recordId).map((a) => a.label).join(", "), count: x.statementOf.length, total: total?.toFixed() ?? null,
+      dates: [x.date, ...x.statementOf.map((id) => docs.find((d) => d.invoiceId === id)?.date).filter((d): d is string => !!d)] });
+  }
   // Jumelle proche (« à confirmer ») de la pièce d'un bien : rien n'est retiré avant la décision « même pièce » ; signalé.
   const assetNearTwins = penny.skipped.filter((x) => x.reason === "to_confirm" && x.matchedInvoiceId && assetRecords.has(x.recordId) && !assetInvoices.has(x.matchedInvoiceId));
   const purchases = inp.purchases.filter((p) => ests.has(p.establishmentId) && !assetInvoices.has(p.invoiceId));
@@ -203,7 +218,8 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
   const depreciated = new Set(dotations.map((d) => d.id));
   const unlinked = assets.filter((a) => !a.purchaseInvoiceId && !a.pennylaneRecordId && depreciated.has(`dotation:${a.id}`));
   if (unlinked.length) extraWarnings.push(`${unlinked.length} bien(s) du registre des immobilisations sans pièce d'achat liée (${unlinked.slice(0, 5).map((a) => a.label).join(", ")}${unlinked.length > 5 ? "…" : ""}) : amorti(s). Si sa facture est aussi saisie en charge (achats, Pennylane ou charge saisie), elle est comptée deux fois : liez-la dans Conformité › Registres › Immobilisations.`);
-  for (const x of assetNearTwins.filter((t) => t.date <= period.to && (t.until ?? t.date) >= period.from)) extraWarnings.push(`Pièce Pennylane ${x.label} d'un bien du registre : ${x.statementOf ? `${x.statementOf.length} factures ALTAIR qu'elle semble récapituler (acompte et solde, par exemple) sont encore comptées` : "une facture ALTAIR proche (même fournisseur, date ou montant voisins) est encore comptée"} en charge. Si c'est la même pièce, confirmez « même pièce » dans Finance › Catégories Pennylane, sinon le bien est compté deux fois (achat et dotation).`);
+  for (const m of mixedStatements.filter((x) => x.dates.some((d) => d >= period.from && d <= period.to))) extraWarnings.push(`La pièce Pennylane ${m.label} liée au bien ${m.assets} récapitule ${m.count} factures ALTAIR pour ${m.total ? `${m.total.replace(".", ",")} € HT` : "un total inconnu"}, différent du coût du bien : rien n'est retiré des achats, le bien est donc compté deux fois (achat et dotation). Liez plutôt la facture ALTAIR du bien dans le registre des immobilisations.`);
+  for (const x of assetNearTwins.filter((t) => (t.date <= period.to && (t.until ?? t.date) >= period.from) || (t.statementOf ?? [t.matchedInvoiceId!]).some((id) => { const d = docs.find((y) => y.invoiceId === id)?.date; return !!d && d >= period.from && d <= period.to; }))) extraWarnings.push(`Pièce Pennylane ${x.label} d'un bien du registre : ${x.statementOf ? `${x.statementOf.length} factures ALTAIR qu'elle semble récapituler (acompte et solde, par exemple) sont encore comptées` : "une facture ALTAIR proche (même fournisseur, date ou montant voisins) est encore comptée"} en charge. Si c'est la même pièce, confirmez « même pièce » dans Finance › Catégories Pennylane, sinon le bien est compté deux fois (achat et dotation).`);
   const fees = estimateFees({ rules: (inp.feeRules ?? []).filter((r) => ests.has(r.establishmentId)), sales, real, period });
   const feeReplaced = fees.detail.filter((d) => d.replacedDays > 0).length;
   if (feeReplaced) extraWarnings.push(`${feeReplaced} commission(s) ou redevance(s) estimée(s) remplacée(s) par les charges réelles du même poste sur les jours qu'elles couvrent.`);

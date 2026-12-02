@@ -9,6 +9,7 @@ import { addDocument } from "@/lib/services/business-docs";
 import { addRegisterEntry, cancelRegisterEntry, listRegister, registersSummary, vigilanceOverview } from "@/lib/services/registers";
 import { assetLinkCandidates, assetSuggestions, createAsset, disposeAsset, linkAssetDocument, listAssets, unlinkAssetDocument } from "@/lib/services/fixed-assets";
 import { decidePennylaneMatch } from "@/lib/services/pennylane-matches";
+import { closePeriod } from "@/lib/services/period-close";
 import { getOperatingResult } from "@/lib/services/reporting";
 import { createExpense } from "@/lib/services/expenses";
 import { Money } from "@/lib/finance";
@@ -279,6 +280,40 @@ describe("immobilisations et crédit-bail", () => {
     expect(await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "asset.unlink")))).toHaveLength(1);
     const avoir = await invoice(sup!.id, "2026-12-02", "1500", { kind: "credit_note", category: "cleaning_maintenance" });
     await expect(linkAssetDocument(A.ctx, asset.id, { purchaseInvoiceId: avoir })).rejects.toThrow(/avoir ou facture annulée exclus/);
+  });
+  it("FIN-008 : relevé mixte (bien et marchandises) lié à un bien : rien n'est retiré, avertissement nommé, en mois comme en année", async () => {
+    const [sup] = await db.insert(schema.suppliers).values({ organizationId: A.ctx.organizationId, name: "Grossiste Mixte", createdBy: A.ctx.userId }).returning();
+    const four = await invoice(sup!.id, "2027-02-03", "12000", { category: "cleaning_maintenance" });
+    const m1 = await invoice(sup!.id, "2027-02-10", "1000", { category: "food" });
+    const m2 = await invoice(sup!.id, "2027-02-20", "2000", { category: "food" });
+    const [rec] = await db.insert(schema.pennylaneRecords).values({ organizationId: A.ctx.organizationId, establishmentId: est, kind: "supplier_invoice", externalId: "pl-gros", number: "REL-02",
+      thirdParty: "Grossiste Mixte", date: "2027-02-28", raw: { currency_amount_before_tax: "15000" }, categories: [{ id: "3", label: "Achats de marchandises", weight: "1", groupId: null }] }).returning();
+    await decidePennylaneMatch(A.ctx, { recordId: rec!.id, purchaseInvoiceId: four, decision: "same", coveredInvoiceIds: [four, m1, m2] });
+    const feb = { from: "2027-02-01", to: "2027-02-28" }, year = { from: "2027-01-01", to: "2027-12-31" };
+    const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+    const cogsBefore = (await getOperatingResult(A.ctx, [est], feb)).costOfGoods.value;
+    const yearCogsBefore = (await getOperatingResult(A.ctx, [est], year)).costOfGoods.value;
+    await createAsset(A.ctx, { establishmentId: est, label: "Four mixte grossiste", category: "materiel_cuisine", financing: "achat", acquiredOn: "2027-02-03", amountHt: "12000", pennylaneRecordId: rec!.id });
+    for (const [p, cogs] of [[feb, cogsBefore], [year, yearCogsBefore]] as const) {
+      const r = await getOperatingResult(A.ctx, [est], p);
+      expect(r.costOfGoods.value).toBe(cogs);
+      expect(cat(r, "cleaning_maintenance")).toBe("12000.00");
+      expect(r.chargesHt.warnings.join(" ")).toMatch(/La pièce Pennylane Relevé REL-02 liée au bien Four mixte grossiste récapitule 3 factures ALTAIR pour 15000,00 € HT, différent du coût du bien : rien n'est retiré/);
+    }
+  });
+
+  it("FIN-008 : retrait d'un lien Pennylane ; lien et retrait refusés dans un mois clôturé", async () => {
+    const [rec] = await db.insert(schema.pennylaneRecords).values({ organizationId: A.ctx.organizationId, establishmentId: est, kind: "supplier_invoice", externalId: "pl-vitrine", number: "VIT-1",
+      thirdParty: "Vitrines Exemple", date: "2025-03-05", raw: { currency_amount_before_tax: "2000" }, categories: [{ id: "2", label: "Matériel et outillage", weight: "1", groupId: null }] }).returning();
+    const asset = await createAsset(A.ctx, { establishmentId: est, label: "Vitrine", category: "materiel_cuisine", financing: "achat", acquiredOn: "2025-03-05", amountHt: "2000", pennylaneRecordId: rec!.id });
+    await unlinkAssetDocument(A.ctx, asset.id);
+    expect((await db.select().from(schema.fixedAssets).where(eq(schema.fixedAssets.id, asset.id)))[0]!.pennylaneRecordId).toBeNull();
+    await closePeriod(A.ctx, { establishmentId: est, month: "2025-03", today });
+    await expect(linkAssetDocument(A.ctx, asset.id, { pennylaneRecordId: rec!.id })).rejects.toThrow(/clôtur/);
+    const linked = await createAsset(A.ctx, { establishmentId: est, label: "Vitrine bis", category: "materiel_cuisine", financing: "achat", acquiredOn: "2025-04-02", amountHt: "900" }).catch((e: Error) => e);
+    expect(linked).not.toBeInstanceOf(Error);
+    await db.update(schema.fixedAssets).set({ pennylaneRecordId: rec!.id }).where(eq(schema.fixedAssets.id, asset.id));
+    await expect(unlinkAssetDocument(A.ctx, asset.id)).rejects.toThrow(/clôtur/);
   });
 });
 
