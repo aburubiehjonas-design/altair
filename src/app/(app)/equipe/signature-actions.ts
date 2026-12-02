@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -17,20 +18,22 @@ const known = (e: unknown) => e instanceof SignatureError || e instanceof HrDocu
 
 /** Formulaire classique (aussi utilisé comme formAction du formulaire de saisie) : retour sur l'onglet Documents avec le résultat. */
 export async function sendForSignatureAction(f: FormData) {
-  const s = await requirePage("team.manage");
-  const employeeId = str(f, "employeeId");
-  if (!/^[0-9a-f-]{36}$/i.test(employeeId)) redirect("/equipe");
-  let error: string | null = null;
-  try {
-    const options = Object.fromEntries(OPTION_KEYS.map((k) => [k, f.get(k) ? str(f, k) : undefined]));
-    await requestSignature(s.ctx, employeeId, str(f, "type") as HrDocKind, str(f, "c") || null, options);
-    deliverAfterResponse(s.ctx.organizationId);
-  } catch (e) {
-    error = known(e);
-    if (!error) { console.error("[signature] envoi", e); error = "Erreur technique : rien n'a été envoyé."; }
-  }
-  revalidatePath(`/equipe/${employeeId}`);
-  redirect(`/equipe/${employeeId}?onglet=documents&${error ? `erreur=${encodeURIComponent(error)}` : "signature=envoyee"}#signatures`);
+  return quietAction("sendForSignatureAction", async () => {
+    const s = await requirePage("team.manage");
+    const employeeId = str(f, "employeeId");
+    if (!/^[0-9a-f-]{36}$/i.test(employeeId)) redirect("/equipe");
+    let error: string | null = null;
+    try {
+      const options = Object.fromEntries(OPTION_KEYS.map((k) => [k, f.get(k) ? str(f, k) : undefined]));
+      await requestSignature(s.ctx, employeeId, str(f, "type") as HrDocKind, str(f, "c") || null, options);
+      deliverAfterResponse(s.ctx.organizationId);
+    } catch (e) {
+      error = known(e);
+      if (!error) { console.error("[signature] envoi", e); error = "Erreur technique : rien n'a été envoyé."; }
+    }
+    revalidatePath(`/equipe/${employeeId}`);
+    redirect(`/equipe/${employeeId}?onglet=documents&${error ? `erreur=${encodeURIComponent(error)}` : "signature=envoyee"}#signatures`);
+  });
 }
 
 async function run(fn: () => Promise<unknown>, ok: string, employeeId: string): Promise<FormState> {

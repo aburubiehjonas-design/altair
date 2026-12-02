@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { PATH_HEADER, PATH_SIG_HEADER, signPath } from "@/lib/auth/trusted-path";
 
 /**
  * Content-Security-Policy avec nonce unique par requête (K-002).
@@ -32,8 +33,11 @@ export function proxy(request: NextRequest) {
   const csp = buildCsp(nonce, process.env.NODE_ENV === "development");
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
-  // Chemin demandé, lu par la garde de page (double authentification imposée : seul /profil reste ouvert).
-  requestHeaders.set("x-altair-path", request.nextUrl.pathname);
+  // Chemin demandé, lu par les gardes de page (double authentification imposée, pages de tablette), signé : une valeur
+  // venue du navigateur est toujours remplacée, et une requête qui ne passe pas ici n'a pas de signature valide.
+  const path = request.nextUrl.pathname;
+  requestHeaders.set(PATH_HEADER, path);
+  requestHeaders.set(PATH_SIG_HEADER, signPath(path, nonce));
   requestHeaders.set("Content-Security-Policy", csp);
   // Visiteur sans session ni tablette appairée sur « / » : le site public (`/decouvrir`) s'affiche à la place de la redirection vers la connexion.
   // Simple présence du témoin : une session expirée suit le chemin habituel (garde de page, puis /login).
@@ -46,13 +50,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    {
-      source: "/((?!api|_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest).*)",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
-    },
-  ],
+  // Préchargements compris : chaque rendu de page doit recevoir un chemin signé par le proxy.
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest).*)"],
 };

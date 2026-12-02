@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { isLabelFormat } from "@/lib/haccp/kitchen-labels";
@@ -21,7 +21,7 @@ function baseUrl(req: Request) {
  * ?ids=a,b (100 au plus) · &copies=n (réimpression) · &format=62x29|62x100|102x152 (sinon celui de la 1re étiquette).
  */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return text("Non authentifié", 401);
   if (!hasPermission(s.ctx, "haccp.view")) return text("Accès refusé", 403);
   const sp = new URL(req.url).searchParams;

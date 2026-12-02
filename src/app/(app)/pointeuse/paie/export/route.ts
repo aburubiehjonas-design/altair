@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { payrollMonth } from "@/lib/services/payroll";
 import { contractKindLabel } from "@/lib/team/hr";
@@ -9,7 +9,7 @@ import { requestIp } from "@/lib/web/request-ip";
 
 /** Export CSV des éléments variables de paie du mois (une ligne par salarié). */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "clock.manage")) return new Response("Accès refusé", { status: 403 });
   const sp = new URL(req.url).searchParams;

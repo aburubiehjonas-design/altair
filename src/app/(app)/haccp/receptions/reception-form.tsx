@@ -7,7 +7,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
-type Cat = { code: string; label: string; max: string | null };
+type Cat = { code: string; label: string; max: string | null; basis?: string | null };
 type Line = { key: number; label: string; itemId: string | null; category: string; neg: boolean; temp: string; dlc: string; lot: string; qty: string; packagingOk: boolean; labelOk: boolean };
 /** Aide à la saisie uniquement : la conformité officielle est recalculée par le serveur en Decimal. */
 const num = (v: string) => Number(v.replace(",", "."));
@@ -98,7 +98,7 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
                 onChange={(e) => set(l.key, { label: e.target.value, itemId: items.find((x) => x.name === e.target.value)?.id ?? null })} />
               <Select className={big} aria-label={`Catégorie du produit ${i + 1}`} value={l.category} onChange={(e) => {
                 const c = categories.find((x) => x.code === e.target.value); set(l.key, { category: e.target.value, neg: c?.max !== null && c?.max !== undefined && num(c.max) < 0 });
-              }}>{categories.map((c) => <option key={c.code} value={c.code}>{c.label}{c.max !== null ? ` (≤ ${c.max.replace("-", "−")} °C)` : ""}</option>)}</Select>
+              }}>{categories.map((c) => <option key={c.code} value={c.code}>{c.label}{c.max !== null ? ` (≤ ${c.max.replace("-", "−")} °C${c.basis === "arrete" ? ", arrêté" : c.basis === "etiquette" ? ", sauf étiquette" : ", référence"})` : ""}</option>)}</Select>
               <div className="grid grid-cols-2 gap-3">
                 {cat?.max !== null && (
                   <div>

@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { DocError, readDocumentFile } from "@/lib/services/business-docs";
 import { requestIp } from "@/lib/web/request-ip";
@@ -8,7 +8,7 @@ import { requestIp } from "@/lib/web/request-ip";
  * sensibilité sont vérifiés par le service ; un téléchargement confidentiel ou restreint est inscrit au journal (ADR-096).
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "documents.view")) return new Response("Accès refusé", { status: 403 });
   const { id } = await params;

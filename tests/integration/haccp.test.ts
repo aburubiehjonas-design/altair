@@ -8,6 +8,7 @@ import {
   recordTemperatures, saveEquipment, setEquipmentArchived, todayRound,
 } from "@/lib/services/haccp";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { createUser } from "@/lib/services/auth";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -134,5 +135,22 @@ describe("tableau de bord", () => {
     const later = await haccpDashboard(A.ctx, [est], new Date(Date.now() + 5 * 86_400_000));
     expect(later[0]!.temperatures.freshness).toBe("overdue");
     expect(later[0]!.today.missing).toEqual(["Frigo cuisine 1", "Congélateur glaces"]);
+  });
+});
+
+describe("suivi des températures hors plage", () => {
+  it("hors plage : une action corrective suivie est ouverte et les responsables HACCP sont prévenus", async () => {
+    const cookUser = await createUser({ email: "cuisinier.haccp@test.local", displayName: "Cuisinier", password: "MotDePasseTest-123" });
+    await db.insert(schema.memberships).values({ userId: cookUser, organizationId: A.org.id, role: "staff" });
+    const realCook: AccessContext = { ...A.ctx, userId: cookUser, role: "staff" };
+    const before = await db.select().from(schema.haccpCorrectiveActions).where(eq(schema.haccpCorrectiveActions.source, "releve_hors_plage"));
+    await recordTemperatures(realCook, { establishmentId: est, entries: [{ equipmentId: frigo, temperature: "9", correctiveAction: "Produits déplacés dans la chambre froide" }] });
+    const open = (await db.select().from(schema.haccpCorrectiveActions).where(eq(schema.haccpCorrectiveActions.source, "releve_hors_plage"))).filter((a) => !before.some((b) => b.id === a.id));
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({ establishmentId: est, closedAt: null, createdBy: cookUser });
+    expect(open[0]!.title).toContain("9.0 °C hors plage");
+    const notes = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "temperature_hors_plage"));
+    expect(notes.some((n) => n.userId === A.ctx.userId && n.title.includes("Frigo cuisine 1"))).toBe(true);
+    expect(notes.some((n) => n.userId === cookUser)).toBe(false);
   });
 });

@@ -562,6 +562,12 @@ export const purchaseItems = pgTable("purchase_items", {
   /** Allergènes réglementaires (codes de src/lib/recipes/allergens.ts) : contient / peut contenir des traces. */
   allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
   allergenTraces: text("allergen_traces").array().notNull().default(sql`'{}'::text[]`),
+  /**
+   * Allergènes vérifiés (étiquette ou fiche technique du fournisseur) : date et auteur. Sans vérification, un produit sans
+   * allergène déclaré n'est jamais présenté comme « sans allergène » (page publique : « demandez au personnel »).
+   */
+  allergensVerifiedAt: timestamp("allergens_verified_at", { withTimezone: true }),
+  allergensVerifiedBy: uuid("allergens_verified_by").references(() => users.id, { onDelete: "set null" }),
   /** DLC secondaire (v0.170) : jours de conservation une fois le conditionnement ouvert (J+n), choisis par l'équipe. Null = à saisir. */
   openedShelfLifeDays: smallint("opened_shelf_life_days"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -1812,7 +1818,7 @@ export const haccpCorrectiveActions = pgTable("haccp_corrective_actions", {
 }, (t) => [
   uniqueIndex("haccp_corrective_actions_dedup_uq").on(t.organizationId, t.dedupKey),
   index("haccp_corrective_actions_open_idx").on(t.organizationId, t.establishmentId, t.detectedAt).where(sql`${t.closedAt} IS NULL`),
-  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles')`),
+  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage')`),
   check("haccp_corrective_actions_close_ck", sql`(${t.closedAt} IS NULL) = (${t.actionTaken} IS NULL) AND (${t.closedAt} IS NULL) = (${t.closedBy} IS NULL)`),
 ]);
 

@@ -1,10 +1,10 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { PrivacyError, privacyTemplate } from "@/lib/services/privacy";
 
 /** Modèle RGPD en texte (UTF-8), bandeau « Modèle à valider par un professionnel » en tête. */
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "privacy.view")) return new Response("Accès refusé", { status: 403 });
   const { slug } = await params;

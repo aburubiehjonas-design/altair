@@ -1,11 +1,11 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { clockEventPhoto } from "@/lib/services/clock";
 import { photoHeaders } from "@/lib/services/photo-proof";
 
 /** Photo prise par la borne au pointage : servie au responsable de l'établissement seulement (31 jours au plus). */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "clock.manage")) return new Response("Accès refusé", { status: 403 });
   try {

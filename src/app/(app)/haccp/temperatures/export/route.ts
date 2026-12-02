@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listReadings } from "@/lib/services/haccp";
 import { equipmentKindLabel } from "@/lib/haccp/rules";
@@ -9,7 +9,7 @@ import { csvCell as cell, csvNum as num } from "@/lib/web/csv";
 import { fmtDateTime } from "@/lib/haccp/format";
 
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "haccp.view")) return new Response("Accès refusé", { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);

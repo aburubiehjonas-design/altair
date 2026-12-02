@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { readCashPhoto, readWithdrawalPhoto } from "@/lib/services/cash-counts";
 import { readIncidentPhoto } from "@/lib/services/incidents";
 import { readLogbookPhoto } from "@/lib/services/logbook";
@@ -6,7 +6,7 @@ import { photoHeaders } from "@/lib/services/photo-proof";
 
 /** Photos du service (cahier de liaison, incident, ticket de caisse, reçu de sortie) : ?type=liaison|incident|caisse|sortie&id=… ; droits vérifiés par chaque service. */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   const u = new URL(req.url);
   const id = u.searchParams.get("id") ?? "", type = u.searchParams.get("type");

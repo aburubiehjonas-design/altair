@@ -1,5 +1,5 @@
 import { ZodError } from "zod";
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { PrivacyError, PrivacyExportTooLargeError, exportCustomerData, exportEmployeeData } from "@/lib/services/privacy";
 import { zipStream } from "@/lib/files/zip";
@@ -7,7 +7,7 @@ import { requestIp } from "@/lib/web/request-ip";
 
 /** Export RGPD individuel (ZIP) : ?salarie=<id> ou ?client=<id>, et demande=<id> facultatif. Tracé (audit + journal des téléchargements). */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "privacy.manage")) return new Response("Accès refusé", { status: 403 });
   const sp = new URL(req.url).searchParams;

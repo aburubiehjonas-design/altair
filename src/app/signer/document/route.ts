@@ -1,4 +1,4 @@
-import { currentSession, requestMeta } from "@/lib/auth/session";
+import { routeSession, requestMeta } from "@/lib/auth/session";
 import { SignatureError, signatureDocument, type Locator } from "@/lib/services/signatures";
 
 /** Le document à signer (ou l'exemplaire signé), demandé en POST pour que le jeton n'apparaisse jamais dans une URL. */
@@ -8,7 +8,7 @@ export async function POST(req: Request) {
   let loc: Locator;
   if (token) loc = { token };
   else {
-    const s = await currentSession();
+    const s = await routeSession();
     if (!s?.ctx) return new Response("Session expirée : reconnectez-vous.", { status: 401 });
     loc = { ctx: s.ctx, id };
   }

@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance-duerp";
 
@@ -7,7 +7,7 @@ const text = (body: string, status: number) => new Response(body, { status, head
 
 /** PDF d'une version publiée du DUERP (?e=<établissement>&v=<numéro>, dernière version si v est absent). */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return text("Non authentifié", 401);
   if (!hasPermission(s.ctx, "compliance.view")) return text("Accès refusé", 403);
   const sp = new URL(req.url).searchParams;

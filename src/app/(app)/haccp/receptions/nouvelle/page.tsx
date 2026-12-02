@@ -18,7 +18,7 @@ export default async function NewReceptionPage({ searchParams }: { searchParams:
   return (
     <div className="max-w-2xl">
       <PageHeader eyebrow="ALTAIR HACCP" title="Contrôle à réception"
-        description="À la livraison : température des produits frais et surgelés, DLC, emballage et étiquetage. Les seuils réglementaires sont appliqués automatiquement."
+        description="À la livraison : température des produits frais et surgelés, DLC, emballage et étiquetage. Chaque catégorie indique son seuil et sa source (arrêté, valeur de référence ou étiquette du fabricant)."
         actions={<EstablishmentPicker action="/haccp/receptions/nouvelle" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <ReceptionForm establishmentId={est.id} suppliers={choices.suppliers} items={choices.items} categories={RECEPTION_CATEGORIES} today={todayParis()} />

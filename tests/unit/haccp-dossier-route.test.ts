@@ -3,7 +3,7 @@ import { HaccpError } from "@/lib/haccp/errors";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 
 const dossier = vi.fn();
-vi.mock("@/lib/auth/session", () => ({ currentSession: async () => ({ ctx: { role: "manager", organizationId: "org", userId: "u" } }) }));
+vi.mock("@/lib/auth/session", () => ({ routeSession: async () => ({ ctx: { role: "manager", organizationId: "org", userId: "u" } }) }));
 vi.mock("@/lib/services/haccp-dossier", () => ({ dossierPeriodError: () => null }));
 vi.mock("@/lib/services/haccp-seal", () => ({ sealedHaccpDossier: (...a: unknown[]) => dossier(...a) }));
 vi.mock("@/lib/web/scope", () => ({ todayParis: () => "2026-11-29" }));

@@ -226,9 +226,14 @@ export function assertEstablishment(ctx: AccessContext, establishmentId: string)
 }
 
 /** Rôles de direction concernés quand l'organisation impose la double authentification. */
-export const MFA_REQUIRED_ROLES: readonly Role[] = ["owner", "admin", "director", "accountant", "rh", "controller"];
+export const MFA_REQUIRED_ROLES: readonly Role[] = ["owner", "admin", "director", "manager", "accountant", "rh", "controller"];
 
-/** Vrai si ce compte doit d'abord activer la double authentification avant d'utiliser ALTAIR. */
-export function mfaSetupRequired(o: { requireMfa: boolean; isDemo: boolean } | null, role: Role, mfaEnabled: boolean): boolean {
-  return !!o && o.requireMfa && !o.isDemo && !mfaEnabled && MFA_REQUIRED_ROLES.includes(role);
+/**
+ * Vrai si ce compte doit d'abord activer la double authentification avant d'utiliser ALTAIR : rôles de direction quand
+ * l'organisation l'impose, et toujours pour un super-administrateur de la plateforme (accès à toutes les organisations).
+ */
+export function mfaSetupRequired(o: { requireMfa: boolean; isDemo: boolean } | null, role: Role, mfaEnabled: boolean, platformAdmin = false): boolean {
+  if (mfaEnabled) return false;
+  if (platformAdmin) return true;
+  return !!o && o.requireMfa && !o.isDemo && MFA_REQUIRED_ROLES.includes(role);
 }

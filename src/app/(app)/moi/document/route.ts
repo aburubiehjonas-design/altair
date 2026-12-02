@@ -1,10 +1,10 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HrDocumentError, generateOwnDocument } from "@/lib/services/hr-documents";
 
 /** Le salarié télécharge son attestation employeur (ou son certificat de travail après son départ). */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   const type = new URL(req.url).searchParams.get("type");
   if (type !== "attestation" && type !== "certificat" && type !== "acompte") return new Response("Type de document inconnu", { status: 400 });

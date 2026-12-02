@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { finishGoogleConnect, GoogleAccountError } from "@/lib/services/google-account";
 import { GMAIL_FLOW_COOKIE, MailboxError, finishGmailConnect, isGmailFlow, syncMailAccount } from "@/lib/services/mailbox";
@@ -11,7 +11,7 @@ const FLOW_COOKIE = "altair_google_oauth";
  * Même adresse de retour pour la connexion d'une boîte Gmail (ALTAIR Mail) : reconnue par son cookie et son état.
  */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return Response.redirect(new URL("/login", req.url), 302);
   const u = new URL(req.url);
   const jar = await cookies();

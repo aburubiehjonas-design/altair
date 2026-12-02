@@ -8,8 +8,22 @@ import assert from "node:assert/strict";
 import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { createHmac } from "node:crypto";
 import pg from "pg";
 import { PDFDocument, StandardFonts } from "pdf-lib";
+
+/** Code TOTP (RFC 6238, SHA-1, 6 chiffres, 30 s) d'une clé base32 affichée à l'écran : comme une application d'authentification. */
+function totpCode(b32, now = Date.now()) {
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of b32.replace(/[\s=]/g, "").toUpperCase()) bits += A.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
+  const msg = Buffer.alloc(8);
+  msg.writeBigUInt64BE(BigInt(Math.floor(now / 30_000)));
+  const h = createHmac("sha1", key).update(msg).digest();
+  const o = h[h.length - 1] & 0xf;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const PW = process.env.DEMO_PASSWORD;
@@ -952,7 +966,17 @@ await step("inscription publique d'un restaurant : confirmation de l'adresse, co
     await p.fill("#email", email);
     await p.fill("#password", "InscriptionE2E-2026");
     await p.click("button[type=submit]");
-    await p.waitForURL(BASE + "/");
+    // Nouvelle organisation : la double authentification est obligatoire pour le propriétaire avant toute page.
+    await p.waitForURL(/\/profil\?2fa=obligatoire/);
+    await p.goto(BASE + "/finance/charges");
+    await p.waitForURL(/\/profil\?2fa=obligatoire/);
+    await p.fill("#mfa-pw", "InscriptionE2E-2026");
+    await p.getByRole("button", { name: "Configurer la double authentification" }).click();
+    const secret = (await p.getByText("Clé à saisir manuellement").locator("xpath=following-sibling::p[1]").innerText()).replace(/\s/g, "");
+    await p.fill("#mfa-code", totpCode(secret));
+    await p.getByRole("button", { name: "Activer" }).click();
+    await p.getByText("Notez ces codes de secours maintenant").waitFor();
+    await p.goto(BASE + "/");
     const start = p.locator("[data-getting-started]");
     await start.waitFor();
     assert.equal(await start.locator('[data-step="fournisseur"]').getAttribute("data-done"), "0");
@@ -1042,7 +1066,7 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   assert.equal(await p.getByText("relevé(s) enregistré(s)").count(), 0, "bloqué tant que l'action corrective manque");
   await p.getByLabel("Action corrective Frigo cuisine (démo)").fill("Porte mal fermée : refermée, contrôle refait 30 min après");
   await p.click("button:has-text('Enregistrer les relevés')");
-  await p.getByText("2 relevé(s) enregistré(s), dont 1 hors plage avec action corrective.").waitFor();
+  await p.getByText("2 relevé(s) enregistré(s), dont 1 hors plage : action corrective ouverte et responsables prévenus.").waitFor();
   const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(scrollW <= 392, `relevés : pas de défilement horizontal (${scrollW}px)`);
   await shot(p, "40-haccp-releves-mobile");

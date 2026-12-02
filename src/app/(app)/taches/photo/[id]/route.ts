@@ -1,11 +1,11 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readTaskPhoto } from "@/lib/services/tasks";
 import { photoHeaders } from "@/lib/services/photo-proof";
 
 /** Photo de preuve d'une tâche cochée : servie seulement aux personnes qui ont accès à l'établissement. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "tasks.view")) return new Response("Accès refusé", { status: 403 });
   try {

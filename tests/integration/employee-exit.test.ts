@@ -111,6 +111,31 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     expect(await runEmployeeExits("2100-01-01")).toBe(0);
   });
 
+  it("planificateur : un CDD arrivé à échéance perd toujours son accès et ses sessions, quel que soit son rôle", async () => {
+    n++;
+    const e = await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: `Cdd${n}`, birthName: "Fictif",
+      contract: { kind: "cdd", cddReason: "accroissement", startDate: "2098-06-01", endDate: "2098-08-31", position: "Acheteur", weeklyHours: "35", hourlyRateGross: "13" } });
+    const userId = await linkMember(e.id, "purchasing");
+    await db.insert(schema.sessions).values({ userId, organizationId: A.org.id, id: `t-${n}`, expiresAt: new Date(Date.now() + 86_400_000) });
+    await runEmployeeExits("2098-09-01");
+    expect(await membership(userId)).toBeUndefined();
+    expect(await db.select().from(schema.sessions).where(eq(schema.sessions.userId, userId))).toHaveLength(0);
+    const [audit] = await auditFor(e.id, "employee.exit_offboard");
+    expect(audit!.after).toMatchObject({ by: "scheduler", membership: "revoked", revokedRole: "purchasing" });
+  });
+
+  it("accès conservé faute de droits suffisants : les responsables des membres sont prévenus", async () => {
+    const e = await employee();
+    await linkMember(e.id, "purchasing");
+    n++;
+    const mgrUser = await createUser({ email: `mgr${n}@test.local`, displayName: `Mgr ${n}`, password: "MotDePasseTest-123" });
+    await db.insert(schema.memberships).values({ userId: mgrUser, organizationId: A.org.id, role: "manager" });
+    const r = await endContract({ ...A.ctx, userId: mgrUser, role: "manager" }, e.contractId, { endDate: "2026-09-30", endReason: "demission" });
+    expect(r.exited?.membership).toBe("kept_role");
+    const notes = await db.select().from(schema.notifications).where(and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.userId, A.ctx.userId)));
+    expect(notes.some((x) => x.title.startsWith("Accès à retirer"))).toBe(true);
+  });
+
   it("planificateur : un salarié sans contrat ou avec un contrat suivant n'est pas sorti", async () => {
     const noContract = await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Sans", birthName: "Contrat" });
     const e = await employee();
@@ -186,31 +211,31 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     expect(await db.select().from(schema.sessions).where(and(eq(schema.sessions.userId, userId), eq(schema.sessions.organizationId, B.org.id)))).toHaveLength(1);
   });
 
-  it("planificateur : un administrateur garde l'accès si la fin a été saisie par un directeur ; un directeur ne retire pas son propre accès", async () => {
+  it("planificateur : à l'échéance, l'accès est retiré quel que soit l'auteur de la fin (administrateur saisi par un directeur, directeur sur sa propre fin)", async () => {
     const admin = await employee();
     const adminUser = await linkMember(admin.id, "admin");
     await setPin(A.ctx, admin.id, "1486");
-    // Un vrai compte directeur (le planificateur relit le rôle de la personne qui a saisi la fin).
     n++;
     const dirUser = await createUser({ email: `dir${n}@test.local`, displayName: `Dir ${n}`, password: "MotDePasseTest-123" });
     await db.insert(schema.memberships).values({ userId: dirUser, organizationId: A.org.id, role: "director" });
     await endContract({ ...A.ctx, userId: dirUser, role: "director" }, admin.contractId, { endDate: "2098-05-31", endReason: "demission" });
     await runEmployeeExits("2098-06-01");
     expect((await db.select().from(schema.employees).where(eq(schema.employees.id, admin.id)))[0]!.archivedAt).not.toBeNull();
-    expect((await membership(adminUser))?.role).toBe("admin");
+    expect(await membership(adminUser)).toBeUndefined();
     expect(await pinOf(admin.id)).toBeUndefined();
-    const [kept] = await auditFor(admin.id, "employee.exit_access_kept");
-    expect(kept!.after).toMatchObject({ membership: "kept_admin", by: "scheduler" });
+    const [off] = await auditFor(admin.id, "employee.exit_offboard");
+    expect(off!.after).toMatchObject({ membership: "revoked", revokedRole: "admin", by: "scheduler" });
 
-    // Un directeur saisit sa propre fin à l'avance : le planificateur ne lui retire pas son accès.
     const self = await employee();
     const selfUser = await linkMember(self.id, "director");
     await endContract({ ...A.ctx, userId: selfUser, role: "director" }, self.contractId, { endDate: "2098-05-31", endReason: "demission" });
     await runEmployeeExits("2098-06-01");
-    expect((await membership(selfUser))?.role).toBe("director");
-    const [keptSelf] = await auditFor(self.id, "employee.exit_access_kept");
-    expect(keptSelf!.after).toMatchObject({ membership: "kept_self" });
+    expect(await membership(selfUser)).toBeUndefined();
+    const [offSelf] = await auditFor(self.id, "employee.exit_offboard");
+    expect(offSelf!.after).toMatchObject({ membership: "revoked", by: "scheduler" });
+  });
 
+  it("un responsable limité à un établissement ne retire pas lui-même l'accès d'un chef qui voit tous les établissements", async () => {
     // Un responsable limité à un établissement ne retire pas l'accès d'un chef qui voit tous les établissements.
     const chef = await employee();
     const chefUser = await linkMember(chef.id, "chef");

@@ -1,10 +1,10 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readStudioLogo } from "@/lib/services/studio";
 
 /** Logo de l'établissement pour le Studio (l'identifiant est celui de l'établissement). */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "marketing.view")) return new Response("Accès refusé", { status: 403 });
   try {

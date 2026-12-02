@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { CampaignError, smsExport } from "@/lib/services/marketing";
 import { todayParis } from "@/lib/web/scope";
@@ -6,7 +6,7 @@ import { csvTable } from "@/lib/web/csv";
 
 /** Version SMS d'une campagne : numéros des clients d'accord SMS et message personnalisé (CSV). ALTAIR n'envoie rien. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "marketing.manage")) return new Response("Accès refusé", { status: 403 });
   const { id } = await params;

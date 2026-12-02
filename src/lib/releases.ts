@@ -17,6 +17,25 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.179.0",
+    date: "2026-12-02",
+    title: "Allergènes et HACCP plus sûrs",
+    highlights: [
+      { text: "Un plat n'est plus jamais affiché comme convenant à une allergie tant que les allergènes de tous ses ingrédients n'ont pas été vérifiés : il indique « Demandez au personnel ». Sur chaque produit, cochez « J'ai vérifié les allergènes » après avoir lu l'étiquette.", href: "/menus/allergenes" },
+      { text: "Une température hors plage ouvre une action corrective à clôturer et prévient les responsables. Un relevé saisi sans réseau est gardé sur l'appareil puis envoyé.", href: "/haccp" },
+      { text: "Les actions correctives, les passages du prestataire nuisibles et les pointages ne peuvent plus être modifiés ni supprimés après coup : seules la clôture, la validation ou une annulation avec motif restent possibles.", href: "/haccp" },
+    ],
+  },
+  {
+    version: "0.178.0",
+    date: "2026-12-02",
+    title: "Connexion et accès renforcés",
+    highlights: [
+      { text: "La double authentification devient obligatoire pour les propriétaires, administrateurs et gérants : à la prochaine connexion, ALTAIR vous demande de l'activer dans votre profil avec une application d'authentification.", href: "/profil" },
+      { text: "Un salarié sorti perd son accès à la fin de son contrat, et les données sensibles des contrats ne sont visibles que par les personnes autorisées.", href: "/equipe" },
+    ],
+  },
+  {
     version: "0.177.0",
     date: "2026-12-01",
     title: "Nouvelles couleurs : ivoire et bordeaux",

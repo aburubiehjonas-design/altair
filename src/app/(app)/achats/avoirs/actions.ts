@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -28,9 +29,11 @@ export async function createCreditRequestAction(_p: CreditState, f: FormData): P
 }
 
 export async function markCreditSentAction(f: FormData): Promise<void> {
-  const s = await requirePage("purchases.manage");
-  await markCreditRequestSent(s.ctx, str(f, "id"));
-  revalidatePath("/achats", "layout");
+  return quietAction("markCreditSentAction", async () => {
+    const s = await requirePage("purchases.manage");
+    await markCreditRequestSent(s.ctx, str(f, "id"));
+    revalidatePath("/achats", "layout");
+  });
 }
 
 export async function closeCreditRequestAction(_p: CreditState, f: FormData): Promise<CreditState> {
@@ -52,7 +55,9 @@ export async function addCreditPhotoAction(_p: CreditState, f: FormData): Promis
 }
 
 export async function removeCreditPhotoAction(f: FormData): Promise<void> {
-  const s = await requirePage("purchases.manage");
-  const { requestId } = await removeCreditPhoto(s.ctx, str(f, "photoId"));
-  revalidatePath(`/achats/avoirs/${requestId}`);
+  return quietAction("removeCreditPhotoAction", async () => {
+    const s = await requirePage("purchases.manage");
+    const { requestId } = await removeCreditPhoto(s.ctx, str(f, "photoId"));
+    revalidatePath(`/achats/avoirs/${requestId}`);
+  });
 }

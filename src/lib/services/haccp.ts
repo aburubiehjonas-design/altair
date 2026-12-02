@@ -13,6 +13,8 @@ import {
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { openCorrectiveActionTx } from "./haccp-corrective";
+import { dispatchNotification, membersWith } from "./notification-center";
 
 import { HaccpError } from "@/lib/haccp/errors";
 export { HaccpError };
@@ -156,6 +158,21 @@ export async function recordTemperatures(ctx: AccessContext, input: ReadingsInpu
   return dbx.transaction(async (tx) => {
     const inserted = await tx.insert(schema.temperatureReadings).values(rows).onConflictDoNothing().returning();
     for (const r of inserted) await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "temperature.record", entityType: "temperature_reading", entityId: r.id, after: r });
+    // Hors plage : une action corrective suivie est ouverte (à clôturer après retour en plage) et les responsables HACCP sont prévenus.
+    const bad = inserted.filter((r) => !r.conform);
+    if (bad.length) {
+      const fmt = (v: string | null) => (v === null ? "…" : v.replace("-", "−"));
+      const who = await membersWith(tx, ctx.organizationId, "haccp.manage", data.establishmentId, ctx.userId);
+      for (const r of bad) {
+        const q = byId.get(r.equipmentId)!;
+        await openCorrectiveActionTx(tx, { organizationId: ctx.organizationId, establishmentId: data.establishmentId, source: "releve_hors_plage", sourceId: r.id, dedupKey: `releve:${r.id}`,
+          title: `${q.name} : ${fmt(r.temperature)} °C hors plage (${fmt(r.tempMin)} à ${fmt(r.tempMax)} °C)`,
+          detail: `Action immédiate indiquée : ${r.correctiveAction ?? "—"}. À clôturer après un relevé revenu dans la plage ; en cas de panne, déclarez-la dans Maintenance.`,
+          detectedAt: r.readAt, createdBy: ctx.userId });
+        await dispatchNotification(tx, ctx.organizationId, who, { category: "hygiene", kind: "temperature_hors_plage", title: `${q.name} : ${fmt(r.temperature)} °C hors plage`,
+          body: `Action indiquée : ${r.correctiveAction ?? "—"}`, href: `/haccp/actions-correctives?e=${data.establishmentId}` });
+      }
+    }
     const duplicates = rows.length - inserted.length + (refs.length - filled.filter((e) => e.clientRef).length);
     return { count: inserted.length, nonConform: inserted.filter((r) => !r.conform).length, ...(duplicates ? { duplicates } : {}) };
   });

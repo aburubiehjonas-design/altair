@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { EXPORTS, ReportError, exportCsv, exportXlsx } from "@/lib/services/reports";
 import { logGeneratedDownload } from "@/lib/services/file-downloads";
@@ -9,7 +9,7 @@ import { reportQuery, spOf } from "../../query";
 const permissionOf = (code: string) => EXPORTS.find((e) => e.code === code)!.permission;
 
 export async function GET(req: Request, { params }: { params: Promise<{ code: string }> }) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   const { code } = await params;
   const q = await reportQuery(s.ctx, spOf(req.url));

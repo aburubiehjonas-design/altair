@@ -12,7 +12,7 @@ const Result = ({ s }: { s: ProductState }) => <div aria-live="polite">{s.messag
 type Opt = { code: string; label: string };
 export type ProductInitial = {
   id?: string; name: string; unit: string; category: string; family: string; storageZone: string; packLabel: string; packSize: string;
-  defaultSupplierId: string; supplierRef: string; barcode?: string; catalogPriceHt: string; allergens?: string[]; allergenTraces?: string[];
+  defaultSupplierId: string; supplierRef: string; barcode?: string; catalogPriceHt: string; allergens?: string[]; allergenTraces?: string[]; allergensVerified?: boolean;
 };
 
 export function ProductForm({ initial, units, categories, suppliers, families, zones, unitLocked }: {
@@ -52,6 +52,12 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
       <details className="rounded-xl border border-border bg-surface-2/60 px-4 py-3" open={!!(initial.allergens?.length || initial.allergenTraces?.length)}>
         <summary className="text-sm font-medium">Allergènes <span className="font-normal text-muted">(repris automatiquement dans les fiches techniques)</span></summary>
         <AllergenPicker contains={initial.allergens ?? []} traces={initial.allergenTraces ?? []} />
+        <input type="hidden" name="allergensVerifiedShown" value="1" />
+        <label className="mt-3 flex items-start gap-2 text-sm">
+          <input type="checkbox" name="allergensVerified" value="1" className="mt-0.5 h-5 w-5" defaultChecked={!!initial.allergensVerified} />
+          <span>J&apos;ai vérifié les allergènes sur l&apos;étiquette ou la fiche technique du fournisseur.
+            <span className="block text-xs text-muted">Sans cette vérification, un produit sans allergène coché est affiché « à vérifier » et la page publique invite le client à demander au personnel.</span></span>
+        </label>
       </details>
       <Button type="submit" disabled={p}>{p ? "Enregistrement…" : initial.id ? "Enregistrer le produit" : "Créer le produit"}</Button>
       <Result s={s} />

@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { zipStream } from "@/lib/files/zip";
@@ -11,7 +11,7 @@ const text = (body: string, status: number) => new Response(body, { status, head
 
 /** Dossier S.O.S. contrôle (ZIP avec sommaire) pour un organisme et un établissement. Tracé (audit + journal des téléchargements). */
 export async function GET(req: Request, { params }: { params: Promise<{ organisme: string }> }) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return text("Non authentifié", 401);
   if (!hasPermission(s.ctx, "compliance.view") || !hasPermission(s.ctx, "documents.view")) return text("Accès refusé", 403);
   const { organisme } = await params;

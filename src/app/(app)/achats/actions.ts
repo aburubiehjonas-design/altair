@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -52,10 +53,12 @@ export async function updateSupplierAction(_p: ActionState, f: FormData): Promis
 }
 
 export async function archiveSupplierAction(f: FormData): Promise<void> {
-  const s = await requirePage("purchases.manage");
-  const id = String(f.get("id") ?? "");
-  await setSupplierArchived(s.ctx, id, f.get("archived") === "1");
-  revalidatePath("/fournisseurs", "layout");
+  return quietAction("archiveSupplierAction", async () => {
+    const s = await requirePage("purchases.manage");
+    const id = String(f.get("id") ?? "");
+    await setSupplierArchived(s.ctx, id, f.get("archived") === "1");
+    revalidatePath("/fournisseurs", "layout");
+  });
 }
 
 export async function createInvoiceAction(_p: ActionState, f: FormData): Promise<ActionState> {

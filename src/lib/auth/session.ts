@@ -9,6 +9,7 @@ import { hasPermission, mfaSetupRequired, type AccessContext, type Permission } 
 import { encryptionAvailable } from "./secret-box";
 import { loadTabletSession, tabletAllowedPath, type TabletSession } from "@/lib/services/tablets";
 import { bindTenant } from "@/lib/db/tenant";
+import { verifiedPath } from "./trusted-path";
 import { isSensitive, recordSensitiveView } from "@/lib/services/sensitive-views";
 
 const PROD = process.env.NODE_ENV === "production";
@@ -67,6 +68,12 @@ export async function clearTabletCookies() {
   c.delete(TABLET_OPERATOR_COOKIE);
 }
 
+/** Chemin de la requête, seulement s'il a été signé par le proxy (sinon "" : aucune page autorisée). */
+async function requestPath(): Promise<string> {
+  const h = await headers();
+  return verifiedPath((n) => h.get(n));
+}
+
 /** Tablette appairée à ce navigateur (mémoïsée par requête) ; null sinon. */
 export const currentTablet = cache(async (): Promise<TabletSession | null> => {
   const c = await cookies();
@@ -95,7 +102,7 @@ async function tabletAsSession() {
   const t = await currentTablet();
   if (!t) return null;
   // Seules les pages de la tablette s'ouvrent (pointage, ou HACCP une fois le salarié identifié) : ailleurs, pas de session.
-  if (!tabletAllowedPath(t.device.mode, !!t.operator, (await headers()).get("x-altair-path") ?? "")) return null;
+  if (!tabletAllowedPath(t.device.mode, !!t.operator, await requestPath())) return null;
   bindTenant(t.ctx.organizationId);
   const org = await getOrganization(t.ctx);
   if (!org) return null;
@@ -106,6 +113,17 @@ async function tabletAsSession() {
   };
 }
 
+/**
+ * Session pour les routes (téléchargements, exports, PDF) : comme currentSession, mais nulle tant qu'une double
+ * authentification imposée n'est pas activée, comme pour les pages.
+ */
+export async function routeSession() {
+  const s = await currentSession();
+  if (!s) return null;
+  if (s.ctx && s.org && mfaSetupRequired(s.org, s.ctx.role, s.user.mfaEnabled, s.user.platformAdmin) && encryptionAvailable()) return null;
+  return s;
+}
+
 /** Garde de page : connexion obligatoire, organisation active, permission éventuelle. */
 export async function requirePage(permission?: Permission) {
   const s = await currentSession();
@@ -113,14 +131,14 @@ export async function requirePage(permission?: Permission) {
   if (!s) redirect((await currentTablet()) ? "/tablette" : "/login");
   if (!s.ctx || !s.org) redirect("/sans-organisation");
   // Sans clé de chiffrement, la double authentification ne peut pas s'activer : on n'enferme personne.
-  if (mfaSetupRequired(s.org, s.ctx.role, s.user.mfaEnabled) && encryptionAvailable()) {
-    const path = (await headers()).get("x-altair-path") ?? "";
+  if (mfaSetupRequired(s.org, s.ctx.role, s.user.mfaEnabled, s.user.platformAdmin) && encryptionAvailable()) {
+    const path = await requestPath();
     if (path !== "/profil") redirect("/profil?2fa=obligatoire");
   }
   if (permission && !hasPermission(s.ctx, permission)) redirect(`/acces-refuse?permission=${encodeURIComponent(permission)}`);
   // Page protégée par un droit sensible : consultation tracée (journal des consultations, ADR-182), jamais bloquante.
   if (isSensitive(permission) && !s.tablet) {
-    const path = (await headers()).get("x-altair-path") ?? "";
+    const path = await requestPath();
     await recordSensitiveView(s.ctx, permission, path).catch((e) => console.error("[audit] consultation sensible", e));
   }
   return { ...s, ctx: s.ctx, org: s.org };

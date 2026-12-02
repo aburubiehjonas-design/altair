@@ -31,19 +31,35 @@ export const EQUIPMENT_KINDS: readonly { code: EquipmentKind; label: string; min
 ];
 export const equipmentKindLabel = (c: string) => EQUIPMENT_KINDS.find((k) => k.code === c)?.label ?? c;
 
-/** Catégories de produits contrôlés à réception, avec la température maximale réglementaire (°C). */
-export type ReceptionCategory = "viande_hachee" | "poisson" | "viande" | "volaille" | "frais" | "laitier" | "surgele" | "glace" | "ambiant";
-export const RECEPTION_CATEGORIES: readonly { code: ReceptionCategory; label: string; max: string | null }[] = [
-  { code: "viande_hachee", label: "Viande hachée, préparations de viande", max: "2" },
-  { code: "poisson", label: "Poissons, crustacés, coquillages frais", max: "2" },
-  { code: "viande", label: "Viandes fraîches, abats", max: "4" },
-  { code: "volaille", label: "Volailles, lapins", max: "4" },
-  { code: "frais", label: "Produits frais (plats cuisinés, ovoproduits, 4e/5e gamme)", max: "4" },
-  { code: "laitier", label: "Produits laitiers frais, fromages à la coupe", max: "8" },
-  { code: "surgele", label: "Surgelés", max: "-18" },
-  { code: "glace", label: "Glaces, crèmes glacées", max: "-18" },
-  { code: "ambiant", label: "Épicerie, sec, ambiant (pas de température)", max: null },
+/**
+ * Catégories de produits contrôlés à réception, avec la température maximale (°C) et sa source :
+ * « arrêté » = arrêté du 21 décembre 2009 (annexe I) ; « référence » = valeur usuelle des guides de bonnes pratiques,
+ * modifiable ; « étiquette » = la température fixée par le fabricant prime (valeur indiquée par défaut).
+ */
+export type ReceptionCategory = "viande_hachee" | "poisson" | "viande" | "volaille" | "plat_prepare" | "frais" | "laitier" | "surgele" | "glace" | "ambiant";
+export type ThresholdBasis = "arrete" | "reference" | "etiquette";
+export const THRESHOLD_BASIS_LABELS: Record<ThresholdBasis, string> = {
+  arrete: "arrêté du 21 décembre 2009",
+  reference: "valeur de référence des guides de bonnes pratiques",
+  etiquette: "température de l'étiquette du fabricant (valeur par défaut)",
+};
+export const RECEPTION_CATEGORIES: readonly { code: ReceptionCategory; label: string; max: string | null; basis: ThresholdBasis | null }[] = [
+  { code: "viande_hachee", label: "Viande hachée, préparations de viande", max: "2", basis: "arrete" },
+  { code: "poisson", label: "Poissons, crustacés, coquillages frais", max: "2", basis: "reference" },
+  { code: "viande", label: "Viandes fraîches, abats", max: "4", basis: "reference" },
+  { code: "volaille", label: "Volailles, lapins", max: "4", basis: "reference" },
+  { code: "plat_prepare", label: "Plats cuisinés et préparations élaborés à l'avance", max: "3", basis: "arrete" },
+  { code: "frais", label: "Ovoproduits, 4e et 5e gamme", max: "4", basis: "reference" },
+  { code: "laitier", label: "Produits laitiers frais, fromages à la coupe", max: "8", basis: "etiquette" },
+  { code: "surgele", label: "Surgelés", max: "-18", basis: "arrete" },
+  { code: "glace", label: "Glaces, crèmes glacées", max: "-18", basis: "arrete" },
+  { code: "ambiant", label: "Épicerie, sec, ambiant (pas de température)", max: null, basis: null },
 ];
+/**
+ * Plages conseillées selon le contenu d'une enceinte froide (le réglage par défaut d'un réfrigérateur, 0 à 4 °C, ne convient pas
+ * à tout) : à appliquer équipement par équipement.
+ */
+export const COLD_CONTENT_HINT = "Réglez la plage selon le contenu : viande hachée et poisson frais 0 à 2 °C, plats et préparations élaborés à l'avance 0 à 3 °C, autres produits frais 0 à 4 °C.";
 export const receptionCategoryLabel = (c: string) => RECEPTION_CATEGORIES.find((k) => k.code === c)?.label ?? c;
 
 export class TemperatureInputError extends Error {}
@@ -112,7 +128,10 @@ export function cleaningDue(frequency: string, lastDay: string | null, today: st
   return diff >= days;
 }
 
-/** Huile de friture : composés polaires ≤ 25 % (décret n° 2008-184), température de friture ≤ 180 °C. */
+/**
+ * Huile de friture : composés polaires ≤ 25 % (limite réglementaire de dégradation des huiles), température de friture ≤ 180 °C
+ * (recommandation des services de contrôle, pas un seuil fixé par un texte).
+ */
 export const OIL_POLAR_MAX = "25";
 export const OIL_TEMP_MAX = "180";
 export type OilCheckKind = "controle" | "filtrage" | "changement";
