@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Money, formatEUR } from "@/lib/finance";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { recordSensitiveView } from "@/lib/services/sensitive-views";
@@ -119,6 +120,13 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           <Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>
         </div>} />
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Fiche salarié créée." /></div>}
+      {sp.avenant && (() => {
+        const [weeks, delta, kind] = sp.avenant.split("~");
+        const n = Number(weeks) || 0;
+        return <div className="mb-4" data-retro-impact><Alert tone="warning" title={`Avenant rétroactif enregistré : il recalcule ${n} semaine(s) déjà écoulée(s).`}>
+          {delta && /^-?\d+(\.\d+)?$/.test(delta) ? <>Masse salariale {kind === "charge" ? "chargée" : "brute"} estimée sur cette période : <span className="num font-semibold">{delta.startsWith("-") ? "" : "+"}{formatEUR(Money.of(delta))}</span>. Le motif et cet effet sont inscrits au journal d&apos;audit.</> : "Effet sur la masse salariale : Donnée manquante (heures ou taux non valorisables). Le motif est inscrit au journal d'audit."}
+        </Alert></div>;
+      })()}
       {sp.embauche && <div className="mb-4" data-hired><Alert tone="success" title={`Fiche salarié créée et parcours d'intégration démarré (${Number(sp.embauche) || 0} étapes).`}>Saisissez maintenant le contrat et la DPAE ; l&apos;intégration se suit dans <Link href="/equipe/integration" className="text-accent hover:underline">Équipe › Intégration</Link>.</Alert></div>}
       <nav className="mb-7 flex gap-1 overflow-x-auto border-b border-border" aria-label="Sections de la fiche">
         {TABS.map((t) => (

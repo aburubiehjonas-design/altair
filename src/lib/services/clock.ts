@@ -19,6 +19,7 @@ import { requireEstablishment } from "./scope";
 import { loadAccessContext } from "./access";
 import { sniffMime } from "./employee-space";
 import { GEOFENCE_DEFAULT_RADIUS_M, GEOFENCE_MAX_RADIUS_M, GEOFENCE_MIN_RADIUS_M, checkGeofence, validLatLng, type GeoZone } from "@/lib/team/geofence";
+import { assertPeriodOpen } from "./period-guard";
 
 export class ClockError extends Error {}
 
@@ -173,6 +174,8 @@ const PUNCH_AUDIT: Record<PunchSource, string> = { borne: "clock.punch", qr: "cl
 async function record(ctx: AccessContext, e: typeof schema.employees.$inferSelect, establishmentId: string, kind: ClockKind, now: Date, dbx: DB, resetPin = false, source: PunchSource = "borne",
   geo: { distanceM: number; accuracyM: number } | null = null, mealTaken: boolean | null = null) {
   const day = serviceDay(now);
+  // Mois clos (FIN-004) : la nuit du 1er, la journée de service peut encore appartenir au mois clôturé.
+  await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, day, (m) => new ClockError(m));
   const mine = await dayEvents(ctx, establishmentId, [day], dbx, e.id);
   const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
   if (!allowedNext(last).includes(kind)) throw new ClockError("Ce pointage ne suit pas le précédent : actualisez la borne.");
@@ -386,6 +389,7 @@ export async function punchOffline(ctx: AccessContext, input: z.input<typeof off
   if (at.getTime() > now.getTime() + 2 * 60_000) throw new ClockError("Heure du pointage dans le futur : vérifiez l'heure de la tablette.");
   if (now.getTime() - at.getTime() > OFFLINE_MAX_AGE_HOURS * 3600_000) throw new ClockError("Pointage hors ligne trop ancien : à saisir par le responsable.");
   const day = serviceDay(at);
+  await assertPeriodOpen(dbx, ctx.organizationId, v.establishmentId, day, (m) => new ClockError(m));
   const kind = v.kind;
   const [dup] = await dbx.select({ id: schema.clockEvents.id }).from(schema.clockEvents)
     .where(and(eq(schema.clockEvents.employeeId, e.id), eq(schema.clockEvents.at, at), ne(schema.clockEvents.status, "annule")));
@@ -510,6 +514,8 @@ export async function addManualEvent(ctx: AccessContext, input: z.input<typeof m
   const e = await loadEmployee(ctx, v.employeeId, dbx);
   const at = parisInstant(v.day, v.time);
   if (at > now) throw new ClockError("Un pointage ne se saisit pas à l'avance.");
+  // Mois clos (FIN-004) : les pointages d'un mois clôturé ne bougent plus (ils comptent dans sa masse salariale).
+  await assertPeriodOpen(dbx, ctx.organizationId, e.establishmentId, v.day, (m) => new ClockError(m));
   return dbx.transaction(async (tx) => {
     const [row] = await tx.insert(schema.clockEvents).values({
       organizationId: ctx.organizationId, establishmentId: e.establishmentId, employeeId: e.id, kind: v.kind, at, day: v.day, source: "manuel", status: "ok", reason: v.reason,
@@ -524,6 +530,7 @@ export async function cancelEvent(ctx: AccessContext, id: string, reason: string
   assertPermission(ctx, "clock.manage");
   const before = await loadEvent(ctx, id, dbx);
   if (before.status === "annule") throw new ClockError("Pointage déjà annulé.");
+  await assertPeriodOpen(dbx, ctx.organizationId, before.establishmentId, before.day, (m) => new ClockError(m));
   const r = reason.trim();
   if (r.length < 3) throw new ClockError("Motif obligatoire (3 caractères au moins).");
   await dbx.transaction(async (tx) => {
@@ -537,6 +544,7 @@ export async function approveEvent(ctx: AccessContext, id: string, now: Date = n
   assertPermission(ctx, "clock.manage");
   const before = await loadEvent(ctx, id, dbx);
   if (before.status !== "a_valider") throw new ClockError("Ce pointage n'attend pas de validation.");
+  await assertPeriodOpen(dbx, ctx.organizationId, before.establishmentId, before.day, (m) => new ClockError(m));
   await dbx.transaction(async (tx) => {
     const [row] = await tx.update(schema.clockEvents).set({ status: "ok", reviewedBy: ctx.userId, reviewedAt: now }).where(eq(schema.clockEvents.id, id)).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.approve", entityType: "clock_event", entityId: id, before, after: row });

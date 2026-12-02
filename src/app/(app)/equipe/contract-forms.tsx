@@ -17,6 +17,13 @@ export function AddContractForm({ employeeId, amends }: { employeeId: string; am
       {amends && <input type="hidden" name="amendsId" value={amends.id} />}
       {amends && <p className="text-xs text-muted">L&apos;avenant reprend le contrat en cours : modifiez ce qui change et indiquez sa date d&apos;effet. La version précédente se termine la veille.</p>}
       <ContractFields errors={s.fieldErrors} initial={amends ? { ...amends.values, startDate: "", trialEndDate: "" } : undefined} />
+      {amends && (
+        <div>
+          <Label htmlFor={`retro-${amends.id}`}>Motif, si la date d&apos;effet est passée</Label>
+          <Input id={`retro-${amends.id}`} name="retroReason" maxLength={500} placeholder="Ex. revalorisation de la grille négociée en octobre" />
+          <p className="mt-1 text-xs text-muted">Un avenant rétroactif recalcule la masse salariale déjà écoulée : le motif est obligatoire et l&apos;effet chiffré est inscrit au journal. Un mois clôturé doit d&apos;abord être rouvert.</p>
+        </div>
+      )}
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : amends ? "Enregistrer l'avenant" : "Ajouter le contrat"}</Button>
       <Msg s={s} />
     </form>

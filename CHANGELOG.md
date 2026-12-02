@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.184.0] — 02/12/2026 — Le passé ne change plus en silence (lot 4 du plan 90/100)
+### Ajouté
+- **Clôtures** (Finance › Clôtures) : un mois terminé se clôture établissement par établissement. Ses chiffres (chiffre d'affaires, coût des marchandises, marge, masse salariale, charges, résultat estimé) sont figés. Ensuite, aucune facture, avoir, charge, vente importée, inventaire, transfert, shift, absence ou contrat ne peut être saisi ou modifié dans ce mois sans le rouvrir avec un motif. La nouvelle clôture chiffre ce qui a changé, et l'écran montre l'écart entre les chiffres figés et le calcul du jour (données Pennylane ou caisse arrivées après).
+- **Mois clos, écritures indirectes** : la publication d'une semaine de planning, le planning proposé, les pointages saisis, annulés ou validés à la main, l'annulation d'un rapprochement Pennylane et la décision de double comptage d'une charge respectent aussi la clôture. Une facture ou un inventaire est contrôlé sur toute la période entre deux inventaires qu'il modifie, et un avenant sur chaque établissement où le salarié a travaillé.
+### Modifié
+- **SMIC** : montant daté et sourcé (12,51 € de l'heure depuis le 1er décembre 2026), heures majorées prises en compte au-delà de 35 h, abattements des salariés mineurs.
+- **Avenant rétroactif** : un avenant qui prend effet dans le passé demande un motif ; son effet sur la masse salariale déjà écoulée est chiffré, affiché et inscrit au journal.
+- **Marge par plat** : chaque mois de vente est chiffré aux prix d'achat connus à la fin de ce mois ; une hausse de prix de novembre ne change plus la marge de juin.
+- **Pré-bilan** : la méthode de valorisation du stock est rappelée ; le « dernier prix d'achat » est signalé, à revoir avec l'expert-comptable.
+
 ## [0.183.0] — 02/12/2026 — Chiffres financiers : suites de la relecture (lot 3 bis du plan 90/100)
 ### Modifié
 - **Factures Pennylane « à confirmer »** (Finance › Catégories Pennylane) : nouvelle liste avec, pour chaque facture, l'achat ALTAIR qui lui ressemble et deux boutons, « Même pièce » (non comptée) ou « Pièce distincte, à compter ». La décision est gardée, journalisée et annulable. Les critères de ressemblance sont resserrés : un numéro seul ou un montant seul à plusieurs jours ne suffisent plus, et un achat ALTAIR ne retient qu'une seule facture Pennylane.

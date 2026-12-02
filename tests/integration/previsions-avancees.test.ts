@@ -121,6 +121,15 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     expect(rh.warnings[0]).toMatch(/ne voit pas les prévisions/);
   });
 
+  it("mois clos (FIN-004) : la proposition ne s'ajoute pas dans un mois clôturé", async () => {
+    const [closed] = await db.insert(schema.periodCloses).values({ organizationId: A.org.id, establishmentId: est, month: MONDAY.slice(0, 7), snapshot: {}, closedBy: A.userId }).returning();
+    try {
+      await expect(applyAutoPlanning(A.ctx, est, MONDAY, "all")).rejects.toThrow(/clôturé/);
+    } finally {
+      await db.delete(schema.periodCloses).where(eq(schema.periodCloses.id, closed!.id));
+    }
+  });
+
   it("ajout en brouillon, audité ; une seconde fois : rien à ajouter", async () => {
     const p = await autoPlanningProposal(A.ctx, est, MONDAY);
     const keep = p.shifts.slice(0, 2).map((s) => s.key);

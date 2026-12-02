@@ -22,7 +22,7 @@ beforeAll(async () => {
     addressLine: "3 rue Fictive", postalCode: "75000", city: "Paris",
     contract: { kind: "cdi", startDate: "2026-01-05", position: "Commis", weeklyHours: "39", hourlyRateGross: "12,5" } })).id;
   [c0] = (await db.select({ id: schema.employeeContracts.id }).from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, emp))).map((r) => r.id);
-  a1 = (await addContract(A.ctx, emp, { kind: "cdi", startDate: "2026-06-01", position: "Cuisinier", weeklyHours: "39", hourlyRateGross: "13,5", amendsId: c0 })).id;
+  a1 = (await addContract(A.ctx, emp, { kind: "cdi", startDate: "2026-06-01", position: "Cuisinier", weeklyHours: "39", hourlyRateGross: "13,5", amendsId: c0, retroReason: "Avenant saisi après coup (test)" })).id;
 });
 afterAll(async () => { await pool.end(); });
 

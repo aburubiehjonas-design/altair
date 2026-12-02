@@ -9,14 +9,27 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, POPULARITY_FACTOR, classifyMenu, costRecipeGraph, normalizeLabelKey, type Figure, type MenuProductInput, type Period } from "@/lib/finance";
 import { requireEstablishment } from "./scope";
 import { computeTheoreticalUnchecked, coverageFigure } from "./sales-recipes";
-import { COURSES, listRecipes, recipeCostItemsUnchecked } from "./stock";
+import { COURSES, listRecipes, recipeCostItemsAtUnchecked, recipeCostItemsUnchecked } from "./stock";
 
 export class MenuEngineeringError extends Error {}
 
 export const MENU_MENTIONS = [
-  "Marge sur coût matière au prix d'achat actuel : estimation de gestion, pas un résultat comptable (Pennylane reste la comptabilité officielle).",
-  "Composition des fiches en vigueur le jour de chaque vente (versions), chiffrée au prix d'achat actuel : une hausse de prix récente réduit la marge de toute la période.",
+  "Marge sur coût matière aux prix d'achat du mois de chaque vente : estimation de gestion, pas un résultat comptable (Pennylane reste la comptabilité officielle).",
+  "Composition des fiches en vigueur le jour de chaque vente (versions), chiffrée au dernier prix d'achat connu à la fin du mois de la vente : une hausse de prix de novembre ne change pas la marge de juin.",
 ];
+
+/** Mois civils d'une période, bornés à la période (FIN-014 : un prix par mois de vente). */
+function monthChunks(from: string, to: string): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = [];
+  let cur = from;
+  while (cur <= to) {
+    const [y, m] = cur.split("-").map(Number) as [number, number];
+    const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    out.push({ from: cur, to: end < to ? end : to });
+    cur = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+  }
+  return out;
+}
 
 export async function menuEngineering(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.view");
@@ -31,15 +44,24 @@ export async function menuEngineering(ctx: AccessContext, establishmentIds: stri
   ]);
   const costs = new Map(recipes.map((r) => [r.recipe.id, r]));
   // Coût des portions vendues avec la version de fiche en vigueur sur chaque tranche (K-115) : Σ coût d'une portion × portions.
+  // Prix à la date de vente (FIN-014) : chaque mois de vente est chiffré au dernier prix connu à la fin de ce mois.
+  const chunks = monthChunks(period.from, period.to);
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const perChunk = chunks.length === 1 ? [{ chunk: chunks[0]!, theo }] : await Promise.all(chunks.map(async (chunk) => ({ chunk, theo: await computeTheoreticalUnchecked(ctx, establishmentIds, chunk.from, chunk.to, dbx) })));
+  const fallbackItems = new Set<string>();
   const soldCost = new Map<string, { cost: Money; known: boolean; quantity: D }>();
-  for (const seg of theo.segments) {
-    const segCosts = costRecipeGraph([...seg.graph.values()], costItems);
+  for (const { chunk, theo: t } of perChunk) {
+    const priced = await recipeCostItemsAtUnchecked(ctx, chunk.to < today ? chunk.to : today, costItems, dbx);
+    for (const id of priced.fallback) fallbackItems.add(id);
+    for (const seg of t.segments) {
+    const segCosts = costRecipeGraph([...seg.graph.values()], priced.items);
     for (const m of seg.mapped) {
       const c = segCosts.get(m.recipeId)?.costPerPortion ?? null;
       const cur = soldCost.get(m.key) ?? { cost: Money.zero(), known: true, quantity: new D(0) };
       if (c === null) cur.known = false; else cur.cost = cur.cost.add(c.mul(m.portions));
       cur.quantity = cur.quantity.plus(m.quantity);
       soldCost.set(m.key, cur);
+    }
     }
   }
   const mapByKey = new Map(theo.mappings.map((m) => [m.matchKey, m]));
@@ -74,8 +96,8 @@ export async function menuEngineering(ctx: AccessContext, establishmentIds: stri
   const isDemo = !!org?.isDemo;
   const fig = (key: string, label: string, value: string | null, unit: Figure["unit"], formula: string): Figure => ({
     key, label, value, unit, status: value === null ? "missing" : "estimated", reliability: value === null ? "none" : coverage.reliability, formula,
-    sources: ["Ventes importées (format v2)", "Correspondances Ventes ↔ fiches", "Fiches techniques (version en vigueur à la date de vente, prix actuels)"], period, lastSyncAt: theo.sales.lastSyncAt,
-    computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], warnings: MENU_MENTIONS, isDemo,
+    sources: ["Ventes importées (format v2)", "Correspondances Ventes ↔ fiches", "Fiches techniques (version en vigueur à la date de vente, prix d'achat du mois de la vente)"], period, lastSyncAt: theo.sales.lastSyncAt,
+    computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], warnings: fallbackItems.size ? [...MENU_MENTIONS, `${fallbackItems.size} article(s) sans prix d'achat connu à la date de vente : chiffré(s) au prix actuel.`] : MENU_MENTIONS, isDemo,
   });
   const groupFigures = groups.map((g) => ({
     group: g.group,

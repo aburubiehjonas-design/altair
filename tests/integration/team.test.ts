@@ -97,8 +97,8 @@ describe("Fiches salariés", () => {
 
     it("un avenant clôt la version précédente la veille, et s'enchaîne", async () => {
       const [c0] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, id));
-      const a1 = await addContract(A.ctx, id, { ...cdi, startDate: "2026-04-01", weeklyHours: "35", amendsId: c0!.id });
-      const a2 = await addContract(A.ctx, id, { ...cdi, startDate: "2026-09-01", position: "Chef de partie", level: "III", step: "1", amendsId: a1.id });
+      const a1 = await addContract(A.ctx, id, { ...cdi, startDate: "2026-04-01", weeklyHours: "35", amendsId: c0!.id, retroReason: "Avenant saisi après coup (test)" });
+      const a2 = await addContract(A.ctx, id, { ...cdi, startDate: "2026-09-01", position: "Chef de partie", level: "III", step: "1", amendsId: a1.id, retroReason: "Avenant saisi après coup (test)" });
       const rows = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, id));
       expect(rows.find((r) => r.id === c0!.id)!.endDate).toBe("2026-03-31");
       expect(rows.find((r) => r.id === a1.id)!.endDate).toBe("2026-08-31");

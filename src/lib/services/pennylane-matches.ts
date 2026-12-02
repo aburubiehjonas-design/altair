@@ -7,10 +7,32 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, addDays } from "@/lib/finance";
-import { pennylaneChargeLines } from "@/lib/pennylane/categories";
+import { categoryKey, isUncategorized, pennylaneChargeLines, suggestTarget } from "@/lib/pennylane/categories";
+import { COGS_CATEGORIES } from "@/lib/finance";
 import { pennylaneChargeInputs } from "./reporting";
 import { requireEstablishment } from "./scope";
 import { writeAudit } from "./audit";
+import { assertStockPeriodOpen } from "./period-guard";
+
+/**
+ * La pièce Pennylane entre-t-elle dans le coût des marchandises ? Ses catégories passent par les correspondances de
+ * l'organisation (comme le calcul). Sans catégorie, ou avec une catégorie non rangée : prudence, on la traite comme
+ * des marchandises (contrôle sur l'intervalle d'inventaires).
+ */
+async function pieceIsGoods(ctx: AccessContext, recordId: string, dbx: DB): Promise<boolean> {
+  const [r] = await dbx.select({ categories: schema.pennylaneRecords.categories }).from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, recordId));
+  const links = r?.categories ?? [];
+  if (!links.length) return true;
+  const M = schema.pennylaneCategoryMappings;
+  const maps = await dbx.select({ key: M.categoryKey, target: M.target }).from(M).where(eq(M.organizationId, ctx.organizationId));
+  const mapping = new Map(maps.map((m) => [m.key, m.target]));
+  return links.some((l) => {
+    if (isUncategorized(l.label)) return true;
+    const key = categoryKey(l.label);
+    const target = mapping.has(key) ? mapping.get(key) : suggestTarget(l.label);
+    return !target || (COGS_CATEGORIES as readonly string[]).includes(target);
+  });
+}
 
 export class PennylaneMatchError extends Error {}
 
@@ -36,8 +58,10 @@ export async function pennylaneMatchReview(ctx: AccessContext, establishmentIds:
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   if (!establishmentIds.length) return { toConfirm: [], decided: [] };
-  const inp = await pennylaneChargeInputs(ctx, establishmentIds, { from: addDays(today, -365), to: today }, dbx);
+  const from = addDays(today, -365);
+  const inp = await pennylaneChargeInputs(ctx, establishmentIds, { from, to: today }, dbx);
   const r = pennylaneChargeLines({ invoices: inp.invoices, mapping: inp.mapping, altairPurchases: inp.altairDocs, spreads: inp.spreads, decisions: inp.decisions });
+  const applied = new Set(r.skipped.filter((x) => x.reason === "altair_purchases").map((x) => x.recordId));
   const docs = new Map(inp.altairDocs.map((d) => [d.invoiceId, d]));
   const seen = new Set<string>();
   const toConfirm: ToConfirmItem[] = [];
@@ -61,7 +85,8 @@ export async function pennylaneMatchReview(ctx: AccessContext, establishmentIds:
     .where(and(eq(X.organizationId, ctx.organizationId), inArray(X.establishmentId, establishmentIds))).orderBy(desc(X.decidedAt)).limit(30);
   return { toConfirm, decided: decided.map(({ coveredInvoiceIds, ...d }) => ({ ...d, decision: d.decision === "same" ? "same" as const : "distinct" as const,
     coveredCount: Array.isArray(coveredInvoiceIds) && coveredInvoiceIds.length ? coveredInvoiceIds.length : 1,
-    stale: toConfirm.some((t) => t.recordId === d.recordId && t.staleDecision) })) };
+    // Caduque : « même pièce » qui ne s'applique plus au calcul (livraison disparue), lu seulement dans la fenêtre chargée.
+    stale: d.decision === "same" && !!d.date && d.date >= from && !applied.has(d.recordId) })) };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -79,9 +104,11 @@ export async function decidePennylaneMatch(ctx: AccessContext, input: { recordId
   if (covered && (covered.length > 200 || !covered.every((id) => UUID.test(id)) || !covered.includes(input.purchaseInvoiceId)))
     throw new PennylaneMatchError("Livraisons couvertes invalides.");
   const R = schema.pennylaneRecords, P = schema.purchaseInvoices, X = schema.pennylaneMatchDecisions;
-  const [rec] = await dbx.select({ id: R.id, establishmentId: R.establishmentId, kind: R.kind, number: R.number }).from(R).where(and(eq(R.id, input.recordId), eq(R.organizationId, ctx.organizationId)));
+  const [rec] = await dbx.select({ id: R.id, establishmentId: R.establishmentId, kind: R.kind, number: R.number, date: R.date }).from(R).where(and(eq(R.id, input.recordId), eq(R.organizationId, ctx.organizationId)));
   if (!rec || rec.kind !== "supplier_invoice" || !rec.establishmentId) throw new PennylaneMatchError("Facture Pennylane introuvable.");
   await requireEstablishment(ctx, rec.establishmentId, dbx);
+  // Pièce de marchandises : elle entre dans le coût entre deux inventaires, comme une facture ALTAIR (même garde).
+  if (rec.date) await assertStockPeriodOpen(dbx, ctx.organizationId, rec.establishmentId, rec.date, (m) => new PennylaneMatchError(m), { cogs: await pieceIsGoods(ctx, rec.id, dbx) });
   const [inv] = await dbx.select({ id: P.id, establishmentId: P.establishmentId, number: P.invoiceNumber }).from(P).where(and(eq(P.id, input.purchaseInvoiceId), eq(P.organizationId, ctx.organizationId)));
   if (!inv || inv.establishmentId !== rec.establishmentId) throw new PennylaneMatchError("Facture d'achat ALTAIR introuvable dans le même établissement.");
   if (covered) {
@@ -105,6 +132,8 @@ export async function undoPennylaneMatch(ctx: AccessContext, recordId: string, d
   const [d] = await dbx.select().from(X).where(and(eq(X.organizationId, ctx.organizationId), eq(X.pennylaneRecordId, recordId)));
   if (!d) throw new PennylaneMatchError("Aucune décision à annuler.");
   await requireEstablishment(ctx, d.establishmentId, dbx);
+  const [rec] = await dbx.select({ date: schema.pennylaneRecords.date }).from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, d.pennylaneRecordId));
+  if (rec?.date) await assertStockPeriodOpen(dbx, ctx.organizationId, d.establishmentId, rec.date, (m) => new PennylaneMatchError(m), { cogs: await pieceIsGoods(ctx, d.pennylaneRecordId, dbx) });
   await dbx.transaction(async (tx) => {
     await tx.delete(X).where(eq(X.id, d.id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.match.undo", entityType: "pennylane_match_decisions", entityId: recordId,
