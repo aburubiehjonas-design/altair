@@ -12,6 +12,12 @@ export interface Employer {
   establishmentName: string; address: string | null; city: string | null;
   representativeName: string | null; representativeTitle: string | null; representativeCivility?: string | null; rcsCity?: string | null; urssafNumber?: string | null; mobilityArea?: string | null;
   urssaf: string | null; pensionFund: string | null; healthInsurer: string | null; welfareFund: string | null; occupationalHealth: string | null;
+  /** Profil réglementaire de l'établissement : vidéosurveillance déclarée (null = non renseigné, l'article n'est pas inséré). */
+  cameras?: boolean | null;
+  /** Durée de conservation des images, en jours (exigée quand des caméras sont déclarées). */
+  cctvRetentionDays?: string | null;
+  /** Règlement intérieur en vigueur dans la société (mentionné dans les documents seulement s'il existe). */
+  internalRules?: boolean | null;
 }
 export interface Person {
   gender: string | null; firstName: string; lastName: string; birthName: string; birthDate: string | null; birthPlace: string | null; birthCountry: string | null;
@@ -22,7 +28,14 @@ export interface Person {
 export interface ContractData {
   id: string; kind: string; startDate: string; endDate: string | null; trialEndDate: string | null; position: string; level: string | null; step: string | null;
   category: string; weeklyHours: string | null; hourlyRateGross: string | null; monthlyGross: string | null; cddReason: string | null; replacedPerson: string | null; mealBenefit: string | null;
+  /** Temps partiel : répartition des heures entre les jours (art. L3123-6) et motif d'une durée inférieure à 24 h (art. L3123-7). */
+  partTimeSchedule?: string | null; partTimeDerogation?: string | null;
 }
+
+/** Temps partiel : durée hebdomadaire renseignée et inférieure à 35 h (hors extra, dont les heures sont celles de la vacation). */
+export const isPartTime = (c: Pick<ContractData, "weeklyHours" | "kind">) => c.kind !== "extra" && !!c.weeklyHours && new D(c.weeklyHours).lt(35);
+/** Durée minimale légale d'un temps partiel (art. L3123-27), sauf dérogation écrite (art. L3123-7). */
+export const PART_TIME_MIN_HOURS = 24;
 export type HrDocKind = "contrat" | "avenant" | "attestation" | "certificat" | "avertissement" | "fin_essai" | "renouvellement_essai" | "acompte" | "solde_tout_compte" | "releve_heures";
 export const HR_DOC_LABELS: Record<HrDocKind, string> = {
   contrat: "Contrat de travail", avenant: "Avenant au contrat", attestation: "Attestation employeur", certificat: "Certificat de travail",
@@ -86,6 +99,13 @@ export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: Contract
     if (!p.address) m.push("Adresse du salarié");
     if (c && !c.weeklyHours && c.kind !== "extra") m.push("Durée hebdomadaire du contrat");
     if (c && !c.monthlyGross && !c.hourlyRateGross) m.push("Rémunération du contrat");
+    if (c && isPartTime(c) && !c.partTimeSchedule?.trim()) m.push("Répartition des heures entre les jours de la semaine (contrat à temps partiel)");
+    if (c && isPartTime(c) && new D(c.weeklyHours!).lt(PART_TIME_MIN_HOURS) && !c.partTimeDerogation?.trim()) m.push(`Motif de la durée inférieure à ${PART_TIME_MIN_HOURS} h par semaine (temps partiel)`);
+    if (kind === "contrat" && c?.kind === "extra") {
+      if (!em.pensionFund) m.push("Caisse de retraite complémentaire (Équipe › Employeur), obligatoire dans le contrat d'extra");
+      if (!em.welfareFund) m.push("Organisme de prévoyance (Équipe › Employeur), obligatoire dans le contrat d'extra");
+    }
+    if (em.cameras && !em.cctvRetentionDays) m.push("Durée de conservation des images de vidéosurveillance (Équipe › Employeur)");
   }
   return m;
 }
@@ -122,7 +142,7 @@ export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
     const h = new D(c.weeklyHours);
     b.push({ kind: "para", text: `La durée hebdomadaire de travail est fixée à ${hoursTxt(h)} heures${pay.hours ? `, soit ${hoursTxt(pay.hours)} heures par mois` : ""}. Les horaires sont fixés par le planning communiqué par l'Employeur ; ils peuvent varier selon les besoins du service dans le respect des durées maximales et des repos prévus par la convention HCR.` });
     if (h.gt(35)) b.push({ kind: "para", text: `Les heures accomplies au-delà de 35 heures par semaine sont des heures supplémentaires, rémunérées avec les majorations prévues par la convention collective.` });
-    if (h.lt(35)) b.push({ kind: "para", text: `Le contrat est à temps partiel. La durée du travail est répartie entre les jours de la semaine selon le planning remis au moins 7 jours à l'avance. Des heures complémentaires peuvent être demandées dans la limite d'un dixième de la durée prévue, avec les majorations légales.` });
+    if (h.lt(35)) for (const text of partTimeClauses(c, salarie(p))) b.push({ kind: "para", text });
   } else b.push({ kind: "para", text: `Les horaires de travail sont ceux de la mission, fixés par l'Employeur et communiqués à ${salarie(p)}.` });
   art("Rémunération");
   if (c.monthlyGross) b.push({ kind: "para", text: `${Salarie(p)} percevra un salaire mensuel brut de ${eur(new D(c.monthlyGross))}${pay.hours ? ` pour ${hoursTxt(pay.hours)} heures mensuelles` : ""}.` });
@@ -136,12 +156,28 @@ export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
   const caisses = [em.pensionFund ? `retraite complémentaire : ${em.pensionFund}` : null, em.welfareFund ? `prévoyance : ${em.welfareFund}` : null, em.healthInsurer ? `complémentaire santé : ${em.healthInsurer}` : null].filter(Boolean);
   b.push({ kind: "para", text: `${Salarie(p)} relève des régimes de protection sociale en vigueur dans l'entreprise${caisses.length ? ` (${caisses.join(" ; ")})` : ""}.${em.occupationalHealth ? ` Service de prévention et de santé au travail : ${em.occupationalHealth}.` : ""}` });
   art("Obligations professionnelles");
-  b.push({ kind: "para", text: `${Salarie(p)} s'engage à respecter le règlement intérieur s'il existe, les consignes d'hygiène et de sécurité alimentaire de l'établissement, ainsi qu'une stricte discrétion sur les informations dont ${e(p, "il", "elle")} aurait connaissance dans l'exercice de ses fonctions.` });
+  b.push({ kind: "para", text: `${Salarie(p)} s'engage à respecter ${em.internalRules ? "le règlement intérieur, " : ""}les consignes d'hygiène et de sécurité alimentaire de l'établissement, ainsi qu'une stricte discrétion sur les informations dont ${e(p, "il", "elle")} aurait connaissance dans l'exercice de ses fonctions.` });
   art("Fin du contrat");
   b.push({ kind: "para", text: fixed ? "Le contrat prend fin à son terme. Il ne peut être rompu avant son échéance que dans les cas prévus par l'article L. 1243-1 du Code du travail." : "Le contrat peut être rompu par l'une ou l'autre des parties dans les conditions prévues par le Code du travail et la convention collective, notamment quant au préavis." });
   b.push({ kind: "para", text: `Fait en deux exemplaires originaux${em.city ? `, à ${em.city}` : ""}, le ____________________.` });
   b.push({ kind: "signatures", left: ["L'Employeur", em.representativeName ?? "", em.representativeTitle ?? ""], right: [Salarie(p), `${p.firstName} ${p.lastName}`, "« Lu et approuvé »"] });
   return b.filter((x) => !(x.kind === "para" && !x.text));
+}
+
+/**
+ * Clauses obligatoires du temps partiel (art. L3123-6) : répartition écrite entre les jours, cas et nature des
+ * modifications, communication des horaires, heures complémentaires ; motif de la dérogation sous 24 h (art. L3123-7).
+ */
+export function partTimeClauses(c: ContractData, salarie: string): string[] {
+  const h = new D(c.weeklyHours!);
+  const out = [
+    `Le contrat est conclu à temps partiel. La durée du travail est répartie entre les jours de la semaine comme suit : ${c.partTimeSchedule?.trim() || "____________"}.`,
+    `Cette répartition peut être modifiée en cas de surcroît temporaire d'activité, d'absence d'un autre salarié ou de réorganisation des services ; la modification porte sur les jours travaillés ou sur les horaires de ces jours. Elle est notifiée à ${salarie} au moins 7 jours ouvrés avant sa mise en œuvre.`,
+    `Les horaires de chaque journée travaillée sont communiqués par écrit à ${salarie} par le planning individuel remis au moins 7 jours ouvrés à l'avance.`,
+    "Des heures complémentaires peuvent être demandées dans la limite d'un dixième de la durée prévue au contrat ; chacune est majorée de 10 %. Elles ne peuvent porter la durée du travail au niveau de la durée légale.",
+  ];
+  if (h.lt(PART_TIME_MIN_HOURS)) out.push(`La durée inférieure à ${PART_TIME_MIN_HOURS} heures par semaine repose sur le motif suivant (article L. 3123-7 du Code du travail) : ${c.partTimeDerogation?.trim() || "____________"}. Les horaires sont regroupés sur des journées ou demi-journées régulières ou complètes.`);
+  return out;
 }
 
 /** Avenant : liste uniquement ce qui change entre deux versions. */

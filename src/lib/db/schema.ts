@@ -142,7 +142,7 @@ export const companies = pgTable("companies", {
   vatNumber: text("vat_number"),
   isHolding: boolean("is_holding").notNull().default(false),
   /** Mentions employeur des documents RH (lot 4, étape 4) : représentant, caisses, service de santé au travail. */
-  hrSettings: jsonb("hr_settings").$type<{ representativeName?: string; representativeTitle?: string; representativeCivility?: string; rcsCity?: string; urssafNumber?: string; mobilityArea?: string; registeredAddress?: string; urssaf?: string; pensionFund?: string; healthInsurer?: string; welfareFund?: string; occupationalHealth?: string }>(),
+  hrSettings: jsonb("hr_settings").$type<{ representativeName?: string; representativeTitle?: string; representativeCivility?: string; rcsCity?: string; urssafNumber?: string; mobilityArea?: string; registeredAddress?: string; urssaf?: string; pensionFund?: string; healthInsurer?: string; welfareFund?: string; occupationalHealth?: string; cctvRetentionDays?: string; internalRules?: string }>(),
   /**
    * Paramètres de l'impôt sur les sociétés estimé (vue Bénéfice, FIN-PROFIT-002), à valider par l'expert-comptable.
    * Null : valeurs par défaut (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI). Montants et taux en chaînes décimales.
@@ -1140,6 +1140,10 @@ export const employeeContracts = pgTable("employee_contracts", {
   cddReason: text("cdd_reason"),
   replacedPerson: text("replaced_person"),
   mealBenefit: text("meal_benefit"),
+  /** Temps partiel (REG-006, art. L3123-6) : répartition des heures entre les jours de la semaine, écrite dans le contrat. */
+  partTimeSchedule: text("part_time_schedule"),
+  /** Temps partiel de moins de 24 h (art. L3123-7) : motif de la dérogation. */
+  partTimeDerogation: text("part_time_derogation"),
   endReason: text("end_reason"),
   /** Heure d'embauche (HH:MM) demandée par la DPAE (v0.137), sur le contrat initial. */
   hireTime: text("hire_time"),

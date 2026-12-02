@@ -1,0 +1,2 @@
+ALTER TABLE "employee_contracts" ADD COLUMN "part_time_schedule" text;--> statement-breakpoint
+ALTER TABLE "employee_contracts" ADD COLUMN "part_time_derogation" text;

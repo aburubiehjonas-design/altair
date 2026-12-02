@@ -93,6 +93,9 @@ export const contractSchema = z.object({
   monthlyGross: optDecimal("Salaire mensuel brut", 2),
   cddReason: z.enum(CDD_REASONS.map((r) => r.code) as [string, ...string[]]).optional().nullable().or(z.literal("")).transform((v) => v || null),
   replacedPerson: optText(120),
+  /** Temps partiel : répartition entre les jours (L3123-6) et motif d'une durée sous 24 h (L3123-7), repris dans le contrat. */
+  partTimeSchedule: optText(400),
+  partTimeDerogation: optText(200),
   mealBenefit: z.enum(["nature", "indemnite", "aucun"]).optional().nullable().or(z.literal("")).transform((v) => v || null),
   /** Heure d'embauche (DPAE), HH:MM. */
   hireTime: z.string().trim().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v), "Heure d'embauche invalide (HH:MM)"),

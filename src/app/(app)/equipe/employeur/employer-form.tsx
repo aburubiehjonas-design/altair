@@ -4,7 +4,7 @@ import { updateEmployerAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
-type V = Partial<Record<"representativeCivility" | "rcsCity" | "urssafNumber" | "mobilityArea" | "representativeName" | "representativeTitle" | "siret" | "apeCode" | "addressLine" | "postalCode" | "city" | "urssaf" | "pensionFund" | "welfareFund" | "healthInsurer" | "occupationalHealth", string | null>>;
+type V = Partial<Record<"representativeCivility" | "rcsCity" | "urssafNumber" | "mobilityArea" | "representativeName" | "representativeTitle" | "siret" | "apeCode" | "addressLine" | "postalCode" | "city" | "urssaf" | "pensionFund" | "welfareFund" | "healthInsurer" | "occupationalHealth" | "cctvRetentionDays" | "internalRules", string | null>>;
 
 export function EmployerForm({ establishmentId, values }: { establishmentId: string; values: V }) {
   const [s, a, p] = useActionState<ActionState, FormData>(updateEmployerAction, { status: "idle", message: null, fieldErrors: {} });
@@ -47,6 +47,14 @@ export function EmployerForm({ establishmentId, values }: { establishmentId: str
         {f("welfareFund", "Prévoyance (nom et adresse)")}
         {f("healthInsurer", "Complémentaire santé (mutuelle)")}
         <div className="sm:col-span-2">{f("occupationalHealth", "Service de prévention et de santé au travail")}</div>
+        <div>
+          <Label htmlFor="em-internalRules">Règlement intérieur</Label>
+          <select id="em-internalRules" name="internalRules" defaultValue={values.internalRules ?? ""} className="h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg">
+            <option value="">Non renseigné</option><option value="oui">Oui, la société en a un</option><option value="non">Non</option>
+          </select>
+          <p className="mt-1 text-[11px] text-muted">Les contrats et courriers ne citent le règlement intérieur que s&apos;il existe.</p>
+        </div>
+        {f("cctvRetentionDays", "Conservation des images de vidéosurveillance (jours)", { inputMode: "numeric", placeholder: "Ex. 30 ; seulement si des caméras sont déclarées" })}
         <div className="sm:col-span-2">{f("mobilityArea", "Secteur géographique (clause de mobilité des CDI)", { placeholder: "Par défaut : la commune de Paris et la petite couronne" })}</div>
       </fieldset>
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : "Enregistrer"}</Button>

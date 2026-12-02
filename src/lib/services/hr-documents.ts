@@ -35,12 +35,15 @@ export async function loadEmployer(ctx: AccessContext, establishmentId: string, 
     .where(and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)));
   if (!r) throw new HrDocumentError("Établissement introuvable.");
   const h = r.c.hrSettings ?? {};
+  const [profile] = await dbx.select({ cameras: schema.establishmentRegulatoryProfiles.cameras }).from(schema.establishmentRegulatoryProfiles)
+    .where(and(eq(schema.establishmentRegulatoryProfiles.establishmentId, establishmentId), eq(schema.establishmentRegulatoryProfiles.organizationId, ctx.organizationId)));
   const address = [r.e.addressLine, [r.e.postalCode, r.e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
   const employer: Employer = {
     companyName: r.c.legalName, legalForm: r.c.legalForm, siren: r.c.siren, siret: r.e.siret, apeCode: r.e.apeCode, establishmentName: r.e.name, address, city: r.e.city,
     representativeName: h.representativeName ?? null, representativeTitle: h.representativeTitle ?? null, representativeCivility: h.representativeCivility ?? null,
     rcsCity: h.rcsCity ?? null, urssafNumber: h.urssafNumber ?? null, mobilityArea: h.mobilityArea ?? null, urssaf: h.urssaf ?? null, pensionFund: h.pensionFund ?? null,
     healthInsurer: h.healthInsurer ?? null, welfareFund: h.welfareFund ?? null, occupationalHealth: h.occupationalHealth ?? null,
+    cameras: profile?.cameras ?? null, cctvRetentionDays: h.cctvRetentionDays ?? null, internalRules: h.internalRules === "oui" ? true : h.internalRules === "non" ? false : null,
   };
   return { employer, establishment: r.e, company: r.c };
 }
@@ -49,6 +52,9 @@ const opt = (max: number) => z.string().trim().max(max).optional().nullable().tr
 export const employerSchema = z.object({
   representativeName: opt(120), representativeTitle: opt(80), urssaf: opt(80),
   representativeCivility: z.enum(["Monsieur", "Madame", ""]).optional().nullable().transform((v) => v || null), rcsCity: opt(60), urssafNumber: opt(40), mobilityArea: opt(200), pensionFund: opt(120), healthInsurer: opt(120), welfareFund: opt(120), occupationalHealth: opt(160),
+  /** Vidéosurveillance : durée de conservation des images en jours (la CNIL recommande un mois au plus). */
+  cctvRetentionDays: z.string().trim().optional().nullable().transform((v) => v || null).refine((v) => v === null || (/^\d{1,2}$/.test(v) && Number(v) >= 1 && Number(v) <= 31), "Durée de conservation : un nombre de jours entre 1 et 31"),
+  internalRules: z.enum(["oui", "non", ""]).optional().nullable().transform((v) => v || null),
   siret: siretField,
   apeCode: apeField,
   addressLine: opt(160), postalCode: opt(10), city: opt(80),
