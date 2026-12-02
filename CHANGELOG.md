@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [À numéroter] — 02/12/2026 — La journée d'exploitation dans ALTAIR (lot 10 du plan 90/100)
+### Ajouté
+- **Briefing du service** (Service › Briefing) : réservations du jour, clients à surveiller (VIP, allergies, demandes, grandes tables), équipe au planning, consignes du cahier de liaison et incidents ouverts, à lire à l'équipe avant le service.
+- **Plats épuisés** : la cuisine signale un plat épuisé, l'équipe de service du jour et les responsables de salle sont prévenus ; même chose quand il revient.
+- **Trouver un remplaçant** : sur un shift, les salariés de la même équipe disponibles et dont la semaine reste conforme, du moins chargé au plus chargé ; un clic leur confie le shift.
+- **Exploitation du jour** (Groupe) : par établissement, hygiène, pannes, incidents, effectif et arrivées non pointées, avec un feu et les sites à risque en tête.
+### Modifié
+- **Accident ou incident grave** : les responsables et la RH de l'établissement sont prévenus aussitôt ; l'incident reste dans les alertes jusqu'à sa clôture ; le détail de l'accident n'est lu que par eux.
+- **Écart de caisse** : alerte quand le comptage de fermeture s'écarte des espèces attendues.
+- **Planning** : un shift modifié entre-temps par quelqu'un d'autre n'est plus écrasé ; il faut recharger.
+
 ## [À numéroter] — 02/12/2026 — Contrats, registres et planning plus conformes (lot 9 du plan 90/100)
 ### Modifié
 - **Borne de pointage** : la signature suffit ; la photo est désactivée par défaut et reste une option par tablette.
