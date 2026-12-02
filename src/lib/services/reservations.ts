@@ -414,6 +414,19 @@ export async function getReservation(ctx: AccessContext, id: string, dbx: DB = d
   return { reservation: r, tables: tables.filter((t) => !t.released || !isActive(r.status)), createdBy: by?.name ?? "", history, visits: visits[0]!.n, noShows: noShows[0]!.n };
 }
 
+/** REG-016 : retrait de l'accord du client sur les allergies déclarées en ligne : elles sont effacées de la réservation. */
+export async function withdrawReservationAllergies(ctx: AccessContext, id: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.manage");
+  const r = await loadReservation(ctx, id, dbx);
+  if (!r.allergies && !r.allergiesConsentAt) return r;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.reservations).set({ allergies: null, allergiesConsentAt: null, updatedAt: now })
+      .where(and(eq(schema.reservations.id, id), eq(schema.reservations.organizationId, ctx.organizationId))).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation.allergies_withdrawn", entityType: "reservation", entityId: id, after: { fields: ["allergies", "allergiesConsent"] } });
+    return row!;
+  });
+}
+
 /** Modifie date, heure, couverts, tables, coordonnées ou notes d'une réservation encore à venir ou en cours. */
 export async function updateReservation(ctx: AccessContext, id: string, input: ReservationInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "reservations.manage");
@@ -559,7 +572,7 @@ export async function liveFloor(ctx: AccessContext, establishmentId: string, now
   const byId = new Map(rows.map((x) => [x.id, x]));
   const tableLabels = new Map(items.filter((x) => x.floor_items.kind === "table").map((x) => [x.floor_items.id, x.floor_items.label ?? ""]));
   const tablesOf = (id: string) => links.filter((l) => l.reservationId === id).map((l) => ({ id: l.tableId, label: tableLabels.get(l.tableId) ?? "" }));
-  const view = (x: typeof rows[number]) => ({ id: x.id, name: x.name, time: x.time, day: x.day, covers: x.covers, status: x.status, source: x.source, phone: x.phone, request: x.request, internalNote: x.internalNote,
+  const view = (x: typeof rows[number]) => ({ id: x.id, name: x.name, time: x.time, day: x.day, covers: x.covers, status: x.status, source: x.source, phone: x.phone, request: x.request, internalNote: x.internalNote, allergies: x.allergies,
     startsAt: x.startsAt, endsAt: x.endsAt, arrivedAt: x.arrivedAt, customerId: x.customerId, tables: tablesOf(x.id) });
   const tables = items.filter((x) => x.floor_items.kind === "table").map((x) => {
     const bookings = links.filter((l) => l.tableId === x.floor_items.id).map((l) => byId.get(l.reservationId)).filter((b): b is typeof rows[number] => !!b && isActive(b.status));

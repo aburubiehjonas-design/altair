@@ -66,6 +66,9 @@ describe("planning", () => {
     // Deux shifts du même jour séparés de moins que la pause due : une seule période pour la pause.
     expect(msgs([sh(MON, "10:00", "14:00"), sh(MON, "14:10", "17:00")]).some((m) => /Pause de 20 min/.test(m))).toBe(true);
     expect(msgs([sh(MON, "10:00", "14:00"), sh(MON, "18:00", "22:00")]).some((m) => m.startsWith("Pause"))).toBe(false);
+    // Pause d'un seul tenant : 10 min d'écart + 10 min de pause ne font pas 20 min consécutives.
+    expect(msgs([sh(MON, "10:00", "13:00"), sh(MON, "13:10", "16:30", 10)]).some((m) => /Pause de 20 min/.test(m))).toBe(true);
+    expect(msgs([sh(MON, "10:00", "13:00"), sh(MON, "13:10", "16:30", 20)]).some((m) => m.startsWith("Pause"))).toBe(false);
     // Pause de nuit déduite au prorata : 21 h – 2 h avec 60 min = 5 h de nuit × 4/5 = 3 h 12 (≥ 3 h) ; 22 h – 1 h avec 60 min = 2 h.
     expect(msgs([sh(MON, "21:00", "02:00", 60), sh("2026-11-25", "21:00", "02:00", 60)]).some((m) => /2 shifts avec 3 h ou plus entre 22 h et 7 h/.test(m))).toBe(true);
     const week = weekDates(MON).slice(0, 5).map((d) => sh(d, "10:00", "20:00", 60)); // 45 h

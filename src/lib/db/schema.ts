@@ -2574,6 +2574,9 @@ export const reservations = pgTable("reservations", {
   request: text("request"),
   /** Note interne, jamais envoyée au client. */
   internalNote: text("internal_note"),
+  /** REG-016 : allergies déclarées par le client en ligne avec son accord explicite (donnée de santé), propres à cette réservation. */
+  allergies: text("allergies"),
+  allergiesConsentAt: timestamp("allergies_consent_at", { withTimezone: true }),
   arrivedAt: timestamp("arrived_at", { withTimezone: true }),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),

@@ -335,7 +335,9 @@ export async function setContractPartTimeTerms(ctx: AccessContext, contractId: s
   // Le contrat écrit s'édite depuis la version initiale de la chaîne : dire vrai sur ce qui manque encore.
   const all = await dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.employeeId, c.employeeId), eq(schema.employeeContracts.organizationId, ctx.organizationId)));
   const root = contractChains(all).find((ch) => ch.versions.some((v) => v.id === contractId))?.root ?? row;
-  return { ...row, rootStillMissing: partTimeTermsMissing(root) };
+  const noSchedule = !root.partTimeSchedule?.trim(), noReason = !!root.weeklyHours && new D(root.weeklyHours).lt(24) && !root.partTimeDerogation?.trim();
+  const rootStillMissing = partTimeTermsMissing(root);
+  return { ...row, rootStillMissing, rootMissing: !rootStillMissing ? null : noSchedule && noReason ? "les deux" as const : noSchedule ? "répartition" as const : "motif" as const };
 }
 
 /** Réintègre un salarié sorti (nouveau contrat à venir) ou le sort des effectifs (accès et code PIN retirés, voir employee-exit.ts). */

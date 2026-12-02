@@ -113,10 +113,12 @@ describe("documents RH", () => {
     const a = text(amendmentDoc(em, p, cdi, pt, next, 2));
     expect(a).not.toContain("mise à jour administrative");
     expect(a).toContain("Cette répartition peut être modifiée");
-    // Répartition absente de la version précédente (temps partiel saisi avant le lot 9, complété depuis) : pas un changement.
+    // Première répartition sur un ancien contrat qui n'en avait pas : c'est un changement, écrit dans l'avenant (sans « au lieu de »).
     const legacy = { ...pt, partTimeSchedule: null };
-    expect(partTimeTermsChanged(legacy, { ...legacy, startDate: "2026-05-01", partTimeSchedule: "lundi à jeudi, 7 h" })).toBe(false);
-    expect(amendmentChanges(legacy, { ...legacy, startDate: "2026-05-01", partTimeSchedule: "lundi à jeudi, 7 h" })).toEqual([]);
+    expect(partTimeTermsChanged(legacy, { ...legacy, startDate: "2026-05-01", partTimeSchedule: "lundi à jeudi, 7 h" })).toBe(true);
+    expect(amendmentChanges(legacy, { ...legacy, startDate: "2026-05-01", partTimeSchedule: "lundi à jeudi, 7 h" })).toEqual(["Répartition des heures entre les jours de la semaine : lundi à jeudi, 7 h."]);
+    // Nouvelle version sans répartition : rien n'est effacé, pas de changement.
+    expect(partTimeTermsChanged(pt, { ...pt, startDate: "2026-05-01", partTimeSchedule: null })).toBe(false);
     // Intitulé et répartition changés ensemble : les clauses de temps partiel restent requises (pas d'avenant « intitulé » seul).
     expect(partTimeTermsChanged(pt, { ...next, position: "Chef de partie" })).toBe(true);
   });

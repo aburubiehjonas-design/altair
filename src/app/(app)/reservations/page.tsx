@@ -28,6 +28,7 @@ function ResRow({ r, canManage }: { r: Row; canManage: boolean }) {
           <Badge tone="neutral">{r.covers} couv.</Badge>
           {r.tables.length > 0 && <Badge tone="accent">T. {r.tables.map((t) => t.label).join(" + ")}</Badge>}
           <Badge tone={statusTone(r.status) as Tone}>{statusLabel(r.status)}</Badge>
+          {r.allergies && <Badge tone="danger">Allergies : {r.allergies}</Badge>}
         </span>
         <span className="mt-0.5 block text-xs text-muted">{sourceLabel(r.source)}{r.request ? ` · ${r.request}` : ""}{r.internalNote ? ` · Note : ${r.internalNote}` : ""}</span>
       </Link>

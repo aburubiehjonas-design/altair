@@ -19,7 +19,6 @@ import { eventKindLabel } from "@/lib/quotes/rules";
 import { createLead } from "./commercial";
 import { todayParis } from "@/lib/web/scope";
 import { ReservationError, availability, createReservation } from "./reservations";
-import { recordOnlineAllergies } from "./customers";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { notify } from "./feedback";
 import { writeAudit } from "./audit";
@@ -157,9 +156,14 @@ export async function publicBook(token: string, input: z.input<typeof publicBook
     source: isBookingPlacement(via) ? placementSource(via) : "site", status, request: d.request,
     internalNote: isBookingPlacement(via) && via !== "site" ? `Réservation en ligne (bouton ${via === "google" ? "Google" : "Instagram"})` : "Réservation en ligne", sendEmail: status === "confirmee" && !!d.email,
   }, dbx);
-  // REG-016 : allergies déclarées avec l'accord coché, écrites sur la fiche client avec la date d'accord (jamais dans la demande
-  // libre de la réservation) : le retrait de l'accord sur la fiche les efface donc vraiment.
-  if (d.allergies && reservation.customerId) await recordOnlineAllergies(p.ctx, reservation.customerId, d.allergies, now, dbx);
+  // REG-016 : allergies déclarées avec l'accord coché, gardées sur cette réservation avec la date d'accord (jamais dans la demande
+  // libre, jamais sur la fiche client : le chemin public, sans connexion, ne modifie pas une donnée de santé d'une fiche existante).
+  if (d.allergies) {
+    await dbx.transaction(async (tx) => {
+      await tx.update(schema.reservations).set({ allergies: d.allergies, allergiesConsentAt: now }).where(and(eq(schema.reservations.id, reservation.id), eq(schema.reservations.organizationId, p.s.organizationId)));
+      await writeAudit(tx, { organizationId: p.s.organizationId, userId: null, action: "reservation.allergies_online", entityType: "reservation", entityId: reservation.id, after: { fields: ["allergies", "allergiesConsent"] } });
+    });
+  }
   if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking" });
   // Accusé de réception au client quand la réservation attend la confirmation de l'équipe.
   if (status === "en_attente" && d.email) {
