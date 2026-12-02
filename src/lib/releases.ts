@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.180.0",
+    date: "2026-12-02",
+    title: "Des chiffres financiers plus fiables",
+    highlights: [
+      { text: "Une facture saisie dans ALTAIR n'efface plus les autres factures Pennylane du même poste : seule la même facture est écartée, et une facture qui lui ressemble sans correspondre exactement est mise « à confirmer » au lieu d'être comptée.", href: "/finance/benefice" },
+      { text: "Un loyer trimestriel ou une assurance annuelle lus dans Pennylane peuvent être étalés sur 3, 6 ou 12 mois, catégorie par catégorie.", href: "/finance/categories-pennylane" },
+      { text: "L'impôt estimé se calcule sur l'exercice en cours et ne change plus selon qu'on regarde un jour ou un mois. Si ALTAIR n'a pas les ventes de tout l'exercice, c'est signalé ; sans vente, il affiche « Donnée manquante »." },
+      { text: "Un shift validé ne peut plus être modifié ni supprimé : corriger des heures validées demande un motif écrit, gardé au journal.", href: "/planning" },
+    ],
+  },
+  {
     version: "0.179.0",
     date: "2026-12-02",
     title: "Allergènes et HACCP plus sûrs",
