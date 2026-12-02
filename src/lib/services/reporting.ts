@@ -1,5 +1,5 @@
 import { and, eq, gte, inArray, lte, max, sql } from "drizzle-orm";
-import { isCategoryTarget, pennylaneChargeLines, replacedByPennylane, type AltairPurchaseDoc, type CategoryTarget, type PennylaneInvoiceInput, type PennylaneSkipped } from "@/lib/pennylane/categories";
+import { isCategoryTarget, pennylaneChargeLines, replacedByPennylane, type AltairPurchaseDoc, type CategoryTarget, type MatchDecision, type PennylaneInvoiceInput, type PennylaneSkipped } from "@/lib/pennylane/categories";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -118,6 +118,8 @@ export async function loadOperatingInputs(ctx: AccessContext, establishmentIds: 
   return { isDemo: org?.isDemo ?? false, inventories, expenses, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules: feeRules as FeeRule[] };
 }
 
+const pennyMemo = new WeakMap<object, Map<string, ReturnType<typeof pennylaneChargeLines>>>();
+
 /** Calcul pur du résultat estimé d'une période (ou d'une sous-période de la fenêtre lue) pour des établissements. */
 export function operatingResultFromInputs(inp: OperatingInputs, period: Period, establishmentIds: string[], withDetail: boolean) {
   const ests = new Set(establishmentIds);
@@ -131,12 +133,18 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
   // Jumelles cherchées sur toute la fenêtre des pièces Pennylane (FIN-001) : une facture d'assurance saisie dans ALTAIR il y
   // a 5 mois écarte sa jumelle Pennylane étalée sur 12 mois, quel que soit le mois affiché.
   const docs = inp.pennylane.altairDocs.filter((d) => ests.has(d.establishmentId));
-  const penny = pennylaneChargeLines({
+  // Calcul fait une fois par jeu d'entrées et d'établissements, réutilisé par chaque tranche de la vue Bénéfice (NEW-001).
+  const memoKey = [...ests].sort().join(",");
+  let memo = pennyMemo.get(inp.pennylane);
+  if (!memo) { memo = new Map(); pennyMemo.set(inp.pennylane, memo); }
+  const penny = memo.get(memoKey) ?? pennylaneChargeLines({
     invoices: inp.pennylane.invoices.filter((x) => ests.has(x.establishmentId)),
     mapping: inp.pennylane.mapping,
     altairPurchases: docs,
     spreads: inp.pennylane.spreads,
+    decisions: inp.pennylane.decisions,
   });
+  memo.set(memoKey, penny);
   const pennyPurchases = penny.purchases.map((p) => ({ ...p, status: "real_unvalidated" as DataStatus, source: "pennylane" as const }));
   const allPurchases = [...purchases, ...pennyPurchases];
   const touches = (a: string, b: string) => a <= period.to && b >= period.from;
@@ -208,7 +216,7 @@ function pennylaneWarnings(skipped: readonly PennylaneSkipped[], period: Period,
     const docs = [...new Map(skipped.filter((x) => x.reason === "to_confirm").map((x) => [x.recordId, x])).values()];
     const fr = (d: string) => d.split("-").reverse().join("/");
     const list = docs.slice(0, 5).map((x) => `${x.label}${x.supplier ? ` (${x.supplier})` : ""} du ${fr(x.date)}, ${fmt(Money.of(x.amountHt))} € HT${x.date < period.from ? ", facture d'un mois précédent étalée sur cette période" : ""}`).join(" ; ");
-    out.push(`${near.n} facture(s) Pennylane à confirmer (${fmt(near.total)} € HT) : ${list}${docs.length > 5 ? ` ; et ${docs.length - 5} autre(s)` : ""}. Elles ressemblent à une facture d'achat ALTAIR sans correspondre exactement (numéro, fournisseur ou montant). Non comptées pour ne pas doubler la consommation ; corrigez le numéro, le fournisseur ou le montant de la facture d'achat ALTAIR pour les rapprocher, ou saisissez l'achat manquant.`);
+    out.push(`${near.n} facture(s) Pennylane à confirmer (${fmt(near.total)} € HT) : ${list}${docs.length > 5 ? ` ; et ${docs.length - 5} autre(s)` : ""}. Elles ressemblent à une facture d'achat ALTAIR sans correspondre exactement (numéro, fournisseur ou montant). Non comptées pour ne pas doubler la consommation : tranchez-les dans Finance › Catégories Pennylane (« Même pièce » ou « Pièce distincte, à compter »).`);
   }
   if (replacedCount) out.push(`${replacedCount} charge(s) saisie(s) remplacée(s) par les factures Pennylane du même poste (conservées, non comptées).`);
   return out;
@@ -221,23 +229,29 @@ function pennylaneWarnings(skipped: readonly PennylaneSkipped[], period: Period,
 export async function pennylaneChargeInputs(ctx: AccessContext, establishmentIds: string[], window: Period, dbx: DB = defaultDb) {
   const mapping = new Map<string, CategoryTarget | null>();
   const spreads = new Map<string, number>();
-  if (!establishmentIds.length) return { invoices: [] as PennylaneInvoiceInput[], mapping, spreads, altairDocs: [] as AltairPurchaseDoc[] };
-  const R = schema.pennylaneRecords, M = schema.pennylaneCategoryMappings, S = schema.pennylaneCategorySpreads;
+  const decisions = new Map<string, MatchDecision>();
+  if (!establishmentIds.length) return { invoices: [] as PennylaneInvoiceInput[], mapping, spreads, decisions, altairDocs: [] as AltairPurchaseDoc[] };
+  const R = schema.pennylaneRecords, M = schema.pennylaneCategoryMappings, S = schema.pennylaneCategorySpreads, X = schema.pennylaneMatchDecisions;
   // Une pièce étalée (jusqu'à 12 mois) peut couvrir la fenêtre : lecture depuis 11 mois avant son début.
   const from = `${addDays(`${window.from.slice(0, 7)}-01`, -334).slice(0, 7)}-01`;
   const to = addDays(window.to, 31);
-  const [rows, maps, spreadRows, altairDocs] = await Promise.all([
+  const [rows, maps, spreadRows, altairDocs, decisionRows] = await Promise.all([
     dbx.select({ id: R.id, establishmentId: R.establishmentId, date: R.date, number: R.number, thirdParty: R.thirdParty, raw: R.raw, categories: R.categories }).from(R)
       .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, establishmentIds), eq(R.kind, "supplier_invoice"), gte(R.date, from), lte(R.date, to))),
     dbx.select({ key: M.categoryKey, target: M.target }).from(M).where(eq(M.organizationId, ctx.organizationId)),
     dbx.select({ key: S.categoryKey, months: S.months }).from(S).where(eq(S.organizationId, ctx.organizationId)),
     // Factures d'achat ALTAIR sur la même fenêtre (à 3 jours près de chaque bord), pour le seul rapprochement pièce à pièce.
     purchaseDocHeaders(ctx, establishmentIds, { from: addDays(from, -5), to: addDays(to, 5) }, dbx),
+    // Décisions « même pièce / distincte » sur les quasi-jumelles (NEW-002).
+    dbx.select({ recordId: X.pennylaneRecordId, purchaseInvoiceId: X.purchaseInvoiceId, decision: X.decision }).from(X)
+      .where(and(eq(X.organizationId, ctx.organizationId), inArray(X.establishmentId, establishmentIds))),
   ]);
+  for (const d of decisionRows) if (d.decision === "same" || d.decision === "distinct") decisions.set(d.recordId, { purchaseInvoiceId: d.purchaseInvoiceId, decision: d.decision });
   for (const m of maps) mapping.set(m.key, isCategoryTarget(m.target) ? m.target : null);
   for (const r of spreadRows) spreads.set(r.key, r.months);
   return {
     spreads,
+    decisions,
     altairDocs,
     invoices: rows.filter((r) => r.date).map((r) => ({ id: r.id, establishmentId: r.establishmentId, date: r.date!, number: r.number, thirdParty: r.thirdParty, raw: (r.raw ?? {}) as Record<string, unknown>, categories: r.categories ?? null })),
     mapping,

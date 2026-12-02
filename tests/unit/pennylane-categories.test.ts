@@ -101,8 +101,42 @@ describe("Charges du résultat (FIN-PENNY-002)", () => {
       { ...inv("n2", "2026-03-09", "999.00", food), number: "FA-77", thirdParty: "Autre nom" }, // même numéro, rien d'autre
       { ...inv("n3", "2026-03-20", "75.00", food), number: null, thirdParty: "Nom différent" }], // même montant, 2 jours
     mapping: new Map(), altairPurchases: [doc("p", "2026-03-04", "Primeurs Martin", "", "418.40"), doc("m", "2026-03-01", "Metro", "FA-77", "10.00"), doc("q", "2026-03-18", "Boulanger", "", "75.00")] });
-    expect(near.skipped.map((x) => [x.recordId, x.reason, x.matchedInvoiceId])).toEqual([["n1", "to_confirm", "p"], ["n2", "to_confirm", "m"], ["n3", "to_confirm", "q"]]);
-    expect(near.purchases).toEqual([]);
+    // Critères resserrés (NEW-002) : un numéro seul (n2) ou un montant seul à 2 jours (n3) ne suffisent plus, ces pièces sont comptées.
+    expect(near.skipped.map((x) => [x.recordId, x.reason, x.matchedInvoiceId])).toEqual([["n1", "to_confirm", "p"]]);
+    expect(near.purchases.map((x) => x.invoiceId)).toEqual(["pennylane:n2:food", "pennylane:n3:food"]);
+    // Même montant au centime la veille sous un autre nom : encore « à confirmer ». Une seule pièce par facture ALTAIR.
+    const sameDay = pennylaneChargeLines({ invoices: [
+      { ...inv("s1", "2026-03-19", "75.00", food), number: null, thirdParty: "Nom différent" },
+      { ...inv("s2", "2026-03-19", "75.00", food), number: null, thirdParty: "Autre encore" }],
+    mapping: new Map(), altairPurchases: [doc("q", "2026-03-18", "Boulanger", "", "75.00")] });
+    expect(sameDay.skipped.map((x) => [x.recordId, x.reason])).toEqual([["s1", "to_confirm"]]);
+    expect(sameDay.purchases.map((x) => x.invoiceId)).toEqual(["pennylane:s2:food"]);
+  });
+
+  it("NEW-001 : 5 000 pièces Pennylane face à 5 000 achats ALTAIR, rapprochées en temps quasi linéaire", () => {
+    const day = (i: number) => new Date(Date.UTC(2026, 0, 1) + (i % 365) * 86_400_000).toISOString().slice(0, 10);
+    const invoices = Array.from({ length: 5000 }, (_, i) => ({ ...inv(`v${i}`, day(i), `${100 + (i % 97)}.00`, [{ label: "Food" }]), number: `PN-${i}`, thirdParty: `Fournisseur ${i % 40}` }));
+    const altairPurchases = Array.from({ length: 5000 }, (_, i) => doc(`a${i}`, day(i), `Fournisseur ${i % 40}`, i % 2 ? `PN-${i}` : `AL-${i}`, `${100 + (i % 97)}.00`));
+    const t0 = performance.now();
+    const r = pennylaneChargeLines({ invoices, mapping: new Map(), altairPurchases });
+    const ms = performance.now() - t0;
+    expect(r.skipped.filter((x) => x.reason === "altair_purchases")).toHaveLength(5000);
+    expect(ms).toBeLessThan(3000);
+  });
+
+  it("NEW-002 : décision gardée par pièce, « même pièce » écartée, « pièce distincte » comptée", () => {
+    const food = [{ label: "Food" }];
+    const invoices = [{ ...inv("n1", "2026-03-05", "420.00", food), number: null, thirdParty: "Primeurs Martin" }];
+    const altairPurchases = [doc("p", "2026-03-04", "Primeurs Martin", "", "418.40")];
+    const same = pennylaneChargeLines({ invoices, mapping: new Map(), altairPurchases, decisions: new Map([["n1", { purchaseInvoiceId: "p", decision: "same" as const }]]) });
+    expect(same.skipped.map((x) => [x.reason, x.matchedInvoiceId])).toEqual([["altair_purchases", "p"]]);
+    expect(same.purchases).toEqual([]);
+    const distinct = pennylaneChargeLines({ invoices, mapping: new Map(), altairPurchases, decisions: new Map([["n1", { purchaseInvoiceId: "p", decision: "distinct" as const }]]) });
+    expect(distinct.skipped).toEqual([]);
+    expect(distinct.purchases.map((x) => x.amountHt)).toEqual(["420.00"]);
+    // Décision sur une facture ALTAIR disparue : sans effet, la pièce redevient « à confirmer » ou comptée selon les règles.
+    const gone = pennylaneChargeLines({ invoices, mapping: new Map(), altairPurchases, decisions: new Map([["n1", { purchaseInvoiceId: "autre", decision: "same" as const }]]) });
+    expect(gone.skipped.map((x) => x.reason)).toEqual(["to_confirm"]);
   });
 
   it("FIN-002 / FIN-003 : loyer trimestriel et assurance annuelle étalés en parts mensuelles égales", () => {

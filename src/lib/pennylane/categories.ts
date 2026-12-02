@@ -229,35 +229,76 @@ function matchByAmount(inv: InvRef, ht: string, docs: readonly AltairPurchaseDoc
 }
 
 /**
- * Quasi-jumelle (FIN-001) : une facture ALTAIR qui ressemble à la pièce Pennylane sans la reconnaître avec certitude
- * (même numéro mais fournisseur et montant différents ; même fournisseur, montant à 1 € ou 2 % près, à 5 jours près ;
- * même montant à 3 jours près sous un autre nom de fournisseur). La pièce n'est pas comptée tant que ce n'est pas tranché :
- * un achat compté deux fois doublerait la consommation de marchandises.
+ * Quasi-jumelle (FIN-001, resserrée par NEW-002) : une facture ALTAIR qui ressemble à la pièce Pennylane sans la reconnaître
+ * avec certitude : même numéro avec le même fournisseur ou un montant proche ; même fournisseur, montant à 1 € ou 2 % près,
+ * à 5 jours près ; même montant au centime, à 1 jour près, sous un autre nom de fournisseur. Un numéro seul (numérotations
+ * de fournisseurs différents qui se croisent) ou un montant seul à plusieurs jours ne suffisent plus. La pièce n'est pas
+ * comptée tant que ce n'est pas tranché (décision gardée par pièce) : un achat compté deux fois doublerait la consommation.
  */
 export function nearAltairPurchase(inv: InvRef, ht: string, docs: readonly AltairPurchaseDoc[]): AltairPurchaseDoc | null {
   const ref = normRef(inv.number);
   const mine = docs.filter((d) => d.establishmentId === inv.establishmentId);
-  return mine.find((d) => ref.length >= 3 && normRef(d.number) === ref)
-    ?? mine.find((d) => sameSupplier(d.supplier, inv.thirdParty) && closeAmount(d.totalHt, ht) && dayGap(d.date, inv.date) <= 5)
-    ?? mine.find((d) => sameAmount(d.totalHt, ht) && dayGap(d.date, inv.date) <= 3)
-    ?? null;
+  const byDate = (xs: AltairPurchaseDoc[]) => xs.sort((a, b) => dayGap(a.date, inv.date) - dayGap(b.date, inv.date))[0] ?? null;
+  return byDate(mine.filter((d) => ref.length >= 3 && normRef(d.number) === ref && (sameSupplier(d.supplier, inv.thirdParty) || closeAmount(d.totalHt, ht))))
+    ?? byDate(mine.filter((d) => sameSupplier(d.supplier, inv.thirdParty) && closeAmount(d.totalHt, ht) && dayGap(d.date, inv.date) <= 5))
+    ?? byDate(mine.filter((d) => sameAmount(d.totalHt, ht) && dayGap(d.date, inv.date) <= 1));
 }
 
 /**
  * Jumelles de toutes les pièces, une facture ALTAIR au plus par pièce Pennylane (et inversement) : d'abord les numéros
  * communs, puis fournisseur + montant. Une facture ALTAIR déjà prise n'écarte pas une seconde pièce Pennylane.
  */
-export function pairAltairPurchases(invs: readonly (InvRef & { id: string; signedHt: string })[], docs: readonly AltairPurchaseDoc[]): Map<string, AltairPurchaseDoc> {
+export function pairAltairPurchases(invs: readonly (InvRef & { id: string; signedHt: string; exclude?: string | null })[], docs: readonly AltairPurchaseDoc[]): Map<string, AltairPurchaseDoc> {
   const used = new Set<string>(), out = new Map<string, AltairPurchaseDoc>();
-  for (const pass of [matchByNumber, matchByAmount]) {
+  const idx = new DocIndex(docs);
+  const passes = [(inv: InvRef) => idx.ref(inv), (inv: InvRef) => idx.around(inv, 3)] as const;
+  [matchByNumber, matchByAmount].forEach((pass, k) => {
     for (const inv of invs) {
       if (out.has(inv.id)) continue;
-      const d = pass(inv, inv.signedHt, docs.filter((x) => !used.has(x.invoiceId)));
+      const d = pass(inv, inv.signedHt, passes[k]!(inv).filter((x) => !used.has(x.invoiceId) && x.invoiceId !== inv.exclude));
       if (d) { out.set(inv.id, d); used.add(d.invoiceId); }
     }
-  }
+  });
   return out;
 }
+
+/**
+ * Index des factures ALTAIR (NEW-001) : par établissement et numéro, et par établissement trié par date. Chaque pièce
+ * Pennylane ne regarde que les factures de même numéro ou à quelques jours d'elle : le coût ne croît plus comme
+ * (pièces × achats).
+ */
+class DocIndex {
+  private byRef = new Map<string, AltairPurchaseDoc[]>();
+  private byEst = new Map<string, { t: number; d: AltairPurchaseDoc }[]>();
+  constructor(docs: readonly AltairPurchaseDoc[]) {
+    for (const d of docs) {
+      const ref = normRef(d.number);
+      if (ref.length >= 3) { const k = `${d.establishmentId}|${ref}`; const xs = this.byRef.get(k); if (xs) xs.push(d); else this.byRef.set(k, [d]); }
+      const xs = this.byEst.get(d.establishmentId); const e = { t: Date.parse(`${d.date}T00:00:00Z`), d };
+      if (xs) xs.push(e); else this.byEst.set(d.establishmentId, [e]);
+    }
+    for (const xs of this.byEst.values()) xs.sort((a, b) => a.t - b.t);
+  }
+  ref(inv: InvRef): AltairPurchaseDoc[] {
+    const ref = normRef(inv.number);
+    return ref.length >= 3 ? this.byRef.get(`${inv.establishmentId}|${ref}`) ?? [] : [];
+  }
+  around(inv: InvRef, days: number): AltairPurchaseDoc[] {
+    const xs = this.byEst.get(inv.establishmentId);
+    if (!xs) return [];
+    const t = Date.parse(`${inv.date}T00:00:00Z`), lo = t - days * 86_400_000, hi = t + days * 86_400_000;
+    let a = 0, b = xs.length;
+    while (a < b) { const m = (a + b) >> 1; if (xs[m]!.t < lo) a = m + 1; else b = m; }
+    const out: AltairPurchaseDoc[] = [];
+    for (let i = a; i < xs.length && xs[i]!.t <= hi; i++) out.push(xs[i]!.d);
+    return out;
+  }
+  /** Candidats d'une quasi-jumelle : même numéro (toute date) ou à 5 jours près. */
+  nearCandidates(inv: InvRef): AltairPurchaseDoc[] { return [...new Set([...this.ref(inv), ...this.around(inv, 5)])]; }
+}
+
+/** Décision gardée sur une quasi-jumelle (NEW-002), par pièce Pennylane. */
+export interface MatchDecision { purchaseInvoiceId: string; decision: "same" | "distinct" }
 
 /**
  * Factures fournisseurs Pennylane catégorisées → charges HT par poste ALTAIR.
@@ -276,12 +317,28 @@ export function pennylaneChargeLines(input: {
   altairPurchases: readonly AltairPurchaseDoc[];
   /** Étalement par clé de catégorie (mois), 1 par défaut. */
   spreads?: ReadonlyMap<string, number>;
+  /** Décisions « même pièce / distincte » par pièce Pennylane (NEW-002). */
+  decisions?: ReadonlyMap<string, MatchDecision>;
 }): { lines: PennylaneChargeLine[]; purchases: PennylanePurchase[]; skipped: PennylaneSkipped[] } {
   const lines: PennylaneChargeLine[] = [], purchases: PennylanePurchase[] = [], skipped: PennylaneSkipped[] = [];
   const signed = new Map(input.invoices.map((inv) => { const ht = supplierInvoiceHt(inv.raw); return [inv.id, ht ? signedSupplierHt(inv.raw, ht) : null] as const; }));
-  const twins = pairAltairPurchases(input.invoices.filter((i) => signed.get(i.id) && i.categories !== null).map((i) => ({ ...i, signedHt: signed.get(i.id)! })), input.altairPurchases);
+  // Décisions « même pièce » : la jumelle est imposée (facture ALTAIR encore présente, même établissement).
+  const docById = new Map(input.altairPurchases.map((d) => [d.invoiceId, d]));
+  const forced = new Map<string, AltairPurchaseDoc>();
+  for (const inv of input.invoices) {
+    const dec = input.decisions?.get(inv.id);
+    const doc = dec?.decision === "same" ? docById.get(dec.purchaseInvoiceId) : undefined;
+    if (doc && doc.establishmentId === inv.establishmentId && ![...forced.values()].includes(doc)) forced.set(inv.id, doc);
+  }
+  const forcedDocs = new Set([...forced.values()].map((d) => d.invoiceId));
+  const distinctOf = (id: string) => (input.decisions?.get(id)?.decision === "distinct" ? input.decisions.get(id)!.purchaseInvoiceId : null);
+  const twins = new Map(forced);
+  for (const [k, v] of pairAltairPurchases(input.invoices.filter((i) => !forced.has(i.id) && signed.get(i.id) && i.categories !== null).map((i) => ({ ...i, signedHt: signed.get(i.id)!, exclude: distinctOf(i.id) })),
+    input.altairPurchases.filter((d) => !forcedDocs.has(d.invoiceId)))) twins.set(k, v);
   const paired = new Set([...twins.values()].map((d) => d.invoiceId));
-  const unpaired = input.altairPurchases.filter((d) => !paired.has(d.invoiceId));
+  // Quasi-jumelles une pour une : une facture ALTAIR ne met « à confirmer » qu'une seule pièce Pennylane.
+  const nearPool = new DocIndex(input.altairPurchases.filter((d) => !paired.has(d.invoiceId)));
+  const nearUsed = new Set<string>();
   for (const inv of input.invoices) {
     const ht = supplierInvoiceHt(inv.raw);
     const base = { recordId: inv.id, establishmentId: inv.establishmentId, date: inv.date };
@@ -298,8 +355,10 @@ export function pennylaneChargeLines(input: {
       skipped.push({ ...base, amountHt: amount, label: inv.number ?? "Facture", reason: "altair_purchases", until, supplier: inv.thirdParty, matchedInvoiceId: twin.invoiceId });
       continue;
     }
-    const near = nearAltairPurchase(inv, signed.get(inv.id)!, unpaired);
+    const excluded = distinctOf(inv.id);
+    const near = nearAltairPurchase(inv, amount, nearPool.nearCandidates(inv).filter((d) => !nearUsed.has(d.invoiceId) && d.invoiceId !== excluded));
     if (near) {
+      nearUsed.add(near.invoiceId);
       skipped.push({ ...base, amountHt: amount, label: inv.number ?? "Facture", reason: "to_confirm", until, supplier: inv.thirdParty, matchedInvoiceId: near.invoiceId });
       continue;
     }

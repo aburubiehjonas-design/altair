@@ -5,10 +5,11 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { CATEGORY_TARGETS, SPREAD_MONTHS, spreadLabel } from "@/lib/pennylane/categories";
 import { pennylaneCategoriesOverview } from "@/lib/services/pennylane-categories";
+import { pennylaneMatchReview } from "@/lib/services/pennylane-matches";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../scope-data";
-import { setCategorySpreadAction, setCategoryTargetAction } from "./actions";
+import { decideMatchAction, setCategorySpreadAction, setCategoryTargetAction, undoMatchAction } from "./actions";
 
 export const metadata: Metadata = { title: "Catégories Pennylane" };
 
@@ -20,7 +21,7 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
   const s = await requirePage("finance.view");
   const scope = await loadScope(s.ctx, await searchParams);
   const canEdit = hasPermission(s.ctx, "budget.manage");
-  const o = await pennylaneCategoriesOverview(s.ctx, scope.establishmentIds, parisToday());
+  const [o, review] = await Promise.all([pennylaneCategoriesOverview(s.ctx, scope.establishmentIds, parisToday()), pennylaneMatchReview(s.ctx, scope.establishmentIds, parisToday())]);
   const toSort = o.rows.filter((r) => !r.uncategorized && r.target === null);
 
   return (
@@ -102,6 +103,48 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
                   </tbody>
                 </table>
               </div>
+            </Card>
+          )}
+
+          {(review.toConfirm.length > 0 || review.decided.length > 0) && (
+            <Card className="mt-6" data-section="pennylane-to-confirm">
+              <CardTitle hint="Factures Pennylane qui ressemblent à une facture d'achat saisie dans ALTAIR sans correspondre exactement. Non comptées tant que ce n'est pas tranché, pour ne jamais compter deux fois la marchandise.">Factures à confirmer ({review.toConfirm.length})</CardTitle>
+              {review.toConfirm.length === 0 ? <p className="text-sm text-muted">Aucune facture à trancher.</p> : (
+                <div className="overflow-x-auto">
+                  <table className={tableClass}>
+                    <thead><tr><th scope="col">Pennylane</th><th scope="col">Achat ALTAIR qui lui ressemble</th><th scope="col">Décision</th></tr></thead>
+                    <tbody>
+                      {review.toConfirm.map((t) => (
+                        <tr key={t.recordId} data-to-confirm={t.recordId} className="align-top">
+                          <td className="text-sm">{t.supplier ?? "—"} · {t.number ?? "sans numéro"}<span className="block text-xs text-muted">{frDate(t.date)} · <span className="num">{formatEUR(Money.of(t.amountHt))}</span> HT</span></td>
+                          <td className="text-sm">{t.altair.supplier ?? "—"} · {t.altair.number ?? "sans numéro"}<span className="block text-xs text-muted">{frDate(t.altair.date)} · <span className="num">{t.altair.totalHt ? formatEUR(Money.of(t.altair.totalHt)) : "Donnée manquante"}</span> HT</span></td>
+                          <td>{canEdit ? (
+                            <div className="flex flex-wrap gap-2">
+                              <ActionForm action={decideMatchAction} hidden={{ recordId: t.recordId, purchaseInvoiceId: t.altair.invoiceId, decision: "same" }} submit="Même pièce" pending="…" buttonClass={buttonClass("secondary", "sm")} />
+                              <ActionForm action={decideMatchAction} hidden={{ recordId: t.recordId, purchaseInvoiceId: t.altair.invoiceId, decision: "distinct" }} submit="Pièce distincte, à compter" pending="…" buttonClass={buttonClass("secondary", "sm")} />
+                            </div>
+                          ) : <span className="text-xs text-muted">À trancher par un membre qui gère le budget.</span>}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {review.decided.length > 0 && (
+                <details className="mt-4">
+                  <summary className="cursor-pointer text-sm font-semibold text-accent">Décisions déjà prises ({review.decided.length})</summary>
+                  <ul className="mt-2 space-y-2 text-sm">
+                    {review.decided.map((d) => (
+                      <li key={d.recordId} className="flex flex-wrap items-center gap-2">
+                        <Badge tone={d.decision === "same" ? "neutral" : "accent"}>{d.decision === "same" ? "Même pièce" : "Pièce distincte"}</Badge>
+                        <span>{d.supplier ?? "—"} · {d.number ?? "sans numéro"}{d.date ? ` · ${frDate(d.date)}` : ""} ↔ ALTAIR {d.altairNumber ?? "sans numéro"}</span>
+                        <span className="text-xs text-muted">{d.decidedBy ?? "Compte supprimé"}, le {d.decidedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</span>
+                        {canEdit && <ActionForm action={undoMatchAction} hidden={{ recordId: d.recordId }} submit="Annuler" pending="…" buttonClass="text-xs font-semibold text-danger hover:underline" className="inline" />}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </Card>
           )}
 

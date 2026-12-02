@@ -2842,6 +2842,25 @@ export const pennylaneCategoryMappings = pgTable("pennylane_category_mappings", 
  * Étalement des factures Pennylane d'une catégorie (loyer trimestriel, assurance ou CFE annuelles) : la pièce est répartie
  * en parts mensuelles égales à partir du mois de sa date (1 = mois de la facture, par défaut).
  */
+/**
+ * Décision sur une quasi-jumelle (NEW-002) : la facture Pennylane est-elle la même pièce que la facture d'achat ALTAIR
+ * (« same » : non comptée, l'achat ALTAIR fait foi) ou une pièce distincte (« distinct » : comptée) ? Une décision par
+ * pièce Pennylane, effacée avec elle (déconnexion de Pennylane) ou avec la facture ALTAIR. Journalisée.
+ */
+export const pennylaneMatchDecisions = pgTable("pennylane_match_decisions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  pennylaneRecordId: uuid("pennylane_record_id").notNull().references(() => pennylaneRecords.id, { onDelete: "cascade" }),
+  purchaseInvoiceId: uuid("purchase_invoice_id").notNull().references(() => purchaseInvoices.id, { onDelete: "cascade" }),
+  decision: text("decision").notNull(),
+  decidedBy: uuid("decided_by").notNull().references(() => users.id),
+  decidedAt: timestamp("decided_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("pennylane_match_decisions_uq").on(t.organizationId, t.pennylaneRecordId),
+  check("pennylane_match_decisions_ck", sql`${t.decision} IN ('same', 'distinct')`),
+]);
+
 export const pennylaneCategorySpreads = pgTable("pennylane_category_spreads", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),

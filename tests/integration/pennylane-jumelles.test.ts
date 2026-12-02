@@ -5,6 +5,9 @@ import { createInvoice, createSupplier } from "@/lib/services/purchases";
 import { getOperatingResult } from "@/lib/services/reporting";
 import { setPennylaneCategorySpread } from "@/lib/services/pennylane-categories";
 import { Money } from "@/lib/finance";
+import { eq } from "drizzle-orm";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { PennylaneMatchError, decidePennylaneMatch, pennylaneMatchReview, undoPennylaneMatch } from "@/lib/services/pennylane-matches";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // FIN-001 (relecture du lot 3) : jumelles cherchées sur toute la fenêtre des pièces Pennylane, quasi-jumelles « à confirmer ».
@@ -13,13 +16,13 @@ let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
 
 async function pennylaneInvoice(o: { number: string | null; thirdParty: string; date: string; ht: string; label: string }) {
-  await db.insert(schema.pennylaneRecords).values({
+  return db.insert(schema.pennylaneRecords).values({
     organizationId: A.ctx.organizationId, establishmentId: est, kind: "supplier_invoice", externalId: `ext-${o.number ?? ""}-${o.date}-${o.ht}`, number: o.number, thirdParty: o.thirdParty,
     date: o.date, raw: { currency_amount_before_tax: o.ht }, categories: [{ id: "1", label: o.label, weight: "1", groupId: null }],
-  });
+  }).returning().then((r) => r[0]!);
 }
 async function altairInvoice(supplierId: string, number: string, date: string, category: "insurance" | "food", ht: string) {
-  await createInvoice(A.ctx, { establishmentId: est, supplierId, invoiceNumber: number, invoiceDate: date,
+  return createInvoice(A.ctx, { establishmentId: est, supplierId, invoiceNumber: number, invoiceDate: date,
     lines: [{ label: category === "food" ? "Légumes" : "Assurance multirisque", category, quantity: "1", unit: "pièce", unitPriceHt: ht, vatRate: category === "food" ? "5.5" : "20", trackPrice: false }] });
 }
 const charge = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
@@ -72,5 +75,37 @@ describe("Pennylane et achats ALTAIR : chaque pièce comptée une fois", () => {
     await pennylaneInvoice({ number: null, thirdParty: "Cave Dupont", date: "2026-05-13", ht: "250.00", label: "Food" });
     const r = await getOperatingResult(A.ctx, [est], { from: "2026-05-01", to: "2026-05-31" });
     expect(Money.of(r.costOfGoods.value!).toFixed()).toBe("500.00");
+  });
+
+  it("NEW-002 : « même pièce » ou « pièce distincte » gardé par pièce, journalisé, annulable, droits vérifiés", async () => {
+    const sup = (await createSupplier(A.ctx, { name: "Fromagerie Roux" })).id;
+    const alt = await altairInvoice(sup, "FR-1", "2026-09-10", "food", "300.00");
+    const rec = await pennylaneInvoice({ number: null, thirdParty: "Fromagerie Roux", date: "2026-09-11", ht: "303.00", label: "Food" });
+    const sep = { from: "2026-09-01", to: "2026-09-30" };
+    const cogs = async () => Money.of((await getOperatingResult(A.ctx, [est], sep)).costOfGoods.value!).toFixed();
+    const review = await pennylaneMatchReview(A.ctx, [est], "2026-09-30");
+    const item = review.toConfirm.find((t) => t.recordId === rec.id)!;
+    expect(item.altair.invoiceId).toBe(alt.id);
+    expect(await cogs()).toBe("300.00");
+    await decidePennylaneMatch(A.ctx, { recordId: rec.id, purchaseInvoiceId: alt.id, decision: "distinct" });
+    expect(await cogs()).toBe("603.00");
+    expect((await pennylaneMatchReview(A.ctx, [est], "2026-09-30")).toConfirm.some((t) => t.recordId === rec.id)).toBe(false);
+    await decidePennylaneMatch(A.ctx, { recordId: rec.id, purchaseInvoiceId: alt.id, decision: "same" });
+    expect(await cogs()).toBe("300.00");
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "pennylane.match.decide"));
+    expect(audit).toHaveLength(2);
+    expect(audit.every((a) => a.establishmentId === est)).toBe(true);
+    await undoPennylaneMatch(A.ctx, rec.id);
+    expect((await pennylaneMatchReview(A.ctx, [est], "2026-09-30")).toConfirm.some((t) => t.recordId === rec.id)).toBe(true);
+    // Droits : rôle sans gestion du budget refusé ; facture d'un autre établissement refusée ; organisation étrangère refusée.
+    const reader: AccessContext = { ...A.ctx, role: "staff" };
+    await expect(decidePennylaneMatch(reader, { recordId: rec.id, purchaseInvoiceId: alt.id, decision: "same" })).rejects.toBeInstanceOf(PermissionDeniedError);
+    const co2 = (await createCompany(A.ctx, { legalName: "Jumelles Lyon SAS" })).id;
+    const est2 = (await createEstablishment(A.ctx, { companyId: co2, name: "Jumelles Lyon" })).id;
+    const other = await createInvoice(A.ctx, { establishmentId: est2, supplierId: sup, invoiceNumber: "FR-2", invoiceDate: "2026-09-10",
+      lines: [{ label: "Fromage", category: "food", quantity: "1", unit: "pièce", unitPriceHt: "300.00", vatRate: "5.5", trackPrice: false }] });
+    await expect(decidePennylaneMatch(A.ctx, { recordId: rec.id, purchaseInvoiceId: other.id, decision: "same" })).rejects.toBeInstanceOf(PennylaneMatchError);
+    const B = await makeTenant("Etranger");
+    await expect(decidePennylaneMatch(B.ctx, { recordId: rec.id, purchaseInvoiceId: alt.id, decision: "same" })).rejects.toBeInstanceOf(PennylaneMatchError);
   });
 });
