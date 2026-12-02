@@ -9,6 +9,7 @@ import { addDocument } from "@/lib/services/business-docs";
 import { addRegisterEntry, cancelRegisterEntry, listRegister, registersSummary, vigilanceOverview } from "@/lib/services/registers";
 import { assetSuggestions, createAsset, disposeAsset, listAssets } from "@/lib/services/fixed-assets";
 import { getOperatingResult } from "@/lib/services/reporting";
+import { createExpense } from "@/lib/services/expenses";
 import { Money } from "@/lib/finance";
 import { adminCalendar, saveCalendarSettings } from "@/lib/services/admin-calendar";
 import { saveCashSettings } from "@/lib/services/cash-position";
@@ -174,13 +175,42 @@ describe("immobilisations et crédit-bail", () => {
     expect(dot.compare(Money.of("0")) > 0 && dot.compare(Money.of("1000")) < 0).toBe(true);
   });
 
-  it("FIN-008 : bien saisi à la main sans pièce liée : aucune dotation (son coût reste dans les charges), avertissement", async () => {
+  it("FIN-008 : bien saisi à la main sans pièce : amorti (son coût n'est dans aucune charge lue), avertissement", async () => {
     const june = { from: "2026-06-01", to: "2026-06-30" };
-    const before = await getOperatingResult(A.ctx, [est], june);
+    const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+    const before = Money.of(cat(await getOperatingResult(A.ctx, [est], june), "other") ?? "0");
     await createAsset(A.ctx, { establishmentId: est, label: "Trancheuse", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-06-01", amountHt: "2400" });
     const after = await getOperatingResult(A.ctx, [est], june);
-    expect(after.chargesHt.value).toBe(before.chargesHt.value);
-    expect(after.chargesHt.warnings.join(" ")).toMatch(/1 bien\(s\) du registre des immobilisations sans facture d'achat ni pièce Pennylane liée : aucune dotation comptée/);
+    // 2 400 € sur 5 ans : environ 40 € par mois (prorata aux jours).
+    const added = Money.of(cat(after, "other")!).sub(before);
+    expect(added.compare(Money.of("39")) > 0 && added.compare(Money.of("41")) < 0).toBe(true);
+    expect(after.chargesHt.warnings.join(" ")).toMatch(/1 bien\(s\) acquis sur la période sans pièce d'achat retrouvée \(Trancheuse\) : amorti/);
+  });
+
+  it("FIN-008 : bien sans pièce liée, charge saisie du même montant à 7 jours près : retrouvée, sortie des charges, bien amorti", async () => {
+    const aug = { from: "2026-08-01", to: "2026-08-31" };
+    await createExpense(A.ctx, { establishmentId: est, category: "cleaning_maintenance", label: "Hotte", periodStart: "2026-08-03", periodEnd: "2026-08-03", amountHt: "3600", vatRate: "20", dataStatus: "real_unvalidated" });
+    const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+    expect(cat(await getOperatingResult(A.ctx, [est], aug), "cleaning_maintenance")).toBe("3600.00");
+    await createAsset(A.ctx, { establishmentId: est, label: "Hotte aspirante", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-08-01", amountHt: "3600" });
+    const after = await getOperatingResult(A.ctx, [est], aug);
+    expect(cat(after, "cleaning_maintenance")).toBeNull();
+    expect(after.chargesHt.warnings.join(" ")).toMatch(/1 bien\(s\) du registre des immobilisations rapproché\(s\) de leur pièce d'achat .*Hotte aspirante/);
+  });
+
+  it("FIN-008 : pièce Pennylane du bien jumelle proche (à confirmer) d'une facture ALTAIR : la facture ALTAIR n'est pas comptée en plus", async () => {
+    const [sup] = await db.insert(schema.suppliers).values({ organizationId: A.ctx.organizationId, name: "Froid Exemple", createdBy: A.ctx.userId }).returning();
+    await invoice(sup!.id, "2026-09-02", "8000", { category: "cleaning_maintenance" });
+    const [rec] = await db.insert(schema.pennylaneRecords).values({ organizationId: A.ctx.organizationId, establishmentId: est, kind: "supplier_invoice", externalId: "pl-froid", number: "AUTRE-REF",
+      thirdParty: "Froid Exemple", date: "2026-09-06", raw: { currency_amount_before_tax: "8000" }, categories: [{ id: "2", label: "Matériel et outillage", weight: "1", groupId: null }] }).returning();
+    const sept = { from: "2026-09-01", to: "2026-09-30" };
+    const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+    const first = await getOperatingResult(A.ctx, [est], sept);
+    expect(cat(first, "cleaning_maintenance")).toBe("8000.00");
+    expect(first.chargesHt.warnings.join(" ")).toMatch(/à confirmer|même pièce/i);
+    await createAsset(A.ctx, { establishmentId: est, label: "Chambre froide", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-09-06", amountHt: "8000", pennylaneRecordId: rec!.id });
+    const after = await getOperatingResult(A.ctx, [est], sept);
+    expect(cat(after, "cleaning_maintenance")).toBeNull();
   });
 });
 

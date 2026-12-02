@@ -444,7 +444,7 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Prochaine échéance = dernier paiement + fréquence (mois calendaires) ; « à vérifier » au-delà de 15 jours après ; hausse = (dernier − précédent) ÷ précédent × 100, une décimale.
 
 ## 21. Bénéfice avant et après impôt (v0.138, `src/lib/finance/profit.ts`, `src/lib/services/profit.ts`)
-Estimations de gestion : hors charges financières, amortissements et éléments exceptionnels ; jamais le résultat comptable (Pennylane) ni l'impôt déclaré.
+Estimations de gestion : hors charges financières et éléments exceptionnels, dotations aux amortissements estimées depuis le registre des immobilisations comprises (FIN-008) ; jamais le résultat comptable (Pennylane) ni l'impôt déclaré.
 
 ### FIN-PROFIT-001 — bénéfice avant impôt d'une tranche
 - Bénéfice avant impôt = résultat opérationnel estimé (§7) calculé **sur la tranche elle-même** (jour, semaine ISO rognée, mois rogné) par le même moteur : CA HT − coût des marchandises − charges de personnel (charges « payroll » retenues + masse salariale chargée estimée) − autres charges proratisées au jour.
@@ -472,7 +472,7 @@ Estimations de gestion : hors charges financières, amortissements et éléments
 
 ### FIN-PREBILAN-001 — pré-bilan (v0.142)
 - Exercice supposé civil ; année en cours arrêtée à aujourd'hui, comparée à la même période N−1 (29/02 → 28/02).
-- Rubriques : 70 CA HT ; 60-603 achats consommés (méthode du coût des marchandises) ; 61-62 charges externes (loyer, énergie, assurances, télécoms et logiciels, entretien, honoraires, banque, marketing, autres) ; 63 impôts et taxes ; 64 personnel (masse salariale chargée estimée) ; résultat d'exploitation = CA − ces rubriques ; 695 IS estimé (FIN-PROFIT-002) ; résultat net. Hors amortissements, provisions, financier, exceptionnel.
+- Rubriques : 70 CA HT ; 60-603 achats consommés (méthode du coût des marchandises) ; 61-62 charges externes (loyer, énergie, assurances, télécoms et logiciels, entretien, honoraires, banque, marketing, autres) ; 63 impôts et taxes ; 64 personnel (masse salariale chargée estimée) ; 68 dotations aux amortissements estimées (FIN-008, rangées dans « Autres charges » du résultat estimé) ; résultat d'exploitation = CA − ces rubriques ; 695 IS estimé (FIN-PROFIT-002) ; résultat net. Hors provisions, financier, exceptionnel.
 
 ## 22. Catégories Pennylane (v0.139, `src/lib/pennylane/categories.ts`, `src/lib/services/pennylane-categories.ts`)
 
@@ -496,5 +496,11 @@ Estimations de gestion : hors charges financières, amortissements et éléments
 - Food, beverage et labor cost visés = ratio de la base (montant de la catégorie ÷ CA HT, 2 décimales). Charges visées = (charges de base − food − beverage − personnel) × f + (food + beverage + personnel) × f × (1 + g).
 - Objectif du jour = CA HT du même jour de la semaine 364 jours plus tôt × (1 + g). Une base absente (aucune vente, aucune charge) donne « Donnée manquante » et l'enregistrement garde la valeur déjà saisie.
 
+## 29. Immobilisations et dotations (FIN-008, v0.187, `src/lib/finance/depreciation.ts`, `src/lib/services/reporting.ts`)
+- Chaque bien acheté inscrit au registre des immobilisations est amorti en ligne droite sur sa durée d'usage (prorata aux jours), jusqu'à sa sortie ; la dotation est rangée dans « Autres charges ». Le plan officiel reste celui de l'expert-comptable.
+- Sa pièce d'achat sort des charges du jour : facture ALTAIR ou pièce Pennylane liée à l'inscription, leur jumelle (exacte ou « à confirmer ») de l'autre côté, ou, pour un bien saisi sans pièce, la seule charge du même établissement de même montant HT au centime, datée à 7 jours près (facture ALTAIR, pièce Pennylane ou charge saisie), signalée « rapprochée ».
+- Un bien sans pièce retrouvée est amorti quand même (son coût n'est dans aucune charge lue) ; le mois de son acquisition, un avertissement invite à vérifier qu'il n'est pas aussi saisi en charge sous un autre montant.
+- Non traité : valeur nette restante à la sortie (moins-value), amortissement dégressif, crédit-bail (loyers saisis comme charges).
+
 ## 8. Ce que le moteur ne fait pas (encore)
-Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), pas de valorisation des majorations, congés payés, primes et avantages en nature (K-107), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).
+Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements autres que linéaires (FIN-008 : linéaire seulement ; valeur nette restante à la sortie d'un bien non comptée), provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), majorations, congés payés (10 %), primes et cotisations sur les repas valorisés depuis v0.187 (section 16), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).

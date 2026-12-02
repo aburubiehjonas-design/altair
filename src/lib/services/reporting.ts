@@ -1,5 +1,5 @@
 import { and, eq, gte, inArray, lte, max, sql } from "drizzle-orm";
-import { isCategoryTarget, pennylaneChargeLines, replacedByPennylane, type AltairPurchaseDoc, type CategoryTarget, type MatchDecision, type PennylaneInvoiceInput, type PennylaneSkipped } from "@/lib/pennylane/categories";
+import { isCategoryTarget, pennylaneChargeLines, replacedByPennylane, supplierInvoiceHt, type AltairPurchaseDoc, type CategoryTarget, type MatchDecision, type PennylaneInvoiceInput, type PennylaneSkipped } from "@/lib/pennylane/categories";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -133,6 +133,31 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
   const assets = (inp.assets ?? []).filter((a) => ests.has(a.establishmentId));
   const assetInvoices = new Set(assets.map((a) => a.purchaseInvoiceId).filter((x): x is string => !!x));
   const assetRecords = new Set(assets.map((a) => a.pennylaneRecordId).filter((x): x is string => !!x));
+  // Bien inscrit sans pièce liée : sa pièce est retrouvée si une seule charge a le même montant HT, au centime, à 7 jours
+  // de la date d'acquisition, dans le même établissement (facture ALTAIR, pièce Pennylane ou charge saisie) ; elle sort alors
+  // des charges et le bien est amorti. Sans pièce retrouvée, son coût n'est dans aucune charge lue : il est amorti aussi.
+  const assetExpenses = new Set<string>();
+  const autoLinked: string[] = [];
+  {
+    const near = (a: { acquiredOn: string }, d: string) => Math.abs(Date.parse(`${a.acquiredOn}T00:00:00Z`) - Date.parse(`${d.slice(0, 10)}T00:00:00Z`)) <= 7 * 86_400_000;
+    const same = (x: string | null | undefined, y: string | null) => { if (!x || !y) return false; const d = Money.of(x).sub(Money.of(y)); return (d.isNegative() ? d.negate() : d).compare(Money.of("0.01")) <= 0; };
+    const invTotals = new Map<string, { establishmentId: string; date: string; total: Money; declared: string | null }>();
+    for (const p of inp.purchases) {
+      const t = invTotals.get(p.invoiceId) ?? { establishmentId: p.establishmentId, date: p.date, total: Money.of(0), declared: p.invoiceTotalHt ?? null };
+      t.total = t.total.add(Money.of(p.amountHt));
+      invTotals.set(p.invoiceId, t);
+    }
+    for (const a of assets.filter((x) => !x.purchaseInvoiceId && !x.pennylaneRecordId && x.amountHt)) {
+      const inv = [...invTotals.entries()].filter(([id, t]) => !assetInvoices.has(id) && t.establishmentId === a.establishmentId && near(a, t.date) && (same(t.declared, a.amountHt) || same(t.total.toFixed(), a.amountHt)));
+      const rec = inp.pennylane.invoices.filter((r) => !assetRecords.has(r.id) && r.establishmentId === a.establishmentId && near(a, r.date) && same(supplierInvoiceHt(r.raw), a.amountHt));
+      const exp = inp.expenses.filter((e) => (!e.source || e.source === "expense") && !assetExpenses.has(e.id) && e.establishmentId === a.establishmentId && near(a, e.periodStart) && same(e.amountHt, a.amountHt));
+      if (inv.length + rec.length + exp.length !== 1) continue;
+      if (inv[0]) assetInvoices.add(inv[0][0]);
+      if (rec[0]) assetRecords.add(rec[0].id);
+      if (exp[0]) assetExpenses.add(exp[0].id);
+      autoLinked.push(a.label);
+    }
+  }
   const transfers = inp.transfers.filter((p) => ests.has(p.establishmentId));
   const inventories = inp.inventories.filter((i) => ests.has(i.establishmentId));
   // Factures Pennylane catégorisées (FIN-PENNY-002) : jamais en double avec les achats ALTAIR ; elles remplacent les charges
@@ -156,7 +181,8 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
   memo.set(memoKey, penny);
   // Bien lié à sa pièce Pennylane alors que la même facture existe dans les achats ALTAIR (jumelle FIN-001) : la facture
   // ALTAIR est aussi retirée, sinon le bien serait compté en entier ET amorti (une jumelle simple, jamais un relevé).
-  for (const x of penny.skipped) if (x.reason === "altair_purchases" && !x.statementOf && x.matchedInvoiceId && assetRecords.has(x.recordId)) assetInvoices.add(x.matchedInvoiceId);
+  // Jumelle exacte ou proche (« à confirmer ») : dans les deux cas la pièce Pennylane est écartée au profit de la facture ALTAIR.
+  for (const x of penny.skipped) if ((x.reason === "altair_purchases" || x.reason === "to_confirm") && !x.statementOf && x.matchedInvoiceId && assetRecords.has(x.recordId)) assetInvoices.add(x.matchedInvoiceId);
   const purchases = inp.purchases.filter((p) => ests.has(p.establishmentId) && !assetInvoices.has(p.invoiceId));
   const pennyPurchases = penny.purchases.filter((p) => !assetRecords.has(p.invoiceId.split(":")[1] ?? "")).map((p) => ({ ...p, status: "real_unvalidated" as DataStatus, source: "pennylane" as const }));
   const allPurchases = [...purchases, ...pennyPurchases];
@@ -164,13 +190,13 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
   const pennyLines = penny.lines.filter((l) => touches(l.periodStart, l.periodEnd) && !assetRecords.has(l.recordId));
   // Les achats de marchandises Pennylane remplacent aussi une saisie du même poste sur les jours qu'ils couvrent.
   const pennyCover = [...pennyLines, ...penny.purchases.filter((p) => touches(p.date, p.date)).map((p) => ({ id: p.invoiceId, recordId: p.invoiceId, establishmentId: p.establishmentId, category: p.category, date: p.date, periodStart: p.date, periodEnd: p.date, amountHt: p.amountHt, label: "", supplier: p.supplier }))];
-  const replaced = replacedByPennylane(inp.expenses.filter((e) => !e.establishmentId || ests.has(e.establishmentId)), pennyCover);
+  const replaced = replacedByPennylane(inp.expenses.filter((e) => (!e.establishmentId || ests.has(e.establishmentId)) && !assetExpenses.has(e.id)), pennyCover);
   const expenses = [
     ...replaced.kept,
     ...pennyLines.map((l) => ({ id: l.id, source: "pennylane" as const, establishmentId: l.establishmentId, category: l.category, periodStart: l.periodStart, periodEnd: l.periodEnd,
       amountHt: l.amountHt, status: "real_unvalidated" as DataStatus, supplier: l.supplier, decision: null, label: l.label })),
   ];
-  const extraWarnings = pennylaneWarnings(penny.skipped.filter((x) => x.date <= period.to && (x.until ?? x.date) >= period.from), period, replaced.replaced.filter((e) => touches(e.periodStart, e.periodEnd)).length);
+  const extraWarnings = pennylaneWarnings(penny.skipped.filter((x) => !assetRecords.has(x.recordId) && x.date <= period.to && (x.until ?? x.date) >= period.from), period, replaced.replaced.filter((e) => touches(e.periodStart, e.periodEnd)).length);
   const pennyCogs = pennyPurchases.filter((p) => p.date >= period.from && p.date <= period.to);
   if (pennyCogs.length) extraWarnings.push(`${Money.sum(pennyCogs.map((p) => Money.of(p.amountHt))).round().toFixed().replace(".", ",")} € HT d'achats de marchandises lus dans Pennylane (${new Set(pennyCogs.map((p) => p.invoiceId.split(":")[1])).size} facture(s) absente(s) des achats ALTAIR) inclus dans le coût des marchandises.`);
   const cogs = costOfGoodsInputs({ period, establishmentIds, inventories, purchases: [...allPurchases, ...transfers] });
@@ -190,16 +216,15 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
     ...dedup.kept.map((e) => ({ establishmentId: e.establishmentId, category: e.category, periodStart: e.periodStart, periodEnd: e.periodEnd })),
     ...allPurchases.map((p) => ({ establishmentId: p.establishmentId, category: p.category, ...monthOf(p.date) })),
   ];
-  // Dotation seulement quand le coût d'achat a bien été retiré des charges (facture d'achat ou pièce Pennylane liée) :
-  // un bien saisi à la main sans pièce liée garde son coût dans les charges, l'amortir le compterait deux fois.
-  const linked = assets.filter((a) => a.purchaseInvoiceId || a.pennylaneRecordId);
-  const dotations = depreciationExpenses(linked, period);
+  // Dotations (FIN-008) : chaque bien acheté du registre, sa pièce d'achat (liée ou retrouvée) étant sortie des charges.
+  const dotations = depreciationExpenses(assets, period);
   if (dotations.length) {
     const total = Money.sum(dotations.map((d) => Money.of(d.amountHt).mul(prorataFactor({ from: d.periodStart, to: d.periodEnd }, period))));
-    extraWarnings.push(`Dotations aux amortissements estimées : ${dotations.length} bien(s) du registre des immobilisations, ${total.round().toFixed().replace(".", ",")} € HT sur la période (coût d'achat réparti en ligne droite sur la durée d'usage, rangé dans « Autres charges »). Leurs factures liées ne sont pas comptées le jour de l'achat. Le plan officiel reste celui de l'expert-comptable.`);
+    extraWarnings.push(`Dotations aux amortissements estimées : ${dotations.length} bien(s) du registre des immobilisations, ${total.round().toFixed().replace(".", ",")} € HT sur la période (coût d'achat réparti en ligne droite sur la durée d'usage, rangé dans « Autres charges »). Leurs pièces d'achat ne sont pas comptées le jour de l'achat. Le plan officiel reste celui de l'expert-comptable.`);
   }
-  const unlinked = depreciationExpenses(assets.filter((a) => !a.purchaseInvoiceId && !a.pennylaneRecordId), period);
-  if (unlinked.length) extraWarnings.push(`${unlinked.length} bien(s) du registre des immobilisations sans facture d'achat ni pièce Pennylane liée : aucune dotation comptée, leur coût reste là où il a été saisi. Liez la facture dans le registre pour répartir le coût sur la durée d'usage.`);
+  if (autoLinked.length) extraWarnings.push(`${autoLinked.length} bien(s) du registre des immobilisations rapproché(s) de leur pièce d'achat (même montant HT au centime, date à 7 jours près) : ${autoLinked.slice(0, 5).join(", ")}${autoLinked.length > 5 ? "…" : ""}. Cette pièce n'est pas comptée en charge.`);
+  const orphan = assets.filter((a) => !a.purchaseInvoiceId && !a.pennylaneRecordId && !autoLinked.includes(a.label) && a.acquiredOn <= period.to && a.acquiredOn >= addDays(period.from, -7));
+  if (orphan.length) extraWarnings.push(`${orphan.length} bien(s) acquis sur la période sans pièce d'achat retrouvée (${orphan.slice(0, 5).map((a) => a.label).join(", ")}) : amorti(s) ; si l'achat est aussi saisi en charge sous un autre montant ou une autre date, il est compté deux fois, à vérifier.`);
   const fees = estimateFees({ rules: (inp.feeRules ?? []).filter((r) => ests.has(r.establishmentId)), sales, real, period });
   const feeReplaced = fees.detail.filter((d) => d.replacedDays > 0).length;
   if (feeReplaced) extraWarnings.push(`${feeReplaced} commission(s) ou redevance(s) estimée(s) remplacée(s) par les charges réelles du même poste sur les jours qu'elles couvrent.`);
