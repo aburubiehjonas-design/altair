@@ -12,8 +12,14 @@ export interface JobProfile {
   readOnly?: boolean;
 }
 
+/**
+ * Droits « .view » qui permettent pourtant d'écrire : « self.view » ouvre l'espace salarié (coordonnées, demande
+ * d'absence, pointage au téléphone). Toute nouvelle exception de ce genre doit être ajoutée ici.
+ */
+export const WRITE_CAPABLE_VIEWS: readonly Permission[] = ["self.view"];
+
 /** Droit de pure lecture : consulter, sans rien créer, modifier, valider ni envoyer. */
-export const isReadPermission = (p: Permission) => p.endsWith(".view");
+export const isReadPermission = (p: Permission) => p.endsWith(".view") && !WRITE_CAPABLE_VIEWS.includes(p);
 
 export const JOB_PROFILES: readonly JobProfile[] = [
   { code: "maitre_hotel", label: "Maître d'hôtel", role: "staff", add: ["reservations.view", "reservations.manage", "floor.view", "customers.view"], remove: [],
@@ -25,15 +31,15 @@ export const JOB_PROFILES: readonly JobProfile[] = [
   { code: "commis", label: "Commis, plongeur", role: "staff", add: [], remove: ["cash.count"],
     hint: "HACCP, tâches, pannes ; pas de comptage de caisse." },
   { code: "receptionnaire", label: "Réceptionnaire", role: "purchasing", add: [], remove: ["purchases.cancel", "recipes.manage"],
-    hint: "Réceptions et contrôles à réception, stock ; ne crée pas de fiche technique et n'annule pas de commande." },
+    hint: "Réceptions et contrôles à réception, commandes et stock ; n'annule pas de facture d'achat et ne crée ni ne modifie de fiche technique." },
   { code: "maintenance", label: "Responsable maintenance", role: "staff", add: ["maintenance.manage", "documents.view"], remove: ["cash.count"],
     hint: "Registre des équipements, pannes, interventions ; pas de caisse." },
   { code: "marketing", label: "Marketing et communication", role: "viewer", add: ["marketing.manage", "reviews.manage", "customers.view"],
     remove: ["finance.view", "bank.view", "expenses.view", "purchases.view", "sales.view", "quotes.view", "stock.view", "recipes.view"],
     hint: "Réseaux sociaux, avis, référencement, clientèle, réservations ; sans finance, banque, achats, devis, stock ni fiches techniques." },
   { code: "paie", label: "Gestionnaire de paie (externe)", role: "rh", add: [], readOnly: true,
-    remove: ["team.manage", "team.sensitive", "clock.manage", "clock.kiosk", "messages.use", "feedback.use", "maintenance.report", "tasks.view", "maintenance.view"],
-    hint: "Lecture des fiches, du planning, des pointages et des absences ; ne modifie rien. Salaires, pièces sensibles et export de préparation de paie demandent des droits de modification : à cocher un par un seulement si vous l'acceptez." },
+    remove: ["self.view", "team.manage", "team.sensitive", "clock.manage", "clock.kiosk", "messages.use", "feedback.use", "maintenance.report", "tasks.view", "maintenance.view"],
+    hint: "Lit, pour préparer la paie, les fiches des salariés avec leurs contrats et salaires, les bulletins et pièces déposés (sauf santé), le planning, les pointages, les absences, les documents et la conformité ; ne modifie rien. L'export de préparation de paie demande le droit de gestion de la pointeuse : à cocher seulement si vous l'acceptez." },
 ];
 
 /** Accès exacts d'un profil : ceux de son rôle, plus les ajouts, moins les retraits. */

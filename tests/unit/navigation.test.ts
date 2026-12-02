@@ -6,6 +6,7 @@ import { visibleModules } from "@/lib/modules/registry";
 import { MODULE_ENTRY, PERSONAL_ENTRIES, TAB_ENTRY, navigationFor } from "@/lib/shell/navigation";
 import { tabLabel } from "@/components/shell/tab-bar";
 import { DASHBOARD_PRESETS } from "@/lib/dashboard/layouts";
+import { JOB_PROFILES, profilePermissions } from "@/lib/auth/job-profiles";
 
 /** Droit exigé par `requirePage` dans la page d'un chemin (null : page ouverte à tout compte connecté). */
 function pagePermission(href: string): Permission | null | undefined {
@@ -93,5 +94,25 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
     expect(navigationFor(ctxOf("controller"), { hasEmployee: false }).tabs).toEqual(["/", "/finance/resultat", "/banque", "/alertes", "/rapports"]);
     expect(navigationFor(ctxOf("owner"), { hasEmployee: false, preset: "cuisine" }).tabs).toEqual(["/", "/stocks", "/stocks/inventaires", "/achats/commandes", "/haccp"]);
     expect(navigationFor(ctxOf("staff"), { hasEmployee: true }).tabs).toEqual(["/moi", "/moi/pointer", "/service", "/messages", "/moi/profil"]);
+  });
+
+  it("chaque profil métier : aucun lien vers « Accès refusé » ; le profil paie a « Mon compte » sans être une borne", () => {
+    for (const p of JOB_PROFILES) {
+      const ctx: AccessContext = { ...ctxOf(p.role), permissions: new Set(profilePermissions(p)) };
+      for (const hasEmployee of [true, false]) {
+        const nav = navigationFor(ctx, { hasEmployee });
+        for (const slug of nav.modules) for (const x of MODULE_ENTRY[slug]!) expect(hasPermission(ctx, x), `${p.code} ${slug}`).toBe(true);
+        for (const href of [...nav.personal, ...nav.tabs]) {
+          const need = pagePermission(href);
+          if (need) expect(hasPermission(ctx, need), `${p.code} ${href}`).toBe(true);
+        }
+        expect(nav.tabs.length, p.code).toBeGreaterThanOrEqual(3);
+      }
+    }
+    const paie = navigationFor({ ...ctxOf("rh"), permissions: new Set(profilePermissions(JOB_PROFILES.find((x) => x.code === "paie")!)) }, { hasEmployee: false });
+    expect(paie.kiosk).toBe(false);
+    expect(paie.personal).toContain("/profil");
+    expect(paie.personal).not.toContain("/pointeuse/borne");
+    expect(paie.modules).toEqual(expect.arrayContaining(["rh", "planning", "pointeuse"]));
   });
 });
