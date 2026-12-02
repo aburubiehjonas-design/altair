@@ -115,10 +115,10 @@ export async function assetLinkCandidates(ctx: AccessContext, assetId: string, d
   const pennylane = (await dbx.select({ id: pr.id, number: pr.number, label: pr.label, thirdParty: pr.thirdParty, date: pr.date, amount: pr.amount, tax: pr.tax })
     .from(pr).where(and(eq(pr.organizationId, ctx.organizationId), eq(pr.establishmentId, a.establishmentId), eq(pr.kind, "supplier_invoice"), gte(pr.date, from), lte(pr.date, to))))
     .filter((x) => !linkedPl.has(x.id))
-    .map((x) => ({ id: x.id, number: x.number, date: x.date, supplierName: x.thirdParty ?? x.label, totalHt: x.amount ? (x.tax ? Money.of(x.amount).sub(Money.of(x.tax)) : Money.of(x.amount)).toFixed() : null }));
+    .map((x) => ({ id: x.id, number: x.number, date: x.date, supplierName: x.thirdParty ?? x.label, totalHt: x.amount && x.tax ? Money.of(x.amount).sub(Money.of(x.tax)).toFixed() : null, totalTtc: x.amount && !x.tax ? Money.of(x.amount).toFixed() : null }));
   const gap = (v: string | null) => { if (!v || !a.amountHt) return Number.MAX_SAFE_INTEGER; const d = Money.of(v).sub(Money.of(a.amountHt)); return Number((d.isNegative() ? d.negate() : d).toMinor()); };
-  const all = [...purchases.map((x) => ({ kind: "purchaseInvoiceId" as const, ...x, totalHt: x.totalHt })), ...pennylane.map((x) => ({ kind: "pennylaneRecordId" as const, ...x }))];
-  return all.sort((x, y) => gap(x.totalHt) - gap(y.totalHt) || String(x.date).localeCompare(String(y.date))).slice(0, 30);
+  const all = [...purchases.map((x) => ({ kind: "purchaseInvoiceId" as const, ...x, totalHt: x.totalHt, totalTtc: null as string | null })), ...pennylane.map((x) => ({ kind: "pennylaneRecordId" as const, ...x }))];
+  return all.sort((x, y) => gap(x.totalHt ?? x.totalTtc) - gap(y.totalHt ?? y.totalTtc) || String(x.date).localeCompare(String(y.date))).slice(0, 30);
 }
 
 /**
@@ -140,13 +140,15 @@ export async function linkAssetDocument(ctx: AccessContext, assetId: string, inp
   let docDate: string | null = null;
   if (inv) {
     const [i] = await dbx.select({ date: schema.purchaseInvoices.invoiceDate }).from(schema.purchaseInvoices)
-      .where(and(eq(schema.purchaseInvoices.id, inv), eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, a.establishmentId)));
-    if (!i) throw new AssetError("Facture introuvable dans cet établissement.");
+      .where(and(eq(schema.purchaseInvoices.id, inv), eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, a.establishmentId),
+        eq(schema.purchaseInvoices.kind, "invoice"), isNull(schema.purchaseInvoices.cancelledAt)));
+    if (!i) throw new AssetError("Facture d'achat introuvable dans cet établissement (avoir ou facture annulée exclus).");
     docDate = i.date;
   } else {
     const [p] = await dbx.select({ date: schema.pennylaneRecords.date }).from(schema.pennylaneRecords)
-      .where(and(eq(schema.pennylaneRecords.id, rec!), eq(schema.pennylaneRecords.organizationId, ctx.organizationId), eq(schema.pennylaneRecords.establishmentId, a.establishmentId)));
-    if (!p) throw new AssetError("Facture Pennylane introuvable dans cet établissement.");
+      .where(and(eq(schema.pennylaneRecords.id, rec!), eq(schema.pennylaneRecords.organizationId, ctx.organizationId), eq(schema.pennylaneRecords.establishmentId, a.establishmentId),
+        eq(schema.pennylaneRecords.kind, "supplier_invoice")));
+    if (!p) throw new AssetError("Facture fournisseur Pennylane introuvable dans cet établissement.");
     docDate = p.date;
   }
   // La pièce quitte les charges de son mois : ce mois (et l'acquisition) doivent être ouverts.
@@ -154,7 +156,9 @@ export async function linkAssetDocument(ctx: AccessContext, assetId: string, inp
   await assertPeriodOpen(dbx, ctx.organizationId, a.establishmentId, { from: first, to: "9999-12-31" }, (m) => new AssetError(m));
   try {
     await dbx.transaction(async (tx) => {
-      await tx.update(fa).set({ purchaseInvoiceId: inv, pennylaneRecordId: rec, updatedAt: new Date() }).where(and(eq(fa.id, assetId), eq(fa.organizationId, ctx.organizationId)));
+      const done = await tx.update(fa).set({ purchaseInvoiceId: inv, pennylaneRecordId: rec, updatedAt: new Date() })
+        .where(and(eq(fa.id, assetId), eq(fa.organizationId, ctx.organizationId), isNull(fa.purchaseInvoiceId), isNull(fa.pennylaneRecordId))).returning({ id: fa.id });
+      if (!done.length) throw new AssetError("Ce bien est déjà lié à une pièce d'achat.");
       await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "asset.link", entityType: "fixed_asset", entityId: assetId,
         before: { purchaseInvoiceId: null, pennylaneRecordId: null }, after: { purchaseInvoiceId: inv, pennylaneRecordId: rec } });
     });
@@ -162,6 +166,27 @@ export async function linkAssetDocument(ctx: AccessContext, assetId: string, inp
     if (((e as { code?: string }).code ?? (e as { cause?: { code?: string } }).cause?.code) === "23505") throw new AssetError("Cette pièce est déjà liée à un autre bien.");
     throw e;
   }
+}
+
+/** Retire le lien d'un bien à sa pièce d'achat (lien erroné) : la pièce redevient une charge. Période ouverte exigée, tracé. */
+export async function unlinkAssetDocument(ctx: AccessContext, assetId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  if (!isUuid(assetId)) throw new AssetError("Bien introuvable.");
+  const fa = schema.fixedAssets;
+  const [a] = await dbx.select().from(fa).where(and(eq(fa.id, assetId), eq(fa.organizationId, ctx.organizationId)));
+  if (!a) throw new AssetError("Bien introuvable.");
+  await requireEstablishment(ctx, a.establishmentId, dbx);
+  if (!a.purchaseInvoiceId && !a.pennylaneRecordId) throw new AssetError("Ce bien n'est lié à aucune pièce d'achat.");
+  let docDate: string | null = null;
+  if (a.purchaseInvoiceId) docDate = (await dbx.select({ d: schema.purchaseInvoices.invoiceDate }).from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.id, a.purchaseInvoiceId)))[0]?.d ?? null;
+  if (a.pennylaneRecordId) docDate = (await dbx.select({ d: schema.pennylaneRecords.date }).from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, a.pennylaneRecordId)))[0]?.d ?? null;
+  const first = [a.acquiredOn, docDate].filter((x): x is string => !!x).sort()[0]!;
+  await assertPeriodOpen(dbx, ctx.organizationId, a.establishmentId, { from: first, to: "9999-12-31" }, (m) => new AssetError(m));
+  await dbx.transaction(async (tx) => {
+    await tx.update(fa).set({ purchaseInvoiceId: null, pennylaneRecordId: null, updatedAt: new Date() }).where(and(eq(fa.id, assetId), eq(fa.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "asset.unlink", entityType: "fixed_asset", entityId: assetId,
+      before: { purchaseInvoiceId: a.purchaseInvoiceId, pennylaneRecordId: a.pennylaneRecordId }, after: { purchaseInvoiceId: null, pennylaneRecordId: null } });
+  });
 }
 
 /** Sortie du registre (vente, mise au rebut, fin de contrat) : jamais supprimée. */

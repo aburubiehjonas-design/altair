@@ -7,7 +7,8 @@ import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
 import { addDocument } from "@/lib/services/business-docs";
 import { addRegisterEntry, cancelRegisterEntry, listRegister, registersSummary, vigilanceOverview } from "@/lib/services/registers";
-import { assetLinkCandidates, assetSuggestions, createAsset, disposeAsset, linkAssetDocument, listAssets } from "@/lib/services/fixed-assets";
+import { assetLinkCandidates, assetSuggestions, createAsset, disposeAsset, linkAssetDocument, listAssets, unlinkAssetDocument } from "@/lib/services/fixed-assets";
+import { decidePennylaneMatch } from "@/lib/services/pennylane-matches";
 import { getOperatingResult } from "@/lib/services/reporting";
 import { createExpense } from "@/lib/services/expenses";
 import { Money } from "@/lib/finance";
@@ -243,6 +244,41 @@ describe("immobilisations et crédit-bail", () => {
     const after = await getOperatingResult(A.ctx, [est], sept);
     expect(cat(after, "cleaning_maintenance")).toBe("8000.00");
     expect(after.chargesHt.warnings.join(" ")).toMatch(/Pièce Pennylane AUTRE-REF d'un bien du registre : une facture ALTAIR proche .* confirmez « même pièce »/);
+  });
+  it("FIN-008 : pièce Pennylane d'un bien qui récapitule acompte et solde ALTAIR : signalée avant décision, les deux factures sortent après « même pièce »", async () => {
+    const [sup] = await db.insert(schema.suppliers).values({ organizationId: A.ctx.organizationId, name: "Fours Exemple", createdBy: A.ctx.userId }).returning();
+    const acompte = await invoice(sup!.id, "2026-11-03", "3600", { category: "cleaning_maintenance" });
+    const solde = await invoice(sup!.id, "2026-11-20", "8400", { category: "cleaning_maintenance" });
+    const [rec] = await db.insert(schema.pennylaneRecords).values({ organizationId: A.ctx.organizationId, establishmentId: est, kind: "supplier_invoice", externalId: "pl-fours", number: "FOUR-12",
+      thirdParty: "Fours Exemple", date: "2026-11-28", raw: { currency_amount_before_tax: "12000" }, categories: [{ id: "2", label: "Matériel et outillage", weight: "1", groupId: null }] }).returning();
+    const nov = { from: "2026-11-01", to: "2026-11-30" };
+    const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+    await createAsset(A.ctx, { establishmentId: est, label: "Four à bois", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-11-20", amountHt: "12000", pennylaneRecordId: rec!.id });
+    const before = await getOperatingResult(A.ctx, [est], nov);
+    expect(cat(before, "cleaning_maintenance")).toBe("12000.00");
+    expect(before.chargesHt.warnings.join(" ")).toMatch(/Pièce Pennylane Relevé FOUR-12 d'un bien du registre : 2 factures ALTAIR qu'elle semble récapituler .* encore comptées en charge/);
+    await decidePennylaneMatch(A.ctx, { recordId: rec!.id, purchaseInvoiceId: acompte, decision: "same", coveredInvoiceIds: [acompte, solde] });
+    const after = await getOperatingResult(A.ctx, [est], nov);
+    expect(cat(after, "cleaning_maintenance")).toBeNull();
+    expect(after.chargesHt.warnings.join(" ")).not.toMatch(/FOUR-12 d'un bien/);
+  });
+
+  it("FIN-008 : un lien erroné se retire (droits, audit) et la pièce redevient une charge ; un avoir ne se lie pas", async () => {
+    const [sup] = await db.insert(schema.suppliers).values({ organizationId: A.ctx.organizationId, name: "Erreur Exemple", createdBy: A.ctx.userId }).returning();
+    const wrong = await invoice(sup!.id, "2026-12-01", "1500", { category: "cleaning_maintenance" });
+    const asset = await createAsset(A.ctx, { establishmentId: est, label: "Batteur", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-12-01", amountHt: "1500" });
+    const dec = { from: "2026-12-01", to: "2026-12-31" };
+    const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+    await linkAssetDocument(A.ctx, asset.id, { purchaseInvoiceId: wrong });
+    expect(cat(await getOperatingResult(A.ctx, [est], dec), "cleaning_maintenance")).toBeNull();
+    await expect(unlinkAssetDocument(viewer(), asset.id)).rejects.toThrow(PermissionDeniedError);
+    await expect(unlinkAssetDocument(B.ctx, asset.id)).rejects.toThrow(/introuvable/);
+    await unlinkAssetDocument(A.ctx, asset.id);
+    await expect(unlinkAssetDocument(A.ctx, asset.id)).rejects.toThrow(/aucune pièce/);
+    expect(cat(await getOperatingResult(A.ctx, [est], dec), "cleaning_maintenance")).toBe("1500.00");
+    expect(await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "asset.unlink")))).toHaveLength(1);
+    const avoir = await invoice(sup!.id, "2026-12-02", "1500", { kind: "credit_note", category: "cleaning_maintenance" });
+    await expect(linkAssetDocument(A.ctx, asset.id, { purchaseInvoiceId: avoir })).rejects.toThrow(/avoir ou facture annulée exclus/);
   });
 });
 

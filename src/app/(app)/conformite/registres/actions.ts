@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
 import { RegisterError, addRegisterEntry, cancelRegisterEntry } from "@/lib/services/registers";
-import { AssetError, createAsset, disposeAsset, linkAssetDocument } from "@/lib/services/fixed-assets";
+import { AssetError, createAsset, disposeAsset, linkAssetDocument, unlinkAssetDocument } from "@/lib/services/fixed-assets";
 import { FinancialInputError } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
@@ -55,6 +55,12 @@ export async function linkAssetAction(_p: FormState, f: FormData): Promise<FormS
   return run("purchases.manage", async (ctx) => {
     const [kind, docId] = str(f, "doc").split(":");
     await linkAssetDocument(ctx, str(f, "id"), kind === "pennylaneRecordId" ? { pennylaneRecordId: docId } : kind === "purchaseInvoiceId" ? { purchaseInvoiceId: docId } : {});
-    return "Pièce d'achat liée : elle n'est plus comptée en charge, le bien reste amorti.";
+    return kind === "pennylaneRecordId"
+      ? "Pièce Pennylane liée : elle n'est plus comptée en charge. Si des factures des achats la reprennent, confirmez « même pièce » dans Finance › Catégories Pennylane (le résultat le signale)."
+      : "Facture liée : elle n'est plus comptée en charge, le bien reste amorti.";
   });
+}
+
+export async function unlinkAssetAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("purchases.manage", async (ctx) => { await unlinkAssetDocument(ctx, str(f, "id")); return "Lien retiré : la pièce est de nouveau comptée en charge ; choisissez la bonne pièce."; });
 }
