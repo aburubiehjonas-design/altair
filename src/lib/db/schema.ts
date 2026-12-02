@@ -4733,6 +4733,26 @@ export const incidents = pgTable("incidents", {
 ]);
 
 /**
+ * Plats épuisés (« 86 », MET-009) : déclarés par la cuisine pendant le service, diffusés à la salle, affichés au briefing
+ * jusqu'à ce qu'ils soient de nouveau disponibles. Jamais supprimés (trace du service).
+ */
+export const dishOutages = pgTable("dish_outages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  businessDay: date("business_day", { mode: "string" }).notNull(),
+  label: text("label").notNull(),
+  note: text("note"),
+  declaredBy: uuid("declared_by").notNull().references(() => users.id),
+  declaredAt: timestamp("declared_at", { withTimezone: true }).notNull().defaultNow(),
+  restoredAt: timestamp("restored_at", { withTimezone: true }),
+  restoredBy: uuid("restored_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("dish_outages_day_idx").on(t.organizationId, t.establishmentId, t.businessDay),
+]);
+
+/**
  * Recommandations ignorées (v0.117) : une recommandation écartée par une personne, avec sa raison, disparaît de la liste
  * jusqu'à `until` (date exclue), puis revient si les chiffres la justifient toujours. Rien n'est supprimé des données.
  */
