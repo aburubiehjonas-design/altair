@@ -171,11 +171,11 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   assert.match(await inv.getByLabel("Lien à copier").inputValue(), /\/bienvenue#jeton=/);
   await p.locator('[data-member="claire.compta@demo.altair.local"]').getByText("invitation en attente").waitFor();
   await shot(p, "07-administration");
-  // Double authentification imposée : refusée tant que le compte qui l'impose ne l'a pas lui-même.
+  // Double authentification : toujours obligatoire pour la direction d'une organisation réelle (non retirable) ;
+  // l'organisation de démonstration en est seule dispensée, et la carte le dit.
   const mfa = p.locator("[data-mfa-policy]");
-  await mfa.getByRole("checkbox", { name: /Imposer la double authentification/ }).check();
-  await mfa.getByRole("button", { name: "Enregistrer" }).click();
-  await mfa.getByText(/Activez d'abord la double authentification/).waitFor();
+  await mfa.getByText(/Organisation de démonstration : la double authentification n.y est pas imposée/).waitFor();
+  assert.equal(await mfa.getByRole("checkbox").count(), 0, "aucun réglage pour retirer la double authentification");
   // ALTAIR Mail (v0.160) : plus de module « à venir » ; boîte de réception ouverte, connexion Google en attente sans application.
   await p.goto(BASE + "/boite-mail/boites");
   await p.getByRole("heading", { name: "Boîtes mail reliées" }).waitFor();
