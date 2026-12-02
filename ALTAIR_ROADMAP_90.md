@@ -110,7 +110,7 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 | TEC-013 | P2 | 6 | Volumétrie et sauvegardes non dimensionnées pour plusieurs dizaines de restaurants | docs/audit/technique.md | ⏳ Ouvert | — | — |
 | TRA-002 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Téléchargements et consultations en ajout seul en base (pointages : lot 2) | tests/integration/registres-inviolables.test.ts |
 | TRA-003 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
-| TRA-004 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| TRA-004 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | 🔧 En cours (branche) | Données personnelles masquées à l'écriture (empreinte à clé) ; reste : lignes antérieures et durée de conservation | tests/unit/audit-masking.test.ts |
 | TRA-005 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
 | TRA-006 | P3 | 6 | Pièces RH supprimées physiquement | annexe privée | ⏳ Ouvert | — | — |
 | MET-001 | P1 (reclassé) | 7 | Les rôles « RH et planning » et « Achats » n'ont aucun accès à leurs modules depuis le menu | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
@@ -176,7 +176,12 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 
 | ID | Gravité | Lot | Problème | Statut | Correction | Preuve |
 |---|---|---|---|---|---|---|
-| — | — | — | Aucune pour l'instant | — | — | — |
+| NEW-001 | P2 | 3 bis | Rapprochement Pennylane / achats ALTAIR en O(pièces × achats), recalculé pour chaque tranche de la vue Bénéfice (latent tant que Pennylane a peu de pièces) | ⏳ Ouvert (relecture du lot 3) | — | — |
+| NEW-002 | P2 | 3 bis | Quasi-jumelles : critères trop larges (numéro seul, montant seul à 3 jours), pas une pour une, sans décision « même pièce / distincte » gardée par pièce | ⏳ Ouvert (relecture du lot 3) | — | — |
+| NEW-003 | P2 | 3 bis | « À confirmer » signalé seulement dans la période de la date de facture, en total sans liste ; une pièce étalée manque sans avertissement dans les autres mois | ⏳ Ouvert (relecture du lot 3) | — | — |
+| NEW-004 | P3 | 3 bis | Exercice partiel déclenché par une simple absence de ventes en début d'exercice (fermeture), alors qu'ALTAIR avait des données avant | ⏳ Ouvert (relecture du lot 3) | — | — |
+| NEW-005 | P2 | 3 bis | Avoir Pennylane reconnu par drapeau : signé pour le rapprochement mais compté positif dans le coût ; bénéfice par plat affiche 0 % d'impôt quand le taux manque | ⏳ Ouvert (relecture du lot 3) | — | — |
+| NEW-006 | P2 | 3 bis | Relevé mensuel Pennylane face à des livraisons saisies une à une dans ALTAIR : compté deux fois (signalé à l'écran seulement) | ⏳ Ouvert (relecture du lot 3) | — | — |
 
 ## Décisions nécessitant l'accord de Jonas
 
@@ -241,6 +246,10 @@ Tous les risques de `AUDIT_ALTAIR.md` restent ouverts tant que les lots ne sont 
   SEC-002 prouvé sur un serveur de production local (base d'audit isolée). Suite ciblée : 160 fichiers, 1 123 tests verts ;
   typecheck et build verts. Aucun déploiement.
 - **2026-12-02** : lot 2 (allergènes et HACCP) corrigé sur la branche : 5 anomalies sur 5, dont le P0 REG-002. Migration 0129.
+- **2026-12-02** : lots 1 et 2 en production (v0.179), lot 3 en production après relecture et corrections (v0.180). Lot base et
+  registres partie 1 approuvé par Jonas, corrigé après relecture (commit ca99503). D3 refusé à nouveau (« pas maintenant »).
+  Partie 2 sur la branche : cloisonnement par requête, masquage des données personnelles du journal. Six suites de la
+  relecture du lot 3 inscrites (NEW-001 à 006, lot « 3 bis »).
 
 ## Prochaines étapes
 
