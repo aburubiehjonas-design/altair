@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [À numéroter] — 02/12/2026 — Base de données et registres renforcés (lot 6 du plan 90/100, partie 1)
+### Modifié
+- **Journal d'audit infalsifiable** : chaque ligne porte l'empreinte de la précédente ; une modification ou une suppression faite hors de l'application devient détectable. Bouton « Vérifier l'intégrité du journal » dans Administration.
+- **Registres protégés** : le vidage complet est refusé sur le journal et sur tous les registres protégés (HACCP, ventes, pointages…). Les journaux des téléchargements et des consultations sensibles sont en ajout seul en base.
+- **Compte de base dédié à l'application** : droits limités à la lecture et à l'écriture des lignes ; les opérations d'administration de la base restent réservées aux mises à jour. Créé automatiquement au déploiement.
+- **Clé de chiffrement des secrets** : chaque secret indique la clé qui l'a chiffré ; la clé peut désormais être changée sans perte (procédure dans RUNBOOK.md).
+### Base de données
+- Migration à numéroter (`drizzle/0131_registres_inviolables.sql`) : colonnes de chaînage du journal (rétroactives pour les lignes existantes), fonctions de vérification, gardes.
+### Tests
+- Nouveaux : `tests/integration/registres-inviolables.test.ts`, `tests/integration/key-rotation.test.ts`, `tests/unit/secret-box.test.ts`. Parcours e2e exécuté avec le compte de base de l'application.
+
 ## [À numéroter] — 02/12/2026 — Fiabilité des chiffres financiers (lot 3 du plan 90/100)
 ### Modifié
 - **Factures Pennylane et achats ALTAIR** : une facture d'achat saisie dans ALTAIR n'écarte plus toutes les factures Pennylane du même poste ; seule sa jumelle (même numéro et même fournisseur ou montant, sinon même fournisseur et même HT à 3 jours près) est écartée et signalée. Les achats de marchandises lus dans Pennylane entrent dans le coût des marchandises comme des achats datés.

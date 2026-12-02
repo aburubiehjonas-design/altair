@@ -57,7 +57,7 @@ describe("Double authentification", () => {
     await expect(beginTotpEnrollment(T.userId, "faux")).rejects.toThrow(/actuel incorrect/);
     ({ secret } = await beginTotpEnrollment(T.userId, P));
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, T.userId));
-    expect(u!.totpSecretEnc).toMatch(/^v1\./);
+    expect(u!.totpSecretEnc).toMatch(/^v2\./);
     expect(u!.totpSecretEnc).not.toContain(secret);
     expect((await login(email, P, meta)).ok).toBe(true); // pas encore active
     await expect(confirmTotpEnrollment(T.userId, "000000", meta)).rejects.toThrow(/Code incorrect/);

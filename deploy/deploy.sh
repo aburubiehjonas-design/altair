@@ -47,6 +47,13 @@ if ! grep -q '^ALTAIR_ENCRYPTION_KEY=[0-9a-f]\{64\}$' .env; then
   echo "ALTAIR_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env; echo "Clé de chiffrement créée dans .env"
 fi
 
+# Rôle de connexion de l'application (SEC-006) : créé une seule fois, puis ses droits sont remis à jour à chaque migration.
+# Le compte propriétaire (POSTGRES_USER) ne sert plus qu'aux migrations et aux sauvegardes.
+if ! grep -q '^ALTAIR_APP_DB_PASSWORD=[0-9a-f]\{48\}$' .env; then
+  [ -n "$(tail -c1 .env)" ] && echo >> .env
+  set_var ALTAIR_APP_DB_USER altair_app; set_var ALTAIR_APP_DB_PASSWORD "$(openssl rand -hex 24)"; echo "Rôle applicatif de la base préparé dans .env"
+fi
+
 MODE=$(grep '^ALTAIR_MODE=' .env | cut -d= -f2- || true)
 COMPOSE="docker compose -f docker-compose.prod.yml --env-file .env"
 SERVICES="app caddy"

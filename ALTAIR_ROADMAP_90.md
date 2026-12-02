@@ -47,7 +47,7 @@
 | 3 | Fiabilité financière (rapprochement Pennylane, périodicités, prime cost, shifts validés, cohérence groupe) | Chiffres faux sans signal | ✅ (branche, non déployé) |
 | 4 | Clôture des périodes, instantanés, historisation (dates d'effet, motifs, impact), SMIC daté | Le passé ne doit plus changer silencieusement | ⏳ |
 | 5 | Stabilité et performance (agrégats SQL, planificateur, délais, index, concurrence) | Le serveur ne doit pas tomber | ⏳ |
-| 6 | Base, journal d'audit inviolable, RLS effective, sauvegardes chiffrées et externalisées, reprise | Protection des données et continuité | ⏳ |
+| 6 | Base, journal d'audit inviolable, RLS effective, sauvegardes chiffrées et externalisées, reprise | Protection des données et continuité ; avancé juste après le lot 3 (le 2 décembre) | 🔧 |
 | 7 | Rôles et navigation par métier | Chaque poste ne voit que ce qui le concerne | ⏳ |
 | 8 | Comptabilité de gestion (dotations, intérêts, IS, masse salariale complète, EBE, seuil) | Résultat juste | ⏳ |
 | 9 | RH et planning réglementaires (pointeuse non biométrique, contrats, registre, conservation, mineurs, pauses, nuit, fériés) | Responsabilité d'employeur | ⏳ |
@@ -102,13 +102,13 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 | TEC-009 | P2 | 5 | Requêtes concurrentes sur une même connexion (avertissement pg, cassera avec pg@9) | docs/audit/technique.md | ⏳ Ouvert | — | — |
 | TEC-010 | P2 | 5 | Planificateur dans le processus web, sans verrou distribué | docs/audit/technique.md | ⏳ Ouvert | — | — |
 | TEC-011 | P2 | 5 | 471 clés étrangères sans index (dont 77 vers `establishments`, 58 vers `organizations`, 230 vers `users`) | docs/audit/technique.md | ⏳ Ouvert | — | — |
-| SEC-001 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
-| SEC-006 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
-| SEC-009 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
-| TRA-001 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
-| SEC-010 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| SEC-001 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | 🔧 En cours | — | — |
+| SEC-006 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Rôle de base applicatif séparé, droits sur les lignes seulement ; propriétaire réservé aux migrations ; CI e2e sous ce rôle | 114 pages + actions parcourues sous ce rôle sur une copie de base ; refus TRUNCATE / DDL / désactivation des déclencheurs vérifiés ; CI e2e |
+| SEC-009 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | 🔧 En cours (attend D3) | Copie hors serveur chiffrée prête, à activer après choix du stockage (D3) ; copies locales en clair justifiées (même disque que la base vivante, ADR) | — |
+| TRA-001 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Journal chaîné par organisation, vérification dans Administration, TRUNCATE refusé sur 42 registres | tests/integration/registres-inviolables.test.ts (modification et suppression détectées) ; chaînage rétroactif vérifié sur une copie de base de 766 lignes |
+| SEC-010 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Identifiant de clé dans chaque secret, anciennes clés en lecture, script de rechiffrement, procédure RUNBOOK | tests/unit/secret-box.test.ts ; tests/integration/key-rotation.test.ts |
 | TEC-013 | P2 | 6 | Volumétrie et sauvegardes non dimensionnées pour plusieurs dizaines de restaurants | docs/audit/technique.md | ⏳ Ouvert | — | — |
-| TRA-002 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| TRA-002 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Téléchargements et consultations en ajout seul en base (pointages : lot 2) | tests/integration/registres-inviolables.test.ts |
 | TRA-003 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
 | TRA-004 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
 | TRA-005 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |

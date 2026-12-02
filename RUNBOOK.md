@@ -20,8 +20,17 @@ L'utilisateur se connecte avec un code de secours, puis désactive et réactive 
 Sans code de secours : `echo "email@exemple.fr" | pnpm db:disable-2fa` (dans le conteneur `migrate` en production) ; ferme ses sessions et trace `account.mfa_disabled_by_operator`.
 
 ## Clé de chiffrement (ALTAIR_ENCRYPTION_KEY)
-Créée une seule fois dans `/opt/altair/.env` par `deploy.sh`. Ne jamais la modifier ni la supprimer : les secrets 2FA deviendraient illisibles
-(la page Profil afficherait une erreur ; recours : `db:disable-2fa` pour chaque compte). La conserver avec la copie hors serveur des sauvegardes (T-012).
+Créée une seule fois dans `/opt/altair/.env` par `deploy.sh`. Ne jamais la supprimer : les secrets (2FA, NIR, IBAN, jetons) deviendraient illisibles
+(recours pour la 2FA : `db:disable-2fa` pour chaque compte). La conserver avec la copie hors serveur des sauvegardes (T-012).
+
+### Changer la clé de chiffrement (SEC-010)
+Chaque secret porte l'identifiant public de sa clé (format `v2`). Pour changer de clé sans rien perdre :
+1. Sauvegarde : `./backup.sh manual`.
+2. Dans `/opt/altair/.env` : `ALTAIR_ENCRYPTION_KEYS_OLD=<ancienne clé>` puis `ALTAIR_ENCRYPTION_KEY=$(openssl rand -hex 32)`.
+3. Redémarrer : `docker compose -f docker-compose.prod.yml --env-file .env up -d app` (les deux clés sont lues).
+4. Rechiffrer : `docker compose … --profile tools run --rm migrate node_modules/.bin/tsx scripts/rotate-encryption-key.ts --essai`, puis sans `--essai`.
+   Le rapport doit dire « 0 échec » ; le script est idempotent (relançable).
+5. Retirer `ALTAIR_ENCRYPTION_KEYS_OLD` de `.env`, redémarrer l'app, garder l'ancienne clé hors ligne jusqu'à expiration des sauvegardes (30 jours).
 
 ## Import erroné
 Les lignes de ventes sont immuables (pas de modification). Depuis v0.51.0, un import erroné s'annule dans `/ventes` › Historique des imports ›
@@ -32,6 +41,20 @@ Les lignes de ventes sont immuables (pas de modification). Depuis v0.51.0, un im
 - Journaux : `... logs -f app` / `... logs caddy`
 - Revenir à une version : `./deploy.sh ghcr.io/<owner>/altair:<sha> ghcr.io/<owner>/altair-tools:<sha>` (après `docker login ghcr.io`)
 - Sauvegarde manuelle : `./backup.sh manual`
+
+## Compte de la base utilisé par l'application (SEC-006)
+- L'application se connecte avec `altair_app` (créé par `deploy.sh` dans `.env` : `ALTAIR_APP_DB_USER`, `ALTAIR_APP_DB_PASSWORD`) : lecture et
+  écriture des lignes seulement, ni TRUNCATE, ni création ou suppression de table, ni désactivation des déclencheurs. Le compte propriétaire
+  (`POSTGRES_USER`) ne sert qu'aux migrations (conteneur `migrate`) et aux sauvegardes.
+- Les droits sont remis à jour à chaque migration. Erreur « permission denied » après une mise à jour : relancer
+  `docker compose … --profile tools run --rm migrate`. Retour d'urgence à l'ancien mode : retirer les deux lignes de `.env` puis `up -d app`.
+- Après une restauration sur un nouveau serveur, les `GRANT` vers `altair_app` du fichier de sauvegarde peuvent échouer (rôle absent) : sans
+  conséquence, le déploiement suivant recrée le rôle et ses droits.
+
+## Journal d'audit et registres (TRA-001)
+- Journal chaîné : chaque ligne porte l'empreinte de la précédente (par organisation). Vérifier : Administration › « Vérifier l'intégrité
+  du journal », ou en base `SELECT * FROM altair_audit_verify('<organization_id>');` (aucune ligne = intègre).
+- TRUNCATE est refusé sur le journal et sur tous les registres protégés (HACCP, ventes, pointages, téléchargements…).
 
 ## Isolation des restaurants (RLS, ADR-180)
 - Symptôme d'une page vide ou d'une erreur « row-level security » après une mise à jour : un traitement qui traverse plusieurs organisations

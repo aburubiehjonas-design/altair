@@ -11,6 +11,7 @@ import { canDeleteHolding, canDeleteStructure } from "@/lib/services/structure-d
 import { getMfaPolicy, listMembers } from "@/lib/services/members";
 import { ActionForm } from "@/components/ui/action-form";
 import { MembersCard } from "./members";
+import { verifyAuditChainAction } from "./member-actions";
 import { GENERATED_SOURCE_LABEL, recentGeneratedDownloads, type GeneratedSource } from "@/lib/services/file-downloads";
 import { listSensitiveViews } from "@/lib/services/sensitive-views";
 
@@ -109,7 +110,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </div>
       {audit && (
         <Card className="mt-6">
-          <CardTitle hint="Journal en ajout seul (modification et suppression bloquées en base).">Journal d&apos;audit — 30 derniers événements</CardTitle>
+          <CardTitle hint="Journal en ajout seul : modification, suppression et vidage bloqués en base ; chaque ligne porte l'empreinte de la précédente.">Journal d&apos;audit — 30 derniers événements</CardTitle>
+          <ActionForm action={verifyAuditChainAction} submit="Vérifier l'intégrité du journal" pending="Vérification…" className="mb-3"
+            buttonClass="h-9 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
           <div className="overflow-x-auto">
             <table className={tableClass}><thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Objet</th></tr></thead>
               <tbody>{audit.map(({ a, who }) => <tr key={a.id}><td className="num whitespace-nowrap text-xs">{a.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</td><td>{who ?? "—"}</td><td><code className="text-xs">{a.action}</code></td><td className="text-xs text-muted">{a.entityType}</td></tr>)}</tbody>

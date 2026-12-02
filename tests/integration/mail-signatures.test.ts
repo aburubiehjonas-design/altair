@@ -56,11 +56,11 @@ describe("Boîte Gmail", () => {
     const r = await saveMailSettings(A.ctx, { address: "Resto@Gmail.com", senderName: "Courrier", appPassword: "abcd efgh ijkl mnop" }, URL_);
     expect(r).toEqual({ ok: true, error: null });
     const [c] = await db.select().from(schema.integrationConnections).where(eq(schema.integrationConnections.organizationId, A.org.id));
-    expect(c!.secretEnc).toMatch(/^v1\./);
+    expect(c!.secretEnc).toMatch(/^v2\./);
     expect(JSON.stringify(c)).not.toContain("abcdefghijklmnop");
     const s = await getMailSettings(A.ctx);
     expect(s).toMatchObject({ address: "resto@gmail.com", hasPassword: true, status: "connected" });
-    expect(JSON.stringify(s)).not.toContain("v1.");
+    expect(JSON.stringify(s)).not.toContain("v2.");
     // Mot de passe vide : on garde l'existant.
     expect((await saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Le Courrier", appPassword: "" }, URL_)).ok).toBe(true);
     expect(await activeMailConfig(B.org.id)).toBeNull();
