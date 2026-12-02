@@ -306,7 +306,9 @@ class DocIndex {
 }
 
 /** Décision gardée sur une quasi-jumelle (NEW-002), par pièce Pennylane. */
-export interface MatchDecision { purchaseInvoiceId: string; decision: "same" | "distinct" }
+export interface MatchDecision { purchaseInvoiceId: string; decision: "same" | "distinct";
+  /** Relevé mensuel tranché « même pièce » : toutes les factures ALTAIR qu'il couvre (NEW-006). */
+  coveredInvoiceIds?: readonly string[] | null }
 
 /**
  * Factures fournisseurs Pennylane catégorisées → charges HT par poste ALTAIR.
@@ -333,22 +335,38 @@ export function pennylaneChargeLines(input: {
   // Décisions « même pièce » : la jumelle est imposée (facture ALTAIR encore présente, même établissement).
   const docById = new Map(input.altairPurchases.map((d) => [d.invoiceId, d]));
   const forced = new Map<string, AltairPurchaseDoc>();
+  // Relevé tranché « même pièce » : toutes les livraisons couvertes sont consommées, pas seulement la première.
+  const forcedStatements = new Map<string, AltairPurchaseDoc[]>();
+  const forcedDocs = new Set<string>();
   for (const inv of input.invoices) {
     const dec = input.decisions?.get(inv.id);
-    const doc = dec?.decision === "same" ? docById.get(dec.purchaseInvoiceId) : undefined;
-    if (doc && doc.establishmentId === inv.establishmentId && ![...forced.values()].includes(doc)) forced.set(inv.id, doc);
+    if (dec?.decision !== "same") continue;
+    const ids = dec.coveredInvoiceIds?.length ? [...new Set(dec.coveredInvoiceIds)] : [dec.purchaseInvoiceId];
+    const docs = ids.map((id) => docById.get(id));
+    // Toutes encore présentes, du même établissement, non déjà prises : sinon la décision ne s'applique pas (la pièce redevient à trancher).
+    if (docs.some((d) => !d || d.establishmentId !== inv.establishmentId || forcedDocs.has(d.invoiceId))) continue;
+    for (const d of docs) forcedDocs.add(d!.invoiceId);
+    if (ids.length > 1) forcedStatements.set(inv.id, docs as AltairPurchaseDoc[]);
+    else forced.set(inv.id, docs[0]!);
   }
-  const forcedDocs = new Set([...forced.values()].map((d) => d.invoiceId));
   const distinctOf = (id: string) => (input.decisions?.get(id)?.decision === "distinct" ? input.decisions.get(id)!.purchaseInvoiceId : null);
   const twins = new Map(forced);
   for (const [k, v] of pairAltairPurchases(input.invoices.filter((i) => !forced.has(i.id) && signed.get(i.id) && i.categories !== null).map((i) => ({ ...i, signedHt: signed.get(i.id)!, exclude: distinctOf(i.id) })),
     input.altairPurchases.filter((d) => !forcedDocs.has(d.invoiceId)))) twins.set(k, v);
-  const paired = new Set([...twins.values()].map((d) => d.invoiceId));
+  const paired = new Set([...twins.values()].map((d) => d.invoiceId).concat([...forcedDocs]));
   // Quasi-jumelles une pour une : une facture ALTAIR ne met « à confirmer » qu'une seule pièce Pennylane.
   const nearPool = new DocIndex(input.altairPurchases.filter((d) => !paired.has(d.invoiceId)));
   const nearUsed = new Set<string>();
   const statementUsed = new Set<string>();
-  for (const inv of input.invoices) {
+  // Ordre chronologique : un relevé ne reprend que les livraisons postérieures à la pièce précédente du même fournisseur (NEW-006).
+  const ordered = [...input.invoices].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  // Par fournisseur et établissement : date de la dernière pièce vue et celle de la pièce d'avant (pièces du même jour).
+  const pieces = new Map<string, { cur: string; before: string | null }>();
+  for (const inv of ordered) {
+    const key = normName(inv.thirdParty) ? `${inv.establishmentId}|${normName(inv.thirdParty)}` : null;
+    const seen = key ? pieces.get(key) : undefined;
+    const prevPiece = seen ? (seen.cur < inv.date ? seen.cur : seen.before) : null;
+    if (key) pieces.set(key, !seen ? { cur: inv.date, before: null } : seen.cur < inv.date ? { cur: inv.date, before: seen.cur } : seen);
     const ht = supplierInvoiceHt(inv.raw);
     const base = { recordId: inv.id, establishmentId: inv.establishmentId, date: inv.date };
     if (!ht) { skipped.push({ ...base, amountHt: "0", label: inv.number ?? "Facture", reason: "no_ht" }); continue; }
@@ -359,6 +377,12 @@ export function pennylaneChargeLines(input: {
     // signalée dans chacun de ces mois, pas seulement celui de la facture (NEW-003).
     const months = Math.max(1, ...inv.categories.map((c) => input.spreads?.get(categoryKey(c.label)) ?? 1));
     const until = monthOf(addMonths(monthStart(inv.date), months - 1)).periodEnd;
+    const statement = forcedStatements.get(inv.id);
+    if (statement) {
+      skipped.push({ ...base, amountHt: amount, label: `Relevé ${inv.number ?? ""}`.trim(), reason: "altair_purchases", until, supplier: inv.thirdParty,
+        matchedInvoiceId: statement[0]!.invoiceId, statementOf: statement.map((d) => d.invoiceId) });
+      continue;
+    }
     const twin = twins.get(inv.id);
     if (twin) {
       skipped.push({ ...base, amountHt: amount, label: inv.number ?? "Facture", reason: "altair_purchases", until, supplier: inv.thirdParty, matchedInvoiceId: twin.invoiceId });
@@ -372,19 +396,20 @@ export function pennylaneChargeLines(input: {
       continue;
     }
     // Relevé mensuel (NEW-006) : une pièce Pennylane d'un fournisseur qui récapitule des livraisons déjà saisies une à une
-    // dans ALTAIR (au moins deux factures du même fournisseur, même établissement, du 35e jour avant au 3e jour après).
-    // Somme égale à 1 € ou 2 % près : même marchandise, la pièce n'est pas comptée. Somme proche (à 25 % près) : « à confirmer ».
+    // dans ALTAIR (au moins deux factures du même fournisseur, même établissement, après la pièce précédente de ce fournisseur,
+    // au plus 35 jours avant et 3 jours après). Somme à 25 % près : « à confirmer », jamais exclue automatiquement sur une
+    // somme ; seule la décision « même pièce » (qui enregistre toutes les livraisons couvertes) la retire du calcul.
     // Une décision « pièce distincte » sur la pièce l'emporte toujours.
     if (!excluded) {
       const t = Date.parse(`${inv.date}T00:00:00Z`);
       const deliveries = nearPool.around(inv, 35).filter((d) => !nearUsed.has(d.invoiceId) && !statementUsed.has(d.invoiceId) && d.totalHt !== null
-        && Date.parse(`${d.date}T00:00:00Z`) <= t + 3 * 86_400_000 && sameSupplier(d.supplier, inv.thirdParty));
+        && Date.parse(`${d.date}T00:00:00Z`) <= t + 3 * 86_400_000 && (!prevPiece || d.date > prevPiece) && sameSupplier(d.supplier, inv.thirdParty))
+        .sort((a, b) => a.date.localeCompare(b.date) || a.invoiceId.localeCompare(b.invoiceId));
       if (deliveries.length >= 2) {
         const total = deliveries.reduce((acc, d) => acc.plus(new D(d.totalHt!)), new D(0)).toFixed(2);
-        const exact = closeAmount(total, amount);
-        if (exact || closeAmountPct(total, amount, "0.25")) {
+        if (closeAmount(total, amount) || closeAmountPct(total, amount, "0.25")) {
           for (const d of deliveries) statementUsed.add(d.invoiceId);
-          skipped.push({ ...base, amountHt: amount, label: `Relevé ${inv.number ?? ""}`.trim(), reason: exact ? "altair_purchases" : "to_confirm", until, supplier: inv.thirdParty,
+          skipped.push({ ...base, amountHt: amount, label: `Relevé ${inv.number ?? ""}`.trim(), reason: "to_confirm", until, supplier: inv.thirdParty,
             matchedInvoiceId: deliveries[0]!.invoiceId, statementOf: deliveries.map((d) => d.invoiceId) });
           continue;
         }

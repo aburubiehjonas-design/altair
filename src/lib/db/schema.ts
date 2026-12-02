@@ -2854,6 +2854,8 @@ export const pennylaneMatchDecisions = pgTable("pennylane_match_decisions", {
   pennylaneRecordId: uuid("pennylane_record_id").notNull().references(() => pennylaneRecords.id, { onDelete: "cascade" }),
   purchaseInvoiceId: uuid("purchase_invoice_id").notNull().references(() => purchaseInvoices.id, { onDelete: "cascade" }),
   decision: text("decision").notNull(),
+  /** Relevé mensuel (NEW-006) : toutes les factures d'achat ALTAIR couvertes par la pièce, quand « même pièce ». */
+  coveredInvoiceIds: jsonb("covered_invoice_ids").$type<string[]>(),
   decidedBy: uuid("decided_by").notNull().references(() => users.id),
   decidedAt: timestamp("decided_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

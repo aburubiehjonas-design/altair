@@ -243,10 +243,10 @@ export async function pennylaneChargeInputs(ctx: AccessContext, establishmentIds
     // Factures d'achat ALTAIR sur la même fenêtre (à 3 jours près de chaque bord), pour le seul rapprochement pièce à pièce.
     purchaseDocHeaders(ctx, establishmentIds, { from: addDays(from, -5), to: addDays(to, 5) }, dbx),
     // Décisions « même pièce / distincte » sur les quasi-jumelles (NEW-002).
-    dbx.select({ recordId: X.pennylaneRecordId, purchaseInvoiceId: X.purchaseInvoiceId, decision: X.decision }).from(X)
+    dbx.select({ recordId: X.pennylaneRecordId, purchaseInvoiceId: X.purchaseInvoiceId, decision: X.decision, coveredInvoiceIds: X.coveredInvoiceIds }).from(X)
       .where(and(eq(X.organizationId, ctx.organizationId), inArray(X.establishmentId, establishmentIds))),
   ]);
-  for (const d of decisionRows) if (d.decision === "same" || d.decision === "distinct") decisions.set(d.recordId, { purchaseInvoiceId: d.purchaseInvoiceId, decision: d.decision });
+  for (const d of decisionRows) if (d.decision === "same" || d.decision === "distinct") decisions.set(d.recordId, { purchaseInvoiceId: d.purchaseInvoiceId, decision: d.decision, coveredInvoiceIds: Array.isArray(d.coveredInvoiceIds) ? d.coveredInvoiceIds : null });
   for (const m of maps) mapping.set(m.key, isCategoryTarget(m.target) ? m.target : null);
   for (const r of spreadRows) spreads.set(r.key, r.months);
   return {

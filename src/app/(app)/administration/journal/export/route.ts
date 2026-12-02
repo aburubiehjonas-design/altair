@@ -10,9 +10,9 @@ export async function GET(req: Request) {
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   try {
     const f = parseAuditFilters(Object.fromEntries(new URL(req.url).searchParams));
-    const { fileName, body } = await exportAuditLogCsv(s.ctx, f);
+    const { fileName, body, truncated } = await exportAuditLogCsv(s.ctx, f);
     await logGeneratedDownload(s.ctx, { permission: "audit.view", source: "data_export", fileName, disposition: "attachment", sensitivity: "restreint", bytes: body, ip: requestIp(req) });
-    return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "X-Altair-Export-Tronque": truncated ? "1" : "0" } });
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
     throw e;

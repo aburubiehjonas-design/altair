@@ -24312,6 +24312,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "covered_invoice_ids": {
+          "name": "covered_invoice_ids",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "decided_by": {
           "name": "decided_by",
           "type": "uuid",

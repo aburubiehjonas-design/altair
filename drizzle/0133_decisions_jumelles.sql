@@ -5,6 +5,7 @@ CREATE TABLE "pennylane_match_decisions" (
 	"pennylane_record_id" uuid NOT NULL,
 	"purchase_invoice_id" uuid NOT NULL,
 	"decision" text NOT NULL,
+	"covered_invoice_ids" jsonb,
 	"decided_by" uuid NOT NULL,
 	"decided_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "pennylane_match_decisions_ck" CHECK ("pennylane_match_decisions"."decision" IN ('same', 'distinct'))

@@ -108,4 +108,30 @@ describe("Pennylane et achats ALTAIR : chaque pièce comptée une fois", () => {
     const B = await makeTenant("Etranger");
     await expect(decidePennylaneMatch(B.ctx, { recordId: rec.id, purchaseInvoiceId: alt.id, decision: "same" })).rejects.toBeInstanceOf(PennylaneMatchError);
   });
+
+  it("NEW-006 : relevé mensuel « à confirmer » avec livraisons, total et écart ; « même pièce » enregistre toutes les livraisons", async () => {
+    const sup = (await createSupplier(A.ctx, { name: "Boucherie Lenoir" })).id;
+    const d1 = await altairInvoice(sup, "BL-1", "2026-10-05", "food", "410.00");
+    const d2 = await altairInvoice(sup, "BL-2", "2026-10-14", "food", "395.50");
+    const d3 = await altairInvoice(sup, "BL-3", "2026-10-24", "food", "420.00");
+    const rec = await pennylaneInvoice({ number: "REL-10", thirdParty: "Boucherie Lenoir", date: "2026-10-31", ht: "1225.50", label: "Food" });
+    const oct = { from: "2026-10-01", to: "2026-10-31" };
+    const cogs = async () => Money.of((await getOperatingResult(A.ctx, [est], oct)).costOfGoods.value!).toFixed();
+    // Somme exacte : pas d'exclusion d'office, la pièce attend une décision (et n'est pas comptée en attendant).
+    const item = (await pennylaneMatchReview(A.ctx, [est], "2026-10-31")).toConfirm.find((t) => t.recordId === rec.id)!;
+    expect(item.statement).toEqual({ deliveries: [d1, d2, d3].map((d) => expect.objectContaining({ invoiceId: d.id })), totalHt: "1225.50", gapHt: "0.00" });
+    expect(await cogs()).toBe("1225.50");
+    // Livraisons couvertes contrôlées : liste qui n'inclut pas la facture désignée, ou facture d'une autre organisation : refus.
+    await expect(decidePennylaneMatch(A.ctx, { recordId: rec.id, purchaseInvoiceId: d1.id, decision: "same", coveredInvoiceIds: [d2.id, d3.id] })).rejects.toBeInstanceOf(PennylaneMatchError);
+    await expect(decidePennylaneMatch(A.ctx, { recordId: rec.id, purchaseInvoiceId: d1.id, decision: "same", coveredInvoiceIds: [d1.id, d2.id, "00000000-0000-4000-8000-000000000000"] })).rejects.toBeInstanceOf(PennylaneMatchError);
+    await decidePennylaneMatch(A.ctx, { recordId: rec.id, purchaseInvoiceId: d1.id, decision: "same", coveredInvoiceIds: [d1.id, d2.id, d3.id] });
+    const [row] = await db.select().from(schema.pennylaneMatchDecisions).where(eq(schema.pennylaneMatchDecisions.pennylaneRecordId, rec.id));
+    expect(row!.coveredInvoiceIds).toEqual([d1.id, d2.id, d3.id]);
+    expect(await cogs()).toBe("1225.50");
+    // Une nouvelle pièce Pennylane identique à la 2e livraison ne la retrouve plus : elle est comptée.
+    await pennylaneInvoice({ number: "F-77", thirdParty: "Boucherie Lenoir", date: "2026-10-14", ht: "395.50", label: "Food" });
+    expect(await cogs()).toBe("1621.00");
+    const decided = (await pennylaneMatchReview(A.ctx, [est], "2026-10-31")).decided.find((d) => d.recordId === rec.id)!;
+    expect(decided.coveredCount).toBe(3);
+  });
 });

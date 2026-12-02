@@ -80,7 +80,7 @@ Au déploiement suivant, `deploy.sh` les reçoit par l'entrée standard (jamais 
 
 ## Sauvegardes
 - Automatique avant chaque déploiement et chaque nuit à 3 h (cron de l'utilisateur `altair`), conservation 14 jours, fichiers chiffrables à copier hors serveur.
-- Restauration : `docker compose -f docker-compose.prod.yml --env-file .env exec -T db pg_restore --no-owner --clean --if-exists -U altair -d altair_prod < backups/<fichier>.dump` (ancien format : `gunzip -c backups/<fichier>.sql.gz | … psql -U altair -d altair_prod`)
+- Restauration : toujours dans une base **neuve et vide**, jamais par-dessus la base en service. Créer la base (`… exec -T db createdb -U altair altair_restore`), puis `docker compose -f docker-compose.prod.yml --env-file .env exec -T db pg_restore --no-owner --exit-on-error -U altair -d altair_restore < backups/<fichier>.dump` (ancien format : `gunzip -c backups/<fichier>.sql.gz | … psql -v ON_ERROR_STOP=1 -U altair -d altair_restore`). Vérifier l'application sur cette base avant de basculer `DATABASE_URL` ; l'ancienne base est gardée intacte comme retour arrière. Ne jamais utiliser `--clean` sur `altair_prod`.
   (sur une base vide ; tester régulièrement sur une copie).
 
 ## Avant d'y mettre des données réelles (KNOWN_ISSUES)

@@ -3,7 +3,8 @@
 ## [À numéroter] — 02/12/2026 — Chiffres financiers : suites de la relecture (lot 3 bis du plan 90/100)
 ### Modifié
 - **Factures Pennylane « à confirmer »** (Finance › Catégories Pennylane) : nouvelle liste avec, pour chaque facture, l'achat ALTAIR qui lui ressemble et deux boutons, « Même pièce » (non comptée) ou « Pièce distincte, à compter ». La décision est gardée, journalisée et annulable. Les critères de ressemblance sont resserrés : un numéro seul ou un montant seul à plusieurs jours ne suffisent plus, et un achat ALTAIR ne retient qu'une seule facture Pennylane.
-- **Relevé mensuel d'un fournisseur** : une facture Pennylane qui récapitule des livraisons déjà saisies une à une dans ALTAIR n'est plus comptée une seconde fois (somme identique) ou passe « à confirmer » (somme proche).
+- **Relevé mensuel d'un fournisseur** : une facture Pennylane qui récapitule des livraisons déjà saisies une à une dans ALTAIR passe « à confirmer » (jamais exclue d'office sur une somme) : l'écran montre les livraisons concernées, leur total et l'écart. Seules les livraisons postérieures à la pièce précédente du fournisseur sont prises en compte. « Même marchandise » enregistre toutes les livraisons couvertes.
+- **Export du journal d'audit plafonné** : au-delà de 20 000 événements, l'écran prévient et le nom du fichier indique qu'il est tronqué.
 - **Signalements** : une facture « à confirmer » étalée sur plusieurs mois est signalée dans chacun d'eux, avec son fournisseur, sa date et son montant.
 - **Avoirs Pennylane** : déduits du coût au lieu d'y être ajoutés.
 - **Bénéfice par plat** : sans taux d'impôt connu, l'impôt et le bénéfice après impôt affichent « Donnée manquante » (et non 0 %).

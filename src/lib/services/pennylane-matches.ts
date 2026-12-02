@@ -6,7 +6,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { addDays } from "@/lib/finance";
+import { D, addDays } from "@/lib/finance";
 import { pennylaneChargeLines } from "@/lib/pennylane/categories";
 import { pennylaneChargeInputs } from "./reporting";
 import { requireEstablishment } from "./scope";
@@ -17,10 +17,14 @@ export class PennylaneMatchError extends Error {}
 export interface ToConfirmItem {
   recordId: string; establishmentId: string; date: string; number: string | null; supplier: string | null; amountHt: string;
   altair: { invoiceId: string; number: string | null; supplier: string | null; date: string; totalHt: string | null };
+  /** Relevé mensuel (NEW-006) : livraisons ALTAIR qu'il semble récapituler, leur total et l'écart avec la pièce (pièce − total). */
+  statement: { deliveries: { invoiceId: string; number: string | null; date: string; totalHt: string | null }[]; totalHt: string; gapHt: string } | null;
 }
 export interface DecidedItem {
   recordId: string; date: string | null; number: string | null; supplier: string | null; decision: "same" | "distinct";
   altairNumber: string | null; decidedAt: Date; decidedBy: string | null;
+  /** Nombre de livraisons couvertes quand la décision porte sur un relevé (sinon 1). */
+  coveredCount: number;
 }
 
 /** Factures Pennylane des 12 derniers mois à trancher, et les 30 dernières décisions (pour les annuler). */
@@ -39,34 +43,51 @@ export async function pennylaneMatchReview(ctx: AccessContext, establishmentIds:
     const inv = inp.invoices.find((i) => i.id === x.recordId);
     const d = docs.get(x.matchedInvoiceId);
     if (!inv || !d) continue;
+    const covered = (x.statementOf ?? []).map((id) => docs.get(id)).filter((v): v is NonNullable<typeof v> => !!v);
+    const total = covered.reduce((acc, c) => acc.plus(new D(c.totalHt ?? "0")), new D(0));
     toConfirm.push({ recordId: x.recordId, establishmentId: x.establishmentId, date: x.date, number: inv.number, supplier: inv.thirdParty, amountHt: x.amountHt,
-      altair: { invoiceId: d.invoiceId, number: d.number, supplier: d.supplier, date: d.date, totalHt: d.totalHt } });
+      altair: { invoiceId: d.invoiceId, number: d.number, supplier: d.supplier, date: d.date, totalHt: d.totalHt },
+      statement: covered.length > 1 ? { deliveries: covered.map((c) => ({ invoiceId: c.invoiceId, number: c.number, date: c.date, totalHt: c.totalHt })),
+        totalHt: total.toFixed(2), gapHt: new D(x.amountHt).minus(total).toFixed(2) } : null });
   }
   toConfirm.sort((a, b) => b.date.localeCompare(a.date));
   const X = schema.pennylaneMatchDecisions, R = schema.pennylaneRecords, P = schema.purchaseInvoices;
-  const decided = await dbx.select({ recordId: X.pennylaneRecordId, date: R.date, number: R.number, supplier: R.thirdParty, decision: X.decision, altairNumber: P.invoiceNumber, decidedAt: X.decidedAt, decidedBy: schema.users.displayName })
+  const decided = await dbx.select({ recordId: X.pennylaneRecordId, date: R.date, number: R.number, supplier: R.thirdParty, decision: X.decision, coveredInvoiceIds: X.coveredInvoiceIds, altairNumber: P.invoiceNumber, decidedAt: X.decidedAt, decidedBy: schema.users.displayName })
     .from(X).innerJoin(R, eq(R.id, X.pennylaneRecordId)).innerJoin(P, eq(P.id, X.purchaseInvoiceId)).leftJoin(schema.users, eq(schema.users.id, X.decidedBy))
     .where(and(eq(X.organizationId, ctx.organizationId), inArray(X.establishmentId, establishmentIds))).orderBy(desc(X.decidedAt)).limit(30);
-  return { toConfirm, decided: decided.map((d) => ({ ...d, decision: d.decision === "same" ? "same" as const : "distinct" as const })) };
+  return { toConfirm, decided: decided.map(({ coveredInvoiceIds, ...d }) => ({ ...d, decision: d.decision === "same" ? "same" as const : "distinct" as const,
+    coveredCount: Array.isArray(coveredInvoiceIds) && coveredInvoiceIds.length ? coveredInvoiceIds.length : 1 })) };
 }
 
-/** Tranche une quasi-jumelle : « same » (même pièce) ou « distinct » (pièce distincte). Remplace une décision précédente. */
-export async function decidePennylaneMatch(ctx: AccessContext, input: { recordId: string; purchaseInvoiceId: string; decision: string }, dbx: DB = defaultDb) {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Tranche une quasi-jumelle : « same » (même pièce) ou « distinct » (pièce distincte). Remplace une décision précédente.
+ * Relevé mensuel (NEW-006) : « same » enregistre toutes les livraisons couvertes (coveredInvoiceIds), chacune vérifiée.
+ */
+export async function decidePennylaneMatch(ctx: AccessContext, input: { recordId: string; purchaseInvoiceId: string; decision: string; coveredInvoiceIds?: readonly string[] | null }, dbx: DB = defaultDb) {
   assertPermission(ctx, "budget.manage");
   if (input.decision !== "same" && input.decision !== "distinct") throw new PennylaneMatchError("Décision invalide.");
+  const covered = input.decision === "same" && input.coveredInvoiceIds?.length ? [...new Set(input.coveredInvoiceIds)] : null;
+  if (covered && (covered.length > 200 || !covered.every((id) => UUID.test(id)) || !covered.includes(input.purchaseInvoiceId)))
+    throw new PennylaneMatchError("Livraisons couvertes invalides.");
   const R = schema.pennylaneRecords, P = schema.purchaseInvoices, X = schema.pennylaneMatchDecisions;
   const [rec] = await dbx.select({ id: R.id, establishmentId: R.establishmentId, kind: R.kind, number: R.number }).from(R).where(and(eq(R.id, input.recordId), eq(R.organizationId, ctx.organizationId)));
   if (!rec || rec.kind !== "supplier_invoice" || !rec.establishmentId) throw new PennylaneMatchError("Facture Pennylane introuvable.");
   await requireEstablishment(ctx, rec.establishmentId, dbx);
   const [inv] = await dbx.select({ id: P.id, establishmentId: P.establishmentId, number: P.invoiceNumber }).from(P).where(and(eq(P.id, input.purchaseInvoiceId), eq(P.organizationId, ctx.organizationId)));
   if (!inv || inv.establishmentId !== rec.establishmentId) throw new PennylaneMatchError("Facture d'achat ALTAIR introuvable dans le même établissement.");
+  if (covered) {
+    const found = await dbx.select({ id: P.id }).from(P).where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, rec.establishmentId), inArray(P.id, covered)));
+    if (found.length !== covered.length) throw new PennylaneMatchError("Une livraison couverte est introuvable dans le même établissement.");
+  }
   await dbx.transaction(async (tx) => {
     const [before] = await tx.select().from(X).where(and(eq(X.organizationId, ctx.organizationId), eq(X.pennylaneRecordId, rec.id)));
-    await tx.insert(X).values({ organizationId: ctx.organizationId, establishmentId: rec.establishmentId!, pennylaneRecordId: rec.id, purchaseInvoiceId: inv.id, decision: input.decision, decidedBy: ctx.userId })
-      .onConflictDoUpdate({ target: [X.organizationId, X.pennylaneRecordId], set: { purchaseInvoiceId: inv.id, decision: input.decision, decidedBy: ctx.userId, decidedAt: new Date() } });
+    await tx.insert(X).values({ organizationId: ctx.organizationId, establishmentId: rec.establishmentId!, pennylaneRecordId: rec.id, purchaseInvoiceId: inv.id, decision: input.decision, coveredInvoiceIds: covered, decidedBy: ctx.userId })
+      .onConflictDoUpdate({ target: [X.organizationId, X.pennylaneRecordId], set: { purchaseInvoiceId: inv.id, decision: input.decision, coveredInvoiceIds: covered, decidedBy: ctx.userId, decidedAt: new Date() } });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.match.decide", entityType: "pennylane_match_decisions", entityId: rec.id,
-      establishmentId: rec.establishmentId, before: before ? { decision: before.decision, purchaseInvoiceId: before.purchaseInvoiceId } : null,
-      after: { decision: input.decision, purchaseInvoiceId: inv.id, pennylaneNumber: rec.number, altairNumber: inv.number } });
+      establishmentId: rec.establishmentId, before: before ? { decision: before.decision, purchaseInvoiceId: before.purchaseInvoiceId, coveredInvoiceIds: before.coveredInvoiceIds } : null,
+      after: { decision: input.decision, purchaseInvoiceId: inv.id, coveredInvoiceIds: covered, pennylaneNumber: rec.number, altairNumber: inv.number } });
   });
 }
 
@@ -80,6 +101,6 @@ export async function undoPennylaneMatch(ctx: AccessContext, recordId: string, d
   await dbx.transaction(async (tx) => {
     await tx.delete(X).where(eq(X.id, d.id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.match.undo", entityType: "pennylane_match_decisions", entityId: recordId,
-      establishmentId: d.establishmentId, before: { decision: d.decision, purchaseInvoiceId: d.purchaseInvoiceId }, after: null });
+      establishmentId: d.establishmentId, before: { decision: d.decision, purchaseInvoiceId: d.purchaseInvoiceId, coveredInvoiceIds: d.coveredInvoiceIds }, after: null });
   });
 }

@@ -117,8 +117,19 @@ describe("Charges du résultat (FIN-PENNY-002)", () => {
     const food = [{ label: "Food" }];
     const deliveries = [doc("d1", "2026-04-03", "Boucherie Lenoir", "BL-1", "410.00"), doc("d2", "2026-04-12", "Boucherie Lenoir", "BL-2", "395.50"), doc("d3", "2026-04-24", "Boucherie Lenoir", "BL-3", "420.00")];
     const exact = pennylaneChargeLines({ invoices: [{ ...inv("r", "2026-04-30", "1225.50", food), number: "REL-04", thirdParty: "Boucherie Lenoir SARL" }], mapping: new Map(), altairPurchases: deliveries });
-    expect(exact.skipped.map((x) => [x.reason, x.statementOf])).toEqual([["altair_purchases", ["d1", "d2", "d3"]]]);
+    // Même une somme exacte n'exclut jamais d'office : « à confirmer », livraisons listées, pièce non comptée en attendant.
+    expect(exact.skipped.map((x) => [x.reason, x.statementOf])).toEqual([["to_confirm", ["d1", "d2", "d3"]]]);
     expect(exact.purchases).toEqual([]);
+    // Décision « même pièce » sur le relevé : toutes les livraisons couvertes sont consommées (aucune ne sert à une autre pièce).
+    const same = pennylaneChargeLines({ invoices: [{ ...inv("r", "2026-04-30", "1225.50", food), number: "REL-04", thirdParty: "Boucherie Lenoir" },
+      { ...inv("x", "2026-04-12", "395.50", food), number: null, thirdParty: "Boucherie Lenoir" }], mapping: new Map(), altairPurchases: deliveries,
+      decisions: new Map([["r", { purchaseInvoiceId: "d1", decision: "same" as const, coveredInvoiceIds: ["d1", "d2", "d3"] }]]) });
+    expect(same.skipped.filter((x) => x.recordId === "r").map((x) => [x.reason, x.statementOf])).toEqual([["altair_purchases", ["d1", "d2", "d3"]]]);
+    expect(same.purchases.map((x) => x.invoiceId)).toEqual(["pennylane:x:food"]);
+    // Une livraison couverte supprimée d'ALTAIR : la décision ne s'applique plus, le relevé redevient à trancher.
+    const gone = pennylaneChargeLines({ invoices: [{ ...inv("r", "2026-04-30", "1225.50", food), number: "REL-04", thirdParty: "Boucherie Lenoir" }], mapping: new Map(),
+      altairPurchases: deliveries.slice(0, 2), decisions: new Map([["r", { purchaseInvoiceId: "d1", decision: "same" as const, coveredInvoiceIds: ["d1", "d2", "d3"] }]]) });
+    expect(gone.skipped.map((x) => x.reason)).not.toContain("altair_purchases");
     // Somme proche (une livraison manque dans ALTAIR) : « à confirmer », jamais comptée d'office.
     const close = pennylaneChargeLines({ invoices: [{ ...inv("r", "2026-04-30", "1400.00", food), number: "REL-04", thirdParty: "Boucherie Lenoir" }], mapping: new Map(), altairPurchases: deliveries });
     expect(close.skipped.map((x) => x.reason)).toEqual(["to_confirm"]);
@@ -129,6 +140,21 @@ describe("Charges du résultat (FIN-PENNY-002)", () => {
     const distinct = pennylaneChargeLines({ invoices: [{ ...inv("r", "2026-04-30", "1225.50", food), number: "REL-04", thirdParty: "Boucherie Lenoir" }], mapping: new Map(), altairPurchases: deliveries,
       decisions: new Map([["r", { purchaseInvoiceId: "d1", decision: "distinct" as const }]]) });
     expect(distinct.purchases.map((x) => x.amountHt)).toEqual(["1225.50"]);
+  });
+
+  it("NEW-006 : relevés à cheval sur deux mois, bornés à la pièce précédente du fournisseur, traités dans l'ordre des dates", () => {
+    const food = [{ label: "Food" }];
+    const deliveries = [doc("a1", "2026-04-20", "Boucherie Lenoir", "", "300.00"), doc("a2", "2026-04-27", "Boucherie Lenoir", "", "200.00"),
+      doc("b1", "2026-05-04", "Boucherie Lenoir", "", "250.00"), doc("b2", "2026-05-18", "Boucherie Lenoir", "", "350.00")];
+    // Relevé de mai donné en premier : traité après celui d'avril, il ne reprend que les livraisons postérieures au 30/04.
+    const r = pennylaneChargeLines({ invoices: [{ ...inv("mai", "2026-05-29", "600.00", food), number: "REL-05", thirdParty: "Boucherie Lenoir" },
+      { ...inv("avr", "2026-04-30", "500.00", food), number: "REL-04", thirdParty: "Boucherie Lenoir" }], mapping: new Map(), altairPurchases: deliveries });
+    expect(r.skipped.map((x) => [x.recordId, x.reason, x.statementOf])).toEqual([["avr", "to_confirm", ["a1", "a2"]], ["mai", "to_confirm", ["b1", "b2"]]]);
+    // Sans le relevé d'avril, une pièce ordinaire du fournisseur le 30/04 borne aussi la fenêtre de mai.
+    const bounded = pennylaneChargeLines({ invoices: [{ ...inv("mai", "2026-05-29", "1100.00", food), number: "REL-05", thirdParty: "Boucherie Lenoir" },
+      { ...inv("fac", "2026-04-30", "45.00", food), number: "F-9", thirdParty: "Boucherie Lenoir" }], mapping: new Map(), altairPurchases: deliveries });
+    expect(bounded.skipped.find((x) => x.recordId === "mai")).toBeUndefined(); // 600 € de livraisons après le 30/04 contre 1 100 € : comptée
+    expect(bounded.purchases.map((x) => x.invoiceId).sort()).toEqual(["pennylane:fac:food", "pennylane:mai:food"]);
   });
 
   it("NEW-001 : 5 000 pièces Pennylane face à 5 000 achats ALTAIR, rapprochées en temps quasi linéaire", () => {

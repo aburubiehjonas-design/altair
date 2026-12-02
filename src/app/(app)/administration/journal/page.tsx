@@ -63,7 +63,8 @@ export default async function AuditJournalPage({ searchParams }: { searchParams:
       <Card>
         {res.total === 0 ? <EmptyState title="Aucun événement ne correspond aux filtres." /> : (
           <>
-            <p className="mb-2 text-xs text-muted" data-audit-total={res.total}>{res.total.toLocaleString("fr-FR")} événement(s)</p>
+            <p className="mb-2 text-xs text-muted" data-audit-total={res.total}>{res.total.toLocaleString("fr-FR")} événement(s)
+              {res.total > AUDIT_EXPORT_MAX && <span className="ml-2 font-semibold text-warning" data-audit-export-truncated>L'export CSV ne contiendra que les {AUDIT_EXPORT_MAX.toLocaleString("fr-FR")} plus récents : resserrez les filtres pour tout exporter.</span>}</p>
             <div className="overflow-x-auto">
               <table className={tableClass}>
                 <thead><tr><th scope="col">Date</th><th scope="col">Auteur</th><th scope="col">Action</th><th scope="col">Objet</th><th scope="col">Établissement</th><th scope="col">Motif</th><th scope="col">Détail</th></tr></thead>

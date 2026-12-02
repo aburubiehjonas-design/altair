@@ -38,7 +38,8 @@ export async function setCategorySpreadAction(_p: FormState, f: FormData): Promi
 export async function decideMatchAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("budget.manage");
   try {
-    await decidePennylaneMatch(s.ctx, { recordId: String(f.get("recordId") ?? ""), purchaseInvoiceId: String(f.get("purchaseInvoiceId") ?? ""), decision: String(f.get("decision") ?? "") });
+    await decidePennylaneMatch(s.ctx, { recordId: String(f.get("recordId") ?? ""), purchaseInvoiceId: String(f.get("purchaseInvoiceId") ?? ""), decision: String(f.get("decision") ?? ""),
+      coveredInvoiceIds: String(f.get("coveredInvoiceIds") ?? "").split(",").map((v) => v.trim()).filter(Boolean) });
     revalidatePath("/", "layout");
     return { status: "success", message: "Enregistré : les résultats sont recalculés." };
   } catch (e) {

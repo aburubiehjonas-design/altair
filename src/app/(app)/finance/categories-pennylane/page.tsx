@@ -117,10 +117,20 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
                       {review.toConfirm.map((t) => (
                         <tr key={t.recordId} data-to-confirm={t.recordId} className="align-top">
                           <td className="text-sm">{t.supplier ?? "—"} · {t.number ?? "sans numéro"}<span className="block text-xs text-muted">{frDate(t.date)} · <span className="num">{formatEUR(Money.of(t.amountHt))}</span> HT</span></td>
-                          <td className="text-sm">{t.altair.supplier ?? "—"} · {t.altair.number ?? "sans numéro"}<span className="block text-xs text-muted">{frDate(t.altair.date)} · <span className="num">{t.altair.totalHt ? formatEUR(Money.of(t.altair.totalHt)) : "Donnée manquante"}</span> HT</span></td>
+                          {t.statement ? (
+                            <td className="text-sm" data-statement={t.recordId}>
+                              Relevé : {t.statement.deliveries.length} livraisons saisies dans ALTAIR
+                              <ul className="mt-1 space-y-0.5 text-xs text-muted">
+                                {t.statement.deliveries.map((dl) => <li key={dl.invoiceId}>{frDate(dl.date)} · {dl.number ?? "sans numéro"} · <span className="num">{dl.totalHt ? formatEUR(Money.of(dl.totalHt)) : "Donnée manquante"}</span> HT</li>)}
+                              </ul>
+                              <span className="mt-1 block text-xs">Total <span className="num">{formatEUR(Money.of(t.statement.totalHt))}</span> HT · écart avec la pièce <span className="num">{formatEUR(Money.of(t.statement.gapHt))}</span></span>
+                            </td>
+                          ) : (
+                            <td className="text-sm">{t.altair.supplier ?? "—"} · {t.altair.number ?? "sans numéro"}<span className="block text-xs text-muted">{frDate(t.altair.date)} · <span className="num">{t.altair.totalHt ? formatEUR(Money.of(t.altair.totalHt)) : "Donnée manquante"}</span> HT</span></td>
+                          )}
                           <td>{canEdit ? (
                             <div className="flex flex-wrap gap-2">
-                              <ActionForm action={decideMatchAction} hidden={{ recordId: t.recordId, purchaseInvoiceId: t.altair.invoiceId, decision: "same" }} submit="Même pièce" pending="…" buttonClass={buttonClass("secondary", "sm")} />
+                              <ActionForm action={decideMatchAction} hidden={{ recordId: t.recordId, purchaseInvoiceId: t.altair.invoiceId, decision: "same", coveredInvoiceIds: t.statement ? t.statement.deliveries.map((dl) => dl.invoiceId).join(",") : "" }} submit={t.statement ? "Même marchandise que ces livraisons" : "Même pièce"} pending="…" buttonClass={buttonClass("secondary", "sm")} />
                               <ActionForm action={decideMatchAction} hidden={{ recordId: t.recordId, purchaseInvoiceId: t.altair.invoiceId, decision: "distinct" }} submit="Pièce distincte, à compter" pending="…" buttonClass={buttonClass("secondary", "sm")} />
                             </div>
                           ) : <span className="text-xs text-muted">À trancher par un membre qui gère le budget.</span>}</td>
@@ -137,7 +147,7 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
                     {review.decided.map((d) => (
                       <li key={d.recordId} className="flex flex-wrap items-center gap-2">
                         <Badge tone={d.decision === "same" ? "neutral" : "accent"}>{d.decision === "same" ? "Même pièce" : "Pièce distincte"}</Badge>
-                        <span>{d.supplier ?? "—"} · {d.number ?? "sans numéro"}{d.date ? ` · ${frDate(d.date)}` : ""} ↔ ALTAIR {d.altairNumber ?? "sans numéro"}</span>
+                        <span>{d.supplier ?? "—"} · {d.number ?? "sans numéro"}{d.date ? ` · ${frDate(d.date)}` : ""} ↔ ALTAIR {d.coveredCount > 1 ? `${d.coveredCount} livraisons (relevé)` : d.altairNumber ?? "sans numéro"}</span>
                         <span className="text-xs text-muted">{d.decidedBy ?? "Compte supprimé"}, le {d.decidedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</span>
                         {canEdit && <ActionForm action={undoMatchAction} hidden={{ recordId: d.recordId }} submit="Annuler" pending="…" buttonClass="text-xs font-semibold text-danger hover:underline" className="inline" />}
                       </li>
