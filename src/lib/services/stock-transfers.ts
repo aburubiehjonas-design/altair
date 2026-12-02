@@ -14,6 +14,7 @@ import { requireEstablishment } from "./scope";
 import { stockLevels } from "./products";
 import { getValuationMethod } from "./valuation";
 import { transferValuesByCategoryUnchecked } from "./stock-transfer-moves";
+import { assertPeriodOpen } from "./period-guard";
 
 export class StockTransferError extends Error {}
 
@@ -67,6 +68,7 @@ export async function createTransfer(ctx: AccessContext, input: TransferInput, d
   const to = await requireEstablishment(ctx, data.toEstablishmentId, dbx);
   if (data.transferDate > today()) throw new StockTransferError("La date du transfert ne peut pas être dans le futur.");
   await assertAfterValidatedInventories(ctx, [from, to], data.transferDate, dbx);
+  for (const e of [from, to]) await assertPeriodOpen(dbx, ctx.organizationId, e.id, data.transferDate, (m) => new StockTransferError(m));
   const ids = [...new Set(data.lines.map((l) => l.itemId))];
   if (ids.length !== data.lines.length) throw new StockTransferError("Un produit apparaît deux fois.");
   const items = new Map((await dbx.select().from(schema.purchaseItems)
@@ -137,6 +139,7 @@ export async function cancelTransfer(ctx: AccessContext, id: string, reason: str
   if (!t) throw new StockTransferError("Transfert introuvable.");
   await requireEstablishment(ctx, t.fromEstablishmentId, dbx);
   await requireEstablishment(ctx, t.toEstablishmentId, dbx);
+  for (const e of [t.fromEstablishmentId, t.toEstablishmentId]) await assertPeriodOpen(dbx, ctx.organizationId, e, t.transferDate, (m) => new StockTransferError(m));
   const why = reason.trim();
   if (why.length < 3) throw new StockTransferError("Indiquez le motif de l'annulation.");
   if (t.cancelledAt) throw new StockTransferError("Transfert déjà annulé.");

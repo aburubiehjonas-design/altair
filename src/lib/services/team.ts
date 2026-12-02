@@ -13,6 +13,9 @@ import { writeAudit } from "./audit";
 import { belowSmic } from "@/lib/team/minimum-wage";
 import { requireEstablishment } from "./scope";
 import { offboardEmployee, type ExitOutcome } from "./employee-exit";
+import { assertPeriodOpen } from "./period-guard";
+import { D, addDays, computePayrollEstimate } from "@/lib/finance";
+import { payrollCostInputs } from "./payroll-cost";
 
 export class TeamError extends Error {}
 const NEXT_DUE_REFUSED = "Votre rôle ne permet pas de saisir la date de prochaine visite médicale.";
@@ -172,8 +175,22 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
   });
 }
 
-/** Ajoute un contrat, ou un avenant si `amendsId` est fourni (l'avenant met fin à la version précédente la veille de son effet). */
-export async function addContract(ctx: AccessContext, employeeId: string, input: ContractInput & { amendsId?: string | null }, dbx: DB = defaultDb) {
+/** Effet d'un avenant rétroactif sur la masse salariale déjà écoulée (FIN-013). */
+export interface RetroImpact { from: string; to: string; weeks: number; grossDelta: string | null; loadedDelta: string | null }
+
+/** Masse salariale estimée d'un établissement sur une plage (brut, chargé), lue dans la transaction en cours. */
+async function payrollTotals(ctx: AccessContext, establishmentId: string, period: { from: string; to: string }, dbx: DB) {
+  const pi = await payrollCostInputs(ctx, [establishmentId], period, dbx);
+  const e = computePayrollEstimate({ period, establishmentIds: [establishmentId], days: pi.days, versions: pi.versions, notes: pi.notes, payrollCharges: [], withDetail: false, isDemo: false });
+  return { gross: e.grossHt.value, loaded: e.loadedHt.value };
+}
+
+/**
+ * Ajoute un contrat, ou un avenant si `amendsId` est fourni (l'avenant met fin à la version précédente la veille de son effet).
+ * Avenant daté dans le passé (FIN-013) : motif obligatoire, et l'effet sur la masse salariale déjà écoulée est chiffré,
+ * journalisé et renvoyé (« recalcule N semaines : +Y € »). Un mois clôturé reste refusé (FIN-004).
+ */
+export async function addContract(ctx: AccessContext, employeeId: string, input: ContractInput & { amendsId?: string | null; retroReason?: string | null }, dbx: DB = defaultDb): Promise<typeof schema.employeeContracts.$inferSelect & { retroImpact: RetroImpact | null }> {
   assertPermission(ctx, "team.manage");
   const emp = await loadEmployee(ctx, employeeId, dbx);
   if (!emp) throw new TeamError("Salarié introuvable.");
@@ -190,14 +207,30 @@ export async function addContract(ctx: AccessContext, employeeId: string, input:
   // Pas deux contrats qui se chevauchent (hors version amendée, close la veille).
   const overlap = contracts.filter((c) => c.id !== amended?.id).find((c) => c.startDate <= (data.endDate ?? "9999-12-31") && (c.endDate ?? "9999-12-31") >= data.startDate);
   if (overlap) throw new TeamError(`Un contrat couvre déjà cette période (depuis le ${overlap.startDate.split("-").reverse().join("/")}).`);
+  // Mois clos (FIN-004) : un contrat ou un avenant qui prend effet dans un mois clôturé en changerait la masse salariale.
+  await assertPeriodOpen(dbx, ctx.organizationId, emp.establishmentId, { from: data.startDate, to: data.endDate ?? "9999-12-31" }, (m) => new TeamError(m));
+  const now = today();
+  const retro = amended && data.startDate < now ? { from: data.startDate, to: [addDays(now, -1), data.endDate ?? "9999-12-31"].sort()[0]! } : null;
+  const retroReason = retro ? (input.retroReason ?? "").trim() : null;
+  if (retro && (!retroReason || retroReason.length < 5)) throw new TeamError("Cet avenant prend effet dans le passé : indiquez le motif (5 caractères au moins). Il reste au journal, avec l'effet chiffré sur la masse salariale.");
+  if (retroReason && retroReason.length > 500) throw new TeamError("Motif : 500 caractères au plus.");
   return dbx.transaction(async (tx) => {
+    const before = retro ? await payrollTotals(ctx, emp.establishmentId, retro, tx as unknown as DB) : null;
     if (amended) {
       const dayBefore = new Date(Date.parse(`${data.startDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
       await tx.update(schema.employeeContracts).set({ endDate: dayBefore, endReason: "avenant", updatedAt: new Date() }).where(eq(schema.employeeContracts.id, amended.id));
     }
     const [row] = await tx.insert(schema.employeeContracts).values({ ...data, amendsId: amended?.id ?? null, organizationId: ctx.organizationId, employeeId, createdBy: ctx.userId }).returning();
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: amended ? "contract.amend" : "contract.create", entityType: "employee_contract", entityId: row!.id, before: amended ?? null, after: row });
-    return row!;
+    let retroImpact: RetroImpact | null = null;
+    if (retro && before) {
+      const after = await payrollTotals(ctx, emp.establishmentId, retro, tx as unknown as DB);
+      const delta = (a: string | null, b: string | null) => (a !== null && b !== null ? new D(b).minus(new D(a)).toFixed(2) : null);
+      const days = Math.round((Date.parse(`${retro.to}T00:00:00Z`) - Date.parse(`${retro.from}T00:00:00Z`)) / 86_400_000) + 1;
+      retroImpact = { ...retro, weeks: Math.ceil(days / 7), grossDelta: delta(before.gross, after.gross), loadedDelta: delta(before.loaded, after.loaded) };
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: amended ? "contract.amend" : "contract.create", entityType: "employee_contract", entityId: row!.id,
+      establishmentId: emp.establishmentId, before: amended ?? null, after: retroImpact ? { ...row, reason: retroReason, retroImpact } : row });
+    return { ...row!, retroImpact };
   });
 }
 
@@ -255,6 +288,9 @@ export async function endContract(ctx: AccessContext, contractId: string, input:
   const endDate = isoDate.parse(input.endDate);
   if (!END_REASONS.some((r) => r.code === input.endReason)) throw new TeamError("Motif de fin obligatoire.");
   if (endDate < c.startDate) throw new TeamError("La fin précède le début du contrat.");
+  // Mois clos : la nouvelle fin ne peut pas retirer ou ajouter des jours payés dans un mois clôturé.
+  const [lo, hi] = [endDate, c.endDate ?? "9999-12-31"].sort() as [string, string];
+  await assertPeriodOpen(dbx, ctx.organizationId, emp.establishmentId, { from: addDays(lo, 1), to: hi }, (m) => new TeamError(m));
   return dbx.transaction(async (tx): Promise<{ exited: ExitOutcome | null }> => {
     const [row] = await tx.update(schema.employeeContracts).set({ endDate, endReason: input.endReason, updatedAt: new Date() }).where(eq(schema.employeeContracts.id, contractId)).returning();
     const later = await tx.select({ id: schema.employeeContracts.id }).from(schema.employeeContracts)

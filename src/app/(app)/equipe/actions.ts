@@ -73,11 +73,14 @@ export async function updateEmployeeAction(_p: ActionState, f: FormData): Promis
 export async function addContractAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   const employeeId = str(f, "employeeId");
+  let impact = "";
   try {
-    await addContract(s.ctx, employeeId, { ...contractValues(f), amendsId: str(f, "amendsId") || null } as never);
+    const row = await addContract(s.ctx, employeeId, { ...contractValues(f), amendsId: str(f, "amendsId") || null, retroReason: str(f, "retroReason") || null } as never);
+    // Avenant rétroactif (FIN-013) : l'effet chiffré est affiché sur la fiche après redirection.
+    if (row.retroImpact) impact = `&avenant=${encodeURIComponent([row.retroImpact.weeks, row.retroImpact.loadedDelta ?? row.retroImpact.grossDelta ?? "", row.retroImpact.loadedDelta ? "charge" : "brut"].join("~"))}`;
   } catch (e) { return toError(e); }
   revalidatePath("/equipe", "layout");
-  redirect(`/equipe/${employeeId}?onglet=contrats`);
+  redirect(`/equipe/${employeeId}?onglet=contrats${impact}`);
 }
 
 /** Ce que la sortie a retiré (accès ALTAIR, code PIN), en français simple. */

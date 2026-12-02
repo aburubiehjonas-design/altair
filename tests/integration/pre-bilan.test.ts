@@ -4,6 +4,7 @@ import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { importSalesFile } from "@/lib/services/sales";
 import { createExpense } from "@/lib/services/expenses";
 import { getPreBilan } from "@/lib/services/pre-bilan";
+import { setValuationMethod } from "@/lib/services/valuation";
 import { D, toDecimal } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -46,6 +47,12 @@ describe("pré-bilan de l'exercice (FIN-PREBILAN-001)", () => {
     expect(p.finished).toBe(false);
     expect(p.checks.find((c) => c.text.startsWith("Mois sans vente"))!.ok).toBe(false);
     expect(p.checks.find((c) => c.text.includes("Inventaire"))!.ok).toBeNull();
+    // FIN-018 : méthode de valorisation du stock final signalée (dernier prix : à revoir ; CUMP : à confirmer).
+    expect(p.checks.find((c) => c.text.startsWith("Stock valorisé"))).toMatchObject({ ok: false });
+    await setValuationMethod(A.ctx, "cump");
+    const q = await getPreBilan(A.ctx, [est], 2026, TODAY);
+    expect(q.checks.find((c) => c.text.startsWith("Stock valorisé"))).toMatchObject({ ok: true, text: expect.stringContaining("coût moyen pondéré") });
+    await setValuationMethod(A.ctx, "dernier_prix");
   });
 
   it("année future et autre organisation refusées", async () => {

@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { DoubleCountDecisionError, createExpense, deleteExpense, doubleCountWarning, setDoubleCountDecision } from "@/lib/services/expenses";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
+import { PeriodClosedError } from "@/lib/services/period-guard";
 
 export type ExpenseFormState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string>; values: Record<string, string>; warning?: string | null };
 
@@ -24,7 +25,7 @@ export async function createExpenseAction(_prev: ExpenseFormState, form: FormDat
       return { status: "error", message: "Le formulaire contient des erreurs.", fieldErrors, values };
     }
     if (e instanceof FinancialInputError) return { status: "error", message: e.message, fieldErrors: { vatRate: e.message }, values };
-    if (e instanceof PermissionDeniedError) return { status: "error", message: e.message, fieldErrors: {}, values };
+    if (e instanceof PermissionDeniedError || e instanceof PeriodClosedError) return { status: "error", message: e.message, fieldErrors: {}, values };
     console.error("[charges] création", e);
     return { status: "error", message: "Erreur technique : la charge n'a pas été enregistrée.", fieldErrors: {}, values };
   }

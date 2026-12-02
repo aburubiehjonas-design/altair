@@ -374,10 +374,13 @@ export function pennylaneChargeLines(input: {
   // Ordre chronologique : un relevé ne reprend que les livraisons postérieures au relevé précédent du même fournisseur
   // (NEW-006). Seul un relevé reconnu ou tranché borne la fenêtre : un avoir, une jumelle ou une pièce illisible ne la coupe pas.
   const ordered = [...input.invoices].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-  const statements: { establishmentId: string; supplier: string | null; date: string }[] = [];
-  const prevStatement = (inv: PennylaneInvoiceInput) => {
+  // Bornes par établissement : relevés reconnus ou tranchés (et pièces tranchées « distinctes »), puis pièces positives lisibles.
+  const statements = new Map<string, { supplier: string | null; date: string }[]>();
+  const positives = new Map<string, { supplier: string | null; date: string }[]>();
+  const pushBound = (m: typeof statements, inv: PennylaneInvoiceInput) => { const l = m.get(inv.establishmentId) ?? []; l.push({ supplier: inv.thirdParty, date: inv.date }); m.set(inv.establishmentId, l); };
+  const latestBefore = (m: typeof statements, inv: PennylaneInvoiceInput) => {
     let best: string | null = null;
-    for (const s of statements) if (s.establishmentId === inv.establishmentId && s.date < inv.date && sameSupplier(s.supplier, inv.thirdParty) && (!best || s.date > best)) best = s.date;
+    for (const s of m.get(inv.establishmentId) ?? []) if (s.date < inv.date && (!best || s.date > best) && sameSupplier(s.supplier, inv.thirdParty)) best = s.date;
     return best;
   };
   for (const inv of ordered) {
@@ -387,20 +390,21 @@ export function pennylaneChargeLines(input: {
     if (inv.categories === null) { skipped.push({ ...base, amountHt: ht, label: "Catégories pas encore lues", reason: "no_category" }); continue; }
     // Montant signé : un avoir (drapeau Pennylane) diminue le coût, il n'est jamais compté en charge positive (NEW-005).
     const amount = signed.get(inv.id)!;
+    if (new D(amount).isPositive()) pushBound(positives, inv);
     // Étendue que la pièce aurait couverte (étalement le plus long de ses catégories) : jumelle ou « à confirmer » est
     // signalée dans chacun de ces mois, pas seulement celui de la facture (NEW-003).
     const months = Math.max(1, ...inv.categories.map((c) => input.spreads?.get(categoryKey(c.label)) ?? 1));
     const until = monthOf(addMonths(monthStart(inv.date), months - 1)).periodEnd;
     const statement = forcedStatements.get(inv.id);
     if (statement) {
-      statements.push({ establishmentId: inv.establishmentId, supplier: inv.thirdParty, date: inv.date });
+      pushBound(statements, inv);
       skipped.push({ ...base, amountHt: amount, label: `Relevé ${inv.number ?? ""}`.trim(), reason: "altair_purchases", until, supplier: inv.thirdParty,
         matchedInvoiceId: statement[0]!.invoiceId, statementOf: statement.map((d) => d.invoiceId) });
       continue;
     }
     const stale = staleStatements.get(inv.id);
     if (stale) {
-      statements.push({ establishmentId: inv.establishmentId, supplier: inv.thirdParty, date: inv.date });
+      pushBound(statements, inv);
       skipped.push({ ...base, amountHt: amount, label: `Relevé ${inv.number ?? ""}`.trim(), reason: "to_confirm", until, supplier: inv.thirdParty,
         matchedInvoiceId: stale[0]!.invoiceId, statementOf: stale.map((d) => d.invoiceId), staleDecision: true });
       continue;
@@ -411,6 +415,8 @@ export function pennylaneChargeLines(input: {
       continue;
     }
     const excluded = distinctOf(inv.id);
+    // Une pièce tranchée « distincte » borne la fenêtre du relevé suivant comme un relevé (elle a été vue et décidée).
+    if (excluded) pushBound(statements, inv);
     const near = nearAltairPurchase(inv, amount, nearPool.nearCandidates(inv).filter((d) => !nearUsed.has(d.invoiceId) && d.invoiceId !== excluded));
     if (near) {
       nearUsed.add(near.invoiceId);
@@ -427,19 +433,19 @@ export function pennylaneChargeLines(input: {
       const window = nearPool.around(inv, 35).filter((d) => !nearUsed.has(d.invoiceId) && !statementUsed.has(d.invoiceId) && d.totalHt !== null
         && Date.parse(`${d.date}T00:00:00Z`) <= t + 3 * 86_400_000 && sameSupplier(d.supplier, inv.thirdParty))
         .sort((a, b) => a.date.localeCompare(b.date) || a.invoiceId.localeCompare(b.invoiceId));
-      const prev = prevStatement(inv);
       const matches = (ds: AltairPurchaseDoc[]) => {
         if (ds.length < 2) return false;
         const total = ds.reduce((acc, d) => acc.plus(new D(d.totalHt!)), new D(0)).toFixed(2);
         return closeAmount(total, amount) || closeAmountPct(total, amount, "0.25");
       };
-      // Livraisons après le relevé précédent ; si la borne en retire que la fenêtre de 35 jours aurait retenues, la fenêtre
-      // entière est proposée : c'est toujours « à confirmer », la personne tranche en voyant les livraisons.
-      const bounded = prev ? window.filter((d) => d.date > prev) : window;
-      const deliveries = matches(bounded) ? bounded : bounded.length !== window.length && matches(window) ? window : null;
+      // Livraisons après le relevé (ou la pièce tranchée) précédent, sinon après la pièce positive précédente du fournisseur,
+      // sinon toute la fenêtre de 35 jours : le premier ensemble qui correspond est proposé. C'est toujours « à confirmer » :
+      // la personne tranche en voyant les livraisons, aucune exclusion d'office.
+      const after = (d: string | null) => (d ? window.filter((x) => x.date > d) : window);
+      const deliveries = [after(latestBefore(statements, inv)), after(latestBefore(positives, inv)), window].find(matches) ?? null;
       if (deliveries) {
         for (const d of deliveries) statementUsed.add(d.invoiceId);
-        statements.push({ establishmentId: inv.establishmentId, supplier: inv.thirdParty, date: inv.date });
+        pushBound(statements, inv);
         skipped.push({ ...base, amountHt: amount, label: `Relevé ${inv.number ?? ""}`.trim(), reason: "to_confirm", until, supplier: inv.thirdParty,
           matchedInvoiceId: deliveries[0]!.invoiceId, statementOf: deliveries.map((d) => d.invoiceId) });
         continue;

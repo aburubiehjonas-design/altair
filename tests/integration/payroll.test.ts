@@ -68,7 +68,7 @@ describe("préparation de la paie : changements en cours de mois", () => {
   it("avenant en cours de mois : le seuil des heures complémentaires suit le contrat de chaque semaine", async () => {
     const ana = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Ana", birthName: "Exemple", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveuse", weeklyHours: "24", hourlyRateGross: "12" } })).id;
     const [c24] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, ana));
-    await addContract(A.ctx, ana, { kind: "cdi", startDate: "2026-11-16", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12", amendsId: c24!.id });
+    await addContract(A.ctx, ana, { kind: "cdi", startDate: "2026-11-16", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12", amendsId: c24!.id, retroReason: "Avenant saisi après coup (test)" });
     // Semaine du 2 novembre (contrat 24 h) : 5 × 6 h = 30 h → 6 h complémentaires. Semaine du 16 (contrat 35 h) : 30 h → aucune.
     for (const date of ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"]) {
       await createShift(A.ctx, { establishmentId: est, employeeId: ana, date, startTime: "10:00", endTime: "16:00" });

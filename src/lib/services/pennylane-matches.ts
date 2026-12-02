@@ -11,6 +11,7 @@ import { pennylaneChargeLines } from "@/lib/pennylane/categories";
 import { pennylaneChargeInputs } from "./reporting";
 import { requireEstablishment } from "./scope";
 import { writeAudit } from "./audit";
+import { assertPeriodOpen } from "./period-guard";
 
 export class PennylaneMatchError extends Error {}
 
@@ -36,8 +37,10 @@ export async function pennylaneMatchReview(ctx: AccessContext, establishmentIds:
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   if (!establishmentIds.length) return { toConfirm: [], decided: [] };
-  const inp = await pennylaneChargeInputs(ctx, establishmentIds, { from: addDays(today, -365), to: today }, dbx);
+  const from = addDays(today, -365);
+  const inp = await pennylaneChargeInputs(ctx, establishmentIds, { from, to: today }, dbx);
   const r = pennylaneChargeLines({ invoices: inp.invoices, mapping: inp.mapping, altairPurchases: inp.altairDocs, spreads: inp.spreads, decisions: inp.decisions });
+  const applied = new Set(r.skipped.filter((x) => x.reason === "altair_purchases").map((x) => x.recordId));
   const docs = new Map(inp.altairDocs.map((d) => [d.invoiceId, d]));
   const seen = new Set<string>();
   const toConfirm: ToConfirmItem[] = [];
@@ -61,7 +64,8 @@ export async function pennylaneMatchReview(ctx: AccessContext, establishmentIds:
     .where(and(eq(X.organizationId, ctx.organizationId), inArray(X.establishmentId, establishmentIds))).orderBy(desc(X.decidedAt)).limit(30);
   return { toConfirm, decided: decided.map(({ coveredInvoiceIds, ...d }) => ({ ...d, decision: d.decision === "same" ? "same" as const : "distinct" as const,
     coveredCount: Array.isArray(coveredInvoiceIds) && coveredInvoiceIds.length ? coveredInvoiceIds.length : 1,
-    stale: toConfirm.some((t) => t.recordId === d.recordId && t.staleDecision) })) };
+    // Caduque : « même pièce » qui ne s'applique plus au calcul (livraison disparue), lu seulement dans la fenêtre chargée.
+    stale: d.decision === "same" && !!d.date && d.date >= from && !applied.has(d.recordId) })) };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -79,9 +83,10 @@ export async function decidePennylaneMatch(ctx: AccessContext, input: { recordId
   if (covered && (covered.length > 200 || !covered.every((id) => UUID.test(id)) || !covered.includes(input.purchaseInvoiceId)))
     throw new PennylaneMatchError("Livraisons couvertes invalides.");
   const R = schema.pennylaneRecords, P = schema.purchaseInvoices, X = schema.pennylaneMatchDecisions;
-  const [rec] = await dbx.select({ id: R.id, establishmentId: R.establishmentId, kind: R.kind, number: R.number }).from(R).where(and(eq(R.id, input.recordId), eq(R.organizationId, ctx.organizationId)));
+  const [rec] = await dbx.select({ id: R.id, establishmentId: R.establishmentId, kind: R.kind, number: R.number, date: R.date }).from(R).where(and(eq(R.id, input.recordId), eq(R.organizationId, ctx.organizationId)));
   if (!rec || rec.kind !== "supplier_invoice" || !rec.establishmentId) throw new PennylaneMatchError("Facture Pennylane introuvable.");
   await requireEstablishment(ctx, rec.establishmentId, dbx);
+  if (rec.date) await assertPeriodOpen(dbx, ctx.organizationId, rec.establishmentId, rec.date, (m) => new PennylaneMatchError(m));
   const [inv] = await dbx.select({ id: P.id, establishmentId: P.establishmentId, number: P.invoiceNumber }).from(P).where(and(eq(P.id, input.purchaseInvoiceId), eq(P.organizationId, ctx.organizationId)));
   if (!inv || inv.establishmentId !== rec.establishmentId) throw new PennylaneMatchError("Facture d'achat ALTAIR introuvable dans le même établissement.");
   if (covered) {

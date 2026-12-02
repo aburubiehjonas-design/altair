@@ -18,6 +18,7 @@ import { writeAudit } from "./audit";
 import { closeConsumedLotsUnchecked } from "./stock-expiry-auto";
 import { requireEstablishment } from "./scope";
 import { listEstablishments } from "./structure";
+import { assertPeriodOpen } from "./period-guard";
 
 export class StockError extends Error {}
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
@@ -176,6 +177,7 @@ export async function createInventory(ctx: AccessContext, input: { establishment
   assertPermission(ctx, "stock.manage");
   const data = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), countDate: isoDate, label: z.string().trim().max(80).optional().transform((v) => v || null) }).parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
+  await assertPeriodOpen(dbx, ctx.organizationId, data.establishmentId, data.countDate, (m) => new StockError(m));
   return dbx.transaction(async (tx) => {
     const [row] = await tx.insert(schema.inventories).values({ ...data, organizationId: ctx.organizationId, createdBy: ctx.userId }).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "inventory.create", entityType: "inventory", entityId: row!.id, after: row });
@@ -242,6 +244,7 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
   const data = await getInventory(ctx, id, dbx);
   if (!data) throw new StockError("Inventaire introuvable.");
   if (data.inv.status !== "draft") throw new StockError("Inventaire déjà validé.");
+  await assertPeriodOpen(dbx, ctx.organizationId, data.inv.establishmentId, data.inv.countDate, (m) => new StockError(m));
   if (!data.lines.length) throw new StockError("Aucune quantité saisie.");
   const prices = await lastPrices(ctx, [data.inv.establishmentId], data.inv.countDate, data.lines.map((l) => l.line.itemId), dbx);
   const missing = data.lines.filter((l) => !prices.has(l.line.itemId)).map((l) => l.name);
@@ -576,6 +579,22 @@ export async function recipeCostItemsUnchecked(ctx: AccessContext, dbx: DB = def
   const items = await dbx.select({ id: schema.purchaseItems.id, unit: schema.purchaseItems.unit }).from(schema.purchaseItems).where(eq(schema.purchaseItems.organizationId, ctx.organizationId));
   const prices = items.length ? await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, items.map((i) => i.id), dbx, { preferNewerCatalog: true, excludeTransfers: true }) : new Map();
   return new Map(items.map((i) => [i.id, { unit: i.unit, price: prices.get(i.id)?.price ?? null }]));
+}
+
+/**
+ * Prix des articles connus à une date (FIN-014) : dernier prix d'achat (facture, réception, Pennylane) daté au plus tard
+ * ce jour-là. Un article encore jamais acheté à cette date prend son prix actuel, compté dans `fallback` pour le signaler.
+ */
+export async function recipeCostItemsAtUnchecked(ctx: AccessContext, asOf: string, current: Awaited<ReturnType<typeof recipeCostItemsUnchecked>>, dbx: DB = defaultDb) {
+  const ids = [...current.keys()];
+  const prices = ids.length ? await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), asOf, ids, dbx, { excludeTransfers: true }) : new Map();
+  const fallback = new Set<string>();
+  const items = new Map([...current].map(([id, it]) => {
+    const p = prices.get(id)?.price ?? null;
+    if (p === null && it.price !== null) fallback.add(id);
+    return [id, { unit: it.unit, price: p ?? it.price }];
+  }));
+  return { items, fallback };
 }
 
 /** Calcule coûts et allergènes des fiches demandées, sous-recettes comprises. */

@@ -16,6 +16,11 @@ export async function quietAction(label: string, task: () => Promise<void>): Pro
       console.warn(`[action:${label}] refusée : ressource introuvable`);
       return;
     }
+    // Écriture dans un mois clôturé (FIN-004) : refus attendu, rien n'est modifié, pas une panne.
+    if (e instanceof Error && e.name === "PeriodClosedError") {
+      console.warn(`[action:${label}] refusée : mois clôturé`);
+      return;
+    }
     throw e;
   }
 }

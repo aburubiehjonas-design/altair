@@ -8,10 +8,11 @@
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, EXPENSE_CATEGORIES, Money, toDecimal, type ExpenseCategory, type Figure, type Period } from "@/lib/finance";
+import { D, EXPENSE_CATEGORIES, Money, toDecimal, valuationLabel, type ExpenseCategory, type Figure, type Period } from "@/lib/finance";
 import { getOperatingResult } from "./reporting";
 import { getProfitBreakdown, type ProfitBreakdown } from "./profit";
 import { requireEstablishment } from "./scope";
+import { getValuationMethod } from "./valuation";
 
 export class PreBilanError extends Error {}
 
@@ -34,10 +35,11 @@ export async function getPreBilan(ctx: AccessContext, establishmentIds: string[]
   const period = fiscalPeriod(year, today);
   const prevTo = `${year - 1}${period.to.slice(4)}`;
   const prevPeriod: Period = { from: `${year - 1}-01-01`, to: prevTo.endsWith("-02-29") && !isLeap(year - 1) ? `${year - 1}-02-28` : prevTo };
-  const [cur, prev, months] = await Promise.all([
+  const [cur, prev, months, method] = await Promise.all([
     getOperatingResult(ctx, establishmentIds, period, dbx),
     getOperatingResult(ctx, establishmentIds, prevPeriod, dbx),
     getProfitBreakdown(ctx, establishmentIds, period, { granularity: "month", compare: "same_date" }, dbx),
+    getValuationMethod(ctx, dbx),
   ]);
   const catOf = (r: typeof cur, c: ExpenseCategory) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
   const sumCats = (r: typeof cur, cats: readonly ExpenseCategory[]) => {
@@ -71,6 +73,10 @@ export async function getPreBilan(ctx: AccessContext, establishmentIds: string[]
     { ok: monthsWithoutSales.length === 0, text: monthsWithoutSales.length ? `Mois sans vente importée : ${monthsWithoutSales.join(", ")}.` : "Ventes présentes chaque mois." },
     { ok: cur.missingCategories.length === 0, text: cur.missingCategories.length ? `Postes sans aucune charge sur l'année : ${cur.missingCategories.map(label).join(", ")} (Donnée manquante, à relier via Pennylane ou à saisir).` : "Tous les postes essentiels ont des charges." },
     { ok: finished ? closing.length >= establishmentIds.length : null, text: closing.length >= establishmentIds.length && establishmentIds.length ? "Inventaire de fin d'année validé." : `Inventaire de clôture à faire et à valider autour du 31/12/${year} (stock final du bilan).` },
+    // FIN-018 : le pré-bilan dit sur quelle méthode repose le stock final, et signale le dernier prix d'achat.
+    method === "dernier_prix"
+      ? { ok: false, text: "Stock valorisé au dernier prix d'achat : pour les comptes annuels, les marchandises interchangeables s'évaluent en principe au coût moyen pondéré (CUMP) ou au premier entré, premier sorti. Les achats consommés peuvent donc différer de la comptabilité : choisissez la méthode avec l'expert-comptable (Stocks › Méthode de valorisation)." }
+      : { ok: true, text: `Stock valorisé au ${valuationLabel(method).toLowerCase()} (méthode à confirmer avec l'expert-comptable).` },
     { ok: months.taxes.every((t) => !t.current.settings.isDefault), text: months.taxes.some((t) => t.current.settings.isDefault) ? "Paramètres de l'impôt sur les sociétés par défaut : à confirmer avec l'expert-comptable." : "Paramètres de l'impôt confirmés." },
   ];
   return { year, period, prevPeriod, lines, months, checks, finished, warnings: cur.chargesHt.warnings };
