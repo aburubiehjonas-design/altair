@@ -57,10 +57,11 @@ describe("FIN-PAYROLL-014 : primes et repas dans la masse salariale", () => {
     expect(t.extras.value).toBe("222.60");
     expect(t.days.find((d) => d.date === "2026-11-03")!.actual!.loaded).toBe("140.00");
     expect(t.teams.find((x) => x.key === "Salle")!.actual.loaded).toBe("270.20");
-    // Résultat d'exploitation (FIN-011) : 7 h × 12 + primes 100 + 50 = 234 brut, + 10 % de congés payés = 257,40.
+    // Résultat d'exploitation (FIN-011) : 7 h × 12 + primes 100 + 50 + 2 repas × 4,50 = 243 brut, + 10 % de congés payés = 267,30.
     const r = await getOperatingResult(A.ctx, [est], week);
-    expect(r.payrollGross.value).toBe("257.40");
+    expect(r.payrollGross.value).toBe("267.30");
     expect(r.payrollGross.warnings.join(" ")).toMatch(/Primes saisies comprises : 150,00 € brut/);
+    expect(r.payrollGross.warnings.join(" ")).toMatch(/Repas validés compris \(avantage en nature\) : 9,00 € brut/);
     const list = await listPayrollBonuses(A.ctx, est, week);
     expect(list.map((x) => x.label)).toEqual(["Prime exceptionnelle", "Prime d'objectif"]);
   });

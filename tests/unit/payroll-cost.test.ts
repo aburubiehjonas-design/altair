@@ -125,7 +125,7 @@ describe("FIN-PAYROLL-002 : masse salariale chargée", () => {
     expect(w).toMatch(/2 pointage\(s\) à valider ignoré\(s\)/);
     expect(w).toMatch(/7 h sans taux horaire \(1 salarié/);
     expect(w).toMatch(/7 h valorisées au salaire mensuel converti/);
-    expect(w).toMatch(/Inclus : majorations.*congés payés.*primes saisies\. Non inclus : avantages en nature.*intérimaires/);
+    expect(w).toMatch(/Inclus : majorations.*congés payés.*primes saisies, repas validés.*Non inclus : absences.*intérimaires/);
     expect(p.detail).toEqual(expect.arrayContaining([
       { establishmentId: E, employeeId: "dir", name: "Dirigeant Fictif", minutes: 420, missingMinutes: 420, grossHt: null, rateMethod: null },
       { establishmentId: E, employeeId: "max", name: "Max Fictif", minutes: 420, missingMinutes: 0, grossHt: "83.16", rateMethod: "monthly_converted" },
@@ -138,7 +138,7 @@ describe("FIN-PAYROLL-002 : masse salariale chargée", () => {
     const week = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"].map((d) => day(d, 8 * 60));
     const p = estimate(week, [v("2026-01-01", "42")]);
     expect(p.byEstablishment[0]!.overtime).toEqual({ complementary: 0, ot10: 4 * 60, ot20: 60, ot50: 0 });
-    expect(p.byEstablishment[0]!.warnings.join(" ")).toMatch(/4 h à \+10 %, 1 h à \+20 % ; majorations valorisées pour la part au-delà du contrat \(7,20 € brut\)/);
+    expect(p.byEstablishment[0]!.warnings.join(" ")).toMatch(/4 h à \+10 %, 1 h à \+20 % ; majorations valorisées \(7,20 € brut\)/);
     expect(p.byEstablishment[0]!.reliability).toBe("medium");
     // 40 h × 12 = 480 ; majorations 4 h × 12 × 10 % + 1 h × 12 × 20 % = 7,20.
     expect(p.grossHt.value).toBe("487.20");
@@ -324,12 +324,12 @@ describe("Labor cost et résultat avec la masse salariale estimée", () => {
 });
 
 describe("FIN-011 : majorations, primes et congés payés dans la masse salariale", () => {
-  it("premiumMinutePct : seules les heures au-delà du contrat sont majorées", () => {
+  it("premiumMinutePct : heures au-delà de 35 h au barème HCR, complémentaires à 10 % puis 25 %", () => {
     expect(premiumMinutePct(35 * 60, 35 * 60).toString()).toBe("0");
     // 35 h de contrat, 44 h travaillées : 4 h à 10 %, 4 h à 20 %, 1 h à 50 %.
     expect(premiumMinutePct(44 * 60, 35 * 60).toString()).toBe(String(240 * 10 + 240 * 20 + 60 * 50));
-    // 39 h de contrat (déjà payées au mois) : 41 h travaillées → 2 h à 20 % seulement.
-    expect(premiumMinutePct(41 * 60, 39 * 60).toString()).toBe(String(120 * 20));
+    // 39 h de contrat : le taux est un taux de base (mensuel ÷ 170,73 h), 41 h → 4 h à 10 % et 2 h à 20 %.
+    expect(premiumMinutePct(41 * 60, 39 * 60).toString()).toBe(String(240 * 10 + 120 * 20));
     // Temps partiel 24 h : 28 h travaillées → 2 h 24 (dixième) à 10 %, 1 h 36 à 25 %.
     expect(premiumMinutePct(28 * 60, 24 * 60).toString()).toBe(String(144 * 10 + 96 * 25));
     // Extra (sans contrat hebdomadaire) : majoré au-delà de 35 h.

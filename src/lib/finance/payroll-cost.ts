@@ -47,6 +47,8 @@ export interface PayrollNotes {
   pendingClock: number;
   /** Minutes planifiées non comptées : le salarié a des heures validées ou pointées dans un autre établissement ce jour-là. */
   supersededMinutes?: number;
+  /** Repas validés sans valeur du repas paramétrée (FIN-011) : non valorisés, signalés. */
+  unvaluedMeals?: number;
 }
 
 export interface PayrollEstablishmentEstimate {
@@ -100,8 +102,8 @@ export interface PayrollEstimate {
   detail?: PayrollDetailRow[];
 }
 
-/** Prime saisie (module Équipe), en brut, versée un jour donné. */
-export interface PayrollBonusInput { establishmentId: string; employeeId: string; date: string; amountGross: string }
+/** Prime saisie (module Équipe) ou repas validés (avantage en nature) : montant brut d'un jour donné. */
+export interface PayrollBonusInput { establishmentId: string; employeeId: string; date: string; amountGross: string; kind?: "prime" | "repas" }
 
 /** Provision de congés payés (FIN-011) : règle du dixième, 10 % de la rémunération brute de la période. */
 export const PAID_LEAVE_PROVISION_PCT = "10";
@@ -130,7 +132,7 @@ export interface PayrollEstimateInput {
 }
 
 export const PAYROLL_ESTIMATE_DISCLAIMER = "Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.";
-export const PAYROLL_NOT_INCLUDED = "Inclus : majorations des heures au-delà du contrat (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies. Non inclus : avantages en nature (repas), absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié.";
+export const PAYROLL_NOT_INCLUDED = "Inclus : majorations des heures au-delà de la durée légale (HCR : +10 % de la 36e à la 39e heure, +20 % jusqu'à la 43e, +50 % ensuite ; complémentaires +10 % puis +25 %), provision de congés payés de 10 %, primes saisies, repas validés (avantage en nature, à la valeur paramétrée). Non inclus : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié.";
 export const PAYROLL_SOURCES = [
   "Shifts validés, pointages et planning publié — module ALTAIR Équipe",
   "Contrats de travail (taux horaire brut, ou salaire mensuel converti) — module ALTAIR Équipe",
@@ -148,18 +150,17 @@ export const fmtPayrollHours = (min: number) => {
   return `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
 };
 /**
- * Majoration d'une semaine, en « minutes × % » (FIN-011, FIN-012) : seules les heures au-delà du contrat sont majorées
- * (celles d'un contrat de 39 h sont déjà dans le salaire mensuel). Temps partiel : complémentaires +10 % jusqu'au dixième
- * du contrat, +25 % au-delà ; au-delà de 35 h, barème HCR +10 % (36e-39e), +20 % (40e-43e), +50 % ensuite.
+ * Majoration d'une semaine, en « minutes × % » (FIN-011, FIN-012). Le taux horaire est un taux de base (un salaire
+ * mensuel de 39 h est divisé par 170,73 h « pondérées », `team/salary.ts`) : toute heure au-delà de 35 h est donc
+ * majorée selon le barème HCR, +10 % (36e-39e), +20 % (40e-43e), +50 % ensuite. Temps partiel : heures
+ * complémentaires +10 % jusqu'au dixième du contrat, +25 % au-delà.
  */
 export function premiumMinutePct(worked: number, contract: number | null): D {
-  const above = splitWeek(worked, contract), base = splitWeek(Math.min(worked, contract ?? 35 * 60), contract);
-  const ot = (k: "ot10" | "ot20" | "ot50") => Math.max(0, above[k] - (contract !== null && contract >= 35 * 60 ? base[k] : 0));
-  let pct = new D(ot("ot10")).times(10).plus(new D(ot("ot20")).times(20)).plus(new D(ot("ot50")).times(50));
-  if (contract !== null && contract < 35 * 60 && above.complementary > 0) {
-    const tenth = Math.floor(contract / 10);
-    const at10 = Math.min(above.complementary, tenth);
-    pct = pct.plus(new D(at10).times(10)).plus(new D(above.complementary - at10).times(25));
+  const w = splitWeek(worked, contract);
+  let pct = new D(w.ot10).times(10).plus(new D(w.ot20).times(20)).plus(new D(w.ot50).times(50));
+  if (contract !== null && contract < 35 * 60 && w.complementary > 0) {
+    const at10 = Math.min(w.complementary, Math.floor(contract / 10));
+    pct = pct.plus(new D(at10).times(10)).plus(new D(w.complementary - at10).times(25));
   }
   return pct;
 }
@@ -250,7 +251,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       loaded = loaded.plus(l);
       loadedByDay.set(d.date, (loadedByDay.get(d.date) ?? new D(0)).plus(l));
     }
-    // FIN-011 : majorations des heures au-delà du contrat, au taux moyen de la semaine, rattachées au dernier jour travaillé.
+    // FIN-011 : majorations des heures supplémentaires et complémentaires, au taux moyen de la semaine, rattachées au dernier jour travaillé.
     let premium = new D(0);
     for (const w of weeks.values()) {
       if (!w.valued) continue;
@@ -267,10 +268,10 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       }
     }
     // Primes saisies (hors jours remplacés par une charge « salaires » saisie).
-    let bonusTotal = new D(0);
+    let bonusTotal = new D(0), mealTotal = new D(0);
     for (const b of (input.bonuses ?? []).filter((x) => x.establishmentId === est && inWindow(x.date) && !replaced.has(x.date))) {
       const amount = toDecimal(b.amountGross, "prime");
-      bonusTotal = bonusTotal.plus(amount);
+      if (b.kind === "repas") mealTotal = mealTotal.plus(amount); else bonusTotal = bonusTotal.plus(amount);
       gross = gross.plus(amount);
       const v = chargeRateAt(input.versions, est, b.date);
       if (!v || v.employerChargePct === null) continue;
@@ -328,10 +329,12 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
         overtime.ot20 ? `${fmtPayrollHours(overtime.ot20)} à +20 %` : null,
         overtime.ot50 ? `${fmtPayrollHours(overtime.ot50)} à +50 %` : null,
       ].filter(Boolean);
-      warnings.push(`Heures au-delà de 35 h ou complémentaires : ${parts.join(", ")} ; majorations valorisées pour la part au-delà du contrat${premium.gt(0) ? ` (${Money.of(premium).round().toFixed().replace(".", ",")} € brut)` : ""}.`);
+      warnings.push(`Heures au-delà de 35 h ou complémentaires : ${parts.join(", ")} ; majorations valorisées${premium.gt(0) ? ` (${Money.of(premium).round().toFixed().replace(".", ",")} € brut)` : ""}.`);
     }
     if (replaced.size) warnings.push(`${replaced.size} jour(s) remplacé(s) par une charge « salaires et cotisations » saisie.`);
     if (bonusTotal.gt(0)) warnings.push(`Primes saisies comprises : ${Money.of(bonusTotal).round().toFixed().replace(".", ",")} € brut.`);
+    if (mealTotal.gt(0)) warnings.push(`Repas validés compris (avantage en nature) : ${Money.of(mealTotal).round().toFixed().replace(".", ",")} € brut.`);
+    if (note?.unvaluedMeals) warnings.push(`${note.unvaluedMeals} repas validé(s) non valorisé(s) : renseignez la valeur du repas dans les paramètres de masse salariale.`);
     if (hasGross && leave.gt(0)) warnings.push(`Provision de congés payés comprise : ${Money.of(leave).round().toFixed().replace(".", ",")} € brut (10 % de la rémunération, règle du dixième).`);
     if (shown?.employerChargePct && hasGross) coefWarnings.unshift(`Coefficient de charges patronales : ${pctLabel(shown.employerChargePct)} (à valider par l'expert-comptable${shown.sourceNote ? ` — ${shown.sourceNote}` : ""}).`);
     warnings.push(PAYROLL_NOT_INCLUDED);
@@ -339,7 +342,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     const grossHt: Figure = {
       ...base, key: "payroll_gross", label: "Masse salariale brute estimée", value: hasGross ? Money.of(gross).round().toFixed() : null, unit: "EUR",
       status: hasGross ? "estimated" : "missing", reliability: grossRel,
-      formula: "(Σ heures retenues × taux horaire brut du contrat en vigueur le jour travaillé + majorations des heures au-delà du contrat + primes saisies) × (1 + provision de congés payés, 10 % par défaut), arrondi au centime sur le total",
+      formula: "(Σ heures retenues × taux horaire brut du contrat en vigueur le jour travaillé + majorations des heures supplémentaires et complémentaires + primes saisies + repas validés) × (1 + provision de congés payés, 10 % par défaut), arrondi au centime sur le total",
       sources: PAYROLL_SOURCES, evidence: [], warnings: hasGross ? [...warnings, PAYROLL_ESTIMATE_DISCLAIMER]
         : replaced.size && !counted.length ? ["Masse salariale estimée entièrement remplacée par des charges « salaires et cotisations » saisies sur la période."]
           : ["Aucune heure valorisable sur la période (ni shift validé, ni pointage, ni planning publié avec un taux).", ...warnings.filter((w) => w !== PAYROLL_NOT_INCLUDED)],

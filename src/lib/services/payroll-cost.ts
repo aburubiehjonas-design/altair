@@ -86,6 +86,16 @@ export async function payrollCostInputs(ctx: AccessContext, establishmentIds: st
   for (const x of otherShifts) { const k = `${x.establishmentId}|${x.employeeId}|${x.date}`; const g = elsewhere.get(k) ?? { shifts: [], events: [] }; g.shifts.push(x); elsewhere.set(k, g); }
   for (const e of otherEvents) { const k = `${e.establishmentId}|${e.employeeId}|${e.day}`; const g = elsewhere.get(k) ?? { shifts: [], events: [] }; g.events.push(e); elsewhere.set(k, g); }
   for (const [k, g] of elsewhere) if (isReal(chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: false }))) real.add(k.split("|").slice(1).join("|"));
+  // Repas validés (avantage en nature, FIN-011) : valeur du repas en vigueur ce jour-là, sinon signalés non valorisés.
+  const meals: PayrollBonusInput[] = [];
+  const unvaluedMeals = new Map<string, number>();
+  for (const x of shifts) {
+    if (!x.validatedAt || x.noShow || !x.meals || x.meals <= 0) continue;
+    const v = params.filter((p) => p.establishmentId === x.establishmentId && p.effectiveFrom <= x.date && p.mealValue !== null)
+      .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1))[0]?.mealValue ?? null;
+    if (v === null) { unvaluedMeals.set(x.establishmentId, (unvaluedMeals.get(x.establishmentId) ?? 0) + x.meals); continue; }
+    meals.push({ establishmentId: x.establishmentId, employeeId: x.employeeId!, date: x.date, amountGross: new D(v).times(x.meals).toFixed(4), kind: "repas" });
+  }
   for (const { g, h } of chosen) {
     const n = notes.get(g.est) ?? { establishmentId: g.est, draftMinutes: 0, pendingClock: 0, supersededMinutes: 0 };
     n.draftMinutes += h.draftMinutes;
@@ -105,9 +115,9 @@ export async function payrollCostInputs(ctx: AccessContext, establishmentIds: st
   return {
     days,
     versions: params.map((v) => ({ establishmentId: v.establishmentId, effectiveFrom: v.effectiveFrom, employerChargePct: v.employerChargePct, sourceNote: v.sourceNote })),
-    notes: [...notes.values()],
+    notes: [...new Set([...notes.keys(), ...unvaluedMeals.keys()])].map((est) => ({ ...(notes.get(est) ?? { establishmentId: est, draftMinutes: 0, pendingClock: 0 }), unvaluedMeals: unvaluedMeals.get(est) ?? 0 })),
     employeeNames: Object.fromEntries(people.map((x) => [x.id, fullName(x)])),
-    bonuses: bonuses.map((x) => ({ establishmentId: x.establishmentId, employeeId: x.employeeId, date: x.date, amountGross: String(x.amountGross) })),
+    bonuses: [...bonuses.map((x): PayrollBonusInput => ({ establishmentId: x.establishmentId, employeeId: x.employeeId, date: x.date, amountGross: String(x.amountGross), kind: "prime" })), ...meals],
   };
 }
 
