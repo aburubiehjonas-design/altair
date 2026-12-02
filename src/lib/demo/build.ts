@@ -233,7 +233,7 @@ export async function populateDemoOrganization(ctx: AccessContext, today: string
     await setReservationStatus(ctx, past.reservation.id, "terminee");
   }
   const lefevre = await R(today, "12:00", 2, "Lefèvre", "1", { source: "telephone", phone: "0600000091", firstName: "Claire" });
-  await updateCustomer(ctx, lefevre.reservation.customerId!, { lastName: "Lefèvre (démo)", firstName: "Claire", phone: "0600000091", vip: true, allergies: "Fruits à coque", preferences: "Table près de la fenêtre" });
+  await updateCustomer(ctx, lefevre.reservation.customerId!, { lastName: "Lefèvre (démo)", firstName: "Claire", phone: "0600000091", vip: true, allergies: "Fruits à coque", allergiesConsent: true, preferences: "Table près de la fenêtre" });
   await setConsent(ctx, lefevre.reservation.customerId!, { email: false, sms: true, source: "oral" });
   // Doublon volontaire (fiche créée à la main avec l'e-mail) pour montrer la fusion des fiches.
   await createCustomer(ctx, { lastName: "Lefèvre (démo)", firstName: "C.", email: "lefevre.demo@example.com", notes: "Fiche saisie depuis un e-mail (doublon de démonstration)" });

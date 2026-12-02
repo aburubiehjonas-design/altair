@@ -2526,6 +2526,8 @@ export const customers = pgTable("customers", {
   email: text("email"),
   notes: text("notes"),
   allergies: text("allergies"),
+  /** REG-016 : allergies = donnée de santé (art. 9 RGPD), enregistrées seulement avec l'accord explicite du client, daté ici. */
+  allergiesConsentAt: timestamp("allergies_consent_at", { withTimezone: true }),
   /** Préférences (table, vin, place au calme…). */
   preferences: text("preferences"),
   /** Anniversaire (l'année peut être inconnue : on garde la date saisie). */

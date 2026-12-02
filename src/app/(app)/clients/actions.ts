@@ -19,7 +19,7 @@ function fail(e: unknown): FormState {
 }
 const input = (f: FormData): CustomerInput => ({
   firstName: str(f, "firstName"), lastName: str(f, "lastName"), phone: str(f, "phone"), email: str(f, "email"), birthday: str(f, "birthday"),
-  vip: str(f, "vip") === "1", tags: f.has("tags") ? str(f, "tags") : undefined, allergies: str(f, "allergies"), preferences: str(f, "preferences"), notes: str(f, "notes"),
+  vip: str(f, "vip") === "1", tags: f.has("tags") ? str(f, "tags") : undefined, allergies: str(f, "allergies"), allergiesConsent: f.get("allergiesConsent") === "1", preferences: str(f, "preferences"), notes: str(f, "notes"),
 });
 
 export async function createCustomerAction(_p: FormState, f: FormData): Promise<FormState> {

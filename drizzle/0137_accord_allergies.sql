@@ -1,0 +1,1 @@
+ALTER TABLE "customers" ADD COLUMN "allergies_consent_at" timestamp with time zone;

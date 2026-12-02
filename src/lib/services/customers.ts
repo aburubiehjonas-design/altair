@@ -49,10 +49,21 @@ export const customerSchema = z.object({
     try { return normalizeTags(v); } catch (e) { ctx.addIssue({ code: "custom", message: (e as TagError).message }); return z.NEVER; }
   }),
   allergies: optText(500),
+  /** REG-016 : accord explicite du client pour enregistrer ses allergies (donnée de santé, art. 9 RGPD). */
+  allergiesConsent: z.boolean().optional(),
   preferences: optText(500),
   notes: optText(1000),
 });
 export type CustomerInput = z.input<typeof customerSchema>;
+
+export const ALLERGIES_CONSENT_REQUIRED = "Allergies : cochez l'accord explicite du client (donnée de santé, art. 9 du RGPD), ou laissez le champ vide.";
+/** Allergies nouvelles ou modifiées : accord explicite exigé et daté ; champ vidé : date d'accord effacée. */
+function allergyConsent(d: { allergies: string | null; allergiesConsent?: boolean }, before: { allergies: string | null; allergiesConsentAt: Date | null } | null, now: Date) {
+  if (!d.allergies) return null;
+  if (before && before.allergies === d.allergies) return d.allergiesConsent ? before.allergiesConsentAt ?? now : before.allergiesConsentAt;
+  if (!d.allergiesConsent) throw new CustomerError(ALLERGIES_CONSENT_REQUIRED);
+  return now;
+}
 
 export const consentSchema = z.object({
   email: z.boolean(),
@@ -163,12 +174,13 @@ async function duplicateOf(dbx: DB, organizationId: string, phone: string | null
 
 export async function createCustomer(ctx: AccessContext, input: CustomerInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
-  const d = customerSchema.parse(input);
+  const { allergiesConsent, ...d } = customerSchema.parse(input);
+  const allergiesConsentAt = allergyConsent({ allergies: d.allergies, allergiesConsent }, null, new Date());
   const phone = normalizePhone(d.phone);
   const dup = await duplicateOf(dbx, ctx.organizationId, phone, d.email, null);
   if (dup) throw new CustomerError(`Ce téléphone ou cet e-mail est déjà sur la fiche de ${[dup.firstName, dup.lastName].filter(Boolean).join(" ")}.`);
   return dbx.transaction(async (tx) => {
-    const [row] = await tx.insert(schema.customers).values({ organizationId: ctx.organizationId, ...d, phone }).returning();
+    const [row] = await tx.insert(schema.customers).values({ organizationId: ctx.organizationId, ...d, allergiesConsentAt, phone }).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.create", entityType: "customer", entityId: row!.id, after: { id: row!.id } });
     return row!;
   });
@@ -176,14 +188,15 @@ export async function createCustomer(ctx: AccessContext, input: CustomerInput, d
 
 export async function updateCustomer(ctx: AccessContext, id: string, input: CustomerInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
-  const d = customerSchema.parse(input);
+  const { allergiesConsent, ...d } = customerSchema.parse(input);
   const before = await loadCustomer(ctx, id, dbx);
   if (before.anonymizedAt) throw new CustomerError("Fiche anonymisée : elle ne peut plus être modifiée.");
+  const allergiesConsentAt = allergyConsent({ allergies: d.allergies, allergiesConsent }, before, new Date());
   const phone = normalizePhone(d.phone);
   const dup = await duplicateOf(dbx, ctx.organizationId, phone, d.email, id);
   if (dup) throw new CustomerError(`Ce téléphone ou cet e-mail est déjà sur la fiche de ${[dup.firstName, dup.lastName].filter(Boolean).join(" ")}.`);
   return dbx.transaction(async (tx) => {
-    const [row] = await tx.update(schema.customers).set({ ...d, phone, updatedAt: new Date() }).where(eq(schema.customers.id, id)).returning();
+    const [row] = await tx.update(schema.customers).set({ ...d, allergiesConsentAt, phone, updatedAt: new Date() }).where(eq(schema.customers.id, id)).returning();
     const changed = (Object.keys(d) as (keyof typeof d)[]).filter((k) => (k === "tags" ? d.tags !== undefined && d.tags.join("|") !== before.tags.join("|") : (k === "phone" ? phone : d[k]) !== before[k]));
     // Le journal garde quels champs ont changé, pas les données personnelles elles-mêmes.
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.update", entityType: "customer", entityId: id, after: { fields: changed } });
@@ -219,7 +232,7 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
   if (before.anonymizedAt) throw new CustomerError("Fiche déjà anonymisée.");
   return dbx.transaction(async (tx) => {
     const label = "Client anonymisé";
-    await tx.update(schema.customers).set({ firstName: null, lastName: label, phone: null, email: null, notes: null, allergies: null, preferences: null, birthday: null, vip: false, tags: [],
+    await tx.update(schema.customers).set({ firstName: null, lastName: label, phone: null, email: null, notes: null, allergies: null, allergiesConsentAt: null, preferences: null, birthday: null, vip: false, tags: [],
       consentEmail: false, consentSms: false, consentAt: now, consentSource: "effacement", anonymizedAt: now, updatedAt: now }).where(eq(schema.customers.id, id));
     const res = await tx.update(schema.reservations).set({ name: label, phone: null, email: null, request: null, internalNote: null, updatedAt: now })
       .where(and(eq(schema.reservations.customerId, id), eq(schema.reservations.organizationId, ctx.organizationId))).returning({ id: schema.reservations.id });
@@ -290,6 +303,9 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
     await tx.update(schema.customers).set({
       firstName: keep.firstName ?? drop.firstName, phone: keep.phone ?? drop.phone, email: keep.email ?? drop.email, birthday: keep.birthday ?? drop.birthday,
       notes: joinText(keep.notes, drop.notes), allergies: joinText(keep.allergies, drop.allergies), preferences: joinText(keep.preferences, drop.preferences),
+      // Accord sur les allergies gardé seulement si chaque fiche qui en portait l'avait donné (le plus récent).
+      allergiesConsentAt: [keep, drop].filter((x) => x.allergies).every((x) => x.allergiesConsentAt)
+        ? [keep, drop].flatMap((x) => (x.allergies && x.allergiesConsentAt ? [x.allergiesConsentAt] : [])).sort((a, b) => b.getTime() - a.getTime())[0] ?? null : null,
       vip: keep.vip || drop.vip, tags: mergeTags(keep.tags, drop.tags),
       consentEmail: consent.consentEmail && !!(keep.email ?? drop.email), consentSms: consent.consentSms && !!(keep.phone ?? drop.phone),
       consentAt: consent.consentAt, consentSource: consent.consentSource, updatedAt: now,

@@ -960,6 +960,13 @@
       "when": 1796233713812,
       "tag": "0136_temps_partiel_contrat",
       "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1796235550612,
+      "tag": "0137_accord_allergies",
+      "breakpoints": true
     }
   ]
 }
