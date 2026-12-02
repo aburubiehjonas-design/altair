@@ -81,7 +81,12 @@ describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
 
   it("déconnexion : correspondances effacées avec les pièces", async () => {
     await setPennylaneCategoryTarget(A.ctx, { label: "Food", target: "food" });
+    await setPennylaneCategorySpread(A.ctx, { label: "Loyers", months: 3 });
     await disconnectPennylane(A.ctx, est);
+    // Étalements effacés eux aussi, et gardés dans le journal d'audit de la déconnexion.
+    expect(await db.select().from(schema.pennylaneCategorySpreads)).toHaveLength(0);
+    const [d] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "pennylane.disconnect"));
+    expect((d!.after as { spreadsDeleted: unknown }).spreadsDeleted).toEqual([{ categoryKey: "loyers", months: 3 }]);
     expect(await db.select().from(schema.pennylaneCategoryMappings).where(eq(schema.pennylaneCategoryMappings.organizationId, A.ctx.organizationId))).toHaveLength(0);
     const r = await getOperatingResult(A.ctx, [est], window);
     // Plus de pièces Pennylane : la charge saisie reprend sa place (secours).

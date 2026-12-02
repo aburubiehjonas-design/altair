@@ -76,6 +76,28 @@ describe("Charges du résultat (FIN-PENNY-002)", () => {
     expect(other.purchases).toHaveLength(1);
   });
 
+  it("rapprochement une pour une, avoirs signés, quasi-jumelles « à confirmer »", () => {
+    const food = [{ label: "Food" }];
+    // Deux pièces Pennylane identiques, une seule facture ALTAIR : une seule écartée.
+    const two = pennylaneChargeLines({ invoices: [{ ...inv("a", "2026-03-05", "250.00", food), number: null, thirdParty: "Cave Dupont" }, { ...inv("b", "2026-03-06", "250.00", food), number: null, thirdParty: "Cave Dupont" }],
+      mapping: new Map(), altairPurchases: [doc("c", "2026-03-05", "Cave Dupont", "", "250.00")] });
+    expect(two.skipped.map((x) => x.reason)).toEqual(["altair_purchases"]);
+    expect(two.purchases).toHaveLength(1);
+    // Un avoir Pennylane n'est jamais la jumelle d'une facture ALTAIR du même montant.
+    const credit = pennylaneChargeLines({ invoices: [{ ...inv("d", "2026-03-05", "-418.40", food), number: null, thirdParty: "Primeurs Martin" }],
+      mapping: new Map(), altairPurchases: [doc("p", "2026-03-05", "Primeurs Martin", "", "418.40")] });
+    expect(credit.skipped).toEqual([]);
+    expect(credit.purchases.map((x) => x.amountHt)).toEqual(["-418.40"]);
+    // Quasi-jumelles : non comptées, signalées avec la facture ALTAIR concernée.
+    const near = pennylaneChargeLines({ invoices: [
+      { ...inv("n1", "2026-03-05", "420.00", food), number: null, thirdParty: "Primeurs Martin" }, // montant à 1,60 € près, la veille
+      { ...inv("n2", "2026-03-09", "999.00", food), number: "FA-77", thirdParty: "Autre nom" }, // même numéro, rien d'autre
+      { ...inv("n3", "2026-03-20", "75.00", food), number: null, thirdParty: "Nom différent" }], // même montant, 2 jours
+    mapping: new Map(), altairPurchases: [doc("p", "2026-03-04", "Primeurs Martin", "", "418.40"), doc("m", "2026-03-01", "Metro", "FA-77", "10.00"), doc("q", "2026-03-18", "Boulanger", "", "75.00")] });
+    expect(near.skipped.map((x) => [x.recordId, x.reason, x.matchedInvoiceId])).toEqual([["n1", "to_confirm", "p"], ["n2", "to_confirm", "m"], ["n3", "to_confirm", "q"]]);
+    expect(near.purchases).toEqual([]);
+  });
+
   it("FIN-002 / FIN-003 : loyer trimestriel et assurance annuelle étalés en parts mensuelles égales", () => {
     const r = pennylaneChargeLines({
       invoices: [inv("L", "2026-01-05", "9000.00", [{ label: "Loyers" }]), inv("A", "2026-01-10", "6000.00", [{ label: "Assurances" }])],

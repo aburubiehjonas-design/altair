@@ -252,9 +252,11 @@ export async function disconnectPennylane(ctx: AccessContext, establishmentId: s
     const [still] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.integrationConnections).where(and(eq(schema.integrationConnections.organizationId, ctx.organizationId),
       eq(schema.integrationConnections.provider, PENNYLANE_PROVIDER), sql`${schema.integrationConnections.secretEnc} IS NOT NULL`));
     const mappingsDeleted = still?.n ? 0 : (await tx.delete(schema.pennylaneCategoryMappings).where(eq(schema.pennylaneCategoryMappings.organizationId, ctx.organizationId)).returning({ id: schema.pennylaneCategoryMappings.id })).length;
-    if (!still?.n) await tx.delete(schema.pennylaneCategorySpreads).where(eq(schema.pennylaneCategorySpreads.organizationId, ctx.organizationId));
+    // Étalements par catégorie : la liste effacée (catégorie, mois) est gardée dans le journal d'audit.
+    const spreadsDeleted = still?.n ? [] : await tx.delete(schema.pennylaneCategorySpreads).where(eq(schema.pennylaneCategorySpreads.organizationId, ctx.organizationId))
+      .returning({ categoryKey: schema.pennylaneCategorySpreads.categoryKey, months: schema.pennylaneCategorySpreads.months });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.disconnect", entityType: "integration", entityId: c?.id ?? null,
-      after: { establishmentId, tokenErased: !!c?.secretEnc, recordsDeleted, fromThisEstablishment: mine.length, leftovers: orphans.length, historyDeleted: runs.length, mappingsDeleted } });
+      after: { establishmentId, tokenErased: !!c?.secretEnc, recordsDeleted, fromThisEstablishment: mine.length, leftovers: orphans.length, historyDeleted: runs.length, mappingsDeleted, spreadsDeleted } });
     return { recordsDeleted, historyDeleted: runs.length };
   });
 }

@@ -75,12 +75,26 @@ describe("Vue Bénéfice (FIN-PROFIT-001 à 004)", () => {
     const two = await getProfitBreakdown(A.ctx, [est], { from: "2026-12-01", to: "2026-12-02" }, { granularity: "day", compare: "none" });
     expect(day.taxes[0]!.current.basis).toEqual({ from: "2026-01-01", to: "2026-12-02" });
     expect(day.taxes[0]!.current.ratePct).toBe(two.taxes[0]!.current.ratePct);
-    expect(day.total.line.tax.formula).toMatch(/exercice en cours, du 01\/01\/2026 au 02\/12\/2026/);
+    // Données d'ALTAIR seulement depuis le 01/12/2026 : seuls ces 2 jours sont annualisés, exercice partiel signalé.
+    expect(day.taxes[0]!.current).toMatchObject({ covered: { from: "2026-12-01", to: "2026-12-02" }, partial: true });
+    expect(day.total.line.tax.formula).toMatch(/exercice en cours couvert par ALTAIR, du 01\/12\/2026 au 02\/12\/2026/);
+    expect(day.total.line.tax.warnings.join(" ")).toMatch(/Exercice partiel : ALTAIR n'a des ventes que depuis le 01\/12\/2026/);
+    expect(day.total.line.tax.reliability).toBe("low");
+    // Sans ce correctif, 11 mois sans données comptés comme nuls : bénéfice annualisé ≈ 400 € au lieu de 73 000 €.
+    expect(day.taxes[0]!.current.annualisedProfit).toBe("73000.00");
     // Clôture en juin : l'exercice commence le 1er juillet.
     await db.update(schema.companies).set({ calendarSettings: { fiscalYearEndMonth: 6, corporateTax: true, dsnDay: null } }).where(eq(schema.companies.id, co));
     const june = await getProfitBreakdown(A.ctx, [est], { from: "2026-12-02", to: "2026-12-02" }, { granularity: "day", compare: "none" });
     expect(june.taxes[0]!.current.basis).toEqual({ from: "2026-07-01", to: "2026-12-02" });
     await db.update(schema.companies).set({ calendarSettings: null }).where(eq(schema.companies.id, co));
+  });
+
+  it("FIN-010 : aucune vente sur l'exercice, taux d'impôt « Donnée manquante » et jamais 0", async () => {
+    await createExpense(A.ctx, { establishmentId: est, category: "rent", label: "Loyer 2024", periodStart: "2024-06-01", periodEnd: "2024-06-30", amountHt: "300", vatRate: "20", dataStatus: "real_unvalidated" });
+    const v = await getProfitBreakdown(A.ctx, [est], { from: "2024-06-01", to: "2024-06-02" }, { granularity: "day", compare: "none" });
+    expect(v.taxes[0]!.current).toMatchObject({ ratePct: null, annualisedProfit: null, annualTax: null });
+    expect(v.total.line.tax.value).toBeNull();
+    expect(v.total.line.profitAfterTax.value).toBeNull();
   });
 
   it("droits : un serveur ne voit pas le bénéfice", async () => {

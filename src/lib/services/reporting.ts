@@ -1,12 +1,12 @@
 import { and, eq, gte, inArray, lte, max, sql } from "drizzle-orm";
-import { isCategoryTarget, pennylaneChargeLines, replacedByPennylane, type CategoryTarget, type PennylaneInvoiceInput, type PennylaneSkipped } from "@/lib/pennylane/categories";
+import { isCategoryTarget, pennylaneChargeLines, replacedByPennylane, type AltairPurchaseDoc, type CategoryTarget, type PennylaneInvoiceInput, type PennylaneSkipped } from "@/lib/pennylane/categories";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   Money, addDays, computeOperatingResult, computePayrollEstimate, computeSalesMetrics, costOfGoodsInputs, dedupPurchaseWindow, detectDoubleCounting, isPayrollCharge, valuationLabel,
   type CogsPurchaseInput, type DataStatus, type ExpenseInput, type InventorySnapshot, type Period, type SalesMetrics,
 } from "@/lib/finance";
-import { expenseInputsForDedup, queryPurchaseLines } from "./expenses";
+import { expenseInputsForDedup, purchaseDocHeaders, queryPurchaseLines } from "./expenses";
 import { listSalePayments, listSales, listSalesTotals } from "./sales";
 import { familyRulesForMetrics, servicePeriodsForMetrics } from "./sales-settings";
 import { getOrganization } from "./structure";
@@ -128,7 +128,9 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
   // saisies du même poste sur la même période (la saisie n'est qu'un secours).
   // Rapprochement pièce à pièce (FIN-001) : seule la même facture n'est comptée qu'une fois ; les achats de marchandises
   // Pennylane absents d'ALTAIR entrent dans le coût des marchandises.
-  const docs = [...new Map(purchases.filter((p) => p.source !== "transfer").map((p) => [p.invoiceId, { invoiceId: p.invoiceId, establishmentId: p.establishmentId, date: p.date, supplier: p.supplier, number: p.number ?? null, totalHt: p.invoiceTotalHt ?? null }])).values()];
+  // Jumelles cherchées sur toute la fenêtre des pièces Pennylane (FIN-001) : une facture d'assurance saisie dans ALTAIR il y
+  // a 5 mois écarte sa jumelle Pennylane étalée sur 12 mois, quel que soit le mois affiché.
+  const docs = inp.pennylane.altairDocs.filter((d) => ests.has(d.establishmentId));
   const penny = pennylaneChargeLines({
     invoices: inp.pennylane.invoices.filter((x) => ests.has(x.establishmentId)),
     mapping: inp.pennylane.mapping,
@@ -200,6 +202,8 @@ function pennylaneWarnings(skipped: readonly PennylaneSkipped[], replacedCount: 
   if (pay.n) out.push(`${fmt(pay.total)} € HT de factures Pennylane « personnel » non ajoutés : la masse salariale vient du planning, des pointages et des contrats.`);
   const twins = sum(["altair_purchases"]);
   if (twins.n) out.push(`${twins.n} facture(s) Pennylane déjà présente(s) dans les achats ALTAIR (${fmt(twins.total)} € HT) : chaque pièce n'est comptée qu'une fois.`);
+  const near = sum(["to_confirm"]);
+  if (near.n) out.push(`${near.n} facture(s) Pennylane à confirmer (${fmt(near.total)} € HT) : elles ressemblent à une facture d'achat ALTAIR sans correspondre exactement (numéro, fournisseur ou montant). Non comptées pour ne pas doubler la consommation ; corrigez le numéro, le fournisseur ou le montant de la facture d'achat ALTAIR pour les rapprocher, ou saisissez l'achat manquant.`);
   if (replacedCount) out.push(`${replacedCount} charge(s) saisie(s) remplacée(s) par les factures Pennylane du même poste (conservées, non comptées).`);
   return out;
 }
@@ -211,20 +215,24 @@ function pennylaneWarnings(skipped: readonly PennylaneSkipped[], replacedCount: 
 export async function pennylaneChargeInputs(ctx: AccessContext, establishmentIds: string[], window: Period, dbx: DB = defaultDb) {
   const mapping = new Map<string, CategoryTarget | null>();
   const spreads = new Map<string, number>();
-  if (!establishmentIds.length) return { invoices: [] as PennylaneInvoiceInput[], mapping, spreads };
+  if (!establishmentIds.length) return { invoices: [] as PennylaneInvoiceInput[], mapping, spreads, altairDocs: [] as AltairPurchaseDoc[] };
   const R = schema.pennylaneRecords, M = schema.pennylaneCategoryMappings, S = schema.pennylaneCategorySpreads;
   // Une pièce étalée (jusqu'à 12 mois) peut couvrir la fenêtre : lecture depuis 11 mois avant son début.
   const from = `${addDays(`${window.from.slice(0, 7)}-01`, -334).slice(0, 7)}-01`;
-  const [rows, maps, spreadRows] = await Promise.all([
+  const to = addDays(window.to, 31);
+  const [rows, maps, spreadRows, altairDocs] = await Promise.all([
     dbx.select({ id: R.id, establishmentId: R.establishmentId, date: R.date, number: R.number, thirdParty: R.thirdParty, raw: R.raw, categories: R.categories }).from(R)
-      .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, establishmentIds), eq(R.kind, "supplier_invoice"), gte(R.date, from), lte(R.date, addDays(window.to, 31)))),
+      .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, establishmentIds), eq(R.kind, "supplier_invoice"), gte(R.date, from), lte(R.date, to))),
     dbx.select({ key: M.categoryKey, target: M.target }).from(M).where(eq(M.organizationId, ctx.organizationId)),
     dbx.select({ key: S.categoryKey, months: S.months }).from(S).where(eq(S.organizationId, ctx.organizationId)),
+    // Factures d'achat ALTAIR sur la même fenêtre (à 3 jours près de chaque bord), pour le seul rapprochement pièce à pièce.
+    purchaseDocHeaders(ctx, establishmentIds, { from: addDays(from, -5), to: addDays(to, 5) }, dbx),
   ]);
   for (const m of maps) mapping.set(m.key, isCategoryTarget(m.target) ? m.target : null);
   for (const r of spreadRows) spreads.set(r.key, r.months);
   return {
     spreads,
+    altairDocs,
     invoices: rows.filter((r) => r.date).map((r) => ({ id: r.id, establishmentId: r.establishmentId, date: r.date!, number: r.number, thirdParty: r.thirdParty, raw: (r.raw ?? {}) as Record<string, unknown>, categories: r.categories ?? null })),
     mapping,
   };

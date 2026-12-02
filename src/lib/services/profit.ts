@@ -10,7 +10,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  D, DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, daysInPeriod, effectiveTaxRate, fiscalYearToDate, profitBuckets, profitLineFromResult,
+  D, DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, daysInPeriod, effectiveTaxRate, fiscalYearToDate, missingTaxRate, profitBuckets, profitLineFromResult,
   dishProfits, staffMinutesByHour, sumProfitLines, type DishInput,
   type CorporateTaxSettings, type EffectiveTaxRate, type HourlyProfit, type Period, type ProfitBucket, type ProfitCompareMode, type ProfitGranularity, type ProfitLine, type ProfitRow,
 } from "@/lib/finance";
@@ -180,8 +180,15 @@ export async function getProfitBreakdown(
   const [curTax, prevTax] = await Promise.all([taxWindows(viewPeriod.to), prev && comparePeriod ? taxWindows(comparePeriod.to) : null]);
   const rateOf = (w: Awaited<ReturnType<typeof taxWindows>>, i: number, g: Group) => {
     const p = w.basis[i]!;
-    const r = operatingResultFromInputs(w.inputs!, p, g.establishmentIds, withDetail);
-    return effectiveTaxRate(Money.of(r.operatingResult.value ?? "0"), daysInPeriod(p), g.settings, p);
+    // FIN-010 : seuls les jours couverts par ALTAIR (depuis la première vente de l'exercice) sont annualisés ; avant, ALTAIR
+    // ne sait rien et compter ces jours comme nuls ferait baisser le taux. Aucune vente sur l'exercice : taux manquant.
+    const ests = new Set(g.establishmentIds);
+    const first = w.inputs!.sales.filter((s) => ests.has(s.establishmentId) && s.businessDate >= p.from && s.businessDate <= p.to).map((s) => s.businessDate).sort()[0];
+    if (!first) return missingTaxRate(g.settings, p);
+    const covered: Period = { from: first, to: p.to };
+    const r = operatingResultFromInputs(w.inputs!, covered, g.establishmentIds, withDetail);
+    if (r.operatingResult.value === null) return missingTaxRate(g.settings, p);
+    return effectiveTaxRate(Money.of(r.operatingResult.value), daysInPeriod(covered), g.settings, p, covered);
   };
   const taxes: CompanyTax[] = groups.map((g, i) => ({
     companyId: g.companyId, companyName: g.companyName, establishmentIds: g.establishmentIds,
@@ -210,9 +217,11 @@ export async function getProfitBreakdown(
     const blended = (which: "current" | "previous") => {
       // Plusieurs sociétés : taux moyen pondéré = impôt total ÷ bénéfice total de la journée (0 si négatif).
       const line = which === "current" ? rows[0]!.line : rows[0]!.compare?.line;
-      if (!line || line.tax.value === null || line.profitBeforeTax.value === null) return "0";
+      if (!line || line.profitBeforeTax.value === null) return "0";
       const before = Money.of(line.profitBeforeTax.value);
-      return before.isNegative() || before.isZero() ? "0" : Money.of(line.tax.value).amount.div(before.amount).times(100).toString();
+      if (before.isNegative() || before.isZero()) return "0";
+      // Taux d'impôt manquant (FIN-010) : l'impôt à l'heure reste « Donnée manquante », jamais 0.
+      return line.tax.value === null ? null : Money.of(line.tax.value).amount.div(before.amount).times(100).toString();
     };
     const [current, previous] = await Promise.all([
       hourlyFor(ctx, establishmentIds, day, rows[0]!.line, blended("current"), dbx),
@@ -225,7 +234,7 @@ export async function getProfitBreakdown(
 }
 
 /** Détail à l'heure d'un jour : ventes horodatées (caisse) et présence de l'équipe (shifts, heures réelles si validés). */
-async function hourlyFor(ctx: AccessContext, establishmentIds: string[], date: string, day: ProfitLine, taxRatePct: string, dbx: DB): Promise<HourlyProfit> {
+async function hourlyFor(ctx: AccessContext, establishmentIds: string[], date: string, day: ProfitLine, taxRatePct: string | null, dbx: DB): Promise<HourlyProfit> {
   const s = schema.shifts;
   const [sales, shifts] = await Promise.all([
     listSales(ctx, establishmentIds, { from: date, to: date }, dbx),
