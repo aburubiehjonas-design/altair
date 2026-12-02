@@ -127,7 +127,8 @@ describe("Mois clos : chemins d'écriture indirects (FIN-004, revue d'intégrati
   it("stock : une écriture d'octobre dans l'intervalle d'inventaires qui commence en septembre est refusée, après l'inventaire suivant elle passe", async () => {
     const inv = (countDate: string) => ({ organizationId: A.org.id, establishmentId: est, countDate, status: "validated", totalValue: "500.00", createdBy: A.userId, validatedBy: A.userId, validatedAt: new Date() });
     // Table en ajout seul : ces inventaires restent (dernier test qui lit le coût des marchandises de cet établissement).
-    await db.insert(schema.inventories).values([inv("2026-09-25"), inv("2026-10-20")]);
+    // Inventaire d'ouverture au 31/08 : septembre est chiffré par la chaîne d'inventaires.
+    await db.insert(schema.inventories).values([inv("2026-08-31"), inv("2026-09-25"), inv("2026-10-20")]);
     await expect(invoice("2026-10-05", "300.00", "F-oct-2")).rejects.toThrow(/entre deux inventaires/);
     await expect(createInventory(A.ctx, { establishmentId: est, countDate: "2026-10-10" })).rejects.toBeInstanceOf(StockError);
     const [oct] = await db.select().from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.invoiceNumber, "F-oct"));
@@ -140,6 +141,21 @@ describe("Mois clos : chemins d'écriture indirects (FIN-004, revue d'intégrati
     // Rapprochement Pennylane d'une pièce dans l'intervalle (relecture d'intégration) : même garde qu'une facture ALTAIR.
     const [rec] = await db.insert(schema.pennylaneRecords).values({ organizationId: A.org.id, establishmentId: est, kind: "supplier_invoice", externalId: "pl-oct-1", number: "PL-OCT", date: "2026-10-05", amount: "300.00" }).returning();
     await expect(decidePennylaneMatch(A.ctx, { recordId: rec!.id, purchaseInvoiceId: oct!.id, decision: "distinct" })).rejects.toThrow(/entre deux inventaires/);
+    // Pièce hors marchandises (entretien, catégorie rangée par correspondance) : seul son jour compte, octobre est ouvert.
+    await db.insert(schema.pennylaneCategoryMappings).values({ organizationId: A.org.id, categoryKey: "entretien materiel", label: "Entretien matériel", target: "cleaning_maintenance", updatedBy: A.userId });
+    const [maint] = await db.insert(schema.pennylaneRecords).values({ organizationId: A.org.id, establishmentId: est, kind: "supplier_invoice", externalId: "pl-oct-2", number: "PL-OCT-2", date: "2026-10-06", amount: "480.00",
+      categories: [{ id: "c-ent", label: "Entretien matériel", weight: null, groupId: null }] }).returning();
+    await decidePennylaneMatch(A.ctx, { recordId: maint!.id, purchaseInvoiceId: oct!.id, decision: "distinct" });
+  });
+
+  it("premier inventaire en cours de mois clos : le mois reste chiffré sur ses achats, l'intervalle n'y remonte pas", async () => {
+    const co = (await db.select().from(schema.companies).where(eq(schema.companies.organizationId, A.org.id)))[0]!;
+    const est3 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Neuf" })).id;
+    await db.insert(schema.inventories).values({ organizationId: A.org.id, establishmentId: est3, countDate: "2026-11-15", status: "validated", totalValue: "600.00", createdBy: A.userId, validatedBy: A.userId, validatedAt: new Date() });
+    await closePeriod(A.ctx, { establishmentId: est3, month: "2026-11", today: TODAY });
+    await createInventory(A.ctx, { establishmentId: est3, countDate: "2026-12-31" });
+    await db.insert(schema.inventories).values({ organizationId: A.org.id, establishmentId: est3, countDate: "2026-12-07", status: "validated", totalValue: "650.00", createdBy: A.userId, validatedBy: A.userId, validatedAt: new Date() });
+    await invoice("2026-12-03", "200.00", "F-neuf-1", est3);
   });
 
   it("sans inventaire après un mois clos, les achats du mois suivant restent possibles ; un nouvel inventaire, lui, est refusé", async () => {
