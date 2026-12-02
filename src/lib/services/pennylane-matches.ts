@@ -19,12 +19,16 @@ export interface ToConfirmItem {
   altair: { invoiceId: string; number: string | null; supplier: string | null; date: string; totalHt: string | null };
   /** Relevé mensuel (NEW-006) : livraisons ALTAIR qu'il semble récapituler, leur total et l'écart avec la pièce (pièce − total). */
   statement: { deliveries: { invoiceId: string; number: string | null; date: string; totalHt: string | null }[]; totalHt: string; gapHt: string } | null;
+  /** Une décision « même pièce » existait mais une livraison couverte a disparu : elle ne s'applique plus. */
+  staleDecision: boolean;
 }
 export interface DecidedItem {
   recordId: string; date: string | null; number: string | null; supplier: string | null; decision: "same" | "distinct";
   altairNumber: string | null; decidedAt: Date; decidedBy: string | null;
   /** Nombre de livraisons couvertes quand la décision porte sur un relevé (sinon 1). */
   coveredCount: number;
+  /** Décision caduque (livraison couverte disparue) : la pièce est de nouveau « à confirmer ». */
+  stale: boolean;
 }
 
 /** Factures Pennylane des 12 derniers mois à trancher, et les 30 dernières décisions (pour les annuler). */
@@ -48,7 +52,7 @@ export async function pennylaneMatchReview(ctx: AccessContext, establishmentIds:
     toConfirm.push({ recordId: x.recordId, establishmentId: x.establishmentId, date: x.date, number: inv.number, supplier: inv.thirdParty, amountHt: x.amountHt,
       altair: { invoiceId: d.invoiceId, number: d.number, supplier: d.supplier, date: d.date, totalHt: d.totalHt },
       statement: covered.length > 1 ? { deliveries: covered.map((c) => ({ invoiceId: c.invoiceId, number: c.number, date: c.date, totalHt: c.totalHt })),
-        totalHt: total.toFixed(2), gapHt: new D(x.amountHt).minus(total).toFixed(2) } : null });
+        totalHt: total.toFixed(2), gapHt: new D(x.amountHt).minus(total).toFixed(2) } : null, staleDecision: !!x.staleDecision });
   }
   toConfirm.sort((a, b) => b.date.localeCompare(a.date));
   const X = schema.pennylaneMatchDecisions, R = schema.pennylaneRecords, P = schema.purchaseInvoices;
@@ -56,7 +60,8 @@ export async function pennylaneMatchReview(ctx: AccessContext, establishmentIds:
     .from(X).innerJoin(R, eq(R.id, X.pennylaneRecordId)).innerJoin(P, eq(P.id, X.purchaseInvoiceId)).leftJoin(schema.users, eq(schema.users.id, X.decidedBy))
     .where(and(eq(X.organizationId, ctx.organizationId), inArray(X.establishmentId, establishmentIds))).orderBy(desc(X.decidedAt)).limit(30);
   return { toConfirm, decided: decided.map(({ coveredInvoiceIds, ...d }) => ({ ...d, decision: d.decision === "same" ? "same" as const : "distinct" as const,
-    coveredCount: Array.isArray(coveredInvoiceIds) && coveredInvoiceIds.length ? coveredInvoiceIds.length : 1 })) };
+    coveredCount: Array.isArray(coveredInvoiceIds) && coveredInvoiceIds.length ? coveredInvoiceIds.length : 1,
+    stale: toConfirm.some((t) => t.recordId === d.recordId && t.staleDecision) })) };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -68,7 +73,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function decidePennylaneMatch(ctx: AccessContext, input: { recordId: string; purchaseInvoiceId: string; decision: string; coveredInvoiceIds?: readonly string[] | null }, dbx: DB = defaultDb) {
   assertPermission(ctx, "budget.manage");
   if (input.decision !== "same" && input.decision !== "distinct") throw new PennylaneMatchError("Décision invalide.");
-  const covered = input.decision === "same" && input.coveredInvoiceIds?.length ? [...new Set(input.coveredInvoiceIds)] : null;
+  // Identifiants ramenés en minuscules : ils sont comparés tels quels au calcul (jamais une décision enregistrée mais inopérante).
+  input = { ...input, recordId: input.recordId.trim().toLowerCase(), purchaseInvoiceId: input.purchaseInvoiceId.trim().toLowerCase() };
+  const covered = input.decision === "same" && input.coveredInvoiceIds?.length ? [...new Set(input.coveredInvoiceIds.map((id) => id.trim().toLowerCase()))] : null;
   if (covered && (covered.length > 200 || !covered.every((id) => UUID.test(id)) || !covered.includes(input.purchaseInvoiceId)))
     throw new PennylaneMatchError("Livraisons couvertes invalides.");
   const R = schema.pennylaneRecords, P = schema.purchaseInvoices, X = schema.pennylaneMatchDecisions;
