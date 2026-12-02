@@ -52,7 +52,17 @@ describe("Pennylane et achats ALTAIR : chaque pièce comptée une fois", () => {
     await pennylaneInvoice({ number: null, thirdParty: "Primeurs Martin SARL", date: "2026-03-05", ht: "420.00", label: "Food" });
     const r = await getOperatingResult(A.ctx, [est], { from: "2026-03-01", to: "2026-03-31" });
     expect(r.costOfGoods.value === null ? null : Money.of(r.costOfGoods.value).toFixed()).toBe("418.40");
-    expect(r.operatingResult.warnings.join(" ")).toMatch(/1 facture\(s\) Pennylane à confirmer \(420,00 € HT\)/);
+    expect(r.operatingResult.warnings.join(" ")).toMatch(/1 facture\(s\) Pennylane à confirmer \(420,00 € HT\) : Facture \(Primeurs Martin SARL\) du 05\/03\/2026, 420,00 € HT/);
+  });
+
+  it("NEW-003 : une quasi-jumelle étalée reste signalée dans chacun des mois qu'elle aurait couverts", async () => {
+    const sup = (await createSupplier(A.ctx, { name: "Assur Pro" })).id;
+    await altairInvoice(sup, "AP-1", "2026-06-01", "insurance", "2400.00");
+    await pennylaneInvoice({ number: null, thirdParty: "Assur Pro", date: "2026-06-02", ht: "2410.00", label: "Assurances" });
+    const aug = await getOperatingResult(A.ctx, [est], { from: "2026-08-01", to: "2026-08-31" });
+    expect(aug.operatingResult.warnings.join(" ")).toMatch(/à confirmer .*du 02\/06\/2026, 2410,00 € HT, facture d'un mois précédent étalée sur cette période/);
+    const next = await getOperatingResult(A.ctx, [est], { from: "2027-06-01", to: "2027-06-30" });
+    expect(next.operatingResult.warnings.join(" ")).not.toMatch(/Assur Pro/);
   });
 
   it("deux pièces Pennylane identiques pour une seule facture ALTAIR : une seule est écartée", async () => {

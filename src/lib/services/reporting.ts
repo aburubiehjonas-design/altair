@@ -149,7 +149,7 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
     ...pennyLines.map((l) => ({ id: l.id, source: "pennylane" as const, establishmentId: l.establishmentId, category: l.category, periodStart: l.periodStart, periodEnd: l.periodEnd,
       amountHt: l.amountHt, status: "real_unvalidated" as DataStatus, supplier: l.supplier, decision: null, label: l.label })),
   ];
-  const extraWarnings = pennylaneWarnings(penny.skipped.filter((x) => x.date >= period.from && x.date <= period.to), replaced.replaced.filter((e) => touches(e.periodStart, e.periodEnd)).length);
+  const extraWarnings = pennylaneWarnings(penny.skipped.filter((x) => x.date <= period.to && (x.until ?? x.date) >= period.from), period, replaced.replaced.filter((e) => touches(e.periodStart, e.periodEnd)).length);
   const pennyCogs = pennyPurchases.filter((p) => p.date >= period.from && p.date <= period.to);
   if (pennyCogs.length) extraWarnings.push(`${Money.sum(pennyCogs.map((p) => Money.of(p.amountHt))).round().toFixed().replace(".", ",")} € HT d'achats de marchandises lus dans Pennylane (${new Set(pennyCogs.map((p) => p.invoiceId.split(":")[1])).size} facture(s) absente(s) des achats ALTAIR) inclus dans le coût des marchandises.`);
   const cogs = costOfGoodsInputs({ period, establishmentIds, inventories, purchases: [...allPurchases, ...transfers] });
@@ -187,7 +187,7 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
 }
 
 /** Avertissements Pennylane d'une période : montants non comptés, par motif. */
-function pennylaneWarnings(skipped: readonly PennylaneSkipped[], replacedCount: number): string[] {
+function pennylaneWarnings(skipped: readonly PennylaneSkipped[], period: Period, replacedCount: number): string[] {
   const sum = (r: PennylaneSkipped["reason"][]) => {
     const xs = skipped.filter((x) => r.includes(x.reason));
     return { n: new Set(xs.map((x) => x.recordId)).size, total: Money.sum(xs.map((x) => Money.of(x.amountHt))) };
@@ -203,7 +203,13 @@ function pennylaneWarnings(skipped: readonly PennylaneSkipped[], replacedCount: 
   const twins = sum(["altair_purchases"]);
   if (twins.n) out.push(`${twins.n} facture(s) Pennylane déjà présente(s) dans les achats ALTAIR (${fmt(twins.total)} € HT) : chaque pièce n'est comptée qu'une fois.`);
   const near = sum(["to_confirm"]);
-  if (near.n) out.push(`${near.n} facture(s) Pennylane à confirmer (${fmt(near.total)} € HT) : elles ressemblent à une facture d'achat ALTAIR sans correspondre exactement (numéro, fournisseur ou montant). Non comptées pour ne pas doubler la consommation ; corrigez le numéro, le fournisseur ou le montant de la facture d'achat ALTAIR pour les rapprocher, ou saisissez l'achat manquant.`);
+  if (near.n) {
+    // Liste nominative (NEW-003) : jusqu'à 5 pièces, avec fournisseur, date et montant, pour les retrouver sans chercher.
+    const docs = [...new Map(skipped.filter((x) => x.reason === "to_confirm").map((x) => [x.recordId, x])).values()];
+    const fr = (d: string) => d.split("-").reverse().join("/");
+    const list = docs.slice(0, 5).map((x) => `${x.label}${x.supplier ? ` (${x.supplier})` : ""} du ${fr(x.date)}, ${fmt(Money.of(x.amountHt))} € HT${x.date < period.from ? ", facture d'un mois précédent étalée sur cette période" : ""}`).join(" ; ");
+    out.push(`${near.n} facture(s) Pennylane à confirmer (${fmt(near.total)} € HT) : ${list}${docs.length > 5 ? ` ; et ${docs.length - 5} autre(s)` : ""}. Elles ressemblent à une facture d'achat ALTAIR sans correspondre exactement (numéro, fournisseur ou montant). Non comptées pour ne pas doubler la consommation ; corrigez le numéro, le fournisseur ou le montant de la facture d'achat ALTAIR pour les rapprocher, ou saisissez l'achat manquant.`);
+  }
   if (replacedCount) out.push(`${replacedCount} charge(s) saisie(s) remplacée(s) par les factures Pennylane du même poste (conservées, non comptées).`);
   return out;
 }

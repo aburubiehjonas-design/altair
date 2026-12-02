@@ -180,7 +180,10 @@ const monthOf = (d: string) => {
   return { periodStart: `${d.slice(0, 7)}-01`, periodEnd: `${d.slice(0, 7)}-${String(last).padStart(2, "0")}` };
 };
 
-export interface PennylaneSkipped { recordId: string; establishmentId: string; date: string; amountHt: string; label: string; reason: "uncategorized" | "unmapped" | "no_category" | "no_ht" | "payroll" | "altair_purchases" | "to_confirm" | "ignored"; matchedInvoiceId?: string }
+export interface PennylaneSkipped { recordId: string; establishmentId: string; date: string; amountHt: string; label: string; reason: "uncategorized" | "unmapped" | "no_category" | "no_ht" | "payroll" | "altair_purchases" | "to_confirm" | "ignored"; matchedInvoiceId?: string;
+  /** Dernier jour que la pièce aurait couvert une fois étalée (NEW-003) : le signalement vaut pour chacun de ces mois. */
+  until?: string;
+  supplier?: string | null }
 
 const normRef = (v: string | null | undefined) => (v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^0+/, "");
 const LEGAL = /\b(sas|sasu|sarl|eurl|sa|snc|sci|ets|etablissements|societe|ste|groupe|france)\b/g;
@@ -286,14 +289,18 @@ export function pennylaneChargeLines(input: {
     if (inv.categories === null) { skipped.push({ ...base, amountHt: ht, label: "Catégories pas encore lues", reason: "no_category" }); continue; }
     // Montant signé : un avoir (drapeau Pennylane) diminue le coût, il n'est jamais compté en charge positive (NEW-005).
     const amount = signed.get(inv.id)!;
+    // Étendue que la pièce aurait couverte (étalement le plus long de ses catégories) : jumelle ou « à confirmer » est
+    // signalée dans chacun de ces mois, pas seulement celui de la facture (NEW-003).
+    const months = Math.max(1, ...inv.categories.map((c) => input.spreads?.get(categoryKey(c.label)) ?? 1));
+    const until = monthOf(addMonths(monthStart(inv.date), months - 1)).periodEnd;
     const twin = twins.get(inv.id);
     if (twin) {
-      skipped.push({ ...base, amountHt: amount, label: inv.number ?? "Facture", reason: "altair_purchases", matchedInvoiceId: twin.invoiceId });
+      skipped.push({ ...base, amountHt: amount, label: inv.number ?? "Facture", reason: "altair_purchases", until, supplier: inv.thirdParty, matchedInvoiceId: twin.invoiceId });
       continue;
     }
     const near = nearAltairPurchase(inv, signed.get(inv.id)!, unpaired);
     if (near) {
-      skipped.push({ ...base, amountHt: amount, label: inv.number ?? "Facture", reason: "to_confirm", matchedInvoiceId: near.invoiceId });
+      skipped.push({ ...base, amountHt: amount, label: inv.number ?? "Facture", reason: "to_confirm", until, supplier: inv.thirdParty, matchedInvoiceId: near.invoiceId });
       continue;
     }
     const { parts, unsorted } = splitByCategories(Money.of(amount), inv.categories, input.mapping);
