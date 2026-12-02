@@ -49,7 +49,7 @@
 | 5 | Stabilité et performance (agrégats SQL, planificateur, délais, index, concurrence) | Le serveur ne doit pas tomber | ✅ branche (TEC-001, 005, 010 partiels) |
 | 6 | Base, journal d'audit inviolable, RLS effective, sauvegardes chiffrées et externalisées, reprise | Protection des données et continuité ; avancé juste après le lot 3 (le 2 décembre) | 🔧 |
 | 7 | Rôles et navigation par métier | Chaque poste ne voit que ce qui le concerne | ✅ branche |
-| 8 | Comptabilité de gestion (dotations, intérêts, IS, masse salariale complète, EBE, seuil) | Résultat juste | ⏳ |
+| 8 | Comptabilité de gestion (dotations, intérêts, IS, masse salariale complète, EBE, seuil) | Résultat juste | ✅ branche (FIN-019 justifié) |
 | 9 | RH et planning réglementaires (pointeuse non biométrique, contrats, registre, conservation, mineurs, pauses, nuit, fériés) | Responsabilité d'employeur | ⏳ |
 | 10 | Exploitation quotidienne (briefings, flash, ruptures, remplacements, accidents, écarts de caisse, débriefings) | Outil central de la journée | ⏳ |
 | 11 | Mode Contrôle administratif complet | Préparer tous les contrôles | ⏳ |

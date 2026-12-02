@@ -94,7 +94,9 @@ describe("préparation de la paie : changements en cours de mois", () => {
   it("FIN-012 : semaine faite dans deux établissements de la même société, heures majorées là où elles tombent", async () => {
     const zoe = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Zoé", birthName: "Exemple", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12" } })).id;
     // Semaine du 23 novembre : 2 × 10 h à la Brasserie (lundi, mardi), puis 3 × 8 h 20 au Bistrot (mercredi à vendredi) = 45 h.
+    // (Mutée au Bistrot le mercredi : le planning n'accepte que l'établissement de rattachement.)
     for (const [date, e, end] of [["2026-11-23", est, "20:00"], ["2026-11-24", est, "20:00"], ["2026-11-25", est2, "18:20"], ["2026-11-26", est2, "18:20"], ["2026-11-27", est2, "18:20"]] as const) {
+      if (e === est2 && date === "2026-11-25") await db.update(schema.employees).set({ establishmentId: est2 }).where(eq(schema.employees.id, zoe));
       const s = await createShift(A.ctx, { establishmentId: e, employeeId: zoe, date, startTime: "10:00", endTime: end });
       await validateShift(A.ctx, s.id, {});
     }

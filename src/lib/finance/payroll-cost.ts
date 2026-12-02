@@ -65,7 +65,7 @@ export interface PayrollEstablishmentEstimate {
   missingRate: { employeeId: string; minutes: number }[];
   draftMinutes: number;
   pendingClock: number;
-  /** Heures complémentaires et supplémentaires non valorisées (tranches HCR). */
+  /** Heures complémentaires et supplémentaires (tranches HCR), valorisées depuis FIN-011. */
   overtime: WeekSplit;
   replacedDays: string[];
   reliability: Reliability;

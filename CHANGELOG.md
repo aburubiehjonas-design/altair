@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [À numéroter] — 02/12/2026 — Un bénéfice estimé plus juste (lot 8 du plan 90/100)
+### Modifié
+- **Immobilisations** : un bien inscrit au registre des immobilisations n'est plus compté en charge le jour de son achat ; son coût est réparti sur sa durée d'usage (dotation estimée, jusqu'à sa cession). Le plan officiel reste celui de l'expert-comptable.
+- **Impôt** : une société déclarée non soumise à l'impôt sur les sociétés n'a plus d'impôt estimé. Le pré-bilan parle de « résultat estimé après impôt (hors intérêts d'emprunt et exceptionnel) » et ne se présente plus comme le compte 12.
+- **Masse salariale du résultat** : majorations des heures supplémentaires (barème HCR) et complémentaires (10 % puis 25 %), primes saisies, repas validés et provision de congés payés de 10 % sont maintenant compris ; ce qui reste exclu est écrit sous le chiffre.
+- **Préparation de la paie** : heures complémentaires en deux colonnes (+10 % et +25 %) ; une semaine faite dans plusieurs établissements de la même société est décomptée en entier.
+- **Seuil de rentabilité** : commissions des plateformes et redevances de franchise comptées comme charges variables.
+- **Charges prévisionnelles** : un résultat qui en contient passe au statut « prévisionnel » et chiffre la part prévue.
+- **Simulation d'un deuxième restaurant** : hypothèses par défaut annoncées ; « Trésorerie mensuelle disponible après échéance » remplace « Résultat après remboursement ».
+- **Jours sans vente** : la répartition des charges fixes par jour calendaire est écrite, et un jour sans vente le signale.
+
 ## [0.186.0] — 02/12/2026 — Chaque métier voit ce qui le concerne (lot 7 du plan 90/100)
 ### Modifié
 - **Menu selon les droits** : le menu, l'espace personnel et les onglets du téléphone ne proposent plus que les pages ouvertes au compte. Les rôles « RH et planning » et « Achats » retrouvent leurs modules ; un chef ne voit plus la finance ; plus aucun lien ne mène à « Accès refusé ».
