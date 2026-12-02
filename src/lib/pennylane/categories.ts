@@ -183,7 +183,9 @@ const monthOf = (d: string) => {
 export interface PennylaneSkipped { recordId: string; establishmentId: string; date: string; amountHt: string; label: string; reason: "uncategorized" | "unmapped" | "no_category" | "no_ht" | "payroll" | "altair_purchases" | "to_confirm" | "ignored"; matchedInvoiceId?: string;
   /** Dernier jour que la pièce aurait couvert une fois étalée (NEW-003) : le signalement vaut pour chacun de ces mois. */
   until?: string;
-  supplier?: string | null }
+  supplier?: string | null;
+  /** Relevé mensuel (NEW-006) : factures d'achat ALTAIR (livraisons) qu'il récapitule. */
+  statementOf?: string[] }
 
 const normRef = (v: string | null | undefined) => (v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^0+/, "");
 const LEGAL = /\b(sas|sasu|sarl|eurl|sa|snc|sci|ets|etablissements|societe|ste|groupe|france)\b/g;
@@ -199,6 +201,12 @@ const closeAmount = (a: string | null, b: string) => {
   if (x.isNegative() !== y.isNegative()) return false;
   const tol = D.max(new D(1), y.abs().times("0.02"));
   return x.minus(y).abs().lte(tol);
+};
+
+/** Montant à `pct` près (même signe), pour reconnaître un relevé dont la somme des livraisons est proche. */
+const closeAmountPct = (a: string, b: string, pct: string) => {
+  const x = new D(a), y = new D(b);
+  return x.isNegative() === y.isNegative() && !y.isZero() && x.minus(y).abs().lte(y.abs().times(pct));
 };
 
 /** Avoir Pennylane : HT signé négativement pour le rapprochement (champs v2 tolérants). */
@@ -339,6 +347,7 @@ export function pennylaneChargeLines(input: {
   // Quasi-jumelles une pour une : une facture ALTAIR ne met « à confirmer » qu'une seule pièce Pennylane.
   const nearPool = new DocIndex(input.altairPurchases.filter((d) => !paired.has(d.invoiceId)));
   const nearUsed = new Set<string>();
+  const statementUsed = new Set<string>();
   for (const inv of input.invoices) {
     const ht = supplierInvoiceHt(inv.raw);
     const base = { recordId: inv.id, establishmentId: inv.establishmentId, date: inv.date };
@@ -361,6 +370,25 @@ export function pennylaneChargeLines(input: {
       nearUsed.add(near.invoiceId);
       skipped.push({ ...base, amountHt: amount, label: inv.number ?? "Facture", reason: "to_confirm", until, supplier: inv.thirdParty, matchedInvoiceId: near.invoiceId });
       continue;
+    }
+    // Relevé mensuel (NEW-006) : une pièce Pennylane d'un fournisseur qui récapitule des livraisons déjà saisies une à une
+    // dans ALTAIR (au moins deux factures du même fournisseur, même établissement, du 35e jour avant au 3e jour après).
+    // Somme égale à 1 € ou 2 % près : même marchandise, la pièce n'est pas comptée. Somme proche (à 25 % près) : « à confirmer ».
+    // Une décision « pièce distincte » sur la pièce l'emporte toujours.
+    if (!excluded) {
+      const t = Date.parse(`${inv.date}T00:00:00Z`);
+      const deliveries = nearPool.around(inv, 35).filter((d) => !nearUsed.has(d.invoiceId) && !statementUsed.has(d.invoiceId) && d.totalHt !== null
+        && Date.parse(`${d.date}T00:00:00Z`) <= t + 3 * 86_400_000 && sameSupplier(d.supplier, inv.thirdParty));
+      if (deliveries.length >= 2) {
+        const total = deliveries.reduce((acc, d) => acc.plus(new D(d.totalHt!)), new D(0)).toFixed(2);
+        const exact = closeAmount(total, amount);
+        if (exact || closeAmountPct(total, amount, "0.25")) {
+          for (const d of deliveries) statementUsed.add(d.invoiceId);
+          skipped.push({ ...base, amountHt: amount, label: `Relevé ${inv.number ?? ""}`.trim(), reason: exact ? "altair_purchases" : "to_confirm", until, supplier: inv.thirdParty,
+            matchedInvoiceId: deliveries[0]!.invoiceId, statementOf: deliveries.map((d) => d.invoiceId) });
+          continue;
+        }
+      }
     }
     const { parts, unsorted } = splitByCategories(Money.of(amount), inv.categories, input.mapping);
     for (const u of unsorted) skipped.push({ ...base, amountHt: u.amountHt.toFixed(), label: u.label, reason: u.reason });

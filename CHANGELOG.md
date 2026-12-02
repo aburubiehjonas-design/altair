@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [À numéroter] — 02/12/2026 — Chiffres financiers : suites de la relecture (lot 3 bis du plan 90/100)
+### Modifié
+- **Factures Pennylane « à confirmer »** (Finance › Catégories Pennylane) : nouvelle liste avec, pour chaque facture, l'achat ALTAIR qui lui ressemble et deux boutons, « Même pièce » (non comptée) ou « Pièce distincte, à compter ». La décision est gardée, journalisée et annulable. Les critères de ressemblance sont resserrés : un numéro seul ou un montant seul à plusieurs jours ne suffisent plus, et un achat ALTAIR ne retient qu'une seule facture Pennylane.
+- **Relevé mensuel d'un fournisseur** : une facture Pennylane qui récapitule des livraisons déjà saisies une à une dans ALTAIR n'est plus comptée une seconde fois (somme identique) ou passe « à confirmer » (somme proche).
+- **Signalements** : une facture « à confirmer » étalée sur plusieurs mois est signalée dans chacun d'eux, avec son fournisseur, sa date et son montant.
+- **Avoirs Pennylane** : déduits du coût au lieu d'y être ajoutés.
+- **Bénéfice par plat** : sans taux d'impôt connu, l'impôt et le bénéfice après impôt affichent « Donnée manquante » (et non 0 %).
+- **Impôt estimé** : une fermeture en début d'exercice (après des ventes en décembre) n'est plus prise pour un « exercice partiel ».
+- **Rapidité** : le rapprochement Pennylane / ALTAIR est indexé et calculé une seule fois par écran.
+### Base de données
+- Migration à numéroter (`drizzle/0133_decisions_jumelles.sql`) : table des décisions « même pièce / pièce distincte », isolée par restaurant.
+### Tests
+- Mis à jour : `tests/unit/pennylane-categories.test.ts` (dont 5 000 × 5 000 pièces), `tests/unit/dish-profit.test.ts`, `tests/integration/pennylane-jumelles.test.ts`, `tests/integration/profit.test.ts`.
+
 ## [À numéroter] — 02/12/2026 — Base de données et registres renforcés (lot 6 du plan 90/100, partie 2)
 ### Modifié
 - **Cloisonnement entre restaurants dans la base** : renforcé pour chaque page, action et téléchargement d'une personne connectée (détail dans l'annexe privée de l'audit).

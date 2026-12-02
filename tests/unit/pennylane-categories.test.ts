@@ -113,6 +113,24 @@ describe("Charges du résultat (FIN-PENNY-002)", () => {
     expect(sameDay.purchases.map((x) => x.invoiceId)).toEqual(["pennylane:s2:food"]);
   });
 
+  it("NEW-006 : relevé mensuel Pennylane qui récapitule des livraisons saisies dans ALTAIR : jamais compté deux fois", () => {
+    const food = [{ label: "Food" }];
+    const deliveries = [doc("d1", "2026-04-03", "Boucherie Lenoir", "BL-1", "410.00"), doc("d2", "2026-04-12", "Boucherie Lenoir", "BL-2", "395.50"), doc("d3", "2026-04-24", "Boucherie Lenoir", "BL-3", "420.00")];
+    const exact = pennylaneChargeLines({ invoices: [{ ...inv("r", "2026-04-30", "1225.50", food), number: "REL-04", thirdParty: "Boucherie Lenoir SARL" }], mapping: new Map(), altairPurchases: deliveries });
+    expect(exact.skipped.map((x) => [x.reason, x.statementOf])).toEqual([["altair_purchases", ["d1", "d2", "d3"]]]);
+    expect(exact.purchases).toEqual([]);
+    // Somme proche (une livraison manque dans ALTAIR) : « à confirmer », jamais comptée d'office.
+    const close = pennylaneChargeLines({ invoices: [{ ...inv("r", "2026-04-30", "1400.00", food), number: "REL-04", thirdParty: "Boucherie Lenoir" }], mapping: new Map(), altairPurchases: deliveries });
+    expect(close.skipped.map((x) => x.reason)).toEqual(["to_confirm"]);
+    // Autre fournisseur, ou une seule livraison : la pièce Pennylane est comptée.
+    const other = pennylaneChargeLines({ invoices: [{ ...inv("r", "2026-04-30", "1225.50", food), number: "X-1", thirdParty: "Poissonnerie Bleue" }], mapping: new Map(), altairPurchases: deliveries });
+    expect(other.purchases).toHaveLength(1);
+    // Décision « pièce distincte » : comptée malgré la ressemblance.
+    const distinct = pennylaneChargeLines({ invoices: [{ ...inv("r", "2026-04-30", "1225.50", food), number: "REL-04", thirdParty: "Boucherie Lenoir" }], mapping: new Map(), altairPurchases: deliveries,
+      decisions: new Map([["r", { purchaseInvoiceId: "d1", decision: "distinct" as const }]]) });
+    expect(distinct.purchases.map((x) => x.amountHt)).toEqual(["1225.50"]);
+  });
+
   it("NEW-001 : 5 000 pièces Pennylane face à 5 000 achats ALTAIR, rapprochées en temps quasi linéaire", () => {
     const day = (i: number) => new Date(Date.UTC(2026, 0, 1) + (i % 365) * 86_400_000).toISOString().slice(0, 10);
     const invoices = Array.from({ length: 5000 }, (_, i) => ({ ...inv(`v${i}`, day(i), `${100 + (i % 97)}.00`, [{ label: "Food" }]), number: `PN-${i}`, thirdParty: `Fournisseur ${i % 40}` }));
