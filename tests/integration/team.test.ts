@@ -130,7 +130,7 @@ describe("Fiches salariés", () => {
 describe("Temps partiel déjà embauché (lot 9)", () => {
   it("complète la répartition sur le contrat signé, journalisée, sans avenant ; refusée pour un temps plein ou une autre organisation", async () => {
     const e = await createEmployee(A.ctx, { ...base(), firstName: "Inès", contract: { ...cdi, weeklyHours: "20" } });
-    const c = (await getEmployee(A.ctx, e.id)).contracts[0]!;
+    const c = (await getEmployee(A.ctx, e.id))!.contracts[0]!;
     await expect(setContractPartTimeTerms(A.ctx, c.id, { partTimeSchedule: "" })).rejects.toThrow(/répartition/);
     const row = await setContractPartTimeTerms(A.ctx, c.id, { partTimeSchedule: "lundi à jeudi, 5 h", partTimeDerogation: "Demande écrite de la salariée (études)" });
     expect(row.partTimeSchedule).toBe("lundi à jeudi, 5 h");
@@ -140,6 +140,6 @@ describe("Temps partiel déjà embauché (lot 9)", () => {
     await expect(setContractPartTimeTerms(B.ctx, c.id, { partTimeSchedule: "x" })).rejects.toThrow(TeamError);
     await expect(setContractPartTimeTerms(as("staff"), c.id, { partTimeSchedule: "x" })).rejects.toThrow(PermissionDeniedError);
     const full = await createEmployee(A.ctx, { ...base(), firstName: "Paul", contract: cdi });
-    await expect(setContractPartTimeTerms(A.ctx, (await getEmployee(A.ctx, full.id)).contracts[0]!.id, { partTimeSchedule: "lundi" })).rejects.toThrow(/pas à temps partiel/);
+    await expect(setContractPartTimeTerms(A.ctx, (await getEmployee(A.ctx, full.id))!.contracts[0]!.id, { partTimeSchedule: "lundi" })).rejects.toThrow(/pas à temps partiel/);
   });
 });

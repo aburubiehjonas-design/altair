@@ -151,3 +151,19 @@ describe("fiches clients", () => {
   });
 });
 
+describe("Allergies : accord, retrait, fiches anciennes (REG-016, contrôle du lot 9)", () => {
+  it("fiche ancienne sans accord gardée et signalée ; accord décoché = allergies effacées ; retours à la ligne ignorés", async () => {
+    const c = await createCustomer(A.ctx, { lastName: "Ancien", phone: "0688888801" });
+    // Fiche saisie avant la demande d'accord (allergies sans date d'accord).
+    await db.update(schema.customers).set({ allergies: "Céleri\r\nMoutarde" }).where(eq(schema.customers.id, c.id));
+    const kept = await updateCustomer(A.ctx, c.id, { lastName: "Ancien", phone: "0688888801", allergies: "Céleri\nMoutarde" });
+    expect(kept.allergies).toBe("Céleri\nMoutarde");
+    expect(kept.allergiesConsentAt).toBeNull();
+    await expect(updateCustomer(A.ctx, c.id, { lastName: "Ancien", phone: "0688888801", allergies: "Céleri, moutarde, sésame" })).rejects.toThrow(/accord explicite/);
+    const ok = await updateCustomer(A.ctx, c.id, { lastName: "Ancien", phone: "0688888801", allergies: "Céleri\nMoutarde", allergiesConsent: true });
+    expect(ok.allergiesConsentAt).toBeInstanceOf(Date);
+    // Retrait de l'accord : case décochée, allergies effacées.
+    const withdrawn = await updateCustomer(A.ctx, c.id, { lastName: "Ancien", phone: "0688888801", allergies: "Céleri\nMoutarde" });
+    expect(withdrawn).toMatchObject({ allergies: null, allergiesConsentAt: null });
+  });
+});

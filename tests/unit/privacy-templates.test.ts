@@ -31,7 +31,8 @@ describe("modèles RGPD (v0.87)", () => {
     expect(sal).toMatch(/jamais votre position ni un suivi/);
     expect(processingRegisterTemplate(facts)).toContain("Pointage des heures (borne et téléphone)");
     const cli = privacyNoticeTemplate(facts, "client");
-    expect(cli).toMatch(/allergies \(donnée de santé, enregistrées seulement avec l'accord explicite/);
+    expect(cli).toMatch(/allergies \(donnée de santé : accord explicite du client, daté ; fiches antérieures signalées « accord à recueillir »/);
+    expect(cli).toMatch(/retirer à tout moment et elles sont alors effacées/);
     expect(cli).not.toMatch(/Pointage/);
   });
   it("base légale et durée de conservation laissées à compléter", () => {

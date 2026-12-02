@@ -120,7 +120,7 @@ async function summaryPdf(f: SosFile, included: { path: string; label: string }[
  * Dossier ZIP du mode S.O.S. : 00-Sommaire.pdf, documents en cours des catégories de l'organisme, dossier HACCP (90 derniers
  * jours par défaut) et registre du personnel selon les droits. Le plan est calculé et tracé avant l'envoi du premier fichier.
  */
-export async function sosDossier(ctx: AccessContext, establishmentId: string, code: string, opts: { today: string; author: string; haccpFrom?: string | null; ip?: string | null; external?: boolean }, dbx: DB = defaultDb) {
+export async function sosDossier(ctx: AccessContext, establishmentId: string, code: string, opts: { today: string; author: string; haccpFrom?: string | null; ip?: string | null; external?: boolean; workPermits?: boolean }, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.view");
   assertPermission(ctx, "documents.view");
   const f = await sosFile(ctx, establishmentId, code, opts.today, dbx);
@@ -157,7 +157,7 @@ export async function sosDossier(ctx: AccessContext, establishmentId: string, co
     const rows = await personnelRegister(ctx, [f.establishment.id], dbx);
     const name = safeZipName(["Personnel", `registre-du-personnel-${opts.today}.csv`], used);
     // REG-008 : le titre de travail est une mention du registre ; remis aux agents habilités, tracé dans le journal.
-    permitHidden = !hasPermission(ctx, "team.sensitive") || (!!opts.external && !f.inspector.workPermits);
+    permitHidden = !hasPermission(ctx, "team.sensitive") || (!!opts.external && !(f.inspector.workPermits && opts.workPermits));
     generated.push({ name, bytes: new TextEncoder().encode(registerCsv(rows, permitHidden)), compress: true });
     const interns = rows.filter((r) => r.c.kind === "stage").length;
     included.push({ path: name, label: `Registre unique du personnel (${rows.length} ligne${rows.length > 1 ? "s" : ""}${interns ? `, dont ${interns} dans la partie « Stagiaires »` : ""}), titres de travail ${permitHidden ? "non communiqués" : "inclus"}` });

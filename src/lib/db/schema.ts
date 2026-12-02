@@ -4381,6 +4381,8 @@ export const inspectionShares = pgTable("inspection_shares", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   accessCount: integer("access_count").notNull().default(0),
   lastAccessAt: timestamp("last_access_at", { withTimezone: true }),
+  /** Titres de travail transmis (lot 9) : figé à la création du lien ; faux pour les liens antérieurs (registre sans titres). */
+  workPermits: boolean("work_permits").notNull().default(false),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("inspection_shares_token_uq").on(t.tokenHash),

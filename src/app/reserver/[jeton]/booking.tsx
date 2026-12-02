@@ -58,8 +58,11 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
           </div>
           <div><Label htmlFor="bk-phone" required>Téléphone</Label><Input id="bk-phone" name="phone" type="tel" required autoComplete="tel" /></div>
           <div><Label htmlFor="bk-email">E-mail (pour recevoir la confirmation)</Label><Input id="bk-email" name="email" type="email" autoComplete="email" /></div>
-          <div><Label htmlFor="bk-req">Une demande particulière ?</Label><Input id="bk-req" name="request" maxLength={300} placeholder="Anniversaire, chaise haute, allergie…" /></div>
-          <p className="text-[11px] text-muted">Vos coordonnées servent uniquement à gérer cette réservation avec {info.restaurant}. Aucune publicité sans votre accord. Une allergie signalée sert seulement à préparer votre repas. <a href={`/reserver/${token}/confidentialite`} className="underline" data-booking-notice-link>Vos données et vos droits</a></p>
+          <div><Label htmlFor="bk-req">Une demande particulière ?</Label><Input id="bk-req" name="request" maxLength={300} placeholder="Anniversaire, chaise haute…" /></div>
+          <div><Label htmlFor="bk-allergies">Allergies ou régime (facultatif)</Label><Input id="bk-allergies" name="allergies" maxLength={200} placeholder="Ex. arachide, sans gluten" />
+            <label className="mt-1 flex items-start gap-2 text-[11px] text-muted"><input type="checkbox" name="allergiesConsent" value="1" className="mt-0.5 h-4 w-4 shrink-0" data-booking-allergies-consent />
+              <span>J&apos;accepte que {info.restaurant} connaisse ces allergies pour préparer mon repas (donnée de santé). Sans cette case, ne les indiquez pas ici : dites-les sur place.</span></label></div>
+          <p className="text-[11px] text-muted">Vos coordonnées servent uniquement à gérer cette réservation avec {info.restaurant}. Aucune publicité sans votre accord. <a href={`/reserver/${token}/confidentialite`} className="underline" data-booking-notice-link>Vos données et vos droits</a></p>
           {state.status === "error" && <p role="alert" className="rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">{state.message}</p>}
           <Button type="submit" className="w-full" disabled={pending}>{pending ? "Envoi…" : info.autoConfirm ? `Réserver pour ${covers} à ${time.replace(":", " h ")}` : `Demander une table pour ${covers} à ${time.replace(":", " h ")}`}</Button>
         </div>
