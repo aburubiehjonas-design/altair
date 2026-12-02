@@ -99,7 +99,10 @@ describe("Code à 4 chiffres : fixé par le responsable ou choisi par le salari�
     await setPin(A.ctx, ids.cyd!, "5931");
     await expect(verifyEmployeePin(A.ctx, ids.cyd!, "5931", new Date(), db)).resolves.toBeUndefined();
     const [a] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "clock.pin_self_set")));
-    expect(JSON.stringify(a)).not.toContain("4827");
+    // On ne contrôle que les champs porteurs de contenu : les identifiants et les
+    // empreintes de chaîne sont aléatoires et peuvent contenir « 4827 » par hasard.
+    expect(a).toBeDefined();
+    expect(JSON.stringify({ before: a!.before, after: a!.after, reason: a!.reason, source: a!.source })).not.toContain("4827");
   });
 
   it("accès HACCP seul (sans espace salarié) : peut aussi choisir son code", async () => {
