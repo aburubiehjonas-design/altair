@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.181.0",
+    date: "2026-12-02",
+    title: "Base de données et registres mieux protégés",
+    highlights: [
+      { text: "Le journal des actions est désormais chaîné : chaque ligne porte une empreinte liée à la précédente. Dans Administration, « Vérifier l'intégrité du journal » signale toute ligne modifiée ou non chaînée.", href: "/administration" },
+      { text: "Le journal et les registres (téléchargements, consultations de données sensibles) ne peuvent plus être vidés ni modifiés en base." },
+      { text: "ALTAIR se connecte à sa base avec un compte aux droits réduits, sans droits d'administration. Rien ne change dans votre utilisation." },
+    ],
+  },
+  {
     version: "0.180.0",
     date: "2026-12-02",
     title: "Des chiffres financiers plus fiables",

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [À numéroter] — 02/12/2026 — Base de données et registres renforcés (lot 6 du plan 90/100, partie 1)
+## [0.181.0] — 02/12/2026 — Base de données et registres renforcés (lot 6 du plan 90/100, partie 1)
 ### Modifié
 - **Journal d'audit infalsifiable** : chaque ligne porte l'empreinte de la précédente ; une modification ou une suppression faite hors de l'application devient détectable. Bouton « Vérifier l'intégrité du journal » dans Administration.
 - **Registres protégés** : le vidage complet est refusé sur le journal et sur tous les registres protégés (HACCP, ventes, pointages…). Les journaux des téléchargements et des consultations sensibles sont en ajout seul en base.
@@ -8,7 +8,7 @@
 - **Clé de chiffrement des secrets** : la clé peut désormais être changée sans perte (anciennes clés acceptées en lecture, rechiffrement outillé, procédure dans RUNBOOK.md). Cette version écrit encore l'ancien format, pour qu'un retour à la version précédente reste possible.
 - **Relecture avant mise en ligne** : le contrôle des migrations de la mise à jour fonctionne avec le compte de l'application ; interrupteur d'urgence durable pour revenir au compte propriétaire ; identifiants du compte écrits seulement après une migration réussie ; migration ordonnée pour ne pas bloquer l'application en service (abandon au bout de 10 s d'attente) ; vérification du journal qui signale aussi une ligne non chaînée et affiche la dernière ligne et son empreinte ; rôle d'isolation recréé après une restauration sur un nouveau serveur.
 ### Base de données
-- Migration à numéroter (`drizzle/0131_registres_inviolables.sql`) : colonnes de chaînage du journal (rétroactives pour les lignes existantes), fonctions de vérification, gardes.
+- Migration 0131 (`drizzle/0131_registres_inviolables.sql`) : colonnes de chaînage du journal (rétroactives pour les lignes existantes), fonctions de vérification, gardes.
 ### Tests
 - Nouveaux : `tests/integration/registres-inviolables.test.ts`, `tests/integration/key-rotation.test.ts`, `tests/integration/db-roles.test.ts`, `tests/unit/secret-box.test.ts`. Migration rejouée sur une copie de base qui avait déjà un journal (766 lignes chaînées, chaîne intègre). Parcours e2e exécuté avec le compte de base de l'application.
 
