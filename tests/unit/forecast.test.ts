@@ -101,6 +101,17 @@ describe("FIN-FORECAST-002 : seuil de rentabilité et point mort", () => {
   });
 });
 
+describe("FIN-015 : commissions des plateformes et redevances sont des charges variables", () => {
+  it("seuil de rentabilité : 10 000 € de CA, 3 000 € de marchandises, 1 500 € de commissions et redevances, 4 000 € de fixes", () => {
+    const b = computeBreakEven({ period: { from: "2026-11-01", to: "2026-11-30" }, revenueHt: "10000.00", revenueStatus: "real_unvalidated", lastSyncAt: null, isDemo: false, now: NOW,
+      chargesByCategory: [{ category: "food", amountHt: "3000.00" }, { category: "platform_commissions", amountHt: "1000.00" }, { category: "franchise_royalties", amountHt: "500.00" }, { category: "rent", amountHt: "4000.00" }] });
+    expect(b.variableCharges.value).toBe("4500.00");
+    expect(b.fixedCharges.value).toBe("4000.00");
+    // 4 000 ÷ 55 % = 7 272,73 (et non 5 500 ÷ 70 % = 7 857,14 en les comptant comme fixes).
+    expect(b.breakEvenRevenue.value).toBe("7272.73");
+  });
+});
+
 describe("FIN-FORECAST-003 : simulateur « et si »", () => {
   const base: SimulationBase = {
     period: { from: "2026-11-01", to: "2026-11-30" }, revenueHt: "10000.00", covers: 400, revenueStatus: "real_unvalidated",

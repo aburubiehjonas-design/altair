@@ -28,7 +28,8 @@ export const FORECAST_LOOKAROUND_WEEKS = 3;
 /** Horizon maximal d'une prévision journalière. */
 export const FORECAST_MAX_DAYS = 92;
 /** Catégories traitées comme variables pour le seuil de rentabilité (FIN-FORECAST-002). */
-export const VARIABLE_CATEGORIES: readonly ExpenseCategory[] = ["food", "beverage", "bank_fees"];
+/** Charges proportionnelles au chiffre d'affaires (FIN-015) : marchandises, commissions bancaires, des plateformes et redevances. */
+export const VARIABLE_CATEGORIES: readonly ExpenseCategory[] = ["food", "beverage", "bank_fees", "platform_commissions", "franchise_royalties"];
 export const WEEKDAYS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
 
 export const weekdayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
@@ -273,7 +274,7 @@ export function computeBreakEven(input: BreakEvenInput): BreakEven {
   const status: DataStatus = revenue && input.revenueStatus !== "missing" ? weakestStatus([input.revenueStatus, "estimated"]) : "missing";
   const rel: Reliability = minRel(input.inheritedReliability ?? "medium", "medium");
   const warnings = [
-    "Hypothèse de classement : achats alimentaires, boissons et commissions bancaires sont variables ; loyer, énergie, masse salariale et autres charges sont fixes. À valider avec l'expert-comptable.",
+    "Hypothèse de classement : achats alimentaires, boissons, commissions bancaires, commissions des plateformes et redevances de franchise sont variables (proportionnelles au chiffre d'affaires) ; loyer, énergie, masse salariale et autres charges sont fixes. À valider avec l'expert-comptable.",
     ...(input.inheritedWarnings ?? []),
   ];
   const base = { period, lastSyncAt: input.lastSyncAt, computedAt, validation: "not_applicable" as const, evidence: [], isDemo };
@@ -293,8 +294,8 @@ export function computeBreakEven(input: BreakEvenInput): BreakEven {
   }
   const unreachable = rate !== null && rate.lte(0) ? ["Les coûts variables dépassent le CA : aucun seuil de rentabilité n'est atteignable à ces prix."] : [];
   return {
-    fixedCharges: fig("fixed_charges", "Charges fixes", revenue ? fixed.toFixed() : null, "EUR", "Somme des charges hors achats alimentaires, boissons et commissions bancaires, au prorata de la période"),
-    variableCharges: fig("variable_charges", "Charges variables", revenue ? variable.toFixed() : null, "EUR", "Achats alimentaires + boissons + commissions bancaires de la période"),
+    fixedCharges: fig("fixed_charges", "Charges fixes", revenue ? fixed.toFixed() : null, "EUR", "Somme des charges hors achats alimentaires, boissons, commissions (bancaires, plateformes) et redevances, au prorata de la période"),
+    variableCharges: fig("variable_charges", "Charges variables", revenue ? variable.toFixed() : null, "EUR", "Achats alimentaires + boissons + commissions (bancaires, plateformes) + redevances de la période"),
     contributionMarginRate: fig("contribution_margin_rate", "Taux de marge sur coûts variables", rate === null ? null : rate.times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2), "percent", "(CA HT − charges variables) ÷ CA HT", unreachable),
     breakEvenRevenue: fig("break_even_revenue", "Seuil de rentabilité (CA HT)", seuil ? seuil.round().toFixed() : null, "EUR", "Charges fixes ÷ taux de marge sur coûts variables", unreachable),
     safetyMargin: fig("safety_margin", "Marge de sécurité", seuil && revenue ? revenue.sub(seuil).amount.div(revenue.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2) : null, "percent", "(CA HT − seuil) ÷ CA HT ; négatif = sous le seuil", unreachable),
@@ -378,9 +379,9 @@ export function simulate(base: SimulationBase, levers: SimulationLevers): Simula
   const has = base.revenueHt !== null && base.revenueStatus !== "missing" && !Money.of(base.revenueHt).isZero();
   const sumCat = (cats: readonly string[]) => Money.sum(base.chargesByCategory.filter((c) => cats.includes(c.category)).map((c) => Money.of(c.amountHt)));
   const cogs = sumCat(["food", "beverage"]);
-  const varOther = sumCat(["bank_fees"]);
+  const varOther = sumCat(VARIABLE_CATEGORIES.filter((c) => c !== "food" && c !== "beverage"));
   const payroll = sumCat(["payroll"]);
-  const fixedOther = Money.sum(base.chargesByCategory.filter((c) => !["food", "beverage", "bank_fees", "payroll"].includes(c.category)).map((c) => Money.of(c.amountHt)));
+  const fixedOther = Money.sum(base.chargesByCategory.filter((c) => !([...VARIABLE_CATEGORIES, "payroll"] as string[]).includes(c.category)).map((c) => Money.of(c.amountHt)));
   const rev = has ? Money.of(base.revenueHt!) : Money.zero();
 
   const one = new D(1), pct = (v: D | null) => (v === null ? new D(0) : v.div(100));
@@ -416,7 +417,7 @@ export function simulate(base: SimulationBase, levers: SimulationLevers): Simula
     mk("cogs", "Achats alimentaires et boissons", "EUR", m(cogs), m(cogs2), L.foodCostPct !== null ? "CA HT simulé × food cost visé" : "Coût actuel × (1 + variation des couverts) ; une hausse de prix ne change pas le coût matière", true),
     mk("food_cost", "Food cost (aliments + boissons)", "percent", ratio(cogs, rev), ratio(cogs2, rev2), "Achats alimentaires et boissons ÷ CA HT", true),
     mk("payroll", "Masse salariale", "EUR", m(payroll), m(payroll2), "Masse salariale × (1 + variation)", true),
-    mk("fixed", "Autres charges", "EUR", m(fixedOther.add(varOther)), m(fixedOther2.add(varOther2)), "Charges fixes + variation saisie ; commissions bancaires au prorata du CA", true),
+    mk("fixed", "Autres charges", "EUR", m(fixedOther.add(varOther)), m(fixedOther2.add(varOther2)), "Charges fixes + variation saisie ; commissions (bancaires, plateformes) et redevances au prorata du CA", true),
     mk("result", "Résultat opérationnel", "EUR", m(result), m(result2), "CA HT − achats − masse salariale − autres charges"),
     mk("margin", "Marge opérationnelle", "percent", ratio(result, rev), ratio(result2, rev2), "Résultat ÷ CA HT"),
     mk("break_even", "Seuil de rentabilité", "EUR", be ? m(be) : null, be2 ? m(be2) : null, "Charges fixes (masse salariale comprise) ÷ taux de marge sur coûts variables", true,

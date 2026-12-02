@@ -10,7 +10,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  D, DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, daysInPeriod, effectiveTaxRate, fiscalYearToDate, missingTaxRate, profitBuckets, profitLineFromResult,
+  D, DEFAULT_CORPORATE_TAX, Money, notSubjectTaxRate, comparisonPeriod, computeHourlyProfit, daysInPeriod, effectiveTaxRate, fiscalYearToDate, missingTaxRate, profitBuckets, profitLineFromResult,
   dishProfits, staffMinutesByHour, sumProfitLines, type DishInput,
   type CorporateTaxSettings, type EffectiveTaxRate, type HourlyProfit, type Period, type ProfitBucket, type ProfitCompareMode, type ProfitGranularity, type ProfitLine, type ProfitRow,
 } from "@/lib/finance";
@@ -123,7 +123,7 @@ export interface ProfitBreakdown {
   canEditTax: boolean;
 }
 
-interface Group { companyId: string; companyName: string; establishmentIds: string[]; settings: CorporateTaxSettings; fiscalYearEndMonth: number | null }
+interface Group { companyId: string; companyName: string; establishmentIds: string[]; settings: CorporateTaxSettings; fiscalYearEndMonth: number | null; corporateTax: boolean | null }
 
 async function companyGroups(ctx: AccessContext, establishmentIds: string[], dbx: DB): Promise<Group[]> {
   if (!establishmentIds.length) return [];
@@ -133,7 +133,7 @@ async function companyGroups(ctx: AccessContext, establishmentIds: string[], dbx
   const settings = await corporateTaxSettings(ctx, [...new Set(rows.map((r) => r.companyId))], dbx);
   const groups = new Map<string, Group>();
   for (const r of rows) {
-    const g = groups.get(r.companyId) ?? { companyId: r.companyId, companyName: r.companyName, establishmentIds: [], settings: settings.get(r.companyId) ?? DEFAULT_CORPORATE_TAX, fiscalYearEndMonth: r.calendar?.fiscalYearEndMonth ?? null };
+    const g = groups.get(r.companyId) ?? { companyId: r.companyId, companyName: r.companyName, establishmentIds: [], settings: settings.get(r.companyId) ?? DEFAULT_CORPORATE_TAX, fiscalYearEndMonth: r.calendar?.fiscalYearEndMonth ?? null, corporateTax: r.calendar?.corporateTax ?? null };
     g.establishmentIds.push(r.id);
     groups.set(r.companyId, g);
   }
@@ -187,6 +187,8 @@ export async function getProfitBreakdown(
     : null;
   const rateOf = async (w: Awaited<ReturnType<typeof taxWindows>>, i: number, g: Group) => {
     const p = w.basis[i]!;
+    // FIN-009 : société à l'impôt sur le revenu (déclarée dans Conformité › Calendrier) : pas d'IS.
+    if (g.corporateTax === false) return notSubjectTaxRate(g.settings, p);
     // FIN-010 : seuls les jours couverts par ALTAIR (depuis la première vente de l'exercice) sont annualisés ; avant, ALTAIR
     // ne sait rien et compter ces jours comme nuls ferait baisser le taux. Aucune vente sur l'exercice : taux manquant.
     const ests = new Set(g.establishmentIds);

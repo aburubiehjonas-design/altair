@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, computeOperatingResult, corporateTaxOnAnnual, effectiveTaxRate, fiscalYearToDate, isoWeek, missingTaxRate,
+  DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, computeOperatingResult, corporateTaxOnAnnual, effectiveTaxRate, fiscalYearToDate, isoWeek, missingTaxRate, notSubjectTaxRate,
   profitBuckets, profitLineFromResult, staffMinutesByHour, sumProfitLines, type ExpenseInput, type SaleInput,
 } from "@/lib/finance";
 
@@ -86,6 +86,22 @@ describe("Bénéfice d'une tranche (FIN-PROFIT-001)", () => {
     expect(l.profitBeforeTax.value).toBeNull();
     expect(l.profitAfterTax.value).toBeNull();
     expect(l.payroll).toMatchObject({ value: null, status: "missing" });
+  });
+
+  it("FIN-019 : un jour sans vente porte sa part de loyer, et l'écran le dit", () => {
+    const sunday = { from: "2026-11-08", to: "2026-11-08" };
+    const r = computeOperatingResult({ period: sunday, now: "2026-12-03T00:00:00Z", isDemo: false, lastSyncAt: null, sales: [], expenses: [exp("rent", "2026-11-01", "2026-11-30", "3000.00")] });
+    const l = profitLineFromResult(r, effectiveTaxRate(Money.zero(), 1, DEFAULT_CORPORATE_TAX));
+    expect(l.otherCharges.value).toBe("100.00");
+    expect(l.otherCharges.formula).toMatch(/jour calendaire \(jours de fermeture compris\)/);
+    expect(l.otherCharges.warnings.join(" ")).toMatch(/Jour sans vente/);
+  });
+
+  it("FIN-009 : société non soumise à l'IS → impôt 0, après impôt = avant, motif affiché", () => {
+    const l = profitLineFromResult(r, notSubjectTaxRate(DEFAULT_CORPORATE_TAX, { from: "2026-01-01", to: "2026-12-02" }));
+    expect([l.tax.value, l.profitAfterTax.value]).toEqual(["0.00", "600.00"]);
+    expect(l.tax.warnings.join(" ")).toMatch(/non soumise à l'impôt sur les sociétés/);
+    expect(l.tax.warnings.join(" ")).not.toMatch(/par défaut/);
   });
 
   it("FIN-010 : taux manquant → impôt et après impôt « Donnée manquante », jamais 0", () => {

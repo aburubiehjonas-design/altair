@@ -58,13 +58,14 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
               </div>
               <div className="overflow-x-auto">
                 <table className={tableClass}>
-                  <thead><tr><th>Salarié</th><th>Contrat</th><th className="!text-right">Travaillées</th><th className="!text-right">Complém.</th><th className="!text-right">+10 %</th><th className="!text-right">+20 %</th><th className="!text-right">+50 %</th><th className="!text-right">Repas</th><th>Absences</th><th>Sources</th></tr></thead>
+                  <thead><tr><th>Salarié</th><th>Contrat</th><th className="!text-right">Travaillées</th><th className="!text-right">Complém. +10 %</th><th className="!text-right">Complém. +25 %</th><th className="!text-right">+10 %</th><th className="!text-right">+20 %</th><th className="!text-right">+50 %</th><th className="!text-right">Repas</th><th>Absences</th><th>Sources</th></tr></thead>
                   <tbody>{p.rows.map((r) => (
                     <tr key={r.employee.id} data-payroll-row={r.employee.name}>
                       <td className="whitespace-nowrap"><span className="font-medium">{r.employee.name}</span><span className="block text-xs text-muted">{r.employee.team}</span></td>
                       <td className="whitespace-nowrap text-xs">{r.contract ? `${contractKindLabel(r.contract.kind)}${r.contract.weeklyHours ? ` ${r.contract.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}` : <span className="text-warning">Aucun contrat</span>}</td>
-                      <td className="num text-right font-medium">{hh(r.workedMin)}</td>
-                      <td className="num text-right">{hh(r.split.complementary)}</td>
+                      <td className="num text-right font-medium">{hh(r.workedMin)}{r.elsewhereMin > 0 && <span className="block text-[11px] font-normal text-muted">+ {hh(r.elsewhereMin)} ailleurs</span>}{r.elsewhereHidden && <span className="block text-[11px] font-normal text-muted">+ heures dans un autre établissement (hors de votre périmètre)</span>}{r.elsewherePendingMin > 0 && <span className="block text-[11px] font-normal text-muted">{hh(r.elsewherePendingMin)} planifiées ailleurs, à valider</span>}</td>
+                      <td className="num text-right">{hh(r.split.comp10)}</td>
+                      <td className="num text-right">{hh(r.split.comp25)}</td>
                       <td className="num text-right">{hh(r.split.ot10)}</td>
                       <td className="num text-right">{hh(r.split.ot20)}</td>
                       <td className="num text-right">{hh(r.split.ot50)}</td>
@@ -75,7 +76,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
                   ))}</tbody>
                 </table>
               </div>
-              <p className="mt-3 text-[11px] text-muted">Tranches de la convention HCR : 36e à 39e heure +10 %, 40e à 43e +20 %, au-delà +50 % ; temps partiel : heures complémentaires jusqu&apos;à 35 h. Non traités : contingent annuel, repos compensateur, modulation, cadres au forfait. À faire vérifier par le cabinet de paie.</p>
+              <p className="mt-3 text-[11px] text-muted">Tranches de la convention HCR : 36e à 39e heure +10 %, 40e à 43e +20 %, au-delà +50 % ; temps partiel : heures complémentaires +10 % jusqu&apos;au dixième du contrat, +25 % au-delà. Une semaine faite dans plusieurs établissements de la même société est décomptée en entier (« ailleurs ») : les heures majorées reviennent à l&apos;établissement où elles tombent. Non traités : contingent annuel, repos compensateur, modulation, cadres au forfait. À faire vérifier par le cabinet de paie.</p>
             </Card>
           )}
         </div>

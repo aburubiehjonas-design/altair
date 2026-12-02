@@ -4,7 +4,7 @@
  *
  * - FIN-PROFIT-001 : bénéfice avant impôt estimé = résultat opérationnel estimé de la tranche (CA HT − coût des marchandises
  *   − masse salariale chargée − autres charges proratisées), calculé par `computeOperatingResult` sur la tranche elle-même.
- *   Hors charges financières, amortissements et éléments exceptionnels : ce n'est pas le résultat comptable (Pennylane fait foi).
+ *   Hors charges financières et éléments exceptionnels (amortissements : estimation en ligne droite du registre) : ce n'est pas le résultat comptable (Pennylane fait foi).
  * - FIN-PROFIT-002 : impôt sur les sociétés estimé = bénéfice de la tranche × taux effectif ; taux effectif = IS annuel du
  *   bénéfice de la période affichée ramené à 365 jours (taux réduit PME jusqu'au plafond, puis taux normal) ÷ ce bénéfice annualisé.
  *   Bénéfice de la période ≤ 0 : taux 0 (aucun impôt). Paramètres par société, à valider par l'expert-comptable.
@@ -93,6 +93,8 @@ export interface EffectiveTaxRate {
   covered?: Period;
   /** Vrai si ALTAIR n'a des données que sur une partie de l'exercice : taux fragile, signalé. */
   partial?: boolean;
+  /** Société déclarée non soumise à l'IS (Conformité › Calendrier, FIN-009) : aucun impôt estimé ici. */
+  notSubject?: boolean;
 }
 
 export function effectiveTaxRate(periodProfit: Money, periodDays: number, s: CorporateTaxSettings, basis?: Period, covered?: Period): EffectiveTaxRate {
@@ -102,6 +104,11 @@ export function effectiveTaxRate(periodProfit: Money, periodDays: number, s: Cor
   const rate = annualised.isNegative() || annualised.isZero() ? new D(0) : tax.amount.div(annualised.amount).times(100);
   const partial = !!(basis && covered && covered.from > basis.from);
   return { ratePct: rate.toString(), annualisedProfit: annualised.round().toFixed(), annualTax: tax.round().toFixed(), settings: s, ...(basis ? { basis } : {}), ...(covered ? { covered, partial } : {}) };
+}
+
+/** Société non soumise à l'IS (impôt sur le revenu des associés) : impôt 0 ici, signalé (FIN-009). */
+export function notSubjectTaxRate(s: CorporateTaxSettings, basis?: Period): EffectiveTaxRate {
+  return { ratePct: "0", annualisedProfit: null, annualTax: "0.00", settings: s, notSubject: true, ...(basis ? { basis } : {}) };
 }
 
 /** Taux introuvable (aucune vente sur l'exercice en cours) : jamais 0, l'impôt reste « Donnée manquante » (FIN-010). */
@@ -202,7 +209,7 @@ const minRel = (...r: Reliability[]) => r.reduce((a, b) => (RANK[b] < RANK[a] ? 
 const money = (f: Figure) => (f.value === null ? null : Money.of(f.value));
 const pctOf = (num: Money, den: Money) => (den.isZero() ? null : num.amount.div(den.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2));
 
-export const PROFIT_DISCLAIMER = "Estimation de gestion : hors charges financières, amortissements et éléments exceptionnels ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.";
+export const PROFIT_DISCLAIMER = "Estimation de gestion : hors charges financières et éléments exceptionnels, amortissements estimés en ligne droite depuis le registre des immobilisations ; ne remplace pas le résultat comptable établi dans Pennylane ni l'impôt calculé par l'expert-comptable.";
 
 function fig(base: Figure, over: Partial<Figure> & Pick<Figure, "key" | "label" | "value" | "formula">): Figure {
   return { ...base, unit: "EUR", status: "estimated", validation: "not_validated", warnings: [], ...over };
@@ -224,7 +231,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
   const rate = tax.ratePct === null ? null : new D(tax.ratePct);
   const taxAmount = before && rate ? before.mul(rate.div(100)).round() : null;
   const after = before && taxAmount ? before.round().sub(taxAmount) : null;
-  const taxWarnings = [
+  const taxWarnings = tax.notSubject ? ["Société déclarée non soumise à l'impôt sur les sociétés (Conformité › Calendrier) : le bénéfice est imposé au nom des associés (impôt sur le revenu), non estimé ici."] : [
     ...(tax.settings.isDefault ? ["Paramètres d'impôt par défaut (15 % jusqu'à 42 500 € de bénéfice annuel, puis 25 %) : à confirmer par l'expert-comptable."] : []),
     ...(rate === null ? ["Taux d'impôt : Donnée manquante (aucune vente dans ALTAIR sur l'exercice en cours) : impôt et bénéfice après impôt non estimés."] : []),
     ...(rate !== null && rate.isZero() ? ["Bénéfice de l'exercice en cours nul ou négatif : aucun impôt estimé."] : []),
@@ -243,13 +250,17 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
           warnings: ["Masse salariale : Donnée manquante (aucun planning publié, pointage ou contrat avec taux, ni charge « salaires » saisie). Le bénéfice est surestimé."] }),
     otherCharges: fig(base, { key: "other_charges_ht", label: "Autres charges (loyer, énergie, assurances…)", value: r.chargesHt.value === null ? null : other.round().toFixed(),
       status: r.chargesHt.value === null ? "missing" : r.chargesHt.status, reliability: r.chargesHt.reliability,
-      formula: "Charges d'exploitation HT proratisées au jour − coût des marchandises − charges de personnel", sources: r.chargesHt.sources,
-      warnings: r.missingCategories.filter((c) => c === "rent" || c === "energy").length ? ["Loyer ou énergie absents sur la période : le bénéfice est surestimé."] : [] }),
+      formula: "Charges d'exploitation HT proratisées au jour calendaire (jours de fermeture compris) − coût des marchandises − charges de personnel", sources: r.chargesHt.sources,
+      warnings: [
+        ...(r.missingCategories.filter((c) => c === "rent" || c === "energy").length ? ["Loyer ou énergie absents sur la période : le bénéfice est surestimé."] : []),
+        // FIN-019 : convention dite à l'écran ; sur un mois ou une semaine entière, le total est le même quelle que soit la répartition.
+        ...(r.revenueHt.value === null && !other.isZero() && !other.isNegative() ? ["Jour sans vente (fermeture ?) : il porte sa part des charges fixes, réparties par jour calendaire. Comparez plutôt des semaines ou des mois entiers."] : []),
+      ] }),
     profitBeforeTax: fig(base, { key: "profit_before_tax", label: "Bénéfice avant impôt estimé", value: before ? before.round().toFixed() : null, status: base.status, reliability: rel,
       formula: "CA HT − coût des marchandises − masse salariale − autres charges proratisées (résultat opérationnel estimé de la tranche)",
       warnings: [...base.warnings.filter((w) => !w.startsWith("Estimation de gestion")), PROFIT_DISCLAIMER] }),
     tax: fig(base, { key: "corporate_tax", label: "Impôt sur les sociétés estimé", value: taxAmount ? taxAmount.toFixed() : null, status: taxAmount ? "estimated" : "missing", reliability: taxAmount ? taxRel(rel) : "none",
-      formula: `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.covered ? `de l'exercice en cours couvert par ALTAIR, du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)},` : tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, soit ${(tax.annualisedProfit ?? "Donnée manquante").replace(".", ",")} € : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${tax.settings.reducedThreshold} € puis ` : ""}${tax.settings.normalRatePct} %)`,
+      formula: tax.notSubject ? "Société non soumise à l'impôt sur les sociétés : aucun impôt estimé" : `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.covered ? `de l'exercice en cours couvert par ALTAIR, du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)},` : tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, soit ${(tax.annualisedProfit ?? "Donnée manquante").replace(".", ",")} € : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${tax.settings.reducedThreshold} € puis ` : ""}${tax.settings.normalRatePct} %)`,
       sources: [tax.settings.sourceNote ?? "Paramètres d'impôt de la société (Finance › Bénéfice)"], warnings: taxWarnings }),
     profitAfterTax: fig(base, { key: "profit_after_tax", label: "Bénéfice après impôt estimé", value: after ? after.toFixed() : null, status: after ? base.status : "missing", reliability: after ? taxRel(rel) : "none",
       formula: "Bénéfice avant impôt estimé − impôt sur les sociétés estimé", warnings: [PROFIT_DISCLAIMER, ...taxWarnings] }),

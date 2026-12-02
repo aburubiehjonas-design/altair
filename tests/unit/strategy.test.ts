@@ -57,6 +57,13 @@ describe("simulations stratégiques (FIN-STRATEGY-001 à 003)", () => {
     expect(f.site2_payback).toBe("45");
     expect(Number(f.site2_capacity)).toBeGreaterThan(300000);
     expect(r.verdict).toMatch(/tient dans votre capacité/);
+    // FIN-017 : flux de trésorerie nommé comme tel ; hypothèses non saisies annoncées.
+    const after = r.figures.find((x) => x.key === "site2_after_loan")!;
+    expect(after.label).toBe("Trésorerie mensuelle disponible après échéance");
+    expect(after.warnings.join(" ")).toMatch(/pas un résultat comptable/);
+    expect(after.warnings.join(" ")).toMatch(/Hypothèses par défaut, à remplacer par les vôtres : 60 % du résultat consacré au remboursement, chiffre d'affaires égal/);
+    const all = simulateSecondSite(base, { investmentHt: "300000" }).figures[0]!.warnings.join(" ");
+    expect(all).toMatch(/taux de l'emprunt 4 %, durée 7 ans/);
   });
 
   it("gagner 5 000 € de plus : effort levier par levier", () => {

@@ -30,7 +30,8 @@ export default async function PeriodClosesPage({ searchParams }: { searchParams:
       {drifting.length > 0 && (
         <div className="mb-4">
           <Alert tone="warning" title={`${drifting.length} mois clôturé(s) dont le calcul du jour diffère des chiffres figés`}>
-            <p className="text-xs">Des données sont arrivées après la clôture (Pennylane, caisse ou réglage modifié). Les chiffres figés restent ceux communiqués ; l&apos;écart est détaillé ci-dessous. Rouvrez puis clôturez à nouveau le mois pour figer les nouveaux chiffres (l&apos;écart sera inscrit au journal).</p>
+            <p className="mb-1 text-xs">Depuis la version 0.187, la masse salariale estimée comprend aussi les majorations d&apos;heures, les primes, la provision de congés payés (10 %) et les cotisations sur les repas, et les biens du registre des immobilisations sont amortis sur leur durée d&apos;usage au lieu d&apos;être comptés en charge le jour de l&apos;achat : un mois clôturé avant cette version affiche donc un écart de masse salariale d&apos;au moins 10 % (et, sur toute la durée d&apos;usage d&apos;un bien du registre, un écart de charges : dotation mensuelle, facture d&apos;achat retirée le mois de l&apos;achat), qui vient du changement de méthode de calcul et non de nouvelles données.</p>
+            <p className="text-xs">Des données ont aussi pu arriver après la clôture (Pennylane, caisse ou réglage modifié). Les chiffres figés restent ceux communiqués ; l&apos;écart est détaillé ci-dessous. Rouvrez puis clôturez à nouveau le mois pour figer les nouveaux chiffres (l&apos;écart sera inscrit au journal).</p>
           </Alert>
         </div>
       )}

@@ -8,8 +8,12 @@
 export const LEGAL_WEEK_MIN = 35 * 60;
 
 export type WeekSplit = {
-  /** Temps partiel : heures au-delà du contrat, jusqu'à 35 h. */
+  /** Temps partiel : heures au-delà du contrat, jusqu'à 35 h (total de comp10 + comp25). */
   complementary: number;
+  /** Complémentaires jusqu'au dixième de la durée du contrat (+10 %). */
+  comp10: number;
+  /** Complémentaires au-delà du dixième (+25 %). */
+  comp25: number;
   /** 36e à 39e heure (+10 %). */
   ot10: number;
   /** 40e à 43e heure (+20 %). */
@@ -23,13 +27,52 @@ export function splitWeek(workedMin: number, contractMin: number | null): WeekSp
   const w = Math.max(0, Math.round(workedMin));
   const band = (from: number, to: number) => Math.max(0, Math.min(w, to) - from);
   const complementary = contractMin !== null && contractMin < LEGAL_WEEK_MIN ? Math.max(0, Math.min(w, LEGAL_WEEK_MIN) - contractMin) : 0;
-  return { complementary, ot10: band(35 * 60, 39 * 60), ot20: band(39 * 60, 43 * 60), ot50: Math.max(0, w - 43 * 60) };
+  // FIN-012 : complémentaires majorées de 10 % jusqu'au dixième du contrat, de 25 % au-delà (art. L3123-29 du Code du travail).
+  const comp10 = contractMin !== null ? Math.min(complementary, Math.floor(contractMin / 10)) : 0;
+  return { complementary, comp10, comp25: complementary - comp10, ot10: band(35 * 60, 39 * 60), ot20: band(39 * 60, 43 * 60), ot50: Math.max(0, w - 43 * 60) };
 }
 
 export const addSplits = (a: WeekSplit, b: WeekSplit): WeekSplit => ({
-  complementary: a.complementary + b.complementary, ot10: a.ot10 + b.ot10, ot20: a.ot20 + b.ot20, ot50: a.ot50 + b.ot50,
+  complementary: a.complementary + b.complementary, comp10: a.comp10 + b.comp10, comp25: a.comp25 + b.comp25, ot10: a.ot10 + b.ot10, ot20: a.ot20 + b.ot20, ot50: a.ot50 + b.ot50,
 });
-export const EMPTY_SPLIT: WeekSplit = { complementary: 0, ot10: 0, ot20: 0, ot50: 0 };
+const subSplits = (a: WeekSplit, b: WeekSplit): WeekSplit => ({
+  complementary: a.complementary - b.complementary, comp10: a.comp10 - b.comp10, comp25: a.comp25 - b.comp25, ot10: a.ot10 - b.ot10, ot20: a.ot20 - b.ot20, ot50: a.ot50 - b.ot50,
+});
+export const EMPTY_SPLIT: WeekSplit = { complementary: 0, comp10: 0, comp25: 0, ot10: 0, ot20: 0, ot50: 0 };
+
+/**
+ * FIN-012 : une semaine travaillée dans plusieurs établissements de la même société est décomptée en entier ; les heures
+ * majorées reviennent à l'établissement où elles ont été faites, dans l'ordre des jours (la 36e heure est celle du jour
+ * où le cumul de la semaine dépasse 35 h). Un même jour dans deux établissements : la part majorée du jour est partagée
+ * au prorata des minutes de chacun (reste à l'établissement qui a le plus d'heures ce jour-là), jamais selon l'ordre des
+ * identifiants. Renvoie la part de chaque établissement.
+ */
+export function splitWeekAcross(days: readonly { date: string; establishmentId: string; minutes: number }[], contractMin: number | null): Map<string, WeekSplit> {
+  const out = new Map<string, WeekSplit>();
+  const byDate = new Map<string, Map<string, number>>();
+  for (const d of days) {
+    const m = Math.max(0, Math.round(d.minutes));
+    const g = byDate.get(d.date) ?? new Map<string, number>();
+    g.set(d.establishmentId, (g.get(d.establishmentId) ?? 0) + m);
+    byDate.set(d.date, g);
+  }
+  let cum = 0;
+  for (const date of [...byDate.keys()].sort()) {
+    const g = [...byDate.get(date)!.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const total = g.reduce((t, [, m]) => t + m, 0);
+    const part = subSplits(splitWeek(cum + total, contractMin), splitWeek(cum, contractMin));
+    cum += total;
+    if (g.length === 1 || total === 0) { const [e] = g[0]!; out.set(e, addSplits(out.get(e) ?? EMPTY_SPLIT, part)); continue; }
+    const shares = g.map(([e]) => [e, { ...EMPTY_SPLIT }] as [string, WeekSplit]);
+    for (const k of ["comp10", "comp25", "ot10", "ot20", "ot50"] as const) {
+      let given = 0;
+      g.forEach(([, m], i) => { const v = Math.floor((part[k] * m) / total); shares[i]![1][k] = v; given += v; });
+      shares[0]![1][k] += part[k] - given;
+    }
+    for (const [e, sp] of shares) out.set(e, addSplits(out.get(e) ?? EMPTY_SPLIT, { ...sp, complementary: sp.comp10 + sp.comp25 }));
+  }
+  return out;
+}
 
 /** Lundis des semaines rattachées au mois : celles dont le lundi tombe dans le mois (règle affichée à l'écran). */
 export function mondaysOfMonth(month: string): string[] {

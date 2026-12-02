@@ -60,7 +60,8 @@ export async function getPreBilan(ctx: AccessContext, establishmentIds: string[]
     { key: "payroll", label: "Charges de personnel (salaires et cotisations)", accounts: "64", current: v(total.payroll), previous: v(totalPrev?.payroll) },
     { key: "operating", label: "Résultat d'exploitation estimé", accounts: "", current: v(total.profitBeforeTax), previous: v(totalPrev?.profitBeforeTax) },
     { key: "tax", label: "Impôt sur les sociétés estimé", accounts: "695", current: v(total.tax), previous: v(totalPrev?.tax) },
-    { key: "net", label: "Résultat net estimé", accounts: "12", current: v(total.profitAfterTax), previous: v(totalPrev?.profitAfterTax) },
+    // FIN-009 : pas le compte 12 : ni intérêts d'emprunt, ni charges et produits exceptionnels (dotations estimées incluses).
+    { key: "net", label: "Résultat estimé après impôt (hors intérêts d'emprunt et exceptionnel)", accounts: "", current: v(total.profitAfterTax), previous: v(totalPrev?.profitAfterTax) },
   ];
 
   // Contrôles avant d'aller voir l'expert-comptable.
@@ -77,7 +78,8 @@ export async function getPreBilan(ctx: AccessContext, establishmentIds: string[]
     method === "dernier_prix"
       ? { ok: false, text: "Stock valorisé au dernier prix d'achat : pour les comptes annuels, les marchandises interchangeables s'évaluent en principe au coût moyen pondéré (CUMP) ou au premier entré, premier sorti. Les achats consommés peuvent donc différer de la comptabilité : choisissez la méthode avec l'expert-comptable (Stocks › Méthode de valorisation)." }
       : { ok: true, text: `Stock valorisé au ${valuationLabel(method).toLowerCase()} (méthode à confirmer avec l'expert-comptable).` },
-    { ok: months.taxes.every((t) => !t.current.settings.isDefault), text: months.taxes.some((t) => t.current.settings.isDefault) ? "Paramètres de l'impôt sur les sociétés par défaut : à confirmer avec l'expert-comptable." : "Paramètres de l'impôt confirmés." },
+    { ok: null, text: "Intérêts d'emprunt, charges et produits exceptionnels : absents d'ALTAIR, ils sont dans la comptabilité (Pennylane). Le résultat comptable (compte 12) est celui de l'expert-comptable." },
+    { ok: months.taxes.every((t) => !t.current.settings.isDefault || t.current.notSubject), text: months.taxes.some((t) => t.current.settings.isDefault) ? "Paramètres de l'impôt sur les sociétés par défaut : à confirmer avec l'expert-comptable." : "Paramètres de l'impôt confirmés." },
   ];
   return { year, period, prevPeriod, lines, months, checks, finished, warnings: cur.chargesHt.warnings };
 }

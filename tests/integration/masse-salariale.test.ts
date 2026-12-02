@@ -83,10 +83,10 @@ describe("paramètres de masse salariale (FIN-PAYROLL-002)", () => {
 describe("masse salariale estimée dans le résultat (FIN-PAYROLL-001, 002)", () => {
   it("heures validées, pointées, planning publié × taux du contrat × coefficient ; brouillon non compté", async () => {
     const r = await getOperatingResult(A.ctx, [estA], nov);
-    // Eva 14 h × 12 = 168 ; Max 7 h 30 × (1 801,80 ÷ 151,67 = 11,88) = 89,10 → 257,10 brut ; × 1,42 = 365,08.
-    expect(r.payrollGross).toMatchObject({ value: "257.10", status: "estimated" });
-    expect(r.payrollLoaded).toMatchObject({ value: "365.08", status: "estimated", reliability: "low" });
-    expect(r.laborCostRatio).toMatchObject({ value: "36.51", status: "estimated" }); // 365,082 ÷ 1 000 HT
+    // Eva 14 h × 12 = 168 ; Max 7 h 30 × (1 801,80 ÷ 151,67 = 11,88) = 89,10 → 257,10 ; + 10 % de congés payés (FIN-011) = 282,81 brut ; × 1,42 = 401,59.
+    expect(r.payrollGross).toMatchObject({ value: "282.81", status: "estimated" });
+    expect(r.payrollLoaded).toMatchObject({ value: "401.59", status: "estimated", reliability: "low" });
+    expect(r.laborCostRatio).toMatchObject({ value: "40.16", status: "estimated" }); // 401,5902 ÷ 1 000 HT
     expect(r.missingCategories).not.toContain("payroll");
     const d = r.payrollMethod.detail.find((x) => x.establishmentId === estA)!;
     expect(d.hours).toEqual({ validated: 420, clock: 450, planning: 840 }); // dont 7 h de Dora, sans taux
@@ -100,18 +100,18 @@ describe("masse salariale estimée dans le résultat (FIN-PAYROLL-001, 002)", ()
 
   it("établissement sans coefficient : brut affiché, chargée « Donnée manquante », rien d'injecté", async () => {
     const r = await getOperatingResult(A.ctx, [estB], nov);
-    expect(r.payrollGross.value).toBe("120.00");
+    expect(r.payrollGross.value).toBe("132.00");
     expect(r.payrollLoaded).toMatchObject({ value: null, status: "missing" });
     expect(r.missingCategories).toContain("payroll");
     const both = await getOperatingResult(A.ctx, [estA, estB], nov);
-    expect(both.payrollLoaded.value).toBe("365.08");
+    expect(both.payrollLoaded.value).toBe("401.59");
     expect(both.payrollLoaded.reliability).toBe("low");
     expect(both.payrollLoaded.warnings.join(" ")).toMatch(/1 établissement\(s\) sans coefficient/);
   });
 
   it("lecture seule : totaux sans détail par salarié ; chef sans droit Finance refusé", async () => {
     const v = await getOperatingResult(as("viewer"), [estA], nov);
-    expect(v.payrollLoaded.value).toBe("365.08");
+    expect(v.payrollLoaded.value).toBe("401.59");
     expect(v.payrollDetail).toBeUndefined();
     await expect(getOperatingResult(as("chef"), [estA], nov)).rejects.toThrow(PermissionDeniedError);
   });
@@ -150,12 +150,12 @@ describe("charge « salaires et cotisations » saisie (FIN-PAYROLL-003)", () => 
     await setDoubleCountDecision(A.ctx, { id: c.id, decision: "keep", reason: "Primes et mutuelle (fictif)" });
     r = await getOperatingResult(A.ctx, [estA], nov);
     expect(r.payrollOverlaps[0]).toMatchObject({ decision: "keep", replaced: false, excluded: false });
-    expect(r.laborCostRatio.value).toBe("336.51"); // (3 000 + 365,082) ÷ 1 000
+    expect(r.laborCostRatio.value).toBe("340.16"); // (3 000 + 401,5902) ÷ 1 000
 
     await setDoubleCountDecision(A.ctx, { id: c.id, decision: "exclude" });
     r = await getOperatingResult(A.ctx, [estA], nov);
     expect(r.payrollOverlaps[0]).toMatchObject({ decision: "exclude", excluded: true });
-    expect(r.laborCostRatio.value).toBe("36.51");
+    expect(r.laborCostRatio.value).toBe("40.16");
     expect((await db.select().from(schema.expenseEntries).where(eq(schema.expenseEntries.id, c.id)))).toHaveLength(1);
 
     const logs = await audit("expense.double_count_decision");
@@ -168,7 +168,7 @@ describe("charge « salaires et cotisations » saisie (FIN-PAYROLL-003)", () => 
     let r = await getOperatingResult(A.ctx, [estA], nov);
     // Semaine du 2/11 publiée et estimée ; 1/11 et 9–30/11 sans heures comptées (semaine du 9 en brouillon) : 23/30 de la prévision.
     expect(r.payrollOverlaps[0]).toMatchObject({ expenseId: c.id, excluded: true, partial: true, replaced: false, estimateInjected: true, keptHt: "3833.3333" });
-    expect(r.laborCostRatio.value).toBe("419.84"); // (365,082 + 3 833,3333) ÷ 1 000
+    expect(r.laborCostRatio.value).toBe("423.49"); // (401,5902 + 3 833,3333) ÷ 1 000
     const flags = await payrollOverlapFlags(as("chef"), [estA], nov);
     expect(flags.get(c.id)).toMatchObject({ partial: true, keptHt: "3833.3333" });
     // Sans coefficient au Bistrot : la même prévision y reste entièrement comptée.
@@ -193,9 +193,9 @@ describe("alerte masse salariale / CA (FIN-PAYROLL-004)", () => {
     let a = await mine();
     expect(a).toHaveLength(1);
     expect(a[0]).toMatchObject({ severity: "warning", href: `/finance/resultat?e=${estA}&from=2026-11-01&to=2026-11-29` });
-    expect(a[0]!.title).toBe("Brasserie Masse : masse salariale 36,5 % du CA (seuil 30 %)");
-    expect(a[0]!.detail).toMatch(/Masse salariale chargée estimée 365,08\s€\sHT depuis le 01\/11\/2026 · heures : 14 h 30 validées ou pointées, 14 h planifiées · seuil : objectif labor cost du budget · estimation, pas la paie/);
-    await savePayrollParameters(A.ctx, { establishmentId: estA, effectiveFrom: "2026-11-01", employerChargePct: "42", laborAlertPct: "40" });
+    expect(a[0]!.title).toBe("Brasserie Masse : masse salariale 40,2 % du CA (seuil 30 %)");
+    expect(a[0]!.detail).toMatch(/Masse salariale chargée estimée 401,59\s€\sHT depuis le 01\/11\/2026 · heures : 14 h 30 validées ou pointées, 14 h planifiées · seuil : objectif labor cost du budget · estimation, pas la paie/);
+    await savePayrollParameters(A.ctx, { establishmentId: estA, effectiveFrom: "2026-11-01", employerChargePct: "42", laborAlertPct: "45" });
     expect(await mine()).toEqual([]);
     await savePayrollParameters(A.ctx, { establishmentId: estA, effectiveFrom: "2026-11-01", employerChargePct: "42", laborAlertPct: "35" });
     a = await mine();
@@ -225,10 +225,10 @@ describe("alerte masse salariale / CA (FIN-PAYROLL-004)", () => {
 describe("versions partielles des paramètres, heures entre établissements, K-109", () => {
   it("seuil seul : le coefficient précédent s'applique ; coefficient seul : le seuil précédent reste ; même date : champ vide inchangé", async () => {
     await savePayrollParameters(A.ctx, { establishmentId: estB, effectiveFrom: "2026-01-01", employerChargePct: "40", sourceNote: "Taux fictif" });
-    expect((await getOperatingResult(A.ctx, [estB], nov)).payrollLoaded.value).toBe("168.00"); // 8 h × 15 € × 1,40
+    expect((await getOperatingResult(A.ctx, [estB], nov)).payrollLoaded.value).toBe("184.80"); // 8 h × 15 € × 1,10 (congés payés) × 1,40
     await savePayrollParameters(A.ctx, { establishmentId: estB, effectiveFrom: "2026-11-01", laborAlertPct: "25" });
     let r = await getOperatingResult(A.ctx, [estB], nov);
-    expect(r.payrollLoaded.value).toBe("168.00");
+    expect(r.payrollLoaded.value).toBe("184.80");
     expect(r.payrollMethod.detail[0]!.coefficient.value).toBe("40.00");
     expect((await laborAlertThresholds(A.ctx, [estB], today)).get(estB)).toEqual({ pct: "25.00", source: "parametre" });
     await savePayrollParameters(A.ctx, { establishmentId: estB, effectiveFrom: "2026-11-15", employerChargePct: "45" });
@@ -238,7 +238,7 @@ describe("versions partielles des paramètres, heures entre établissements, K-1
     const versions = await getPayrollParameters(A.ctx, estB);
     expect(versions.find((x) => x.effectiveFrom === "2026-01-01")).toMatchObject({ employerChargePct: "40.00", laborAlertPct: "30.00", sourceNote: "Taux fictif" });
     r = await getOperatingResult(A.ctx, [estB], nov);
-    expect(r.payrollLoaded.value).toBe("168.00"); // le 2/11, avant la version du 15/11
+    expect(r.payrollLoaded.value).toBe("184.80"); // le 2/11, avant la version du 15/11
     for (const x of versions.filter((x) => x.effectiveFrom !== "2026-01-01")) await deletePayrollParameterVersion(A.ctx, { id: x.id, reason: "fin du scénario de test" });
   });
 
@@ -246,16 +246,16 @@ describe("versions partielles des paramètres, heures entre établissements, K-1
     const csv = ["date;reference;categorie;montant_ttc;taux_tva;montant_ht;couverts;mode_paiement", "2026-11-02;B1;Salle;110,00;10;;5;CB"].join("\n");
     expect((await importSalesFile(A.ctx, { establishmentId: estB, fileName: "bistrot.csv", content: csv, today })).ok).toBe(true);
     const owner = await getOperatingResult(A.ctx, [estB], nov);
-    expect(owner.payrollGross.value).toBe("120.00");
+    expect(owner.payrollGross.value).toBe("132.00");
     const viewer = await getOperatingResult(as("viewer"), [estB], nov);
-    expect(viewer.payrollGross.value).toBe("120.00");
+    expect(viewer.payrollGross.value).toBe("132.00");
     expect(viewer.payrollLoaded.value).toBe(owner.payrollLoaded.value);
     expect(viewer.payrollMethod.detail[0]).toMatchObject({ confidential: false });
     expect(viewer.payrollDetail).toBeUndefined();
     expect(viewer.laborCostRatio.value).toBe(owner.laborCostRatio.value);
     const alerts = (await listAlerts(as("viewer"), [estB], today)).filter((x) => x.kind === "masse_salariale");
     expect(alerts).toHaveLength(1);
-    expect(alerts[0]!.detail).toMatch(/168,00\s€\sHT/);
+    expect(alerts[0]!.detail).toMatch(/184,80\s€\sHT/);
   });
 
   it("planifié dans un établissement, pointé dans un autre le même jour (mutation) : seules les heures pointées comptent", async () => {

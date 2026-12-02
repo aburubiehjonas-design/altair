@@ -49,9 +49,10 @@ export interface ExpenseInput {
    * entre deux inventaires validés (FIN-RESULT-001, charge synthétique « conso:<initial>:<final>:<catégorie> »),
    * ou masse salariale chargée estimée (FIN-PAYROLL-002, charge synthétique « masse:<établissement>:<du>:<au> »),
    * ou transfert de stock entre établissements (FIN-STOCK-008, montant signé, id « transfert:<id> », statut estimé),
-   * ou facture fournisseur Pennylane rangée par sa catégorie (FIN-PENNY-002, id « pennylane:<pièce>:<catégorie> »).
+   * ou facture fournisseur Pennylane rangée par sa catégorie (FIN-PENNY-002, id « pennylane:<pièce>:<catégorie> »),
+   * ou dotation aux amortissements estimée d'un bien du registre (FIN-008, id « dotation:<bien> », coût réparti sur sa durée d'usage).
    */
-  source?: "expense" | "purchase" | "consumption" | "payroll_estimate" | "stock_transfer" | "pennylane" | "fee_estimate";
+  source?: "expense" | "purchase" | "consumption" | "payroll_estimate" | "stock_transfer" | "pennylane" | "fee_estimate" | "depreciation_estimate";
   establishmentId?: string;
   category: ExpenseCategory;
   periodStart: string;
@@ -173,10 +174,13 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   // Charges proratisées
   const byCat = new Map<ExpenseCategory, { amount: Money; ids: Set<string> }>();
   const usedExpenses: ExpenseInput[] = [];
+  // FIN-016 : part des charges saisies « prévisionnelles » dans le résultat, chiffrée et affichée à part.
+  let forecastPart = Money.zero();
   for (const e of expenses) {
     const f = prorataFactor({ from: e.periodStart, to: e.periodEnd }, period);
     if (f.isZero()) continue;
     usedExpenses.push(e);
+    if (e.status === "forecast") forecastPart = forecastPart.add(Money.of(e.amountHt).mul(f));
     // Une charge récurrente arrive en plusieurs échéances (même id) : « entries » compte les charges, pas les échéances.
     const cur = byCat.get(e.category) ?? { amount: Money.zero(), ids: new Set<string>() };
     cur.ids.add(e.id);
@@ -231,11 +235,12 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     ...(transferEvidence.length ? [TRANSFER_SOURCE_LABEL] : []),
     ...(usedExpenses.some((e) => e.source === "pennylane") ? [PENNYLANE_SOURCE_LABEL] : []),
     ...(usedExpenses.some((e) => e.source === "fee_estimate") ? [FEE_ESTIMATE_SOURCE_LABEL] : []),
+    ...(usedExpenses.some((e) => e.source === "depreciation_estimate") ? ["Registre des immobilisations — dotations estimées en ligne droite (FIN-008)"] : []),
   ];
   const evidenceSales = batchIds.map((b) => `import:${b}`);
   const evidenceOf = (e: ExpenseInput) => {
     if (e.source === "payroll_estimate") return [`masse-salariale:${e.id.slice("masse:".length)}`];
-    if (e.source === "stock_transfer" || e.source === "pennylane" || e.source === "fee_estimate") return [e.id];
+    if (e.source === "stock_transfer" || e.source === "pennylane" || e.source === "fee_estimate" || e.source === "depreciation_estimate") return [e.id];
     if (e.source !== "consumption") return [`${e.source === "purchase" ? "achat" : "charge"}:${e.id}`];
     const [, a, b] = e.id.split(":");
     return [`inventaire:${a}`, `inventaire:${b}`];
@@ -306,6 +311,8 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     ? [`${excluded.length} charge(s) exclue(s) pour double comptage probable avec les factures d'achat : ${excludedAmount.toFixed().replace(".", ",")} € HT (conservées, voir le détail).`]
     : [];
   const extra = [...(input.extraWarnings ?? [])];
+  const forecastWarning = forecastPart.isZero() ? [] : [`Dont ${forecastPart.round().toFixed().replace(".", ",")} € HT de charges prévisionnelles (montants prévus, pas encore constatés) : ce résultat mêle du réalisé et du prévu.`];
+  extra.unshift(...forecastWarning);
   warnings.splice(warnings.length - 1, 0, ...cogsWarnings, ...excludedWarning, ...payrollWarnings, ...extra);
 
   // Marge brute (FIN-MARGIN-001)
@@ -355,12 +362,12 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     },
     operatingResult: {
       ...base, key: "operating_result", label: "Résultat opérationnel estimé", value: s.length ? result.toFixed() : null, unit: "EUR",
-      status: s.length ? "estimated" : "missing", reliability: resultRel, formula: `CA HT − charges d'exploitation HT proratisées${cogsNote}`,
+      status: s.length ? (forecastPart.isZero() ? "estimated" : "forecast") : "missing", reliability: resultRel, formula: `CA HT − charges d'exploitation HT proratisées${cogsNote}`,
       sources: [...salesSources, ...expenseSources], validation: "not_validated", evidence: [...evidenceSales, ...evidenceExp], warnings,
     },
     operatingMargin: {
       ...base, key: "operating_margin", label: "Marge opérationnelle estimée", value: s.length ? pct(result, revenueHt) : null, unit: "percent",
-      status: s.length ? "estimated" : "missing", reliability: resultRel, formula: "Résultat opérationnel estimé ÷ CA HT × 100",
+      status: s.length ? (forecastPart.isZero() ? "estimated" : "forecast") : "missing", reliability: resultRel, formula: "Résultat opérationnel estimé ÷ CA HT × 100",
       sources: [...salesSources, ...expenseSources], validation: "not_validated", evidence: [], warnings,
     },
     foodCostRatio: mkRatio("food_cost", "Food cost", "food", cat("food")),

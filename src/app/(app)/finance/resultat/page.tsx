@@ -116,7 +116,7 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
                   {d.coefficient.value !== null
                     ? <span className="block text-xs">Coefficient de charges patronales : {d.coefficient.value.replace(".", ",")} % — à valider par l&apos;expert-comptable{d.chargeRate?.sourceNote ? ` (${d.chargeRate.sourceNote})` : ""}.</span>
                     : <span className="block text-xs text-warning">Coefficient de charges patronales : Donnée manquante — à renseigner{canPayrollSettings && <> dans <Link className="text-accent hover:underline" href={`/finance/masse-salariale?e=${d.establishmentId}`}>Finance › Masse salariale</Link></>}.</span>}
-                  {d.overtime.complementary + d.overtime.ot10 + d.overtime.ot20 + d.overtime.ot50 > 0 && <span className="block text-xs">Majorations non valorisées : {[d.overtime.complementary && `${fmtPayrollHours(d.overtime.complementary)} complémentaires`, d.overtime.ot10 && `${fmtPayrollHours(d.overtime.ot10)} à +10 %`, d.overtime.ot20 && `${fmtPayrollHours(d.overtime.ot20)} à +20 %`, d.overtime.ot50 && `${fmtPayrollHours(d.overtime.ot50)} à +50 %`].filter(Boolean).join(", ")}.</span>}
+                  {d.overtime.complementary + d.overtime.ot10 + d.overtime.ot20 + d.overtime.ot50 > 0 && <span className="block text-xs">Heures majorées (valorisées) : {[d.overtime.comp10 && `${fmtPayrollHours(d.overtime.comp10)} complémentaires à +10 %`, d.overtime.comp25 && `${fmtPayrollHours(d.overtime.comp25)} complémentaires à +25 %`, d.overtime.ot10 && `${fmtPayrollHours(d.overtime.ot10)} à +10 %`, d.overtime.ot20 && `${fmtPayrollHours(d.overtime.ot20)} à +20 %`, d.overtime.ot50 && `${fmtPayrollHours(d.overtime.ot50)} à +50 %`].filter(Boolean).join(", ")}.</span>}
                   {d.replacedDays.length > 0 && <span className="block text-xs">{d.replacedDays.length} jour(s) remplacé(s) par une charge « salaires et cotisations » saisie.</span>}
                 </li>
               ))}
@@ -125,7 +125,7 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
         </div>
         {r.payrollDetail && r.payrollDetail.length > 0 && (
           <details className="mt-4 rounded-xl border border-border bg-surface-2/60 px-4 py-3" data-section="payroll-detail">
-            <summary className="cursor-pointer text-sm font-medium">Détail par salarié (brut estimé, hors charges)</summary>
+            <summary className="cursor-pointer text-sm font-medium">Détail par salarié (brut des heures seules, hors majorations, primes, congés payés et charges)</summary>
             <div className="mt-2 overflow-x-auto">
               <table className={tableClass}>
                 <thead><tr><th>Salarié</th>{scope.establishmentIds.length > 1 && <th>Établissement</th>}<th className="text-right">Heures</th><th className="text-right">Brut estimé</th><th>Taux</th></tr></thead>
