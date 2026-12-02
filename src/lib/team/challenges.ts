@@ -39,7 +39,11 @@ export const CHALLENGE_PRESETS = [
 export type ChallengePreset = (typeof CHALLENGE_PRESETS)[number]["code"];
 export const isChallengePreset = (v: string): v is ChallengePreset => CHALLENGE_PRESETS.some((p) => p.code === v);
 
-export interface ChallengeLine { establishmentId: string; businessDate: string; serverName: string | null; product: string | null; category: string | null; quantity: string | null; amountHt: string }
+/**
+ * Ligne de vente, ou groupe de lignes agrégé en base : `lines` lignes au total dont `withoutQuantity` sans quantité,
+ * `quantity` = somme des quantités renseignées (null si aucune). Sans ces champs : une seule ligne.
+ */
+export interface ChallengeLine { establishmentId: string; businessDate: string; serverName: string | null; product: string | null; category: string | null; quantity: string | null; amountHt: string; lines?: number; withoutQuantity?: number }
 export interface ChallengeServer { serverKey: string; label: string; employeeId: string | null; employeeName: string | null; /** Minutes travaillées sur la période, null si inconnues. */ minutes: number | null }
 export interface ChallengeDef { establishmentId: string; metric: ChallengeMetric; keywords: string[]; categories: string[]; fromDay: string; toDay: string; rewards: { rank: number; label: string }[]; targetValue: string | null }
 
@@ -71,12 +75,15 @@ export function computeChallenge(def: ChallengeDef, lines: readonly ChallengeLin
     if (l.establishmentId !== def.establishmentId || l.businessDate < def.fromDay || l.businessDate > def.toDay) continue;
     const label = l.serverName?.trim();
     if (!label || !lineMatches(def, l)) continue;
-    matched++;
+    const n = l.lines ?? 1, nq = l.withoutQuantity ?? (l.quantity === null ? 1 : 0);
+    matched += n;
     const key = norm(label);
     const a = acc.get(key) ?? { label, qty: new D(0), ht: new D(0), lines: 0, noQty: 0 };
-    if (l.quantity === null) { a.qty = a.qty.plus(1); a.noQty++; } else a.qty = a.qty.plus(toDecimal(l.quantity, "Quantité"));
+    if (l.quantity !== null) a.qty = a.qty.plus(toDecimal(l.quantity, "Quantité"));
+    a.qty = a.qty.plus(nq);
+    a.noQty += nq;
     a.ht = a.ht.plus(toDecimal(l.amountHt, "CA HT"));
-    a.lines++;
+    a.lines += n;
     acc.set(key, a);
   }
   const rows: ChallengeRow[] = [...acc.entries()].map(([key, a]) => {

@@ -218,3 +218,47 @@ describe("getSalesMetrics de bout en bout (v2)", () => {
     expect(p.body).toContain("T-100;CB;30,00");
   });
 });
+
+describe("Calculs en base (TEC-001) : mêmes chiffres que le calcul ligne à ligne", () => {
+  const strip = (f: { computedAt?: string; evidence: string[] }) => ({ ...f, computedAt: "", evidence: [...f.evidence].sort() });
+  it("tickets et tickets moyens : SQL = calcul JavaScript (v1, v2, mélange, période vide)", async () => {
+    const { getTicketMetrics } = await import("@/lib/services/reporting");
+    for (const ids of [[est], [est2], [est, est2]]) {
+      for (const period of [nov, { from: "2026-11-02", to: "2026-11-02" }, { from: "2025-01-01", to: "2025-01-31" }]) {
+        const [js, db2] = await Promise.all([getSalesMetrics(A.ctx, ids, period), getTicketMetrics(A.ctx, ids, period)]);
+        for (const k of ["tickets", "averageTicketTtc", "averageTicketHt"] as const) expect(strip(db2[k]), `${k} ${ids.length} ${period.from}`).toEqual(strip(js[k]));
+      }
+    }
+  });
+
+  it("totaux du résultat estimé agrégés en base : sommes, couverts et nombre de lignes identiques", async () => {
+    const { listSalesTotals } = await import("@/lib/services/sales");
+    const { Money } = await import("@/lib/finance");
+    const raw = await listSales(A.ctx, [est, est2], nov);
+    const agg = await listSalesTotals(A.ctx, [est, est2], nov);
+    expect(agg.length).toBeLessThanOrEqual(raw.length);
+    const sum = (xs: string[]) => Money.sum(xs.map((x) => Money.of(x))).toFixed();
+    expect(sum(agg.map((x) => x.amountHt))).toBe(sum(raw.map((x) => x.amountHt)));
+    expect(sum(agg.map((x) => x.amountTtc))).toBe(sum(raw.map((x) => x.amountTtc)));
+    expect(agg.reduce((a, x) => a + x.lines, 0)).toBe(raw.length);
+    expect(agg.filter((x) => x.covers !== null).reduce((a, x) => a + x.lines, 0)).toBe(raw.filter((x) => x.covers !== null).length);
+    expect(agg.reduce((a, x) => a + (x.covers ?? 0), 0)).toBe(raw.reduce((a, x) => a + (x.covers ?? 0), 0));
+  });
+
+  it("garde-fou mémoire : au-delà du plafond, le détail ligne à ligne est refusé avec un message ; les totaux restent calculés en base", async () => {
+    const { SALES_DETAIL_MAX_LINES, SalesVolumeError } = await import("@/lib/services/sales");
+    const { getOperatingResult, getTicketMetrics } = await import("@/lib/services/reporting");
+    const [b] = await db.select({ id: schema.salesImportBatches.id }).from(schema.salesImportBatches).where(eq(schema.salesImportBatches.establishmentId, est2));
+    const jan = { from: "2025-01-01", to: "2025-01-31" };
+    await pool.query(`INSERT INTO sales_entries (organization_id, establishment_id, batch_id, business_date, ticket_ref, amount_ht, vat_rate, vat_amount, amount_ttc, row_hash)
+      SELECT $1, $2, $3, DATE '2025-01-01' + ((g / 3) % 31), 'V-' || (g / 3), 10, 0.1, 1, 11, 'volume-' || g FROM generate_series(1, $4::int) g`, [A.org.id, est2, b!.id, SALES_DETAIL_MAX_LINES + 1]);
+    const t0 = process.memoryUsage().rss;
+    await expect(listSales(A.ctx, [est2], jan)).rejects.toBeInstanceOf(SalesVolumeError);
+    await expect(getSalesMetrics(A.ctx, [est2], jan)).rejects.toThrow(/Réduisez la période/);
+    const r = await getOperatingResult(A.ctx, [est2], jan);
+    expect(r.revenueHt.value).toBe(new Intl.NumberFormat("en-US", { useGrouping: false, minimumFractionDigits: 2 }).format((SALES_DETAIL_MAX_LINES + 1) * 10));
+    expect((await getTicketMetrics(A.ctx, [est2], jan)).tickets.value).toBe(String(Math.floor((SALES_DETAIL_MAX_LINES + 1) / 3) + 1));
+    // Mémoire bornée : les totaux agrégés en base ne chargent pas les lignes.
+    expect(process.memoryUsage().rss - t0).toBeLessThan(200 * 1024 * 1024);
+  }, 60_000);
+});

@@ -48,13 +48,20 @@ const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 const pct = (d: D) => `${d.gt(0) ? "+" : d.lt(0) ? "−" : ""}${d.abs().toString().replace(".", ",")} %`;
 
+import { mapLimit } from "@/lib/db/concurrency";
+
 export async function listAlerts(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb): Promise<AlertItem[]> {
   const out: AlertItem[] = [];
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
+  // Liste des établissements lue une seule fois pour toute la page (TEC-005).
+  let estCache: ReturnType<typeof listEstablishments> | null = null;
+  const estList = () => (estCache ??= listEstablishments(ctx, dbx));
 
   // HACCP : non-conformités des 7 derniers jours et relevés de température du jour non faits.
   if (can("haccp.view")) {
-    for (const h of await haccpDashboard(ctx, establishmentIds, new Date(), dbx)) {
+    // Établissements traités 4 à la fois (TEC-005), l'ordre des alertes est conservé.
+    const perEst = await mapLimit(dbx, await haccpDashboard(ctx, establishmentIds, new Date(), dbx), 4, async (h) => {
+      const out: AlertItem[] = [];
       if (h.nonConform7d > 0) out.push({ kind: "haccp", severity: "danger", title: `${h.name} : ${h.nonConform7d} non-conformité(s) HACCP`, detail: "Relevés hors plage ou livraisons non conformes sur les 7 derniers jours.", href: `/haccp/temperatures?e=${h.establishmentId}&nc=1`, date: null });
       const r = await routineStats(ctx, h.establishmentId, new Date(), dbx);
       if (r.nonConform7d > 0) out.push({ kind: "haccp", severity: "danger", title: `${h.name} : ${r.nonConform7d} check-list(s) avec « Non » ou huile(s) non conforme(s)`, detail: "Sur les 7 derniers jours.", href: `/haccp?e=${h.establishmentId}`, date: null });
@@ -70,11 +77,14 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
       if (ca.open > 0) out.push({ kind: "haccp", severity: "danger", title: `${h.name} : ${ca.open} action(s) corrective(s) HACCP à traiter`, detail: "Écarts détectés automatiquement (sonde, relevés ou nettoyage non faits, DLC dépassée) ou signalés par l'équipe.", href: `/haccp/actions-correctives?e=${h.establishmentId}`, date: null });
       const opened = (await openedProductsWatch(ctx, h.establishmentId, new Date(), dbx)).filter((o) => o.status !== "demain");
       if (opened.length) out.push({ kind: "haccp", severity: opened.some((o) => o.status === "depassee") ? "danger" : "warning", title: `${h.name} : ${opened.length} produit(s) entamé(s) ou préparation(s) à DLC`, detail: `À vérifier et jeter s'ils sont encore en cuisine : ${opened.map((o) => o.productionName ?? o.productLabel).join(", ")}.`, href: `/haccp?e=${h.establishmentId}#entames`, date: null });
-    }
+      return out;
+    });
+    out.push(...perEst.flat());
   }
   // Tâches en retard et maintenance (pannes en cours, entretiens dépassés).
   if (can("tasks.view") || can("maintenance.view")) {
-    for (const { e } of (await listEstablishments(ctx, dbx)).filter((r) => establishmentIds.includes(r.e.id))) {
+    const perEst = await mapLimit(dbx, (await estList()).filter((r) => establishmentIds.includes(r.e.id)), 4, async ({ e }) => {
+      const out: AlertItem[] = [];
       const id = e.id, name = e.name;
       if (can("tasks.view")) {
         const t = await taskStats(ctx, id, new Date(), 7, dbx);
@@ -90,11 +100,13 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
           if (pq.length) out.push({ kind: "maintenance", severity: "warning", title: `${name} : ${pq.length} devis de réparation à valider`, detail: pq.slice(0, 3).map((x) => `${x.equipmentName} (${x.repairer})`).join(", "), href: pq.length === 1 ? `/maintenance/pannes/${pq[0]!.issueId}` : `/maintenance?e=${id}`, date: null });
         }
       }
-    }
+      return out;
+    });
+    out.push(...perEst.flat());
   }
   // Registres de conformité (v0.162) : exercice incendie, contrôles réglementaires échus, attestations de vigilance manquantes.
   if (can("compliance.view")) {
-    const names = new Map((await listEstablishments(ctx, dbx)).map((r) => [r.e.id, r.e.name]));
+    const names = new Map((await estList()).map((r) => [r.e.id, r.e.name]));
     for (const [id, r] of await registersSummary(ctx, establishmentIds, today, dbx)) {
       const name = names.get(id) ?? "";
       if (r.fireDrill.state === "never") out.push({ kind: "registre", severity: "warning", title: `${name} : aucun exercice d'évacuation consigné`, detail: "Exercice au moins tous les six mois (Code du travail, art. R4227-39, à valider).", href: `/conformite/registres?e=${id}&r=exercice_incendie`, date: null });
@@ -134,7 +146,7 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
   // plus de 5 % sur 90 jours). Factures, réceptions et mercuriales ; transferts exclus. Les alertes identiques (même produit,
   // mêmes P0 et P1, typiquement un prix catalogue commun) sont regroupées en une seule qui nomme les établissements.
   if (can("purchases.view") && establishmentIds.length) {
-    const names = new Map((await listEstablishments(ctx, dbx)).map((r) => [r.e.id, r.e.name]));
+    const names = new Map((await estList()).map((r) => [r.e.id, r.e.name]));
     const { rows } = await priceRises(ctx, establishmentIds, today, dbx);
     const grouped = new Map<string, { row: (typeof rows)[number]; ests: string[] }>();
     for (const r of rows) {
@@ -160,7 +172,7 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
 
   // Ruptures et produits sous le minimum, par établissement.
   if (can("stock.view")) {
-    const ests = (await listEstablishments(ctx, dbx)).filter((r) => establishmentIds.includes(r.e.id));
+    const ests = (await estList()).filter((r) => establishmentIds.includes(r.e.id));
     for (const { e } of ests) {
       for (const r of await stockLevels(ctx, e.id, { asOf: today }, dbx)) {
         if (r.status !== "rupture" && r.status !== "sous_minimum") continue;
@@ -174,7 +186,7 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
 
   // Péremption : lots à DLC ou DDM dépassée ou dans le préavis de l'établissement, dont il resterait du stock (estimation).
   if (can("stock.view")) {
-    const ests = (await listEstablishments(ctx, dbx)).filter((r) => establishmentIds.includes(r.e.id));
+    const ests = (await estList()).filter((r) => establishmentIds.includes(r.e.id));
     for (const { e } of ests) {
       for (const x of await expiryAlerts(ctx, e.id, today, dbx)) {
         const kind = expiryKindLabel(x.lot.kind);
@@ -189,7 +201,7 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
   // Surstock (FIN-STOCK-007) : jours de couverture au rythme des ventes × fiches au-delà du seuil réglé. Sans seuil, pas d'alerte ;
   // couverture des ventes < 80 % ou aucune vente importée depuis plus de SALES_STALE_DAYS jours : pas d'alerte (jours surestimés).
   if (can("stock.view")) {
-    const ests = (await listEstablishments(ctx, dbx)).filter((r) => establishmentIds.includes(r.e.id));
+    const ests = (await estList()).filter((r) => establishmentIds.includes(r.e.id));
     for (const { e } of ests) {
       if (!(await hasOverstockThreshold(ctx, e.id, dbx))) continue;
       const rot = await stockRotation(ctx, e.id, today, dbx);
@@ -254,7 +266,7 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
   // Masse salariale / CA (FIN-PAYROLL-004) : mois en cours jusqu'à aujourd'hui, par établissement, seuil paramétré ou objectif du budget.
   if (can("finance.view")) {
     const thresholds = await laborAlertThresholds(ctx, establishmentIds, today, dbx);
-    const names = thresholds.size ? new Map((await listEstablishments(ctx, dbx)).map((r) => [r.e.id, r.e.name])) : new Map<string, string>();
+    const names = thresholds.size ? new Map((await estList()).map((r) => [r.e.id, r.e.name])) : new Map<string, string>();
     for (const [id, t] of thresholds) {
       const from = `${today.slice(0, 7)}-01`;
       const r = await getOperatingResult(ctx, [id], { from, to: today }, dbx);

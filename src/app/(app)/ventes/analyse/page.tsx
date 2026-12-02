@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { Money, formatEUR, figureChange, type Figure, type GroupBreakdown } from "@/lib/finance";
 import { getSalesDetail } from "@/lib/services/sales-detail";
+import { SalesVolumeError } from "@/lib/services/sales";
 import { previousPeriod, sameLastYear } from "@/lib/reports/period";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { FigureCard, formatFigure } from "@/components/finance/figure";
@@ -76,7 +77,8 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
   const cmp = sp.cmp === "n1" ? "n1" : sp.cmp === "aucune" ? "aucune" : "prec";
   const compare = cmp === "n1" ? sameLastYear(scope.period) : cmp === "prec" ? previousPeriod(scope.period) : null;
   const sort: SortKey = typeof sp.tri === "string" && sp.tri in SORTS ? (sp.tri as SortKey) : "ca";
-  const d = await getSalesDetail(s.ctx, scope.establishmentIds, scope.period, { compare, filters });
+  const d = await getSalesDetail(s.ctx, scope.establishmentIds, scope.period, { compare, filters }).catch((e: unknown) => { if (e instanceof SalesVolumeError) return e; throw e; });
+  if (d instanceof SalesVolumeError) return <><PageHeader eyebrow="ALTAIR Ventes" title="Ventes détaillées" /><div data-sales-volume><Alert tone="warning" title="Période trop volumineuse">{d.message}</Alert></div></>;
   const cmpLabel = cmp === "n1" ? "N-1" : "Période précédente";
   const base = { e: scope.selection, from: scope.period.from, to: scope.period.to };
   const q = (extra: Record<string, string | null> = {}) => detailQuery(base, d.filters, { cmp, tri: sort, ...extra });

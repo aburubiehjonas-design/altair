@@ -6,6 +6,7 @@
  * - Anti double réservation : une table n'est jamais occupée deux fois au même moment (contrainte d'exclusion en base).
  * - E-mails de confirmation, de modification et d'annulation par la boîte Gmail d'ALTAIR, seulement si demandé.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -153,11 +154,10 @@ function servicesForDay(services: ServiceRow[], exceptions: ExceptionRow[], day:
 
 async function loadDayData(ctx: AccessContext, establishmentId: string, from: string, to: string, dbx: DB) {
   const r = schema.reservations;
-  const [services, exceptions, rows] = await Promise.all([
-    dbx.select().from(schema.reservationServices).where(and(eq(schema.reservationServices.organizationId, ctx.organizationId), eq(schema.reservationServices.establishmentId, establishmentId))).orderBy(asc(schema.reservationServices.sortOrder), asc(schema.reservationServices.firstTime)),
-    dbx.select().from(schema.reservationExceptions).where(and(eq(schema.reservationExceptions.establishmentId, establishmentId), gte(schema.reservationExceptions.day, from), lte(schema.reservationExceptions.day, to))),
-    dbx.select().from(r).where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), gte(r.day, from), lte(r.day, to))).orderBy(asc(r.day), asc(r.startsAt), asc(r.name)),
-  ]);
+  const [services, exceptions, rows] = await allFor(dbx, [
+    () => dbx.select().from(schema.reservationServices).where(and(eq(schema.reservationServices.organizationId, ctx.organizationId), eq(schema.reservationServices.establishmentId, establishmentId))).orderBy(asc(schema.reservationServices.sortOrder), asc(schema.reservationServices.firstTime)),
+    () => dbx.select().from(schema.reservationExceptions).where(and(eq(schema.reservationExceptions.establishmentId, establishmentId), gte(schema.reservationExceptions.day, from), lte(schema.reservationExceptions.day, to))),
+    () => dbx.select().from(r).where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), gte(r.day, from), lte(r.day, to))).orderBy(asc(r.day), asc(r.startsAt), asc(r.name))]);
   return { services, exceptions, rows };
 }
 
@@ -219,12 +219,11 @@ export async function availability(ctx: AccessContext, establishmentId: string, 
   const a = await dayAgenda(ctx, establishmentId, day, dbx);
   // Tables du plan et leurs occupations autour du jour (service après minuit compris), pour signaler un créneau sans table.
   const t = schema.floorItems, rt = schema.reservationTables;
-  const [plan, busyRows] = await Promise.all([
-    dbx.select({ id: t.id, seats: t.seats }).from(t).innerJoin(schema.floorRooms, eq(schema.floorRooms.id, t.roomId))
+  const [plan, busyRows] = await allFor(dbx, [
+    () => dbx.select({ id: t.id, seats: t.seats }).from(t).innerJoin(schema.floorRooms, eq(schema.floorRooms.id, t.roomId))
       .where(and(eq(t.organizationId, ctx.organizationId), eq(t.establishmentId, establishmentId), eq(t.kind, "table"), isNull(t.archivedAt), isNull(schema.floorRooms.archivedAt))),
-    dbx.select({ tableId: rt.tableId, startsAt: rt.startsAt, endsAt: rt.endsAt, reservationId: rt.reservationId }).from(rt)
-      .where(and(eq(rt.establishmentId, establishmentId), isNull(rt.releasedAt), sql`${rt.endsAt} > ${parisInstant(day, "00:00").toISOString()}::timestamptz`, sql`${rt.startsAt} < ${parisInstant(addDays(day, 2), "00:00").toISOString()}::timestamptz`)),
-  ]);
+    () => dbx.select({ tableId: rt.tableId, startsAt: rt.startsAt, endsAt: rt.endsAt, reservationId: rt.reservationId }).from(rt)
+      .where(and(eq(rt.establishmentId, establishmentId), isNull(rt.releasedAt), sql`${rt.endsAt} > ${parisInstant(day, "00:00").toISOString()}::timestamptz`, sql`${rt.startsAt} < ${parisInstant(addDays(day, 2), "00:00").toISOString()}::timestamptz`))]);
   const busy = busyRows.filter((b) => b.reservationId !== opts.excludeReservationId);
   return a.services.map((s) => {
     const others = s.reservations.filter((r) => r.id !== opts.excludeReservationId && (isActive(r.status) || r.status === "terminee"));
@@ -550,14 +549,13 @@ export async function liveFloor(ctx: AccessContext, establishmentId: string, now
   await requireEstablishment(ctx, establishmentId, dbx);
   const day = todayParisOf(now);
   const r = schema.reservations, rt = schema.reservationTables, fi = schema.floorItems, fr = schema.floorRooms;
-  const [rooms, items, rows, links] = await Promise.all([
-    dbx.select().from(fr).where(and(eq(fr.organizationId, ctx.organizationId), eq(fr.establishmentId, establishmentId), isNull(fr.archivedAt))).orderBy(asc(fr.sortOrder), asc(fr.createdAt)),
-    dbx.select().from(fi).innerJoin(fr, eq(fr.id, fi.roomId)).where(and(eq(fi.organizationId, ctx.organizationId), eq(fi.establishmentId, establishmentId), isNull(fi.archivedAt), isNull(fr.archivedAt))),
-    dbx.select().from(r).where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), gte(r.day, addDays(day, -1)), lte(r.day, day),
+  const [rooms, items, rows, links] = await allFor(dbx, [
+    () => dbx.select().from(fr).where(and(eq(fr.organizationId, ctx.organizationId), eq(fr.establishmentId, establishmentId), isNull(fr.archivedAt))).orderBy(asc(fr.sortOrder), asc(fr.createdAt)),
+    () => dbx.select().from(fi).innerJoin(fr, eq(fr.id, fi.roomId)).where(and(eq(fi.organizationId, ctx.organizationId), eq(fi.establishmentId, establishmentId), isNull(fi.archivedAt), isNull(fr.archivedAt))),
+    () => dbx.select().from(r).where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), gte(r.day, addDays(day, -1)), lte(r.day, day),
       or(eq(r.day, day), and(inArray(r.status, ["en_attente", "confirmee", "arrivee"]), sql`${r.endsAt} > ${now.toISOString()}::timestamptz`)))).orderBy(asc(r.startsAt)),
-    dbx.select({ reservationId: rt.reservationId, tableId: rt.tableId }).from(rt).innerJoin(r, eq(r.id, rt.reservationId))
-      .where(and(eq(rt.establishmentId, establishmentId), isNull(rt.releasedAt), gte(r.day, addDays(day, -1)), lte(r.day, day))),
-  ]);
+    () => dbx.select({ reservationId: rt.reservationId, tableId: rt.tableId }).from(rt).innerJoin(r, eq(r.id, rt.reservationId))
+      .where(and(eq(rt.establishmentId, establishmentId), isNull(rt.releasedAt), gte(r.day, addDays(day, -1)), lte(r.day, day)))]);
   const byId = new Map(rows.map((x) => [x.id, x]));
   const tableLabels = new Map(items.filter((x) => x.floor_items.kind === "table").map((x) => [x.floor_items.id, x.floor_items.label ?? ""]));
   const tablesOf = (id: string) => links.filter((l) => l.reservationId === id).map((l) => ({ id: l.tableId, label: tableLabels.get(l.tableId) ?? "" }));

@@ -2,6 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -179,14 +180,13 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate)), sunday = addDays(monday, 6), days = weekDates(monday);
   const empOrder = [asc(schema.employees.team), asc(sql`lower(${schema.employees.lastName})`), asc(sql`lower(${schema.employees.firstName})`)];
-  const [localEmps, shiftRows, prevShifts, [week]] = await Promise.all([
-    dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId)))
+  const [localEmps, shiftRows, prevShifts, [week]] = await allFor(dbx, [
+    () => dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId)))
       .orderBy(...empOrder),
-    dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday)))
+    () => dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday)))
       .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
-    dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.date, addDays(monday, -1)))),
-    dbx.select().from(schema.planningWeeks).where(and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday))),
-  ]);
+    () => dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.date, addDays(monday, -1)))),
+    () => dbx.select().from(schema.planningWeeks).where(and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)))]);
   const noteRows = await dbx.select().from(schema.planningDayNotes).where(and(eq(schema.planningDayNotes.organizationId, ctx.organizationId),
     eq(schema.planningDayNotes.establishmentId, establishmentId), gte(schema.planningDayNotes.date, monday), lte(schema.planningDayNotes.date, sunday)));
   // Un salarié muté depuis garde ici ses shifts de cet établissement : on le recharge par ses shifts.
@@ -197,10 +197,9 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
       or(eq(schema.employees.establishmentId, establishmentId), inArray(schema.employees.id, movedIds)))).orderBy(...empOrder)
     : localEmps;
   const empIds = emps.map((e) => e.id);
-  const [contracts, absences] = empIds.length ? await Promise.all([
-    dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, empIds)),
-    dbx.select().from(schema.planningAbsences).where(and(inArray(schema.planningAbsences.employeeId, empIds), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday))),
-  ]) : [[], []];
+  const [contracts, absences] = empIds.length ? await allFor(dbx, [
+    () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, empIds)),
+    () => dbx.select().from(schema.planningAbsences).where(and(inArray(schema.planningAbsences.employeeId, empIds), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday)))]) : [[], []];
   // Présents : sous contrat au moins un jour de la semaine, ou déjà planifiés.
   const all = emps.map((e) => {
     const own = contracts.filter((c) => c.employeeId === e.id);
@@ -332,10 +331,9 @@ export async function setWeekPublished(ctx: AccessContext, establishmentId: stri
 /** Équipes présentes la semaine : salariés actifs et shifts posés. */
 async function weekTeams(tx: Tx, organizationId: string, establishmentId: string, monday: string) {
   const sunday = addDays(monday, 6);
-  const [emps, ss] = await Promise.all([
-    tx.select({ t: schema.employees.team }).from(schema.employees).where(and(eq(schema.employees.organizationId, organizationId), eq(schema.employees.establishmentId, establishmentId), isNull(schema.employees.archivedAt))),
-    tx.select({ t: schema.shifts.team }).from(schema.shifts).where(and(eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))),
-  ]);
+  const [emps, ss] = await allFor(tx, [
+    () => tx.select({ t: schema.employees.team }).from(schema.employees).where(and(eq(schema.employees.organizationId, organizationId), eq(schema.employees.establishmentId, establishmentId), isNull(schema.employees.archivedAt))),
+    () => tx.select({ t: schema.shifts.team }).from(schema.shifts).where(and(eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday)))]);
   return [...new Set([...emps.map((x) => x.t), ...ss.map((x) => x.t)])].sort();
 }
 
@@ -370,11 +368,10 @@ async function notifyWithdrawn(tx: Tx, organizationId: string, establishmentId: 
   const cfg = await activeMailConfig(organizationId, tx);
   if (!cfg) return 0;
   const sunday = addDays(monday, 6);
-  const [ss, abs, emps] = await Promise.all([
-    tx.select({ e: schema.shifts.employeeId }).from(schema.shifts).where(and(eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))),
-    tx.select({ e: schema.planningAbsences.employeeId }).from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, organizationId), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday))),
-    tx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, organizationId), eq(schema.employees.establishmentId, establishmentId))),
-  ]);
+  const [ss, abs, emps] = await allFor(tx, [
+    () => tx.select({ e: schema.shifts.employeeId }).from(schema.shifts).where(and(eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))),
+    () => tx.select({ e: schema.planningAbsences.employeeId }).from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, organizationId), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday))),
+    () => tx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, organizationId), eq(schema.employees.establishmentId, establishmentId)))]);
   const concerned = new Set([...ss.map((x) => x.e), ...abs.map((x) => x.e)]);
   let n = 0;
   for (const e of emps) {
@@ -388,11 +385,10 @@ async function notifyWithdrawn(tx: Tx, organizationId: string, establishmentId: 
 async function notifyWeek(tx: Tx, organizationId: string, establishmentId: string, monday: string, changed: boolean, team: string | null = null) {
   const cfg = await activeMailConfig(organizationId, tx);
   const sunday = addDays(monday, 6);
-  const [ss, abs, emps] = await Promise.all([
-    tx.select().from(schema.shifts).where(and(eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))).orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
-    tx.select().from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, organizationId), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday))),
-    tx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, organizationId), eq(schema.employees.establishmentId, establishmentId))),
-  ]);
+  const [ss, abs, emps] = await allFor(tx, [
+    () => tx.select().from(schema.shifts).where(and(eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))).orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
+    () => tx.select().from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, organizationId), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday))),
+    () => tx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, organizationId), eq(schema.employees.establishmentId, establishmentId)))]);
   let n = 0;
   for (const e of emps) {
     if (e.archivedAt || (!e.email && !e.userId) || (team && e.team !== team)) continue;
@@ -811,11 +807,10 @@ export async function cumulativeBalances(ctx: AccessContext, establishmentId: st
   const ids = emps.map((e) => e.id);
   const out = new Map<string, { minutes: number; since: string } | null>();
   if (!ids.length) return out;
-  const [contracts, rows, absences] = await Promise.all([
-    dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
-    dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.employeeId, ids), gte(schema.shifts.date, yearStart), lte(schema.shifts.date, sunday))),
-    dbx.select().from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, ctx.organizationId), inArray(schema.planningAbsences.employeeId, ids), gte(schema.planningAbsences.date, yearStart), lte(schema.planningAbsences.date, sunday))),
-  ]);
+  const [contracts, rows, absences] = await allFor(dbx, [
+    () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
+    () => dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.employeeId, ids), gte(schema.shifts.date, yearStart), lte(schema.shifts.date, sunday))),
+    () => dbx.select().from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, ctx.organizationId), inArray(schema.planningAbsences.employeeId, ids), gte(schema.planningAbsences.date, yearStart), lte(schema.planningAbsences.date, sunday)))]);
   for (const id of ids) {
     const own = contracts.filter((c) => c.employeeId === id);
     let total = 0, since: string | null = null, unknown = false;

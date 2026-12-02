@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { employeeDevelopment } from "@/lib/services/team-development";
 import { TRAINING_STATE_LABEL, frDate, reviewKindLabel } from "@/lib/team/development";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
@@ -7,8 +8,14 @@ import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 /** Carte « Parcours » de la fiche salarié : intégration, formations, prochain entretien, compétences (v0.161). */
 export async function DevelopmentCard({ employeeId }: { employeeId: string }) {
   const { ctx } = await requirePage("team.view");
-  const d = await employeeDevelopment(ctx, employeeId).catch(() => null);
+  // Sans droit : pas de carte. Autre erreur : journalisée et signalée, jamais masquée (TEC-008).
+  const d = await employeeDevelopment(ctx, employeeId).catch((e: unknown) => {
+    if (e instanceof PermissionDeniedError) return null;
+    console.error("[fiche salarié] parcours illisible", e);
+    return "missing" as const;
+  });
   if (!d) return null;
+  if (d === "missing") return <Card className="xl:col-span-2" data-development-card><CardTitle>Parcours</CardTitle><p className="text-sm text-muted">Donnée manquante : le parcours n&apos;a pas pu être lu. Rechargez la page.</p></Card>;
   return (
     <Card className="xl:col-span-2" data-development-card>
       <CardTitle hint="Intégration, formations, entretiens, compétences">Parcours</CardTitle>

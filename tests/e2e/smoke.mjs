@@ -3178,6 +3178,8 @@ await step("équipe : recrutement jusqu'à l'embauche, intégration, formations,
   await shot(p, "92-accueil-finance");
   await p.goto(BASE + "/tableau-de-bord");
   await p.getByRole("button", { name: "Revenir à l'affichage par défaut" }).click();
+  // Attendre l'enregistrement avant de quitter la page (sinon l'accueil peut encore lire l'ancienne disposition).
+  await p.locator("[data-preset=finance]").getByRole("button", { name: "Utiliser" }).waitFor();
   await p.goto(BASE + "/");
   await p.locator("[data-dashboard-layout=complet]").waitFor();
   await ctx.close();

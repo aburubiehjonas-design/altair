@@ -88,6 +88,23 @@ Les lignes de ventes sont immuables (pas de modification). Depuis v0.51.0, un im
   `docker compose -f docker-compose.prod.yml --env-file .env up -d app` (comportement d'avant la v0.165), et corriger le code.
 - Vérifier en base : `SELECT count(*) FROM pg_policies WHERE policyname = 'tenant_isolation';` (171 à la v0.165).
 
+## Interrupteurs d'exploitation et réglages de la base (lot 5)
+- Variables lues par l'application (toutes transmises au conteneur, test `deploy-runbook-env`), à mettre dans `/opt/altair/.env`
+  puis `up -d app` : `ALTAIR_RLS=off` (urgence isolation), `ALTAIR_SCHEDULER=off` (arrêt du planificateur),
+  `ALTAIR_MAIL_TRANSPORT=log` et `ALTAIR_PUSH_TRANSPORT=log` (aucun envoi réel), `ALTAIR_CONTEXT_SYNC=off`, `ALTAIR_RAPPELCONSO=off`,
+  `ALTAIR_HEARTBEAT_URL=…`, `ALTAIR_DB_STATEMENT_TIMEOUT_MS` (délai maximal d'une requête, 30 000 par défaut, borné entre 1 000 et 120 000).
+- Planificateur : une seule passe à la fois sur tous les processus (verrou PostgreSQL) ; chaque étape est isolée, la console de
+  supervision affiche les étapes en échec (« Étape(s) en échec : … »).
+- PostgreSQL est démarré avec des réglages explicites (mémoire partagée 384 Mo, `work_mem` 8 Mo, transactions oubliées coupées
+  après 2 min, requêtes de plus de 2 s journalisées : `docker compose logs db | grep duration`). **Le premier déploiement qui
+  apporte ces réglages redémarre le conteneur de la base** (quelques secondes, avant la sauvegarde et la migration) : le prévoir
+  hors service. Les valeurs des paramètres ne sont jamais écrites dans ce journal (`log_parameter_max_length=0`) ; le journal du
+  conteneur est borné à 5 fichiers de 10 Mo. La migration des index (0135) abandonne en 10 s si une table est verrouillée :
+  le déploiement échoue alors proprement (ancienne version conservée), relancer hors service. Réglables par `ALTAIR_PG_SHARED_BUFFERS`, `ALTAIR_PG_CACHE_SIZE`, `ALTAIR_PG_WORK_MEM`, `ALTAIR_PG_SLOW_MS`.
+- Écrans de détail des ventes (analyse, tickets, serveurs, indicateurs) : au-delà de 80 000 lignes de vente sur la période et les
+  établissements choisis, l'écran demande de réduire la période au lieu de tout charger. Le résultat estimé et le Centre de
+  commande, comme les challenges, sont calculés en base et ne sont pas concernés.
+
 ## Supervision (ADR-185)
 - Console : `/plateforme` › « Supervision du site » (base, migrations, planificateur, e-mails, connecteurs).
 - `/api/health` répond 503 si la base est injoignable ou si une migration de l'image manque : le déploiement garde alors l'ancienne version.
