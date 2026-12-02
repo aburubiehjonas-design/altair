@@ -275,6 +275,17 @@ export async function clockEventSignature(ctx: AccessContext, eventId: string, d
 /* ───────────── Photo au pointage (facultative, borne appairée) ───────────── */
 
 export const PHOTO_KEEP_DAYS = 31;
+
+/**
+ * REG-016 : photos et signatures de pointage effacées après 31 jours par le planificateur, toutes organisations, même sans
+ * nouveau pointage (avant, la purge n'avait lieu qu'au pointage suivant de l'organisation). Renvoie le nombre d'images effacées.
+ */
+export async function purgeClockProofs(now: Date = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const cutoff = new Date(now.getTime() - PHOTO_KEEP_DAYS * 86_400_000);
+  const photos = await dbx.delete(schema.clockEventPhotos).where(lte(schema.clockEventPhotos.createdAt, cutoff)).returning({ id: schema.clockEventPhotos.eventId });
+  const signs = await dbx.delete(schema.clockEventSignatures).where(lte(schema.clockEventSignatures.createdAt, cutoff)).returning({ id: schema.clockEventSignatures.eventId });
+  return photos.length + signs.length;
+}
 export const MAX_PUNCH_PHOTO = 300 * 1024;
 
 /** Photo prise par la borne : JPEG ou WebP reconnu par sa signature, 300 Ko au plus. null si absente. */

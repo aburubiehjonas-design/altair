@@ -2,7 +2,8 @@
  * Modèles RGPD (lot 12, v0.87) : registre des activités de traitement et mentions d'information (clients, salariés).
  * Fonctions pures. Ils ne contiennent que des faits connus d'ALTAIR (nom de l'organisation, établissements, catégories de données
  * réellement rangées, mesures de sécurité d'ALTAIR). Base légale, durées de conservation, destinataires et responsable de traitement
- * restent « à compléter avec votre conseil » : ALTAIR n'invente ni obligation, ni délai, ni durée (K-131).
+ * restent « à compléter avec votre conseil » : ALTAIR n'invente ni obligation, ni délai, ni durée (K-131). Seuls faits datés : le délai
+ * de réponse fixé par l'art. 12.3 du RGPD et les durées appliquées par ALTAIR lui-même (photos et signatures de pointage : 31 jours, REG-016).
  */
 
 export const TEMPLATE_BANNER = "Modèle à valider par un professionnel (DPO, juriste ou avocat). ALTAIR ne garantit pas la conformité de ce document.";
@@ -16,8 +17,14 @@ export const TREATMENTS = [
     tables: ["employees", "employee_contracts", "shifts", "planning_absences", "absence_requests", "clock_events", "clock_pins", "employee_files", "signature_requests"],
   },
   {
+    key: "pointage", label: "Pointage des heures (borne et téléphone)", subjects: "Salariés qui pointent",
+    data: ["heure d'arrivée et de départ", "signature au doigt à la borne (effacée automatiquement par ALTAIR après 31 jours)", "photo à la borne, seulement si l'option est activée sur la tablette (effacée automatiquement par ALTAIR après 31 jours)",
+      "pointage par téléphone : distance à l'établissement et précision annoncée, en mètres, au moment du pointage (jamais la position elle-même ni un suivi continu)"],
+    tables: ["clock_events", "clock_event_signatures", "clock_event_photos"],
+  },
+  {
     key: "clients", label: "Fichier clients et réservations", subjects: "Clients",
-    data: ["nom, téléphone, e-mail", "allergies et préférences saisies", "historique des réservations", "consentements marketing (date et origine)"],
+    data: ["nom, téléphone, e-mail", "allergies (donnée de santé, enregistrées seulement avec l'accord explicite du client, daté) et préférences saisies", "historique des réservations", "consentements marketing (date et origine)"],
     tables: ["customers", "reservations"],
   },
   {
@@ -81,7 +88,7 @@ export function processingRegisterTemplate(f: TemplateFacts): string {
 export type NoticeAudience = "client" | "salarie";
 
 export function privacyNoticeTemplate(f: TemplateFacts, audience: NoticeAudience): string {
-  const t = audience === "client" ? TREATMENTS.filter((x) => ["clients", "commercial", "marketing"].includes(x.key)) : TREATMENTS.filter((x) => ["personnel", "comptes"].includes(x.key));
+  const t = audience === "client" ? TREATMENTS.filter((x) => ["clients", "commercial", "marketing"].includes(x.key)) : TREATMENTS.filter((x) => ["personnel", "pointage", "comptes"].includes(x.key));
   const lines = header(audience === "client" ? "MENTION D'INFORMATION DES CLIENTS (modèle)" : "MENTION D'INFORMATION DES SALARIÉS (modèle)", f);
   lines.push(`${f.organization} traite des données personnelles vous concernant${audience === "client" ? " lorsque vous réservez, demandez un devis ou acceptez de recevoir nos e-mails" : " dans le cadre de votre emploi"}.`, "",
     "Données concernées :", ...t.flatMap((x) => x.data.map((d) => `- ${d}`)), "",
@@ -91,9 +98,12 @@ export function privacyNoticeTemplate(f: TemplateFacts, audience: NoticeAudience
     `Destinataires : ${TO_COMPLETE}`,
     `Durée de conservation : ${TO_COMPLETE}`, "",
     "Vos droits : vous pouvez demander l'accès à vos données, leur rectification, leur effacement ou vous opposer à leur traitement, dans les conditions prévues par la réglementation applicable.",
+    RESPONSE_DELAY_TEXT,
     `Pour exercer vos droits : ${TO_COMPLETE}`,
     `Réclamation auprès de l'autorité de contrôle : ${TO_COMPLETE}`);
-  if (audience === "client") lines.push("", "Vous pouvez retirer à tout moment votre accord pour recevoir nos e-mails, avec le lien de désabonnement présent dans chaque message.");
+  if (audience === "client") lines.push("", "Vous pouvez retirer à tout moment votre accord pour recevoir nos e-mails, avec le lien de désabonnement présent dans chaque message.",
+    "Allergies : si vous nous les signalez, elles ne sont enregistrées qu'avec votre accord explicite, pour préparer vos repas ; vous pouvez le retirer à tout moment et elles sont alors effacées.");
+  else lines.push("", "Pointage : la borne enregistre l'heure et votre signature ; une photo n'est prise que si l'établissement a activé cette option sur la tablette. Signatures et photos sont effacées automatiquement après 31 jours. Le pointage par téléphone n'enregistre que la distance à l'établissement au moment du pointage, jamais votre position ni un suivi.");
   return [...lines, ...footer].join("\n");
 }
 
@@ -137,4 +147,23 @@ export const requestStatusLabel = lab(REQUEST_STATUSES);
 export const requestChannelLabel = lab(REQUEST_CHANNELS);
 export const subjectKindLabel = lab(SUBJECT_KINDS);
 /** Texte neutre affiché à la place de tout compte à rebours (aucun délai légal n'est calculé, K-132). */
-export const NO_DELAY_NOTE = "Le délai de réponse applicable est à confirmer avec un professionnel : ALTAIR ne le calcule pas. La « date visée » est celle que vous vous fixez.";
+export const NO_DELAY_NOTE = "Délai de réponse : un mois à compter de la réception de la demande, prolongeable de deux mois si la demande est complexe ou si les demandes sont nombreuses, à condition d'en informer la personne dans le premier mois (art. 12.3 du RGPD). La « date visée » proposée est la réception plus un mois ; à confirmer avec un professionnel pour un cas particulier.";
+/** Texte des mentions d'information (art. 12.3 du RGPD). */
+export const RESPONSE_DELAY_TEXT = "Nous répondons à votre demande dans un délai d'un mois à compter de sa réception ; ce délai peut être prolongé de deux mois si la demande est complexe ou si les demandes sont nombreuses, et vous en serez alors informé dans le premier mois (art. 12.3 du RGPD).";
+
+/**
+ * Notice courte du formulaire de réservation en ligne (REG-016) : ce qui est collecté, pourquoi, les droits et le délai de
+ * réponse. Le restaurant est responsable du traitement ; la durée de conservation relève de sa politique (non inventée ici).
+ */
+export function bookingNotice(restaurant: string, address: string | null): string[] {
+  return [
+    `Responsable du traitement : ${restaurant}${address ? `, ${address}` : ""}. ALTAIR héberge les données pour le compte du restaurant.`,
+    "Données collectées : nom, prénom, téléphone, e-mail (facultatif), date, heure et nombre de couverts, demande particulière.",
+    "Finalité : gérer votre réservation (confirmation, rappel, modification, annulation) ; base légale : les mesures prises à votre demande avant votre venue.",
+    "Allergies : si vous en signalez une, elle sert uniquement à préparer votre repas ; le restaurant ne l'enregistre dans votre fiche qu'avec votre accord explicite, que vous pouvez retirer à tout moment.",
+    "Aucune publicité ne vous est envoyée sans votre accord ; vous pouvez le retirer à tout moment avec le lien de désabonnement.",
+    "Durée de conservation : selon la politique du restaurant, à lui demander.",
+    `Vos droits : accès, rectification, effacement, opposition, en vous adressant au restaurant. ${RESPONSE_DELAY_TEXT}`,
+    "Vous pouvez aussi adresser une réclamation à la CNIL (www.cnil.fr).",
+  ];
+}

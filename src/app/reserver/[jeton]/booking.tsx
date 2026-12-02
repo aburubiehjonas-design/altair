@@ -59,7 +59,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
           <div><Label htmlFor="bk-phone" required>Téléphone</Label><Input id="bk-phone" name="phone" type="tel" required autoComplete="tel" /></div>
           <div><Label htmlFor="bk-email">E-mail (pour recevoir la confirmation)</Label><Input id="bk-email" name="email" type="email" autoComplete="email" /></div>
           <div><Label htmlFor="bk-req">Une demande particulière ?</Label><Input id="bk-req" name="request" maxLength={300} placeholder="Anniversaire, chaise haute, allergie…" /></div>
-          <p className="text-[11px] text-muted">Vos coordonnées servent uniquement à gérer cette réservation avec {info.restaurant}. Aucune publicité sans votre accord.</p>
+          <p className="text-[11px] text-muted">Vos coordonnées servent uniquement à gérer cette réservation avec {info.restaurant}. Aucune publicité sans votre accord. Une allergie signalée sert seulement à préparer votre repas. <a href={`/reserver/${token}/confidentialite`} className="underline" data-booking-notice-link>Vos données et vos droits</a></p>
           {state.status === "error" && <p role="alert" className="rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">{state.message}</p>}
           <Button type="submit" className="w-full" disabled={pending}>{pending ? "Envoi…" : info.autoConfirm ? `Réserver pour ${covers} à ${time.replace(":", " h ")}` : `Demander une table pour ${covers} à ${time.replace(":", " h ")}`}</Button>
         </div>

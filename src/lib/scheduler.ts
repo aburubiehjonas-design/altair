@@ -9,6 +9,7 @@ import { runOrderReminders } from "@/lib/services/order-planning";
 import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
 import { runMessageReminders } from "@/lib/services/messaging";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
+import { purgeClockProofs } from "@/lib/services/clock";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
 import { runClockAutoApply } from "@/lib/services/clock";
@@ -148,6 +149,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "notifications push", run: async () => { const pp = await deliverPendingPush(undefined, now); if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`); } },
     { name: "historique des notifications", run: async () => { const pd = await purgeOldDeliveries(now); if (pd) info(`historique des notifications de plus de 180 jours effacé : ${pd}`); } },
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
+    { name: "photos et signatures de pointage", run: async () => { const cp = await purgeClockProofs(now); if (cp) info(`photos et signatures de pointage de plus de 31 jours effacées : ${cp}`); } },
     { name: "inscriptions non confirmées", run: async () => { const pu = await purgeUnverifiedSignups(now); if (pu) info(`inscriptions non confirmées supprimées : ${pu}`); } },
     // Salariés dont le dernier contrat est terminé : sortis des effectifs, accès ALTAIR et code PIN retirés.
     { name: "sorties de salariés", run: async () => { const ex = await runEmployeeExits(todayParis(now)); if (ex) info(`salariés sortis des effectifs (accès et code PIN retirés) : ${ex}`); } },

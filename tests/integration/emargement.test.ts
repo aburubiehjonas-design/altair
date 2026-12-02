@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
 import { createShift } from "@/lib/services/planning";
-import { ClockError, clockEventSignature, punch, punchSignature, setPin } from "@/lib/services/clock";
+import { ClockError, clockEventSignature, purgeClockProofs, punch, punchSignature, setPin } from "@/lib/services/clock";
 import { EmargementError, emargementDay, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/emargement";
 import { payrollMonth } from "@/lib/services/payroll";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -125,5 +125,14 @@ describe("Émargement", () => {
     await expect(reopenEmargement(A.ctx, a.shiftId!, "")).rejects.toThrow(/Motif obligatoire/);
     await reopenEmargement(A.ctx, a.shiftId!, "Heure d'arrivée à revoir");
     expect((await emargementDay(A.ctx, est, DAY, t("23:30"))).rows.find((x) => x.employee.id === ana)!.status).toBe("a_traiter");
+  });
+  it("REG-016 : le planificateur efface photos et signatures de plus de 31 jours, même sans nouveau pointage", async () => {
+    const count = async () => (await db.select().from(schema.clockEventSignatures).where(eq(schema.clockEventSignatures.organizationId, A.ctx.organizationId))).length
+      + (await db.select().from(schema.clockEventPhotos).where(eq(schema.clockEventPhotos.organizationId, A.ctx.organizationId))).length;
+    const n = await count();
+    expect(n).toBeGreaterThan(0);
+    expect(await purgeClockProofs(new Date())).toBe(0);
+    expect(await purgeClockProofs(new Date(Date.now() + 32 * 86_400_000))).toBeGreaterThanOrEqual(n);
+    expect(await count()).toBe(0);
   });
 });

@@ -1,12 +1,13 @@
 /**
  * Données personnelles (RGPD) — lot 12, v0.87 (ADR-097).
  * - Registre des demandes (accès, rectification, effacement, opposition) : dates saisies, statut, qui a traité. ALTAIR ne calcule
- *   aucun délai légal de réponse (K-132) : la « date visée » est celle que le restaurateur se fixe, facultative.
+ *   la « date visée » vaut par défaut la réception plus un mois (art. 12.3 du RGPD, REG-016), modifiable par le restaurateur.
  * - Export individuel (ZIP de JSON/CSV et des fichiers) d'un salarié ou d'un client, limité à SES données dans l'organisation ;
  *   les données de tiers sont exclues (messages des autres, contenu avant/après du journal d'audit).
  * - Modèles (registre des traitements, mentions d'information) : brouillons « à valider par un professionnel ».
  * Chaque fonction : permission, filtrage organisation, établissement, audit des écritures et des exports.
  */
+import { addMonthsClamped } from "@/lib/finance/recurrence";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -114,7 +115,7 @@ export async function createPrivacyRequest(ctx: AccessContext, input: z.input<ty
   if (!establishmentId && ctx.establishmentIds !== null) throw new PrivacyError("Choisissez l'établissement concerné.");
   return dbx.transaction(async (tx) => {
     const [r] = await tx.insert(P).values({ organizationId: ctx.organizationId, establishmentId, subjectKind: v.subjectKind, employeeId, customerId, subjectLabel: label,
-      requestType: v.requestType, channel: v.channel, receivedOn: v.receivedOn, targetOn: v.targetOn, createdBy: ctx.userId }).returning({ id: P.id });
+      requestType: v.requestType, channel: v.channel, receivedOn: v.receivedOn, targetOn: v.targetOn ?? addMonthsClamped(v.receivedOn, 1), createdBy: ctx.userId }).returning({ id: P.id });
     // Aucune donnée personnelle dans l'audit : identifiants, type et dates seulement.
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "privacy_request.create", entityType: "privacy_request", entityId: r!.id,
       after: { type: v.requestType, subjectKind: v.subjectKind, employeeId, customerId, receivedOn: v.receivedOn, targetOn: v.targetOn } });
