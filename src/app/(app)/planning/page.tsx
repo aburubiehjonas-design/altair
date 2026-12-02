@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight, Plus, Printer, Trash2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { clockedTimesForWeek, cumulativeBalances, listShiftTemplates, weekPerformance } from "@/lib/services/planning";
+import { clockedTimesForWeek, cumulativeBalances, findReplacements, listShiftTemplates, shiftVersion, weekPerformance } from "@/lib/services/planning";
 import { planningCostStrip } from "@/lib/services/planning-strip";
 import { CostStrip } from "@/components/planning/cost-strip";
 import { D, formatEUR, Money } from "@/lib/finance";
@@ -12,7 +12,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
-import { AbsenceEditor, BudgetForm, BulkDeleteForm, DayNoteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions } from "./editors";
+import { AbsenceEditor, BudgetForm, ReplacementList, BulkDeleteForm, DayNoteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions } from "./editors";
 import { DraggableShift, DraggableTemplate, DropCell, TimelineBar } from "./dnd";
 
 export const metadata: Metadata = { title: "Planning" };
@@ -49,6 +49,8 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const editShift = typeof sp.shift === "string" ? allShifts.find((x) => x.id === sp.shift) : undefined;
   const addFor = typeof sp.ajout === "string" ? sp.ajout : null;
   const absFor = typeof sp.absence === "string" ? w.rows.find((r) => r.employee.id === sp.absence) : undefined;
+  const wantReplacement = canManage && editShift && !editShift.validatedAt && sp.remplacant === "1";
+  const replacement = wantReplacement ? await findReplacements(s.ctx, editShift.id) : null;
   const editDate = isDate(sp.date) ? sp.date : jour;
   const closeHref = vue === "jour" ? `${base}&semaine=${monday}&vue=jour&jour=${jour}` : vue === "heures" ? `${base}&semaine=${monday}&vue=heures` : `${base}&semaine=${monday}`;
   const bulk = canManage && sp.panneau === "suppression";
@@ -75,6 +77,19 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             <ShiftEditor c={c} employees={employees} teams={w.teams} shift={editShift}
               templates={templates.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, team: t.team }))}
               defaults={addFor ? (addFor.startsWith("equipe:") ? { team: addFor.slice(7), date: editDate } : { employeeId: addFor, date: editDate }) : undefined} />
+          )}
+          {editShift && !editShift.validatedAt && (
+            <div className="mt-4 border-t border-border pt-4">
+              {replacement ? (
+                <>
+                  <h3 className="mb-2 text-sm font-semibold">Remplaçants possibles · équipe {editShift.team}</h3>
+                  <ReplacementList c={c} shift={{ id: editShift.id, date: editShift.date, version: shiftVersion(editShift) }}
+                    candidates={replacement.candidates.map((x) => ({ employeeId: x.employeeId, name: x.name, hours: fmtHours(x.minutesAfter), contract: x.contractMinutes === null ? null : fmtHours(x.contractMinutes), warnings: x.warnings, sameDay: x.sameDay }))} />
+                </>
+              ) : (
+                <Link href={`${closeHref}&shift=${editShift.id}&remplacant=1`} className={buttonClass("secondary", "sm")} data-testid="find-replacement">Trouver un remplaçant</Link>
+              )}
+            </div>
           )}
           {editShift && editShift.employeeId && editShift.date <= today && <div className="mt-4"><ValidationForm c={c} shift={{ ...editShift, validated: !!editShift.validatedAt }} /></div>}
         </>

@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { addFromTemplateAction, bulkDeleteAction, deleteShiftAction, deleteTemplateAction, duplicateWeekAction, saveTemplateAction, publishWeekAction, removeAbsenceAction, saveDayNoteAction, saveShiftAction, setAbsenceAction, setBudgetAction, unvalidateShiftAction, validateDayAction, validateShiftAction, type ActionState } from "./actions";
+import { addFromTemplateAction, assignReplacementAction, bulkDeleteAction, deleteShiftAction, deleteTemplateAction, duplicateWeekAction, saveTemplateAction, publishWeekAction, removeAbsenceAction, saveDayNoteAction, saveShiftAction, setAbsenceAction, setBudgetAction, unvalidateShiftAction, validateDayAction, validateShiftAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_COLORS, SHIFT_TAGS } from "@/lib/team/planning";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -16,7 +16,7 @@ export function ShiftEditor({ c, employees, teams, shift, defaults, templates = 
   c: Ctx;
   employees: { id: string; name: string; team: string }[];
   teams: string[];
-  shift?: { id: string; employeeId: string | null; team: string; date: string; startTime: string; endTime: string; breakMinutes: number; tag: string | null; note: string | null; color: string | null };
+  shift?: { id: string; employeeId: string | null; team: string; date: string; startTime: string; endTime: string; breakMinutes: number; tag: string | null; note: string | null; color: string | null; updatedAt?: Date | string | null };
   defaults?: { employeeId?: string; team?: string; date: string };
   templates?: { id: string; name: string; startTime: string; endTime: string; team: string | null }[];
 }) {
@@ -32,6 +32,7 @@ export function ShiftEditor({ c, employees, teams, shift, defaults, templates = 
       <form action={a} onSubmit={aSubmit} className="space-y-3">
         <Hidden c={c} />
         {shift && <input type="hidden" name="id" value={shift.id} />}
+        {shift && <input type="hidden" name="version" value={shift.updatedAt ? new Date(shift.updatedAt).toISOString() : "none"} />}
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2">
             <Label htmlFor="sh-emp">Salarié</Label>
@@ -322,5 +323,37 @@ export function DeleteTemplateButton({ c, id }: { c: Ctx; id: string }) {
       <Button type="submit" size="sm" variant="ghost" disabled={p}>Supprimer</Button>
       {s.status === "error" && <p className="text-[11px] text-danger">{s.message}</p>}
     </form>
+  );
+}
+
+/** « Trouver un remplaçant » (MET-006) : salariés compatibles, du moins chargé au plus chargé ; un clic affecte le shift. */
+export function ReplacementList({ c, shift, candidates }: {
+  c: Ctx;
+  shift: { id: string; date: string; version: string };
+  candidates: { employeeId: string; name: string; hours: string; contract: string | null; warnings: string[]; sameDay: boolean }[];
+}) {
+  const [s, a, p] = useActionState(assignReplacementAction, init);
+  const aSubmit = useKeptSubmit(s, a);
+  if (!candidates.length) return <p className="text-sm text-muted" data-testid="replacement-none">Personne de cette équipe n&apos;est disponible ce jour-là sans enfreindre le contrat, une absence ou les règles de repos et de durée.</p>;
+  return (
+    <div className="space-y-2" data-testid="replacement-list">
+      <Msg s={s} />
+      <ul className="divide-y divide-border rounded-md border border-border">
+        {candidates.map((x) => (
+          <li key={x.employeeId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+            <div>
+              <div className="font-medium">{x.name}{x.sameDay && <span className="ml-2 text-xs text-muted">déjà planifié ce jour (coupure)</span>}</div>
+              <div className="text-xs text-muted">{x.hours} planifiées avec ce shift{x.contract ? ` · contrat ${x.contract}` : " · durée du contrat non renseignée"}</div>
+              {x.warnings.map((w) => <div key={w} className="text-xs text-warning">{w}</div>)}
+            </div>
+            <form action={a} onSubmit={aSubmit}>
+              <Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><input type="hidden" name="date" value={shift.date} />
+              <input type="hidden" name="version" value={shift.version} /><input type="hidden" name="employeeId" value={x.employeeId} />
+              <Button type="submit" size="sm" variant="secondary" disabled={p}>Lui confier ce shift</Button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

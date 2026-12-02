@@ -109,13 +109,26 @@ export function validationReason(raw: string | null | undefined) {
   return r;
 }
 
-export async function updateShift(ctx: AccessContext, id: string, input: ShiftInput, dbx: DB = defaultDb) {
+/** Jeton de version d'un shift (MET-007) : date de dernière modification, « none » s'il n'a jamais été modifié. */
+export const shiftVersion = (s: { updatedAt: Date | null }) => (s.updatedAt ? s.updatedAt.toISOString() : "none");
+export const SHIFT_CHANGED_MESSAGE = "Ce shift a été modifié entre-temps par quelqu'un d'autre : rechargez le planning avant de l'enregistrer.";
+
+/**
+ * `expectedVersion` (MET-007) : version lue par le formulaire. Si le shift a changé depuis (autre responsable, autre onglet),
+ * l'enregistrement est refusé au lieu d'écraser en silence la modification de l'autre.
+ */
+export async function updateShift(ctx: AccessContext, id: string, input: ShiftInput, dbx: DB = defaultDb, expectedVersion?: string | null) {
   assertPermission(ctx, "team.manage");
   const before = await loadShift(ctx, id, dbx);
   assertNotValidated(before, "le modifier");
+  const expected = expectedVersion || shiftVersion(before);
+  if (expected !== shiftVersion(before)) throw new PlanningError(SHIFT_CHANGED_MESSAGE);
   const data = await resolveShift(ctx, input, dbx);
   return dbx.transaction(async (tx) => {
-    const [row] = await tx.update(schema.shifts).set({ ...data, updatedAt: new Date() }).where(eq(schema.shifts.id, id)).returning();
+    const same = expected === "none" ? isNull(schema.shifts.updatedAt) : sql`date_trunc('milliseconds', ${schema.shifts.updatedAt}) = ${new Date(expected).toISOString()}::timestamptz`;
+    const [row] = await tx.update(schema.shifts).set({ ...data, updatedAt: new Date() })
+      .where(and(eq(schema.shifts.id, id), eq(schema.shifts.organizationId, ctx.organizationId), isNull(schema.shifts.validatedAt), same)).returning();
+    if (!row) throw new PlanningError(SHIFT_CHANGED_MESSAGE);
     await markChanged(tx, ctx, before.establishmentId, before.date);
     await markChanged(tx, ctx, data.establishmentId, data.date);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.update", entityType: "shift", entityId: id, before, after: row });
@@ -252,6 +265,51 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
     notes: Object.fromEntries(noteRows.map((n) => [n.date, n.text])) as Record<string, string>,
     budget: { salesForecastHt: week?.salesForecastHt ? new D(week.salesForecastHt) : null, hoursBudget: week?.hoursBudget ? new D(week.hoursBudget) : null },
   };
+}
+
+/**
+ * « Trouver un remplaçant » (MET-006) : pour un shift libéré (absence, départ) ou à pourvoir, les salariés de la même équipe
+ * qui peuvent le prendre. Exclus : le titulaire actuel, sans contrat ce jour-là, absents ce jour-là, sortis des effectifs,
+ * ou dont la semaine deviendrait non conforme (chevauchement, repos de 11 h, 48 h, durée du jour, mineur…).
+ * Classés du moins chargé au plus chargé (heures planifiées de la semaine par rapport au contrat). Rien n'est affecté ici :
+ * le responsable choisit, l'affectation passe par `assignReplacement`.
+ */
+export async function findReplacements(ctx: AccessContext, shiftId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const shift = await loadShift(ctx, shiftId, dbx, { write: false });
+  const w = await getWeek(ctx, shift.establishmentId, shift.date, dbx);
+  const allShifts = [...w.rows.flatMap((r) => r.shifts), ...w.unassigned];
+  const prevSunday = addDays(w.monday, -1);
+  const prev = shift.date === w.monday ? await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.date, prevSunday))) : [];
+  const others = allShifts.filter((s) => s.id !== shift.id);
+  const candidates = [];
+  for (const r of w.rows) {
+    const e = r.employee;
+    if (e.id === shift.employeeId || e.archivedAt || e.team !== shift.team || !r.contractByDay[shift.date]) continue;
+    if (r.absences.some((a) => a.date === shift.date)) continue;
+    const before = checkEmployeeWeek(e.id, e.team, w.monday, [...prev, ...others], r.absences, { birthDate: e.birthDate });
+    const after = checkEmployeeWeek(e.id, e.team, w.monday, [...prev, ...others, { ...shift, employeeId: e.id }], r.absences, { birthDate: e.birthDate });
+    const key = (a: ComplianceAlert) => `${a.level}|${a.date}|${a.message}`;
+    const known = new Set(before.map(key));
+    const added = after.filter((a) => !known.has(key(a)));
+    if (added.some((a) => a.level === "danger")) continue;
+    const minutes = r.minutes + workedMinutes(shift);
+    candidates.push({ employeeId: e.id, name: `${e.firstName} ${e.lastName}`, team: e.team, minutesAfter: minutes, contractMinutes: r.contractMinutes,
+      warnings: added.map((a) => a.message), sameDay: others.some((s) => s.employeeId === e.id && s.date === shift.date) });
+  }
+  // Ceux qui restent sous leur contrat d'abord, puis le moins d'heures ; à égalité, sans avertissement d'abord.
+  const gap = (c: { minutesAfter: number; contractMinutes: number | null }) => (c.contractMinutes === null ? 0 : c.minutesAfter - c.contractMinutes);
+  candidates.sort((a, b) => gap(a) - gap(b) || a.warnings.length - b.warnings.length || a.minutesAfter - b.minutesAfter || a.name.localeCompare(b.name, "fr"));
+  return { shift, candidates };
+}
+
+/** Affecte le shift au remplaçant choisi : mêmes horaires, mêmes contrôles et même garde de version que `updateShift`. */
+export async function assignReplacement(ctx: AccessContext, shiftId: string, employeeId: string, expectedVersion: string | null, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const { shift, candidates } = await findReplacements(ctx, shiftId, dbx);
+  if (!candidates.some((c) => c.employeeId === employeeId)) throw new PlanningError("Ce salarié ne peut pas prendre ce shift (contrat, absence ou règles de repos et de durée).");
+  return updateShift(ctx, shiftId, { establishmentId: shift.establishmentId, employeeId, team: shift.team, date: shift.date, startTime: shift.startTime, endTime: shift.endTime,
+    breakMinutes: shift.breakMinutes, tag: shift.tag, note: shift.note, color: shift.color }, dbx, expectedVersion);
 }
 
 /** Copie les shifts de la semaine de `fromDate` vers celle de `toDate`, sauf conflits (chevauchement, absence, salarié sorti). */

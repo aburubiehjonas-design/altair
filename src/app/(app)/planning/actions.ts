@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PlanningError, addShiftFromTemplate, createShift, deleteShift, deleteShiftTemplate, deleteShifts, duplicateWeek, moveShift, removeAbsence, saveDayNote, saveShiftTemplate, setAbsence, setWeekBudget, setWeekPublished, unvalidateShift, updateShift, validateDay, validateShift } from "@/lib/services/planning";
+import { PlanningError, addShiftFromTemplate, assignReplacement, createShift, deleteShift, deleteShiftTemplate, deleteShifts, duplicateWeek, moveShift, removeAbsence, saveDayNote, saveShiftTemplate, setAbsence, setWeekBudget, setWeekPublished, unvalidateShift, updateShift, validateDay, validateShift } from "@/lib/services/planning";
 import { addDays, mondayOf } from "@/lib/team/planning";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
@@ -31,10 +31,20 @@ export async function saveShiftAction(_p: ActionState, f: FormData): Promise<Act
   };
   try {
     const id = str(f, "id");
-    if (id) await updateShift(s.ctx, id, input); else await createShift(s.ctx, input);
+    if (id) await updateShift(s.ctx, id, input, undefined, str(f, "version") || null); else await createShift(s.ctx, input);
   } catch (e) { return toError(e); }
   revalidatePath("/planning");
   redirect(back(f, input.date || new Date().toISOString().slice(0, 10)));
+}
+
+export async function assignReplacementAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("team.manage");
+  const date = str(f, "date");
+  try {
+    await assignReplacement(s.ctx, str(f, "id"), str(f, "employeeId"), str(f, "version") || null);
+  } catch (e) { return toError(e); }
+  revalidatePath("/planning");
+  redirect(back(f, date || new Date().toISOString().slice(0, 10)));
 }
 
 export async function deleteShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
