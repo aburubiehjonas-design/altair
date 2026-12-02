@@ -43,6 +43,14 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pr
                     <p className="mt-2 font-semibold text-fg">{i.title}</p>
                     {i.description && <p className="whitespace-pre-line text-sm">{i.description}</p>}
                     {i.actionsTaken && <p className="text-sm text-muted">Sur le moment : {i.actionsTaken}</p>}
+                    {i.accident && (
+                      <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2" data-accident>
+                        {([["Personne blessée", i.accident.victim], ["Témoins", i.accident.witnesses], ["Lésion", i.accident.injury], ["Soins", i.accident.care],
+                          ["Arrêt de travail", i.accident.stoppage === "oui" ? "Oui" : i.accident.stoppage === "non" ? "Non" : "Pas encore connu"]] as const).filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="inline text-muted">{k} : </dt><dd className="inline">{v}</dd></div>)}
+                      </dl>
+                    )}
+                    {i.notifiedCount > 0 && <p className="mt-1 text-xs text-muted">{i.notifiedCount} responsable(s) ou RH prévenu(s) au signalement.</p>}
+                    {i.kind === "accident" && i.status === "ouvert" && <p className="mt-1 text-xs text-warning">{ACCIDENT_NOTICE}</p>}
                     {i.hasPhoto && (
                       <a href={`/service/photo?type=incident&id=${i.id}`} target="_blank" rel="noreferrer">
                         {/* eslint-disable-next-line @next/next/no-img-element */}

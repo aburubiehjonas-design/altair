@@ -70,9 +70,10 @@ export async function cancelWaiterClosingAction(_p: FormState, f: FormData): Pro
 }
 export async function reportIncidentAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("maintenance.report", async (ctx) => {
-    await reportIncident(ctx, { establishmentId: str(f, "establishmentId"), kind: str(f, "kind") as "autre", severity: str(f, "severity") as "mineur", title: str(f, "title"),
-      description: str(f, "description"), actionsTaken: str(f, "actionsTaken"), occurredTime: str(f, "occurredTime") }, await photoOf(f));
-    return "Incident enregistré : la direction le voit dans le registre et dans le rapport de fermeture.";
+    const r = await reportIncident(ctx, { establishmentId: str(f, "establishmentId"), kind: str(f, "kind") as "autre", severity: str(f, "severity") as "mineur", title: str(f, "title"),
+      description: str(f, "description"), actionsTaken: str(f, "actionsTaken"), occurredTime: str(f, "occurredTime"),
+      victim: str(f, "victim"), witnesses: str(f, "witnesses"), injury: str(f, "injury"), care: str(f, "care"), stoppage: (str(f, "stoppage") || null) as "inconnu" | null }, await photoOf(f));
+    return r.notified ? `Incident enregistré : ${r.notified} responsable(s) ou RH prévenu(s) tout de suite.` : "Incident enregistré : la direction le voit dans le registre et dans le rapport de fermeture.";
   });
 }
 export async function closeIncidentAction(_p: FormState, f: FormData): Promise<FormState> {

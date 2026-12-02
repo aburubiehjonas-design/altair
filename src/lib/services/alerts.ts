@@ -22,6 +22,9 @@ import { traceStats } from "./haccp-trace";
 import { taskStats } from "./tasks";
 import { maintenanceStats } from "./maintenance";
 import { pendingQuotes } from "./maintenance-repairs";
+import { listIncidents } from "./incidents";
+import { cashDay } from "./cash-counts";
+import { ACCIDENT_NOTICE } from "@/lib/ops/service";
 import { dueDocuments, noticeToSignal } from "./business-docs";
 import { registersSummary } from "./registers";
 import { adminCalendar } from "./admin-calendar";
@@ -29,6 +32,8 @@ import { addDays as addDaysIso } from "@/lib/finance/recurrence";
 import { docCategoryLabel, dueLabel, noticeLabel } from "@/lib/business-docs/rules";
 
 export const CREDIT_WAIT_ALERT_DAYS = 7;
+/** Écart de caisse signalé en rouge à partir de ce montant (en orange en dessous, dès le premier centime). Repère ALTAIR, à ajuster. */
+export const CASH_GAP_DANGER = "20";
 
 import { lateFeedbackCount } from "./feedback";
 import { immediateReviewAlerts, lateNegativeReviews } from "./reputation";
@@ -41,7 +46,7 @@ import { laborAlertThresholds } from "./payroll-cost";
 import { fmtPayrollHours } from "@/lib/finance";
 import { treasuryAlerts } from "./cash-position";
 
-export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "document_preavis" | "idee" | "avis" | "masse_salariale" | "surstock" | "conformite_rh" | "peremption" | "ecart_fournisseur" | "tresorerie" | "registre" | "echeance";
+export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "document_preavis" | "idee" | "avis" | "masse_salariale" | "surstock" | "conformite_rh" | "peremption" | "ecart_fournisseur" | "tresorerie" | "registre" | "echeance" | "incident" | "caisse";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -95,6 +100,21 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
         if (m.blockingIssues > 0) out.push({ kind: "maintenance", severity: "danger", title: `${name} : ${m.blockingIssues} panne(s) bloquante(s)`, detail: "Équipement à l'arrêt signalé par l'équipe.", href: `/maintenance?e=${id}`, date: null });
         else if (m.openIssues > 0) out.push({ kind: "maintenance", severity: "warning", title: `${name} : ${m.openIssues} panne(s) en cours`, detail: "Signalées par l'équipe, pas encore réparées.", href: `/maintenance?e=${id}`, date: null });
         if (m.overdue.length) out.push({ kind: "maintenance", severity: "warning", title: `${name} : entretien en retard`, detail: m.overdue.join(", "), href: `/maintenance?e=${id}`, date: null });
+        // MET-013 : écart de caisse de la veille ou du jour (comptage de fermeture contre espèces attendues d'après les ventes importées).
+        if (can("finance.view") && can("sales.view")) {
+          for (const day of [minusDays(today, 1), today]) {
+            const c = await cashDay(ctx, id, day, dbx);
+            if (!c.gap || c.gap.isZero()) continue;
+            const abs = c.gap.isNegative() ? c.gap.negate() : c.gap;
+            out.push({ kind: "caisse", severity: abs.compare(Money.of(CASH_GAP_DANGER)) >= 0 ? "danger" : "warning",
+              title: `${name} : écart de caisse de ${c.gap.isNegative() ? "−" : "+"}${formatEUR(abs)} le ${frDay(day)}`,
+              detail: `Compté ${formatEUR(Money.of(c.closing!.countedTotal))}, attendu ${formatEUR(c.expected!)} (espèces des ventes importées moins les sorties). À expliquer dans le comptage.`, href: `/service/caisse?e=${id}`, date: day });
+          }
+        }
+        // MET-003 : accident ou incident grave encore ouvert, jusqu'à sa clôture avec la suite donnée.
+        const urgent = (await listIncidents(ctx, id, { openOnly: true }, dbx)).filter((i) => i.kind === "accident" || i.severity === "grave");
+        if (urgent.length) out.push({ kind: "incident", severity: "danger", title: `${name} : ${urgent.length} accident(s) ou incident(s) grave(s) ouvert(s)`,
+          detail: `${urgent.slice(0, 3).map((i) => i.title).join(", ")}. ${urgent.some((i) => i.kind === "accident") ? ACCIDENT_NOTICE : "À clore avec la suite donnée."}`, href: `/service/incidents?e=${id}`, date: null });
         if (can("maintenance.approve")) {
           const pq = await pendingQuotes(ctx, [id], dbx);
           if (pq.length) out.push({ kind: "maintenance", severity: "warning", title: `${name} : ${pq.length} devis de réparation à valider`, detail: pq.slice(0, 3).map((x) => `${x.equipmentName} (${x.repairer})`).join(", "), href: pq.length === 1 ? `/maintenance/pannes/${pq[0]!.issueId}` : `/maintenance?e=${id}`, date: null });

@@ -4716,6 +4716,13 @@ export const incidents = pgTable("incidents", {
   closedAt: timestamp("closed_at", { withTimezone: true }),
   closedBy: uuid("closed_by").references(() => users.id),
   followUp: text("follow_up"),
+  /**
+   * Accident (MET-003) : personne concernée, témoins, lésion, soins, arrêt de travail. Données de santé : lues seulement par
+   * les responsables (maintenance.manage) et la RH (team.sensitive).
+   */
+  accident: jsonb("accident").$type<{ victim?: string | null; witnesses?: string | null; injury?: string | null; care?: string | null; stoppage?: "oui" | "non" | "inconnu" | null }>(),
+  /** Personnes prévenues automatiquement (identifiants), pour la traçabilité. */
+  notifiedUserIds: uuid("notified_user_ids").array(),
   createdAt: createdAt(),
 }, (t) => [
   index("incidents_est_idx").on(t.organizationId, t.establishmentId, t.occurredAt),

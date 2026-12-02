@@ -108,7 +108,16 @@ export function IncidentForm({ establishmentId, kinds, severities, notice }: { e
         <div><Label htmlFor="in-kind" required>Type</Label><Select id="in-kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
         <div><Label htmlFor="in-sev" required>Gravité</Label><Select id="in-sev" name="severity" defaultValue="mineur">{severities.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
       </div>
-      {kind === "accident" && <p className="rounded-[14px] border border-warning/25 bg-warning/8 px-3 py-2 text-xs leading-relaxed">{notice}</p>}
+      {kind === "accident" && <>
+        <p className="rounded-[14px] border border-warning/25 bg-warning/8 px-3 py-2 text-xs leading-relaxed">{notice} Les responsables et la RH de l&apos;établissement sont prévenus dès l&apos;enregistrement.</p>
+        <div className="grid gap-3 sm:grid-cols-2" data-accident-fields>
+          <div><Label htmlFor="in-victim">Personne blessée</Label><Input id="in-victim" name="victim" maxLength={120} placeholder="Prénom et nom" /></div>
+          <div><Label htmlFor="in-witn">Témoins</Label><Input id="in-witn" name="witnesses" maxLength={300} /></div>
+          <div><Label htmlFor="in-inj">Lésion constatée</Label><Input id="in-inj" name="injury" maxLength={300} placeholder="Ex. brûlure à la main droite" /></div>
+          <div><Label htmlFor="in-care">Soins donnés</Label><Input id="in-care" name="care" maxLength={300} placeholder="Ex. eau froide 15 min, pompiers appelés" /></div>
+          <div><Label htmlFor="in-stop">Arrêt de travail</Label><Select id="in-stop" name="stoppage" defaultValue="inconnu"><option value="inconnu">Pas encore connu</option><option value="oui">Oui</option><option value="non">Non</option></Select></div>
+        </div>
+      </>}
       <div><Label htmlFor="in-title" required>En quelques mots</Label><Input id="in-title" name="title" required minLength={3} maxLength={160} placeholder="Ex. Client mécontent de l'attente, verre cassé en salle" /></div>
       <div><Label htmlFor="in-desc">Ce qui s&apos;est passé</Label><textarea id="in-desc" name="description" maxLength={2000} rows={3} className={area} /></div>
       <div><Label htmlFor="in-act">Ce qui a été fait sur le moment</Label><textarea id="in-act" name="actionsTaken" maxLength={1000} rows={2} className={area} placeholder="Ex. Dessert offert, zone sécurisée, responsable prévenu" /></div>
