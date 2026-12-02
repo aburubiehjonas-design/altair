@@ -56,6 +56,13 @@ Les lignes de ventes sont immuables (pas de modification). Depuis v0.51.0, un im
   du journal », ou en base `SELECT * FROM altair_audit_verify('<organization_id>');` (aucune ligne = intègre).
 - TRUNCATE est refusé sur le journal et sur tous les registres protégés (HACCP, ventes, pointages, téléchargements…).
 
+## Retour arrière du lot « base et registres » (SEC-006, TRA-001, SEC-010)
+- Avant la mise en ligne : `./backup.sh manual` (la migration 0131 ajoute des colonnes et des déclencheurs, elle ne supprime rien).
+- Revenir à l'image précédente (`./deploy.sh` avec l'ancien sha) suffit pour le code : les colonnes et déclencheurs ajoutés restent et
+  l'ancien code les ignore (le chaînage du journal continue en base).
+- Point d'attention : les secrets enregistrés APRÈS la mise en ligne (nouveau jeton, nouveau mot de passe d'application) sont au format v2,
+  illisible par l'ancien code. Après un retour arrière, les ressaisir (Pennylane, e-mail, Google…) ; ceux d'avant restent lisibles.
+
 ## Isolation des restaurants (RLS, ADR-180)
 - Symptôme d'une page vide ou d'une erreur « row-level security » après une mise à jour : un traitement qui traverse plusieurs organisations
   n'a pas été placé dans `withoutTenant`. En urgence : ajouter `ALTAIR_RLS=off` dans `/opt/altair/.env` puis
