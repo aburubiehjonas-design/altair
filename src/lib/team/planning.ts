@@ -159,14 +159,15 @@ function extraChecks(employeeId: string, monday: string, own: { s: PlannedShift;
   const age = (date: string) => (opts.birthDate ? ageOn(opts.birthDate, date) : null);
   const isMinor = (date: string) => { const a = age(date); return a !== null && a < 18; };
   // Pause : 20 min dès que le travail atteint 6 h (L3121-16) ; jeune travailleur : 30 min au-delà de 4 h 30 (L3162-3). Temps travaillé, pause déduite.
-  // Deux shifts du même jour séparés de moins que la pause due forment une seule période de travail (l'écart compte comme pause).
-  const periods: { s: PlannedShift; worked: number; pause: number }[] = [];
+  // Deux shifts du même jour séparés de moins que la pause due forment une seule période de travail. La pause doit être prise
+  // d'un seul tenant : on retient la plus longue interruption (pause d'un shift ou écart entre deux shifts), jamais une somme.
+  const periods: { s: PlannedShift; worked: number; pause: number; end: number }[] = [];
   for (const x of [...inWeek].sort((a, b) => a.start - b.start)) {
-    const last = periods.at(-1), lastEnd = last ? (last as { end?: number }).end ?? 0 : 0;
+    const last = periods.at(-1);
     const pauseMin = isMinor(x.s.date) ? 30 : 20;
-    if (last && last.s.date === x.s.date && x.start - lastEnd >= 0 && x.start - lastEnd < pauseMin) {
-      last.worked += workedMinutes(x.s); last.pause += x.s.breakMinutes + (x.start - lastEnd); (last as { end?: number }).end = x.end;
-    } else periods.push(Object.assign({ s: x.s, worked: workedMinutes(x.s), pause: x.s.breakMinutes }, { end: x.end }));
+    if (last && last.s.date === x.s.date && x.start - last.end >= 0 && x.start - last.end < pauseMin) {
+      last.worked += workedMinutes(x.s); last.pause = Math.max(last.pause, x.s.breakMinutes, x.start - last.end); last.end = x.end;
+    } else periods.push({ s: x.s, worked: workedMinutes(x.s), pause: x.s.breakMinutes, end: x.end });
   }
   for (const x of periods) {
     const minor = isMinor(x.s.date), worked = x.worked;

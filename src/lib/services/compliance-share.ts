@@ -72,9 +72,15 @@ export async function listInspectionShares(ctx: AccessContext, establishmentId: 
   assertPermission(ctx, "compliance.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const rows = await dbx.select({ id: S.id, inspectorCode: S.inspectorCode, label: S.label, createdByName: S.createdByName, createdAt: S.createdAt, expiresAt: S.expiresAt,
-    revokedAt: S.revokedAt, accessCount: S.accessCount, lastAccessAt: S.lastAccessAt, workPermits: S.workPermits })
+    revokedAt: S.revokedAt, accessCount: S.accessCount, lastAccessAt: S.lastAccessAt, workPermits: S.workPermits, createdBy: S.createdBy })
     .from(S).where(and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, est.id))).orderBy(desc(S.createdAt)).limit(50);
-  return rows.map((r) => ({ ...r, state: shareState(r, now), inspectorLabel: inspectorByCode(r.inspectorCode)?.label ?? r.inspectorCode }));
+  // Titres de travail réellement transmis : choix figé au lien ET droit team.sensitive de son auteur aujourd'hui (relu à chaque consultation).
+  const authors = [...new Set(rows.filter((r) => r.workPermits && r.createdBy).map((r) => r.createdBy!))];
+  const sensitive = new Map(await Promise.all(authors.map(async (u) => {
+    const a = await loadAccessContext(u, ctx.organizationId, dbx);
+    return [u, !!a && hasPermission(a, "team.sensitive")] as const;
+  })));
+  return rows.map(({ createdBy, ...r }) => ({ ...r, workPermits: r.workPermits && !!createdBy && !!sensitive.get(createdBy), state: shareState(r, now), inspectorLabel: inspectorByCode(r.inspectorCode)?.label ?? r.inspectorCode }));
 }
 
 export async function revokeInspectionShare(ctx: AccessContext, establishmentId: string, shareId: string, dbx: DB = defaultDb) {

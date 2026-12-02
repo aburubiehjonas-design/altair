@@ -109,7 +109,7 @@ export async function partTimeTermsAction(_p: ActionState, f: FormData): Promise
   try {
     const r = await setContractPartTimeTerms(s.ctx, str(f, "contractId"), { partTimeSchedule: str(f, "partTimeSchedule"), partTimeDerogation: str(f, "partTimeDerogation") });
     revalidatePath("/equipe", "layout");
-    return { ...idle, status: "success", message: r.rootStillMissing ? "Répartition enregistrée sur cette version. Le contrat initial n'est pas encore complet : complétez aussi sa répartition." : "Répartition enregistrée. Les autres informations obligatoires du contrat restent vérifiées à sa génération." };
+    return { ...idle, status: "success", message: r.rootStillMissing ? `Enregistré sur cette version. Le contrat initial n'est pas encore complet : complétez ${r.rootMissing === "motif" ? "le motif de la durée inférieure à 24 h" : r.rootMissing === "les deux" ? "sa répartition et le motif de la durée inférieure à 24 h" : "sa répartition"}.` : "Répartition enregistrée. Les autres informations obligatoires du contrat restent vérifiées à sa génération." };
   } catch (e) { return toError(e); }
 }
 

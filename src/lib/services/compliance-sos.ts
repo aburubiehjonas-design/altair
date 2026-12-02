@@ -162,7 +162,7 @@ export async function sosDossier(ctx: AccessContext, establishmentId: string, co
     // REG-008 : le titre de travail est une mention du registre ; remis aux agents habilités, tracé dans le journal.
     const sensitive = hasPermission(ctx, "team.sensitive");
     permitHidden = !sensitive || (!!opts.external && !(f.inspector.workPermits && opts.workPermits));
-    permitReason = !sensitive ? "auteur" : opts.external && f.inspector.workPermits && !opts.workPermits ? "lien" : "organisme";
+    permitReason = opts.external && !f.inspector.workPermits ? "organisme" : opts.external && !opts.workPermits ? "lien" : !sensitive ? "auteur" : "organisme";
     generated.push({ name, bytes: new TextEncoder().encode(registerCsv(rows, permitHidden)), compress: true });
     const interns = rows.filter((r) => r.c.kind === "stage").length;
     included.push({ path: name, label: `Registre unique du personnel (${rows.length} ligne${rows.length > 1 ? "s" : ""}${interns ? `, dont ${interns} dans la partie « Stagiaires »` : ""}), titres de travail ${permitHidden ? "non communiqués" : "inclus"}` });

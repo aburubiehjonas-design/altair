@@ -160,7 +160,7 @@ export function bookingNotice(restaurant: string, address: string | null): strin
     `Responsable du traitement : ${restaurant}${address ? `, ${address}` : ""}. ALTAIR héberge les données pour le compte du restaurant.`,
     "Données collectées : nom, prénom, téléphone, e-mail (facultatif), date, heure et nombre de couverts, demande particulière.",
     "Finalité : gérer votre réservation (confirmation, rappel, modification, annulation) ; base légale : les mesures prises à votre demande avant votre venue.",
-    "Allergies : le champ prévu n'est transmis qu'avec votre accord explicite (case à cocher, datée) ; elles servent uniquement à préparer votre repas. Vous pouvez retirer cet accord à tout moment auprès du restaurant : elles sont alors effacées de votre fiche client. N'en écrivez pas dans la « demande particulière ».",
+    "Allergies : le champ prévu n'est transmis qu'avec votre accord explicite (case à cocher, datée) ; elles servent uniquement à préparer votre repas. Elles restent attachées à cette réservation et ne modifient pas votre fiche client. Vous pouvez retirer cet accord à tout moment auprès du restaurant : elles sont alors effacées. N'en écrivez pas dans la « demande particulière ».",
     "Aucune publicité ne vous est envoyée sans votre accord ; vous pouvez le retirer à tout moment avec le lien de désabonnement.",
     "Durée de conservation : selon la politique du restaurant, à lui demander.",
     `Vos droits : accès, rectification, effacement, opposition, en vous adressant au restaurant. ${RESPONSE_DELAY_TEXT}`,

@@ -183,9 +183,9 @@ export function partTimeClauses(c: ContractData, salarie: string): string[] {
 }
 
 /** Un avenant qui passe à temps partiel, ou qui en change la durée ou la répartition, reprend les clauses obligatoires (L3123-6). */
-// Une répartition ou un motif absents de la version précédente (temps partiel saisi avant le lot 9, complété depuis) ne sont pas un
-// changement : l'avenant déjà signé n'en parlait pas et ne doit pas se régénérer autrement.
-const termChanged = (a: string | null | undefined, b: string | null | undefined) => !!a?.trim() && a.trim() !== (b ?? "").trim();
+// Changement = la nouvelle version précise une répartition ou un motif différents de la précédente (y compris une première
+// répartition sur un ancien contrat qui n'en avait pas). Une nouvelle version vide n'efface rien : ce n'est pas un changement.
+const termChanged = (prev: string | null | undefined, next: string | null | undefined) => !!next?.trim() && next.trim() !== (prev ?? "").trim();
 export const partTimeTermsChanged = (prev: ContractData, next: ContractData) => isPartTime(next) && (
   !isPartTime(prev) || (prev.weeklyHours ?? "") !== (next.weeklyHours ?? "")
   || termChanged(prev.partTimeSchedule, next.partTimeSchedule) || termChanged(prev.partTimeDerogation, next.partTimeDerogation));

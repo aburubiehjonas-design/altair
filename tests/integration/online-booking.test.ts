@@ -3,8 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createRoom, saveLayout } from "@/lib/services/floor-plan";
-import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations";
-import { updateCustomer } from "@/lib/services/customers";
+import { createDefaultServices, dayAgenda, listServices, saveService, withdrawReservationAllergies } from "@/lib/services/reservations";
+import { anonymizeCustomer, createCustomer } from "@/lib/services/customers";
 import { getOnlineSettings, publicBook, publicBookingPage, publicTimes, saveOnlineSettings } from "@/lib/services/online-booking";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -77,16 +77,26 @@ describe("réservation en ligne", () => {
     // REG-016 : une allergie n'est transmise qu'avec la case d'accord cochée.
     await expect(publicBook(token, guest({ time: "19:30", allergies: "Arachide" }), META, NOW)).rejects.toThrow(/cochez la case d'accord/);
     await expect(publicBook(token, guest({ time: "19:30", name: "X" }), META, NOW)).rejects.toThrow(/Votre nom/);
-    // Allergies avec accord : écrites sur la fiche client avec la date d'accord, jamais dans la demande ; retrait de l'accord = effacement.
+    // Allergies avec accord : gardées sur la réservation avec la date d'accord, jamais dans la demande ni sur la fiche client
+    // (le chemin public ne modifie pas une donnée de santé d'une fiche existante retrouvée par téléphone).
+    const known = await createCustomer(A.ctx, { lastName: "Allergique", phone: "0677889900", allergies: "Lactose", allergiesConsent: true });
+    await db.update(schema.customers).set({ allergiesConsentAt: null }).where(eq(schema.customers.id, known.id));
     await publicBook(token, guest({ time: "21:30", name: "Allergique", phone: "0677889900", email: null, allergies: "Arachide", allergiesConsent: true }), { ...META, ip: "198.51.100.9" }, NOW);
     const [ra] = await db.select().from(schema.reservations).where(eq(schema.reservations.name, "Allergique"));
+    expect(ra).toMatchObject({ customerId: known.id, allergies: "Arachide", allergiesConsentAt: NOW });
     expect(ra!.request ?? "").not.toMatch(/Arachide/);
-    const [cu] = await db.select().from(schema.customers).where(eq(schema.customers.id, ra!.customerId!));
-    expect(cu).toMatchObject({ allergies: "Arachide", allergiesConsentAt: NOW });
-    const [logA] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, cu!.id), eq(schema.auditLog.action, "customer.allergies_online")));
+    expect(await db.select({ a: schema.customers.allergies, at: schema.customers.allergiesConsentAt }).from(schema.customers).where(eq(schema.customers.id, known.id))).toEqual([{ a: "Lactose", at: null }]);
+    const [logA] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, ra!.id), eq(schema.auditLog.action, "reservation.allergies_online")));
     expect(JSON.stringify(logA!.after)).not.toMatch(/Arachide/);
-    const off = await updateCustomer(A.ctx, cu!.id, { lastName: cu!.lastName, firstName: cu!.firstName, phone: cu!.phone, email: cu!.email, allergies: "Arachide", allergiesConsent: false } as never);
-    expect(off).toMatchObject({ allergies: null, allergiesConsentAt: null });
+    // Visibles là où l'équipe traite la réservation (liste du jour, détail).
+    expect((await dayAgenda(A.ctx, est, SAT)).services.flatMap((v) => v.reservations).find((x) => x.id === ra!.id)?.allergies).toBe("Arachide");
+    // Retrait de l'accord : effacées de la réservation, journalisé ; refusé à un rôle sans gestion des réservations.
+    await expect(withdrawReservationAllergies({ ...A.ctx, role: "viewer" }, ra!.id)).rejects.toThrow(PermissionDeniedError);
+    expect(await withdrawReservationAllergies(A.ctx, ra!.id)).toMatchObject({ allergies: null, allergiesConsentAt: null });
+    // Anonymisation du client : allergies de ses réservations effacées aussi.
+    await db.update(schema.reservations).set({ allergies: "Arachide", allergiesConsentAt: NOW }).where(eq(schema.reservations.id, ra!.id));
+    await anonymizeCustomer(A.ctx, known.id, NOW);
+    expect((await db.select().from(schema.reservations).where(eq(schema.reservations.id, ra!.id)))[0]).toMatchObject({ allergies: null, allergiesConsentAt: null });
     await saveOnlineSettings(A.ctx, settings({ autoConfirm: true }));
     const ip2 = { ...META, ip: "198.51.100.8" };
     expect((await publicBook(token, guest({ time: "19:30", name: "Auto" }), ip2, NOW)).status).toBe("confirmee");

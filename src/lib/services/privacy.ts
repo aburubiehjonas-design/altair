@@ -413,8 +413,8 @@ export async function exportCustomerData(ctx: AccessContext, customerId: string,
 
   const R = schema.reservations;
   const res = await dbx.select().from(R).where(and(eq(R.organizationId, org), eq(R.customerId, c.id))).orderBy(asc(R.day), asc(R.time));
-  entries.push(csvEntry("reservations.csv", ["Établissement", "Date", "Heure", "Couverts", "Statut", "Origine", "Nom", "Téléphone", "E-mail", "Demande du client", "Créée le", "Annulée le", "Motif d'annulation"],
-    res.map((r) => [estName.get(r.establishmentId) ?? "", r.day, r.time, r.covers, r.status, r.source, r.name, r.phone, r.email, r.request, iso(r.createdAt), iso(r.cancelledAt), r.cancelReason])));
+  entries.push(csvEntry("reservations.csv", ["Établissement", "Date", "Heure", "Couverts", "Statut", "Origine", "Nom", "Téléphone", "E-mail", "Demande du client", "Allergies déclarées", "Accord allergies le", "Créée le", "Annulée le", "Motif d'annulation"],
+    res.map((r) => [estName.get(r.establishmentId) ?? "", r.day, r.time, r.covers, r.status, r.source, r.name, r.phone, r.email, r.request, r.allergies, iso(r.allergiesConsentAt), iso(r.createdAt), iso(r.cancelledAt), r.cancelReason])));
 
   const Q = schema.quotes;
   const quotes = await dbx.select().from(Q).where(and(eq(Q.organizationId, org), eq(Q.customerId, c.id))).orderBy(asc(Q.issuedOn));
