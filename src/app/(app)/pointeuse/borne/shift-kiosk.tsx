@@ -35,10 +35,11 @@ function writeQueue(q: Queued[]) {
 /**
  * Borne « shifts du jour » (v0.176) : à gauche l'heure, qui n'est pas encore arrivé et l'état de la connexion ;
  * à droite un shift par carte (tous / en retard), avec index alphabétique. Toucher sa carte ouvre le détail du shift,
- * puis : photo automatique (3, 2, 1) et signature au doigt, toutes deux obligatoires, et c'est pointé (pas de code, v0.176).
+ * puis la signature au doigt, et c'est pointé (pas de code, v0.176). Photo seulement si la tablette a l'option (désactivée par
+ * défaut, REG-001 : la CNIL juge excessive une photo systématique), jamais bloquante : sans caméra, on continue sans photo.
  */
-export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
-  establishmentId: string; establishmentName: string; initial: Board;
+export function ShiftKiosk({ establishmentId, establishmentName, initial, photo = false }: {
+  establishmentId: string; establishmentName: string; initial: Board; photo?: boolean;
 }) {
   const [board, setBoard] = useState<Board>(initial);
   const [tab, setTab] = useState<"all" | "late">("all");
@@ -116,12 +117,12 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
   const choose = (kind: ClockKind) => {
     if (!flow) return;
     if (!online) { keepOffline(flow.card, kind); return; }
-    setFlow({ ...flow, kind, step: "photo" });
+    setFlow({ ...flow, kind, step: photo ? "photo" : "signature" });
   };
 
-  /** Pas de code : la photo puis la signature valident le pointage. */
+  /** Pas de code : la signature valide le pointage (photo jointe seulement si l'option de la tablette l'a prise). */
   const submit = async (signature: string) => {
-    if (!flow?.kind || !flow.photo) return;
+    if (!flow?.kind) return;
     setBusy(true);
     const { card, kind } = flow;
     try {
@@ -182,7 +183,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
           <p className="mt-1 truncate text-xs text-muted">{establishmentName}</p>
         </div>
         <p className="flex items-start gap-2 rounded-2xl border border-info/40 bg-info/8 p-3 text-sm text-fg">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />Vous serez pris en photo pour vérification.
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />{photo ? "Touchez votre nom, une photo est prise (option de cette tablette), puis signez." : "Touchez votre nom, puis signez pour pointer."}
         </p>
         <section aria-label="Pas encore arrivés" className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-border bg-surface p-3">
           {notArrived.length ? (
@@ -311,8 +312,8 @@ function Detail({ flow, now, onMeal, onChoose }: { flow: Flow; now: Date | null;
   );
 }
 
-/** Photo automatique : compte à rebours 3, 2, 1 puis prise de vue (caméra frontale, JPEG 320 px). Obligatoire : sans caméra, pas de pointage. */
-function PhotoStep({ onDone }: { onDone: (jpegBase64: string) => void }) {
+/** Photo automatique (option de la tablette) : compte à rebours 3, 2, 1 puis prise de vue (caméra frontale, JPEG 320 px). Sans caméra : on continue sans photo. */
+function PhotoStep({ onDone }: { onDone: (jpegBase64: string | null) => void }) {
   const video = useRef<HTMLVideoElement | null>(null);
   const [count, setCount] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
@@ -320,7 +321,7 @@ function PhotoStep({ onDone }: { onDone: (jpegBase64: string) => void }) {
   const done = useRef(onDone);
   done.current = onDone;
   // Fonction stable : l'horloge de la borne redessine chaque seconde sans relancer le compte à rebours.
-  const finish = useCallback((v: string) => { if (!finished.current) { finished.current = true; done.current(v); } }, []);
+  const finish = useCallback((v: string | null) => { if (!finished.current) { finished.current = true; done.current(v); } }, []);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -359,9 +360,9 @@ function PhotoStep({ onDone }: { onDone: (jpegBase64: string) => void }) {
         <video ref={video} muted playsInline className={`aspect-[4/3] w-full -scale-x-100 object-cover ${failed ? "hidden" : ""}`} aria-label="Aperçu de la caméra" />
         {failed && (
           <div className="grid aspect-[4/3] place-items-center p-6 text-center text-sm text-white/80">
-            <div><Camera className="mx-auto mb-2 h-8 w-8" aria-hidden />La photo est obligatoire pour pointer et la caméra ne répond pas.
+            <div><Camera className="mx-auto mb-2 h-8 w-8" aria-hidden />La caméra ne répond pas.
               <button type="button" onClick={() => { setFailed(false); setCount(null); setAttempt((n) => n + 1); }} className="mt-3 block w-full rounded-xl bg-white/15 px-4 py-3 font-semibold text-white touch-manipulation">Réessayer</button>
-              <span className="mt-2 block text-xs text-white/60">Toujours rien ? Prévenez votre responsable.</span></div>
+              <button type="button" onClick={() => finish(null)} className="mt-2 block w-full rounded-xl bg-white px-4 py-3 font-semibold text-[#1d1a1b] touch-manipulation">Continuer sans photo</button></div>
           </div>
         )}
       </div>

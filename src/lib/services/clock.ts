@@ -234,16 +234,15 @@ export async function punch(ctx: AccessContext, input: z.input<typeof punchSchem
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const e = await loadEmployee(ctx, v.employeeId, dbx);
   if (e.establishmentId !== v.establishmentId || e.archivedAt) throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
-  // Sans code (borne « shifts du jour », v0.176) : la photo et la signature font preuve, les deux sont obligatoires.
-  if (v.pin === undefined) { if (!shot || !sign) throw new ClockError("Photo et signature obligatoires pour pointer."); }
+  // Sans code (borne « shifts du jour », v0.176) : la signature fait preuve, elle est obligatoire. La photo n'est jamais
+  // exigée (REG-001 : la CNIL juge excessive une photo systématique) ; elle n'arrive que d'une tablette qui a l'option.
+  if (v.pin === undefined) { if (!sign) throw new ClockError("Signature obligatoire pour pointer."); }
   else await verifyEmployeePin(ctx, e.id, v.pin, now, dbx);
   const r = await record(ctx, e, v.establishmentId, v.kind, now, dbx, false, "borne", null, v.kind === "out" && typeof extra.mealTaken === "boolean" ? extra.mealTaken : null);
   const cutoff = new Date(now.getTime() - PHOTO_KEEP_DAYS * 86_400_000);
-  if (shot) {
-    await dbx.insert(schema.clockEventPhotos).values({ eventId: r.id, organizationId: ctx.organizationId, mime: shot.mime, data: shot.data });
-    // Les photos ne servent qu'à lever un doute sur le moment : effacées après 31 jours.
-    await dbx.delete(schema.clockEventPhotos).where(and(eq(schema.clockEventPhotos.organizationId, ctx.organizationId), lte(schema.clockEventPhotos.createdAt, cutoff)));
-  }
+  if (shot) await dbx.insert(schema.clockEventPhotos).values({ eventId: r.id, organizationId: ctx.organizationId, mime: shot.mime, data: shot.data });
+  // Les photos ne servent qu'à lever un doute sur le moment : effacées après 31 jours, à chaque pointage (même sans photo).
+  await dbx.delete(schema.clockEventPhotos).where(and(eq(schema.clockEventPhotos.organizationId, ctx.organizationId), lte(schema.clockEventPhotos.createdAt, cutoff)));
   if (sign) {
     await dbx.insert(schema.clockEventSignatures).values({ eventId: r.id, organizationId: ctx.organizationId, mime: sign.mime, data: sign.data });
     // Même durée que les photos : la signature n'a d'utilité que le temps de valider l'émargement.

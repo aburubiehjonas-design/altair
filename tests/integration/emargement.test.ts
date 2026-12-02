@@ -58,16 +58,19 @@ describe("Émargement", () => {
     await expect(kioskBoard(B.ctx, est, t("12:30"))).rejects.toThrow();
   });
 
-  it("borne sans code : photo et signature obligatoires, même sans code personnel", async () => {
+  it("borne sans code : signature obligatoire, photo jamais exigée (REG-001)", async () => {
     const eve = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Eve", birthName: "Sanscode", contract })).id;
     const at = new Date("2026-11-25T11:00:00+01:00");
     const kitchen = as("cuisine");
-    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at)).rejects.toThrow("Photo et signature obligatoires pour pointer.");
-    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG)).rejects.toThrow(/obligatoires/);
-    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, null, { signature: PNG })).rejects.toThrow(/obligatoires/);
-    const r = await punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG, { signature: PNG });
-    expect(r).toMatchObject({ firstName: "Eve", kind: "in", photo: true, signature: true });
-    await expect(punch(B.ctx, { establishmentId: est, employeeId: eve, kind: "out" }, at, undefined, JPEG, { signature: PNG })).rejects.toThrow();
+    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at)).rejects.toThrow("Signature obligatoire pour pointer.");
+    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG)).rejects.toThrow(/Signature obligatoire/);
+    // Sans caméra ni photo : le pointage passe avec la seule signature.
+    const r = await punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, null, { signature: PNG });
+    expect(r).toMatchObject({ firstName: "Eve", kind: "in", photo: false, signature: true });
+    // Tablette avec l'option photo (désactivée par défaut) : la photo est jointe, jamais exigée.
+    const r2 = await punch(kitchen, { establishmentId: est, employeeId: eve, kind: "break_start" }, new Date("2026-11-25T15:00:00+01:00"), undefined, JPEG, { signature: PNG });
+    expect(r2).toMatchObject({ photo: true, signature: true });
+    await expect(punch(B.ctx, { establishmentId: est, employeeId: eve, kind: "out" }, at, undefined, null, { signature: PNG })).rejects.toThrow();
   });
 
   it("signature : PNG seulement, 60 Ko au plus, visible du responsable seulement", async () => {

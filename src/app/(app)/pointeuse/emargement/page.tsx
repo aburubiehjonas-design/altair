@@ -30,7 +30,7 @@ export default async function EmargementPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader eyebrow="ALTAIR Pointeuse" title="Émargement"
-        description="Pour chaque shift : l'horaire prévu, l'heure réellement pointée sur la borne, la photo et la signature de contrôle. Vérifiez les heures réelles, cochez et validez : la préparation de la paie prend les heures validées." />
+        description="Pour chaque shift : l'horaire prévu, l'heure réellement pointée sur la borne et la signature de contrôle (photo seulement si l'option est activée sur la tablette). Vérifiez les heures réelles, cochez et validez : la préparation de la paie prend les heures validées." />
       {!est || !b ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-4">
           <form method="get" action="/pointeuse/emargement" className="flex flex-wrap items-center gap-2">
