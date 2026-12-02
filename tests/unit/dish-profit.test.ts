@@ -35,4 +35,13 @@ describe("bénéfice par plat vendu (FIN-PROFIT-005)", () => {
     expect(r.materialGap).toBeNull();
     expect(r.totals.profitAfterTax).toBeNull();
   });
+
+  it("taux d'impôt inconnu ou bénéfice nul : impôt « Donnée manquante » par plat, jamais 0 % (NEW-005)", () => {
+    const dish = [{ key: "e", label: "Entrecôte", group: "Plats", quantity: new D(2), revenueHt: Money.of("50"), unitCost: Money.of("7") }];
+    const noTax = dishProfits(dish, line({ revenueHt: "1000", costOfGoods: "300", payroll: "350", otherCharges: "150", profitBeforeTax: "200", tax: null, profitAfterTax: null }));
+    expect(noTax.taxRatePct).toBeNull();
+    expect(noTax.rows[0]).toMatchObject({ profitBeforeTax: "11.00", tax: null, profitAfterTax: null });
+    const zero = dishProfits(dish, line({ revenueHt: "1000", costOfGoods: "300", payroll: "400", otherCharges: "300", profitBeforeTax: "0", tax: "0", profitAfterTax: "0" }));
+    expect(zero.taxRatePct).toBeNull();
+  });
 });

@@ -88,6 +88,13 @@ describe("Charges du résultat (FIN-PENNY-002)", () => {
       mapping: new Map(), altairPurchases: [doc("p", "2026-03-05", "Primeurs Martin", "", "418.40")] });
     expect(credit.skipped).toEqual([]);
     expect(credit.purchases.map((x) => x.amountHt)).toEqual(["-418.40"]);
+    // Avoir reconnu par son drapeau (montant positif dans Pennylane) : il diminue le coût, jamais compté en positif (NEW-005).
+    const flagged = pennylaneChargeLines({ invoices: [
+      { ...inv("f", "2026-03-05", "120.00", food), raw: { currency_amount_before_tax: "120.00", is_credit_note: true } },
+      { ...inv("g", "2026-03-06", "300.00", [{ label: "Loyers" }]), raw: { currency_amount_before_tax: "300.00", document_type: "credit_note" } }],
+      mapping: new Map(), altairPurchases: [] });
+    expect(flagged.purchases.map((x) => x.amountHt)).toEqual(["-120.00"]);
+    expect(flagged.lines.map((x) => x.amountHt)).toEqual(["-300.00"]);
     // Quasi-jumelles : non comptées, signalées avec la facture ALTAIR concernée.
     const near = pennylaneChargeLines({ invoices: [
       { ...inv("n1", "2026-03-05", "420.00", food), number: null, thirdParty: "Primeurs Martin" }, // montant à 1,60 € près, la veille

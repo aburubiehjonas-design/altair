@@ -284,17 +284,19 @@ export function pennylaneChargeLines(input: {
     const base = { recordId: inv.id, establishmentId: inv.establishmentId, date: inv.date };
     if (!ht) { skipped.push({ ...base, amountHt: "0", label: inv.number ?? "Facture", reason: "no_ht" }); continue; }
     if (inv.categories === null) { skipped.push({ ...base, amountHt: ht, label: "Catégories pas encore lues", reason: "no_category" }); continue; }
+    // Montant signé : un avoir (drapeau Pennylane) diminue le coût, il n'est jamais compté en charge positive (NEW-005).
+    const amount = signed.get(inv.id)!;
     const twin = twins.get(inv.id);
     if (twin) {
-      skipped.push({ ...base, amountHt: ht, label: inv.number ?? "Facture", reason: "altair_purchases", matchedInvoiceId: twin.invoiceId });
+      skipped.push({ ...base, amountHt: amount, label: inv.number ?? "Facture", reason: "altair_purchases", matchedInvoiceId: twin.invoiceId });
       continue;
     }
     const near = nearAltairPurchase(inv, signed.get(inv.id)!, unpaired);
     if (near) {
-      skipped.push({ ...base, amountHt: ht, label: inv.number ?? "Facture", reason: "to_confirm", matchedInvoiceId: near.invoiceId });
+      skipped.push({ ...base, amountHt: amount, label: inv.number ?? "Facture", reason: "to_confirm", matchedInvoiceId: near.invoiceId });
       continue;
     }
-    const { parts, unsorted } = splitByCategories(Money.of(ht), inv.categories, input.mapping);
+    const { parts, unsorted } = splitByCategories(Money.of(amount), inv.categories, input.mapping);
     for (const u of unsorted) skipped.push({ ...base, amountHt: u.amountHt.toFixed(), label: u.label, reason: u.reason });
     for (const p of parts) {
       const amountHt = p.amountHt.toFixed();
