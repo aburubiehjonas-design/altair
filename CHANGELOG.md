@@ -15,7 +15,7 @@
 
 ## [À numéroter] — 02/12/2026 — Allergènes et HACCP fiabilisés (lot 2 du plan 90/100)
 ### Modifié
-- **Page allergènes publique** : un plat dont un ingrédient n'a pas d'allergènes vérifiés n'est plus jamais présenté « Convient » ni « Aucun des 14 allergènes » ; il affiche « Demandez au personnel ». Un composant introuvable compte comme non vérifié. La matrice imprimée signale aussi « à vérifier ».
+- **Page allergènes publique** : un plat dont un ingrédient n'a pas d'allergènes vérifiés (même si certains sont déjà cochés) n'est plus jamais présenté « Convient » ni « Aucun des 14 allergènes » ; il affiche « Demandez au personnel ». Un composant introuvable compte comme non vérifié. La matrice imprimée signale aussi « à vérifier ».
 - **Produits** : nouvelle case « J'ai vérifié les allergènes sur l'étiquette ou la fiche technique du fournisseur » (date et auteur enregistrés). Modifier les allergènes sans cocher à nouveau annule la vérification.
 - **Température hors plage saisie à la main** : une action corrective suivie est ouverte (à clôturer après retour dans la plage) et les responsables HACCP reçoivent une notification « Hygiène » (nouvelle catégorie de source : relevé hors plage).
 - **Tournée des températures** : chaque relevé reçoit son identifiant sur l'appareil avant l'envoi. Si le serveur ne répond pas (Wi-Fi sans Internet, réseau saturé), la tournée est gardée sur l'appareil au lieu d'afficher une page d'erreur, puis renvoyée automatiquement (nouvel essai chaque minute), sans doublon. Une erreur de saisie laisse le formulaire rempli.
@@ -28,7 +28,7 @@
 
 ## [À numéroter] — 02/12/2026 — Sécurité : durcissement de l'authentification et des accès (lot 1 du plan 90/100)
 ### Modifié
-- **Double authentification** : obligatoire aussi pour le rôle gérant, pour le super-administrateur de la plateforme et par défaut pour toute nouvelle organisation ; elle s'applique désormais aussi aux téléchargements (PDF, exports, photos).
+- **Double authentification** : toujours obligatoire pour les rôles de direction (propriétaire, administrateur, directeur, gérant, comptable, RH, contrôleur) de toute organisation réelle, sans réglage permettant de la retirer, et pour le super-administrateur de la plateforme ; elle s'applique désormais aussi aux téléchargements (PDF, exports, photos). Seule l'organisation de démonstration en est dispensée.
 - **Chemin de la requête** : les contrôles d'accès des pages ne font plus confiance à une information transmise par le navigateur (contrôle signé côté serveur).
 - **Connexion** : même réponse et même durée de traitement quelle que soit l'adresse saisie ; le verrouillage après plusieurs échecs ne touche plus que la connexion qui échoue (un tiers ne peut plus verrouiller un compte).
 - **Double authentification à la connexion** : nombre d'essais par code strictement plafonné, même avec des envois simultanés.
@@ -37,7 +37,7 @@
 - **Contrats et avenants** : le numéro de sécurité sociale et le titre de travail n'apparaissent que pour les personnes ayant le droit « données sensibles » (ou le salarié lui-même).
 - **Boutons simples** : une ressource introuvable n'affiche plus de page d'erreur technique ; l'événement est journalisé sobrement.
 ### À savoir
-- Après la mise en ligne, les comptes propriétaire, administrateur, gérant et super-administrateur sans double authentification sont dirigés vers `/profil` pour l'activer.
+- Après la mise en ligne, tout compte de direction ou super-administrateur sans double authentification est dirigé vers `/profil` pour l'activer avant toute autre page.
 ### Tests
 - Nouveaux : `tests/integration/login-hardening.test.ts`, `tests/unit/trusted-path.test.ts`, `tests/unit/quiet-action.test.ts` ; complétés : `account`, `tablets`, `employee-exit`, `hr-documents`, `require-mfa`.
 

@@ -40,51 +40,14 @@ Scripts et sorties de mesure : `(dossier de travail de l'audit)/technique/`
 
 ## 3. Anomalies
 
-### TEC-001 — Les écrans Ventes et le Centre de commande chargent toutes les lignes de vente en mémoire Node : 6 à 7 Go pour 15 restaurants × 1 an → arrêt brutal du serveur (conteneur limité à 1 Go)
-- Gravité : 🔴 P0 (bloque l'usage multi-établissements ; déni de service involontaire par un simple utilisateur)
-- Module : Ventes, Centre de commande, Résultat estimé, Rapports · Profils : direction, gérant, tout titulaire de `sales.view`
-- Description : `getSalesMetrics`, `getSalesDetail`, `listTickets`, `getServerProductivity`, `getOperatingResult` lisent **chaque ligne** de `sales_entries` de la période (`listSales` = `SELECT *` sans agrégat, `src/lib/services/sales.ts:128-132`) puis agrègent en JavaScript (Decimal). `listTickets`, pourtant paginé à 50 tickets, charge et reconstruit **tous** les tickets de la période avant de paginer (`src/lib/services/sales-detail.ts:57-67`). La période peut atteindre 3 ans (`MAX_PERIOD_DAYS = 366 * 3`, `src/lib/web/scope.ts:7`). Le Centre de commande appelle `getOperatingResult` et `getSalesMetrics` pour **3 périodes** en parallèle (N, N-1, N-2) (`src/app/(app)/page.tsx`, bloc `Promise.all`).
-- Reproduction (TESTÉ, `bench/perf-run1.log`, `bench/perf.log`) sur la base chargée :
+### TEC-001 — Les écrans Ventes et le Centre de commande ne tiennent pas la charge d'un groupe sur une longue période
+- Gravité : 🔴 P0 · Module : Ventes, Centre de commande, Résultat estimé, Rapports
+- Constat, mesures, reproduction et fichiers : **détail dans l'annexe privée** (le dépôt est public).
+- Solution retenue : agrégats calculés en base, pagination en base, délais maximaux et mémoire bornée (lot 5 du plan 90/100).
 
-| Appel (service d'une page) | 1 établissement, mois | 1 étab., année | 17 étab., mois | 17 étab., année |
-|---|---|---|---|---|
-| getOperatingResult | 225 ms | 1,2 s | 1,5 s | **23,7 s**, RSS 2,9 Go |
-| getSalesMetrics | 384 ms | 4,4 s | 4,3 s | **88,7 s**, RSS 6,3 Go |
-| getSalesDetail (Analyse) | 487 ms | 5,6 s | 5,7 s | **110,8 s**, RSS 7,3 Go |
-| listTickets (50 tickets affichés) | 269 ms | 4,2 s | 6,0 s | **67,3 s**, RSS 6,5 Go |
-| getServerProductivity | 199 ms | 2,6 s | 3,4 s | — |
-
-  La première exécution complète a été tuée par le noyau faute de mémoire (SIGKILL). La lecture SQL elle-même est rapide : EXPLAIN ANALYZE de la même lecture sur un an = 615 ms (2,63 M lignes, scan séquentiel), sur un mois = 202 ms (216 000 lignes). **Le coût est dans le transfert et l'agrégation JavaScript, pas dans PostgreSQL.**
-- Comportement actuel : en production (conteneur `mem_limit 1g`, rendu par `docker compose config`, TESTÉ), une seule consultation « année, tous établissements » d'un groupe de 15 restaurants fait dépasser la mémoire → processus tué → redémarrage du conteneur, coupure pour tous les clients, passe du planificateur perdue. Même au mois, le Centre de commande d'un groupe de 15 restaurants prend plusieurs secondes et plusieurs centaines de Mo.
-- Comportement attendu : agrégats calculés en SQL (`SUM`, `COUNT(DISTINCT ticket_ref)`, `GROUP BY` jour / famille / service / serveur, en `numeric` donc sans perte de précision) ; tickets paginés en SQL (`LIMIT/OFFSET` ou curseur sur `(business_date, ticket_ref)`) ; mémoire bornée quelle que soit la période.
-- Fichiers : `src/lib/services/sales.ts:128-150`, `src/lib/services/reporting.ts:80-…, 222-245`, `src/lib/services/sales-detail.ts:40-67`, `src/lib/services/server-productivity.ts:33`, `src/lib/web/scope.ts:7`, `deploy/docker-compose.shared.yml` (`mem_limit`).
-- Impact : rend ALTAIR inutilisable pour un groupe dès quelques mois d'historique détaillé (Cashpad détaillé) ; risque de panne générale déclenchée par un utilisateur légitime.
-- Solution : (1) immédiat : limiter la période des écrans de détail (ex. 3 mois tous établissements) et passer `listTickets` en pagination SQL ; (2) réécrire `computeSalesMetrics`/`computeSalesDetail` sur des agrégats SQL (ou tables d'agrégats journaliers `sales_daily` alimentées à l'import — les ventes sont importées, donc figées) ; (3) `statement_timeout` et garde mémoire. Garder les fonctions pures existantes comme oracle de test (même résultat au centime).
-- Complexité : L · Dépendances : FINANCIAL_RULES (calcul au centime), tests d'intégration ventes · Validation : test de non-régression « agrégat SQL = calcul JS » sur le jeu démo ; test de volume (1 M lignes) avec plafond de mémoire (< 200 Mo) et de temps (< 2 s).
-
-### TEC-002 — Une erreur dans une étape du planificateur annule toutes les étapes suivantes de la passe (e-mails, rapports, push, sorties de salariés…)
-- Gravité : 🟠 P1
-- Module : Planificateur · Profils : tous (envois automatiques)
-- Description : `tick()` enchaîne ≈ 25 traitements. Huit seulement sont dans un `try/catch` local ; les autres (`runHaccpAutomation`, `runAllAutomations`, `runGoogleReviews`, `expireStaleDrafts`, `runPartnerBookingSyncs`, `runReservationReminders`, `runMessageReminders`, `runAutoSyncs`, `runSignatureReminders`, `deliverAllPending`, `deliverPendingPush`, `purgeOldDeliveries`, `purgeUnverifiedSignups`, `runEmployeeExits`, `runClockAutoApply`, `runDueSchedules`) sont dans le seul `try` global (`src/lib/scheduler.ts:55-150`). Une exception persistante dans l'un d'eux (ex. donnée inattendue dans `runHaccpAutomation`, ligne 1 de la passe, qui n'a pas de `try` par élément : `haccp-corrective.ts:122-138`) bloque **à chaque passe** l'envoi de la file d'e-mails, des rapports, des rappels et la sortie des salariés.
-- Reproduction : (SUPPOSÉ, non provoqué) lever une erreur dans `runHaccpAutomation` → `deliverAllPending` et `runDueSchedules` ne s'exécutent plus. Visible par lecture (LU `scheduler.ts:55-150`).
-- Attendu : chaque étape isolée (`step(name, fn)` avec `try/catch`, durée et compteur d'échecs dans la supervision).
-- Impact : panne silencieuse d'une grande partie des automatismes (la supervision voit une passe « en échec » mais tout le reste est bloqué).
-- Solution : envelopper chaque étape, journaliser l'étape fautive dans `noteSchedulerTick`. Complexité : S · Validation : test unitaire où une étape lève → les suivantes s'exécutent.
-
-### TEC-003 — L'interrupteur d'urgence RLS et le signal de vie du planificateur décrits dans le RUNBOOK ne sont pas transmis au conteneur
-- Gravité : 🟠 P1
-- Module : Exploitation · Profil : porteur / exploitant
-- Description : `docker-compose.prod.yml` liste explicitement les variables de l'application (`environment:`), sans `env_file`. `ALTAIR_RLS`, `ALTAIR_HEARTBEAT_URL`, `ALTAIR_SCHEDULER` (et les `*_TRANSPORT`) ajoutés dans `/opt/altair/.env` ne servent qu'à la substitution Compose et **n'atteignent pas** le processus. Or RUNBOOK.md:38 prescrit « ajouter `ALTAIR_RLS=off` dans `/opt/altair/.env` puis `up -d app` » et RUNBOOK.md:48 `ALTAIR_HEARTBEAT_URL=…`.
-- Reproduction (TESTÉ) : `.env` factice contenant `ALTAIR_RLS=off` et `ALTAIR_HEARTBEAT_URL=…` → `docker compose -f docker-compose.prod.yml -f docker-compose.shared.yml --env-file .env config` : le bloc `environment` du service `app` ne contient ni l'un ni l'autre (seulement les 10 variables listées).
-- Impact : en incident RLS (page vide après mise à jour), la procédure d'urgence documentée n'a aucun effet ; la surveillance externe du planificateur ne peut pas être activée comme indiqué.
-- Solution : ajouter `ALTAIR_RLS: ${ALTAIR_RLS:-on}`, `ALTAIR_HEARTBEAT_URL: ${ALTAIR_HEARTBEAT_URL:-}`, `ALTAIR_SCHEDULER: ${ALTAIR_SCHEDULER:-on}` au service `app` ; test CI qui rend `docker compose config` et vérifie leur présence. Complexité : S.
-
-### TEC-004 — Aucun délai maximal de requête ni réglage PostgreSQL ; pool de 10 connexions partagé par les pages et le planificateur
-- Gravité : 🟠 P1
-- Module : Base / exploitation
-- Description : pool `max: 10` sans `statement_timeout`, `idle_in_transaction_session_timeout`, `connectionTimeoutMillis` (`src/lib/db/pool.ts:39` ; grep vide dans `src`, `scripts`, `deploy`). PostgreSQL 16 tourne avec la configuration par défaut (aucun `shared_buffers`/`work_mem` dans `deploy/`, conteneur 2 Go). Une requête longue (TEC-001, export, période de 3 ans) monopolise une connexion sans limite ; le Centre de commande lance à lui seul une dizaine de lectures parallèles.
-- Preuve : LU + TESTÉ (requêtes de 23 à 110 s sans interruption sur ma base).
-- Solution : `statement_timeout` (ex. 15 s pour le rôle web, plus pour le planificateur via `SET LOCAL`), `connectionTimeoutMillis`, réglage PostgreSQL adapté (shared_buffers ≈ 512 Mo, `work_mem`), journal des requêtes lentes (`log_min_duration_statement`, `pg_stat_statements`). Complexité : S/M.
+### TEC-004 — Réglages de la base et des connexions insuffisants
+- Gravité : 🟠 P1 · Module : Base / exploitation
+- Constat et preuves : **détail dans l'annexe privée**. Solution retenue : délais maximaux, réglage de la base, journal des requêtes lentes (lot 5).
 
 ### TEC-005 — Requêtes en cascade (N+1) sur la liste des alertes et les tuiles du Centre de commande
 - Gravité : 🟡 P2
@@ -170,7 +133,7 @@ Scripts et sorties de mesure : `(dossier de travail de l'audit)/technique/`
 | Restaurants | Verdict | Conditions |
 |---|---|---|
 | **1** | ✅ Oui | Écrans au mois < 0,5 s. Attention : une analyse sur un an consomme ≈ 400 Mo par requête (TESTÉ) ; deux personnes en même temps sur « l'année » approchent la limite de 1 Go. Brider la période de détail suffit. |
-| **15** (un groupe ou 15 clients) | ⚠️ Pas en l'état si c'est **un groupe** de 15 avec ventes détaillées : la vue « année, tous établissements » fait tomber le serveur (TEC-001, TESTÉ). 15 clients indépendants d'un restaurant : oui, avec limitation de période. | Corriger TEC-001 (au minimum : borne de période + pagination SQL des tickets), TEC-002, TEC-003, TEC-004. |
+| **15** (un groupe ou 15 clients) | ⚠️ Pas en l'état si c'est **un groupe** de 15 avec ventes détaillées : la vue « année, tous établissements » ne tient pas la charge (TEC-001, TESTÉ, détail dans l'annexe privée). 15 clients indépendants d'un restaurant : oui, avec limitation de période. | Corriger TEC-001 (au minimum : borne de période + pagination SQL des tickets), TEC-002, TEC-003, TEC-004. |
 | **50** | ❌ Non sans travaux | TEC-001 réécrit en SQL, N+1 corrigés (TEC-005), planificateur isolé (TEC-010), sauvegarde hors serveur active, PostgreSQL réglé ; ≈ 5 Go de données/an (extrapolé). VPS dédié recommandé (pas partagé avec un autre site). |
 | **100** | ❌ Non sans travaux | En plus : worker séparé, `pg_stat_statements` + alertes, PITR, 2 instances web derrière le proxy (exige le verrou du planificateur), tables d'agrégats journaliers. ≈ 10 Go/an. |
 | **500** | ❌ Non (architecture à faire évoluer) | Base managée ou serveur dédié avec réplique, partitionnement de `sales_entries`/`audit_log` par date, file de tâches (pg-boss/BullMQ) au lieu d'un `setInterval`, observabilité (traces, erreurs), plusieurs instances. ≈ 50 Go/an, planificateur à ~40 000+ requêtes par passe s'il reste tel quel (extrapolé). |

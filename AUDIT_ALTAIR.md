@@ -118,10 +118,9 @@ Mais l'audit a trouvé **6 anomalies critiques (P0)** et **33 anomalies importan
    (testé : 9 050 € d'achats deviennent 50 €). Il n'existe pas non plus de clôture de période : une facture tardive,
    un avenant rétroactif ou une correction de pointage changent le passé sans trace visible.
 2. **Le serveur tombe pour tout le monde** si un groupe de 15 restaurants ouvre ses ventes sur l'année
-   (testé : 3 à 7 Go de mémoire pour un conteneur limité à 1 Go).
-3. **Deux failles de sécurité faciles à exploiter** : la double authentification obligatoire peut être contournée, et
-   une tablette en libre accès dans la cuisine peut sortir de son mode restreint et afficher le compte de la personne
-   qui l'a appairée. La seconde barrière d'isolation en base (RLS) n'est en pratique presque jamais active.
+   (testé ; mesures dans l'annexe privée).
+3. **Des failles de sécurité** sur l'authentification, les tablettes et la protection en base (détail dans l'annexe
+   privée, le dépôt est public).
    L'isolation entre établissements et entre organisations tient cependant au niveau de l'application (testé).
 4. **Un risque vital pour les clients** : la page publique des allergènes affiche « Convient » pour un plat dont un
    ingrédient n'a jamais eu ses allergènes renseignés.
@@ -169,9 +168,9 @@ pour un groupe ou une vente à des clients externes.**
 | Conformité réglementaire | 48 | Sanitaire bien couvert ; URSSAF et inspection du travail non préparés ; contrats générés fautifs ; 3 P0 | TESTÉ / LU |
 | Traçabilité | 64 | Journal en ajout seul, 54 déclencheurs d'immuabilité ; mais journal vidable par la base, sans établissement ni motif structurés | TESTÉ |
 | Expérience utilisateur | 58 | Design soigné et cohérent, 0 erreur sur 215 pages ; menu non filtré par droits, sous-menus surchargés | TESTÉ |
-| Sécurité | 55 | Bonnes bases (argon2id, CSRF, CSP, SQL paramétré, 100 % des routes contrôlées) ; 2 failles faciles, NIR exposé, anciens salariés encore connectés, base en superutilisateur, sauvegardes non externalisées | TESTÉ |
+| Sécurité | 55 | Bonnes bases (argon2id, CSRF, CSP, SQL paramétré, 100 % des routes contrôlées) ; failles et protections en base à corriger (détail dans l'annexe privée) | TESTÉ |
 | Architecture technique | 60 | Code structuré, migrations additives, déploiement avec retour arrière ; planificateur dans le processus web sans verrou ; erreurs avalées | TESTÉ / LU |
-| Performance | 30 | Ventes agrégées en JavaScript (TEC-001) ; 1 485 requêtes pour la liste des alertes ; 471 clés étrangères sans index | TESTÉ |
+| Performance | 30 | Tenue en charge insuffisante sur un groupe (TEC-001, détail privé) ; requêtes en cascade ; index manquants | TESTÉ |
 | Fiabilité des données | 50 | Calculs justes mais passé modifiable sans clôture ni instantané ; dédoublonnage Pennylane destructeur | TESTÉ |
 | Capacité de déploiement à grande échelle | 25 | 1 restaurant : oui ; 15 : non en l'état ; 50 à 100 : travaux lourds ; 500 : autre architecture | TESTÉ |
 
@@ -218,7 +217,7 @@ dans le menu du propriétaire ; pages de modules masqués toujours accessibles p
 ## 8 à 13. Registre des anomalies
 
 Total : **6 P0**, **33 P1**, **49 P2**, **21 P3**. Les gravités ont été harmonisées par l'auditeur principal :
-SEC-002 passe de P1 à **P0** (exploitation triviale depuis une tablette en libre accès) et MET-001 de P0 à **P1**
+SEC-002 passe de P1 à **P0** (exploitation facile, détail dans l'annexe privée) et MET-001 de P0 à **P1**
 (contournable en tapant l'adresse). Chaque fiche complète (reproduction, comportement actuel/attendu, preuve, tests de
 validation) est dans l'annexe indiquée par le préfixe : FIN → finance, SEC/TRA → sécurité (privée), INT/IA →
 intégrations, REG/CTL → réglementaire, TEC → technique, MET/UX → métier-ux.
@@ -241,33 +240,15 @@ intégrations, REG/CTL → réglementaire, TEC → technique, MET/UX → métier
 - **Complexité** : M · **Dépendances** : format réel des données Pennylane du porteur.
 - **Tests** : facture ALTAIR partielle + Pennylane complet → total = Pennylane ; même pièce dans les deux → comptée une fois.
 
-#### TEC-001 — Les écrans Ventes et le Centre de commande font tomber le serveur à l'échelle d'un groupe
+#### TEC-001 — Les écrans Ventes et le Centre de commande ne tiennent pas la charge d'un groupe
 - **Module** : Ventes, Centre de commande, productivité des serveurs · **Profils** : président, DG, DAF, directeurs.
-- **Description** : toutes les lignes de vente de la période sont chargées dans la mémoire de Node puis agrégées en
-  JavaScript, même pour afficher 50 tickets.
-- **Reproduction** : base locale de 15 établissements × 1 an (2,6 millions de lignes), ouvrir les ventes sur l'année.
-- **Actuel** : 23 à 110 s et 3 à 7 Go de mémoire, pour un conteneur de production limité à 1 Go : le processus
-  s'arrête pour tous les clients. Au mois : 4 à 6 s. PostgreSQL lit la même année en 0,6 s.
-  **Attendu** : agrégats calculés en SQL, réponse en moins de 2 s, mémoire inférieure à 200 Mo.
-- **Fichiers** : `src/lib/services/sales.ts:128-150`, `reporting.ts:80-…,222-245`, `sales-detail.ts:40-67`,
-  `server-productivity.ts:33`, `src/lib/web/scope.ts:7`, `deploy/docker-compose.shared.yml` (`mem_limit`).
-- **Preuve** : TESTÉ (mesures dans `docs/audit/technique.md`).
-- **Impact** : indisponibilité totale du service dès qu'un groupe consulte un historique long.
-- **Solution** : agrégats SQL (`SUM … GROUP BY`) en `numeric`, pagination côté base, tables de cumuls journaliers.
-- **Complexité** : L · **Dépendances** : règles de calcul au centime (`FINANCIAL_RULES.md`).
-- **Tests** : non-régression « agrégat SQL = calcul JS » sur la démo ; test de volume avec plafond de mémoire et de durée.
+- **Description, mesures, reproduction et fichiers** : volontairement **absents de ce dépôt public** (annexe privée).
+- **Solution** : agrégats calculés en base, pagination en base, délais et mémoire bornés. **Complexité** : L.
+- **Tests** : non-régression « agrégat en base = calcul actuel » au centime ; test de volume avec plafond de mémoire et de durée.
 
-#### SEC-002 — Contournement de la double authentification et sortie du mode tablette
-- **Module** : authentification, tablettes · **Profils** : tout compte soumis à la 2FA obligatoire ; toute personne
-  ayant accès à une tablette appairée (cuisine, borne de pointage).
-- **Description** : une information interne utilisée par les contrôles d'accès peut être fournie par le navigateur
-  dans certaines requêtes. Les détails de reproduction sont volontairement **absents de ce dépôt public** (annexe privée).
-- **Actuel** : la 2FA obligatoire peut être ignorée ; depuis une tablette, on peut afficher le profil, les sessions
-  ouvertes et le formulaire de mot de passe de la personne qui a appairé la tablette. Le journal des consultations
-  sensibles enregistre un chemin falsifiable. **Attendu** : aucune information interne ne doit venir du client.
-- **Fichiers** : `src/proxy.ts`, `src/lib/auth/session.ts`, `src/lib/services/tablets.ts`.
-- **Preuve** : TESTÉ en local. **Complexité** : S.
-- **Solution et tests** : décrits dans l'annexe privée ; test e2e dédié avant fusion.
+#### SEC-002 — Faille de contrôle d'accès (authentification et tablettes)
+- **Module** : authentification, tablettes. **Description, reproduction, fichiers et solution** : volontairement
+  **absents de ce dépôt public** (annexe privée). **Preuve** : TESTÉ en local. **Complexité** : S.
 
 #### REG-002 — La page publique des allergènes affiche « Convient » à tort
 - **Module** : Menus, allergènes (page publique) · **Profils** : clients allergiques, directeur, chef.
@@ -310,12 +291,12 @@ intégrations, REG/CTL → réglementaire, TEC → technique, MET/UX → métier
 | FIN-008 | Finance · DAF | Achat d'équipement passé en charge du mois, dotations absentes → exclure les immobilisations, injecter les dotations | `services/reporting.ts`, investissements | TESTÉ | M |
 | FIN-009 | Finance · propriétaire | « Résultat net (compte 12) » sans intérêts ni dotations ; IS appliqué même si la société n'y est pas soumise ; exercice supposé civil → renommer, lire les paramètres de la société | `src/lib/finance` | TESTÉ | M |
 | FIN-011 | Paie · DAF | Masse salariale du résultat sans majorations, congés payés, primes ni repas (sous-estimation ≈ 10 % ou plus) | `src/lib/team`, `reporting.ts` | TESTÉ | M |
-| SEC-001 | Sécurité · tous | Seconde barrière RLS presque jamais active : 34 requêtes isolées contre 1 367 sans isolation, aucune action serveur isolée | `db/tenant.ts`, `db/pool.ts`, `auth/session.ts` | TESTÉ | M |
-| SEC-003 | RH · salariés | Un gérant sans droit « données sensibles » obtient le numéro de sécurité sociale en clair dans le contrat PDF | `services/hr-documents.ts:121-124,202-205` | TESTÉ | S |
-| SEC-004 | RH · ancien salarié | Un CDD sorti automatiquement (ou un acheteur sorti par un gérant) garde son accès et sa session | `services/employee-exit.ts:44-56,108-153` | TESTÉ | S |
-| SEC-006 | Infrastructure | L'application se connecte à PostgreSQL en superutilisateur en production | `deploy/docker-compose.prod.yml` | LU | M |
-| SEC-009 | Infrastructure | Copie des sauvegardes hors serveur inactive, sauvegardes locales non chiffrées sur le même serveur | `deploy/backup.sh` | LU | S (+ achat) |
-| TRA-001 | Traçabilité | Le journal d'audit peut être vidé en base (TRUNCATE), sans empreinte chaînée | `drizzle/0001_append_only_guards.sql` | TESTÉ | M |
+| SEC-001 | Sécurité · tous | Sécurité : détail dans l'annexe privée | annexe privée | TESTÉ | M |
+| SEC-003 | RH · salariés | Sécurité : détail dans l'annexe privée | annexe privée | TESTÉ | S |
+| SEC-004 | RH · ancien salarié | Sécurité : détail dans l'annexe privée | annexe privée | TESTÉ | S |
+| SEC-006 | Infrastructure | Sécurité : détail dans l'annexe privée | annexe privée | LU | M |
+| SEC-009 | Infrastructure | Sécurité : détail dans l'annexe privée | annexe privée | LU | S (+ achat) |
+| TRA-001 | Traçabilité | Sécurité : détail dans l'annexe privée | annexe privée | TESTÉ | M |
 | INT-001 | IA · achats | La lecture IA des bons de livraison impose un outil, ce que le modèle Claude Opus 5.5 refuse (erreur 400 documentée) ; pas de repli sur l'OCR local | `src/lib/ai/provider.ts:149,207` | LU (doc officielle) | S |
 | INT-002 | Achats · réception | L'OCR gratuit ignore les lignes commençant par un code article numérique court (BL type Metro : 0 ligne lue) | `src/lib/ocr` | TESTÉ | S |
 | INT-003 | Ventes · direction | Deux lignes identiques légitimes (deux cafés) bloquent tout l'import de ventes, seul chemin d'entrée avant Cashpad | `imports/sales-csv-v2.ts:407-415`, `imports/sales-csv.ts:196-198` | TESTÉ | S |
@@ -329,7 +310,7 @@ intégrations, REG/CTL → réglementaire, TEC → technique, MET/UX → métier
 | CTL-001 | Contrôles | Dossiers URSSAF et inspection du travail sans DPAE, contrats, bulletins, relevés d'heures, alors qu'ALTAIR les détient | `compliance-sos.ts:36-48,130-160` | LU | L |
 | TEC-002 | Automatisations | Une étape du planificateur en erreur annule toutes les suivantes (e-mails, rapports, sorties de salariés) | `src/lib/scheduler.ts` | TESTÉ | S |
 | TEC-003 | Exploitation | L'interrupteur d'urgence RLS et le signal de vie du RUNBOOK ne sont pas transmis au conteneur | `deploy/docker-compose.prod.yml` | TESTÉ | S |
-| TEC-004 | Performance | Aucun délai maximal de requête, pool de 10 connexions partagé, PostgreSQL non réglé | `db/pool.ts`, déploiement | LU | S/M |
+| TEC-004 | Performance | Réglages de la base et des connexions insuffisants (détail dans l'annexe privée) | annexe privée | LU | S/M |
 | MET-001 | RH, Achats | Les rôles « RH et planning » et « Achats » n'ont aucun accès à leurs modules depuis le menu | `src/app/(app)/layout.tsx:39-40`, `components/shell/sidebar.tsx` | TESTÉ | S |
 | MET-002 | Tous | Menu non filtré par droits : 28 des 54 entrées du chef mènent à « Accès refusé » | `components/shell/sidebar.tsx:85-110`, `modules/registry.ts` | TESTÉ | S |
 | MET-003 | Exploitation | Accident du travail ou incident grave : aucune notification, aucune alerte | services incidents, `notify` | TESTÉ | M |
@@ -342,11 +323,7 @@ intégrations, REG/CTL → réglementaire, TEC → technique, MET/UX → métier
 - **Finance** : FIN-006 Σ établissements ≠ groupe (mutation le même jour) ; FIN-010 taux d'IS dépendant de la fenêtre ;
   FIN-012 heures complémentaires non ventilées 10 %/25 % ; FIN-013 avenant sans motif ; FIN-014 coût matière aux prix
   actuels ; FIN-015 commissions classées en charges fixes ; FIN-020 aucun test d'invariant transverse.
-- **Sécurité et traçabilité** : SEC-005 existence d'un compte devinable à la connexion ; SEC-007 téléchargements hors
-  2FA obligatoire ; SEC-008 2FA non imposée au super-administrateur ni au gérant ; SEC-010 clé de chiffrement sans
-  rotation ; TRA-002 téléchargements et pointages non protégés en base ; TRA-003 journal sans établissement ni motif,
-  écran limité à 30 lignes ; TRA-004 fiches salariés complètes copiées sans limite de durée dans le journal ; TRA-005
-  journal des consultations partiel.
+- **Sécurité et traçabilité** : SEC-005, SEC-007, SEC-008, SEC-010, TRA-002 à TRA-005 (détail dans l'annexe privée).
 - **Intégrations** : INT-004 démonstration « tout relié » trompeuse ; INT-005 planificateur (= TEC-002) ; INT-006 aucun
   compteur du quota Gmail (≈ 500/jour) alors qu'une campagne peut viser 400 destinataires ; INT-009 Combo, Traqfood,
   Yokitup, Sunday, grossistes, énergie, Silae et PayFit absents du registre, Zenchef marqué « inconnu » alors qu'il a
@@ -488,14 +465,14 @@ Ordre proposé, chaque lot dans une PR séparée avec tests de non-régression. 
 
 | Lot | Contenu | Anomalies | Estimation |
 |---|---|---|---|
-| **1. Sécurité urgente** | En-tête interne, NIR, sorties de salariés, téléchargements hors 2FA, 2FA obligatoire pour la direction | SEC-002, SEC-003, SEC-004, SEC-007, SEC-008 | 2 à 3 j |
+| **1. Sécurité urgente** | Contrôles d'accès, données sensibles, sorties de salariés, 2FA (détail dans l'annexe privée) | SEC-002, SEC-003, SEC-004, SEC-007, SEC-008 | 2 à 3 j |
 | **2. Sécurité des consommateurs et des salariés** | Allergènes ; décision et correctif photo de pointage ; SMIC daté | REG-002, REG-001, REG-004 | 2 à 3 j + décision |
 | **3. Fiabilité financière** | Rapprochement Pennylane par pièce ; périodicités ; prime cost ; shifts validés verrouillés | FIN-001, 002, 003, 005, 007 | 5 à 7 j |
 | **4. Tenue en charge** | Agrégats SQL pour les ventes ; délais maximaux ; réglage PostgreSQL ; planificateur robuste | TEC-001, 002, 003, 004 | 5 à 8 j |
 | **5. Rôles et navigation** | Menu par droits ; rôles RH et Achats ; rôles métier fins | MET-001, 002, 011 | 2 à 4 j |
 | **6. Alertes terrain** | Accident, incident grave, température non conforme, hors ligne robuste | MET-003, 004, 005 | 3 à 5 j |
 | **7. Clôture et historique** | Clôture mensuelle, motifs, instantanés, impact des recalculs | FIN-004, 013, TRA-003 | 6 à 10 j |
-| **8. Base et sauvegardes** | Rôle SQL non superutilisateur, RLS réellement active, journal inviolable, sauvegardes hors site chiffrées | SEC-001, 006, 009, TRA-001 | 4 à 6 j (+ achat de stockage, accord requis) |
+| **8. Base et sauvegardes** | Durcissement de la base, du journal d'audit et des sauvegardes (détail dans l'annexe privée) | SEC-001, 006, 009, TRA-001 | 4 à 6 j (+ achat de stockage, accord requis) |
 | **9. Comptabilité de gestion** | Immobilisations et dotations, intérêts, IS selon la société, masse salariale complète | FIN-008, 009, 011 | 5 à 7 j |
 | **10. Contrats et registres RH** | Clauses, temps partiel, extras, registre, conservation légale, contrôles du planning | REG-005 à 010 | 4 à 6 j + relecture juridique |
 | **11. Mode Contrôle administratif** | Dossiers URSSAF et inspection du travail, référentiel actif, scellement, registre des contrôles | CTL-001 à 003, REG-013 | 8 à 12 j |
@@ -512,8 +489,8 @@ Ordre proposé, chaque lot dans une PR séparée avec tests de non-régression. 
 | Peut-on le déployer dans un groupe de 15 restaurants ? | **NO GO** aujourd'hui. **GO SOUS CONDITIONS** après les lots 1 à 8 (plantage à l'échelle, chiffres non clôturés, rôles inutilisables, sécurité de la base, sauvegardes). |
 | Peut-on commercialiser ALTAIR auprès de clients externes ? | **NO GO.** Il faut en plus les lots 9 à 13 : documents juridiques et RGPD de l'éditeur, comptabilité de gestion fiable, contrats relus, au moins une intégration de caisse réelle, sauvegardes externalisées et une infrastructure dédiée. |
 | Les données financières sont-elles fiables ? | **Les calculs oui, les résultats pas encore.** Les opérations sont exactes au centime, mais le périmètre de certains résultats est faux ou trompeur (FIN-001, 002, 003, 008, 009, 011), et le passé peut changer sans trace (FIN-004). Utilisables comme estimations de gestion, pas pour décider seul. |
-| Les données des salariés sont-elles suffisamment protégées ? | **Pas encore** : NIR visible par un gérant sans droit, anciens salariés encore connectés, données personnelles copiées sans limite de durée dans le journal, sauvegardes en clair sur le même serveur, photo de pointage à risque. |
-| Les établissements sont-ils correctement isolés ? | **Oui au niveau de l'application** (testé : salarié, gérant A face à B, organisation B face à A, tous refusés). **Non au niveau de la base** : la seconde barrière (RLS) n'est presque jamais active, et l'application se connecte en superutilisateur. |
+| Les données des salariés sont-elles suffisamment protégées ? | **Pas encore** : plusieurs protections à renforcer (détail dans l'annexe privée), photo de pointage à risque. |
+| Les établissements sont-ils correctement isolés ? | **Oui au niveau de l'application** (testé : salarié, gérant A face à B, organisation B face à A, tous refusés). **Pas encore au niveau de la base** (détail dans l'annexe privée). |
 | L'application permet-elle de préparer efficacement les contrôles ? | **Oui pour un contrôle sanitaire**, c'est son point fort. **Non pour l'URSSAF et l'inspection du travail**, alors qu'ALTAIR détient les données. Partiellement pour la DGCCRF, et pas du tout pour la commission de sécurité. |
 | Quels logiciels peut-il remplacer aujourd'hui ? | **Traqfood** (HACCP) et **Combo ou Skello** pour le planning et la pointeuse, la paie restant chez le cabinet par export. Les registres papier, cahiers de liaison et classeurs de documents. |
 | Quels logiciels ne peut-il pas encore remplacer ? | **Cashpad** (et ne doit pas : caisse officielle), **Pennylane** (comptabilité officielle), **Yokitup ou Inpulse** (lecture automatique des ventes et prévisions de commandes), **TheFork, Zenchef, OpenTable** (canaux de réservation), **Sunday** (paiement à table), le logiciel de paie et le dépôt DPAE, la publication sur Google et les réseaux sociaux tant que les accès ne sont pas accordés. |

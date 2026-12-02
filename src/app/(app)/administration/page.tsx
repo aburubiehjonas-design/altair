@@ -10,7 +10,6 @@ import { CompanyForm, DeleteHoldingButton, EstablishmentForm, HoldingForm } from
 import { canDeleteHolding, canDeleteStructure } from "@/lib/services/structure-deletion-rights";
 import { getMfaPolicy, listMembers } from "@/lib/services/members";
 import { ActionForm } from "@/components/ui/action-form";
-import { requireMfaAction } from "./member-actions";
 import { MembersCard } from "./members";
 import { GENERATED_SOURCE_LABEL, recentGeneratedDownloads, type GeneratedSource } from "@/lib/services/file-downloads";
 import { listSensitiveViews } from "@/lib/services/sensitive-views";
@@ -99,10 +98,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {members && mfa && (
           <Card className="xl:col-span-2" data-mfa-policy>
             <CardTitle hint={`Concerne : ${mfa.roles.map((r) => ROLE_LABEL[r]).join(", ")}.`}>Double authentification obligatoire</CardTitle>
-            <p className="mb-3 text-sm text-muted">Une fois imposée, un compte de direction sans double authentification ne voit plus que « Mon profil » tant qu&apos;il ne l&apos;a pas activée. Pour l&apos;imposer, activez-la d&apos;abord sur votre propre compte.{mfa.isDemo ? " Sans effet dans l'organisation de démonstration." : ""}</p>
-            <ActionForm action={requireMfaAction} submit="Enregistrer" className="flex flex-wrap items-center gap-3 space-y-0">
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="requireMfa" value="1" defaultChecked={mfa.requireMfa} className="h-4 w-4 shrink-0" />Imposer la double authentification à la direction</label>
-            </ActionForm>
+            {mfa.isDemo ? (
+              <p className="mb-3 text-sm text-muted">Organisation de démonstration : la double authentification n&apos;y est pas imposée.</p>
+            ) : (
+              <p className="mb-3 text-sm text-muted">Toujours obligatoire pour la direction : un compte concerné sans double authentification ne voit que « Mon profil » tant qu&apos;il ne l&apos;a pas activée. Ce réglage ne peut pas être retiré.</p>
+            )}
             <p className="mt-2 text-xs text-muted">{members.filter((m) => mfa.roles.includes(m.role) && !m.mfa && !m.hidden).length} compte(s) de direction sans double authentification.</p>
           </Card>
         )}
