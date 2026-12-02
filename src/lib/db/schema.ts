@@ -466,6 +466,15 @@ export const auditLog = pgTable("audit_log", {
   before: jsonb("before"),
   after: jsonb("after"),
   ip: text("ip"),
+  /**
+   * Contexte de l'événement (TRA-003), posé par `writeAudit` : établissement concerné (sans clé étrangère : le journal
+   * survit à la suppression d'un établissement et n'est jamais modifié), motif saisi, canal (« web », « systeme »…) et
+   * navigateur de la personne. Les lignes antérieures les ont vides (empreintes inchangées).
+   */
+  establishmentId: uuid("establishment_id"),
+  reason: text("reason"),
+  source: text("source"),
+  userAgent: text("user_agent"),
   createdAt: createdAt(),
   /**
    * Chaînage d'empreintes (TRA-001) : posés par le déclencheur `altair_audit_chain` en base, jamais par l'application.
@@ -475,7 +484,7 @@ export const auditLog = pgTable("audit_log", {
   chainSeq: bigint("chain_seq", { mode: "number" }),
   prevHash: text("prev_hash"),
   rowHash: text("row_hash"),
-}, (t) => [index("audit_org_idx").on(t.organizationId, t.createdAt), uniqueIndex("audit_chain_idx").on(t.chainKey, t.chainSeq)]);
+}, (t) => [index("audit_org_idx").on(t.organizationId, t.createdAt), index("audit_org_est_idx").on(t.organizationId, t.establishmentId, t.createdAt), uniqueIndex("audit_chain_idx").on(t.chainKey, t.chainSeq)]);
 
 /** Étape de double authentification entre le mot de passe et la session (jeton haché, 5 minutes). */
 export const mfaChallenges = pgTable("mfa_challenges", {

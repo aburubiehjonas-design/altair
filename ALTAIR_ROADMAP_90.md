@@ -107,11 +107,11 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 | SEC-009 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏸️ Justifié (décision D3 du porteur, 02/12) | Copie hors serveur chiffrée prête, à activer dès que le stockage est ouvert (D3 refusé pour l'instant) ; copies locales en clair justifiées (même disque que la base vivante, ADR) | — |
 | TRA-001 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Journal chaîné par organisation, vérification dans Administration, TRUNCATE refusé sur 42 registres | tests/integration/registres-inviolables.test.ts (modification et suppression détectées) ; chaînage rétroactif vérifié sur une copie de base de 766 lignes |
 | SEC-010 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Identifiant de clé dans chaque secret, anciennes clés en lecture, script de rechiffrement, procédure RUNBOOK | tests/unit/secret-box.test.ts ; tests/integration/key-rotation.test.ts |
-| TEC-013 | P2 | 6 | Volumétrie et sauvegardes non dimensionnées pour plusieurs dizaines de restaurants | docs/audit/technique.md | ⏳ Ouvert | — | — |
+| TEC-013 | P2 | 6 | Volumétrie et sauvegardes non dimensionnées pour plusieurs dizaines de restaurants | docs/audit/technique.md | 🔧 Partiel (branche) | `pg_dump -Fc` relu en entier, restauration ancien et nouveau format ; politique d'index (CONCURRENTLY hors transaction, NOT VALID puis VALIDATE) dans RUNBOOK.md. Reste : copie hors serveur (décision D3 reportée par le porteur) et archivage WAL au-delà d'environ 50 restaurants | dump -Fc restauré dans une base vide (130 migrations, chaînes intègres) ; contrôle d'intégrité testé sur fichier tronqué |
 | TRA-002 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Téléchargements et consultations en ajout seul en base (pointages : lot 2) | tests/integration/registres-inviolables.test.ts |
-| TRA-003 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| TRA-003 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Détail dans l'annexe privée | tests/integration/journal-audit.test.ts ; migration rejouée sur copie (766 lignes, chaînes intègres) |
 | TRA-004 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | 🔧 En cours (branche) | Données personnelles masquées à l'écriture (empreinte à clé) ; reste : lignes antérieures et durée de conservation | tests/unit/audit-masking.test.ts |
-| TRA-005 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏳ Ouvert | — | — |
+| TRA-005 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Détail dans l'annexe privée | tests/unit/export-routes-traces.test.ts, tests/unit/haccp-dossier-route.test.ts |
 | TRA-006 | P3 | 6 | Pièces RH supprimées physiquement | annexe privée | ⏳ Ouvert | — | — |
 | MET-001 | P1 (reclassé) | 7 | Les rôles « RH et planning » et « Achats » n'ont aucun accès à leurs modules depuis le menu | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
 | MET-002 | P1 | 7 | Le menu n'est pas filtré par droits : jusqu'à 52 % des entrées mènent à « Accès refusé » | docs/audit/metier-ux.md | ⏳ Ouvert | — | — |
@@ -250,6 +250,9 @@ Tous les risques de `AUDIT_ALTAIR.md` restent ouverts tant que les lots ne sont 
   registres partie 1 approuvé par Jonas, corrigé après relecture (commit ca99503). D3 refusé à nouveau (« pas maintenant »).
   Partie 2 sur la branche : cloisonnement par requête, masquage des données personnelles du journal. Six suites de la
   relecture du lot 3 inscrites (NEW-001 à 006, lot « 3 bis »).
+- **2026-12-02** : partie 2 complétée sur la branche : journal d'audit complet (contexte, écran filtrable, export tracé,
+  migration 0132 sans changement des empreintes existantes), consultations de fiches salariés et exports tracés,
+  sauvegardes au format custom et politique d'index. TEC-013 reste partiel (copie hors serveur liée à D3, WAL plus tard).
 
 ## Prochaines étapes
 

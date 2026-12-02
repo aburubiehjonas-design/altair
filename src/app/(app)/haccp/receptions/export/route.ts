@@ -1,4 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
+import { logGeneratedDownload } from "@/lib/services/file-downloads";
+import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
 import { decisionLabel, getReceptionControl, listReceptionControls } from "@/lib/services/haccp";
 import { receptionCategoryLabel } from "@/lib/haccp/rules";
@@ -30,5 +32,8 @@ export async function GET(req: Request) {
     }
   } catch { return new Response("Accès refusé", { status: 403 }); }
   const body = "﻿" + [head.join(";"), ...out].join("\r\n");
-  return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="altair-controles-reception-${scope.period.from}-${scope.period.to}-${todayParis()}.csv"`, "Cache-Control": "no-store" } });
+  const fileName = `altair-controles-reception-${scope.period.from}-${scope.period.to}-${todayParis()}.csv`;
+  // Journal des fichiers générés (TRA-005) : inscrit avant de remettre le fichier.
+  await logGeneratedDownload(s.ctx, { permission: "haccp.view", source: "data_export", fileName, disposition: "attachment", bytes: body, ip: requestIp(req) });
+  return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "Cache-Control": "no-store" } });
 }

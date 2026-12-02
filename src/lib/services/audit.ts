@@ -1,5 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { schema, type DB } from "@/lib/db/pool";
+import { currentRequestMeta } from "@/lib/web/request-meta";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -42,10 +43,37 @@ export function maskPersonalData(entityType: string, v: unknown, key: Buffer | n
   return out;
 }
 
-export async function writeAudit(
-  dbx: DB | Tx,
-  entry: { organizationId: string | null; userId: string | null; action: string; entityType: string; entityId?: string | null; before?: unknown; after?: unknown; ip?: string | null },
-): Promise<void> {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Champs lus comme « motif » dans les données de l'événement quand l'appelant n'en donne pas (TRA-003). */
+const REASON_KEYS = ["reason", "cancelReason", "decisionNote", "motif"] as const;
+
+function field(v: unknown, k: string): unknown {
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>)[k] : undefined;
+}
+
+/** Établissement concerné : donné, sinon `establishmentId` de « après » puis « avant », sinon l'objet lui-même s'il est un établissement. */
+export function auditEstablishment(entry: { establishmentId?: string | null; entityType: string; entityId?: string | null; before?: unknown; after?: unknown }): string | null {
+  for (const c of [entry.establishmentId, field(entry.after, "establishmentId"), field(entry.before, "establishmentId"), entry.entityType === "establishment" ? entry.entityId : undefined]) {
+    if (typeof c === "string" && UUID.test(c)) return c;
+  }
+  return null;
+}
+
+/** Motif : donné, sinon le premier champ de motif non vide de « après » (500 caractères au plus). */
+export function auditReason(entry: { reason?: string | null; after?: unknown }): string | null {
+  const c = entry.reason ?? REASON_KEYS.map((k) => field(entry.after, k)).find((x) => typeof x === "string" && x.trim() !== "");
+  return typeof c === "string" && c.trim() !== "" ? c.trim().slice(0, 500) : null;
+}
+
+export type AuditEntry = {
+  organizationId: string | null; userId: string | null; action: string; entityType: string; entityId?: string | null;
+  before?: unknown; after?: unknown; ip?: string | null;
+  /** Contexte (TRA-003) : déduit automatiquement quand il n'est pas donné. */
+  establishmentId?: string | null; reason?: string | null; source?: string | null; userAgent?: string | null;
+};
+
+export async function writeAudit(dbx: DB | Tx, entry: AuditEntry): Promise<void> {
+  const req = currentRequestMeta();
   await dbx.insert(schema.auditLog).values({
     organizationId: entry.organizationId,
     userId: entry.userId,
@@ -54,6 +82,10 @@ export async function writeAudit(
     entityId: entry.entityId ?? null,
     before: maskPersonalData(entry.entityType, entry.before ?? null),
     after: maskPersonalData(entry.entityType, entry.after ?? null),
-    ip: entry.ip ?? null,
+    ip: entry.ip ?? req.ip,
+    establishmentId: auditEstablishment(entry),
+    reason: auditReason(entry),
+    source: (entry.source ?? (req.inRequest ? "web" : "systeme")).slice(0, 40),
+    userAgent: entry.userAgent ?? req.userAgent,
   });
 }

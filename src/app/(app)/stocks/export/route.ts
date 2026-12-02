@@ -1,4 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
+import { logGeneratedDownload } from "@/lib/services/file-downloads";
+import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
 import { stockLevels } from "@/lib/services/products";
 import { listEstablishments } from "@/lib/services/structure";
@@ -32,5 +34,6 @@ export async function GET(req: Request) {
   ].join(";"));
   const body = "﻿" + [head.join(";"), ...lines].join("\r\n");
   const name = `altair-stock-${est.e.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${todayParis()}.csv`;
+  await logGeneratedDownload(s.ctx, { permission: "stock.view", source: "data_export", fileName: name, disposition: "attachment", bytes: body, ip: requestIp(req) });
   return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" } });
 }

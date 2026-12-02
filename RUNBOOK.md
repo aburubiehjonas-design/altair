@@ -54,9 +54,23 @@ Les lignes de ventes sont immuables (pas de modification). Depuis v0.51.0, un im
   conséquence, le déploiement suivant recrée le rôle et ses droits.
 
 ## Journal d'audit et registres (TRA-001)
+- Consultation : Administration › « Journal complet, filtres et export » (`/administration/journal`, droit « audit.view ») :
+  période, établissement, auteur, objet, début d'action ; avant / après ; export CSV lui-même inscrit au journal (TRA-003).
+  Un membre limité à certains établissements ne voit que les événements rattachés à ses établissements.
 - Journal chaîné : chaque ligne porte l'empreinte de la précédente (par organisation). Vérifier : Administration › « Vérifier l'intégrité
   du journal », ou en base `SELECT * FROM altair_audit_verify('<organization_id>');` (aucune ligne = intègre).
 - TRUNCATE est refusé sur le journal et sur tous les registres protégés (HACCP, ventes, pointages, téléchargements…).
+
+## Politique d'index et de contraintes dans les migrations (TEC-013)
+- Le migrateur applique toutes les migrations en attente dans UNE transaction : `CREATE INDEX CONCURRENTLY` y est impossible.
+- Petite table (moins d'environ 1 million de lignes, ex. `audit_log`, tables de réglages) : index ou contrainte dans la migration,
+  précédé de `SET LOCAL lock_timeout = '10s';` (le déploiement échoue proprement plutôt que de bloquer l'application).
+- Grosse table (`sales_entries`, `clock_events`, `haccp_*` au-delà d'environ 1 million de lignes) : la migration ne crée PAS l'index.
+  Le créer avant le déploiement, hors transaction, avec `CREATE INDEX CONCURRENTLY IF NOT EXISTS <nom> ON <table> (...)` lancé
+  via `docker compose … exec -T db psql`, puis écrire la même instruction sans CONCURRENTLY et avec `IF NOT EXISTS` dans la
+  migration (sans effet puisque l'index existe). Contrainte CHECK : `ADD CONSTRAINT … NOT VALID` dans la migration, puis
+  `VALIDATE CONSTRAINT` hors transaction.
+- Vérifier la taille avant d'écrire la migration : `SELECT relname, n_live_tup FROM pg_stat_user_tables ORDER BY n_live_tup DESC;`.
 
 ## Retour arrière du lot « base et registres » (SEC-006, TRA-001, SEC-010)
 - La migration 0131 ajoute des colonnes et des déclencheurs, elle ne supprime rien ; elle abandonne au bout de 10 s d'attente de verrou
@@ -92,8 +106,9 @@ Les lignes de ventes sont immuables (pas de modification). Depuis v0.51.0, un im
 - Clé privée de déchiffrement : dans les fichiers du projet (`altair-briefs/sauvegardes/backup-private.pem`), **jamais sur le serveur**.
   En garder une seconde copie hors ligne (clé USB, gestionnaire de mots de passe).
 - Reprise : télécharger la dernière archive `altair-…-daily.tar`, puis `deploy/backup-decrypt.sh archive.tar backup-private.pem sortie/`
-  donne `base.sql.gz` et `env`. Sur le nouveau serveur : installer (`install-shared.sh`), remettre `env` en `/opt/altair/.env`,
-  démarrer la base, `gunzip -c base.sql.gz | docker compose … exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"`, puis déployer.
+  donne `base.dump` (archives d'avant TEC-013 : `base.sql.gz`) et `env`. Sur le nouveau serveur : installer (`install-shared.sh`),
+  remettre `env` en `/opt/altair/.env`, démarrer la base, `docker compose … exec -T db pg_restore --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB" < base.dump`
+  (ancien format : `gunzip -c base.sql.gz | docker compose … exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"`), puis déployer.
 
 ## Port 3000 occupé
 `fuser -k 3000/tcp` puis relancer.

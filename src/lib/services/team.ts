@@ -370,7 +370,7 @@ export async function getEmployee(ctx: AccessContext, id: string, opts: { reveal
     if (!v) return null;
     try { const plain = open(v); return opts.reveal && canSee ? plain : mask(plain); } catch { return "Illisible (clé de chiffrement)"; }
   };
-  if (opts.reveal && canSee && (e.socialSecurityEnc || e.ibanEnc)) await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.reveal_sensitive", entityType: "employee", entityId: id });
+  if (opts.reveal && canSee && (e.socialSecurityEnc || e.ibanEnc)) await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.reveal_sensitive", entityType: "employee", entityId: id, establishmentId: e.establishmentId });
   const t = today();
   const { socialSecurityEnc: _n, ibanEnc: _i, ...rest } = e;
   return {

@@ -1,0 +1,105 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { listEstablishments } from "@/lib/services/structure";
+import { auditFilterOptions, listAuditLog, parseAuditFilters, visibleEstablishments, AUDIT_EXPORT_MAX } from "@/lib/services/audit-journal";
+import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+
+export const metadata: Metadata = { title: "Journal d'audit" };
+
+const field = "h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto";
+const label = "mb-1.5 block text-[13px] font-medium text-fg/90";
+const SOURCE_LABEL: Record<string, string> = { web: "Écran", systeme: "Automatique" };
+
+function Json({ v }: { v: unknown }) {
+  if (v === null || v === undefined) return <span className="text-muted">—</span>;
+  return <pre className="max-h-48 max-w-md overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-2/70 p-2 text-[11px] leading-snug">{JSON.stringify(v, null, 1)}</pre>;
+}
+
+/** Journal d'audit complet (TRA-003) : filtrable, paginé, avant / après, export CSV tracé. Droit « audit.view ». */
+export default async function AuditJournalPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("audit.view");
+  const sp = await searchParams;
+  const { page, ...f } = parseAuditFilters(sp);
+  const [res, opts, ests] = await Promise.all([listAuditLog(s.ctx, f, page), auditFilterOptions(s.ctx), listEstablishments(s.ctx)]);
+  const estOptions = visibleEstablishments(s.ctx, ests.map(({ e }) => ({ id: e.id, name: e.name })));
+  const params = (extra: Record<string, string>) => {
+    const q = new URLSearchParams();
+    const keep: Record<string, string | null | undefined> = { du: f.from, au: f.to, etablissement: f.establishmentId, auteur: f.userId, objet: f.entityType, action: f.action };
+    for (const [k, v] of Object.entries({ ...keep, ...extra })) if (v) q.set(k, v);
+    return q.toString();
+  };
+  const restricted = s.ctx.establishmentIds !== null;
+  return (
+    <>
+      <PageHeader eyebrow="Administration" title="Journal d'audit"
+        description="Qui a fait quoi, quand, où et pourquoi. Journal en ajout seul et chaîné : aucune ligne ne peut être modifiée ni supprimée. Les données personnelles y sont masquées."
+        actions={<Link href="/administration" className={buttonClass("secondary", "sm")}>Retour à l&apos;administration</Link>} />
+      {restricted && <div className="mb-4"><Alert tone="info" title="Vous voyez les événements de vos établissements uniquement.">Les événements du compte (membres, sociétés, réglages) sont réservés aux accès à tous les établissements.</Alert></div>}
+      <Card className="mb-4">
+        <form method="get" className="flex flex-wrap items-end gap-3" data-audit-filters>
+          <div><label htmlFor="j-du" className={label}>Du</label><input id="j-du" type="date" name="du" defaultValue={f.from ?? ""} className={field} /></div>
+          <div><label htmlFor="j-au" className={label}>Au</label><input id="j-au" type="date" name="au" defaultValue={f.to ?? ""} className={field} /></div>
+          <div><label htmlFor="j-et" className={label}>Établissement</label>
+            <select id="j-et" name="etablissement" defaultValue={f.establishmentId ?? ""} className={field}>
+              <option value="">Tous</option>{estOptions.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            </select></div>
+          <div><label htmlFor="j-au2" className={label}>Auteur</label>
+            <select id="j-au2" name="auteur" defaultValue={f.userId ?? ""} className={field}>
+              <option value="">Tous</option>{opts.authors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select></div>
+          <div><label htmlFor="j-obj" className={label}>Objet</label>
+            <select id="j-obj" name="objet" defaultValue={f.entityType ?? ""} className={field}>
+              <option value="">Tous</option>{opts.entityTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select></div>
+          <div><label htmlFor="j-act" className={label}>Action commençant par</label>
+            <input id="j-act" name="action" defaultValue={f.action ?? ""} placeholder="ex. purchase" maxLength={60} className={field} /></div>
+          <button type="submit" className={buttonClass("primary", "sm")}>Filtrer</button>
+          <Link href="/administration/journal" className={buttonClass("secondary", "sm")}>Effacer</Link>
+          <a href={`/administration/journal/export?${params({})}`} className={buttonClass("secondary", "sm")} data-audit-export
+            title={`Fichier CSV des événements filtrés (${AUDIT_EXPORT_MAX.toLocaleString("fr-FR")} au plus). Le téléchargement est lui-même inscrit au journal.`}>Exporter en CSV</a>
+        </form>
+      </Card>
+      <Card>
+        {res.total === 0 ? <EmptyState title="Aucun événement ne correspond aux filtres." /> : (
+          <>
+            <p className="mb-2 text-xs text-muted" data-audit-total={res.total}>{res.total.toLocaleString("fr-FR")} événement(s)</p>
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr><th scope="col">Date</th><th scope="col">Auteur</th><th scope="col">Action</th><th scope="col">Objet</th><th scope="col">Établissement</th><th scope="col">Motif</th><th scope="col">Détail</th></tr></thead>
+                <tbody>
+                  {res.rows.map((r) => (
+                    <tr key={r.id} data-audit-row={r.action} className="align-top">
+                      <td className="num whitespace-nowrap text-xs">{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}{r.chainSeq !== null && <span className="block text-muted">n° {r.chainSeq}</span>}</td>
+                      <td className="text-sm">{r.who ?? (r.userId ? "Compte supprimé" : "Système")}{r.source && <Badge className="ml-1" tone="neutral">{SOURCE_LABEL[r.source] ?? r.source}</Badge>}</td>
+                      <td><code className="text-xs">{r.action}</code></td>
+                      <td className="text-xs text-muted">{r.entityType}{r.entityId && <span className="block break-all">{r.entityId}</span>}</td>
+                      <td className="text-xs">{r.establishmentName ?? (r.establishmentId ? "Établissement supprimé" : "—")}</td>
+                      <td className="max-w-56 text-xs">{r.reason ?? "—"}</td>
+                      <td className="text-xs">
+                        {(r.before !== null || r.after !== null || r.ip || r.userAgent) ? (
+                          <details>
+                            <summary className="cursor-pointer text-accent">Avant / après</summary>
+                            <div className="mt-2 grid gap-2 sm:grid-cols-2"><div><p className="mb-1 font-semibold">Avant</p><Json v={r.before} /></div><div><p className="mb-1 font-semibold">Après</p><Json v={r.after} /></div></div>
+                            {(r.ip || r.userAgent) && <p className="mt-2 break-all text-muted">{r.ip ? `IP ${r.ip}` : ""}{r.ip && r.userAgent ? " · " : ""}{r.userAgent ?? ""}</p>}
+                          </details>
+                        ) : <span className="text-muted">—</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {res.pages > 1 && (
+              <nav className="mt-3 flex items-center gap-2 text-sm" aria-label="Pages">
+                {res.page > 1 && <Link className={buttonClass("secondary", "sm")} href={`/administration/journal?${params({ page: String(res.page - 1) })}`}>Précédente</Link>}
+                <span className="text-muted">Page {res.page} sur {res.pages}</span>
+                {res.page < res.pages && <Link className={buttonClass("secondary", "sm")} href={`/administration/journal?${params({ page: String(res.page + 1) })}`}>Suivante</Link>}
+              </nav>
+            )}
+          </>
+        )}
+      </Card>
+    </>
+  );
+}

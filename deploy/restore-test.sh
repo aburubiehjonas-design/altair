@@ -16,13 +16,17 @@ cleanup() { echo "DROP DATABASE IF EXISTS $TEST_DB;" | psql_db postgres >/dev/nu
 trap cleanup EXIT
 fail() { echo "$(date -u +%FT%TZ) ÉCHEC : $1" | tee -a backups/restore-test.log >&2; ping_hb /fail; exit 1; }
 
-LATEST=$(ls -1t backups/altair-*-daily.sql.gz 2>/dev/null | head -1 || true)
+# Dernière sauvegarde quotidienne, au format custom (.dump, depuis TEC-013) ou ancien format (.sql.gz).
+LATEST=$(ls -1t backups/altair-*-daily.dump backups/altair-*-daily.sql.gz 2>/dev/null | head -1 || true)
 [ -n "$LATEST" ] || fail "aucune sauvegarde quotidienne trouvée"
 AGE_H=$(( ( $(date +%s) - $(stat -c %Y "$LATEST") ) / 3600 ))
 [ "$AGE_H" -le 48 ] || fail "dernière sauvegarde quotidienne trop ancienne (${AGE_H} h) : $LATEST"
 cleanup
 echo "CREATE DATABASE $TEST_DB;" | psql_db postgres >/dev/null || fail "création de la base temporaire"
-gunzip -c "$LATEST" | psql_db $TEST_DB >/dev/null || fail "restauration de $LATEST"
+case "$LATEST" in
+  *.dump) $COMPOSE exec -T db sh -c "pg_restore --no-owner --exit-on-error -U \"\$POSTGRES_USER\" -d $TEST_DB" < "$LATEST" >/dev/null || fail "restauration de $LATEST" ;;
+  *) gunzip -c "$LATEST" | psql_db $TEST_DB >/dev/null || fail "restauration de $LATEST" ;;
+esac
 COUNTS=$(echo "SELECT (SELECT count(*) FROM organizations) || ' ' || (SELECT count(*) FROM establishments) || ' ' || (SELECT count(*) FROM users) || ' ' || (SELECT count(*) FROM drizzle.__drizzle_migrations);" \
   | $COMPOSE exec -T db sh -c "psql -At -U \"\$POSTGRES_USER\" -d $TEST_DB") || fail "lecture de la base restaurée"
 read -r ORGS ESTS USERS MIGS <<< "$COUNTS"

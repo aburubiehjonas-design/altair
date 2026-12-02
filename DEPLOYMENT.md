@@ -80,7 +80,7 @@ Au déploiement suivant, `deploy.sh` les reçoit par l'entrée standard (jamais 
 
 ## Sauvegardes
 - Automatique avant chaque déploiement et chaque nuit à 3 h (cron de l'utilisateur `altair`), conservation 14 jours, fichiers chiffrables à copier hors serveur.
-- Restauration : `gunzip -c backups/<fichier>.sql.gz | docker compose -f docker-compose.prod.yml --env-file .env exec -T db psql -U altair -d altair_prod`
+- Restauration : `docker compose -f docker-compose.prod.yml --env-file .env exec -T db pg_restore --no-owner --clean --if-exists -U altair -d altair_prod < backups/<fichier>.dump` (ancien format : `gunzip -c backups/<fichier>.sql.gz | … psql -U altair -d altair_prod`)
   (sur une base vide ; tester régulièrement sur une copie).
 
 ## Avant d'y mettre des données réelles (KNOWN_ISSUES)

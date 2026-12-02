@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Sauvegarde PostgreSQL compressée, conservation 14 jours (quotidiennes) — cron : 0 3 * * * /opt/altair/backup.sh daily
+# Format « custom » de pg_dump (-Fc, TEC-013) : compressé, plus rapide que gzip -9, restauration sélective possible
+# (pg_restore). Les anciennes sauvegardes .sql.gz restent lisibles par restore-test.sh et backup-decrypt.sh.
 #
 # Copie hors serveur (K-012, ADR-184), activée seulement si .env contient BACKUP_REMOTE_* (aucun stockage n'est acheté
 # sans l'accord du porteur) :
@@ -21,12 +23,15 @@ fail() { echo "$1" >&2; [ "$LABEL" = daily ] && ping_hb /fail; exit 1; }
 
 mkdir -p backups && chmod 700 backups
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-FILE="backups/altair-$STAMP-$LABEL.sql.gz"
-docker compose -f docker-compose.prod.yml --env-file .env exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' | gzip -9 > "$FILE" || { rm -f "$FILE"; fail "pg_dump en échec"; }
+FILE="backups/altair-$STAMP-$LABEL.dump"
+DB_EXEC="docker compose -f docker-compose.prod.yml --env-file .env exec -T db"
+$DB_EXEC sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner -Fc -Z 6' > "$FILE" || { rm -f "$FILE"; fail "pg_dump en échec"; }
 [ -s "$FILE" ] || { rm -f "$FILE"; fail "Sauvegarde vide : échec"; }
-gzip -t "$FILE" || { rm -f "$FILE"; fail "Sauvegarde corrompue : échec"; }
+# Contrôle : l'archive est relue et décompressée en entier par pg_restore (fichier illisible ou corrompu = échec).
+# Le statut de pg_dump, vérifié juste au-dessus, couvre l'écriture incomplète (disque plein) ; restore-test.sh restaure chaque semaine.
+$DB_EXEC sh -c 'pg_restore -f /dev/null' < "$FILE" > /dev/null || { rm -f "$FILE"; fail "Sauvegarde corrompue : échec"; }
 chmod 600 "$FILE"
-find backups -name '*.sql.gz' -mtime +14 -delete
+find backups \( -name '*.sql.gz' -o -name '*.dump' \) -mtime +14 -delete
 echo "Sauvegarde : $FILE"
 
 # ── Copie chiffrée hors serveur (seulement les sauvegardes quotidiennes et manuelles, pas celles d'avant déploiement) ──
@@ -40,11 +45,11 @@ if [ -n "$REMOTE_TYPE" ] && [ "$LABEL" != "pre-deploy" ]; then
     openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -salt -pass "pass:$key" -in "$1" -out "$WORK/$2.enc"
     unset key
   }
-  encrypt "$FILE" "base.sql.gz"
+  encrypt "$FILE" "base.dump"
   encrypt .env "env"
-  sha256sum "$FILE" | awk '{print $1"  base.sql.gz"}' > "$WORK/SHA256SUMS"
+  sha256sum "$FILE" | awk '{print $1"  base.dump"}' > "$WORK/SHA256SUMS"
   ARCHIVE="altair-$STAMP-$LABEL.tar"
-  tar -C "$WORK" -cf "backups/$ARCHIVE" base.sql.gz.enc base.sql.gz.key.enc env.enc env.key.enc SHA256SUMS
+  tar -C "$WORK" -cf "backups/$ARCHIVE" base.dump.enc base.dump.key.enc env.enc env.key.enc SHA256SUMS
   chmod 600 "backups/$ARCHIVE"
   BUCKET=$(env_get BACKUP_REMOTE_BUCKET)
   [[ "$BUCKET" =~ ^[a-z0-9][a-z0-9._/-]{1,200}$ ]] || fail "BACKUP_REMOTE_BUCKET invalide"

@@ -925,6 +925,13 @@
       "when": 1796205993970,
       "tag": "0131_registres_inviolables",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1796211376777,
+      "tag": "0132_journal_contexte",
+      "breakpoints": true
     }
   ]
 }

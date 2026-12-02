@@ -110,7 +110,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </div>
       {audit && (
         <Card className="mt-6">
-          <CardTitle hint="Journal en ajout seul : modification, suppression et vidage bloqués en base ; chaque ligne porte l'empreinte de la précédente.">Journal d&apos;audit — 30 derniers événements</CardTitle>
+          <CardTitle hint="Journal en ajout seul : modification, suppression et vidage bloqués en base ; chaque ligne porte l'empreinte de la précédente."
+            action={<Link href="/administration/journal" className="text-sm font-semibold text-accent hover:underline" data-audit-journal-link>Journal complet, filtres et export</Link>}>Journal d&apos;audit — 30 derniers événements</CardTitle>
           <ActionForm action={verifyAuditChainAction} submit="Vérifier l'intégrité du journal" pending="Vérification…" className="mb-3"
             buttonClass="h-9 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
           <div className="overflow-x-auto">

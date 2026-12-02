@@ -7,12 +7,14 @@ vi.mock("@/lib/auth/session", () => ({ routeSession: async () => ({ ctx: { role:
 vi.mock("@/lib/services/haccp-dossier", () => ({ dossierPeriodError: () => null }));
 vi.mock("@/lib/services/haccp-seal", () => ({ sealedHaccpDossier: (...a: unknown[]) => dossier(...a) }));
 vi.mock("@/lib/web/scope", () => ({ todayParis: () => "2026-11-29" }));
+const logged = vi.fn();
+vi.mock("@/lib/services/file-downloads", () => ({ logGeneratedDownload: async (...a: unknown[]) => logged(...a) }));
 
 const GET = async (r: Request) => (await import("@/app/(app)/haccp/dossier/pdf/route")).GET(r);
 const req = () => new Request("http://localhost/haccp/dossier/pdf?e=11111111-1111-4111-8111-111111111111&from=2026-01-01&to=2026-11-29");
 
 describe("route du dossier HACCP en PDF", () => {
-  beforeEach(() => { dossier.mockReset(); });
+  beforeEach(() => { dossier.mockReset(); logged.mockReset(); });
 
   it("transmet le refus métier (dossier trop chargé) au lieu d'un « Accès refusé »", async () => {
     dossier.mockImplementation(async () => { throw new HaccpError("Trop d'enregistrements sur la période pour un seul dossier (relevés de température : plus de 20 000). Découpez la période en plusieurs dossiers."); });
@@ -35,6 +37,9 @@ describe("route du dossier HACCP en PDF", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Disposition")).toContain("dossier-haccp-le-bistrot-2026-01-01-2026-11-29");
     expect(dossier.mock.calls[0]![3]).toMatch(/^https?:\/\//);
+    // TRA-005 : le téléchargement est inscrit au journal des fichiers générés.
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(logged.mock.calls[0]![1]).toMatchObject({ permission: "haccp.view", source: "generated_report", fileName: "dossier-haccp-le-bistrot-2026-01-01-2026-11-29-2026-11-29.pdf", disposition: "attachment" });
   });
 
   it("refuse un établissement mal formé sans appeler le service", async () => {

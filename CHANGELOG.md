@@ -3,7 +3,13 @@
 ## [À numéroter] — 02/12/2026 — Base de données et registres renforcés (lot 6 du plan 90/100, partie 2)
 ### Modifié
 - **Cloisonnement entre restaurants dans la base** : renforcé pour chaque page, action et téléchargement d'une personne connectée (détail dans l'annexe privée de l'audit).
+- **Journal d'audit complet** (Administration › « Journal complet, filtres et export ») : chaque événement note désormais l'établissement concerné, le motif saisi, le canal (écran ou automatique), l'adresse IP et le navigateur. Écran filtrable par période, établissement, auteur, objet et action, paginé, avec les valeurs avant et après ; export CSV, lui-même tracé. Un directeur limité à certains établissements ne voit que les leurs. Les données personnelles restent masquées dans le journal.
+- **Consultations et exports tracés** : l'ouverture d'une fiche salarié par une personne qui voit les données RH sensibles est inscrite au journal des consultations ; les exports HACCP (relevés, contrôles à réception, historique, dossier PDF), l'agenda des échéances (.ics), l'export du stock, le planning, les devis et le DUERP en PDF sont inscrits au journal des fichiers générés.
+- **Sauvegardes** : format compressé de PostgreSQL (plus rapide, restauration sélective possible), relu en entier après chaque sauvegarde ; les anciennes sauvegardes restent restaurables. Règle des index et contraintes dans les migrations documentée (RUNBOOK.md).
+### Base de données
+- Migration à numéroter (`drizzle/0132_journal_contexte.sql`) : quatre colonnes ajoutées au journal (vides pour les lignes existantes, dont l'empreinte ne change pas) et un index.
 ### Tests
+- Nouveaux : `tests/integration/journal-audit.test.ts`, `tests/unit/export-routes-traces.test.ts`. Migrations rejouées sur une copie de base avec journal (766 lignes, chaînes intègres après la migration). Sauvegarde au nouveau format restaurée dans une base vide.
 - Nouveau : `tests/integration/rls-requete.test.ts`. Mesure sur une copie de base, application complète parcourue (116 pages et actions) : toutes les requêtes faites pour une personne connectée sont cloisonnées, hors ouverture de session et connexion.
 
 ## [À numéroter] — 02/12/2026 — Base de données et registres renforcés (lot 6 du plan 90/100, partie 1)
