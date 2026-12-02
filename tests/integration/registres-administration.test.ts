@@ -7,7 +7,7 @@ import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
 import { addDocument } from "@/lib/services/business-docs";
 import { addRegisterEntry, cancelRegisterEntry, listRegister, registersSummary, vigilanceOverview } from "@/lib/services/registers";
-import { assetSuggestions, createAsset, disposeAsset, listAssets } from "@/lib/services/fixed-assets";
+import { assetLinkCandidates, assetSuggestions, createAsset, disposeAsset, linkAssetDocument, listAssets } from "@/lib/services/fixed-assets";
 import { getOperatingResult } from "@/lib/services/reporting";
 import { createExpense } from "@/lib/services/expenses";
 import { Money } from "@/lib/finance";
@@ -175,42 +175,74 @@ describe("immobilisations et crédit-bail", () => {
     expect(dot.compare(Money.of("0")) > 0 && dot.compare(Money.of("1000")) < 0).toBe(true);
   });
 
-  it("FIN-008 : bien saisi à la main sans pièce : amorti (son coût n'est dans aucune charge lue), avertissement", async () => {
-    const june = { from: "2026-06-01", to: "2026-06-30" };
+  it("FIN-008 : bien saisi sans pièce : amorti, aucune charge retirée par supposition (charge récurrente du même montant comprise), avertissement exact", async () => {
+    const june = { from: "2026-06-01", to: "2026-06-30" }, year = { from: "2026-01-01", to: "2026-12-31" };
     const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+    // Loyer récurrent de 2 400 par mois, même montant que le bien : il reste entier, en juin comme sur l'année.
+    await createExpense(A.ctx, { establishmentId: est, category: "rent", label: "Loyer", periodStart: "2026-01-01", periodEnd: "2026-01-31", amountHt: "2400", vatRate: "20", dataStatus: "real_unvalidated", recurrence: "monthly" } as never);
+    const rentYear = cat(await getOperatingResult(A.ctx, [est], year), "rent");
     const before = Money.of(cat(await getOperatingResult(A.ctx, [est], june), "other") ?? "0");
-    await createAsset(A.ctx, { establishmentId: est, label: "Trancheuse", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-06-01", amountHt: "2400" });
+    await createAsset(A.ctx, { establishmentId: est, label: "Trancheuse", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-06-03", amountHt: "2400" });
     const after = await getOperatingResult(A.ctx, [est], june);
-    // 2 400 € sur 5 ans : environ 40 € par mois (prorata aux jours).
+    // 2 400 € sur 5 ans : environ 40 € par mois (prorata aux jours, à partir du 3 juin).
     const added = Money.of(cat(after, "other")!).sub(before);
-    expect(added.compare(Money.of("39")) > 0 && added.compare(Money.of("41")) < 0).toBe(true);
-    expect(after.chargesHt.warnings.join(" ")).toMatch(/1 bien\(s\) acquis sur la période sans pièce d'achat retrouvée \(Trancheuse\) : amorti/);
+    expect(added.compare(Money.of("30")) > 0 && added.compare(Money.of("41")) < 0).toBe(true);
+    expect(cat(after, "rent")).toBe("2400.00");
+    expect(cat(await getOperatingResult(A.ctx, [est], year), "rent")).toBe(rentYear);
+    expect(after.chargesHt.warnings.join(" ")).toMatch(/1 bien\(s\) du registre des immobilisations sans pièce d'achat liée \(Trancheuse\) : amorti\(s\)\. Si sa facture est aussi saisie en charge .* comptée deux fois : liez-la/);
   });
 
-  it("FIN-008 : bien sans pièce liée, charge saisie du même montant à 7 jours près : retrouvée, sortie des charges, bien amorti", async () => {
-    const aug = { from: "2026-08-01", to: "2026-08-31" };
-    await createExpense(A.ctx, { establishmentId: est, category: "cleaning_maintenance", label: "Hotte", periodStart: "2026-08-03", periodEnd: "2026-08-03", amountHt: "3600", vatRate: "20", dataStatus: "real_unvalidated" });
+  it("FIN-008 : lien choisi par l'utilisateur, enregistré une fois : la facture sort des charges du mois comme de l'année", async () => {
+    const [sup] = await db.insert(schema.suppliers).values({ organizationId: A.ctx.organizationId, name: "Hottes Exemple", createdBy: A.ctx.userId }).returning();
+    const hotte = await invoice(sup!.id, "2026-08-03", "3600", { category: "cleaning_maintenance" });
+    const other = await invoice(sup!.id, "2026-07-30", "3600", { category: "cleaning_maintenance" });
+    const asset = await createAsset(A.ctx, { establishmentId: est, label: "Hotte aspirante", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-08-01", amountHt: "3600" });
     const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+    const aug = { from: "2026-08-01", to: "2026-08-31" }, jul = { from: "2026-07-01", to: "2026-07-31" }, year = { from: "2026-01-01", to: "2026-12-31" };
+    // Rien n'est deviné : deux factures de même montant restent comptées tant que l'utilisateur n'a pas choisi.
     expect(cat(await getOperatingResult(A.ctx, [est], aug), "cleaning_maintenance")).toBe("3600.00");
-    await createAsset(A.ctx, { establishmentId: est, label: "Hotte aspirante", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-08-01", amountHt: "3600" });
-    const after = await getOperatingResult(A.ctx, [est], aug);
-    expect(cat(after, "cleaning_maintenance")).toBeNull();
-    expect(after.chargesHt.warnings.join(" ")).toMatch(/1 bien\(s\) du registre des immobilisations rapproché\(s\) de leur pièce d'achat .*Hotte aspirante/);
+    const yearBefore = Money.of(cat(await getOperatingResult(A.ctx, [est], year), "cleaning_maintenance")!);
+    const cands = await assetLinkCandidates(A.ctx, asset.id);
+    expect(cands.map((c) => c.id)).toEqual(expect.arrayContaining([hotte, other]));
+    await expect(linkAssetDocument(viewer(), asset.id, { purchaseInvoiceId: hotte })).rejects.toThrow(PermissionDeniedError);
+    await expect(linkAssetDocument(B.ctx, asset.id, { purchaseInvoiceId: hotte })).rejects.toThrow(/introuvable/);
+    await linkAssetDocument(A.ctx, asset.id, { purchaseInvoiceId: hotte });
+    await expect(linkAssetDocument(A.ctx, asset.id, { purchaseInvoiceId: other })).rejects.toThrow(/déjà lié/);
+    expect(cat(await getOperatingResult(A.ctx, [est], aug), "cleaning_maintenance")).toBeNull();
+    expect(cat(await getOperatingResult(A.ctx, [est], jul), "cleaning_maintenance")).toBe("3600.00");
+    expect(yearBefore.sub(Money.of(cat(await getOperatingResult(A.ctx, [est], year), "cleaning_maintenance")!)).toFixed()).toBe("3600.00");
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "asset.link")));
+    expect(audit).toHaveLength(1);
   });
 
-  it("FIN-008 : pièce Pennylane du bien jumelle proche (à confirmer) d'une facture ALTAIR : la facture ALTAIR n'est pas comptée en plus", async () => {
+  it("FIN-008 : facture présente dans ALTAIR et Pennylane (jumelle exacte), bien lié ensuite à la pièce Pennylane : comptée zéro fois en charge", async () => {
+    const [sup] = await db.insert(schema.suppliers).values({ organizationId: A.ctx.organizationId, name: "Lave Exemple", createdBy: A.ctx.userId }).returning();
+    const altair = await invoice(sup!.id, "2026-10-05", "9000", { category: "cleaning_maintenance" });
+    const [num] = await db.select({ n: schema.purchaseInvoices.invoiceNumber }).from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.id, altair));
+    const [rec] = await db.insert(schema.pennylaneRecords).values({ organizationId: A.ctx.organizationId, establishmentId: est, kind: "supplier_invoice", externalId: "pl-lave", number: num!.n,
+      thirdParty: "Lave Exemple", date: "2026-10-05", raw: { currency_amount_before_tax: "9000" }, categories: [{ id: "2", label: "Matériel et outillage", weight: "1", groupId: null }] }).returning();
+    const oct = { from: "2026-10-01", to: "2026-10-31" };
+    const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+    expect(cat(await getOperatingResult(A.ctx, [est], oct), "cleaning_maintenance")).toBe("9000.00");
+    const asset = await createAsset(A.ctx, { establishmentId: est, label: "Lave-batterie", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-10-05", amountHt: "9000" });
+    expect(cat(await getOperatingResult(A.ctx, [est], oct), "cleaning_maintenance")).toBe("9000.00");
+    await linkAssetDocument(A.ctx, asset.id, { pennylaneRecordId: rec!.id });
+    const after = await getOperatingResult(A.ctx, [est], oct);
+    expect(cat(after, "cleaning_maintenance")).toBeNull();
+    expect(after.chargesHt.warnings.join(" ")).not.toMatch(/Lave-batterie\) : amorti/);
+  });
+
+  it("FIN-008 : pièce Pennylane d'un bien jumelle proche (à confirmer) d'une facture ALTAIR : rien n'est retiré avant décision, double compte signalé", async () => {
     const [sup] = await db.insert(schema.suppliers).values({ organizationId: A.ctx.organizationId, name: "Froid Exemple", createdBy: A.ctx.userId }).returning();
     await invoice(sup!.id, "2026-09-02", "8000", { category: "cleaning_maintenance" });
     const [rec] = await db.insert(schema.pennylaneRecords).values({ organizationId: A.ctx.organizationId, establishmentId: est, kind: "supplier_invoice", externalId: "pl-froid", number: "AUTRE-REF",
       thirdParty: "Froid Exemple", date: "2026-09-06", raw: { currency_amount_before_tax: "8000" }, categories: [{ id: "2", label: "Matériel et outillage", weight: "1", groupId: null }] }).returning();
     const sept = { from: "2026-09-01", to: "2026-09-30" };
     const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
-    const first = await getOperatingResult(A.ctx, [est], sept);
-    expect(cat(first, "cleaning_maintenance")).toBe("8000.00");
-    expect(first.chargesHt.warnings.join(" ")).toMatch(/à confirmer|même pièce/i);
     await createAsset(A.ctx, { establishmentId: est, label: "Chambre froide", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-09-06", amountHt: "8000", pennylaneRecordId: rec!.id });
     const after = await getOperatingResult(A.ctx, [est], sept);
-    expect(cat(after, "cleaning_maintenance")).toBeNull();
+    expect(cat(after, "cleaning_maintenance")).toBe("8000.00");
+    expect(after.chargesHt.warnings.join(" ")).toMatch(/Pièce Pennylane AUTRE-REF d'un bien du registre : une facture ALTAIR proche .* confirmez « même pièce »/);
   });
 });
 

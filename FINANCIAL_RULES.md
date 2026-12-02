@@ -472,7 +472,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 
 ### FIN-PREBILAN-001 — pré-bilan (v0.142)
 - Exercice supposé civil ; année en cours arrêtée à aujourd'hui, comparée à la même période N−1 (29/02 → 28/02).
-- Rubriques : 70 CA HT ; 60-603 achats consommés (méthode du coût des marchandises) ; 61-62 charges externes (loyer, énergie, assurances, télécoms et logiciels, entretien, honoraires, banque, marketing, autres) ; 63 impôts et taxes ; 64 personnel (masse salariale chargée estimée) ; 68 dotations aux amortissements estimées (FIN-008, rangées dans « Autres charges » du résultat estimé) ; résultat d'exploitation = CA − ces rubriques ; 695 IS estimé (FIN-PROFIT-002) ; résultat net. Hors provisions, financier, exceptionnel.
+- Rubriques : 70 CA HT ; 60-603 achats consommés (méthode du coût des marchandises) ; 61-62 charges externes (loyer, énergie, assurances, télécoms et logiciels, entretien, honoraires, banque, marketing, autres) ; 63 impôts et taxes ; 64 personnel (masse salariale chargée estimée) ; dotations aux amortissements estimées (FIN-008) comprises dans les charges externes 61-62 (« Autres charges » du résultat estimé ; pas encore de rubrique 68 distincte, voir KNOWN_ISSUES) ; résultat d'exploitation = CA − ces rubriques ; 695 IS estimé (FIN-PROFIT-002) ; résultat net. Hors provisions, financier, exceptionnel.
 
 ## 22. Catégories Pennylane (v0.139, `src/lib/pennylane/categories.ts`, `src/lib/services/pennylane-categories.ts`)
 
@@ -498,8 +498,8 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 
 ## 29. Immobilisations et dotations (FIN-008, v0.187, `src/lib/finance/depreciation.ts`, `src/lib/services/reporting.ts`)
 - Chaque bien acheté inscrit au registre des immobilisations est amorti en ligne droite sur sa durée d'usage (prorata aux jours), jusqu'à sa sortie ; la dotation est rangée dans « Autres charges ». Le plan officiel reste celui de l'expert-comptable.
-- Sa pièce d'achat sort des charges du jour : facture ALTAIR ou pièce Pennylane liée à l'inscription, leur jumelle (exacte ou « à confirmer ») de l'autre côté, ou, pour un bien saisi sans pièce, la seule charge du même établissement de même montant HT au centime, datée à 7 jours près (facture ALTAIR, pièce Pennylane ou charge saisie), signalée « rapprochée ».
-- Un bien sans pièce retrouvée est amorti quand même (son coût n'est dans aucune charge lue) ; le mois de son acquisition, un avertissement invite à vérifier qu'il n'est pas aussi saisi en charge sous un autre montant.
+- Sa pièce d'achat sort des charges du jour, sur toutes les périodes : facture ALTAIR ou pièce Pennylane liée à l'inscription ou plus tard dans le registre (lien choisi par l'utilisateur, enregistré et tracé au journal), et la jumelle exacte de cette pièce de l'autre côté. Rien n'est rapproché d'office : ni charge de même montant, ni jumelle « à confirmer » (signalée tant que « même pièce » n'est pas confirmé).
+- Un bien sans pièce liée est amorti quand même (le registre fait foi) ; le résultat avertit que sa facture, si elle est aussi en charge, est comptée deux fois, et renvoie au lien dans le registre. Une charge saisie à la main se corrige dans Finance › Charges.
 - Non traité : valeur nette restante à la sortie (moins-value), amortissement dégressif, crédit-bail (loyers saisis comme charges).
 
 ## 8. Ce que le moteur ne fait pas (encore)

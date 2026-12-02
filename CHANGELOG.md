@@ -12,7 +12,7 @@
 - **Jours sans vente** : la répartition des charges fixes par jour calendaire est écrite, et un jour sans vente le signale.
 - **Semaine à cheval sur deux mois** : ses heures supplémentaires sont comptées une fois, dans le mois de son dernier jour travaillé (novembre + décembre = la plage entière).
 - **Repas** : la nourriture étant déjà dans le coût des marchandises, seules les cotisations sur l'avantage en nature s'ajoutent à la masse salariale.
-- **Immobilisations** : un bien lié à sa pièce Pennylane retire aussi la facture d'achat jumelle ; un bien sans pièce liée n'a pas de dotation (son coût reste dans les charges) et le registre le signale ; pas d'inscription ni de sortie dans un mois clôturé.
+- **Immobilisations** : un bien lié à sa pièce Pennylane retire aussi la facture d'achat jumelle ; un bien sans pièce liée est amorti et le résultat le signale ; sa facture d'achat ou sa pièce Pennylane se lie ensuite dans le registre (choix de l'utilisateur, rien n'est rapproché d'office) ; pas d'inscription, de lien ni de sortie dans un mois clôturé.
 - **Préparation de la paie** : seules les heures validées ou pointées des autres établissements comptent pour le seuil des heures supplémentaires (le planning non validé est signalé) ; un même jour dans deux établissements partage les heures majorées au prorata ; nouvelles colonnes de l'export ajoutées en fin de fichier.
 - **Clôtures** : l'écart de masse salariale dû au nouveau calcul est expliqué.
 

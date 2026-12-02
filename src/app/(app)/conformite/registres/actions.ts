@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
 import { RegisterError, addRegisterEntry, cancelRegisterEntry } from "@/lib/services/registers";
-import { AssetError, createAsset, disposeAsset } from "@/lib/services/fixed-assets";
+import { AssetError, createAsset, disposeAsset, linkAssetDocument } from "@/lib/services/fixed-assets";
 import { FinancialInputError } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
@@ -49,4 +49,12 @@ export async function addAssetAction(_p: FormState, f: FormData): Promise<FormSt
 
 export async function disposeAssetAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("purchases.manage", async (ctx) => { await disposeAsset(ctx, str(f, "id"), { disposedOn: str(f, "disposedOn"), reason: str(f, "reason") }); return "Sorti du registre (vente, rebut ou fin de contrat)."; });
+}
+
+export async function linkAssetAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("purchases.manage", async (ctx) => {
+    const [kind, docId] = str(f, "doc").split(":");
+    await linkAssetDocument(ctx, str(f, "id"), kind === "pennylaneRecordId" ? { pennylaneRecordId: docId } : kind === "purchaseInvoiceId" ? { purchaseInvoiceId: docId } : {});
+    return "Pièce d'achat liée : elle n'est plus comptée en charge, le bien reste amorti.";
+  });
 }
