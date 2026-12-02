@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [À numéroter] — 02/12/2026 — Base de données et registres renforcés (lot 6 du plan 90/100, partie 2)
+### Modifié
+- **Cloisonnement entre restaurants dans la base** : renforcé pour chaque page, action et téléchargement d'une personne connectée (détail dans l'annexe privée de l'audit).
+### Tests
+- Nouveau : `tests/integration/rls-requete.test.ts`. Mesure sur une copie de base, application complète parcourue (116 pages et actions) : toutes les requêtes faites pour une personne connectée sont cloisonnées, hors ouverture de session et connexion.
+
 ## [À numéroter] — 02/12/2026 — Base de données et registres renforcés (lot 6 du plan 90/100, partie 1)
 ### Modifié
 - **Journal d'audit infalsifiable** : chaque ligne porte l'empreinte de la précédente ; une modification ou une suppression faite hors de l'application devient détectable. Bouton « Vérifier l'intégrité du journal » dans Administration.
