@@ -68,9 +68,14 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           existing={absFor.absences.filter((a) => a.date === editDate).map((a) => ({ id: a.id, label: `${absenceLabel(a.kind)}${PART[a.part] ?? ""}` }))} />
       ) : (
         <>
-          <ShiftEditor c={c} employees={employees} teams={w.teams} shift={editShift}
-            templates={templates.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, team: t.team }))}
-            defaults={addFor ? (addFor.startsWith("equipe:") ? { team: addFor.slice(7), date: editDate } : { employeeId: addFor, date: editDate }) : undefined} />
+          {editShift?.validatedAt ? (
+            // FIN-005 : un shift validé est figé (heures réelles, paie) ; ni « Enregistrer » ni « Supprimer », seulement l'annulation motivée.
+            <p className="text-sm text-muted" data-testid="shift-locked">Shift validé : ses heures sont figées. Pour le modifier ou le supprimer, annulez d&apos;abord la validation ci-dessous (motif obligatoire, tracé dans le journal).</p>
+          ) : (
+            <ShiftEditor c={c} employees={employees} teams={w.teams} shift={editShift}
+              templates={templates.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, team: t.team }))}
+              defaults={addFor ? (addFor.startsWith("equipe:") ? { team: addFor.slice(7), date: editDate } : { employeeId: addFor, date: editDate }) : undefined} />
+          )}
           {editShift && editShift.employeeId && editShift.date <= today && <div className="mt-4"><ValidationForm c={c} shift={{ ...editShift, validated: !!editShift.validatedAt }} /></div>}
         </>
       )}

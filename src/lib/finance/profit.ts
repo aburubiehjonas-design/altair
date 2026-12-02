@@ -39,6 +39,8 @@ export const PROFIT_COMPARE_MODES: { code: ProfitCompareMode; label: string; hin
 export const isProfitGranularity = (v: unknown): v is ProfitGranularity => PROFIT_GRANULARITIES.some((g) => g.code === v);
 export const isProfitCompareMode = (v: unknown): v is ProfitCompareMode => PROFIT_COMPARE_MODES.some((m) => m.code === v);
 
+const frDate = (d: string) => d.split("-").reverse().join("/");
+
 /* ───────────── Impôt sur les sociétés (FIN-PROFIT-002) ───────────── */
 
 export interface CorporateTaxSettings {
@@ -79,20 +81,45 @@ export function corporateTaxOnAnnual(annualProfit: Money, s: CorporateTaxSetting
 }
 
 export interface EffectiveTaxRate {
-  /** Taux effectif en %, pleine précision (0 si bénéfice ≤ 0). */
-  ratePct: string;
-  /** Bénéfice de la période ramené à 365 jours. */
-  annualisedProfit: string;
-  annualTax: string;
+  /** Taux effectif en %, pleine précision (0 si bénéfice ≤ 0). Null : Donnée manquante (aucune donnée sur l'exercice). */
+  ratePct: string | null;
+  /** Bénéfice des jours couverts ramené à 365 jours ; null si le taux manque. */
+  annualisedProfit: string | null;
+  annualTax: string | null;
   settings: CorporateTaxSettings;
+  /** Période dont le bénéfice fixe le taux : l'exercice en cours jusqu'à la fin de la période affichée (FIN-010). */
+  basis?: Period;
+  /** Jours réellement couverts par les données d'ALTAIR dans cette période (FIN-010) : seuls eux sont annualisés. */
+  covered?: Period;
+  /** Vrai si ALTAIR n'a des données que sur une partie de l'exercice : taux fragile, signalé. */
+  partial?: boolean;
 }
 
-export function effectiveTaxRate(periodProfit: Money, periodDays: number, s: CorporateTaxSettings): EffectiveTaxRate {
+export function effectiveTaxRate(periodProfit: Money, periodDays: number, s: CorporateTaxSettings, basis?: Period, covered?: Period): EffectiveTaxRate {
   if (periodDays <= 0) throw new Error("Période vide");
   const annualised = periodProfit.mul(new D(365).div(periodDays));
   const tax = corporateTaxOnAnnual(annualised, s);
   const rate = annualised.isNegative() || annualised.isZero() ? new D(0) : tax.amount.div(annualised.amount).times(100);
-  return { ratePct: rate.toString(), annualisedProfit: annualised.round().toFixed(), annualTax: tax.round().toFixed(), settings: s };
+  const partial = !!(basis && covered && covered.from > basis.from);
+  return { ratePct: rate.toString(), annualisedProfit: annualised.round().toFixed(), annualTax: tax.round().toFixed(), settings: s, ...(basis ? { basis } : {}), ...(covered ? { covered, partial } : {}) };
+}
+
+/** Taux introuvable (aucune vente sur l'exercice en cours) : jamais 0, l'impôt reste « Donnée manquante » (FIN-010). */
+export function missingTaxRate(s: CorporateTaxSettings, basis?: Period): EffectiveTaxRate {
+  return { ratePct: null, annualisedProfit: null, annualTax: null, settings: s, ...(basis ? { basis } : {}) };
+}
+
+/**
+ * Exercice en cours à la date `to`, de son premier jour jusqu'à `to` (FIN-010). L'IS est progressif sur le bénéfice de
+ * l'EXERCICE : le taux effectif ne doit pas dépendre de la fenêtre affichée (un bon samedi annualisé ne passe pas au
+ * taux normal). Mois de clôture inconnu : exercice civil (clôture en décembre), signalé à l'écran.
+ */
+export function fiscalYearToDate(to: string, fiscalYearEndMonth: number | null): Period {
+  const end = fiscalYearEndMonth && fiscalYearEndMonth >= 1 && fiscalYearEndMonth <= 12 ? fiscalYearEndMonth : 12;
+  const startMonth = (end % 12) + 1;
+  const y = Number(to.slice(0, 4)), m = Number(to.slice(5, 7));
+  const startYear = m >= startMonth ? y : y - 1;
+  return { from: `${startYear}-${String(startMonth).padStart(2, "0")}-01`, to };
 }
 
 /* ───────────── Tranches et comparaisons (FIN-PROFIT-004) ───────────── */
@@ -182,7 +209,7 @@ function fig(base: Figure, over: Partial<Figure> & Pick<Figure, "key" | "label" 
 }
 
 /** Taux effectif fiscal formaté pour une formule (« 15,00 % »). */
-export const fmtRate = (r: string) => `${new D(r).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2).replace(".", ",")} %`;
+export const fmtRate = (r: string | null) => r === null ? "Donnée manquante" : `${new D(r).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2).replace(".", ",")} %`;
 
 /** Ligne de bénéfice d'une tranche à partir de son résultat opérationnel estimé et du taux effectif retenu. */
 export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate): ProfitLine {
@@ -194,13 +221,16 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
   const other = charges.sub(cogs).sub(payroll ?? Money.zero());
   const before = money(r.operatingResult);
   const revenue = money(r.revenueHt);
-  const rate = new D(tax.ratePct);
-  const taxAmount = before ? before.mul(rate.div(100)).round() : null;
+  const rate = tax.ratePct === null ? null : new D(tax.ratePct);
+  const taxAmount = before && rate ? before.mul(rate.div(100)).round() : null;
   const after = before && taxAmount ? before.round().sub(taxAmount) : null;
   const taxWarnings = [
     ...(tax.settings.isDefault ? ["Paramètres d'impôt par défaut (15 % jusqu'à 42 500 € de bénéfice annuel, puis 25 %) : à confirmer par l'expert-comptable."] : []),
-    ...(new D(tax.ratePct).isZero() ? ["Bénéfice de la période nul ou négatif : aucun impôt estimé."] : []),
+    ...(rate === null ? ["Taux d'impôt : Donnée manquante (aucune vente dans ALTAIR sur l'exercice en cours) : impôt et bénéfice après impôt non estimés."] : []),
+    ...(rate !== null && rate.isZero() ? ["Bénéfice de l'exercice en cours nul ou négatif : aucun impôt estimé."] : []),
+    ...(tax.partial && tax.covered ? [`Exercice partiel : ALTAIR n'a des ventes que depuis le ${frDate(tax.covered.from)}. Le bénéfice de ces ${daysInPeriod(tax.covered)} jour(s) est ramené à une année : taux fragile, à confirmer par l'expert-comptable.`] : []),
   ];
+  const taxRel = (r: Reliability): Reliability => minRel(minRel(r, tax.settings.isDefault ? "medium" : "high"), tax.partial ? "low" : "high");
   const rel = r.operatingResult.reliability;
   return {
     revenueHt: r.revenueHt,
@@ -218,10 +248,10 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
     profitBeforeTax: fig(base, { key: "profit_before_tax", label: "Bénéfice avant impôt estimé", value: before ? before.round().toFixed() : null, status: base.status, reliability: rel,
       formula: "CA HT − coût des marchandises − masse salariale − autres charges proratisées (résultat opérationnel estimé de la tranche)",
       warnings: [...base.warnings.filter((w) => !w.startsWith("Estimation de gestion")), PROFIT_DISCLAIMER] }),
-    tax: fig(base, { key: "corporate_tax", label: "Impôt sur les sociétés estimé", value: taxAmount ? taxAmount.toFixed() : null, status: before ? "estimated" : "missing", reliability: before ? minRel(rel, tax.settings.isDefault ? "medium" : "high") : "none",
-      formula: `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice de la période ramené à 365 jours, soit ${tax.annualisedProfit.replace(".", ",")} € : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${tax.settings.reducedThreshold} € puis ` : ""}${tax.settings.normalRatePct} %)`,
+    tax: fig(base, { key: "corporate_tax", label: "Impôt sur les sociétés estimé", value: taxAmount ? taxAmount.toFixed() : null, status: taxAmount ? "estimated" : "missing", reliability: taxAmount ? taxRel(rel) : "none",
+      formula: `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.covered ? `de l'exercice en cours couvert par ALTAIR, du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)},` : tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, soit ${(tax.annualisedProfit ?? "Donnée manquante").replace(".", ",")} € : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${tax.settings.reducedThreshold} € puis ` : ""}${tax.settings.normalRatePct} %)`,
       sources: [tax.settings.sourceNote ?? "Paramètres d'impôt de la société (Finance › Bénéfice)"], warnings: taxWarnings }),
-    profitAfterTax: fig(base, { key: "profit_after_tax", label: "Bénéfice après impôt estimé", value: after ? after.toFixed() : null, status: base.status, reliability: before ? minRel(rel, tax.settings.isDefault ? "medium" : "high") : "none",
+    profitAfterTax: fig(base, { key: "profit_after_tax", label: "Bénéfice après impôt estimé", value: after ? after.toFixed() : null, status: after ? base.status : "missing", reliability: after ? taxRel(rel) : "none",
       formula: "Bénéfice avant impôt estimé − impôt sur les sociétés estimé", warnings: [PROFIT_DISCLAIMER, ...taxWarnings] }),
     netMargin: fig(base, { key: "net_margin", label: "Marge nette estimée", unit: "percent", value: after && revenue ? pctOf(after, revenue) : null, status: after && revenue && !revenue.isZero() ? "estimated" : "missing",
       reliability: after && revenue ? rel : "none", formula: "Bénéfice après impôt estimé ÷ CA HT × 100", evidence: [] }),
@@ -292,7 +322,7 @@ export interface HourlyInput {
   untimedHt: string;
   /** Minutes de présence par heure (0 à 23). */
   staffMinutes: readonly number[];
-  taxRatePct: string;
+  taxRatePct: string | null;
 }
 
 export interface HourlyRow { hour: number; label: string; line: ProfitLine }
@@ -341,10 +371,10 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
   if (!cogs) warnings.push("Coût des marchandises du jour : Donnée manquante, compté pour 0 dans les heures (bénéfice surestimé).");
   if (!payroll) warnings.push("Masse salariale du jour : Donnée manquante, comptée pour 0 dans les heures (bénéfice surestimé).");
   const otherParts = open.length ? allocate(otherTimed, open.map(() => 1)) : [];
-  const rate = new D(input.taxRatePct).div(100);
+  const rate = input.taxRatePct === null ? null : new D(input.taxRatePct).div(100);
   const makeLine = (rev: Money | null, c: Money, p: Money, o: Money, what: string): ProfitLine => {
     const before = rev ? rev.sub(c).sub(p).sub(o) : null;
-    const tax = before ? before.mul(rate).round() : null;
+    const tax = before && rate ? before.mul(rate).round() : null;
     const after = before && tax ? before.sub(tax) : null;
     const f = (key: string, l: string, v: Money | null, formula: string, src: Figure) =>
       fig(b, { key, label: l, value: v ? v.toFixed() : null, status: v ? (key === "revenue_ht" ? src.status : "estimated") : "missing", reliability: v ? (src.value === null ? "low" : src.reliability) : "none", formula, sources: src.sources, warnings: [] });

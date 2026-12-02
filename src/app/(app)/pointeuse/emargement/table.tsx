@@ -151,7 +151,10 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
             {open.mealTaken && <p className="mt-3 flex items-center gap-2 text-sm text-muted"><UtensilsCrossed className="h-4 w-4" aria-hidden />Repas déclaré pris sur place au départ.</p>}
             {canValidate && open.shiftId && (open.status === "valide" || open.status === "absent_valide") && (
               <ActionForm action={reopenEmargementAction} hidden={{ shiftId: open.shiftId }} submit="Rouvrir ce shift" className="mt-4 space-y-2"
-                buttonClass="h-9 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
+                buttonClass="h-9 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
+                <label className="block text-sm font-medium text-fg" htmlFor="reopen-reason">Motif (obligatoire, gardé au journal)</label>
+                <input id="reopen-reason" name="reason" required minLength={5} maxLength={500} className="h-9 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-fg" />
+              </ActionForm>
             )}
             <p className="mt-4 text-xs text-muted">Corriger ou annuler un pointage : page <a href="/pointeuse" className="text-accent hover:underline">Aujourd&apos;hui</a> (motif obligatoire, reste visible).</p>
           </div>

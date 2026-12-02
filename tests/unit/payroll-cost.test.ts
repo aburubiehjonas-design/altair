@@ -272,7 +272,9 @@ describe("Labor cost et résultat avec la masse salariale estimée", () => {
     expect(r.missingCategories).not.toContain("payroll");
     expect(r.chargesHt.sources.join(" ")).toMatch(/Planning publié, pointages et contrats/);
     expect(r.operatingResult.reliability).not.toBe("high");
-    expect(r.primeCostRatio.value).toBe("18.00");
+    // FIN-007 : sans aucun achat food ni beverage, le prime cost est une donnée manquante (jamais la seule masse salariale).
+    expect(r.primeCostRatio).toMatchObject({ value: null, status: "missing" });
+    expect(r.primeCostRatio.warnings.join(" ")).toMatch(/food cost, beverage cost/);
     expect(r.payrollLoaded.warnings).toContain("Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.");
   });
 

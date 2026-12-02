@@ -269,13 +269,14 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
           )}
 
           <Card className="mt-6" data-section="profit-tax">
-            <CardTitle hint="L'impôt sur les sociétés est annuel : ALTAIR ramène le bénéfice de la période à une année, applique le taux réduit jusqu'au plafond puis le taux normal, et en déduit un taux effectif appliqué à chaque tranche. Ce n'est pas l'impôt déclaré.">Impôt sur les sociétés estimé</CardTitle>
+            <CardTitle hint="L'impôt sur les sociétés est annuel : ALTAIR prend le bénéfice de l'exercice en cours jusqu'à la fin de la période affichée, le ramène à une année, applique le taux réduit jusqu'au plafond puis le taux normal, et en déduit un taux effectif appliqué à chaque tranche. Ce n'est pas l'impôt déclaré.">Impôt sur les sociétés estimé</CardTitle>
             <div className="space-y-4">
               {data.taxes.map((x) => (
                 <div key={x.companyId} data-company={x.companyId} className="rounded-xl border border-border bg-surface-2/60 p-4">
                   <p className="text-sm font-medium">{x.companyName}</p>
                   <p className="text-xs text-muted">
-                    Taux effectif {fmtRate(x.current.ratePct)} · bénéfice annualisé {formatEUR(Money.of(x.current.annualisedProfit))} · IS annuel estimé {formatEUR(Money.of(x.current.annualTax))}
+                    Taux effectif {fmtRate(x.current.ratePct)}{x.current.basis && <> (exercice en cours, du {x.current.basis.from.split("-").reverse().join("/")} au {x.current.basis.to.split("-").reverse().join("/")})</>} · bénéfice annualisé {x.current.annualisedProfit === null ? "Donnée manquante" : formatEUR(Money.of(x.current.annualisedProfit))} · IS annuel estimé {x.current.annualTax === null ? "Donnée manquante" : formatEUR(Money.of(x.current.annualTax))}
+                    {x.current.partial && x.current.covered && <span className="block text-warning">Exercice partiel : ALTAIR n&apos;a des ventes que depuis le {x.current.covered.from.split("-").reverse().join("/")}, seuls ces jours sont ramenés à une année. Taux fragile, à confirmer par l&apos;expert-comptable.</span>}
                     {x.previous && data!.total.compare?.line.profitBeforeTax.value != null && <> · comparaison : taux {fmtRate(x.previous.ratePct)}</>}
                   </p>
                   <p className="text-xs">

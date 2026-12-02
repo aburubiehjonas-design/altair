@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, computeOperatingResult, corporateTaxOnAnnual, effectiveTaxRate, isoWeek,
+  DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, computeOperatingResult, corporateTaxOnAnnual, effectiveTaxRate, fiscalYearToDate, isoWeek, missingTaxRate,
   profitBuckets, profitLineFromResult, staffMinutesByHour, sumProfitLines, type ExpenseInput, type SaleInput,
 } from "@/lib/finance";
 
@@ -23,6 +23,15 @@ describe("Impôt sur les sociétés estimé (FIN-PROFIT-002)", () => {
     expect(r.annualTax).toBe("8250.00");
     expect(r.ratePct).toBe("16.5");
     expect(effectiveTaxRate(Money.of("-200"), 30, DEFAULT_CORPORATE_TAX).ratePct).toBe("0");
+  });
+
+  it("FIN-010 : le taux se fonde sur l'exercice en cours, quelle que soit la fenêtre affichée", () => {
+    expect(fiscalYearToDate("2026-11-28", null)).toEqual({ from: "2026-01-01", to: "2026-11-28" });
+    expect(fiscalYearToDate("2026-11-28", 12)).toEqual({ from: "2026-01-01", to: "2026-11-28" });
+    expect(fiscalYearToDate("2026-11-28", 6)).toEqual({ from: "2026-07-01", to: "2026-11-28" });
+    expect(fiscalYearToDate("2026-03-10", 6)).toEqual({ from: "2025-07-01", to: "2026-03-10" });
+    expect(fiscalYearToDate("2026-07-01", 6)).toEqual({ from: "2026-07-01", to: "2026-07-01" });
+    expect(fiscalYearToDate("2026-01-31", 1)).toEqual({ from: "2025-02-01", to: "2026-01-31" });
   });
 });
 
@@ -77,6 +86,25 @@ describe("Bénéfice d'une tranche (FIN-PROFIT-001)", () => {
     expect(l.profitBeforeTax.value).toBeNull();
     expect(l.profitAfterTax.value).toBeNull();
     expect(l.payroll).toMatchObject({ value: null, status: "missing" });
+  });
+
+  it("FIN-010 : taux manquant → impôt et après impôt « Donnée manquante », jamais 0", () => {
+    const l = profitLineFromResult(r, missingTaxRate(DEFAULT_CORPORATE_TAX, { from: "2026-01-01", to: "2026-12-02" }));
+    expect(l.profitBeforeTax.value).toBe("600.00");
+    expect(l.tax).toMatchObject({ value: null, status: "missing", reliability: "none" });
+    expect(l.profitAfterTax).toMatchObject({ value: null, status: "missing" });
+    expect(l.tax.warnings.join(" ")).toMatch(/Taux d'impôt : Donnée manquante/);
+  });
+
+  it("FIN-010 : exercice partiel → seuls les jours couverts sont annualisés, fiabilité basse, avertissement", () => {
+    const basis = { from: "2026-01-01", to: "2026-12-02" }, covered = { from: "2026-12-01", to: "2026-12-02" };
+    const t = effectiveTaxRate(Money.of("600.00"), 2, DEFAULT_CORPORATE_TAX, basis, covered);
+    expect(t).toMatchObject({ partial: true, annualisedProfit: "109500.00", covered });
+    const l = profitLineFromResult(r, t);
+    expect(l.tax.value).toBe("126.71");
+    expect(l.tax.reliability).toBe("low");
+    expect(l.tax.warnings.join(" ")).toMatch(/Exercice partiel : ALTAIR n'a des ventes que depuis le 01\/12\/2026/);
+    expect(effectiveTaxRate(Money.of("600.00"), 336, DEFAULT_CORPORATE_TAX, basis, basis).partial).toBe(false);
   });
 
   it("somme de deux sociétés", () => {

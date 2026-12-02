@@ -13,6 +13,7 @@ import { saveBudget } from "@/lib/services/budget";
 import { listAlerts } from "@/lib/services/alerts";
 import { deletePayrollParameterVersion, getPayrollParameters, laborAlertThresholds, payrollOverlapFlags, savePayrollParameters } from "@/lib/services/payroll-cost";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { D } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -270,5 +271,12 @@ describe("versions partielles des paramètres, heures entre établissements, K-1
     expect(a.warnings.join(" ")).toMatch(/7 h planifiées non comptées : le salarié a des heures validées ou pointées dans un autre établissement/);
     expect(b.hours.clock).toBe(6 * 60);
     expect(r.payrollDetail?.filter((d) => d.employeeId === zoe)).toMatchObject([{ establishmentId: estB, minutes: 360, grossHt: "78.00" }]);
+    // FIN-006 : la Brasserie seule écarte aussi le planning de Zoé, et la somme des établissements égale le groupe.
+    const onlyA = await getOperatingResult(A.ctx, [estA], nov), onlyB = await getOperatingResult(A.ctx, [estB], nov);
+    expect(onlyA.payrollMethod.detail[0]!.hours.planning).toBe(14 * 60);
+    expect(onlyA.payrollMethod.detail[0]!.warnings.join(" ")).toMatch(/7 h planifiées non comptées/);
+    for (const k of ["payrollGross", "payrollLoaded"] as const) {
+      expect(new D(onlyA[k].value!).plus(onlyB[k].value!).toFixed(2)).toBe(r[k].value);
+    }
   });
 });

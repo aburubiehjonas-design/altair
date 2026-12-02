@@ -2,9 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
 import { importSalesFile } from "@/lib/services/sales";
-import { PlanningError, createShift, setWeekBudget, unvalidateShift, validateDay, validateShift, weekPerformance } from "@/lib/services/planning";
+import { PlanningError, createShift, deleteShift, setWeekBudget, unvalidateShift, updateShift, validateDay, validateShift, weekPerformance } from "@/lib/services/planning";
+import { and, eq } from "drizzle-orm";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { pool } from "@/lib/db/pool";
+import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -54,12 +55,12 @@ describe("Heures réelles et budget", () => {
     expect(p.totals.meals).toBe(1);
     const future = (await createShift(A.ctx, { establishmentId: est, employeeId: emp, date: "2027-01-04", startTime: "11:00", endTime: "15:00" })).id;
     await expect(validateShift(A.ctx, future, {})).rejects.toThrow(PlanningError);
-    await expect(validateShift(A.ctx, s1, { actualStart: "11:00", actualEnd: "12:00", actualBreakMinutes: "90" })).rejects.toThrow(/pause/i);
+    await expect(validateShift(A.ctx, s1, { actualStart: "11:00", actualEnd: "12:00", actualBreakMinutes: "90", reason: "Correction de l'heure de départ" })).rejects.toThrow(/pause/i);
     await expect(validateShift(as("chef"), s1, {})).rejects.toThrow();
   });
 
   it("validation de la journée, annulation, budget de la semaine", async () => {
-    await unvalidateShift(A.ctx, s2);
+    await unvalidateShift(A.ctx, s2, "Absence finalement justifiée");
     expect(await validateDay(A.ctx, est, MON, { mealsPerShift: 1 })).toBe(1);
     const p = await weekPerformance(A.ctx, est, MON);
     expect(p.days[0]!.realMinutes).toBe(300 + 270);
@@ -76,5 +77,26 @@ describe("Heures réelles et budget", () => {
     expect(p.canSales).toBe(false);
     expect(p.days[0]!.salesHt).toBeNull();
     expect(p.days[0]!.productivity).toBeNull();
+  });
+});
+
+describe("FIN-005 : un shift validé ne bouge pas en silence", () => {
+  it("modification et suppression refusées, correction et annulation motivées et journalisées", async () => {
+    const id = (await createShift(A.ctx, { establishmentId: est, employeeId: emp, date: "2026-11-24", startTime: "11:00", endTime: "15:00" })).id;
+    await validateShift(A.ctx, id, { actualStart: "11:00", actualEnd: "15:00" });
+    await expect(updateShift(A.ctx, id, { establishmentId: est, employeeId: emp, date: "2026-11-24", startTime: "09:00", endTime: "15:00" })).rejects.toThrow(/validé.*motif obligatoire/);
+    await expect(deleteShift(A.ctx, id)).rejects.toThrow(/validé.*motif obligatoire/);
+    await expect(validateShift(A.ctx, id, { actualStart: "11:00", actualEnd: "16:00" })).rejects.toThrow(/Motif obligatoire/);
+    await validateShift(A.ctx, id, { actualStart: "11:00", actualEnd: "16:00", reason: "Départ réel à 16 h, vu au registre" });
+    await expect(unvalidateShift(A.ctx, id, "  ")).rejects.toThrow(/Motif obligatoire/);
+    await unvalidateShift(A.ctx, id, "Erreur de salarié sur la ligne");
+    await expect(unvalidateShift(A.ctx, id, "Deuxième annulation")).rejects.toThrow(/pas validé/);
+    const logs = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, id), eq(schema.auditLog.organizationId, A.ctx.organizationId)));
+    const by = (a: string) => logs.find((l) => l.action === a);
+    expect(by("shift.validation_corrected")?.after).toMatchObject({ actualEnd: "16:00", reason: "Départ réel à 16 h, vu au registre" });
+    expect(by("shift.unvalidate")?.after).toEqual({ reason: "Erreur de salarié sur la ligne" });
+    expect(by("shift.unvalidate")?.before).toMatchObject({ actualEnd: "16:00" });
+    // Une fois la validation annulée, le shift redevient modifiable.
+    await deleteShift(A.ctx, id);
   });
 });

@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createExpense } from "@/lib/services/expenses";
 import { disconnectPennylane, savePennylaneToken } from "@/lib/services/pennylane";
 import { getOperatingResult } from "@/lib/services/reporting";
-import { PennylaneCategoryError, pennylaneCategoriesOverview, setPennylaneCategoryTarget } from "@/lib/services/pennylane-categories";
+import { PennylaneCategoryError, pennylaneCategoriesOverview, setPennylaneCategorySpread, setPennylaneCategoryTarget } from "@/lib/services/pennylane-categories";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -69,9 +69,24 @@ describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
     expect(r.operatingResult.warnings.join(" ")).toMatch(/1 charge\(s\) saisie\(s\) remplacée\(s\)/);
   });
 
+  it("étalement d'une catégorie : valeurs permises, droits, audit avec ancienne et nouvelle valeur", async () => {
+    await setPennylaneCategorySpread(A.ctx, { label: "Loyers", months: 3 });
+    await expect(setPennylaneCategorySpread(A.ctx, { label: "Loyers", months: 5 })).rejects.toBeInstanceOf(PennylaneCategoryError);
+    await expect(setPennylaneCategorySpread({ ...A.ctx, role: "manager" }, { label: "Loyers", months: 12 })).rejects.toBeInstanceOf(PermissionDeniedError);
+    await setPennylaneCategorySpread(A.ctx, { label: "Loyers", months: 1 });
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "pennylane.category.spread"));
+    expect(audit.map((a) => [(a.before as { months: number }).months, (a.after as { months: number }).months])).toEqual([[1, 3], [3, 1]]);
+    expect(await db.select().from(schema.pennylaneCategorySpreads)).toHaveLength(0);
+  });
+
   it("déconnexion : correspondances effacées avec les pièces", async () => {
     await setPennylaneCategoryTarget(A.ctx, { label: "Food", target: "food" });
+    await setPennylaneCategorySpread(A.ctx, { label: "Loyers", months: 3 });
     await disconnectPennylane(A.ctx, est);
+    // Étalements effacés eux aussi, et gardés dans le journal d'audit de la déconnexion.
+    expect(await db.select().from(schema.pennylaneCategorySpreads)).toHaveLength(0);
+    const [d] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "pennylane.disconnect"));
+    expect((d!.after as { spreadsDeleted: unknown }).spreadsDeleted).toEqual([{ categoryKey: "loyers", months: 3 }]);
     expect(await db.select().from(schema.pennylaneCategoryMappings).where(eq(schema.pennylaneCategoryMappings.organizationId, A.ctx.organizationId))).toHaveLength(0);
     const r = await getOperatingResult(A.ctx, [est], window);
     // Plus de pièces Pennylane : la charge saisie reprend sa place (secours).

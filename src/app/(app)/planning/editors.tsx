@@ -173,13 +173,16 @@ export function ValidationForm({ c, shift }: { c: Ctx; shift: { id: string; date
           <div><Label htmlFor="va-meals">Repas pris</Label><Select id="va-meals" name="meals" defaultValue={String(shift.meals)}>{[0, 1, 2].map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="noShow" defaultChecked={shift.noShow} /> N&apos;est pas venu(e)</label>
+        {shift.validated && <div><Label htmlFor="va-reason">Motif de la correction (obligatoire, gardé au journal)</Label><Input id="va-reason" name="reason" required minLength={5} maxLength={500} /></div>}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" size="sm" disabled={p}>{shift.validated ? "Mettre à jour la validation" : "Valider le shift"}</Button>
         </div>
         <Msg s={s} />
       </form>
       {shift.validated && (
-        <form action={ua} onSubmit={uaSubmit}><Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><Button type="submit" size="sm" variant="ghost" disabled={up}>Annuler la validation</Button><Msg s={us} /></form>
+        <form action={ua} onSubmit={uaSubmit} className="space-y-2"><Hidden c={c} /><input type="hidden" name="id" value={shift.id} />
+          <div><Label htmlFor="un-reason">Motif de l&apos;annulation (obligatoire, gardé au journal)</Label><Input id="un-reason" name="reason" required minLength={5} maxLength={500} /></div>
+          <Button type="submit" size="sm" variant="ghost" disabled={up}>Annuler la validation</Button><Msg s={us} /></form>
       )}
     </div>
   );

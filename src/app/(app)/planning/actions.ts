@@ -94,7 +94,7 @@ export async function saveDayNoteAction(_p: ActionState, f: FormData): Promise<A
 export async function validateShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    await validateShift(s.ctx, str(f, "id"), { noShow: f.get("noShow") === "on", actualStart: str(f, "actualStart"), actualEnd: str(f, "actualEnd"), actualBreakMinutes: str(f, "actualBreakMinutes"), meals: str(f, "meals") });
+    await validateShift(s.ctx, str(f, "id"), { noShow: f.get("noShow") === "on", actualStart: str(f, "actualStart"), actualEnd: str(f, "actualEnd"), actualBreakMinutes: str(f, "actualBreakMinutes"), meals: str(f, "meals"), reason: str(f, "reason") || null });
   } catch (e) { return toError(e); }
   revalidatePath("/planning");
   redirect(back(f, str(f, "date")));
@@ -102,7 +102,7 @@ export async function validateShiftAction(_p: ActionState, f: FormData): Promise
 
 export async function unvalidateShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
-  try { await unvalidateShift(s.ctx, str(f, "id")); } catch (e) { return toError(e); }
+  try { await unvalidateShift(s.ctx, str(f, "id"), str(f, "reason")); } catch (e) { return toError(e); }
   revalidatePath("/planning");
   return { status: "success", message: "Validation annulée.", fieldErrors: {} };
 }
