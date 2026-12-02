@@ -92,6 +92,7 @@ export const CORRECTIVE_SOURCES = [
   { code: "nettoyage_manquant", label: "Nettoyage non fait" },
   { code: "date_limite", label: "Date limite dépassée en stock" },
   { code: "manuel", label: "Signalée par l'équipe" },
+  { code: "releve_hors_plage", label: "Relevé de température hors plage" },
   { code: "rappel_produit", label: "Rappel de produit (RappelConso)" },
   { code: "nuisibles", label: "Nuisibles constatés" },
 ] as const;

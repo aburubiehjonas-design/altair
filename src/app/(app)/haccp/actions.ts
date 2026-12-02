@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -31,6 +32,22 @@ export async function recordTemperaturesAction(_p: FormState, f: FormData): Prom
   try { r = await recordTemperatures(s.ctx, { establishmentId: str(f, "establishmentId"), entries }); } catch (e) { return toError(e); }
   revalidatePath("/haccp", "layout");
   return { status: "success", message: `${r.count} relevé(s) enregistré(s)${r.nonConform ? `, dont ${r.nonConform} hors plage avec action corrective` : ", tous conformes"}.` };
+}
+
+/**
+ * Tournée envoyée en direct, avec les identifiants créés sur l'appareil : si la réponse se perd (réseau coupé), l'appareil
+ * garde la tournée et la renvoie ; le serveur ne la compte jamais deux fois. `retry` : panne technique, l'appareil la garde.
+ */
+export async function submitRoundAction(batch: OfflineBatch): Promise<{ ok: boolean; retry: boolean; message: string }> {
+  const s = await requirePage("haccp.record");
+  try {
+    const r = await recordTemperatures(s.ctx, { establishmentId: String(batch?.establishmentId ?? ""), entries: Array.isArray(batch?.entries) ? batch.entries : [] });
+    revalidatePath("/haccp", "layout");
+    return { ok: true, retry: false, message: `${r.count} relevé(s) enregistré(s)${r.nonConform ? `, dont ${r.nonConform} hors plage : action corrective ouverte et responsables prévenus` : ", tous conformes"}.` };
+  } catch (e) {
+    const f = toError(e);
+    return { ok: false, retry: f.message === "Erreur technique : rien n'a été enregistré.", message: f.message ?? "Envoi impossible." };
+  }
 }
 
 /** Envoi d'une tournée saisie hors ligne et gardée sur l'appareil (v0.172). `retry` : l'appareil la garde et réessaiera. */
@@ -68,9 +85,11 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function archiveEquipmentAction(f: FormData): Promise<void> {
-  const s = await requirePage("haccp.manage");
-  await setEquipmentArchived(s.ctx, str(f, "id"), f.get("archived") === "1");
-  revalidatePath("/haccp", "layout");
+  return quietAction("archiveEquipmentAction", async () => {
+    const s = await requirePage("haccp.manage");
+    await setEquipmentArchived(s.ctx, str(f, "id"), f.get("archived") === "1");
+    revalidatePath("/haccp", "layout");
+  });
 }
 
 export async function createReceptionAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -119,9 +138,11 @@ export async function saveCleaningTaskAction(_p: FormState, f: FormData): Promis
   });
 }
 export async function archiveCleaningAction(f: FormData): Promise<void> {
-  const s = await requirePage("haccp.manage");
-  await archiveCleaning(s.ctx, str(f, "kind") === "zone" ? "zone" : "task", str(f, "id"), f.get("archived") === "1");
-  revalidatePath("/haccp", "layout");
+  return quietAction("archiveCleaningAction", async () => {
+    const s = await requirePage("haccp.manage");
+    await archiveCleaning(s.ctx, str(f, "kind") === "zone" ? "zone" : "task", str(f, "id"), f.get("archived") === "1");
+    revalidatePath("/haccp", "layout");
+  });
 }
 export async function cleaningPresetAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.manage", async (ctx) => { await createCleaningPreset(ctx, str(f, "establishmentId")); return "Plan de nettoyage type créé : adaptez les zones, postes et produits."; });
@@ -161,9 +182,11 @@ export async function saveChecklistTemplateAction(_p: FormState, f: FormData): P
   redirect(`/haccp/checklists?e=${est}`);
 }
 export async function archiveChecklistTemplateAction(f: FormData): Promise<void> {
-  const s = await requirePage("haccp.manage");
-  await archiveChecklistTemplate(s.ctx, str(f, "id"), f.get("archived") === "1");
-  revalidatePath("/haccp", "layout");
+  return quietAction("archiveChecklistTemplateAction", async () => {
+    const s = await requirePage("haccp.manage");
+    await archiveChecklistTemplate(s.ctx, str(f, "id"), f.get("archived") === "1");
+    revalidatePath("/haccp", "layout");
+  });
 }
 
 export async function recordOilAction(_p: FormState, f: FormData): Promise<FormState> {

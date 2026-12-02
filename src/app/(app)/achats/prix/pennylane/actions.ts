@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -19,28 +20,32 @@ function message(e: unknown): string {
 
 /** Relie un libellé de facture à un article (ou le marque « pas un produit stocké »). */
 export async function linkLabelAction(f: FormData) {
-  const s = await requirePage("purchases.manage");
-  const est = str(f, "establishmentId");
-  let target: string;
-  try {
-    const choice = str(f, "itemId");
-    const r = await confirmInvoiceLabel(s.ctx, { establishmentId: est, supplier: str(f, "supplier") || null, label: str(f, "label"), itemId: choice === "ignore" ? null : choice });
-    target = back(est, choice === "ignore" ? "Libellé ignoré pour les prochaines factures." : `Relié : ${r.linked} ligne(s) de facture donnent maintenant un prix.`, "ok");
-  } catch (e) { target = back(est, message(e), "err"); }
-  revalidatePath("/achats/prix/pennylane");
-  redirect(target);
+  return quietAction("linkLabelAction", async () => {
+    const s = await requirePage("purchases.manage");
+    const est = str(f, "establishmentId");
+    let target: string;
+    try {
+      const choice = str(f, "itemId");
+      const r = await confirmInvoiceLabel(s.ctx, { establishmentId: est, supplier: str(f, "supplier") || null, label: str(f, "label"), itemId: choice === "ignore" ? null : choice });
+      target = back(est, choice === "ignore" ? "Libellé ignoré pour les prochaines factures." : `Relié : ${r.linked} ligne(s) de facture donnent maintenant un prix.`, "ok");
+    } catch (e) { target = back(est, message(e), "err"); }
+    revalidatePath("/achats/prix/pennylane");
+    redirect(target);
+  });
 }
 
 /** Crée l'article d'un libellé encore inconnu et le relie. */
 export async function createItemAction(f: FormData) {
-  const s = await requirePage("purchases.manage");
-  const est = str(f, "establishmentId");
-  let target: string;
-  try {
-    await createItemFromInvoiceLabel(s.ctx, { establishmentId: est, supplier: str(f, "supplier") || null, label: str(f, "label"), name: str(f, "name"),
-      unit: str(f, "unit") as never, category: str(f, "category") as never });
-    target = back(est, `Article « ${str(f, "name")} » créé et relié : son prix suit maintenant les factures.`, "ok");
-  } catch (e) { target = back(est, message(e), "err"); }
-  revalidatePath("/achats/prix/pennylane");
-  redirect(target);
+  return quietAction("createItemAction", async () => {
+    const s = await requirePage("purchases.manage");
+    const est = str(f, "establishmentId");
+    let target: string;
+    try {
+      await createItemFromInvoiceLabel(s.ctx, { establishmentId: est, supplier: str(f, "supplier") || null, label: str(f, "label"), name: str(f, "name"),
+        unit: str(f, "unit") as never, category: str(f, "category") as never });
+      target = back(est, `Article « ${str(f, "name")} » créé et relié : son prix suit maintenant les factures.`, "ok");
+    } catch (e) { target = back(est, message(e), "err"); }
+    revalidatePath("/achats/prix/pennylane");
+    redirect(target);
+  });
 }

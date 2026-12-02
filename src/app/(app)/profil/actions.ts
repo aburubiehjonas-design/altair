@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -89,14 +90,18 @@ export async function disableMfaAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function revokeSessionsAction(): Promise<void> {
-  const s = await requirePage();
-  await revokeOtherSessions(s.user.id, s.sessionId, await requestMeta());
-  revalidatePath("/profil");
+  return quietAction("revokeSessionsAction", async () => {
+    const s = await requirePage();
+    await revokeOtherSessions(s.user.id, s.sessionId, await requestMeta());
+    revalidatePath("/profil");
+  });
 }
 
 /** Profil › Appareils connus : oublie un appareil (l'alerte repartira à sa prochaine connexion). */
 export async function forgetDeviceAction(form: FormData): Promise<void> {
-  const s = await requirePage();
-  await forgetKnownDevice(s.user.id, String(form.get("deviceId") ?? ""), await requestMeta());
-  revalidatePath("/profil");
+  return quietAction("forgetDeviceAction", async () => {
+    const s = await requirePage();
+    await forgetKnownDevice(s.user.id, String(form.get("deviceId") ?? ""), await requestMeta());
+    revalidatePath("/profil");
+  });
 }

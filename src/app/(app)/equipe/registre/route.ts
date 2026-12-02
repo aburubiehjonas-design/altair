@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { personnelRegister } from "@/lib/services/team";
 import { resolveEstablishmentScope } from "@/lib/services/scope";
@@ -10,7 +10,7 @@ import { requestIp } from "@/lib/web/request-ip";
 
 /** Registre unique du personnel (C. trav. L1221-13 et D1221-23 à D1221-26), une ligne par embauche. */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "team.view")) return new Response("Accès refusé", { status: 403 });
   const wanted = new URL(req.url).searchParams.get("e");

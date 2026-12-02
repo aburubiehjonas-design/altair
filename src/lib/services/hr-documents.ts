@@ -202,7 +202,11 @@ const isoDay = /^\d{4}-\d{2}-\d{2}$/;
 async function generate(ctx: AccessContext, employeeId: string, kind: HrDocKind, contractId: string | null, dbx: DB, options: DocOptions = {}) {
   const loaded = await load(ctx, employeeId, dbx);
   const { e, employer, chains } = loaded;
-  const person = kind === "contrat" || kind === "avenant" ? withNir(loaded.person, e.socialSecurityEnc) : loaded.person;
+  // NIR et numéro de titre de travail : réservés au droit « données sensibles » ou au salarié lui-même ; sinon le
+  // document garde un champ à compléter à la main.
+  const mayReadSensitive = hasPermission(ctx, "team.sensitive") || (!!e.userId && e.userId === ctx.userId);
+  const base = mayReadSensitive ? loaded.person : { ...loaded.person, workPermitNumber: null };
+  const person = (kind === "contrat" || kind === "avenant") && mayReadSensitive ? withNir(base, e.socialSecurityEnc) : base;
   const t = todayParis();
   const now = new Date();
   let blocks: Block[];

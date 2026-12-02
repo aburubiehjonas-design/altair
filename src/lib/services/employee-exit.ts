@@ -7,13 +7,15 @@
  * un administrateur seulement par le propriétaire ; sans « members.manage » (responsable), seul l'accès d'un rôle d'équipe
  * (chef, employé, cuisine, lecture seule) est retiré ; un appelant limité à certains établissements ne retire pas l'accès
  * d'un membre qui voit plus que lui. Dans ces cas l'accès est conservé et l'audit le dit (« employee.exit_access_kept »).
- * Le code PIN est toujours supprimé. Le planificateur applique les droits de la personne qui a saisi la fin de contrat
- * (dernier audit « contract.end ») ; s'il ne la retrouve pas, ceux d'un responsable sans « members.manage ».
+ * Le code PIN est toujours supprimé. Une fin de contrat arrivée à échéance (planificateur) retire toujours l'accès, sauf
+ * au propriétaire : un salarié sorti des effectifs ne garde jamais son accès faute d'auteur connu. Quand un accès est
+ * conservé, les responsables des membres sont prévenus pour le retirer eux-mêmes.
  */
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type Role } from "@/lib/auth/permissions";
 import { writeAudit } from "./audit";
+import { dispatchNotification, membersWith } from "./notification-center";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Executor = DB | Tx;
@@ -41,7 +43,8 @@ export type ExitMember = { role: Role; userId: string; establishmentIds: readonl
 /** Pourquoi l'accès est conservé, ou null s'il peut être retiré (mêmes règles que members.ts). */
 export function exitKeepReason(member: ExitMember, actor: Pick<ExitActor, "userId" | "role" | "establishmentIds" | "rightsOf">): ExitOutcome["membership"] | null {
   if (member.role === "owner") return "kept_owner";
-  // Planificateur : droits de la personne qui a saisi la fin ; à défaut, ceux d'un responsable limité.
+  // Planificateur : le contrat est terminé, l'accès part (seul le propriétaire le garde).
+  if (actor.userId === null) return null;
   const who = actor.userId !== null ? { userId: actor.userId, role: actor.role, establishmentIds: actor.establishmentIds } : (actor.rightsOf ?? null);
   if (who && member.userId === who.userId) return "kept_self";
   if (member.role === "admin" && who?.role !== "owner") return "kept_admin";
@@ -89,6 +92,13 @@ export async function offboardEmployee(tx: Executor, actor: ExitActor, employee:
     }
   }
   const outcome: ExitOutcome = { membership, pinRemoved: pins.length > 0 };
+  if (membership.startsWith("kept_") && membership !== "kept_owner" && membership !== "kept_self") {
+    // Accès conservé faute de droits suffisants : les responsables des membres doivent le retirer.
+    const managers = await membersWith(tx, org, "members.manage", null, actor.userId);
+    const [emp] = await tx.select({ first: schema.employees.firstName, last: schema.employees.lastName, birth: schema.employees.birthName }).from(schema.employees).where(eq(schema.employees.id, employee.id));
+    const name = emp ? `${emp.first} ${emp.last || emp.birth}`.trim() : "un salarié sorti";
+    await dispatchNotification(tx, org, managers, { category: "systeme", kind: "acces_conserve", title: `Accès à retirer : ${name}`, body: "Ce salarié est sorti des effectifs mais garde son accès à ALTAIR. Retirez-le dans Administration › Membres.", href: "/administration" });
+  }
   if (outcome.pinRemoved || membership !== "none") {
     // Le code PIN n'est jamais journalisé, seulement sa suppression.
     await writeAudit(tx, {

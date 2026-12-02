@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MemberError, inviteMember, memberResetLink, removeMember, resendInvite, resetMemberPermissions, setMemberPermissions, setRequireMfa, updateMember } from "@/lib/services/members";
+import { MemberError, inviteMember, memberResetLink, removeMember, resendInvite, resetMemberPermissions, setMemberPermissions, updateMember } from "@/lib/services/members";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -66,14 +66,6 @@ export async function resetLinkAction(_p: FormState, f: FormData): Promise<FormS
     const r = await memberResetLink(s.ctx, str(f, "id"));
     return { status: "success", message: "Lien créé. Transmettez-le directement à la personne (SMS, de vive voix) :", link: `${await origin()}/reinitialiser#jeton=${r.token}`, linkLabel: "Lien de nouveau mot de passe (valable 24 heures, une seule utilisation) :" };
   } catch (e) { return fail(e); }
-}
-
-export async function requireMfaAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("members.manage");
-  const on = str(f, "requireMfa") === "1";
-  try { await setRequireMfa(s.ctx, on); } catch (e) { return fail(e); }
-  revalidatePath("/", "layout");
-  return { status: "success", message: on ? "Double authentification imposée à la direction. Les comptes concernés qui ne l'ont pas encore devront l'activer à leur prochaine page." : "La double authentification n'est plus imposée (elle reste conseillée)." };
 }
 
 export async function setMemberPermissionsAction(_p: FormState, f: FormData): Promise<FormState> {

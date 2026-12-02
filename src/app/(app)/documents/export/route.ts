@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { DocError, exportVault } from "@/lib/services/business-docs";
 import { zipStream } from "@/lib/files/zip";
@@ -10,7 +10,7 @@ import { requestIp } from "@/lib/web/request-ip";
  * établissements, sensibilité). ?e=<établissement|all>, archives=1, versions=1. Produit en flux ; audité et tracé (ADR-097).
  */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "documents.manage")) return new Response("Accès refusé", { status: 403 });
   const sp = new URL(req.url).searchParams;

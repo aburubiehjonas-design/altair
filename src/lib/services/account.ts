@@ -5,7 +5,7 @@
  * et est inscrite au journal d'audit.
  */
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, isNull, ne, or } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { open, seal } from "@/lib/auth/secret-box";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
@@ -147,8 +147,11 @@ export type MfaResult =
 export async function completeMfaLogin(challengeToken: string, code: string, meta: Meta, dbx: DB = defaultDb): Promise<MfaResult> {
   if (await isThrottled(meta.ip, dbx)) return { ok: false, reason: "throttled" };
   const id = hashToken(challengeToken);
-  const [ch] = await dbx.select().from(schema.mfaChallenges).where(and(eq(schema.mfaChallenges.id, id), gt(schema.mfaChallenges.expiresAt, new Date()))).limit(1);
-  if (!ch || ch.attempts >= MFA_MAX_ATTEMPTS) return { ok: false, reason: "expired" };
+  // Un essai est réservé avant toute vérification, de façon atomique : des requêtes simultanées ne dépassent jamais le plafond.
+  const [ch] = await dbx.update(schema.mfaChallenges).set({ attempts: sql`${schema.mfaChallenges.attempts} + 1` })
+    .where(and(eq(schema.mfaChallenges.id, id), gt(schema.mfaChallenges.expiresAt, new Date()), lt(schema.mfaChallenges.attempts, MFA_MAX_ATTEMPTS)))
+    .returning();
+  if (!ch) return { ok: false, reason: "expired" };
   const u = await loadUser(ch.userId, dbx).catch(() => null);
   if (!u?.totpEnabledAt || !u.totpSecretEnc) return { ok: false, reason: "expired" };
 
@@ -173,8 +176,7 @@ export async function completeMfaLogin(challengeToken: string, code: string, met
   }
 
   if (!accepted) {
-    const attempts = ch.attempts + 1;
-    await dbx.update(schema.mfaChallenges).set({ attempts }).where(eq(schema.mfaChallenges.id, id));
+    const attempts = ch.attempts; // déjà compté par la réservation
     await recordFailure(meta.ip, "mfa", dbx);
     await writeAudit(dbx, { organizationId: null, userId: u.id, action: "auth.mfa_failed", entityType: "user", entityId: u.id, ip: meta.ip });
     return attempts >= MFA_MAX_ATTEMPTS ? { ok: false, reason: "expired" } : { ok: false, reason: "invalid", attemptsLeft: MFA_MAX_ATTEMPTS - attempts };

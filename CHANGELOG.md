@@ -1,5 +1,33 @@
 # Journal des modifications
 
+## [0.179.0] — 02/12/2026 — Allergènes et HACCP fiabilisés (lot 2 du plan 90/100)
+### Modifié
+- **Page allergènes publique** : un plat dont un ingrédient n'a pas d'allergènes vérifiés (même si certains sont déjà cochés) n'est plus jamais présenté « Convient » ni « Aucun des 14 allergènes » ; il affiche « Demandez au personnel ». Un composant introuvable compte comme non vérifié. La matrice imprimée signale aussi « à vérifier ».
+- **Produits** : nouvelle case « J'ai vérifié les allergènes sur l'étiquette ou la fiche technique du fournisseur » (date et auteur enregistrés). Modifier les allergènes sans cocher à nouveau annule la vérification.
+- **Température hors plage saisie à la main** : une action corrective suivie est ouverte (à clôturer après retour dans la plage) et les responsables HACCP reçoivent une notification « Hygiène » (nouvelle catégorie de source : relevé hors plage).
+- **Tournée des températures** : chaque relevé reçoit son identifiant sur l'appareil avant l'envoi. Si le serveur ne répond pas (Wi-Fi sans Internet, réseau saturé), la tournée est gardée sur l'appareil au lieu d'afficher une page d'erreur, puis renvoyée automatiquement (nouvel essai chaque minute), sans doublon. Une erreur de saisie laisse le formulaire rempli.
+- **Seuils de réception** : chaque catégorie indique sa source (arrêté du 21 décembre 2009, valeur de référence, ou étiquette du fabricant). Nouvelle catégorie « Plats cuisinés et préparations élaborés à l'avance » à +3 °C ; produits laitiers : température de l'étiquette (8 °C par défaut). Les 180 °C des huiles sont présentés comme une recommandation. Les équipements rappellent la plage selon le contenu.
+- **Registres infalsifiables en base** : actions correctives HACCP (seule la clôture, une fois), passages du prestataire nuisibles signés (annulation motivée seule) et pointages (validation ou annulation motivée seule) ne peuvent plus être réécrits ni supprimés, même par un accès direct à la base.
+### Base de données
+- Migration 0129 (`drizzle/0129_allergenes_et_releves.sql`) : colonnes `purchase_items.allergens_verified_at` / `allergens_verified_by`, source `releve_hors_plage`, déclencheurs `haccp_corrective_actions_guard`, `pest_control_visits_guard`, `clock_events_guard` (purge d'établissement toujours permise).
+### Tests
+- Nouveaux : `tests/integration/haccp-registers-immutable.test.ts`, `tests/unit/haccp-thresholds.test.ts` ; complétés : `allergen-matrix`, `haccp`, `haccp-auto`. Parcours navigateur (serveur local, base isolée) : coupure serveur → relevé gardé puis envoyé une seule fois.
+
+## [0.178.0] — 02/12/2026 — Sécurité : durcissement de l'authentification et des accès (lot 1 du plan 90/100)
+### Modifié
+- **Double authentification** : toujours obligatoire pour les rôles de direction (propriétaire, administrateur, directeur, gérant, comptable, RH, contrôleur) de toute organisation réelle, sans réglage permettant de la retirer, et pour le super-administrateur de la plateforme ; elle s'applique désormais aussi aux téléchargements (PDF, exports, photos). Seule l'organisation de démonstration en est dispensée.
+- **Chemin de la requête** : les contrôles d'accès des pages ne font plus confiance à une information transmise par le navigateur (contrôle signé côté serveur).
+- **Connexion** : même réponse et même durée de traitement quelle que soit l'adresse saisie ; le verrouillage après plusieurs échecs ne touche plus que la connexion qui échoue (un tiers ne peut plus verrouiller un compte).
+- **Double authentification à la connexion** : nombre d'essais par code strictement plafonné, même avec des envois simultanés.
+- **Tablettes** : nombre d'essais de code d'appairage limité par connexion.
+- **Sortie d'un salarié** : à l'échéance, le planificateur retire toujours l'accès et ferme les sessions (sauf propriétaire) ; si un accès est conservé faute de droits suffisants, les responsables des membres reçoivent une notification « Accès à retirer ».
+- **Contrats et avenants** : le numéro de sécurité sociale et le titre de travail n'apparaissent que pour les personnes ayant le droit « données sensibles » (ou le salarié lui-même).
+- **Boutons simples** : une ressource introuvable n'affiche plus de page d'erreur technique ; l'événement est journalisé sobrement.
+### À savoir
+- Après la mise en ligne, tout compte de direction ou super-administrateur sans double authentification est dirigé vers `/profil` pour l'activer avant toute autre page.
+### Tests
+- Nouveaux : `tests/integration/login-hardening.test.ts`, `tests/unit/trusted-path.test.ts`, `tests/unit/quiet-action.test.ts` ; complétés : `account`, `tablets`, `employee-exit`, `hr-documents`, `require-mfa`.
+
 ## [0.177.0] — 01/12/2026 — Nouvelle direction artistique : ivoire, bordeaux et nouvel emblème
 ### Modifié
 - **Design system v3 « Ivoire et bordeaux »** (`DESIGN_SYSTEM.md`, demande du porteur) : palette ivoire (`#FAF7F2`), bordeaux (`#9B1C31`), anthracite (`#1F1A1B`) et or (`#B8862F`) à la place du bleu et du marine ; tout passe par les jetons de `src/app/globals.css`, aucun écran réécrit. Erreurs en rouge orangé pour rester distinctes du bordeaux de la marque.

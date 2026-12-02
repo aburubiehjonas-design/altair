@@ -250,7 +250,7 @@ export async function registerRestaurant(input: Record<string, unknown>, meta: M
   try {
     return await dbx.transaction(async (tx) => {
       const slug = `${slugify(v.companyName).slice(0, 60)}-${randomBytes(3).toString("hex")}`;
-      const [org] = await tx.insert(schema.organizations).values({ name: v.companyName, slug, isDemo: false, createdVia: "inscription" }).returning({ id: schema.organizations.id });
+      const [org] = await tx.insert(schema.organizations).values({ name: v.companyName, slug, isDemo: false, requireMfa: true, createdVia: "inscription" }).returning({ id: schema.organizations.id });
       const organizationId = org!.id;
       const [company] = await tx.insert(schema.companies).values({ organizationId, legalName: v.companyName }).returning();
       const [est] = await tx.insert(schema.establishments).values({ organizationId, companyId: company!.id, name: v.establishmentName, city: v.city }).returning();

@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -30,21 +31,25 @@ export async function createExpenseAction(_prev: ExpenseFormState, form: FormDat
 }
 
 export async function deleteExpenseAction(form: FormData): Promise<void> {
-  const s = await requirePage("expenses.delete");
-  await deleteExpense(s.ctx, { id: String(form.get("id") ?? ""), reason: String(form.get("reason") ?? "") });
-  revalidatePath("/", "layout");
+  return quietAction("deleteExpenseAction", async () => {
+    const s = await requirePage("expenses.delete");
+    await deleteExpense(s.ctx, { id: String(form.get("id") ?? ""), reason: String(form.get("reason") ?? "") });
+    revalidatePath("/", "layout");
+  });
 }
 
 /** Décision sur une charge suspecte de double comptage (FIN-RESULT-002) : garder, exclure, ou revenir au traitement par défaut. */
 export async function doubleCountDecisionAction(form: FormData): Promise<void> {
-  const s = await requirePage("expenses.create");
-  const raw = String(form.get("decision") ?? "");
-  const decision = raw === "keep" || raw === "exclude" ? raw : null;
-  try {
-    await setDoubleCountDecision(s.ctx, { id: String(form.get("id") ?? ""), decision, reason: String(form.get("reason") ?? "") });
-  } catch (e) {
-    if (!(e instanceof DoubleCountDecisionError) && !(e instanceof PermissionDeniedError)) console.error("[charges] décision double comptage", e);
-    throw e;
-  }
-  revalidatePath("/", "layout");
+  return quietAction("doubleCountDecisionAction", async () => {
+    const s = await requirePage("expenses.create");
+    const raw = String(form.get("decision") ?? "");
+    const decision = raw === "keep" || raw === "exclude" ? raw : null;
+    try {
+      await setDoubleCountDecision(s.ctx, { id: String(form.get("id") ?? ""), decision, reason: String(form.get("reason") ?? "") });
+    } catch (e) {
+      if (!(e instanceof DoubleCountDecisionError) && !(e instanceof PermissionDeniedError)) console.error("[charges] décision double comptage", e);
+      throw e;
+    }
+    revalidatePath("/", "layout");
+  });
 }

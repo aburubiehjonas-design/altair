@@ -158,7 +158,11 @@ describe("détection automatique (planificateur)", () => {
       contract: { kind: "cdi", startDate: "2026-01-01", position: "Cuisinière", weeklyHours: "39", hourlyRateGross: "13" } })).id;
     await createShift(A.ctx, { establishmentId: est2, employeeId: emp, date: "2026-11-28", startTime: "09:00", endTime: "15:00" });
     // Le 30/11 à 15 h, la veille (29/11) est un jour fermé pour l'annexe : rien n'aurait été ouvert pour elle.
-    await db.delete(schema.haccpCorrectiveActions).where(and(eq(schema.haccpCorrectiveActions.establishmentId, est2), eq(schema.haccpCorrectiveActions.source, "releves_manquants")));
+    // Mise en place du scénario : le registre refuse toute suppression hors purge d'établissement.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('altair.purge_establishment', ${est2}, true)`);
+      await tx.delete(schema.haccpCorrectiveActions).where(and(eq(schema.haccpCorrectiveActions.establishmentId, est2), eq(schema.haccpCorrectiveActions.source, "releves_manquants")));
+    });
     const r = await runHaccpAutomation(new Date("2026-11-30T17:00:00Z"));
     expect(r.missingReadings).toBe(0);
   });

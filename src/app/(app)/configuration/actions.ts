@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -33,8 +34,10 @@ export async function quickSetupAction(_p: FormState, f: FormData): Promise<Form
 
 /** « Pas concerné » sur une étape, ou retour en arrière. */
 export async function skipStepAction(f: FormData) {
-  const s = await requirePage("structure.manage");
-  await setStepSkipped(s.ctx, str(f, "key"), str(f, "skip") === "1");
-  revalidatePath("/configuration");
-  revalidatePath("/");
+  return quietAction("skipStepAction", async () => {
+    const s = await requirePage("structure.manage");
+    await setStepSkipped(s.ctx, str(f, "key"), str(f, "skip") === "1");
+    revalidatePath("/configuration");
+    revalidatePath("/");
+  });
 }

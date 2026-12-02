@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { ReportError, customizeReport, managementReport, reportPdf } from "@/lib/services/reports";
 import { getOrganization } from "@/lib/services/structure";
@@ -7,7 +7,7 @@ import { logGeneratedDownload } from "@/lib/services/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "dashboard.view")) return new Response("Accès refusé", { status: 403 });
   const q = await reportQuery(s.ctx, spOf(req.url));

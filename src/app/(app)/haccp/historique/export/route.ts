@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { HISTORY_MODULES, haccpHistory, isHistoryModule } from "@/lib/services/haccp-history";
 import { resolveEstablishmentScope } from "@/lib/services/scope";
@@ -9,7 +9,7 @@ import { fmtDateTime } from "@/lib/haccp/format";
 
 /** Export Excel (CSV « ; », UTF-8 avec BOM, ouvert directement par Excel) de l'historique d'un module HACCP. */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "haccp.view")) return new Response("Accès refusé", { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);

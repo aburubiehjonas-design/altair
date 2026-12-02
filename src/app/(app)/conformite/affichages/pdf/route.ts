@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { ComplianceError } from "@/lib/services/compliance";
 import { postingsPdf } from "@/lib/services/compliance-postings";
@@ -9,7 +9,7 @@ const text = (body: string, status: number) => new Response(body, { status, head
 
 /** Affiches en PDF : ?e=<établissement>&format=A4|A3, et code=<affiche> ou public=salaries|clients (toutes sinon). */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return text("Non authentifié", 401);
   if (!hasPermission(s.ctx, "compliance.view")) return text("Accès refusé", 403);
   const sp = new URL(req.url).searchParams;

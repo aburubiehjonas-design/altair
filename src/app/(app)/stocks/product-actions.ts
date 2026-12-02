@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -21,6 +22,7 @@ const productInput = (f: FormData): ProductInput => ({
   name: str(f, "name"), unit: str(f, "unit") as ProductInput["unit"], category: str(f, "category"), family: str(f, "family"), storageZone: str(f, "storageZone"),
   packLabel: str(f, "packLabel"), packSize: str(f, "packSize"), defaultSupplierId: str(f, "defaultSupplierId"), supplierRef: str(f, "supplierRef"), barcode: str(f, "barcode"), catalogPriceHt: str(f, "catalogPriceHt"),
   allergens: f.getAll("allergens").map(String), allergenTraces: f.getAll("allergenTraces").map(String),
+  allergensVerified: f.has("allergensVerifiedShown") ? f.get("allergensVerified") === "1" : undefined,
 });
 
 export async function saveProductAction(_p: ProductState, f: FormData): Promise<ProductState> {
@@ -35,9 +37,11 @@ export async function saveProductAction(_p: ProductState, f: FormData): Promise<
 }
 
 export async function archiveProductAction(f: FormData): Promise<void> {
-  const s = await requirePage("stock.manage");
-  await setProductArchived(s.ctx, str(f, "id"), str(f, "archived") === "1");
-  revalidatePath("/stocks", "layout");
+  return quietAction("archiveProductAction", async () => {
+    const s = await requirePage("stock.manage");
+    await setProductArchived(s.ctx, str(f, "id"), str(f, "archived") === "1");
+    revalidatePath("/stocks", "layout");
+  });
 }
 
 /** Seuils : champs `min:<itemId>` et `target:<itemId>` pour un établissement. */

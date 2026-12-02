@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -36,10 +37,12 @@ export async function similarAction(text: string) {
 }
 
 export async function voteAction(f: FormData) {
-  const s = await requirePage("feedback.use");
-  const id = str(f, "id");
-  try { await toggleVote(s.ctx, id); } catch (e) { if (!(e instanceof FeedbackError)) throw e; }
-  revalidatePath("/idees", "layout");
+  return quietAction("voteAction", async () => {
+    const s = await requirePage("feedback.use");
+    const id = str(f, "id");
+    try { await toggleVote(s.ctx, id); } catch (e) { if (!(e instanceof FeedbackError)) throw e; }
+    revalidatePath("/idees", "layout");
+  });
 }
 
 export async function commentAction(_p: FormState, f: FormData): Promise<FormState> {

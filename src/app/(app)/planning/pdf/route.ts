@@ -1,10 +1,10 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { publishedPlanningPdf, weekPlanningPdf } from "@/lib/services/planning";
 
 /** Planning de la semaine en PDF (A4 paysage), toutes équipes ou une seule (?equipe=) ; ?publie=1 : le PDF archivé à la dernière publication. */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "team.view")) return new Response("Accès refusé", { status: 403 });
   const q = new URL(req.url).searchParams;

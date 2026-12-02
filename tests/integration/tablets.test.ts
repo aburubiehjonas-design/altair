@@ -5,7 +5,7 @@ import { createEmployee } from "@/lib/services/team";
 import { createUser } from "@/lib/services/auth";
 import { clockEventPhoto, dayBoard, kioskRoster, punch, punchPhoto, setPin } from "@/lib/services/clock";
 import {
-  TabletError, createTablet, endOperator, listTablets, loadTabletSession, normalizePairingCode, pairTablet, renewPairingCode, revokeTablet, setTabletPhoto,
+  TabletError, createTablet, endOperator, listTablets, loadTabletSession, normalizePairingCode, pairTablet, PAIRING_MAX_FAILURES, renewPairingCode, revokeTablet, setTabletPhoto,
   startOperator, tabletAllowedPath, tabletPeople,
 } from "@/lib/services/tablets";
 import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -77,6 +77,13 @@ describe("Tablettes de l'établissement", () => {
     await expect(kioskRoster(t.ctx, other)).rejects.toThrow(PermissionDeniedError);
     expect(() => punchPhoto(new Uint8Array([1, 2, 3, 4]))).toThrow(/JPEG/);
     expect(() => punchPhoto(new Uint8Array(400 * 1024).fill(0xff))).toThrow(/300 Ko/);
+  });
+
+  it("appairage : essais limités par connexion, sans gêner une autre connexion", async () => {
+    const { code } = await createTablet(A.ctx, { establishmentId: est, mode: "pointeuse", name: "Essais" }, T0);
+    for (let i = 0; i < PAIRING_MAX_FAILURES; i++) await expect(pairTablet("ZZZZZZZZ", at(1), undefined, "10.9.0.1")).rejects.toThrow(/inconnu ou expiré/);
+    await expect(pairTablet(code, at(1), undefined, "10.9.0.1")).rejects.toThrow(/Trop d'essais/);
+    expect((await pairTablet(code, at(1), undefined, "10.9.0.2")).token).toBeTruthy();
   });
 
   it("code expiré après 15 minutes ; réappairer déconnecte l'ancienne tablette ; retirer coupe l'accès", async () => {

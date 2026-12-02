@@ -1,3 +1,4 @@
+import { COLD_CONTENT_HINT } from "@/lib/haccp/rules";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -26,7 +27,7 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Équipements"
-        description="Frigos, chambres froides, congélateurs, vitrines et maintien au chaud, avec leur plage de température. Un équipement n'est jamais supprimé : archivez-le pour garder son historique."
+        description={`Frigos, chambres froides, congélateurs, vitrines et maintien au chaud, avec leur plage de température. Un équipement n'est jamais supprimé : archivez-le pour garder son historique. ${COLD_CONTENT_HINT}`}
         actions={<EstablishmentPicker action="/haccp/equipements" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1.6fr_1fr]">

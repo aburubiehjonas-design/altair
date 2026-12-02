@@ -1,10 +1,10 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { readScreenshot } from "@/lib/services/feedback";
 
 /** Capture jointe à un retour : servie seulement à qui peut voir le retour (un problème : son auteur et la direction). */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "feedback.use")) return new Response("Accès refusé", { status: 403 });
   try {

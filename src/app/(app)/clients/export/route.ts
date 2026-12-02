@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { consentSourceLabel, exportCustomers } from "@/lib/services/customers";
 import { formatPhone } from "@/lib/reservations/rules";
@@ -12,7 +12,7 @@ const stamp = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { timeZo
 
 /** Export des fiches clients (CSV, séparateur « ; », ouvrable dans Excel). L'export est tracé dans le journal. */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "customers.manage")) return new Response("Accès refusé", { status: 403 });
   const today = todayParis();

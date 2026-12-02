@@ -225,10 +225,16 @@ export function assertEstablishment(ctx: AccessContext, establishmentId: string)
   if (!canAccessEstablishment(ctx, establishmentId)) throw new PermissionDeniedError("establishment");
 }
 
-/** Rôles de direction concernés quand l'organisation impose la double authentification. */
-export const MFA_REQUIRED_ROLES: readonly Role[] = ["owner", "admin", "director", "accountant", "rh", "controller"];
+/** Rôles de direction pour lesquels la double authentification est obligatoire (hors organisation de démonstration). */
+export const MFA_REQUIRED_ROLES: readonly Role[] = ["owner", "admin", "director", "manager", "accountant", "rh", "controller"];
 
-/** Vrai si ce compte doit d'abord activer la double authentification avant d'utiliser ALTAIR. */
-export function mfaSetupRequired(o: { requireMfa: boolean; isDemo: boolean } | null, role: Role, mfaEnabled: boolean): boolean {
-  return !!o && o.requireMfa && !o.isDemo && !mfaEnabled && MFA_REQUIRED_ROLES.includes(role);
+/**
+ * Vrai si ce compte doit d'abord activer la double authentification avant d'utiliser ALTAIR : toujours pour les rôles
+ * de direction d'une organisation réelle (le réglage de l'organisation ne permet plus de la retirer), et toujours pour
+ * un super-administrateur de la plateforme (accès à toutes les organisations). Jamais en démonstration.
+ */
+export function mfaSetupRequired(o: { requireMfa: boolean; isDemo: boolean } | null, role: Role, mfaEnabled: boolean, platformAdmin = false): boolean {
+  if (mfaEnabled) return false;
+  if (platformAdmin) return true;
+  return !!o && !o.isDemo && MFA_REQUIRED_ROLES.includes(role);
 }

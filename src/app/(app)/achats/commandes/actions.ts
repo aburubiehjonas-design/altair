@@ -1,4 +1,5 @@
 "use server";
+import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -48,9 +49,11 @@ export async function saveOrderAction(_p: OrderState, f: FormData): Promise<Orde
 }
 
 export async function confirmOrderAction(f: FormData): Promise<void> {
-  const s = await requirePage("purchases.manage");
-  await confirmOrder(s.ctx, str(f, "id"));
-  revalidatePath("/achats", "layout");
+  return quietAction("confirmOrderAction", async () => {
+    const s = await requirePage("purchases.manage");
+    await confirmOrder(s.ctx, str(f, "id"));
+    revalidatePath("/achats", "layout");
+  });
 }
 
 export async function cancelOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
@@ -61,10 +64,12 @@ export async function cancelOrderAction(_p: OrderState, f: FormData): Promise<Or
 }
 
 export async function deleteDraftOrderAction(f: FormData): Promise<void> {
-  const s = await requirePage("purchases.manage");
-  await deleteDraftOrder(s.ctx, str(f, "id"));
-  revalidatePath("/achats", "layout");
-  redirect("/achats/commandes");
+  return quietAction("deleteDraftOrderAction", async () => {
+    const s = await requirePage("purchases.manage");
+    await deleteDraftOrder(s.ctx, str(f, "id"));
+    revalidatePath("/achats", "layout");
+    redirect("/achats/commandes");
+  });
 }
 
 /** Réception : champs rq:<lineId>, rp:<lineId>, rn:<lineId>. */
@@ -108,9 +113,11 @@ export async function scanDeliveryNoteAction(_p: OrderState, f: FormData): Promi
 }
 
 export async function acknowledgeSupplierGapsAction(f: FormData): Promise<void> {
-  const s = await requirePage("purchases.manage");
-  await acknowledgeSupplierGaps(s.ctx, str(f, "id"));
-  revalidatePath("/", "layout");
+  return quietAction("acknowledgeSupplierGapsAction", async () => {
+    const s = await requirePage("purchases.manage");
+    await acknowledgeSupplierGaps(s.ctx, str(f, "id"));
+    revalidatePath("/", "layout");
+  });
 }
 
 /** Commandes du jour (v0.171) : brouillon prérempli avec les quantités proposées, ouvert pour relecture. */

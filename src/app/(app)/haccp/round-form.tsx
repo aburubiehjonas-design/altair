@@ -1,10 +1,8 @@
 "use client";
-import { useActionState, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { recordTemperaturesAction, syncOfflineReadingsAction } from "./actions";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { submitRoundAction, syncOfflineReadingsAction } from "./actions";
 import { batchFromForm, pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/haccp/offline-queue";
 import { Alert } from "@/components/ui/primitives";
-import type { FormState } from "@/components/ui/action-form";
-import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export type RoundRow = { id: string; name: string; location: string | null; min: string | null; max: string | null; range: string; todayCount: number; expected: number; last: string | null; lastConform: boolean | null };
 
@@ -18,33 +16,44 @@ export const CORRECTIVE_ACTIONS = [
   "Technicien appelé",
 ];
 
-const idle: FormState = { status: "idle", message: null };
 /** Valeur affichée seulement (aide à la saisie) : la conformité officielle est recalculée par le serveur en Decimal. */
 const num = (v: string) => Number(v.replace(",", ".").replace("−", "-"));
 
 /** Tournée des températures sur téléphone : un champ par équipement, signe − prérempli pour le froid négatif, action corrective demandée si hors plage. */
 export function RoundForm({ establishmentId, rows }: { establishmentId: string; rows: RoundRow[] }) {
-  const [s, action, pending] = useActionState(recordTemperaturesAction, idle);
-  const actionSubmit = useKeptSubmit(s, action);
+  const [s, setS] = useState<{ status: "idle" | "success" | "error"; message: string | null }>({ status: "idle", message: null });
+  const [pending, setPending] = useState(false);
   const [round, setRound] = useState(0);
-  useEffect(() => { if (s.status === "success") setRound((r) => r + 1); }, [s]);
   const offline = useOfflineQueue(establishmentId);
-  // Sans réseau : la tournée est gardée sur l'appareil (heure réelle du relevé) et partira toute seule au retour du réseau.
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      e.preventDefault();
-      if (!e.currentTarget.reportValidity()) return;
-      if (offline.keep(new FormData(e.currentTarget))) setRound((r) => r + 1);
-      return;
+  // Chaque relevé reçoit son identifiant sur l'appareil avant l'envoi. Sans réseau, ou si l'envoi échoue (Wi-Fi sans Internet,
+  // serveur injoignable), la tournée est gardée sur l'appareil avec l'heure réelle du relevé et repart toute seule ensuite :
+  // aucune saisie n'est perdue, aucune n'est comptée deux fois. Une erreur de saisie laisse le formulaire tel quel.
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    if (!form.reportValidity() || pending) return;
+    const batch = batchFromForm(new FormData(form), () => crypto.randomUUID(), new Date());
+    if (!batch) { setS({ status: "error", message: "Saisissez au moins une température." }); return; }
+    const keepIt = () => { if (offline.keep(batch)) { setS({ status: "idle", message: null }); setRound((r) => r + 1); } };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) { keepIt(); return; }
+    setPending(true);
+    try {
+      const r = await submitRoundAction({ establishmentId: batch.establishmentId, readAt: batch.readAt, entries: batch.entries });
+      if (r.ok) { offline.clearNotice(); setS({ status: "success", message: r.message }); setRound((x) => x + 1); }
+      else if (r.retry) keepIt();
+      else setS({ status: "error", message: r.message });
+    } catch {
+      keepIt();
+    } finally {
+      setPending(false);
     }
-    actionSubmit(e);
   }
   // Filtre par zone (emplacement de l'équipement) : les lignes masquées gardent leur saisie et partent avec le formulaire.
   const zones = [...new Set(rows.map((r) => r.location?.trim()).filter((z): z is string => !!z))].sort((a, b) => a.localeCompare(b, "fr"));
   const [zone, setZone] = useState<string | null>(null);
   const visible = (r: RoundRow) => zone === null || (zone === "" ? !r.location?.trim() : r.location?.trim() === zone);
   return (
-    <form action={action} onSubmit={onSubmit} className="space-y-3" key={round}>
+    <form onSubmit={onSubmit} className="space-y-3" key={round}>
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <datalist id="haccp-actions">{CORRECTIVE_ACTIONS.map((a) => <option key={a} value={a} />)}</datalist>
       {zones.length > 0 && (
@@ -110,21 +119,21 @@ function useOfflineQueue(establishmentId: string) {
     void flush();
     const on = () => void flush();
     window.addEventListener("online", on);
-    return () => window.removeEventListener("online", on);
+    // Wi-Fi « connecté » sans Internet : l'évènement « online » ne vient jamais, on réessaie donc régulièrement.
+    const timer = window.setInterval(on, 60_000);
+    return () => { window.removeEventListener("online", on); window.clearInterval(timer); };
   }, [flush]);
-  const keep = (f: FormData) => {
-    const b = batchFromForm(f, () => crypto.randomUUID(), new Date());
-    if (!b) { setNotice({ tone: "danger", text: "Saisissez au moins une température." }); return false; }
+  const keep = (b: OfflineBatch) => {
     const q = [...readQueue(store()), b];
     if (!writeQueue(store(), q)) { setNotice({ tone: "danger", text: "Pas de réseau et stockage de l'appareil indisponible : notez les relevés et saisissez-les au retour du réseau." }); return false; }
     setQueue(q);
-    setNotice({ tone: "warning", text: `Pas de réseau : ${b.entries.length} relevé(s) gardé(s) sur l'appareil avec l'heure de saisie. Envoi automatique au retour du réseau.` });
+    setNotice({ tone: "warning", text: `Envoi impossible pour le moment : ${b.entries.length} relevé(s) gardé(s) sur l'appareil avec l'heure de saisie. Envoi automatique dès que le serveur répond.` });
     return true;
   };
   const dropFailed = () => { const q = readQueue(store()).filter((b) => !b.error); writeQueue(store(), q); setQueue(q); setNotice(null); };
   const mine = queue.filter((b) => b.establishmentId === establishmentId);
   const failedN = pendingCount(mine.filter((b) => b.error));
-  return { pending: pendingCount(mine), failed: failedN ? `${failedN} refusé(s) : ${mine.find((b) => b.error)?.error}` : "", notice, keep, flush: () => void flush(), dropFailed };
+  return { pending: pendingCount(mine), failed: failedN ? `${failedN} refusé(s) : ${mine.find((b) => b.error)?.error}` : "", notice, keep, clearNotice: () => setNotice(null), flush: () => void flush(), dropFailed };
 }
 
 function Row({ r, hidden }: { r: RoundRow; hidden?: boolean }) {

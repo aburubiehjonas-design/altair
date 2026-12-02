@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { decisionLabel, getReceptionControl, listReceptionControls } from "@/lib/services/haccp";
 import { receptionCategoryLabel } from "@/lib/haccp/rules";
@@ -10,7 +10,7 @@ import { csvCell as cell, csvNum as num } from "@/lib/web/csv";
 
 /** Export CSV : une ligne par produit contrôlé, avec les informations de la livraison. */
 export async function GET(req: Request) {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "haccp.view")) return new Response("Accès refusé", { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);
