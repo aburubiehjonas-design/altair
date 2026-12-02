@@ -6,17 +6,19 @@
  *   l'expert-comptable (Pennylane), jamais remplacé.
  * Droits : lecture finance.view ; écriture purchases.manage (personne qui tient les achats et les factures).
  */
-import { and, desc, eq, gte, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, toDecimal } from "@/lib/finance";
 import { addMonthsClamped } from "@/lib/finance/recurrence";
+import { addDays as addDaysIso } from "@/lib/finance";
 import {
   ASSET_CATEGORIES, FINANCINGS, defaultLifeMonths, depreciationSchedule, dotationForYear, leaseRemaining, netBookValueAt, reachesAssetThreshold, type AssetCategory, type Financing,
 } from "@/lib/admin/assets";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { assertPeriodOpen } from "./period-guard";
 
 export class AssetError extends Error {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -50,6 +52,8 @@ export async function createAsset(ctx: AccessContext, input: AssetInput, dbx: DB
   assertPermission(ctx, "purchases.manage");
   const d = assetSchema.parse(input);
   await requireEstablishment(ctx, d.establishmentId, dbx);
+  // Le registre alimente le résultat (dotations, facture retirée le jour de l'achat) : pas d'inscription dans un mois clôturé.
+  await assertPeriodOpen(dbx, ctx.organizationId, d.establishmentId, { from: d.acquiredOn, to: "9999-12-31" }, (m) => new AssetError(m));
   if (d.financing === "achat") {
     if (!d.amountHt || toDecimal(d.amountHt).lte(0)) throw new AssetError("Indiquez le coût d'acquisition HT.");
   } else {
@@ -88,6 +92,78 @@ export async function createAsset(ctx: AccessContext, input: AssetInput, dbx: DB
   }
 }
 
+/**
+ * Pièces d'achat proposées pour un bien inscrit sans pièce (FIN-008) : factures ALTAIR et pièces Pennylane du même
+ * établissement, à 90 jours de l'acquisition, pas encore liées à un bien ; les plus proches du coût d'abord. Le choix
+ * reste à l'utilisateur : rien n'est rapproché automatiquement.
+ */
+export async function assetLinkCandidates(ctx: AccessContext, assetId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "finance.view");
+  if (!isUuid(assetId)) throw new AssetError("Bien introuvable.");
+  const fa = schema.fixedAssets;
+  const [a] = await dbx.select().from(fa).where(and(eq(fa.id, assetId), eq(fa.organizationId, ctx.organizationId)));
+  if (!a) throw new AssetError("Bien introuvable.");
+  await requireEstablishment(ctx, a.establishmentId, dbx);
+  const from = addDaysIso(a.acquiredOn, -90), to = addDaysIso(a.acquiredOn, 90);
+  const pi = schema.purchaseInvoices, s = schema.suppliers, pr = schema.pennylaneRecords;
+  const linkedInv = dbx.select({ id: fa.purchaseInvoiceId }).from(fa).where(and(eq(fa.organizationId, ctx.organizationId), sql`${fa.purchaseInvoiceId} IS NOT NULL`));
+  const purchases = await dbx.select({ id: pi.id, number: pi.invoiceNumber, date: pi.invoiceDate, totalHt: pi.totalHt, supplierName: s.name })
+    .from(pi).innerJoin(s, eq(s.id, pi.supplierId))
+    .where(and(eq(pi.organizationId, ctx.organizationId), eq(pi.establishmentId, a.establishmentId), eq(pi.kind, "invoice"), isNull(pi.cancelledAt),
+      gte(pi.invoiceDate, from), lte(pi.invoiceDate, to), notInArray(pi.id, linkedInv as never)));
+  const linkedPl = new Set((await dbx.select({ id: fa.pennylaneRecordId }).from(fa).where(and(eq(fa.organizationId, ctx.organizationId), sql`${fa.pennylaneRecordId} IS NOT NULL`))).map((x) => x.id));
+  const pennylane = (await dbx.select({ id: pr.id, number: pr.number, label: pr.label, thirdParty: pr.thirdParty, date: pr.date, amount: pr.amount, tax: pr.tax })
+    .from(pr).where(and(eq(pr.organizationId, ctx.organizationId), eq(pr.establishmentId, a.establishmentId), eq(pr.kind, "supplier_invoice"), gte(pr.date, from), lte(pr.date, to))))
+    .filter((x) => !linkedPl.has(x.id))
+    .map((x) => ({ id: x.id, number: x.number, date: x.date, supplierName: x.thirdParty ?? x.label, totalHt: x.amount ? (x.tax ? Money.of(x.amount).sub(Money.of(x.tax)) : Money.of(x.amount)).toFixed() : null }));
+  const gap = (v: string | null) => { if (!v || !a.amountHt) return Number.MAX_SAFE_INTEGER; const d = Money.of(v).sub(Money.of(a.amountHt)); return Number((d.isNegative() ? d.negate() : d).toMinor()); };
+  const all = [...purchases.map((x) => ({ kind: "purchaseInvoiceId" as const, ...x, totalHt: x.totalHt })), ...pennylane.map((x) => ({ kind: "pennylaneRecordId" as const, ...x }))];
+  return all.sort((x, y) => gap(x.totalHt) - gap(y.totalHt) || String(x.date).localeCompare(String(y.date))).slice(0, 30);
+}
+
+/**
+ * Lie un bien inscrit sans pièce à sa facture d'achat ALTAIR ou à sa pièce Pennylane, choisie par l'utilisateur (FIN-008) :
+ * la pièce sort alors des charges du jour, sur toutes les périodes. Une seule fois ; refusé si un mois concerné est clôturé.
+ */
+export async function linkAssetDocument(ctx: AccessContext, assetId: string, input: { purchaseInvoiceId?: string | null; pennylaneRecordId?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  if (!isUuid(assetId)) throw new AssetError("Bien introuvable.");
+  const inv = input.purchaseInvoiceId || null, rec = input.pennylaneRecordId || null;
+  if ((inv ? 1 : 0) + (rec ? 1 : 0) !== 1) throw new AssetError("Choisissez une pièce d'achat.");
+  if ((inv && !isUuid(inv)) || (rec && !isUuid(rec))) throw new AssetError("Pièce introuvable.");
+  const fa = schema.fixedAssets;
+  const [a] = await dbx.select().from(fa).where(and(eq(fa.id, assetId), eq(fa.organizationId, ctx.organizationId)));
+  if (!a) throw new AssetError("Bien introuvable.");
+  await requireEstablishment(ctx, a.establishmentId, dbx);
+  if (a.financing !== "achat") throw new AssetError("Seul un bien acheté se lie à une facture d'achat.");
+  if (a.purchaseInvoiceId || a.pennylaneRecordId) throw new AssetError("Ce bien est déjà lié à une pièce d'achat.");
+  let docDate: string | null = null;
+  if (inv) {
+    const [i] = await dbx.select({ date: schema.purchaseInvoices.invoiceDate }).from(schema.purchaseInvoices)
+      .where(and(eq(schema.purchaseInvoices.id, inv), eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, a.establishmentId)));
+    if (!i) throw new AssetError("Facture introuvable dans cet établissement.");
+    docDate = i.date;
+  } else {
+    const [p] = await dbx.select({ date: schema.pennylaneRecords.date }).from(schema.pennylaneRecords)
+      .where(and(eq(schema.pennylaneRecords.id, rec!), eq(schema.pennylaneRecords.organizationId, ctx.organizationId), eq(schema.pennylaneRecords.establishmentId, a.establishmentId)));
+    if (!p) throw new AssetError("Facture Pennylane introuvable dans cet établissement.");
+    docDate = p.date;
+  }
+  // La pièce quitte les charges de son mois : ce mois (et l'acquisition) doivent être ouverts.
+  const first = [a.acquiredOn, docDate].filter((x): x is string => !!x).sort()[0]!;
+  await assertPeriodOpen(dbx, ctx.organizationId, a.establishmentId, { from: first, to: "9999-12-31" }, (m) => new AssetError(m));
+  try {
+    await dbx.transaction(async (tx) => {
+      await tx.update(fa).set({ purchaseInvoiceId: inv, pennylaneRecordId: rec, updatedAt: new Date() }).where(and(eq(fa.id, assetId), eq(fa.organizationId, ctx.organizationId)));
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "asset.link", entityType: "fixed_asset", entityId: assetId,
+        before: { purchaseInvoiceId: null, pennylaneRecordId: null }, after: { purchaseInvoiceId: inv, pennylaneRecordId: rec } });
+    });
+  } catch (e) {
+    if (((e as { code?: string }).code ?? (e as { cause?: { code?: string } }).cause?.code) === "23505") throw new AssetError("Cette pièce est déjà liée à un autre bien.");
+    throw e;
+  }
+}
+
 /** Sortie du registre (vente, mise au rebut, fin de contrat) : jamais supprimée. */
 export async function disposeAsset(ctx: AccessContext, id: string, input: { disposedOn: string; reason: string }, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -101,6 +177,7 @@ export async function disposeAsset(ctx: AccessContext, id: string, input: { disp
   await requireEstablishment(ctx, a.establishmentId, dbx);
   if (a.disposedOn) throw new AssetError("Ce bien est déjà sorti du registre.");
   if (input.disposedOn < a.acquiredOn) throw new AssetError("La sortie ne peut pas précéder l'acquisition.");
+  await assertPeriodOpen(dbx, ctx.organizationId, a.establishmentId, { from: input.disposedOn, to: "9999-12-31" }, (m) => new AssetError(m));
   await dbx.transaction(async (tx) => {
     await tx.update(fa).set({ disposedOn: input.disposedOn, disposalReason: reason.slice(0, 300), updatedAt: new Date() }).where(eq(fa.id, id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "asset.dispose", entityType: "fixed_asset", entityId: id, before: { disposedOn: null }, after: { disposedOn: input.disposedOn, reason } });

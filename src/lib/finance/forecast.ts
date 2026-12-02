@@ -295,7 +295,7 @@ export function computeBreakEven(input: BreakEvenInput): BreakEven {
   const unreachable = rate !== null && rate.lte(0) ? ["Les coûts variables dépassent le CA : aucun seuil de rentabilité n'est atteignable à ces prix."] : [];
   return {
     fixedCharges: fig("fixed_charges", "Charges fixes", revenue ? fixed.toFixed() : null, "EUR", "Somme des charges hors achats alimentaires, boissons, commissions (bancaires, plateformes) et redevances, au prorata de la période"),
-    variableCharges: fig("variable_charges", "Charges variables", revenue ? variable.toFixed() : null, "EUR", "Achats alimentaires + boissons + commissions bancaires de la période"),
+    variableCharges: fig("variable_charges", "Charges variables", revenue ? variable.toFixed() : null, "EUR", "Achats alimentaires + boissons + commissions (bancaires, plateformes) + redevances de la période"),
     contributionMarginRate: fig("contribution_margin_rate", "Taux de marge sur coûts variables", rate === null ? null : rate.times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2), "percent", "(CA HT − charges variables) ÷ CA HT", unreachable),
     breakEvenRevenue: fig("break_even_revenue", "Seuil de rentabilité (CA HT)", seuil ? seuil.round().toFixed() : null, "EUR", "Charges fixes ÷ taux de marge sur coûts variables", unreachable),
     safetyMargin: fig("safety_margin", "Marge de sécurité", seuil && revenue ? revenue.sub(seuil).amount.div(revenue.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2) : null, "percent", "(CA HT − seuil) ÷ CA HT ; négatif = sous le seuil", unreachable),

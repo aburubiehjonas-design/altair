@@ -17,12 +17,15 @@ export async function GET(req: Request) {
   let p: Awaited<ReturnType<typeof payrollMonth>>;
   try { p = await payrollMonth(s.ctx, est, month); } catch { return new Response("Accès refusé ou mois invalide", { status: 403 }); }
   const kinds = p.absenceKinds;
-  const head = ["Salarié", "Équipe", "Contrat", "Heures hebdo contrat", "Heures travaillées", "Heures prévues au planning", "Heures complémentaires +10 %", "Heures complémentaires +25 %", "Heures sup +10 %", "Heures sup +20 %", "Heures sup +50 %",
-    "Repas pris sur place", ...kinds.map((k) => `${k.label} (jours)`), "Absences injustifiées", "Jours validés", "Jours pointés", "Jours d'après le planning", "Pointages à valider", "Heures des mêmes semaines dans les autres établissements de la société"];
+  const head = ["Salarié", "Équipe", "Contrat", "Heures hebdo contrat", "Heures travaillées", "Heures prévues au planning", "Heures complémentaires", "Heures sup +10 %", "Heures sup +20 %", "Heures sup +50 %",
+    "Repas pris sur place", ...kinds.map((k) => `${k.label} (jours)`), "Absences injustifiées", "Jours validés", "Jours pointés", "Jours d'après le planning", "Pointages à valider",
+    // Colonnes ajoutées en v0.187, en fin de fichier pour ne pas décaler un import existant chez le cabinet de paie.
+    "Dont complémentaires +10 %", "Dont complémentaires +25 %", "Heures validées ou pointées des mêmes semaines dans les autres établissements de la société", "Heures seulement planifiées dans les autres établissements (non comptées dans le seuil)"];
   const rows = p.rows.map((r) => [
     cell(r.employee.name), cell(r.employee.team), cell(r.contract ? contractKindLabel(r.contract.kind) : ""), r.contract?.weeklyHours?.replace(".", ",") ?? "",
-    decimalHours(r.workedMin), decimalHours(r.plannedMin), decimalHours(r.split.comp10), decimalHours(r.split.comp25), decimalHours(r.split.ot10), decimalHours(r.split.ot20), decimalHours(r.split.ot50),
-    String(r.meals), ...kinds.map((k) => String(r.absences[k.code] ?? 0).replace(".", ",")), String(r.noShows), String(r.days.validated), String(r.days.clock), String(r.days.planned), String(r.pendingClock), decimalHours(r.elsewhereMin),
+    decimalHours(r.workedMin), decimalHours(r.plannedMin), decimalHours(r.split.complementary), decimalHours(r.split.ot10), decimalHours(r.split.ot20), decimalHours(r.split.ot50),
+    String(r.meals), ...kinds.map((k) => String(r.absences[k.code] ?? 0).replace(".", ",")), String(r.noShows), String(r.days.validated), String(r.days.clock), String(r.days.planned), String(r.pendingClock), decimalHours(r.split.comp10), decimalHours(r.split.comp25), r.elsewhereHidden ? "non communiqué" : decimalHours(r.elsewhereMin),
+    r.elsewhereHidden ? "non communiqué" : decimalHours(r.elsewherePendingMin),
   ].join(";"));
   const body = "﻿" + [head.join(";"), ...rows].join("\r\n");
   const fileName = `altair-paie-${month}.csv`;

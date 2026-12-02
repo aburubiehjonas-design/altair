@@ -6,7 +6,7 @@
  */
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { EMPTY_SPLIT, addSplits, mondaysOfMonth, splitWeekAcross, type WeekSplit } from "@/lib/team/payroll";
@@ -25,6 +25,13 @@ export type PayrollRow = {
   split: WeekSplit;
   /** Minutes faites les mêmes semaines dans d'autres établissements de la même société (comptées pour les majorations, FIN-012). */
   elsewhereMin: number;
+  /** Heures planifiées mais ni validées ni pointées dans un autre établissement de la même société : non comptées dans le seuil, signalées. */
+  elsewherePendingMin: number;
+  /**
+   * true : un autre établissement de la société est hors du périmètre de l'utilisateur ; ses heures comptent pour le seuil
+   * des heures supplémentaires mais ne sont pas affichées (elsewhereMin et elsewherePendingMin valent alors 0).
+   */
+  elsewhereHidden: boolean;
   meals: number;
   noShows: number;
   absences: Record<string, number>;
@@ -76,7 +83,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
     // Contrat affiché : le dernier en cours sur la période. Le seuil des heures complémentaires est, lui, pris semaine par semaine (avenant en cours de mois).
     const c = own.filter((x) => !x.endDate || x.endDate >= from).at(-1) ?? null;
     const row: PayrollRow = { employee: { id: p.id, name: fullName(p), team: p.team }, contract: c ? { kind: c.kind, weeklyHours: c.weeklyHours } : null,
-      workedMin: 0, plannedMin: 0, days: { validated: 0, clock: 0, planned: 0 }, split: EMPTY_SPLIT, elsewhereMin: 0, meals: 0, noShows: 0, absences: {}, pendingClock: 0 };
+      workedMin: 0, plannedMin: 0, days: { validated: 0, clock: 0, planned: 0 }, split: EMPTY_SPLIT, elsewhereMin: 0, elsewherePendingMin: 0, elsewhereHidden: false, meals: 0, noShows: 0, absences: {}, pendingClock: 0 };
     for (const monday of mondays) {
       const sunday = addDays(monday, 6);
       const wc = own.filter((x) => x.startDate <= sunday && (!x.endDate || x.endDate >= monday)).at(-1) ?? null;
@@ -99,14 +106,21 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         else if (worked > 0 && h.method === "planning") row.days.planned++;
         week += worked;
         if (worked > 0) parts.push({ date: day, establishmentId, minutes: worked });
+        // Heures des autres établissements : validées ou pointées seulement (un planning non validé ailleurs, par exemple un
+        // shift resté après une mutation, ne déplace pas le seuil des heures supplémentaires ; il est signalé).
         for (const est of siblings) {
-          const m = chooseDayMinutes(otherShifts.filter((s) => s.establishmentId === est && s.employeeId === p.id && s.date === day),
-            otherEvents.filter((e) => e.establishmentId === est && e.employeeId === p.id && e.day === day), { plannedFallback: "any" }).minutes;
-          if (m > 0) { parts.push({ date: day, establishmentId: est, minutes: m }); row.elsewhereMin += m; }
+          const o = chooseDayMinutes(otherShifts.filter((s) => s.establishmentId === est && s.employeeId === p.id && s.date === day),
+            otherEvents.filter((e) => e.establishmentId === est && e.employeeId === p.id && e.day === day), { plannedFallback: "any" });
+          if (o.minutes <= 0) continue;
+          if (o.method === "validated" || o.method === "clock") { parts.push({ date: day, establishmentId: est, minutes: o.minutes }); row.elsewhereMin += o.minutes; }
+          else row.elsewherePendingMin += o.minutes;
         }
       }
       row.workedMin += week;
       row.split = addSplits(row.split, splitWeekAcross(parts, wc?.kind === "extra" ? null : contractMin).get(establishmentId) ?? EMPTY_SPLIT);
+    }
+    if (siblings.some((x) => !canAccessEstablishment(ctx, x)) && (row.elsewhereMin > 0 || row.elsewherePendingMin > 0)) {
+      row.elsewhereMin = 0; row.elsewherePendingMin = 0; row.elsewhereHidden = true;
     }
     for (const { a } of absences.filter((x) => x.a.employeeId === p.id)) {
       row.absences[a.kind] = (row.absences[a.kind] ?? 0) + (a.part === "journee" ? 1 : 0.5);

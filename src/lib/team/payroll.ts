@@ -43,16 +43,33 @@ export const EMPTY_SPLIT: WeekSplit = { complementary: 0, comp10: 0, comp25: 0, 
 /**
  * FIN-012 : une semaine travaillée dans plusieurs établissements de la même société est décomptée en entier ; les heures
  * majorées reviennent à l'établissement où elles ont été faites, dans l'ordre des jours (la 36e heure est celle du jour
- * où le cumul de la semaine dépasse 35 h). Renvoie la part de chaque établissement.
+ * où le cumul de la semaine dépasse 35 h). Un même jour dans deux établissements : la part majorée du jour est partagée
+ * au prorata des minutes de chacun (reste à l'établissement qui a le plus d'heures ce jour-là), jamais selon l'ordre des
+ * identifiants. Renvoie la part de chaque établissement.
  */
 export function splitWeekAcross(days: readonly { date: string; establishmentId: string; minutes: number }[], contractMin: number | null): Map<string, WeekSplit> {
   const out = new Map<string, WeekSplit>();
-  let cum = 0;
-  for (const d of [...days].sort((a, b) => a.date.localeCompare(b.date) || a.establishmentId.localeCompare(b.establishmentId))) {
+  const byDate = new Map<string, Map<string, number>>();
+  for (const d of days) {
     const m = Math.max(0, Math.round(d.minutes));
-    const part = subSplits(splitWeek(cum + m, contractMin), splitWeek(cum, contractMin));
-    out.set(d.establishmentId, addSplits(out.get(d.establishmentId) ?? EMPTY_SPLIT, part));
-    cum += m;
+    const g = byDate.get(d.date) ?? new Map<string, number>();
+    g.set(d.establishmentId, (g.get(d.establishmentId) ?? 0) + m);
+    byDate.set(d.date, g);
+  }
+  let cum = 0;
+  for (const date of [...byDate.keys()].sort()) {
+    const g = [...byDate.get(date)!.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const total = g.reduce((t, [, m]) => t + m, 0);
+    const part = subSplits(splitWeek(cum + total, contractMin), splitWeek(cum, contractMin));
+    cum += total;
+    if (g.length === 1 || total === 0) { const [e] = g[0]!; out.set(e, addSplits(out.get(e) ?? EMPTY_SPLIT, part)); continue; }
+    const shares = g.map(([e]) => [e, { ...EMPTY_SPLIT }] as [string, WeekSplit]);
+    for (const k of ["comp10", "comp25", "ot10", "ot20", "ot50"] as const) {
+      let given = 0;
+      g.forEach(([, m], i) => { const v = Math.floor((part[k] * m) / total); shares[i]![1][k] = v; given += v; });
+      shares[0]![1][k] += part[k] - given;
+    }
+    for (const [e, sp] of shares) out.set(e, addSplits(out.get(e) ?? EMPTY_SPLIT, { ...sp, complementary: sp.comp10 + sp.comp25 }));
   }
   return out;
 }

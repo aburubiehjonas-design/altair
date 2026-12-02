@@ -141,7 +141,7 @@ export default async function PreBilanPage({ searchParams }: { searchParams: Pro
           <section className="mt-6" aria-label="Ce qui reste à l'expert-comptable">
             <Alert tone="info" title="Ce qu'ALTAIR ne remplace pas">
               <ul className="list-disc space-y-1 pl-4 text-xs">
-                <li>Les amortissements du matériel et des travaux, les provisions (congés payés, litiges), les charges et produits financiers (emprunts, intérêts) et les éléments exceptionnels ne sont pas dans ce pré-bilan : le résultat réel sera différent.</li>
+                <li>Les amortissements sont estimés en ligne droite depuis le registre des immobilisations et comptés dans les charges externes, pas dans les dotations (68) ; le plan d&apos;amortissement officiel, les provisions (litiges), les charges et produits financiers (emprunts, intérêts) et les éléments exceptionnels ne sont pas dans ce pré-bilan : le résultat réel sera différent.</li>
                 <li>L&apos;impôt sur les sociétés est une estimation : le montant dû est calculé par l&apos;expert-comptable (réintégrations, déficits reportables, crédits d&apos;impôt).</li>
                 <li>Le bilan (actif, passif, trésorerie, dettes), la liasse fiscale et l&apos;approbation des comptes restent établis et signés par l&apos;expert-comptable à partir de Pennylane, la comptabilité officielle.</li>
               </ul>

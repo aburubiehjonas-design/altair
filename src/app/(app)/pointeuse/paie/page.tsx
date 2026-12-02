@@ -63,7 +63,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
                     <tr key={r.employee.id} data-payroll-row={r.employee.name}>
                       <td className="whitespace-nowrap"><span className="font-medium">{r.employee.name}</span><span className="block text-xs text-muted">{r.employee.team}</span></td>
                       <td className="whitespace-nowrap text-xs">{r.contract ? `${contractKindLabel(r.contract.kind)}${r.contract.weeklyHours ? ` ${r.contract.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}` : <span className="text-warning">Aucun contrat</span>}</td>
-                      <td className="num text-right font-medium">{hh(r.workedMin)}{r.elsewhereMin > 0 && <span className="block text-[11px] font-normal text-muted">+ {hh(r.elsewhereMin)} ailleurs</span>}</td>
+                      <td className="num text-right font-medium">{hh(r.workedMin)}{r.elsewhereMin > 0 && <span className="block text-[11px] font-normal text-muted">+ {hh(r.elsewhereMin)} ailleurs</span>}{r.elsewhereHidden && <span className="block text-[11px] font-normal text-muted">+ heures dans un autre établissement (hors de votre périmètre)</span>}{r.elsewherePendingMin > 0 && <span className="block text-[11px] font-normal text-muted">{hh(r.elsewherePendingMin)} planifiées ailleurs, à valider</span>}</td>
                       <td className="num text-right">{hh(r.split.comp10)}</td>
                       <td className="num text-right">{hh(r.split.comp25)}</td>
                       <td className="num text-right">{hh(r.split.ot10)}</td>

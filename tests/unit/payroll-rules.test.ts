@@ -23,6 +23,12 @@ describe("paie : tranches HCR", () => {
     expect(parts.get("A")).toEqual({ complementary: 0, comp10: 0, comp25: 0, ot10: 0, ot20: 0, ot50: 0 });
     expect(parts.get("B")).toEqual({ complementary: 0, comp10: 0, comp25: 0, ot10: h(4), ot20: h(4), ot50: h(2) });
     // Temps partiel 24 h : le cumul franchit le contrat dans B, ventilé 10 % puis 25 %.
+    // Même jour dans deux établissements : la part majorée du jour est partagée au prorata (jamais selon l'ordre des identifiants).
+    const same = splitWeekAcross([{ date: "2026-11-02", establishmentId: "Z", minutes: h(30) }, { date: "2026-11-03", establishmentId: "Z", minutes: h(3) },
+      { date: "2026-11-03", establishmentId: "A", minutes: h(6) }], h(35));
+    // Mardi : 9 h dont 4 h au-delà de 35 h (+10 %) ; Z 3 h, A 6 h → A 2 h 40, Z 1 h 20.
+    expect(same.get("A")).toMatchObject({ ot10: 160 });
+    expect(same.get("Z")).toMatchObject({ ot10: 80 });
     const pt = splitWeekAcross([{ date: "2026-11-02", establishmentId: "A", minutes: h(20) }, { date: "2026-11-03", establishmentId: "B", minutes: h(8) }], h(24));
     expect(pt.get("B")).toMatchObject({ complementary: h(4), comp10: 144, comp25: 96 });
   });

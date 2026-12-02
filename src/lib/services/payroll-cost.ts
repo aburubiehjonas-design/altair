@@ -14,7 +14,7 @@ import {
 } from "@/lib/finance";
 import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
 import { isActiveOn } from "@/lib/team/hr";
-import { hourlyRateWithMethod, mondayOf } from "@/lib/team/planning";
+import { addDays, hourlyRateWithMethod, mondayOf } from "@/lib/team/planning";
 import { expenseInputsForDedup } from "./expenses";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -28,6 +28,8 @@ export interface PayrollCostInputs {
   employeeNames: Record<string, string>;
   /** Primes brutes saisies sur la période (FIN-011), ajoutées à la masse salariale estimée. */
   bonuses: PayrollBonusInput[];
+  /** Jours des semaines entières qui touchent la période, hors période : seuils des heures supplémentaires seulement. */
+  contextDays: PayrollDayInput[];
 }
 
 const fullName = (e: { firstName: string; lastName: string; birthName: string }) => `${e.firstName} ${e.lastName || e.birthName}`.trim();
@@ -38,13 +40,17 @@ const fullName = (e: { firstName: string; lastName: string; birthName: string })
  * Les heures sont rattachées à l'établissement du shift ou du pointage, pas au rattachement actuel du salarié.
  */
 export async function payrollCostInputs(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<PayrollCostInputs> {
-  if (!establishmentIds.length) return { days: [], versions: [], notes: [], employeeNames: {}, bonuses: [] };
+  if (!establishmentIds.length) return { days: [], versions: [], notes: [], employeeNames: {}, bonuses: [], contextDays: [] };
+  const inPeriod = (d: string) => d >= period.from && d <= period.to;
+  // Semaines entières (lundi → dimanche) qui touchent la période : une semaine coupée par la fin du mois garde ses heures
+  // supplémentaires (FIN-011) ; les jours hors période ne sont jamais chiffrés.
+  const wide: Period = { from: mondayOf(period.from), to: addDays(mondayOf(period.to), 6) };
   const s = schema.shifts, w = schema.planningWeeks, c = schema.clockEvents, p = schema.payrollParameters, b = schema.payrollBonuses;
   const [shifts, weeks, events, params, bonuses] = await allFor(dbx, [
-    () => dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, establishmentIds), isNotNull(s.employeeId), gte(s.date, period.from), lte(s.date, period.to))),
+    () => dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, establishmentIds), isNotNull(s.employeeId), gte(s.date, wide.from), lte(s.date, wide.to))),
     () => dbx.select({ establishmentId: w.establishmentId, weekStart: w.weekStart }).from(w).where(and(eq(w.organizationId, ctx.organizationId), inArray(w.establishmentId, establishmentIds),
-      gte(w.weekStart, mondayOf(period.from)), lte(w.weekStart, period.to), isNotNull(w.publishedAt))),
-    () => dbx.select().from(c).where(and(eq(c.organizationId, ctx.organizationId), inArray(c.establishmentId, establishmentIds), gte(c.day, period.from), lte(c.day, period.to),
+      gte(w.weekStart, wide.from), lte(w.weekStart, wide.to), isNotNull(w.publishedAt))),
+    () => dbx.select().from(c).where(and(eq(c.organizationId, ctx.organizationId), inArray(c.establishmentId, establishmentIds), gte(c.day, wide.from), lte(c.day, wide.to),
       inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at)),
     () => dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds), lte(p.effectiveFrom, period.to))),
     () => dbx.select({ establishmentId: b.establishmentId, employeeId: b.employeeId, date: b.date, amountGross: b.amountGross }).from(b)
@@ -55,12 +61,12 @@ export async function payrollCostInputs(ctx: AccessContext, establishmentIds: st
   // (Σ établissements ≠ groupe). Ces lignes ne servent qu'à ce test : elles ne sont jamais chiffrées ni renvoyées.
   const [otherShifts, otherEvents] = ids.length ? await allFor(dbx, [
     () => dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), notInArray(s.establishmentId, establishmentIds), inArray(s.employeeId, ids),
-      isNotNull(s.validatedAt), gte(s.date, period.from), lte(s.date, period.to))),
+      isNotNull(s.validatedAt), gte(s.date, wide.from), lte(s.date, wide.to))),
     () => dbx.select().from(c).where(and(eq(c.organizationId, ctx.organizationId), notInArray(c.establishmentId, establishmentIds), inArray(c.employeeId, ids),
-      gte(c.day, period.from), lte(c.day, period.to), inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at))]) : [[], []];
+      gte(c.day, wide.from), lte(c.day, wide.to), inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at))]) : [[], []];
   const [contracts, people] = ids.length ? await allFor(dbx, [
     () => dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, ctx.organizationId), inArray(schema.employeeContracts.employeeId, ids),
-      lte(schema.employeeContracts.startDate, period.to))).orderBy(asc(schema.employeeContracts.startDate)),
+      lte(schema.employeeContracts.startDate, wide.to))).orderBy(asc(schema.employeeContracts.startDate)),
     () => dbx.select({ id: schema.employees.id, firstName: schema.employees.firstName, lastName: schema.employees.lastName, birthName: schema.employees.birthName })
       .from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids)))]) : [[], []];
 
@@ -75,7 +81,7 @@ export async function payrollCostInputs(ctx: AccessContext, establishmentIds: st
   for (const x of shifts) group(x.establishmentId, x.employeeId!, x.date).shifts.push(x);
   for (const e of events) group(e.establishmentId, e.employeeId, e.day).events.push(e);
 
-  const days: PayrollDayInput[] = [];
+  const days: PayrollDayInput[] = [], contextDays: PayrollDayInput[] = [];
   const notes = new Map<string, PayrollNotes>();
   const chosen = [...groups.values()].map((g) => ({ g, h: chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: published.has(`${g.est}|${mondayOf(g.day)}`) }) }));
   // FIN-PAYROLL-001 entre établissements : des heures validées ou pointées un jour dans un établissement priment sur le
@@ -90,13 +96,22 @@ export async function payrollCostInputs(ctx: AccessContext, establishmentIds: st
   const meals: PayrollBonusInput[] = [];
   const unvaluedMeals = new Map<string, number>();
   for (const x of shifts) {
-    if (!x.validatedAt || x.noShow || !x.meals || x.meals <= 0) continue;
+    if (!inPeriod(x.date) || !x.validatedAt || x.noShow || !x.meals || x.meals <= 0) continue;
     const v = params.filter((p) => p.establishmentId === x.establishmentId && p.effectiveFrom <= x.date && p.mealValue !== null)
       .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1))[0]?.mealValue ?? null;
     if (v === null) { unvaluedMeals.set(x.establishmentId, (unvaluedMeals.get(x.establishmentId) ?? 0) + x.meals); continue; }
     meals.push({ establishmentId: x.establishmentId, employeeId: x.employeeId!, date: x.date, amountGross: new D(v).times(x.meals).toFixed(4), kind: "repas" });
   }
   for (const { g, h } of chosen) {
+    const target = inPeriod(g.day) ? days : contextDays;
+    if (!inPeriod(g.day)) {
+      if (!h.method || h.minutes <= 0 || (h.method === "planning" && real.has(`${g.emp}|${g.day}`))) continue;
+      const k = contracts.filter((x) => x.employeeId === g.emp && isActiveOn(x, g.day)).at(-1) ?? null;
+      const r = hourlyRateWithMethod(k);
+      contextDays.push({ establishmentId: g.est, employeeId: g.emp, date: g.day, minutes: h.minutes, method: h.method, rate: r ? r.rate.toFixed() : null, rateMethod: r?.method ?? null,
+        contractWeeklyMinutes: k && k.kind !== "extra" && k.weeklyHours ? new D(k.weeklyHours).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber() : null });
+      continue;
+    }
     const n = notes.get(g.est) ?? { establishmentId: g.est, draftMinutes: 0, pendingClock: 0, supersededMinutes: 0 };
     n.draftMinutes += h.draftMinutes;
     n.pendingClock += h.pendingClock;
@@ -106,7 +121,7 @@ export async function payrollCostInputs(ctx: AccessContext, establishmentIds: st
     // Contrat en vigueur ce jour-là (avenant : la version la plus récente qui couvre le jour).
     const k = contracts.filter((x) => x.employeeId === g.emp && isActiveOn(x, g.day)).at(-1) ?? null;
     const r = hourlyRateWithMethod(k);
-    days.push({
+    target.push({
       establishmentId: g.est, employeeId: g.emp, date: g.day, minutes: h.minutes, method: h.method,
       rate: r ? r.rate.toFixed() : null, rateMethod: r?.method ?? null,
       contractWeeklyMinutes: k && k.kind !== "extra" && k.weeklyHours ? new D(k.weeklyHours).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber() : null,
@@ -117,6 +132,7 @@ export async function payrollCostInputs(ctx: AccessContext, establishmentIds: st
     versions: params.map((v) => ({ establishmentId: v.establishmentId, effectiveFrom: v.effectiveFrom, employerChargePct: v.employerChargePct, sourceNote: v.sourceNote })),
     notes: [...new Set([...notes.keys(), ...unvaluedMeals.keys()])].map((est) => ({ ...(notes.get(est) ?? { establishmentId: est, draftMinutes: 0, pendingClock: 0 }), unvaluedMeals: unvaluedMeals.get(est) ?? 0 })),
     employeeNames: Object.fromEntries(people.map((x) => [x.id, fullName(x)])),
+    contextDays,
     bonuses: [...bonuses.map((x): PayrollBonusInput => ({ establishmentId: x.establishmentId, employeeId: x.employeeId, date: x.date, amountGross: String(x.amountGross), kind: "prime" })), ...meals],
   };
 }

@@ -125,7 +125,7 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
         </div>
         {r.payrollDetail && r.payrollDetail.length > 0 && (
           <details className="mt-4 rounded-xl border border-border bg-surface-2/60 px-4 py-3" data-section="payroll-detail">
-            <summary className="cursor-pointer text-sm font-medium">Détail par salarié (brut estimé, hors charges)</summary>
+            <summary className="cursor-pointer text-sm font-medium">Détail par salarié (brut des heures seules, hors majorations, primes, congés payés et charges)</summary>
             <div className="mt-2 overflow-x-auto">
               <table className={tableClass}>
                 <thead><tr><th>Salarié</th>{scope.establishmentIds.length > 1 && <th>Établissement</th>}<th className="text-right">Heures</th><th className="text-right">Brut estimé</th><th>Taux</th></tr></thead>
