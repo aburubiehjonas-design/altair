@@ -104,7 +104,7 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 | TEC-011 | P2 | 5 | 471 clés étrangères sans index (dont 77 vers `establishments`, 58 vers `organizations`, 230 vers `users`) | docs/audit/technique.md | ⏳ Ouvert | — | — |
 | SEC-001 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | 🔧 En cours | — | — |
 | SEC-006 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Rôle de base applicatif séparé, droits sur les lignes seulement ; propriétaire réservé aux migrations ; CI e2e sous ce rôle | 114 pages + actions parcourues sous ce rôle sur une copie de base ; refus TRUNCATE / DDL / désactivation des déclencheurs vérifiés ; CI e2e |
-| SEC-009 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | 🔧 En cours (attend D3) | Copie hors serveur chiffrée prête, à activer après choix du stockage (D3) ; copies locales en clair justifiées (même disque que la base vivante, ADR) | — |
+| SEC-009 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ⏸️ Justifié (décision D3 du porteur, 02/12) | Copie hors serveur chiffrée prête, à activer dès que le stockage est ouvert (D3 refusé pour l'instant) ; copies locales en clair justifiées (même disque que la base vivante, ADR) | — |
 | TRA-001 | P1 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Journal chaîné par organisation, vérification dans Administration, TRUNCATE refusé sur 42 registres | tests/integration/registres-inviolables.test.ts (modification et suppression détectées) ; chaînage rétroactif vérifié sur une copie de base de 766 lignes |
 | SEC-010 | P2 | 6 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Identifiant de clé dans chaque secret, anciennes clés en lecture, script de rechiffrement, procédure RUNBOOK | tests/unit/secret-box.test.ts ; tests/integration/key-rotation.test.ts |
 | TEC-013 | P2 | 6 | Volumétrie et sauvegardes non dimensionnées pour plusieurs dizaines de restaurants | docs/audit/technique.md | ⏳ Ouvert | — | — |
@@ -184,7 +184,7 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 |---|---|---|
 | D1 | Déploiement en production de chaque lot (sauvegarde + retour arrière) | À demander à la fin de chaque lot |
 | D2 | Mode d'identification à la pointeuse sans photo systématique (badge QR personnel, code, ou photo facultative) | À demander au lot 9 |
-| D3 | Stockage externe payant des sauvegardes chiffrées (≈ 0,01 €/Go/mois) | À redemander au lot 6 (refusé « pas maintenant » le 1er décembre) |
+| D3 | Stockage externe payant des sauvegardes chiffrées (≈ 0,01 €/Go/mois) | Refusé « pas maintenant » le 1er et le 2 décembre (carte du 02/12, 10:51 UTC) : SEC-009 reste ouvert et justifié par la décision du porteur ; à reproposer au re-audit (lot 14) |
 | D4 | Validation juridique des modèles de contrats, CGU, confidentialité et DPA | Juriste à désigner par Jonas |
 | D5 | Accès API Cashpad | Rendez-vous Cashpad le 4 décembre |
 
