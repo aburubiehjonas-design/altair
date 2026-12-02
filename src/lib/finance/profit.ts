@@ -93,6 +93,8 @@ export interface EffectiveTaxRate {
   covered?: Period;
   /** Vrai si ALTAIR n'a des données que sur une partie de l'exercice : taux fragile, signalé. */
   partial?: boolean;
+  /** Société déclarée non soumise à l'IS (Conformité › Calendrier, FIN-009) : aucun impôt estimé ici. */
+  notSubject?: boolean;
 }
 
 export function effectiveTaxRate(periodProfit: Money, periodDays: number, s: CorporateTaxSettings, basis?: Period, covered?: Period): EffectiveTaxRate {
@@ -102,6 +104,11 @@ export function effectiveTaxRate(periodProfit: Money, periodDays: number, s: Cor
   const rate = annualised.isNegative() || annualised.isZero() ? new D(0) : tax.amount.div(annualised.amount).times(100);
   const partial = !!(basis && covered && covered.from > basis.from);
   return { ratePct: rate.toString(), annualisedProfit: annualised.round().toFixed(), annualTax: tax.round().toFixed(), settings: s, ...(basis ? { basis } : {}), ...(covered ? { covered, partial } : {}) };
+}
+
+/** Société non soumise à l'IS (impôt sur le revenu des associés) : impôt 0 ici, signalé (FIN-009). */
+export function notSubjectTaxRate(s: CorporateTaxSettings, basis?: Period): EffectiveTaxRate {
+  return { ratePct: "0", annualisedProfit: null, annualTax: "0.00", settings: s, notSubject: true, ...(basis ? { basis } : {}) };
 }
 
 /** Taux introuvable (aucune vente sur l'exercice en cours) : jamais 0, l'impôt reste « Donnée manquante » (FIN-010). */
@@ -224,7 +231,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
   const rate = tax.ratePct === null ? null : new D(tax.ratePct);
   const taxAmount = before && rate ? before.mul(rate.div(100)).round() : null;
   const after = before && taxAmount ? before.round().sub(taxAmount) : null;
-  const taxWarnings = [
+  const taxWarnings = tax.notSubject ? ["Société déclarée non soumise à l'impôt sur les sociétés (Conformité › Calendrier) : le bénéfice est imposé au nom des associés (impôt sur le revenu), non estimé ici."] : [
     ...(tax.settings.isDefault ? ["Paramètres d'impôt par défaut (15 % jusqu'à 42 500 € de bénéfice annuel, puis 25 %) : à confirmer par l'expert-comptable."] : []),
     ...(rate === null ? ["Taux d'impôt : Donnée manquante (aucune vente dans ALTAIR sur l'exercice en cours) : impôt et bénéfice après impôt non estimés."] : []),
     ...(rate !== null && rate.isZero() ? ["Bénéfice de l'exercice en cours nul ou négatif : aucun impôt estimé."] : []),
@@ -249,7 +256,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
       formula: "CA HT − coût des marchandises − masse salariale − autres charges proratisées (résultat opérationnel estimé de la tranche)",
       warnings: [...base.warnings.filter((w) => !w.startsWith("Estimation de gestion")), PROFIT_DISCLAIMER] }),
     tax: fig(base, { key: "corporate_tax", label: "Impôt sur les sociétés estimé", value: taxAmount ? taxAmount.toFixed() : null, status: taxAmount ? "estimated" : "missing", reliability: taxAmount ? taxRel(rel) : "none",
-      formula: `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.covered ? `de l'exercice en cours couvert par ALTAIR, du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)},` : tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, soit ${(tax.annualisedProfit ?? "Donnée manquante").replace(".", ",")} € : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${tax.settings.reducedThreshold} € puis ` : ""}${tax.settings.normalRatePct} %)`,
+      formula: tax.notSubject ? "Société non soumise à l'impôt sur les sociétés : aucun impôt estimé" : `Bénéfice avant impôt × taux effectif ${fmtRate(tax.ratePct)} (IS annuel du bénéfice ${tax.covered ? `de l'exercice en cours couvert par ALTAIR, du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)},` : tax.basis ? `de l'exercice en cours, du ${frDate(tax.basis.from)} au ${frDate(tax.basis.to)},` : "de la période"} ramené à 365 jours, soit ${(tax.annualisedProfit ?? "Donnée manquante").replace(".", ",")} € : ${tax.settings.reducedRateEligible ? `${tax.settings.reducedRatePct} % jusqu'à ${tax.settings.reducedThreshold} € puis ` : ""}${tax.settings.normalRatePct} %)`,
       sources: [tax.settings.sourceNote ?? "Paramètres d'impôt de la société (Finance › Bénéfice)"], warnings: taxWarnings }),
     profitAfterTax: fig(base, { key: "profit_after_tax", label: "Bénéfice après impôt estimé", value: after ? after.toFixed() : null, status: after ? base.status : "missing", reliability: after ? taxRel(rel) : "none",
       formula: "Bénéfice avant impôt estimé − impôt sur les sociétés estimé", warnings: [PROFIT_DISCLAIMER, ...taxWarnings] }),

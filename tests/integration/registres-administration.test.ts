@@ -8,6 +8,8 @@ import { createEmployee } from "@/lib/services/team";
 import { addDocument } from "@/lib/services/business-docs";
 import { addRegisterEntry, cancelRegisterEntry, listRegister, registersSummary, vigilanceOverview } from "@/lib/services/registers";
 import { assetSuggestions, createAsset, disposeAsset, listAssets } from "@/lib/services/fixed-assets";
+import { getOperatingResult } from "@/lib/services/reporting";
+import { Money } from "@/lib/finance";
 import { adminCalendar, saveCalendarSettings } from "@/lib/services/admin-calendar";
 import { saveCashSettings } from "@/lib/services/cash-position";
 import { dishStats, listDishChecks, recordDishCheck, setDishTarget } from "@/lib/services/dish-quality";
@@ -125,7 +127,16 @@ describe("immobilisations et crédit-bail", () => {
     const sug = await assetSuggestions(A.ctx, est, today);
     expect(sug.purchases.map((p) => p.id)).toEqual([oven]);
     expect(sug.pennylane.map((p) => p.totalHt)).toEqual(["1000.00"]);
+    // FIN-008 : avant inscription, le four est une charge d'avril ; après, sa dotation est répartie sur sa durée d'usage.
+    const april = { from: "2026-04-01", to: "2026-04-30" };
+    const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+    expect(cat(await getOperatingResult(A.ctx, [est], april), "cleaning_maintenance")).toBe("6000.00");
     await createAsset(A.ctx, { establishmentId: est, label: "Four mixte", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-04-01", amountHt: "6000", purchaseInvoiceId: oven, supplierId: supplierBig });
+    const after = await getOperatingResult(A.ctx, [est], april);
+    expect(cat(after, "cleaning_maintenance")).toBeNull();
+    const dot = Money.of(cat(after, "other")!);
+    expect(dot.compare(Money.of("0")) > 0 && dot.compare(Money.of("1000")) < 0).toBe(true);
+    expect(after.chargesHt.warnings.join(" ")).toMatch(/Dotations aux amortissements estimées : 1 bien/);
     await expect(createAsset(A.ctx, { establishmentId: est, label: "Four mixte bis", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-04-01", amountHt: "6000", purchaseInvoiceId: oven })).rejects.toThrow(/déjà inscrite/);
     expect((await assetSuggestions(A.ctx, est, today)).purchases).toEqual([]);
   });

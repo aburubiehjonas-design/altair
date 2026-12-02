@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, computeOperatingResult, corporateTaxOnAnnual, effectiveTaxRate, fiscalYearToDate, isoWeek, missingTaxRate,
+  DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, computeOperatingResult, corporateTaxOnAnnual, effectiveTaxRate, fiscalYearToDate, isoWeek, missingTaxRate, notSubjectTaxRate,
   profitBuckets, profitLineFromResult, staffMinutesByHour, sumProfitLines, type ExpenseInput, type SaleInput,
 } from "@/lib/finance";
 
@@ -86,6 +86,13 @@ describe("Bénéfice d'une tranche (FIN-PROFIT-001)", () => {
     expect(l.profitBeforeTax.value).toBeNull();
     expect(l.profitAfterTax.value).toBeNull();
     expect(l.payroll).toMatchObject({ value: null, status: "missing" });
+  });
+
+  it("FIN-009 : société non soumise à l'IS → impôt 0, après impôt = avant, motif affiché", () => {
+    const l = profitLineFromResult(r, notSubjectTaxRate(DEFAULT_CORPORATE_TAX, { from: "2026-01-01", to: "2026-12-02" }));
+    expect([l.tax.value, l.profitAfterTax.value]).toEqual(["0.00", "600.00"]);
+    expect(l.tax.warnings.join(" ")).toMatch(/non soumise à l'impôt sur les sociétés/);
+    expect(l.tax.warnings.join(" ")).not.toMatch(/par défaut/);
   });
 
   it("FIN-010 : taux manquant → impôt et après impôt « Donnée manquante », jamais 0", () => {

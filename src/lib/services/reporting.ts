@@ -3,7 +3,7 @@ import { isCategoryTarget, pennylaneChargeLines, replacedByPennylane, type Altai
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  Money, addDays, computeOperatingResult, computePayrollEstimate, computeSalesMetrics, ticketFiguresFromTotals, costOfGoodsInputs, dedupPurchaseWindow, detectDoubleCounting, isPayrollCharge, valuationLabel,
+  Money, addDays, prorataFactor, computeOperatingResult, computePayrollEstimate, computeSalesMetrics, ticketFiguresFromTotals, costOfGoodsInputs, dedupPurchaseWindow, detectDoubleCounting, isPayrollCharge, valuationLabel,
   type CogsPurchaseInput, type DataStatus, type ExpenseInput, type InventorySnapshot, type Period, type SalesMetrics,
 } from "@/lib/finance";
 import { expenseInputsForDedup, purchaseDocHeaders, queryPurchaseLines } from "./expenses";
@@ -16,6 +16,7 @@ import { transferValuesByCategoryUnchecked } from "./stock-transfer-moves";
 import { payrollCostInputs } from "./payroll-cost";
 import { estimateFees, type FeeRule, type RealCharge } from "@/lib/finance/fee-estimates";
 import { feeRulesUnchecked } from "./fee-rules";
+import { depreciationExpenses } from "@/lib/finance/depreciation";
 
 async function purchaseLines(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB): Promise<CogsPurchaseInput[]> {
   assertPermission(ctx, "finance.view");
@@ -103,7 +104,8 @@ export async function loadOperatingInputs(ctx: AccessContext, establishmentIds: 
   // Le coût des marchandises filtre lui-même les dates qui le concernent.
   const dedupWin = dedupPurchaseWindow(expenses, period);
   const fetch: Period = { from: dedupWin.from < wide.from ? dedupWin.from : wide.from, to: dedupWin.to > wide.to ? dedupWin.to : wide.to };
-  const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules] = await Promise.all([
+  const A = schema.fixedAssets;
+  const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules, assets] = await Promise.all([
     getOrganization(ctx, dbx),
     listSalesTotals(ctx, establishmentIds, period, dbx),
     purchaseLines(ctx, establishmentIds, fetch, dbx),
@@ -114,8 +116,12 @@ export async function loadOperatingInputs(ctx: AccessContext, establishmentIds: 
     payrollCostInputs(ctx, establishmentIds, period, dbx),
     pennylaneChargeInputs(ctx, establishmentIds, fetch, dbx),
     feeRulesUnchecked(ctx, establishmentIds, dbx),
+    // Immobilisations achetées (FIN-008) : leur facture sort des charges du jour, leur coût est réparti sur leur durée d'usage.
+    establishmentIds.length ? dbx.select({ id: A.id, establishmentId: A.establishmentId, label: A.label, acquiredOn: A.acquiredOn, amountHt: A.amountHt, usefulLifeMonths: A.usefulLifeMonths,
+      disposedOn: A.disposedOn, purchaseInvoiceId: A.purchaseInvoiceId, pennylaneRecordId: A.pennylaneRecordId })
+      .from(A).where(and(eq(A.organizationId, ctx.organizationId), inArray(A.establishmentId, establishmentIds), eq(A.financing, "achat"))) : [],
   ]);
-  return { isDemo: org?.isDemo ?? false, inventories, expenses, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules: feeRules as FeeRule[] };
+  return { isDemo: org?.isDemo ?? false, inventories, expenses, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules: feeRules as FeeRule[], assets };
 }
 
 const pennyMemo = new WeakMap<object, Map<string, ReturnType<typeof pennylaneChargeLines>>>();
@@ -123,7 +129,11 @@ const pennyMemo = new WeakMap<object, Map<string, ReturnType<typeof pennylaneCha
 /** Calcul pur du résultat estimé d'une période (ou d'une sous-période de la fenêtre lue) pour des établissements. */
 export function operatingResultFromInputs(inp: OperatingInputs, period: Period, establishmentIds: string[], withDetail: boolean) {
   const ests = new Set(establishmentIds);
-  const purchases = inp.purchases.filter((p) => ests.has(p.establishmentId));
+  // FIN-008 : une facture inscrite au registre des immobilisations n'est pas une charge du jour ; sa dotation l'est.
+  const assets = (inp.assets ?? []).filter((a) => ests.has(a.establishmentId));
+  const assetInvoices = new Set(assets.map((a) => a.purchaseInvoiceId).filter((x): x is string => !!x));
+  const assetRecords = new Set(assets.map((a) => a.pennylaneRecordId).filter((x): x is string => !!x));
+  const purchases = inp.purchases.filter((p) => ests.has(p.establishmentId) && !assetInvoices.has(p.invoiceId));
   const transfers = inp.transfers.filter((p) => ests.has(p.establishmentId));
   const inventories = inp.inventories.filter((i) => ests.has(i.establishmentId));
   // Factures Pennylane catégorisées (FIN-PENNY-002) : jamais en double avec les achats ALTAIR ; elles remplacent les charges
@@ -145,10 +155,10 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
     decisions: inp.pennylane.decisions,
   });
   memo.set(memoKey, penny);
-  const pennyPurchases = penny.purchases.map((p) => ({ ...p, status: "real_unvalidated" as DataStatus, source: "pennylane" as const }));
+  const pennyPurchases = penny.purchases.filter((p) => !assetRecords.has(p.invoiceId.split(":")[1] ?? "")).map((p) => ({ ...p, status: "real_unvalidated" as DataStatus, source: "pennylane" as const }));
   const allPurchases = [...purchases, ...pennyPurchases];
   const touches = (a: string, b: string) => a <= period.to && b >= period.from;
-  const pennyLines = penny.lines.filter((l) => touches(l.periodStart, l.periodEnd));
+  const pennyLines = penny.lines.filter((l) => touches(l.periodStart, l.periodEnd) && !assetRecords.has(l.recordId));
   // Les achats de marchandises Pennylane remplacent aussi une saisie du même poste sur les jours qu'ils couvrent.
   const pennyCover = [...pennyLines, ...penny.purchases.filter((p) => touches(p.date, p.date)).map((p) => ({ id: p.invoiceId, recordId: p.invoiceId, establishmentId: p.establishmentId, category: p.category, date: p.date, periodStart: p.date, periodEnd: p.date, amountHt: p.amountHt, label: "", supplier: p.supplier }))];
   const replaced = replacedByPennylane(inp.expenses.filter((e) => !e.establishmentId || ests.has(e.establishmentId)), pennyCover);
@@ -177,13 +187,18 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
     ...dedup.kept.map((e) => ({ establishmentId: e.establishmentId, category: e.category, periodStart: e.periodStart, periodEnd: e.periodEnd })),
     ...allPurchases.map((p) => ({ establishmentId: p.establishmentId, category: p.category, ...monthOf(p.date) })),
   ];
+  const dotations = depreciationExpenses(assets, period);
+  if (dotations.length) {
+    const total = Money.sum(dotations.map((d) => Money.of(d.amountHt).mul(prorataFactor({ from: d.periodStart, to: d.periodEnd }, period))));
+    extraWarnings.push(`Dotations aux amortissements estimées : ${dotations.length} bien(s) du registre des immobilisations, ${total.round().toFixed().replace(".", ",")} € HT sur la période (coût d'achat réparti en ligne droite sur la durée d'usage, rangé dans « Autres charges »). Leurs factures ne sont pas comptées le jour de l'achat. Le plan officiel reste celui de l'expert-comptable.`);
+  }
   const fees = estimateFees({ rules: (inp.feeRules ?? []).filter((r) => ests.has(r.establishmentId)), sales, real, period });
   const feeReplaced = fees.detail.filter((d) => d.replacedDays > 0).length;
   if (feeReplaced) extraWarnings.push(`${feeReplaced} commission(s) ou redevance(s) estimée(s) remplacée(s) par les charges réelles du même poste sur les jours qu'elles couvrent.`);
   return computeOperatingResult({
     period,
     sales: sales.map((s) => ({ id: s.id, businessDate: s.businessDate, amountHt: s.amountHt, amountTtc: s.amountTtc, covers: s.covers, status: s.dataStatus as DataStatus, batchId: s.batchId, lines: s.lines })),
-    expenses: dedup.kept.concat(cogs.expenses, payroll.charges, payroll.expenses, fees.expenses),
+    expenses: dedup.kept.concat(cogs.expenses, payroll.charges, payroll.expenses, fees.expenses, dotations),
     lastSyncAt: inp.lastSyncAt,
     isDemo: inp.isDemo,
     cogs: cogs.detail,

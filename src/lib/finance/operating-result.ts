@@ -49,9 +49,10 @@ export interface ExpenseInput {
    * entre deux inventaires validés (FIN-RESULT-001, charge synthétique « conso:<initial>:<final>:<catégorie> »),
    * ou masse salariale chargée estimée (FIN-PAYROLL-002, charge synthétique « masse:<établissement>:<du>:<au> »),
    * ou transfert de stock entre établissements (FIN-STOCK-008, montant signé, id « transfert:<id> », statut estimé),
-   * ou facture fournisseur Pennylane rangée par sa catégorie (FIN-PENNY-002, id « pennylane:<pièce>:<catégorie> »).
+   * ou facture fournisseur Pennylane rangée par sa catégorie (FIN-PENNY-002, id « pennylane:<pièce>:<catégorie> »),
+   * ou dotation aux amortissements estimée d'un bien du registre (FIN-008, id « dotation:<bien> », coût réparti sur sa durée d'usage).
    */
-  source?: "expense" | "purchase" | "consumption" | "payroll_estimate" | "stock_transfer" | "pennylane" | "fee_estimate";
+  source?: "expense" | "purchase" | "consumption" | "payroll_estimate" | "stock_transfer" | "pennylane" | "fee_estimate" | "depreciation_estimate";
   establishmentId?: string;
   category: ExpenseCategory;
   periodStart: string;
@@ -231,11 +232,12 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     ...(transferEvidence.length ? [TRANSFER_SOURCE_LABEL] : []),
     ...(usedExpenses.some((e) => e.source === "pennylane") ? [PENNYLANE_SOURCE_LABEL] : []),
     ...(usedExpenses.some((e) => e.source === "fee_estimate") ? [FEE_ESTIMATE_SOURCE_LABEL] : []),
+    ...(usedExpenses.some((e) => e.source === "depreciation_estimate") ? ["Registre des immobilisations — dotations estimées en ligne droite (FIN-008)"] : []),
   ];
   const evidenceSales = batchIds.map((b) => `import:${b}`);
   const evidenceOf = (e: ExpenseInput) => {
     if (e.source === "payroll_estimate") return [`masse-salariale:${e.id.slice("masse:".length)}`];
-    if (e.source === "stock_transfer" || e.source === "pennylane" || e.source === "fee_estimate") return [e.id];
+    if (e.source === "stock_transfer" || e.source === "pennylane" || e.source === "fee_estimate" || e.source === "depreciation_estimate") return [e.id];
     if (e.source !== "consumption") return [`${e.source === "purchase" ? "achat" : "charge"}:${e.id}`];
     const [, a, b] = e.id.split(":");
     return [`inventaire:${a}`, `inventaire:${b}`];
