@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.189.0",
+    date: "2026-12-04",
+    title: "Un nouvel emblème pour Altaïr",
+    highlights: [
+      { text: "L'aigle bordeaux et son étoile deviennent le logo d'Altaïr. Tu les retrouves dans le site, dans l'onglet du navigateur et sur l'icône de l'application installée." },
+    ],
+  },
+  {
     version: "0.188.0",
     date: "2026-12-04",
     title: "Une nouvelle palette et une lecture Gmail plus fiable",

@@ -5,6 +5,7 @@
 - [x] Cartographier les 43 chapitres et ordonner les lots dans [le plan du pilote](ALTAIR_V2_PILOTE.md).
 - [x] Signaler les réponses Gmail illisibles et conserver la position de lecture pour la reprise.
 - [x] Appliquer une première palette rouge pâle sur les composants communs de l'interface.
+- [x] Décliner le nouvel emblème Altaïr sur le site, le favicon et les icônes de l'application.
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 

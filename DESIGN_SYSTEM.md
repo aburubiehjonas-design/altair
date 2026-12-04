@@ -8,8 +8,8 @@ Direction artistique du 01/12/2026 (demande du porteur) : la clarté et la douce
 4. **Trois voix typographiques** : Plus Jakarta Sans (titres), Inter (interface et chiffres tabulaires), Instrument Serif italique (accroches). Polices libres (OFL), servies par l'application.
 
 ## Identité
-- Emblème : dessin original, un aigle en vol qui porte une étoile à quatre branches (Altaïr est l'étoile la plus brillante de la constellation de l'Aigle). Ailes anthracite, corps bordeaux, étoile or. Fichiers : `src/components/brand/logo.tsx` (jetons `--logo-wing`, `--logo-body`, `--logo-star`), `public/brand/*` (icône d'application : aigle ivoire et étoile or sur fond bordeaux), favicon `src/app/icon.svg`.
-- Mot-symbole : « ALTAIR » espacé (0,3 em) + « RESTAURANT OS ». Slogan : Tout voir. Tout comprendre. Tout anticiper.
+- Emblème : aigle aux ailes relevées sous une étoile à quatre branches, inspiré par la constellation de l'Aigle. L'emblème bordeaux et rose est sur fond transparent dans le site et sur fond rouge pâle dans les icônes. Fichiers : `src/components/brand/logo.tsx`, `public/brand/*`, `src/app/favicon.ico` et `src/app/icon.svg`.
+- Mot-symbole : « ALTAÏR » + « RESTAURANT OS ». Slogan : Tout voir. Tout comprendre. Tout anticiper.
 
 ## Jetons (`src/app/globals.css`)
 | Jeton | Valeur | Zone « encre » | Usage |

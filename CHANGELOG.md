@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.189.0] — 04/12/2026 — Un nouvel emblème pour Altaïr
+
+### Modifié
+- **Identité visuelle** : nouvel aigle bordeaux et rose avec étoile à quatre branches, repris dans le site, le favicon et les icônes de l'application installable.
+
 ## [0.188.0] — 04/12/2026 — Première étape V2
 
 ### Modifié
