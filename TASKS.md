@@ -1,5 +1,13 @@
 # Tâches
 
+## V2 · Préparation du restaurant pilote
+
+- [x] Cartographier les 43 chapitres et ordonner les lots dans [le plan du pilote](ALTAIR_V2_PILOTE.md).
+- [x] Signaler les réponses Gmail illisibles et conserver la position de lecture pour la reprise.
+- [x] Appliquer une première palette rouge pâle sur les composants communs de l'interface.
+- [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
+- [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
+
 ## Terminé (01/12/2026, v0.176 « Pointeuse sur tablette et émargement »)
 - [x] Borne : shifts du jour, retards, détail du shift, photo 3-2-1, signature, repas déclaré
 - [x] Émargement responsable : planifié / émargé / contrôle / réel / durée / statut, validation en lot vers la paie

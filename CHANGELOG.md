@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.188.0] — 04/12/2026 — Première étape V2
+
+### Modifié
+- **Apparence** : fonds ivoire et tons chauds, sélections et pictogrammes rouge pâle, actions bordeaux et focus clavier renforcé.
+
+### Corrigé
+- **Gmail** : une réponse illisible ou incohérente met la lecture en erreur et déclenche une nouvelle tentative. La progression de lecture est conservée.
+
 ## [0.187.0] — 02/12/2026 — Un bénéfice estimé plus juste (lot 8 du plan 90/100)
 ### Modifié
 - **Immobilisations** : un bien inscrit au registre des immobilisations n'est plus compté en charge le jour de son achat ; son coût est réparti sur sa durée d'usage (dotation estimée, jusqu'à sa cession). Le plan officiel reste celui de l'expert-comptable.
