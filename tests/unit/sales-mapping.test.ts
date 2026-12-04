@@ -50,6 +50,25 @@ describe("Import assisté d'un export de caisse (v0.102)", () => {
     expect(p.rows.find((r) => r.product === "Vin; verre")).toMatchObject({ soldTime: "12:35:00", serverName: "Julie", tableLabel: "12" });
     expect(p.rows.every((r) => r.channel === null || r.channel === undefined)).toBe(true);
   });
+  it("conserve deux articles identiques sans référence de ligne dans un export associé", () => {
+    const raw = "Date;Ticket;Article;Qté;Total TTC;TVA;Pax\n02/11/2026;A-1;Café;1;2,20;10;2\n02/11/2026;A-1;Café;1;2,20;10;2\n";
+    const csv = convertWithMapping(raw, suggestMapping(sniffCsv(raw).headers)).content;
+    const options = { today: "2026-11-29", format: "v2" } as const;
+    const parsed = parseSalesImport(csv, { ...options, mappedExport: true });
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.warnings).toEqual([expect.objectContaining({ line: 3, message: expect.stringMatching(/identique.*ligne 2.*conservée/i) })]);
+    expect(parsed.rows.map((r) => [r.quantity, r.lineRef, r.covers])).toEqual([["1.000", null, 2], ["1.000", null, 0]]);
+    expect(parsed.totals).toMatchObject({ rows: 2, ttc: "4.40" });
+    expect(new Set(parsed.rows.map((r) => r.rowHash)).size).toBe(2);
+    expect(parsed.rows[0]!.rowHash).toBe(parseSalesImport(csv.split("\n").slice(0, 2).join("\n"), options).rows[0]!.rowHash);
+    expect(parseSalesImport(csv, options).errors).toEqual([expect.objectContaining({ line: 3, message: expect.stringMatching(/ligne en double/) })]);
+  });
+  it("refuse de répéter une ligne qui possède une référence explicite", () => {
+    const csv = "type_ligne;date;reference;ligne;produit;quantite;montant_ttc;taux_tva\narticle;2026-11-02;A-1;L-1;Café;1;2,20;10\narticle;2026-11-02;A-1;L-1;Café;1;2,20;10\n";
+    const parsed = parseSalesImport(csv, { today: "2026-11-29", format: "v2", mappedExport: true });
+    expect(parsed.errors).toEqual([expect.objectContaining({ line: 3, message: expect.stringMatching(/ligne en double/) })]);
+    expect(parsed.rows).toEqual([]);
+  });
   it("association incomplète ou taux unique : problèmes nommés, avertissement tracé", () => {
     expect(mappingProblems({ columns: {}, amountMode: "line_total", fixedVatRate: null }, ["a"])).toHaveLength(4);
     const c = convertWithMapping("jour;ticket;total\n2026-11-02;T1;11,00\n", { columns: { date: "jour", reference: "ticket", montant_ttc: "total" }, amountMode: "line_total", fixedVatRate: "10" });

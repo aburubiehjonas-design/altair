@@ -183,7 +183,7 @@ interface Draft {
   amount: Money | null;
 }
 
-export function parseSalesCsvV2(content: string, opts: { today?: string } = {}): ParseResultV2 {
+export function parseSalesCsvV2(content: string, opts: { today?: string; mappedExport?: boolean } = {}): ParseResultV2 {
   const errors: ImportIssue[] = [];
   const warnings: ImportIssue[] = [];
   const text = content.replace(/^﻿/, "");
@@ -385,7 +385,7 @@ export function parseSalesCsvV2(content: string, opts: { today?: string } = {}):
   // Empreintes et doublons internes
   const rows: ParsedSaleRowV2[] = [];
   const payments: ParsedPaymentRow[] = [];
-  const seen = new Map<string, number>();
+  const seen = new Map<string, { firstLine: number; count: number }>();
   const payOccurrence = new Map<string, number>();
   let ht = Money.zero(), ttc = Money.zero(), vat = Money.zero();
   for (const d of drafts) {
@@ -404,15 +404,26 @@ export function parseSalesCsvV2(content: string, opts: { today?: string } = {}):
     const enriched = [d.lineRef, d.product, d.productCode, quantity, d.soldTime, d.service, d.serverName, d.tableLabel, d.channel].some((v) => v !== null)
       || (d.discount !== null && !d.discount.isZero()) || (d.comp !== null && !d.comp.isZero());
     const v1Fields = { businessDate: d.businessDate, ticketRef: d.ticketRef, category: d.category, ttc: b.ttc.toFixed(), rate: b.rate.toString(), paymentMethod };
-    const rowHash = enriched
+    const baseHash = enriched
       ? sha256(["v2", v1Fields.businessDate, v1Fields.ticketRef, v1Fields.category ?? "", v1Fields.ttc, v1Fields.rate, paymentMethod ?? "",
         d.lineRef ?? "", d.product ?? "", quantity ?? "", d.soldTime ?? "", d.service ?? "", d.serverName ?? "", d.tableLabel ?? "", d.channel ?? "", discountTtc ?? "", compTtc ?? "",
         // Code article (K-117) ajouté seulement s'il est fourni : les empreintes des fichiers déjà importés ne changent pas.
         ...(d.productCode !== null ? [`code:${d.productCode}`] : [])].join("|"))
       : v1RowHash(v1Fields);
-    const prev = seen.get(rowHash);
-    if (prev) { errors.push({ line: d.line, message: `ligne en double (identique à la ligne ${prev}) — utilisez « quantite » ou « ligne » pour deux articles identiques` }); continue; }
-    seen.set(rowHash, d.line);
+    let rowHash = baseHash;
+    const previous = seen.get(baseHash);
+    if (previous) {
+      if (!opts.mappedExport || d.lineRef !== null) {
+        errors.push({ line: d.line, message: `ligne en double (identique à la ligne ${previous.firstLine}) — utilisez « quantite » ou « ligne » pour deux articles identiques` });
+        continue;
+      }
+      // Garder l'empreinte historique de la première occurrence et ne pas inventer de référence de ligne de caisse.
+      previous.count += 1;
+      rowHash = sha256(`v2-mapped-occurrence|${baseHash}|${previous.count}`);
+      warnings.push({ line: d.line, message: `Identique à la ligne ${previous.firstLine} et sans référence de ligne : vente conservée. Vérifiez le total avec le fichier de caisse.` });
+    } else {
+      seen.set(baseHash, { firstLine: d.line, count: 1 });
+    }
     if (b.ttc.isNegative()) warnings.push({ line: d.line, message: "montant négatif (remboursement ou annulation) conservé tel quel" });
     ht = ht.add(b.ht); ttc = ttc.add(b.ttc); vat = vat.add(b.vat);
     rows.push({

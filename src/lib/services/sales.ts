@@ -20,48 +20,52 @@ export type ImportOutcome =
  */
 export async function importSalesFile(
   ctx: AccessContext,
-  input: { establishmentId: string; fileName: string; content: string; today: string; format?: SalesFormatChoice },
+  input: { establishmentId: string; fileName: string; content: string; today: string; format?: SalesFormatChoice; mappedExport?: boolean },
   dbx: DB = defaultDb,
 ): Promise<ImportOutcome> {
   assertPermission(ctx, "sales.import");
   await requireEstablishment(ctx, input.establishmentId, dbx);
-  const parsed = parseSalesImport(input.content, { today: input.today, format: input.format ?? "auto" });
+  const parsed = parseSalesImport(input.content, { today: input.today, format: input.format, mappedExport: input.mappedExport });
   if (parsed.errors.length) return { ok: false, errors: parsed.errors.slice(0, 200), warnings: parsed.warnings };
 
-  const [dupFile] = await dbx.select({ id: schema.salesImportBatches.id, at: schema.salesImportBatches.createdAt }).from(schema.salesImportBatches)
-    .where(and(eq(schema.salesImportBatches.establishmentId, input.establishmentId), eq(schema.salesImportBatches.fileSha256, parsed.fileSha256)));
-  if (dupFile) return { ok: false, errors: [{ line: 0, message: `Ce fichier a déjà été importé le ${dupFile.at.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}.` }], warnings: [] };
+  return dbx.transaction<ImportOutcome>(async (tx) => {
+    // Deux exports du même établissement peuvent contenir le même ticket avec des lignes différentes.
+    // Le second contrôle doit lire les ventes du premier import après son enregistrement.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('sales.import:' || ${input.establishmentId}::uuid::text, 0))`);
 
-  const hashes = parsed.rows.map((r) => r.rowHash);
-  const existing: { h: string }[] = [];
-  for (let i = 0; i < hashes.length; i += 1000) {
-    existing.push(...(await dbx.select({ h: schema.salesEntries.rowHash }).from(schema.salesEntries)
-      .where(and(eq(schema.salesEntries.establishmentId, input.establishmentId), inArray(schema.salesEntries.rowHash, hashes.slice(i, i + 1000))))));
-  }
-  if (existing.length) {
-    const set = new Set(existing.map((e) => e.h));
-    const dupLines = parsed.rows.filter((r) => set.has(r.rowHash)).slice(0, 50);
-    return { ok: false, errors: dupLines.map((r) => ({ line: r.line, message: `vente déjà importée (ticket ${r.ticketRef} du ${r.businessDate})` })), warnings: parsed.warnings };
-  }
-  if (parsed.payments.length) {
-    const P = schema.salesPayments;
-    const ph = parsed.payments.map((p) => p.rowHash);
-    const dupPay: { h: string }[] = [];
-    for (let i = 0; i < ph.length; i += 1000) {
-      dupPay.push(...(await dbx.select({ h: P.rowHash }).from(P).where(and(eq(P.establishmentId, input.establishmentId), inArray(P.rowHash, ph.slice(i, i + 1000))))));
-    }
-    if (dupPay.length) {
-      const set = new Set(dupPay.map((e) => e.h));
-      return { ok: false, errors: parsed.payments.filter((p) => set.has(p.rowHash)).slice(0, 50).map((p) => ({ line: p.line, message: `paiement déjà importé (ticket ${p.ticketRef} du ${p.businessDate})` })), warnings: parsed.warnings };
-    }
-  }
-  const ticketDup = await ticketConflicts(ctx.organizationId, input.establishmentId, parsed.format, parsed.rows, dbx);
-  if (ticketDup.length) return { ok: false, errors: ticketDup, warnings: parsed.warnings };
+    const [dupFile] = await tx.select({ id: schema.salesImportBatches.id, at: schema.salesImportBatches.createdAt }).from(schema.salesImportBatches)
+      .where(and(eq(schema.salesImportBatches.establishmentId, input.establishmentId), eq(schema.salesImportBatches.fileSha256, parsed.fileSha256)));
+    if (dupFile) return { ok: false, errors: [{ line: 0, message: `Ce fichier a déjà été importé le ${dupFile.at.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}.` }], warnings: [] };
 
-  const dates = parsed.rows.map((r) => r.businessDate).sort();
-  await assertPeriodOpen(dbx, ctx.organizationId, input.establishmentId, { from: dates[0]!, to: dates[dates.length - 1]! }, (m) => new SalesError(m));
-  const v2 = parsed.format === "v2";
-  const batchId = await dbx.transaction(async (tx) => {
+    const hashes = parsed.rows.map((r) => r.rowHash);
+    const existing: { h: string }[] = [];
+    for (let i = 0; i < hashes.length; i += 1000) {
+      existing.push(...(await tx.select({ h: schema.salesEntries.rowHash }).from(schema.salesEntries)
+        .where(and(eq(schema.salesEntries.establishmentId, input.establishmentId), inArray(schema.salesEntries.rowHash, hashes.slice(i, i + 1000))))));
+    }
+    if (existing.length) {
+      const set = new Set(existing.map((e) => e.h));
+      const dupLines = parsed.rows.filter((r) => set.has(r.rowHash)).slice(0, 50);
+      return { ok: false, errors: dupLines.map((r) => ({ line: r.line, message: `vente déjà importée (ticket ${r.ticketRef} du ${r.businessDate})` })), warnings: parsed.warnings };
+    }
+    if (parsed.payments.length) {
+      const P = schema.salesPayments;
+      const ph = parsed.payments.map((p) => p.rowHash);
+      const dupPay: { h: string }[] = [];
+      for (let i = 0; i < ph.length; i += 1000) {
+        dupPay.push(...(await tx.select({ h: P.rowHash }).from(P).where(and(eq(P.establishmentId, input.establishmentId), inArray(P.rowHash, ph.slice(i, i + 1000))))));
+      }
+      if (dupPay.length) {
+        const set = new Set(dupPay.map((e) => e.h));
+        return { ok: false, errors: parsed.payments.filter((p) => set.has(p.rowHash)).slice(0, 50).map((p) => ({ line: p.line, message: `paiement déjà importé (ticket ${p.ticketRef} du ${p.businessDate})` })), warnings: parsed.warnings };
+      }
+    }
+    const ticketDup = await ticketConflicts(ctx.organizationId, input.establishmentId, parsed.format, parsed.rows, tx);
+    if (ticketDup.length) return { ok: false, errors: ticketDup, warnings: parsed.warnings };
+
+    const dates = parsed.rows.map((r) => r.businessDate).sort();
+    await assertPeriodOpen(tx, ctx.organizationId, input.establishmentId, { from: dates[0]!, to: dates[dates.length - 1]! }, (m) => new SalesError(m));
+    const v2 = parsed.format === "v2";
     const [batch] = await tx.insert(schema.salesImportBatches).values({
       organizationId: ctx.organizationId, establishmentId: input.establishmentId, source: SALES_SOURCE[parsed.format],
       fileName: input.fileName.slice(0, 200), fileSha256: parsed.fileSha256, rowCount: parsed.rows.length,
@@ -89,9 +93,8 @@ export async function importSalesFile(
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "sales.import", entityType: "sales_import_batch", entityId: batch!.id,
       after: { fileName: input.fileName, rows: parsed.rows.length, totals: parsed.totals, sha256: parsed.fileSha256, format: SALES_SOURCE[parsed.format], payments: parsed.payments.length, enrichedColumns: parsed.enrichedColumns } });
-    return batch!.id;
-  });
-  return { ok: true, batchId, rows: parsed.rows.length, totals: parsed.totals, warnings: parsed.warnings, format: parsed.format, payments: parsed.payments.length };
+    return { ok: true, batchId: batch!.id, rows: parsed.rows.length, totals: parsed.totals, warnings: parsed.warnings, format: parsed.format, payments: parsed.payments.length };
+  }, { isolationLevel: "read committed" });
 }
 
 /**
@@ -99,7 +102,7 @@ export async function importSalesFile(
  * le format du lot existant ; un import v1 seulement si ce ticket existe déjà dans un lot v2. Tant qu'aucun lot v2 n'existe,
  * le comportement du v1 est donc inchangé. Évite de compter deux fois une journée importée en v1 puis en v2 enrichi.
  */
-async function ticketConflicts(organizationId: string, establishmentId: string, format: SalesFormat, rows: readonly { line: number; businessDate: string; ticketRef: string }[], dbx: DB): Promise<ImportIssue[]> {
+async function ticketConflicts(organizationId: string, establishmentId: string, format: SalesFormat, rows: readonly { line: number; businessDate: string; ticketRef: string }[], dbx: Pick<DB, "select">): Promise<ImportIssue[]> {
   if (!rows.length) return [];
   const S = schema.salesEntries, B = schema.salesImportBatches;
   if (format === "v1") {
