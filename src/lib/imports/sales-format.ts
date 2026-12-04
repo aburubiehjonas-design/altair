@@ -35,7 +35,7 @@ export interface SalesImportParse {
   enrichedColumns: string[];
 }
 
-export function parseSalesImport(content: string, opts: { today?: string; format?: SalesFormatChoice } = {}): SalesImportParse {
+export function parseSalesImport(content: string, opts: { today?: string; format?: SalesFormatChoice; mappedExport?: boolean } = {}): SalesImportParse {
   const choice = opts.format ?? "auto";
   const headers = choice === "auto" ? canonicalHeaders(content) : [];
   const format: SalesFormat = choice === "auto" ? detectSalesFormat(headers) : choice;
@@ -49,7 +49,7 @@ export function parseSalesImport(content: string, opts: { today?: string; format
     }
     return { format, detected: choice === "auto", rows: r.rows, payments: [], errors: r.errors, warnings, fileSha256: r.fileSha256, totals: r.totals, enrichedColumns: [] };
   }
-  const r = parseSalesCsvV2(content, { today: opts.today });
+  const r = parseSalesCsvV2(content, { today: opts.today, mappedExport: opts.mappedExport });
   const warnings = [...r.warnings];
   const v2 = new Set<string>(V2_ONLY_COLUMNS);
   if (choice === "auto" && r.errors.some((e) => e.column && v2.has(e.column))) {

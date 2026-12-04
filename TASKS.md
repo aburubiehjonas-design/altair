@@ -6,8 +6,11 @@
 - [x] Signaler les réponses Gmail illisibles et conserver la position de lecture pour la reprise.
 - [x] Appliquer une première palette rouge pâle sur les composants communs de l'interface.
 - [x] Décliner le nouvel emblème Altaïr sur le site, le favicon et les icônes de l'application.
+- [x] Conserver les lignes d'articles identiques sans référence dans les exports associés et empêcher les imports détaillés simultanés du même ticket.
+- [x] Créer la vue des encaissements à vérifier sur les dossiers commerciaux et l'aperçu du Flash de fermeture.
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
+- [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
 ## Terminé (01/12/2026, v0.176 « Pointeuse sur tablette et émargement »)
 - [x] Borne : shifts du jour, retards, détail du shift, photo 3-2-1, signature, repas déclaré

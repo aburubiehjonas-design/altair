@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.190.0] — 04/12/2026 — Premiers parcours du restaurant pilote
+
+### Ajouté
+- **Commercial** : vue des encaissements à vérifier et montants prévus sur les devis acceptés. Le solde réellement encaissé reste à rapprocher dans Pennylane.
+- **Flash de fermeture** : aperçu mobile en lecture seule depuis le rapport de fermeture, limité aux données agrégées accessibles et avec leur provenance.
+
+### Corrigé
+- **Caisse** : l'import par association de colonnes accepte les articles identiques sans référence de ligne avec un avertissement. Les contrôles de doublons et de chevauchement sont sérialisés par établissement.
+
 ## [0.189.0] — 04/12/2026 — Un nouvel emblème pour Altaïr
 
 ### Modifié

@@ -20,7 +20,7 @@ export const monthLabel = (month: string) => {
 };
 
 /** Mois clos d'un établissement qui touchent la plage (jours inclus, AAAA-MM-JJ). Interne : l'appelant a vérifié les droits. */
-export async function closedMonthsIn(dbx: DB, organizationId: string, establishmentId: string, from: string, to: string): Promise<string[]> {
+export async function closedMonthsIn(dbx: Pick<DB, "select">, organizationId: string, establishmentId: string, from: string, to: string): Promise<string[]> {
   // Date illisible : refus (jamais « aucun mois clos » par défaut).
   if (!DAY.test(from) || !DAY.test(to)) throw new PeriodClosedError("Date illisible : impossible de vérifier que le mois n'est pas clôturé.");
   const [a, b] = from <= to ? [from, to] : [to, from];
@@ -34,7 +34,7 @@ export async function closedMonthsIn(dbx: DB, organizationId: string, establishm
  * Refuse une écriture datée dans un mois clos. `range` : un jour, ou une plage (un contrat qui court sans fin passe
  * « 9999-12-31 »). `toError` permet de lever l'erreur du module appelant, pour que son écran affiche le message.
  */
-export async function assertPeriodOpen(dbx: DB, organizationId: string, establishmentId: string, range: string | { from: string; to: string },
+export async function assertPeriodOpen(dbx: Pick<DB, "select">, organizationId: string, establishmentId: string, range: string | { from: string; to: string },
   toError: (message: string) => Error = (m) => new PeriodClosedError(m)): Promise<void> {
   const { from, to } = typeof range === "string" ? { from: range, to: range } : range;
   const closed = await closedMonthsIn(dbx, organizationId, establishmentId, from, to);

@@ -12,7 +12,7 @@ import { addReview } from "@/lib/services/reputation";
 import { addDocument } from "@/lib/services/business-docs";
 import { recordLoss } from "@/lib/services/products";
 import { getOperatingResult } from "@/lib/services/reporting";
-import { ReportError, closingMail, closingPdfBlocks, closingReport, closingReportPdf, type ClosingReport } from "@/lib/services/closing-report";
+import { ReportError, closingFlashPreview, closingMail, closingPdfBlocks, closingReport, closingReportPdf, type ClosingReport } from "@/lib/services/closing-report";
 import { addSchedule, listSchedules, runDueSchedules } from "@/lib/services/reports";
 import { createUser } from "@/lib/services/auth";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -205,6 +205,37 @@ describe("rapport de fermeture : droits", () => {
     await expect(closingReport(as("cuisine"), est, D, NOW)).rejects.toThrow(PermissionDeniedError);
     await expect(closingReport(B.ctx, est, D, NOW)).rejects.toThrow(PermissionDeniedError);
     await expect(closingReport({ ...A.ctx, role: "director", establishmentIds: [est2] }, est, D, NOW)).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("aperçu du Flash de fermeture", () => {
+  it("reprend les agrégats traçables du rapport, sans détail par personne", async () => {
+    const report = await closingReport(A.ctx, est, D, NOW);
+    const preview = await closingFlashPreview(A.ctx, est, D, NOW);
+    const sales = preview.sections.find((s) => s.code === "ventes")!.figures;
+    const revenue = sales.find((figure) => figure.key === "sales.revenue_ttc")!;
+    expect(revenue).toMatchObject({ value: "110.00", period: { from: D, to: D }, unit: "EUR" });
+    expect(revenue.sources).toEqual(line(report, "ventes", "sales.revenue_ttc")!.figure.sources);
+    expect(sales.map((f) => f.key)).toEqual(expect.arrayContaining(["sales.average_cover", "sales.average_ticket"]));
+    expect(preview.sections.map((s) => s.code)).not.toContain("documents");
+    expect(JSON.stringify(preview)).not.toMatch(/Lina|Client Test|Julie/);
+    expect(preview.sections.every((s) => !("tables" in s))).toBe(true);
+  });
+
+  it("préserve les données manquantes et l'état provisoire", async () => {
+    const preview = await closingFlashPreview(A.ctx, est2, "2026-11-30", NOW);
+    expect(preview.inProgress).toBe(true);
+    const sales = preview.sections.find((s) => s.code === "ventes")!.figures;
+    expect(sales.find((figure) => figure.key === "sales.revenue_ttc")).toMatchObject({ value: null, status: "missing" });
+  });
+
+  it("respecte les droits par module, par établissement et par organisation", async () => {
+    const chef = await closingFlashPreview(as("chef"), est, D, NOW);
+    expect(chef.sections.map((s) => s.code)).not.toContain("ventes");
+    expect(chef.sections.flatMap((s) => s.figures.map((f) => f.unit))).not.toContain("EUR");
+    await expect(closingFlashPreview(as("staff"), est, D, NOW)).rejects.toThrow(PermissionDeniedError);
+    await expect(closingFlashPreview(B.ctx, est, D, NOW)).rejects.toThrow(PermissionDeniedError);
+    await expect(closingFlashPreview({ ...A.ctx, role: "director", establishmentIds: [est2] }, est, D, NOW)).rejects.toThrow(PermissionDeniedError);
   });
 });
 
