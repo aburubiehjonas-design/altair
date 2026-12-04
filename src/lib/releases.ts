@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.188.0",
+    date: "2026-12-04",
+    title: "Une nouvelle palette et une lecture Gmail plus fiable",
+    highlights: [
+      { text: "L'interface adopte des fonds ivoire, des sélections rouge pâle et des boutons bordeaux." },
+      { text: "Si Gmail renvoie une réponse illisible, Altaïr affiche une erreur dans Boîtes mail et programme une nouvelle tentative.", href: "/boite-mail/boites" },
+    ],
+  },
+  {
     version: "0.187.0",
     date: "2026-12-02",
     title: "Un bénéfice estimé plus juste",
