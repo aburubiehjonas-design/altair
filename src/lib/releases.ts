@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.190.0",
+    date: "2026-12-04",
+    title: "Suivre les acomptes et préparer la fermeture",
+    highlights: [
+      { text: "Dans Commercial, la vue Encaissements à vérifier remonte les devis acceptés, en commençant par les événements arrivés à échéance dont l’acompte n’est pas enregistré.", href: "/commercial" },
+      { text: "Dans le rapport de fermeture, un aperçu mobile du Flash réunit les chiffres du jour accessibles à ton compte, avec leur source.", href: "/rapports/fermeture" },
+      { text: "L’import de caisse conserve les articles identiques dans un ticket quand le fichier ne donne pas de référence de ligne. Deux imports simultanés du même ticket détaillé ne peuvent plus le compter deux fois.", href: "/ventes" },
+    ],
+  },
+  {
     version: "0.189.0",
     date: "2026-12-04",
     title: "Un nouvel emblème pour Altaïr",

@@ -92,3 +92,9 @@ Le premier incrément P0 porte sur la fiabilité des états Gmail. L'import dist
 Le premier incrément visuel applique les couleurs aux composants communs. La refonte du cockpit et de la navigation reste au lot interface. Les deux changements ont une note dans « Nouveautés » pour la version 0.188.0.
 
 Vérifications locales du premier lot : 1 041 tests unitaires, 7 tests d'intégration Gmail avec PostgreSQL 16 et réponses simulées, typage et compilation de production. Vérification visuelle avec des données de démonstration isolées à 1 440 et 390 px : tableau de bord sans débordement horizontal, note 0.188.0 visible, aucune violation détectée par axe sur le tableau de bord et « Nouveautés » aux deux tailles.
+
+## Parcours ajoutés en 0.190.0
+
+- **Caisse** : import de lignes d'articles identiques avec avertissement pour les exports associés sans référence de ligne. Un verrou par établissement empêche deux imports détaillés simultanés d'enregistrer séparément les lignes d'un même ticket. L'essai sur un export réel Cashpad reste prévu au pilote.
+- **Commercial** : vue des devis acceptés à rapprocher, priorité aux acomptes non enregistrés dont l'événement arrive ou est passé, distinction entre solde prévu et réel. Le rapprochement Pennylane et la preuve de règlement restent à valider avant la clôture financière.
+- **Flash** : aperçu du jour en lecture seule depuis le rapport de fermeture. Les permissions, les états provisoires et les données manquantes suivent les règles du rapport. Les brouillons, la validation et la preuve de partage restent à développer.
