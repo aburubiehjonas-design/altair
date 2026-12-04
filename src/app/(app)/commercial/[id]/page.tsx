@@ -4,13 +4,15 @@ import { notFound } from "next/navigation";
 import { FilePlus2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { Money, formatEUR } from "@/lib/finance";
+import { DATA_STATUS_LABEL, Money, formatEUR } from "@/lib/finance";
 import { eventKindLabel, quoteStatusLabel } from "@/lib/quotes/rules";
 import { ACTIVITY_KINDS, LEAD_STAGES, LOST_REASONS, activityLabel, lostReasonLabel, sourceLabel, stageLabel } from "@/lib/commercial/rules";
+import { isDepositPending, quotePaymentFigures } from "@/lib/commercial/payments";
 import { LeadError, getLead } from "@/lib/services/commercial";
 import { listEstablishments } from "@/lib/services/structure";
 import { menusForLead } from "@/lib/services/set-menus";
 import { todayParis } from "@/lib/web/scope";
+import { formatFigure } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { STATUS_TONE, frDay } from "../../devis/ui";
@@ -29,6 +31,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const today = todayParis();
   const g = await getLead(s.ctx, id, today).catch((e) => { if (e instanceof LeadError) notFound(); throw e; });
   const l = g.lead;
+  const acceptedQuotes = g.quotes.filter((quote) => quote.status === "accepte");
   const manage = hasPermission(s.ctx, "quotes.manage");
   const closed = l.stage === "gagne" || l.stage === "perdu";
   const ests = manage ? (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name })) : [];
@@ -42,7 +45,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         actions={manage && !closed ? <Link href={quoteHref} className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"><FilePlus2 className="h-4 w-4" aria-hidden />Créer le devis</Link> : undefined} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Badge tone={STAGE_TONE[l.stage] ?? "neutral"}>{stageLabel(l.stage)}</Badge>
-        <span className="text-xs text-muted">Demande du {stamp(l.createdAt)} · origine : {sourceLabel(l.source)}{g.owner ? ` · suivie par ${g.owner}` : ""}{l.closedAt ? ` · clôturée le ${stamp(l.closedAt)}` : ""}</span>
+        <span className="text-xs text-muted">Demande du {stamp(l.createdAt)} · origine : {sourceLabel(l.source)}{g.owner ? ` · suivie par ${g.owner}` : ""}{l.closedAt ? ` · décision commerciale le ${stamp(l.closedAt)}` : ""}</span>
       </div>
       {l.stage === "perdu" && <div className="mb-4"><Alert tone="info" title={`Perdue : ${lostReasonLabel(l.lostReason)}.`} /></div>}
       {!closed && l.nextActionOn && (
@@ -69,6 +72,40 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               </ActionForm>
             )}
           </Card>
+
+          {acceptedQuotes.length > 0 && (
+            <Card>
+              <CardTitle hint="Le reste à encaisser se vérifie en rapprochant la facture et les règlements dans Pennylane.">Suivi des encaissements</CardTitle>
+              {hasPermission(s.ctx, "bank.view") && <Link href={`/banque/pennylane?e=${l.establishmentId}`} className="text-sm text-accent hover:underline">Consulter les factures Pennylane</Link>}
+              <ul className="divide-y divide-border">
+                {acceptedQuotes.map((quote) => {
+                  const { figures, hasDeposit } = quotePaymentFigures(quote, today, s.org.isDemo);
+                  const eventDate = quote.eventDate ?? l.eventDate;
+                  const urgent = eventDate !== null && eventDate <= today;
+                  return (
+                    <li key={quote.id} className="space-y-2 py-3" data-commercial-payment>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link href={`/devis/${quote.id}`} className="font-medium text-accent hover:underline">Devis {quote.number}</Link>
+                        {isDepositPending(quote) && <Badge tone={urgent ? "danger" : "warning"}>Acompte à vérifier{urgent ? " · date atteinte" : ""}</Badge>}
+                      </div>
+                      <dl className="space-y-1 text-sm">
+                        {figures.map((figure) => (
+                          <div key={figure.key} className="flex flex-wrap justify-between gap-x-3" data-figure={figure.key}>
+                            <dt className="text-muted">{figure.label}</dt>
+                            <dd className="num" title={[DATA_STATUS_LABEL[figure.status], figure.formula, ...figure.sources, ...figure.warnings].join(" · ")}>
+                              {figure.value === null ? "Donnée manquante" : formatFigure(figure)}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                      {hasDeposit && quote.depositReceivedOn && <p className="text-xs text-muted">Acompte déclaré reçu le {frDay(quote.depositReceivedOn)}.</p>}
+                      {!hasDeposit && <p className="text-xs text-muted">Aucun acompte prévu.</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          )}
 
           <Card>
             <CardTitle>Historique</CardTitle>
