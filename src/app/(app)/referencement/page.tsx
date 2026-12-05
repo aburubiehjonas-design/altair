@@ -14,6 +14,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { markListingAction, saveSeoAction } from "./actions";
+import { publicOrigin } from "@/lib/http/public-origin";
 
 export const metadata: Metadata = { title: "Référencement" };
 const btn = "inline-flex h-11 items-center justify-center rounded-[10px] px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
@@ -46,7 +47,7 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
   const est = scope.establishments.find((e) => e.id === scope.selection);
   if (!est) return (<><PageHeader eyebrow="ALTAIR Croissance" title="Référencement" /><EmptyState title="Aucun établissement accessible" /></>);
   const h = await headers();
-  const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  const origin = publicOrigin(h);
   const g = await getSeo(s.ctx, est.id, todayParis(), origin);
   const manage = hasPermission(s.ctx, "marketing.manage");
   const p = g.profile, i = g.input;

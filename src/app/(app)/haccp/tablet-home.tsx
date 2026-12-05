@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClipboardList, Flame, Printer, ShieldAlert, Truck } from "lucide-react";
+import { ClipboardList, Flame, ShieldAlert, Truck } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { haccpDailyGrid, taskCounters, type TaskCounter } from "@/lib/services/haccp-daily";
 import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
@@ -18,14 +18,13 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
   const more = [
     { href: `/haccp/receptions/nouvelle${q}`, title: "Réception", hint: "Contrôler une livraison", icon: Truck, alert: false },
     { href: `/haccp/temperatures-produit${q}`, title: "T° produit", hint: "Refroidissement, remise en T°", icon: Flame, alert: false },
-    { href: `/haccp/etiquettes${q}`, title: "Étiquettes", hint: "Imprimer une étiquette", icon: Printer, alert: false },
     { href: `/haccp/actions-correctives${q}`, title: "Actions correctives", hint: ca.open ? `${ca.open} écart(s) à traiter` : "Aucun écart", icon: ShieldAlert, alert: ca.open > 0 },
   ];
   return (
     <div className="space-y-5" data-tablet-home>
       <DayBanner counter={c.today} establishment={establishmentName} />
       <ModuleTiles grid={grid} query={q} large />
-      <section aria-label="Autres contrôles" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section aria-label="Autres contrôles" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {more.map((t) => (
           <Link key={t.href} href={t.href} className={cn("flex items-center gap-3 rounded-2xl border px-4 py-3 shadow-xs touch-manipulation hover:bg-surface-2", t.alert ? "border-danger/40 bg-danger/[0.06]" : "border-border bg-surface")}>
             <t.icon className={cn("h-6 w-6 shrink-0", t.alert ? "text-danger" : "text-accent")} aria-hidden />
