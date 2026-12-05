@@ -1,0 +1,58 @@
+/** Onglet « Congés et Absences » (v0.206) : compteurs de congés payés et de repos compensateur, absences au planning, demandes. */
+import Link from "next/link";
+import { Palmtree, Timer } from "lucide-react";
+import type { AccessContext } from "@/lib/auth/permissions";
+import { leaveDetail } from "@/lib/services/leave";
+import { fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
+import { absenceLabel } from "@/lib/team/planning";
+import { Alert } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+import { EmptyRows, Section, pillButton, softTable } from "./fiche-parts";
+
+const fr = (d: string) => d.split("-").reverse().join("/");
+const partLabel = (p: string) => (p === "matin" ? " (matin)" : p === "apres_midi" ? " (après-midi)" : "");
+
+function Stat({ label, v, hint }: { label: string; v: string; hint?: string }) {
+  return (
+    <div className="rounded-2xl border border-border bg-surface-2/60 p-4">
+      <p className="text-xs font-medium text-muted">{label}</p>
+      <p className={cn("num mt-1.5 text-[22px] font-bold leading-none tracking-[-0.03em] text-fg", isNegative(v) && "text-danger")}>{v}</p>
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    </div>
+  );
+}
+
+export async function CongesTab({ ctx, employeeId }: { ctx: AccessContext; employeeId: string }) {
+  const { row, leaves, today } = await leaveDetail(ctx, employeeId);
+  const { cp, rc } = row;
+  const recent = [...leaves].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15);
+  return (
+    <div className="space-y-6">
+      <Section icon={<Palmtree />} title="Congés payés" action={<Link href={`/equipe/conges/${employeeId}`} className={pillButton}>Détail des compteurs</Link>}>
+        {!cp.eligible ? <Alert tone="info" title="Pas d'acquisition de congés payés dans ALTAIR">{row.contractKind === "extra" ? "Contrat d'extra : l'indemnité de congés payés (10 %) est en principe versée avec chaque contrat." : "Aucun contrat ouvrant droit aux congés n'est enregistré sur la fiche."}</Alert> : (
+          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5" data-leave-summary>
+            <Stat label="Solde total" v={fmtDays(cp.total)} /><Stat label="Acquis N" v={fmtDays(cp.acquiredCur)} hint={cp.countedThrough ? `jusqu'au ${fr(cp.countedThrough)}` : undefined} />
+            <Stat label="Pris N" v={fmtDays(cp.takenCur)} /><Stat label="Posés à venir" v={fmtDays(cp.upcoming)} /><Stat label="Solde prévisionnel" v={fmtDays(cp.projected)} />
+          </div>
+        )}
+      </Section>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Section icon={<Palmtree />} title="Absences" action={<Link href="/equipe/demandes" className={pillButton}>Demandes d&apos;absence</Link>}>
+          {recent.length ? (
+            <table className={softTable}>
+              <thead><tr><th>Date</th><th>Absence</th></tr></thead>
+              <tbody>{recent.map((a) => <tr key={a.id}><td className="num">{fr(a.date)}{a.date > today && <span className="ml-2 text-xs text-muted">à venir</span>}</td><td>{absenceLabel(a.kind)}{partLabel(a.part)}</td></tr>)}</tbody>
+            </table>
+          ) : <EmptyRows title="Aucune absence">Congés payés, repos compensateurs, congés sans solde et arrêts maladie posés au planning apparaissent ici.</EmptyRows>}
+        </Section>
+        <Section icon={<Timer />} title="Repos compensateur">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat label="Acquis" v={fmtRestHours(rc.acquiredMin)} /><Stat label="Reprises" v={fmtRestHours(rc.adjustmentsMin)} />
+            <Stat label="Pris" v={fmtRestHours(rc.takenMin)} /><Stat label="Solde" v={fmtRestHours(rc.balanceMin)} />
+          </div>
+          {!rc.enabled && <p className="mt-3 text-xs text-muted">Les heures supplémentaires sont payées (réglage des congés) : le repos compensateur n&apos;est pas crédité.</p>}
+        </Section>
+      </div>
+    </div>
+  );
+}

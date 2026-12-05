@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.206.0] — 05/12/2026 — Fiche salarié refaite : contrats, temps de travail, documents
+
+### Modifié
+- **Fiche salarié** (`/equipe/[id]`, demande du porteur avec ses captures d'un autre logiciel RH, mise en page seulement) : retour « à la liste des collaborateurs », en-tête en carte (initiales, nom, rôle, « Supervise N personnes », début et fin du contrat, type, établissement, équipe, responsable hiérarchique), six onglets en pilule : Informations personnelles, Contrats, Temps de travail et disponibilités, Congés et Absences, Documents, Planification et accès ; bouton flottant « Modifier les informations personnelles ». Les fenêtres et le volet de détail sont des états de l'adresse (`fenetre=`), sans JavaScript.
+- **Contrats** : carte « Contrat en cours » (type, poste, mesure du temps de travail, rémunération, début) avec menu Actions : Afficher le détail (volet à droite, champs verrouillés : contrat, emploi et qualification, catégorie, rattachement), Déclarer un changement (Créer un avenant ou Rectifier des informations, puis Suivant), Terminer le contrat (date de fin et motif obligatoires). « Tous les contrats et avenants » en frise avec la DPAE de chaque contrat. Cartes **Mutuelle** (contrat en cours / futur / passé, adhésion ou dispense motivée, cotisations employeur et salarié) et **Indemnités de transport mensuelles** (abonnement, forfait mobilités durables, prime…).
+- **Temps de travail et disponibilités** : heures travaillées par mois (shift validé, sinon pointage, sinon planning, comme le relevé d'heures et la paie ; « Voir l'historique » sur 24 mois) et disponibilités du lundi au dimanche (disponible, créneau, indisponible, remarque).
+- **Congés et Absences** : soldes de congés payés, absences récentes et repos compensateur sur la fiche ; détail complet inchangé dans Équipe › Congés.
+- **Documents** : un seul tableau (document, type, signature, date, actions) avec filtre par type et recherche ; « Ajouter un document » → Générer (modèle recherchable rempli avec la fiche et le contrat, nom, type, aperçu, envoi pour signature ; le PDF est rangé dans le dossier) ou Importer ; carte **Bulletins de paie** à part ; dossier salarié numérique en bas.
+
+### Ajouté
+- **Responsable hiérarchique** (onglet Planification et accès), sans boucle possible.
+- **Rectifier un contrat sans avenant** : intitulé du poste, classification, statut, avantage repas, mesure du temps de travail (forfait jours réservé aux cadres), motif de CDD ; rétroactif, motif obligatoire, avant / après au journal, refusé sur un mois clôturé.
+- Migration `0141_fiche_salarie` (provisoire, à renuméroter à la fusion) : `employees.manager_id`, `employee_contracts.time_measure`, tables `employee_availabilities`, `employee_health_coverages`, `employee_transport_allowances` (isolation par organisation).
+- Service `src/lib/services/employee-file.ts`, tests `tests/integration/employee-file.test.ts`.
+
 ## [0.203.0] — 05/12/2026 — Module Achats : écrans tablette et téléphone refaits, image automatique des produits
 
 ### Ajouté

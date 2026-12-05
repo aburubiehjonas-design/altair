@@ -27,6 +27,10 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (05/12/2026, v0.206 « Fiche salarié refaite »)
+- [x] En-tête, six onglets, contrat en cours et ses actions, rectification sans avenant, mutuelle, transport, heures par mois, disponibilités, documents (générer, importer, bulletins).
+- [ ] À la fusion : renuméroter la migration 0141 et la version si d'autres lots passent avant (journal `when` croissant).
+
 ## Terminé (01/12/2026, v0.176 « Pointeuse sur tablette et émargement »)
 - [x] Borne : shifts du jour, retards, détail du shift, photo 3-2-1, signature, repas déclaré
 - [x] Émargement responsable : planifié / émargé / contrôle / réel / durée / statut, validation en lot vers la paie
