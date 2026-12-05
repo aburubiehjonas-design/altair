@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ROLES, hasPermission, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
 import { MENU_CATEGORIES, cleanFavorites, isActive, menuFor, modulesOutsideMenu, MAX_FAVORITES } from "@/lib/shell/menu";
 import { navigationFor } from "@/lib/shell/navigation";
+import { visibleModules } from "@/lib/modules/registry";
 
 const ctxOf = (role: Role): AccessContext => ({ userId: "u", organizationId: "o", role, establishmentIds: null });
 
@@ -67,9 +68,9 @@ describe("Menu par catégories (V2 § 2)", () => {
     expect(actives("/finance/simulations")).toEqual(["previsions"]);
   });
 
-  it("une entrée sans module au registre (Flash pas encore livré) n'est pas proposée", () => {
+  it("une entrée n'est proposée que si son module est au registre (Flash apparaît quand il est livré)", () => {
     const ids = menuFor(ctxOf("owner")).flatMap((c) => c.items.map((i) => i.id));
-    expect(ids).not.toContain("flash");
+    expect(ids.includes("flash")).toBe(visibleModules().some((m) => m.slug === "flash"));
   });
 
   it("favoris : identifiants connus, sans doublon, plafonnés", () => {
