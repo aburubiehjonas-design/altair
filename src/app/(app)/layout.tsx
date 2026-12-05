@@ -62,17 +62,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {s.org.isTest && <p className="nav-extra mb-1 ml-1 inline-flex w-fit items-center rounded-full bg-info/15 px-2 py-0.5 text-[11px] font-semibold text-info" title="Société interne servant aux essais : ce n'est pas un vrai restaurant.">Société de test</p>}
     </>} />
   );
+  // Compte : la pastille seule, en haut à droite (demande du porteur, 05/12/2026) ; nom et rôle en infobulle.
   const account = (
-    <div className="flex min-w-0 items-center gap-1">
-      <Link href="/profil" className="nav-item flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1 hover:bg-surface/70" title="Mon profil et sécurité du compte">
-        <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent font-display text-[11px] font-bold text-white">{initials(s.user.displayName)}</span>
-        <span className="nav-label min-w-0 text-left">
-          <span className="block truncate font-display text-[13px] font-semibold leading-tight text-fg">{s.user.displayName}</span>
-          <span className="block truncate text-[11px] leading-tight text-muted">{ROLE_LABEL[s.ctx.role]}</span>
-        </span>
+    <div className="flex shrink-0 items-center gap-0.5">
+      <Link href="/profil" className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface/70" title={`${s.user.displayName} · ${ROLE_LABEL[s.ctx.role]}`} aria-label={`Mon profil : ${s.user.displayName}, ${ROLE_LABEL[s.ctx.role]}`}>
+        <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-accent font-display text-[11px] font-bold text-white">{initials(s.user.displayName)}</span>
       </Link>
-      <form action={logoutAction} className="nav-extra">
-        <button type="submit" className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface hover:text-fg" aria-label="Se déconnecter" title="Se déconnecter"><LogOut className="h-4 w-4" /></button>
+      <form action={logoutAction}>
+        <button type="submit" className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface hover:text-fg" aria-label="Se déconnecter" title="Se déconnecter"><LogOut className="h-4 w-4" /></button>
       </form>
     </div>
   );
@@ -80,7 +77,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="app-grid min-h-dvh bg-bg lg:grid">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(300px,88vw)] -translate-x-full overflow-hidden bg-bg transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
-        <ActiveSidebar categories={categories} tools={tools} account={account} drafts={drafts} />
+        <ActiveSidebar categories={categories} tools={tools} drafts={drafts} />
       </aside>
       <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-[#13213f]/40 backdrop-blur-[2px] peer-checked:block lg:hidden" aria-hidden />
       <div className="flex min-w-0 flex-col">
@@ -96,10 +93,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span>La double authentification n&apos;est pas activée sur votre compte. <Link href="/profil" className="underline underline-offset-2">L&apos;activer maintenant</Link></span>
           </div>
         )}
-        {/* En-tête : les catégories seules (les outils sont sous le logo, à gauche). */}
+        {/* En-tête : les catégories, et la pastille du compte à droite (les outils sont sous le logo, à gauche). */}
         <header className="print:hidden sticky top-0 z-20 flex h-16 items-center gap-2 bg-bg/90 px-3 backdrop-blur-xl lg:h-[72px] lg:px-6">
           <Link href="/" className="shrink-0 lg:hidden" aria-label="ALTAIR, accueil"><AltairMark className="h-8 w-8" title="" /></Link>
-          <CategoryBar categories={categories} />
+          <div className="flex min-w-0 flex-1"><CategoryBar categories={categories} /></div>
+          {account}
         </header>
         <div className="flex flex-1 flex-col bg-canvas lg:rounded-tl-[28px] lg:border-l lg:border-t lg:border-border">
           <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 lg:px-10 lg:py-9"><InstallHint />{children}</main>
