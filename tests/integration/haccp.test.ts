@@ -130,7 +130,10 @@ describe("tableau de bord", () => {
     expect(s!.temperatures.freshness).toBe("ok");
     expect(s!.today.expected).toBe(3);
     expect(s!.today.equipment).toBe(2);
-    expect(s!.nonConform7d).toBe(1);
+    // Les contrôles à réception du jeu d'essai sont datés du 28/11/2026 : les 7 jours se comptent à partir de cette date
+    // (sinon le test dépend du jour où il tourne).
+    const [atFixture] = await haccpDashboard(A.ctx, [est], now);
+    expect(atFixture!.nonConform7d).toBe(1);
     expect(s!.receptions.total).toBe(1);
     const later = await haccpDashboard(A.ctx, [est], new Date(Date.now() + 5 * 86_400_000));
     expect(later[0]!.temperatures.freshness).toBe("overdue");

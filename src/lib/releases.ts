@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.191.0",
+    date: "2026-12-05",
+    title: "Thermomètres connectés et coûts de maintenance",
+    highlights: [
+      { text: "Les capteurs Disruptive Technologies, LoRaWAN (Milesight…) et Shelly envoient leurs températures à ALTAIR : un nouveau capteur apparaît tout seul, il suffit de le rattacher à son frigo.", href: "/haccp/sondes" },
+      { text: "Chaque dépassement de température est suivi : durée, pic, alerte après le délai de tolérance choisi, action corrective et panne en un clic. Pile faible et sonde muette te sont signalées ; une mesure manquante n'est jamais inventée.", href: "/haccp/sondes" },
+      { text: "Maintenance › Coûts : budget de l'année, dépenses par catégorie, devis en attente, factures impayées, équipements qui coûtent trop cher et réparations payées sous garantie.", href: "/maintenance/couts" },
+    ],
+  },
+  {
     version: "0.190.0",
     date: "2026-12-04",
     title: "Suivre les acomptes et préparer la fermeture",

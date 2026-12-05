@@ -5,9 +5,12 @@ import { maintenanceCostReport } from "@/lib/services/maintenance-repairs";
 import { Money, formatEUR } from "@/lib/finance";
 import { D } from "@/lib/finance/decimal";
 import { FigureCard, MissingFigureCard } from "@/components/finance/figure";
-import { Alert, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, EmptyState, Input, PageHeader, tableClass } from "@/components/ui/primitives";
 import { todayParis } from "@/lib/web/scope";
+import { ActionForm } from "@/components/ui/action-form";
+import { equipmentKindLabel } from "@/lib/haccp/rules";
 import { loadScope } from "../../scope-data";
+import { setBudgetAction } from "../actions";
 
 export const metadata: Metadata = { title: "Coûts de maintenance" };
 const MONTHS = ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];
@@ -26,6 +29,7 @@ export default async function MaintenanceCostsPage({ searchParams }: { searchPar
   const years = Array.from({ length: 6 }, (_, i) => thisYear - i);
   const max = r ? r.report.months.reduce((m, b) => (new D(b.totalHt).gt(m) ? new D(b.totalHt) : m), new D(0)) : new D(0);
   const committed = r ? r.committed.reduce((sum, q) => sum.plus(new D(q.amountHt ?? q.amountTtc ?? "0")), new D(0)) : new D(0);
+  const amount = (ht: string | null, ttc: string | null) => (ht ? `${eur(ht)} HT` : ttc ? `${eur(ttc)} TTC` : "montant inconnu");
   return (
     <>
       <PageHeader eyebrow="ALTAIR Maintenance" title="Coûts de réparation et d'entretien" description="Ce que vos pannes, réparations et entretiens vous coûtent, par mois, par année, par équipement et par réparateur. Montants HT, factures rattachées en priorité."
@@ -56,6 +60,62 @@ export default async function MaintenanceCostsPage({ searchParams }: { searchPar
               ) : <MissingFigureCard label="Part du chiffre d'affaires HT" reason="Chiffre d'affaires de la période non importé." href="/ventes" />
             ) : null}
           </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" data-budget>
+            <Card className="min-w-0">
+              <CardTitle hint="HT, estimation de gestion">Budget {year}</CardTitle>
+              {r.budget ? (
+                <>
+                  <div className="flex items-baseline justify-between gap-2 text-sm"><span>{eur(r.budget.spentHt)} dépensés sur {eur(r.budget.budgetHt)}</span><span className="num font-semibold">{r.budget.consumedPct ?? "—"} %</span></div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                    <div className={`h-full ${r.budget.over ? "bg-danger" : r.budget.overPace ? "bg-warning" : "bg-success"}`} style={{ width: `${Math.min(100, Number(r.budget.consumedPct ?? "0"))}%` }} />
+                  </div>
+                  <p className={`mt-2 text-xs ${r.budget.over ? "text-danger" : r.budget.overPace ? "text-warning" : "text-muted"}`}>
+                    {r.budget.over ? `Budget dépassé de ${eur(new D(r.budget.remainingHt).abs().toFixed(2))}.` : `Reste ${eur(r.budget.remainingHt)}.`} {year === thisYear && `Au rythme prévu, ${eur(r.budget.prorataHt)} à cette date${r.budget.overPace && !r.budget.over ? " : dépenses en avance sur le budget" : ""}.`}
+                  </p>
+                </>
+              ) : <MissingFigureCard label={`Budget ${year}`} reason="Aucun budget fixé pour cette année." />}
+              {r.canSetBudget && (
+                <ActionForm action={setBudgetAction} hidden={{ establishmentId: est.id, year: String(year) }} submit={r.budget ? "Modifier le budget" : "Fixer le budget"}>
+                  <Input name="amountHt" aria-label="Budget annuel HT" inputMode="decimal" placeholder="ex. 6 000" defaultValue={r.budget ? r.budget.budgetHt.replace(".", ",") : ""} />
+                </ActionForm>
+              )}
+            </Card>
+            <Card className="min-w-0" data-pending>
+              <CardTitle hint="ni engagés, ni comptés">Devis en attente de validation</CardTitle>
+              {!r.pending.length ? <p className="text-sm text-muted">Aucun devis à valider.</p> : (
+                <ul className="divide-y divide-border text-sm">{r.pending.map((q) => (
+                  <li key={`${q.issueId}-${q.receivedOn}-${q.repairer}`} className="py-2"><Link href={`/maintenance/pannes/${q.issueId}`} className="hover:text-accent"><span className="font-medium">{q.equipmentName}</span> · {q.repairer} · <span className="num">{amount(q.amountHt, q.amountTtc)}</span></Link></li>
+                ))}</ul>
+              )}
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Card className="min-w-0" data-unpaid>
+              <CardTitle hint="selon Pennylane">Factures non payées</CardTitle>
+              {!r.unpaid.length ? <p className="text-sm text-muted">Aucune facture de réparation impayée connue de Pennylane.</p> : (
+                <ul className="divide-y divide-border text-sm">{r.unpaid.map((x) => (
+                  <li key={x.id} className="py-2"><span className="font-medium">{x.repairer ?? "Réparateur"}</span> · {x.equipmentName} · facture du {x.invoiceDate.split("-").reverse().join("/")} · <span className="num">{x.remaining ? `reste ${eur(x.remaining)}` : amount(x.amountHt, x.amountTtc)}</span>{x.dueDate && <span className="text-muted"> · échéance {x.dueDate.split("-").reverse().join("/")}</span>}</li>
+                ))}</ul>
+              )}
+              {r.paymentUnknown > 0 && <p className="mt-2 text-xs text-muted">{r.paymentUnknown} facture(s) déposée(s) ou saisie(s) dans ALTAIR : paiement inconnu (seul Pennylane le connaît).</p>}
+            </Card>
+            <Card className="min-w-0" data-costly>
+              <CardTitle hint="12 derniers mois">Équipements qui coûtent trop cher</CardTitle>
+              {!r.costly.length ? <p className="text-sm text-muted">Aucun équipement signalé. Renseignez le prix d&apos;achat sur la fiche équipement pour comparer.</p> : (
+                <ul className="divide-y divide-border text-sm">{r.costly.map((e) => (
+                  <li key={e.id} className="py-2"><Link href={`/maintenance/equipements/${e.id}`} className="font-medium hover:text-accent">{e.name}</Link> · <span className="num">{e.cost12Ht ? eur(e.cost12Ht) : "—"}</span><p className="text-xs text-warning">{e.reasons.join(" · ")} : envisager le remplacement.</p></li>
+                ))}</ul>
+              )}
+            </Card>
+          </div>
+
+          {r.underWarranty.length > 0 && (
+            <Alert tone="warning" title={`${r.underWarranty.length} réparation(s) facturée(s) alors que l'équipement était sous garantie`}>
+              {r.underWarranty.map((x) => `${x.equipmentName} (${x.repairer ?? "réparateur"}, ${x.invoiceDate.split("-").reverse().join("/")}, garantie jusqu'au ${x.warrantyUntil!.split("-").reverse().join("/")})`).join(" · ")}. À vérifier avec le réparateur ou le vendeur.
+            </Alert>
+          )}
 
           {r.finance && r.finance.gapHt && (
             <Alert tone="warning" title={`${eur(r.finance.gapHt)} HT de réparations et d'entretien ne figurent pas encore dans les charges du résultat.`}>
@@ -100,6 +160,14 @@ export default async function MaintenanceCostsPage({ searchParams }: { searchPar
                 <tbody>{r.report.byKind.map((k) => <tr key={k.kind}><td>{k.label}</td><td className="num text-right">{k.bucket.count || "—"}</td><td className="num text-right">{cell(k.bucket)}</td></tr>)}</tbody></table>
             </Card>
           </div>
+
+          <Card className="min-w-0" data-categories>
+            <CardTitle hint="HT, année choisie">Par catégorie d&apos;équipement</CardTitle>
+            {!r.report.byCategory.length ? <p className="text-sm text-muted">Aucune dépense sur l&apos;année.</p> : (
+              <table className={tableClass + " max-sm:!table"}><thead><tr><th>Catégorie</th><th className="!text-right">Nb</th><th className="!text-right">Total HT</th></tr></thead>
+                <tbody>{r.report.byCategory.map((c) => <tr key={c.code}><td>{equipmentKindLabel(c.code)}</td><td className="num text-right">{c.bucket.count}</td><td className="num text-right">{cell(c.bucket)}</td></tr>)}</tbody></table>
+            )}
+          </Card>
 
           <Card className="min-w-0" data-equipment>
             <CardTitle hint="HT par mois, année choisie">Par équipement</CardTitle>

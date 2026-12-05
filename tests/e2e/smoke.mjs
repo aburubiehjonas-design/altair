@@ -273,7 +273,7 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
   // 30,86 + 53,40 = 84,26 HT ; TVA 1,70 + 10,68 = 12,38 ; TTC 96,64
   await p.getByText("96,64 €").first().waitFor();
   await p.getByText("Échéance").waitFor();
-  assert.ok(await p.getByText("05/12/2026").isVisible(), "échéance = date + 30 j");
+  assert.ok(await p.getByText("05/12/2026").first().isVisible(), "échéance = date + 30 j");
   await shot(p, "10-facture");
   await p.goto(BASE + "/achats/prix");
   await p.getByText("Tomates E2E").waitFor();
@@ -1211,6 +1211,14 @@ await step("HACCP automatique : sonde de démonstration hors plage, action corre
   await p.getByText("Sonde « Sonde e2e » ajoutée.").waitFor();
   assert.match(await p.getByLabel("Lien à copier").inputValue(), /^alts_/);
   await p.reload();
+  // Passerelle d'un fabricant (v0.191) : adresse montrée une fois, avec le jeton.
+  await p.locator("summary:has-text('Ajouter une passerelle')").click();
+  await p.selectOption("#gw-v", "ttn");
+  await p.fill("#gw-n", "LoRa e2e");
+  await p.click("button:has-text('Créer la passerelle')");
+  await p.getByText("Passerelle « LoRa e2e » créée.").waitFor();
+  assert.match(await p.getByLabel("Lien à copier").inputValue(), /\/api\/haccp\/sondes\/ttn\/alts_/);
+  await p.reload();
   const row = p.locator("tr", { hasText: "Sonde e2e" });
   await row.getByLabel("Température de démonstration").fill("9");
   await row.locator("button:has-text('Envoyer une mesure de démonstration')").click();
@@ -1392,6 +1400,12 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await p.goto(BASE + "/maintenance/couts");
   await p.locator("[data-year-total]").getByText(/215,50/).waitFor();
   await p.locator("[data-repairers]").getByText("Lavage Pro Service").waitFor();
+  // Budget annuel (v0.191) : fixé par la direction, consommé affiché.
+  await p.locator("[data-budget]").getByLabel("Budget annuel HT").fill("2 000");
+  await p.locator("[data-budget]").getByRole("button", { name: "Fixer le budget" }).click();
+  await p.getByText(/Budget \d{4} enregistré/).waitFor();
+  await p.locator("[data-budget]").getByText(/dépensés sur/).waitFor();
+  await p.locator("[data-categories]").waitFor();
   await shot(p, "49c-maintenance-couts");
 });
 

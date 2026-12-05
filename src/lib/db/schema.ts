@@ -1801,13 +1801,91 @@ export const temperatureSensors = pgTable("temperature_sensors", {
   keepEveryMinutes: integer("keep_every_minutes").notNull().default(15),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   lastTemperature: numeric("last_temperature", { precision: 5, scale: 1 }),
+  /** Passerelle d'un fabricant (v0.188) : la sonde y est reconnue par son identifiant d'appareil. Vide : jeton propre. */
+  gatewayId: uuid("gateway_id").references(() => temperatureSensorGateways.id, { onDelete: "restrict" }),
+  externalId: text("external_id"),
+  /** Pile (0-100 %) et réseau (0-100 %) transmis par le capteur, s'il les transmet ; jamais estimés. */
+  batteryPct: integer("battery_pct"),
+  signalPct: integer("signal_pct"),
+  batteryAt: timestamp("battery_at", { withTimezone: true }),
+  /** Délai de tolérance : l'alerte et l'action corrective partent quand la température reste hors plage au moins N minutes (0 : tout de suite). */
+  alertAfterMinutes: integer("alert_after_minutes").notNull().default(0),
+  /** Sonde réputée muette (et trou de données) au-delà de N minutes sans mesure. */
+  silentAfterMinutes: integer("silent_after_minutes").notNull().default(120),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("temperature_sensors_token_uq").on(t.tokenHash),
   index("temperature_sensors_est_idx").on(t.organizationId, t.establishmentId),
+  index("temperature_sensors_gateway_idx").on(t.gatewayId),
+  uniqueIndex("temperature_sensors_device_uq").on(t.gatewayId, t.externalId).where(sql`${t.gatewayId} IS NOT NULL`),
   check("temperature_sensors_keep_ck", sql`${t.keepEveryMinutes} BETWEEN 1 AND 240`),
+  check("temperature_sensors_alert_ck", sql`${t.alertAfterMinutes} BETWEEN 0 AND 240`),
+  check("temperature_sensors_silent_ck", sql`${t.silentAfterMinutes} BETWEEN 15 AND 1440`),
+  check("temperature_sensors_battery_ck", sql`(${t.batteryPct} IS NULL OR ${t.batteryPct} BETWEEN 0 AND 100) AND (${t.signalPct} IS NULL OR ${t.signalPct} BETWEEN 0 AND 100)`),
+  check("temperature_sensors_device_ck", sql`(${t.gatewayId} IS NULL) = (${t.externalId} IS NULL)`),
+]);
+
+/**
+ * Passerelles de fabricants de capteurs (v0.188) : une adresse ALTAIR par passerelle (jeton dans l'URL ou l'en-tête),
+ * qui reçoit les mesures de plusieurs capteurs au format du fabricant (Disruptive Technologies, The Things Stack, Shelly).
+ * Un capteur inconnu est listé (jamais enregistré comme relevé) jusqu'à ce qu'on le rattache à un équipement.
+ */
+export const temperatureSensorGateways = pgTable("temperature_sensor_gateways", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  /** disruptive, ttn, shelly */
+  vendor: text("vendor").notNull(),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  tokenHint: text("token_hint").notNull(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  /** Capteurs reçus mais pas encore rattachés : [{ externalId, lastSeenAt, temperature }] (20 au plus). */
+  unknownDevices: jsonb("unknown_devices").notNull().default(sql`'[]'::jsonb`),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("temperature_sensor_gateways_token_uq").on(t.tokenHash),
+  index("temperature_sensor_gateways_est_idx").on(t.organizationId, t.establishmentId),
+  index("temperature_sensor_gateways_establishment_idx").on(t.establishmentId),
+  check("temperature_sensor_gateways_vendor_ck", sql`${t.vendor} IN ('disruptive', 'ttn', 'shelly')`),
+]);
+
+/**
+ * Dépassements de température d'une sonde (v0.188) : du premier relevé hors plage au retour dans la plage.
+ * Durée, pic, action corrective (ouverte après le délai de tolérance) et panne éventuelle. Jamais supprimés.
+ */
+export const temperatureExcursions = pgTable("temperature_excursions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  sensorId: uuid("sensor_id").notNull().references(() => temperatureSensors.id, { onDelete: "restrict" }),
+  equipmentId: uuid("equipment_id").notNull().references(() => equipment.id, { onDelete: "restrict" }),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  lastOutAt: timestamp("last_out_at", { withTimezone: true }).notNull(),
+  /** Première mesure revenue dans la plage ; vide : dépassement en cours. */
+  endedAt: timestamp("ended_at", { withTimezone: true }),
+  /** Température la plus éloignée de la plage pendant le dépassement. */
+  peakTemperature: numeric("peak_temperature", { precision: 5, scale: 1 }).notNull(),
+  tempMin: numeric("temp_min", { precision: 5, scale: 1 }),
+  tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
+  outCount: integer("out_count").notNull().default(1),
+  alertedAt: timestamp("alerted_at", { withTimezone: true }),
+  correctiveActionId: uuid("corrective_action_id").references(() => haccpCorrectiveActions.id, { onDelete: "set null" }),
+  maintenanceIssueId: uuid("maintenance_issue_id").references(() => maintenanceIssues.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("temperature_excursions_open_uq").on(t.sensorId).where(sql`${t.endedAt} IS NULL`),
+  index("temperature_excursions_est_idx").on(t.organizationId, t.establishmentId, t.startedAt),
+  index("temperature_excursions_establishment_idx").on(t.establishmentId),
+  index("temperature_excursions_sensor_idx").on(t.sensorId, t.startedAt),
+  index("temperature_excursions_equipment_idx").on(t.equipmentId),
+  index("temperature_excursions_ca_idx").on(t.correctiveActionId),
+  index("temperature_excursions_issue_idx").on(t.maintenanceIssueId),
+  check("temperature_excursions_end_ck", sql`${t.endedAt} IS NULL OR ${t.endedAt} >= ${t.startedAt}`),
 ]);
 
 /**
@@ -2403,6 +2481,50 @@ export const maintenanceInvoices = pgTable("maintenance_invoices", {
   check("maintenance_invoices_source_ck", sql`${t.source} IN ('pennylane', 'document', 'saisie')`),
   check("maintenance_invoices_kind_ck", sql`${t.kind} IN ('entretien', 'reparation', 'controle')`),
   check("maintenance_invoices_amount_ck", sql`(${t.amountHt} IS NOT NULL OR ${t.amountTtc} IS NOT NULL) AND (${t.amountHt} IS NULL OR ${t.amountHt} >= 0) AND (${t.amountTtc} IS NULL OR ${t.amountTtc} >= 0)`),
+]);
+
+/** Budget annuel de réparation et d'entretien d'un établissement (v0.188), HT, fixé par la direction. */
+export const maintenanceBudgets = pgTable("maintenance_budgets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  year: integer("year").notNull(),
+  amountHt: money("amount_ht").notNull(),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("maintenance_budgets_est_year_uq").on(t.establishmentId, t.year),
+  index("maintenance_budgets_org_idx").on(t.organizationId),
+  check("maintenance_budgets_amount_ck", sql`${t.amountHt} >= 0`),
+  check("maintenance_budgets_year_ck", sql`${t.year} BETWEEN 2000 AND 2100`),
+]);
+
+/**
+ * Signalements rattachés à une panne (v0.188) : un signalement venu du Flash crée la panne ou rejoint celle déjà ouverte
+ * sur le même équipement. Idempotent par (source, source_ref). Jamais supprimé.
+ */
+export const maintenanceIssueSignals = pgTable("maintenance_issue_signals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  issueId: uuid("issue_id").notNull().references(() => maintenanceIssues.id, { onDelete: "restrict" }),
+  /** flash */
+  source: text("source").notNull(),
+  sourceRef: text("source_ref").notNull(),
+  text: text("text").notNull(),
+  severity: text("severity"),
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
+  /** La panne a été créée par ce signalement (sinon il a rejoint une panne déjà ouverte). */
+  createdIssue: boolean("created_issue").notNull().default(false),
+  reportedBy: uuid("reported_by").notNull().references(() => users.id),
+  reportedAt: timestamp("reported_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("maintenance_issue_signals_ref_uq").on(t.organizationId, t.source, t.sourceRef),
+  index("maintenance_issue_signals_issue_idx").on(t.issueId),
+  index("maintenance_issue_signals_est_idx").on(t.establishmentId),
+  check("maintenance_issue_signals_source_ck", sql`${t.source} IN ('flash')`),
 ]);
 
 /* ──────────────── Plan de salle (lot 6, étape 1) ──────────────── */
