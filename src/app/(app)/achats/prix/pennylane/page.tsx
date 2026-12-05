@@ -46,7 +46,7 @@ export default async function PennylanePricesPage({ searchParams }: { searchPara
         </form>
       )}
       {!review ? <EmptyState title="Aucun établissement">Créez un établissement et reliez Pennylane dans Connexions.</EmptyState> : !review.invoices ? (
-        <EmptyState title="Aucune facture fournisseur lue" action={<Link href="/connect" className={buttonClass("secondary", "sm")}>Connexions</Link>}>
+        <EmptyState title="Aucune facture fournisseur lue" action={s.tablet ? undefined : <Link href="/connect" className={buttonClass("secondary", "sm")}>Connexions</Link>}>
           Reliez Pennylane à cet établissement : les lignes des factures fournisseurs des 120 derniers jours sont lues à chaque synchronisation.
         </EmptyState>
       ) : (

@@ -152,7 +152,9 @@ export function productIllustration(name: string, family?: string | null, catego
  * Image du produit, toujours définie (jamais à ajouter à la main) : la vraie photo trouvée sur Wikipédia pour le mot reconnu
  * (`/produits/photo/<mot>`, v0.203), sinon l'illustration.
  */
-export function productImage(name: string, family?: string | null, category?: string | null): string {
+export function productImage(name: string, family?: string | null, category?: string | null, ownPhotoId?: string | null): string {
+  // Photo déposée par le restaurant (v0.208) : elle passe avant tout.
+  if (ownPhotoId) return `/media/${ownPhotoId}`;
   const word = productPhotoWord(name, family);
   return word ? `/produits/photo/${encodeURIComponent(word)}` : productIllustration(name, family, category);
 }
@@ -200,4 +202,15 @@ export function guessProductSheet(name: string, fileUnit?: string | null): { fam
   const category = family === "Boissons" ? "beverage" : family === "Hygiène et entretien" ? "cleaning_maintenance" : "food";
   const unit = unitFromText(fileUnit) ?? (family === "Boissons" ? "bouteille" : family && BY_WEIGHT.has(family) ? "kg" : "pièce");
   return { family, category, unit };
+}
+
+/** Icône de chaque famille (pastilles de catégorie de « Commander », v0.208) : illustration livrée avec ALTAIR. */
+const FAMILY_ICON: Record<string, string> = {
+  "Fruits et légumes": "carrot", "Viandes et volailles": "cut-of-meat", "Charcuterie": "bacon", "Poissons et fruits de mer": "fish",
+  "Crèmerie": "cheese-wedge", "Boulangerie": "baguette-bread", "Surgelés et glaces": "ice", "Épicerie": "jar", "Boissons": "wine-glass",
+  "Hygiène et entretien": "soap",
+};
+export function familyIcon(family: string): string {
+  const key = Object.keys(FAMILY_ICON).find((k) => normalizeProductName(k) === normalizeProductName(family));
+  return `/produits/${key ? FAMILY_ICON[key] : productIcon(family)}.svg`;
 }

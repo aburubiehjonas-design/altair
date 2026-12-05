@@ -69,6 +69,8 @@ export interface NavEntry {
   /** Autres chemins qui rendent l'entrée active. */
   also: readonly string[];
   exact?: boolean;
+  /** Sous-titre de la colonne (module Achats : Opérations, Achats, Recettes, Paramètres). */
+  section?: string;
   /** Module pas encore commencé (statut du registre) : phase affichée discrètement. */
   phase?: number;
   slug?: string;
@@ -99,6 +101,8 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
         const d = PERSONAL_DEFS[href];
         if (d && !TOOL_ENTRIES.includes(href)) entries.push({ href, label: d.label, icon: d.icon, also: [], ...(d.exact ? { exact: true } : {}) });
       }
+    } else if (c.code === "achats" && modules.includes("achats")) {
+      entries.push(...purchasingEntries(modules));
     } else {
       const slugs = [...c.modules.filter((s) => modules.includes(s)), ...modules.filter((s) => !CATEGORIES.some((x) => x.modules.includes(s)) && categoryOfModule(s) === c.code)];
       for (const slug of slugs) {
@@ -110,6 +114,30 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
     if (entries.length) out.push({ code: c.code, label: c.label, icon: c.icon, href: entries[0]!.href, entries });
   }
   return out;
+}
+
+/**
+ * Pages du module Achats (v0.214, sur le modèle des écrans envoyés par le porteur) : rangées en Opérations, Achats, Recettes
+ * et Paramètres au lieu d'une entrée par module. Inventaires et Déclarations suivent le droit de voir le stock, Recettes celui des fiches.
+ */
+export function purchasingEntries(modules: readonly string[]): NavEntry[] {
+  const stock = modules.includes("stocks"), recipes = modules.includes("menus");
+  const e = (section: string, href: string, label: string, icon: string, also: readonly string[] = [], exact = false): NavEntry => ({ href, label, icon, also, section, ...(exact ? { exact } : {}) });
+  return [
+    e("Opérations", "/achats/catalogue", "Commander", "ShoppingCart"),
+    e("Opérations", "/achats/receptions", "Réceptions", "Truck"),
+    ...(stock ? [e("Opérations", "/stocks/inventaires", "Inventaires", "ClipboardCheck"), e("Opérations", "/stocks/pertes", "Déclarations", "Trash2")] : []),
+    e("Achats", "/achats/commandes", "Commandes", "Receipt", ["/achats/commandes-groupees"]),
+    e("Achats", "/achats/mercuriales", "Mercuriales", "FileBarChart", ["/achats/prix"]),
+    e("Achats", "/fournisseurs", "Fournisseurs", "Store"),
+    ...(recipes ? [e("Recettes", "/menus", "Fiches techniques", "ChefHat")] : []),
+    e("Paramètres", "/achats/accueil", "Accueil du module", "LayoutGrid"),
+    ...(stock ? [e("Paramètres", "/stocks", "Produits et stock", "Boxes")] : []),
+    e("Paramètres", "/achats/comparatif", "Meilleur prix", "Percent"),
+    e("Paramètres", "/achats", "Factures et avoirs", "FolderOpen", ["/achats/factures", "/achats/avoirs"], true),
+    e("Paramètres", "/achats/appareils", "Tablettes et téléphones", "Smartphone"),
+    e("Paramètres", "/achats/reglages", "Réglages", "Settings"),
+  ];
 }
 
 /** Longueur du chemin d'entrée qui correspond à la page (0 : aucune). */

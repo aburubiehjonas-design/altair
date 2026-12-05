@@ -64,7 +64,7 @@ export default async function MenuEngineeringPage({ searchParams }: { searchPara
       <div className="mb-6 grid gap-4 sm:grid-cols-3"><FigureCard figure={m.coverage} /></div>
 
       {!m.hasSales ? (
-        <Card><EmptyState title="Aucune vente avec produit et quantité sur la période" action={<Link href="/ventes" className={buttonClass("secondary", "sm")}>Importer des ventes</Link>}>
+        <Card><EmptyState title="Aucune vente avec produit et quantité sur la période" action={s.tablet ? undefined : <Link href="/ventes" className={buttonClass("secondary", "sm")}>Importer des ventes</Link>}>
           La matrice utilise les ventes au format ALTAIR v2 (colonnes « produit » et « quantite ») associées à une fiche dans Ventes ↔ fiches.
         </EmptyState></Card>
       ) : !m.groups.length ? (

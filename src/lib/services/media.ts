@@ -6,7 +6,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
 import { createHash } from "node:crypto";
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "./audit";
@@ -15,7 +15,7 @@ import { requireEstablishment } from "./scope";
 
 export class MediaError extends Error {}
 export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
-export const MEDIA_SOURCES = { upload: "Envoyée", fiche: "Fiche technique", studio: "Studio" } as const;
+export const MEDIA_SOURCES = { upload: "Envoyée", fiche: "Fiche technique", studio: "Studio", produit: "Photo de produit" } as const;
 export type MediaSource = keyof typeof MEDIA_SOURCES;
 const M = schema.mediaAssets;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -109,7 +109,12 @@ async function loadMedia(ctx: AccessContext, id: string, dbx: DB) {
 }
 
 export async function readMedia(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  canView(ctx);
+  // Photo d'un produit (v0.208) : visible aussi des achats et du stock, sans ouvrir le reste de la médiathèque.
+  if (!hasPermission(ctx, "marketing.view") && !hasPermission(ctx, "recipes.view")) {
+    if (!(hasPermission(ctx, "purchases.view") || hasPermission(ctx, "stock.view")) || !isUuid(id)) throw new PermissionDeniedError("marketing.view");
+    const [p] = await dbx.select({ itemId: M.itemId }).from(M).where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
+    if (!p?.itemId) throw new PermissionDeniedError("marketing.view");
+  } else canView(ctx);
   const m = await loadMedia(ctx, id, dbx);
   const [d] = await dbx.select({ data: M.data }).from(M).where(and(eq(M.id, m.id), eq(M.organizationId, ctx.organizationId)));
   return { data: d!.data, mime: m.mime };
@@ -180,5 +185,45 @@ export async function removeRecipePhoto(ctx: AccessContext, recipeId: string, db
   await dbx.transaction(async (tx) => {
     const rows = await tx.update(M).set({ recipeId: null }).where(and(eq(M.organizationId, ctx.organizationId), eq(M.recipeId, recipeId))).returning({ id: M.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "recipe.photo_remove", entityType: "recipe", entityId: recipeId, after: { detached: rows.length } });
+  });
+}
+
+/**
+ * Photos de produits déposées par le restaurant (v0.208) : produit → photo la plus récente. Elles passent avant la photo
+ * trouvée automatiquement (`productImage`). Sans `itemIds`, toutes celles de l'organisation.
+ */
+export async function itemPhotos(ctx: AccessContext, itemIds?: readonly string[], dbx: DB = defaultDb): Promise<Map<string, string>> {
+  if (!["purchases.view", "stock.view", "recipes.view", "marketing.view"].some((p) => hasPermission(ctx, p as Parameters<typeof hasPermission>[1]))) return new Map();
+  const ids = itemIds?.filter(isUuid);
+  if (ids && !ids.length) return new Map();
+  const rows = await dbx.select({ id: M.id, itemId: M.itemId }).from(M)
+    .where(and(eq(M.organizationId, ctx.organizationId), ids ? inArray(M.itemId, ids) : isNotNull(M.itemId), isNull(M.archivedAt))).orderBy(desc(M.createdAt));
+  const out = new Map<string, string>();
+  for (const r of rows) if (r.itemId && !out.has(r.itemId)) out.set(r.itemId, r.id);
+  return out;
+}
+
+/** Pose (ou remplace) la photo d'un produit acheté ; l'ancienne reste dans la médiathèque. */
+export async function setItemPhoto(ctx: AccessContext, itemId: string, bytes: Uint8Array, dbx: DB = defaultDb) {
+  if (!hasPermission(ctx, "stock.manage")) assertPermission(ctx, "purchases.manage");
+  if (!isUuid(itemId)) throw new MediaError("Produit introuvable.");
+  const [it] = await dbx.select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name }).from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.id, itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+  if (!it) throw new MediaError("Produit introuvable.");
+  return dbx.transaction(async (tx) => {
+    const res = await addMediaUnchecked(tx, ctx, { bytes, title: it.name, tags: ["produit"], source: "produit" });
+    await tx.update(M).set({ itemId: it.id, archivedAt: null, createdAt: new Date() }).where(and(eq(M.id, res.id), eq(M.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.photo_set", entityType: "purchase_item", entityId: it.id, after: { mediaId: res.id } });
+    return res.id;
+  });
+}
+
+/** Retire la photo déposée : la photo trouvée automatiquement revient. */
+export async function removeItemPhoto(ctx: AccessContext, itemId: string, dbx: DB = defaultDb) {
+  if (!hasPermission(ctx, "stock.manage")) assertPermission(ctx, "purchases.manage");
+  if (!isUuid(itemId)) throw new MediaError("Produit introuvable.");
+  await dbx.transaction(async (tx) => {
+    const rows = await tx.update(M).set({ itemId: null }).where(and(eq(M.organizationId, ctx.organizationId), eq(M.itemId, itemId))).returning({ id: M.id });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.photo_remove", entityType: "purchase_item", entityId: itemId, after: { detached: rows.length } });
   });
 }

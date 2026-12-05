@@ -83,7 +83,7 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
       </div>
 
       {!sold.hasV2 ? (
-        <Card><EmptyState title="Aucune vente avec produit et quantité" action={<Link href="/ventes" className={buttonClass("secondary", "sm")}>Importer des ventes</Link>}>
+        <Card><EmptyState title="Aucune vente avec produit et quantité" action={s.tablet ? undefined : <Link href="/ventes" className={buttonClass("secondary", "sm")}>Importer des ventes</Link>}>
           La correspondance utilise les colonnes « produit » et « quantite » du format ALTAIR v2 (modèle téléchargeable dans Ventes). Les ventes au format v1 n&apos;ont pas de produit : elles restent « non couvertes ».
         </EmptyState></Card>
       ) : (

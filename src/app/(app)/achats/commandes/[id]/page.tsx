@@ -177,7 +177,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       )}
       {bl && (
         <Card className="mt-6">
-          <SupplierControlCard orderId={id} canManage={canManage} canScan={canManage} bl={bl} pl={pl} ackAt={o.supplierGapsAckAt} />
+          <SupplierControlCard orderId={id} canManage={canManage} canScan={canManage} bl={bl} pl={pl} ackAt={o.supplierGapsAckAt} connectLink={!s.tablet} />
         </Card>
       )}
       {(status === "sent" || status === "confirmed") && canManage && (

@@ -17,6 +17,29 @@
 ### Retiré de l'écran
 - Long texte d'introduction, carte de synthèse et filtres d'équipe sous la barre (filtre d'équipe et « Supprimer sur plusieurs jours » dans le menu ⋯).
 
+## [0.214.0] — 05/12/2026 — Module Achats : catalogue, panier et menu comme sur les captures
+
+### Modifié (demandes de Jonas du 05/12/2026, captures = mise en page seulement, thème ALTAIR v4)
+- **Menu du module Achats en sections** (`purchasingEntries`, `src/lib/shell/categories.ts`) : Opérations (Commander, Réceptions, Inventaires, Déclarations), Achats (Commandes, Mercuriales, Fournisseurs), Recettes (Fiches techniques), Paramètres (Accueil du module, Produits et stock, Meilleur prix, Factures et avoirs, Réglages). L'ancienne barre d'onglets Achats disparaît.
+- **Commander sur ordinateur** : bouton « Fournisseurs » ouvrant un volet (cases à cocher, recherche, « Tout effacer », « Afficher N produits »), recherche, favoris, grille ou liste, familles avec **icône** et nombre de produits (Boissons, Viandes et volailles, Charcuterie, Poissons, Crèmerie, Boulangerie, Surgelés, Épicerie, Fruits et légumes, Hygiène), grandes images, prix « / kg » et prix au colis, panier « Votre panier » toujours visible à droite.
+- **Panier** : une carte par fournisseur avec franco (ou lien pour le renseigner), barre du minimum, **date de livraison modifiable avant de valider** (proposée d'après les jours de livraison et l'heure limite, date passée refusée, alerte si jour non livré), recommandation (produits suggérés manquants à ajouter), commentaire envoyé avec le bon, alerte si le fournisseur n'a pas d'e-mail ; récapitulatif à droite (envoi par e-mail, « Valider et envoyer », brouillon, « Ajouter d'autres produits »).
+- **Réceptions** en tableau sur ordinateur (commandée le, livraison prévue, statut, montant HT). **Inventaires** et **Déclarations** (ex-Pertes) : bouton « Nouvel inventaire » / « Nouvelle déclaration » en fenêtre, onglets à compteurs (Brouillons, Terminés ; Casse, DLC dépassée, Repas personnel, Offert client), progression « N / M produits comptés ».
+
+### Ajouté
+- **Photo propre d'un produit** : sur sa fiche (`/stocks/produits/[id]`), « Mettre ma photo » (réduite sur l'appareil) ou « Revenir à la photo automatique » ; elle passe avant la photo automatique partout (catalogue, panier, stocks, mercuriales). Migration `0144_photo_produit` (`media_assets.item_id`, source `produit`).
+- **Supprimer une ligne de mercuriale** (bouton par ligne) ou **toute la mercuriale d'un fournisseur** (filtre fournisseur, confirmation) : les offres sont archivées, l'historique des commandes et des prix est gardé.
+
+### Corrigé
+- Mercuriales : prix affiché « € € » remplacé par « / kg ». Redirection de la photo automatique vers l'illustration en adresse relative.
+
+## [0.213.0] — 05/12/2026 — Chaque tablette reste dans son module
+
+### Modifié
+- **Une tablette par module, sans lien vers les autres** (demande du porteur) : une tablette ou un téléphone lié à HACCP, à la Pointeuse ou aux Achats n'ouvre que ce module. Les liens restants vers d'autres modules sont masqués sur l'appareil (« Voir les alertes » après une mercuriale, « Importer des ventes » dans Recettes, « Connexions » et « Connecter Pennylane » dans les Achats) ; une adresse tapée à la main ramène toujours à l'accueil du module.
+
+### Sécurité
+- **Gestion des appareils fermée aux appareils liés** : `/tablettes`, `/haccp/appareils`, `/pointeuse/appareils` et `/achats/appareils` ne s'ouvrent plus sur une tablette ou un téléphone lié (la tablette Achats, qui a le droit de gérer les achats, pouvait ouvrir sa page « Tablettes et téléphones »), et les actions d'ajout, de réappairage ou de retrait refusent un appareil lié. Lien retiré de la barre Achats sur l'appareil. Tests : `tablets.test.ts` et parcours e2e HACCP et Achats.
+
 ## [0.212.0] — 05/12/2026 — Fiche salarié refaite : contrats, temps de travail, documents
 
 ### Modifié
@@ -42,6 +65,7 @@
 ### Modifié
 - **Heures du contrat** placées juste au-dessus du taux horaire, avec choix rapides 35 h, 39 h, 42 h (ou autre durée) ; changer les heures recalcule le salaire mensuel. Taux saisi sans durée : 35 h par défaut. Texte d'explication sous le salaire retiré (porteur, 05/12/2026).
 - SMIC de 12,51 € au 1er décembre 2026 revérifié le 05/12/2026 (service-public.gouv.fr, décret n° 2026-1082).
+
 ## [0.210.0] — 05/12/2026 — La page ne remonte plus en haut à chaque clic
 
 ### Corrigé (signalé par Jonas le 05/12/2026)

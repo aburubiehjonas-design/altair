@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { Circle, type LucideIcon, Bell, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Receipt, Search, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, UserRound, Users, Workflow, Wrench } from "lucide-react";
+import { Circle, type LucideIcon, Bell, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Receipt, Search, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Smartphone, Store, Target, Timer, Trash2, TrendingUp, Truck, UserRound, Users, Workflow, Wrench } from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
 import { activeEntry, type CategoryTone, type NavCategory } from "@/lib/shell/categories";
 import { NavCollapse } from "./nav-collapse";
 
-export const NAV_ICONS: Record<string, LucideIcon> = { Bell, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Receipt, Search, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, UserRound, Users, Workflow, Wrench };
+export const NAV_ICONS: Record<string, LucideIcon> = { Bell, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Receipt, Search, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Smartphone, Store, Target, Timer, Trash2, TrendingUp, Truck, UserRound, Users, Workflow, Wrench };
 
 export function NavIcon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
   const C = NAV_ICONS[name] ?? Circle;
@@ -47,11 +47,13 @@ export function Sidebar({ activePath, categories, tools, account, drafts = 0 }: 
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[var(--tone)]" />{c.label}
             </p>
             <ul className="space-y-0.5">
-              {c.entries.map((e) => {
+              {c.entries.map((e, i) => {
+                const heading = e.section && e.section !== c.entries[i - 1]?.section;
                 const active = current?.href === e.href && current.category === c.code;
                 const draftBadge = e.slug === "automatisations" && drafts > 0;
                 return (
                   <li key={e.href}>
+                    {heading && <p className={`nav-label px-2 pb-1 text-[11px] font-semibold text-muted ${i ? "pt-3" : "pt-0.5"}`} data-nav-section>{e.section}</p>}
                     <Link href={draftBadge ? "/automatisations/brouillons" : e.href} aria-current={active ? "page" : undefined} title={e.label} className={navRow(active)}>
                       <span className={iconTile}><NavIcon name={e.icon} /></span>
                       <span className={`nav-label flex-1 truncate ${e.phase ? "text-muted" : ""}`}>{e.label}</span>
