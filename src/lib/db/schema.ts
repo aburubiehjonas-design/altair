@@ -1177,14 +1177,18 @@ export const employees = pgTable("employees", {
   notes: text("notes"),
   /** Masqué du planning (toujours dans les effectifs) : n'y apparaît plus sauf s'il a un shift ou une absence la semaine affichée. */
   planningHidden: boolean("planning_hidden").notNull().default(false),
+  /** Responsable hiérarchique (v0.211, fiche salarié) : un autre salarié de l'organisation ; « Supervise N personnes » en découle. */
+  managerId: uuid("manager_id").references((): AnyPgColumn => employees.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
   index("employees_org_idx").on(t.organizationId, t.establishmentId),
+  index("employees_manager_idx").on(t.managerId),
   uniqueIndex("employees_registry_uq").on(t.organizationId, t.registryNumber),
   check("employees_gender_ck", sql`${t.gender} IS NULL OR ${t.gender} IN ('F', 'M', 'X')`),
   check("employees_birth_department_ck", sql`${t.birthDepartment} IS NULL OR ${t.birthDepartment} ~ '^([0-9]{2}|2[AB]|9[78][0-9])$'`),
+  check("employees_manager_ck", sql`${t.managerId} IS NULL OR ${t.managerId} <> ${t.id}`),
 ]);
 
 /** Contrat de travail (et ses avenants : un avenant crée une nouvelle ligne liée au contrat d'origine). */
@@ -1222,6 +1226,8 @@ export const employeeContracts = pgTable("employee_contracts", {
   dpaeDeclaredOn: date("dpae_declared_on"),
   dpaeReference: text("dpae_reference"),
   dpaeNote: text("dpae_note"),
+  /** Mesure du temps de travail (v0.211) : en heures (cas général) ou en jours (forfait jours d'un cadre autonome). */
+  timeMeasure: text("time_measure").notNull().default("heures"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -1235,6 +1241,77 @@ export const employeeContracts = pgTable("employee_contracts", {
   check("employee_contracts_rate_ck", sql`(${t.hourlyRateGross} IS NULL OR ${t.hourlyRateGross} >= 0) AND (${t.monthlyGross} IS NULL OR ${t.monthlyGross} >= 0)`),
   check("employee_contracts_hire_time_ck", sql`${t.hireTime} IS NULL OR ${t.hireTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   check("employee_contracts_meal_ck", sql`${t.mealBenefit} IS NULL OR ${t.mealBenefit} IN ('nature', 'indemnite', 'aucun')`),
+  check("employee_contracts_time_measure_ck", sql`${t.timeMeasure} IN ('heures', 'jours')`),
+]);
+
+/** Disponibilités habituelles d'un salarié (v0.211), une ligne par jour de la semaine (1 = lundi … 7 = dimanche). Sans ligne : disponible. */
+export const employeeAvailabilities = pgTable("employee_availabilities", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  weekday: integer("weekday").notNull(),
+  /** disponible, partiel (créneau from–to), indisponible */
+  status: text("status").notNull(),
+  fromTime: text("from_time"),
+  toTime: text("to_time"),
+  note: text("note"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("employee_availabilities_uq").on(t.employeeId, t.weekday),
+  index("employee_availabilities_org_idx").on(t.organizationId, t.employeeId),
+  check("employee_availabilities_weekday_ck", sql`${t.weekday} BETWEEN 1 AND 7`),
+  check("employee_availabilities_status_ck", sql`${t.status} IN ('disponible', 'partiel', 'indisponible')`),
+  check("employee_availabilities_time_ck", sql`(${t.status} <> 'partiel') OR (${t.fromTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.toTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.fromTime} <> ${t.toTime})`),
+]);
+
+/** Mutuelle d'entreprise (v0.211) : adhésion ou dispense d'un salarié, rattachée à un contrat, avec sa période de couverture. */
+export const employeeHealthCoverages = pgTable("employee_health_coverages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  contractId: uuid("contract_id").references(() => employeeContracts.id, { onDelete: "set null" }),
+  /** adhesion ou dispense */
+  kind: text("kind").notNull(),
+  insurer: text("insurer"),
+  /** Cotisations mensuelles (part employeur, part salarié), en euros ; vides = non renseignées. */
+  employerShare: money("employer_share"),
+  employeeShare: money("employee_share"),
+  dispenseReason: text("dispense_reason"),
+  startDate: date("start_date", { mode: "string" }).notNull(),
+  endDate: date("end_date", { mode: "string" }),
+  note: text("note"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("employee_health_coverages_emp_idx").on(t.employeeId, t.startDate),
+  index("employee_health_coverages_org_idx").on(t.organizationId, t.employeeId),
+  index("employee_health_coverages_contract_idx").on(t.contractId),
+  check("employee_health_coverages_kind_ck", sql`${t.kind} IN ('adhesion', 'dispense')`),
+  check("employee_health_coverages_dates_ck", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.startDate}`),
+  check("employee_health_coverages_amounts_ck", sql`(${t.employerShare} IS NULL OR ${t.employerShare} >= 0) AND (${t.employeeShare} IS NULL OR ${t.employeeShare} >= 0)`),
+  check("employee_health_coverages_dispense_ck", sql`${t.kind} <> 'dispense' OR ${t.dispenseReason} IS NOT NULL`),
+]);
+
+/** Indemnités de transport mensuelles (v0.211) : abonnement transports publics, forfait mobilités durables, prime de transport… */
+export const employeeTransportAllowances = pgTable("employee_transport_allowances", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  label: text("label"),
+  /** Montant mensuel pris en charge par l'employeur, en euros. */
+  monthlyAmount: money("monthly_amount").notNull(),
+  startDate: date("start_date", { mode: "string" }).notNull(),
+  endDate: date("end_date", { mode: "string" }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("employee_transport_allowances_emp_idx").on(t.employeeId, t.startDate),
+  index("employee_transport_allowances_org_idx").on(t.organizationId, t.employeeId),
+  check("employee_transport_allowances_kind_ck", sql`${t.kind} IN ('transports_publics', 'mobilites_durables', 'prime_transport', 'carburant', 'autre')`),
+  check("employee_transport_allowances_amount_ck", sql`${t.monthlyAmount} >= 0`),
+  check("employee_transport_allowances_dates_ck", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.startDate}`),
 ]);
 
 /** Shift planifié (lot 4, étape 2). Fin < début = le service finit après minuit. Sans salarié = shift à pourvoir. */
