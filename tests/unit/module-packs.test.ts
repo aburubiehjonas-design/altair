@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ROLES, type AccessContext, type Role } from "@/lib/auth/permissions";
 import { MODULES } from "@/lib/modules/registry";
-import { CORE_MODULES, PACKS, PACK_CODES, SIDES, moduleVisible, normalizePacks, packOf, pathHidden, viewFor } from "@/lib/modules/packs";
+import { CORE_MODULES, SECONDARY_MODULES, PACKS, PACK_CODES, SIDES, moduleVisible, normalizePacks, packOf, pathHidden, viewFor } from "@/lib/modules/packs";
 import { landingFor, navigationFor } from "@/lib/shell/navigation";
 import { signupSchema } from "@/lib/services/signup";
 
 const ctxOf = (role: Role): AccessContext => ({ userId: "u", organizationId: "o", role, establishmentIds: null });
-const hidden = { "finance-pilotage": false, "autres-modules": false } as const;
+const hidden = { "finance-pilotage": false, "autres-modules": false, "outils-secondaires": false } as const;
 
 describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
   it("chaque module des packs et du socle existe dans le registre, sans appartenir à deux packs", () => {
@@ -29,13 +29,14 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
   it("un compte HACCP seul ne voit que l'HACCP et le socle ; finance et pilotage masqués", () => {
     const view = viewFor(["haccp"], hidden);
     for (const m of MODULES) {
-      const expected = packOf(m.slug) === "haccp" || CORE_MODULES.includes(m.slug);
+      // Depuis le 05/12/2026 : l'HACCP seul et l'Administration (maintenance, documents, conformité… masqués).
+      const expected = (packOf(m.slug) === "haccp" && !SECONDARY_MODULES.includes(m.slug)) || CORE_MODULES.includes(m.slug);
       expect(moduleVisible(m.slug, view), m.slug).toBe(expected);
     }
   });
 
   it("réactiver Finance et Pilotage rend visibles leurs modules, rien d'autre", () => {
-    const view = viewFor(["rh"], { "finance-pilotage": true, "autres-modules": false });
+    const view = viewFor(["rh"], { "finance-pilotage": true, "autres-modules": false, "outils-secondaires": false });
     expect(moduleVisible("benefice", view)).toBe(true);
     expect(moduleVisible("accueil", view)).toBe(true);
     expect(moduleVisible("ventes", view)).toBe(true);
@@ -57,7 +58,9 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
     expect(pathHidden("/ventes/challenges", view)).toBe(true);
     expect(pathHidden("/groupe", view)).toBe(true);
     expect(pathHidden("/reservations", view)).toBe(true);
-    for (const p of ["/profil", "/moi/profil", "/idees", "/nouveautes", "/administration", "/connect", "/documents", "/plateforme"]) expect(pathHidden(p, view), p).toBe(false);
+    for (const p of ["/profil", "/moi/profil", "/nouveautes", "/administration", "/plateforme"]) expect(pathHidden(p, view), p).toBe(false);
+    for (const p of ["/connect", "/documents", "/conformite", "/automatisations", "/maintenance"]) expect(pathHidden(p, view), p).toBe(true);
+    expect(pathHidden("/documents", viewFor(["achats"], { ...hidden, "outils-secondaires": true }))).toBe(false);
     const rh = viewFor(["rh"], hidden);
     expect(pathHidden("/moi", rh)).toBe(false);
     expect(pathHidden("/moi/pointer", rh)).toBe(false);

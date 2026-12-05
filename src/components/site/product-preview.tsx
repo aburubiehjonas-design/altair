@@ -35,7 +35,7 @@ export function ProductPreview() {
           <div className="min-w-0 bg-bg p-3 sm:p-5">
             <div className="ink relative overflow-hidden rounded-xl bg-side px-4 py-4">
               <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_120%_at_90%_0%,var(--ink-glow),transparent_70%)]" />
-              <p className="relative font-serif text-xl italic sm:text-2xl">Bonjour, Camille.</p>
+              <p className="relative font-serif text-xl sm:text-2xl">Bonjour, Camille.</p>
               <p className="relative mt-0.5 text-[10px] text-muted">Service du midi · 86 couverts réservés</p>
             </div>
             <div className="mt-3 grid gap-2.5 sm:grid-cols-3">

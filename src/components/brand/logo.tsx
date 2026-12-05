@@ -1,20 +1,22 @@
-/** L'aigle et son étoile, partagés par le site et les icônes de l'application. */
-export function AltairMark({ className = "h-8 w-8", title = "Altaïr" }: { className?: string; title?: string }) {
-  return (
-    <img src="/brand/altair-mark.svg" width={96} height={96} alt={title}
-      className={`rounded-[24%] bg-[var(--logo-surface)] object-contain ${className}`} />
-  );
+/**
+ * Logo ALTAIR du porteur (05/12/2026) : l'aigle blanc au trait rouge dans son carré bleu marine, et le mot « ALTAIR ».
+ * Dessin vectoriel tiré du fichier fourni (public/brand/altair-mark.svg, altair-wordmark.svg, altair-logo.svg).
+ */
+export function AltairMark({ className = "h-8 w-8", title = "ALTAIR" }: { className?: string; title?: string }) {
+  return <img src="/brand/altair-mark.svg" width={96} height={89} alt={title} className={`object-contain ${className}`} />;
 }
 
-export function AltairWordmark({ compact = false }: { compact?: boolean }) {
+/**
+ * Carré + mot « ALTAIR ». Le mot est dessiné par un masque CSS rempli de la couleur du texte (`text-accent` :
+ * bleu marine du logo ; clair sur les bandeaux « encre »). `compact` : le carré seul.
+ */
+export function AltairWordmark({ compact = false, className = "" }: { compact?: boolean; className?: string }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <AltairMark className="h-8 w-8 shrink-0" title={compact ? "Altaïr" : ""} />
+    <span className={`flex items-center gap-2.5 text-accent [.ink_&]:text-fg ${className}`}>
+      <AltairMark className="h-9 w-9 shrink-0" title={compact ? "ALTAIR" : ""} />
       {!compact && (
-        <span className="nav-label flex flex-col leading-none">
-          <span className="font-display text-[15px] font-bold tracking-[0.26em] text-fg">ALTAÏR</span>
-          <span className="mt-1 text-[9px] font-medium tracking-[0.22em] text-silver">RESTAURANT OS</span>
-        </span>
+        <span role="img" aria-label="ALTAIR"
+          className="nav-label block h-[19px] w-[110px] shrink-0 bg-current [mask:url(/brand/altair-wordmark.svg)_center/contain_no-repeat] [-webkit-mask:url(/brand/altair-wordmark.svg)_center/contain_no-repeat]" />
       )}
     </span>
   );

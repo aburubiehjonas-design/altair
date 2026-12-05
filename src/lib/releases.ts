@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.202.0",
+    date: "2026-12-05",
+    title: "Nouveau design avec le logo ALTAIR",
+    highlights: [
+      { text: "Le nouveau logo (l'aigle tricolore) est partout : sur le site, dans l'onglet du navigateur et sur l'icône de l'application installée sur le téléphone." },
+      { text: "Un design plus simple et plus aéré : fond ivoire, bleu marine et une touche de rouge, nouvelle police pour les titres, une petite couleur par catégorie (HACCP en vert, RH & Planning en violet, Achats en orange…)." },
+      { text: "Les catégories sont maintenant en haut de l'écran, et les pages de la catégorie choisie dans la colonne de gauche. Recherche, « Une idée ? », notifications, nouveautés, démonstration et changement de restaurant sont juste sous le logo." },
+      { text: "Quand une page met du temps à s'afficher, le logo ALTAIR apparaît avec une barre de chargement." },
+      { text: "Plus simple : chaque compte ne voit que ses modules et l'Administration. La boîte à idées, la recherche, la configuration guidée, « Mon espace », « Bien démarrer avec ALTAIR » et le slogan sont retirés ; Automatisations, Conformité, Documents, Maintenance, Intégrations et les menus de la carte sont masqués (les fiches techniques restent dans Achats) pour l'instant (rien n'est supprimé)." },
+    ],
+  },
+  {
     version: "0.201.0",
     date: "2026-12-05",
     title: "Inscription immédiate, sans e-mail de confirmation",

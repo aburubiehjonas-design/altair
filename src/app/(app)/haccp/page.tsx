@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, TabletSmartphone, Truck, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { moduleVisible, viewFor } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { haccpDashboard } from "@/lib/services/haccp";
 import { routineStats } from "@/lib/services/haccp-routines";
@@ -34,7 +35,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   const q = cur ? `?e=${cur.establishmentId}` : "";
   const rt = cur ? routines.get(cur.establishmentId)! : null;
   const tr = cur ? traces.get(cur.establishmentId)! : null;
-  const canTasks = hasPermission(s.ctx, "tasks.view"), canReport = hasPermission(s.ctx, "maintenance.report");
+  const canTasks = hasPermission(s.ctx, "tasks.view"), canReport = hasPermission(s.ctx, "maintenance.report") && moduleVisible("maintenance", viewFor(s.org.modulePacks));
   const tasksToday = cur && canTasks ? await dayTasks(s.ctx, cur.establishmentId) : null;
   const nc = cur ? cur.nonConform7d + rt!.nonConform7d + tr!.nonConform7d : 0;
   const [ca, service, opened, grid] = cur ? await Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId), haccpDailyGrid(s.ctx, cur.establishmentId, { days: 1 })]) : [null, null, [], null];

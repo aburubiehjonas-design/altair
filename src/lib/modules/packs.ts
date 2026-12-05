@@ -37,7 +37,7 @@ export const PACKS: readonly PackDef[] = [
     modules: ["haccp", "maintenance"],
     shortcuts: [
       { href: "/haccp", label: "Tableau de bord HACCP", permission: "haccp.view" }, { href: "/haccp/releves", label: "Relevés de température", permission: "haccp.record" },
-      { href: "/haccp/historique", label: "Historique", permission: "haccp.view" }, { href: "/maintenance", label: "Équipements et pannes", permission: "maintenance.view" },
+      { href: "/haccp/historique", label: "Historique", permission: "haccp.view" }
     ],
   },
   {
@@ -62,17 +62,28 @@ export const PACKS: readonly PackDef[] = [
   },
 ];
 
-/** Modules communs à toute offre (réglages, documents, intégrations). */
-export const CORE_MODULES: readonly string[] = ["documents", "conformite", "automatisations", "configuration", "integrations", "administration"];
+/**
+ * Modules communs à toute offre : l'Administration seule (indispensable au compte). Depuis le 05/12/2026 un compte ne
+ * voit que ses modules (demande du porteur) ; documents, conformité, automatisations, intégrations et configuration
+ * guidée passent sous l'interrupteur `outils-secondaires`.
+ */
+export const CORE_MODULES: readonly string[] = ["administration"];
 
-/** Les deux « côtés » d'ALTAIR qui peuvent être masqués d'un seul geste. */
-export type Side = "finance-pilotage" | "autres-modules";
+/** Les « côtés » d'ALTAIR qui peuvent être masqués d'un seul geste. */
+export type Side = "finance-pilotage" | "autres-modules" | "outils-secondaires";
+
+/**
+ * Modules masqués à la demande du porteur (05/12/2026), quel que soit le pack ou le socle : Automatisations,
+ * Conformité, Documents, Maintenance, Intégrations, Configuration guidée. Un compte ne voit que ses modules et l'Administration. Interrupteur `SIDES["outils-secondaires"]`. Rien n'est supprimé.
+ */
+export const SECONDARY_MODULES: readonly string[] = ["automatisations", "conformite", "documents", "maintenance", "integrations", "configuration"];
 
 /**
  * INTERRUPTEURS. `false` = masqué partout (menu, onglets, accueil, pages redirigées), rien n'est supprimé.
  * - finance-pilotage : groupes « Pilotage » et « Finance » du registre (accueil chiffré, alertes, rapports, groupe,
  *   résultat, bénéfice, budget, charges, banque, Pennylane, ventes, clôtures, investissements…).
  * - autres-modules : modules hors packs (réservations, clientèle, marketing, réputation, service du jour, challenges…).
+ * - outils-secondaires : Automatisations, Conformité, Documents, Maintenance (`SECONDARY_MODULES`).
  * La variable d'environnement ALTAIR_SIDES_VISIBLE (« finance-pilotage,autres-modules ») les affiche sans changer le code :
  * utilisée par le parcours de bout en bout de la CI, qui vérifie aussi les pages masquées.
  */
@@ -80,6 +91,7 @@ const FORCED = (typeof process !== "undefined" ? process.env.ALTAIR_SIDES_VISIBL
 export const SIDES: Record<Side, boolean> = {
   "finance-pilotage": false || FORCED.includes("finance-pilotage"),
   "autres-modules": false || FORCED.includes("autres-modules"),
+  "outils-secondaires": false || FORCED.includes("outils-secondaires"),
 };
 
 export const PACK_LABEL: Record<PackCode, string> = Object.fromEntries(PACKS.map((p) => [p.code, p.label])) as Record<PackCode, string>;
@@ -105,6 +117,7 @@ export const packOf = (slug: string): PackCode | null => PACKS.find((p) => p.mod
 
 /** Côté d'un module qui n'est ni dans un pack ni dans le socle. */
 function sideOf(m: Pick<ModuleDef, "slug" | "group">): Side | null {
+  if (SECONDARY_MODULES.includes(m.slug)) return "outils-secondaires";
   if (CORE_MODULES.includes(m.slug) || packOf(m.slug)) return null;
   return m.group === "Finance" || m.group === "Pilotage" ? "finance-pilotage" : "autres-modules";
 }
@@ -113,6 +126,7 @@ function sideOf(m: Pick<ModuleDef, "slug" | "group">): Side | null {
 export function moduleVisible(slug: string, view: ModuleView): boolean {
   const m = MODULES.find((x) => x.slug === slug);
   if (!m) return false;
+  if (SECONDARY_MODULES.includes(slug) && !view.sides["outils-secondaires"]) return false;
   const pack = packOf(slug);
   if (pack) return view.packs.includes(pack);
   const side = sideOf(m);
@@ -128,10 +142,13 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/ventes/challenges", owner: "autres-modules" },
   { prefix: "/finance", owner: "finance-pilotage" }, { prefix: "/tableau-de-bord", owner: "finance-pilotage" },
   { prefix: "/intelligence", owner: "finance-pilotage" }, { prefix: "/moi", owner: "rh" },
-  { prefix: "/maintenance/panne", owner: "haccp" },
+  { prefix: "/maintenance/panne", owner: "outils-secondaires" },
+  // « Menus » masqué à la demande du porteur (05/12/2026) : la carte (rentabilité, ventes ↔ fiches) suit le côté Finance et Pilotage ;
+  // les fiches techniques (recettes) restent dans le pack Achats.
+  { prefix: "/menus/engineering", owner: "finance-pilotage" }, { prefix: "/menus/correspondances", owner: "finance-pilotage" },
 ];
 /** Chemins jamais masqués (compte, idées, nouveautés, recherche, tablettes, accueil des modules). */
-const ALWAYS_OPEN = ["/profil", "/moi/profil", "/idees", "/nouveautes", "/notifications", "/aide", "/modules", "/recherche", "/tablettes", "/acces-refuse", "/fichiers", "/media"];
+const ALWAYS_OPEN = ["/profil", "/moi/profil", "/nouveautes", "/notifications", "/aide", "/modules", "/recherche", "/tablettes", "/acces-refuse", "/fichiers", "/media"];
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`);
 

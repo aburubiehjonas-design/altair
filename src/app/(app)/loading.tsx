@@ -1,9 +1,14 @@
+import { AltairMark } from "@/components/brand/logo";
+
+/** Page qui tarde à s'afficher : le logo ALTAIR et une barre de progression (n'apparaît qu'après un court instant). */
 export default function Loading() {
   return (
-    <div aria-busy="true" aria-live="polite" className="space-y-6">
-      <span className="sr-only">Chargement…</span>
-      <div className="space-y-3"><div className="skeleton h-3 w-28" /><div className="skeleton h-8 w-72" /><div className="skeleton h-4 w-[min(32rem,80%)]" /></div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton h-40 !rounded-[var(--radius-card)]" />)}</div>
+    <div aria-busy="true" aria-live="polite" className="loading-delay grid min-h-[55vh] place-items-center">
+      <div className="flex flex-col items-center gap-5">
+        <AltairMark className="logo-breathe h-16 w-16 drop-shadow-[0_10px_24px_rgb(12_57_116/0.25)]" title="" />
+        <div className="h-1 w-40 overflow-hidden rounded-full bg-surface-3"><div className="loading-bar h-full w-2/5 rounded-full bg-accent" /></div>
+        <p className="font-display text-sm font-medium text-muted">Chargement…</p>
+      </div>
     </div>
   );
 }

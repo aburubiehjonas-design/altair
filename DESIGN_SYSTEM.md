@@ -1,27 +1,34 @@
-# Design system ALTAIR — v3 « Ivoire, rouge pâle et bordeaux »
+# Design system ALTAIR — v4 « Aigle tricolore »
 
-Direction artistique du 01/12/2026 (demande du porteur) : la clarté et la douceur des outils de planning modernes (interfaces aérées, menu clair, cartes très arrondies, typographie amicale), avec une palette et un emblème propres à ALTAIR. Le prénom Altaïr est celui du fils du porteur ; la palette évoque un univers d'aventure historique (ivoire, bordeaux, anthracite, or) **sans reprendre aucun logo, insigne, police ni élément d'une marque existante**. L'identité tient en quatre choix :
+Direction artistique du 05/12/2026 (demande du porteur) : un site **minimaliste, simple et épuré**, aéré comme les outils de commande modernes (cadre ivoire, grand panneau de contenu clair, cartes blanches très arrondies, titres francs), avec les couleurs et la voix du **logo ALTAIR fourni par Jonas**. On reprend la clarté et la mise en page des références montrées, jamais leur nom, logo, illustrations ni palette exacte.
 
-1. **L'ivoire** (`#FAF7F2`) forme le fond chaud sous les cartes et le menu latéral blancs.
-2. **Le rouge pâle** (`#FAE7E5`) repère les sélections et accompagne les pictogrammes. Le **bordeaux** (`#8F353C`) marque les actions et les liens.
-3. **L'encre chaude** (`#2A1D20`) porte le texte courant. L'anthracite (`#1F1A1B`) reste la couleur des bandeaux d'accueil (classe `.ink`) et l'or de l'étoile (`--aube`, `#B8862F`) souligne les repères rares.
-4. **Trois voix typographiques** : Plus Jakarta Sans (titres), Inter (interface et chiffres tabulaires), Instrument Serif italique (accroches). Polices libres (OFL), servies par l'application.
+1. **L'ivoire** du logo : `#F4F0E6` pour le cadre (menu, catégories), `#FBF9F4` pour le panneau de contenu (`--canvas`), blanc pour les cartes.
+2. **Le bleu marine** du logo (`#0C3974`) marque les actions, les liens et la sélection (bleu pâle `#E4EBF6`) ; l'encre marine (`#13213F`) porte le texte ; les bandeaux d'accueil (`.ink`) sont en marine profond (`#0B2147`).
+3. **Le rouge** du logo (`#C42F33`, `--aube`) reste rare : pastilles de notification, repères de titre. Les erreurs gardent un rouge orangé distinct (`--danger`).
+4. **Deux voix** : Outfit (titres, menu, boutons : géométrique et arrondie comme le mot « ALTAIR ») et Inter (texte, chiffres tabulaires). Polices libres (OFL), servies par l'application.
+5. **Une petite couleur par catégorie** (`--mod-*` et `--mod-*-soft`) sur les pictogrammes du menu et des catégories : Mon espace ardoise, Pilotage marine, HACCP vert, RH & Planning violet, Achats orange, Finance vert d'eau, Salle & clients framboise, Marketing ocre, Réglages gris bleu. Texte AA sur sa teinte pâle.
 
 ## Identité
-- Emblème : aigle aux ailes relevées sous une étoile à quatre branches, inspiré par la constellation de l'Aigle. L'emblème bordeaux et rose est sur fond transparent dans le site et sur fond rouge pâle dans les icônes. Fichiers : `src/components/brand/logo.tsx`, `public/brand/*`, `src/app/favicon.ico` et `src/app/icon.svg`.
-- Mot-symbole : « ALTAÏR » + « RESTAURANT OS ». Slogan : Tout voir. Tout comprendre. Tout anticiper.
+- Logo : `public/brand/altair-mark.svg` (carré), `altair-wordmark.svg` (mot), `altair-logo.svg` (les deux), redessinés en vectoriel depuis le fichier fourni. Composants `AltairMark` et `AltairWordmark` (`src/components/brand/logo.tsx`) ; le mot prend la couleur du texte (marine sur clair, clair sur « encre »).
+- Favicon et icônes : `src/app/favicon.ico` (16/32/48), `src/app/icon.svg`, `public/brand/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (fond marine plein), `apple-touch-icon.png`.
+- Slogan : Tout voir. Tout comprendre. Tout anticiper.
 
 ## Jetons (`src/app/globals.css`)
 | Jeton | Valeur | Zone « encre » | Usage |
 |---|---|---|---|
-| `--bg` | #FAF7F2 | #1F1A1B (`--side-bg`) | fond de page |
-| `--surface` | #FFFFFF | #2A2425 | cartes, menu latéral |
-| `--surface-2` / `--surface-3` | #F7F1EA / #EEE6DB | voiles blancs 6 % / 10 % | survols, puits, pistes |
-| `--border` / `--border-strong` | #E9DFD5 / #D4C3B9 | voiles blancs | filets |
-| `--text` / `--text-muted` | #2A1D20 / #675B58 | #F7F2EA / #BDB2AB | textes |
-| `--accent` / `--accent-strong` | #8F353C / #7D1426 | #B82A41 / #7D1426 | actions et survols |
-| `--accent-text` | #8F353C | #F2AAB4 | liens et icônes (`text-accent`) |
-| `--accent-soft` | #FAE7E5 | rouge à 20 % | sélections, pastilles et pictogrammes |
+| `--bg` | #F4F0E6 | #0B2147 (`--side-bg`) | cadre : menu, catégories |
+| `--canvas` | #FBF9F4 | | panneau de contenu |
+| `--surface` | #FFFFFF | #13305F | cartes, entrée active du menu |
+| `--surface-2` / `--surface-3` | #F2EEE4 / #E8E3D6 | voiles blancs | survols, puits, pistes |
+| `--border` / `--border-strong` | #E5DFD0 / #CDC5B2 | voiles blancs | filets |
+| `--text` / `--text-muted` | #13213F / #566079 | #F8F5EC / #B9C3D8 | textes |
+| `--accent` / `--accent-strong` | #0C3974 / #082A57 | #C42F33 | actions et survols |
+| `--accent-soft` | #E4EBF6 | rouge à 20 % | sélections |
+| `--aube` | #C42F33 | #FF8F8A | rares repères (rouge du logo) |
+| `--mod-<catégorie>` / `-soft` | voir globals.css | | pictogrammes par catégorie |
+| `--danger` `--success` `--warning` `--info` `--demo` | AA | AA | états |
+
+ | #FAE7E5 | rouge à 20 % | sélections, pastilles et pictogrammes |
 | `--ring` | #9A5359 | rose à 70 % | contour de focus clavier |
 | `--aube` | #B8862F | #DCAE5A | repères rares |
 | `--danger` | #A8330A | #FF9A7A | erreurs : rouge orangé, distinct du bordeaux de la marque |
@@ -39,14 +46,15 @@ Courts et rares, tous coupés par `prefers-reduced-motion` : entrée de page (`.
 
 ## Composants (`src/components`)
 `Button`/`buttonClass` (primaire, secondaire, fantôme, danger ; 40 et 32 px), `Card`/`CardTitle`, `Badge` (7 tons, sans bordure), `Input`, `Select`, `Label`, `FieldError`, `Alert` (avec pictogramme), `EmptyState`, `PageHeader`, `tableClass` (en-têtes teintés, survol de ligne),
-`FigureCard` (valeur, évolutions en pastilles, statut, « D'où vient ce chiffre ? »), `MissingFigureCard`, `StatusBadge`, `RevenueChart`, `ScopeFilter`, `Sidebar` + `NavCollapse`, `SubNav`, `TabBar`.
+`FigureCard` (valeur, évolutions en pastilles, statut, « D'où vient ce chiffre ? »), `MissingFigureCard`, `StatusBadge`, `RevenueChart`, `ScopeFilter`, `Sidebar` + `SideTools` + `CategoryBar` + `NavCollapse`, `SubNav`, `TabBar`.
 
 Les champs écrits à la main (`<input>`, `<select>`, `<textarea>`) reçoivent le même fond, le même anneau de focus et la même flèche que `Input`/`Select` grâce aux règles de base de `globals.css`.
 
 ## Navigation
-- Le menu latéral mesure 216 px et se replie en **rail d'icônes de 64 px**. Le bouton se trouve en bas du menu et le choix est mémorisé sur l'appareil (`data-nav="rail"` sur `<html>`). L'entrée active combine un fond rouge pâle, un libellé et un trait bordeaux.
-- Téléphone : tiroir (86 % de la largeur, 280 px au plus) et barre d'onglets en bas.
-- En-tête : sélecteur d'organisation, recherche, idées, notifications, thème, profil (pastille d'initiales), déconnexion.
+- **Catégories en haut** (`CategoryBar`) : un clic ouvre la première page de la catégorie. Seules les catégories qui ont au moins une page accessible s'affichent (droits, offres et interrupteurs de `navigationFor`). Règles : `src/lib/shell/categories.ts`.
+- **Colonne de gauche** (264 px, repliable en rail de 72 px) : logo ; juste dessous les outils (organisation, recherche, « Une idée ? Un souci ? », notifications, nouveautés, démonstration, plateforme) ; puis les pages de la catégorie active, chacune avec sa pastille de couleur ; le compte et la déconnexion en bas. Rien en haut à droite.
+- Téléphone : logo et catégories qui défilent en haut, barre d'onglets en bas, tiroir avec les outils et toutes les catégories.
+- Chargement : logo qui respire et barre qui glisse (`loading.tsx`), seulement si la page tarde.
 
 ## Règles
 - Chaque KPI affiche son statut de donnée ; « DÉMO » sur toute donnée fictive ; bandeau violet sur toute organisation de démonstration.

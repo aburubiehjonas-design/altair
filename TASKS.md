@@ -12,12 +12,13 @@
 - [x] Décliner le nouvel emblème Altaïr sur le site, le favicon et les icônes de l'application.
 - [x] Conserver les lignes d'articles identiques sans référence dans les exports associés et empêcher les imports détaillés simultanés du même ticket.
 - [x] Créer la vue des encaissements à vérifier sur les dossiers commerciaux et l'aperçu du Flash de fermeture.
-- [x] v0.201 : mode démonstration retiré (bouton, actions, contenu « tout relié ») à la demande du porteur ; base de test CI `pnpm db:seed-demo` conservée.
+- [x] v0.199 : mode démonstration retiré (bouton, actions, contenu « tout relié ») à la demande du porteur ; base de test CI `pnpm db:seed-demo` conservée.
 - [x] V2 §6 et §10 (v0.196) : module Achats autonome (accueil à tuiles, onglets du bas, Commander en cartes avec panier par fournisseur et fournisseur le moins cher, envoi du bon par e-mail, Réceptions par date, historique, planning fournisseurs, mercuriales, fiche fournisseur suggérée par l'annuaire et logo), reliquats, commandes récurrentes, import d'inventaire. Demandes de prix et « Commandes du jour » retirés.
 - [ ] V2 §6 : catalogues METRO, Transgourmet, Sysco, Pomona à vérifier fournisseur par fournisseur.
 - [x] Retirer la messagerie d'équipe et l'entraide de tout le site (v0.192, demande du porteur du 05/12/2026).
 - [x] HACCP (v0.193) : tuiles en couleurs d'état, bandeau du jour, code HACCP de l'établissement et page « Tablettes et téléphones » (appareils qui n'ouvrent que l'HACCP, sans compte salarié).
-- [x] HACCP (v0.201) : supprimer un équipement (effacé sans historique, sinon retiré avec relevés conservés).
+- [x] Design v4 « Aigle tricolore » (v0.202) : logo du porteur partout, favicon et icônes, couleurs et police tirées du logo, catégories en haut et pages à gauche, outils sous le logo, écran de chargement avec le logo.
+- [x] HACCP (v0.198) : supprimer un équipement (effacé sans historique, sinon retiré avec relevés conservés).
 - [x] HACCP (v0.197) : entrée « Étiquettes » retirée du module.
 - [x] HACCP (v0.195) : tablette ou téléphone lié ouvert directement, sans code ni salarié.
 - [ ] HACCP : choix facultatif « qui fait le relevé » sur la tablette (K-330) ; HACCP hors ligne sur tablette (K-243).
@@ -121,7 +122,7 @@
 
 ## Terminé (01/12/2026, v0.157 « Bouton Démonstration »)
 - [x] Bouton « Démonstration » / « Quitter » du super-administrateur, organisation de démonstration du jour, tout affiché relié, contenu complet (ventes au ticket, achats, Pennylane, fiches, équipe, avis, réseaux sociaux), historique N-2 → jour, e-mails et push coupés
-- [x] ~~Éventuel : préparer la démonstration du jour en tâche de nuit~~ (sans objet : mode démonstration retiré en v0.201)
+- [x] ~~Éventuel : préparer la démonstration du jour en tâche de nuit~~ (sans objet : mode démonstration retiré en v0.199)
 
 ## Terminé (session du 27/11/2026)
 - [x] Inspection de l'environnement et vérification des versions
