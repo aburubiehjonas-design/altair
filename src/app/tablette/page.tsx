@@ -6,7 +6,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { currentTablet } from "@/lib/auth/session";
 import { getQrEnabled } from "@/lib/services/clock";
 import { kioskBoard } from "@/lib/services/emargement";
-import { TABLET_MODE_LABEL } from "@/lib/services/tablets";
+import { TABLET_HOME, TABLET_MODE_LABEL } from "@/lib/services/tablets";
 import { ShiftKiosk } from "../(app)/pointeuse/borne/shift-kiosk";
 import { KioskQr } from "../(app)/pointeuse/borne/qr";
 import { pairAction } from "./actions";
@@ -27,7 +27,7 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
           <div className="mb-6 flex flex-col items-center text-center">
             <AltairMark className="h-16 w-16" />
             <h1 className="mt-4 text-xl font-semibold">Appairer cette tablette ou ce téléphone</h1>
-            <p className="mt-2 text-sm text-muted">Dans ALTAIR, sur votre ordinateur ou votre téléphone : menu <span className="text-fg">HACCP › Tablettes et téléphones</span> (ou <span className="text-fg">Tablettes</span> pour la borne). Tapez ici le code affiché (valable 15 minutes).</p>
+            <p className="mt-2 text-sm text-muted">Dans ALTAIR, sur votre ordinateur ou votre téléphone : <span className="text-fg">Tablettes et téléphones</span> du module (HACCP, Pointeuse ou Achats). Tapez ici le code affiché (valable 15 minutes).</p>
           </div>
           <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs">
             <ActionForm action={pairAction} submit="Appairer l'appareil" pending="Vérification…" buttonClass="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-semibold text-white disabled:opacity-50">
@@ -43,8 +43,8 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
     );
   }
 
-  // Tablette ou téléphone HACCP : ouvert directement sur l'HACCP de l'établissement, sans code ni salarié (v0.196).
-  if (t.device.mode === "haccp") redirect("/haccp");
+  // Tablette ou téléphone HACCP ou Achats : ouvert directement sur son module, sans code ni salarié (v0.196, v0.202).
+  if (t.device.mode !== "pointeuse") redirect(TABLET_HOME[t.device.mode]);
 
   const board = await kioskBoard(t.ctx, t.device.establishmentId);
   const qr = await getQrEnabled(t.ctx, t.device.establishmentId);

@@ -4,7 +4,7 @@ import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { saveEquipment } from "@/lib/services/haccp";
 import {
-  archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, cleaningPlan, createCleaningPreset, listChecklistRuns, listChecklistTemplates,
+  archiveCleaning, deleteCleaning, moveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, cleaningPlan, createCleaningPreset, listChecklistRuns, listChecklistTemplates,
   listCleaningRecords, listFryers, listOilChecks, recordCleaning, recordOilCheck, routineStats, saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist,
 } from "@/lib/services/haccp-routines";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -56,6 +56,25 @@ describe("plan de nettoyage", () => {
     await cancelCleaningRecord(A.ctx, rows[0]!.record.id, "Coché par erreur");
     await expect(db.execute(sql`update cleaning_records set comment = 'x' where id = ${rows[1]!.record.id}`)).rejects.toThrow();
     await expect(listCleaningRecords(B.ctx, [est], all)).rejects.toThrow(PermissionDeniedError);
+  });
+  it("monter, descendre et supprimer (retiré si déjà nettoyé, passages gardés)", async () => {
+    const names = async () => (await cleaningPlan(A.ctx, est)).map((p) => p.zone.name);
+    const cave = (await cleaningPlan(A.ctx, est)).find((p) => p.zone.name === "Cave")!;
+    await moveCleaning(A.ctx, "zone", cave.zone.id, "up");
+    expect((await names()).slice(-2)).toEqual(["Cave", "Sanitaires et vestiaires"]);
+    await moveCleaning(A.ctx, "zone", (await cleaningPlan(A.ctx, est))[0]!.zone.id, "up");
+    expect((await names())[0]).toBe("Cuisine");
+    const cuisine = (await cleaningPlan(A.ctx, est))[0]!.tasks;
+    await moveCleaning(A.ctx, "task", cuisine[1]!.id, "down");
+    expect((await cleaningPlan(A.ctx, est))[0]!.tasks[2]!.id).toBe(cuisine[1]!.id);
+    await expect(moveCleaning(cook, "task", cuisine[1]!.id, "up")).rejects.toThrow(PermissionDeniedError);
+    await expect(deleteCleaning(B.ctx, "task", cuisine[0]!.id)).rejects.toThrow();
+    expect(await deleteCleaning(A.ctx, "task", cuisine[0]!.id)).toBe("archived");
+    expect(await deleteCleaning(A.ctx, "task", cuisine[3]!.id)).toBe("deleted");
+    expect(await deleteCleaning(A.ctx, "zone", cave.zone.id)).toBe("deleted");
+    expect(await names()).not.toContain("Cave");
+    expect(await deleteCleaning(A.ctx, "zone", (await cleaningPlan(A.ctx, est))[0]!.zone.id)).toBe("archived");
+    expect(await listCleaningRecords(A.ctx, [est], all)).toHaveLength(2);
   });
 });
 

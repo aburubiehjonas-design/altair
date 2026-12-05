@@ -232,8 +232,8 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 .halo { background-image: radial-gradient(60% 120% at 12% 0%, var(--accent-soft), transparent 70%); }
 .grain-grid { background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 44px 44px; mask-image: radial-gradient(70% 60% at 50% 30%, black, transparent); }
 
-/* ── Menu latéral (design v4) : colonne ivoire 264 px, repliable en rail d'icônes (data-nav sur <html>) ─── */
-:root { --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1); --nav-w: 264px; --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
+/* ── Menu latéral (design v4) : colonne ivoire 212 px (−20 % le 05/12/2026, demande du porteur), repliable en rail d'icônes (data-nav sur <html>) ─── */
+:root { --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1); --nav-w: 212px; --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
 .nav-rail-only { display: none; }
 @media (min-width: 1024px) {
   :root { --tabbar-h: 0px; }

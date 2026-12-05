@@ -4,9 +4,11 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { employeeDevelopment } from "@/lib/services/team-development";
 import { TRAINING_STATE_LABEL, frDate, reviewKindLabel } from "@/lib/team/development";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
+import { teamDevelopmentVisible } from "@/lib/modules/packs";
 
 /** Carte « Parcours » de la fiche salarié : intégration, formations, prochain entretien, compétences (v0.161). */
 export async function DevelopmentCard({ employeeId }: { employeeId: string }) {
+  if (!teamDevelopmentVisible()) return null; // développement de l'équipe masqué (demande du porteur, 05/12/2026)
   const { ctx } = await requirePage("team.view");
   // Sans droit : pas de carte. Autre erreur : journalisée et signalée, jamais masquée (TEC-008).
   const d = await employeeDevelopment(ctx, employeeId).catch((e: unknown) => {

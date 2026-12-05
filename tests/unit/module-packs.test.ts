@@ -65,6 +65,12 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
     expect(pathHidden("/moi", rh)).toBe(false);
     expect(pathHidden("/moi/pointer", rh)).toBe(false);
     expect(pathHidden("/maintenance/panne", rh)).toBe(true);
+    // Développement de l'équipe masqué (demande du porteur, 05/12/2026) ; la liste des salariés reste.
+    expect(pathHidden("/equipe", rh)).toBe(false);
+    for (const p of ["/equipe/recrutement", "/equipe/integration", "/equipe/formations", "/equipe/entretiens", "/equipe/competences"]) expect(pathHidden(p, rh), p).toBe(true);
+    expect(pathHidden("/pointeuse/telephone", rh)).toBe(true);
+    expect(pathHidden("/pointeuse", rh)).toBe(false);
+    expect(pathHidden("/equipe/formations", viewFor(["rh"], { ...hidden, "outils-secondaires": true }))).toBe(false);
   });
 
   it("menu, onglets et espace personnel ne proposent aucun chemin masqué, pour tout rôle et toute combinaison", () => {

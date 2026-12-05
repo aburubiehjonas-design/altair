@@ -12,8 +12,8 @@ import { hashPassword } from "./auth";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
-export async function ensureDeviceUser(device: { id: string; name: string; organizationId: string; serviceUserId: string | null }, dbx: DB | Tx = defaultDb): Promise<string> {
-  const displayName = `Tablette HACCP · ${device.name}`;
+export async function ensureDeviceUser(device: { id: string; name: string; organizationId: string; serviceUserId: string | null; label?: string }, dbx: DB | Tx = defaultDb): Promise<string> {
+  const displayName = device.label ?? `Tablette HACCP · ${device.name}`;
   if (device.serviceUserId) {
     await dbx.update(schema.users).set({ displayName }).where(eq(schema.users.id, device.serviceUserId));
     return device.serviceUserId;

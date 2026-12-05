@@ -3,12 +3,43 @@
 ## [0.209.0] — 05/12/2026 — Nouveau salarié : suggestions d'adresses, salaire mensuel automatique, bouton SMIC
 
 ### Ajouté
-- **Suggestions d'adresses** (`src/lib/structure/address-directory.ts`, `src/app/(app)/equipe/address-field.tsx`, action `lookupAddressAction`) : dans la fiche salarié, l'adresse propose les adresses de la Base Adresse Nationale (géocodage de la Géoplateforme IGN, `data.geopf.fr/geocodage/search`, gratuit, sans clé) et remplit voie, code postal et ville ; la commune de naissance propose les communes et remplit le département de naissance et le pays. Appel côté serveur (CSP inchangée, `team.manage`), seul le texte tapé est envoyé, 5 s maximum ; sans réponse, saisie libre avec un message (K-342). Clavier : flèches, Entrée, Échap.
+- **Suggestions d'adresses** (`src/lib/structure/address-directory.ts`, `src/app/(app)/equipe/address-field.tsx`, action `lookupAddressAction`) : dans la fiche salarié, l'adresse propose les adresses de la Base Adresse Nationale (géocodage de la Géoplateforme IGN, `data.geopf.fr/geocodage/search`, gratuit, sans clé) et remplit voie, code postal et ville ; la commune de naissance propose les communes et remplit le département de naissance et le pays. Appel côté serveur (CSP inchangée, `team.manage`), seul le texte tapé est envoyé, 5 s maximum ; sans réponse, saisie libre avec un message (K-344). Clavier : flèches, Entrée, Échap.
 - **Bouton « SMIC »** du contrat (`minimumHourlyOn`, `hcrMinimumOn`, `HCR_GRID_HISTORY` dans `src/lib/team/minimum-wage.ts`) : écrit le plus élevé du SMIC et du minimum HCR du niveau et de l'échelon à la date de début (grille de l'avenant n° 36, en vigueur le 1er novembre 2026 ; tout le niveau I est sous le SMIC de 12,51 € depuis le 1er décembre 2026), puis recalcule le salaire mensuel.
 
 ### Modifié
 - **Heures du contrat** placées juste au-dessus du taux horaire, avec choix rapides 35 h, 39 h, 42 h (ou autre durée) ; changer les heures recalcule le salaire mensuel. Taux saisi sans durée : 35 h par défaut. Texte d'explication sous le salaire retiré (porteur, 05/12/2026).
 - SMIC de 12,51 € au 1er décembre 2026 revérifié le 05/12/2026 (service-public.gouv.fr, décret n° 2026-1082).
+## [0.208.0] — 05/12/2026 — Tablettes et téléphones dans chaque module
+
+### Modifié
+- **Une seule page « Tablettes et téléphones » par module** (demande du porteur) : HACCP (`/haccp/appareils`), Pointeuse (`/pointeuse/appareils`) et Achats (`/achats/appareils`). Chacune ajoute, renouvelle ou retire uniquement les appareils de son module. L'ancienne page générale « Tablettes de l'établissement » renvoie vers celle du module géré. Les appareils déjà liés restent liés.
+
+### Ajouté
+- **Tablette ou téléphone Achats** : une fois lié, il s'ouvre directement sur l'accueil Achats de l'établissement (commander, réceptions, inventaires, recettes), sans code ni salarié, avec son propre compte technique limité aux achats et aux stocks (ADR-216, migration 0141).
+
+## [0.207.0] — 05/12/2026 — Équipe simplifiée et colonne plus étroite
+
+### Modifié (demandes de Jonas du 05/12/2026)
+- **Page Équipe** (`/equipe`) refaite d'après sa capture (mise en page seulement, couleurs v4) : titre, « Registre Unique du Personnel », « Ajouter un collaborateur », recherche, 5 filtres (établissement avec nombre, rôle, type de contrat, actifs/sortis, tri nom/prénom/matricule, relance automatique) et tableau Collaborateur / Rôle / Email / Mobile / Rattachement / Invitation (Acceptée, Envoyée, Non envoyée avec bouton d'envoi). Les autres raccourcis (congés, demandes, mentions employeur, e-mails, accès groupés) ne sont plus sur cette page ; leurs pages restent.
+- **Colonne des pages** réduite de 20 % (264 → 212 px).
+
+### Masqué (réactivable, données gardées)
+- Recrutement, Intégration des nouveaux, Formations, Entretiens, Compétences (onglets et carte « Parcours ») et le réglage « Pointage par téléphone » : côté `outils-secondaires` de `src/lib/modules/packs.ts`.
+
+## [0.206.0] — 05/12/2026 — Mercuriale déposée sur la fiche fournisseur, produits créés automatiquement
+
+### Ajouté
+- **Mercuriale sur la fiche fournisseur** : à la création (et tant que le fournisseur n'a aucune offre), un encadré « Mercuriale de … » sur sa fiche ; zone où déposer le fichier Excel ou CSV à la souris, lu dès qu'il est déposé ou choisi (aussi sur `/fournisseurs/[id]/tarifs`).
+- **Produits absents créés depuis la mercuriale** (`createItemsFromPriceList`) : à l'aperçu, chaque ligne non reconnue est proposée « Nouveau produit » avec sa famille et sa catégorie devinées d'après le nom, son unité lue dans la colonne « Unité » (KG, Lt, Pce, Btl…) ou devinée, et son prix ; cochée par défaut. Un bouton enregistre les nouveaux produits (fournisseur habituel, référence du fichier) puis tous les prix et offres. Un produit de même nom et même unité est repris, jamais dupliqué.
+## [0.205.0] — 05/12/2026 — Installer ALTAIR en un geste, une administration allégée
+### Modifié
+- **Administration** : blocs « Journal d'audit — 30 derniers événements », « Consultations sensibles — 30 dernières » et « Fichiers générés téléchargés — 30 derniers » retirés à la demande de Jonas (la journalisation serveur continue) ; bouton « Journal d'audit » vers la page complète, qui reçoit « Vérifier l'intégrité du journal ». Sociétés, établissements et formulaires en deux colonnes indépendantes, sans vide.
+- **Mon profil** : la carte « ALTAIR sur mon téléphone » passe en tête de page et remplace la liste d'étapes par un bouton « Installer sur mon téléphone » (invite d'installation du navigateur : Chrome, Edge, Samsung Internet), une seule consigne sur iPhone (Apple n'autorise pas de bouton) et, sur ordinateur, un QR code vers Mon profil. « Installé » s'affiche quand ALTAIR est déjà ouvert depuis son icône.
+
+## [0.204.0] — 05/12/2026 — Plan de nettoyage : modifier, supprimer, réordonner
+
+### Ajouté
+- **Modifier le plan de nettoyage** (demande du porteur) : pour chaque zone et chaque poste, boutons monter / descendre (ordre suivi au nettoyage et sur la tablette), « Modifier » (poste : zone, nom, fréquence, méthode, heure limite ; zone : nom) et « Supprimer ». Un poste jamais nettoyé est effacé ; un poste déjà nettoyé est retiré du plan et ses passages restent au registre. Une zone est effacée avec ses postes vides, ou retirée si l'un d'eux a un historique. Les éléments retirés sont masqués, visibles et réactivables via « Retirés (n) ».
 
 ## [0.203.0] — 05/12/2026 — Module Achats : écrans tablette et téléphone refaits, image automatique des produits
 
