@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.196.0] — 05/12/2026 — Design v4 « Aigle tricolore » avec le logo du porteur
+## [0.197.0] — 05/12/2026 — Design v4 « Aigle tricolore » avec le logo du porteur
 
 ### Modifié
 - **Logo** : le logo fourni par Jonas (aigle blanc au trait rouge dans un carré bleu marine, mot « ALTAIR ») redessiné en vectoriel (`public/brand/altair-mark.svg`, `altair-wordmark.svg`, `altair-logo.svg`) et utilisé partout ; favicon (`src/app/favicon.ico`, `icon.svg`), icônes de l'application (192, 512, masquable, Apple) régénérés.
@@ -10,13 +10,29 @@
 - **Retirés du site** : boîte à idées (« Idées et suggestions », lien « Une idée ? Un souci ? », micro-question après usage, alerte des idées en retard), recherche sous le logo, configuration guidée (pages `/idees` et `/configuration` renvoyées à l'accueil ; code et données conservés), slogan en bas à gauche.
 - **Chargement** : écran avec le logo et une barre de progression quand une page de l'application tarde (`src/app/(app)/loading.tsx`), coupé si « réduire les animations ». Pas d'écran de chargement à la racine : il ferait passer les redirections (connexion) après l'affichage.
 
+## [0.196.0] — 05/12/2026 — Module Achats autonome sur tablette et téléphone, commandes envoyées par e-mail (V2 §6 et §10)
+
+### Ajouté
+- **Accueil du module Achats** (`/achats/accueil`) : dernière activité, grandes tuiles avec compteur (Commander, Réceptions, Inventaire, Pertes), puis l'administration (historique, fournisseurs, mercuriales, meilleur prix, fiches techniques, produits). Sur tablette et téléphone, dans les pages Achats, Stocks et Fournisseurs, les onglets du bas deviennent ceux du module (Accueil, Commander, Réceptions, Inventaire, Fournisseurs).
+- **Commander** (`/achats/catalogue`) : catalogue en cartes (recherche, filtres Proposés, Sur la carte, familles), prix de chaque fournisseur ramené au kg, au litre ou à l'unité (mercuriale, offre, sinon dernier prix payé), fournisseur le moins cher qui livre proposé (FIN-PURCH-012), plats de la carte qui utilisent le produit, quantité proposée. Panier gardé sur l'appareil, regroupé par fournisseur avec prochaine livraison, heure limite, barre du minimum et conseil « déplacer ce produit chez un fournisseur déjà au minimum ». Validation : un bon par fournisseur, au prix recalculé par le serveur.
+- **Commande envoyée par e-mail au fournisseur** : à la validation (case cochée par défaut, au panier comme dans le bon), le bon part à l'adresse de la fiche fournisseur par la boîte d'envoi de l'organisation (référence de sa mercuriale) ; adresse et heure gardées sur le bon (migration 0139). Sans boîte reliée ou sans adresse : rien ne part et c'est dit.
+- **Réceptions** (`/achats/receptions`) : commandes attendues jour par jour avec onglets à compteurs (à recevoir, prévues aujourd'hui, en retard, livrées sur 14 jours).
+- **Fournisseurs** : cartes avec logo et nombre de références, onglet **Planning** (délai, heure limite, franco, jours de livraison). À la création, **fiche suggérée** depuis l'annuaire public des entreprises en tapant le nom ou le SIRET (SIRET, TVA calculée, adresse). **Logo** déposé par le restaurant (PNG, JPEG, WebP, 300 Ko, table `supplier_logos`), initiales sinon.
+- **Mercuriales** (`/achats/mercuriales`) : onglets Produits (meilleur prix) et Références fournisseurs, « Déposer une mercuriale » par fournisseur.
+- **Historique des commandes** : toutes les commandes classées par date, onglets Toutes, Brouillons, À recevoir, Livrées, Annulées, Récurrentes, recherche.
+- **Inventaires en cartes** ; **réception partielle** avec reliquat (bon « envoyée » rattaché, `backorder_of_id`) ; **commandes récurrentes** préparées en brouillon ; **import d'inventaire** Excel, CSV ou PDF texte avec aperçu.
+
+### Retiré (décisions du porteur, 05/12/2026)
+- **Demandes de prix** : menu et écrans retirés, anciens liens renvoyés vers les commandes (données conservées).
+- **Écran « Commandes du jour »** : remplacé par Commander (même rythme fournisseur au panier) et l'historique par date ; le rappel du matin mène à Commander.
+
 ## [0.195.0] — 05/12/2026 — Tablette HACCP ouverte directement
 
 ### Modifié
 - **Tablettes et téléphones HACCP** : un appareil appairé en mode HACCP ouvre directement l'HACCP de son établissement, sans code d'établissement ni choix de salarié (demande du porteur après essai). Il agit avec son compte technique, désactivé pour la connexion et limité à `haccp.view` et `haccp.record` ; les enregistrements sont signés « Tablette HACCP · nom de l'appareil ». Retirer l'appareil coupe l'accès aussitôt.
 
 ### Retiré
-- Code HACCP de l'établissement (v0.193), identification par salarié et code PIN sur la tablette HACCP, bouton « Verrouiller » et verrouillage après inactivité. La table `haccp_access_codes` reste en base, inutilisée (ADR-210).
+- Code HACCP de l'établissement (v0.193), identification par salarié et code PIN sur la tablette HACCP, bouton « Verrouiller » et verrouillage après inactivité. La table `haccp_access_codes` reste en base, inutilisée (ADR-209).
 
 ## [0.194.0] — 05/12/2026 — Inscription par module
 

@@ -1,0 +1,27 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { FinancialInputError } from "@/lib/finance";
+import { OrderError } from "@/lib/services/orders";
+import { submitCart, type CartInput, type CartResult } from "@/lib/services/order-catalog";
+
+export type CartState = { status: "idle" | "success" | "error"; message: string | null; results: CartResult[] };
+
+export async function submitCartAction(_p: CartState, f: FormData): Promise<CartState> {
+  const s = await requirePage("purchases.manage");
+  let payload: CartInput;
+  try { payload = JSON.parse(String(f.get("payload") ?? "{}")) as CartInput; } catch { return { status: "error", message: "Panier illisible : rechargez la page.", results: [] }; }
+  try {
+    const results = await submitCart(s.ctx, payload, s.org.name);
+    revalidatePath("/achats", "layout");
+    const n = results.length;
+    return { status: "success", results, message: payload.send ? `${n} commande${n > 1 ? "s" : ""} validée${n > 1 ? "s" : ""}.` : `${n} brouillon${n > 1 ? "s" : ""} enregistré${n > 1 ? "s" : ""}.` };
+  } catch (e) {
+    if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · "), results: [] };
+    if (e instanceof OrderError || e instanceof FinancialInputError || e instanceof PermissionDeniedError) return { status: "error", message: e.message, results: [] };
+    console.error("[panier]", e);
+    return { status: "error", message: "Erreur technique : aucune commande n'a été créée.", results: [] };
+  }
+}

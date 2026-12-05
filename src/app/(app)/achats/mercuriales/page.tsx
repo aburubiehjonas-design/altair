@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Search, Upload } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { listAllOffers } from "@/lib/services/supplier-offers";
+import { listSuppliers } from "@/lib/services/purchases";
+import { suppliersWithLogo } from "@/lib/services/supplier-directory";
+import { formatEUR, formatQuantity, formatUnitPrice, Money } from "@/lib/finance";
+import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
+import { StatusTabs } from "@/components/purchasing/status-tabs";
+import { Badge, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+
+export const metadata: Metadata = { title: "Mercuriales" };
+const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date inconnue");
+
+/**
+ * Mercuriales (v0.196) : les prix de chaque fournisseur. Onglet Produits = le meilleur prix de chaque produit ramené au kg, au litre
+ * ou à l'unité ; onglet Références = chaque ligne de mercuriale (référence, conditionnement, prix). Dépôt d'un fichier par fournisseur.
+ */
+export default async function MercurialesPage({ searchParams }: { searchParams: Promise<{ vue?: string; q?: string; fournisseur?: string }> }) {
+  const s = await requirePage("purchases.view");
+  const sp = await searchParams;
+  const view = sp.vue === "references" ? "references" : "produits";
+  const q = (sp.q ?? "").trim().toLowerCase();
+  const [offers, suppliers, logos] = await Promise.all([listAllOffers(s.ctx), listSuppliers(s.ctx), suppliersWithLogo(s.ctx)]);
+  const canImport = hasPermission(s.ctx, "stock.manage");
+  const rows = offers.filter((o) => (!sp.fournisseur || o.offer.supplierId === sp.fournisseur)
+    && (!q || `${o.itemName} ${o.supplierName} ${o.offer.supplierRef ?? ""} ${o.offer.label ?? ""} ${o.family ?? ""}`.toLowerCase().includes(q)));
+  const byItem = new Map<string, typeof rows>();
+  for (const r of rows) byItem.set(r.offer.itemId, [...(byItem.get(r.offer.itemId) ?? []), r]);
+  const products = [...byItem.values()].map((list) => {
+    const sorted = [...list].sort((a, b) => (a.normalized && b.normalized ? a.normalized.comparedTo(b.normalized) : a.normalized ? -1 : 1));
+    return { best: sorted[0]!, count: list.length };
+  });
+  const href = (v: string) => `/achats/mercuriales${v === "references" ? "?vue=references" : ""}`;
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Achats" title="Mercuriales"
+        actions={canImport && suppliers.length ? (
+          <form action="/achats/mercuriales/deposer" method="get" className="flex items-center gap-2">
+            <Select name="fournisseur" aria-label="Fournisseur de la mercuriale" className="h-10 max-w-52 text-[13px]" required defaultValue="">{[<option key="" value="" disabled>Fournisseur…</option>, ...suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)]}</Select>
+            <button className={buttonClass("primary", "sm") + " h-10"}><Upload className="h-4 w-4" /> Déposer une mercuriale</button>
+          </form>
+        ) : undefined} />
+      <StatusTabs label="Vue" active={view} items={[
+        { key: "produits", label: "Produits", count: byItem.size, href: href("produits") },
+        { key: "references", label: "Références fournisseurs", count: rows.length, href: href("references") },
+      ]} />
+      <form method="get" className="mb-5 flex flex-wrap items-center gap-2" role="search" aria-label="Rechercher">
+        {view === "references" && <input type="hidden" name="vue" value="references" />}
+        <Select name="fournisseur" defaultValue={sp.fournisseur ?? ""} className="h-11 text-[13px]" aria-label="Fournisseur"><option value="">Tous les fournisseurs</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
+        <label className="relative min-w-60 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+          <span className="sr-only">Produit, référence, fournisseur</span>
+          <input name="q" defaultValue={sp.q ?? ""} placeholder="Produit, référence, fournisseur…" className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
+        </label>
+      </form>
+      {!rows.length ? <EmptyState title={offers.length ? "Rien ne correspond" : "Aucune mercuriale pour l'instant"}>Déposez le fichier de prix d&apos;un fournisseur (Excel, CSV ou PDF) : ALTAIR reconnaît vos produits et compare les prix au kg, au litre ou à l&apos;unité.</EmptyState> : (
+        <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs" data-mercuriale={view}>
+          <table className="w-full min-w-[720px] text-sm">
+            <thead><tr className="border-b border-border text-left text-xs text-muted">
+              {view === "produits"
+                ? <><th className="px-4 py-3 font-medium">Produit</th><th className="px-3 py-3 font-medium">Meilleur prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 text-right font-medium">Offres</th></>
+                : <><th className="px-4 py-3 font-medium">Référence fournisseur</th><th className="px-3 py-3 font-medium">Prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 font-medium">Conditionnement</th><th className="px-3 py-3 font-medium">Mise à jour</th></>}
+            </tr></thead>
+            <tbody>
+              {view === "produits" ? products.map(({ best: r, count }) => (
+                <tr key={r.offer.itemId} className="border-b border-border last:border-0">
+                  <td className="px-4 py-3"><Link href={`/achats/prix/${r.offer.itemId}`} className="font-semibold hover:text-accent">{r.itemName}</Link>{r.family && <p className="text-xs text-muted">{r.family}</p>}</td>
+                  <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} € ${r.base.label}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}</p></td>
+                  <td className="px-3 py-3"><span className="flex items-center gap-2"><SupplierAvatar id={r.offer.supplierId} name={r.supplierName} logo={logos.get(r.offer.supplierId) ?? null} size="sm" />{r.supplierName}</span></td>
+                  <td className="num px-3 py-3 text-right">{count > 1 ? <Badge tone="info">{count} offres</Badge> : <span className="text-muted">1</span>}</td>
+                </tr>
+              )) : rows.map((r) => (
+                <tr key={r.offer.id} className="border-b border-border last:border-0">
+                  <td className="px-4 py-3"><p className="font-medium">{r.offer.label ?? r.itemName}</p><p className="text-xs text-muted">{[r.offer.supplierRef, r.offer.label ? r.itemName : null].filter(Boolean).join(" · ")}</p></td>
+                  <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} € ${r.base.label}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {r.offer.contentUnit}</p></td>
+                  <td className="px-3 py-3">{r.supplierName}</td>
+                  <td className="num px-3 py-3 text-xs">1 conditionnement = {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}</td>
+                  <td className="px-3 py-3 text-xs text-muted">{day(r.offer.priceDate)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

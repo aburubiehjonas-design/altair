@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.196.0",
+    version: "0.197.0",
     date: "2026-12-05",
     title: "Nouveau design avec le logo ALTAIR",
     highlights: [
@@ -26,6 +26,18 @@ export const RELEASES = [
       { text: "Les catégories sont maintenant en haut de l'écran, et les pages de la catégorie choisie dans la colonne de gauche. Recherche, « Une idée ? », notifications, nouveautés, démonstration et changement de restaurant sont juste sous le logo." },
       { text: "Quand une page met du temps à s'afficher, le logo ALTAIR apparaît avec une barre de chargement." },
       { text: "Plus simple : chaque compte ne voit que ses modules et l'Administration. La boîte à idées, la recherche, la configuration guidée et le slogan sont retirés ; Automatisations, Conformité, Documents, Maintenance et Intégrations sont masqués pour l'instant (rien n'est supprimé)." },
+    ],
+  },
+  {
+    version: "0.196.0",
+    date: "2026-12-05",
+    title: "Les achats en module à part, sur tablette et téléphone",
+    highlights: [
+      { text: "Commander : tous vos produits en cartes, avec le prix de chaque fournisseur au kilo ou au litre. ALTAIR propose le moins cher qui livre à temps, montre les plats de votre carte qui utilisent le produit, et le panier se range par fournisseur avec sa prochaine livraison, son heure limite et son minimum.", href: "/achats/catalogue" },
+      { text: "Une commande validée part toute seule par e-mail au fournisseur (si sa fiche a une adresse et que votre boîte d'envoi est reliée), puis elle vous attend dans Réceptions, jour par jour.", href: "/achats/receptions" },
+      { text: "Nouveau fournisseur : tapez son nom ou son SIRET, ALTAIR retrouve sa fiche (SIRET, TVA, adresse). Ajoutez son logo, et consultez le planning de livraison de tous vos fournisseurs.", href: "/fournisseurs" },
+      { text: "Mercuriales de chaque fournisseur réunies sur une page, historique de toutes les commandes par date, inventaires en cartes, et une page d'accueil des achats avec des onglets en bas de l'écran comme pour l'HACCP.", href: "/achats/accueil" },
+      { text: "Retirés à votre demande : les demandes de prix et l'écran « Commandes du jour ».", href: "/achats/commandes" },
     ],
   },
   {

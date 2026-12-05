@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChevronRight, ClipboardList } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { consumptionBetween, listInventories, StockError } from "@/lib/services/stock";
@@ -33,7 +34,8 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader eyebrow="ALTAIR Stocks" title="Inventaires et consommation"
-        description={`Inventaires physiques valorisés selon la méthode choisie (${valuationLabel(method).toLowerCase()}), et consommation réelle entre deux inventaires : stock initial + achats − stock final.`} />
+        description={`Inventaires physiques valorisés selon la méthode choisie (${valuationLabel(method).toLowerCase()}), et consommation réelle entre deux inventaires : stock initial + achats − stock final.`}
+        actions={canManage ? <Link href="/stocks/inventaires/importer" className={buttonClass("secondary", "sm")}>Importer un inventaire (Excel, CSV, PDF)</Link> : undefined} />
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <Card>
           <CardTitle hint="Entre deux inventaires validés du même établissement">Consommation réelle</CardTitle>
@@ -73,27 +75,33 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
           </Card>
         )}
       </div>
-      <Card className="mt-6">
-        <CardTitle hint={`${inventories.length} inventaire(s)`}>Historique des inventaires</CardTitle>
+      <section className="mt-6" aria-label="Inventaires" data-inventory-cards>
+        <h2 className="mb-3 text-base font-semibold">Inventaires <span className="text-sm font-normal text-muted">{inventories.length} · {inventories.filter((i) => i.inv.status !== "validated").length} en cours</span></h2>
         {!inventories.length ? <EmptyState title="Aucun inventaire">Les articles proposés au comptage sont ceux suivis dans vos factures d&apos;achat.</EmptyState> : (
-          <div className="overflow-x-auto">
-            <table className={tableClass}>
-              <thead><tr><th>Date</th><th>Établissement</th><th>Statut</th><th className="text-right">Articles</th><th className="text-right">Valeur HT</th></tr></thead>
-              <tbody>
-                {inventories.map(({ inv, establishmentName, lines }) => (
-                  <tr key={inv.id}>
-                    <td><Link href={`/stocks/inventaires/${inv.id}`} className="font-medium hover:text-accent">{day(inv.countDate)}</Link>{inv.label && <p className="text-xs text-muted">{inv.label}</p>}</td>
-                    <td className="text-xs">{establishmentName}</td>
-                    <td>{inv.status === "validated" ? <Badge tone="success">Validé</Badge> : <Badge tone="warning">Brouillon</Badge>}</td>
-                    <td className="num text-right">{lines}</td>
-                    <td className="num text-right">{inv.totalValue ? formatEUR(Money.of(inv.totalValue)) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {inventories.map(({ inv, establishmentName, lines }) => {
+              const done = inv.status === "validated";
+              return (
+                <li key={inv.id}>
+                  <Link href={`/stocks/inventaires/${inv.id}`} className="flex items-center gap-4 rounded-2xl border border-border bg-surface p-4 shadow-xs hover:border-border-strong touch-manipulation" data-inventory-card={done ? "validated" : "draft"}>
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-surface-2 text-accent"><ClipboardList className="h-6 w-6" aria-hidden /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="mb-0.5 block">{done ? <Badge tone="success">Validé</Badge> : <Badge tone="warning">Brouillon</Badge>}</span>
+                      <span className="block truncate font-semibold">{inv.label ?? `Inventaire du ${day(inv.countDate)}`}</span>
+                      <span className="block truncate text-xs text-muted">{day(inv.countDate)} · {establishmentName} · {lines} produit{lines > 1 ? "s" : ""} compté{lines > 1 ? "s" : ""}</span>
+                    </span>
+                    <span className="text-right">
+                      <span className="num block font-semibold">{inv.totalValue ? formatEUR(Money.of(inv.totalValue)) : "—"}</span>
+                      <span className="block text-[11px] text-muted">{done ? "HT" : "Consulter le brouillon"}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </Card>
+      </section>
       <Card className="mt-6">
         <CardTitle hint="Estimation de gestion, pas une écriture comptable">Méthode de valorisation du stock</CardTitle>
         {canSetMethod ? <ValuationForm current={method} /> : <p className="text-sm">Méthode actuelle : <strong>{valuationLabel(method)}</strong>. Seul le dirigeant peut la changer.</p>}
