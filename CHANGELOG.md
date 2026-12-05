@@ -1,12 +1,22 @@
 # Journal des modifications
 
-## [0.211.0] — 05/12/2026 — Chaque tablette reste dans son module
+## [0.212.0] — 05/12/2026 — Chaque tablette reste dans son module
 
 ### Modifié
 - **Une tablette par module, sans lien vers les autres** (demande du porteur) : une tablette ou un téléphone lié à HACCP, à la Pointeuse ou aux Achats n'ouvre que ce module. Les liens restants vers d'autres modules sont masqués sur l'appareil (« Voir les alertes » après une mercuriale, « Importer des ventes » dans Recettes, « Connexions » et « Connecter Pennylane » dans les Achats) ; une adresse tapée à la main ramène toujours à l'accueil du module.
 
 ### Sécurité
 - **Gestion des appareils fermée aux appareils liés** : `/tablettes`, `/haccp/appareils`, `/pointeuse/appareils` et `/achats/appareils` ne s'ouvrent plus sur une tablette ou un téléphone lié (la tablette Achats, qui a le droit de gérer les achats, pouvait ouvrir sa page « Tablettes et téléphones »), et les actions d'ajout, de réappairage ou de retrait refusent un appareil lié. Lien retiré de la barre Achats sur l'appareil. Tests : `tablets.test.ts` et parcours e2e HACCP et Achats.
+
+## [0.211.0] — 05/12/2026 — Nouveau salarié : suggestions d'adresses, salaire mensuel automatique, bouton SMIC
+
+### Ajouté
+- **Suggestions d'adresses** (`src/lib/structure/address-directory.ts`, `src/app/(app)/equipe/address-field.tsx`, action `lookupAddressAction`) : dans la fiche salarié, l'adresse propose les adresses de la Base Adresse Nationale (géocodage de la Géoplateforme IGN, `data.geopf.fr/geocodage/search`, gratuit, sans clé) et remplit voie, code postal et ville ; la commune de naissance propose les communes et remplit le département de naissance et le pays. Appel côté serveur (CSP inchangée, `team.manage`), seul le texte tapé est envoyé, 5 s maximum ; sans réponse, saisie libre avec un message (K-344). Clavier : flèches, Entrée, Échap.
+- **Bouton « SMIC »** du contrat (`minimumHourlyOn`, `hcrMinimumOn`, `HCR_GRID_HISTORY` dans `src/lib/team/minimum-wage.ts`) : écrit le plus élevé du SMIC et du minimum HCR du niveau et de l'échelon à la date de début (grille de l'avenant n° 36, en vigueur le 1er novembre 2026 ; tout le niveau I est sous le SMIC de 12,51 € depuis le 1er décembre 2026), puis recalcule le salaire mensuel.
+
+### Modifié
+- **Heures du contrat** placées juste au-dessus du taux horaire, avec choix rapides 35 h, 39 h, 42 h (ou autre durée) ; changer les heures recalcule le salaire mensuel. Taux saisi sans durée : 35 h par défaut. Texte d'explication sous le salaire retiré (porteur, 05/12/2026).
+- SMIC de 12,51 € au 1er décembre 2026 revérifié le 05/12/2026 (service-public.gouv.fr, décret n° 2026-1082).
 
 ## [0.210.0] — 05/12/2026 — La page ne remonte plus en haut à chaque clic
 

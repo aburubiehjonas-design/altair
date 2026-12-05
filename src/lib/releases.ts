@@ -17,12 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.211.0",
+    version: "0.212.0",
     date: "2026-12-05",
     title: "Chaque tablette reste dans son module",
     highlights: [
       { text: "Une tablette ou un téléphone lié à HACCP, à la Pointeuse ou aux Achats n'affiche que ce module : aucun lien vers un autre module, et une adresse tapée à la main ramène à l'accueil du module." },
       { text: "Les tablettes et téléphones se gèrent depuis votre compte uniquement : un appareil lié ne peut plus en ajouter ni en retirer." },
+    ],
+  },
+  {
+    version: "0.211.0",
+    date: "2026-12-05",
+    title: "Nouveau salarié : adresse proposée automatiquement, bouton SMIC",
+    highlights: [
+      { text: "Adresse du salarié : tapez le début, ALTAIR propose les adresses françaises ; en touchant la bonne, la rue, le code postal et la ville se remplissent tout seuls. La saisie à la main reste possible.", href: "/equipe/nouveau" },
+      { text: "Commune de naissance : ALTAIR propose la commune et remplit le département de naissance (utile pour la DPAE) et le pays.", href: "/equipe/nouveau" },
+      { text: "Heures du contrat en un geste (35 h, 39 h, 42 h ou autre) juste au-dessus du taux : le salaire mensuel brut se recalcule aussitôt, majorations HCR comprises." },
+      { text: "Nouveau bouton « SMIC » à côté du taux horaire : il écrit le SMIC en vigueur (12,51 € depuis le 1er décembre 2026) ou le minimum de la grille HCR du niveau et de l'échelon choisis s'il est plus élevé, à la date de début du contrat." },
     ],
   },
   {
