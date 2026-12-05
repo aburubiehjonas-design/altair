@@ -516,6 +516,8 @@ export const authThrottle = pgTable("auth_throttle", {
 
 /* ──────────────── Achats et fournisseurs (Phase 3, lot 2) ──────────────── */
 
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
 export const suppliers = pgTable("suppliers", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -554,6 +556,22 @@ export const suppliers = pgTable("suppliers", {
   uniqueIndex("suppliers_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
   check("suppliers_siret_ck", sql`${t.siret} IS NULL OR ${t.siret} ~ '^[0-9]{14}$'`),
   check("suppliers_terms_ck", sql`${t.paymentTermsDays} IS NULL OR (${t.paymentTermsDays} >= 0 AND ${t.paymentTermsDays} <= 365)`),
+]);
+
+/**
+ * Logo d'un fournisseur (v0.195), à part de sa fiche pour ne pas alourdir les listes : déposé par le restaurant
+ * (PNG, JPEG ou WebP, 300 Ko au plus). Sans logo, ses initiales sont affichées.
+ */
+export const supplierLogos = pgTable("supplier_logos", {
+  supplierId: uuid("supplier_id").primaryKey().references(() => suppliers.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  mime: text("mime").notNull(),
+  data: bytea("data").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("supplier_logos_org_idx").on(t.organizationId),
+  check("supplier_logos_mime_ck", sql`${t.mime} IN ('image/png', 'image/jpeg', 'image/webp')`),
+  check("supplier_logos_size_ck", sql`octet_length(${t.data}) <= 307200`),
 ]);
 
 /** Article acheté (ingrédient, boisson, consommable). Sert à l'historique des prix. */
@@ -950,6 +968,9 @@ export const purchaseOrders = pgTable("purchase_orders", {
   backorderOfId: uuid("backorder_of_id").references((): AnyPgColumn => purchaseOrders.id, { onDelete: "no action" }),
   /** Commande récurrente (V2 §6) qui a préparé ce brouillon. */
   templateId: uuid("template_id").references((): AnyPgColumn => orderTemplates.id, { onDelete: "no action" }),
+  /** Bon envoyé par e-mail au fournisseur depuis ALTAIR (v0.195) : adresse et heure de mise en file d'envoi. */
+  emailedTo: text("emailed_to"),
+  emailedAt: timestamp("emailed_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
@@ -1288,7 +1309,6 @@ export const planningAbsences = pgTable("planning_absences", {
   check("planning_absences_part_ck", sql`${t.part} IN ('journee', 'matin', 'apres_midi')`),
 ]);
 
-const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 /** Publication d'une semaine de planning par établissement (semaine = lundi). */
 export const planningWeeks = pgTable("planning_weeks", {

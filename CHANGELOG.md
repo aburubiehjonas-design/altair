@@ -1,13 +1,21 @@
 # Journal des modifications
 
-## [0.195.0] — 05/12/2026 — Commandes sur tablette et import d'inventaire (V2 §6 et §10)
+## [0.195.0] — 05/12/2026 — Module Achats autonome sur tablette et téléphone, commandes envoyées par e-mail (V2 §6 et §10)
 
 ### Ajouté
-- **Commandes du jour** : tuiles par fournisseur (statut du jour, heure limite avec compte à rebours, jour de livraison, barre du minimum de commande rouge → orange → vert, bouton « Commander »), liste « À réceptionner » et liste « Envoyées, pas encore confirmées ». La même barre du minimum accompagne le bon en cours de saisie.
-- **Réception partielle** : case « le manquant arrivera plus tard » ; ALTAIR crée un reliquat (nouveau bon « envoyée », numéro propre, au prix commandé, rattaché à la commande d'origine), compté « en livraison » dans le stock et les commandes du jour (migration 0136).
-- **Commandes récurrentes** (`/achats/commandes/recurrentes`) : liste habituelle par fournisseur et jours de préparation ; le planificateur prépare le brouillon une fois par jour au prix du jour et prévient la personne qui l'a créée (cloche « Commandes du jour »). Jamais envoyée sans relecture. Mise en pause possible, jamais effacée.
-- **Import d'inventaire** (`/stocks/inventaires/importer`) : Excel (.xlsx), CSV ou PDF texte ; en-tête reconnu (désignation, quantité, et si présentes référence, unité, famille, prix) ou lignes libres « libellé quantité unité » pour un PDF ; rapprochement par code-barres, référence, libellé puis ressemblance ; conversion d'unités (g → kg, cl → L, colis × contenance) ; création facultative des produits absents (catégorie boisson ou alimentaire devinée, prix lu daté du comptage) ; aperçu modifiable avant tout enregistrement ; inventaire créé en brouillon, figé après validation.
-- **Bon de commande** : rappel « Envoyée, pas encore confirmée par le fournisseur » et liens entre une commande et ses reliquats.
+- **Accueil du module Achats** (`/achats/accueil`) : dernière activité, grandes tuiles avec compteur (Commander, Réceptions, Inventaire, Pertes), puis l'administration (historique, fournisseurs, mercuriales, meilleur prix, fiches techniques, produits). Sur tablette et téléphone, dans les pages Achats, Stocks et Fournisseurs, les onglets du bas deviennent ceux du module (Accueil, Commander, Réceptions, Inventaire, Fournisseurs).
+- **Commander** (`/achats/catalogue`) : catalogue en cartes (recherche, filtres Proposés, Sur la carte, familles), prix de chaque fournisseur ramené au kg, au litre ou à l'unité (mercuriale, offre, sinon dernier prix payé), fournisseur le moins cher qui livre proposé (FIN-PURCH-012), plats de la carte qui utilisent le produit, quantité proposée. Panier gardé sur l'appareil, regroupé par fournisseur avec prochaine livraison, heure limite, barre du minimum et conseil « déplacer ce produit chez un fournisseur déjà au minimum ». Validation : un bon par fournisseur, au prix recalculé par le serveur.
+- **Commande envoyée par e-mail au fournisseur** : à la validation (case cochée par défaut, au panier comme dans le bon), le bon part à l'adresse de la fiche fournisseur par la boîte d'envoi de l'organisation (référence de sa mercuriale) ; adresse et heure gardées sur le bon (migration 0136). Sans boîte reliée ou sans adresse : rien ne part et c'est dit.
+- **Réceptions** (`/achats/receptions`) : commandes attendues jour par jour avec onglets à compteurs (à recevoir, prévues aujourd'hui, en retard, livrées sur 14 jours).
+- **Fournisseurs** : cartes avec logo et nombre de références, onglet **Planning** (délai, heure limite, franco, jours de livraison). À la création, **fiche suggérée** depuis l'annuaire public des entreprises en tapant le nom ou le SIRET (SIRET, TVA calculée, adresse). **Logo** déposé par le restaurant (PNG, JPEG, WebP, 300 Ko, table `supplier_logos`), initiales sinon.
+- **Mercuriales** (`/achats/mercuriales`) : onglets Produits (meilleur prix) et Références fournisseurs, « Déposer une mercuriale » par fournisseur.
+- **Historique des commandes** : toutes les commandes classées par date, onglets Toutes, Brouillons, À recevoir, Livrées, Annulées, Récurrentes, recherche.
+- **Inventaires en cartes** ; **réception partielle** avec reliquat (bon « envoyée » rattaché, `backorder_of_id`) ; **commandes récurrentes** préparées en brouillon ; **import d'inventaire** Excel, CSV ou PDF texte avec aperçu.
+
+### Retiré (décisions du porteur, 05/12/2026)
+- **Demandes de prix** : menu et écrans retirés, anciens liens renvoyés vers les commandes (données conservées).
+- **Écran « Commandes du jour »** : remplacé par Commander (même rythme fournisseur au panier) et l'historique par date ; le rappel du matin mène à Commander.
+
 ## [0.191.0] — 05/12/2026 — Double authentification retirée et mot de passe de 6 caractères (décisions du porteur)
 ### Supprimé
 - **Double authentification** : plus de code demandé à la connexion, plus d'obligation pour les rôles de direction ni pour le super-administrateur, plus de bandeau ni de carte de réglage (profil, administration). L'étape `/login/verification` renvoie vers la connexion. Décision de Jonas du 04/12/2026 (D6, ADR-205), réversible sans migration par la variable d'environnement `ALTAIR_MFA=on`.

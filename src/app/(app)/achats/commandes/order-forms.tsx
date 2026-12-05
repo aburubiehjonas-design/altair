@@ -53,7 +53,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
   /** Bon d'une commande groupée (v0.166) : frais répartis sur le groupe, envoi depuis la commande groupée. */
   group?: { href: string; number: string | null } | null;
   initial: { expectedDate: string; comment: string; lines: { itemId: string; amount: string; unitPriceHt: string }[] };
-  supplier: { minOrderHt: string | null; cutoff: string | null; fee: DeliveryFeeRule };
+  supplier: { minOrderHt: string | null; cutoff: string | null; fee: DeliveryFeeRule; email?: string | null };
 }) {
   const [s, a, p] = useActionState(saveOrderAction, idle);
   const aSubmit = useKeptSubmit(s, a);
@@ -173,7 +173,10 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
             {supplier.minOrderHt && <><dt className="text-muted">Minimum {formatEUR(Money.of(supplier.minOrderHt))}</dt><dd className="text-right">{below ? <Badge tone="danger">manque {formatEUR(Money.of(supplier.minOrderHt).sub(linesHt))}</Badge> : <Badge tone="success">atteint</Badge>}</dd></>}
             {supplier.cutoff && <><dt className="text-muted">Heure limite</dt><dd className="text-right">{supplier.cutoff}</dd></>}
           </dl>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!group && (supplier.email
+              ? <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" name="email" value="1" defaultChecked data-send-email /> Envoyer par e-mail à {supplier.email}</label>
+              : <span className="text-xs text-muted">Pas d&apos;adresse e-mail sur la fiche fournisseur : bon à transmettre vous-même.</span>)}
             <Button type="submit" name="intent" value="save" variant="secondary" disabled={p || invalid}>Enregistrer</Button>
             {group ? <a href={group.href} className="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Commande groupée{group.number ? ` ${group.number}` : ""} →</a>
               : <Button type="submit" name="intent" value="send" disabled={p || invalid || !filled.length}>Valider la commande</Button>}

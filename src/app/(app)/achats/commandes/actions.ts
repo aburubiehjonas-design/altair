@@ -8,7 +8,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import { SupplierControlError, acknowledgeSupplierGaps, scanDeliveryNote } from "@/lib/services/supplier-control";
 import { prepareOrderFromPlan } from "@/lib/services/order-planning";
-import { OrderError, cancelOrder, confirmOrder, createOrder, deleteDraftOrder, receiveOrder, reorderOrder, saveOrderDraft, sendOrder, type OrderLinesInput, type ReceptionInput } from "@/lib/services/orders";
+import { OrderError, emailOrderToSupplier, cancelOrder, confirmOrder, createOrder, deleteDraftOrder, receiveOrder, reorderOrder, saveOrderDraft, sendOrder, type OrderLinesInput, type ReceptionInput } from "@/lib/services/orders";
 
 export type OrderState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -35,14 +35,21 @@ export async function saveOrderAction(_p: OrderState, f: FormData): Promise<Orde
   let payload: OrderLinesInput;
   try { payload = JSON.parse(str(f, "payload")) as OrderLinesInput; } catch { return { status: "error", message: "Formulaire illisible : rechargez la page." }; }
   let lines: number;
+  let mail = "";
   try {
     lines = (await saveOrderDraft(s.ctx, id, payload)).lines;
-    if (str(f, "intent") === "send") await sendOrder(s.ctx, id);
+    if (str(f, "intent") === "send") {
+      await sendOrder(s.ctx, id);
+      if (str(f, "email") === "1") {
+        const r = await emailOrderToSupplier(s.ctx, id, s.org.name).catch((e) => { console.error("[commandes] e-mail", e); return { emailed: false as const, reason: "erreur" }; });
+        mail = r.emailed ? "&mail=ok" : `&mail=${r.reason}`;
+      }
+    }
   } catch (e) { return toError(e); }
   if (str(f, "intent") === "send") {
     // L'éditeur de brouillon disparaît : le message est affiché par la page.
     revalidatePath("/achats", "layout");
-    redirect(`/achats/commandes/${id}?ok=envoyee`);
+    redirect(`/achats/commandes/${id}?ok=envoyee${mail}`);
   }
   revalidatePath(`/achats/commandes/${id}`);
   return { status: "success", message: `Brouillon enregistré : ${lines} produit${lines > 1 ? "s" : ""}.` };

@@ -1,5 +1,5 @@
 {
-  "id": "cff5dd75-8323-41dd-8d5f-ce88f1524b06",
+  "id": "6aed19e8-de70-4c62-870d-0f70336537e4",
   "prevId": "128191e5-2a0d-4792-98f1-179573c41f66",
   "version": "7",
   "dialect": "postgresql",
@@ -29257,6 +29257,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "emailed_to": {
+          "name": "emailed_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "emailed_at": {
+          "name": "emailed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -40204,6 +40216,102 @@
         "studio_visuals_photo_ck": {
           "name": "studio_visuals_photo_ck",
           "value": "(\"studio_visuals\".\"photo\" IS NULL) = (\"studio_visuals\".\"photo_mime\" IS NULL) AND (\"studio_visuals\".\"photo_mime\" IS NULL OR \"studio_visuals\".\"photo_mime\" IN ('image/jpeg', 'image/png', 'image/webp'))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.supplier_logos": {
+      "name": "supplier_logos",
+      "schema": "",
+      "columns": {
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime": {
+          "name": "mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "supplier_logos_org_idx": {
+          "name": "supplier_logos_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "supplier_logos_supplier_id_suppliers_id_fk": {
+          "name": "supplier_logos_supplier_id_suppliers_id_fk",
+          "tableFrom": "supplier_logos",
+          "tableTo": "suppliers",
+          "columnsFrom": [
+            "supplier_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "supplier_logos_organization_id_organizations_id_fk": {
+          "name": "supplier_logos_organization_id_organizations_id_fk",
+          "tableFrom": "supplier_logos",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "supplier_logos_mime_ck": {
+          "name": "supplier_logos_mime_ck",
+          "value": "\"supplier_logos\".\"mime\" IN ('image/png', 'image/jpeg', 'image/webp')"
+        },
+        "supplier_logos_size_ck": {
+          "name": "supplier_logos_size_ck",
+          "value": "octet_length(\"supplier_logos\".\"data\") <= 307200"
         }
       },
       "isRLSEnabled": false

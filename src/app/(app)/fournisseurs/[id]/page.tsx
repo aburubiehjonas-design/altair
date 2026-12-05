@@ -14,6 +14,9 @@ import { supplierRatings } from "@/lib/services/supplier-rating";
 import { SupplierScoreDetail } from "@/components/purchases/supplier-score";
 import { todayParis } from "@/lib/web/scope";
 import { archiveSupplierAction } from "../../achats/actions";
+import { suppliersWithLogo } from "@/lib/services/supplier-directory";
+import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
+import { SupplierLogoForm } from "./logo-form";
 
 export const metadata: Metadata = { title: "Fournisseur" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -30,6 +33,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   const canPrices = hasPermission(s.ctx, "stock.manage");
   const offers = await listOffers(s.ctx, { supplierId: id });
   const rating = (await supplierRatings(s.ctx, ests, todayParis(), { supplierIds: [id] })).get(id);
+  const logo = (await suppliersWithLogo(s.ctx)).get(id) ?? null;
   const total = Money.sum(invoices.map((i) => (i.inv.kind === "credit_note" ? Money.of(i.inv.totalHt).negate() : Money.of(i.inv.totalHt))));
   return (
     <>
@@ -39,6 +43,11 @@ export default async function SupplierPage({ params, searchParams }: { params: P
           {canPrices && !sup.archivedAt && <Link href={`/fournisseurs/${sup.id}/tarifs`} className={buttonClass("secondary", "sm")}><FileSpreadsheet className="h-4 w-4" /> Importer des tarifs</Link>}
           {canManage && !sup.archivedAt && <Link href={`/achats/factures/nouvelle?fournisseur=${sup.id}`} className={buttonClass("primary", "sm")}><Plus className="h-4 w-4" /> Saisir une facture</Link>}
         </div>} />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <SupplierAvatar id={sup.id} name={sup.name} logo={logo} size="lg" />
+        <p className="text-xs text-muted">{[sup.siret ? `SIRET ${sup.siret}` : null, [sup.addressLine, sup.postalCode, sup.city].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || "Fiche à compléter"}</p>
+        {canManage && !sup.archivedAt && <div className="ml-auto"><SupplierLogoForm id={sup.id} hasLogo={!!logo} /></div>}
+      </div>
       {cree && <div className="mb-4"><Alert tone="success" title="Fournisseur créé." /></div>}
       {sup.archivedAt && <div className="mb-4"><Alert tone="info" title="Fournisseur archivé">Il n&apos;est plus proposé à la saisie ; son historique reste consultable.</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">

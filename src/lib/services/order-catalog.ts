@@ -1,0 +1,261 @@
+/**
+ * Commander au catalogue (v0.195, V2 §6) : tous les produits commandables d'un établissement, avec, pour chacun, le prix de chaque
+ * fournisseur qui le vend (mercuriale importée, offre saisie, sinon dernier prix payé chez le fournisseur habituel) ramené au kg,
+ * au litre ou à l'unité, la prochaine livraison possible (jours de livraison, heure limite, délai) et le fournisseur conseillé
+ * (le moins cher qui livre à temps, FIN-PURCH-012). Le panier crée un bon par fournisseur ; validé, chaque bon part par e-mail au
+ * fournisseur si la personne le demande, puis attend sa réception.
+ * Chaque fonction : permission, filtrage organization_id, établissement contrôlé, audit des écritures (par les services de commande).
+ */
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D, Money, comparisonBase, deliveryFee, normalizeStockPrice } from "@/lib/finance";
+import { dayAdd, deliveryFor, normalizeDays } from "@/lib/purchasing/order-day";
+import { rankOffers } from "@/lib/purchasing/best-supplier";
+import { requireEstablishment } from "./scope";
+import { stockLevels } from "./products";
+import { offerPricesFor } from "./supplier-offers";
+import { orderPlan } from "./order-planning";
+import { OrderError, createOrder, emailOrderToSupplier, feeRule, saveOrderDraft, sendOrder, type OrderEmailResult } from "./orders";
+import { writeAudit } from "./audit";
+
+export type CatalogPriceSource = "mercuriale" | "dernier_prix" | "catalogue";
+export interface CatalogOffer {
+  supplierId: string;
+  /** Prix HT par unité de stock du produit (6 décimales). */
+  unitPriceHt: string;
+  /** Prix ramené à la base de comparaison (kg, L ou unité), null si l'unité ne s'y prête pas. */
+  normalized: string | null;
+  source: CatalogPriceSource;
+  priceDate: string | null;
+  label: string | null;
+}
+export interface CatalogItem {
+  itemId: string; name: string; family: string | null; category: string; unit: string;
+  packLabel: string | null; packSize: string | null;
+  stock: string | null; status: string;
+  /** Quantité proposée (colis, ou unités de stock sans conditionnement) d'après la prévision et le stock cible. */
+  suggested: string | null;
+  /** Plats et boissons de la carte (fiches avec prix de vente, sous-recettes comprises) qui utilisent ce produit. */
+  dishes: string[];
+  baseLabel: string;
+  defaultSupplierId: string | null;
+  offers: CatalogOffer[];
+  cheapest: string | null;
+  earliest: string | null;
+}
+export interface CatalogSupplier {
+  id: string; name: string; email: string | null;
+  minOrderHt: string | null; cutoff: string | null; cutoffPassed: boolean;
+  /** Livraison obtenue en commandant maintenant (heure limite comprise). */
+  delivery: string | null;
+  deliveryDays: number[];
+  leadTimeDays: number | null;
+  fee: ReturnType<typeof feeRule>;
+}
+
+const hhmmParis = (now: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+const todayParis = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
+
+/** Livraison possible si l'on commande maintenant : aujourd'hui avant l'heure limite, sinon demain. */
+export function deliveryIfOrderedNow(today: string, time: string, s: { deliveryDays: number[]; orderCutoff: string | null; leadTimeDays: number | null }) {
+  const passed = !!s.orderCutoff && time >= s.orderCutoff;
+  const delivery = deliveryFor(passed ? dayAdd(today, 1) : today, { deliveryDays: normalizeDays(s.deliveryDays), cutoff: s.orderCutoff, leadTimeDays: s.leadTimeDays });
+  return { delivery, cutoffPassed: passed };
+}
+
+/** Plats de la carte (fiche avec prix de vente, non archivée) qui utilisent chaque produit, sous-recettes comprises (5 niveaux). */
+async function dishesByItem(ctx: AccessContext, dbx: DB): Promise<Map<string, string[]>> {
+  const R = schema.recipes, RL = schema.recipeLines;
+  const [recipes, lines] = await Promise.all([
+    dbx.select({ id: R.id, name: R.name, price: R.sellingPriceTtc }).from(R).where(and(eq(R.organizationId, ctx.organizationId), isNull(R.archivedAt))),
+    dbx.select({ recipeId: RL.recipeId, itemId: RL.itemId, sub: RL.subRecipeId }).from(RL).where(eq(RL.organizationId, ctx.organizationId)),
+  ]);
+  const byRecipe = new Map<string, { items: string[]; subs: string[] }>();
+  for (const l of lines) {
+    const e = byRecipe.get(l.recipeId) ?? { items: [], subs: [] };
+    if (l.itemId) e.items.push(l.itemId);
+    if (l.sub) e.subs.push(l.sub);
+    byRecipe.set(l.recipeId, e);
+  }
+  const out = new Map<string, string[]>();
+  for (const dish of recipes.filter((r) => r.price !== null)) {
+    const seen = new Set<string>();
+    const walk = (id: string, depth: number) => {
+      if (depth > 5 || seen.has(id)) return;
+      seen.add(id);
+      const e = byRecipe.get(id);
+      if (!e) return;
+      for (const it of e.items) { const l = out.get(it) ?? []; if (!l.includes(dish.name)) l.push(dish.name); out.set(it, l); }
+      for (const s of e.subs) walk(s, depth + 1);
+    };
+    walk(dish.id, 0);
+  }
+  for (const l of out.values()) l.sort((a, b) => a.localeCompare(b, "fr"));
+  return out;
+}
+
+export async function orderingCatalog(ctx: AccessContext, establishmentId: string, now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const today = todayParis(now), time = hhmmParis(now);
+  const S = schema.suppliers;
+  const [sups, levels, dishes, offerSuppliers] = await Promise.all([
+    dbx.select().from(S).where(and(eq(S.organizationId, ctx.organizationId), isNull(S.archivedAt))).orderBy(asc(sql`lower(${S.name})`)),
+    stockLevels(ctx, establishmentId, { asOf: today }, dbx),
+    dishesByItem(ctx, dbx),
+    dbx.selectDistinct({ id: schema.supplierOffers.supplierId }).from(schema.supplierOffers)
+      .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), isNull(schema.supplierOffers.archivedAt))),
+  ]);
+  const active = levels.filter((r) => !r.item.archivedAt);
+  const itemsRef = active.map((r) => ({ id: r.item.id, unit: r.item.unit, supplierRef: r.item.supplierRef }));
+  const supIds = new Set(sups.map((s) => s.id));
+  const offerMaps = new Map(await Promise.all(offerSuppliers.filter((o) => supIds.has(o.id))
+    .map(async (o) => [o.id, await offerPricesFor(ctx, o.id, itemsRef, dbx)] as const)));
+  let suggested = new Map<string, string>();
+  try {
+    const plan = await orderPlan(ctx, establishmentId, now, dbx);
+    suggested = new Map(plan.suppliers.flatMap((p) => p.lines.filter((l) => l.need.packs).map((l) => [l.itemId, l.need.packs!.toFixed(4)] as const)));
+  } catch (e) { console.error("[catalogue] quantités proposées", e); }
+
+  const suppliers: CatalogSupplier[] = sups.map((s) => {
+    const d = deliveryIfOrderedNow(today, time, s);
+    return { id: s.id, name: s.name, email: s.email, minOrderHt: s.minOrderHt, cutoff: s.orderCutoff, cutoffPassed: d.cutoffPassed, delivery: d.delivery,
+      deliveryDays: normalizeDays(s.deliveryDays), leadTimeDays: s.leadTimeDays, fee: feeRule(s) };
+  });
+  const supById = new Map(suppliers.map((s) => [s.id, s]));
+
+  const items: CatalogItem[] = [];
+  for (const r of active) {
+    const base = comparisonBase(r.item.unit);
+    const offers: CatalogOffer[] = [];
+    for (const [sid, m] of offerMaps) {
+      const o = m.get(r.item.id);
+      if (!o?.price) continue;
+      offers.push({ supplierId: sid, unitPriceHt: o.price, normalized: normalizeStockPrice(o.price, r.item.unit, base)?.toFixed(6) ?? null, source: "mercuriale", priceDate: o.priceDate, label: o.label });
+    }
+    const def = r.item.defaultSupplierId;
+    if (def && supById.has(def) && !offers.some((o) => o.supplierId === def)) {
+      const last = r.price && r.price.supplierId === def && ["facture", "reception", "pennylane"].includes(r.price.source) ? r.price : null;
+      const price = last?.price ?? r.item.catalogPriceHt;
+      if (price && new D(price).gt(0)) offers.push({ supplierId: def, unitPriceHt: new D(price).toFixed(6), normalized: normalizeStockPrice(price, r.item.unit, base)?.toFixed(6) ?? null,
+        source: last ? "dernier_prix" : "catalogue", priceDate: last?.date ?? r.item.catalogPriceDate ?? null, label: null });
+    }
+    if (!offers.length) continue;
+    const rank = rankOffers(offers.map((o) => ({ supplierId: o.supplierId, normalized: o.normalized ? new D(o.normalized) : new D(o.unitPriceHt), delivery: supById.get(o.supplierId)?.delivery ?? null })));
+    offers.sort((a, b) => new D(a.normalized ?? a.unitPriceHt).comparedTo(new D(b.normalized ?? b.unitPriceHt)));
+    items.push({
+      itemId: r.item.id, name: r.item.name, family: r.item.family, category: r.item.category, unit: r.item.unit,
+      packLabel: r.item.packLabel, packSize: r.item.packSize, stock: r.levelQuantity?.toDecimalPlaces(4).toString() ?? null, status: r.status,
+      suggested: suggested.get(r.item.id) ?? null, dishes: dishes.get(r.item.id) ?? [], baseLabel: base.label,
+      defaultSupplierId: def, offers, cheapest: rank.cheapest, earliest: rank.earliest,
+    });
+  }
+  items.sort((a, b) => Number(!a.suggested) - Number(!b.suggested) || a.name.localeCompare(b.name, "fr"));
+  const families = [...new Set(items.map((i) => i.family).filter((f): f is string => !!f))].sort((a, b) => a.localeCompare(b, "fr"));
+  return { today, time, items, suppliers: suppliers.filter((s) => items.some((i) => i.offers.some((o) => o.supplierId === s.id))), families };
+}
+
+export const cartSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  lines: z.array(z.object({
+    itemId: z.string().uuid("Produit invalide"),
+    supplierId: z.string().uuid("Fournisseur invalide"),
+    /** Colis si le produit a un conditionnement, sinon unités de stock. */
+    amount: z.string().trim().transform((v) => v.replace(",", ".")).refine((v) => /^\d{1,7}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide"),
+  })).min(1, "Le panier est vide.").max(300, "300 lignes au maximum"),
+  send: z.boolean().default(false),
+  email: z.boolean().default(true),
+});
+export type CartInput = z.input<typeof cartSchema>;
+
+export interface CartResult { orderId: string; supplierId: string; supplierName: string; number: string | null; expectedDate: string; totalHt: string; mail: OrderEmailResult | null }
+
+/**
+ * Panier → un bon par fournisseur, au prix du catalogue (recalculé ici, jamais celui envoyé par le navigateur), livraison à la
+ * prochaine date possible. `send` : chaque bon est validé (numéroté) puis, si `email`, envoyé par e-mail au fournisseur.
+ */
+export async function submitCart(ctx: AccessContext, input: CartInput, orgName: string, now = new Date(), dbx: DB = defaultDb): Promise<CartResult[]> {
+  assertPermission(ctx, "purchases.manage");
+  const data = cartSchema.parse(input);
+  const key = (l: { itemId: string; supplierId: string }) => `${l.itemId}:${l.supplierId}`;
+  if (new Set(data.lines.map(key)).size !== data.lines.length) throw new OrderError("Un produit apparaît deux fois chez le même fournisseur.");
+  const cat = await orderingCatalog(ctx, data.establishmentId, now, dbx);
+  const items = new Map(cat.items.map((i) => [i.itemId, i]));
+  const sups = new Map(cat.suppliers.map((s) => [s.id, s]));
+  const groups = new Map<string, { itemId: string; amount: string; unitPriceHt: string }[]>();
+  for (const l of data.lines) {
+    const it = items.get(l.itemId);
+    const off = it?.offers.find((o) => o.supplierId === l.supplierId);
+    if (!it || !off) throw new OrderError(`${it?.name ?? "Un produit"} n'a pas de prix connu chez ce fournisseur : choisissez-en un autre.`);
+    const g = groups.get(l.supplierId) ?? [];
+    g.push({ itemId: l.itemId, amount: l.amount, unitPriceHt: off.unitPriceHt });
+    groups.set(l.supplierId, g);
+  }
+  const today = todayParis(now);
+  const created = await dbx.transaction(async (tx) => {
+    const t = tx as unknown as DB;
+    const out: { id: string; supplierId: string; expectedDate: string }[] = [];
+    for (const [sid, lines] of groups) {
+      const s = sups.get(sid);
+      if (!s) throw new OrderError("Fournisseur introuvable ou archivé.");
+      const expectedDate = s.delivery ?? dayAdd(today, Math.max(1, s.leadTimeDays ?? 1));
+      const o = await createOrder(ctx, { establishmentId: data.establishmentId, supplierId: sid, expectedDate }, t);
+      await saveOrderDraft(ctx, o.id, { expectedDate, comment: null, lines }, t);
+      out.push({ id: o.id, supplierId: sid, expectedDate });
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.cart", entityType: "establishment", entityId: data.establishmentId,
+      after: { orders: out.length, lines: data.lines.length, send: data.send } });
+    return out;
+  });
+  const results: CartResult[] = [];
+  for (const c of created) {
+    let number: string | null = null, mail: OrderEmailResult | null = null;
+    if (data.send) {
+      number = await sendOrder(ctx, c.id, dbx);
+      if (data.email) mail = await emailOrderToSupplier(ctx, c.id, orgName, dbx).catch((e) => { console.error("[panier] e-mail", e); return { emailed: false as const, reason: "adresse_invalide" as const }; });
+    }
+    const [o] = await dbx.select({ totalHt: schema.purchaseOrders.totalHt }).from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, c.id));
+    results.push({ orderId: c.id, supplierId: c.supplierId, supplierName: sups.get(c.supplierId)!.name, number, expectedDate: c.expectedDate, totalHt: o?.totalHt ?? "0", mail });
+  }
+  return results;
+}
+
+/** Frais de livraison et total HT estimés d'un groupe du panier (affichage, mêmes règles que le bon). */
+export function cartGroupTotals(s: Pick<CatalogSupplier, "fee">, linesHt: Money) {
+  const fee = linesHt.isZero() ? Money.zero() : deliveryFee(s.fee, linesHt);
+  return { fee, total: linesHt.add(fee) };
+}
+
+/** Bons attendus et reçus récemment, par date de livraison (onglet Réceptions). */
+export async function receptionsByDate(ctx: AccessContext, establishmentIds: string[], now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  if (!establishmentIds.length) return { today: todayParis(now), days: [] as { day: string; orders: ReceptionRow[] }[] };
+  const today = todayParis(now);
+  const O = schema.purchaseOrders;
+  const rows = await dbx.select({ o: O, supplierName: schema.suppliers.name, establishmentName: schema.establishments.name,
+    lines: sql<number>`(select count(*)::int from ${schema.purchaseOrderLines} l where l.order_id = ${O.id})` })
+    .from(O).innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId)).innerJoin(schema.establishments, eq(schema.establishments.id, O.establishmentId))
+    .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.establishmentId, establishmentIds),
+      sql`(${O.status} IN ('sent', 'confirmed') OR (${O.status} = 'received' AND ${O.receivedDate} >= ${dayAdd(today, -14)}))`))
+    .orderBy(asc(O.expectedDate), asc(schema.suppliers.name));
+  const days = new Map<string, ReceptionRow[]>();
+  for (const r of rows) {
+    const d = r.o.status === "received" ? String(r.o.receivedDate) : String(r.o.expectedDate);
+    const state: ReceptionState = r.o.status === "received" ? "recue" : d < today ? "en_retard" : d === today ? "aujourdhui" : "a_venir";
+    const list = days.get(d) ?? [];
+    list.push({ id: r.o.id, number: r.o.number, supplierId: r.o.supplierId, supplierName: r.supplierName, establishmentName: r.establishmentName, lines: r.lines,
+      totalHt: r.o.status === "received" ? r.o.receivedHt ?? r.o.totalHt : r.o.totalHt, state, confirmed: r.o.status === "confirmed", emailed: !!r.o.emailedTo });
+    days.set(d, list);
+  }
+  const order = (d: string) => (d < today ? 1 : 0);
+  return { today, days: [...days].map(([day, orders]) => ({ day, orders })).sort((a, b) => {
+    // Attendues d'abord (en retard, aujourd'hui, à venir), puis les reçues de la plus récente à la plus ancienne.
+    const ra = a.orders.every((o) => o.state === "recue"), rb = b.orders.every((o) => o.state === "recue");
+    if (ra !== rb) return ra ? 1 : -1;
+    return ra ? b.day.localeCompare(a.day) : order(b.day) - order(a.day) || a.day.localeCompare(b.day);
+  }) };
+}
+export type ReceptionState = "en_retard" | "aujourdhui" | "a_venir" | "recue";
+export interface ReceptionRow { id: string; number: string | null; supplierId: string; supplierName: string; establishmentName: string; lines: number; totalHt: string; state: ReceptionState; confirmed: boolean; emailed: boolean }

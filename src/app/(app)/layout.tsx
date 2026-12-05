@@ -104,7 +104,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+1.5rem)] text-[11px] text-muted lg:px-8">ALTAIR <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
       </div>
       {hasPermission(s.ctx, "feedback.use") && <PulsePrompt version={CURRENT_RELEASE.version} />}
-      <TabBar tabs={nav.tabs} unread={unread} />
+      <TabBar tabs={nav.tabs} unread={unread} purchasing={hasPermission(s.ctx, "purchases.view") ? { inventory: hasPermission(s.ctx, "stock.view") } : null} />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, addDays, compareOffers, comparisonBase, convertQuantity, normalizeStockPrice, offerUnitPrice, potentialSaving } from "@/lib/finance";
+import { D, addDays, compareOffers, comparisonBase, convertQuantity, normalizeStockPrice, normalizedOfferPrice, offerUnitPrice, potentialSaving } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { PURCHASE_UNITS } from "./purchases";
 import { purchasedQuantities } from "./products";
@@ -96,6 +96,22 @@ export async function listOffers(ctx: AccessContext, ref: { itemId?: string; sup
     .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.supplierOffers.itemId))
     .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), cond, ref.includeArchived ? undefined : isNull(schema.supplierOffers.archivedAt)))
     .orderBy(asc(schema.purchaseItems.name), asc(schema.suppliers.name));
+}
+
+/** Toutes les références actives de l'organisation (page Mercuriales, v0.195), produit et fournisseur non archivés. */
+export async function listAllOffers(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const rows = await dbx.select({ offer: schema.supplierOffers, supplierName: schema.suppliers.name, itemName: schema.purchaseItems.name, itemUnit: schema.purchaseItems.unit, family: schema.purchaseItems.family })
+    .from(schema.supplierOffers)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.supplierOffers.supplierId))
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.supplierOffers.itemId))
+    .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), isNull(schema.supplierOffers.archivedAt), isNull(schema.suppliers.archivedAt), isNull(schema.purchaseItems.archivedAt)))
+    .orderBy(asc(sql`lower(${schema.purchaseItems.name})`), asc(schema.suppliers.name));
+  return rows.map((r) => {
+    const base = comparisonBase(r.itemUnit);
+    const n = normalizedOfferPrice({ priceHt: r.offer.priceHt, contentQuantity: r.offer.contentQuantity, contentUnit: r.offer.contentUnit }, base).value;
+    return { ...r, base, normalized: n && n.gt(0) ? n.toDecimalPlaces(6) : null };
+  });
 }
 
 type OfferRow = typeof schema.supplierOffers.$inferSelect;

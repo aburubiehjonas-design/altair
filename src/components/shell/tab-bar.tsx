@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Boxes, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, MessageSquare, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, type LucideIcon } from "lucide-react";
+import { Bell, Boxes, Home, ShoppingCart, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, MessageSquare, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, type LucideIcon } from "lucide-react";
 
 /** Libellé et icône de chaque onglet possible ; la liste affichée vient des droits et de la fonction (`navigationFor`, UX-004). */
 const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -31,7 +31,17 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/clients": { label: "Clients", icon: Contact },
   "/maintenance/panne": { label: "Panne", icon: Wrench },
   "/pointeuse/borne": { label: "Pointer", icon: Timer },
+  "/achats/accueil": { label: "Accueil", icon: Home },
+  "/achats/catalogue": { label: "Commander", icon: ShoppingCart },
+  "/achats/receptions": { label: "Réceptions", icon: Truck },
 };
+
+/** Module Achats autonome (v0.195) : dans ses pages, les onglets du bas deviennent ceux du module, comme sur la tablette HACCP. */
+const PURCHASING_PREFIXES = ["/achats", "/fournisseurs", "/stocks"];
+export function purchasingTabs(path: string, opts: { inventory: boolean } | null): string[] | null {
+  if (!opts || !PURCHASING_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return null;
+  return ["/achats/accueil", "/achats/catalogue", "/achats/receptions", ...(opts.inventory ? ["/stocks/inventaires"] : []), "/fournisseurs"];
+}
 
 /** Onglet actif : le plus long chemin d'onglet qui contient la page (« / » et « /moi » seulement exacts). */
 export function activeTab(path: string, tabs: readonly string[]): string | null {
@@ -47,8 +57,9 @@ export function tabLabel(href: string, hrefs: readonly string[]): { label: strin
   return { label: base };
 }
 
-export function TabBar({ tabs: hrefs, unread = 0 }: { tabs: readonly string[]; unread?: number }) {
+export function TabBar({ tabs: baseTabs, unread = 0, purchasing = null }: { tabs: readonly string[]; unread?: number; purchasing?: { inventory: boolean } | null }) {
   const path = usePathname();
+  const hrefs = purchasingTabs(path, purchasing) ?? baseTabs;
   const current = activeTab(path, hrefs);
   const tabs = hrefs.filter((h) => TAB_DEFS[h]).map((href) => ({ href, ...TAB_DEFS[href]!, ...tabLabel(href, hrefs), match: () => href === current }));
   const item = "flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold touch-manipulation";

@@ -19,10 +19,10 @@ export const metadata: Metadata = { title: "Bon de commande" };
 const tomorrow = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 
-export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string }> }) {
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; mail?: string }> }) {
   const s = await requirePage("purchases.view");
   const { id } = await params;
-  const { ok } = await searchParams;
+  const { ok, mail: mailResult } = await searchParams;
   const data = await getOrder(s.ctx, id);
   if (!data) notFound();
   const { order: o, supplier, lines, invoice } = data;
@@ -59,7 +59,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">← Commandes</Link>
         </div>} />
       {ok === "recommande" && status === "draft" && <div className="mb-4"><Alert tone="success" title="Nouveau brouillon prérempli depuis la commande précédente.">Vérifiez les quantités et les prix (derniers prix connus), puis validez la commande.</Alert></div>}
-      {ok === "envoyee" && o.number && status !== "draft" && <div className="mb-4"><Alert tone="success" title={`Commande ${o.number} enregistrée comme envoyée.`}>Transmettez-la au fournisseur : e-mail prérempli ou bon imprimable.</Alert></div>}
+      {ok === "envoyee" && o.number && status !== "draft" && (mailResult === "ok" && o.emailedTo
+        ? <div className="mb-4" data-order-emailed><Alert tone="success" title={`Commande ${o.number} envoyée à ${o.emailedTo}.`}>Elle attend maintenant sa livraison dans Réceptions, le {day(o.expectedDate)}.</Alert></div>
+        : <div className="mb-4"><Alert tone={mailResult ? "warning" : "success"} title={`Commande ${o.number} validée.`}>{mailResult === "sans_boite" ? "L'e-mail n'est pas parti : aucune boîte d'envoi n'est reliée (Réglages › E-mails). " : mailResult === "sans_adresse" || mailResult === "adresse_invalide" ? "L'e-mail n'est pas parti : l'adresse du fournisseur manque ou est invalide sur sa fiche. " : mailResult ? "L'e-mail n'a pas pu être préparé. " : ""}Transmettez-la au fournisseur : e-mail prérempli ou bon imprimable. Elle attend sa livraison dans Réceptions.</Alert></div>)}
+      {o.emailedTo && o.emailedAt && ok !== "envoyee" && <p className="mb-4 text-xs text-muted" data-order-emailed>Envoyée par e-mail à {o.emailedTo} le {o.emailedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}.</p>}
       {ok === "recue" && status === "received" && o.receivedHt && <div className="mb-4"><Alert tone="success" title={`Réception enregistrée : ${new D(o.receivedHt).toFixed(2).replace(".", ",")} € HT livrés. Le stock est à jour.`} /></div>}
       {o.groupId && <div className="mb-4"><Alert tone="info" title="Ce bon fait partie d'une commande groupée.">Il garde ses propres lignes, sa réception et sa facture ; les frais de livraison sont répartis entre les établissements et l&apos;envoi se fait en une fois. <Link href={`/achats/commandes-groupees/${o.groupId}`} className="underline">Voir la commande groupée</Link></Alert></div>}
       {links.parent && <div className="mb-4"><Alert tone="info" title={`Reliquat de la commande ${links.parent.number ?? ""}`}>Reste non livré à la première réception, déjà commandé chez le fournisseur : il se réceptionne ici. <Link href={`/achats/commandes/${links.parent.id}`} className="underline">Voir la commande d&apos;origine</Link></Alert></div>}
@@ -70,10 +73,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <Card>
           <CardTitle hint={[supplier.minOrderHt ? `Minimum ${formatEUR(Money.of(supplier.minOrderHt))} HT` : null, supplier.orderCutoff ? `heure limite ${supplier.orderCutoff}` : null].filter(Boolean).join(" · ") || undefined}
             action={<form action={deleteDraftOrderAction}><input type="hidden" name="id" value={id} /><Button type="submit" variant="ghost" size="sm">Supprimer le brouillon</Button></form>}>Produits à commander</CardTitle>
-          <OrderEditor orderId={id} catalog={catalog} others={others} supplier={{ minOrderHt: o.groupId ? null : supplier.minOrderHt, cutoff: supplier.orderCutoff, fee: feeRule(supplier) }}
+          <OrderEditor orderId={id} catalog={catalog} others={others} supplier={{ minOrderHt: o.groupId ? null : supplier.minOrderHt, cutoff: supplier.orderCutoff, fee: feeRule(supplier), email: supplier.email }}
             group={o.groupId ? { href: `/achats/commandes-groupees/${o.groupId}`, number: null } : null}
             initial={{ expectedDate: o.expectedDate, comment: o.comment ?? "", lines: lines.map((l) => ({ itemId: l.line.itemId, amount: l.line.packs ?? l.line.quantity, unitPriceHt: l.line.unitPriceHt })) }} />
-          <p className="mt-4 text-[11px] text-muted">« Valider la commande » lui attribue un numéro. ALTAIR n&apos;envoie rien au fournisseur : vous la transmettez par l&apos;e-mail prérempli ou le bon imprimable.</p>
+          <p className="mt-4 text-[11px] text-muted">« Valider la commande » lui attribue un numéro et, si la case est cochée, l&apos;envoie par e-mail au fournisseur depuis votre boîte d&apos;envoi. Elle apparaît ensuite dans Réceptions.</p>
         </Card>
       )}
       {status !== "draft" && (

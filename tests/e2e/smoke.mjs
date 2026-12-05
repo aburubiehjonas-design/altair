@@ -246,7 +246,8 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
   const p = owner.page;
   const name = `Primeur E2E ${Date.now()}`;
   e2eSupplier = name;
-  await p.goto(BASE + "/fournisseurs");
+  await p.goto(BASE + "/fournisseurs?nouveau=1");
+  await p.locator("[data-supplier-lookup]").waitFor();
   await p.fill("#s-name", name);
   await p.fill("#s-paymentTermsDays", "30");
   await p.click("button:has-text('Créer le fournisseur')");
@@ -1055,7 +1056,7 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   await ctx.close();
 });
 
-await step("tablette : commandes du jour en tuiles, commandes récurrentes, import d'inventaire avec aperçu", async () => {
+await step("tablette : module Achats (accueil, catalogue et panier, historique, réceptions, planning, mercuriales), récurrentes, import d'inventaire", async () => {
   const ctx = await browser.newContext({ ...devices["iPad (gen 7)"], locale: "fr-FR" });
   const p = await ctx.newPage();
   await p.goto(BASE + "/login");
@@ -1063,10 +1064,37 @@ await step("tablette : commandes du jour en tuiles, commandes récurrentes, impo
   await p.fill("#password", PW);
   await p.click("button[type=submit]");
   await p.waitForURL(BASE + "/");
-  await p.goto(BASE + "/achats/commandes/du-jour");
-  await p.getByRole("heading", { name: "Commandes du jour" }).waitFor();
-  if (await p.locator("[data-order-tiles]").count()) await p.locator("[data-supplier-tile]").first().waitFor();
-  await shot(p, "18b-commandes-du-jour-tablette");
+  // Module Achats autonome (v0.195) : accueil à tuiles, onglets du bas du module, catalogue avec panier par fournisseur.
+  await p.goto(BASE + "/achats/accueil");
+  await p.locator("[data-purchasing-home]").waitFor();
+  await p.locator('nav[aria-label="Raccourcis"]').getByRole("link", { name: "Commander" }).waitFor();
+  await shot(p, "18b-achats-accueil-tablette");
+  await p.goto(BASE + "/achats/catalogue");
+  if (await p.locator("[data-catalog]").count()) {
+    await p.locator("[data-add]").first().click();
+    await p.locator("[data-cart-banner]").click();
+    await p.locator("[data-cart]").getByText("Mon panier").waitFor();
+    await p.locator("[data-cart-supplier]").first().waitFor();
+    await shot(p, "18c-panier-tablette");
+    await p.getByRole("button", { name: "Brouillon" }).click();
+    await p.locator("[data-cart-done]").waitFor();
+    await p.locator("[data-cart-done]").getByText("Brouillon").first().waitFor();
+  } else await p.getByText("Aucun produit à commander").waitFor();
+  await p.goto(BASE + "/achats/commandes");
+  await p.locator("[data-status-tabs]").getByRole("link", { name: /Brouillons/ }).waitFor();
+  await shot(p, "18d-historique-commandes-tablette");
+  await p.goto(BASE + "/achats/receptions");
+  await p.locator("[data-status-tabs]").getByRole("link", { name: /À recevoir/ }).waitFor();
+  await shot(p, "18e-receptions-tablette");
+  await p.goto(BASE + "/fournisseurs?vue=planning");
+  await p.locator("[data-supplier-planning]").waitFor();
+  await shot(p, "18f-planning-fournisseurs-tablette");
+  await p.goto(BASE + "/achats/mercuriales");
+  await p.getByRole("heading", { name: "Mercuriales" }).waitFor();
+  await shot(p, "18g-mercuriales-tablette");
+  assert.equal(await p.getByRole("link", { name: "Demandes de prix" }).count(), 0, "demandes de prix retirées");
+  await p.goto(BASE + "/achats/demandes-de-prix");
+  await p.waitForURL(/\/achats\/commandes$/);
   await p.goto(BASE + "/achats/commandes/recurrentes");
   await p.getByRole("heading", { name: "Commandes récurrentes" }).waitFor();
   // Import d'inventaire : CSV en grammes, converti en kilos dans l'aperçu ; rien n'est écrit avant la confirmation.
@@ -1076,12 +1104,30 @@ await step("tablette : commandes du jour en tuiles, commandes récurrentes, impo
   await p.locator("[data-import-preview]").waitFor();
   await p.getByText("Unité convertie").first().waitFor();
   await p.getByText("2,5 kg").first().waitFor();
-  await shot(p, "18c-import-inventaire");
+  await shot(p, "18h-import-inventaire");
   await p.getByRole("button", { name: /Créer l.inventaire en brouillon/ }).click();
   await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}\?import=1/);
   await p.getByText("Inventaire importé en brouillon.").waitFor();
   await p.click("button:has-text('Supprimer ce brouillon')");
   await p.waitForURL(/\/stocks\/inventaires$/);
+  await ctx.close();
+});
+
+await step("téléphone : module Achats, onglets du bas du module, catalogue en cartes, réceptions par date", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/achats/catalogue");
+  const tabs = p.locator('nav[aria-label="Raccourcis"]');
+  for (const name of ["Accueil", "Commander", "Réceptions", "Fournisseurs"]) await tabs.getByRole("link", { name }).waitFor();
+  await shot(p, "18i-commander-telephone");
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `catalogue : pas de défilement horizontal (${overflow} px)`);
+  await tabs.getByRole("link", { name: "Réceptions" }).click();
+  await p.waitForURL(/\/achats\/receptions/);
+  await shot(p, "18j-receptions-telephone");
   await ctx.close();
 });
 

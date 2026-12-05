@@ -352,6 +352,13 @@ Estimations de gestion : aucune de ces valeurs n'est un résultat comptable (Pen
 - Reliquat : pour chaque ligne, reste = commandé − reçu (> 0 seulement) ; nouveau bon « envoyée » au prix unitaire commandé, montant = reste × prix arrondi au centime, sans frais de livraison ; colis repris seulement si le reste est un nombre entier de colis. Livraison prévue : date saisie, sinon lendemain de la réception.
 - Commande récurrente : quantités du modèle (colis ou unité de stock), prix du jour (offre active du fournisseur, sinon dernier prix connu, sinon prix catalogue ; 0 si aucun, visible à la relecture), livraison = prochaine livraison possible du fournisseur (FIN-PURCH-010) ; un seul brouillon par modèle et par livraison.
 
+### FIN-PURCH-012 — chez qui commander, prix au catalogue (v0.195)
+- Prix d'un produit chez un fournisseur, par unité de stock : offre active de sa mercuriale (référence de la fiche produit, sinon la plus récente) ; à défaut, chez le fournisseur habituel seulement, dernier prix payé chez lui (facture, réception, Pennylane), sinon prix catalogue de la fiche. Comparaison ramenée au kg, au litre ou à l'unité (FIN-PURCH-006).
+- Livraison si l'on commande maintenant : premier jour ≥ aujourd'hui + délai (demain + délai si l'heure limite de Paris est passée) qui est un jour de livraison du fournisseur (tous les jours si aucun n'est coché), dans les 3 semaines.
+- Fournisseur conseillé : le moins cher (prix ramené) parmi ceux qui livrent ; à prix égal, la livraison la plus proche. « Livraison la plus proche » est signalée à part.
+- Minimum non atteint au panier : pour chaque produit du fournisseur concerné, montant de la même quantité chez un autre fournisseur du panier déjà au minimum (ou sans minimum) ; surcoût = ce montant − montant actuel, le plus faible d'abord. Simple conseil : la personne déplace ou non.
+- À la validation, le serveur recalcule chaque prix (le navigateur n'envoie que produit, fournisseur et quantité) ; montant de ligne = quantité en unité de stock × prix, arrondi au centime (règles du bon de commande).
+
 ### FIN-STOCK-009 — import d'inventaire (v0.195)
 - Quantité lue sans flottant (virgule ou point décimal, espaces de milliers), convertie dans l'unité de stock : g → kg, cl/ml → L, colis ou carton × contenance du produit ; unité non convertible : ligne refusée (« unité incompatible »).
 - Un même produit sur plusieurs lignes : quantités additionnées. Prix lu d'un produit créé : prix catalogue daté du jour du comptage, pour valoriser l'inventaire. Inventaire créé en brouillon (aucune valorisation avant validation, FIN-STOCK-003) ; validé, il est figé.

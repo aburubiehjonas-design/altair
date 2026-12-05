@@ -1,7 +1,8 @@
 /**
  * Bons de commande fournisseurs et réceptions (lot 3 bis, étape 2).
  * Cycle : brouillon → envoyée → confirmée (facultatif) → reçue, ou annulée. Reçue ou annulée = figée (triggers).
- * Aucun envoi automatique au fournisseur : ALTAIR prépare le bon (impression, e-mail prérempli) que l'utilisateur envoie lui-même.
+ * Envoi au fournisseur : seulement quand la personne valide la commande (v0.195), par la boîte d'envoi de l'organisation
+ * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -15,6 +16,7 @@ import { stockLevels } from "./products";
 import { purchaseControlFor } from "./purchase-settings";
 import { offerPricesFor } from "./supplier-offers";
 import type { PriceSource } from "./stock";
+import { activeMailConfig, enqueueMail } from "./mail";
 
 export class OrderError extends Error {}
 export type OrderStatus = "draft" | "sent" | "confirmed" | "received" | "cancelled";
@@ -314,22 +316,38 @@ export async function deleteDraftOrder(ctx: AccessContext, id: string, dbx: DB =
 
 /* ───────────── Lecture ───────────── */
 
-export async function listOrders(ctx: AccessContext, establishmentIds: string[], opts: { status?: string; supplierId?: string } = {}, dbx: DB = defaultDb) {
+export async function listOrders(ctx: AccessContext, establishmentIds: string[], opts: { status?: string; supplierId?: string; byDate?: boolean } = {}, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   if (!establishmentIds.length) return [];
   const t = today();
-  const rows = await dbx.select({ order: schema.purchaseOrders, supplierName: schema.suppliers.name, establishmentName: schema.establishments.name, invoiceId: schema.purchaseInvoices.id })
+  const rows = await dbx.select({ order: schema.purchaseOrders, supplierName: schema.suppliers.name, establishmentName: schema.establishments.name, invoiceId: schema.purchaseInvoices.id,
+    lineCount: sql<number>`(select count(*)::int from ${schema.purchaseOrderLines} l where l.order_id = ${schema.purchaseOrders.id})` })
     .from(schema.purchaseOrders)
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
     .innerJoin(schema.establishments, eq(schema.establishments.id, schema.purchaseOrders.establishmentId))
     .leftJoin(schema.purchaseInvoices, and(eq(schema.purchaseInvoices.purchaseOrderId, schema.purchaseOrders.id), isNull(schema.purchaseInvoices.cancelledAt), eq(schema.purchaseInvoices.kind, "invoice")))
     .where(and(
       eq(schema.purchaseOrders.organizationId, ctx.organizationId), inArray(schema.purchaseOrders.establishmentId, establishmentIds),
-      opts.status === "ouvertes" ? inArray(schema.purchaseOrders.status, ["draft", "sent", "confirmed"]) : opts.status ? eq(schema.purchaseOrders.status, opts.status) : undefined,
+      opts.status === "ouvertes" ? inArray(schema.purchaseOrders.status, ["draft", "sent", "confirmed"]) : opts.status === "a_recevoir" ? inArray(schema.purchaseOrders.status, ["sent", "confirmed"]) : opts.status ? eq(schema.purchaseOrders.status, opts.status) : undefined,
       opts.supplierId && isUuid(opts.supplierId) ? eq(schema.purchaseOrders.supplierId, opts.supplierId) : undefined,
     ))
-    .orderBy(sql`case ${schema.purchaseOrders.status} when 'draft' then 0 when 'sent' then 1 when 'confirmed' then 1 else 2 end`, desc(schema.purchaseOrders.expectedDate), desc(schema.purchaseOrders.createdAt));
+    .orderBy(...(opts.byDate
+      // Historique (v0.195) : de la plus récente à la plus ancienne, date de commande (ou de création pour un brouillon).
+      ? [desc(sql`coalesce(${schema.purchaseOrders.orderedAt}, ${schema.purchaseOrders.createdAt})`)]
+      : [sql`case ${schema.purchaseOrders.status} when 'draft' then 0 when 'sent' then 1 when 'confirmed' then 1 else 2 end`, desc(schema.purchaseOrders.expectedDate), desc(schema.purchaseOrders.createdAt)]));
   return rows.map((r) => ({ ...r, late: (r.order.status === "sent" || r.order.status === "confirmed") && r.order.expectedDate < t, daysLate: Math.max(0, Math.round((Date.parse(t) - Date.parse(r.order.expectedDate)) / 86_400_000)) }));
+}
+
+/** Nombre de commandes par statut (onglets de l'historique). */
+export async function orderCounts(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb): Promise<Record<OrderStatus, number>> {
+  assertPermission(ctx, "purchases.view");
+  const out: Record<OrderStatus, number> = { draft: 0, sent: 0, confirmed: 0, received: 0, cancelled: 0 };
+  if (!establishmentIds.length) return out;
+  const O = schema.purchaseOrders;
+  const rows = await dbx.select({ status: O.status, n: sql<number>`count(*)::int` }).from(O)
+    .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.establishmentId, establishmentIds))).groupBy(O.status);
+  for (const r of rows) out[r.status as OrderStatus] = r.n;
+  return out;
 }
 
 export async function getOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -453,9 +471,10 @@ export async function lateOrders(ctx: AccessContext, establishmentIds: string[],
 }
 
 /** Texte du bon pour un e-mail prérempli (mailto) : l'utilisateur l'envoie depuis sa messagerie. */
-export function orderEmailText(o: NonNullable<Awaited<ReturnType<typeof getOrder>>>, orgName: string): { subject: string; body: string } {
+export function orderEmailText(o: NonNullable<Awaited<ReturnType<typeof getOrder>>>, orgName: string, refs?: ReadonlyMap<string, string | null>): { subject: string; body: string } {
   const fmt = (v: string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
-  const lines = o.lines.map((l) => `- ${l.name}${l.supplierRef ? ` (réf. ${l.supplierRef})` : ""} : ${l.line.packs ? `${fmt(l.line.packs)} ${l.line.packLabel ?? "colis"} de ${fmt(l.line.packSize!)} ${l.unit}` : `${fmt(l.line.quantity)} ${l.unit}`}`);
+  const ref = (l: (typeof o.lines)[number]) => refs?.get(l.line.itemId) ?? l.supplierRef;
+  const lines = o.lines.map((l) => `- ${l.name}${ref(l) ? ` (réf. ${ref(l)})` : ""} : ${l.line.packs ? `${fmt(l.line.packs)} ${l.line.packLabel ?? "colis"} de ${fmt(l.line.packSize!)} ${l.unit}` : `${fmt(l.line.quantity)} ${l.unit}`}`);
   const date = o.order.expectedDate.split("-").reverse().join("/");
   return {
     subject: `Commande ${o.order.number ?? ""} — ${orgName} — livraison le ${date}`.replace(/\s+/g, " "),
@@ -463,6 +482,35 @@ export function orderEmailText(o: NonNullable<Awaited<ReturnType<typeof getOrder
   };
 }
 
+
+export type OrderEmailResult = { emailed: true; to: string } | { emailed: false; reason: "sans_adresse" | "sans_boite" | "adresse_invalide" };
+
+/**
+ * Envoie le bon validé au fournisseur (v0.195) : e-mail mis en file par la boîte d'envoi de l'organisation, à l'adresse de la
+ * fiche fournisseur. Appelée seulement quand la personne valide la commande en demandant l'envoi. Sans adresse ou sans boîte
+ * active : rien ne part, la page propose l'e-mail prérempli. La commande reste « envoyée » (en attente de réception).
+ */
+export async function emailOrderToSupplier(ctx: AccessContext, id: string, orgName: string, dbx: DB = defaultDb): Promise<OrderEmailResult> {
+  assertPermission(ctx, "purchases.manage");
+  const data = await getOrder(ctx, id, dbx);
+  if (!data) throw new OrderError("Bon de commande introuvable.");
+  if (!["sent", "confirmed"].includes(data.order.status) || !data.order.number) throw new OrderError("Validez la commande avant de l'envoyer au fournisseur.");
+  const to = data.supplier.email?.trim();
+  if (!to) return { emailed: false, reason: "sans_adresse" };
+  const cfg = await activeMailConfig(ctx.organizationId, dbx);
+  if (!cfg) return { emailed: false, reason: "sans_boite" };
+  // Référence du fournisseur destinataire (mercuriale), à défaut celle de la fiche produit.
+  const offers = await offerPricesFor(ctx, data.order.supplierId, data.lines.map((l) => ({ id: l.line.itemId, unit: l.unit, supplierRef: l.supplierRef })), dbx);
+  const mail = orderEmailText(data, orgName, new Map([...offers].map(([k, v]) => [k, v.supplierRef])));
+  const signed = `${mail.body}\n${cfg.senderName || data.establishmentName}`;
+  return dbx.transaction(async (tx) => {
+    const ok = await enqueueMail(tx, ctx.organizationId, { kind: "commande_fournisseur", to, subject: mail.subject, text: signed }, cfg);
+    if (!ok) return { emailed: false as const, reason: "adresse_invalide" as const };
+    await tx.update(schema.purchaseOrders).set({ emailedTo: to.toLowerCase(), emailedAt: new Date(), updatedAt: new Date() }).where(and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.email", entityType: "purchase_order", entityId: id, after: { to: to.toLowerCase(), number: data.order.number } });
+    return { emailed: true as const, to: to.toLowerCase() };
+  });
+}
 
 /* ───────────── Contrôle de réception (FIN-PURCH-007) ───────────── */
 
