@@ -125,7 +125,8 @@ describe("contrôles à réception", () => {
 
 describe("tableau de bord", () => {
   it("fraîcheur, tournée du jour et non-conformités", async () => {
-    const [s] = await haccpDashboard(A.ctx, [est]);
+    // Même horloge que les relevés (sinon le test dépend de la date du jour : relevés « de plus de 7 jours »).
+    const [s] = await haccpDashboard(A.ctx, [est], now);
     expect(s!.temperatures.total).toBe(2);
     expect(s!.temperatures.freshness).toBe("ok");
     expect(s!.today.expected).toBe(3);

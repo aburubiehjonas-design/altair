@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.192.0] — 05/12/2026 — Menu par catégories et tableau de bord à widgets (V2 § 2)
+
+### Ajouté
+- **Menu latéral** : sept catégories repliables (Pilotage, Finances, Ressources humaines, Exploitation, Commercial, Marketing, Administration) définies dans `src/lib/shell/menu.ts`, calculées depuis les droits réels ; la catégorie de la page ouverte se déplie seule. Nouvelles entrées vers des pages existantes : Inventaires, Préparation de la paie, Congés, Google Business Profile, Tablettes, Permissions, Sécurité et journal, Suivi des paiements. L'entrée Flash apparaîtra d'elle-même quand le module sera inscrit au registre.
+- **Favoris** : étoile sur chaque entrée, favoris en tête du menu, enregistrés sur le compte (colonne `users.nav_favorites`, 12 au plus, audit `user.nav_favorite_added/removed`).
+- **Recherche** : raccourci Ctrl+K / ⌘K.
+- **Tableau de bord** : widgets Ventes du jour, Masse salariale, Groupes attendus, Commandes en attente, HACCP du jour, Maintenance urgente, Acomptes non reçus, Météo (`src/lib/services/dashboard-today.ts`, lecture seule) ; le widget Budget devient « Mois en cours » (CA cumulé, objectif cumulé, objectif du mois).
+- **Personnalisation** : taille petit / moyen / large par widget, ordre par glisser-déposer ou flèches.
+
+### Modifié
+- « Centre de commande » devient « Tableau de bord ». Menu latéral élargi à 236 px.
 ## [0.190.0] — 04/12/2026 — Premiers parcours du restaurant pilote
 
 ### Ajouté

@@ -88,10 +88,14 @@ await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traç
   assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
   await owner.page.locator('[data-figure="operating_result"] summary').click();
   assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
-  // Sans réglage personnel, le propriétaire a l'accueil « Direction » (lot 7, UX-003) : trésorerie, factures, avis ; pas les réservations.
+  // Sans réglage personnel, le propriétaire a l'accueil « Direction » (lot 7, UX-003 ; V2 § 2) : ventes du jour, mois, réservations,
+  // trésorerie, factures, avis ; pas les réseaux sociaux.
   await owner.page.locator("[data-dashboard-layout=direction]").waitFor();
-  for (const t of ["banque", "factures", "avis"]) assert.ok(await owner.page.locator(`[data-tile="${t}"]`).isVisible(), `tuile ${t}`);
-  assert.equal(await owner.page.locator('[data-tile="reservations"]').count(), 0, "la fonction Direction masque les réservations");
+  for (const t of ["ventes-jour", "budget", "reservations", "banque", "factures", "avis"]) assert.ok(await owner.page.locator(`[data-tile="${t}"]`).isVisible(), `tuile ${t}`);
+  assert.equal(await owner.page.locator('[data-tile="reseaux"]').count(), 0, "la fonction Direction masque les réseaux sociaux");
+  // Menu par catégories (V2 § 2) : seule la catégorie de la page ouverte est dépliée.
+  assert.equal(await owner.page.locator('[data-menu-category=pilotage] > button').getAttribute("aria-expanded"), "true");
+  assert.equal(await owner.page.locator('[data-menu-category=exploitation] > button').getAttribute("aria-expanded"), "false");
   assert.equal(await owner.page.locator('main a[href^="/modules/"]').count(), 0, "aucun lien vers un module « à venir » sur le centre de commande");
   await shot(owner.page, "02-dashboard");
 });
@@ -186,7 +190,7 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
 
 await step("budget mensuel : objectifs de l'année, budget contre réalisé, tuile d'accueil, lecture seule", async () => {
   await owner.page.goto(BASE + "/");
-  await owner.page.locator('[data-tile="budget"]').getByText("Budget du mois (CA HT)").waitFor();
+  await owner.page.locator('[data-tile="budget"]').getByText("Mois en cours (CA HT)").waitFor();
   await owner.page.goto(BASE + "/finance/budget");
   const vs = owner.page.locator("[data-budget-vs-actual]");
   await vs.getByText(/Budget et réalisé/).waitFor();
@@ -273,7 +277,7 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
   // 30,86 + 53,40 = 84,26 HT ; TVA 1,70 + 10,68 = 12,38 ; TTC 96,64
   await p.getByText("96,64 €").first().waitFor();
   await p.getByText("Échéance").waitFor();
-  assert.ok(await p.getByText("05/12/2026").isVisible(), "échéance = date + 30 j");
+  assert.ok(await p.getByText("05/12/2026", { exact: true }).isVisible(), "échéance = date + 30 j");
   await shot(p, "10-facture");
   await p.goto(BASE + "/achats/prix");
   await p.getByText("Tomates E2E").waitFor();
@@ -3041,7 +3045,7 @@ await step("tableau de bord groupe : établissements côte à côte, total, comp
   await p.goto(BASE + "/groupe");
   await table.locator("tr[data-line=establishment] th a").first().click();
   await p.waitForURL(/\/\?e=/);
-  await p.getByRole("heading", { name: "Centre de commande" }).waitFor();
+  await p.getByRole("heading", { name: "Tableau de bord" }).waitFor();
   await ctx.close();
 });
 

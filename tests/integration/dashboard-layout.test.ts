@@ -15,11 +15,11 @@ describe("disposition du centre de commande", () => {
     await applyDashboardPreset(A.ctx, "exploitation");
     let l = await getDashboardLayout(A.ctx);
     expect(l.preset).toBe("exploitation");
-    expect(l.blocks[0]).toEqual({ key: "reservations", visible: true });
-    await saveDashboardLayout(A.ctx, [{ key: "avis", visible: true, rank: 2 }, { key: "equipe", visible: true, rank: 1 }, { key: "banque", visible: false, rank: 3 }]);
+    expect(l.blocks[0]).toEqual({ key: "ventes_jour", visible: true, size: "m" });
+    await saveDashboardLayout(A.ctx, [{ key: "avis", visible: true, rank: 2, size: "l" }, { key: "equipe", visible: true, rank: 1 }, { key: "banque", visible: false, rank: 3, size: "énorme" }]);
     l = await getDashboardLayout(A.ctx);
     expect(l.preset).toBe("perso");
-    expect(l.blocks.slice(0, 3)).toEqual([{ key: "equipe", visible: true }, { key: "avis", visible: true }, { key: "banque", visible: false }]);
+    expect(l.blocks.slice(0, 3)).toEqual([{ key: "equipe", visible: true, size: "s" }, { key: "avis", visible: true, size: "l" }, { key: "banque", visible: false, size: "s" }]);
     expect(l.blocks.find((b) => b.key === "alertes")!.visible).toBe(false);
     const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "dashboard.layout")));
     expect(audit).toBeTruthy();
