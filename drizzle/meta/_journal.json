@@ -1016,6 +1016,13 @@
       "when": 1796505820956,
       "tag": "0144_photo_produit",
       "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796507276581,
+      "tag": "0145_bon_commande_fournisseur",
+      "breakpoints": true
     }
   ]
 }

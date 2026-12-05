@@ -29,6 +29,10 @@ export const supplierSchema = z.object({
   vatNumber: optText(20),
   contactName: optText(120),
   email: z.string().trim().optional().transform((v) => v || null).refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail invalide"),
+  /** Une à cinq adresses séparées par une virgule (v0.216) : chacune reçoit le bon. */
+  orderEmail: z.string().trim().optional().transform((v) => (v ? [...new Set(v.split(/[\s,;]+/).map((x) => x.toLowerCase()).filter(Boolean))].join(", ") : null))
+    .refine((v) => v === null || (v.split(", ").length <= 5 && v.split(", ").every((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x))), "E-mails des commandes invalides (5 au plus, séparés par une virgule)"),
+  customerRef: optText(60),
   phone: optText(30),
   addressLine: optText(200),
   postalCode: optText(10),
@@ -82,6 +86,14 @@ export async function getSupplier(ctx: AccessContext, id: string, dbx: DB = defa
   if (!z.string().uuid().safeParse(id).success) return null;
   const [s] = await dbx.select().from(schema.suppliers).where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
   return s ?? null;
+}
+
+/** Adresse qui reçoit les bons de commande : la boîte « commandes » du fournisseur, à défaut l'e-mail de sa fiche. */
+export function orderMailboxes(s: { orderEmail?: string | null; email?: string | null }): string[] {
+  const list = (s.orderEmail ?? "").split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+  if (list.length) return [...new Set(list)].slice(0, 5);
+  const e = s.email?.trim().toLowerCase();
+  return e ? [e] : [];
 }
 
 export async function createSupplier(ctx: AccessContext, input: z.input<typeof supplierSchema>, dbx: DB = defaultDb) {

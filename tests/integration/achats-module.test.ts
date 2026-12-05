@@ -77,13 +77,17 @@ describe("Commander au catalogue", () => {
     const r = await submitCart(A.ctx, { establishmentId: est, send: true, email: true, lines: [
       { itemId: tomate, supplierId: metro, amount: "3" }, { itemId: huile, supplierId: metro, amount: "1" }, { itemId: sel, supplierId: sansMail, amount: "4" }] }, "Bistrot Test", NOW);
     const g = r.find((x) => x.supplierId === metro)!;
-    expect(g.mail).toEqual({ emailed: true, to: "commandes@grossiste.example" });
+    expect(g.mail).toEqual({ emailed: true, to: "commandes@grossiste.example", attached: true });
     expect(r.find((x) => x.supplierId === sansMail)!.mail).toEqual({ emailed: false, reason: "sans_adresse" });
     const [mail] = await db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.ctx.organizationId), eq(schema.emailOutbox.kind, "commande_fournisseur")));
     expect(mail!.toEmail).toBe("commandes@grossiste.example");
     expect(mail!.subject).toContain(g.number!);
     expect(mail!.text).toContain("Tomate ronde (réf. TOM-6)");
     expect(mail!.text).toContain("Bistrot Test");
+    // Bon de commande PDF joint (v0.213).
+    const [att] = await db.select().from(schema.emailAttachments).where(eq(schema.emailAttachments.id, mail!.attachmentId!));
+    expect(att!.fileName).toBe(`bon-de-commande-${g.number}.pdf`);
+    expect(Buffer.from(att!.content!).subarray(0, 5).toString()).toBe("%PDF-");
     const o = (await getOrder(A.ctx, g.orderId))!;
     expect([o.order.status, o.order.emailedTo]).toEqual(["sent", "commandes@grossiste.example"]);
     const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, g.orderId), eq(schema.auditLog.action, "purchase_order.email")));

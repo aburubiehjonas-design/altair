@@ -75,21 +75,36 @@ function colIndex(ref: string): number {
 
 /** Lecteur .xlsx minimal : première feuille, valeurs brutes (texte, nombres), sans formules ni mise en forme. */
 export function readXlsx(bytes: Uint8Array): string[][] {
+  const first = readXlsxSheets(bytes)[0];
+  if (!first) throw new PriceListError("Fichier Excel sans feuille lisible.");
+  return first.rows;
+}
+
+/** Toutes les feuilles d'un .xlsx, dans l'ordre du classeur, avec leur nom (export en plusieurs onglets, v0.216). */
+export function readXlsxSheets(bytes: Uint8Array): { name: string; rows: string[][] }[] {
   let files: Record<string, Uint8Array>;
   try { files = unzipSync(bytes, { filter: (f) => f.name.startsWith("xl/") && f.name.endsWith(".xml") || f.name.endsWith(".rels") }); }
   catch { throw new PriceListError("Fichier Excel illisible (archive .xlsx invalide)."); }
   const read = (p: string) => (files[p] ? strFromU8(files[p]) : null);
-  let sheetPath = "xl/worksheets/sheet1.xml";
   const wb = read("xl/workbook.xml"), rels = read("xl/_rels/workbook.xml.rels");
-  const rid = wb ? /<sheet\b[^>]*\br:id="([^"]+)"/.exec(wb)?.[1] : null;
-  if (rid && rels) {
-    const rel = [...rels.matchAll(/<Relationship\b([^>]*)\/?>/g)].map((m) => m[1] ?? "").find((a) => attr(a, "Id") === rid);
-    const target = rel ? attr(rel, "Target") : null;
-    if (target) sheetPath = target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`;
-  }
-  const sheet = read(sheetPath);
-  if (!sheet) throw new PriceListError("Fichier Excel sans feuille lisible.");
+  const relList = rels ? [...rels.matchAll(/<Relationship\b([^>]*)\/?>/g)].map((m) => m[1] ?? "") : [];
+  const sheets = wb ? [...wb.matchAll(/<sheet\b([^>]*)\/?>/g)].map((m) => {
+    const a = m[1] ?? "", rid = /\br:id="([^"]+)"/.exec(a)?.[1];
+    const target = rid ? attr(relList.find((r) => attr(r, "Id") === rid) ?? "", "Target") : null;
+    return { name: unescapeXml(attr(a, "name") ?? ""), path: target ? (target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`) : null };
+  }) : [];
+  if (!sheets.length || sheets.every((x) => !x.path)) sheets.splice(0, sheets.length, { name: "", path: "xl/worksheets/sheet1.xml" });
   const shared = [...(read("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => texts(m[1] ?? ""));
+  const out: { name: string; rows: string[][] }[] = [];
+  for (const sh of sheets) {
+    const sheet = sh.path ? read(sh.path) : null;
+    if (sheet) out.push({ name: sh.name, rows: sheetRows(sheet, shared) });
+  }
+  if (!out.length) throw new PriceListError("Fichier Excel sans feuille lisible.");
+  return out;
+}
+
+function sheetRows(sheet: string, shared: string[]): string[][] {
   const out: string[][] = [];
   for (const rm of sheet.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
     const r = Number(attr(rm[1] ?? "", "r") ?? out.length + 1);

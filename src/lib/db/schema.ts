@@ -529,6 +529,10 @@ export const suppliers = pgTable("suppliers", {
   vatNumber: text("vat_number"),
   contactName: text("contact_name"),
   email: text("email"),
+  /** Boîte qui reçoit les commandes (v0.216) ; vide : l'e-mail de la fiche. */
+  orderEmail: text("order_email"),
+  /** Numéro de client du restaurant chez ce fournisseur, imprimé sur le bon (v0.216). */
+  customerRef: text("customer_ref"),
   phone: text("phone"),
   addressLine: text("address_line"),
   postalCode: text("postal_code"),

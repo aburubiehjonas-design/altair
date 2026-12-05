@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Bon de commande PDF joint à l'e-mail du fournisseur, import fournisseurs + articles depuis un ancien logiciel, logos automatiques (v0.216).
 - [x] Module Achats d'après les captures du porteur : menu en sections, filtre fournisseurs, icônes de familles, panier à droite avec date de livraison par fournisseur, photo propre d'un produit, suppression de mercuriale (v0.214).
 - [ ] Photos Open Food Facts (crédits, accès production à vérifier) et colonne image de la mercuriale fournisseur.
 - [x] Inscription par module (HACCP, RH & Planning, Achats), accueil « Mes modules », Finance et Pilotage masqués (v0.194).

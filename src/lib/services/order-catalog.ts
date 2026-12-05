@@ -6,6 +6,7 @@
  * fournisseur si la personne le demande, puis attend sa réception.
  * Chaque fonction : permission, filtrage organization_id, établissement contrôlé, audit des écritures (par les services de commande).
  */
+import { orderMailboxes } from "./purchases";
 import { itemPhotos } from "./media";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -126,7 +127,7 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
 
   const suppliers: CatalogSupplier[] = sups.map((s) => {
     const d = deliveryIfOrderedNow(today, time, s);
-    return { id: s.id, name: s.name, email: s.email, minOrderHt: s.minOrderHt, cutoff: s.orderCutoff, cutoffPassed: d.cutoffPassed, delivery: d.delivery,
+    return { id: s.id, name: s.name, email: orderMailboxes(s).join(", ") || null, minOrderHt: s.minOrderHt, cutoff: s.orderCutoff, cutoffPassed: d.cutoffPassed, delivery: d.delivery,
       deliveryDays: normalizeDays(s.deliveryDays), leadTimeDays: s.leadTimeDays, fee: feeRule(s) };
   });
   const supById = new Map(suppliers.map((s) => [s.id, s]));

@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.216.0] — 05/12/2026 — Bon de commande PDF, import des fournisseurs et des articles, logos
+
+### Ajouté (demandes de Jonas du 05/12/2026)
+- **Bon de commande en PDF** (`src/lib/purchasing/order-pdf.ts`), mise en page du modèle envoyé par le porteur : numéro et date de commande, date de livraison souhaitée, numéro client, adresse du fournisseur, adresse de livraison (l'établissement), tableau Article (référence dessous) / Conditionnement / Prix HT / Quantité / Total HT, frais de livraison, total HT, commentaire. **Joint à l'e-mail** envoyé au fournisseur à la validation ; bouton « Bon de commande PDF » sur la commande (`/achats/commandes/[id]/pdf`).
+- **E-mails des commandes** sur la fiche fournisseur (une à cinq adresses, chacune reçoit le bon ; sinon l'e-mail de la fiche) et **numéro client** imprimé sur le bon. Migration `0145_bon_commande_fournisseur`.
+- **Importer mes fournisseurs et mes articles** (`/fournisseurs/importer`, bouton « Importer » sur Fournisseurs) : déposer l'export d'un ancien logiciel d'achats (onglets Fournisseurs, Profils, Sites, Contacts ; fichier d'articles) ou un simple tableau. Aperçu, cases à décocher, puis création des fournisseurs (adresses qui reçoivent les bons, minimum, frais de livraison offerts dès le minimum, numéro client du site), des produits (unité, conditionnement lu : « Bocal x1,7kg », « Sac 5kg », « Colis x24 »), de leurs prix et offres. Un fournisseur ou produit de même nom est repris, jamais dupliqué ; une fiche existante n'est complétée que dans ses champs vides.
+- **Logos des fournisseurs automatiques** : cherchés sur le propre site de chaque fournisseur (domaine de son e-mail de commande, hors messageries grand public) à l'import et par « Trouver les logos » ; initiales sinon, dépôt manuel toujours possible.
+
 ## [0.214.0] — 05/12/2026 — Module Achats : catalogue, panier et menu comme sur les captures
 
 ### Modifié (demandes de Jonas du 05/12/2026, captures = mise en page seulement, thème ALTAIR v4)
