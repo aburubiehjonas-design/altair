@@ -209,6 +209,7 @@
 ## ADR-205 — Double authentification retirée partout (v0.191, 04/12/2026)
 - **Décision du porteur** (Jonas, 04/12/2026 : « Pas de double authentification nulle part ») : elle remplace ADR-181/SEC-008 sur ce point (2FA obligatoire pour la direction).
 - **Mise en œuvre** : une seule fonction `mfaAvailable()` (`src/lib/auth/permissions.ts`, vraie seulement si `ALTAIR_MFA=on`) coupe le défi à la connexion (`login`), l'obligation (`mfaSetupRequired`), l'enrôlement et la vérification côté serveur, et masque les écrans. Rien n'est supprimé en base : les secrets restent chiffrés et inutilisés, pour un retour en arrière sans migration.
+- **Mot de passe** (Jonas, 05/12/2026 : « mot de passe minimum 6 caractères seulement ») : `MIN_PASSWORD_LENGTH = 6`, plus de règle lettres + chiffres.
 - **Conservé** : argon2id, verrouillage, limitation par IP, alerte de nouvel appareil (ADR-181), fermeture des sessions. Risque résiduel suivi en K-320.
 
 ## ADR-199 — Hygiène : veille RappelConso, nuisibles, dossier scellé, relevés hors ligne (v0.172, 01/12/2026)

@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { getMfaPolicy, listMembers, setRequireMfa } from "@/lib/services/members";
 import { mfaAvailable, PermissionDeniedError, mfaSetupRequired } from "@/lib/auth/permissions";
-import { hashPassword, login } from "@/lib/services/auth";
+import { hashPassword, login, validatePasswordPolicy } from "@/lib/services/auth";
 import { beginTotpEnrollment, completeMfaLogin } from "@/lib/services/account";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -23,6 +23,12 @@ describe("double authentification retirée partout (DEC-2FA-OFF, décision du po
     for (const role of ["owner", "director", "accountant", "manager", "staff"] as const) expect(mfaSetupRequired(org, role, false)).toBe(false);
     expect(mfaSetupRequired({ requireMfa: false, isDemo: false }, "staff", false, true)).toBe(false);
     expect(mfaSetupRequired(null, "owner", false, true)).toBe(false);
+  });
+
+  it("mot de passe : 6 caractères minimum, sans autre règle (décision du porteur du 05/12/2026)", () => {
+    expect(validatePasswordPolicy("abcde")).toMatch(/6 caractères/);
+    expect(validatePasswordPolicy("abcdef")).toBeNull();
+    expect(validatePasswordPolicy("123456")).toBeNull();
   });
 
   it("connexion : aucun code demandé, même pour un compte qui avait activé la double authentification", async () => {

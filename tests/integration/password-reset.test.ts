@@ -43,7 +43,7 @@ describe("mot de passe oublié", () => {
     expect(await resetInfo(token)).toEqual({ name: "Gérant Oublieux", email: "oubli@test.local" });
     expect(await inviteInfo(token)).toBeNull();
     await expect(acceptInvite(token, PW, META)).rejects.toThrow(/plus valable/);
-    await expect(completePasswordReset(token, "court", META)).rejects.toThrow(/12 caractères/);
+    await expect(completePasswordReset(token, "court", META)).rejects.toThrow(/6 caractères/);
     await completePasswordReset(token, "NouveauMotDePasse-2026", META);
     await expect(completePasswordReset(token, "NouveauMotDePasse-2026", META)).rejects.toThrow(/plus valable/);
     const u = (await db.select().from(schema.users).where(eq(schema.users.email, "oubli@test.local")))[0]!;

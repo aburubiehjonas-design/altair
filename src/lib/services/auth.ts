@@ -8,7 +8,8 @@ import { mfaAvailable } from "@/lib/auth/permissions";
 
 export const MAX_FAILED_LOGINS = 5;
 export const LOCK_MINUTES = 15;
-export const MIN_PASSWORD_LENGTH = 12;
+/** Décision du porteur (05/12/2026) : 6 caractères minimum, sans autre règle de composition (ADR-205, K-320). */
+export const MIN_PASSWORD_LENGTH = 6;
 
 // Paramètres argon2id (OWASP Password Storage Cheat Sheet : m=19 MiB, t=2, p=1 minimum).
 const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
@@ -16,7 +17,6 @@ const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
 export function validatePasswordPolicy(pw: string): string | null {
   if (pw.length < MIN_PASSWORD_LENGTH) return `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`;
   if (pw.length > 256) return "Mot de passe trop long.";
-  if (!/[a-zA-Z]/.test(pw) || !/[0-9]/.test(pw)) return "Le mot de passe doit contenir des lettres et des chiffres.";
   return null;
 }
 

@@ -192,7 +192,7 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 | D3 | Stockage externe payant des sauvegardes chiffrées (≈ 0,01 €/Go/mois) | Refusé « pas maintenant » le 1er et le 2 décembre (carte du 02/12, 10:51 UTC) : SEC-009 reste ouvert et justifié par la décision du porteur ; à reproposer au re-audit (lot 14) |
 | D4 | Validation juridique des modèles de contrats, CGU, confidentialité et DPA | Juriste à désigner par Jonas |
 | D5 | Accès API Cashpad | Rendez-vous Cashpad le 4 décembre |
-| D6 | Double authentification | Retirée partout par décision de Jonas le 04/12/2026 (« Pas de double authentification nulle part ») : SEC-008 passe en « justifié par décision du porteur », risque K-320, réversible (ADR-205) |
+| D6 | Double authentification | Retirée partout par décision de Jonas le 04/12/2026 (« Pas de double authentification nulle part ») : SEC-008 passe en « justifié par décision du porteur », risque K-320, réversible (ADR-205). Le 05/12, mot de passe ramené à 6 caractères minimum à sa demande |
 
 ## Dépendances externes
 

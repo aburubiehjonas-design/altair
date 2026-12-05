@@ -35,7 +35,7 @@ describe("Changement de mot de passe", () => {
     const s2 = await sessionOf(PW);
     const keep = await sessionIdOf(s1.token);
     await expect(changePassword(T.userId, { current: "faux", next: "NouveauMotDePasse-2026", keepSessionId: keep }, meta)).rejects.toThrow(/actuel incorrect/);
-    await expect(changePassword(T.userId, { current: PW, next: "court1", keepSessionId: keep }, meta)).rejects.toThrow(/12 caractères/);
+    await expect(changePassword(T.userId, { current: PW, next: "court", keepSessionId: keep }, meta)).rejects.toThrow(/6 caractères/);
     await expect(changePassword(T.userId, { current: PW, next: PW, keepSessionId: keep }, meta)).rejects.toThrow(/différent/);
     await changePassword(T.userId, { current: PW, next: "NouveauMotDePasse-2026", keepSessionId: keep }, meta);
     expect(await getSession(s1.token)).not.toBeNull();

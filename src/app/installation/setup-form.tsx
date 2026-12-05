@@ -35,7 +35,7 @@ export function SetupForm() {
         <Input id="email" name="email" type="email" required autoComplete="username" defaultValue={state.values.email} />
       </div>
       <div>
-        <Label htmlFor="password" required>Mot de passe (12 caractères minimum)</Label>
+        <Label htmlFor="password" required>Mot de passe (6 caractères minimum)</Label>
         <Input id="password" name="password" type="password" required autoComplete="new-password" />
       </div>
       <div>
