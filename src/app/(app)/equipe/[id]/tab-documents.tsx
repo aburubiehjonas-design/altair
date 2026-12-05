@@ -1,5 +1,5 @@
 /**
- * Onglet « Documents » (v0.206) : tous les documents du salarié dans un tableau (filtre par type, recherche), signature,
+ * Onglet « Documents » (v0.211) : tous les documents du salarié dans un tableau (filtre par type, recherche), signature,
  * « Ajouter un document » → Générer (modèles ALTAIR remplis avec la fiche) ou Importer ; bulletins de paie à part ; dossier numérique.
  */
 import Link from "next/link";

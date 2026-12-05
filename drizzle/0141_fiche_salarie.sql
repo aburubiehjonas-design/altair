@@ -1,4 +1,4 @@
--- v0.206 : fiche salarié refaite (responsable hiérarchique, mesure du temps de travail, disponibilités, mutuelle, indemnités de transport).
+-- v0.211 : fiche salarié refaite (responsable hiérarchique, mesure du temps de travail, disponibilités, mutuelle, indemnités de transport).
 CREATE TABLE "employee_availabilities" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,

@@ -176,6 +176,11 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await shot(p, "07-administration");
   // Double authentification retirée partout (ADR-205) : plus de carte de réglage dans l'administration.
   assert.equal(await p.locator("[data-mfa-policy]").count(), 0, "aucune carte de double authentification");
+  // Journal, consultations sensibles et fichiers téléchargés retirés de la page (05/12) ; le journal reste à sa page.
+  assert.equal(await p.getByText(/30 derniers événements|Consultations sensibles|Fichiers générés téléchargés/).count(), 0, "plus de journaux sur l'administration");
+  await p.locator("[data-audit-journal-link]").click();
+  await p.waitForURL(/\/administration\/journal/);
+  await p.getByRole("button", { name: "Vérifier l'intégrité du journal" }).waitFor();
   // ALTAIR Mail (v0.160) : plus de module « à venir » ; boîte de réception ouverte, connexion Google en attente sans application.
   await p.goto(BASE + "/boite-mail/boites");
   await p.getByRole("heading", { name: "Boîtes mail reliées" }).waitFor();
@@ -236,6 +241,11 @@ await step("profil : page sécurité, CSP avec nonce sans violation", async () =
   await p.getByText("Changer le mot de passe").first().waitFor();
   assert.equal(await p.getByText("Appareils connus").count(), 0, "plus de liste des appareils");
   assert.equal(await p.getByText("Sessions ouvertes").count(), 0, "plus de liste des sessions");
+  // Installation sur le téléphone : carte en tête de page, sans la liste d'étapes (05/12).
+  await p.locator("[data-install-card] [data-install]").waitFor();
+  const installBox = await p.locator("[data-install-card]").boundingBox();
+  const identityBox = await p.locator("section", { has: p.getByText("Identité", { exact: true }) }).last().boundingBox();
+  assert.ok(installBox && identityBox && installBox.y < identityBox.y, "carte d'installation en haut du profil");
   assert.equal(await p.getByText("Double authentification", { exact: true }).count(), 0, "plus de carte de double authentification");
   await shot(p, "08-profil");
   await p.goto(BASE + "/");
@@ -489,16 +499,18 @@ await step("tarifs et alertes : mercuriale CSV, hausse > 20 % signalée, valoris
   await p.getByText("Seuils d'achat enregistrés").first().waitFor();
   await p.goto(BASE + "/fournisseurs");
   await p.getByRole("link", { name: e2eSupplier }).first().click();
-  await p.click("text=Importer des tarifs");
+  await p.click("text=Importer une mercuriale");
   await p.waitForURL(/\/fournisseurs\/[0-9a-f-]{36}\/tarifs$/);
-  await p.setInputFiles("#t-file", { name: "mercuriale.csv", mimeType: "text/csv", buffer: Buffer.from("Mercuriale E2E\nDésignation;Prix HT\nTomates E2E;15,90\nProduit inconnu E2E;3,00\n", "utf8") });
-  await p.click("button:has-text('Lire le fichier')");
+  // Fichier choisi (ou déposé à la souris) : lu aussitôt, sans autre clic (v0.206).
+  await p.setInputFiles("#t-file", { name: "mercuriale.csv", mimeType: "text/csv", buffer: Buffer.from("Mercuriale E2E\nDésignation;Prix HT;Unité\nTomates E2E;15,90;kg\nCarottes nouvelles E2E;3,00;KG\n", "utf8") });
   await p.getByText("Hausse > 20 %").first().waitFor();
   await p.getByText("+28,8 %").waitFor(); // 12,345 → 15,90
-  await p.getByText("Produit non reconnu", { exact: true }).waitFor();
+  // Produit absent d'ALTAIR : proposé à la création, famille et unité devinées.
+  await p.getByText("Nouveau produit", { exact: true }).waitFor();
+  await p.getByText("Fruits et légumes · par kg").waitFor();
   await shot(p, "19-mercuriale");
-  await p.click("button:has-text('Appliquer 1 prix')");
-  await p.getByText(/1 prix mis à jour, dont 1 hausse/).waitFor();
+  await p.click("button:has-text('Enregistrer : 1 prix et 1 nouveau produit')");
+  await p.getByText(/1 produit créé · 2 prix mis à jour, dont 1 hausse/).waitFor();
   await p.goto(BASE + "/alertes");
   await p.getByText("Tomates E2E : +28,8 %").waitFor();
   await p.getByText(/Plus de 20 % sur 90 jours/).first().waitFor();

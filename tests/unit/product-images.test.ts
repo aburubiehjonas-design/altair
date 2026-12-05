@@ -76,3 +76,16 @@ describe("vraie photo d'un produit (Wikipédia)", async () => {
     expect(await findProductPhoto("carotte", async () => { throw new Error("réseau"); }, 1)).toBeNull();
   });
 });
+
+describe("fiche devinée pour un produit de mercuriale", async () => {
+  const { guessProductSheet, unitFromText } = await import("@/lib/purchasing/product-images");
+  it("famille, catégorie et unité", () => {
+    expect(guessProductSheet("Tomates grappe")).toEqual({ family: "Fruits et légumes", category: "food", unit: "kg" });
+    expect(guessProductSheet("Coca-Cola 33 cl")).toEqual({ family: "Boissons", category: "beverage", unit: "bouteille" });
+    expect(guessProductSheet("Essuie-tout", "COLIS")).toEqual({ family: "Hygiène et entretien", category: "cleaning_maintenance", unit: "colis" });
+    expect(guessProductSheet("Réf. 4471", "Pce")).toEqual({ family: null, category: "food", unit: "pièce" });
+    expect(unitFromText("Lt")).toBe("L");
+    expect(unitFromText("KG")).toBe("kg");
+    expect(unitFromText("???")).toBeNull();
+  });
+});

@@ -1,4 +1,4 @@
-/** Éléments de mise en page de la fiche salarié (v0.206) : cartes à pastille, fenêtres, volet latéral, menu « Actions ». Sans JavaScript. */
+/** Éléments de mise en page de la fiche salarié (v0.211) : cartes à pastille, fenêtres, volet latéral, menu « Actions ». Sans JavaScript. */
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronDown, X } from "lucide-react";

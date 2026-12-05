@@ -1177,7 +1177,7 @@ export const employees = pgTable("employees", {
   notes: text("notes"),
   /** Masqué du planning (toujours dans les effectifs) : n'y apparaît plus sauf s'il a un shift ou une absence la semaine affichée. */
   planningHidden: boolean("planning_hidden").notNull().default(false),
-  /** Responsable hiérarchique (v0.206, fiche salarié) : un autre salarié de l'organisation ; « Supervise N personnes » en découle. */
+  /** Responsable hiérarchique (v0.211, fiche salarié) : un autre salarié de l'organisation ; « Supervise N personnes » en découle. */
   managerId: uuid("manager_id").references((): AnyPgColumn => employees.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
@@ -1226,7 +1226,7 @@ export const employeeContracts = pgTable("employee_contracts", {
   dpaeDeclaredOn: date("dpae_declared_on"),
   dpaeReference: text("dpae_reference"),
   dpaeNote: text("dpae_note"),
-  /** Mesure du temps de travail (v0.206) : en heures (cas général) ou en jours (forfait jours d'un cadre autonome). */
+  /** Mesure du temps de travail (v0.211) : en heures (cas général) ou en jours (forfait jours d'un cadre autonome). */
   timeMeasure: text("time_measure").notNull().default("heures"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
@@ -1244,7 +1244,7 @@ export const employeeContracts = pgTable("employee_contracts", {
   check("employee_contracts_time_measure_ck", sql`${t.timeMeasure} IN ('heures', 'jours')`),
 ]);
 
-/** Disponibilités habituelles d'un salarié (v0.206), une ligne par jour de la semaine (1 = lundi … 7 = dimanche). Sans ligne : disponible. */
+/** Disponibilités habituelles d'un salarié (v0.211), une ligne par jour de la semaine (1 = lundi … 7 = dimanche). Sans ligne : disponible. */
 export const employeeAvailabilities = pgTable("employee_availabilities", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -1265,7 +1265,7 @@ export const employeeAvailabilities = pgTable("employee_availabilities", {
   check("employee_availabilities_time_ck", sql`(${t.status} <> 'partiel') OR (${t.fromTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.toTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.fromTime} <> ${t.toTime})`),
 ]);
 
-/** Mutuelle d'entreprise (v0.206) : adhésion ou dispense d'un salarié, rattachée à un contrat, avec sa période de couverture. */
+/** Mutuelle d'entreprise (v0.211) : adhésion ou dispense d'un salarié, rattachée à un contrat, avec sa période de couverture. */
 export const employeeHealthCoverages = pgTable("employee_health_coverages", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -1293,7 +1293,7 @@ export const employeeHealthCoverages = pgTable("employee_health_coverages", {
   check("employee_health_coverages_dispense_ck", sql`${t.kind} <> 'dispense' OR ${t.dispenseReason} IS NOT NULL`),
 ]);
 
-/** Indemnités de transport mensuelles (v0.206) : abonnement transports publics, forfait mobilités durables, prime de transport… */
+/** Indemnités de transport mensuelles (v0.211) : abonnement transports publics, forfait mobilités durables, prime de transport… */
 export const employeeTransportAllowances = pgTable("employee_transport_allowances", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),

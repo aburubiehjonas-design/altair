@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.206.0] — 05/12/2026 — Fiche salarié refaite : contrats, temps de travail, documents
+## [0.211.0] — 05/12/2026 — Fiche salarié refaite : contrats, temps de travail, documents
 
 ### Modifié
 - **Fiche salarié** (`/equipe/[id]`, demande du porteur avec ses captures d'un autre logiciel RH, mise en page seulement) : retour « à la liste des collaborateurs », en-tête en carte (initiales, nom, rôle, « Supervise N personnes », début et fin du contrat, type, établissement, équipe, responsable hiérarchique), six onglets en pilule : Informations personnelles, Contrats, Temps de travail et disponibilités, Congés et Absences, Documents, Planification et accès ; bouton flottant « Modifier les informations personnelles ». Les fenêtres et le volet de détail sont des états de l'adresse (`fenetre=`), sans JavaScript.
@@ -14,6 +14,21 @@
 - **Rectifier un contrat sans avenant** : intitulé du poste, classification, statut, avantage repas, mesure du temps de travail (forfait jours réservé aux cadres), motif de CDD ; rétroactif, motif obligatoire, avant / après au journal, refusé sur un mois clôturé.
 - Migration `0141_fiche_salarie` (provisoire, à renuméroter à la fusion) : `employees.manager_id`, `employee_contracts.time_measure`, tables `employee_availabilities`, `employee_health_coverages`, `employee_transport_allowances` (isolation par organisation).
 - Service `src/lib/services/employee-file.ts`, tests `tests/integration/employee-file.test.ts`.
+
+## [0.206.0] — 05/12/2026 — Mercuriale déposée sur la fiche fournisseur, produits créés automatiquement
+
+### Ajouté
+- **Mercuriale sur la fiche fournisseur** : à la création (et tant que le fournisseur n'a aucune offre), un encadré « Mercuriale de … » sur sa fiche ; zone où déposer le fichier Excel ou CSV à la souris, lu dès qu'il est déposé ou choisi (aussi sur `/fournisseurs/[id]/tarifs`).
+- **Produits absents créés depuis la mercuriale** (`createItemsFromPriceList`) : à l'aperçu, chaque ligne non reconnue est proposée « Nouveau produit » avec sa famille et sa catégorie devinées d'après le nom, son unité lue dans la colonne « Unité » (KG, Lt, Pce, Btl…) ou devinée, et son prix ; cochée par défaut. Un bouton enregistre les nouveaux produits (fournisseur habituel, référence du fichier) puis tous les prix et offres. Un produit de même nom et même unité est repris, jamais dupliqué.
+## [0.205.0] — 05/12/2026 — Installer ALTAIR en un geste, une administration allégée
+### Modifié
+- **Administration** : blocs « Journal d'audit — 30 derniers événements », « Consultations sensibles — 30 dernières » et « Fichiers générés téléchargés — 30 derniers » retirés à la demande de Jonas (la journalisation serveur continue) ; bouton « Journal d'audit » vers la page complète, qui reçoit « Vérifier l'intégrité du journal ». Sociétés, établissements et formulaires en deux colonnes indépendantes, sans vide.
+- **Mon profil** : la carte « ALTAIR sur mon téléphone » passe en tête de page et remplace la liste d'étapes par un bouton « Installer sur mon téléphone » (invite d'installation du navigateur : Chrome, Edge, Samsung Internet), une seule consigne sur iPhone (Apple n'autorise pas de bouton) et, sur ordinateur, un QR code vers Mon profil. « Installé » s'affiche quand ALTAIR est déjà ouvert depuis son icône.
+
+## [0.204.0] — 05/12/2026 — Plan de nettoyage : modifier, supprimer, réordonner
+
+### Ajouté
+- **Modifier le plan de nettoyage** (demande du porteur) : pour chaque zone et chaque poste, boutons monter / descendre (ordre suivi au nettoyage et sur la tablette), « Modifier » (poste : zone, nom, fréquence, méthode, heure limite ; zone : nom) et « Supprimer ». Un poste jamais nettoyé est effacé ; un poste déjà nettoyé est retiré du plan et ses passages restent au registre. Une zone est effacée avec ses postes vides, ou retirée si l'un d'eux a un historique. Les éléments retirés sont masqués, visibles et réactivables via « Retirés (n) ».
 
 ## [0.203.0] — 05/12/2026 — Module Achats : écrans tablette et téléphone refaits, image automatique des produits
 

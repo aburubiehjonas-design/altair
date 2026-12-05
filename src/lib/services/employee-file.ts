@@ -1,5 +1,5 @@
 /**
- * Fiche salarié refaite (v0.206, demande du porteur du 05/12/2026) : en-tête (responsable hiérarchique, personnes supervisées),
+ * Fiche salarié refaite (v0.211, demande du porteur du 05/12/2026) : en-tête (responsable hiérarchique, personnes supervisées),
  * heures travaillées par mois, disponibilités, rectification d'un contrat, mutuelle, indemnités de transport, documents générés
  * rangés dans le dossier. Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit des écritures.
  */

@@ -1,4 +1,4 @@
-/** Onglet « Congés et Absences » (v0.206) : compteurs de congés payés et de repos compensateur, absences au planning, demandes. */
+/** Onglet « Congés et Absences » (v0.211) : compteurs de congés payés et de repos compensateur, absences au planning, demandes. */
 import Link from "next/link";
 import { Palmtree, Timer } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";

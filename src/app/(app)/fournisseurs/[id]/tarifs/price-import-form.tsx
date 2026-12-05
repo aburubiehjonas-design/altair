@@ -1,6 +1,6 @@
 "use client";
-import { useActionState, useMemo, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { useActionState, useMemo, useRef, useState } from "react";
+import { AlertTriangle, FileSpreadsheet, Upload } from "lucide-react";
 import { applyPriceListAction, previewPriceListAction, type ApplyState, type PreviewRow, type PriceImportState } from "./actions";
 import { Alert, Badge, Button, Input, Label } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -37,7 +37,7 @@ export function PriceImportForm({ supplierId, today, thresholdPct }: { supplierI
       <form action={a} onSubmit={aSubmit} className="space-y-3" encType="multipart/form-data">
         <input type="hidden" name="supplierId" value={supplierId} />
         <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-          <div><Label htmlFor="t-file" required>Fichier de tarifs</Label><Input id="t-file" name="file" type="file" accept=".xlsx,.csv,.txt" required className="h-auto py-2" /></div>
+          <DropZone />
           <div><Label htmlFor="t-date" required>Prix applicables au</Label><Input id="t-date" name="effectiveDate" type="date" defaultValue={today} required /></div>
         </div>
         <fieldset className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
@@ -45,10 +45,41 @@ export function PriceImportForm({ supplierId, today, thresholdPct }: { supplierI
           <label className="flex items-center gap-2"><input type="radio" name="basis" value="unit" defaultChecked className="h-4 w-4 accent-[var(--accent)]" /> par unité de stock (kg, L, pièce…)</label>
           <label className="flex items-center gap-2"><input type="radio" name="basis" value="pack" className="h-4 w-4 accent-[var(--accent)]" /> par colis (divisés par le contenu du colis)</label>
         </fieldset>
-        <Button type="submit" size="sm" disabled={p}>{p ? "Lecture…" : "Lire le fichier"}</Button>
+        <Button type="submit" size="sm" disabled={p} data-price-read>{p ? "Lecture…" : "Lire le fichier"}</Button>
         {s.status === "error" && <Alert tone="danger" title={s.message} />}
       </form>
       {s.status === "preview" && <Preview key={`${s.fileName}-${s.effectiveDate}-${s.basis}-${s.rows.length}`} supplierId={supplierId} state={s} thresholdPct={thresholdPct} />}
+    </div>
+  );
+}
+
+/**
+ * Zone où déposer la mercuriale à la souris (ou toucher pour choisir le fichier) : le fichier déposé est lu aussitôt (v0.206).
+ */
+function DropZone() {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const [name, setName] = useState<string | null>(null);
+  const take = (files: FileList | null) => {
+    const f = files?.[0];
+    if (!f || !input.current) return;
+    const dt = new DataTransfer(); dt.items.add(f); input.current.files = dt.files;
+    setName(f.name);
+    input.current.form?.requestSubmit();
+  };
+  return (
+    <div>
+      <Label htmlFor="t-file" required>Mercuriale (Excel ou CSV)</Label>
+      <label htmlFor="t-file" data-price-drop
+        onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files); }}
+        className={cn("flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-5 text-center text-sm transition-colors",
+          over ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong")}>
+        {name ? <FileSpreadsheet className="h-7 w-7 text-accent" aria-hidden /> : <Upload className="h-7 w-7 text-muted" aria-hidden />}
+        <span className="font-semibold">{name ?? "Déposez le fichier ici"}</span>
+        <span className="text-xs text-muted">{name ? "Lecture du fichier…" : "ou touchez pour le choisir (.xlsx, .csv)"}</span>
+      </label>
+      <Input ref={input} id="t-file" name="file" type="file" accept=".xlsx,.csv,.txt" required className="sr-only" onChange={(e) => { setName(e.target.files?.[0]?.name ?? null); if (e.target.files?.length) e.target.form?.requestSubmit(); }} />
     </div>
   );
 }
@@ -61,10 +92,14 @@ function Preview({ supplierId, state, thresholdPct }: { supplierId: string; stat
   const [checked, setChecked] = useState<Set<number>>(() => new Set(state.rows.filter((x) => applicable(x) && x.status !== "identique").map((x) => x.line)));
   const counts = useMemo(() => {
     const c = { strong: 0, up: 0, down: 0, unknown: 0 };
-    for (const x of state.rows) { if (x.status === "hausse_forte") c.strong++; if (x.status === "hausse") c.up++; if (x.status === "baisse") c.down++; if (!applicable(x)) c.unknown++; }
+    for (const x of state.rows) { if (x.status === "hausse_forte") c.strong++; if (x.status === "hausse") c.up++; if (x.status === "baisse") c.down++; if (!applicable(x) && !x.proposal) c.unknown++; }
     return c;
   }, [state.rows]);
+  const [creating, setCreating] = useState<Set<number>>(() => new Set(state.rows.filter((x) => x.proposal).map((x) => x.line)));
   const selected = state.rows.filter((x) => checked.has(x.line) && applicable(x));
+  const toCreate = state.rows.filter((x) => x.proposal && creating.has(x.line));
+  const createPayload = JSON.stringify(toCreate.map((x) => ({ name: x.proposal!.name, unit: x.proposal!.unit, ref: x.ref, priceHt: x.proposal!.priceHt })));
+  const toggleCreate = (line: number) => setCreating((v) => { const n = new Set(v); if (n.has(line)) n.delete(line); else n.add(line); return n; });
   const payload = JSON.stringify(selected.map((x) => ({ itemId: x.itemId, priceHt: x.newPrice, ref: x.ref, offerPriceHt: state.basis === "pack" ? x.filePrice : null })));
   const toggle = (line: number) => setChecked((v) => { const n = new Set(v); if (n.has(line)) n.delete(line); else n.add(line); return n; });
 
@@ -76,6 +111,7 @@ function Preview({ supplierId, state, thresholdPct }: { supplierId: string; stat
       <input type="hidden" name="effectiveDate" value={state.effectiveDate} />
       <input type="hidden" name="lines" value={payload} />
       <input type="hidden" name="basis" value={state.basis} />
+      <input type="hidden" name="create" value={createPayload} />
       <p className="text-xs text-muted">
         {state.fileName} · en-tête ligne {state.headerLine} · colonnes lues : {[state.columns.ref, state.columns.name, state.columns.price].filter(Boolean).join(", ")} · {state.rows.length} ligne(s)
       </p>
@@ -94,15 +130,17 @@ function Preview({ supplierId, state, thresholdPct }: { supplierId: string; stat
               const ok = applicable(x);
               return (
                 <tr key={x.line} className={cn(x.status === "hausse_forte" && "bg-danger/8", !ok && "text-muted")}>
-                  <td>{ok && <input type="checkbox" aria-label={`Appliquer ${x.itemName}`} checked={checked.has(x.line)} onChange={() => toggle(x.line)} className="h-4 w-4 accent-[var(--accent)]" />}</td>
+                  <td>{ok ? <input type="checkbox" aria-label={`Appliquer ${x.itemName}`} checked={checked.has(x.line)} onChange={() => toggle(x.line)} className="h-4 w-4 accent-[var(--accent)]" />
+                    : x.proposal ? <input type="checkbox" aria-label={`Créer ${x.proposal.name}`} checked={creating.has(x.line)} onChange={() => toggleCreate(x.line)} className="h-4 w-4 accent-[var(--accent)]" data-price-create /> : null}</td>
                   <td><span className="font-medium">{x.name ?? x.ref}</span>{x.ref && x.name && <span className="ml-1.5 text-[11px] text-muted">{x.ref}</span>}<span className="block text-[11px] text-muted">ligne {x.line} · {x.rawPrice || "sans prix"}</span></td>
-                  <td>{x.itemName ? <>{x.itemName}<span className="block text-[11px] text-muted">par {x.matchedBy === "ref" ? "référence" : "désignation"}</span></> : "—"}</td>
+                  <td>{x.itemName ? <>{x.itemName}<span className="block text-[11px] text-muted">par {x.matchedBy === "ref" ? "référence" : "désignation"}</span></>
+                    : x.proposal ? <><span className="font-medium text-accent">Nouveau produit</span><span className="block text-[11px] text-muted">{[x.proposal.family, `par ${x.proposal.unit}`].filter(Boolean).join(" · ")}</span></> : "—"}</td>
                   <td className="num text-right">{x.oldPrice ? eur(x.oldPrice) : <span className="text-xs">Donnée manquante</span>}</td>
-                  <td className="num text-right font-medium">{x.newPrice ? `${eur(x.newPrice)}${x.unit ? ` / ${x.unit}` : ""}` : "—"}</td>
+                  <td className="num text-right font-medium">{x.proposal ? `${eur(x.proposal.priceHt)} / ${x.proposal.unit}` : x.newPrice ? `${eur(x.newPrice)}${x.unit ? ` / ${x.unit}` : ""}` : "—"}</td>
                   <td className={cn("num text-right", x.status === "hausse_forte" && "font-semibold text-danger", x.status === "baisse" && "text-success")}>
                     {x.variation !== null ? <>{x.status === "hausse_forte" && <AlertTriangle className="mr-1 inline h-3.5 w-3.5" aria-hidden />}{x.variation.startsWith("-") ? "−" + fr(x.variation.slice(1)) : "+" + fr(x.variation)} %</> : "—"}
                   </td>
-                  <td><Badge tone={STATUS[x.status].tone}>{STATUS[x.status].label}</Badge></td>
+                  <td>{x.proposal ? <Badge tone="info">À créer</Badge> : <Badge tone={STATUS[x.status].tone}>{STATUS[x.status].label}</Badge>}</td>
                 </tr>
               );
             })}
@@ -111,7 +149,7 @@ function Preview({ supplierId, state, thresholdPct }: { supplierId: string; stat
       </div>
       <p className="text-[11px] text-muted">Produit non reconnu : renseignez sa référence fournisseur ou un nom identique sur la fiche produit, puis relancez l&apos;import. Les factures restent la référence pour la valeur du stock.</p>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={p || !selected.length}>Appliquer {selected.length} prix</Button>
+        <Button type="submit" disabled={p || (!selected.length && !toCreate.length)} data-price-apply>{toCreate.length ? `Enregistrer : ${selected.length} prix et ${toCreate.length} nouveau${toCreate.length > 1 ? "x" : ""} produit${toCreate.length > 1 ? "s" : ""}` : `Appliquer ${selected.length} prix`}</Button>
         {r.status === "error" && <Alert tone="danger" title={r.message!} />}
       </div>
     </form>

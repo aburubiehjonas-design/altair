@@ -123,6 +123,66 @@ export async function archiveCleaning(ctx: AccessContext, kind: "zone" | "task",
   });
 }
 
+async function loadTask(ctx: AccessContext, id: string, dbx: DB | Tx) {
+  if (!isUuid(id)) throw new HaccpError("Poste introuvable.");
+  const [t] = await dbx.select().from(schema.cleaningTasks).where(and(eq(schema.cleaningTasks.id, id), eq(schema.cleaningTasks.organizationId, ctx.organizationId)));
+  if (!t) throw new HaccpError("Poste introuvable.");
+  return { task: t, zone: await loadZone(ctx, t.zoneId, dbx) };
+}
+
+/**
+ * Supprimer une zone ou un poste du plan de nettoyage (demande du porteur, v0.201) : un poste sans aucun passage est
+ * effacé ; un poste déjà nettoyé est retiré (archivé), ses passages restent au registre. Une zone est effacée avec ses
+ * postes vides, ou retirée si l'un d'eux a un historique.
+ */
+export async function deleteCleaning(ctx: AccessContext, kind: "zone" | "task", id: string, dbx: DB = defaultDb): Promise<"deleted" | "archived"> {
+  assertPermission(ctx, "haccp.manage");
+  const zoneId = kind === "zone" ? (await loadZone(ctx, id, dbx)).id : (await loadTask(ctx, id, dbx)).zone.id;
+  return dbx.transaction(async (tx) => {
+    const t = schema.cleaningTasks, r = schema.cleaningRecords;
+    const tasks = await tx.select().from(t).where(kind === "zone" ? eq(t.zoneId, zoneId) : eq(t.id, id));
+    const used = tasks.length ? new Set((await tx.selectDistinct({ id: r.taskId }).from(r).where(inArray(r.taskId, tasks.map((x) => x.id)))).map((x) => x.id)) : new Set<string>();
+    const now = new Date();
+    for (const x of tasks) {
+      if (used.has(x.id)) {
+        if (!x.archivedAt) await tx.update(t).set({ archivedAt: now }).where(eq(t.id, x.id));
+        await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cleaning_task.archive", entityType: "cleaning_task", entityId: x.id, before: x });
+      } else {
+        await tx.delete(t).where(eq(t.id, x.id));
+        await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cleaning_task.delete", entityType: "cleaning_task", entityId: x.id, before: x });
+      }
+    }
+    if (kind === "task") return used.size ? "archived" : "deleted";
+    const [zone] = await tx.select().from(schema.cleaningZones).where(eq(schema.cleaningZones.id, zoneId));
+    if (used.size) {
+      if (!zone!.archivedAt) await tx.update(schema.cleaningZones).set({ archivedAt: now }).where(eq(schema.cleaningZones.id, zoneId));
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cleaning_zone.archive", entityType: "cleaning_zone", entityId: zoneId, before: zone });
+      return "archived";
+    }
+    await tx.delete(schema.cleaningZones).where(eq(schema.cleaningZones.id, zoneId));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cleaning_zone.delete", entityType: "cleaning_zone", entityId: zoneId, before: zone });
+    return "deleted";
+  });
+}
+
+/** Monter ou descendre une zone (dans son établissement) ou un poste (dans sa zone) : l'ordre suivi au nettoyage et sur la tablette. */
+export async function moveCleaning(ctx: AccessContext, kind: "zone" | "task", id: string, direction: "up" | "down", dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const table = kind === "zone" ? schema.cleaningZones : schema.cleaningTasks;
+  const scope = kind === "zone"
+    ? eq(schema.cleaningZones.establishmentId, (await loadZone(ctx, id, dbx)).establishmentId)
+    : eq(schema.cleaningTasks.zoneId, (await loadTask(ctx, id, dbx)).zone.id);
+  await dbx.transaction(async (tx) => {
+    const rows = await tx.select({ id: table.id }).from(table).where(and(scope, isNull(table.archivedAt))).orderBy(asc(table.position), asc(table.name));
+    const i = rows.findIndex((x) => x.id === id);
+    const j = direction === "up" ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= rows.length) return;
+    [rows[i], rows[j]] = [rows[j]!, rows[i]!];
+    for (const [k, x] of rows.entries()) await tx.update(table).set({ position: k + 1 }).where(eq(table.id, x.id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: kind === "zone" ? "cleaning_zone.move" : "cleaning_task.move", entityType: kind === "zone" ? "cleaning_zone" : "cleaning_task", entityId: id, after: { direction } });
+  });
+}
+
 /** Plan type proposé à la création (modifiable) : zones et postes courants d'une brasserie. */
 export const CLEANING_PRESET: readonly { zone: string; tasks: readonly [string, CleaningFrequency, string][] }[] = [
   { zone: "Cuisine", tasks: [

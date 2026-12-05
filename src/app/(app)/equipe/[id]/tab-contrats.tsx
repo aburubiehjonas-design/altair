@@ -1,4 +1,4 @@
-/** Onglet « Contrats » de la fiche salarié (v0.206) : contrat en cours et ses actions, historique, mutuelle, indemnités de transport. */
+/** Onglet « Contrats » de la fiche salarié (v0.211) : contrat en cours et ses actions, historique, mutuelle, indemnités de transport. */
 import Link from "next/link";
 import { Bus, Eye, FileText, History, MinusCircle, MoreHorizontal, Pencil, Plus, ShieldPlus } from "lucide-react";
 import { Money, formatEUR } from "@/lib/finance";

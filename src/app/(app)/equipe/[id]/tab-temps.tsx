@@ -1,4 +1,4 @@
-/** Onglet « Temps de travail et disponibilités » (v0.206) : heures travaillées par mois (planning, pointages, validations) et disponibilités habituelles. */
+/** Onglet « Temps de travail et disponibilités » (v0.211) : heures travaillées par mois (planning, pointages, validations) et disponibilités habituelles. */
 import Link from "next/link";
 import { CalendarDays, FileText, Pencil, SlidersHorizontal } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";

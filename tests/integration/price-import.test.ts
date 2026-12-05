@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchases";
 import { createProduct, getProduct } from "@/lib/services/products";
 import { getRecipe, saveRecipe } from "@/lib/services/stock";
-import { applyPriceList, previewPriceList, recentPriceChanges } from "@/lib/services/price-import";
+import { applyPriceList, createItemsFromPriceList, previewPriceList, recentPriceChanges } from "@/lib/services/price-import";
 import { extractPriceRows, readTable } from "@/lib/imports/price-list";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -71,6 +71,24 @@ describe("Import de mercuriale", () => {
     expect((await offers())[1]).toEqual(["creme", "C35", "5.700000", "6.0000", "L", "import", "2026-11-22"]);
     const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "price_list.apply")).orderBy(schema.auditLog.createdAt).offset(1);
     expect(audit!.after).toMatchObject({ thresholdPct: "5", basis: "pack", offers: [{ itemId: creme, created: false }] });
+  });
+
+  it("propose puis crée les produits absents (famille, unité devinées), sans doublon", async () => {
+    const p = await previewPriceList(A.ctx, sup, csv("Désignation;Prix HT;Unité\nTomates grappe;3,20;KG\nCoca-Cola 33 cl;0,85;\n"), "unit");
+    expect(p.map((l) => l.proposal)).toEqual([
+      { name: "Tomates grappe", family: "Fruits et légumes", category: "food", unit: "kg", priceHt: "3.2" },
+      { name: "Coca-Cola 33 cl", family: "Boissons", category: "beverage", unit: "bouteille", priceHt: "0.85" },
+    ]);
+    const made = await createItemsFromPriceList(A.ctx, sup, p.map((l) => ({ name: l.proposal!.name, unit: l.proposal!.unit, ref: "T1", priceHt: l.proposal!.priceHt })));
+    expect(made.created).toBe(2);
+    const res = await applyPriceList(A.ctx, sup, { fileName: "m.csv", effectiveDate: "2026-11-21", lines: made.lines });
+    expect(res.applied).toBe(2);
+    const t = (await getProduct(A.ctx, made.lines[0]!.itemId))!;
+    expect([t.item.family, t.item.unit, t.item.defaultSupplierId, t.item.catalogPriceHt]).toEqual(["Fruits et légumes", "kg", sup, "3.200000"]);
+    const again = await createItemsFromPriceList(A.ctx, sup, [{ name: "tomates grappe", unit: "kg", ref: null, priceHt: "3.3" }]);
+    expect(again.created).toBe(0);
+    expect(again.lines[0]!.itemId).toBe(made.lines[0]!.itemId);
+    await expect(createItemsFromPriceList(B.ctx, sup, [{ name: "Intrus", unit: "kg", priceHt: "1" }])).rejects.toThrow();
   });
 
   it("isole les organisations et contrôle les droits", async () => {

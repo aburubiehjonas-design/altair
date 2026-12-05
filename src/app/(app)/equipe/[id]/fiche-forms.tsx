@@ -1,5 +1,5 @@
 "use client";
-/** Formulaires interactifs de la fiche salarié (v0.206) : disponibilités, mutuelle, document à générer. */
+/** Formulaires interactifs de la fiche salarié (v0.211) : disponibilités, mutuelle, document à générer. */
 import { useMemo, useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";

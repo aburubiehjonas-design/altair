@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.206.0",
+    version: "0.211.0",
     date: "2026-12-05",
     title: "Fiche salarié refaite : contrats, temps de travail, documents",
     highlights: [
@@ -25,6 +25,32 @@ export const RELEASES = [
       { text: "Contrats : le contrat en cours avec un menu Actions (afficher le détail, déclarer un changement par avenant ou rectification, terminer le contrat), l'historique des contrats et avenants, la mutuelle (ou la dispense) et les indemnités de transport." },
       { text: "Temps de travail et disponibilités : les heures travaillées mois par mois, calculées depuis le planning et la pointeuse, et les jours où la personne est disponible." },
       { text: "Documents : tous les documents dans un tableau avec filtre et recherche, « Ajouter un document » pour générer un contrat, un avenant, une attestation… à partir de la fiche ou pour importer un fichier, et les bulletins de paie à part." },
+    ],
+  },
+  {
+    version: "0.206.0",
+    date: "2026-12-05",
+    title: "Déposer la mercuriale d'un fournisseur, et tout se range tout seul",
+    highlights: [
+      { text: "Sur la fiche d'un fournisseur, dès sa création : déposez sa mercuriale Excel ou CSV à la souris (ou touchez pour la choisir). Le fichier est lu aussitôt.", href: "/fournisseurs" },
+      { text: "Les produits déjà connus prennent leur nouveau prix ; les autres sont proposés à la création avec leur famille, leur unité et leur prix. Vous vérifiez l'aperçu, puis un seul bouton enregistre tout.", href: "/fournisseurs" },
+    ],
+  },
+  {
+    version: "0.205.0",
+    date: "2026-12-05",
+    title: "Installer ALTAIR en un geste, une administration allégée",
+    highlights: [
+      { text: "La page Administration ne montre plus le journal d'audit, les consultations sensibles ni les fichiers téléchargés : elle garde sociétés, établissements et membres, rangés sans vide. Le journal complet reste accessible par le bouton « Journal d'audit ».", href: "/administration" },
+      { text: "En haut de Mon profil, un bouton « Installer sur mon téléphone » remplace la liste d'étapes (Android). Sur iPhone, une seule ligne : Partager, puis « Sur l'écran d'accueil ». Sur ordinateur, un QR code ouvre ALTAIR sur le téléphone.", href: "/profil" },
+    ],
+  },
+  {
+    version: "0.204.0",
+    date: "2026-12-05",
+    title: "Plan de nettoyage : modifier, supprimer, changer l'ordre",
+    highlights: [
+      { text: "Dans « Modifier le plan de nettoyage », chaque zone et chaque poste a ses flèches pour monter ou descendre, un bouton Modifier et un bouton Supprimer. Ce qui a déjà été nettoyé reste dans le registre.", href: "/haccp/nettoyage/plan" },
     ],
   },
   {
