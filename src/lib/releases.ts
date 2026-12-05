@@ -19,9 +19,10 @@ export const RELEASES = [
   {
     version: "0.197.0",
     date: "2026-12-05",
-    title: "HACCP : les étiquettes retirées",
+    title: "HACCP : étiquettes retirées, QR code des tablettes corrigé",
     highlights: [
       { text: "L'entrée « Étiquettes » n'apparaît plus dans le module HACCP, ni sur la tablette, ni sur les fiches techniques.", href: "/haccp" },
+      { text: "Le QR code affiché pour lier une tablette ou un téléphone ouvre maintenant la bonne adresse du site (https://…/tablette), sans erreur.", href: "/haccp/appareils" },
     ],
   },
   {

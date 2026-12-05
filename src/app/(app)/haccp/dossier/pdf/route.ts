@@ -6,6 +6,7 @@ import { HaccpError } from "@/lib/haccp/errors";
 import { dossierPeriodError } from "@/lib/services/haccp-dossier";
 import { sealedHaccpDossier } from "@/lib/services/haccp-seal";
 import { todayParis } from "@/lib/web/scope";
+import { publicOrigin } from "@/lib/http/public-origin";
 
 const isDate = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
@@ -23,7 +24,7 @@ export async function GET(req: Request) {
   const err = dossierPeriodError(period);
   if (err) return new Response(err, { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   try {
-    const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${req.headers.get("x-forwarded-proto") ?? "https"}://${req.headers.get("x-forwarded-host") ?? req.headers.get("host")}`;
+    const origin = publicOrigin(req.headers);
     const d = await sealedHaccpDossier(s.ctx, e, period, origin);
     const fileName = `dossier-haccp-${slug(d.establishmentName)}-${from}-${to}-${todayParis()}.pdf`;
     await logGeneratedDownload(s.ctx, { permission: "haccp.view", source: "generated_report", fileName, disposition: "attachment", bytes: new Uint8Array(d.bytes), ip: requestIp(req) });

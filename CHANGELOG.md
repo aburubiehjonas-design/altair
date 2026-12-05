@@ -1,9 +1,12 @@
 # Journal des modifications
 
-## [0.197.0] — 05/12/2026 — HACCP sans étiquettes
+## [0.197.0] — 05/12/2026 — HACCP sans étiquettes, QR code des tablettes corrigé
 
 ### Retiré
 - **Étiquettes** retirées du module HACCP (demande du porteur) : onglet « Étiquettes », tuile de l'accueil tablette et bouton « Étiquette » des fiches techniques. Les pages `/haccp/etiquettes` et les données restent en place, sans lien.
+
+### Corrigé
+- **QR code des tablettes** : il pointait vers un lien relatif (« /tablette?code=… ») quand `APP_URL` était vide en production, d'où une erreur au scan. L'adresse publique vient maintenant de `APP_URL`, sinon `https://ALTAIR_DOMAIN`, sinon de la requête (`src/lib/http/public-origin.ts`) ; même correction pour la pointeuse, les liens de réservation, le dossier HACCP, la page allergènes et le référencement.
 
 ## [0.195.0] — 05/12/2026 — Tablette HACCP ouverte directement
 
