@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createSupplier } from "@/lib/services/purchases";
 import {
-  HaccpError, cancelReading, cancelReceptionControl, createReceptionControl, getReceptionControl, haccpDashboard, listEquipment, listReadings, listReceptionControls,
+  HaccpError, cancelReading, cancelReceptionControl, createReceptionControl, getReceptionControl, readReceptionPhoto, haccpDashboard, listEquipment, listReadings, listReceptionControls,
   recordTemperatures, saveEquipment, setEquipmentArchived, deleteEquipment, todayRound,
 } from "@/lib/services/haccp";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -171,5 +171,22 @@ describe("suppression d'un équipement", () => {
     const [row] = await db.select().from(schema.equipment).where(eq(schema.equipment.id, used));
     expect(row!.archivedAt).not.toBeNull();
     expect(await db.select().from(schema.temperatureReadings).where(eq(schema.temperatureReadings.equipmentId, used))).toHaveLength(1);
+  });
+});
+
+describe("contrôle à réception avec photo", () => {
+  it("photo facultative : gardée avec le contrôle, image seulement, jamais modifiable", async () => {
+    const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]);
+    const base = { establishmentId: est, supplierId: sup, decision: "accepte" as const, lines: [{ label: "Farine", category: "ambiant" as const }] };
+    const sans = await createReceptionControl(cook, base, now);
+    expect((await getReceptionControl(A.ctx, sans.id)).hasPhoto).toBe(false);
+    await expect(createReceptionControl(cook, base, now, undefined, new TextEncoder().encode("pas une image"))).rejects.toThrow(/image/);
+    const avec = await createReceptionControl(cook, base, now, undefined, JPEG);
+    expect((await getReceptionControl(A.ctx, avec.id)).hasPhoto).toBe(true);
+    const p = await readReceptionPhoto(cook, avec.id);
+    expect(p.mime).toBe("image/jpeg");
+    expect(new Uint8Array(p.data)).toEqual(JPEG);
+    await expect(readReceptionPhoto(B.ctx, avec.id)).rejects.toThrow();
+    await expect(db.execute(sql`delete from reception_control_photos where control_id = ${avec.id}`)).rejects.toThrow();
   });
 });

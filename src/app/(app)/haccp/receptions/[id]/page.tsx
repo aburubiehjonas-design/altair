@@ -58,6 +58,12 @@ export default async function ReceptionPage({ params, searchParams }: { params: 
             {c.correctiveAction && <div><dt className="text-muted">Action corrective</dt><dd>{c.correctiveAction}</dd></div>}
             {c.comment && <div><dt className="text-muted">Commentaire</dt><dd>{c.comment}</dd></div>}
           </dl>
+          {r.hasPhoto && (
+            <a href={`/haccp/receptions/${c.id}/photo`} target="_blank" rel="noopener" className="mt-4 block" data-reception-photo-view>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/haccp/receptions/${c.id}/photo`} alt="Photo de la livraison" className="max-h-72 w-full rounded-xl border border-border object-cover" />
+            </a>
+          )}
           {hasPermission(s.ctx, "haccp.manage") && !c.cancelledAt && <div className="mt-4 print:hidden"><CancelForm id={c.id} action={cancelReceptionAction} label="Annuler ce contrôle" /></div>}
         </Card>
       </div>
