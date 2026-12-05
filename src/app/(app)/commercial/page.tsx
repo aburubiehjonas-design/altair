@@ -15,9 +15,16 @@ import { STAGE_TONE } from "./ui";
 
 export const metadata: Metadata = { title: "Commercial" };
 const FILTERS: { code: LeadFilter; label: string }[] = [
-  { code: "en_cours", label: "En cours" }, { code: "a_relancer", label: "À relancer" }, { code: "gagnes", label: "Gagnées" }, { code: "perdus", label: "Perdues" }, { code: "tous", label: "Toutes" },
+  { code: "en_cours", label: "En cours" }, { code: "a_relancer", label: "À relancer" }, { code: "encaissements", label: "Encaissements à vérifier" },
+  { code: "gagnes", label: "Gagnées" }, { code: "perdus", label: "Perdues" }, { code: "tous", label: "Toutes" },
 ];
 const eur = (v: string) => formatEUR(Money.of(v));
+
+function PaymentBadge({ lead }: { lead: { paymentFollowUp: boolean; pendingDeposit: boolean; eventReachedWithPendingDeposit: boolean } }) {
+  if (!lead.paymentFollowUp) return null;
+  if (lead.eventReachedWithPendingDeposit) return <Badge tone="danger">Acompte à vérifier · date atteinte</Badge>;
+  return lead.pendingDeposit ? <Badge tone="warning">Acompte à vérifier</Badge> : <Badge tone="info">Paiement à rapprocher</Badge>;
+}
 
 export default async function CommercialPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("quotes.view");
@@ -46,16 +53,22 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
       </div>
       <form method="get" action="/commercial" className="mb-4 flex gap-2">
         <input type="hidden" name="f" value={filter} />
+        {scope.selection !== "all" && <input type="hidden" name="e" value={scope.selection} />}
+        {columns && <input type="hidden" name="vue" value="colonnes" />}
         <input name="q" defaultValue={q} placeholder="Objet, contact ou société…" aria-label="Rechercher une demande" className="h-11 min-w-0 flex-1 rounded-[10px] border border-border px-3 text-base text-fg lg:h-10 lg:text-sm sm:max-w-sm" />
         <button type="submit" className="h-11 rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm font-semibold lg:h-10">Rechercher</button>
       </form>
       <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-        {FILTERS.map((f) => <Link key={f.code} href={link({ f: f.code })} aria-current={f.code === filter ? "page" : undefined} className={pill(f.code === filter)}>{f.label}{f.code === "a_relancer" && list.due ? ` (${list.due})` : ""}</Link>)}
+        {FILTERS.map((f) => {
+          const count = f.code === "a_relancer" ? list.due : f.code === "encaissements" ? list.paymentFollowUps : 0;
+          return <Link key={f.code} href={link({ f: f.code })} aria-current={f.code === filter ? "page" : undefined} className={pill(f.code === filter)}>{f.label}{count > 0 ? ` (${count})` : ""}</Link>;
+        })}
         <span className="ml-auto flex shrink-0 gap-2" aria-label="Affichage">
           <Link href={link({ vue: "liste" })} aria-current={!columns ? "page" : undefined} className={pill(!columns)}>Liste</Link>
           <Link href={link({ vue: "colonnes" })} aria-current={columns ? "page" : undefined} className={pill(columns)}>Colonnes</Link>
         </span>
       </nav>
+      {filter === "encaissements" && <p className="mb-4 text-sm text-muted">Demandes avec un devis accepté, quelle que soit leur étape commerciale. Le paiement se vérifie dans Pennylane.</p>}
       {list.leads.length === 0 ? (
         <EmptyState title={q || filter !== "en_cours" ? "Aucune demande trouvée" : "Aucune demande en cours"} action={manage ? <Link href="/commercial/nouveau" className="text-sm text-accent hover:underline">Noter une demande</Link> : undefined}>
           Notez chaque demande de groupe dès le premier contact : date, nombre de personnes, budget, prochaine relance. Le devis se crée ensuite depuis la demande.
@@ -73,6 +86,7 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
                       <span className="block truncate text-sm font-medium">{l.title}</span>
                       <span className="block truncate text-xs text-muted">{l.contactName}{l.eventDate ? ` · ${frDay(l.eventDate)}` : ""}{l.guests ? ` · ${l.guests} pers.` : ""}</span>
                       {l.quotes[0] ? <span className="num mt-1 block text-sm font-semibold">{eur(l.quotes[0].totalTtc)}</span> : l.budgetTtc ? <span className="num mt-1 block text-xs text-muted" title="Budget annoncé par le client, pas un devis">≈ {eur(l.budgetTtc)}</span> : null}
+                      {l.paymentFollowUp && <span className="mt-1 block"><PaymentBadge lead={l} /></span>}
                       {l.nextActionOn && (l.overdue || l.due) && <span className={`mt-1 block text-xs font-medium ${l.overdue ? "text-danger" : "text-warning"}`}>{l.overdue ? "Relance en retard" : "À relancer aujourd'hui"}</span>}
                     </Link>
                   </li>
@@ -98,6 +112,7 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
                     )}
                   </span>
                   {quote ? <span className="num font-semibold">{eur(quote.totalTtc)}</span> : l.budgetTtc ? <span className="num text-sm text-muted" title="Budget annoncé par le client, pas un devis">≈ {eur(l.budgetTtc)}</span> : null}
+                  <PaymentBadge lead={l} />
                   <Badge tone={STAGE_TONE[l.stage] ?? "neutral"}>{stageLabel(l.stage)}</Badge>
                 </Link>
               </li>

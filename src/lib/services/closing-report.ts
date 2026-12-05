@@ -64,8 +64,32 @@ type SectionDef = {
   targets?: () => Promise<Record<string, Figure>>;
 };
 
+const FLASH_FIGURES: Readonly<Record<string, readonly string[]>> = {
+  ventes: ["sales.revenue_ttc", "sales.covers", "sales.average_cover", "sales.average_ticket", "sales.comps_ttc"],
+  stocks: ["stock.losses"],
+  haccp: ["haccp.readings_done", "haccp.readings_expected", "haccp.cleaning_missed", "haccp.checklists_missed", "haccp.non_conformities"],
+  taches: ["tasks.planned", "tasks.done", "tasks.late"],
+  service: ["service.incidents", "service.cash_counted", "service.cash_counts", "service.cash_gap"],
+  pointage: ["clock.late", "clock.no_clock", "clock.open"],
+  masse_salariale: ["labour.payroll_loaded", "labour.labor_cost"],
+};
+
 /** Rapport de fermeture d'un établissement pour une journée (AAAA-MM-JJ de Paris). */
-export async function closingReport(ctx: AccessContext, establishmentId: string, day: string, now: Date = new Date(), dbx: DB = defaultDb) {
+export function closingReport(ctx: AccessContext, establishmentId: string, day: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  return buildClosingReport(ctx, establishmentId, day, now, dbx, "report");
+}
+
+/** Prévisualisation du Flash à partir des agrégats autorisés de la journée, sans historique ni données individuelles. */
+export async function closingFlashPreview(ctx: AccessContext, establishmentId: string, day: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  const { establishment, label, inProgress, isDemo, sections } = await buildClosingReport(ctx, establishmentId, day, now, dbx, "flash");
+  return {
+    establishment, label, inProgress, isDemo,
+    sections: sections.filter((section) => section.lines.length > 0)
+      .map(({ code, title, lines }) => ({ code, title, figures: lines.map((line) => line.figure) })),
+  };
+}
+
+async function buildClosingReport(ctx: AccessContext, establishmentId: string, day: string, now: Date, dbx: DB, view: "report" | "flash") {
   assertPermission(ctx, "dashboard.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const today = todayParis(now);
@@ -133,16 +157,20 @@ export async function closingReport(ctx: AccessContext, establishmentId: string,
     },
   ];
 
-  const visible = defs.filter((s) => s.permission);
+  const detailed = view === "report";
+  const visible = defs.filter((s) => s.permission && (detailed || Object.hasOwn(FLASH_FIGURES, s.code)));
   const hiddenSections = defs.filter((s) => !s.permission).map((s) => s.title);
   if (!visible.length) throw new ReportError("Votre rôle ne donne accès à aucune donnée du rapport de fermeture.");
 
   const sections: ClosingSection[] = await Promise.all(visible.map(async (s): Promise<ClosingSection> => {
-    const [main, targets, ...cmp] = await Promise.all([s.build(day, true), s.targets?.() ?? Promise.resolve({} as Record<string, Figure>), ...s.compare.map((k) => s.build(days[k], false))]);
+    const comparisons = detailed ? s.compare : [];
+    const targetsForDay = (detailed ? s.targets?.() : undefined) ?? Promise.resolve<Record<string, Figure>>({});
+    const [main, targets, ...cmp] = await Promise.all([s.build(day, detailed), targetsForDay, ...comparisons.map((k) => s.build(days[k], false))]);
     const pick = (i: number, key: string) => cmp[i]?.figures.find((f) => f.key === key);
-    const lines: ClosingLine[] = main.figures.map((f) => {
+    const selected = detailed ? main.figures : main.figures.filter((f) => FLASH_FIGURES[s.code]?.includes(f.key));
+    const lines: ClosingLine[] = selected.map((f) => {
       const c: Partial<Record<ColumnKey, Figure>> = {};
-      s.compare.forEach((k, i) => { const x = pick(i, f.key); if (x) c[k] = x; });
+      comparisons.forEach((k, i) => { const x = pick(i, f.key); if (x) c[k] = x; });
       if (targets[f.key]) c.target = targets[f.key];
       return closingLine(inProgress ? provisional(f) : f, c);
     });

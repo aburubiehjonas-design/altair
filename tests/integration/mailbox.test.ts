@@ -193,4 +193,22 @@ describe("ALTAIR Mail : boîte Gmail reliée, factures reçues", () => {
     const staff: AccessContext = { ...A.ctx, role: "staff" };
     await expect(listInbox(staff)).rejects.toThrow(PermissionDeniedError);
   });
+
+  it("réponse Gmail illisible : erreur visible, curseur conservé et reprise replanifiée", async () => {
+    const { url, cookie } = await beginGmailConnect(A.ctx, est, now, env);
+    const state = new URL(url).searchParams.get("state");
+    const { id } = await finishGmailConnect(A.ctx, { code: "c", state }, cookie, db,
+      google("openid email https://www.googleapis.com/auth/gmail.readonly", "reprise@gmail.com"), now, env);
+    const cursorMs = String(now.getTime() - 3_600_000);
+    await db.update(schema.mailAccounts).set({ cursorMs }).where(eq(schema.mailAccounts.id, id));
+
+    await expect(syncMailAccount(id, { dbx: db, gmail: async () => json(null), now, env })).rejects.toMatchObject({ code: "retryable" });
+    const [failed] = await db.select().from(schema.mailAccounts).where(eq(schema.mailAccounts.id, id));
+    expect(failed).toMatchObject({ status: "error", cursorMs, consecutiveFailures: 1, lastError: expect.stringMatching(/illisible/), nextSyncAt: expect.any(Date) });
+
+    await expect(syncMailAccount(id, { dbx: db, gmail: async () => json({ resultSizeEstimate: 0 }), now, env }))
+      .resolves.toEqual({ messages: 0, documents: 0, invoices: 0 });
+    const [recovered] = await db.select().from(schema.mailAccounts).where(eq(schema.mailAccounts.id, id));
+    expect(recovered).toMatchObject({ status: "connected", cursorMs, consecutiveFailures: 0, lastError: null });
+  });
 });
