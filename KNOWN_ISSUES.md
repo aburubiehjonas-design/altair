@@ -1,5 +1,7 @@
 # Problèmes connus et limites
 
+V2 : le traitement des réponses Gmail illisibles est couvert par des tests simulés. La validation sur une vraie boîte pilote et l'autorisation Google restent à vérifier (K-269, K-270).
+
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
 | K-317 | Info | Bénéfice estimé (lot 8) : coefficient de charges patronales unique par établissement (la réduction générale varie selon le salaire de chacun) ; intérêts d'emprunt non déduits du résultat ; majorations du résultat calculées par établissement (la préparation de paie, elle, décompte la semaine sur toute la société) ; provision de congés payés forfaitaire de 10 % (pas les congés réellement posés) ; dotations linéaires sans valeur résiduelle ; masse salariale fixe dans le point mort mais variable dans le budget de croissance (K-248) ; charges fixes réparties par jour calendaire, jours de fermeture compris | Import des bulletins et des écritures comptables (K-108) ; jours de fermeture par établissement ; plan d'amortissement du cabinet |

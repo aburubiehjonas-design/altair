@@ -1,5 +1,27 @@
 # Journal des modifications
 
+## [0.190.0] — 04/12/2026 — Premiers parcours du restaurant pilote
+
+### Ajouté
+- **Commercial** : vue des encaissements à vérifier et montants prévus sur les devis acceptés. Le solde réellement encaissé reste à rapprocher dans Pennylane.
+- **Flash de fermeture** : aperçu mobile en lecture seule depuis le rapport de fermeture, limité aux données agrégées accessibles et avec leur provenance.
+
+### Corrigé
+- **Caisse** : l'import par association de colonnes accepte les articles identiques sans référence de ligne avec un avertissement. Les contrôles de doublons et de chevauchement sont sérialisés par établissement.
+
+## [0.189.0] — 04/12/2026 — Un nouvel emblème pour Altaïr
+
+### Modifié
+- **Identité visuelle** : nouvel aigle bordeaux et rose avec étoile à quatre branches, repris dans le site, le favicon et les icônes de l'application installable.
+
+## [0.188.0] — 04/12/2026 — Première étape V2
+
+### Modifié
+- **Apparence** : fonds ivoire et tons chauds, sélections et pictogrammes rouge pâle, actions bordeaux et focus clavier renforcé.
+
+### Corrigé
+- **Gmail** : une réponse illisible ou incohérente met la lecture en erreur et déclenche une nouvelle tentative. La progression de lecture est conservée.
+
 ## [0.187.0] — 02/12/2026 — Un bénéfice estimé plus juste (lot 8 du plan 90/100)
 ### Modifié
 - **Immobilisations** : un bien inscrit au registre des immobilisations n'est plus compté en charge le jour de son achat ; son coût est réparti sur sa durée d'usage (dotation estimée, jusqu'à sa cession). Le plan officiel reste celui de l'expert-comptable.

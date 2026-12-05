@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createQuote, sendQuote, setQuoteStatus } from "@/lib/services/quotes";
+import { createQuote, sendQuote, setDepositReceived, setQuoteStatus } from "@/lib/services/quotes";
 import { LeadError, type LeadInput, addActivity, attachQuote, createLead, dueFollowUps, getLead, listLeads, setStage, updateLead } from "@/lib/services/commercial";
+import { quotePaymentFigures } from "@/lib/commercial/payments";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -10,6 +11,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
+let otherEst: string;
 const TODAY = "2026-11-28";
 const lead = (): LeadInput => ({ establishmentId: est, title: "Séminaire d'équipe", eventKind: "seminaire", eventDate: "2026-12-15", guests: "30", budgetTtc: "2 500,00", contactName: "Julie Test", company: "Test SAS", email: "julie.test@example.com", source: "telephone" });
 
@@ -19,6 +21,7 @@ beforeAll(async () => {
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Bistrot SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
+  otherEst = (await createEstablishment(A.ctx, { companyId: co.id, name: "La Brasserie" })).id;
 });
 afterAll(async () => { await pool.end(); });
 
@@ -61,6 +64,55 @@ describe("commercial", () => {
     const all = await listLeads(A.ctx, { selection: est, filter: "tous" }, TODAY);
     expect(all.stats.wonTtc).toBe("1500.00");
     await expect(attachQuote(B.ctx, l.id, q.id)).rejects.toThrow(LeadError);
+  });
+
+  it("encaissement : un devis accepté reste à vérifier après acompte déclaré, même si la demande a été gagnée", async () => {
+    const title = "Suivi encaissement du séminaire";
+    const l = await createLead(A.ctx, { ...lead(), title, eventDate: TODAY });
+    const q = await createQuote(A.ctx, {
+      establishmentId: est, title, clientName: "Julie Test", validUntil: "2026-12-20", depositPercent: "30",
+      lines: [{ label: "Menu", quantity: "30", unitPriceTtc: "50", vatRate: "10" }],
+    }, TODAY);
+    await attachQuote(A.ctx, l.id, q.id);
+    const paymentList = () => listLeads(A.ctx, { selection: est, filter: "encaissements", q: title }, TODAY);
+    expect((await paymentList()).leads).toEqual([]);
+    await sendQuote(A.ctx, q.id, "http://h", { email: false });
+    await setQuoteStatus(A.ctx, q.id, "accepte", { name: "Julie Test" });
+
+    expect((await paymentList()).leads).toMatchObject([{ id: l.id, stage: "gagne", pendingDeposit: true, eventReachedWithPendingDeposit: true }]);
+    const [accepted] = (await getLead(A.ctx, l.id, TODAY)).quotes;
+    expect(quotePaymentFigures(accepted!, TODAY, false).figures.map((f) => f.value)).toEqual(["1500.00", "450.00", "1050.00", null]);
+
+    await setDepositReceived(A.ctx, q.id, TODAY);
+    expect((await paymentList()).leads).toMatchObject([{ id: l.id, stage: "gagne", pendingDeposit: false, eventReachedWithPendingDeposit: false }]);
+    const [recorded] = (await getLead(A.ctx, l.id, TODAY)).quotes;
+    expect(quotePaymentFigures(recorded!, TODAY, false).figures.at(-1)).toMatchObject({ value: null, status: "missing" });
+
+    await setQuoteStatus(A.ctx, q.id, "annule", { reason: "Prestation annulée" });
+    expect((await paymentList()).leads).toEqual([]);
+  });
+
+  it("encaissement : périmètre société et établissement, y compris si une demande liée a été déplacée", async () => {
+    const title = "Suivi encaissement de la brasserie";
+    const l = await createLead(A.ctx, { ...lead(), title, establishmentId: otherEst });
+    const q = await createQuote(A.ctx, {
+      establishmentId: otherEst, title, clientName: "Julie Test", validUntil: "2026-12-20",
+      lines: [{ label: "Menu", quantity: "2", unitPriceTtc: "50", vatRate: "10" }],
+    }, TODAY);
+    await attachQuote(A.ctx, l.id, q.id);
+    await sendQuote(A.ctx, q.id, "http://h", { email: false });
+    await setQuoteStatus(A.ctx, q.id, "accepte", { name: "Julie Test" });
+    const options = { selection: "all", filter: "encaissements", q: title } as const;
+    const limited = { ...A.ctx, establishmentIds: [est] };
+    expect((await listLeads(A.ctx, options, TODAY)).leads).toMatchObject([{ id: l.id, pendingDeposit: false }]);
+    expect((await listLeads(limited, options, TODAY)).leads).toEqual([]);
+    expect((await listLeads(B.ctx, options, TODAY)).leads).toEqual([]);
+    await expect(listLeads({ ...A.ctx, role: "chef" }, options, TODAY)).rejects.toThrow(PermissionDeniedError);
+    await expect(getLead(limited, l.id, TODAY)).rejects.toThrow(PermissionDeniedError);
+
+    await updateLead(A.ctx, l.id, { ...lead(), title });
+    expect((await listLeads(limited, options, TODAY)).leads).toEqual([]);
+    expect((await getLead(limited, l.id, TODAY)).quotes).toEqual([]);
   });
 
   it("recherche : % et _ sont cherchés tels quels", async () => {

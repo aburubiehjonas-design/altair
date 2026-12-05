@@ -1,26 +1,26 @@
 @import "tailwindcss";
 
 /*
- * ALTAIR Design System v3 — « Ivoire et bordeaux » (DESIGN_SYSTEM.md).
+ * ALTAIR Design System v3 — ivoire, rouge pâle et bordeaux (DESIGN_SYSTEM.md).
  * Toutes les couleurs, rayons, ombres et mouvements passent par ces jetons : aucun écran ne fixe sa propre couleur.
  */
 /* Un seul thème : le clair (décision du porteur, 01/12/2026). Seuls les bandeaux « encre » (.ink) sont sombres, par dessin. */
 
-/* ── Thème unique : ivoire, cartes blanches, anthracite, bordeaux ─────────────────────────────────────────── */
+/* ── Thème clair ──────────────────────────────────────────────────────────────────────────────────────── */
 :root, :root[data-theme="light"] {
   --bg: #faf7f2;              /* ivoire */
   --surface: #ffffff;
-  --surface-2: #f6f2eb;
-  --surface-3: #eee8de;
-  --border: #ebe5da;
-  --border-strong: #d6cdbe;
-  --text: #1d1a1b;            /* anthracite chaud */
-  --text-muted: #675f5c;
-  --silver: #7a716d;
-  --accent: #9b1c31;          /* bordeaux ALTAIR (aplats, bordures, focus) */
+  --surface-2: #f7f1ea;
+  --surface-3: #eee6db;
+  --border: #e9dfd5;
+  --border-strong: #d4c3b9;
+  --text: #2a1d20;            /* encre chaude */
+  --text-muted: #675b58;
+  --silver: #6f625e;
+  --accent: #8f353c;          /* bordeaux des actions */
   --accent-strong: #7d1426;
-  --accent-text: #9b1c31;
-  --accent-soft: rgb(155 28 49 / 0.08);
+  --accent-text: #8f353c;
+  --accent-soft: #fae7e5;     /* rouge pâle des sélections et pictogrammes */
   --aube: #b8862f;            /* or : rares mises en avant */
   --success: #0a633c;
   --warning: #8a5200;
@@ -32,7 +32,7 @@
   --danger-solid: #a8330a;
   --info-solid: #1b64b3;
   --field: #ffffff;
-  --ring: rgb(155 28 49 / 0.45);
+  --ring: #9a5359;
   --ring-soft: rgb(155 28 49 / 0.14);
   --elev-xs: 0 1px 2px rgb(45 30 22 / 0.05);
   --elev-sm: 0 1px 2px rgb(45 30 22 / 0.05), 0 2px 6px -2px rgb(45 30 22 / 0.06);
@@ -42,9 +42,7 @@
   --side-bg: #1f1a1b;         /* fond des bandeaux « encre » (anthracite) */
   --side-border: var(--border);
   --ink-glow: rgb(178 34 58 / 0.55);
-  --logo-wing: #1d1a1b;
-  --logo-body: #9b1c31;
-  --logo-star: #b8862f;
+  --logo-surface: transparent;
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236a6260' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: light;
 }
@@ -77,9 +75,7 @@
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b9aea8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: dark;
   --ring: rgb(242 170 180 / 0.7);
-  --logo-wing: #f7f2ea;
-  --logo-body: #d6465c;
-  --logo-star: #dcae5a;
+  --logo-surface: #fae7e5;
   color: var(--text);
 }
 

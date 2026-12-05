@@ -1,5 +1,7 @@
 # Feuille de route
 
+Le [plan du restaurant pilote V2](ALTAIR_V2_PILOTE.md) rapproche les 43 chapitres du nouveau cahier des charges du code existant et fixe les critères de passage par lot.
+
 | Phase | Contenu | État |
 |---|---|---|
 | 0 | Recherche, architecture, spécifications, vérification des API | **Largement fait** — API Pennylane/Cashpad documentées mais non vérifiées avec les accès réels |

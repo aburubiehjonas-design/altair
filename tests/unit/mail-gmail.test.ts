@@ -1,8 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { htmlToText, parseAddress, parseGmailMessage } from "@/lib/mail/gmail-api";
+import { getMessage, htmlToText, listMessageIds, parseAddress, parseGmailMessage, type GmailFetcher } from "@/lib/mail/gmail-api";
 import { classifyAttachment, classifyMessage, keepAttachment, senderLabel } from "@/lib/mail/classify";
 
 const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64url");
+
+describe("lecture de la boîte Gmail", () => {
+  const response = (body: unknown): GmailFetcher => async () => ({ ok: true, status: 200, json: async () => body });
+
+  it("accepte une boîte vide et poursuit une réponse paginée", async () => {
+    await expect(listMessageIds(response({ resultSizeEstimate: 0 }), "jeton", 0, 3)).resolves.toEqual([]);
+    const fetcher: GmailFetcher = (url) => new URL(url).searchParams.has("pageToken")
+      ? response({ messages: [{ id: "m2" }] })(url)
+      : response({ messages: [{ id: "m1" }], nextPageToken: "page2" })(url);
+    await expect(listMessageIds(fetcher, "jeton", 0, 3)).resolves.toEqual(["m1", "m2"]);
+  });
+
+  it("distingue un corps illisible d'une boîte vide", async () => {
+    const fetcher: GmailFetcher = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => { throw new SyntaxError("Réponse HTML"); },
+    });
+    await expect(listMessageIds(fetcher, "jeton", 0, 3)).rejects.toMatchObject({ code: "retryable" });
+    await expect(listMessageIds(response(null), "jeton", 0, 3)).rejects.toMatchObject({ code: "retryable" });
+    await expect(listMessageIds(response([]), "jeton", 0, 3)).rejects.toMatchObject({ code: "retryable" });
+  });
+
+  it("refuse une liste invalide ou un détail qui ne correspond pas au message demandé", async () => {
+    for (const body of [{ messages: {} }, { messages: [{ id: "m1" }, {}] }, { nextPageToken: 2 }]) {
+      await expect(listMessageIds(response(body), "jeton", 0, 3)).rejects.toMatchObject({ code: "retryable" });
+    }
+    await expect(getMessage(response({ id: "autre" }), "jeton", "m1")).rejects.toMatchObject({ code: "retryable" });
+    await expect(getMessage(response({ id: "m1" }), "jeton", "m1")).resolves.toMatchObject({ id: "m1" });
+  });
+});
 
 describe("analyse d'un e-mail Gmail (format full)", () => {
   it("en-têtes, texte, pièces jointes et date", () => {
