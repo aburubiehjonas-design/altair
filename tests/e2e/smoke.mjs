@@ -176,6 +176,11 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await shot(p, "07-administration");
   // Double authentification retirée partout (ADR-205) : plus de carte de réglage dans l'administration.
   assert.equal(await p.locator("[data-mfa-policy]").count(), 0, "aucune carte de double authentification");
+  // Journal, consultations sensibles et fichiers téléchargés retirés de la page (05/12) ; le journal reste à sa page.
+  assert.equal(await p.getByText(/30 derniers événements|Consultations sensibles|Fichiers générés téléchargés/).count(), 0, "plus de journaux sur l'administration");
+  await p.locator("[data-audit-journal-link]").click();
+  await p.waitForURL(/\/administration\/journal/);
+  await p.getByRole("button", { name: "Vérifier l'intégrité du journal" }).waitFor();
   // ALTAIR Mail (v0.160) : plus de module « à venir » ; boîte de réception ouverte, connexion Google en attente sans application.
   await p.goto(BASE + "/boite-mail/boites");
   await p.getByRole("heading", { name: "Boîtes mail reliées" }).waitFor();

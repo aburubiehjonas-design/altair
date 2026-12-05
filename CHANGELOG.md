@@ -1,7 +1,8 @@
 # Journal des modifications
 
-## [0.201.0] — 05/12/2026 — Installer ALTAIR sur son téléphone en un geste
+## [0.201.0] — 05/12/2026 — Installer ALTAIR en un geste, une administration allégée
 ### Modifié
+- **Administration** : blocs « Journal d'audit — 30 derniers événements », « Consultations sensibles — 30 dernières » et « Fichiers générés téléchargés — 30 derniers » retirés à la demande de Jonas (la journalisation serveur continue) ; bouton « Journal d'audit » vers la page complète, qui reçoit « Vérifier l'intégrité du journal ». Sociétés, établissements et formulaires en deux colonnes indépendantes, sans vide.
 - **Mon profil** : la carte « ALTAIR sur mon téléphone » passe en tête de page et remplace la liste d'étapes par un bouton « Installer sur mon téléphone » (invite d'installation du navigateur : Chrome, Edge, Samsung Internet), une seule consigne sur iPhone (Apple n'autorise pas de bouton) et, sur ordinateur, un QR code vers Mon profil. « Installé » s'affiche quand ALTAIR est déjà ouvert depuis son icône.
 
 ## [0.200.0] — 05/12/2026 — Un profil plus simple
