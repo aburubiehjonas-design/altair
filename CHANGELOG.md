@@ -1,10 +1,15 @@
 # Journal des modifications
 
-## [0.207.0] — 05/12/2026 — Mercuriale déposée sur la fiche fournisseur, produits créés automatiquement
+## [0.206.0] — 05/12/2026 — Mercuriale déposée sur la fiche fournisseur, produits créés automatiquement
 
 ### Ajouté
 - **Mercuriale sur la fiche fournisseur** : à la création (et tant que le fournisseur n'a aucune offre), un encadré « Mercuriale de … » sur sa fiche ; zone où déposer le fichier Excel ou CSV à la souris, lu dès qu'il est déposé ou choisi (aussi sur `/fournisseurs/[id]/tarifs`).
 - **Produits absents créés depuis la mercuriale** (`createItemsFromPriceList`) : à l'aperçu, chaque ligne non reconnue est proposée « Nouveau produit » avec sa famille et sa catégorie devinées d'après le nom, son unité lue dans la colonne « Unité » (KG, Lt, Pce, Btl…) ou devinée, et son prix ; cochée par défaut. Un bouton enregistre les nouveaux produits (fournisseur habituel, référence du fichier) puis tous les prix et offres. Un produit de même nom et même unité est repris, jamais dupliqué.
+## [0.205.0] — 05/12/2026 — Installer ALTAIR en un geste, une administration allégée
+### Modifié
+- **Administration** : blocs « Journal d'audit — 30 derniers événements », « Consultations sensibles — 30 dernières » et « Fichiers générés téléchargés — 30 derniers » retirés à la demande de Jonas (la journalisation serveur continue) ; bouton « Journal d'audit » vers la page complète, qui reçoit « Vérifier l'intégrité du journal ». Sociétés, établissements et formulaires en deux colonnes indépendantes, sans vide.
+- **Mon profil** : la carte « ALTAIR sur mon téléphone » passe en tête de page et remplace la liste d'étapes par un bouton « Installer sur mon téléphone » (invite d'installation du navigateur : Chrome, Edge, Samsung Internet), une seule consigne sur iPhone (Apple n'autorise pas de bouton) et, sur ordinateur, un QR code vers Mon profil. « Installé » s'affiche quand ALTAIR est déjà ouvert depuis son icône.
+
 ## [0.204.0] — 05/12/2026 — Plan de nettoyage : modifier, supprimer, réordonner
 
 ### Ajouté

@@ -54,7 +54,7 @@ export function PriceImportForm({ supplierId, today, thresholdPct }: { supplierI
 }
 
 /**
- * Zone où déposer la mercuriale à la souris (ou toucher pour choisir le fichier) : le fichier déposé est lu aussitôt (v0.207).
+ * Zone où déposer la mercuriale à la souris (ou toucher pour choisir le fichier) : le fichier déposé est lu aussitôt (v0.206).
  */
 function DropZone() {
   const input = useRef<HTMLInputElement>(null);

@@ -5,7 +5,7 @@ import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { getSecurityStatus, pendingTotp } from "@/lib/services/account";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
-import { InstallSteps } from "@/components/shell/install-hint";
+import { InstallCard } from "@/components/shell/install-hint";
 import { DisableMfa, EnrollMfa, PasswordForm, RegenerateCodes } from "./forms";
 import { mfaAvailable, hasPermission } from "@/lib/auth/permissions";
 import { myPinStatus } from "@/lib/services/clock";
@@ -25,6 +25,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const canEncrypt = encryptionAvailable();
   const pending = st.totpPending && canEncrypt ? await pendingTotp(s.user.id) : null;
   const pins = hasPermission(s.ctx, "self.view") || hasPermission(s.ctx, "haccp.record") ? await myPinStatus(s.ctx) : [];
+  // QR code vers Mon profil, pour ouvrir ALTAIR sur le téléphone depuis un ordinateur (adresse publique du site seulement).
+  const appUrl = process.env.APP_URL?.replace(/\/$/, "") || (process.env.ALTAIR_DOMAIN && /^[a-z0-9.-]+$/i.test(process.env.ALTAIR_DOMAIN) ? `https://${process.env.ALTAIR_DOMAIN}` : null);
+  const installQr = appUrl ? await QRCode.toString(`${appUrl}/profil`, { type: "svg", margin: 1 }) : null;
   const pendingQr = pending ? { secret: pending.secret, qrSvg: await QRCode.toString(pending.uri, { type: "svg", margin: 1 }) } : null;
 
   return (
@@ -33,6 +36,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       {mfaAvailable() && forced && !st.totpEnabledAt && <div className="mb-6" data-mfa-required><Alert tone="warning" title="Double authentification obligatoire">Votre organisation l&apos;impose aux comptes de direction. Activez-la ci-dessous (2 minutes avec une application comme Google Authenticator ou Authy) pour accéder au reste d&apos;ALTAIR.</Alert></div>}
       {mfaAvailable() && secours && <div className="mb-6"><Alert tone="warning" title="Vous vous êtes connecté avec un code de secours">Il est maintenant inutilisable. Il vous reste {st.recoveryCodesRemaining} code(s). Si votre téléphone est perdu, désactivez puis réactivez la double authentification avec le nouveau.</Alert></div>}
       <div className="grid items-start gap-6 xl:grid-cols-2">
+        <Card className="xl:col-span-2" data-install-card>
+          <CardTitle hint="Gratuit, sans App Store">ALTAIR sur mon téléphone</CardTitle>
+          <InstallCard qrSvg={installQr} />
+        </Card>
         <Card>
           <CardTitle>Identité</CardTitle>
           <dl className="grid grid-cols-[140px_1fr] gap-y-2 text-sm">
@@ -92,10 +99,6 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </Card>
         )}
 
-        <Card>
-          <CardTitle hint="Gratuit, sans App Store">ALTAIR sur votre téléphone</CardTitle>
-          <InstallSteps />
-        </Card>
       </div>
     </>
   );

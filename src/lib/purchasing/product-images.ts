@@ -191,7 +191,7 @@ export function unitFromText(raw: string | null | undefined): string | null {
 }
 
 /**
- * Fiche d'un produit créé depuis une mercuriale (v0.207) : famille, catégorie d'achat et unité devinées d'après le nom
+ * Fiche d'un produit créé depuis une mercuriale (v0.206) : famille, catégorie d'achat et unité devinées d'après le nom
  * (et la colonne « Unité » du fichier quand elle existe). Toujours modifiables ensuite sur la fiche produit.
  */
 export function guessProductSheet(name: string, fileUnit?: string | null): { family: string | null; category: "food" | "beverage" | "cleaning_maintenance"; unit: string } {

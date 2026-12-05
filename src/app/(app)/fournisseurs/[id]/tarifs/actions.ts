@@ -54,7 +54,7 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
   try {
     const lines = JSON.parse(String(f.get("lines") ?? "[]")) as { itemId: string; priceHt: string; ref: string | null; offerPriceHt?: string | null }[];
     const basis = f.get("basis") === "pack" ? "pack" : "unit";
-    // Produits absents d'ALTAIR cochés à l'aperçu : créés d'abord, puis leurs prix appliqués avec les autres (v0.207).
+    // Produits absents d'ALTAIR cochés à l'aperçu : créés d'abord, puis leurs prix appliqués avec les autres (v0.206).
     const toCreate = JSON.parse(String(f.get("create") ?? "[]")) as { name: string; unit: string; ref: string | null; priceHt: string }[];
     const made = toCreate.length ? await createItemsFromPriceList(s.ctx, supplierId, toCreate) : { created: 0, lines: [] };
     const known = new Set(lines.map((l) => l.itemId));
