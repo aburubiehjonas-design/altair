@@ -6,7 +6,7 @@ import { writeAudit } from "./audit";
 
 export class ModulePacksError extends Error {}
 
-/** Packs choisis par l'organisation (tous pour un compte d'avant v0.193). */
+/** Packs choisis par l'organisation (tous pour un compte d'avant v0.194). */
 export async function getModulePacks(ctx: AccessContext, dbx: DB = defaultDb): Promise<PackCode[]> {
   const [o] = await dbx.select({ p: schema.organizations.modulePacks }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
   return normalizePacks(o?.p);

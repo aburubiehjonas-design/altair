@@ -69,7 +69,7 @@ export const signupSchema = z.object({
   email: z.string({ error: "Adresse e-mail obligatoire" }).trim().toLowerCase().max(200, "Adresse e-mail trop longue").email("Adresse e-mail invalide"),
   password: z.string({ error: "Mot de passe obligatoire" }).max(256, "Mot de passe trop long."),
   acceptTerms: z.literal(true, { error: "Acceptez les conditions d'utilisation et la politique de confidentialité pour continuer." }),
-  /** Packs choisis (v0.193) : au moins un ; absent = les trois (anciens formulaires, scripts). */
+  /** Packs choisis (v0.194) : au moins un ; absent = les trois (anciens formulaires, scripts). */
   modulePacks: z.array(z.enum(PACK_CODES, { error: "Module inconnu." })).min(1, "Choisissez au moins un module : HACCP, RH & Planning ou Achats.").max(PACK_CODES.length)
     .transform((l) => PACK_CODES.filter((c) => l.includes(c))).default([...PACK_CODES]),
 });

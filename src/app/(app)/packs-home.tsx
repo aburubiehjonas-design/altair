@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 const PACK_ICON: Record<PackCode, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes };
 
 /**
- * Accueil quand le côté Finance et Pilotage est masqué (v0.193) : un bloc par pack choisi, avec son tableau de bord
+ * Accueil quand le côté Finance et Pilotage est masqué (v0.194) : un bloc par pack choisi, avec son tableau de bord
  * et ses écrans du quotidien, seulement ceux que la personne a le droit d'ouvrir. La direction choisit ses packs ici.
  */
 export function PacksHome({ ctx, orgName, packs, hiddenNotice, startCard }: { ctx: AccessContext; orgName: string; packs: readonly PackCode[]; hiddenNotice: boolean; startCard?: ReactNode }) {
