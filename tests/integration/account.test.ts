@@ -13,12 +13,14 @@ let T: Awaited<ReturnType<typeof makeTenant>>;
 let email = "";
 const PW = "MotDePasseTest-123";
 
+// Double authentification retirée par défaut (ADR-205) : ces tests vérifient qu'elle fonctionne toujours si on la rétablit (ALTAIR_MFA=on).
 beforeAll(async () => {
+  process.env.ALTAIR_MFA = "on";
   await resetTestDatabase();
   T = await makeTenant("Gamma");
   email = (await db.select().from(schema.users).where(eq(schema.users.id, T.userId)))[0]!.email;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => { delete process.env.ALTAIR_MFA; await pool.end(); });
 
 async function sessionOf(password: string) {
   const r = await login(email, password, meta);
@@ -33,7 +35,7 @@ describe("Changement de mot de passe", () => {
     const s2 = await sessionOf(PW);
     const keep = await sessionIdOf(s1.token);
     await expect(changePassword(T.userId, { current: "faux", next: "NouveauMotDePasse-2026", keepSessionId: keep }, meta)).rejects.toThrow(/actuel incorrect/);
-    await expect(changePassword(T.userId, { current: PW, next: "court1", keepSessionId: keep }, meta)).rejects.toThrow(/12 caractères/);
+    await expect(changePassword(T.userId, { current: PW, next: "court", keepSessionId: keep }, meta)).rejects.toThrow(/6 caractères/);
     await expect(changePassword(T.userId, { current: PW, next: PW, keepSessionId: keep }, meta)).rejects.toThrow(/différent/);
     await changePassword(T.userId, { current: PW, next: "NouveauMotDePasse-2026", keepSessionId: keep }, meta);
     expect(await getSession(s1.token)).not.toBeNull();

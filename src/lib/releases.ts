@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.191.0",
+    version: "0.195.0",
     date: "2026-12-05",
     title: "Commander sur la tablette et importer son inventaire",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "Livraison incomplète : cochez « le manquant arrivera plus tard » à la réception, ALTAIR crée le reliquat et le compte comme « en livraison ». Les commandes envoyées mais pas encore confirmées par le fournisseur sont listées à part.", href: "/achats/commandes/du-jour" },
       { text: "Commandes récurrentes : votre liste habituelle (ex. la crèmerie du lundi) est préparée toute seule en brouillon les jours choisis, au prix du jour. Rien ne part chez le fournisseur sans vous.", href: "/achats/commandes/recurrentes" },
       { text: "Importer un inventaire depuis Excel, CSV ou PDF : ALTAIR reconnaît vos produits, convertit les unités (grammes en kilos, colis en unités), peut créer les produits absents, et vous montre tout avant d'enregistrer. L'inventaire reste un brouillon jusqu'à votre validation, puis il est figé.", href: "/stocks/inventaires/importer" },
+    ],
+  },
+  {
+    version: "0.191.0",
+    date: "2026-12-05",
+    title: "Connexion plus simple : sans code et avec un mot de passe court",
+    highlights: [
+      { text: "La connexion ne demande plus que l'adresse e-mail et le mot de passe : plus aucun code à 6 chiffres, pour personne, y compris la direction." },
+      { text: "Un mot de passe de 6 caractères suffit désormais, sans obligation de mélanger lettres et chiffres." },
+      { text: "Vous restez prévenu par notification et par e-mail à chaque connexion depuis un appareil jamais utilisé. Mon profil liste vos appareils et vos sessions ouvertes, et permet de fermer les autres sessions.", href: "/profil#appareils" },
     ],
   },
   {

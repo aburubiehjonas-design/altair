@@ -8,7 +8,7 @@
 - [x] Décliner le nouvel emblème Altaïr sur le site, le favicon et les icônes de l'application.
 - [x] Conserver les lignes d'articles identiques sans référence dans les exports associés et empêcher les imports détaillés simultanés du même ticket.
 - [x] Créer la vue des encaissements à vérifier sur les dossiers commerciaux et l'aperçu du Flash de fermeture.
-- [x] V2 §6 et §10 (v0.191) : tuiles de commande sur tablette avec barre du minimum et heure limite, reliquats, commandes récurrentes, import d'inventaire Excel/CSV/PDF avec aperçu.
+- [x] V2 §6 et §10 (v0.195) : tuiles de commande sur tablette avec barre du minimum et heure limite, reliquats, commandes récurrentes, import d'inventaire Excel/CSV/PDF avec aperçu.
 - [ ] V2 §6 : envoi du bon par e-mail depuis ALTAIR (aujourd'hui e-mail prérempli dans la messagerie et bon imprimable) une fois Gmail pilote validé et sur accord du porteur ; catalogues METRO, Transgourmet, Sysco, Pomona à vérifier fournisseur par fournisseur.
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
