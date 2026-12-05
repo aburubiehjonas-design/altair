@@ -51,7 +51,7 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
       {sp.signature === "envoyee" && <Alert tone="success" title="Document envoyé pour signature : le salarié a reçu le lien par e-mail." />}
       {sp.erreur && <Alert tone="danger" title={sp.erreur.slice(0, 300)} />}
 
-      <Section icon={<FileText />} title="Documents" action={canManage ? (
+      <Section id="signatures" icon={<FileText />} title="Documents" action={canManage ? (
         <Menu label="Ajouter un document" icon={<Plus className="h-4 w-4" aria-hidden />} testId="ajouter-document" items={[
           { href: `${base}&fenetre=generer`, label: "Générer un document" }, { href: `${base}&fenetre=importer`, label: "Importer un document" },
         ]} />
@@ -98,7 +98,8 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
                     <td>{sig ? <Badge tone="success">Signé le {sig.signedAt ? fr(sig.signedAt) : ""}</Badge> : <span className="text-xs text-muted">-</span>}</td>
                     <td className="num text-xs">{fr(f.createdAt)}</td>
                     <td><div className="flex flex-wrap gap-1.5">
-                      <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className={small}>Voir</a>
+                      {sig ? <a href={`/equipe/signatures/${sig.id}`} target="_blank" rel="noopener" className={small}>Voir l&apos;exemplaire signé</a>
+                        : <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className={small}>Voir</a>}
                       {canManage && <ActionForm action={deleteFileAction} hidden={{ fileId: f.id, employeeId: e.id }} submit="Supprimer" confirm="Supprimer ce fichier ?" className="space-y-1" buttonClass={small} />}
                     </div></td>
                   </tr>

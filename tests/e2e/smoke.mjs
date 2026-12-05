@@ -899,7 +899,11 @@ await step("e-mails Gmail et signature électronique d'un contrat", async () => 
     await p.goto(BASE + "/equipe?q=" + first);
     await p.getByRole("link", { name: `${first} Testeur` }).click();
     await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
-    await p.locator("li", { hasText: "Contrat de travail" }).filter({ has: p.getByRole("button", { name: "Envoyer pour signature" }) }).first().getByRole("button", { name: "Envoyer pour signature" }).click();
+    // Fiche v0.211 : Ajouter un document › Générer › modèle « Contrat de travail » › Envoyer pour signature.
+    await p.locator("[data-menu=ajouter-document] summary").click();
+    await p.getByRole("menuitem", { name: "Générer un document" }).click();
+    await p.locator("label", { hasText: "Contrat de travail" }).first().click();
+    await p.getByRole("button", { name: "Envoyer pour signature" }).click();
     await p.getByText("Document envoyé pour signature : le salarié a reçu le lien par e-mail.").waitFor();
     const to = `${first.toLowerCase()}@exemple.test`;
     const link = /#jeton=([\w-]+)/.exec((await mail("signature_demande", to)).text)[1];
@@ -922,7 +926,7 @@ await step("e-mails Gmail et signature électronique d'un contrat", async () => 
     await m.getByText(/Document signé/).first().waitFor();
     await ctx.close();
     await p.reload();
-    await p.locator("#signatures").getByText("Signé", { exact: true }).waitFor();
+    await p.locator("#signatures").getByText(/^Signé le/).first().waitFor();
     const href = await p.locator("#signatures").getByRole("link", { name: "Voir l'exemplaire signé" }).first().getAttribute("href");
     const r = await p.request.get(BASE + href);
     assert.equal(r.headers()["content-type"], "application/pdf");
