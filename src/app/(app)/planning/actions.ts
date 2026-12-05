@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PlanningError, addShiftFromTemplate, createShift, deleteShift, deleteShiftTemplate, deleteShifts, duplicateWeek, moveShift, removeAbsence, saveDayNote, saveShiftTemplate, setAbsence, setWeekBudget, setWeekPublished, unvalidateShift, updateShift, validateDay, validateShift } from "@/lib/services/planning";
+import { PlanningError, addShiftFromTemplate, createShift, deleteShiftsById, moveAbsences, deleteShift, deleteShiftTemplate, deleteShifts, duplicateWeek, moveShift, removeAbsence, saveDayNote, saveShiftTemplate, setAbsence, setWeekBudget, setWeekPublished, unvalidateShift, updateShift, validateDay, validateShift } from "@/lib/services/planning";
 import { addDays, mondayOf } from "@/lib/team/planning";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
@@ -158,6 +158,99 @@ export async function dropTemplateDnd(input: { templateId: string; employeeId?: 
   catch (e) { return dndError(e); }
   revalidatePath("/planning");
   return { ok: true, message: "Shift ajouté." };
+}
+
+/** Glisser-déposer d'un repos ou d'une absence (bloc de jours) vers un autre jour ou un autre salarié. */
+export async function moveAbsenceDnd(input: { ids: string[]; employeeId?: string; dayOffset: number; copy?: boolean }): Promise<DndResult> {
+  const s = await requirePage("team.manage");
+  try {
+    const r = await moveAbsences(s.ctx, (Array.isArray(input.ids) ? input.ids : []).map(String), { employeeId: input.employeeId ? String(input.employeeId) : undefined, dayOffset: Number(input.dayOffset), copy: !!input.copy });
+    if (!r.moved) return { ok: true, message: "Rien à déplacer." };
+  } catch (e) { return dndError(e); }
+  revalidatePath("/planning");
+  return { ok: true, message: input.copy ? "Absence copiée." : "Absence déplacée." };
+}
+
+/* ── Édition rapide sur la grille (petite fenêtre au clic) : pas de changement de page. ── */
+
+export type QuickShift = { id?: string; establishmentId: string; employeeId: string | null; team: string | null; date: string; startTime: string; endTime: string; breakMinutes: string; tag: string; note?: string | null; color?: string | null };
+
+export async function quickSaveShift(input: QuickShift): Promise<DndResult> {
+  const s = await requirePage("team.manage");
+  const data = {
+    establishmentId: String(input.establishmentId), employeeId: input.employeeId ? String(input.employeeId) : null, team: input.team ? String(input.team) : null,
+    date: String(input.date), startTime: String(input.startTime), endTime: String(input.endTime), breakMinutes: String(input.breakMinutes ?? ""), tag: String(input.tag ?? ""),
+    note: input.note == null ? "" : String(input.note), color: input.color == null ? "" : String(input.color),
+  };
+  try { if (input.id) await updateShift(s.ctx, String(input.id), data); else await createShift(s.ctx, data); } catch (e) { return dndError(e); }
+  revalidatePath("/planning");
+  return { ok: true, message: input.id ? "Shift modifié." : "Shift ajouté." };
+}
+
+/**
+ * Volet « Créer un shift » : un ou plusieurs collaborateurs (ou non assigné), répété sur plusieurs jours.
+ * Chaque shift passe par les contrôles habituels ; ceux qui échouent sont listés, les autres sont créés.
+ */
+export async function quickCreateShifts(input: {
+  establishmentId: string; employeeIds: string[]; team: string | null; dates: string[]; startTime: string; endTime: string;
+  breaks: { minutes: string; paid: boolean }[]; meals: string; tag: string; note: string;
+}): Promise<DndResult> {
+  const s = await requirePage("team.manage");
+  const ids = (Array.isArray(input.employeeIds) ? input.employeeIds : []).map(String).slice(0, 60);
+  const dates = [...new Set((Array.isArray(input.dates) ? input.dates : []).map(String))].slice(0, 31);
+  if (!dates.length) return { ok: false, message: "Choisissez au moins un jour." };
+  const breaks = (Array.isArray(input.breaks) ? input.breaks : []).slice(0, 6).map((b) => ({ minutes: Number(b.minutes), paid: !!b.paid }));
+  if (breaks.some((b) => !Number.isInteger(b.minutes) || b.minutes <= 0 || b.minutes > 240)) return { ok: false, message: "Durée de pause entre 1 et 240 minutes." };
+  // Pause non rémunérée : retirée du temps de travail. Pause rémunérée : comptée comme travaillée, gardée dans la note du shift.
+  const unpaid = breaks.filter((b) => !b.paid).reduce((n, b) => n + b.minutes, 0);
+  const paid = breaks.filter((b) => b.paid).map((b) => `${b.minutes} min`);
+  const note = [String(input.note ?? "").trim(), paid.length ? `Pause rémunérée : ${paid.join(" + ")}` : ""].filter(Boolean).join(" · ");
+  const base = { establishmentId: String(input.establishmentId), startTime: String(input.startTime), endTime: String(input.endTime), breakMinutes: unpaid, tag: String(input.tag ?? ""), note, meals: String(input.meals ?? "") };
+  const targets = ids.length ? ids.map((id) => ({ employeeId: id, team: null })) : [{ employeeId: null, team: input.team ? String(input.team) : null }];
+  let created = 0;
+  const errors: string[] = [];
+  for (const t of targets) for (const date of dates) {
+    try { await createShift(s.ctx, { ...base, ...t, date }); created++; }
+    catch (e) { const m = dndError(e).message; if (!errors.includes(m)) errors.push(m); }
+  }
+  if (created) revalidatePath("/planning");
+  if (!created) return { ok: false, message: errors[0] ?? "Aucun shift créé." };
+  return { ok: true, message: `${created} shift(s) ajouté(s).${errors.length ? ` Non créés : ${errors.slice(0, 2).join(" · ")}` : ""}` };
+}
+
+export async function quickDeleteShift(id: string): Promise<DndResult> {
+  const s = await requirePage("team.manage");
+  try { await deleteShift(s.ctx, String(id)); } catch (e) { return dndError(e); }
+  revalidatePath("/planning");
+  return { ok: true, message: "Shift supprimé." };
+}
+
+/** Suppression des shifts cochés sur la grille ; les shifts validés (paie) sont conservés. */
+export async function quickDeleteShifts(ids: string[]): Promise<DndResult> {
+  const s = await requirePage("team.manage");
+  let n = 0;
+  try { n = (await deleteShiftsById(s.ctx, (Array.isArray(ids) ? ids : []).map(String))).deleted; } catch (e) { return dndError(e); }
+  revalidatePath("/planning");
+  return { ok: true, message: `${n} shift(s) supprimé(s).` };
+}
+
+export async function quickAddTemplate(input: { templateId: string; employeeId: string | null; team: string | null; date: string }): Promise<DndResult> {
+  return dropTemplateDnd(input);
+}
+
+export async function quickSetAbsence(input: { employeeId: string; date: string; until?: string | null; kind: string; part?: string; note?: string }): Promise<DndResult> {
+  const s = await requirePage("team.manage");
+  try { await setAbsence(s.ctx, { employeeId: String(input.employeeId), date: String(input.date), until: input.until ? String(input.until) : null, kind: String(input.kind), part: input.part ? String(input.part) : "journee", note: input.note ? String(input.note) : null }); }
+  catch (e) { return dndError(e); }
+  revalidatePath("/planning");
+  return { ok: true, message: "Absence posée." };
+}
+
+export async function quickRemoveAbsences(ids: string[]): Promise<DndResult> {
+  const s = await requirePage("team.manage");
+  try { for (const id of (Array.isArray(ids) ? ids : []).slice(0, 62)) await removeAbsence(s.ctx, String(id)); } catch (e) { return dndError(e); }
+  revalidatePath("/planning");
+  return { ok: true, message: "Absence retirée." };
 }
 
 export async function addFromTemplateAction(_p: ActionState, f: FormData): Promise<ActionState> {

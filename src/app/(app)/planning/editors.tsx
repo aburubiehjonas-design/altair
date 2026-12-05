@@ -106,25 +106,34 @@ export function AbsenceEditor({ c, employee, date, existing }: { c: Ctx; employe
   );
 }
 
+/** Publier, republier ou dépublier la semaine (barre du haut du planning). */
 export function WeekActions({ c, week, published }: { c: Ctx; week: string; published: boolean }) {
-  const [ds, da, dp] = useActionState(duplicateWeekAction, init);
-  const daSubmit = useKeptSubmit(ds, da);
   const [ps, pa, pp] = useActionState(publishWeekAction, init);
   const paSubmit = useKeptSubmit(ps, pa);
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
-        <form action={da} onSubmit={daSubmit}><Hidden c={c} /><input type="hidden" name="week" value={week} /><Button type="submit" size="sm" variant="secondary" disabled={dp}>{dp ? "Copie…" : "Dupliquer la semaine précédente"}</Button></form>
-        <form action={pa} onSubmit={paSubmit}>
-          <Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="1" />
-          <Button type="submit" size="sm" disabled={pp}>{published ? "Republier" : "Publier la semaine"}</Button>
-        </form>
-        {published && (
-          <form action={pa} onSubmit={paSubmit}><Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="0" /><Button type="submit" size="sm" variant="ghost" disabled={pp}>Dépublier</Button></form>
-        )}
-      </div>
-      <Msg s={ds.message ? ds : ps} />
+    <div className="flex items-center gap-2" data-week-actions>
+      {published && (
+        <form action={pa} onSubmit={paSubmit}><Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="0" /><Button type="submit" size="sm" variant="ghost" disabled={pp} className="h-9 text-danger">Dépublier</Button></form>
+      )}
+      <form action={pa} onSubmit={paSubmit}>
+        <Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="1" />
+        <Button type="submit" size="sm" disabled={pp} className="h-9">{published ? "Republier" : "Publier la semaine"}</Button>
+      </form>
+      {ps.message && <p role="status" className={cn("fixed bottom-5 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-[12px] border bg-surface px-4 py-2.5 text-[13px] font-medium shadow-pop", ps.status === "success" ? "border-success/30 text-success" : "border-danger/30 text-danger")}>{ps.message}</p>}
     </div>
+  );
+}
+
+/** « Dupliquer la semaine précédente » (menu ⋯ du planning). */
+export function DuplicateWeekButton({ c, week }: { c: Ctx; week: string }) {
+  const [ds, da, dp] = useActionState(duplicateWeekAction, init);
+  const daSubmit = useKeptSubmit(ds, da);
+  return (
+    <form action={da} onSubmit={daSubmit}>
+      <Hidden c={c} /><input type="hidden" name="week" value={week} />
+      <button type="submit" disabled={dp} className="block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-surface-2 disabled:opacity-50">{dp ? "Copie…" : "Dupliquer la semaine précédente"}</button>
+      {ds.message && <p className={cn("px-2.5 pb-1 text-[11px]", ds.status === "success" ? "text-success" : "text-danger")}>{ds.message}</p>}
+    </form>
   );
 }
 
@@ -148,8 +157,8 @@ export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: str
   return (
     <form action={a} onSubmit={aSubmit} className="group/note flex items-center gap-1" data-day-note-form={date}>
       <Hidden c={c} /><input type="hidden" name="date" value={date} />
-      <input name="text" defaultValue={text} maxLength={500} placeholder="Note…" aria-label={`Note du ${date.split("-").reverse().join("/")}`}
-        className="h-8 w-full min-w-0 rounded-[10px] border border-border bg-surface px-2 text-xs text-fg placeholder:text-muted hover:border-border-strong focus:border-accent focus:outline-none" />
+      <input name="text" defaultValue={text} maxLength={500} placeholder="+ note" aria-label={`Note du ${date.split("-").reverse().join("/")}`}
+        className="h-7 w-full min-w-0 rounded-[8px] border border-transparent bg-transparent px-1.5 text-xs text-fg placeholder:text-muted/60 hover:border-border focus:border-accent focus:bg-surface focus:outline-none" />
       <button type="submit" disabled={p} className="rounded px-1 text-[11px] text-muted opacity-0 hover:text-fg focus:opacity-100 group-focus-within/note:opacity-100" aria-label="Enregistrer la note">OK</button>
       {s.status === "error" && <span role="status" className="text-[11px] text-danger">{s.message}</span>}
     </form>

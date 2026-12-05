@@ -1,26 +1,36 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, ChevronLeft, ChevronRight, Plus, Printer, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Printer, X } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { clockedTimesForWeek, cumulativeBalances, listShiftTemplates, weekPerformance } from "@/lib/services/planning";
+import { leaveBalancesFor } from "@/lib/services/leave";
 import { planningCostStrip } from "@/lib/services/planning-strip";
 import { CostStrip } from "@/components/planning/cost-strip";
 import { D, formatEUR, Money } from "@/lib/finance";
-import { DAY_LABELS, absenceLabel, absenceShort, addDays, fmtHours, isoWeekNumber, mondayOf, shiftColor, shortDate, span, workedMinutes } from "@/lib/team/planning";
+import { DAY_LABELS, absenceLabel, addDays, fmtHours, isoWeekNumber, mondayOf, realWorkedMinutes, shiftColor, shortDate, span, workedMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
-import { AbsenceEditor, BudgetForm, BulkDeleteForm, DayNoteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions } from "./editors";
-import { DraggableShift, DraggableTemplate, DropCell, TimelineBar } from "./dnd";
+import { AbsenceEditor, BudgetForm, BulkDeleteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions, DayNoteForm, DuplicateWeekButton } from "./editors";
+import { DraggableTemplate, TimelineBar } from "./dnd";
+import { AbsenceBar, EmployeeSearch, EstablishmentSelect, GridCell, MoreMenu, PlanningGrid, PlanningToast, SelectionBar, ShiftCard, StatsDrawer } from "./grid";
 
 export const metadata: Metadata = { title: "Planning" };
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 /** 07:00 → 7h00, comme sur un planning papier. */
 const hm = (t: string) => `${Number(t.slice(0, 2))}h${t.slice(3, 5)}`;
 const signed = (m: number) => `${m > 0 ? "+" : m < 0 ? "-" : ""}${fmtHours(Math.abs(m))}`;
+/** Écart pointé / prévu : « +03mn », « -1h14 ». */
+const deltaLabel = (m: number) => {
+  const a = Math.abs(m), s = m > 0 ? "+" : m < 0 ? "-" : "±";
+  return a < 60 ? `${s}${String(a).padStart(2, "0")}mn` : `${s}${Math.floor(a / 60)}h${String(a % 60).padStart(2, "0")}`;
+};
 const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
+const DAY3 = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const fmtDay = (iso: string, withYear = false) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
 
 export default async function PlanningPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("team.view");
@@ -34,6 +44,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const jour = isDate(sp.jour) && mondayOf(sp.jour) === monday ? sp.jour : monday <= today && today <= addDays(monday, 6) ? today : monday;
   const [perf, templates, clocked, balances, strip] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday)]);
   const w = perf.week;
+  const leave = await leaveBalancesFor(s.ctx, w.rows.map((r) => r.employee.id));
   const canManage = hasPermission(s.ctx, "team.manage");
   // Filtre d'équipe (salle, cuisine…) : même vue, une équipe ou toutes.
   const teamFilter = typeof sp.equipe === "string" && w.teams.includes(sp.equipe) ? sp.equipe : null;
@@ -44,26 +55,28 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const c = { establishmentId: est.id, vue };
   const employees = w.rows.filter((r) => !r.employee.archivedAt).map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }));
   const allShifts = [...w.rows.flatMap((r) => r.shifts), ...w.unassigned];
+  type Shift = (typeof allShifts)[number];
 
-  // Panneau d'édition (paramètres ajout / shift / absence).
+  // Fenêtre d'édition complète (« Plus d'options ») : couleur, note, validation des heures réelles, absence sur plusieurs jours.
   const editShift = typeof sp.shift === "string" ? allShifts.find((x) => x.id === sp.shift) : undefined;
   const addFor = typeof sp.ajout === "string" ? sp.ajout : null;
   const absFor = typeof sp.absence === "string" ? w.rows.find((r) => r.employee.id === sp.absence) : undefined;
   const editDate = isDate(sp.date) ? sp.date : jour;
   const closeHref = vue === "jour" ? `${base}&semaine=${monday}&vue=jour&jour=${jour}` : vue === "heures" ? `${base}&semaine=${monday}&vue=heures` : `${base}&semaine=${monday}`;
   const bulk = canManage && sp.panneau === "suppression";
-  const panel = bulk ? (
-    <Card className="mb-6 max-w-4xl">
-      <CardTitle action={<Link href={closeHref} className="text-xs text-muted hover:text-fg">Fermer</Link>} hint="Les shifts déjà validés (heures réelles) sont conservés">Supprimer des shifts sur plusieurs personnes</CardTitle>
-      <BulkDeleteForm c={c} employees={w.rows.filter((r) => shownTeams.includes(r.employee.team)).map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }))}
-        days={w.days.map((d, i) => ({ date: d, label: `${DAY_LABELS[i]} ${shortDate(d)}` }))} />
-    </Card>
-  ) : canManage && (editShift || addFor || absFor) ? (
-    <Card className="mb-6 max-w-3xl">
-      <CardTitle action={<Link href={closeHref} className="text-xs text-muted hover:text-fg">Fermer</Link>}>
-        {editShift ? "Modifier le shift" : absFor ? `Repos ou absence · ${absFor.employee.firstName} ${absFor.employee.lastName}` : "Nouveau shift"}
-      </CardTitle>
-      {absFor ? (
+  const modal = (title: string, body: React.ReactNode, wide = false) => (
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-fg/15 p-4 pt-[8vh]" data-planning-modal>
+      <Card className={cn("w-full", wide ? "max-w-4xl" : "max-w-2xl")}>
+        <CardTitle action={<Link href={closeHref} scroll={false} aria-label="Fermer" className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg"><X className="h-4 w-4" /></Link>}>{title}</CardTitle>
+        {body}
+      </Card>
+    </div>
+  );
+  const panel = bulk ? modal("Supprimer des shifts sur plusieurs personnes",
+    <BulkDeleteForm c={c} employees={w.rows.filter((r) => shownTeams.includes(r.employee.team)).map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }))}
+      days={w.days.map((d, i) => ({ date: d, label: `${DAY_LABELS[i]} ${shortDate(d)}` }))} />, true)
+    : canManage && (editShift || addFor || absFor) ? modal(editShift ? "Modifier le shift" : absFor ? `Repos ou absence · ${absFor.employee.firstName} ${absFor.employee.lastName}` : "Nouveau shift",
+      absFor ? (
         <AbsenceEditor c={c} employee={{ id: absFor.employee.id, name: absFor.employee.firstName }} date={editDate}
           existing={absFor.absences.filter((a) => a.date === editDate).map((a) => ({ id: a.id, label: `${absenceLabel(a.kind)}${PART[a.part] ?? ""}` }))} />
       ) : (
@@ -78,9 +91,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           )}
           {editShift && editShift.employeeId && editShift.date <= today && <div className="mt-4"><ValidationForm c={c} shift={{ ...editShift, validated: !!editShift.validatedAt }} /></div>}
         </>
-      )}
-    </Card>
-  ) : null;
+      )) : null;
 
   const teamPublished = (t: string) => w.status !== "brouillon" && (!w.publishedTeams || w.publishedTeams.includes(t));
   const statusBadge = w.status !== "brouillon" && w.publishedTeams ? <Badge tone="warning">Publié pour {w.publishedTeams.join(", ")}</Badge>
@@ -88,117 +99,163 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
     : w.status === "modifie" ? <Badge tone="warning">Modifié depuis la publication</Badge> : <Badge>Brouillon</Badge>;
   const dayMinutes = (d: string) => allShifts.filter((x) => x.date === d && x.employeeId).reduce((n, x) => n + workedMinutes(x), 0);
   const alertsBy = (empId: string) => w.alerts.filter((a) => a.employeeId === empId);
-  const chipBody = (x: (typeof allShifts)[number]) => (
-    <>
-      {x.tag && <span className="block font-semibold">{x.tag}</span>}
-      <span className="num">{hm(x.startTime)} - {hm(x.endTime)}{x.breakMinutes ? ` (${x.breakMinutes}mn)` : ""}</span>{x.validatedAt && <span className={x.noShow ? "ml-1 text-danger" : "ml-1 text-success"} title={x.noShow ? "Absent" : `Validé : ${x.actualStart}–${x.actualEnd}`}>{x.noShow ? "absent" : "✓"}</span>}
-    </>
-  );
-  const chipClass = (x: (typeof allShifts)[number]) => cn("block rounded-md border px-1.5 py-1 text-[11px] leading-tight", shiftColor(x).cls, canManage && "hover:ring-1 hover:ring-accent");
-  const chipHref = (x: (typeof allShifts)[number]) => `${base}&semaine=${monday}&shift=${x.id}${vue === "jour" ? `&vue=jour&jour=${jour}` : ""}`;
-  const chip = (x: (typeof allShifts)[number]) => canManage && !x.validatedAt
-    ? <DraggableShift key={x.id} id={x.id} href={chipHref(x)} className={chipClass(x)} title="Glisser vers une autre case pour déplacer (Alt ou Ctrl : copier)">{chipBody(x)}</DraggableShift>
-    : <Link key={x.id} href={canManage ? chipHref(x) : "#"} className={chipClass(x)}>{chipBody(x)}</Link>;
-  /** Heures réellement pointées (pointeuse), sous le planning : seulement pour les rôles qui voient la pointeuse. */
+
+  /** Heures réelles d'un shift : validées, sinon pointées ce jour-là (seulement s'il n'y a qu'un shift ce jour, et pour les rôles qui voient la pointeuse). */
+  const realOf = (x: Shift): { label: string; minutes: number } | null => {
+    if (x.validatedAt) {
+      if (x.noShow) return { label: "Absent", minutes: 0 };
+      const m = realWorkedMinutes(x);
+      return x.actualStart && x.actualEnd && m !== null ? { label: `${hm(x.actualStart)} - ${hm(x.actualEnd)}`, minutes: m } : null;
+    }
+    if (!x.employeeId || !clocked) return null;
+    const same = allShifts.filter((y) => y.employeeId === x.employeeId && y.date === x.date);
+    const c0 = clocked.get(`${x.employeeId}|${x.date}`);
+    if (!c0 || same.length !== 1 || c0.minutes === null) return null;
+    return { label: c0.label.replace(/(\d{2}):(\d{2})/g, (_m, h: string, mm: string) => `${Number(h)}h${mm}`).replace(/–/g, " - "), minutes: c0.minutes };
+  };
+  /** Heures réalisées de la semaine : validées, sinon pointées. */
+  const workedWeek = (empId: string) => w.days.reduce((n, d) => {
+    const sh = allShifts.filter((x) => x.employeeId === empId && x.date === d);
+    if (sh.some((x) => x.validatedAt)) return n + sh.reduce((t, x) => t + (realWorkedMinutes(x) ?? 0), 0);
+    return n + (clocked?.get(`${empId}|${d}`)?.minutes ?? 0);
+  }, 0);
+
+  const card = (x: Shift) => {
+    const real = realOf(x), planned = workedMinutes(x), col = shiftColor(x);
+    const title = `${x.tag ? `${x.tag} · ` : ""}${hm(x.startTime)} - ${hm(x.endTime)}${x.breakMinutes ? `, pause ${x.breakMinutes} min` : ""}${x.note ? ` · ${x.note}` : ""}`;
+    return (
+      <ShiftCard key={x.id} shift={{ id: x.id, date: x.date, startTime: x.startTime, endTime: x.endTime, breakMinutes: x.breakMinutes, tag: x.tag, employeeId: x.employeeId, team: x.team, locked: !!x.validatedAt, title }}
+        className={cn("block rounded-md border border-l-[3px] px-1.5 py-1 text-[11px] leading-tight", col.cls)}>
+        <span className="flex items-center justify-between gap-1">
+          <span className="truncate font-semibold">{x.tag ?? "Shift"}</span>
+          {x.validatedAt && <span className={x.noShow ? "text-danger" : "text-success"} title={x.noShow ? "Absent" : "Heures validées"}>{x.noShow ? "absent" : "✓"}</span>}
+        </span>
+        <span className="num block">{hm(x.startTime)} - {hm(x.endTime)}{x.breakMinutes ? ` (${x.breakMinutes}mn)` : ""}</span>
+        {real && !x.noShow && (
+          <span className="mt-0.5 flex flex-wrap items-center gap-1" data-real title="Heures réelles (pointées ou validées)">
+            <span className="num rounded bg-surface/80 px-1">{real.label}</span>
+            <span className={cn("num rounded px-1 font-semibold text-white", real.minutes - planned === 0 ? "bg-success" : "bg-fg/80")}>{deltaLabel(real.minutes - planned)}</span>
+          </span>
+        )}
+      </ShiftCard>
+    );
+  };
+
+  /** Heures réellement pointées (pointeuse), dans la vue Jour : seulement pour les rôles qui voient la pointeuse. */
   const clockedLine = (empId: string, d: string) => {
     const c0 = clocked?.get(`${empId}|${d}`);
     if (!c0) return null;
     return <p className="num text-[10px] leading-tight text-muted" data-clocked title="Heures réellement pointées (visible des responsables seulement)">Pointé {c0.label}{c0.minutes !== null ? ` · ${fmtHours(c0.minutes)}` : ""}</p>;
   };
 
-  return (
-    <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Planning"
-        description="Planifiez la semaine par équipe, glissez les shifts à la souris, posez repos et congés, dupliquez la semaine précédente puis publiez : chaque salarié reçoit ses horaires par e-mail. Les alertes rappellent les limites de la convention HCR." />
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <form method="get" className="flex flex-wrap items-end gap-2" aria-label="Choisir l'établissement">
-          {scope.establishments.length > 1 && <div><label htmlFor="p-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="p-e" name="e" defaultValue={est.id} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
-          <input type="hidden" name="semaine" value={monday} />
-          {scope.establishments.length > 1 && <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>}
-        </form>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={weekHref(addDays(monday, -7))} className={buttonClass("ghost", "sm") + " h-9"} aria-label="Semaine précédente"><ChevronLeft className="h-4 w-4" /></Link>
-          <span className="num whitespace-nowrap text-[13px] font-medium sm:text-sm"><span className="mr-2 rounded bg-fg px-1.5 py-0.5 text-[11px] font-semibold text-bg" data-week-number>S. {isoWeekNumber(monday)}</span>Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}/{addDays(monday, 6).slice(0, 4)}</span>
-          <Link href={weekHref(addDays(monday, 7))} className={buttonClass("ghost", "sm") + " h-9"} aria-label="Semaine suivante"><ChevronRight className="h-4 w-4" /></Link>
-          <Link href={`${base}&semaine=${mondayOf(today)}${vue === "jour" ? `&vue=jour&jour=${today}` : ""}`} className={buttonClass("secondary", "sm") + " h-9"}>Aujourd&apos;hui</Link>
-        </div>
-        <div className="flex gap-1 rounded-[10px] border border-border bg-surface p-0.5 text-sm shadow-xs">
-          <Link href={`${base}&semaine=${monday}`} aria-current={vue === "semaine" ? "page" : undefined} className={cn("rounded-lg px-3 py-1", vue === "semaine" ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg")}>Semaine</Link>
-          <Link href={`${base}&semaine=${monday}&vue=jour&jour=${jour}`} aria-current={vue === "jour" ? "page" : undefined} className={cn("rounded-lg px-3 py-1", vue === "jour" ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg")}>Jour</Link>
-          <Link href={`${base}&semaine=${monday}&vue=heures`} aria-current={vue === "heures" ? "page" : undefined} className={cn("rounded-lg px-3 py-1", vue === "heures" ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg")}>Heures et budget</Link>
-        </div>
-      </div>
+  const weekLabel = `${fmtDay(monday)} - ${fmtDay(addDays(monday, 6), true)}`;
+  const seg = (on: boolean) => cn("rounded-lg px-3 py-1", on ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg");
+  const tplView = templates.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, breakMinutes: t.breakMinutes, team: t.team, cls: shiftColor({ color: t.color, team: t.team ?? "" }).cls }));
 
-      <CostStrip strip={strip} establishmentId={est.id} canManage={canManage} />
-      <Card className="mb-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-            {statusBadge}
-            <span><span className="text-muted">Heures planifiées </span><span className="num font-medium">{fmtHours(w.plannedMinutes)}</span></span>
-            <span title="Heures planifiées × taux horaire brut du contrat, hors charges patronales, primes et heures supplémentaires majorées">
-              <span className="text-muted">Coût brut estimé </span>
-              <span className="num font-medium">{w.cost ? formatEUR(Money.of(w.cost.toFixed(2))) : w.costPartial ? `${formatEUR(Money.of(w.costPartial.toFixed(2)))} (incomplet)` : "Donnée manquante"}</span>
-            </span>
-            {w.unassigned.length > 0 && <span className="text-warning">{w.unassigned.length} shift(s) à pourvoir</span>}
-            {w.alerts.length > 0 && <span className="text-danger">{w.alerts.length} alerte(s) HCR</span>}
-          </div>
+  return (
+    <PlanningGrid establishmentId={est.id} canManage={canManage} templates={tplView} employees={employees} days={w.days.map((d, i) => ({ date: d, label: `${DAY_LABELS[i]} ${shortDate(d)}` }))}
+      publishLabel={w.status === "brouillon" ? "Planning non publié" : w.status === "modifie" ? "Modifié depuis la publication" : w.publishedTeams ? `Publié pour ${w.publishedTeams.join(", ")}` : "Planning publié"} baseHref={`${base}&semaine=${monday}${vue === "jour" ? `&vue=jour&jour=${jour}` : vue === "heures" ? "&vue=heures" : ""}`}>
+      <h1 className="sr-only">Planning</h1>
+      <div className="mb-3 flex flex-wrap items-center gap-2" data-planning-toolbar>
+        {scope.establishments.length > 1 && (
+          <EstablishmentSelect options={scope.establishments.map((e) => ({ id: e.id, name: e.name }))} value={est.id}
+            hrefFor={Object.fromEntries(scope.establishments.map((e) => [e.id, `/planning?e=${e.id}&semaine=${monday}${vue !== "semaine" ? `&vue=${vue}` : ""}`]))} />
+        )}
+        {vue === "semaine" && <EmployeeSearch />}
+        <div className="flex items-center gap-1">
+          <Link href={weekHref(addDays(monday, -7))} className={buttonClass("ghost", "sm") + " h-9 px-2"} aria-label="Semaine précédente"><ChevronLeft className="h-4 w-4" /></Link>
+          <span className="num flex h-9 items-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-[13px] font-medium shadow-xs">{weekLabel}</span>
+          <Link href={weekHref(addDays(monday, 7))} className={buttonClass("ghost", "sm") + " h-9 px-2"} aria-label="Semaine suivante"><ChevronRight className="h-4 w-4" /></Link>
+          <Link href={`${base}&semaine=${mondayOf(today)}${vue === "jour" ? `&vue=jour&jour=${today}` : ""}`} className={buttonClass("ghost", "sm") + " h-9"}>Aujourd&apos;hui</Link>
+        </div>
+        <div className="flex gap-1 rounded-[10px] border border-border bg-surface p-0.5 text-[13px] shadow-xs">
+          <Link href={`${base}&semaine=${monday}`} aria-current={vue === "semaine" ? "page" : undefined} className={seg(vue === "semaine")}>Semaine</Link>
+          <Link href={`${base}&semaine=${monday}&vue=jour&jour=${jour}`} aria-current={vue === "jour" ? "page" : undefined} className={seg(vue === "jour")}>Jour</Link>
+          {vue === "heures" && <span aria-current="page" className={seg(true)}>Heures et budget</span>}
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {vue === "semaine" && <SelectionBar />}
+          <StatsDrawer title={`Heures, coûts et productivité · semaine ${isoWeekNumber(monday)}`}>
+            <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
+              {statusBadge}
+              <span><span className="text-muted">Heures planifiées </span><span className="num font-medium">{fmtHours(w.plannedMinutes)}</span></span>
+              <span title="Heures planifiées × taux horaire brut du contrat, hors charges, primes et majorations"><span className="text-muted">Coût brut estimé </span>
+                <span className="num font-medium">{w.cost ? formatEUR(Money.of(w.cost.toFixed(2))) : w.costPartial ? `${formatEUR(Money.of(w.costPartial.toFixed(2)))} (incomplet)` : "Donnée manquante"}</span></span>
+              <Link href={`${base}&semaine=${monday}&vue=heures`} className="ml-auto text-accent hover:underline">Heures et budget par salarié</Link>
+            </div>
+            <CostStrip strip={strip} establishmentId={est.id} canManage={canManage} />
+          </StatsDrawer>
+          <a href={`/planning/pdf?e=${est.id}&semaine=${monday}${eq}`} target="_blank" rel="noopener" aria-label="Imprimer" title={`Imprimer${teamFilter ? ` (${teamFilter})` : ""}`} data-print
+            className="grid h-9 w-9 place-items-center rounded-[10px] border border-border bg-surface text-fg shadow-xs hover:bg-surface-2"><Printer className="h-4 w-4" /></a>
+          <MoreMenu>
+            {canManage && <DuplicateWeekButton c={c} week={monday} />}
+            <Link href={`/planning/modeles?e=${est.id}`} className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2">Horaires types</Link>
+            <Link href={`/planning/proposition?e=${est.id}&semaine=${monday}`} className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2" data-auto-planning-link>Planning proposé</Link>
+            {canManage && <Link href={`${base}&semaine=${monday}&panneau=suppression${vue !== "semaine" ? `&vue=${vue}` : ""}`} scroll={false} className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2">Supprimer sur plusieurs jours</Link>}
+            {w.hasPublishedPdf && <a href={`/planning/pdf?e=${est.id}&semaine=${monday}&publie=1`} target="_blank" rel="noopener" className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2" data-published-pdf>PDF publié</a>}
+            <div className="mt-1 border-t border-border pt-1">
+              <p className="px-2.5 py-1 text-[11px] text-muted">Équipe affichée</p>
+              <Link href={`/planning?e=${est.id}&semaine=${monday}${vue !== "semaine" ? `&vue=${vue}` : ""}`} aria-current={!teamFilter ? "page" : undefined} className={cn("block rounded-lg px-2.5 py-1.5 hover:bg-surface-2", !teamFilter && "font-semibold")}>Toutes les équipes</Link>
+              {w.teams.map((t) => (
+                <Link key={t} href={`/planning?e=${est.id}&semaine=${monday}&equipe=${encodeURIComponent(t)}${vue !== "semaine" ? `&vue=${vue}` : ""}`} aria-current={teamFilter === t ? "page" : undefined}
+                  className={cn("flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-surface-2", teamFilter === t && "font-semibold")}>
+                  <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full border", shiftColor({ team: t }).cls)} />{t}
+                </Link>
+              ))}
+            </div>
+          </MoreMenu>
           {canManage && <WeekActions c={c} week={monday} published={w.status !== "brouillon"} />}
         </div>
-      </Card>
-
-      <div className="mb-4 flex flex-wrap items-center gap-2" data-planning-toolbar>
-        <div className="flex flex-wrap gap-1 rounded-[10px] border border-border bg-surface p-0.5 text-xs shadow-xs" aria-label="Équipe affichée">
-          <Link href={`/planning?e=${est.id}&semaine=${monday}${vue !== "semaine" ? `&vue=${vue}` : ""}`} aria-current={!teamFilter ? "page" : undefined} className={cn("rounded-lg px-2.5 py-1", !teamFilter ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg")}>Toutes les équipes</Link>
-          {w.teams.map((t) => (
-            <Link key={t} href={`/planning?e=${est.id}&semaine=${monday}&equipe=${encodeURIComponent(t)}${vue !== "semaine" ? `&vue=${vue}` : ""}`} aria-current={teamFilter === t ? "page" : undefined}
-              className={cn("flex items-center gap-1.5 rounded-lg px-2.5 py-1", teamFilter === t ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg")}>
-              <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full border", shiftColor({ team: t }).cls)} />{t}
-            </Link>
-          ))}
-        </div>
-        <a href={`/planning/pdf?e=${est.id}&semaine=${monday}${eq}`} target="_blank" rel="noopener" className={buttonClass("secondary", "sm") + " h-8 gap-1.5"} data-print><Printer className="h-3.5 w-3.5" />Imprimer{teamFilter ? ` (${teamFilter})` : ""}</a>
-        {w.hasPublishedPdf && <a href={`/planning/pdf?e=${est.id}&semaine=${monday}&publie=1`} target="_blank" rel="noopener" className={buttonClass("ghost", "sm") + " h-8"} data-published-pdf>PDF publié</a>}
-        {canManage && <Link href={`${base}&semaine=${monday}&panneau=suppression${vue !== "semaine" ? `&vue=${vue}` : ""}`} className={buttonClass("ghost", "sm") + " h-8 gap-1.5"}><Trash2 className="h-3.5 w-3.5" />Supprimer plusieurs shifts</Link>}
-        <Link href={`/planning/modeles?e=${est.id}`} className={buttonClass("ghost", "sm") + " h-8"}>Horaires types</Link>
-        <Link href={`/planning/proposition?e=${est.id}&semaine=${monday}`} className={buttonClass("ghost", "sm") + " h-8"} data-auto-planning-link>Planning proposé</Link>
       </div>
+      {
+        <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]" data-week-status>
+          {statusBadge}
+          {w.unassigned.length > 0 && <span className="text-warning">{w.unassigned.length} shift(s) non assigné(s)</span>}
+          {w.alerts.length > 0 && <a href="#alertes" className="text-danger hover:underline">{w.alerts.length} alerte(s) HCR</a>}
+        </p>
+      }
       {canManage && vue === "semaine" && templates.length > 0 && (
-        <div className="sticky top-16 lg:top-[72px] z-10 -mx-2 mb-3 flex flex-wrap items-center gap-1.5 rounded-control bg-canvas/90 px-2 py-2 text-xs backdrop-blur print:hidden" data-template-palette>
-          <span className="text-muted">Glissez un shift prédéfini sur une case :</span>
+        <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] print:hidden" data-template-palette>
+          <span className="text-muted">Glisser sur la grille :</span>
           {templates.map((t) => (
-            <DraggableTemplate key={t.id} id={t.id} title={`${t.startTime}–${t.endTime}${t.breakMinutes ? `, pause ${t.breakMinutes} min` : ""}`} className={cn("rounded-md border px-2 py-1", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>
-              {t.name} <span className="num text-muted">{t.startTime}–{t.endTime}</span>
+            <DraggableTemplate key={t.id} id={t.id} title={`${t.startTime}–${t.endTime}${t.breakMinutes ? `, pause ${t.breakMinutes} min` : ""}`} className={cn("rounded-md border px-2 py-0.5", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>
+              {t.name} <span className="num text-muted">{hm(t.startTime)}–{hm(t.endTime)}</span>
             </DraggableTemplate>
           ))}
         </div>
       )}
 
       {panel}
+      <PlanningToast />
 
       {!w.rows.length && !w.unassigned.length ? (
         <EmptyState title="Personne à planifier" action={canManage ? <Link href="/equipe/nouveau" className={buttonClass("secondary", "sm")}>Créer une fiche salarié</Link> : undefined}>
           Le planning affiche les salariés de {est.name} sous contrat cette semaine.
         </EmptyState>
       ) : vue === "semaine" ? (
-        <Card className="overflow-x-auto p-0" tabIndex={0} role="region" aria-label="Planning de la semaine (défilement horizontal)">
-          <table className="w-full min-w-[980px] table-fixed border-collapse text-sm">
+        <div className="overflow-x-auto rounded-[14px] border border-border bg-surface" tabIndex={0} role="region" aria-label="Planning de la semaine (défilement horizontal)">
+          <table className="w-full min-w-[1080px] table-fixed border-collapse text-sm" data-planning-grid>
             <thead>
-              <tr className="border-b border-border bg-surface-2/70 text-xs text-muted">
-                <th className="sticky left-0 z-10 w-52 bg-surface-2 px-3 py-2.5 text-left font-semibold">Salarié</th>
+              <tr className="border-b border-border bg-surface-2/60 text-[13px]">
+                <th className="sticky left-0 z-10 w-40 bg-surface-2 px-3 py-2 text-left sm:w-56">
+                  <span className="num rounded bg-fg px-1.5 py-0.5 text-[11px] font-semibold text-bg" data-week-number>S. {isoWeekNumber(monday)}</span>
+                </th>
                 {w.days.map((d, i) => (
-                  <th key={d} className={cn("px-2 py-2.5 text-left font-semibold", d === today && "text-accent")}>
-                    <Link href={`${base}&semaine=${monday}&vue=jour&jour=${d}`} className="hover:text-fg">{DAY_LABELS[i]!.slice(0, 3)} {shortDate(d)}</Link>
-                    <span className="num block font-normal">{fmtHours(dayMinutes(d))}</span>
+                  <th key={d} className="border-l border-border/60 px-2 py-2 text-center font-medium text-fg/80">
+                    <Link href={`${base}&semaine=${monday}&vue=jour&jour=${d}`} title={`Voir le ${DAY_LABELS[i]!.toLowerCase()} ${shortDate(d)} · ${fmtHours(dayMinutes(d))} planifiées`}
+                      className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-0.5", d === today ? "bg-accent text-white" : "hover:bg-surface-3")}>
+                      {DAY3[i]} <span className="num font-semibold">{Number(d.slice(8, 10))}</span>
+                    </Link>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {(canManage || Object.keys(w.notes).length > 0) && (
-                <tr className="border-b border-border/60 bg-warning/5 align-top" data-notes-row>
-                  <td className="sticky left-0 z-10 bg-surface px-3 py-1.5 text-xs text-muted">Notes et événements</td>
+                <tr className="border-b border-border/60 align-top" data-notes-row>
+                  <td className="sticky left-0 z-10 bg-surface px-3 py-1.5 text-[12px] text-muted">Notes et événements</td>
                   {w.days.map((d) => (
-                    <td key={d} className="px-1.5 py-1">
+                    <td key={d} className="border-l border-border/60 px-1 py-1">
                       {canManage ? <DayNoteForm c={c} date={d} text={w.notes[d] ?? ""} /> : <p className="text-[11px]" data-day-note>{w.notes[d]}</p>}
                     </td>
                   ))}
@@ -209,7 +266,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
               ))}
             </tbody>
           </table>
-        </Card>
+        </div>
       ) : vue === "jour" ? (
         <DayView />
       ) : (
@@ -217,17 +274,17 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
       )}
 
       {w.alerts.length > 0 && (
-        <Card className="mt-6">
-          <CardTitle hint="Aide au respect de la convention HCR : la décision reste à l'employeur">Alertes de la semaine</CardTitle>
-          <ul className="space-y-1.5 text-sm">
+        <section id="alertes" className="mt-5 rounded-[14px] border border-border bg-surface p-4">
+          <h2 className="mb-2 text-[13px] font-semibold text-fg">Alertes HCR de la semaine</h2>
+          <ul className="space-y-1 text-[13px]">
             {w.alerts.map((a, i) => {
               const r = w.rows.find((x) => x.employee.id === a.employeeId);
               return <li key={i} className="flex items-start gap-2"><AlertTriangle className={cn("mt-0.5 h-4 w-4 shrink-0", a.level === "danger" ? "text-danger" : "text-warning")} /><span><span className="font-medium">{r?.employee.firstName} {r?.employee.lastName}</span> : {a.message}</span></li>;
             })}
           </ul>
-        </Card>
+        </section>
       )}
-    </>
+    </PlanningGrid>
   );
 
   function TeamRows({ team }: { team: string }) {
@@ -235,82 +292,84 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
     const open = w.unassigned.filter((x) => x.team === team);
     return (
       <>
-        <tr className="border-t-4 border-bg" data-team-row={team}>
-          <td colSpan={8} className={cn("border-l-4 px-3 py-1.5 text-xs font-semibold", shiftColor({ team }).cls)}><div className="flex flex-wrap items-center gap-3">
-            <span>{team} <span className="font-normal text-muted">· {rows.length} · {fmtHours(rows.reduce((n, r) => n + r.minutes, 0))}</span></span>
-            <span className={cn("text-[11px] font-normal", teamPublished(team) ? "text-success" : "text-muted")} data-team-status={team}>{teamPublished(team) ? "Publié" : "Non publié"}</span>
-            {canManage && <TeamPublishButton c={c} week={monday} team={team} published={teamPublished(team)} />}
+        <tr className="border-y border-border bg-surface-2/50" data-team-row={team}>
+          <td colSpan={8} className="px-3 py-1.5"><div className="flex flex-wrap items-center gap-3 text-[13px]">
+            <span className={cn("h-2.5 w-2.5 rounded-full border", shiftColor({ team }).cls)} aria-hidden />
+            <span className="font-semibold">{team}</span>
+            <span className="num text-[12px] text-muted">{rows.length} pers. · {fmtHours(rows.reduce((n, r) => n + r.minutes, 0))}</span>
+            <span className={cn("text-[11px]", teamPublished(team) ? "text-success" : "text-muted")} data-team-status={team}>{teamPublished(team) ? "Publié" : "Non publié"}</span>
+            {canManage && <span className="ml-auto"><TeamPublishButton c={c} week={monday} team={team} published={teamPublished(team)} /></span>}
           </div></td>
         </tr>
+        {(open.length > 0 || canManage) && (
+          <tr className="border-b border-border/60 align-top" data-unassigned-row={team}>
+            <td className="sticky left-0 z-10 bg-surface px-3 py-2 text-[12px] text-muted">Shifts non assignés</td>
+            {w.days.map((d) => (
+              <GridCell key={d} cell={{ employeeId: null, employeeName: null, team, date: d, dateLabel: shortDate(d), hasAbsence: false }} disabled={!canManage} className="border-l border-border/60 px-1 py-1">
+                {open.filter((x) => x.date === d).map(card)}
+              </GridCell>
+            ))}
+          </tr>
+        )}
         {rows.map((r) => {
           const al = alertsBy(r.employee.id);
+          const name = `${r.employee.firstName} ${r.employee.lastName}`;
+          const b = balances.get(r.employee.id);
+          const rc = leave.get(r.employee.id)?.rc;
+          const worked = workedWeek(r.employee.id);
+          const initials = `${r.employee.firstName[0] ?? ""}${r.employee.lastName[0] ?? ""}`.toUpperCase();
           return (
-            <tr key={r.employee.id} className="border-b border-border/60 align-top">
+            <tr key={r.employee.id} className="border-b border-border/60 align-top" data-employee-name={norm(name)}>
               <td className="sticky left-0 z-10 bg-surface px-3 py-2">
-                <Link href={`/equipe/${r.employee.id}`} className="font-medium hover:text-accent">{r.employee.firstName} {r.employee.lastName.toUpperCase()}</Link>
-                <p className="num mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted" data-employee-counters>
-                  <span title="Heures planifiées cette semaine">{fmtHours(r.minutes)}</span>
-                  <span aria-hidden>|</span>
-                  <span title="Heures du contrat par semaine">{r.contractMinutes !== null ? fmtHours(r.contractMinutes) : "contrat ?"}</span>
-                  {r.diffMinutes !== null && (
-                    <span title="Écart de la semaine avec le contrat" className={cn("rounded-full px-1.5 font-semibold", r.diffMinutes > 0 ? "bg-warning/12 text-warning" : r.diffMinutes < 0 ? "bg-danger/12 text-danger" : "bg-success/12 text-success")}>{signed(r.diffMinutes)}</span>
-                  )}
-                </p>
-                {(() => {
-                  const b = balances.get(r.employee.id);
-                  return b ? <p className="num text-[11px] text-muted" title={`Écart cumulé avec le contrat depuis le ${b.since.split("-").reverse().join("/")} (heures validées, sinon planifiées). Indicateur de gestion, pas la paie.`} data-cumul>Cumul {signed(b.minutes)}</p> : null;
-                })()}
-                {al.length > 0 && <p className="text-[11px] text-danger" title={al.map((a) => a.message).join("\n")}>{al.length} alerte(s)</p>}
+                <div className="flex items-start gap-2">
+                  <span aria-hidden className={cn("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[10px] font-semibold", shiftColor({ team }).cls)}>{initials}</span>
+                  <div className="min-w-0">
+                    <Link href={`/equipe/${r.employee.id}`} className="block truncate font-medium text-accent hover:underline">{r.employee.firstName} {r.employee.lastName.toUpperCase()}</Link>
+                    <p className="num mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted" data-employee-counters>
+                      <span title="Heures planifiées cette semaine">{fmtHours(r.minutes)}</span>
+                      <span aria-hidden>|</span>
+                      <span title="Heures réalisées (validées, sinon pointées)">{fmtHours(worked)}</span>
+                      <span aria-hidden>|</span>
+                      {r.diffMinutes !== null
+                        ? <span title={`Écart avec le contrat (${fmtHours(r.contractMinutes!)} par semaine)`} className={cn("rounded-full px-1.5 font-semibold", r.diffMinutes > 0 ? "bg-warning/12 text-warning" : r.diffMinutes < 0 ? "bg-danger/12 text-danger" : "bg-success/12 text-success")}>{signed(r.diffMinutes)}</span>
+                        : <span title="Durée du contrat inconnue">contrat ?</span>}
+                    </p>
+                    <p className="num mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted">
+                      {b ? <span title={`Compteur : écart cumulé avec le contrat depuis le ${b.since.split("-").reverse().join("/")} (heures validées, sinon planifiées). Indicateur de gestion, pas la paie.`} data-cumul>Compteur {signed(b.minutes)}</span> : null}
+                      {rc?.enabled && <><span aria-hidden>|</span><span title="Solde de repos compensateur" data-rc>RC {signed(rc.balanceMin)}</span></>}
+                    </p>
+                    {al.length > 0 && <p className="text-[11px] text-danger" title={al.map((a) => a.message).join("\n")}>{al.length} alerte(s)</p>}
+                  </div>
+                </div>
               </td>
               {w.days.map((d) => {
                 const abs = r.absences.filter((a) => a.date === d);
                 const sh = r.shifts.filter((x) => x.date === d);
                 const noContract = !r.contractByDay[d];
                 return (
-                  <DropCell key={d} employeeId={r.employee.id} team={team} date={d} disabled={!canManage || noContract} className={cn("group px-1.5 py-1.5", noContract && "bg-surface-2/40")}>
-                    <div className="space-y-1">
-                      {abs.map((a) => {
-                        // Bandeau d'absence : les jours consécutifs du même type se lisent comme une seule bande (« Congé payé (5 jours) »).
-                        const same = (dd: string) => r.absences.some((x) => x.date === dd && x.kind === a.kind && x.part === a.part);
-                        const first = !same(addDays(d, -1)), last = !same(addDays(d, 1));
-                        let n = 1; while (same(addDays(d, n))) n++;
-                        let before = 0; while (same(addDays(d, -(before + 1)))) before++;
-                        const total = n + before;
-                        return (
-                          <Link key={a.id} href={canManage ? `${base}&semaine=${monday}&absence=${r.employee.id}&date=${d}` : "#"} title={`${absenceLabel(a.kind)}${PART[a.part] ?? ""}`} data-absence={a.kind}
-                            className={cn("-mx-1.5 block truncate px-2 py-0.5 text-[10px] font-medium", a.kind === "repos_hebdo" ? "bg-surface-3 text-fg" : /conge|cp/i.test(a.kind) ? "bg-success text-white" : "bg-fg/75 text-bg", first && "ml-0 rounded-l-md", last && "mr-0 rounded-r-md")}>
-                            {first ? `${absenceLabel(a.kind)}${PART[a.part] ?? ""} (${total} jour${total > 1 ? "s" : ""})` : <span className="opacity-0">.</span>}
-                          </Link>
-                        );
-                      })}
-                      {sh.map(chip)}
-                      {clockedLine(r.employee.id, d)}
-                      {canManage && !noContract && (
-                        <div className="flex gap-1">
-                          <Link href={`${base}&semaine=${monday}&ajout=${r.employee.id}&date=${d}`} aria-label={`Ajouter un shift pour ${r.employee.firstName} le ${shortDate(d)}`} className="rounded px-1 text-muted hover:bg-surface-2 hover:text-fg"><Plus className="h-3.5 w-3.5" /></Link>
-                          {!abs.length && <Link href={`${base}&semaine=${monday}&absence=${r.employee.id}&date=${d}`} className="rounded px-1 text-[10px] leading-5 text-muted hover:bg-surface-2 hover:text-fg">Repos</Link>}
-                        </div>
-                      )}
-                    </div>
-                  </DropCell>
+                  <GridCell key={d} cell={{ employeeId: r.employee.id, employeeName: name, team, date: d, dateLabel: shortDate(d), hasAbsence: abs.length > 0 }} disabled={!canManage || noContract}
+                    className={cn("border-l border-border/60 px-1 py-1", noContract && "bg-surface-2/40")}>
+                    {abs.map((a) => {
+                      // Bande d'absence : les jours consécutifs du même type se lisent comme une seule bande (« Congé payé (5 jours) ») et se déplacent ensemble.
+                      const same = (dd: string) => r.absences.find((x) => x.date === dd && x.kind === a.kind && x.part === a.part);
+                      const first = !same(addDays(d, -1)), last = !same(addDays(d, 1));
+                      let start = d; while (same(addDays(start, -1))) start = addDays(start, -1);
+                      const ids: string[] = []; for (let dd = start; same(dd); dd = addDays(dd, 1)) ids.push(same(dd)!.id);
+                      const label = `${absenceLabel(a.kind)}${PART[a.part] ?? ""}`;
+                      return (
+                        <AbsenceBar key={a.id} a={{ ids, date: d, label, first, last, employeeId: r.employee.id, employeeName: name, kind: a.kind }}
+                          className={cn("-mx-1 truncate px-1.5 py-0.5 text-[10px] font-semibold", a.kind === "repos_hebdo" ? "bg-fg/70 text-bg" : /conge|cp/i.test(a.kind) ? "bg-success text-white" : "bg-warning text-white", first && "ml-0 rounded-l-md", last && "mr-0 rounded-r-md")}>
+                          {first ? `${label}${ids.length > 1 ? ` (${ids.length} jours)` : ""}` : <span className="opacity-0">.</span>}
+                        </AbsenceBar>
+                      );
+                    })}
+                    {sh.map(card)}
+                  </GridCell>
                 );
               })}
             </tr>
           );
         })}
-        {(open.length > 0 || canManage) && (
-          <tr className="border-b border-border/60 align-top">
-            <td className="sticky left-0 z-10 bg-surface px-3 py-2 text-xs text-muted">À pourvoir</td>
-            {w.days.map((d) => (
-              <DropCell key={d} employeeId={null} team={team} date={d} disabled={!canManage} className="group px-1.5 py-1.5">
-                <div className="space-y-1">
-                  {open.filter((x) => x.date === d).map(chip)}
-                  {canManage && <Link href={`${base}&semaine=${monday}&ajout=equipe:${encodeURIComponent(team)}&date=${d}`} aria-label={`Ajouter un shift à pourvoir en ${team} le ${shortDate(d)}`} className="inline-block rounded px-1 text-muted opacity-60 hover:bg-surface-2 hover:text-fg group-hover:opacity-100"><Plus className="h-3.5 w-3.5" /></Link>}
-                </div>
-              </DropCell>
-            ))}
-          </tr>
-        )}
         {w.hidden.some((h) => h.team === team) && (
           <tr className="border-b border-border/60" data-hidden-employees>
             <td colSpan={w.days.length + 1} className="px-3 py-1.5 text-[11px] text-muted">

@@ -1,0 +1,595 @@
+"use client";
+/**
+ * Grille de la semaine (v0.208) : tout se fait sur place, sans changer de page.
+ * - glisser un shift vers un autre jour ou un autre salarié (Alt ou Ctrl : copier) ;
+ * - glisser un repos ou un congé (tout le bloc de jours suit) ;
+ * - glisser un horaire type sur une case ;
+ * - cliquer une case vide, un shift ou une absence : petite fenêtre d'édition rapide.
+ * Chaque action passe par une action serveur qui refait tous les contrôles (droits, établissement, mois clos, HCR),
+ * puis la grille se met à jour sans remonter en haut de la page.
+ */
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { BarChart3, Plus, Trash2, X } from "lucide-react";
+import { cn } from "@/components/ui/cn";
+import { ABSENCE_KINDS, ABSENCE_PARTS, FREQUENT_ABSENCE_KINDS, SHIFT_TAGS } from "@/lib/team/planning";
+import {
+  dropTemplateDnd, moveAbsenceDnd, moveShiftDnd, quickCreateShifts, quickDeleteShift, quickDeleteShifts, quickRemoveAbsences, quickSaveShift, quickSetAbsence, type DndResult,
+} from "./actions";
+
+const SHIFT_MIME = "application/x-altair-shift";
+const TEMPLATE_MIME = "application/x-altair-template";
+const ABSENCE_MIME = "application/x-altair-absence";
+
+type Template = { id: string; name: string; startTime: string; endTime: string; breakMinutes: number; team: string | null; cls: string };
+type Person = { id: string; name: string; team: string };
+type Day = { date: string; label: string };
+type GridCtx = {
+  establishmentId: string; canManage: boolean; templates: Template[]; moreHref: (q: string) => string;
+  employees: Person[]; days: Day[]; publishLabel: string | null; openCreate: (cell: CellInfo) => void;
+  selecting: boolean; setSelecting: (v: boolean) => void; selected: Set<string>; toggle: (id: string) => void; clear: () => void;
+};
+const Ctx = createContext<GridCtx | null>(null);
+const useGrid = () => useContext(Ctx)!;
+
+/** Fournit à toutes les cases les données communes (horaires types, établissement) sans les répéter dans chaque case. */
+export function PlanningGrid({ establishmentId, canManage, templates, baseHref, employees, days, publishLabel, children }: {
+  establishmentId: string; canManage: boolean; templates: Template[]; baseHref: string; employees: Person[]; days: Day[]; publishLabel: string | null; children: ReactNode;
+}) {
+  const [creating, setCreating] = useState<CellInfo | null>(null);
+  const [selecting, setSel] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const toggle = (id: string) => setSelected((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const clear = () => setSelected(new Set());
+  const setSelecting = (v: boolean) => { setSel(v); if (!v) clear(); };
+  const value: GridCtx = { establishmentId, canManage, templates, moreHref: (q) => `${baseHref}&${q}`, employees, days, publishLabel, openCreate: setCreating, selecting, setSelecting, selected, toggle, clear };
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      {creating && <CreateDrawer key={`${creating.employeeId}|${creating.team}|${creating.date}`} cell={creating} onClose={() => setCreating(null)} />}
+    </Ctx.Provider>
+  );
+}
+
+/** Bouton « Sélectionner » puis barre « Supprimer N shifts » : suppression de plusieurs shifts cochés sur la grille. */
+export function SelectionBar() {
+  const g = useGrid();
+  const { pending, run } = useRun();
+  if (!g.canManage) return null;
+  if (!g.selecting) return (
+    <button type="button" onClick={() => g.setSelecting(true)} data-select-shifts className="h-9 rounded-[10px] border border-border bg-surface px-3 text-[13px] font-medium text-fg shadow-xs hover:bg-surface-2">Sélectionner</button>
+  );
+  const n = g.selected.size;
+  return (
+    <div className="flex items-center gap-2 rounded-[10px] border border-accent/40 bg-accent-soft px-2 py-1 text-[13px]" data-selection-bar>
+      <span className="font-medium text-accent">{n} shift{n > 1 ? "s" : ""} coché{n > 1 ? "s" : ""}</span>
+      <button type="button" disabled={!n || pending} className={cn(btn, "bg-danger text-white hover:opacity-90")}
+        onClick={() => { if (window.confirm(`Supprimer ${n} shift${n > 1 ? "s" : ""} ? Les shifts déjà validés sont conservés.`)) run(quickDeleteShifts([...g.selected]), (r) => { if (r.ok) g.setSelecting(false); }); }}>
+        Supprimer
+      </button>
+      <button type="button" onClick={() => g.setSelecting(false)} className={btnGhost}>Annuler</button>
+    </div>
+  );
+}
+
+/* ───────── Petit message de retour (en bas à droite, s'efface seul) ───────── */
+
+const toastListeners = new Set<(r: DndResult) => void>();
+function toast(r: DndResult) { for (const l of toastListeners) l(r); }
+export function PlanningToast() {
+  const [msg, setMsg] = useState<DndResult | null>(null);
+  useEffect(() => {
+    let t: number | undefined;
+    const l = (r: DndResult) => { setMsg(r); window.clearTimeout(t); t = window.setTimeout(() => setMsg(null), r.ok ? 1800 : 6000); };
+    toastListeners.add(l);
+    return () => { toastListeners.delete(l); window.clearTimeout(t); };
+  }, []);
+  if (!msg) return null;
+  return (
+    <p role="status" data-planning-toast className={cn("fixed bottom-5 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-[12px] border bg-surface px-4 py-2.5 text-[13px] font-medium shadow-pop", msg.ok ? "border-success/30 text-success" : "border-danger/30 text-danger")}>
+      {msg.message}
+    </p>
+  );
+}
+
+function useRun() {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const run = (p: Promise<DndResult>, after?: (r: DndResult) => void) => start(async () => {
+    const r = await p;
+    toast(r);
+    if (r.ok) router.refresh();
+    after?.(r);
+  });
+  return { pending, run };
+}
+
+/* ───────── Fenêtre flottante ancrée sur l'élément cliqué ───────── */
+
+function Popover({ anchor, onClose, children, label }: { anchor: HTMLElement; onClose: () => void; children: ReactNode; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const r = anchor.getBoundingClientRect(), el = ref.current;
+      const w = el?.offsetWidth ?? 300, h = el?.offsetHeight ?? 260;
+      let left = r.left, top = r.bottom + 6;
+      if (left + w > window.innerWidth - 8) left = Math.max(8, r.right - w);
+      if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+      setPos({ top, left });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+  }, [anchor]);
+  useEffect(() => {
+    const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node) && !anchor.contains(e.target as Node)) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("mousedown", down);
+    document.addEventListener("keydown", key);
+    ref.current?.querySelector<HTMLElement>("input, select, button")?.focus({ preventScroll: true });
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
+  }, [anchor, onClose]);
+  return createPortal(
+    <div ref={ref} role="dialog" aria-label={label} data-planning-popover
+      className="fixed z-50 w-[300px] rounded-[14px] border border-border bg-surface p-3 text-[13px] text-fg shadow-pop"
+      style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="font-semibold">{label}</p>
+        <button type="button" onClick={onClose} aria-label="Fermer" className="rounded p-0.5 text-muted hover:bg-surface-2 hover:text-fg"><X className="h-4 w-4" /></button>
+      </div>
+      {children}
+    </div>,
+    document.body,
+  );
+}
+
+const field = "h-8 w-full rounded-[8px] border border-border bg-surface px-2 text-[13px] text-fg focus:border-accent focus:outline-none";
+const small = "mb-0.5 block text-[11px] font-medium text-muted";
+const btn = "h-8 rounded-[8px] px-3 text-[12px] font-semibold disabled:opacity-50";
+const btnPrimary = cn(btn, "bg-accent text-white hover:bg-accent-strong");
+const btnGhost = cn(btn, "border border-border bg-surface text-fg hover:bg-surface-2");
+
+/** Horaires du shift (début, fin, pause, étiquette) : formulaire commun à l'ajout et à la modification. */
+function ShiftFields({ v, set, idp }: { v: { startTime: string; endTime: string; breakMinutes: string; tag: string }; set: (k: "startTime" | "endTime" | "breakMinutes" | "tag", x: string) => void; idp: string }) {
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      <div><label htmlFor={`${idp}-s`} className={small}>Début</label><input id={`${idp}-s`} type="time" value={v.startTime} onChange={(e) => set("startTime", e.target.value)} className={field} required /></div>
+      <div><label htmlFor={`${idp}-e`} className={small}>Fin</label><input id={`${idp}-e`} type="time" value={v.endTime} onChange={(e) => set("endTime", e.target.value)} className={field} required /></div>
+      <div><label htmlFor={`${idp}-b`} className={small}>Pause (min)</label><input id={`${idp}-b`} inputMode="numeric" value={v.breakMinutes} onChange={(e) => set("breakMinutes", e.target.value)} className={field} placeholder="0" /></div>
+      <div className="col-span-3"><label htmlFor={`${idp}-t`} className={small}>Nom du shift</label>
+        <input id={`${idp}-t`} list="pl-tags" value={v.tag} onChange={(e) => set("tag", e.target.value)} className={field} placeholder="Matin, Fermeture…" />
+        <datalist id="pl-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>
+      </div>
+    </div>
+  );
+}
+
+/* ───────── Case du planning ───────── */
+
+export type CellInfo = { employeeId: string | null; employeeName: string | null; team: string; date: string; dateLabel: string; hasAbsence: boolean };
+
+/**
+ * Case (un salarié ou « non assignés » d'une équipe, un jour) : reçoit shifts, horaires types et absences glissés ;
+ * un clic sur le fond ou sur « + » ouvre l'ajout rapide.
+ */
+export function GridCell({ cell, disabled, className, children }: { cell: CellInfo; disabled?: boolean; className?: string; children: ReactNode }) {
+  const g = useGrid();
+  const [over, setOver] = useState(false);
+  const { pending, run } = useRun();
+  const accepts = (t: DataTransfer) => t.types.includes(SHIFT_MIME) || t.types.includes(TEMPLATE_MIME) || (cell.employeeId !== null && t.types.includes(ABSENCE_MIME));
+  const canEdit = g.canManage && !disabled && !g.selecting;
+  return (
+    <td className={cn("relative align-top", className, over && "outline-2 -outline-offset-2 outline-dashed outline-accent", pending && "opacity-60")}
+      data-drop={`${cell.employeeId ?? `equipe:${cell.team}`}|${cell.date}`}
+      onClick={(e) => { if (canEdit && (e.target === e.currentTarget || (e.target as HTMLElement).dataset.cellBg !== undefined)) g.openCreate(cell); }}
+      onDragOver={(e) => {
+        if (!canEdit || !accepts(e.dataTransfer)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = e.dataTransfer.types.includes(TEMPLATE_MIME) || e.altKey || e.ctrlKey || e.metaKey ? "copy" : "move";
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        setOver(false);
+        if (!canEdit) return;
+        const shiftId = e.dataTransfer.getData(SHIFT_MIME), templateId = e.dataTransfer.getData(TEMPLATE_MIME), abs = e.dataTransfer.getData(ABSENCE_MIME);
+        const copy = e.altKey || e.ctrlKey || e.metaKey;
+        if (templateId) { e.preventDefault(); run(dropTemplateDnd({ templateId, employeeId: cell.employeeId, team: cell.team, date: cell.date })); }
+        else if (shiftId) { e.preventDefault(); run(moveShiftDnd({ id: shiftId, employeeId: cell.employeeId, team: cell.team, date: cell.date, copy })); }
+        else if (abs && cell.employeeId) {
+          e.preventDefault();
+          const a = JSON.parse(abs) as { ids: string[]; date: string };
+          const dayOffset = Math.round((Date.parse(cell.date) - Date.parse(a.date)) / 86_400_000);
+          run(moveAbsenceDnd({ ids: a.ids, employeeId: cell.employeeId, dayOffset, copy }));
+        }
+      }}>
+      <div data-cell-bg className="flex min-h-[64px] flex-col gap-1">
+        {children}
+        {canEdit && (
+          <button type="button" onClick={() => g.openCreate(cell)}
+            aria-label={cell.employeeName ? `Ajouter un shift pour ${cell.employeeName} le ${cell.dateLabel}` : `Ajouter un shift à pourvoir en ${cell.team} le ${cell.dateLabel}`}
+            className="mt-auto self-start rounded px-1 text-muted opacity-0 transition-opacity hover:bg-surface-2 hover:text-fg focus:opacity-100 group-hover/row:opacity-60 [td:hover_&]:opacity-100">
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+    </td>
+  );
+}
+
+/* ───────── Volet « Créer un shift / Créer une absence » (bouton + d'une case) ───────── */
+
+function CreateDrawer({ cell, onClose }: { cell: CellInfo; onClose: () => void }) {
+  const g = useGrid();
+  const [tab, setTab] = useState<"shift" | "absence">("shift");
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [onClose]);
+  return createPortal(
+    <div className="fixed inset-0 z-40" data-create-drawer>
+      <button type="button" aria-label="Fermer" className="absolute inset-0 bg-fg/10" onClick={onClose} />
+      <aside role="dialog" aria-label={tab === "shift" ? "Créer un shift" : "Créer une absence"} className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-border bg-surface shadow-pop">
+        <header className="flex items-start justify-between gap-3 px-5 pt-5">
+          <div>
+            <h2 className="font-display text-[20px] font-semibold text-fg">{tab === "shift" ? "Créer un shift" : "Créer une absence"}</h2>
+            {g.publishLabel && <span className="mt-1 inline-block rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent">{g.publishLabel}</span>}
+          </div>
+          <button type="button" onClick={onClose} aria-label="Fermer" className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg"><X className="h-5 w-5" /></button>
+        </header>
+        <div className="mx-5 mt-4 grid grid-cols-2 rounded-full bg-surface-2 p-1 text-[13px]" role="tablist">
+          {(["shift", "absence"] as const).map((t) => (
+            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} disabled={t === "absence" && !g.employees.length}
+              className={cn("rounded-full py-1.5 font-medium", tab === t ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg")}>{t === "shift" ? "Nouveau shift" : "Nouvelle absence"}</button>
+          ))}
+        </div>
+        {tab === "shift" ? <NewShiftForm cell={cell} onDone={onClose} /> : <NewAbsenceForm cell={cell} onDone={onClose} />}
+      </aside>
+    </div>,
+    document.body,
+  );
+}
+
+const lbl = "mb-1 flex items-center gap-1.5 text-[13px] font-medium text-fg";
+const count = (n: number) => <span className="rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-muted">{n}</span>;
+const longDate = (iso: string, year = false) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" });
+
+/** Liste déroulante à cases à cocher (collaborateurs, jours), avec recherche si la liste est longue. */
+function MultiPick({ id, options, value, onChange, placeholder }: { id: string; options: { value: string; label: string; hint?: string }[]; value: string[]; onChange: (v: string[]) => void; placeholder: string }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", down);
+    return () => document.removeEventListener("mousedown", down);
+  }, []);
+  const shown = options.filter((o) => !q || o.label.toLowerCase().includes(q.toLowerCase()));
+  const sel = options.filter((o) => value.includes(o.value));
+  return (
+    <div ref={ref} className="relative">
+      <button id={id} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn(field, "flex h-auto min-h-9 flex-wrap items-center gap-1 py-1 text-left")}>
+        {sel.length ? sel.map((o) => <span key={o.value} className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[12px]">{o.label}</span>) : <span className="text-muted">{placeholder}</span>}
+      </button>
+      {open && (
+        <div className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded-[10px] border border-border bg-surface p-1 shadow-pop">
+          {options.length > 8 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Rechercher" className={cn(field, "mb-1")} />}
+          {shown.map((o) => (
+            <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-surface-2">
+              <input type="checkbox" checked={value.includes(o.value)} onChange={(e) => onChange(e.target.checked ? [...value, o.value] : value.filter((x) => x !== o.value))} />
+              <span className="flex-1">{o.label}</span>{o.hint && <span className="text-[11px] text-muted">{o.hint}</span>}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NewShiftForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }) {
+  const g = useGrid();
+  const { pending, run } = useRun();
+  const [who, setWho] = useState<string[]>(cell.employeeId ? [cell.employeeId] : []);
+  const [dates, setDates] = useState<string[]>([cell.date]);
+  const [tpl, setTpl] = useState("");
+  const [tag, setTag] = useState("");
+  const [startTime, setStart] = useState("");
+  const [endTime, setEnd] = useState("");
+  const [breaks, setBreaks] = useState<{ minutes: string; paid: boolean }[]>([]);
+  const [meals, setMeals] = useState(0);
+  const [note, setNote] = useState("");
+  const tpls = g.templates.filter((t) => !t.team || t.team === cell.team);
+  const pick = (id: string) => {
+    setTpl(id);
+    const t = tpls.find((x) => x.id === id);
+    if (!t) return;
+    setTag(t.name); setStart(t.startTime); setEnd(t.endTime);
+    setBreaks(t.breakMinutes ? [{ minutes: String(t.breakMinutes), paid: false }] : []);
+  };
+  const people = g.employees.map((e) => ({ value: e.id, label: e.name, hint: e.team }));
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    run(quickCreateShifts({ establishmentId: g.establishmentId, employeeIds: who, team: cell.team, dates, startTime, endTime, breaks, meals: String(meals), tag, note }), (r) => { if (r.ok) onDone(); });
+  };
+  return (
+    <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col" data-new-shift>
+      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div><label htmlFor="ns-who" className={lbl}>Collaborateur {count(who.length)}</label>
+          <MultiPick id="ns-who" options={people} value={who} onChange={setWho} placeholder={`Non assigné (${cell.team})`} /></div>
+        <div><label htmlFor="ns-days" className={lbl}>Répéter ce shift sur plusieurs jours {count(dates.length)}</label>
+          <MultiPick id="ns-days" options={g.days.map((d) => ({ value: d.date, label: longDate(d.date) }))} value={dates} onChange={(v) => setDates([...v].sort())} placeholder="Choisir les jours" /></div>
+        <div className="space-y-4 rounded-[14px] border border-border p-4">
+          <div><label htmlFor="ns-tpl" className={lbl}>Étiquette</label>
+            <select id="ns-tpl" value={tpl} onChange={(e) => pick(e.target.value)} className={cn(field, "h-9")}>
+              <option value="">{tpls.length ? "Horaire type (facultatif)" : "Aucun horaire type"}</option>
+              {tpls.map((t) => <option key={t.id} value={t.id}>{t.name} · {t.startTime.replace(":", "h")}–{t.endTime.replace(":", "h")}</option>)}
+            </select>
+            <input aria-label="Nom du shift" list="pl-tags" value={tag} onChange={(e) => setTag(e.target.value)} placeholder="Nom : Matin, Fermeture…" className={cn(field, "mt-2 h-9")} />
+            <datalist id="pl-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>
+            <Link href="/planning/modeles" className="mt-1 inline-block text-[12px] text-accent hover:underline">Personnaliser les horaires types</Link>
+          </div>
+          <div><p className={lbl}>Horaires</p>
+            <div className="flex items-center gap-2">
+              <label htmlFor="ns-start" className="text-[13px] text-muted">de</label><input id="ns-start" type="time" required value={startTime} onChange={(e) => setStart(e.target.value)} className={cn(field, "h-9 w-28")} />
+              <label htmlFor="ns-end" className="text-[13px] text-muted">à</label><input id="ns-end" type="time" required value={endTime} onChange={(e) => setEnd(e.target.value)} className={cn(field, "h-9 w-28")} />
+            </div>
+          </div>
+          <div><p className={lbl}>Pause(s)</p>
+            {breaks.map((b, i) => (
+              <div key={i} className="mb-2 flex items-center gap-2">
+                <input aria-label={`Durée de la pause ${i + 1} (minutes)`} inputMode="numeric" value={b.minutes} onChange={(e) => setBreaks((x) => x.map((y, j) => (j === i ? { ...y, minutes: e.target.value } : y)))} className={cn(field, "h-9 w-20")} placeholder="30" />
+                <span className="text-[12px] text-muted">min</span>
+                <select aria-label={`Type de la pause ${i + 1}`} value={b.paid ? "1" : "0"} onChange={(e) => setBreaks((x) => x.map((y, j) => (j === i ? { ...y, paid: e.target.value === "1" } : y)))} className={cn(field, "h-9 flex-1")}>
+                  <option value="0">Non rémunérée</option><option value="1">Rémunérée</option>
+                </select>
+                <button type="button" aria-label={`Retirer la pause ${i + 1}`} onClick={() => setBreaks((x) => x.filter((_, j) => j !== i))} className="rounded p-1 text-danger hover:bg-danger/10"><Trash2 className="h-4 w-4" /></button>
+              </div>
+            ))}
+            <button type="button" onClick={() => setBreaks((x) => [...x, { minutes: "30", paid: false }])} className="flex items-center gap-1.5 text-[13px] font-medium text-fg hover:text-accent"><Plus className="h-4 w-4" />Ajouter une pause</button>
+          </div>
+          <div><p className={lbl}>Repas</p>
+            {Array.from({ length: meals }, (_, i) => (
+              <div key={i} className="mb-2 flex items-center gap-2">
+                <span className={cn(field, "flex h-9 flex-1 items-center")}>Avantage en nature</span>
+                <button type="button" aria-label={`Retirer le repas ${i + 1}`} onClick={() => setMeals((m) => m - 1)} className="rounded p-1 text-danger hover:bg-danger/10"><Trash2 className="h-4 w-4" /></button>
+              </div>
+            ))}
+            {meals < 3 && <button type="button" onClick={() => setMeals((m) => m + 1)} className="flex items-center gap-1.5 text-[13px] font-medium text-fg hover:text-accent"><Plus className="h-4 w-4" />Ajouter un repas</button>}
+          </div>
+          <div><label htmlFor="ns-note" className={lbl}>Notes</label>
+            <textarea id="ns-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={250} rows={3} placeholder="Notes" className={cn(field, "h-auto py-2")} /></div>
+        </div>
+      </div>
+      <footer className="flex items-center gap-3 border-t border-border px-5 py-3">
+        <button type="button" onClick={onDone} className={cn(btnGhost, "h-10 flex-1 border-0")}>Annuler</button>
+        <button type="submit" disabled={pending || !dates.length} className={cn(btnPrimary, "h-10 flex-1")}>{pending ? "Ajout…" : "Ajouter"}</button>
+      </footer>
+    </form>
+  );
+}
+
+function NewAbsenceForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }) {
+  const g = useGrid();
+  const { pending, run } = useRun();
+  const [kind, setKind] = useState("");
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [who, setWho] = useState(cell.employeeId ?? g.employees.find((e) => e.team === cell.team)?.id ?? g.employees[0]?.id ?? "");
+  const [until, setUntil] = useState(cell.date);
+  const [part, setPart] = useState("journee");
+  const [note, setNote] = useState("");
+  const match = (k: { label: string }) => !q || k.label.toLowerCase().includes(q.toLowerCase());
+  const frequent = FREQUENT_ABSENCE_KINDS.map((c) => ABSENCE_KINDS.find((k) => k.code === c)!).filter(match);
+  const others = [...ABSENCE_KINDS].filter((k) => !(FREQUENT_ABSENCE_KINDS as readonly string[]).includes(k.code)).sort((a, b) => a.label.localeCompare(b.label, "fr")).filter(match);
+  const label = ABSENCE_KINDS.find((k) => k.code === kind)?.label;
+  const choose = (c: string) => { setKind(c); setOpen(false); setQ(""); };
+  const item = (k: { code: string; label: string }) => (
+    <li key={k.code}><button type="button" onClick={() => choose(k.code)} className={cn("w-full rounded-md px-3 py-2 text-left text-[13px] hover:bg-surface-2", kind === k.code && "bg-accent-soft text-accent")}>{k.label}</button></li>
+  );
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (kind && who) run(quickSetAbsence({ employeeId: who, date: cell.date, until, kind, part, note }), (r) => { if (r.ok) onDone(); }); }} className="flex min-h-0 flex-1 flex-col" data-new-absence>
+      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div>
+          <div className="mb-1 flex items-center justify-between"><span id="na-kind-l" className="text-[13px] font-medium text-fg">Type d&apos;absence</span><span className="text-[13px] text-fg/80">{longDate(cell.date, true)}</span></div>
+          <button type="button" aria-labelledby="na-kind-l" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn(field, "h-9 text-left", !label && "text-muted")} data-absence-kind>{label ?? "Sélectionnez un type d'absence"}</button>
+          {open && (
+            <div className="mt-1 rounded-[12px] border border-border bg-surface p-2 shadow-pop">
+              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Rechercher un type d'absence" className={cn(field, "mb-2 h-9")} />
+              <div className="max-h-72 overflow-y-auto">
+                {frequent.length > 0 && <><p className="px-3 py-1 text-[11px] text-muted">Absences les plus utilisées</p><ul>{frequent.map(item)}</ul></>}
+                {others.length > 0 && <><p className="mt-1 px-3 py-1 text-[11px] text-muted">Toutes les absences</p><ul>{others.map(item)}</ul></>}
+                {!frequent.length && !others.length && <p className="px-3 py-2 text-[13px] text-muted">Aucun type trouvé.</p>}
+              </div>
+            </div>
+          )}
+        </div>
+        <div><label htmlFor="na-who" className={lbl}>Collaborateur</label>
+          <select id="na-who" value={who} onChange={(e) => setWho(e.target.value)} className={cn(field, "h-9")}>{g.employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
+        <div className="grid grid-cols-2 gap-3">
+          <div><label htmlFor="na-until" className={lbl}>Jusqu&apos;au (inclus)</label><input id="na-until" type="date" min={cell.date} value={until} onChange={(e) => setUntil(e.target.value)} className={cn(field, "h-9")} /></div>
+          <div><label htmlFor="na-part" className={lbl}>Durée</label>
+            <select id="na-part" value={part} onChange={(e) => setPart(e.target.value)} className={cn(field, "h-9")}>{ABSENCE_PARTS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</select></div>
+        </div>
+        <div><label htmlFor="na-note" className={lbl}>Notes</label>
+          <textarea id="na-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={250} rows={4} placeholder="Notes" className={cn(field, "h-auto py-2")} /></div>
+      </div>
+      <footer className="border-t border-border px-5 py-3">
+        <button type="submit" disabled={pending || !kind || !who} className={cn(btnPrimary, "h-10 w-full")}>{pending ? "Ajout…" : "Ajouter"}</button>
+      </footer>
+    </form>
+  );
+}
+
+/* ───────── Shift ───────── */
+
+export type ShiftView = { id: string; date: string; startTime: string; endTime: string; breakMinutes: number; tag: string | null; employeeId: string | null; team: string; locked: boolean; title: string };
+
+export function ShiftCard({ shift, className, children }: { shift: ShiftView; className?: string; children: ReactNode }) {
+  const g = useGrid();
+  const [open, setOpen] = useState<HTMLElement | null>(null);
+  const draggable = g.canManage && !shift.locked && !g.selecting;
+  const checked = g.selected.has(shift.id);
+  if (g.selecting && g.canManage) return (
+    <label data-shift-id={shift.id} title={shift.locked ? "Shift validé : conservé" : shift.title}
+      className={cn(className, "relative flex cursor-pointer gap-1.5", checked && "ring-2 ring-danger", shift.locked && "cursor-not-allowed opacity-60")}>
+      <input type="checkbox" checked={checked} disabled={shift.locked} onChange={() => g.toggle(shift.id)} aria-label={`Cocher le shift ${shift.title}`} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <span className="min-w-0 flex-1">{children}</span>
+    </label>
+  );
+  return (
+    <>
+      <div role={g.canManage ? "button" : undefined} tabIndex={g.canManage ? 0 : undefined} draggable={draggable} data-shift-id={shift.id} title={shift.title}
+        onClick={(e) => { if (g.canManage) setOpen(e.currentTarget); }}
+        onKeyDown={(e) => { if (g.canManage && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpen(e.currentTarget); } }}
+        onDragStart={(e) => { e.dataTransfer.setData(SHIFT_MIME, shift.id); e.dataTransfer.setData("text/plain", shift.id); e.dataTransfer.effectAllowed = "copyMove"; }}
+        className={cn(className, draggable && "cursor-grab active:cursor-grabbing", g.canManage && "hover:ring-1 hover:ring-accent/60")}>
+        {children}
+      </div>
+      {open && <ShiftPopover shift={shift} anchor={open} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
+function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HTMLElement; onClose: () => void }) {
+  const g = useGrid();
+  const { pending, run } = useRun();
+  const [v, setV] = useState({ startTime: shift.startTime, endTime: shift.endTime, breakMinutes: String(shift.breakMinutes || ""), tag: shift.tag ?? "" });
+  const done = (r: DndResult) => { if (r.ok) onClose(); };
+  return (
+    <Popover anchor={anchor} onClose={onClose} label={shift.tag ? `Shift ${shift.tag}` : "Shift"}>
+      {shift.locked ? (
+        <div className="space-y-2" data-shift-locked>
+          <p className="text-muted">Shift validé : ses heures servent à la paie et sont figées.</p>
+          <Link href={g.moreHref(`shift=${shift.id}`)} scroll={false} onClick={onClose} className="text-accent hover:underline">Voir ou annuler la validation</Link>
+        </div>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); run(quickSaveShift({ id: shift.id, establishmentId: g.establishmentId, employeeId: shift.employeeId, team: shift.team, date: shift.date, ...v }), done); }} className="space-y-2" data-shift-popover>
+          <ShiftFields v={v} set={(k, x) => setV((o) => ({ ...o, [k]: x }))} idp={`sp-${shift.id.slice(0, 8)}`} />
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button type="submit" disabled={pending} className={btnPrimary}>Enregistrer</button>
+            <button type="button" disabled={pending} onClick={() => run(quickDeleteShift(shift.id), done)} className={cn(btnGhost, "text-danger")}>Supprimer</button>
+            <Link href={g.moreHref(`shift=${shift.id}`)} scroll={false} onClick={onClose} className="ml-auto text-[12px] text-accent hover:underline">Plus d&apos;options</Link>
+          </div>
+          <p className="text-[11px] text-muted">Pour changer de jour ou de salarié : glissez le shift sur la grille.</p>
+        </form>
+      )}
+    </Popover>
+  );
+}
+
+/* ───────── Repos et absences ───────── */
+
+export type AbsenceView = { ids: string[]; date: string; label: string; first: boolean; last: boolean; employeeId: string; employeeName: string; kind: string };
+
+/** Bande de repos ou d'absence : se glisse vers un autre jour ou un autre salarié (tout le bloc suit), un clic ouvre les actions. */
+export function AbsenceBar({ a, className, children }: { a: AbsenceView; className?: string; children: ReactNode }) {
+  const g = useGrid();
+  const [open, setOpen] = useState<HTMLElement | null>(null);
+  const { pending, run } = useRun();
+  const done = (r: DndResult) => { if (r.ok) setOpen(null); };
+  return (
+    <>
+      <div role={g.canManage ? "button" : undefined} tabIndex={g.canManage ? 0 : undefined} draggable={g.canManage} data-absence={a.kind} title={a.label}
+        onClick={(e) => { if (g.canManage) setOpen(e.currentTarget); }}
+        onKeyDown={(e) => { if (g.canManage && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpen(e.currentTarget); } }}
+        onDragStart={(e) => { e.dataTransfer.setData(ABSENCE_MIME, JSON.stringify({ ids: a.ids, date: a.date })); e.dataTransfer.effectAllowed = "copyMove"; }}
+        className={cn(className, g.canManage && "cursor-grab active:cursor-grabbing", pending && "opacity-60")}>
+        {children}
+      </div>
+      {open && (
+        <Popover anchor={open} onClose={() => setOpen(null)} label={`${a.label} · ${a.employeeName}`}>
+          <div className="space-y-2" data-absence-popover>
+            <p className="text-[12px] text-muted">Glissez la bande sur un autre jour ou un autre salarié pour la déplacer (Alt ou Ctrl : copier).</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={pending} onClick={() => run(quickRemoveAbsences(a.ids), done)} className={cn(btnGhost, "text-danger")}>
+                Retirer{a.ids.length > 1 ? ` les ${a.ids.length} jours` : ""}
+              </button>
+              <Link href={g.moreHref(`absence=${a.employeeId}&date=${a.date}`)} scroll={false} onClick={() => setOpen(null)} className="self-center text-[12px] text-accent hover:underline">Plus d&apos;options</Link>
+            </div>
+          </div>
+        </Popover>
+      )}
+    </>
+  );
+}
+
+/* ───────── Barre d'outils ───────── */
+
+/** Recherche d'un collaborateur : masque les autres lignes (filtre CSS, aucun rechargement). */
+export function EmployeeSearch() {
+  const [q, setQ] = useState("");
+  const norm = q.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/["\\]/g, "");
+  return (
+    <>
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un collaborateur" aria-label="Rechercher un collaborateur"
+        className="h-9 w-56 rounded-[10px] border border-border bg-surface px-3 text-[13px] text-fg placeholder:text-muted focus:border-accent focus:outline-none" />
+      {norm && <style>{`[data-employee-name]:not([data-employee-name*="${norm}"]){display:none}`}</style>}
+    </>
+  );
+}
+
+/** Choix de l'établissement : la page change dès la sélection. */
+export function EstablishmentSelect({ options, value, hrefFor }: { options: { id: string; name: string }[]; value: string; hrefFor: Record<string, string> }) {
+  const router = useRouter();
+  return (
+    <select aria-label="Établissement" value={value} onChange={(e) => router.push(hrefFor[e.target.value]!)}
+      className="h-9 max-w-[220px] rounded-[10px] border border-border bg-surface px-2 text-[13px] font-medium text-fg focus:border-accent focus:outline-none">
+      {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+    </select>
+  );
+}
+
+/** Icône « statistiques » : ouvre le volet heures, coûts et productivité par-dessus la grille, sans quitter la page. */
+export function StatsDrawer({ children, title }: { children: ReactNode; title: string }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [open]);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Heures, coûts et productivité" title="Heures, coûts et productivité" data-stats-toggle
+        className={cn("grid h-9 w-9 place-items-center rounded-[10px] border border-border bg-surface text-fg shadow-xs hover:bg-surface-2", open && "border-accent bg-accent-soft text-accent")}>
+        <BarChart3 className="h-4 w-4" />
+      </button>
+      {open && createPortal(
+        <div className="fixed inset-0 z-40" data-stats-drawer>
+          <button type="button" aria-label="Fermer" className="absolute inset-0 bg-fg/10" onClick={() => setOpen(false)} />
+          <aside role="dialog" aria-label={title} onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a[href]")) setOpen(false); }} className="absolute inset-x-0 top-0 max-h-[85vh] overflow-y-auto border-b border-border bg-canvas p-4 shadow-pop sm:inset-x-6 sm:top-4 sm:rounded-[16px] sm:border">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-[15px] font-semibold text-fg">{title}</h2>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Fermer" className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg"><X className="h-4 w-4" /></button>
+            </div>
+            {children}
+          </aside>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
+/** Menu « … » : actions moins fréquentes, sans encombrer la barre. */
+export function MoreMenu({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const down = (e: MouseEvent) => { if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false; };
+    document.addEventListener("mousedown", down);
+    return () => document.removeEventListener("mousedown", down);
+  }, []);
+  return (
+    <details ref={ref} className="relative" data-more-menu>
+      <summary aria-label="Autres actions" title="Autres actions" className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-[10px] border border-border bg-surface text-fg shadow-xs hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden className="text-base leading-none">⋯</span>
+      </summary>
+      <div onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a[href]") && ref.current) ref.current.open = false; }} className="absolute right-0 z-30 mt-1 w-64 space-y-0.5 rounded-[12px] border border-border bg-surface p-1.5 text-[13px] shadow-pop">{children}</div>
+    </details>
+  );
+}
