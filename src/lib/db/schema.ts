@@ -1006,6 +1006,7 @@ export const orderTemplates = pgTable("order_templates", {
   createdAt: createdAt(),
 }, (t) => [
   index("order_templates_org_idx").on(t.organizationId, t.establishmentId),
+  index("order_templates_est_idx").on(t.establishmentId),
   index("order_templates_supplier_idx").on(t.supplierId),
   index("order_templates_created_by_idx").on(t.createdBy),
   check("order_templates_weekdays_ck", sql`${t.weekdays} <@ ARRAY[1,2,3,4,5,6,7]`),

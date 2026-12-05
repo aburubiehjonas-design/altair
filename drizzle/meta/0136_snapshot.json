@@ -1,5 +1,5 @@
 {
-  "id": "d780f691-fab6-4cec-9e81-d33549edce28",
+  "id": "cff5dd75-8323-41dd-8d5f-ce88f1524b06",
   "prevId": "128191e5-2a0d-4792-98f1-179573c41f66",
   "version": "7",
   "dialect": "postgresql",
@@ -23476,6 +23476,21 @@
           "method": "btree",
           "with": {}
         },
+        "order_templates_est_idx": {
+          "name": "order_templates_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "order_templates_supplier_idx": {
           "name": "order_templates_supplier_idx",
           "columns": [
@@ -36519,7 +36534,7 @@
       "checkConstraints": {
         "seo_profiles_price_ck": {
           "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('\u20ac', '\u20ac\u20ac', '\u20ac\u20ac\u20ac', '\u20ac\u20ac\u20ac\u20ac')"
+          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
         }
       },
       "isRLSEnabled": false
@@ -40593,7 +40608,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'colis', 'bouteille', 'f\u00fbt', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",

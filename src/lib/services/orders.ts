@@ -207,7 +207,7 @@ export const receptionSchema = z.object({
    * rattaché à celui-ci) pour les quantités non livrées ; elles restent « en livraison » dans le stock et les commandes du jour.
    */
   backorder: z.boolean().optional().default(false),
-  backorderDate: isoDate.optional().nullable().transform((v) => v || null),
+  backorderDate: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date du reliquat invalide"),
 });
 export type ReceptionInput = z.input<typeof receptionSchema>;
 

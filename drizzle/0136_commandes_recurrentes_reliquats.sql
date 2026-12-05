@@ -37,6 +37,7 @@ CREATE UNIQUE INDEX "order_template_lines_item_uq" ON "order_template_lines" USI
 CREATE INDEX "order_template_lines_item_idx" ON "order_template_lines" USING btree ("item_id");--> statement-breakpoint
 CREATE INDEX "order_template_lines_org_idx" ON "order_template_lines" USING btree ("organization_id");--> statement-breakpoint
 CREATE INDEX "order_templates_org_idx" ON "order_templates" USING btree ("organization_id","establishment_id");--> statement-breakpoint
+CREATE INDEX "order_templates_est_idx" ON "order_templates" USING btree ("establishment_id");--> statement-breakpoint
 CREATE INDEX "order_templates_supplier_idx" ON "order_templates" USING btree ("supplier_id");--> statement-breakpoint
 CREATE INDEX "order_templates_created_by_idx" ON "order_templates" USING btree ("created_by");--> statement-breakpoint
 ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_backorder_of_id_purchase_orders_id_fk" FOREIGN KEY ("backorder_of_id") REFERENCES "public"."purchase_orders"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
