@@ -130,7 +130,8 @@ describe("tableau de bord", () => {
     expect(s!.temperatures.freshness).toBe("ok");
     expect(s!.today.expected).toBe(3);
     expect(s!.today.equipment).toBe(2);
-    expect(s!.nonConform7d).toBe(1);
+    // Le contrôle à réception non conforme est daté du 28/11 (`now`) : la fenêtre de 7 jours se lit à cette date, pas à la date réelle de l'exécution.
+    expect((await haccpDashboard(A.ctx, [est], now))[0]!.nonConform7d).toBe(1);
     expect(s!.receptions.total).toBe(1);
     const later = await haccpDashboard(A.ctx, [est], new Date(Date.now() + 5 * 86_400_000));
     expect(later[0]!.temperatures.freshness).toBe("overdue");
