@@ -5,6 +5,7 @@ import { signupAction, type SignupState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SIGNUP_DONE } from "./texts";
+import { PACKS } from "@/lib/modules/packs";
 
 const field = (id: string, label: string, max: number, extra: Record<string, string | boolean> = {}) => (
   <div><Label htmlFor={id} required>{label}</Label><Input id={id} name={id} required maxLength={max} {...extra} /></div>
@@ -29,6 +30,19 @@ export function SignupForm({ stamp }: { stamp: string }) {
         <label htmlFor="website">Site web (ne pas remplir)</label>
         <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
       </div>
+      <fieldset className="space-y-2" data-signup-packs>
+        <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Vos modules (un, deux ou les trois)</legend>
+        {PACKS.map((p) => (
+          <label key={p.code} className="flex cursor-pointer items-start gap-3 rounded-[12px] border border-border bg-surface p-3 hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft/40">
+            <input type="checkbox" name="packs" value={p.code} defaultChecked className="mt-1 accent-[var(--accent)]" />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-fg">Logiciel et tableau de bord {p.label}</span>
+              <span className="block text-xs leading-snug text-muted">{p.pitch}</span>
+            </span>
+          </label>
+        ))}
+        <p className="text-xs text-muted">Vous pourrez ajouter ou retirer un module plus tard, depuis l&apos;accueil.</p>
+      </fieldset>
       <fieldset className="space-y-3">
         <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Votre restaurant</legend>
         {field("companyName", "Nom de la société (raison sociale)", 120, { autoComplete: "organization", placeholder: "Ex. SAS Le Bon Coin" })}

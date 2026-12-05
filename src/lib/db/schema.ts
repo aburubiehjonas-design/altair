@@ -38,6 +38,11 @@ export const organizations = pgTable("organizations", {
   isTest: boolean("is_test").notNull().default(false),
   /** Organisation suspendue par la plateforme (/plateforme) : ses membres ne peuvent plus se connecter tant qu'elle n'est pas réactivée. */
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  /**
+   * Packs de modules choisis à l'inscription (src/lib/modules/packs.ts) : « haccp », « rh », « achats ».
+   * Seuls leurs écrans sont proposés ; les comptes d'avant v0.193 ont les trois.
+   */
+  modulePacks: jsonb("module_packs").$type<string[]>().notNull().default(sql`'["haccp","rh","achats"]'::jsonb`),
   createdAt: createdAt(),
 }, (t) => [
   check("organizations_stock_valuation_ck", sql`${t.stockValuation} IN ('dernier_prix', 'cump', 'fifo')`),

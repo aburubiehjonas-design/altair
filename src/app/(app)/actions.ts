@@ -8,6 +8,9 @@ import { currentSession, requirePage } from "@/lib/auth/session";
 import { dismissGettingStarted } from "@/lib/services/getting-started";
 import { writeAudit } from "@/lib/services/audit";
 import { enterDemoMode, leaveDemoMode } from "@/lib/demo/demo-mode";
+import { ModulePacksError, setModulePacks } from "@/lib/services/module-packs";
+import { PACK_LABEL } from "@/lib/modules/packs";
+import type { FormState } from "@/components/ui/action-form";
 
 export async function switchOrganizationAction(form: FormData) {
   return quietAction("switchOrganizationAction", async () => {
@@ -45,4 +48,17 @@ export async function leaveDemoAction() {
   await leaveDemoMode(s.user.id, s.sessionId);
   revalidatePath("/", "layout");
   redirect("/");
+}
+
+/** Packs de modules de l'organisation (HACCP, RH & Planning, Achats), choisis depuis l'accueil par la direction. */
+export async function saveModulePacksAction(_p: FormState, form: FormData): Promise<FormState> {
+  const s = await requirePage("structure.manage");
+  try {
+    const packs = await setModulePacks(s.ctx, form.getAll("packs").map(String).slice(0, 10));
+    revalidatePath("/", "layout");
+    return { status: "success", message: `Modules enregistrés : ${packs.map((p) => PACK_LABEL[p]).join(", ")}.` };
+  } catch (e) {
+    if (e instanceof ModulePacksError) return { status: "error", message: e.message };
+    throw e;
+  }
 }

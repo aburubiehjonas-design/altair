@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BadgeCheck } from "lucide-react";
 import { AltairMark, AltairWordmark } from "@/components/brand/logo";
 
-const POINTS = ["Planning, ventes, achats, hygiène et rentabilité au même endroit", "Chaque chiffre affiche sa source et sa fiabilité", "Vos données protégées par la double authentification"];
+const POINTS = ["HACCP, RH & Planning, Achats : vous choisissez vos modules", "Chaque module a son logiciel et son tableau de bord", "Chaque chiffre affiche sa source et sa fiabilité"];
 
 /**
  * Cadre commun des pages publiques de compte (connexion, inscription, mot de passe) :

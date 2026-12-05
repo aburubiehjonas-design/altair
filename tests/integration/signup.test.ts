@@ -74,7 +74,7 @@ describe("inscription : création et confirmation", () => {
     expect(r).toMatchObject({ ok: true, outcome: "created", sent: true, mailOrganizationId: P.ctx.organizationId });
     orgId = (r as { organizationId: string }).organizationId;
     const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, orgId));
-    expect(org).toMatchObject({ name: "SAS Le Petit Zinc", isDemo: false, createdVia: "inscription" });
+    expect(org).toMatchObject({ name: "SAS Le Petit Zinc", isDemo: false, createdVia: "inscription", modulePacks: ["haccp", "rh", "achats"] });
     expect(org!.slug).toMatch(/^sas-le-petit-zinc-[0-9a-f]{6}$/);
     const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "camille@test.local"));
     expect(u).toMatchObject({ displayName: "Camille Durand", emailVerificationPending: true, createdByOrganizationId: orgId });
@@ -97,6 +97,14 @@ describe("inscription : création et confirmation", () => {
     expect(m!.text).not.toContain(inv!.tokenHash);
     // L'organisation de la plateforme ne voit rien de la nouvelle organisation.
     expect((await listEstablishments(P.ctx)).length).toBe(0);
+  });
+
+  it("les modules choisis à l'inscription sont enregistrés sur l'organisation (v0.193)", async () => {
+    const r = await registerRestaurant(input("packs@test.local", { modulePacks: ["rh", "haccp"] }), META, guard());
+    expect(r).toMatchObject({ ok: true, outcome: "created" });
+    const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, (r as { organizationId: string }).organizationId));
+    expect(org!.modulePacks).toEqual(["haccp", "rh"]);
+    expect(await registerRestaurant(input("aucun@test.local", { modulePacks: [] }), META, guard())).toMatchObject({ ok: false });
   });
 
   it("connexion refusée tant que l'adresse n'est pas confirmée (dit seulement avec le bon mot de passe)", async () => {
