@@ -99,6 +99,9 @@ export function InstallCard({ qrSvg }: { qrSvg: string | null }) {
       {device === "android" && !evt && (
         <p className="text-sm">Menu <span className="font-semibold">⋮</span> de Chrome, puis <span className="font-semibold">« Installer l&apos;application »</span>.</p>
       )}
+      {device === "computer" && !qrSvg && (
+        <p className="text-sm">Ouvrez <span className="font-mono text-fg">{`${window.location.host}/profil`}</span> sur votre téléphone, puis installez depuis le téléphone.</p>
+      )}
       {device === "computer" && qrSvg && (
         <div className="flex items-center gap-4">
           <div className="h-28 w-28 shrink-0 rounded-lg border border-border bg-white p-1.5" role="img" aria-label="QR code pour ouvrir ALTAIR sur le téléphone" dangerouslySetInnerHTML={{ __html: qrSvg }} />
