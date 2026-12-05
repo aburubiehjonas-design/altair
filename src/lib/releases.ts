@@ -17,12 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.200.0",
+    version: "0.201.0",
     date: "2026-12-05",
     title: "Inscription immédiate, sans e-mail de confirmation",
     highlights: [
       { text: "Un restaurant qui s'inscrit est créé et activé tout de suite : plus d'e-mail de confirmation ni de lien à ouvrir. Il arrive directement sur son accueil, connecté.", href: "/inscription" },
       { text: "Une adresse e-mail déjà utilisée est signalée clairement à l'inscription : il suffit de se connecter ou d'utiliser « Mot de passe oublié »." },
+    ],
+  },
+  {
+    version: "0.200.0",
+    date: "2026-12-05",
+    title: "Un profil plus simple",
+    highlights: [
+      { text: "Mon profil ne montre plus les listes « Sessions ouvertes » et « Appareils connus » : il garde votre identité, votre mot de passe et votre code de pointage.", href: "/profil" },
+      { text: "Vous êtes toujours prévenu à chaque connexion depuis un nouvel appareil. Si ce n'était pas vous, changez votre mot de passe : toutes les autres connexions se ferment aussitôt." },
     ],
   },
   {

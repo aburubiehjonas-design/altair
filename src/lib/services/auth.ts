@@ -117,7 +117,7 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
     return { ok: false, reason: lock ? "locked" : "invalid" };
   }
   if (user.disabledAt) return { ok: false, reason: "disabled" };
-  // Inscription publique : plus de confirmation d'adresse depuis v0.200 (décision du porteur). Un compte d'avant encore en attente
+  // Inscription publique : plus de confirmation d'adresse depuis v0.201 (décision du porteur). Un compte d'avant encore en attente
   // est activé à sa première connexion réussie.
   if (user.emailVerificationPending) {
     await dbx.update(schema.users).set({ emailVerificationPending: false }).where(eq(schema.users.id, user.id));

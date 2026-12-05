@@ -78,15 +78,15 @@ export async function noteLoginDevice(userId: string, cookieToken: string | null
     const r = await dispatchNotification(tx, m.org, [userId], {
       category: "securite", kind: "connexion_nouvel_appareil",
       title: `Nouvelle connexion à votre compte : ${label}`,
-      body: `Connexion le ${when}${where}. Si c'était vous, rien à faire. Sinon, changez votre mot de passe et fermez les autres sessions dans Profil.`,
-      href: "/profil#appareils",
+      body: `Connexion le ${when}${where}. Si c'était vous, rien à faire. Sinon, changez votre mot de passe dans Mon profil : les autres connexions se ferment aussitôt.`,
+      href: "/profil",
       email: ({ firstName, cfg }) => ({
         subject: "Nouvelle connexion à votre compte ALTAIR",
         text: [`Bonjour ${firstName},`, "",
           `Votre compte ALTAIR vient d'être ouvert depuis un appareil jamais utilisé : ${label}, le ${when}${where}.`, "",
           "Si c'était vous, il n'y a rien à faire.",
-          "Si ce n'était pas vous : changez tout de suite votre mot de passe, puis fermez les autres sessions et oubliez cet appareil :",
-          `${cfg.appUrl}/profil#appareils`, "",
+          "Si ce n'était pas vous : changez tout de suite votre mot de passe dans Mon profil, les autres connexions se ferment aussitôt :",
+          `${cfg.appUrl}/profil`, "",
           "Pour votre sécurité, ALTAIR ne vous demandera jamais votre mot de passe par e-mail.", "", cfg.senderName].join("\n"),
       }),
     });

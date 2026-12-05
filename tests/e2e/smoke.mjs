@@ -232,9 +232,10 @@ await step("profil : page sécurité, CSP avec nonce sans violation", async () =
   p.on("console", (m) => { if (m.type() === "error" && /Content Security Policy|CSP/i.test(m.text())) violations.push(m.text()); });
   const res = await p.goto(BASE + "/profil");
   assert.match(res.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
-  // Double authentification retirée (ADR-205) : la page garde le mot de passe et les appareils connus.
+  // Double authentification retirée (ADR-205) ; sessions et appareils retirés de la page à la demande du porteur (05/12).
   await p.getByText("Changer le mot de passe").first().waitFor();
-  await p.getByText("Appareils connus").first().waitFor();
+  assert.equal(await p.getByText("Appareils connus").count(), 0, "plus de liste des appareils");
+  assert.equal(await p.getByText("Sessions ouvertes").count(), 0, "plus de liste des sessions");
   assert.equal(await p.getByText("Double authentification", { exact: true }).count(), 0, "plus de carte de double authentification");
   await shot(p, "08-profil");
   await p.goto(BASE + "/");
@@ -902,7 +903,7 @@ await step("e-mails Gmail et signature électronique d'un contrat", async () => 
 });
 
 await step("inscription publique d'un restaurant : compte créé et activé tout de suite, modules, liste « Bien démarrer », textes juridiques", async () => {
-  // Depuis v0.200 (décision du porteur) : aucun e-mail de confirmation ni lien ; la personne arrive connectée sur son accueil.
+  // Depuis v0.201 (décision du porteur) : aucun e-mail de confirmation ni lien ; la personne arrive connectée sur son accueil.
   const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await sql.connect();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR", colorScheme: "dark" });

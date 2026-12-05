@@ -78,7 +78,7 @@ export type SignupInput = z.input<typeof signupSchema>;
 export type SignupAvailability = { open: true } | { open: false; reason: "closed" | "mail" };
 
 /**
- * Inscription possible ? Seulement fermée par la plateforme : depuis v0.200 (décision du porteur), le compte est créé et activé
+ * Inscription possible ? Seulement fermée par la plateforme : depuis v0.201 (décision du porteur), le compte est créé et activé
  * tout de suite, sans e-mail de confirmation, donc sans boîte d'envoi nécessaire.
  */
 export async function signupAvailability(dbx: DB = defaultDb): Promise<SignupAvailability> {
@@ -180,7 +180,7 @@ async function homeOrganization(dbx: DB | Tx, userId: string) {
 type Submission = { v: z.output<typeof signupSchema>; passwordHash: string };
 
 /**
- * Adresse déjà inscrite. Une inscription d'avant v0.200 jamais confirmée ni utilisée (seul membre de son organisation) est remplacée
+ * Adresse déjà inscrite. Une inscription d'avant v0.201 jamais confirmée ni utilisée (seul membre de son organisation) est remplacée
  * par la nouvelle et activée ; sinon l'inscription est refusée (la personne se connecte ou réinitialise son mot de passe).
  */
 async function handleExisting(user: typeof schema.users.$inferSelect, meta: Meta, sub: Submission, dbx: DB): Promise<SignupResult> {
@@ -208,9 +208,9 @@ async function handleExisting(user: typeof schema.users.$inferSelect, meta: Meta
 export const EXISTING_MESSAGE = "Un compte existe déjà avec cette adresse e-mail. Connectez-vous, ou utilisez « Mot de passe oublié ».";
 
 /**
- * Inscription d'un restaurant (v0.200, décision du porteur du 05/12/2026) : société, établissement et compte propriétaire créés
+ * Inscription d'un restaurant (v0.201, décision du porteur du 05/12/2026) : société, établissement et compte propriétaire créés
  * ET activés immédiatement, sans e-mail de confirmation ni lien ; la page connecte ensuite la personne. Une adresse déjà utilisée
- * est refusée avec un message clair, sauf une inscription d'avant v0.200 jamais confirmée ni utilisée, reprise par la nouvelle.
+ * est refusée avec un message clair, sauf une inscription d'avant v0.201 jamais confirmée ni utilisée, reprise par la nouvelle.
  * `outcome` sert aux tests et au journal.
  */
 export async function registerRestaurant(input: Record<string, unknown>, meta: Meta, guard: { stamp: string; honeypot: string; now?: number }, dbx: DB = defaultDb): Promise<SignupResult> {
@@ -262,7 +262,7 @@ export async function registerRestaurant(input: Record<string, unknown>, meta: M
 
 /** Renvoi du lien de confirmation. Toujours la même réponse ; `sent` sert seulement aux tests. */
 export async function resendVerification(email: string, meta: Meta, dbx: DB = defaultDb): Promise<{ ok: true; sent: boolean; mailOrganizationId?: string } | { ok: false; error: string }> {
-  // Liens des inscriptions d'avant v0.200 encore en attente (une connexion les active aussi désormais).
+  // Liens des inscriptions d'avant v0.201 encore en attente (une connexion les active aussi désormais).
   const mail = await platformMail(dbx);
   if (!mail) return { ok: false, error: UNAVAILABLE_MESSAGE.mail };
   if (await isThrottled(meta.ip, dbx) || await countRecent(meta.ip, "signup_resend", 60, dbx) >= SIGNUP_LIMITS.resendPerIpHour)
