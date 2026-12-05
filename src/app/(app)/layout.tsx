@@ -20,6 +20,7 @@ import { DemoToggle } from "@/components/shell/demo-toggle";
 import { logoutAction } from "../login/actions";
 import { OperatorBar } from "../tablette/operator-bar";
 import { TabletTabs } from "../tablette/tablet-tabs";
+import { CODE_IDLE_MINUTES } from "@/lib/services/tablets";
 
 /** Initiales de la pastille de profil (deux lettres au plus). */
 const initials = (name: string) => name.replace(/[^\p{L}\s-]/gu, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
@@ -29,10 +30,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Tablette HACCP appairée, salarié identifié par son code : l'HACCP seul, sans menu ni compte.
   if (s.tablet) return (
     <div className="min-h-dvh" data-tablet="haccp">
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-bg/90 px-4 backdrop-blur lg:px-8">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:px-8">
         <span className="text-sm font-semibold tracking-[0.3em]">ALTAIR</span>
+        <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">HACCP</span>
         <span className="ml-auto" />
-        <OperatorBar name={s.tablet.operator?.name ?? s.user.displayName} establishment={s.tablet.device.establishmentName} />
+        <OperatorBar name={s.tablet.operator?.name ?? s.user.displayName} establishment={s.tablet.device.establishmentName}
+          {...(s.tablet.operator && !s.tablet.operator.employeeId ? { idleMinutes: CODE_IDLE_MINUTES, lockLabel: "Verrouiller" } : {})} />
       </header>
       <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">{children}</main>
       <TabletTabs />

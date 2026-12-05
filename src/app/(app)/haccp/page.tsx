@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, Camera, ClipboardCheck, Droplets, FileDown, Flame, History, ListChecks, ShieldAlert, Sparkles, Thermometer, Truck, Wrench } from "lucide-react";
+import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, TabletSmartphone, Truck, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { haccpDashboard } from "@/lib/services/haccp";
@@ -12,7 +12,9 @@ import { todayServicePlan } from "@/lib/services/haccp-service-plan";
 import { openedProductsWatch } from "@/lib/services/haccp-opened";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { BigLink, EstablishmentPicker, FreshBadge, fmtDateTime } from "./ui";
+import { EstablishmentPicker, FreshBadge, fmtDateTime } from "./ui";
+import { DayBanner, ModuleTiles } from "./module-tiles";
+import { haccpDailyGrid, taskCounters } from "@/lib/services/haccp-daily";
 import { TabletHome } from "./tablet-home";
 
 export const metadata: Metadata = { title: "HACCP" };
@@ -35,30 +37,34 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   const canTasks = hasPermission(s.ctx, "tasks.view"), canReport = hasPermission(s.ctx, "maintenance.report");
   const tasksToday = cur && canTasks ? await dayTasks(s.ctx, cur.establishmentId) : null;
   const nc = cur ? cur.nonConform7d + rt!.nonConform7d + tr!.nonConform7d : 0;
-  const [ca, service, opened] = cur ? await Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId)]) : [null, null, []];
+  const [ca, service, opened, grid] = cur ? await Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId), haccpDailyGrid(s.ctx, cur.establishmentId, { days: 1 })]) : [null, null, [], null];
+  const dayCounter = grid ? taskCounters(grid, grid.days.at(-1)!.day).today : null;
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="HACCP du jour"
-        description="Températures, réceptions, nettoyage, listes de contrôle, huiles, températures produit et traçabilité, faits sur téléphone par l'équipe. Chaque enregistrement est horodaté, signé par son auteur et ne peut pas être modifié."
+        description="Vert : fait. Orange : commencé. Rouge : à faire. Touchez un module pour faire les relevés, sur ordinateur, tablette ou téléphone. Chaque enregistrement est horodaté, signé et ne peut pas être modifié."
         actions={<EstablishmentPicker action="/haccp" establishments={scope.establishments} selected={scope.selection} />} />
       {!cur ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
-          {canRecord && (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <BigLink href={`/haccp/releves${q}`} title="Faire les relevés de température" hint={cur.today.equipment ? `${cur.today.done}/${cur.today.expected} relevés faits aujourd'hui` : "Aucun équipement suivi"} icon={<Thermometer className="h-6 w-6" aria-hidden />} />
-              <BigLink href={`/haccp/receptions/nouvelle${q}`} title="Contrôler une livraison" hint="Température, DLC, emballage, décision" icon={<Truck className="h-6 w-6" aria-hidden />} />
-              <BigLink href={`/haccp/nettoyage${q}`} title="Nettoyage" hint={rt!.cleaning.tasks ? `${rt!.cleaning.dueToday} poste(s) à faire` : "Plan de nettoyage à créer"} icon={<Sparkles className="h-6 w-6" aria-hidden />} />
-              <BigLink href={`/haccp/checklists${q}`} title="Listes de contrôle" hint={rt!.checklists.templates ? (rt!.checklists.notDoneToday.length ? `À faire : ${rt!.checklists.notDoneToday.join(", ")}` : "Toutes faites aujourd'hui") : "Listes de contrôle à créer"} icon={<ListChecks className="h-6 w-6" aria-hidden />} />
-              <BigLink href={`/haccp/huiles${q}`} title="Huiles de friture" hint={rt!.oils.fryers ? `${rt!.oils.fryers} bac(s)` : "Aucune friteuse"} icon={<Droplets className="h-6 w-6" aria-hidden />} />
-              <BigLink href={`/haccp/temperatures-produit${q}`} title="Températures produit" hint={tr!.productTemps.inProgress ? `${tr!.productTemps.inProgress} refroidissement(s) ou remise(s) en T° en cours` : "Refroidissement, remise en T°, cœur"} icon={<Flame className="h-6 w-6" aria-hidden />} />
-              <BigLink href={`/haccp/tracabilite${q}`} title="Traçabilité" hint="Photo de l'étiquette, lot, DLC, allergènes" icon={<Camera className="h-6 w-6" aria-hidden />} />
-              {tasksToday && <BigLink href={`/taches${q}`} title="Tâches du jour" hint={tasksToday.tasks.length ? `${tasksToday.done}/${tasksToday.tasks.length} faites${tasksToday.late ? `, ${tasksToday.late} en retard` : ""}` : "Aucune tâche prévue"} icon={<ClipboardCheck className="h-6 w-6" aria-hidden />} />}
-              {canReport && <BigLink href={`/maintenance/panne${q}`} title="Signaler une panne" hint="Équipement, gravité, photo" icon={<Wrench className="h-6 w-6" aria-hidden />} />}
-              <BigLink href={`/haccp/suivi${q}`} title="Suivi par jour" hint="Fait / prévu, module par module, sur 7 jours" icon={<CalendarCheck className="h-6 w-6" aria-hidden />} />
-              <BigLink href={`/haccp/historique${q}`} title="Historique" hint="Recherche et export Excel par module" icon={<History className="h-6 w-6" aria-hidden />} />
-              <BigLink href={`/haccp/actions-correctives${q}`} title="Actions correctives" hint={ca!.open ? `${ca!.open} écart(s) à traiter` : "Aucun écart à traiter"} icon={<ShieldAlert className="h-6 w-6" aria-hidden />} />
-            </div>
-          )}
+          <DayBanner counter={dayCounter!} establishment={cur.name} />
+          <ModuleTiles grid={grid!} query={q} />
+          <nav aria-label="Autres contrôles et suivi" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+            {[
+              ...(canRecord ? [{ href: `/haccp/receptions/nouvelle${q}`, title: "Contrôler une livraison", hint: "Température, DLC, emballage", icon: Truck, alert: false }] : []),
+              { href: `/haccp/temperatures-produit${q}`, title: "Températures produit", hint: tr!.productTemps.inProgress ? `${tr!.productTemps.inProgress} en cours à terminer` : "Refroidissement, remise en T°", icon: Flame, alert: tr!.productTemps.inProgress > 0 },
+              { href: `/haccp/actions-correctives${q}`, title: "Actions correctives", hint: ca!.open ? `${ca!.open} écart(s) à traiter` : "Aucun écart à traiter", icon: ShieldAlert, alert: ca!.open > 0 },
+              ...(tasksToday ? [{ href: `/taches${q}`, title: "Tâches du jour", hint: tasksToday.tasks.length ? `${tasksToday.done}/${tasksToday.tasks.length} faites${tasksToday.late ? `, ${tasksToday.late} en retard` : ""}` : "Aucune tâche prévue", icon: ClipboardCheck, alert: tasksToday.late > 0 }] : []),
+              ...(canReport ? [{ href: `/maintenance/panne${q}`, title: "Signaler une panne", hint: "Équipement, gravité, photo", icon: Wrench, alert: false }] : []),
+              { href: `/haccp/suivi${q}`, title: "Suivi par jour", hint: "Fait / prévu sur 7 jours", icon: CalendarCheck, alert: false },
+              { href: `/haccp/historique${q}`, title: "Historique", hint: "Recherche et export Excel", icon: History, alert: false },
+              ...(canManage ? [{ href: `/haccp/appareils${q}`, title: "Tablettes et téléphones", hint: "Accès HACCP avec un code", icon: TabletSmartphone, alert: false }] : []),
+            ].map((l) => (
+              <Link key={l.href} href={l.href} className={`flex items-center gap-3 rounded-xl border px-3 py-3 shadow-xs touch-manipulation hover:bg-surface-2 ${l.alert ? "border-danger/40 bg-danger/[0.06]" : "border-border bg-surface"}`}>
+                <l.icon className={`h-5 w-5 shrink-0 ${l.alert ? "text-danger" : "text-accent"}`} aria-hidden />
+                <span className="min-w-0"><span className="block text-sm font-semibold">{l.title}</span><span className={`block truncate text-xs ${l.alert ? "font-semibold text-danger" : "text-muted"}`}>{l.hint}</span></span>
+              </Link>
+            ))}
+          </nav>
           {ca!.open > 0 && (
             <Alert tone="danger" title={`${ca!.open} action(s) corrective(s) à traiter`}>
               Écarts détectés automatiquement ou signalés par l&apos;équipe. <Link href={`/haccp/actions-correctives${q}`} className="underline underline-offset-2">Noter l&apos;action menée</Link>
