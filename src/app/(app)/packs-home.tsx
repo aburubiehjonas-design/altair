@@ -27,9 +27,9 @@ export function PacksHome({ ctx, orgName, packs, hiddenNotice, startCard }: { ct
           const links = p.shortcuts.filter((x) => hasPermission(ctx, x.permission));
           const main = links.find((x) => x.href === p.dashboard) ?? links[0];
           return (
-            <Card key={p.code} className="flex flex-col" data-pack={p.code}>
+            <Card key={p.code} className="flex flex-col" data-pack={p.code} style={{ "--tone": `var(--mod-${p.code})`, "--tone-soft": `var(--mod-${p.code}-soft)` } as React.CSSProperties}>
               <div className="mb-3 flex items-center gap-3">
-                <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-accent-soft text-accent"><I className="h-5 w-5" /></span>
+                <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-[var(--tone-soft)] text-[var(--tone)]"><I className="h-5 w-5" /></span>
                 <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">{p.label}</h2>
               </div>
               <p className="mb-4 text-sm leading-snug text-muted">{p.pitch}</p>
