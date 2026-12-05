@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.191.0",
+    date: "2026-12-05",
+    title: "Connexion plus simple : sans code et avec un mot de passe court",
+    highlights: [
+      { text: "La connexion ne demande plus que l'adresse e-mail et le mot de passe : plus aucun code à 6 chiffres, pour personne, y compris la direction." },
+      { text: "Un mot de passe de 6 caractères suffit désormais, sans obligation de mélanger lettres et chiffres." },
+      { text: "Vous restez prévenu par notification et par e-mail à chaque connexion depuis un appareil jamais utilisé. Mon profil liste vos appareils et vos sessions ouvertes, et permet de fermer les autres sessions.", href: "/profil#appareils" },
+    ],
+  },
+  {
     version: "0.190.0",
     date: "2026-12-04",
     title: "Suivre les acomptes et préparer la fermeture",

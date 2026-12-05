@@ -42,7 +42,7 @@ export function MembersCard({ members, ests, isOwner, restricted }: { members: M
             {m.self && <span className="text-xs text-muted">(vous)</span>}
             {(m.permissionsAdded.length > 0 || m.permissionsRemoved.length > 0) && <Badge tone="warning">accès personnalisés{m.permissionsAdded.length ? ` +${m.permissionsAdded.length}` : ""}{m.permissionsRemoved.length ? ` −${m.permissionsRemoved.length}` : ""}</Badge>}
             {m.hidden ? <Badge tone="neutral">compte d&apos;une autre organisation</Badge>
-              : m.mfa ? <Badge tone="success">double authentification</Badge> : m.lastLoginAt ? <Badge tone="neutral">sans double authentification</Badge> : null}
+              : null}
             {!m.hidden && !m.lastLoginAt && (m.pendingInviteUntil ? <Badge tone="warning">invitation en attente</Badge> : <Badge tone="neutral">jamais connecté</Badge>)}
           </div>
           <p className="mt-1 text-[13px] leading-snug text-muted">{m.email} · {m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}{m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}</p>
