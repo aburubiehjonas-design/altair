@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { visibleModules, MODULE_STATUSES, MODULE_STATUS_HELP, MODULE_STATUS_LABEL, type ModuleStatus } from "@/lib/modules/registry";
 import { Badge, Card, PageHeader } from "@/components/ui/primitives";
+import { moduleVisible, viewFor } from "@/lib/modules/packs";
 
 export const metadata: Metadata = { title: "État des modules" };
 
@@ -13,8 +14,11 @@ const TONE: Record<ModuleStatus, "neutral" | "accent" | "success" | "warning" | 
 
 /** État de chaque module, lu dans le registre (src/lib/modules/registry.ts) : les 7 statuts du cahier des charges. */
 export default async function ModulesPage() {
-  await requirePage();
-  const counts = MODULE_STATUSES.map((s) => ({ s, n: visibleModules().filter((m) => m.status === s).length })).filter((c) => c.n > 0);
+  const s0 = await requirePage();
+  // Seuls les modules proposés à ce compte (packs choisis, Finance et Pilotage masqués pour l'instant).
+  const view = viewFor(s0.org.modulePacks);
+  const list = visibleModules().filter((m) => moduleVisible(m.slug, view));
+  const counts = MODULE_STATUSES.map((s) => ({ s, n: list.filter((m) => m.status === s).length })).filter((c) => c.n > 0);
   return (
     <>
       <PageHeader eyebrow="Suivi du développement" title="État des modules" description="Chaque module affiche son statut réel, issu du registre d'ALTAIR. Un module « Non développée » n'a qu'une page d'information." />
@@ -28,7 +32,7 @@ export default async function ModulesPage() {
       </Card>
       <Card>
         <ul className="divide-y divide-border">
-          {visibleModules().map((m) => (
+          {list.map((m) => (
             <li key={m.slug} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
               <Link href={m.href} className="font-medium text-fg hover:text-accent max-sm:w-full sm:w-64 sm:shrink-0">{m.label}</Link>
               <Badge tone={TONE[m.status]} title={MODULE_STATUS_HELP[m.status]}>{MODULE_STATUS_LABEL[m.status]}</Badge>

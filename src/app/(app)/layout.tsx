@@ -15,6 +15,7 @@ import { ActiveSidebar } from "./active-sidebar";
 import { seenRelease } from "@/lib/services/account";
 import { requestDashboardLayout, requestMyEmployee } from "./request-cache";
 import { navigationFor } from "@/lib/shell/navigation";
+import { viewFor } from "@/lib/modules/packs";
 import { enterDemoAction, leaveDemoAction, switchOrganizationAction } from "./actions";
 import { DemoToggle } from "@/components/shell/demo-toggle";
 import { logoutAction } from "../login/actions";
@@ -47,7 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     limited ? 0 : countPendingDrafts(s.ctx),
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null, limited ? null : requestDashboardLayout(s.ctx)]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
-  const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null });
+  const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewFor(s.org.modulePacks) });
   return (
     <div className="app-grid min-h-dvh lg:grid">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />

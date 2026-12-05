@@ -1,0 +1,156 @@
+/**
+ * Offres par module (v0.194) : à l'inscription, un restaurant choisit un ou plusieurs packs
+ * (HACCP, RH & Planning, Achats), chacun avec ses écrans et son tableau de bord. Seuls les packs choisis
+ * apparaissent (menu, onglets, page d'accueil) et leurs pages s'ouvrent.
+ *
+ * Interrupteurs d'affichage : le côté Finance et Pilotage (résultat, bénéfice, trésorerie, charges, Pennylane,
+ * clôtures, centre de commande, rapports…) est MASQUÉ pour l'instant à la demande du porteur (2026-12-05), sans
+ * rien supprimer : les pages, les calculs et les données restent en place. Pour le réactiver, passer
+ * `SIDES["finance-pilotage"]` à `true` (idem pour `autres-modules`). Règles pures, sans base.
+ */
+import type { Permission } from "@/lib/auth/permissions";
+import { MODULES, type ModuleDef } from "./registry";
+
+export const PACK_CODES = ["haccp", "rh", "achats"] as const;
+export type PackCode = (typeof PACK_CODES)[number];
+
+export interface PackDef {
+  code: PackCode;
+  label: string;
+  /** Phrase courte montrée à l'inscription et sur l'accueil. */
+  pitch: string;
+  /** Logiciels habituellement remplacés (affichage seulement, aucun nom de marque dans l'interface). */
+  replaces: string;
+  /** Tableau de bord du pack (page d'entrée). */
+  dashboard: string;
+  /** Modules du registre qui appartiennent au pack. */
+  modules: readonly string[];
+  /** Raccourcis montrés sur l'accueil (chemin, libellé). */
+  shortcuts: readonly { href: string; label: string; permission: Permission }[];
+}
+
+export const PACKS: readonly PackDef[] = [
+  {
+    code: "haccp", label: "HACCP", dashboard: "/haccp",
+    pitch: "Relevés de température, réceptions, nettoyage, traçabilité et étiquettes sur tablette ou téléphone ; dossier HACCP prêt pour un contrôle.",
+    replaces: "Application HACCP sur tablette, registres papier",
+    modules: ["haccp", "maintenance"],
+    shortcuts: [
+      { href: "/haccp", label: "Tableau de bord HACCP", permission: "haccp.view" }, { href: "/haccp/releves", label: "Relevés de température", permission: "haccp.record" },
+      { href: "/haccp/historique", label: "Historique", permission: "haccp.view" }, { href: "/maintenance", label: "Équipements et pannes", permission: "maintenance.view" },
+    ],
+  },
+  {
+    code: "rh", label: "RH & Planning", dashboard: "/planning",
+    pitch: "Planning de l'équipe, pointeuse avec photo et signature, émargement, contrats, congés et documents RH.",
+    replaces: "Logiciel de planning et de pointage",
+    modules: ["rh", "planning", "pointeuse"],
+    shortcuts: [
+      { href: "/planning", label: "Planning", permission: "team.view" }, { href: "/pointeuse", label: "Pointeuse", permission: "clock.view" },
+      { href: "/equipe", label: "Équipe", permission: "team.view" }, { href: "/equipe/conges", label: "Congés", permission: "team.view" },
+    ],
+  },
+  {
+    code: "achats", label: "Achats", dashboard: "/achats",
+    pitch: "Commandes fournisseurs, réceptions, factures et avoirs, stocks et inventaires, fiches techniques et coût matière.",
+    replaces: "Logiciel de commandes, de stocks et de fiches techniques",
+    modules: ["achats", "fournisseurs", "stocks", "menus"],
+    shortcuts: [
+      { href: "/achats", label: "Tableau de bord Achats", permission: "purchases.view" }, { href: "/achats/commandes", label: "Commandes", permission: "purchases.view" },
+      { href: "/stocks", label: "Stocks", permission: "stock.view" }, { href: "/menus", label: "Fiches techniques", permission: "recipes.view" },
+    ],
+  },
+];
+
+/** Modules communs à toute offre (réglages, documents, intégrations). */
+export const CORE_MODULES: readonly string[] = ["documents", "conformite", "automatisations", "configuration", "integrations", "administration"];
+
+/** Les deux « côtés » d'ALTAIR qui peuvent être masqués d'un seul geste. */
+export type Side = "finance-pilotage" | "autres-modules";
+
+/**
+ * INTERRUPTEURS. `false` = masqué partout (menu, onglets, accueil, pages redirigées), rien n'est supprimé.
+ * - finance-pilotage : groupes « Pilotage » et « Finance » du registre (accueil chiffré, alertes, rapports, groupe,
+ *   résultat, bénéfice, budget, charges, banque, Pennylane, ventes, clôtures, investissements…).
+ * - autres-modules : modules hors packs (réservations, clientèle, marketing, réputation, service du jour, challenges…).
+ * La variable d'environnement ALTAIR_SIDES_VISIBLE (« finance-pilotage,autres-modules ») les affiche sans changer le code :
+ * utilisée par le parcours de bout en bout de la CI, qui vérifie aussi les pages masquées.
+ */
+const FORCED = (typeof process !== "undefined" ? process.env.ALTAIR_SIDES_VISIBLE ?? "" : "").split(",").map((x) => x.trim());
+export const SIDES: Record<Side, boolean> = {
+  "finance-pilotage": false || FORCED.includes("finance-pilotage"),
+  "autres-modules": false || FORCED.includes("autres-modules"),
+};
+
+export const PACK_LABEL: Record<PackCode, string> = Object.fromEntries(PACKS.map((p) => [p.code, p.label])) as Record<PackCode, string>;
+
+export const isPackCode = (v: unknown): v is PackCode => typeof v === "string" && (PACK_CODES as readonly string[]).includes(v);
+
+/** Packs d'une organisation : valeurs inconnues ignorées ; liste vide ou absente = tous les packs (comptes d'avant v0.194). */
+export function normalizePacks(v: unknown): PackCode[] {
+  const list = Array.isArray(v) ? PACK_CODES.filter((c) => v.includes(c)) : [];
+  return list.length ? list : [...PACK_CODES];
+}
+
+/** Ce qu'une organisation voit : ses packs et l'état des interrupteurs. */
+export interface ModuleView {
+  packs: readonly PackCode[];
+  sides: Readonly<Record<Side, boolean>>;
+}
+
+export const viewFor = (packs: unknown, sides: Readonly<Record<Side, boolean>> = SIDES): ModuleView => ({ packs: normalizePacks(packs), sides });
+
+/** Pack d'un module (null : hors packs). */
+export const packOf = (slug: string): PackCode | null => PACKS.find((p) => p.modules.includes(slug))?.code ?? null;
+
+/** Côté d'un module qui n'est ni dans un pack ni dans le socle. */
+function sideOf(m: Pick<ModuleDef, "slug" | "group">): Side | null {
+  if (CORE_MODULES.includes(m.slug) || packOf(m.slug)) return null;
+  return m.group === "Finance" || m.group === "Pilotage" ? "finance-pilotage" : "autres-modules";
+}
+
+/** Le module est-il proposé à cette organisation ? */
+export function moduleVisible(slug: string, view: ModuleView): boolean {
+  const m = MODULES.find((x) => x.slug === slug);
+  if (!m) return false;
+  const pack = packOf(slug);
+  if (pack) return view.packs.includes(pack);
+  const side = sideOf(m);
+  return side === null || view.sides[side];
+}
+
+/**
+ * Chemins hors du registre rattachés à un pack ou à un côté (pages personnelles, sous-pages d'un autre module).
+ * Le plus long préfixe trouvé l'emporte sur les chemins des modules.
+ */
+const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
+  { prefix: "/moi/pointer", owner: "rh" }, { prefix: "/moi/equipe", owner: "rh" },
+  { prefix: "/ventes/challenges", owner: "autres-modules" },
+  { prefix: "/finance", owner: "finance-pilotage" }, { prefix: "/tableau-de-bord", owner: "finance-pilotage" },
+  { prefix: "/intelligence", owner: "finance-pilotage" }, { prefix: "/moi", owner: "rh" },
+  { prefix: "/maintenance/panne", owner: "haccp" },
+];
+/** Chemins jamais masqués (compte, idées, nouveautés, recherche, tablettes, accueil des modules). */
+const ALWAYS_OPEN = ["/profil", "/moi/profil", "/idees", "/nouveautes", "/notifications", "/aide", "/modules", "/recherche", "/tablettes", "/acces-refuse", "/fichiers", "/media"];
+
+const under = (path: string, prefix: string) => path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`);
+
+/**
+ * Le chemin demandé est-il masqué pour cette organisation ? « / » ne l'est jamais (accueil des modules quand le
+ * pilotage est masqué). Les pages hors registre (console /plateforme, profil…) ne sont jamais masquées.
+ */
+export function pathHidden(path: string, view: ModuleView): boolean {
+  if (!path || path === "/") return false;
+  if (ALWAYS_OPEN.some((p) => under(path, p))) return false;
+  let best: { len: number; visible: boolean } | null = null;
+  for (const m of MODULES) {
+    if (m.href === "/" || !under(path, m.href)) continue;
+    if (!best || m.href.length > best.len) best = { len: m.href.length, visible: moduleVisible(m.slug, view) };
+  }
+  for (const e of EXTRA_OWNERS) {
+    if (!under(path, e.prefix) || (best && e.prefix.length <= best.len)) continue;
+    const visible = isPackCode(e.owner) ? view.packs.includes(e.owner) : view.sides[e.owner];
+    best = { len: e.prefix.length, visible };
+  }
+  return best ? !best.visible : false;
+}

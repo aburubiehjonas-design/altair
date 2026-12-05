@@ -23,6 +23,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { signupExistingMail, signupVerifyMail } from "@/lib/mail/messages";
+import { PACK_CODES } from "@/lib/modules/packs";
 import { writeAudit } from "./audit";
 import { countRecent, hashPassword, hashToken, isThrottled, recordFailure, validatePasswordPolicy, verifyPassword } from "./auth";
 import { enqueueMail, type MailConfig } from "./mail";
@@ -68,6 +69,9 @@ export const signupSchema = z.object({
   email: z.string({ error: "Adresse e-mail obligatoire" }).trim().toLowerCase().max(200, "Adresse e-mail trop longue").email("Adresse e-mail invalide"),
   password: z.string({ error: "Mot de passe obligatoire" }).max(256, "Mot de passe trop long."),
   acceptTerms: z.literal(true, { error: "Acceptez les conditions d'utilisation et la politique de confidentialité pour continuer." }),
+  /** Packs choisis (v0.194) : au moins un ; absent = les trois (anciens formulaires, scripts). */
+  modulePacks: z.array(z.enum(PACK_CODES, { error: "Module inconnu." })).min(1, "Choisissez au moins un module : HACCP, RH & Planning ou Achats.").max(PACK_CODES.length)
+    .transform((l) => PACK_CODES.filter((c) => l.includes(c))).default([...PACK_CODES]),
 });
 export type SignupInput = z.input<typeof signupSchema>;
 
@@ -194,7 +198,7 @@ async function handleExisting(user: typeof schema.users.$inferSelect, meta: Meta
         await tx.update(schema.users).set({ passwordHash: sub.passwordHash, displayName: `${v.firstName} ${v.lastName}`, failedLoginCount: 0, lockedUntil: null })
           .where(and(eq(schema.users.id, user.id), eq(schema.users.emailVerificationPending, true)));
         await tx.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
-        await tx.update(schema.organizations).set({ name: v.companyName }).where(eq(schema.organizations.id, home.id));
+        await tx.update(schema.organizations).set({ name: v.companyName, modulePacks: [...v.modulePacks] }).where(eq(schema.organizations.id, home.id));
         await tx.update(schema.companies).set({ legalName: v.companyName }).where(eq(schema.companies.organizationId, home.id));
         await tx.update(schema.establishments).set({ name: v.establishmentName, city: v.city }).where(eq(schema.establishments.organizationId, home.id));
       }
@@ -250,14 +254,14 @@ export async function registerRestaurant(input: Record<string, unknown>, meta: M
   try {
     return await dbx.transaction(async (tx) => {
       const slug = `${slugify(v.companyName).slice(0, 60)}-${randomBytes(3).toString("hex")}`;
-      const [org] = await tx.insert(schema.organizations).values({ name: v.companyName, slug, isDemo: false, requireMfa: true, createdVia: "inscription" }).returning({ id: schema.organizations.id });
+      const [org] = await tx.insert(schema.organizations).values({ name: v.companyName, slug, isDemo: false, requireMfa: true, createdVia: "inscription", modulePacks: [...v.modulePacks] }).returning({ id: schema.organizations.id });
       const organizationId = org!.id;
       const [company] = await tx.insert(schema.companies).values({ organizationId, legalName: v.companyName }).returning();
       const [est] = await tx.insert(schema.establishments).values({ organizationId, companyId: company!.id, name: v.establishmentName, city: v.city }).returning();
       const [user] = await tx.insert(schema.users).values({ email: v.email, displayName, passwordHash, emailVerificationPending: true, createdByOrganizationId: organizationId }).returning();
       await tx.insert(schema.memberships).values({ userId: user!.id, organizationId, role: "owner", allEstablishments: true });
       const base = { organizationId, userId: user!.id, ip: meta.ip };
-      await writeAudit(tx, { ...base, action: "organization.create", entityType: "organization", entityId: organizationId, after: { name: v.companyName, via: "inscription" } });
+      await writeAudit(tx, { ...base, action: "organization.create", entityType: "organization", entityId: organizationId, after: { name: v.companyName, via: "inscription", packs: v.modulePacks } });
       await writeAudit(tx, { ...base, action: "company.create", entityType: "company", entityId: company!.id, after: { legalName: v.companyName } });
       await writeAudit(tx, { ...base, action: "establishment.create", entityType: "establishment", entityId: est!.id, after: { name: v.establishmentName, city: v.city } });
       await writeAudit(tx, { ...base, action: "auth.signup", entityType: "user", entityId: user!.id, after: { role: "owner" } });
