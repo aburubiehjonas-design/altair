@@ -99,7 +99,7 @@ describe("inscription : création et confirmation", () => {
     expect((await listEstablishments(P.ctx)).length).toBe(0);
   });
 
-  it("les modules choisis à l'inscription sont enregistrés sur l'organisation (v0.193)", async () => {
+  it("les modules choisis à l'inscription sont enregistrés sur l'organisation (v0.194)", async () => {
     const r = await registerRestaurant(input("packs@test.local", { modulePacks: ["rh", "haccp"] }), META, guard());
     expect(r).toMatchObject({ ok: true, outcome: "created" });
     const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, (r as { organizationId: string }).organizationId));

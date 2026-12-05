@@ -1,6 +1,6 @@
 # Feuille de route
 
-**05/12/2026 (v0.193)** : le pilote se concentre sur trois modules vendus séparément (HACCP, RH & Planning, Achats) ; Finance et Pilotage sont masqués jusqu'à nouvel ordre du porteur.
+**05/12/2026 (v0.194)** : le pilote se concentre sur trois modules vendus séparément (HACCP, RH & Planning, Achats) ; Finance et Pilotage sont masqués jusqu'à nouvel ordre du porteur.
 
 Le [plan du restaurant pilote V2](ALTAIR_V2_PILOTE.md) rapproche les 43 chapitres du nouveau cahier des charges du code existant et fixe les critères de passage par lot.
 

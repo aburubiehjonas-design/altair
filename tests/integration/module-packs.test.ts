@@ -9,7 +9,7 @@ let T: Awaited<ReturnType<typeof makeTenant>>;
 beforeAll(async () => { await resetTestDatabase(); T = await makeTenant("Packs"); });
 afterAll(async () => { await pool.end(); });
 
-describe("packs de modules (v0.193)", () => {
+describe("packs de modules (v0.194)", () => {
   it("un compte existant a les trois packs", async () => {
     expect(await getModulePacks(T.ctx)).toEqual(["haccp", "rh", "achats"]);
   });

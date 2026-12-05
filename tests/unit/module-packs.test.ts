@@ -8,7 +8,7 @@ import { signupSchema } from "@/lib/services/signup";
 const ctxOf = (role: Role): AccessContext => ({ userId: "u", organizationId: "o", role, establishmentIds: null });
 const hidden = { "finance-pilotage": false, "autres-modules": false } as const;
 
-describe("Packs de modules et côté Finance/Pilotage masqué (v0.193)", () => {
+describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
   it("chaque module des packs et du socle existe dans le registre, sans appartenir à deux packs", () => {
     const slugs = new Set(MODULES.map((m) => m.slug));
     const seen = new Set<string>();

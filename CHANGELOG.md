@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.193.0] — 05/12/2026 — Inscription par module
+## [0.194.0] — 05/12/2026 — Inscription par module
 
 ### Ajouté
 - **Packs de modules** (`src/lib/modules/packs.ts`) : HACCP (HACCP, maintenance), RH & Planning (équipe, planning, pointeuse), Achats (achats, fournisseurs, stocks, fiches techniques), plus un socle commun (documents, conformité, automatisations, configuration, intégrations, administration). Colonne `organizations.module_packs` (migration 0136_packs_modules ; comptes existants : les trois packs).

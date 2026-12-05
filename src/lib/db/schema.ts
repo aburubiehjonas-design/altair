@@ -40,7 +40,7 @@ export const organizations = pgTable("organizations", {
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   /**
    * Packs de modules choisis à l'inscription (src/lib/modules/packs.ts) : « haccp », « rh », « achats ».
-   * Seuls leurs écrans sont proposés ; les comptes d'avant v0.193 ont les trois.
+   * Seuls leurs écrans sont proposés ; les comptes d'avant v0.194 ont les trois.
    */
   modulePacks: jsonb("module_packs").$type<string[]>().notNull().default(sql`'["haccp","rh","achats"]'::jsonb`),
   createdAt: createdAt(),

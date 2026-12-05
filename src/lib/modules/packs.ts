@@ -1,5 +1,5 @@
 /**
- * Offres par module (v0.193) : à l'inscription, un restaurant choisit un ou plusieurs packs
+ * Offres par module (v0.194) : à l'inscription, un restaurant choisit un ou plusieurs packs
  * (HACCP, RH & Planning, Achats), chacun avec ses écrans et son tableau de bord. Seuls les packs choisis
  * apparaissent (menu, onglets, page d'accueil) et leurs pages s'ouvrent.
  *
@@ -86,7 +86,7 @@ export const PACK_LABEL: Record<PackCode, string> = Object.fromEntries(PACKS.map
 
 export const isPackCode = (v: unknown): v is PackCode => typeof v === "string" && (PACK_CODES as readonly string[]).includes(v);
 
-/** Packs d'une organisation : valeurs inconnues ignorées ; liste vide ou absente = tous les packs (comptes d'avant v0.193). */
+/** Packs d'une organisation : valeurs inconnues ignorées ; liste vide ou absente = tous les packs (comptes d'avant v0.194). */
 export function normalizePacks(v: unknown): PackCode[] {
   const list = Array.isArray(v) ? PACK_CODES.filter((c) => v.includes(c)) : [];
   return list.length ? list : [...PACK_CODES];

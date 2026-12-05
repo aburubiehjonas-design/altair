@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.193.0",
+    version: "0.194.0",
     date: "2026-12-05",
     title: "Choisir ses modules : HACCP, RH & Planning, Achats",
     highlights: [
