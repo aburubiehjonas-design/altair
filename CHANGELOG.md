@@ -17,6 +17,11 @@
 ### Retiré de l'écran
 - Long texte d'introduction, carte de synthèse et filtres d'équipe sous la barre (filtre d'équipe et « Supprimer sur plusieurs jours » dans le menu ⋯).
 
+## [0.209.0] — 05/12/2026 — Photo facultative au contrôle à réception
+
+### Ajouté
+- **Contrôle à réception (HACCP) : photo facultative** (demande du porteur) : bon de livraison, produit ou camion, prise avec l'appareil photo de la tablette ou du téléphone. Gardée avec le contrôle dans une table à part (`reception_control_photos`, migration 0142, RLS), jamais modifiable ni supprimable comme le reste du registre, visible sur la fiche du contrôle. 5 Mo, JPEG, PNG ou WebP.
+
 ## [0.208.0] — 05/12/2026 — Tablettes et téléphones dans chaque module
 
 ### Modifié

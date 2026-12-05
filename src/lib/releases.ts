@@ -27,6 +27,14 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.209.0",
+    date: "2026-12-05",
+    title: "HACCP : une photo au contrôle à réception",
+    highlights: [
+      { text: "En contrôlant une livraison, vous pouvez ajouter une photo (bon de livraison, produit, camion). Elle est facultative et reste avec le contrôle.", href: "/haccp/receptions/nouvelle" },
+    ],
+  },
+  {
     version: "0.208.0",
     date: "2026-12-05",
     title: "Tablettes et téléphones : une page dans chaque module",
