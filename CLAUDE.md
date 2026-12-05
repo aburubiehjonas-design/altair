@@ -11,7 +11,7 @@ Langue de travail avec le porteur du projet : **français**.
 - Isolation RLS (ADR-180) : toute migration qui crée une table avec `organization_id` se termine par `SELECT altair_enable_tenant_rls();` (un test l'impose). Un traitement qui traverse volontairement plusieurs organisations depuis une page passe par `withoutTenant` (`src/lib/db/tenant.ts`).
 - Pas de bouton inutilisable : un module non commencé passe par `/modules/[slug]` (statut issu de `src/lib/modules/registry.ts`).
 - Secrets : uniquement dans `.env.local` (jamais commité, jamais demandés en conversation).
-- Données de démonstration : uniquement dans une organisation `is_demo = true` créée par `scripts/seed-demo.ts` (base de test CI et locale, refusée en production). Le bouton « Démonstration » a été retiré (v0.197) : ne pas le réintroduire.
+- Données de démonstration : uniquement dans une organisation `is_demo = true` créée par `scripts/seed-demo.ts` (base de test CI et locale, refusée en production). Le bouton « Démonstration » a été retiré (v0.198) : ne pas le réintroduire.
 - Aucun achat, envoi réel, déploiement public ou création de dépôt distant sans accord explicite du porteur.
 
 ## Commandes

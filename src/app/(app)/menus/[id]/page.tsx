@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChefHat, Copy, Printer, UtensilsCrossed } from "lucide-react";
+import { ChefHat, Copy, UtensilsCrossed } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { COURSES, DEFAULT_TARGET_MARGIN_PCT, FOOD_COST_ALERT_PCT, getRecipe, recipeVersionHistory } from "@/lib/services/stock";
@@ -39,7 +39,6 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
         description={`${COURSES.find((c) => c.code === r.course)?.label ?? r.course} · ${frDecimal(r.portions)} portion${frDecimal(r.portions) === "1" ? "" : "s"}${r.yieldQuantity ? ` · rendement ${frDecimal(r.yieldQuantity)} ${r.yieldUnit}` : ""}${r.archivedAt ? " · archivée" : ""}`}
         actions={<div className="flex flex-wrap items-center gap-2 print:hidden">
           <Link href={`/menus/${r.id}/fabrication`} className={buttonClass("secondary", "sm")}><ChefHat className="h-4 w-4" /> Fiche de fabrication</Link>
-          {hasPermission(s.ctx, "haccp.record") && <Link href={`/haccp/etiquettes?fiche=${r.id}`} className={buttonClass("secondary", "sm")}><Printer className="h-4 w-4" /> Étiquette</Link>}
           {hasPermission(s.ctx, "stock.manage") && r.course !== "preparation" && <Link href={`/menus/repas-personnel?fiche=${r.id}`} className={buttonClass("secondary", "sm")}><UtensilsCrossed className="h-4 w-4" /> Repas du personnel</Link>}
           <PrintButton />
           {canManage && <form action={duplicateRecipeAction}><input type="hidden" name="id" value={r.id} /><Button type="submit" variant="secondary" size="sm"><Copy className="h-4 w-4" /> Dupliquer</Button></form>}
