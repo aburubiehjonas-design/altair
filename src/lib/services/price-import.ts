@@ -179,6 +179,11 @@ const createSchema = z.array(z.object({
   unit: z.enum(PURCHASE_UNITS),
   ref: z.string().trim().max(60).nullable().optional(),
   priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix invalide"),
+  /** Conditionnement facturé (import d'un catalogue, v0.216) : contenu en unité de stock et nom (« Bocal »). */
+  packSize: z.string().regex(/^\d{1,9}(\.\d{1,4})?$/).nullable().optional(),
+  packLabel: z.string().trim().max(40).nullable().optional(),
+  /** Famille et catégorie connues (sinon devinées d'après le nom). */
+  category: z.enum(["food", "beverage", "cleaning_maintenance", "other"]).nullable().optional(),
 })).max(5000);
 
 /**
@@ -202,8 +207,9 @@ export async function createItemsFromPriceList(ctx: AccessContext, supplierId: s
       let id = existing?.id;
       if (!id) {
         const [row] = await tx.insert(schema.purchaseItems).values({
-          organizationId: ctx.organizationId, name: r.name, unit: r.unit, category: g.category, family: g.family,
+          organizationId: ctx.organizationId, name: r.name, unit: r.unit, category: g.family ? g.category : r.category ?? g.category, family: g.family,
           defaultSupplierId: supplier.id, supplierRef: r.ref?.trim() || null,
+          ...(r.packSize && Number(r.packSize) > 0 ? { packSize: r.packSize, packLabel: r.packLabel || "Colis" } : {}),
         }).returning();
         await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.create", entityType: "purchase_item", entityId: row!.id, after: { ...row, source: "mercuriale" } });
         id = row!.id; created++;

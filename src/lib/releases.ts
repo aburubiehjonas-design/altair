@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.216.0",
+    date: "2026-12-05",
+    title: "Bon de commande PDF et import de vos fournisseurs",
+    highlights: [
+      { text: "Chaque commande validée part au fournisseur avec son bon de commande en PDF, à la ou aux adresses « commandes » de sa fiche. Le PDF se télécharge aussi depuis la commande." },
+      { text: "Importez d'un coup vos fournisseurs et vos articles depuis votre ancien logiciel ou un tableau : adresses de commande, minimum, frais, prix et conditionnements sont placés tout seuls.", href: "/fournisseurs/importer" },
+      { text: "Le logo de chaque fournisseur est cherché sur son propre site.", href: "/fournisseurs" },
+    ],
+  },
+  {
     version: "0.215.0",
     date: "2026-12-05",
     title: "Un planning de la semaine plus simple, tout se fait sur la grille",

@@ -1086,6 +1086,32 @@ await step("ordinateur : module Achats (menu en sections, panier à droite, date
   await p.locator("[data-status-tabs]").getByRole("link", { name: /DLC dépassée/ }).waitFor();
 });
 
+await step("ordinateur : importer fournisseurs et articles (aperçu, import), bon de commande PDF", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/fournisseurs");
+  await p.locator("[data-suppliers-import]").click();
+  await p.getByRole("heading", { name: /Importer mes fournisseurs/ }).waitFor();
+  await p.setInputFiles("#cat-files", [
+    { name: "fournisseurs.csv", mimeType: "text/csv", buffer: Buffer.from("Fournisseur;E-mail des commandes;Minimum de commande\nBoisson - Cave e2e;commandes@cave-e2e.example;150\n", "utf8") },
+    { name: "articles.csv", mimeType: "text/csv", buffer: Buffer.from("Nom du fournisseur;Nom;Code article;Prix HT;Conditionnement de facturation;Statut\nBoisson - Cave e2e;Eau e2e;E2E1;12;Colis x24;enabled\n", "utf8") },
+  ]);
+  await p.locator("[data-catalogue-preview]").waitFor({ timeout: 20000 });
+  await p.locator("[data-catalogue-row]", { hasText: "Cave e2e" }).waitFor();
+  await p.locator("[data-catalogue-import]").click();
+  await p.locator("[data-catalogue-done]").waitFor({ timeout: 60000 });
+  await shot(p, "18b-import-fournisseurs");
+  await p.goto(BASE + "/achats/commandes");
+  const first = p.locator('a[href^="/achats/commandes/"]').filter({ hasNotText: "Nouvelle" });
+  if (await first.count()) {
+    const href = await first.first().getAttribute("href");
+    const id = href?.split("/")[3];
+    if (id && /^[0-9a-f-]{36}$/.test(id)) {
+      const res = await p.request.get(`${BASE}/achats/commandes/${id}/pdf`);
+      if (res.status() === 200) assert.equal((await res.body()).subarray(0, 5).toString(), "%PDF-");
+    }
+  }
+});
+
 await step("tablette : module Achats (accueil, catalogue et panier, historique, réceptions, planning, mercuriales), récurrentes, import d'inventaire", async () => {
   const ctx = await browser.newContext({ ...devices["iPad (gen 7)"], locale: "fr-FR" });
   const p = await ctx.newPage();

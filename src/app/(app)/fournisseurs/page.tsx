@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Plus, Search, Truck } from "lucide-react";
+import { ArrowUpRight, Image as ImageIcon, Plus, Search, Truck, Upload } from "lucide-react";
+import { fetchLogosAction } from "./actions";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listSuppliers } from "@/lib/services/purchases";
@@ -41,7 +42,13 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Fournisseurs"
-        actions={canManage ? <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("primary", "sm") + " h-10"}><Plus className="h-4 w-4" /> Nouveau fournisseur</Link> : undefined} />
+        actions={canManage ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <form action={fetchLogosAction}><button type="submit" data-fetch-logos className={buttonClass("ghost", "sm") + " h-10"}><ImageIcon className="h-4 w-4" /> Trouver les logos</button></form>
+            <Link href="/fournisseurs/importer" data-suppliers-import className={buttonClass("secondary", "sm") + " h-10"}><Upload className="h-4 w-4" /> Importer</Link>
+            <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("primary", "sm") + " h-10"}><Plus className="h-4 w-4" /> Nouveau fournisseur</Link>
+          </div>
+        ) : undefined} />
       <StatusTabs label="Vue" active={view} items={[
         { key: "panel", label: "Les fournisseurs", count: all.length, href: "/fournisseurs" },
         { key: "planning", label: "Le planning", href: "/fournisseurs?vue=planning" },

@@ -7,7 +7,7 @@ import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SupplierLookup } from "./supplier-lookup";
 
-type Values = Partial<Record<"name" | "siret" | "vatNumber" | "contactName" | "email" | "phone" | "addressLine" | "postalCode" | "city" | "defaultCategory" | "notes" | "minOrderHt" | "orderCutoff" | "deliveryFeeMode" | "deliveryFeeFixed" | "deliveryFeePercent", string | null>>
+type Values = Partial<Record<"name" | "siret" | "vatNumber" | "contactName" | "email" | "orderEmail" | "customerRef" | "phone" | "addressLine" | "postalCode" | "city" | "defaultCategory" | "notes" | "minOrderHt" | "orderCutoff" | "deliveryFeeMode" | "deliveryFeeFixed" | "deliveryFeePercent", string | null>>
   & { paymentTermsDays?: number | null; leadTimeDays?: number | null; deliveryFeeTiers?: { from: string; fee: string }[] | null; deliveryDays?: number[] | null };
 
 const money = (v: string | null | undefined) => (v ? String(Number(v)).replace(".", ",") : "");
@@ -96,6 +96,8 @@ export function SupplierForm({ supplier }: { supplier?: Values & { id: string } 
         {field("contactName", "Contact")}
         {field("phone", "Téléphone", { type: "tel" })}
         {field("email", "E-mail", { type: "email" })}
+        {field("orderEmail", "E-mails des commandes", { placeholder: "commandes@fournisseur.fr (plusieurs : séparés par une virgule)" })}
+        {field("customerRef", "Votre numéro client chez lui")}
         {field("paymentTermsDays", "Délai de paiement (jours)", { inputMode: "numeric", placeholder: "Ex. 30" })}
         {field("siret", "SIRET", { inputMode: "numeric", placeholder: "14 chiffres" })}
         {field("vatNumber", "N° de TVA intracommunautaire")}

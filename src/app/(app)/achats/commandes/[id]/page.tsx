@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Mail } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { orderMailboxes } from "@/lib/services/purchases";
 import { hasPermission } from "@/lib/auth/permissions";
 import { ORDER_STATUS_LABELS, backorderLinks, feeRule, getOrder, orderCatalog, orderEmailText, otherOrderableItems, receptionControl, type OrderLinePrice, type OrderStatus } from "@/lib/services/orders";
 import { CONTROL_ORIGIN_LABEL, fmtThreshold, type D as Dec } from "@/lib/finance";
@@ -36,8 +37,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     others = (await otherOrderableItems(s.ctx, catalog.map((c) => c.itemId), undefined, o.supplierId)).map((i) => ({ itemId: i.id, name: i.name, unit: i.unit, family: null, supplierRef: null, packLabel: i.packLabel, packSize: i.packSize,
       stock: null, incoming: "0", status: "inconnu", price: i.price, priceSource: i.priceSource, priceHint: i.priceSource === "offre" ? `Prix de l'offre ${supplier.name}${i.priceDate ? ` du ${frDate(i.priceDate)}` : ""}, par ${i.unit}` : i.priceSource ? "Prix catalogue de la fiche produit" : null, suggested: null }));
   }
-  const mail = supplier.email && o.number ? orderEmailText(data, s.org.name) : null;
-  const mailto = mail ? `mailto:${supplier.email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}` : null;
+  const boxes = orderMailboxes(supplier);
+  const mail = boxes.length && o.number ? orderEmailText(data, s.org.name) : null;
+  const mailto = mail ? `mailto:${boxes.join(",")}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}` : null;
   const requests = status === "received" ? await creditRequestsFor(s.ctx, { orderId: id }) : [];
   // Contrôle des quantités et des poids (FIN-PURCH-007) : commandé, reçu, facturé, écarts et tolérance.
   const control = status === "received" ? await receptionControl(s.ctx, id) : null;
@@ -54,7 +56,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         description={`${supplier.name} · ${data.establishmentName} · livraison souhaitée le ${day(o.expectedDate)}`}
         actions={<div className="flex flex-wrap items-center gap-2">
           <Badge tone={status === "received" ? "success" : status === "cancelled" ? "danger" : status === "draft" ? "neutral" : "warning"}>{ORDER_STATUS_LABELS[status]}</Badge>
-          {status !== "draft" && <Link href={`/achats/commandes/${id}/bon`} className={buttonClass("secondary", "sm")}>Bon imprimable</Link>}
+          {status !== "draft" && <a href={`/achats/commandes/${id}/pdf`} target="_blank" rel="noopener" data-order-pdf className={buttonClass("secondary", "sm")}>Bon de commande PDF</a>}
+          {status !== "draft" && <Link href={`/achats/commandes/${id}/bon`} className={buttonClass("ghost", "sm")}>Bon imprimable</Link>}
           {mailto && (status === "sent" || status === "confirmed") && <a href={mailto} className={buttonClass("secondary", "sm")}><Mail className="h-4 w-4" /> E-mail au fournisseur</a>}
           <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">← Commandes</Link>
         </div>} />
@@ -73,7 +76,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <Card>
           <CardTitle hint={[supplier.minOrderHt ? `Minimum ${formatEUR(Money.of(supplier.minOrderHt))} HT` : null, supplier.orderCutoff ? `heure limite ${supplier.orderCutoff}` : null].filter(Boolean).join(" · ") || undefined}
             action={<form action={deleteDraftOrderAction}><input type="hidden" name="id" value={id} /><Button type="submit" variant="ghost" size="sm">Supprimer le brouillon</Button></form>}>Produits à commander</CardTitle>
-          <OrderEditor orderId={id} catalog={catalog} others={others} supplier={{ minOrderHt: o.groupId ? null : supplier.minOrderHt, cutoff: supplier.orderCutoff, fee: feeRule(supplier), email: supplier.email }}
+          <OrderEditor orderId={id} catalog={catalog} others={others} supplier={{ minOrderHt: o.groupId ? null : supplier.minOrderHt, cutoff: supplier.orderCutoff, fee: feeRule(supplier), email: orderMailboxes(supplier).join(", ") || null }}
             group={o.groupId ? { href: `/achats/commandes-groupees/${o.groupId}`, number: null } : null}
             initial={{ expectedDate: o.expectedDate, comment: o.comment ?? "", lines: lines.map((l) => ({ itemId: l.line.itemId, amount: l.line.packs ?? l.line.quantity, unitPriceHt: l.line.unitPriceHt })) }} />
           <p className="mt-4 text-[11px] text-muted">« Valider la commande » lui attribue un numéro et, si la case est cochée, l&apos;envoie par e-mail au fournisseur depuis votre boîte d&apos;envoi. Elle apparaît ensuite dans Réceptions.</p>
@@ -141,7 +144,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             {(status === "sent" || status === "confirmed") && canManage && (
               <div className="space-y-3">
                 <CardTitle>Suivi</CardTitle>
-                <p className="text-sm text-muted">Commande validée le {o.orderedAt ? day(o.orderedAt.toISOString().slice(0, 10)) : "—"}{supplier.email ? "" : " · aucun e-mail sur la fiche fournisseur"}.</p>
+                <p className="text-sm text-muted">Commande validée le {o.orderedAt ? day(o.orderedAt.toISOString().slice(0, 10)) : "—"}{o.emailedTo ? ` · bon PDF envoyé à ${o.emailedTo}` : boxes.length ? "" : " · aucun e-mail de commande sur la fiche fournisseur"}.</p>
                 {status === "sent" && <form action={confirmOrderAction}><input type="hidden" name="id" value={id} /><Button type="submit" variant="secondary" size="sm">Le fournisseur a confirmé</Button></form>}
                 <CancelOrderForm id={id} />
               </div>
