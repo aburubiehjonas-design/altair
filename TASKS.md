@@ -11,6 +11,9 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+- [x] V2 §5 : rapprochement prévu / réel, journal des corrections avec motif, document de paie de fin de mois PDF / Excel / CSV (v0.191).
+- [x] V2 §12 : challenges dans l'application des salariés, classements jour / semaine / mois, ticket moyen, validation finale, rapports (v0.191).
+- [ ] Faire valider le document de paie par le cabinet avec un mois réel (K-321) ; brancher les challenges sur le Flash quand il sera livré.
 
 ## Terminé (01/12/2026, v0.176 « Pointeuse sur tablette et émargement »)
 - [x] Borne : shifts du jour, retards, détail du shift, photo 3-2-1, signature, repas déclaré

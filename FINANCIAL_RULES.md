@@ -430,6 +430,16 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Quantité (ligne sans quantité = 1, signalé), CA HT, ou CA HT ÷ heures travaillées × 60 (heures validées, pointées, sinon planifiées de `/ventes/serveurs`) ; sans heures : « Donnée manquante », classé après. Décroissant, ex æquo au même rang.
 ### SALES-CHALLENGE-003 — objectif et récompenses
 - Objectif collectif = somme des scores (quantité ou CA) ÷ objectif × 100, une décimale. Récompenses affichées telles que saisies, jamais versées en paie par ALTAIR (traitement social à valider par l'expert-comptable).
+### SALES-CHALLENGE-004 — ticket moyen, corrections de caisse, validation (v0.191)
+- Ticket moyen HT = CA HT du serveur ÷ tickets distincts (date + référence) de montant positif, format v2 seulement ; sans ticket : « Donnée manquante ». Les lignes négatives (annulations, remboursements) réduisent les scores. Un challenge clôturé est recalculé jusqu'à la validation finale du responsable, qui fige le classement et attribue les récompenses.
+- Classements du jour, de la semaine (depuis le lundi) et du mois : mêmes règles sur la partie commune de la période et du challenge.
+
+## 26 bis. Rapprochement prévu / réel et paie de fin de mois (v0.191)
+### FIN-PAYROLL-020 — écart d'un shift
+- Retard = max(0, début réel − début prévu) ; dépassement = max(0, fin réelle − fin prévue) ; durée avant pauses = fin réelle − début réel ; durée de travail = durée avant pauses − pauses ; écart = durée de travail − (durée prévue − pause prévue). Minutes entières, journée de service de 5 h à 5 h.
+- Impact estimé = écart × taux horaire brut du contrat (hors charges et majorations), affiché seulement avec l'accès aux salaires.
+### FIN-PAYROLL-021 — document de fin de mois
+- Heures contractuelles = somme des horaires hebdomadaires des semaines rattachées au mois (hors extras) ; base mensualisée = horaire × 52 ÷ 12. Retards, dépassements et pauses : shifts validés, sinon pointés. Anomalies : shifts passés non validés, pointages hors ligne à valider, journées sans départ pointé, pointées sans shift, comptées d'après le planning seul, sans contrat, heures planifiées ailleurs non validées.
 
 ## 27. Rapports personnalisés (v0.167, `src/lib/reports/custom.ts`)
 ### REPORT-CUSTOM-001 à 003

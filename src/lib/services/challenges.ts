@@ -5,13 +5,13 @@
  * Clôture automatique (planificateur) le lendemain de la fin : classement figé, notification au créateur et aux salariés
  * classés qui ont un compte ALTAIR.
  */
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte } from "drizzle-orm";
 import { z } from "zod";
 import { D } from "@/lib/finance/decimal";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import {
-  CHALLENGE_METRICS, CHALLENGE_PRESETS, challengeIllustration, challengeState, computeChallenge, isChallengeMetric, isChallengePreset, rankingWindows, timeLeft,
+  CHALLENGE_METRICS, CHALLENGE_PRESETS, challengeIllustration, challengeState, scoreText, computeChallenge, isChallengeMetric, isChallengePreset, rankingWindows, timeLeft,
   type ChallengeBoard, type ChallengeLine,
 } from "@/lib/team/challenges";
 import { listChallengeSales, listServerTickets } from "./sales";
@@ -307,4 +307,26 @@ function personal(rows: { rank: number | null; employeeId: string | null; score:
     if (next && next.score !== null) ahead = new D(next.score).minus(mine.score).plus(1).toFixed().replace(".", ",");
   }
   return { rank: mine.rank, score: mine.score, ahead, participants: rows.length };
+}
+
+/**
+ * Résumé des challenges d'une période (rapports hebdomadaires, briefing du responsable) : challenges qui recoupent la
+ * période, podium calculé sur la partie commune (période ∩ challenge). Droits : ceux de la lecture des challenges.
+ */
+export async function challengesDigest(ctx: AccessContext, establishmentIds: string[], period: { from: string; to: string }, today: string, dbx: DB = defaultDb) {
+  guardRead(ctx);
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  if (!establishmentIds.length) return [];
+  const list = await dbx.select().from(C).where(and(eq(C.organizationId, ctx.organizationId), inArray(C.establishmentId, establishmentIds),
+    lte(C.fromDay, period.to), gte(C.toDay, period.from))).orderBy(asc(C.toDay));
+  const out = [];
+  for (const c of list) {
+    const w = { from: c.fromDay > period.from ? c.fromDay : period.from, to: c.toDay < period.to ? c.toDay : period.to };
+    const b = await liveBoard(ctx, c, dbx, w);
+    const podium = b.rows.filter((r) => r.rank !== null && r.rank <= 3).map((r) => `${r.rank}. ${r.employeeName ?? r.label} (${scoreText(c.metric, r.score)})`);
+    const state = challengeState(c, today);
+    out.push({ id: c.id, name: c.name, illustration: challengeIllustration(c.preset), period: w, podium,
+      status: state === "en_cours" ? timeLeft(c.toDay, today) : state === "a_venir" ? "À venir" : c.validatedAt ? "Résultat validé" : "Terminé, à valider" });
+  }
+  return out;
 }

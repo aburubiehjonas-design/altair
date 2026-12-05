@@ -43,8 +43,17 @@ describe("Heures réelles et budget", () => {
   });
 
   it("valide avec heures réelles, repas, absence ; refuse le futur", async () => {
-    await validateShift(A.ctx, s1, { actualStart: "11:00", actualEnd: "16:00", meals: "1" });
+    // V2 §5 : des heures différentes du planning (sans pointage) demandent un motif, inscrit au journal des corrections.
+    await expect(validateShift(A.ctx, s1, { actualStart: "11:00", actualEnd: "16:00", meals: "1" })).rejects.toThrow(/motif/);
+    await validateShift(A.ctx, s1, { actualStart: "11:00", actualEnd: "16:00", meals: "1", reason: "Fermeture retardée, groupe" });
+    // « Pas venu » sans aucun pointage : motif factuel automatique.
     await validateShift(A.ctx, s2, { noShow: "on" });
+    const adj = await db.select().from(schema.shiftTimeAdjustments).where(eq(schema.shiftTimeAdjustments.organizationId, A.org.id));
+    expect(adj.map((a) => [a.field, a.oldSource, a.oldValue, a.newValue]).sort()).toEqual([["end", "prevu", "15:00", "16:00"], ["no_show", "prevu", "présent", "absent"]]);
+    expect(adj.find((a) => a.field === "end")!.reason).toBe("Fermeture retardée, groupe");
+    // Le planning prévu d'origine reste intact.
+    const [orig] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, s1));
+    expect([orig!.startTime, orig!.endTime, orig!.actualEnd]).toEqual(["11:00", "15:00", "16:00"]);
     const p = await weekPerformance(A.ctx, est, MON);
     const d = p.days[0]!;
     expect(d.realMinutes).toBe(300);

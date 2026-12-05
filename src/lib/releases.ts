@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.191.0",
+    date: "2026-12-05",
+    title: "Planning, pointeuse et paie reliés, challenges dans l'appli",
+    highlights: [
+      { text: "L'émargement montre pour chaque shift le prévu, le réel, le retard, le dépassement, les pauses, la durée travaillée et l'écart avec le planning.", href: "/pointeuse/emargement" },
+      { text: "Si tu valides des heures différentes du pointage ou du planning, un motif est demandé et gardé dans l'historique du shift. Le planning prévu reste visible, barré, à côté du réel.", href: "/planning" },
+      { text: "La préparation de la paie se télécharge en PDF, Excel ou CSV pour le cabinet, avec heures contractuelles, retards, pauses, primes et anomalies à régler.", href: "/pointeuse/paie" },
+      { text: "Les salariés voient leurs challenges dans « Mes challenges » : récompense, temps restant, leur place et les classements du jour, de la semaine et du mois.", href: "/moi/challenges" },
+      { text: "À la fin d'un challenge, tu vérifies puis valides le classement avant que les récompenses soient annoncées.", href: "/ventes/challenges" },
+    ],
+  },
+  {
     version: "0.190.0",
     date: "2026-12-04",
     title: "Suivre les acomptes et préparer la fermeture",

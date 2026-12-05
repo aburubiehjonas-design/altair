@@ -194,7 +194,8 @@ export async function listChallengeSales(ctx: AccessContext, establishmentIds: s
 
 /**
  * Ticket moyen par serveur (challenges V2 §12) : CA HT et nombre de tickets distincts du serveur sur la période. Les
- * annulations et remboursements importés en lignes négatives réduisent le CA ; un ticket n'est compté qu'une fois.
+ * annulations et remboursements importés en lignes négatives réduisent le CA sans compter comme un ticket ; un ticket
+ * n'est compté qu'une fois.
  */
 export async function listServerTickets(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
   assertPermission(ctx, "sales.view");
@@ -202,7 +203,7 @@ export async function listServerTickets(ctx: AccessContext, establishmentIds: st
   const e = schema.salesEntries;
   return dbx.select({
     establishmentId: e.establishmentId, businessDate: sql<string>`min(${e.businessDate})::text`, serverName: e.serverName,
-    tickets: sql<number>`(count(DISTINCT (${e.businessDate}, ${e.ticketRef})) FILTER (WHERE ${e.formatVersion} = 2))::int`,
+    tickets: sql<number>`(count(DISTINCT (${e.businessDate}, ${e.ticketRef})) FILTER (WHERE ${e.formatVersion} = 2 AND ${e.amountHt} > 0))::int`,
     lines: sql<number>`count(*)::int`, amountHt: sql<string>`(sum(${e.amountHt}) FILTER (WHERE ${e.formatVersion} = 2))::text`,
   }).from(e).where(and(salesWhere(ctx, establishmentIds, period), sql`btrim(coalesce(${e.serverName}, '')) <> ''`))
     .groupBy(e.establishmentId, e.serverName).orderBy(e.establishmentId, e.serverName);

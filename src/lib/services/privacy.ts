@@ -163,6 +163,7 @@ export const EMPLOYEE_EXPORT_TABLES: Record<string, { included: true; file: stri
   clock_events: { included: true, file: "pointages.csv" },
   sales_server_links: { included: true, file: "noms_de_caisse.csv (associations choisies ; les associations automatiques ne sont pas stockées)" },
   payroll_bonuses: { included: true, file: "primes.csv" },
+  shift_time_adjustments: { included: true, file: "corrections-heures.csv" },
   register_entries: { included: true, file: "registres.csv (EPI remis et autres lignes de registre au nom du salarié)" },
   clock_pins: { included: true, file: "code_pin.json (existence et date seulement, jamais l'empreinte du code)" },
   employee_files: { included: true, file: "fichiers/ et fichiers.csv" },
@@ -271,6 +272,11 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
   const PB = schema.payrollBonuses;
   const bonuses = await dbx.select().from(PB).where(mine(PB)).orderBy(asc(PB.date));
   entries.push(csvEntry("primes.csv", ["Date", "Libellé", "Montant brut", "Saisie le"], bonuses.map((x) => [x.date, x.label, x.amountGross, iso(x.createdAt)])));
+
+  const SA = schema.shiftTimeAdjustments;
+  const shiftAdj = await dbx.select({ a: SA, date: schema.shifts.date }).from(SA).innerJoin(schema.shifts, eq(schema.shifts.id, SA.shiftId)).where(mine(SA)).orderBy(asc(SA.createdAt));
+  entries.push(csvEntry("corrections-heures.csv", ["Journée", "Champ", "Origine de l'ancienne valeur", "Ancienne valeur", "Nouvelle valeur", "Motif", "Corrigé le"],
+    shiftAdj.map((x) => [x.date, x.a.field, x.a.oldSource, x.a.oldValue, x.a.newValue, x.a.reason, iso(x.a.createdAt)])));
 
   const RE = schema.registerEntries;
   const regs = await dbx.select().from(RE).where(mine(RE)).orderBy(asc(RE.performedOn));

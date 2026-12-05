@@ -29,7 +29,7 @@ beforeAll(async () => {
   // Lundi : Eva 7 h planifiées, validées à 8 h. Mardi : Max 7 h planifiées, pointé 7 h 30. Mercredi : Eva 7 h, rien de réel.
   // Jeudi : Max 7 h planifiées (à venir).
   const s1 = await createShift(A.ctx, { establishmentId: est, employeeId: eva, date: "2026-11-02", startTime: "10:00", endTime: "17:00" });
-  await validateShift(A.ctx, s1.id, { actualStart: "10:00", actualEnd: "18:00" });
+  await validateShift(A.ctx, s1.id, { actualStart: "10:00", actualEnd: "18:00", reason: "Service prolongé" });
   await createShift(A.ctx, { establishmentId: est, employeeId: max, date: "2026-11-03", startTime: "10:00", endTime: "17:00" });
   await addManualEvent(A.ctx, { employeeId: max, kind: "in", day: "2026-11-03", time: "10:00", reason: "Oubli" });
   await addManualEvent(A.ctx, { employeeId: max, kind: "out", day: "2026-11-03", time: "17:30", reason: "Oubli" });
