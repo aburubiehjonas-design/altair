@@ -130,8 +130,10 @@ describe("tableau de bord", () => {
     expect(s!.temperatures.freshness).toBe("ok");
     expect(s!.today.expected).toBe(3);
     expect(s!.today.equipment).toBe(2);
-    expect(s!.nonConform7d).toBe(1);
-    expect(s!.receptions.total).toBe(1);
+    // Contrôles à réception datés du 28/11 (horloge du test) : la fenêtre de 7 jours se lit à cette date.
+    const [atNow] = await haccpDashboard(A.ctx, [est], now);
+    expect(atNow!.nonConform7d).toBe(1);
+    expect(atNow!.receptions.total).toBe(1);
     const later = await haccpDashboard(A.ctx, [est], new Date(Date.now() + 5 * 86_400_000));
     expect(later[0]!.temperatures.freshness).toBe("overdue");
     expect(later[0]!.today.missing).toEqual(["Frigo cuisine 1", "Congélateur glaces"]);
