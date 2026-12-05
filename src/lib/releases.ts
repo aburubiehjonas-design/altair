@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.201.0",
+    date: "2026-12-05",
+    title: "Installer ALTAIR sur son téléphone en un geste",
+    highlights: [
+      { text: "En haut de Mon profil, un bouton « Installer sur mon téléphone » remplace la liste d'étapes (Android). Sur iPhone, une seule ligne : Partager, puis « Sur l'écran d'accueil ». Sur ordinateur, un QR code ouvre ALTAIR sur le téléphone.", href: "/profil" },
+    ],
+  },
+  {
     version: "0.200.0",
     date: "2026-12-05",
     title: "Un profil plus simple",

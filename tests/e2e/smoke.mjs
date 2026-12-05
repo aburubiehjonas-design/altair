@@ -236,6 +236,11 @@ await step("profil : page sécurité, CSP avec nonce sans violation", async () =
   await p.getByText("Changer le mot de passe").first().waitFor();
   assert.equal(await p.getByText("Appareils connus").count(), 0, "plus de liste des appareils");
   assert.equal(await p.getByText("Sessions ouvertes").count(), 0, "plus de liste des sessions");
+  // Installation sur le téléphone : carte en tête de page, sans la liste d'étapes (05/12).
+  await p.locator("[data-install-card] [data-install]").waitFor();
+  const installBox = await p.locator("[data-install-card]").boundingBox();
+  const identityBox = await p.locator("section", { has: p.getByText("Identité", { exact: true }) }).last().boundingBox();
+  assert.ok(installBox && identityBox && installBox.y < identityBox.y, "carte d'installation en haut du profil");
   assert.equal(await p.getByText("Double authentification", { exact: true }).count(), 0, "plus de carte de double authentification");
   await shot(p, "08-profil");
   await p.goto(BASE + "/");
