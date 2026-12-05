@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.212.0] — 05/12/2026 — Planning de la semaine simplifié, tout se fait sur la grille
+## [0.214.0] — 05/12/2026 — Planning de la semaine simplifié, tout se fait sur la grille
 
 ### Modifié (demandes de Jonas du 05/12/2026, d'après ses captures : mise en page seulement, couleurs ALTAIR v4)
 - **Grille de la semaine** (`/planning`) : barre unique (établissement, recherche d'un collaborateur sans rechargement, semaine « 30 nov. - 6 déc. 2026 », Aujourd'hui, Semaine/Jour, Sélectionner, statistiques, impression, menu ⋯, Publier/Dépublier) ; S. n° dans l'en-tête, jour courant en pastille ; par équipe : bandeau avec publication de l'équipe, ligne « Shifts non assignés », puis une ligne par collaborateur (initiales, nom, heures prévues | réalisées | écart au contrat, compteur, RC si l'établissement convertit les heures supplémentaires en repos).
@@ -16,6 +16,11 @@
 
 ### Retiré de l'écran
 - Long texte d'introduction, carte de synthèse et filtres d'équipe sous la barre (filtre d'équipe et « Supprimer sur plusieurs jours » dans le menu ⋯).
+
+## [0.210.0] — 05/12/2026 — La page ne remonte plus en haut à chaque clic
+
+### Corrigé (signalé par Jonas le 05/12/2026)
+- Un clic qui reste sur la même page (semaine suivante du planning, filtres, onglets en « ?… », filtres en formulaire) ramenait tout en haut : la position est gardée (`src/components/shell/keep-scroll.tsx`, aussi après le rechargement d'un formulaire de filtres). Une nouvelle page s'ouvre toujours en haut.
 
 ## [0.209.0] — 05/12/2026 — Photo facultative au contrôle à réception
 

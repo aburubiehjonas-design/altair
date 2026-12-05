@@ -17,13 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.212.0",
+    version: "0.214.0",
     date: "2026-12-05",
     title: "Un planning de la semaine plus simple, tout se fait sur la grille",
     highlights: [
       { text: "Le planning de la semaine tient en un écran : établissement, recherche d'un collaborateur, semaine, équipes, notes, shifts non assignés et, pour chacun, heures prévues, réalisées, écart au contrat, compteur et repos compensateur.", href: "/planning" },
       { text: "Glissez un shift, un repos ou un congé vers un autre jour ou un autre collaborateur. Un clic sur un shift le modifie sur place, le bouton + d'une case ouvre un volet « Nouveau shift / Nouvelle absence » (plusieurs collaborateurs, plusieurs jours, pauses, repas, notes)." },
       { text: "« Sélectionner » permet de cocher plusieurs shifts et de les supprimer d'un coup. L'icône statistiques ouvre les heures, coûts et productivité sans quitter la grille." },
+    ],
+  },
+  {
+    version: "0.210.0",
+    date: "2026-12-05",
+    title: "La page reste où vous êtes",
+    highlights: [
+      { text: "Changer de semaine, filtrer une liste ou changer d'onglet ne vous ramène plus tout en haut de la page : vous restez là où vous lisiez." },
     ],
   },
   {
