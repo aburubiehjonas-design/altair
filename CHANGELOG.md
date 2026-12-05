@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.198.0] — 05/12/2026 — Supprimer un équipement HACCP
+
+### Ajouté
+- **Équipements HACCP : bouton « Supprimer »** (demande du porteur). Un équipement sans aucun historique (relevé, sonde, contrôle d'huile, panne, intervention, facture) est effacé ; sinon il est retiré de la liste et ses enregistrements restent dans les registres (un registre HACCP ne s'efface jamais). Les équipements retirés sont masqués, consultables et réactivables via « Retirés (n) ».
+
 ## [0.197.0] — 05/12/2026 — HACCP sans étiquettes, QR code des tablettes corrigé
 
 ### Retiré

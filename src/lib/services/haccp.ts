@@ -93,6 +93,32 @@ export async function setEquipmentArchived(ctx: AccessContext, id: string, archi
   });
 }
 
+/**
+ * Supprimer un équipement (demande du porteur, v0.198) : effacé pour de bon s'il n'a aucun historique (relevé, sonde,
+ * contrôle d'huile, panne, intervention, facture) ; sinon archivé et masqué de la liste, ses enregistrements HACCP restent
+ * intacts (un registre ne s'efface jamais).
+ */
+export async function deleteEquipment(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<"deleted" | "archived"> {
+  assertPermission(ctx, "haccp.manage");
+  const before = await loadEquipment(ctx, id, dbx);
+  return dbx.transaction(async (tx) => {
+    const refs = [schema.temperatureReadings, schema.temperatureSensors, schema.oilChecks, schema.maintenanceIssues, schema.maintenanceInterventions, schema.maintenanceInvoices] as const;
+    let used = false;
+    for (const t of refs) {
+      const [hit] = await tx.select({ id: t.id }).from(t).where(eq(t.equipmentId, id)).limit(1);
+      if (hit) { used = true; break; }
+    }
+    if (used) {
+      const [row] = await tx.update(schema.equipment).set({ archivedAt: before.archivedAt ?? new Date() }).where(eq(schema.equipment.id, id)).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "equipment.archive", entityType: "equipment", entityId: id, before, after: row });
+      return "archived";
+    }
+    await tx.delete(schema.equipment).where(eq(schema.equipment.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "equipment.delete", entityType: "equipment", entityId: id, before });
+    return "deleted";
+  });
+}
+
 /* ──────────────── Relevés de température ──────────────── */
 
 /** Auteur affiché d'un relevé : la personne, ou « Sonde … » pour une mesure transmise par une sonde (v0.136). */
