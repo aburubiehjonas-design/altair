@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.188.0] — 04/12/2026 — Double authentification retirée (décision du porteur)
+### Supprimé
+- **Double authentification** : plus de code demandé à la connexion, plus d'obligation pour les rôles de direction ni pour le super-administrateur, plus de bandeau ni de carte de réglage (profil, administration). L'étape `/login/verification` renvoie vers la connexion. Décision de Jonas du 04/12/2026 (D6, ADR-205), réversible sans migration par la variable d'environnement `ALTAIR_MFA=on`.
+### Conservé
+- Mot de passe argon2id, verrouillage après échecs, limitation par adresse IP, alerte à chaque connexion depuis un nouvel appareil, liste des appareils et fermeture des autres sessions dans Mon profil.
+
 ## [0.187.0] — 02/12/2026 — Un bénéfice estimé plus juste (lot 8 du plan 90/100)
 ### Modifié
 - **Immobilisations** : un bien inscrit au registre des immobilisations n'est plus compté en charge le jour de son achat ; son coût est réparti sur sa durée d'usage (dotation estimée, jusqu'à sa cession). Le plan officiel reste celui de l'expert-comptable.

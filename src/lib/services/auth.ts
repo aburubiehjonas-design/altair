@@ -4,6 +4,7 @@ import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { writeAudit } from "./audit";
 import { blockedBySuspension } from "./platform";
+import { mfaAvailable } from "@/lib/auth/permissions";
 
 export const MAX_FAILED_LOGINS = 5;
 export const LOCK_MINUTES = 15;
@@ -124,7 +125,8 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
     return { ok: false, reason: "suspended" };
   }
 
-  if (user.totpEnabledAt) {
+  // Double authentification retirée (DEC-2FA-OFF) : plus de code demandé, même si un secret reste enregistré.
+  if (mfaAvailable() && user.totpEnabledAt) {
     const challengeToken = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + MFA_TTL_MINUTES * 60_000);
     await dbx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.userId, user.id));

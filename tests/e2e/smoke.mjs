@@ -174,11 +174,8 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   assert.match(await inv.getByLabel("Lien à copier").inputValue(), /\/bienvenue#jeton=/);
   await p.locator('[data-member="claire.compta@demo.altair.local"]').getByText("invitation en attente").waitFor();
   await shot(p, "07-administration");
-  // Double authentification : toujours obligatoire pour la direction d'une organisation réelle (non retirable) ;
-  // l'organisation de démonstration en est seule dispensée, et la carte le dit.
-  const mfa = p.locator("[data-mfa-policy]");
-  await mfa.getByText(/Organisation de démonstration : la double authentification n.y est pas imposée/).waitFor();
-  assert.equal(await mfa.getByRole("checkbox").count(), 0, "aucun réglage pour retirer la double authentification");
+  // Double authentification retirée partout (DEC-2FA-OFF) : plus de carte de réglage dans l'administration.
+  assert.equal(await p.locator("[data-mfa-policy]").count(), 0, "aucune carte de double authentification");
   // ALTAIR Mail (v0.160) : plus de module « à venir » ; boîte de réception ouverte, connexion Google en attente sans application.
   await p.goto(BASE + "/boite-mail/boites");
   await p.getByRole("heading", { name: "Boîtes mail reliées" }).waitFor();
@@ -972,16 +969,12 @@ await step("inscription publique d'un restaurant : confirmation de l'adresse, co
     await p.fill("#email", email);
     await p.fill("#password", "InscriptionE2E-2026");
     await p.click("button[type=submit]");
-    // Nouvelle organisation : la double authentification est obligatoire pour le propriétaire avant toute page.
-    await p.waitForURL(/\/profil\?2fa=obligatoire/);
+    // Double authentification retirée (DEC-2FA-OFF) : le propriétaire arrive directement dans ALTAIR, sans code.
+    await p.waitForURL((u) => !u.pathname.startsWith("/login") && !u.search.includes("2fa"));
     await p.goto(BASE + "/finance/charges");
-    await p.waitForURL(/\/profil\?2fa=obligatoire/);
-    await p.fill("#mfa-pw", "InscriptionE2E-2026");
-    await p.getByRole("button", { name: "Configurer la double authentification" }).click();
-    const secret = (await p.getByText("Clé à saisir manuellement").locator("xpath=following-sibling::p[1]").innerText()).replace(/\s/g, "");
-    await p.fill("#mfa-code", totpCode(secret));
-    await p.getByRole("button", { name: "Activer" }).click();
-    await p.getByText("Notez ces codes de secours maintenant").waitFor();
+    assert.ok(!p.url().includes("2fa=obligatoire"), "aucune double authentification imposée");
+    await p.goto(BASE + "/login/verification");
+    assert.ok(!p.url().includes("/login/verification"), "l'étape de code n'existe plus");
     await p.goto(BASE + "/");
     const start = p.locator("[data-getting-started]");
     await start.waitFor();

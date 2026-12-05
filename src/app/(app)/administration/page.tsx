@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission, ROLE_LABEL, type Role } from "@/lib/auth/permissions";
+import { mfaAvailable, hasPermission, ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { db, schema } from "@/lib/db/client";
 import { listCompanies, listEstablishments } from "@/lib/services/structure";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -28,7 +28,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const [mayDelete, mayDeleteHolding] = await Promise.all([canDeleteStructure(s.ctx), canDeleteHolding(s.ctx)]);
   const name = new Map(companies.map((c) => [c.id, c.legalName]));
   const members = hasPermission(s.ctx, "members.manage") ? await listMembers(s.ctx) : null;
-  const mfa = members ? await getMfaPolicy(s.ctx) : null;
+  const mfa = members && mfaAvailable() ? await getMfaPolicy(s.ctx) : null;
   const audit = hasPermission(s.ctx, "audit.view")
     ? await db.select({ a: schema.auditLog, who: schema.users.displayName }).from(schema.auditLog).leftJoin(schema.users, eq(schema.users.id, schema.auditLog.userId))
         .where(eq(schema.auditLog.organizationId, s.ctx.organizationId)).orderBy(desc(schema.auditLog.createdAt)).limit(30)
@@ -96,7 +96,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <MembersCard members={members} ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))} isOwner={s.ctx.role === "owner"} restricted={s.ctx.establishmentIds !== null} />
           </Card>
         )}
-        {members && mfa && (
+        {mfaAvailable() && members && mfa && (
           <Card className="xl:col-span-2" data-mfa-policy>
             <CardTitle hint={`Concerne : ${mfa.roles.map((r) => ROLE_LABEL[r]).join(", ")}.`}>Double authentification obligatoire</CardTitle>
             {mfa.isDemo ? (

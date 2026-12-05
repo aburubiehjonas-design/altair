@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { getMfaPolicy, listMembers, setRequireMfa } from "@/lib/services/members";
-import { PermissionDeniedError, mfaSetupRequired } from "@/lib/auth/permissions";
+import { mfaAvailable, PermissionDeniedError, mfaSetupRequired } from "@/lib/auth/permissions";
+import { hashPassword, login } from "@/lib/services/auth";
+import { beginTotpEnrollment, completeMfaLogin } from "@/lib/services/account";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -13,25 +15,26 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("double authentification imposée à la direction", () => {
-  it("règle : direction seulement, jamais en démonstration, levée une fois activée", () => {
+describe("double authentification retirée partout (DEC-2FA-OFF, décision du porteur du 4 décembre 2026)", () => {
+  it("règle : jamais imposée, ni à la direction, ni au super-administrateur", () => {
+    delete process.env.ALTAIR_MFA;
+    expect(mfaAvailable()).toBe(false);
     const org = { requireMfa: true, isDemo: false };
-    expect(mfaSetupRequired(org, "owner", false)).toBe(true);
-    expect(mfaSetupRequired(org, "director", false)).toBe(true);
-    expect(mfaSetupRequired(org, "accountant", false)).toBe(true);
-    expect(mfaSetupRequired(org, "manager", false)).toBe(true);
-    expect(mfaSetupRequired(org, "staff", false)).toBe(false);
-    expect(mfaSetupRequired(org, "owner", true)).toBe(false);
-    // Organisation réelle : obligatoire même si l'ancien réglage « imposer » est décoché (impossible à contourner).
-    expect(mfaSetupRequired({ requireMfa: false, isDemo: false }, "owner", false)).toBe(true);
-    expect(mfaSetupRequired({ requireMfa: false, isDemo: false }, "manager", false)).toBe(true);
-    expect(mfaSetupRequired({ requireMfa: false, isDemo: false }, "staff", false)).toBe(false);
-    expect(mfaSetupRequired({ requireMfa: true, isDemo: true }, "owner", false)).toBe(false);
-    expect(mfaSetupRequired(null, "owner", false)).toBe(false);
-    // Super-administrateur de la plateforme : toujours, quelle que soit l'organisation, sauf 2FA déjà active.
-    expect(mfaSetupRequired({ requireMfa: false, isDemo: false }, "staff", false, true)).toBe(true);
-    expect(mfaSetupRequired(null, "owner", false, true)).toBe(true);
-    expect(mfaSetupRequired({ requireMfa: false, isDemo: true }, "owner", true, true)).toBe(false);
+    for (const role of ["owner", "director", "accountant", "manager", "staff"] as const) expect(mfaSetupRequired(org, role, false)).toBe(false);
+    expect(mfaSetupRequired({ requireMfa: false, isDemo: false }, "staff", false, true)).toBe(false);
+    expect(mfaSetupRequired(null, "owner", false, true)).toBe(false);
+  });
+
+  it("connexion : aucun code demandé, même pour un compte qui avait activé la double authentification", async () => {
+    const pw = "MotDePasseTest-2026";
+    await db.update(schema.users).set({ passwordHash: await hashPassword(pw), totpEnabledAt: new Date() }).where(eq(schema.users.id, A.ctx.userId));
+    const [u] = await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, A.ctx.userId));
+    const r = await login(u!.email, pw, { ip: null, userAgent: "vitest" });
+    expect(r.ok).toBe(true);
+    expect(await db.select().from(schema.mfaChallenges).where(eq(schema.mfaChallenges.userId, A.ctx.userId))).toHaveLength(0);
+    await expect(beginTotpEnrollment(A.ctx.userId, pw)).rejects.toThrow(/pas proposée/);
+    expect(await completeMfaLogin("jeton-inconnu", "123456", { ip: null, userAgent: null })).toMatchObject({ ok: false, reason: "expired" });
+    await db.update(schema.users).set({ totpEnabledAt: null }).where(eq(schema.users.id, A.ctx.userId));
   });
 
   it("réglage : réservé aux gestionnaires des membres, impossible sans l'avoir soi-même, journalisé", async () => {

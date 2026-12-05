@@ -13,12 +13,14 @@ let T: Awaited<ReturnType<typeof makeTenant>>;
 let email = "";
 const PW = "MotDePasseTest-123";
 
+// Double authentification retirée par défaut (ADR-205) : ces tests vérifient qu'elle fonctionne toujours si on la rétablit (ALTAIR_MFA=on).
 beforeAll(async () => {
+  process.env.ALTAIR_MFA = "on";
   await resetTestDatabase();
   T = await makeTenant("Gamma");
   email = (await db.select().from(schema.users).where(eq(schema.users.id, T.userId)))[0]!.email;
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => { delete process.env.ALTAIR_MFA; await pool.end(); });
 
 async function sessionOf(password: string) {
   const r = await login(email, password, meta);
