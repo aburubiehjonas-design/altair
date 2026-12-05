@@ -7,6 +7,7 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { TeamError, addContract, createEmployee, deleteEmployee, endContract, recordDpae, setEmployeeArchived, setEmployeePlanningHidden, updateEmployee } from "@/lib/services/team";
 import type { FormState } from "@/components/ui/action-form";
 import type { ExitOutcome } from "@/lib/services/employee-exit";
+import { AddressDirectoryError, searchAddresses, type AddressKind, type AddressSuggestion } from "@/lib/structure/address-directory";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
 const idle: ActionState = { status: "idle", message: null, fieldErrors: {} };
@@ -146,3 +147,16 @@ export async function recordDpaeAction(_p: FormState, f: FormData): Promise<Form
   return { status: "success", message: str(f, "status") ? "DPAE enregistrée dans ALTAIR." : "Saisie DPAE effacée." };
 }
 
+
+export type AddressLookupState = { ok: true; results: AddressSuggestion[] } | { ok: false; error: string };
+
+/** Suggestions d'adresses (ou de communes de naissance) pendant la saisie de la fiche salarié. Seul le texte tapé est envoyé. */
+export async function lookupAddressAction(q: string, kind: AddressKind = "address"): Promise<AddressLookupState> {
+  await requirePage("team.manage");
+  try { return { ok: true, results: await searchAddresses(String(q ?? ""), kind === "municipality" ? "municipality" : "address") }; }
+  catch (e) {
+    if (e instanceof AddressDirectoryError) return { ok: false, error: e.message };
+    console.error("[equipe] adresses", e);
+    return { ok: false, error: "Suggestions indisponibles pour le moment : saisissez à la main." };
+  }
+}
