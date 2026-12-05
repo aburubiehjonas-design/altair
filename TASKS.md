@@ -3,7 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Inscription par module (HACCP, RH & Planning, Achats), accueil « Mes modules », Finance et Pilotage masqués (v0.194).
-- [x] Inscription immédiate sans e-mail de confirmation (v0.196).
+- [x] Inscription immédiate sans e-mail de confirmation (v0.198).
 - [ ] Réactiver Finance et Pilotage quand le porteur le demande (`SIDES` dans `src/lib/modules/packs.ts`).
 
 - [x] Cartographier les 43 chapitres et ordonner les lots dans [le plan du pilote](ALTAIR_V2_PILOTE.md).
@@ -12,8 +12,11 @@
 - [x] Décliner le nouvel emblème Altaïr sur le site, le favicon et les icônes de l'application.
 - [x] Conserver les lignes d'articles identiques sans référence dans les exports associés et empêcher les imports détaillés simultanés du même ticket.
 - [x] Créer la vue des encaissements à vérifier sur les dossiers commerciaux et l'aperçu du Flash de fermeture.
+- [x] V2 §6 et §10 (v0.196) : module Achats autonome (accueil à tuiles, onglets du bas, Commander en cartes avec panier par fournisseur et fournisseur le moins cher, envoi du bon par e-mail, Réceptions par date, historique, planning fournisseurs, mercuriales, fiche fournisseur suggérée par l'annuaire et logo), reliquats, commandes récurrentes, import d'inventaire. Demandes de prix et « Commandes du jour » retirés.
+- [ ] V2 §6 : catalogues METRO, Transgourmet, Sysco, Pomona à vérifier fournisseur par fournisseur.
 - [x] Retirer la messagerie d'équipe et l'entraide de tout le site (v0.192, demande du porteur du 05/12/2026).
 - [x] HACCP (v0.193) : tuiles en couleurs d'état, bandeau du jour, code HACCP de l'établissement et page « Tablettes et téléphones » (appareils qui n'ouvrent que l'HACCP, sans compte salarié).
+- [x] HACCP (v0.197) : entrée « Étiquettes » retirée du module.
 - [x] HACCP (v0.195) : tablette ou téléphone lié ouvert directement, sans code ni salarié.
 - [ ] HACCP : choix facultatif « qui fait le relevé » sur la tablette (K-330) ; HACCP hors ligne sur tablette (K-243).
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).

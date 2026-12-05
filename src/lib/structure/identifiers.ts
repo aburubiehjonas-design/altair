@@ -120,3 +120,11 @@ export function establishmentIdentityMissing(e: { siret: string | null; apeCode:
     !e.apeCode && "code APE", !e.idcc && "convention collective", !(e.addressLine && e.postalCode) && "adresse",
   ].filter((x): x is string => !!x);
 }
+
+/** Numéro de TVA intracommunautaire français calculé depuis le SIREN (clé = (12 + 3 × (SIREN mod 97)) mod 97). null si SIREN invalide. */
+export function frenchVatFromSiren(raw: string | null | undefined): string | null {
+  const siren = compactDigits(raw);
+  if (!siren || !isValidSiren(siren)) return null;
+  const key = (12 + 3 * (Number(siren) % 97)) % 97;
+  return `FR${String(key).padStart(2, "0")}${siren}`;
+}

@@ -1,0 +1,65 @@
+"use client";
+import { useActionState, useState } from "react";
+import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { Stepper } from "@/components/ui/stepper";
+import { IDLE } from "@/components/ui/action-form";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { WEEKDAYS } from "@/lib/purchasing/order-day";
+import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
+import { saveTemplateAction } from "./actions";
+
+type Item = { id: string; name: string; unit: string; packSize: string | null; packLabel: string | null };
+
+export function TemplateForm({ id, establishments, suppliers, items, initial }: {
+  id: string | null; establishments: { id: string; name: string }[]; suppliers: { id: string; name: string }[]; items: Item[];
+  initial: { establishmentId: string; supplierId: string; name: string; weekdays: number[]; lines: { itemId: string; amount: string }[] };
+}) {
+  const [s, a, p] = useActionState(saveTemplateAction, IDLE);
+  const aSubmit = useKeptSubmit(s, a);
+  const [head, setHead] = useState({ establishmentId: initial.establishmentId, supplierId: initial.supplierId, name: initial.name });
+  const [days, setDays] = useState<number[]>(initial.weekdays);
+  const [lines, setLines] = useState(initial.lines.map((l) => ({ itemId: l.itemId, amount: frNum(l.amount) })));
+  const [toAdd, setToAdd] = useState("");
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const invalid = lines.some((l) => !isNum(l.amount));
+  const payload = JSON.stringify({ ...head, weekdays: days, lines: lines.filter((l) => isNum(l.amount)).map((l) => ({ itemId: l.itemId, amount: normNum(l.amount) })) });
+  return (
+    <form action={a} onSubmit={aSubmit} className="space-y-5">
+      {id && <input type="hidden" name="id" value={id} />}
+      <input type="hidden" name="payload" value={payload} />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div><Label htmlFor="t-name" required>Nom</Label><Input id="t-name" value={head.name} onChange={(e) => setHead({ ...head, name: e.target.value })} placeholder="Ex. Crèmerie du lundi" maxLength={80} /></div>
+        <div><Label htmlFor="t-sup" required>Fournisseur</Label><Select id="t-sup" value={head.supplierId} onChange={(e) => setHead({ ...head, supplierId: e.target.value })}>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
+        <div><Label htmlFor="t-est" required>Établissement</Label><Select id="t-est" value={head.establishmentId} onChange={(e) => setHead({ ...head, establishmentId: e.target.value })}>{establishments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
+      </div>
+      <fieldset>
+        <legend className="mb-2 text-[13px] font-medium text-fg/90">Préparer le brouillon automatiquement le</legend>
+        <div className="flex flex-wrap gap-2">{WEEKDAYS.map((d) => {
+          const on = days.includes(d.n);
+          return <button key={d.n} type="button" aria-pressed={on} onClick={() => setDays((x) => (on ? x.filter((y) => y !== d.n) : [...x, d.n].sort()))}
+            className={`h-11 min-w-14 rounded-[10px] border px-3 text-sm font-semibold ${on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-border-strong"}`}>{d.short}</button>;
+        })}</div>
+        <p className="mt-1 text-[11px] text-muted">Aucun jour coché : la liste sert de modèle, préparée seulement quand vous cliquez « Préparer maintenant ».</p>
+      </fieldset>
+      <ul className="divide-y divide-border/60 rounded-xl border border-border">
+        {lines.map((l, i) => {
+          const it = byId.get(l.itemId);
+          return (
+            <li key={l.itemId} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+              <div className="min-w-0 flex-1"><p className="font-medium">{it?.name ?? "Produit archivé"}</p><p className="text-[11px] text-muted">{it?.packSize ? `${it.packLabel ?? "colis"} de ${frNum(it.packSize)} ${it.unit}` : it?.unit}</p></div>
+              <Stepper label={`Quantité ${it?.name ?? ""}`} value={l.amount} onChange={(v) => setLines((x) => x.map((y, k) => (k === i ? { ...y, amount: v } : y)))} invalid={!isNum(l.amount) || undefined} />
+              <Button type="button" variant="ghost" size="sm" onClick={() => setLines((x) => x.filter((_, k) => k !== i))}>Retirer</Button>
+            </li>
+          );
+        })}
+        {!lines.length && <li className="px-3 py-4 text-sm text-muted">Ajoutez les produits que vous commandez d&apos;habitude.</li>}
+      </ul>
+      <div className="flex flex-wrap items-end gap-2">
+        <div><Label htmlFor="t-add">Ajouter un produit</Label><Select id="t-add" value={toAdd} onChange={(e) => setToAdd(e.target.value)} className="h-11 w-72"><option value="">Choisir…</option>{items.filter((x) => !lines.some((l) => l.itemId === x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
+        <Button type="button" variant="secondary" disabled={!toAdd} onClick={() => { setLines((x) => [...x, { itemId: toAdd, amount: "1" }]); setToAdd(""); }}>Ajouter</Button>
+      </div>
+      <Button type="submit" disabled={p || invalid}>{p ? "Enregistrement…" : "Enregistrer la commande récurrente"}</Button>
+      <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
+    </form>
+  );
+}

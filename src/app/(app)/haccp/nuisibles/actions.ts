@@ -5,11 +5,12 @@ import { requirePage } from "@/lib/auth/session";
 import { cancelVisit, recordVisit, renewSignLink, saveContract, setTrapPlan } from "@/lib/services/pest-control";
 import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-actions";
+import { publicOrigin } from "@/lib/http/public-origin";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function signUrl(token: string) {
   const h = await headers();
-  const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  const origin = publicOrigin(h);
   return `${origin}/nuisibles/${token}`;
 }
 const LINK_LABEL = "Lien à ouvrir par le technicien (valable 7 jours, une seule signature) : envoyez-le par SMS ou ouvrez-le sur la tablette.";

@@ -6,6 +6,7 @@ import { isBookingPlacement } from "@/lib/reservations/channels";
 import { PublicBooking } from "./booking";
 import { headers } from "next/headers";
 import { publicJsonLd } from "@/lib/services/seo";
+import { publicOrigin } from "@/lib/http/public-origin";
 
 export const metadata: Metadata = { title: "Réserver une table", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export default async function ReservePage({ params, searchParams }: { params: Pr
   let ld: Record<string, unknown> | null = null;
   if (info) {
     const h = await headers();
-    const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+    const origin = publicOrigin(h);
     ld = await publicJsonLd(info.establishmentId, info.organizationId, `${origin}/reserver/${jeton}`);
   }
   return (

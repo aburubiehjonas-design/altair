@@ -17,12 +17,33 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.196.0",
+    version: "0.198.0",
     date: "2026-12-05",
     title: "Inscription immédiate, sans e-mail de confirmation",
     highlights: [
       { text: "Un restaurant qui s'inscrit est créé et activé tout de suite : plus d'e-mail de confirmation ni de lien à ouvrir. Il arrive directement sur son accueil, connecté.", href: "/inscription" },
       { text: "Une adresse e-mail déjà utilisée est signalée clairement à l'inscription : il suffit de se connecter ou d'utiliser « Mot de passe oublié »." },
+    ],
+  },
+  {
+    version: "0.197.0",
+    date: "2026-12-05",
+    title: "HACCP : étiquettes retirées, QR code des tablettes corrigé",
+    highlights: [
+      { text: "L'entrée « Étiquettes » n'apparaît plus dans le module HACCP, ni sur la tablette, ni sur les fiches techniques.", href: "/haccp" },
+      { text: "Le QR code affiché pour lier une tablette ou un téléphone ouvre maintenant la bonne adresse du site (https://…/tablette), sans erreur.", href: "/haccp/appareils" },
+    ],
+  },
+  {
+    version: "0.196.0",
+    date: "2026-12-05",
+    title: "Les achats en module à part, sur tablette et téléphone",
+    highlights: [
+      { text: "Commander : tous vos produits en cartes, avec le prix de chaque fournisseur au kilo ou au litre. ALTAIR propose le moins cher qui livre à temps, montre les plats de votre carte qui utilisent le produit, et le panier se range par fournisseur avec sa prochaine livraison, son heure limite et son minimum.", href: "/achats/catalogue" },
+      { text: "Une commande validée part toute seule par e-mail au fournisseur (si sa fiche a une adresse et que votre boîte d'envoi est reliée), puis elle vous attend dans Réceptions, jour par jour.", href: "/achats/receptions" },
+      { text: "Nouveau fournisseur : tapez son nom ou son SIRET, ALTAIR retrouve sa fiche (SIRET, TVA, adresse). Ajoutez son logo, et consultez le planning de livraison de tous vos fournisseurs.", href: "/fournisseurs" },
+      { text: "Mercuriales de chaque fournisseur réunies sur une page, historique de toutes les commandes par date, inventaires en cartes, et une page d'accueil des achats avec des onglets en bas de l'écran comme pour l'HACCP.", href: "/achats/accueil" },
+      { text: "Retirés à votre demande : les demandes de prix et l'écran « Commandes du jour ».", href: "/achats/commandes" },
     ],
   },
   {
