@@ -14,8 +14,10 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, frigo: string, congel: string, sup: string;
 let cook: AccessContext;
-const now = new Date("2026-11-28T09:30:00Z");
-const period = { from: "2026-11-01", to: "2026-11-30" };
+// Livraisons datées d'une heure avant le lancement : le tableau de bord compte les écarts des 7 derniers jours (date réelle).
+const now = new Date(Date.now() - 3_600_000);
+const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const period = { from: day(new Date(now.getTime() - 2 * 86_400_000)), to: day(new Date(now.getTime() + 86_400_000)) };
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -91,7 +93,7 @@ describe("relevés de température", () => {
 describe("contrôles à réception", () => {
   it("livraison conforme", async () => {
     const c = await createReceptionControl(cook, { establishmentId: est, supplierId: sup, truckTemperature: "2", vehicleClean: true, decision: "accepte", lines: [
-      { label: "Filet de bar", category: "poisson", temperature: "1,5", dlc: "2026-12-02", lotNumber: "L123" },
+      { label: "Filet de bar", category: "poisson", temperature: "1,5", dlc: day(new Date(now.getTime() + 4 * 86_400_000)), lotNumber: "L123" },
       { label: "Farine", category: "ambiant" },
     ] }, now);
     expect(c.conform).toBe(true);
