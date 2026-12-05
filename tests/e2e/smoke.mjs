@@ -772,7 +772,7 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   assert.notEqual(bad.status(), 200, "date des faits obligatoire");
 });
 
-await step("espace salarié : invitation, planning publié, bulletin, demande d'absence, messages", async () => {
+await step("espace salarié : invitation, planning publié, bulletin, demande d'absence, plus de messagerie", async () => {
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
@@ -816,13 +816,9 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   }
   await m.getByText("Demande envoyée à votre responsable.").waitFor();
   await shot(m, "28-salarie-profil");
-  await m.goto(BASE + "/messages/nouveau");
-  await m.getByLabel("Direction (démo)").check();
-  await m.fill("#first", `Bonjour, c'est ${first}`);
-  await m.click("button:has-text('Envoyer')");
-  await m.waitForURL(/\/messages\/[0-9a-f-]{36}$/);
-  await m.getByText(`Bonjour, c'est ${first}`).waitFor();
-  await shot(m, "29-salarie-message");
+  // Messagerie entre membres retirée (v0.192) : la page n'existe plus et aucun onglet n'y mène.
+  await m.goto(BASE + "/messages");
+  await m.getByRole("heading", { name: "Page introuvable" }).waitFor();
   // Pointage par QR code : la direction l'active, la borne affiche le code, le salarié le scanne avec son téléphone.
   await p.goto(BASE + "/pointeuse/codes");
   const qrCard = p.locator("[data-clock-qr]");
@@ -840,13 +836,11 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await m.goto(BASE + "/moi/pointer?b=00000000-0000-0000-0000-000000000000&t=faux");
   await m.getByText(/QR code|pas activé|expiré/).first().waitFor();
   await ctx.close();
-  // La direction accepte la demande et lit le message.
+  // La direction accepte la demande.
   await p.goto(BASE + "/equipe/demandes");
   const card = p.locator("section", { hasText: `${first} Testeur` });
   await card.getByRole("button", { name: "Accepter" }).click();
   await p.locator("li", { hasText: `${first} Testeur` }).getByText("Acceptée").waitFor();
-  await p.goto(BASE + "/messages");
-  await p.getByText(`Bonjour, c'est ${first}`).waitFor();
 });
 
 await step("e-mails Gmail et signature électronique d'un contrat", async () => {
@@ -1338,7 +1332,7 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await m.waitForURL(/\/haccp$/);
   const tabs = m.getByRole("navigation", { name: "Raccourcis" });
   for (const t of ["HACCP", "Relevés", "Service", "Panne", "Pointer"]) await tabs.getByRole("link", { name: t }).waitFor();
-  for (const url of ["/moi", "/stocks", "/equipe", "/messages", "/finance/resultat", "/pointeuse", "/pointeuse/codes"]) {
+  for (const url of ["/moi", "/stocks", "/equipe", "/finance/resultat", "/pointeuse", "/pointeuse/codes"]) {
     await m.goto(BASE + url);
     await m.waitForURL(/acces-refuse/);
   }
@@ -2561,44 +2555,17 @@ await step("boîte à idées : feuille de route, devenir testeur, micro-question
   await d.ctx.close();
 });
 
-await step("entraide : question, réponse, solution retenue, ambassadeur nommé, sujet devenu idée", async () => {
-  const title = `Corriger un relevé de température (e2e ${Date.now()})`;
-  const g = await loginAs("demo.gerant@altair.local");
-  await g.page.waitForURL(BASE + "/");
-  await g.page.goto(BASE + "/idees");
-  await g.page.getByRole("navigation", { name: "Boîte à idées" }).getByRole("link", { name: "Entraide" }).click();
-  await g.page.waitForURL(BASE + "/idees/entraide");
-  await g.page.getByRole("link", { name: "Nouveau sujet" }).click();
-  await g.page.fill("#ft-title", title);
-  await g.page.fill("#ft-body", "Je me suis trompé de frigo ce matin, comment corriger ?");
-  await g.page.selectOption("#ft-module", "haccp");
-  await g.page.getByRole("button", { name: "Publier le sujet" }).click();
-  await g.page.waitForURL(/\/idees\/entraide\/[0-9a-f-]+$/);
-  const topicUrl = g.page.url();
+await step("boîte à idées sans entraide : contributeurs comptés sur les idées, page Entraide retirée", async () => {
   const d = await loginAs("demo.direction@altair.local");
   await d.page.waitForURL(BASE + "/");
-  await d.page.goto(BASE + "/notifications");
-  await d.page.getByText(`Entraide : ${title}`).waitFor();
-  await d.page.goto(topicUrl);
-  await d.page.fill("#ft-reply", "Ouvrez le relevé puis « Corriger » : l'original reste dans l'historique.");
-  await d.page.getByRole("button", { name: "Répondre" }).click();
-  await d.page.getByText("Réponse publiée.").waitFor();
   await d.page.goto(BASE + "/idees/contributeurs");
-  await d.page.getByRole("row", { name: /Gérant Café \(démo\)/ }).getByRole("button", { name: "Nommer" }).click();
-  await d.page.getByText(/Nommé ambassadeur/).waitFor();
+  await d.page.getByRole("heading", { name: "Contributeurs" }).waitFor();
+  assert.equal(await d.page.getByRole("navigation", { name: "Boîte à idées" }).getByRole("link", { name: "Entraide" }).count(), 0, "plus d'onglet Entraide");
+  assert.equal(await d.page.getByRole("button", { name: "Nommer" }).count(), 0, "plus d'ambassadeurs");
   await shot(d.page, "66-contributeurs");
+  await d.page.goto(BASE + "/idees/entraide");
+  await d.page.getByRole("heading", { name: "Page introuvable" }).waitFor();
   await d.ctx.close();
-  await g.page.goto(topicUrl);
-  await g.page.getByRole("button", { name: "C'est la solution" }).click();
-  await g.page.getByText(/Solution retenue/).waitFor();
-  await g.page.reload();
-  await g.page.getByText("Solution", { exact: true }).waitFor();
-  await g.page.getByRole("button", { name: "Épingler en haut" }).waitFor(); // ambassadeur : peut animer
-  await shot(g.page, "67-entraide-sujet");
-  await g.page.getByRole("button", { name: "Transformer en idée" }).click();
-  await g.page.waitForURL(/\/idees\/[0-9a-f-]+\?merci=1/);
-  await g.page.getByText("Issu du sujet d'entraide", { exact: false }).waitFor();
-  await g.ctx.close();
 });
 
 await step("console de la plateforme : introuvable (404) pour un compte qui n'en est pas administrateur", async () => {
@@ -3130,7 +3097,8 @@ await step("application salarié : onglets, pointage par téléphone avec zone G
   await m.click("button[type=submit]");
   await m.waitForURL(/\/moi$/);
   const tabs = m.getByRole("navigation", { name: "Raccourcis" });
-  for (const t of ["Planning", "Pointer", "Service", "Messages", "Profil"]) await tabs.getByRole("link", { name: t, exact: true }).waitFor();
+  for (const t of ["Planning", "Pointer", "Service", "Profil"]) await tabs.getByRole("link", { name: t, exact: true }).waitFor();
+  assert.equal(await tabs.getByRole("link", { name: "Messages" }).count(), 0, "plus d'onglet Messages");
   await tabs.getByRole("link", { name: "Pointer", exact: true }).click();
   await m.waitForURL(/\/moi\/pointer$/);
   const spot = m.locator("[data-phone-spot]").first();
