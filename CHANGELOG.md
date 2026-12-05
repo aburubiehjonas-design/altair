@@ -10,6 +10,14 @@
 ### Modifié
 - **Finance et Pilotage masqués** par un interrupteur unique (`SIDES["finance-pilotage"] = false`) : menu, onglets, accueil et pages (redirection vers l'accueil). Modules hors packs (réservations, clientèle, marketing, service du jour…) masqués de la même façon (`SIDES["autres-modules"]`). Rien n'est supprimé : pages, calculs et données restent en place.
 
+## [0.191.0] — 05/12/2026 — Double authentification retirée et mot de passe de 6 caractères (décisions du porteur)
+### Supprimé
+- **Double authentification** : plus de code demandé à la connexion, plus d'obligation pour les rôles de direction ni pour le super-administrateur, plus de bandeau ni de carte de réglage (profil, administration). L'étape `/login/verification` renvoie vers la connexion. Décision de Jonas du 04/12/2026 (D6, ADR-205), réversible sans migration par la variable d'environnement `ALTAIR_MFA=on`.
+### Modifié
+- **Mot de passe** : 6 caractères minimum, sans obligation de lettres et de chiffres (décision de Jonas du 05/12/2026), partout où un mot de passe se choisit (installation, inscription, invitation, réinitialisation, profil).
+### Conservé
+- Mot de passe argon2id, verrouillage après échecs, limitation par adresse IP, alerte à chaque connexion depuis un nouvel appareil, liste des appareils et fermeture des autres sessions dans Mon profil.
+
 ## [0.190.0] — 04/12/2026 — Premiers parcours du restaurant pilote
 
 ### Ajouté

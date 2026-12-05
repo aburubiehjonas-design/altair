@@ -271,8 +271,7 @@ describe("inscription : protections contre les abus", () => {
     expect(await err({ city: "" })).toMatch(/Ville obligatoire/);
     expect(await err({ email: `${"a".repeat(195)}@test.local` })).toMatch(/trop longue/);
     expect(await err({ acceptTerms: false })).toMatch(/conditions d'utilisation/);
-    expect(await err({ password: "court1" })).toMatch(/12 caractères/);
-    expect(await err({ password: "sanschiffresdutout" })).toMatch(/lettres et des chiffres/);
+    expect(await err({ password: "court" })).toMatch(/6 caractères/);
     expect(await db.select().from(schema.users).where(eq(schema.users.email, "champs@test.local"))).toHaveLength(0);
   });
 

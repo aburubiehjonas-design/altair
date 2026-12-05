@@ -9,7 +9,7 @@ import { Alert, Badge, Button, Card, CardTitle, PageHeader, tableClass } from "@
 import { InstallSteps } from "@/components/shell/install-hint";
 import { DisableMfa, EnrollMfa, PasswordForm, RegenerateCodes } from "./forms";
 import { forgetDeviceAction, revokeSessionsAction } from "./actions";
-import { hasPermission } from "@/lib/auth/permissions";
+import { mfaAvailable, hasPermission } from "@/lib/auth/permissions";
 import { myPinStatus } from "@/lib/services/clock";
 import { ActionForm } from "@/components/ui/action-form";
 import { ownPinAction } from "../pointeuse/actions";
@@ -39,9 +39,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader eyebrow="Compte" title="Mon profil" description="Identité, mot de passe, double authentification et sessions ouvertes." />
-      {forced && !st.totpEnabledAt && <div className="mb-6" data-mfa-required><Alert tone="warning" title="Double authentification obligatoire">Votre organisation l&apos;impose aux comptes de direction. Activez-la ci-dessous (2 minutes avec une application comme Google Authenticator ou Authy) pour accéder au reste d&apos;ALTAIR.</Alert></div>}
-      {secours && <div className="mb-6"><Alert tone="warning" title="Vous vous êtes connecté avec un code de secours">Il est maintenant inutilisable. Il vous reste {st.recoveryCodesRemaining} code(s). Si votre téléphone est perdu, désactivez puis réactivez la double authentification avec le nouveau.</Alert></div>}
+      <PageHeader eyebrow="Compte" title="Mon profil" description={mfaAvailable() ? "Identité, mot de passe, double authentification et sessions ouvertes." : "Identité, mot de passe, appareils et sessions ouvertes."} />
+      {mfaAvailable() && forced && !st.totpEnabledAt && <div className="mb-6" data-mfa-required><Alert tone="warning" title="Double authentification obligatoire">Votre organisation l&apos;impose aux comptes de direction. Activez-la ci-dessous (2 minutes avec une application comme Google Authenticator ou Authy) pour accéder au reste d&apos;ALTAIR.</Alert></div>}
+      {mfaAvailable() && secours && <div className="mb-6"><Alert tone="warning" title="Vous vous êtes connecté avec un code de secours">Il est maintenant inutilisable. Il vous reste {st.recoveryCodesRemaining} code(s). Si votre téléphone est perdu, désactivez puis réactivez la double authentification avec le nouveau.</Alert></div>}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle>Identité</CardTitle>
@@ -76,6 +76,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <PasswordForm />
         </Card>
 
+        {mfaAvailable() && (
         <Card>
           <CardTitle hint={st.totpEnabledAt ? undefined : "Recommandé avant de saisir de vraies données"} action={st.totpEnabledAt ? <Badge tone="success">Active</Badge> : <Badge tone="warning">Inactive</Badge>}>Double authentification</CardTitle>
           {!canEncrypt ? (
@@ -99,6 +100,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             </div>
           )}
         </Card>
+        )}
 
         <Card>
           <CardTitle hint={`${st.sessions.length} session(s) active(s)`}>Sessions ouvertes</CardTitle>

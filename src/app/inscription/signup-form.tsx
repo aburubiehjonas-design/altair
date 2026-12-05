@@ -58,7 +58,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
           {field("lastName", "Nom", 60, { autoComplete: "family-name" })}
         </div>
         {field("email", "Adresse e-mail", 200, { type: "email", autoComplete: "email" })}
-        {field("password", "Mot de passe (12 caractères minimum, lettres et chiffres)", 256, { type: "password", autoComplete: "new-password", minLength: "12" })}
+        {field("password", "Mot de passe (6 caractères minimum)", 256, { type: "password", autoComplete: "new-password", minLength: "6" })}
         {field("confirm", "Confirmer le mot de passe", 256, { type: "password", autoComplete: "new-password" })}
       </fieldset>
       <label className="flex items-start gap-2 text-sm">
