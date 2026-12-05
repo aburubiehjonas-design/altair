@@ -6,6 +6,7 @@
  * - Borne : agit avec les droits de la personne qui l'a créée, réduits au seul pointage (clock.kiosk) dans son établissement.
  * - Tablette ou téléphone HACCP (v0.196) : une fois appairé, il ouvre directement l'HACCP de son établissement, sans code
  *   ni salarié (demande du porteur). Il agit avec son propre compte technique, réduit à l'HACCP (« Tablette HACCP · Cuisine »).
+ * - Tablette ou téléphone Achats (v0.202) : même principe, ouvert sur l'accueil Achats (commander, réceptions, inventaire).
  * - Si la personne qui a créé la tablette perd son accès (départ, droits retirés), la tablette cesse de fonctionner.
  */
 import { createHash, randomBytes, randomInt } from "node:crypto";
@@ -22,18 +23,25 @@ import { withoutTenant } from "@/lib/db/tenant";
 
 export class TabletError extends Error {}
 
-export const TABLET_MODES = ["pointeuse", "haccp"] as const;
+export const TABLET_MODES = ["pointeuse", "haccp", "achats"] as const;
 export type TabletMode = (typeof TABLET_MODES)[number];
-export const TABLET_MODE_LABEL: Record<TabletMode, string> = { pointeuse: "Borne de pointage", haccp: "Tablette HACCP" };
+export const TABLET_MODE_LABEL: Record<TabletMode, string> = { pointeuse: "Borne de pointage", haccp: "Tablette HACCP", achats: "Tablette Achats" };
 /** Droit nécessaire pour créer, réappairer ou retirer une tablette de ce type. */
-export const TABLET_MANAGE_PERMISSION: Record<TabletMode, Permission> = { pointeuse: "clock.manage", haccp: "haccp.manage" };
+export const TABLET_MANAGE_PERMISSION: Record<TabletMode, Permission> = { pointeuse: "clock.manage", haccp: "haccp.manage", achats: "purchases.manage" };
 /** Ce que la tablette peut faire. Tablette HACCP : droits du salarié identifié, réduits à ceux-ci. */
-export const TABLET_PERMISSIONS: Record<TabletMode, readonly Permission[]> = { pointeuse: ["clock.kiosk"], haccp: ["haccp.view", "haccp.record"] };
+export const TABLET_PERMISSIONS: Record<TabletMode, readonly Permission[]> = {
+  pointeuse: ["clock.kiosk"], haccp: ["haccp.view", "haccp.record"],
+  achats: ["purchases.view", "purchases.manage", "stock.view", "stock.manage", "recipes.view"],
+};
+/** Page d'accueil de l'appareil une fois appairé. */
+export const TABLET_HOME: Record<TabletMode, string> = { pointeuse: "/tablette", haccp: "/haccp", achats: "/achats/accueil" };
+/** Pages ouvertes par module (en plus de /tablette). */
+const TABLET_PATHS: Record<TabletMode, readonly string[]> = { pointeuse: [], haccp: ["/haccp"], achats: ["/achats", "/fournisseurs", "/stocks", "/menus"] };
 /** Pages ouvertes sur la tablette (tout le reste renvoie vers /tablette). */
 export function tabletAllowedPath(mode: TabletMode, hasOperator: boolean, path: string): boolean {
   const under = (p: string) => path === p || path.startsWith(`${p}/`);
   if (under("/tablette")) return true;
-  return mode === "haccp" && hasOperator && under("/haccp");
+  return hasOperator && TABLET_PATHS[mode].some(under);
 }
 
 export const PAIRING_MINUTES = 15;
@@ -202,11 +210,12 @@ export async function loadTabletSession(token: string | null, operatorToken: str
   const tabletUser = { id: d.createdBy, displayName: `${TABLET_MODE_LABEL[mode]} · ${d.name}`, email: "" };
   if (mode === "pointeuse") return { device, ctx: { ...base, userId: d.createdBy, permissions: new Set(TABLET_PERMISSIONS.pointeuse) }, user: tabletUser, operator: null };
 
-  // Tablette ou téléphone HACCP (v0.196) : ouvert directement sur l'HACCP de l'établissement, sans code ni salarié.
-  // L'appareil agit avec son propre compte technique (désactivé pour la connexion), réduit à l'HACCP.
-  const serviceUserId = d.serviceUserId ?? await withoutTenant(() => ensureDeviceUser({ id: d.id, name: d.name, organizationId: d.organizationId, serviceUserId: null }, dbx));
+  // Tablette ou téléphone HACCP (v0.196) ou Achats (v0.202) : ouvert directement sur son module, sans code ni salarié.
+  // L'appareil agit avec son propre compte technique (désactivé pour la connexion), réduit à ce module.
+  const label = `${TABLET_MODE_LABEL[mode]} · ${d.name}`;
+  const serviceUserId = d.serviceUserId ?? await withoutTenant(() => ensureDeviceUser({ id: d.id, name: d.name, organizationId: d.organizationId, serviceUserId: null, label }, dbx));
   return {
-    device, ctx: { ...base, userId: serviceUserId, permissions: new Set(TABLET_PERMISSIONS.haccp) }, user: { id: serviceUserId, displayName: `Tablette HACCP · ${d.name}`, email: "" },
+    device, ctx: { ...base, userId: serviceUserId, permissions: new Set(TABLET_PERMISSIONS[mode]) }, user: { id: serviceUserId, displayName: label, email: "" },
     operator: { employeeId: null, name: `Tablette ${d.name}`, until: new Date(now.getTime() + OPERATOR_MINUTES * 60_000) },
   };
 }

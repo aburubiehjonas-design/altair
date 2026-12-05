@@ -117,7 +117,7 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
 }
 
 /**
- * Pages du module Achats (v0.208, sur le modèle des écrans envoyés par le porteur) : rangées en Opérations, Achats, Recettes
+ * Pages du module Achats (v0.212, sur le modèle des écrans envoyés par le porteur) : rangées en Opérations, Achats, Recettes
  * et Paramètres au lieu d'une entrée par module. Inventaires et Déclarations suivent le droit de voir le stock, Recettes celui des fiches.
  */
 export function purchasingEntries(modules: readonly string[]): NavEntry[] {
@@ -135,6 +135,7 @@ export function purchasingEntries(modules: readonly string[]): NavEntry[] {
     ...(stock ? [e("Paramètres", "/stocks", "Produits et stock", "Boxes")] : []),
     e("Paramètres", "/achats/comparatif", "Meilleur prix", "Percent"),
     e("Paramètres", "/achats", "Factures et avoirs", "FolderOpen", ["/achats/factures", "/achats/avoirs"], true),
+    e("Paramètres", "/achats/appareils", "Tablettes et téléphones", "Smartphone"),
     e("Paramètres", "/achats/reglages", "Réglages", "Settings"),
   ];
 }

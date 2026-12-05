@@ -1213,6 +1213,35 @@ await step("HACCP : téléphone appairé qui ouvre directement l'HACCP de l'éta
   await phone.close();
 });
 
+await step("Achats : une page « Tablettes et téléphones », l'appareil lié s'ouvre directement sur les achats ; l'ancienne page générale renvoie au module", async () => {
+  const ctx = await browser.newContext({ locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/tablettes");
+  await p.waitForURL(/\/haccp\/appareils/);
+  await p.goto(BASE + "/achats/appareils");
+  if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
+  await p.fill('input[name="name"]', "Réserve (e2e)");
+  await p.click("button:has-text(\"Créer le code d'appairage\")");
+  const code = await p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
+  await ctx.close();
+
+  const tab = await browser.newContext({ ...devices["iPad Mini"], locale: "fr-FR" });
+  const m = await tab.newPage();
+  await m.goto(BASE + "/tablette?code=" + code);
+  await m.click("button:has-text(\"Appairer l'appareil\")");
+  await m.waitForURL(/\/achats\/accueil$/);
+  await m.locator('[data-tablet="achats"]').waitFor();
+  await shot(m, "75b-achats-tablette-direct");
+  await m.goto(BASE + "/equipe");
+  await m.waitForURL(/\/achats\/accueil$/);
+  await m.goto(BASE + "/haccp");
+  await m.waitForURL(/\/achats\/accueil$/);
+  await tab.close();
+});
+
 await step("HACCP sur téléphone : nettoyage, liste de contrôle avec un « Non », contrôle d'huile non conforme", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
   const p = await ctx.newPage();

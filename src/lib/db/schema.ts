@@ -5096,7 +5096,7 @@ export const tabletDevices = pgTable("tablet_devices", {
   index("tablet_devices_org_idx").on(t.organizationId, t.establishmentId),
   uniqueIndex("tablet_devices_token_uq").on(t.tokenHash),
   uniqueIndex("tablet_devices_pairing_uq").on(t.pairingCodeHash),
-  check("tablet_devices_mode_ck", sql`${t.mode} IN ('pointeuse', 'haccp')`),
+  check("tablet_devices_mode_ck", sql`${t.mode} IN ('pointeuse', 'haccp', 'achats')`),
 ]);
 
 /**

@@ -34,4 +34,4 @@ export const HACCP_REGISTER_GROUPS = [
 ] as const;
 
 /** Chemins rattachés à l'onglet « Registres et réglages ». */
-export const HACCP_REGISTER_PATHS = ["/haccp/registres", "/tablettes", ...HACCP_REGISTER_GROUPS.flatMap((g) => g.items.map((i) => i.href))];
+export const HACCP_REGISTER_PATHS = ["/haccp/registres", ...HACCP_REGISTER_GROUPS.flatMap((g) => g.items.map((i) => i.href))];

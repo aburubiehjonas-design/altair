@@ -992,8 +992,15 @@
     {
       "idx": 141,
       "version": "7",
-      "when": 1796501402623,
-      "tag": "0141_photo_produit",
+      "when": 1796497211474,
+      "tag": "0141_tablette_achats",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1796502709900,
+      "tag": "0142_photo_produit",
       "breakpoints": true
     }
   ]

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.208.0",
+    version: "0.212.0",
     date: "2026-12-05",
     title: "Commander comme sur une boutique en ligne",
     highlights: [
@@ -25,6 +25,15 @@ export const RELEASES = [
       { text: "Dans le panier, choisissez la date de livraison de chaque fournisseur avant de valider, ajoutez un commentaire et les produits recommandés." },
       { text: "Mettez votre propre photo sur un produit depuis sa fiche, et supprimez une ligne ou toute la mercuriale d'un fournisseur.", href: "/achats/mercuriales" },
       { text: "Inventaires et Déclarations (pertes) avec onglets et un bouton pour en créer un nouveau." },
+    ],
+  },
+  {
+    version: "0.208.0",
+    date: "2026-12-05",
+    title: "Tablettes et téléphones : une page dans chaque module",
+    highlights: [
+      { text: "Chaque module a sa page « Tablettes et téléphones » : HACCP, Pointeuse et Achats. L'ancienne page générale des tablettes disparaît.", href: "/haccp/appareils" },
+      { text: "Une tablette ou un téléphone lié aux Achats s'ouvre directement sur les commandes, les réceptions et l'inventaire, sans code ni salarié.", href: "/achats/appareils" },
     ],
   },
   {

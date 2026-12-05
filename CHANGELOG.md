@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.208.0] — 05/12/2026 — Module Achats : catalogue, panier et menu comme sur les captures
+## [0.212.0] — 05/12/2026 — Module Achats : catalogue, panier et menu comme sur les captures
 
 ### Modifié (demandes de Jonas du 05/12/2026, captures = mise en page seulement, thème ALTAIR v4)
 - **Menu du module Achats en sections** (`purchasingEntries`, `src/lib/shell/categories.ts`) : Opérations (Commander, Réceptions, Inventaires, Déclarations), Achats (Commandes, Mercuriales, Fournisseurs), Recettes (Fiches techniques), Paramètres (Accueil du module, Produits et stock, Meilleur prix, Factures et avoirs, Réglages). L'ancienne barre d'onglets Achats disparaît.
@@ -9,11 +9,19 @@
 - **Réceptions** en tableau sur ordinateur (commandée le, livraison prévue, statut, montant HT). **Inventaires** et **Déclarations** (ex-Pertes) : bouton « Nouvel inventaire » / « Nouvelle déclaration » en fenêtre, onglets à compteurs (Brouillons, Terminés ; Casse, DLC dépassée, Repas personnel, Offert client), progression « N / M produits comptés ».
 
 ### Ajouté
-- **Photo propre d'un produit** : sur sa fiche (`/stocks/produits/[id]`), « Mettre ma photo » (réduite sur l'appareil) ou « Revenir à la photo automatique » ; elle passe avant la photo automatique partout (catalogue, panier, stocks, mercuriales). Migration `0141_photo_produit` (`media_assets.item_id`, source `produit`).
+- **Photo propre d'un produit** : sur sa fiche (`/stocks/produits/[id]`), « Mettre ma photo » (réduite sur l'appareil) ou « Revenir à la photo automatique » ; elle passe avant la photo automatique partout (catalogue, panier, stocks, mercuriales). Migration `0142_photo_produit` (`media_assets.item_id`, source `produit`).
 - **Supprimer une ligne de mercuriale** (bouton par ligne) ou **toute la mercuriale d'un fournisseur** (filtre fournisseur, confirmation) : les offres sont archivées, l'historique des commandes et des prix est gardé.
 
 ### Corrigé
 - Mercuriales : prix affiché « € € » remplacé par « / kg ». Redirection de la photo automatique vers l'illustration en adresse relative.
+
+## [0.208.0] — 05/12/2026 — Tablettes et téléphones dans chaque module
+
+### Modifié
+- **Une seule page « Tablettes et téléphones » par module** (demande du porteur) : HACCP (`/haccp/appareils`), Pointeuse (`/pointeuse/appareils`) et Achats (`/achats/appareils`). Chacune ajoute, renouvelle ou retire uniquement les appareils de son module. L'ancienne page générale « Tablettes de l'établissement » renvoie vers celle du module géré. Les appareils déjà liés restent liés.
+
+### Ajouté
+- **Tablette ou téléphone Achats** : une fois lié, il s'ouvre directement sur l'accueil Achats de l'établissement (commander, réceptions, inventaires, recettes), sans code ni salarié, avec son propre compte technique limité aux achats et aux stocks (ADR-216, migration 0141).
 
 ## [0.207.0] — 05/12/2026 — Équipe simplifiée et colonne plus étroite
 
