@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.198.0",
+    version: "0.199.0",
     date: "2026-12-05",
     title: "Nouveau design avec le logo ALTAIR",
     highlights: [
@@ -26,6 +26,14 @@ export const RELEASES = [
       { text: "Les catégories sont maintenant en haut de l'écran, et les pages de la catégorie choisie dans la colonne de gauche. Recherche, « Une idée ? », notifications, nouveautés, démonstration et changement de restaurant sont juste sous le logo." },
       { text: "Quand une page met du temps à s'afficher, le logo ALTAIR apparaît avec une barre de chargement." },
       { text: "Plus simple : chaque compte ne voit que ses modules et l'Administration. La boîte à idées, la recherche, la configuration guidée, « Mon espace », « Bien démarrer avec ALTAIR » et le slogan sont retirés ; Automatisations, Conformité, Documents, Maintenance, Intégrations et les menus de la carte sont masqués (les fiches techniques restent dans Achats) pour l'instant (rien n'est supprimé)." },
+    ],
+  },
+  {
+    version: "0.198.0",
+    date: "2026-12-05",
+    title: "HACCP : supprimer un équipement",
+    highlights: [
+      { text: "Dans Équipements, un bouton « Supprimer » retire un frigo ou un congélateur de la liste. S'il a déjà des relevés, ils restent dans vos registres HACCP.", href: "/haccp/equipements" },
     ],
   },
   {

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.198.0] — 05/12/2026 — Design v4 « Aigle tricolore » avec le logo du porteur
+## [0.199.0] — 05/12/2026 — Design v4 « Aigle tricolore » avec le logo du porteur
 
 ### Modifié
 - **Logo** : le logo fourni par Jonas (aigle blanc au trait rouge dans un carré bleu marine, mot « ALTAIR ») redessiné en vectoriel (`public/brand/altair-mark.svg`, `altair-wordmark.svg`, `altair-logo.svg`) et utilisé partout ; favicon (`src/app/favicon.ico`, `icon.svg`), icônes de l'application (192, 512, masquable, Apple) régénérés.
@@ -9,6 +9,11 @@
 - **Un compte ne voit que ses modules** (demandes de Jonas du 05/12/2026) : socle réduit à l'Administration ; Automatisations, Conformité, Documents, Maintenance, Intégrations et Configuration guidée sous le nouvel interrupteur `SIDES["outils-secondaires"]` (`src/lib/modules/packs.ts`, masqués sans rien supprimer). « Mon profil » et la catégorie « Mon espace » retirés du menu (profil par le compte en bas de la colonne ; planning et pointage du salarié dans les onglets du téléphone). Menus : la carte (rentabilité de la carte, ventes ↔ fiches, menus et événements) masquée ; les fiches techniques restent dans Achats (entrée renommée « Fiches techniques »). « Bien démarrer avec ALTAIR » retiré. Nouveautés réservées au super-administrateur du site.
 - **Retirés du site** : boîte à idées (« Idées et suggestions », lien « Une idée ? Un souci ? », micro-question après usage, alerte des idées en retard), recherche sous le logo, configuration guidée (pages `/idees` et `/configuration` renvoyées à l'accueil ; code et données conservés), slogan en bas à gauche.
 - **Chargement** : écran avec le logo et une barre de progression quand une page de l'application tarde (`src/app/(app)/loading.tsx`), coupé si « réduire les animations ». Pas d'écran de chargement à la racine : il ferait passer les redirections (connexion) après l'affichage.
+
+## [0.198.0] — 05/12/2026 — Supprimer un équipement HACCP
+
+### Ajouté
+- **Équipements HACCP : bouton « Supprimer »** (demande du porteur). Un équipement sans aucun historique (relevé, sonde, contrôle d'huile, panne, intervention, facture) est effacé ; sinon il est retiré de la liste et ses enregistrements restent dans les registres (un registre HACCP ne s'efface jamais). Les équipements retirés sont masqués, consultables et réactivables via « Retirés (n) ».
 
 ## [0.197.0] — 05/12/2026 — HACCP sans étiquettes, QR code des tablettes corrigé
 
