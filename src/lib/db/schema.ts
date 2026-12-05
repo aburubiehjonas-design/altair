@@ -2045,6 +2045,19 @@ export const receptionControls = pgTable("reception_controls", {
   check("reception_controls_action_ck", sql`${t.conform} OR ${t.correctiveAction} IS NOT NULL`),
 ]);
 
+/** Photo facultative d'un contrôle à réception (v0.206, demande du porteur) : bon de livraison, produit, camion. 5 Mo, JPEG/PNG/WebP. */
+export const receptionControlPhotos = pgTable("reception_control_photos", {
+  controlId: uuid("control_id").primaryKey().references(() => receptionControls.id, { onDelete: "restrict" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  data: bytea("data").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  index("reception_control_photos_org_idx").on(t.organizationId),
+  check("reception_control_photos_size_ck", sql`${t.size} <= 5242880`),
+]);
+
 export const receptionControlLines = pgTable("reception_control_lines", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
