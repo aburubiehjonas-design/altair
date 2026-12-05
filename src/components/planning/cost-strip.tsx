@@ -15,7 +15,7 @@ const num = (v: string) => v.replace(/\.00$/, "").replace(".", ",");
 export function CostStrip({ strip, establishmentId, canManage }: { strip: Strip; establishmentId: string; canManage: boolean }) {
   const cols = [{ key: "week", label: "Semaine", cell: strip.week }, ...strip.days.map((d, i) => ({ key: d.date, label: `${DAYS[i]} ${shortDate(d.date)}`, cell: d as StripCell }))];
   return (
-    <section aria-label="Coût et productivité du planning" data-section="planning-strip" className="mb-6 overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface shadow-xs">
+    <section aria-label="Coût et productivité du planning" data-section="planning-strip" className="overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface shadow-xs">
       <table className="w-full min-w-[960px] border-collapse text-xs [&_td]:border-l [&_td]:border-border/60 [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-medium">
         <thead><tr className="border-b border-border bg-surface-2/70 text-muted">
           <th className="w-40 text-muted"><span className="sr-only">Indicateur</span></th>
@@ -51,13 +51,12 @@ export function CostStrip({ strip, establishmentId, canManage }: { strip: Strip;
         </tbody>
       </table>
       <div className="space-y-1.5 border-t border-border px-4 py-3 text-[11px] leading-relaxed text-muted">
-        <p>Contrat de chaque salarié, heures au-delà du contrat majorées (temps partiel +10 % / +25 %, HCR +10 % / +20 % / +50 %), charges patronales du coefficient saisi : estimation à valider par l&apos;expert-comptable, ce n&apos;est pas la paie. Heures max = ventes budgétées ÷ productivité minimale ; % max = seuil d&apos;alerte de Finance › Masse salariale.</p>
-        {strip.warnings.map((w) => <p key={w} className="text-warning">{w}</p>)}
+        <p title={["Contrat de chaque salarié, heures au-delà du contrat majorées (temps partiel +10 % / +25 %, HCR +10 % / +20 % / +50 %), charges patronales du coefficient saisi : estimation à valider par l'expert-comptable, ce n'est pas la paie. Heures max = ventes budgétées ÷ productivité minimale ; % max = seuil d'alerte de Finance › Masse salariale.", ...strip.warnings].join("\n")}
+          className="inline-block cursor-help underline decoration-dotted underline-offset-2" data-strip-help>Estimation, pas la paie{strip.warnings.length ? ` · ${strip.warnings.length} donnée(s) à compléter` : ""}</p>
         {canManage && (
           <details>
             <summary className="cursor-pointer font-medium text-accent hover:underline">Ventes budgétées par jour (facultatif)</summary>
             <ActionForm action={saveDayBudgetsAction} hidden={{ establishmentId, week: strip.monday }} submit="Enregistrer" className="mt-2 space-y-2" buttonClass="h-8 rounded-[10px] border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50">
-              <p>Sans saisie, ALTAIR reprend le CA prévu de la semaine (réparti selon N-1), sinon sa prévision (Finance › Prévisions), sinon le budget du mois, sinon les ventes N-1. Laisser vide pour revenir au calcul automatique.</p>
               <div className="flex flex-wrap gap-2">
                 {strip.days.map((d, i) => (
                   <label key={d.date} className="flex flex-col gap-1">

@@ -8,6 +8,23 @@
 - **Importer mes fournisseurs et mes articles** (`/fournisseurs/importer`, bouton « Importer » sur Fournisseurs) : déposer l'export d'un ancien logiciel d'achats (onglets Fournisseurs, Profils, Sites, Contacts ; fichier d'articles) ou un simple tableau. Aperçu, cases à décocher, puis création des fournisseurs (adresses qui reçoivent les bons, minimum, frais de livraison offerts dès le minimum, numéro client du site), des produits (unité, conditionnement lu : « Bocal x1,7kg », « Sac 5kg », « Colis x24 »), de leurs prix et offres. Un fournisseur ou produit de même nom est repris, jamais dupliqué ; une fiche existante n'est complétée que dans ses champs vides.
 - **Logos des fournisseurs automatiques** : cherchés sur le propre site de chaque fournisseur (domaine de son e-mail de commande, hors messageries grand public) à l'import et par « Trouver les logos » ; initiales sinon, dépôt manuel toujours possible.
 
+## [0.215.0] — 05/12/2026 — Planning de la semaine simplifié, tout se fait sur la grille
+
+### Modifié (demandes de Jonas du 05/12/2026, d'après ses captures : mise en page seulement, couleurs ALTAIR v4)
+- **Grille de la semaine** (`/planning`) : barre unique (établissement, recherche d'un collaborateur sans rechargement, semaine « 30 nov. - 6 déc. 2026 », Aujourd'hui, Semaine/Jour, Sélectionner, statistiques, impression, menu ⋯, Publier/Dépublier) ; S. n° dans l'en-tête, jour courant en pastille ; par équipe : bandeau avec publication de l'équipe, ligne « Shifts non assignés », puis une ligne par collaborateur (initiales, nom, heures prévues | réalisées | écart au contrat, compteur, RC si l'établissement convertit les heures supplémentaires en repos).
+- **Cartes de shift** : nom (Matin, Fermeture…), horaires prévus et pause, heures réelles (validées, sinon pointées) avec l'écart en minutes (« +03mn », « -1h14 ») ; bandes de repos et d'absence continues sur plusieurs jours.
+- **Heures, coûts et productivité** (ancien bandeau) : dans un volet ouvert par l'icône statistiques, sans longs textes (explications au survol).
+- Les fenêtres « Plus d'options » (couleur, note, validation des heures réelles) s'ouvrent par-dessus la grille, sans remonter la page.
+
+### Ajouté
+- **Glisser-déposer des repos et absences** (`moveAbsences`) : tout le bloc de jours suit, vers un autre jour et/ou un autre collaborateur du même établissement (Alt ou Ctrl : copier), remplace l'absence du jour d'arrivée, journalisé (`absence.move` / `absence.copy`).
+- **Édition rapide** : clic sur un shift = petite fenêtre (horaires, pause, nom, supprimer).
+- **Volet « Créer un shift / Créer une absence »** (bouton + ou clic sur une case) : collaborateurs multiples ou non assigné, répétition sur plusieurs jours de la semaine, horaire type, horaires, pauses rémunérées ou non, repas (avantage en nature, nouvelle option `meals` du shift), notes ; absences avec recherche, « les plus utilisées » en tête puis la liste complète (13 nouveaux types : absence justifiée/injustifiée, accidents de trajet et du travail, chômage partiel, congés parental, maternité, paternité, naissance, examen, repos compensateur de nuit, récupération jour férié, visite médicale), jusqu'au, durée, notes.
+- **Sélection de plusieurs shifts** sur la grille et suppression en une fois (`deleteShiftsById`, les shifts validés sont gardés).
+
+### Retiré de l'écran
+- Long texte d'introduction, carte de synthèse et filtres d'équipe sous la barre (filtre d'équipe et « Supprimer sur plusieurs jours » dans le menu ⋯).
+
 ## [0.214.0] — 05/12/2026 — Module Achats : catalogue, panier et menu comme sur les captures
 
 ### Modifié (demandes de Jonas du 05/12/2026, captures = mise en page seulement, thème ALTAIR v4)

@@ -589,23 +589,30 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
 await step("planning : shift, repos, alerte HCR, publication, vue jour", async () => {
   const p = owner.page;
   await p.goto(BASE + "/planning?semaine=2026-11-23");
-  await p.getByRole("link", { name: `Ajouter un shift pour ${first} le 23/11` }).click();
-  await p.fill("#sh-start", "10:00");
-  await p.fill("#sh-end", "23:30");
-  await p.fill("#sh-break", "30");
-  await p.fill("#sh-tag", "Fermeture");
-  await p.click("button:has-text('Ajouter le shift')");
-  await p.waitForURL(/\/planning\?e=.*semaine=2026-11-23$/);
+  await p.waitForLoadState("networkidle");
+  // Bouton + d'une case : volet « Créer un shift » (v0.208), sans changer de page.
+  const drawer = p.locator("[data-create-drawer]");
+  await p.getByRole("button", { name: `Ajouter un shift pour ${first} Testeur le 23/11` }).click({ force: true });
+  await drawer.locator("#ns-start").fill("10:00");
+  await drawer.locator("#ns-end").fill("23:30");
+  await drawer.getByRole("button", { name: "Ajouter une pause" }).click();
+  await drawer.getByLabel("Nom du shift").fill("Fermeture");
+  await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await drawer.waitFor({ state: "detached" });
   await p.getByText("10h00 - 23h30 (30mn)").first().waitFor();
   await p.getByText(`${first} Testeur : 13h le 23/11 : 11h maximum par jour`).waitFor();
-  await p.getByRole("link", { name: `Ajouter un shift pour ${first} le 24/11` }).click();
-  await p.fill("#sh-start", "08:00"); await p.fill("#sh-end", "12:00");
-  await p.click("button:has-text('Ajouter le shift')");
+  await p.getByRole("button", { name: `Ajouter un shift pour ${first} Testeur le 24/11` }).click({ force: true });
+  await drawer.locator("#ns-start").fill("08:00"); await drawer.locator("#ns-end").fill("12:00");
+  await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
   await p.getByText(`${first} Testeur : Repos de 8h30 avant le 24/11 : 11 h minimum`).waitFor();
   const row = p.locator("tr", { has: p.getByRole("link", { name: `${first} Testeur` }) });
-  await row.getByRole("link", { name: "Repos" }).nth(2).click();
-  await p.click("button:has-text('Poser pour')");
-  await row.getByText("Repos").first().waitFor();
+  // Repos hebdomadaire par le volet, onglet « Nouvelle absence ».
+  await p.getByRole("button", { name: `Ajouter un shift pour ${first} Testeur le 25/11` }).click({ force: true });
+  await drawer.getByRole("tab", { name: "Nouvelle absence" }).click();
+  await drawer.locator("[data-absence-kind]").click();
+  await drawer.getByRole("button", { name: "Repos hebdomadaire", exact: true }).click();
+  await drawer.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await row.locator("td[data-drop$='|2026-11-25'] [data-absence=repos_hebdo]").waitFor();
   await p.click("button:has-text('Publier la semaine'), button:has-text('Republier')");
   await p.getByText("Planning publié.").waitFor();
   await p.getByText(/Publié le/).waitFor();
@@ -616,11 +623,15 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await shot(p, "24-planning-jour");
   // Heures réelles : validation du shift du 23/11, puis vue Heures et budget.
   await p.getByRole("link", { name: "Semaine", exact: true }).click();
-  await row.getByRole("link", { name: /10h00 - 23h30/ }).click();
+  await p.waitForLoadState("networkidle");
+  // Clic sur le shift : petite fenêtre ; « Plus d'options » pour valider les heures réelles.
+  await row.locator("[data-shift-id]", { hasText: "10h00 - 23h30" }).click();
+  await p.locator("[data-shift-popover]").getByRole("link", { name: "Plus d'options" }).click();
   await p.fill("#va-end", "23:45");
   await p.click("button:has-text('Valider le shift')");
   await row.getByText("✓").waitFor();
-  await p.getByRole("link", { name: "Heures et budget" }).click();
+  await p.locator("[data-stats-toggle]").click();
+  await p.getByRole("link", { name: "Heures et budget par salarié" }).click();
   await p.fill("#bu-sales", "12 000");
   await p.fill("#bu-hours", "180");
   await p.click("button:has-text('Enregistrer le budget')");
@@ -633,6 +644,8 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
 await step("planning rapide : shift prédéfini, glisser-déposer, suppression en masse, impression, dépublier", async () => {
   const p = owner.page;
   await p.goto(BASE + "/planning?semaine=2026-11-23");
+  await p.waitForLoadState("networkidle");
+  await p.locator("[data-more-menu] summary").click();
   await p.getByRole("link", { name: "Horaires types" }).click();
   await p.waitForURL(/\/planning\/modeles/);
   await p.waitForLoadState("networkidle");
@@ -663,16 +676,21 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   await cell.locator("[data-shift-id]").first().dragTo(row.locator("td[data-drop$='|2026-11-27']"));
   await row.locator("td[data-drop$='|2026-11-27']").getByText("7h00 - 15h00 (30mn)").waitFor();
   assert.equal(await cell.getByText("7h00 - 15h00").count(), 0);
-  // Suppression en masse : seul le vendredi coché.
-  await p.getByRole("link", { name: "Supprimer plusieurs shifts" }).click();
-  const bulk = p.locator("[data-bulk-delete]");
-  await bulk.waitFor();
+  // Glisser le repos du mercredi au jeudi (le bloc suit), puis le remettre.
   await p.waitForLoadState("networkidle");
-  await bulk.getByLabel(`${first} Testeur`).check();
-  for (const box of await bulk.locator("input[name=dates]").all()) if ((await box.getAttribute("value")) !== "2026-11-27") await box.uncheck();
+  await row.locator("td[data-drop$='|2026-11-25'] [data-absence]").dragTo(cell);
+  await cell.locator("[data-absence=repos_hebdo]").waitFor();
+  assert.equal(await row.locator("td[data-drop$='|2026-11-25'] [data-absence]").count(), 0);
+  await p.waitForLoadState("networkidle");
+  await cell.locator("[data-absence]").dragTo(row.locator("td[data-drop$='|2026-11-25']"));
+  await row.locator("td[data-drop$='|2026-11-25'] [data-absence=repos_hebdo]").waitFor();
+  // Suppression de plusieurs shifts cochés sur la grille : seul celui du vendredi.
+  await p.getByRole("button", { name: "Sélectionner" }).click();
+  await row.locator("td[data-drop$='|2026-11-27'] [data-shift-id] input[type=checkbox]").check();
   p.once("dialog", (d) => d.accept());
-  await bulk.getByRole("button", { name: "Supprimer les shifts sélectionnés" }).click();
-  await bulk.getByText(/1 shift\(s\) supprimé\(s\)/).waitFor();
+  await p.locator("[data-selection-bar]").getByRole("button", { name: "Supprimer" }).click();
+  await p.locator("[data-planning-toast]", { hasText: /1 shift\(s\) supprimé\(s\)/ }).waitFor();
+  await row.locator("td[data-drop$='|2026-11-27'] [data-shift-id]").waitFor({ state: "detached" });
   // Impression : PDF de la semaine, puis seulement la cuisine.
   const href = await p.locator("[data-print]").getAttribute("href");
   const pdf = await p.request.get(BASE + href);
@@ -2943,6 +2961,9 @@ await step("planning : bandeau de coût par jour et semaine, ventes budgétées"
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");
   await g.page.goto(BASE + "/planning");
+  await g.page.waitForLoadState("networkidle");
+  // Le tableau heures, coûts et productivité s'ouvre par l'icône « statistiques » (v0.208), par-dessus la grille.
+  await g.page.locator("[data-stats-toggle]").click();
   const strip = g.page.locator("[data-section=planning-strip]");
   await strip.waitFor();
   await strip.getByText("Coût estimé des shifts").waitFor();

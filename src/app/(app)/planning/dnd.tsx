@@ -6,10 +6,9 @@
  * Chaque dépôt passe par une action serveur qui refait tous les contrôles ; la page se met à jour ensuite.
  */
 import { useRef, useState, useTransition, type ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "@/components/ui/cn";
-import { dropTemplateDnd, moveShiftDnd, type DndResult } from "./actions";
+import { moveShiftDnd, type DndResult } from "./actions";
 
 const SHIFT_MIME = "application/x-altair-shift";
 const TEMPLATE_MIME = "application/x-altair-template";
@@ -27,51 +26,12 @@ function useDrop() {
   return { pending, msg, run };
 }
 
-export function DraggableShift({ id, href, className, title, children }: { id: string; href: string; className?: string; title?: string; children: ReactNode }) {
-  return (
-    <Link href={href} draggable data-shift-id={id} title={title} className={cn("cursor-grab active:cursor-grabbing", className)}
-      onDragStart={(e) => { e.dataTransfer.setData(SHIFT_MIME, id); e.dataTransfer.setData("text/plain", id); e.dataTransfer.effectAllowed = "copyMove"; }}>
-      {children}
-    </Link>
-  );
-}
-
 export function DraggableTemplate({ id, className, children, title }: { id: string; className?: string; title?: string; children: ReactNode }) {
   return (
     <span draggable data-template-id={id} title={title} className={cn("cursor-grab select-none active:cursor-grabbing", className)}
       onDragStart={(e) => { e.dataTransfer.setData(TEMPLATE_MIME, id); e.dataTransfer.effectAllowed = "copy"; }}>
       {children}
     </span>
-  );
-}
-
-/** Case du planning (salarié ou « à pourvoir » d'une équipe, un jour) qui accepte un shift ou un shift prédéfini. */
-export function DropCell({ employeeId, team, date, className, children, disabled }: { employeeId: string | null; team: string; date: string; className?: string; children: ReactNode; disabled?: boolean }) {
-  const [over, setOver] = useState(false);
-  const { pending, msg, run } = useDrop();
-  const accepts = (t: DataTransfer) => t.types.includes(SHIFT_MIME) || t.types.includes(TEMPLATE_MIME);
-  return (
-    <td className={cn(className, over && "outline-2 -outline-offset-2 outline-dashed outline-accent", pending && "opacity-60")} data-drop={`${employeeId ?? `equipe:${team}`}|${date}`}
-      onDragOver={(e) => {
-        if (disabled || !accepts(e.dataTransfer)) return;
-        e.preventDefault();
-        // Un shift prédéfini n'autorise que la copie : annoncer « move » ferait refuser le dépôt par le navigateur.
-        e.dataTransfer.dropEffect = e.dataTransfer.types.includes(TEMPLATE_MIME) || e.altKey || e.ctrlKey || e.metaKey ? "copy" : "move";
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        setOver(false);
-        if (disabled) return;
-        const shiftId = e.dataTransfer.getData(SHIFT_MIME), templateId = e.dataTransfer.getData(TEMPLATE_MIME);
-        if (!shiftId && !templateId) return;
-        e.preventDefault();
-        if (templateId) run(dropTemplateDnd({ templateId, employeeId, team, date }));
-        else run(moveShiftDnd({ id: shiftId, employeeId, team, date, copy: e.altKey || e.ctrlKey || e.metaKey }));
-      }}>
-      {children}
-      {msg && <p role="status" className={cn("mt-1 text-[11px]", msg.ok ? "text-success" : "text-danger")}>{msg.message}</p>}
-    </td>
   );
 }
 
