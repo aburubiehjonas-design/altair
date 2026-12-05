@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.206.0",
+    version: "0.209.0",
     date: "2026-12-05",
     title: "Nouveau salarié : adresse proposée automatiquement, bouton SMIC",
     highlights: [

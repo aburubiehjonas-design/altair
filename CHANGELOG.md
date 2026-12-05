@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.206.0] — 05/12/2026 — Nouveau salarié : suggestions d'adresses, salaire mensuel automatique, bouton SMIC
+## [0.209.0] — 05/12/2026 — Nouveau salarié : suggestions d'adresses, salaire mensuel automatique, bouton SMIC
 
 ### Ajouté
 - **Suggestions d'adresses** (`src/lib/structure/address-directory.ts`, `src/app/(app)/equipe/address-field.tsx`, action `lookupAddressAction`) : dans la fiche salarié, l'adresse propose les adresses de la Base Adresse Nationale (géocodage de la Géoplateforme IGN, `data.geopf.fr/geocodage/search`, gratuit, sans clé) et remplit voie, code postal et ville ; la commune de naissance propose les communes et remplit le département de naissance et le pays. Appel côté serveur (CSP inchangée, `team.manage`), seul le texte tapé est envoyé, 5 s maximum ; sans réponse, saisie libre avec un message (K-342). Clavier : flèches, Entrée, Échap.
