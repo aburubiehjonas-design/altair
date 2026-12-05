@@ -1203,6 +1203,8 @@ await step("HACCP : téléphone appairé qui ouvre directement l'HACCP de l'éta
   await m.waitForURL(/\/haccp$/);
   await m.goto(BASE + "/tablette");
   await m.waitForURL(/\/haccp$/);
+  for (const other of ["/achats/accueil", "/pointeuse", "/haccp/appareils"]) { await m.goto(BASE + other); await m.waitForURL(/\/haccp$/); }
+  if (await m.locator('a[href^="/achats"], a[href^="/pointeuse"], a[href^="/taches"], a[href^="/maintenance"], a[href="/haccp/appareils"]').count()) throw new Error("Tablette HACCP : lien vers un autre module");
   await phone.close();
 });
 
@@ -1232,6 +1234,12 @@ await step("Achats : une page « Tablettes et téléphones », l'appareil lié s
   await m.waitForURL(/\/achats\/accueil$/);
   await m.goto(BASE + "/haccp");
   await m.waitForURL(/\/achats\/accueil$/);
+  // Son module seul : pas de gestion des appareils depuis l'appareil, ni de lien vers un autre module (v0.213).
+  await m.goto(BASE + "/achats/appareils");
+  await m.waitForURL(/\/achats\/accueil$/);
+  await m.goto(BASE + "/pointeuse");
+  await m.waitForURL(/\/achats\/accueil$/);
+  if (await m.locator('a[href="/achats/appareils"], a[href^="/haccp"], a[href^="/pointeuse"], a[href^="/planning"], a[href^="/equipe"]').count()) throw new Error("Tablette Achats : lien vers un autre module");
   await tab.close();
 });
 

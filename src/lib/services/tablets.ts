@@ -37,10 +37,13 @@ export const TABLET_PERMISSIONS: Record<TabletMode, readonly Permission[]> = {
 export const TABLET_HOME: Record<TabletMode, string> = { pointeuse: "/tablette", haccp: "/haccp", achats: "/achats/accueil" };
 /** Pages ouvertes par module (en plus de /tablette). */
 const TABLET_PATHS: Record<TabletMode, readonly string[]> = { pointeuse: [], haccp: ["/haccp"], achats: ["/achats", "/fournisseurs", "/stocks", "/menus"] };
-/** Pages ouvertes sur la tablette (tout le reste renvoie vers /tablette). */
+/** Gestion des appareils : jamais depuis un appareil appairé, même dans son module (v0.213). */
+const TABLET_DENIED_PATHS: readonly string[] = ["/tablettes", "/haccp/appareils", "/pointeuse/appareils", "/achats/appareils"];
+/** Pages ouvertes sur la tablette (tout le reste renvoie vers /tablette, puis vers l'accueil de son module). */
 export function tabletAllowedPath(mode: TabletMode, hasOperator: boolean, path: string): boolean {
   const under = (p: string) => path === p || path.startsWith(`${p}/`);
   if (under("/tablette")) return true;
+  if (TABLET_DENIED_PATHS.some(under)) return false;
   return hasOperator && TABLET_PATHS[mode].some(under);
 }
 

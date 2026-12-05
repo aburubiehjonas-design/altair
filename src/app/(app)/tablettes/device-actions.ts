@@ -27,10 +27,17 @@ function errorMessage(e: unknown, tag: string) {
   return "Erreur technique : rien n'a été enregistré.";
 }
 
+/** Gestionnaire connecté avec son compte : un appareil appairé ne crée ni ne retire d'appareil. */
+async function requireManager(mode: TabletMode) {
+  const s = await requirePage(TABLET_MANAGE_PERMISSION[mode]);
+  if (s.tablet) throw new TabletError("Les tablettes et téléphones se gèrent depuis un compte, pas depuis un appareil appairé.");
+  return s;
+}
+
 export async function addDeviceAction(_p: PairingState, f: FormData): Promise<PairingState> {
   try {
     const mode = modeOf(f);
-    const s = await requirePage(TABLET_MANAGE_PERMISSION[mode]);
+    const s = await requireManager(mode);
     const r = await createTablet(s.ctx, { establishmentId: str(f, "establishmentId"), mode, name: str(f, "name") });
     revalidatePath(DEVICE_PAGES[mode]);
     return pairingState(r.code);
@@ -40,7 +47,7 @@ export async function addDeviceAction(_p: PairingState, f: FormData): Promise<Pa
 export async function renewDeviceAction(_p: PairingState, f: FormData): Promise<PairingState> {
   try {
     const mode = modeOf(f);
-    const s = await requirePage(TABLET_MANAGE_PERMISSION[mode]);
+    const s = await requireManager(mode);
     const r = await renewPairingCode(s.ctx, str(f, "id"));
     revalidatePath(DEVICE_PAGES[mode]);
     return pairingState(r.code);
@@ -50,7 +57,7 @@ export async function renewDeviceAction(_p: PairingState, f: FormData): Promise<
 export async function revokeDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
   try {
     const mode = modeOf(f);
-    const s = await requirePage(TABLET_MANAGE_PERMISSION[mode]);
+    const s = await requireManager(mode);
     await revokeTablet(s.ctx, str(f, "id"));
     revalidatePath(DEVICE_PAGES[mode]);
   } catch (e) { return { status: "error", message: errorMessage(e, "retrait") }; }
