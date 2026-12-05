@@ -7,6 +7,8 @@ import { Stepper } from "@/components/ui/stepper";
 import { D, Money, deliveryFee, formatEUR, type DeliveryFeeRule } from "@/lib/finance";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { MinimumBar } from "@/components/purchasing/minimum-bar";
+import { minimumProgress } from "@/lib/purchasing/order-progress";
 
 const idle: OrderState = { status: "idle", message: null };
 const Result = ({ s }: { s: OrderState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -81,6 +83,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
   let fee = Money.zero();
   try { fee = filled.length ? deliveryFee(supplier.fee, linesHt) : Money.zero(); } catch { /* paliers invalides : affichés sur la fiche fournisseur */ }
   const below = supplier.minOrderHt ? linesHt.amount.lt(supplier.minOrderHt) : false;
+  const progress = group ? null : minimumProgress(linesHt.toFixed(), supplier.minOrderHt);
   const invalid = rows.some((r) => { const v = values[r.itemId]; return v && v.amount !== "" && (!okNum(v.amount) || !okNum(v.price)); });
   const payload = JSON.stringify({ ...head, lines: rows.filter((r) => values[r.itemId]?.amount && okNum(values[r.itemId]!.amount) && !new D(norm(values[r.itemId]!.amount)).isZero())
     .map((r) => ({ itemId: r.itemId, amount: norm(values[r.itemId]!.amount), unitPriceHt: norm(values[r.itemId]!.price || "0") })) });
@@ -161,6 +164,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
         </div>
       )}
       <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
+        {progress && supplier.minOrderHt && <MinimumBar progress={progress} min={supplier.minOrderHt} className="mb-3" />}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-sm sm:grid-cols-[auto_auto_auto_auto] sm:gap-x-6" aria-live="polite">
             <dt className="text-muted">Produits ({filled.length})</dt><dd className="num text-right">{formatEUR(linesHt)}</dd>
@@ -190,6 +194,8 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
   const [vals, setVals] = useState(() => Object.fromEntries(lines.map((l) => [l.id, { q: fmtQ(prefill?.[l.id]?.quantity ?? l.quantity), p: fmtQ(prefill?.[l.id]?.unitPriceHt ?? l.unitPriceHt) }])));
   const total = Money.sum(lines.map((l) => { const v = vals[l.id]!; return okNum(v.q) && okNum(v.p) ? Money.of(new D(norm(v.q)).times(norm(v.p))).round() : Money.zero(); }));
   const ordered = Money.sum(lines.map((l) => Money.of(new D(l.quantity).times(l.unitPriceHt)).round()));
+  const missingLines = lines.filter((l) => { const v = vals[l.id]!; return okNum(v.q) && new D(norm(v.q)).lt(l.quantity); });
+  const [backorder, setBackorder] = useState(false);
   const now = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(new Date());
   const quarter = (() => { const [h, m] = now.split(":").map(Number); const mm = Math.floor((m ?? 0) / 15) * 15; return `${String(h).padStart(2, "0")}:${String(mm).padStart(2, "0")}`; })();
   return (
@@ -235,11 +241,20 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
           );
         })}
       </ul>
+      {missingLines.length > 0 && (
+        <div className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-3" data-backorder-choice>
+          <label className="flex items-start gap-3 text-sm font-medium text-fg">
+            <input type="checkbox" name="backorder" value="1" checked={backorder} onChange={(e) => setBackorder(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[var(--color-accent)]" />
+            <span>Le manquant arrivera plus tard ({missingLines.length} produit{missingLines.length > 1 ? "s" : ""})<span className="block text-xs font-normal text-muted">ALTAIR crée un reliquat : un bon « envoyée » pour le reste, déjà compté « en livraison ». Sinon, le manquant est considéré comme perdu (demande d&apos;avoir possible).</span></span>
+          </label>
+          {backorder && <div className="mt-2 pl-8"><Label htmlFor="r-bo-date">Livraison du reliquat prévue le</Label><Input id="r-bo-date" type="date" name="backorderDate" min={today} className="h-11 w-44! lg:h-9" /></div>}
+        </div>
+      )}
       <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-5 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
         <p className="text-sm">Livré : <span className="num font-semibold">{formatEUR(total)}</span> HT <span className="text-muted">· commandé {formatEUR(ordered)}</span>{!total.equals(ordered) && <Badge tone="warning" className="ml-2">écart {formatEUR(total.sub(ordered))}</Badge>}</p>
         <Button type="submit" disabled={p}>{p ? "Enregistrement…" : "Valider la réception"}</Button>
       </div>
-      <p className="text-[11px] text-muted">Mettez 0 pour un produit non livré. La réception entre dans le stock et fige la commande. Date limite et n° de lot sont facultatifs : renseignés, ils alimentent l&apos;alerte de péremption (Stocks › Dates limites).</p>
+      <p className="text-[11px] text-muted">Mettez 0 pour un produit non livré (ou la quantité réellement reçue pour une livraison partielle). La réception entre dans le stock et fige la commande. Date limite et n° de lot sont facultatifs : renseignés, ils alimentent l&apos;alerte de péremption (Stocks › Dates limites).</p>
       <Result s={s} />
     </form>
   );

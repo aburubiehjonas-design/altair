@@ -273,7 +273,7 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
   // 30,86 + 53,40 = 84,26 HT ; TVA 1,70 + 10,68 = 12,38 ; TTC 96,64
   await p.getByText("96,64 €").first().waitFor();
   await p.getByText("Échéance").waitFor();
-  assert.ok(await p.getByText("05/12/2026").isVisible(), "échéance = date + 30 j");
+  assert.ok(await p.getByText("05/12/2026", { exact: true }).isVisible(), "échéance = date + 30 j"); // exact : le sous-titre peut aussi contenir la date (le jour de la création)
   await shot(p, "10-facture");
   await p.goto(BASE + "/achats/prix");
   await p.getByText("Tomates E2E").waitFor();
@@ -1056,6 +1056,36 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow2 <= 1, `commande : pas de défilement horizontal (${overflow2} px)`);
   await p.click("button:has-text('Supprimer le brouillon')");
+  await ctx.close();
+});
+
+await step("tablette : commandes du jour en tuiles, commandes récurrentes, import d'inventaire avec aperçu", async () => {
+  const ctx = await browser.newContext({ ...devices["iPad (gen 7)"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local");
+  await p.fill("#password", PW);
+  await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/achats/commandes/du-jour");
+  await p.getByRole("heading", { name: "Commandes du jour" }).waitFor();
+  if (await p.locator("[data-order-tiles]").count()) await p.locator("[data-supplier-tile]").first().waitFor();
+  await shot(p, "18b-commandes-du-jour-tablette");
+  await p.goto(BASE + "/achats/commandes/recurrentes");
+  await p.getByRole("heading", { name: "Commandes récurrentes" }).waitFor();
+  // Import d'inventaire : CSV en grammes, converti en kilos dans l'aperçu ; rien n'est écrit avant la confirmation.
+  await p.goto(BASE + "/stocks/inventaires/importer");
+  await p.setInputFiles("#i-file", { name: "inventaire-e2e.csv", mimeType: "text/csv", buffer: Buffer.from("Désignation;Quantité;Unité\nTomates E2E;2500;g\n", "utf8") });
+  await p.click("button:has-text('Lire le fichier')");
+  await p.locator("[data-import-preview]").waitFor();
+  await p.getByText("Unité convertie").first().waitFor();
+  await p.getByText("2,5 kg").first().waitFor();
+  await shot(p, "18c-import-inventaire");
+  await p.getByRole("button", { name: /Créer l.inventaire en brouillon/ }).click();
+  await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}\?import=1/);
+  await p.getByText("Inventaire importé en brouillon.").waitFor();
+  await p.click("button:has-text('Supprimer ce brouillon')");
+  await p.waitForURL(/\/stocks\/inventaires$/);
   await ctx.close();
 });
 

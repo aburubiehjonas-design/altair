@@ -946,11 +946,17 @@ export const purchaseOrders = pgTable("purchase_orders", {
   /** Demande de prix d'origine (v0.165) et commande groupée multi-établissements dont ce bon fait partie (v0.166). */
   priceRequestId: uuid("price_request_id").references((): AnyPgColumn => priceRequests.id, { onDelete: "restrict" }),
   groupId: uuid("group_id").references((): AnyPgColumn => purchaseOrderGroups.id, { onDelete: "restrict" }),
+  /** Reliquat (V2 §6) : bon créé à la réception partielle d'un autre bon, pour le reste attendu (déjà commandé chez le fournisseur). */
+  backorderOfId: uuid("backorder_of_id").references((): AnyPgColumn => purchaseOrders.id, { onDelete: "no action" }),
+  /** Commande récurrente (V2 §6) qui a préparé ce brouillon. */
+  templateId: uuid("template_id").references((): AnyPgColumn => orderTemplates.id, { onDelete: "no action" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 }, (t) => [
   index("purchase_orders_group_idx").on(t.groupId),
+  index("purchase_orders_backorder_idx").on(t.backorderOfId),
+  index("purchase_orders_template_idx").on(t.templateId),
   index("purchase_orders_est_idx").on(t.organizationId, t.establishmentId, t.status),
   uniqueIndex("purchase_orders_number_uq").on(t.organizationId, t.number),
   check("purchase_orders_status_ck", sql`${t.status} IN ('draft', 'sent', 'confirmed', 'received', 'cancelled')`),
@@ -979,6 +985,47 @@ export const purchaseOrderLines = pgTable("purchase_order_lines", {
   index("purchase_order_lines_order_idx").on(t.orderId),
   uniqueIndex("purchase_order_lines_item_uq").on(t.orderId, t.itemId),
   check("purchase_order_lines_qty_ck", sql`${t.quantity} > 0 AND ${t.unitPriceHt} >= 0 AND (${t.receivedQuantity} IS NULL OR ${t.receivedQuantity} >= 0)`),
+]);
+
+/**
+ * Commande récurrente (V2 §6) : liste de produits habituelle chez un fournisseur, préparée en brouillon les jours choisis.
+ * Jamais envoyée toute seule : le brouillon attend la relecture de la personne qui commande.
+ */
+export const orderTemplates = pgTable("order_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  supplierId: uuid("supplier_id").notNull().references(() => suppliers.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  /** Jours ISO (1 = lundi … 7 = dimanche) où le brouillon est préparé ; vide = jamais automatiquement (modèle seulement). */
+  weekdays: integer("weekdays").array().notNull().default(sql`'{}'::integer[]`),
+  active: boolean("active").notNull().default(true),
+  lastPreparedOn: date("last_prepared_on", { mode: "string" }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [
+  index("order_templates_org_idx").on(t.organizationId, t.establishmentId),
+  index("order_templates_est_idx").on(t.establishmentId),
+  index("order_templates_supplier_idx").on(t.supplierId),
+  index("order_templates_created_by_idx").on(t.createdBy),
+  check("order_templates_weekdays_ck", sql`${t.weekdays} <@ ARRAY[1,2,3,4,5,6,7]`),
+]);
+
+export const orderTemplateLines = pgTable("order_template_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  templateId: uuid("template_id").notNull().references(() => orderTemplates.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "cascade" }),
+  /** Colis si le produit a un conditionnement, sinon quantité en unité de stock (comme une ligne de brouillon). */
+  amount: numeric("amount", { precision: 19, scale: 4 }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("order_template_lines_item_uq").on(t.templateId, t.itemId),
+  index("order_template_lines_item_idx").on(t.itemId),
+  index("order_template_lines_org_idx").on(t.organizationId),
+  check("order_template_lines_amount_ck", sql`${t.amount} > 0`),
 ]);
 
 /* ──────────────── Demandes d'avoir (lot 3 bis, étape 3) ──────────────── */

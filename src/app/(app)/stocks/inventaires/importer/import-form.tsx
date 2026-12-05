@@ -1,0 +1,92 @@
+"use client";
+import { useActionState, useState } from "react";
+import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { applyInventoryImportAction, previewInventoryImportAction, type ApplyState, type ImportState } from "./actions";
+import type { ApplyImportInput, ImportPreviewRow, ImportStatus } from "@/lib/services/inventory-import";
+
+const TONE: Record<ImportStatus, "success" | "info" | "warning" | "danger" | "neutral"> = {
+  ok: "success", converti: "info", a_creer: "info", non_reconnu: "warning", quantite_illisible: "danger", unite_incompatible: "danger", doublon: "neutral",
+};
+const LABEL: Record<ImportStatus, string> = {
+  ok: "Reconnu", converti: "Unité convertie", a_creer: "Produit créé à l'import", non_reconnu: "Non reconnu", quantite_illisible: "Quantité illisible", unite_incompatible: "Unité incompatible", doublon: "Additionné",
+};
+const fr = (v: string | null) => (v === null ? "—" : v.replace(".", ","));
+type Choice = { include: boolean; itemId: string | null; create: boolean };
+
+export function InventoryImportForm({ establishments, defaultEstablishmentId, today, items }: {
+  establishments: { id: string; name: string }[]; defaultEstablishmentId: string; today: string;
+  items: { id: string; name: string; unit: string }[];
+}) {
+  const [s, a, p] = useActionState(previewInventoryImportAction, { status: "idle" } as ImportState);
+  const aSubmit = useKeptSubmit(s, a);
+  return (
+    <div className="space-y-6">
+      <form action={a} onSubmit={aSubmit} className="flex flex-wrap items-end gap-3">
+        <div><Label htmlFor="i-file" required>Fichier d&apos;inventaire</Label><Input id="i-file" type="file" name="file" accept=".xlsx,.csv,.txt,.pdf" required className="h-11 pt-2" /></div>
+        <Button type="submit" disabled={p}>{p ? "Lecture…" : "Lire le fichier"}</Button>
+      </form>
+      {s.status === "error" && <Alert tone="danger" title={s.message} />}
+      {s.status === "preview" && <Preview key={s.fileName + s.rows.length} state={s} establishments={establishments} defaultEstablishmentId={defaultEstablishmentId} today={today} items={items} />}
+    </div>
+  );
+}
+
+function Preview({ state, establishments, defaultEstablishmentId, today, items }: {
+  state: Extract<ImportState, { status: "preview" }>; establishments: { id: string; name: string }[]; defaultEstablishmentId: string; today: string; items: { id: string; name: string; unit: string }[];
+}) {
+  const [s, a, p] = useActionState(applyInventoryImportAction, { status: "idle", message: null } as ApplyState);
+  const aSubmit = useKeptSubmit(s, a);
+  const [est, setEst] = useState(defaultEstablishmentId);
+  const [date, setDate] = useState(today);
+  const [choices, setChoices] = useState<Choice[]>(() => state.rows.map((r) => ({ include: r.quantity !== null && (r.itemId !== null || r.create !== null) && r.status !== "unite_incompatible", itemId: r.itemId, create: r.status === "a_creer" })));
+  const set = (i: number, c: Partial<Choice>) => setChoices((x) => x.map((y, k) => (k === i ? { ...y, ...c } : y)));
+  const usable = (r: ImportPreviewRow, c: Choice) => c.include && r.quantity !== null && r.status !== "unite_incompatible" && (c.itemId !== null || (c.create && r.create !== null));
+  const lines = state.rows.flatMap<ApplyImportInput["lines"][number]>((r, i) => {
+    const c = choices[i]!;
+    if (!usable(r, c)) return [];
+    // Produit choisi à la main : la quantité est prise telle quelle, dans l'unité de stock de ce produit.
+    return c.itemId ? [{ itemId: c.itemId, quantity: r.quantity! }] : [{ create: { name: r.label, unit: r.create!.unit, category: r.create!.category, priceHt: r.create!.priceHt }, quantity: r.quantity! }];
+  });
+  const counts = { kept: lines.length, toCreate: state.rows.filter((r, i) => usable(r, choices[i]!) && !choices[i]!.itemId).length, skipped: state.rows.length - lines.length };
+  const payload = JSON.stringify({ establishmentId: est, countDate: date, fileName: state.fileName, lines });
+  return (
+    <form action={a} onSubmit={aSubmit} className="space-y-4" data-import-preview>
+      <p className="text-sm text-muted">{state.fileName} · {state.rows.length} ligne{state.rows.length > 1 ? "s" : ""} lue{state.rows.length > 1 ? "s" : ""}{state.headerLine ? ` (en-tête ligne ${state.headerLine} : ${[state.columns.name, state.columns.quantity, state.columns.unit].filter(Boolean).join(", ")})` : " (lignes libres du PDF)"}</p>
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-sm">
+          <thead className="bg-surface-2/70 text-left text-xs text-muted"><tr><th className="px-3 py-2">Garder</th><th className="px-3 py-2">Ligne du fichier</th><th className="px-3 py-2 text-right">Quantité lue</th><th className="px-3 py-2">Produit ALTAIR</th><th className="px-3 py-2 text-right">En stock</th><th className="px-3 py-2">État</th></tr></thead>
+          <tbody className="divide-y divide-border/60">{state.rows.map((r, i) => {
+            const c = choices[i]!;
+            const it = c.itemId ? items.find((x) => x.id === c.itemId) : null;
+            return (
+              <tr key={i} className={usable(r, c) ? "" : "bg-surface-2/40 text-muted"}>
+                <td className="px-3 py-2"><input type="checkbox" aria-label={`Garder ${r.label}`} checked={c.include} disabled={r.quantity === null} onChange={(e) => set(i, { include: e.target.checked })} className="h-5 w-5" /></td>
+                <td className="px-3 py-2"><span className="font-medium text-fg">{r.label}</span><span className="block text-[11px] text-muted">ligne {r.line}</span></td>
+                <td className="num px-3 py-2 text-right">{r.rawQuantity} {r.rawUnit ?? ""}</td>
+                <td className="px-3 py-2">
+                  <Select aria-label={`Produit pour ${r.label}`} value={c.itemId ?? (c.create ? "__create" : "")} onChange={(e) => set(i, e.target.value === "__create" ? { itemId: null, create: true, include: true } : { itemId: e.target.value || null, create: false, include: !!e.target.value })} className="h-9 w-64 text-[13px]">
+                    <option value="">Ne pas importer</option>
+                    {r.create && <option value="__create">Créer « {r.label} » ({r.create.unit}, {r.create.category === "beverage" ? "boisson" : "alimentaire"})</option>}
+                    {items.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.unit})</option>)}
+                  </Select>
+                  {r.matchedBy === "ressemblance" && c.itemId === r.itemId && <span className="block text-[11px] text-warning">Rapproché par ressemblance : vérifiez.</span>}
+                </td>
+                <td className="num px-3 py-2 text-right">{c.itemId && c.itemId !== r.itemId ? `${fr(r.quantity)} ${it?.unit ?? ""}` : r.quantity !== null ? `${fr(r.quantity)} ${r.itemUnit ?? r.create?.unit ?? ""}` : "—"}</td>
+                <td className="px-3 py-2"><Badge tone={TONE[r.status]}>{LABEL[r.status]}</Badge>{r.note && <span className="block text-[11px] text-muted">{r.note}</span>}</td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </div>
+      <input type="hidden" name="payload" value={payload} />
+      <div className="flex flex-wrap items-end gap-3">
+        <div><Label htmlFor="i-est" required>Établissement</Label><Select id="i-est" value={est} onChange={(e) => setEst(e.target.value)} className="h-11">{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+        <div><Label htmlFor="i-date" required>Date du comptage</Label><Input id="i-date" type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className="h-11" /></div>
+        <Button type="submit" disabled={p || !lines.length}>{p ? "Création…" : `Créer l'inventaire en brouillon (${counts.kept} produit${counts.kept > 1 ? "s" : ""})`}</Button>
+      </div>
+      <p className="text-xs text-muted">{counts.toCreate ? `${counts.toCreate} produit(s) seront créés. ` : ""}{counts.skipped ? `${counts.skipped} ligne(s) ignorée(s). ` : ""}L&apos;inventaire est créé en brouillon : relisez-le, puis validez-le. Une fois validé, il est figé et ne peut plus être modifié.</p>
+      {s.status === "error" && <Alert tone="danger" title={s.message ?? "Erreur"} />}
+    </form>
+  );
+}
