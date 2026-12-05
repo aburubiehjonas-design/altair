@@ -17,12 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.198.0",
+    version: "0.199.0",
     date: "2026-12-05",
     title: "Un profil plus simple",
     highlights: [
       { text: "Mon profil ne montre plus les listes « Sessions ouvertes » et « Appareils connus » : il garde votre identité, votre mot de passe et votre code de pointage.", href: "/profil" },
       { text: "Vous êtes toujours prévenu à chaque connexion depuis un nouvel appareil. Si ce n'était pas vous, changez votre mot de passe : toutes les autres connexions se ferment aussitôt." },
+    ],
+  },
+  {
+    version: "0.198.0",
+    date: "2026-12-05",
+    title: "HACCP : supprimer un équipement",
+    highlights: [
+      { text: "Dans Équipements, un bouton « Supprimer » retire un frigo ou un congélateur de la liste. S'il a déjà des relevés, ils restent dans vos registres HACCP.", href: "/haccp/equipements" },
     ],
   },
   {

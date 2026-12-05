@@ -1,9 +1,14 @@
 # Journal des modifications
 
-## [0.198.0] — 05/12/2026 — Un profil plus simple
+## [0.199.0] — 05/12/2026 — Un profil plus simple
 ### Supprimé
 - **Mon profil** : sections « Sessions ouvertes » et « Appareils connus » retirées à la demande de Jonas (affichage et actions « Fermer les autres sessions » / « Oublier »). Côté serveur, rien ne change : appareils mémorisés, alerte de nouvel appareil, fermeture des autres sessions au changement de mot de passe.
 - **Alerte de nouvel appareil** : renvoie vers Mon profil pour changer le mot de passe (qui ferme les autres connexions) au lieu de la liste des appareils.
+
+## [0.198.0] — 05/12/2026 — Supprimer un équipement HACCP
+
+### Ajouté
+- **Équipements HACCP : bouton « Supprimer »** (demande du porteur). Un équipement sans aucun historique (relevé, sonde, contrôle d'huile, panne, intervention, facture) est effacé ; sinon il est retiré de la liste et ses enregistrements restent dans les registres (un registre HACCP ne s'efface jamais). Les équipements retirés sont masqués, consultables et réactivables via « Retirés (n) ».
 
 ## [0.197.0] — 05/12/2026 — HACCP sans étiquettes, QR code des tablettes corrigé
 
