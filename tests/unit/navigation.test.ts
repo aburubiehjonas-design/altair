@@ -93,7 +93,7 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
   it("onglets du téléphone selon la fonction choisie ou proposée", () => {
     expect(navigationFor(ctxOf("controller"), { hasEmployee: false }).tabs).toEqual(["/", "/finance/resultat", "/banque", "/alertes", "/rapports"]);
     expect(navigationFor(ctxOf("owner"), { hasEmployee: false, preset: "cuisine" }).tabs).toEqual(["/", "/stocks", "/stocks/inventaires", "/achats/commandes", "/haccp"]);
-    expect(navigationFor(ctxOf("staff"), { hasEmployee: true }).tabs).toEqual(["/moi", "/moi/pointer", "/service", "/messages", "/moi/profil"]);
+    expect(navigationFor(ctxOf("staff"), { hasEmployee: true }).tabs).toEqual(["/moi", "/moi/pointer", "/service", "/moi/profil"]);
   });
 
   it("chaque profil métier : aucun lien vers « Accès refusé » ; le profil paie a « Mon compte » sans être une borne", () => {

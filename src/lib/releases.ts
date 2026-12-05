@@ -17,13 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.192.0",
+    version: "0.193.0",
     date: "2026-12-05",
     title: "Un HACCP plus clair, sur tablette et sur téléphone",
     highlights: [
       { text: "L'accueil HACCP montre en couleurs où tu en es : vert c'est fait, orange c'est commencé, rouge c'est à faire. Un grand pourcentage indique ce qui a été fait aujourd'hui.", href: "/haccp" },
       { text: "Nouveau : un code HACCP unique pour l'établissement. Une tablette en cuisine ou un téléphone s'ouvre avec ce code, sans compte salarié et sans choisir de nom, et n'affiche que l'HACCP.", href: "/haccp/appareils" },
       { text: "Ajoute une ou plusieurs tablettes ou téléphones depuis HACCP, « Tablettes et téléphones » : un QR code à scanner, et c'est prêt. L'appareil se verrouille seul après 5 minutes sans toucher l'écran.", href: "/haccp/appareils" },
+    ],
+  },
+  {
+    version: "0.192.0",
+    date: "2026-12-05",
+    title: "Plus de messagerie entre membres",
+    highlights: [
+      { text: "La messagerie d'équipe est retirée : plus de page Messages, plus d'onglet Messages sur le téléphone, plus de bouton « Écrire » dans L'équipe et plus d'e-mail de messages non lus. Les anciennes conversations sont effacées." },
+      { text: "L'entraide (questions et réponses entre collègues) et les ambassadeurs sont retirés de la boîte à idées. Les idées, les votes et les commentaires sur une idée restent, et les points des contributeurs ne comptent plus que les idées.", href: "/idees/contributeurs" },
     ],
   },
   {

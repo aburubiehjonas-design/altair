@@ -14,7 +14,7 @@ describe("catalogue du centre de notifications", () => {
   it("range les anciens kinds des modules dans leur sujet ; un kind inconnu reste visible dans la cloche", () => {
     expect(categoryOf("reservation_en_ligne").code).toBe("reservations");
     expect(categoryOf("avis_alerte").code).toBe("avis");
-    expect(categoryOf("forum_reponse").code).toBe("entraide");
+    expect(categoryOf("feedback_commentaire").code).toBe("entraide");
     expect(categoryOf("feedback_livree").code).toBe("idees");
     expect(categoryOf("automatisation").code).toBe("automatisations");
     expect(categoryOf("inconnu_xyz").code).toBe("systeme");

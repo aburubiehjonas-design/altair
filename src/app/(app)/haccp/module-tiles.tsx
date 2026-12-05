@@ -5,7 +5,7 @@ import { dailyStatus, type DailyGrid, type DailyModule, type TaskCounter } from 
 import { cn } from "@/components/ui/cn";
 
 /**
- * Tuiles HACCP en couleurs (v0.192) : un coup d'œil suffit pour savoir où on en est.
+ * Tuiles HACCP en couleurs (v0.193) : un coup d'œil suffit pour savoir où on en est.
  * Vert = fait, orange = commencé, rouge = rien de fait alors que c'est attendu, gris = rien de prévu.
  * Les couleurs d'état viennent du système ALTAIR (succès, alerte, danger) ; chaque module garde sa pastille de couleur.
  */

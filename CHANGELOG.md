@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.192.0] — 05/12/2026 — HACCP plus clair, tablettes et téléphones avec un code
+## [0.193.0] — 05/12/2026 — HACCP plus clair, tablettes et téléphones avec un code
 
 ### Ajouté
 - **HACCP, tablettes et téléphones** (`/haccp/appareils`) : code HACCP unique fixé par l'établissement (4 à 8 chiffres, empreinte argon2, codes trop simples refusés, blocage 10 min après 8 erreurs). Une tablette ou un téléphone appairé s'ouvre avec ce code, sans salarié à choisir, et n'ouvre que l'HACCP. Ajout, remplacement et retrait des appareils depuis le module HACCP, avec QR code.
@@ -9,6 +9,15 @@
 ### Modifié
 - **Accueil HACCP** (ordinateur, tablette, téléphone) : tuiles en couleurs d'état (vert fait, orange commencé, rouge à faire, gris rien de prévu) et bandeau du jour avec pourcentage. Les autres contrôles sont regroupés en liens compacts, en rouge quand un écart attend.
 - **Tablette** : pavé numérique plus grand (clavier physique accepté), verrouillage après 5 minutes sans toucher l'écran en mode code, bouton « Verrouiller ». Sans code d'établissement, l'identification par salarié et son code PIN reste possible.
+
+## [0.192.0] — 05/12/2026 — Retrait de la messagerie entre membres
+
+### Retiré
+- **Messagerie d'équipe** : pages `/messages`, entrée « Messages » du menu et de la barre d'onglets mobile, pastille de non-lus, bouton « Écrire » de l'annuaire, rappel e-mail des messages non lus (tâche planifiée), droit `messages.use`, préférence `users.message_emails`, fichier `messages.csv` de l'export RGPD. Tables `conversations`, `conversation_members`, `messages` supprimées (migration 0136).
+- **Entraide** (forum interne de la boîte à idées) : pages `/idees/entraide`, ambassadeurs, notifications `forum_*`. Tables `forum_topics`, `forum_replies`, `feedback_ambassadors` supprimées. Les points de contribution ne comptent plus que les idées, les idées livrées et les voix reçues.
+
+### Conservé
+- Boîte à idées (idées, votes, commentaires et réponses de la direction sur une idée), cahier de liaison du service, notifications et e-mails automatiques d'ALTAIR, assistant.
 
 ## [0.191.0] — 05/12/2026 — Double authentification retirée et mot de passe de 6 caractères (décisions du porteur)
 ### Supprimé

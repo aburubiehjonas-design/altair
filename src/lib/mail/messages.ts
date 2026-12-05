@@ -42,14 +42,6 @@ export function signupExistingMail(o: { loginLink: string; forgotLink: string; s
   };
 }
 
-export function unreadMessagesMail(o: { firstName: string; count: number; conversations: number; from: string[]; link: string; sender: string }) {
-  const who = o.from.length ? ` de ${o.from.length > 1 ? `${o.from.slice(0, -1).join(", ")} et ${o.from.at(-1)}` : o.from[0]}` : "";
-  return {
-    subject: `${o.count} message${o.count > 1 ? "s" : ""} non lu${o.count > 1 ? "s" : ""} dans ALTAIR`,
-    text: `Bonjour ${o.firstName},\n\nVous avez ${o.count} message${o.count > 1 ? "s" : ""} non lu${o.count > 1 ? "s" : ""}${who}${o.conversations > 1 ? ` dans ${o.conversations} conversations` : ""}.\n\nLisez-les et répondez dans ALTAIR : ${o.link}\n\nPour ne plus recevoir ces rappels, décochez « Me prévenir par e-mail » dans Messages.${sign(o.sender)}`,
-  };
-}
-
 export interface PlanningLine { date: string; text: string }
 export function planningMail(o: { firstName: string; monday: string; sunday: string; changed: boolean; lines: PlanningLine[]; total: string; link: string; sender: string }) {
   const days = o.lines.length ? o.lines.map((l) => `- ${frDate(l.date)} : ${l.text}`).join("\n") : "- Aucun shift cette semaine.";

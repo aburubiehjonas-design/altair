@@ -7,7 +7,7 @@ import { cn } from "@/components/ui/cn";
 import { DayBanner, ModuleTiles } from "./module-tiles";
 
 /**
- * Accueil de la tablette et du téléphone HACCP (v0.160, couleurs d'état v0.192) : le pourcentage fait aujourd'hui,
+ * Accueil de la tablette et du téléphone HACCP (v0.160, couleurs d'état v0.193) : le pourcentage fait aujourd'hui,
  * une grande tuile colorée par module (vert fait, orange commencé, rouge à faire), les autres contrôles et les compteurs.
  */
 export async function TabletHome({ ctx, establishmentId, establishmentName }: { ctx: AccessContext; establishmentId: string; establishmentName: string }) {
