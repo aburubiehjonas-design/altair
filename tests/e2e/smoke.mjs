@@ -372,7 +372,7 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.getByText("37,04 €").first().waitFor(); // 3 × 12,345 = 37,035 → 37,04
   await shot(p, "15-commande");
   await p.click("button:has-text('Valider la commande')");
-  await p.getByText(/enregistrée comme envoyée/).waitFor();
+  await p.getByText(/Commande BC-\d{4}-\d{4} validée/).waitFor();
   await p.reload();
   await p.getByText("Réceptionner la livraison").waitFor();
   // Bon de livraison photographié : lu sans clé d'IA (OCR local, simulé en CI), comparé à la commande, réception préremplie.

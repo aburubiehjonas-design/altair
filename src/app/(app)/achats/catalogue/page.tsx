@@ -21,7 +21,6 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Commander"
-        description="Ajoutez les produits au panier : ALTAIR propose le fournisseur le moins cher qui livre à temps, et un bon par fournisseur part à la validation."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-center gap-2" aria-label="Établissement">
             <Select name="e" defaultValue={est} className="h-9 text-[13px]" aria-label="Établissement">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>

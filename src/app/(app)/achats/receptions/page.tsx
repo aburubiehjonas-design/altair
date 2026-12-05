@@ -33,7 +33,6 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Réceptions"
-        description="Les commandes envoyées attendent ici leur livraison, jour par jour. Touchez une commande pour la réceptionner : le stock se met à jour."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-center gap-2"><Select name="e" defaultValue={scope.selection} className="h-9 text-[13px]" aria-label="Établissement"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button></form>
         ) : undefined} />
