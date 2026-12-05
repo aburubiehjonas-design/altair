@@ -978,7 +978,7 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   await p.locator('link[rel="apple-touch-icon"]').first().waitFor({ state: "attached" });
   const tabs = p.getByRole("navigation", { name: "Raccourcis" });
   await tabs.waitFor();
-  await p.getByText("Installez ALTAIR sur votre iPhone").waitFor();
+  assert.equal(await p.getByText("Installez ALTAIR sur votre iPhone").count(), 0, "encadré d'installation retiré (porteur, 05/12/2026)");
   // Onglets de la fonction Direction (lot 7) ; l'inventaire s'ouvre depuis le menu Stocks.
   await tabs.getByRole("link", { name: "Résultat" }).waitFor();
   assert.equal(await tabs.getByRole("link", { name: "Inventaire" }).count(), 0);
@@ -1024,13 +1024,17 @@ await step("tablette : module Achats (accueil, catalogue et panier, historique, 
   await p.fill("#password", PW);
   await p.click("button[type=submit]");
   await p.waitForURL(BASE + "/");
-  // Module Achats autonome (v0.195) : accueil à tuiles, onglets du bas du module, catalogue avec panier par fournisseur.
+  // Module Achats autonome (v0.196, écrans refaits en v0.203) : accueil à tuiles, onglets du bas du module, catalogue avec panier par fournisseur.
   await p.goto(BASE + "/achats/accueil");
   await p.locator("[data-purchasing-home]").waitFor();
-  await p.locator('nav[aria-label="Raccourcis"]').getByRole("link", { name: "Commander" }).waitFor();
+  await p.getByRole("heading", { name: "Bonjour." }).waitFor();
+  await p.locator('nav[aria-label="Module Achats"]').getByRole("link", { name: "Commandes" }).waitFor();
   await shot(p, "18b-achats-accueil-tablette");
   await p.goto(BASE + "/achats/catalogue");
   if (await p.locator("[data-catalog]").count()) {
+    await p.locator("[data-catalog-item] img").first().waitFor(); // image du produit mise automatiquement
+    await p.getByRole("button", { name: "Affichage en grille" }).click();
+    await p.getByRole("button", { name: "Affichage en liste" }).click();
     await p.locator("[data-add]").first().click();
     await p.locator("[data-cart-banner]").click();
     await p.locator("[data-cart]").getByText("Mon panier").waitFor();
@@ -1080,14 +1084,24 @@ await step("téléphone : module Achats, onglets du bas du module, catalogue en 
   await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
   await p.waitForURL(BASE + "/");
   await p.goto(BASE + "/achats/catalogue");
-  const tabs = p.locator('nav[aria-label="Raccourcis"]');
-  for (const name of ["Accueil", "Commander", "Réceptions", "Fournisseurs"]) await tabs.getByRole("link", { name }).waitFor();
+  const tabs = p.locator('nav[aria-label="Module Achats"]');
+  for (const name of ["Commandes", "Réceptions", "Menu", "Inventaires", "Recettes"]) await tabs.getByRole("link", { name }).waitFor();
   await shot(p, "18i-commander-telephone");
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `catalogue : pas de défilement horizontal (${overflow} px)`);
   await tabs.getByRole("link", { name: "Réceptions" }).click();
   await p.waitForURL(/\/achats\/receptions/);
   await shot(p, "18j-receptions-telephone");
+  await tabs.getByRole("link", { name: "Inventaires" }).click();
+  await p.waitForURL(/\/stocks\/inventaires/);
+  await p.locator("[data-status-tabs]").getByRole("link", { name: /Terminés/ }).waitFor();
+  await shot(p, "18k-inventaires-telephone");
+  await tabs.getByRole("link", { name: "Recettes" }).click();
+  await p.waitForURL(/\/menus/);
+  await p.locator("[data-recipe-cards]").waitFor();
+  await shot(p, "18l-recettes-telephone");
+  await tabs.getByRole("link", { name: "Menu" }).click();
+  await p.waitForURL(/\/achats\/accueil/);
   await ctx.close();
 });
 
