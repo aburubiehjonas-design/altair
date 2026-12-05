@@ -1,90 +1,148 @@
-import { Fragment } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
-import { AVAILABILITY_LABEL, CONNECTORS, CONNECTOR_FAMILIES, VERIFICATION_LABEL, isConnectorFamily, type Availability, type ConnectorDef } from "@/lib/integrations/registry";
-import { HEALTH_LABEL, HEALTH_TONE } from "@/lib/integrations/health";
-import { connectOverview } from "@/lib/services/connect";
-import { Badge, Card, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { APP_SECTIONS, APP_STATE_LABEL, APP_STATE_TONE, initials, isAppSection, type AppSection } from "@/lib/integrations/apps";
+import { BRAND_LOGOS } from "@/lib/integrations/logos";
+import { integrationHub, type AppCard } from "@/lib/services/integrations-hub";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { disconnectAppAction, testIntegrationAction } from "./actions";
 
-export const metadata: Metadata = { title: "ALTAIR Connect" };
+export const metadata: Metadata = { title: "Intégrations" };
 
-const when = (x: Date) => x.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const AVAIL_TONE: Record<Availability, "success" | "warning" | "danger" | "neutral"> = { verified: "success", to_verify: "warning", access_required: "neutral", unavailable: "danger" };
+const when = (x: Date) => x.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const smallBtn = "h-9 rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold shadow-xs hover:bg-surface-2 hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-50";
+const dangerBtn = "h-9 rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-danger shadow-xs hover:border-danger disabled:cursor-not-allowed disabled:opacity-50";
 
-export default async function ConnectPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+function Logo({ name, logo }: { name: string; logo: string | null }) {
+  const b = logo ? BRAND_LOGOS[logo] : undefined;
+  if (b) return (
+    <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-white" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className="size-6" fill={b.hex}><path d={b.path} /></svg>
+    </span>
+  );
+  return <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-surface-2 text-[13px] font-bold tracking-tight text-fg" aria-hidden="true">{initials(name)}</span>;
+}
+
+function AppCardView({ c }: { c: AppCard }) {
+  const { app } = c;
+  const showEsts = app.perEstablishment && c.establishments.length > 1;
+  const one = app.perEstablishment && c.establishments.length === 1 ? c.establishments[0]! : null;
+  const estHidden = (id: string | null) => ({ provider: app.provider, establishmentId: id ?? "" });
+  const liveHere = (s: string) => s === "connected" || s === "error" || s === "checking";
+  return (
+    <Card className="flex min-w-0 flex-col gap-3 p-4" data-app={app.key} data-state={c.state}>
+      <div className="flex items-start gap-3">
+        <Logo name={app.name} logo={app.logo} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <h3 className="text-[15px] font-semibold leading-tight text-fg">{app.name}</h3>
+            <Badge tone={APP_STATE_TONE[c.state]}>{APP_STATE_LABEL[c.state]}</Badge>
+          </div>
+          <p className="mt-0.5 line-clamp-2 text-xs text-muted">{app.purpose}</p>
+        </div>
+      </div>
+
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+        <dt className="text-muted">Compte</dt><dd className="truncate" data-account>{c.account ?? "—"}</dd>
+        <dt className="text-muted">Dernière synchro</dt><dd>{c.lastSyncAt ? when(c.lastSyncAt) : "Jamais"}</dd>
+      </dl>
+      {c.error && <p className="line-clamp-3 text-xs text-danger" role="status">{c.error}</p>}
+
+      {showEsts && (
+        <ul className="space-y-1.5 border-t border-border pt-2 text-xs">
+          {c.establishments.map((e) => (
+            <li key={e.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span className="min-w-0 truncate">{e.name}{e.account ? <span className="text-muted"> · {e.account}</span> : null}</span>
+              <span className="flex items-center gap-1.5">
+                <Badge tone={APP_STATE_TONE[e.state]}>{APP_STATE_LABEL[e.state]}</Badge>
+                {c.canConnect && !liveHere(e.state) && app.connectHref && <Link href={`${app.connectHref}?e=${e.id}`} className="font-semibold text-accent hover:underline">Connecter</Link>}
+              </span>
+              {c.canTest && liveHere(e.state) && (
+                <ActionForm action={testIntegrationAction} hidden={estHidden(e.id)} submit={`Tester ${e.name}`} pending="Test…" className="w-full space-y-1" buttonClass={smallBtn} />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mt-auto flex flex-wrap items-start gap-2 pt-1">
+        {c.canConnect && app.connectHref && (!one || !liveHere(one.state) || c.state === "error") && !showEsts && (
+          <Link href={one ? `${app.connectHref}?e=${one.id}` : app.connectHref} className={buttonClass("primary", "sm")} data-connect>{c.state === "error" ? "Reconnecter" : "Connecter"}</Link>
+        )}
+        {c.canConfigure && app.configureHref && (c.state !== "waiting" || !c.fallback) && (
+          <Link href={app.configureHref} className={buttonClass("secondary", "sm")}>Configurer</Link>
+        )}
+        {c.fallback && c.state === "waiting" && (
+          <Link href={c.fallback.href} className={buttonClass("secondary", "sm") + " h-auto! min-h-8 max-w-full whitespace-normal py-1.5 text-left leading-snug"} title={c.fallback.label}>En attendant : {c.fallback.label.split(/[,(]/)[0]!.trim()}</Link>
+        )}
+        {c.canTest && !app.perEstablishment && (
+          <ActionForm action={testIntegrationAction} hidden={estHidden(null)} submit="Tester" pending="Test…" className="space-y-2" buttonClass={smallBtn} />
+        )}
+        {c.canTest && one && liveHere(one.state) && (
+          <ActionForm action={testIntegrationAction} hidden={estHidden(one.id)} submit="Tester" pending="Test…" className="space-y-2" buttonClass={smallBtn} />
+        )}
+        {c.canDisconnect && (
+          <ActionForm action={disconnectAppAction} hidden={estHidden(null)} submit="Déconnecter" pending="Déconnexion…" className="space-y-2" buttonClass={dangerBtn}
+            confirm={`Déconnecter ${app.name} ? L'accès enregistré sera effacé d'ALTAIR. Rien n'est supprimé chez l'éditeur.`} />
+        )}
+        {app.perEstablishment && c.canTest && one && liveHere(one.state) && (
+          <ActionForm action={disconnectAppAction} hidden={estHidden(one.id)} submit="Déconnecter" pending="Déconnexion…" className="space-y-2" buttonClass={dangerBtn}
+            confirm={`Déconnecter ${app.name} pour ${one.name} ? L'accès${app.provider === "pennylane" ? ", les données lues et l'historique des synchronisations" : ""} seront effacés d'ALTAIR. Rien n'est supprimé chez l'éditeur.`} />
+        )}
+      </div>
+      {c.advancedHref && <Link href={c.advancedHref} className="self-end text-[11px] font-medium text-muted hover:text-fg hover:underline">Paramètres avancés</Link>}
+    </Card>
+  );
+}
+
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("connect.view");
   const raw = (await searchParams).categorie;
-  const family = isConnectorFamily(typeof raw === "string" ? raw : null) ? (raw as ConnectorDef["family"]) : null;
-  const o = await connectOverview(s.ctx);
-  const shown = family ? o.items.filter((i) => i.def.family === family) : o.items;
-  const count = (f: string) => CONNECTORS.filter((c) => c.family === f).length;
-  const priority = (p: ConnectorDef["priority"]) => ["", "Priorité 1", "Priorité 2", "Priorité 3"][p];
+  const section: AppSection | null = typeof raw === "string" && isAppSection(raw) ? raw : null;
+  const hub = await integrationHub(s.ctx);
+  const sections = APP_SECTIONS.filter((x) => !section || x.code === section);
+  const toFix = hub.cards.filter((c) => c.state === "error");
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Connect" title="Centre des intégrations"
-        description={o.demo ? "Démonstration : tous les services sont affichés reliés et synchronisés, avec des données fictives. Aucun accès n'est enregistré, rien n'est lu ni envoyé chez les éditeurs." : "État réel de chaque connecteur. Aucune connexion n'est simulée : un connecteur non vérifié reste affiché comme tel, avec son mode de secours lorsqu'il existe."} />
-      <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4" data-connect-summary>
-        {[
-          { label: "Services au catalogue", value: o.summary.catalogue },
-          { label: "Services connectés", value: o.summary.connected },
-          { label: "En bonne santé", value: o.summary.healthy },
-          { label: "À surveiller", value: o.summary.attention },
-        ].map((k) => (
-          <Card key={k.label} className="p-4">
-            <p className="text-xs font-medium text-muted">{k.label}</p>
-            <p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] tabular-nums">{k.value}</p>
-          </Card>
-        ))}
+      <PageHeader eyebrow="Administration" title="Intégrations"
+        description={hub.demo ? "Démonstration : les applications sont affichées connectées avec des données fictives. Rien n'est lu ni envoyé chez les éditeurs."
+          : "Connectez vos applications une seule fois : ALTAIR lit ensuite les données tout seul. Une application n'est affichée « Connectée » qu'après un échange réel réussi."} />
+
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-integrations-summary>
+        <span><strong className="num tabular-nums">{hub.summary.connected}</strong> <span className="text-muted">connectée{hub.summary.connected > 1 ? "s" : ""} sur {hub.summary.total}</span></span>
+        {hub.summary.toFix > 0 && <span className="text-danger"><strong className="num tabular-nums">{hub.summary.toFix}</strong> à reconnecter</span>}
       </div>
-      <nav aria-label="Filtrer par catégorie" className="mb-4 flex flex-wrap gap-2" data-connect-filter>
-        <Link href="/connect" aria-current={family ? undefined : "page"} className={buttonClass(family ? "secondary" : "primary", "sm")}>Toutes ({CONNECTORS.length})</Link>
-        {CONNECTOR_FAMILIES.map((f) => (
-          <Link key={f.code} href={`/connect?categorie=${f.code}`} aria-current={family === f.code ? "page" : undefined} data-family={f.code}
-            className={buttonClass(family === f.code ? "primary" : "secondary", "sm")}>{f.label} ({count(f.code)})</Link>
+      {toFix.length > 0 && (
+        <div className="mb-4"><Alert tone="danger" title={`À reconnecter : ${toFix.map((c) => c.app.name).join(", ")}`}>Les données de ces applications ne sont plus à jour. Utilisez « Reconnecter » ou « Tester » sur leur carte.</Alert></div>
+      )}
+
+      <nav aria-label="Filtrer par rubrique" className="mb-5 flex flex-wrap gap-2" data-integrations-filter>
+        <Link href="/connect" aria-current={section ? undefined : "page"} className={buttonClass(section ? "secondary" : "primary", "sm")}>Toutes</Link>
+        {APP_SECTIONS.map((x) => (
+          <Link key={x.code} href={`/connect?categorie=${x.code}`} aria-current={section === x.code ? "page" : undefined} className={buttonClass(section === x.code ? "primary" : "secondary", "sm")}>{x.label}</Link>
         ))}
       </nav>
-      <p className="mb-4 text-xs text-muted">
-        <strong>Vérifié</strong> : un appel réel a réussi. <strong>À vérifier</strong> : documenté, jamais testé avec vos accès. <strong>Accès requis</strong> : l&apos;accès doit être demandé à l&apos;éditeur. <strong>Non disponible</strong> : aucune API confirmée ; utilisez le mode de secours.
-      </p>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {shown.map((item) => {
-          const c = item.def;
-          const avail = item.availability;
-          const live = item.connections.some((x) => x.hasSecret);
+
+      <div className="space-y-8">
+        {sections.map((x) => {
+          const cards = hub.cards.filter((c) => c.app.section === x.code);
           return (
-            <Card key={c.provider} className="flex flex-col" data-connector={c.provider} data-availability={avail} data-health={item.health}>
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h2 className="text-[15px] font-semibold text-fg"><Link href={`/connect/${c.provider}`} className="hover:underline">{c.name}</Link></h2>
-                  <p className="text-xs text-muted">{c.category} · {priority(c.priority)} · Phase {c.phase}</p>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <Badge tone={AVAIL_TONE[avail]}>{AVAILABILITY_LABEL[avail]}</Badge>
-                  {item.connections.length > 0 && <Badge tone={HEALTH_TONE[item.health]}>{HEALTH_LABEL[item.health]}</Badge>}
-                </div>
+            <section key={x.code} aria-labelledby={`rubrique-${x.code}`} data-section={x.code}>
+              <h2 id={`rubrique-${x.code}`} className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">{x.label}</h2>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {cards.map((c) => <AppCardView key={c.app.key} c={c} />)}
               </div>
-              <dl className="mt-4 grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px] leading-snug [overflow-wrap:anywhere]">
-                <dt className="text-muted">API officielle</dt><dd className="line-clamp-3">{c.officialApi}</dd>
-                <dt className="text-muted">Authentification</dt><dd>{c.auth}</dd>
-                <dt className="text-muted">Données visées</dt><dd>{c.dataScope}</dd>
-                <dt className="text-muted">Vérification</dt><dd className="line-clamp-4">{VERIFICATION_LABEL[c.verification]}. {c.verificationNote}</dd>
-                <dt className="text-muted">Source</dt><dd className="line-clamp-2">{c.source} <span className="text-muted">(fiche vérifiée le {c.checkedOn.split("-").reverse().join("/")})</span></dd>
-                <dt className="text-muted">Dernière synchro</dt><dd>{item.lastSyncAt ? when(item.lastSyncAt) : "Jamais"}</dd>
-                {item.syncable && live && (<><dt className="text-muted">Prochaine synchro</dt><dd>{item.nextSyncAt ? when(item.nextSyncAt) : "Manuelle seulement"}</dd></>)}
-                {item.errors.map((e, i) => (<Fragment key={i}><dt className="text-danger">Erreur{e.establishmentName ? ` (${e.establishmentName})` : ""}</dt><dd className="text-danger">{e.message}</dd></Fragment>))}
-                <dt className="text-muted">Mode de secours</dt><dd className="line-clamp-3">{c.fallback ?? "Aucun pour l'instant"}</dd>
-              </dl>
-              <div className="mt-auto flex flex-wrap gap-2 pt-4">
-                <Link href={`/connect/${c.provider}`} className={buttonClass(item.actionable ? "primary" : "secondary", "sm")} data-connector-link>{item.actionable ? (live ? "Gérer la connexion" : "Connecter") : "Voir la fiche"}</Link>
-                {c.fallbackHref && !item.actionable && <Link href={c.fallbackHref} className={buttonClass("secondary", "sm") + " h-auto! min-h-8 max-w-full justify-start whitespace-normal py-1.5 text-left leading-snug"}>Utiliser : {c.fallback}</Link>}
-                {c.docsUrl && <a href={c.docsUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")}>Documentation officielle ↗</a>}
-                {!c.fallbackHref && !item.actionable && <span className="self-center text-[11px] text-muted">Connexion non disponible tant que l&apos;accès n&apos;est pas vérifié.</span>}
-              </div>
-            </Card>
+            </section>
           );
         })}
       </div>
+
+      <p className="mt-8 text-xs text-muted">
+        Clés et jetons sont chiffrés sur le serveur et ne sont jamais renvoyés à l&apos;écran. Chaque restaurant connecte ses propres comptes.
+        Une application déconnectée vous est signalée (cloche, e-mail, téléphone selon vos préférences de notification).{" "}
+        <Link href="/connect/comptes" className="font-medium text-fg underline">Mise en route d&apos;un nouveau restaurant</Link>
+      </p>
     </>
   );
 }

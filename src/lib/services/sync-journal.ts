@@ -7,10 +7,11 @@
  */
 import { eq } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
+import { alertConnectionLost } from "./connection-alerts";
 import { MAX_AUTO_FAILURES, nextSyncAfter, type SyncOutcome } from "@/lib/integrations/health";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-type Conn = { id: string; organizationId: string; establishmentId: string | null; provider: string; consecutiveFailures: number };
+type Conn = { id: string; organizationId: string; establishmentId: string | null; provider: string; consecutiveFailures: number; status?: string };
 
 /** Plafond du délai entre deux essais pour un connecteur lu toutes les 15 minutes (heures). */
 export const RETRY_CAP_HOURS = 6;
@@ -38,6 +39,8 @@ export async function recordSyncRun(dbx: DB | Tx, c: Conn, run: {
     organizationId: c.organizationId, establishmentId: c.establishmentId, provider: c.provider, trigger: run.trigger, outcome: run.outcome,
     startedAt: run.startedAt, finishedAt: finished, userId: run.userId ?? null, counts: run.counts ?? {}, errors: run.errors ?? {},
   });
+  // Première erreur après un succès : les responsables sont prévenus (une fois par panne).
+  if (failed) await alertConnectionLost(dbx, { ...c, status: c.status ?? "connected" }, Object.values(run.errors ?? {})[0] ?? "La lecture a échoué.");
   return { consecutiveFailures, nextSyncAt };
 }
 

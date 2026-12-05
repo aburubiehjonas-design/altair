@@ -17,6 +17,7 @@ import { nextSyncAfter, syncOutcome } from "@/lib/integrations/health";
 import { refreshPennylanePricesUnchecked } from "./pennylane-prices";
 import { autoLinkInvoices } from "./maintenance-repairs";
 import { writeAudit } from "./audit";
+import { alertConnectionLost } from "./connection-alerts";
 import { requireEstablishment } from "./scope";
 
 export { PennylaneError };
@@ -214,6 +215,7 @@ export async function runPennylaneSync(c: Connection, by: { userId: string | nul
       counts: Object.fromEntries(PENNYLANE_KINDS.map((k, i) => [k.kind, parts[i]!.count])),
       errors: Object.fromEntries(PENNYLANE_KINDS.flatMap((k, i) => (parts[i]!.error ? [[k.kind, parts[i]!.error]] : []))),
     });
+    if (!okAny) await alertConnectionLost(tx, c, fatal ?? "Aucune liste n'a pu être lue.");
     await writeAudit(tx, { organizationId: c.organizationId, userId: by.userId, action: "pennylane.sync", entityType: "integration", entityId: c.id, after: { establishmentId, trigger: by.trigger, outcome, result, lineSync, categorySync } });
   });
   return result;

@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.191.0] — 05/12/2026 — Page Intégrations simplifiée (V2 §3)
+
+### Ajouté
+- **Intégrations** (`/connect`) : une carte minimaliste par application (34 cartes, 8 rubriques du cahier des charges V2) avec logo (Simple Icons, CC0) ou initiales, état réel, compte relié renvoyé par l'éditeur, dernière synchronisation, boutons Connecter, Configurer, Tester, Déconnecter ; détail par établissement pour les connexions propres à chaque restaurant (Pennylane, Meta).
+- **Test de connexion** depuis la carte pour Pennylane, Gmail (envoi), le compte Google (jeton renouvelé puis profil lu) et Meta ; résultat écrit dans l'historique des synchronisations (« Test de connexion ») et le journal d'audit.
+- **Alerte « application déconnectée »** (nouveau sujet de notification « Applications déconnectées ») : une seule alerte par panne, au premier échec d'un test, d'une lecture Pennylane manuelle ou automatique, ou d'une lecture des plateformes de réservation.
+- **Registre** : fiches METRO, Transgourmet, Sysco, Pomona, Net-entreprises et DATAtourisme ; Lightspeed, Zelty, L'Addition, Zenchef, WhatsApp et Google Calendar revérifiés le 04/12/2026 (sources dans `INTEGRATION_REGISTRY.md`).
+
+### Modifié
+- Les informations techniques (API, autorisations, sources, historique) restent dans la fiche `/connect/[service]`, renommée « Paramètres avancés ». Son historique affiche aussi les tests de connexion.
+
 ## [0.190.0] — 04/12/2026 — Premiers parcours du restaurant pilote
 
 ### Ajouté

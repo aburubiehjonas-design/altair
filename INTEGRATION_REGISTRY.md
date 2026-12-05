@@ -15,7 +15,7 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 | Google Business Profile | 1 | 8 | Business Profile APIs : avis v4 (`accounts.locations.reviews` list, get, updateReply sur mybusiness.googleapis.com/v4), actualités v4 (`accounts.locations.localPosts` create, list, get, delete, v0.133), comptes (mybusinessaccountmanagement v1), établissements (mybusinessbusinessinformation v1, `readMask` obligatoire) | D | Compte Google relié par l'unique connexion « Se connecter avec Google » (`google_account`, scope `business.manage`), jetons chiffrés, renouvelés et ré-enregistrés chiffrés ; aucun flux OAuth propre (ADR-142) | Saisie ou import CSV dans /reputation (toujours disponible) ; connexion, synchronisation et publication automatique par note livrées en v0.132 (`/reputation/google`, `/reputation/reponses`) ; actualités Google livrées en v0.133 (`/reputation/actualites`), jamais appelées | Documentation officielle lue le 30/11/2026 (sources ci-dessous) ; **accès API non accordé** (quota 0 jusqu'à acceptation du formulaire « Application for Basic API Access », puis 300 QPM) ; jamais appelé réellement ; à vérifier au premier appel réel (K-221 à K-223) |
 | Google Analytics / Search Console | 3 | 8 | GA4 Data API / Search Console API | D | OAuth 2.0 | — | Non configuré |
 | Meta (Instagram, Facebook) | 2 | 8 | Graph API v23.0 (publication Instagram et page Facebook, statistiques), revue d'application | D | Jeton de page (OAuth 2.0) | Export PNG et partage depuis le Studio ; avis Facebook saisis ou importés dans /reputation | Connecteur prêt à s'activer (v0.124, `/reseaux-sociaux/reglages`) ; application Meta à créer par le porteur, toujours demandée (30/11/2026) : aucun appel réel, rien n'est publié (K-207) |
-| WhatsApp Business | 2 | 7 | Cloud API | D | Jeton système | — | Non configuré |
+| WhatsApp Business | 2 | 7 | Cloud API ; tarification officielle lue le 04/12/2026 (facturation par message modèle remis) | D | Jeton d'utilisateur système Meta | Texte prêt à copier | Non configuré |
 | TikTok / YouTube | 3 | 8 | Content Posting API (audit) / Data API | D | OAuth 2.0 | Export manuel | Non configuré |
 | Stripe ou équivalent | 2 | 7 | API Stripe | D | Clés serveur | — | Non choisi |
 | TheFork | 2 | 7 | Accès partenaire agréé (à confirmer) ; aucune documentation officielle publique trouvée (recherche du 30/11/2026, seulement des fiches de tiers) | ? | Inconnue | **Fichier CSV pivot (v0.128)** | Connecteur prêt, « API non confirmée » (30/11/2026) |
@@ -50,6 +50,24 @@ Vérifié sur le web le 01/12/2026 ; source et date par site dans `src/lib/seo/d
 
 ## Bouton « Réserver » (v0.125, 30/11/2026)
 Un lien ALTAIR par emplacement (Instagram, Google, site) redirige vers la page ALTAIR, TheFork, OpenTable ou Zenchef selon le choix du restaurant (ADR-135). Ce n'est pas une intégration : aucune réservation n'est lue chez ces plateformes (K-209).
+
+## Page Intégrations (v0.191, 05/12/2026, V2 §3, ADR-205)
+`/connect` affiche une carte par application (`src/lib/integrations/apps.ts`, 34 cartes en 8 rubriques), reliée à une fiche de ce registre. État calculé par `services/integrations-hub.ts` : **Connecté** seulement après un échange réel réussi (statut `connected`, sans erreur) ; **À reconnecter** dès qu'un accès enregistré échoue ; **Test en attente** pour un accès enregistré jamais testé ; **Actif** / **Pas encore lu** pour une source publique ; **Non connecté** quand la connexion est possible tout de suite ; **Accès à obtenir** quand l'éditeur doit d'abord ouvrir un accès (ou prestataire non choisi), avec le mode de secours. Bouton **Tester** : Pennylane (`/me`), Gmail envoi (SMTP + e-mail à soi-même), compte Google (renouvellement du jeton puis `userinfo`), Meta (`GET /{page-id}`). Le résultat est écrit dans `integration_sync_runs` (compteur `test`). Une alerte « Applications déconnectées » part une fois par panne (`services/connection-alerts.ts`). Secrets : chiffrés côté serveur, jamais renvoyés à l'écran. Logos : tracés Simple Icons (CC0) pour Gmail, Google, Calendar, Drive, Instagram, Facebook, Meta, WhatsApp, Stripe et Claude ; initiales pour les autres (aucun logo copié).
+
+## Vérifications du 04/12/2026 (V2 §3)
+| Application | Ce qui a été lu | Accès réel | Coût / limites |
+|---|---|---|---|
+| Lightspeed Restaurant | lightspeedhq.com (page API Restaurant), storekit.com (connexion OAuth par emplacement) | Sur demande, réservé aux clients et partenaires | Formules d'API non publiées, frais de conception possibles |
+| Zelty | Article Chift (pas la documentation Zelty) | Clé d'API délivrée par Zelty | Non publiés |
+| L'Addition | docs.chift.eu | Jeton délivré par L'Addition | Non publiés |
+| Zenchef | Article d'aide officiel « Zenchef API » | Abonnement Grow ou accord ; documentation sur demande à api-tech-help@zenchef.com | 100 appels/min (appels < 1 s), pagination 250-500 |
+| WhatsApp Business | Page officielle de tarification Meta | Application Meta, numéro dédié | Facturé par message modèle remis, selon catégorie et pays ; service et utilitaire gratuits dans la fenêtre de 24 h |
+| Google Calendar | Page officielle des quotas | Application Google d'ALTAIR (fin de projet) | Gratuit (palier standard) ; 10 000 req/min/projet, 600/min/utilisateur |
+| METRO, Pomona | Recherche web, aucun accès client documenté | À demander au commercial | — |
+| Transgourmet, Sysco | Yokitup (connexions EDI), Inpulse (Transgourmet) | EDI activé par le fournisseur au cas par cas, devis possible | Non publiés |
+| Net-entreprises | API DSN, charte éditeurs | Réservé aux éditeurs signataires | — |
+| DATAtourisme | data.gouv.fr | Exports libres ; clé gratuite pour l'API | Licence Ouverte 2.0 |
+Signature électronique et logiciel de paie : prestataire non choisi (aucune dépense sans accord). Aucun appel réel n'a été fait vers ces éditeurs.
 
 ## Centre des connexions (v0.101, 30/11/2026)
 Chaque service a une fiche `/connect/[service]`. Santé calculée à l'affichage (non connecté, déconnecté, jamais synchronisé, en bonne santé, données anciennes, en erreur avec nouvel essai, reprise suspendue) : jamais « en bonne santé » sans lecture réelle réussie. Historique `integration_sync_runs` (compteurs et erreurs seulement). Synchronisation automatique désactivée par défaut, seulement pour Pennylane, reprise 15 min × 2ⁿ puis suspension après 6 échecs (ADR-112). Déconnexion : accès, pièces lues et historique effacés, rien n'est supprimé chez l'éditeur.

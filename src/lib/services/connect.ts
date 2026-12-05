@@ -13,6 +13,7 @@ import { PENNYLANE_KINDS, type Fetcher } from "@/lib/pennylane/client";
 import { listEstablishments } from "./structure";
 import { requireEstablishment } from "./scope";
 import { writeAudit } from "./audit";
+import { alertConnectionLost } from "./connection-alerts";
 import { PENNYLANE_PROVIDER, disconnectPennylane, runPennylaneSync, syncPennylane } from "./pennylane";
 import { MAIL_PROVIDER, disconnectMail } from "./mail";
 import { AI_PROVIDER, removeAiKey } from "./assistant";
@@ -250,6 +251,7 @@ export async function runAutoSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
       const failures = c.consecutiveFailures + 1;
       await dbx.update(IC).set({ consecutiveFailures: failures, status: "error", lastError: "Erreur technique pendant la synchronisation automatique.",
         nextSyncAt: nextSyncAfter(now, true, c.syncIntervalHours, failures) }).where(eq(IC.id, c.id));
+      await alertConnectionLost(dbx, c, "Erreur technique pendant la synchronisation automatique.").catch((err) => console.error("[connect] alerte", err));
     }
   }
   return { ok, failed };
