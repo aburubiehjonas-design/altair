@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createRoom, saveLayout } from "@/lib/services/floor-plan";
 import { createDefaultServices, dayAgenda, listServices, saveService, withdrawReservationAllergies } from "@/lib/services/reservations";
-import { anonymizeCustomer, createCustomer } from "@/lib/services/customers";
+import { anonymizeCustomer, createCustomer, updateCustomer } from "@/lib/services/customers";
 import { getOnlineSettings, publicBook, publicBookingPage, publicTimes, saveOnlineSettings } from "@/lib/services/online-booking";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -93,6 +93,14 @@ describe("réservation en ligne", () => {
     // Retrait de l'accord : effacées de la réservation, journalisé ; refusé à un rôle sans gestion des réservations.
     await expect(withdrawReservationAllergies({ ...A.ctx, role: "viewer" }, ra!.id)).rejects.toThrow(PermissionDeniedError);
     expect(await withdrawReservationAllergies(A.ctx, ra!.id)).toMatchObject({ allergies: null, allergiesConsentAt: null });
+    // Retrait de l'accord sur la fiche client : allergies de ses réservations effacées dans la même transaction, audit sans contenu.
+    await db.update(schema.reservations).set({ allergies: "Arachide", allergiesConsentAt: NOW }).where(eq(schema.reservations.id, ra!.id));
+    await db.update(schema.customers).set({ allergiesConsentAt: NOW }).where(eq(schema.customers.id, known.id));
+    await updateCustomer(A.ctx, known.id, { lastName: "Allergique", phone: "0677889900", allergies: "Lactose", allergiesConsent: false });
+    expect((await db.select().from(schema.reservations).where(eq(schema.reservations.id, ra!.id)))[0]).toMatchObject({ allergies: null, allergiesConsentAt: null });
+    const logs = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, known.id), eq(schema.auditLog.action, "customer.update")));
+    expect(JSON.stringify(logs.map((l) => l.after))).toMatch(/reservationAllergiesErased/);
+    expect(JSON.stringify(logs.map((l) => l.after))).not.toMatch(/Arachide|Lactose/);
     // Anonymisation du client : allergies de ses réservations effacées aussi.
     await db.update(schema.reservations).set({ allergies: "Arachide", allergiesConsentAt: NOW }).where(eq(schema.reservations.id, ra!.id));
     await anonymizeCustomer(A.ctx, known.id, NOW);
