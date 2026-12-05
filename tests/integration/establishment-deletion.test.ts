@@ -10,6 +10,9 @@ import { createShift } from "@/lib/services/planning";
 import { createReceptionControl, recordTemperatures, saveEquipment } from "@/lib/services/haccp";
 import { createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/stock";
 import { deleteEstablishment, previewEstablishmentDeletion } from "@/lib/services/establishment-deletion";
+import { retentionArchive } from "@/lib/services/retention-archive";
+import { collectStream, zipStream } from "@/lib/files/zip";
+import { unzipSync } from "fflate";
 import { loadAccessContext } from "@/lib/services/access";
 import { createUser } from "@/lib/services/auth";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -145,6 +148,25 @@ describe("Suppression d'un établissement", () => {
 
   it("efface toutes les données de l'établissement, garde celles de l'autre, garde les comptes et le journal", async () => {
     const lyonBefore = await countFor(lyon);
+    // REG-009 : salariés, planning et relevés HACCP sous durée de conservation : archive exigée d'abord, rien n'est effacé.
+    const pv = await previewEstablishmentDeletion(A.ctx, paris);
+    expect(pv.retention.map((x) => x.code)).toEqual(expect.arrayContaining(["registre_personnel", "temps_travail", "haccp"]));
+    expect(pv.exportedAt).toBeNull();
+    await expect(deleteEstablishment(A.ctx, { establishmentId: paris, confirmName: "Bistrot Paris" })).rejects.toThrow(/téléchargez d'abord l'archive de conservation/);
+    expect((await countFor(paris)).employees).toBe(1);
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    await expect(retentionArchive({ ...A.ctx, role: "admin" }, paris, { today })).rejects.toThrow(PermissionDeniedError);
+    const arch = await retentionArchive(A.ctx, paris, { today });
+    const names = Object.keys(unzipSync(await collectStream(zipStream(arch.entries))));
+    expect(names).toEqual(expect.arrayContaining(["00-lisez-moi.txt", `Personnel/registre-du-personnel-${today}.csv`]));
+    expect(names.some((n) => n.startsWith("HACCP/"))).toBe(true);
+    // Contrôle du lot 9 : le décompte du temps de travail sous conservation est dans l'archive, jour par jour et semaine par semaine.
+    const files = unzipSync(await collectStream(zipStream(arch.entries)));
+    const daily = names.find((n) => n.startsWith("Temps de travail/decompte-quotidien-"));
+    expect(daily).toBeTruthy();
+    expect(new TextDecoder().decode(files[daily!])).toMatch(/2026-11-30;[^;]*;09:00;15:00;30;5\.50/);
+    expect(names.some((n) => n.startsWith("Temps de travail/decompte-hebdomadaire-"))).toBe(true);
+    expect((await previewEstablishmentDeletion(A.ctx, paris)).exportedAt).not.toBeNull();
     const r = await deleteEstablishment(A.ctx, { establishmentId: paris, confirmName: "Bistrot Paris" });
     expect(r.total).toBeGreaterThan(10);
     expect(Object.values(await countFor(paris)).every((n) => n === 0)).toBe(true);
@@ -208,6 +230,7 @@ describe("Suppression d'un établissement", () => {
     expect(a).toMatchObject({ organizationId: A.ctx.organizationId, userId });
     // Le dernier établissement peut aussi être supprimé (v0.156) : le compte reste, sans établissement.
     expect((await previewEstablishmentDeletion(admin, lyon)).isLast).toBe(true);
+    await retentionArchive(admin, lyon, { today: new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }) });
     await deleteEstablishment(admin, { establishmentId: lyon, confirmName: "Bistrot Lyon" });
     expect(await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, A.ctx.organizationId))).toHaveLength(0);
     expect(Object.values(await countFor(lyon)).every((n) => n === 0)).toBe(true);

@@ -10,6 +10,7 @@ import { recordTemperatures, saveEquipment } from "@/lib/services/haccp";
 import { createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/stock";
 import { cancelTransfer, createTransfer } from "@/lib/services/stock-transfers";
 import { deleteCompany, previewCompanyDeletion } from "@/lib/services/company-deletion";
+import { retentionArchive } from "@/lib/services/retention-archive";
 import { loadAccessContext } from "@/lib/services/access";
 import { createUser } from "@/lib/services/auth";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -154,6 +155,10 @@ describe("Suppression d'une société", () => {
   it("efface la société, ses établissements et toutes leurs données ; garde l'autre société, l'autre organisation, les comptes et le journal", async () => {
     const niceBefore = await countFor(nice);
     const bBefore = await countFor(estB);
+    // REG-009 : archive de conservation exigée pour chaque établissement encore sous durée de conservation.
+    await expect(deleteCompany(A.ctx, { companyId: X, confirmName: "Bistrots X SAS" })).rejects.toThrow(/archive de conservation/);
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    for (const est of [paris, lyon]) await retentionArchive(A.ctx, est, { today });
     const r = await deleteCompany(A.ctx, { companyId: X, confirmName: " Bistrots X SAS " });
     expect(r).toMatchObject({ legalName: "Bistrots X SAS", establishments: 2 });
     expect(r.total).toBeGreaterThan(20);
@@ -290,6 +295,8 @@ describe("Super-administrateur de la plateforme et participations", () => {
     expect(p).toMatchObject({ isLast: true, blockers: [] });
     expect(p.establishments.map((e) => e.id)).toContain(nice);
     await expect(deleteCompany(admin, { companyId: Y, confirmName: "holding y" })).rejects.toThrow(/retapez exactement/);
+    await expect(deleteCompany(admin, { companyId: Y, confirmName: "Holding Y" })).rejects.toThrow(/archive de conservation/);
+    await retentionArchive(admin, nice, { today: new Date().toISOString().slice(0, 10) });
     await deleteCompany(admin, { companyId: Y, confirmName: "Holding Y" });
     expect(await companyCount(Y)).toBe(0);
     expect(await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, A.ctx.organizationId))).toHaveLength(0);

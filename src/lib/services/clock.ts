@@ -234,16 +234,15 @@ export async function punch(ctx: AccessContext, input: z.input<typeof punchSchem
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const e = await loadEmployee(ctx, v.employeeId, dbx);
   if (e.establishmentId !== v.establishmentId || e.archivedAt) throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
-  // Sans code (borne « shifts du jour », v0.176) : la photo et la signature font preuve, les deux sont obligatoires.
-  if (v.pin === undefined) { if (!shot || !sign) throw new ClockError("Photo et signature obligatoires pour pointer."); }
+  // Sans code (borne « shifts du jour », v0.176) : la signature fait preuve, elle est obligatoire. La photo n'est jamais
+  // exigée (REG-001 : la CNIL juge excessive une photo systématique) ; elle n'arrive que d'une tablette qui a l'option.
+  if (v.pin === undefined) { if (!sign) throw new ClockError("Signature obligatoire pour pointer."); }
   else await verifyEmployeePin(ctx, e.id, v.pin, now, dbx);
   const r = await record(ctx, e, v.establishmentId, v.kind, now, dbx, false, "borne", null, v.kind === "out" && typeof extra.mealTaken === "boolean" ? extra.mealTaken : null);
   const cutoff = new Date(now.getTime() - PHOTO_KEEP_DAYS * 86_400_000);
-  if (shot) {
-    await dbx.insert(schema.clockEventPhotos).values({ eventId: r.id, organizationId: ctx.organizationId, mime: shot.mime, data: shot.data });
-    // Les photos ne servent qu'à lever un doute sur le moment : effacées après 31 jours.
-    await dbx.delete(schema.clockEventPhotos).where(and(eq(schema.clockEventPhotos.organizationId, ctx.organizationId), lte(schema.clockEventPhotos.createdAt, cutoff)));
-  }
+  if (shot) await dbx.insert(schema.clockEventPhotos).values({ eventId: r.id, organizationId: ctx.organizationId, mime: shot.mime, data: shot.data });
+  // Les photos ne servent qu'à lever un doute sur le moment : effacées après 31 jours, à chaque pointage (même sans photo).
+  await dbx.delete(schema.clockEventPhotos).where(and(eq(schema.clockEventPhotos.organizationId, ctx.organizationId), lte(schema.clockEventPhotos.createdAt, cutoff)));
   if (sign) {
     await dbx.insert(schema.clockEventSignatures).values({ eventId: r.id, organizationId: ctx.organizationId, mime: sign.mime, data: sign.data });
     // Même durée que les photos : la signature n'a d'utilité que le temps de valider l'émargement.
@@ -276,6 +275,24 @@ export async function clockEventSignature(ctx: AccessContext, eventId: string, d
 /* ───────────── Photo au pointage (facultative, borne appairée) ───────────── */
 
 export const PHOTO_KEEP_DAYS = 31;
+
+/**
+ * REG-016 : photos et signatures de pointage effacées après 31 jours par le planificateur, toutes organisations, même sans
+ * nouveau pointage (avant, la purge n'avait lieu qu'au pointage suivant de l'organisation). Renvoie le nombre d'images effacées.
+ */
+export async function purgeClockProofs(now: Date = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const cutoff = new Date(now.getTime() - PHOTO_KEEP_DAYS * 86_400_000);
+  return dbx.transaction(async (tx) => {
+    const photos = await tx.delete(schema.clockEventPhotos).where(lte(schema.clockEventPhotos.createdAt, cutoff)).returning({ org: schema.clockEventPhotos.organizationId });
+    const signs = await tx.delete(schema.clockEventSignatures).where(lte(schema.clockEventSignatures.createdAt, cutoff)).returning({ org: schema.clockEventSignatures.organizationId });
+    // Trace par organisation (nombres seulement) : l'effacement automatique se prouve comme un effacement manuel.
+    const byOrg = new Map<string, { photos: number; signatures: number }>();
+    for (const r of photos) { const v = byOrg.get(r.org) ?? { photos: 0, signatures: 0 }; v.photos++; byOrg.set(r.org, v); }
+    for (const r of signs) { const v = byOrg.get(r.org) ?? { photos: 0, signatures: 0 }; v.signatures++; byOrg.set(r.org, v); }
+    for (const [org, v] of byOrg) await writeAudit(tx, { organizationId: org, userId: null, action: "clock.proofs_purge", entityType: "organization", entityId: org, after: { ...v, olderThanDays: PHOTO_KEEP_DAYS, cutoff: cutoff.toISOString() } });
+    return photos.length + signs.length;
+  });
+}
 export const MAX_PUNCH_PHOTO = 300 * 1024;
 
 /** Photo prise par la borne : JPEG ou WebP reconnu par sa signature, 300 Ko au plus. null si absente. */

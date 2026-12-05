@@ -93,6 +93,9 @@ export const contractSchema = z.object({
   monthlyGross: optDecimal("Salaire mensuel brut", 2),
   cddReason: z.enum(CDD_REASONS.map((r) => r.code) as [string, ...string[]]).optional().nullable().or(z.literal("")).transform((v) => v || null),
   replacedPerson: optText(120),
+  /** Temps partiel : répartition entre les jours (L3123-6) et motif d'une durée sous 24 h (L3123-7), repris dans le contrat. */
+  partTimeSchedule: optText(400),
+  partTimeDerogation: optText(200),
   mealBenefit: z.enum(["nature", "indemnite", "aucun"]).optional().nullable().or(z.literal("")).transform((v) => v || null),
   /** Heure d'embauche (DPAE), HH:MM. */
   hireTime: z.string().trim().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v), "Heure d'embauche invalide (HH:MM)"),
@@ -302,6 +305,39 @@ export async function endContract(ctx: AccessContext, contractId: string, input:
     await tx.update(schema.employees).set({ archivedAt: new Date(), updatedAt: new Date() }).where(eq(schema.employees.id, c.employeeId));
     return { exited: emp.archivedAt ? null : await offboardEmployee(tx, ctx, emp) };
   });
+}
+
+/** Version à temps partiel à qui il manque la répartition (ou, sous 24 h, le motif) pour éditer le contrat ou l'avenant. */
+export const partTimeTermsMissing = (c: { kind: string; weeklyHours: string | null; partTimeSchedule: string | null; partTimeDerogation: string | null }) =>
+  c.kind !== "extra" && !!c.weeklyHours && new D(c.weeklyHours).lt(35) && (!c.partTimeSchedule?.trim() || (new D(c.weeklyHours).lt(24) && !c.partTimeDerogation?.trim()));
+
+/**
+ * Temps partiel déjà embauché (lot 9) : complète la répartition des heures entre les jours et, sous 24 h, le motif de la
+ * dérogation, sur la version du contrat telle qu'elle a été signée. Ne change ni la durée ni la paie : seulement ce qu'il faut
+ * pour éditer le contrat écrit (art. L3123-6). Un changement de répartition décidé ensuite passe par un avenant.
+ */
+export async function setContractPartTimeTerms(ctx: AccessContext, contractId: string, input: { partTimeSchedule?: string | null; partTimeDerogation?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  const [c] = await dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId)));
+  const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
+  if (!c || !emp) throw new TeamError("Contrat introuvable.");
+  if (c.kind === "extra" || !c.weeklyHours || !new D(c.weeklyHours).lt(35)) throw new TeamError("Ce contrat n'est pas à temps partiel.");
+  const clean = (v: string | null | undefined, max: number) => { const t = (v ?? "").trim(); if (t.length > max) throw new TeamError(`${max} caractères au plus.`); return t || null; };
+  const partTimeSchedule = clean(input.partTimeSchedule, 400), partTimeDerogation = clean(input.partTimeDerogation, 200);
+  if (!partTimeSchedule) throw new TeamError("Indiquez la répartition des heures entre les jours de la semaine.");
+  const row = await dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.employeeContracts).set({ partTimeSchedule, partTimeDerogation, updatedAt: new Date() }).where(eq(schema.employeeContracts.id, contractId)).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "contract.part_time_terms", entityType: "employee_contract", entityId: contractId,
+      before: { partTimeSchedule: c.partTimeSchedule, partTimeDerogation: c.partTimeDerogation }, after: { partTimeSchedule, partTimeDerogation } });
+    return row!;
+  });
+  // Le contrat écrit s'édite depuis la version initiale de la chaîne : dire vrai sur ce qui manque encore.
+  const all = await dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.employeeId, c.employeeId), eq(schema.employeeContracts.organizationId, ctx.organizationId)));
+  const root = contractChains(all).find((ch) => ch.versions.some((v) => v.id === contractId))?.root ?? row;
+  const noSchedule = !root.partTimeSchedule?.trim(), noReason = !!root.weeklyHours && new D(root.weeklyHours).lt(24) && !root.partTimeDerogation?.trim();
+  const rootStillMissing = partTimeTermsMissing(root);
+  return { ...row, rootStillMissing, rootMissing: !rootStillMissing ? null : noSchedule && noReason ? "les deux" as const : noSchedule ? "répartition" as const : "motif" as const };
 }
 
 /** Réintègre un salarié sorti (nouveau contrat à venir) ou le sort des effectifs (accès et code PIN retirés, voir employee-exit.ts). */

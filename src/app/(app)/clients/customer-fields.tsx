@@ -1,7 +1,7 @@
 import { Input, Label } from "@/components/ui/primitives";
 import { formatPhone } from "@/lib/reservations/rules";
 
-type C = { firstName: string | null; lastName: string; phone: string | null; email: string | null; birthday: string | null; vip: boolean; tags?: string[]; allergies: string | null; preferences: string | null; notes: string | null };
+type C = { firstName: string | null; lastName: string; phone: string | null; email: string | null; birthday: string | null; vip: boolean; tags?: string[]; allergies: string | null; allergiesConsentAt?: Date | null; preferences: string | null; notes: string | null };
 const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
 
 /** Champs d'une fiche client (création et modification). */
@@ -18,7 +18,9 @@ export function CustomerFields({ c, knownTags = [] }: { c?: C; knownTags?: strin
         <Input id="c-tags" name="tags" maxLength={400} defaultValue={(c?.tags ?? []).join(", ")} placeholder="Ex. amateur de vin, entreprise, famille" autoComplete="off" list="c-tags-known" data-customer-tags />
         {knownTags.length > 0 && <datalist id="c-tags-known">{knownTags.map((t) => <option key={t} value={t} />)}</datalist>}
         <p className="mt-1 text-xs text-muted">Séparées par des virgules, 10 au plus. Elles servent à filtrer la liste et à cibler une campagne.{knownTags.length ? ` Déjà utilisées : ${knownTags.slice(0, 8).join(", ")}.` : ""}</p></div>
-      <div className="sm:col-span-2"><Label htmlFor="c-allergies">Allergies et régimes</Label><textarea id="c-allergies" name="allergies" maxLength={500} defaultValue={c?.allergies ?? ""} placeholder="Ex. arachide, sans gluten" className={area} /></div>
+      <div className="sm:col-span-2"><Label htmlFor="c-allergies">Allergies et régimes</Label><textarea id="c-allergies" name="allergies" maxLength={500} defaultValue={c?.allergies ?? ""} placeholder="Ex. arachide, sans gluten" className={area} />
+        <label className="mt-1 flex items-start gap-2 text-xs text-muted"><input type="checkbox" name="allergiesConsent" value="1" defaultChecked={!!c?.allergiesConsentAt} className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>Le client accepte explicitement que ses allergies soient enregistrées pour préparer ses repas (donnée de santé, art. 9 du RGPD). Obligatoire pour enregistrer une allergie. Le client peut retirer son accord à tout moment : décochez la case, ses allergies sont alors effacées.{c?.allergiesConsentAt ? ` Accord enregistré le ${c.allergiesConsentAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.` : c?.allergies ? " Accord à recueillir : allergies saisies avant la demande d'accord, gardées pour la sécurité du repas." : ""}</span></label></div>
       <div className="sm:col-span-2"><Label htmlFor="c-pref">Préférences</Label><textarea id="c-pref" name="preferences" maxLength={500} defaultValue={c?.preferences ?? ""} placeholder="Ex. table près de la fenêtre, eau gazeuse" className={area} /></div>
       <div className="sm:col-span-2"><Label htmlFor="c-notes">Notes internes</Label><textarea id="c-notes" name="notes" maxLength={1000} defaultValue={c?.notes ?? ""} className={area} /></div>
     </div>

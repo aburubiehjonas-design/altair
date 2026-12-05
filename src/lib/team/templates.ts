@@ -6,7 +6,7 @@
 import { D, Money, formatEUR } from "@/lib/finance";
 import type { Block } from "@/lib/documents/pdf";
 import { timesheetBlocks, monthLabel, type TimesheetDay } from "./timesheet";
-import { frDate, monthlyPay, type ContractData, type Employer, type Person } from "./documents";
+import { frDate, monthlyPay, partTimeArticle, partTimeClauses, partTimeTermsChanged, type ContractData, type Employer, type Person } from "./documents";
 
 /* ── Accords et identités ──────────────────────────────────────────────── */
 
@@ -141,6 +141,28 @@ export function renewedTrialEnd(start: string, end: string): string {
   return len.endsWith("mois") ? minusDay(addMonths(start, 2 * n)) : iso(new Date(Date.parse(`${end}T00:00:00Z`) + n * DAY));
 }
 
+/* ── Clauses d'information (REG-005) ───────────────────────────────────── */
+
+/** Vidéosurveillance : inséré seulement quand le profil de l'établissement déclare des caméras ; information complète (RGPD art. 13). */
+export function cctvClauses(em: Employer, p: Person): string[] {
+  const N = short(p);
+  return [
+    `${N} est ${g(p, "informé", "informée")} que l'établissement est équipé d'un système de vidéosurveillance, dont la finalité est la sécurité des personnes et des biens. Ce traitement repose sur l'intérêt légitime de la Société (article 6.1.f du RGPD).`,
+    `Les images sont conservées ${em.cctvRetentionDays ? `${em.cctvRetentionDays} jours` : "____ jours"} au plus, puis effacées. Elles ne sont consultées que par les personnes habilitées de la direction et, sur réquisition, par les autorités compétentes. Elles peuvent être utilisées dans le cadre d'une procédure disciplinaire, dans les limites prévues par la loi.`,
+    `${N} peut accéder aux images ${g(p, "le", "la")} concernant et exercer ses droits auprès de ${representative(em)}. ${il(p).charAt(0).toUpperCase() + il(p).slice(1)} peut introduire une réclamation auprès de la Commission nationale de l'informatique et des libertés (CNIL, www.cnil.fr).`,
+  ];
+}
+
+/** Données personnelles : information fondée sur le contrat et les obligations légales (pas de « consentement » du salarié). */
+export function dataClauses(em: Employer, p: Person): string[] {
+  const N = short(p);
+  return [
+    `Ces données sont traitées pour l'exécution du contrat de travail et le respect des obligations légales de la Société (article 6.1.b et 6.1.c du RGPD). Elles sont conservées pendant la relation de travail puis pendant les durées légales applicables, notamment cinq ans après le départ pour le registre unique du personnel et cinq ans pour les bulletins de paie.`,
+    "Outre les services de la Société habilités à les traiter en raison de leur rôle, les destinataires de ces données sont les organismes suivants : URSSAF, caisse de retraite, organisme de prévoyance, service des impôts, service de prévention et de santé au travail, France Travail, ainsi que l'expert-comptable de la Société.",
+    `${N} dispose d'un droit d'accès, de rectification, d'effacement, de limitation et, le cas échéant, de portabilité de ses données, qu'${il(p)} exerce auprès de ${representative(em)}. ${il(p).charAt(0).toUpperCase() + il(p).slice(1)} peut introduire une réclamation auprès de la CNIL (www.cnil.fr).`,
+  ];
+}
+
 /* ── Contrat à durée indéterminée ──────────────────────────────────────── */
 
 export interface ContractExtras { team: string | null; mobilityArea?: string | null; hrSoftware?: string }
@@ -185,21 +207,26 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
   para(`${displayName(p)} est ${g(p, "embauché", "embauchée")} en qualité de ${label} dans la catégorie niveau/échelon : ${classification(c)}.`);
   para(`${il(p).charAt(0).toUpperCase() + il(p).slice(1)} a pour mission notamment de :`);
   for (const sec of MISSIONS[family]) { b.push({ kind: "para", text: sec.title, bold: true }); b.push({ kind: "list", items: sec.items }); }
-  para(`Cette liste de fonctions n'est pas limitative et ${N} pourra être ${g(p, "conduit", "conduite")} à effectuer toute tâche relevant de sa qualification sans que cela puisse constituer une modification de son contrat de travail. Enfin, il est expressément accepté par ${N} qu'${il(p)} pourra effectuer toutes tâches ménagères qui pourraient lui être confiées, sans que cela puisse constituer une modification de son contrat de travail.`);
+  para(`Cette liste de fonctions n'est pas limitative et ${N} pourra être ${g(p, "conduit", "conduite")} à effectuer toute tâche relevant de sa qualification sans que cela puisse constituer une modification de son contrat de travail.`);
 
   art("DURÉE DU TRAVAIL ET JOURS DE REPOS");
   if (!h) para("La durée du travail est fixée par le planning communiqué par l'Employeur, dans le respect des dispositions de la convention collective nationale des HCR.");
   else if (h.eq(35)) para(`La durée mensuelle du travail est fixée à ${monthly} heures, soit 35 heures par semaine.`);
   else if (h.gt(35)) para(`La durée hebdomadaire de travail est fixée à ${hrs(h)} heures, soit ${monthly} heures par mois, majorations pour heures supplémentaires incluses, conformément aux dispositions de la convention collective nationale des Hôtels, Cafés, Restaurants (HCR) du 30 avril 1997.`);
   else {
-    para(`Le présent contrat est conclu à temps partiel. La durée hebdomadaire de travail est fixée à ${hrs(h)} heures, soit ${monthly} heures par mois. La répartition de cette durée entre les jours de la semaine figure au planning individuel communiqué au moins 7 jours à l'avance ; elle peut être modifiée dans les cas et selon les modalités prévus par la convention collective.`);
-    para("Des heures complémentaires pourront être demandées dans la limite d'un dixième de la durée prévue au contrat, avec les majorations légales.");
+    para(`La durée hebdomadaire de travail est fixée à ${hrs(h)} heures, soit ${monthly} heures par mois.`);
+    for (const t of partTimeClauses(c, s)) para(t);
   }
-  para(`La nature de l'activité entraîne la nécessité de travailler le samedi et le dimanche et en coupure, ce que ${s} accepte.`);
-  para(`${N} a droit à deux jours de repos dans les conditions de la convention collective nationale des HCR. Les horaires et jours de repos sont déterminés par l'Employeur. ${N} est ${g(p, "tenu", "tenue")} de les respecter.`);
-  para(`Conformément aux dispositions de la convention collective des HCR, en cas de besoin de service et / ou de réorganisation, les horaires de ${N} pourront être modifiés sans que cela ne constitue une modification de son contrat de travail, ce que ${N} déclare accepter expressément.`);
-  para(`${N} devra cependant en être ${g(p, "avisé", "avisée")} au plus tôt et au moins 8 jours à l'avance. Ce délai pourra être réduit pour faire face à des circonstances exceptionnelles.`);
-  para("Il est rappelé qu'entrent dans le domaine de l'exceptionnel, les situations qui revêtent la nécessité d'une intervention rapide, non prévisible et qui ne peut être différée, telles que : les arrivées ou départs importants de clients non prévus, des retards ou des décalages dans les arrivées et départs, les conditions météorologiques, le surcroît d'activité pour pallier les absences imprévues du personnel.");
+  if (full) {
+    para(`La nature de l'activité entraîne la nécessité de travailler le samedi et le dimanche et en coupure, ce que ${s} accepte.`);
+    para(`${N} a droit à deux jours de repos dans les conditions de la convention collective nationale des HCR. Les horaires et jours de repos sont déterminés par l'Employeur. ${N} est ${g(p, "tenu", "tenue")} de les respecter.`);
+    para(`Conformément aux dispositions de la convention collective des HCR, en cas de besoin de service et / ou de réorganisation, les horaires de ${N} pourront être modifiés sans que cela ne constitue une modification de son contrat de travail, ce que ${N} déclare accepter expressément.`);
+    para(`${N} devra cependant en être ${g(p, "avisé", "avisée")} au plus tôt et au moins 8 jours à l'avance. Ce délai pourra être réduit pour faire face à des circonstances exceptionnelles.`);
+    para("Il est rappelé qu'entrent dans le domaine de l'exceptionnel, les situations qui revêtent la nécessité d'une intervention rapide, non prévisible et qui ne peut être différée, telles que : les arrivées ou départs importants de clients non prévus, des retards ou des décalages dans les arrivées et départs, les conditions météorologiques, le surcroît d'activité pour pallier les absences imprévues du personnel.");
+  } else {
+    // Temps partiel (L3123-6) : jours et horaires fixés par la répartition du contrat, modifiables seulement dans les cas prévus ci-dessus, 7 jours ouvrés à l'avance.
+    para(`${N} a droit à deux jours de repos dans les conditions de la convention collective nationale des HCR. Ses jours et horaires de travail sont ceux de la répartition prévue au présent article ; ils ne sont modifiés que dans les cas et délais qui y sont fixés.`);
+  }
   if (h && h.gt(35)) para(`Au-delà de la durée contractuelle fixée au présent article, ${N} pourra être ${g(p, "amené", "amenée")} à effectuer des heures supplémentaires sans qu'${il(p)} puisse s'y opposer. En revanche, il est expressément rappelé que seules les heures supplémentaires expressément sollicitées par l'Employeur, au-delà de la durée contractuelle, seront considérées comme telles et rémunérées comme telles, dans le respect des dispositions de la convention collective nationale des HCR.`);
   else if (full) para(`${N} pourra être ${g(p, "amené", "amenée")} à effectuer des heures supplémentaires sans qu'${il(p)} puisse s'y opposer. En revanche, il est expressément rappelé que seules les heures supplémentaires expressément sollicitées par l'Employeur seront considérées comme telles.`);
   para(`${N} déclare sur l'honneur ne pas exercer une autre activité salariée dont la durée aurait pour effet un non-respect de la durée maximale du travail autorisée, selon les dispositions légales et conventionnelles en vigueur.`);
@@ -229,9 +256,7 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
   art("TENUE VESTIMENTAIRE");
   para(`Compte tenu de la nature de son emploi comportant un contact possible avec la clientèle, ${N} s'engage à porter, en toute circonstance, une tenue correcte et de bon aloi ou la tenue choisie par la direction, et à faire preuve d'une hygiène irréprochable.`);
 
-  art("CAMÉRAS DE SURVEILLANCE");
-  para(`${N} est ${g(p, "informé", "informée")} que l'établissement est placé sous vidéosurveillance pour des raisons de protection des individus et des biens, et en application du pouvoir de l'employeur de surveiller et de contrôler ses salariés. De ce fait et si nécessaire, les images pourront être utilisées contre ${s} à des fins disciplinaires.`);
-  para(`Pour tout renseignement, ${s} s'adressera à ${representative(em)}, auprès duquel ${il(p)} pourra également exercer son droit d'accès, conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée.`);
+  if (em.cameras) { art("VIDÉOSURVEILLANCE"); for (const t of cctvClauses(em, p)) para(t); }
 
   art("COMPORTEMENT SUR LE LIEU DE TRAVAIL");
   para(`Il est rappelé à ${N} qu'${il(p)} sera ${g(p, "amené", "amenée")} à être en contact de la clientèle. Ses fonctions impliquent donc qu'${il(p)} ait une parfaite maîtrise de ${g(p, "lui", "elle", "soi")}-même et un comportement exemplaire, tant à l'égard de la clientèle que de ses collègues.`);
@@ -244,17 +269,14 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
 
   art("TRAITEMENT DES DONNÉES PERSONNELLES");
   para(`Conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée, dans le cadre de la gestion du personnel et aux fins du traitement de la paie, la Société est conduite à solliciter des données personnelles concernant ${N}. Ces données font l'objet d'un traitement par la Société, représentée par ${representative(em)} en sa qualité de ${em.representativeTitle ?? "représentant légal"}, considéré comme étant le responsable de ces traitements.`);
-  para(`En signant le présent contrat, ${N} autorise la Société à collecter, enregistrer et stocker ces données qui ne seront traitées et utilisées que dans la mesure de ce qui est nécessaire à l'exécution du contrat de travail, à l'accomplissement par la Société des obligations qui lui incombent et dans la limite des délais de prescription applicables en matière sociale.`);
-  para("Outre les services de la Société habilités à les traiter en raison de leur rôle, les destinataires de ces données sont strictement limités à ce jour aux organismes et personnes suivants : URSSAF, caisse de retraite, organisme de prévoyance, service des impôts, service de médecine du travail compétents, France Travail.");
-  para(`${N} peut également, sous certaines conditions, bénéficier d'un droit à l'effacement des données personnelles transmises à l'employeur et d'un droit à la portabilité de ces données.`);
+  for (const t of dataClauses(em, p)) para(t);
 
   art("OBLIGATIONS DU SALARIÉ");
   b.push({ kind: "para", text: `${n}.1. Confidentialité`, bold: true });
   para(`${N} devra se considérer comme ${g(p, "lié", "liée")} par une obligation de discrétion en ce qui concerne les informations et / ou documents confidentiels dont ${il(p)} pourrait avoir connaissance dans l'exercice de ses fonctions, tant au cours de son contrat qu'après la rupture de celui-ci.`);
   b.push({ kind: "para", text: `${n}.2. Loyauté`, bold: true });
   para(`${N} est ${g(p, "lié", "liée")} par une obligation de loyauté envers la Société tant au cours de l'exécution de son contrat, qu'après la rupture de celui-ci.`);
-  para(`${il(p).charAt(0).toUpperCase() + il(p).slice(1)} s'engage ainsi à ne pas dénigrer la Société ni aucune société du Groupe, dans un cadre public comme privé. ${il(p).charAt(0).toUpperCase() + il(p).slice(1)} s'engage, notamment, à ne pas publier de commentaires, avis ou remarques sur tout site internet qui pourraient porter atteinte à l'image de marque de la Société.`);
-  para("Tout manquement à cette obligation sera de nature à constituer une faute grave pouvant justifier la rupture du contrat de travail.");
+  para(`Dans le respect de sa liberté d'expression, ${il(p)} s'abstient de tout propos injurieux, diffamatoire ou excessif à l'égard de la Société ou d'une société du Groupe, notamment par la publication de commentaires ou d'avis en ligne.`);
 
   art("RUPTURE DU CONTRAT DE TRAVAIL");
   para("En cas de licenciement, sauf faute grave ou lourde, l'employeur devra le notifier par écrit et respecter un préavis conforme aux dispositions de la convention collective nationale des HCR.");
@@ -314,7 +336,7 @@ export function extraDoc(em: Employer, p: Person, c: ContractData, x: ContractEx
   para("Conformément aux dispositions légales, le présent contrat cessera de plein droit à son terme, sans qu'il soit besoin d'un préavis ou d'une notification préalable, et sans qu'il puisse se poursuivre par tacite reconduction.");
   art("TEMPS DE TRAVAIL");
   para(`La durée de travail prévisionnelle de la vacation est fixée à ${vac} heures.`);
-  para("Toutefois, en fonction des nécessités de l'exploitation et de l'activité de l'établissement, cette durée pourra être adaptée ou prolongée dans le respect des dispositions légales et conventionnelles en vigueur, et notamment des durées maximales de travail.");
+  para("Toute modification de cette durée fait l'objet d'un accord écrit entre les Parties (avenant), dans le respect des durées maximales de travail légales et conventionnelles.");
   para(`Les horaires de travail seront communiqués à ${s} avant sa prise de poste. Seules les heures réellement effectuées, enregistrées dans le système de gestion du temps de l'entreprise, seront rémunérées.`);
   art("RÉMUNÉRATION");
   para(`${N} percevra une rémunération calculée sur la base suivante :`);
@@ -325,18 +347,17 @@ export function extraDoc(em: Employer, p: Person, c: ContractData, x: ContractEx
   para(`${N} exercera ses fonctions à l'adresse suivante : ${em.address ?? em.establishmentName}.`);
   art("ÉGALITÉ DE TRAITEMENT");
   para(`Conformément à l'article L1242-14 du Code du travail, ${N} bénéficie, pendant la durée du présent contrat, des mêmes droits et avantages que les salariés en contrat à durée indéterminée de l'établissement, sous réserve des dispositions particulières propres aux contrats à durée déterminée.`);
-  art("DISPENSE DE MUTUELLE");
-  para(`Compte tenu de la durée du présent contrat, ${N} est ${g(p, "informé", "informée")} de son droit à bénéficier d'une dispense d'affiliation au régime collectif et obligatoire de complémentaire santé de l'entreprise, conformément aux dispositions légales en vigueur.`);
-  para(`En signant le présent contrat, ${N} demande expressément à bénéficier de cette dispense pour toute la durée de son contrat et renonce à son affiliation au régime collectif de complémentaire santé de l'entreprise.`);
-  art("CAMÉRAS DE SURVEILLANCE");
-  para(`${N} est ${g(p, "informé", "informée")} que l'établissement est placé sous vidéosurveillance pour des raisons de protection des individus et des biens, et en application du pouvoir de l'employeur de surveiller et de contrôler ses salariés. De ce fait et si nécessaire, les images pourront être utilisées contre ${s} à des fins disciplinaires, conformément au Règlement (UE) 2016/679 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée.`);
+  art("RETRAITE, PRÉVOYANCE ET COMPLÉMENTAIRE SANTÉ");
+  para(`La caisse de retraite complémentaire dont relève ${N} est ${em.pensionFund ?? "____________"}. ${N} bénéficie du régime de prévoyance de l'entreprise auprès de ${em.welfareFund ?? "____________"}.`);
+  para(`${N} est ${g(p, "affilié", "affiliée")} au régime collectif et obligatoire de complémentaire santé de l'entreprise${em.healthInsurer ? ` (${em.healthInsurer})` : ""}. Compte tenu de la durée du contrat, ${il(p)} peut demander à en être ${g(p, "dispensé", "dispensée")} dans les cas prévus par le Code de la sécurité sociale. Cette dispense ne résulte pas du présent contrat : elle suppose une demande écrite distincte de ${N}, accompagnée des justificatifs requis, que la Société conserve.`);
+  if (em.cameras) { art("VIDÉOSURVEILLANCE"); for (const t of cctvClauses(em, p)) para(t); }
   art("DISCIPLINE, TENUE ET CONFIDENTIALITÉ");
   para(`Compte tenu de la nature de son emploi comportant un contact possible avec la clientèle, ${N} s'engage à porter une tenue correcte et adaptée aux consignes de l'établissement et à faire preuve d'une hygiène irréprochable.`);
-  para(`${N} s'engage à adopter un comportement exemplaire, tant à l'égard de la clientèle que de ses collègues. ${il(p).charAt(0).toUpperCase() + il(p).slice(1)} serait ${g(p, "considéré", "considérée")} comme ${g(p, "fautif", "fautive", "fautif(ve)")} s'${il(p)} prenait son poste sous l'effet de l'alcool ou de stupéfiants, ou en consommait pendant ses heures de travail, ce qui pourrait justifier une rupture immédiate du contrat pour faute grave.`);
+  para(`${N} s'engage à adopter un comportement exemplaire, tant à l'égard de la clientèle que de ses collègues. ${il(p).charAt(0).toUpperCase() + il(p).slice(1)} serait ${g(p, "considéré", "considérée")} comme ${g(p, "fautif", "fautive", "fautif(ve)")} s'${il(p)} prenait son poste sous l'effet de l'alcool ou de stupéfiants, ou en consommait pendant ses heures de travail, et s'exposerait à une procédure disciplinaire dans les conditions prévues par le Code du travail.`);
   para(`${N} devra se considérer comme ${g(p, "lié", "liée")} par une obligation de discrétion concernant les informations et/ou documents confidentiels dont ${il(p)} pourrait avoir connaissance dans l'exercice de ses fonctions, tant au cours du contrat qu'après son terme.`);
   art("TRAITEMENT DES DONNÉES PERSONNELLES");
   para(`Conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée, la Société est conduite à solliciter des données personnelles concernant ${N}, dans le cadre de la gestion du personnel et du traitement de la paie.`);
-  para(`En signant le présent contrat, ${N} autorise la Société à collecter, enregistrer et stocker ces données, qui ne seront traitées que dans la mesure nécessaire à l'exécution du contrat et dans la limite des délais de prescription applicables en matière sociale. ${N} peut, sous certaines conditions, exercer ses droits d'accès, de rectification, d'effacement et de portabilité de ces données auprès de ${representative(em)}.`);
+  for (const t of dataClauses(em, p)) para(t);
   art("OUTILS NUMÉRIQUES ET SIGNATURE ÉLECTRONIQUE");
   para(`La Société utilise le logiciel ${x.hrSoftware ?? "ALTAIR"}, qui fait office de Système d'Information des Ressources Humaines (SIRH) et qui permet de centraliser l'ensemble des informations relatives à la relation de travail, notamment le planning, le décompte des heures et les bulletins de paie.`);
   para(`En signant le présent contrat, ${N} accepte expressément le recours à la signature électronique pour l'ensemble des documents relatifs à la conclusion, à l'exécution ou à la rupture de son contrat de travail, et disposera d'un accès personnel à l'application ${x.hrSoftware ?? "ALTAIR"} lui permettant de consulter les documents qui lui sont destinés, en ce compris ses bulletins de paie.`);
@@ -402,7 +423,8 @@ export function hoursAmendmentDoc(em: Employer, p: Person, root: ContractData, p
     { kind: "list", items: [`Ancien salaire brut mensuel : ${pp.gross ? eur(pp.gross) : "____________ €"}`, `Nouveau salaire brut mensuel : ${np.gross ? eur(np.gross) : "____________ €"}`] },
     ...(next.weeklyHours && new D(next.weeklyHours).gt(35) ? [{ kind: "para" as const, text: "Ce salaire brut inclut les majorations applicables aux heures supplémentaires, conformément à la convention collective nationale des Hôtels, Cafés, Restaurants (HCR) du 30 avril 1997." }] : []),
     { kind: "para", text: "Cette rémunération continuera de lui être versée à l'échéance de chaque mois." },
-    { kind: "heading", text: `ARTICLE 4 — ACCORD EXPRÈS ${g(p, "DU SALARIÉ", "DE LA SALARIÉE", "DU SALARIÉ")}` },
+    ...partTimeArticle(prev, next, salarie(p), "ARTICLE 4 — TEMPS PARTIEL : RÉPARTITION ET MODIFICATIONS"),
+    { kind: "heading", text: `ARTICLE ${partTimeTermsChanged(prev, next) ? 5 : 4} — ACCORD EXPRÈS ${g(p, "DU SALARIÉ", "DE LA SALARIÉE", "DU SALARIÉ")}` },
     { kind: "para", text: `${N} accepte expressément les modifications portant sur sa durée du travail et sa rémunération. Le présent avenant est conclu d'un commun accord entre les Parties et entre en vigueur à la date mentionnée ci-dessus.` },
     ...signatures(em, p, { esign: esignNote(p, "avenant") }),
   ];
@@ -460,12 +482,12 @@ export function warningDoc(em: Employer, p: Person, w: WarningInput, now: Date):
   const object = w.kind === "retard" ? "Avertissement — Retards répétés" : w.kind === "vol" ? "Avertissement — Vol" : "Avertissement";
   const body: Block[] = w.kind === "retard" ? [
     { kind: "para", text: `Nous avons été amenés à constater que vous vous êtes ${g(p, "présenté", "présentée")} en retard à votre poste de travail à plusieurs reprises, et notamment le ${frDate(w.date)}${w.detail ? ` (${w.detail})` : ""}, sans justification valable portée à notre connaissance.` },
-    { kind: "para", text: "Nous vous rappelons que le respect des horaires de travail et des plannings communiqués via l'application ALTAIR constitue une obligation contractuelle essentielle, rappelée par le règlement intérieur de l'établissement." },
+    { kind: "para", text: `Nous vous rappelons que le respect des horaires de travail et des plannings communiqués via l'application ALTAIR constitue une obligation contractuelle essentielle${em.internalRules ? ", rappelée par le règlement intérieur de l'établissement" : ""}.` },
     { kind: "para", text: "Ce comportement perturbe l'organisation du service et n'est pas conforme à ce que nous sommes en droit d'attendre de votre part. Nous vous demandons de veiller, à l'avenir, à respecter scrupuleusement vos horaires de prise de poste." },
     { kind: "para", text: "Nous attirons votre attention sur le fait qu'en cas de renouvellement de ce type de manquement, nous serions contraints d'envisager une sanction plus sévère, pouvant aller jusqu'au licenciement." },
   ] : w.kind === "vol" ? [
     { kind: "para", text: `Nous avons été amenés à constater, le ${frDate(w.date)}, les faits suivants : ${w.detail}` },
-    { kind: "para", text: "Ces faits sont susceptibles de caractériser une appropriation non autorisée de biens appartenant à l'établissement, en violation du règlement intérieur et de votre obligation de loyauté envers la Société." },
+    { kind: "para", text: `Ces faits sont susceptibles de caractériser une appropriation non autorisée de biens appartenant à l'établissement, en violation ${em.internalRules ? "du règlement intérieur et " : ""}de votre obligation de loyauté envers la Société.` },
     { kind: "para", text: "De tels agissements sont particulièrement graves et ne sauraient être tolérés au sein de notre établissement." },
     { kind: "para", text: "Nous vous précisons que la Direction se réserve le droit d'engager, en cas de renouvellement ou de faits d'une gravité équivalente, une procédure disciplinaire pouvant aller jusqu'au licenciement pour faute grave, ainsi que toute action judiciaire utile à la sauvegarde de ses intérêts." },
   ] : [

@@ -14,6 +14,8 @@ import { loadScope } from "../scope-data";
 export const metadata: Metadata = { title: "Alertes" };
 
 const sections = (priceHint: string): { kind: AlertKind; title: string; hint: string }[] => [
+  { kind: "incident", title: "Accidents et incidents graves", hint: "Signalés au registre des incidents et pas encore clos avec la suite donnée ; responsables et RH prévenus dès le signalement" },
+  { kind: "caisse", title: "Écarts de caisse", hint: "Comptage de caisse du jour ou de la veille qui s'écarte des espèces attendues d'après les ventes importées : en orange dès le premier centime, en rouge à partir de 20 € (repère ALTAIR)" },
   { kind: "tresorerie", title: "Trésorerie", hint: "Prévision sur 30 jours depuis Pennylane : passage sous le seuil, factures fournisseurs ou clients en retard, TVA estimée à payer sous 10 jours, Pennylane non relu depuis 3 jours" },
   { kind: "masse_salariale", title: "Masse salariale", hint: "Masse salariale estimée (planning, pointages, contrats, coefficient à valider par l'expert-comptable) au-dessus du seuil en % du CA HT du mois en cours" },
   { kind: "equipe", title: "Équipe", hint: "Contrat en cours payé sous le SMIC horaire brut (salariés majeurs ; apprentis et stagiaires non contrôlés)" },

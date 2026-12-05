@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { addContractAction, archiveEmployeeAction, deleteEmployeeAction, endContractAction, planningHiddenAction, type ActionState } from "./actions";
+import { addContractAction, partTimeTermsAction, archiveEmployeeAction, deleteEmployeeAction, endContractAction, planningHiddenAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ContractFields, type ContractValues } from "./contract-fields";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -41,6 +41,22 @@ export function EndContractForm({ contractId, reasons, defaultDate }: { contract
         <div><Label htmlFor={`reason-${contractId}`} required>Motif</Label><Select id={`reason-${contractId}`} name="endReason" defaultValue=""><option value="">—</option>{reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select></div>
       </div>
       <Button type="submit" size="sm" variant="secondary" disabled={p}>{p ? "Enregistrement…" : "Enregistrer la fin de contrat"}</Button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+/** Temps partiel déjà embauché : compléter la répartition écrite (et le motif sous 24 h) sans faire d'avenant. */
+export function PartTimeTermsForm({ contractId, schedule, derogation, below24 }: { contractId: string; schedule: string | null; derogation: string | null; below24: boolean }) {
+  const [s, a, p] = useActionState(partTimeTermsAction, init);
+  const aSubmit = useKeptSubmit(s, a);
+  return (
+    <form action={a} onSubmit={aSubmit} className="space-y-3" data-testid="part-time-terms">
+      <input type="hidden" name="contractId" value={contractId} />
+      <p className="text-xs text-muted">À reprendre du contrat signé. Une nouvelle répartition décidée ensuite se fait par avenant.</p>
+      <div><Label htmlFor={`pts-${contractId}`} required>Répartition des heures entre les jours</Label><Input id={`pts-${contractId}`} name="partTimeSchedule" defaultValue={schedule ?? ""} maxLength={400} placeholder="Ex. lundi 5 h, mardi 5 h, vendredi 5 h, samedi 5 h" /></div>
+      {below24 && <div><Label htmlFor={`ptd-${contractId}`} required>Motif de la durée inférieure à 24 h</Label><Input id={`ptd-${contractId}`} name="partTimeDerogation" defaultValue={derogation ?? ""} maxLength={200} placeholder="Ex. demande écrite du salarié (études)" /></div>}
+      <Button type="submit" size="sm" variant="secondary" disabled={p}>{p ? "Enregistrement…" : "Enregistrer la répartition"}</Button>
       <Msg s={s} />
     </form>
   );

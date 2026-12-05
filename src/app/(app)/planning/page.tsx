@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight, Plus, Printer, Trash2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { clockedTimesForWeek, cumulativeBalances, listShiftTemplates, weekPerformance } from "@/lib/services/planning";
+import { clockedTimesForWeek, cumulativeBalances, findReplacements, listShiftTemplates, planningReadAt, shiftVersion, weekPerformance } from "@/lib/services/planning";
 import { planningCostStrip } from "@/lib/services/planning-strip";
 import { CostStrip } from "@/components/planning/cost-strip";
 import { D, formatEUR, Money } from "@/lib/finance";
@@ -12,7 +12,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
-import { AbsenceEditor, BudgetForm, BulkDeleteForm, DayNoteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions } from "./editors";
+import { AbsenceEditor, BudgetForm, ReplacementList, BulkDeleteForm, DayNoteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions } from "./editors";
 import { DraggableShift, DraggableTemplate, DropCell, TimelineBar } from "./dnd";
 
 export const metadata: Metadata = { title: "Planning" };
@@ -49,13 +49,15 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const editShift = typeof sp.shift === "string" ? allShifts.find((x) => x.id === sp.shift) : undefined;
   const addFor = typeof sp.ajout === "string" ? sp.ajout : null;
   const absFor = typeof sp.absence === "string" ? w.rows.find((r) => r.employee.id === sp.absence) : undefined;
+  const wantReplacement = canManage && editShift && !editShift.validatedAt && sp.remplacant === "1";
+  const replacement = wantReplacement ? await findReplacements(s.ctx, editShift.id) : null;
   const editDate = isDate(sp.date) ? sp.date : jour;
   const closeHref = vue === "jour" ? `${base}&semaine=${monday}&vue=jour&jour=${jour}` : vue === "heures" ? `${base}&semaine=${monday}&vue=heures` : `${base}&semaine=${monday}`;
   const bulk = canManage && sp.panneau === "suppression";
   const panel = bulk ? (
     <Card className="mb-6 max-w-4xl">
       <CardTitle action={<Link href={closeHref} className="text-xs text-muted hover:text-fg">Fermer</Link>} hint="Les shifts déjà validés (heures réelles) sont conservés">Supprimer des shifts sur plusieurs personnes</CardTitle>
-      <BulkDeleteForm c={c} employees={w.rows.filter((r) => shownTeams.includes(r.employee.team)).map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }))}
+      <BulkDeleteForm c={c} readAt={await planningReadAt()} employees={w.rows.filter((r) => shownTeams.includes(r.employee.team)).map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }))}
         days={w.days.map((d, i) => ({ date: d, label: `${DAY_LABELS[i]} ${shortDate(d)}` }))} />
     </Card>
   ) : canManage && (editShift || addFor || absFor) ? (
@@ -75,6 +77,19 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             <ShiftEditor c={c} employees={employees} teams={w.teams} shift={editShift}
               templates={templates.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, team: t.team }))}
               defaults={addFor ? (addFor.startsWith("equipe:") ? { team: addFor.slice(7), date: editDate } : { employeeId: addFor, date: editDate }) : undefined} />
+          )}
+          {editShift && !editShift.validatedAt && (
+            <div className="mt-4 border-t border-border pt-4">
+              {replacement ? (
+                <>
+                  <h3 className="mb-2 text-sm font-semibold">Remplaçants possibles · équipe {editShift.team}</h3>
+                  <ReplacementList c={c} shift={{ id: editShift.id, date: editShift.date, version: shiftVersion(editShift) }}
+                    candidates={replacement.candidates.map((x) => ({ employeeId: x.employeeId, name: x.name, hours: fmtHours(x.minutesAfter), contract: x.contractMinutes === null ? null : fmtHours(x.contractMinutes), warnings: x.warnings, sameDay: x.sameDay }))} />
+                </>
+              ) : (
+                <Link href={`${closeHref}&shift=${editShift.id}&remplacant=1`} className={buttonClass("secondary", "sm")} data-testid="find-replacement">Trouver un remplaçant</Link>
+              )}
+            </div>
           )}
           {editShift && editShift.employeeId && editShift.date <= today && <div className="mt-4"><ValidationForm c={c} shift={{ ...editShift, validated: !!editShift.validatedAt }} /></div>}
         </>
@@ -97,7 +112,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const chipClass = (x: (typeof allShifts)[number]) => cn("block rounded-md border px-1.5 py-1 text-[11px] leading-tight", shiftColor(x).cls, canManage && "hover:ring-1 hover:ring-accent");
   const chipHref = (x: (typeof allShifts)[number]) => `${base}&semaine=${monday}&shift=${x.id}${vue === "jour" ? `&vue=jour&jour=${jour}` : ""}`;
   const chip = (x: (typeof allShifts)[number]) => canManage && !x.validatedAt
-    ? <DraggableShift key={x.id} id={x.id} href={chipHref(x)} className={chipClass(x)} title="Glisser vers une autre case pour déplacer (Alt ou Ctrl : copier)">{chipBody(x)}</DraggableShift>
+    ? <DraggableShift key={x.id} id={x.id} version={shiftVersion(x)} href={chipHref(x)} className={chipClass(x)} title="Glisser vers une autre case pour déplacer (Alt ou Ctrl : copier)">{chipBody(x)}</DraggableShift>
     : <Link key={x.id} href={canManage ? chipHref(x) : "#"} className={chipClass(x)}>{chipBody(x)}</Link>;
   /** Heures réellement pointées (pointeuse), sous le planning : seulement pour les rôles qui voient la pointeuse. */
   const clockedLine = (empId: string, d: string) => {
@@ -227,6 +242,9 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           </ul>
         </Card>
       )}
+      {w.averageMissingWeeks > 0 && w.rows.length > 0 && (
+        <p className="mt-3 text-xs text-muted" data-testid="hcr-average-missing">Moyenne sur 12 semaines (46 h au plus, convention HCR) : Donnée manquante, {w.averageMissingWeeks} des 11 semaines précédentes sans planning dans ALTAIR.</p>
+      )}
     </>
   );
 
@@ -354,7 +372,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                         <div key={x.id} className="grid grid-cols-[9rem_1fr] items-center gap-2 text-xs">
                           <span className="truncate">{r ? `${r.employee.firstName} ${r.employee.lastName}` : <span className="text-warning">À pourvoir</span>}</span>
                           <div className="relative h-7 rounded-md bg-surface-2">
-                            <TimelineBar id={x.id} href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&shift=${x.id}`} start={sp2.start} end={sp2.end} from={from} to={to}
+                            <TimelineBar id={x.id} version={shiftVersion(x)} href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&shift=${x.id}`} start={sp2.start} end={sp2.end} from={from} to={to}
                               label={`${x.startTime}–${x.endTime}${x.tag ? ` · ${x.tag}` : ""}`} className={shiftColor(x).cls} canEdit={canManage && !x.validatedAt} />
                           </div>
                           {x.employeeId && clocked?.get(`${x.employeeId}|${jour}`) && <><span /><div className="-mt-1">{clockedLine(x.employeeId, jour)}</div></>}

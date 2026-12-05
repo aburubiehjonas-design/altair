@@ -42,7 +42,7 @@ const step = async (name, fn) => {
   }
 };
 
-// Caméra simulée : la borne de pointage prend une photo obligatoire.
+// Caméra simulée (option photo d'une tablette, autres captures).
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: true }); };
 
@@ -273,7 +273,7 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
   // 30,86 + 53,40 = 84,26 HT ; TVA 1,70 + 10,68 = 12,38 ; TTC 96,64
   await p.getByText("96,64 €").first().waitFor();
   await p.getByText("Échéance").waitFor();
-  assert.ok(await p.getByText("05/12/2026").isVisible(), "échéance = date + 30 j");
+  assert.ok(await p.getByText("05/12/2026", { exact: true }).isVisible(), "échéance = date + 30 j");
   await shot(p, "10-facture");
   await p.goto(BASE + "/achats/prix");
   await p.getByText("Tomates E2E").waitFor();
@@ -1318,14 +1318,14 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   assert.ok(scrollW <= 392, `panne : pas de défilement horizontal (${scrollW}px)`);
   await shot(m, "48-cuisine-panne-mobile");
   const issueUrl = m.url().replace(/\?.*$/, "");
-  // Borne « shifts du jour » (v0.176, sans code) : carte, détail du shift, « Commencer mon shift », photo 3-2-1 obligatoire puis signature.
+  // Borne « shifts du jour » (v0.176, sans code) : carte, détail du shift, « Commencer mon shift », puis signature (pas de photo, REG-001).
   await ctx.grantPermissions(["camera"], { origin: BASE });
   await m.goto(BASE + "/pointeuse/borne");
   const tile = m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" });
   await tile.getByRole("button").click();
   await m.getByRole("dialog").getByText("Détails du shift").waitFor();
   await m.getByRole("button", { name: "Commencer mon shift" }).click();
-  await m.getByRole("dialog").getByText("Contrôle de photo").waitFor();
+  assert.equal(await m.getByRole("dialog").getByText("Contrôle de photo").count(), 0, "pas de photo à la borne par défaut");
   const sigPad = m.getByRole("img", { name: "Signez dans le cadre" });
   await sigPad.waitFor({ timeout: 15000 });
   const sbox = await sigPad.boundingBox();

@@ -16,9 +16,9 @@ export default async function KioskPage({ searchParams }: { searchParams: Promis
   const r = est ? await kioskBoard(s.ctx, est.id) : null;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Pointeuse" title="Borne de pointage" description="Chacun touche sa carte, « Commencer mon shift » ou « Terminer mon shift », puis la borne le prend en photo et il signe au doigt : pas de code à retenir. Laissez cette page ouverte sur la tablette de l'établissement (sur iPad : Partager, puis « Sur l'écran d'accueil » pour l'ouvrir en plein écran)."
+      <PageHeader eyebrow="ALTAIR Pointeuse" title="Borne de pointage" description="Chacun touche sa carte, « Commencer mon shift » ou « Terminer mon shift », puis signe au doigt : pas de code à retenir, pas de photo (sauf option activée sur une tablette appairée, réglage Tablettes). Laissez cette page ouverte sur la tablette de l'établissement (sur iPad : Partager, puis « Sur l'écran d'accueil » pour l'ouvrir en plein écran)."
         actions={<EstablishmentPicker action="/pointeuse/borne" establishments={scope.establishments} selected={est?.id ?? ""} />} />
-      {!est || !r ? <EmptyState title="Aucun établissement accessible" /> : <ShiftKiosk key={est.id} establishmentId={est.id} establishmentName={r.establishment.name} initial={{ cards: r.cards, late: r.late, syncedAt: r.syncedAt }} />}
+      {!est || !r ? <EmptyState title="Aucun établissement accessible" /> : <ShiftKiosk key={est.id} photo={!!s.tablet?.device.photoOnPunch} establishmentId={est.id} establishmentName={r.establishment.name} initial={{ cards: r.cards, late: r.late, syncedAt: r.syncedAt }} />}
       {est && r && <KioskQr key={`qr-${est.id}`} establishmentId={est.id} />}
     </>
   );

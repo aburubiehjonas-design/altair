@@ -16,6 +16,7 @@ import { closeIncident, listIncidents, reportIncident } from "@/lib/services/inc
 import { closingReport } from "@/lib/services/closing-report";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
+import { listAlerts } from "@/lib/services/alerts";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Image PNG minimale (signature + IHDR) : reconnue comme image par sa signature.
@@ -99,6 +100,12 @@ describe("comptage de caisse", () => {
     await expect(recordCashCount(opener, { establishmentId: est, counts: { "10": 1 } })).rejects.toThrow(PermissionDeniedError);
     await expect(cancelCashCount(waiter, r.id, "Erreur de saisie")).rejects.toThrow(PermissionDeniedError);
     await expect(db.execute(sql`update cash_counts set counted_total = 1 where id = ${r.id}`)).rejects.toThrow();
+    // MET-013 : l'écart (145,70 €, au-delà de 20 €) remonte en alerte rouge pour qui voit la finance, pas pour la personne qui compte.
+    const cash = (await listAlerts(A.ctx, [est], today)).filter((a) => a.kind === "caisse");
+    expect(cash).toEqual([expect.objectContaining({ severity: "danger", title: expect.stringMatching(/Le Bistrot : écart de caisse de \+145,70\s€ le /) })]);
+    expect((await listAlerts(waiter, [est], today)).some((a) => a.kind === "caisse")).toBe(false);
+    // Revue lot 10 : le contrôleur de gestion (finance et ventes, sans la maintenance) voit aussi l'écart.
+    expect((await listAlerts({ ...A.ctx, role: "controller" }, [est], today)).some((a) => a.kind === "caisse")).toBe(true);
   });
   it("sorties d'espèces notées par l'équipe et déduites de l'attendu ; annulées par la direction, jamais supprimées", async () => {
     const w = await recordCashWithdrawal(waiter, { establishmentId: est, kind: "fournisseur", amount: "20,00", label: "Pain du boulanger" });
@@ -177,6 +184,30 @@ describe("cahier de liaison et incidents", () => {
     const rows = await listIncidents(A.ctx, est, { from: today, to: today });
     expect([rows[0]!.status, rows[0]!.closedBy]).toEqual(["clos", "Service"]);
   });
+  it("MET-003 : accident signalé, responsables et RH prévenus tout de suite, détail de santé réservé, alerte jusqu'à la clôture", async () => {
+    const before = (await db.select().from(schema.notifications).where(eq(schema.notifications.userId, A.ctx.userId))).length;
+    const minor = await reportIncident(waiter, { establishmentId: est, kind: "casse", severity: "mineur", title: "Verre cassé" });
+    expect(minor.notified).toBe(0);
+    const acc = await reportIncident(waiter, { establishmentId: est, kind: "accident", severity: "important", title: "Commis brûlé à la main (friteuse)",
+      victim: "Marc Test", witnesses: "Lea Test", injury: "Brûlure main droite", care: "Eau froide 15 min", stoppage: "inconnu" });
+    expect(acc.notified).toBeGreaterThan(0);
+    const notes = await db.select().from(schema.notifications).where(eq(schema.notifications.userId, A.ctx.userId));
+    expect(notes.length).toBe(before + 1);
+    expect(notes.find((n) => n.kind === "accident")).toMatchObject({ title: "Le Bistrot : accident signalé", href: `/service/incidents?e=${est}` });
+    expect((await db.select().from(schema.notifications).where(eq(schema.notifications.userId, waiter.userId))).some((n) => n.kind === "accident")).toBe(false);
+    // Lésion et soins : visibles du responsable, pas de l'équipe ; le journal ne les recopie pas.
+    expect((await listIncidents(A.ctx, est, { openOnly: true })).find((i) => i.id === acc.id)!.accident).toMatchObject({ injury: "Brûlure main droite", victim: "Marc Test" });
+    const staffView = await listIncidents({ ...waiter, role: "staff" }, est, { openOnly: true }).catch(() => null);
+    if (staffView) expect(staffView.find((i) => i.id === acc.id)!.accident).toBeNull();
+    // Le comptable a le dossier sensible pour la paie, pas le détail de santé d'un accident (revue lot 10).
+    expect((await listIncidents({ ...A.ctx, role: "accountant" }, est, { openOnly: true })).find((i) => i.id === acc.id)!.accident).toBeNull();
+    const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, acc.id));
+    expect(JSON.stringify(audit!.after)).not.toContain("Brûlure");
+    const alert = () => listAlerts(A.ctx, [est], today).then((a) => a.filter((x) => x.kind === "incident"));
+    expect(await alert()).toEqual([expect.objectContaining({ severity: "danger", title: "Le Bistrot : 1 accident(s) ou incident(s) grave(s) ouvert(s)" })]);
+    await closeIncident(A.ctx, acc.id, "Déclaration faite avec le cabinet");
+    expect(await alert()).toEqual([]);
+  });
 });
 
 describe("rapport de fermeture", () => {
@@ -185,7 +216,7 @@ describe("rapport de fermeture", () => {
     const sec = r.sections.find((s) => s.code === "service")!;
     const v = (k: string) => sec.lines.find((l) => l.figure.key === k)?.figure;
     expect(v("service.opening_missed")).toBeUndefined();
-    expect(v("service.incidents")!.value).toBe("1");
+    expect(v("service.incidents")!.value).toBe("3");
     expect(v("service.logbook")!.value).toBe("1");
     expect(v("service.photos")!.value).toBe("5"); // 2 liste de contrôle + 1 tâche + 1 message + 1 ticket de caisse
     expect([v("service.cash_counted")!.value, v("service.cash_gap")!.value, v("service.cash_gap")!.status]).toEqual(["211.70", "165.70", "estimated"]);

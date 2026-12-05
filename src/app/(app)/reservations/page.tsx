@@ -28,6 +28,7 @@ function ResRow({ r, canManage }: { r: Row; canManage: boolean }) {
           <Badge tone="neutral">{r.covers} couv.</Badge>
           {r.tables.length > 0 && <Badge tone="accent">T. {r.tables.map((t) => t.label).join(" + ")}</Badge>}
           <Badge tone={statusTone(r.status) as Tone}>{statusLabel(r.status)}</Badge>
+          {r.allergies && <Badge tone="danger">Allergies : {r.allergies}</Badge>}
         </span>
         <span className="mt-0.5 block text-xs text-muted">{sourceLabel(r.source)}{r.request ? ` · ${r.request}` : ""}{r.internalNote ? ` · Note : ${r.internalNote}` : ""}</span>
       </Link>
@@ -90,6 +91,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
             <li key={r.id}><Link href={`/reservations/${r.id}`} className="flex flex-wrap items-center gap-2 py-2.5 text-sm hover:text-accent">
               <span className="w-32 text-muted">{fmt(r.day, { weekday: "short", day: "numeric", month: "short" })} · {r.time}</span>
               <span className="font-medium">{r.name}</span><Badge tone="neutral">{r.covers} couv.</Badge><Badge tone={statusTone(r.status) as Tone}>{statusLabel(r.status)}</Badge>
+              {r.allergies && <Badge tone="danger">Allergies : {r.allergies}</Badge>}
             </Link></li>
           ))}</ul> : <p className="text-sm text-muted">Aucune réservation trouvée.</p>}
         </Card>

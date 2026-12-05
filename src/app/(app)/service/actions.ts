@@ -8,6 +8,7 @@ import { cancelCashCount, cancelCashWithdrawal, recordCashCount, recordCashWithd
 import { cancelWaiterClosing, recordWaiterClosing } from "@/lib/services/waiter-closings";
 import { markLogbookDone, postLogbookEntry } from "@/lib/services/logbook";
 import { closeIncident, reportIncident } from "@/lib/services/incidents";
+import { declareOutage, restoreOutage } from "@/lib/services/briefing";
 import { CASH_DENOMINATIONS } from "@/lib/ops/service";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -70,11 +71,25 @@ export async function cancelWaiterClosingAction(_p: FormState, f: FormData): Pro
 }
 export async function reportIncidentAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("maintenance.report", async (ctx) => {
-    await reportIncident(ctx, { establishmentId: str(f, "establishmentId"), kind: str(f, "kind") as "autre", severity: str(f, "severity") as "mineur", title: str(f, "title"),
-      description: str(f, "description"), actionsTaken: str(f, "actionsTaken"), occurredTime: str(f, "occurredTime") }, await photoOf(f));
-    return "Incident enregistré : la direction le voit dans le registre et dans le rapport de fermeture.";
+    const r = await reportIncident(ctx, { establishmentId: str(f, "establishmentId"), kind: str(f, "kind") as "autre", severity: str(f, "severity") as "mineur", title: str(f, "title"),
+      description: str(f, "description"), actionsTaken: str(f, "actionsTaken"), occurredTime: str(f, "occurredTime"),
+      victim: str(f, "victim"), witnesses: str(f, "witnesses"), injury: str(f, "injury"), care: str(f, "care"), stoppage: (str(f, "stoppage") || null) as "inconnu" | null }, await photoOf(f));
+    return r.notified ? `Incident enregistré : ${r.notified} responsable(s) ou RH prévenu(s) tout de suite.` : "Incident enregistré : la direction le voit dans le registre et dans le rapport de fermeture.";
   });
 }
 export async function closeIncidentAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("maintenance.manage", async (ctx) => { await closeIncident(ctx, str(f, "id"), str(f, "followUp")); return "Incident clos."; });
+}
+
+export async function declareOutageAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("logbook.use", async (ctx) => {
+    const r = await declareOutage(ctx, { establishmentId: str(f, "establishmentId"), label: str(f, "label"), note: str(f, "note") });
+    return r.notified ? `Plat signalé épuisé : ${r.notified} personne(s) prévenue(s).` : "Plat signalé épuisé (personne d'autre au planning à prévenir).";
+  });
+}
+export async function restoreOutageAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("logbook.use", async (ctx) => {
+    const r = await restoreOutage(ctx, str(f, "id"));
+    return r.notified ? `Plat de nouveau disponible : ${r.notified} personne(s) prévenue(s).` : "Plat de nouveau disponible (personne d'autre au planning à prévenir).";
+  });
 }

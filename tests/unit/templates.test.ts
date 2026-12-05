@@ -56,7 +56,7 @@ describe("modèles du porteur", () => {
     expect(t).not.toMatch(/Combo/i);
     expect(t).toContain("est informée");
     expect(t).toContain("La Salariée");
-    expect(t).toContain("ARTICLE 17 — OUTILS NUMÉRIQUES ET SIGNATURE ÉLECTRONIQUE");
+    expect(t).toContain("ARTICLE 16 — OUTILS NUMÉRIQUES ET SIGNATURE ÉLECTRONIQUE"); // sans caméras déclarées : pas d'article vidéosurveillance
   });
 
   it("CDI 35 h, 42 h et temps partiel ; missions selon le poste", () => {
@@ -86,6 +86,55 @@ describe("modèles du porteur", () => {
     expect(cuisine).toContain("Encadrer et former les commis de cuisine");
     expect(cuisine).toContain("fixée à 6 heures");
     expect(text(extraDoc(em, p, { ...x, position: "Commis de cuisine" }, { team: "Cuisine" }, NOW))).not.toContain("Encadrer et former");
+  });
+
+  it("REG-005 : vidéosurveillance seulement si des caméras sont déclarées, information complète ; données sans « consentement »", () => {
+    const x = { ...base, kind: "extra", endDate: "2026-12-31", trialEndDate: null, monthlyGross: null, hourlyRateGross: "13.5", weeklyHours: null };
+    for (const doc of [(e: typeof em) => cdiDoc(e, p, base, { team: "Salle" }, NOW), (e: typeof em) => extraDoc(e, p, x, { team: "Salle" }, NOW)]) {
+      const without = text(doc(em));
+      expect(without).not.toMatch(/vidéosurveillance|CAMÉRAS/i);
+      expect(without).not.toContain("autorise la Société à collecter");
+      expect(without).toContain("exécution du contrat de travail et le respect des obligations légales de la Société (article 6.1.b et 6.1.c du RGPD)");
+      expect(without).toContain("réclamation auprès de la CNIL");
+      const withCams = text(doc({ ...em, cameras: true, cctvRetentionDays: "30" }));
+      expect(withCams).toContain("VIDÉOSURVEILLANCE");
+      expect(withCams).toContain("intérêt légitime de la Société (article 6.1.f du RGPD)");
+      expect(withCams).toContain("conservées 30 jours au plus");
+      expect(withCams).toContain("Commission nationale de l'informatique et des libertés");
+      expect(withCams).not.toContain("contre la Salariée");
+    }
+  });
+
+  it("REG-005 : ni tâches ménagères, ni dénigrement « public comme privé » sanctionné d'office", () => {
+    const t = text(cdiDoc(em, p, base, { team: "Salle" }, NOW));
+    expect(t).not.toContain("tâches ménagères");
+    expect(t).not.toContain("public comme privé");
+    expect(t).not.toContain("Tout manquement à cette obligation sera de nature à constituer une faute grave");
+    expect(t).toContain("Dans le respect de sa liberté d'expression");
+  });
+
+  it("REG-006 : CDI à temps partiel, répartition entre les jours écrite dans le contrat", () => {
+    const t = text(cdiDoc(em, p, { ...base, weeklyHours: "20", partTimeSchedule: "lundi, mardi, jeudi et vendredi, 5 h", partTimeDerogation: "Étudiant de moins de 26 ans poursuivant ses études" }, { team: "Salle" }, NOW));
+    expect(t).toContain("comme suit : lundi, mardi, jeudi et vendredi, 5 h.");
+    expect(t).toContain("Étudiant de moins de 26 ans poursuivant ses études");
+    expect(t).toContain("majorée de 10 %");
+  });
+
+  it("REG-007 : extra avec retraite et prévoyance, dispense de mutuelle sur demande séparée, durée modifiée par avenant", () => {
+    const x = { ...base, kind: "extra", endDate: "2026-12-31", trialEndDate: null, monthlyGross: null, hourlyRateGross: "13.5", weeklyHours: null };
+    const t = text(extraDoc(em, p, x, { team: "Salle" }, NOW));
+    expect(t).toContain("La caisse de retraite complémentaire dont relève MARTIN est Caisse retraite fictive");
+    expect(t).toContain("régime de prévoyance de l'entreprise auprès de Prévoyance fictive");
+    expect(t).toContain("demande écrite distincte");
+    expect(t).not.toContain("demande expressément à bénéficier de cette dispense");
+    expect(t).not.toContain("adaptée ou prolongée");
+    expect(t).toContain("accord écrit entre les Parties (avenant)");
+  });
+
+  it("avertissement : règlement intérieur cité seulement s'il existe", () => {
+    const w = { kind: "retard" as const, rank: 1 as const, date: "2026-11-20", detail: "" };
+    expect(text(warningDoc(em, p, w, NOW))).not.toContain("règlement intérieur");
+    expect(text(warningDoc({ ...em, internalRules: true }, p, w, NOW))).toContain("rappelée par le règlement intérieur");
   });
 
   it("attestation de travail : essai en cours, terminé, départ", () => {

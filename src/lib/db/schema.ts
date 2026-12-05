@@ -142,7 +142,7 @@ export const companies = pgTable("companies", {
   vatNumber: text("vat_number"),
   isHolding: boolean("is_holding").notNull().default(false),
   /** Mentions employeur des documents RH (lot 4, étape 4) : représentant, caisses, service de santé au travail. */
-  hrSettings: jsonb("hr_settings").$type<{ representativeName?: string; representativeTitle?: string; representativeCivility?: string; rcsCity?: string; urssafNumber?: string; mobilityArea?: string; registeredAddress?: string; urssaf?: string; pensionFund?: string; healthInsurer?: string; welfareFund?: string; occupationalHealth?: string }>(),
+  hrSettings: jsonb("hr_settings").$type<{ representativeName?: string; representativeTitle?: string; representativeCivility?: string; rcsCity?: string; urssafNumber?: string; mobilityArea?: string; registeredAddress?: string; urssaf?: string; pensionFund?: string; healthInsurer?: string; welfareFund?: string; occupationalHealth?: string; cctvRetentionDays?: string; internalRules?: string }>(),
   /**
    * Paramètres de l'impôt sur les sociétés estimé (vue Bénéfice, FIN-PROFIT-002), à valider par l'expert-comptable.
    * Null : valeurs par défaut (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI). Montants et taux en chaînes décimales.
@@ -1140,6 +1140,10 @@ export const employeeContracts = pgTable("employee_contracts", {
   cddReason: text("cdd_reason"),
   replacedPerson: text("replaced_person"),
   mealBenefit: text("meal_benefit"),
+  /** Temps partiel (REG-006, art. L3123-6) : répartition des heures entre les jours de la semaine, écrite dans le contrat. */
+  partTimeSchedule: text("part_time_schedule"),
+  /** Temps partiel de moins de 24 h (art. L3123-7) : motif de la dérogation. */
+  partTimeDerogation: text("part_time_derogation"),
   endReason: text("end_reason"),
   /** Heure d'embauche (HH:MM) demandée par la DPAE (v0.137), sur le contrat initial. */
   hireTime: text("hire_time"),
@@ -2522,6 +2526,8 @@ export const customers = pgTable("customers", {
   email: text("email"),
   notes: text("notes"),
   allergies: text("allergies"),
+  /** REG-016 : allergies = donnée de santé (art. 9 RGPD), enregistrées seulement avec l'accord explicite du client, daté ici. */
+  allergiesConsentAt: timestamp("allergies_consent_at", { withTimezone: true }),
   /** Préférences (table, vin, place au calme…). */
   preferences: text("preferences"),
   /** Anniversaire (l'année peut être inconnue : on garde la date saisie). */
@@ -2568,6 +2574,9 @@ export const reservations = pgTable("reservations", {
   request: text("request"),
   /** Note interne, jamais envoyée au client. */
   internalNote: text("internal_note"),
+  /** REG-016 : allergies déclarées par le client en ligne avec son accord explicite (donnée de santé), propres à cette réservation. */
+  allergies: text("allergies"),
+  allergiesConsentAt: timestamp("allergies_consent_at", { withTimezone: true }),
   arrivedAt: timestamp("arrived_at", { withTimezone: true }),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
@@ -4375,6 +4384,8 @@ export const inspectionShares = pgTable("inspection_shares", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   accessCount: integer("access_count").notNull().default(0),
   lastAccessAt: timestamp("last_access_at", { withTimezone: true }),
+  /** Titres de travail transmis (lot 9) : figé à la création du lien ; faux pour les liens antérieurs (registre sans titres). */
+  workPermits: boolean("work_permits").notNull().default(false),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("inspection_shares_token_uq").on(t.tokenHash),
@@ -4710,6 +4721,13 @@ export const incidents = pgTable("incidents", {
   closedAt: timestamp("closed_at", { withTimezone: true }),
   closedBy: uuid("closed_by").references(() => users.id),
   followUp: text("follow_up"),
+  /**
+   * Accident (MET-003) : personne concernée, témoins, lésion, soins, arrêt de travail. Données de santé : lues seulement par
+   * les responsables (maintenance.manage) et la RH (team.sensitive).
+   */
+  accident: jsonb("accident").$type<{ victim?: string | null; witnesses?: string | null; injury?: string | null; care?: string | null; stoppage?: "oui" | "non" | "inconnu" | null }>(),
+  /** Personnes prévenues automatiquement (identifiants), pour la traçabilité. */
+  notifiedUserIds: uuid("notified_user_ids").array(),
   createdAt: createdAt(),
 }, (t) => [
   index("incidents_est_idx").on(t.organizationId, t.establishmentId, t.occurredAt),
@@ -4717,6 +4735,27 @@ export const incidents = pgTable("incidents", {
   check("incidents_severity_ck", sql`${t.severity} IN ('mineur', 'important', 'grave')`),
   check("incidents_status_ck", sql`${t.status} IN ('ouvert', 'clos')`),
   check("incidents_closed_ck", sql`${t.status} = 'ouvert' OR (${t.closedAt} IS NOT NULL AND ${t.followUp} IS NOT NULL)`),
+]);
+
+/**
+ * Plats épuisés (« 86 », MET-009) : déclarés par la cuisine pendant le service, diffusés à la salle, affichés au briefing
+ * jusqu'à ce qu'ils soient de nouveau disponibles. Jamais supprimés (trace du service).
+ */
+export const dishOutages = pgTable("dish_outages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  businessDay: date("business_day", { mode: "string" }).notNull(),
+  label: text("label").notNull(),
+  note: text("note"),
+  declaredBy: uuid("declared_by").notNull().references(() => users.id),
+  declaredAt: timestamp("declared_at", { withTimezone: true }).notNull().defaultNow(),
+  restoredAt: timestamp("restored_at", { withTimezone: true }),
+  restoredBy: uuid("restored_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("dish_outages_day_idx").on(t.establishmentId, t.businessDay),
+  index("dish_outages_org_idx").on(t.organizationId),
 ]);
 
 /**

@@ -101,7 +101,7 @@ describe("fiches clients", () => {
 
   it("fiche : modification, doublon refusé, table préférée, consentement daté", async () => {
     const id = (await listCustomers(A.ctx, { today: DAY, q: "Lemoine" })).rows[0]!.id;
-    await updateCustomer(A.ctx, id, { lastName: "Lemoine", firstName: "Anne", phone: "0611111111", email: "anne@example.test", vip: true, allergies: "Arachide", preferences: "Table au calme", birthday: "1980-04-12" });
+    await updateCustomer(A.ctx, id, { lastName: "Lemoine", firstName: "Anne", phone: "0611111111", email: "anne@example.test", vip: true, allergies: "Arachide", allergiesConsent: true, preferences: "Table au calme", birthday: "1980-04-12" });
     await expect(createCustomer(A.ctx, { lastName: "Autre", phone: "+33611111111" })).rejects.toThrow(/déjà sur la fiche de Anne Lemoine/);
     await expect(setConsent(A.ctx, id, { email: true, sms: false, source: null })).rejects.toThrow(/comment le client a donné son accord/);
     const c = await setConsent(A.ctx, id, { email: true, sms: true, source: "oral" }, new Date("2026-12-05T10:00:00Z"));
@@ -132,8 +132,8 @@ describe("fiches clients", () => {
   });
 
   it("doublons et fusion de deux fiches du même client", async () => {
-    const a = await createCustomer(A.ctx, { lastName: "Gérard", firstName: "Anne", phone: "0677777771", allergies: "Arachide" });
-    const b = await createCustomer(A.ctx, { lastName: "GERARD", email: "anne.gerard@example.com", allergies: "Lactose", vip: true });
+    const a = await createCustomer(A.ctx, { lastName: "Gérard", firstName: "Anne", phone: "0677777771", allergies: "Arachide", allergiesConsent: true });
+    const b = await createCustomer(A.ctx, { lastName: "GERARD", email: "anne.gerard@example.com", allergies: "Lactose", allergiesConsent: true, vip: true });
     await createReservation(A.ctx, { establishmentId: est, day: DAY, time: "12:30", covers: 3, name: "Gerard", email: "anne.gerard@example.com" });
     expect((await possibleDuplicates(A.ctx, a.id)).map((d) => d.id)).toContain(b.id);
     await expect(mergeCustomers(A.ctx, a.id, a.id)).rejects.toThrow(/différentes/);
@@ -151,3 +151,19 @@ describe("fiches clients", () => {
   });
 });
 
+describe("Allergies : accord, retrait, fiches anciennes (REG-016, contrôle du lot 9)", () => {
+  it("fiche ancienne sans accord gardée et signalée ; accord décoché = allergies effacées ; retours à la ligne ignorés", async () => {
+    const c = await createCustomer(A.ctx, { lastName: "Ancien", phone: "0688888801" });
+    // Fiche saisie avant la demande d'accord (allergies sans date d'accord).
+    await db.update(schema.customers).set({ allergies: "Céleri\r\nMoutarde" }).where(eq(schema.customers.id, c.id));
+    const kept = await updateCustomer(A.ctx, c.id, { lastName: "Ancien", phone: "0688888801", allergies: "Céleri\nMoutarde" });
+    expect(kept.allergies).toBe("Céleri\nMoutarde");
+    expect(kept.allergiesConsentAt).toBeNull();
+    await expect(updateCustomer(A.ctx, c.id, { lastName: "Ancien", phone: "0688888801", allergies: "Céleri, moutarde, sésame" })).rejects.toThrow(/accord explicite/);
+    const ok = await updateCustomer(A.ctx, c.id, { lastName: "Ancien", phone: "0688888801", allergies: "Céleri\nMoutarde", allergiesConsent: true });
+    expect(ok.allergiesConsentAt).toBeInstanceOf(Date);
+    // Retrait de l'accord : case décochée, allergies effacées.
+    const withdrawn = await updateCustomer(A.ctx, c.id, { lastName: "Ancien", phone: "0688888801", allergies: "Céleri\nMoutarde" });
+    expect(withdrawn).toMatchObject({ allergies: null, allergiesConsentAt: null });
+  });
+});

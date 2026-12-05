@@ -1,5 +1,28 @@
 # Journal des modifications
 
+## [À numéroter] — 02/12/2026 — La journée d'exploitation dans ALTAIR (lot 10 du plan 90/100)
+### Ajouté
+- **Briefing du service** (Service › Briefing) : réservations du jour, clients à surveiller (VIP, allergies, demandes, grandes tables), équipe au planning, consignes du cahier de liaison et incidents ouverts, à lire à l'équipe avant le service.
+- **Plats épuisés** : la cuisine signale un plat épuisé, l'équipe de service du jour et les responsables de salle sont prévenus ; même chose quand il revient.
+- **Trouver un remplaçant** : sur un shift, les salariés de la même équipe disponibles et dont la semaine reste conforme, du moins chargé au plus chargé ; un clic leur confie le shift.
+- **Exploitation du jour** (Groupe) : par établissement, hygiène, pannes, incidents, effectif et arrivées non pointées, avec un feu et les sites à risque en tête.
+### Modifié
+- **Accident ou incident grave** : les responsables et la RH de l'établissement sont prévenus aussitôt ; l'incident reste dans les alertes jusqu'à sa clôture ; le détail de l'accident n'est lu que par eux.
+- **Écart de caisse** : alerte quand le comptage de fermeture s'écarte des espèces attendues.
+- **Planning** : un shift modifié entre-temps par quelqu'un d'autre n'est plus écrasé ; il faut recharger.
+
+## [À numéroter] — 02/12/2026 — Contrats, registres et planning plus conformes (lot 9 du plan 90/100)
+### Modifié
+- **Borne de pointage** : la signature suffit ; la photo est désactivée par défaut et reste une option par tablette.
+- **Contrats générés** : article vidéosurveillance seulement si l'établissement déclare des caméras (avec durée de conservation) ; données personnelles fondées sur le contrat et la loi ; temps partiel avec répartition des horaires et dérogation sous 24 h ; contrat d'extra avec retraite, prévoyance et complémentaire santé ; règlement intérieur cité seulement s'il existe.
+- **Registre du personnel remis à un contrôleur** : titre de travail communiqué aux contrôleurs habilités ; partie « Stagiaires » séparée.
+- **Suppression d'un établissement ou d'une société** : tant qu'une durée légale de conservation court, il faut d'abord télécharger l'archive de conservation (registre, DUERP, HACCP, décompte quotidien et hebdomadaire des heures, pointages et émargements de l'année, totaux de 13 mois, documents des salariés).
+- **Temps partiel déjà embauché** : la répartition des heures se complète sur la fiche du salarié ; les avenants qui passent à temps partiel ou changent la répartition en reprennent les clauses.
+- **Formulaire de réservation** : un champ « Allergies » avec une case d'accord ; une fiche client plus ancienne garde ses allergies, signalées « accord à recueillir », et décocher l'accord les efface.
+- **Données personnelles** : photos et signatures de pointage effacées chaque jour après 31 jours ; allergies d'un client enregistrées seulement avec son accord explicite ; page « Vos données et vos droits » sous le formulaire de réservation ; délai de réponse d'un mois indiqué et proposé comme date visée.
+- **Planning** : nouvelles alertes (pause, salariés mineurs, travail de nuit, moyenne sur 12 semaines, jours fériés et 1er mai), chacune avec son article de loi, à valider avec l'expert-comptable.
+- **Second contrôle** : allergies déclarées en ligne gardées sur la réservation avec la date d'accord (ni dans la demande, ni sur la fiche client), affichées en alerte dans la liste, le détail et la salle, effaçables au retrait d'accord et à l'anonymisation ; pause d'un seul tenant ; titres de travail « transmis » seulement si l'auteur du lien y a encore droit ; répartition à compléter aussi sur le contrat initial ; avenants de temps partiel mieux choisis ; pause comptée sur des shifts rapprochés du même jour et pause de nuit déduite au prorata.
+
 ## [0.190.0] — 04/12/2026 — Premiers parcours du restaurant pilote
 
 ### Ajouté

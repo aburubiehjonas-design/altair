@@ -76,6 +76,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
               <div key={est.id} className="mt-3">
                 <p className="text-sm font-medium">{est.name}</p>
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
+                  <li data-retention-archive><a className="font-medium underline" href={`/administration/etablissements/${e}/supprimer/archive`} download>Archive de conservation (ZIP)</a> : exigée par la suppression tant qu&apos;une durée de conservation court (registre, temps de travail, pointages, DUERP, HACCP, dossiers salariés), valable 24 heures</li>
                   <li><Link className="underline" href={`/pointeuse/paie?e=${e}`}>Paie : export des heures pour la paie</Link></li>
                   <li><a className="underline" href={`/equipe/registre?e=${e}`}>Registre unique du personnel (fichier CSV)</a></li>
                   <li><Link className="underline" href={`/achats?e=${e}`}>Factures d&apos;achat</Link> et <Link className="underline" href={`/documents?e=${e}`}>documents commerciaux</Link></li>

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { TeamError, addContract, createEmployee, deleteEmployee, endContract, recordDpae, setEmployeeArchived, setEmployeePlanningHidden, updateEmployee } from "@/lib/services/team";
+import { TeamError, addContract, createEmployee, deleteEmployee, endContract, recordDpae, setContractPartTimeTerms, setEmployeeArchived, setEmployeePlanningHidden, updateEmployee } from "@/lib/services/team";
 import type { FormState } from "@/components/ui/action-form";
 import type { ExitOutcome } from "@/lib/services/employee-exit";
 
@@ -25,7 +25,7 @@ function toError(e: unknown): ActionState {
 const EMPLOYEE_FIELDS = ["establishmentId", "team", "gender", "firstName", "birthName", "lastName", "birthDate", "birthPlace", "birthCountry", "birthDepartment", "nationality", "familySituation",
   "workPermitType", "workPermitNumber", "workPermitExpiry", "email", "phone", "addressLine", "postalCode", "city", "emergencyContact", "emergencyPhone",
   "bic", "accountHolder", "disability", "medicalVisitDate", "reinforcedMedical", "notes"] as const;
-const CONTRACT_FIELDS = ["kind", "startDate", "endDate", "trialEndDate", "position", "level", "step", "category", "weeklyHours", "hourlyRateGross", "monthlyGross", "cddReason", "replacedPerson", "mealBenefit", "hireTime"] as const;
+const CONTRACT_FIELDS = ["kind", "startDate", "endDate", "trialEndDate", "position", "level", "step", "category", "weeklyHours", "hourlyRateGross", "monthlyGross", "cddReason", "replacedPerson", "mealBenefit", "hireTime", "partTimeSchedule", "partTimeDerogation"] as const;
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function employeeValues(f: FormData, prefix = "", sensitive = false) {
@@ -101,6 +101,15 @@ export async function endContractAction(_p: ActionState, f: FormData): Promise<A
     const r = await endContract(s.ctx, str(f, "contractId"), { endDate: str(f, "endDate"), endReason: str(f, "endReason") });
     revalidatePath("/equipe", "layout");
     return { ...idle, status: "success", message: r.exited ? `Fin de contrat enregistrée. ${exitMessage(r.exited)}` : "Fin de contrat enregistrée." };
+  } catch (e) { return toError(e); }
+}
+
+export async function partTimeTermsAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("team.manage");
+  try {
+    const r = await setContractPartTimeTerms(s.ctx, str(f, "contractId"), { partTimeSchedule: str(f, "partTimeSchedule"), partTimeDerogation: str(f, "partTimeDerogation") });
+    revalidatePath("/equipe", "layout");
+    return { ...idle, status: "success", message: r.rootStillMissing ? `Enregistré sur cette version. Le contrat initial n'est pas encore complet : complétez ${r.rootMissing === "motif" ? "le motif de la durée inférieure à 24 h" : r.rootMissing === "les deux" ? "sa répartition et le motif de la durée inférieure à 24 h" : "sa répartition"}.` : "Répartition enregistrée. Les autres informations obligatoires du contrat restent vérifiées à sa génération." };
   } catch (e) { return toError(e); }
 }
 

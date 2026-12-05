@@ -61,7 +61,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           )}
         </div> : undefined} />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Fiche créée." /></div>}
-      {c.allergies && <div className="mb-4 flex items-start gap-2 rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-semibold text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Allergies : {c.allergies}</div>}
+      {c.allergies && <div className="mb-4 flex items-start gap-2 rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-semibold text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>Allergies : {c.allergies}{!c.allergiesConsentAt && <span className="ml-2 font-normal" data-allergies-consent-missing>· accord du client à recueillir (cochez-le dans la fiche, ou videz le champ pour les effacer)</span>}</span></div>}
       {st.next && <div className="mb-4"><Alert tone="info" title={`Prochaine réservation : ${fmt(st.next.day, { weekday: "long", day: "numeric", month: "long" })} à ${st.next.time.replace(":", " h ")}, ${st.next.covers} couvert(s).`} /></div>}
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">

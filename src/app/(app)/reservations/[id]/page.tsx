@@ -9,13 +9,14 @@ import { canTransition, formatPhone, isActive, sourceLabel, statusLabel, statusT
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { fmtDateTime } from "../../haccp/ui";
-import { resendAction, statusAction } from "../actions";
+import { resendAction, statusAction, withdrawAllergiesAction } from "../actions";
 
 export const metadata: Metadata = { title: "Réservation" };
 const fmt = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${iso}T12:00:00Z`));
 type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
 const ACTION_LABEL: Record<string, string> = {
   "reservation.create": "Réservation prise", "reservation.update": "Modifiée", "reservation.status": "Statut changé", "reservation.email": "E-mail de confirmation envoyé", "reservation.walk_in": "Client sans réservation installé", "reservation.tables": "Changement de table",
+  "reservation.allergies_online": "Allergies déclarées en ligne (avec accord)", "reservation.allergies_withdrawn": "Allergies effacées (retrait de l'accord)",
 };
 
 export default async function ReservationPage({ params }: { params: Promise<{ id: string }> }) {
@@ -37,6 +38,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
     ["Téléphone", r.phone ? <a key="p" href={`tel:${r.phone}`} className="text-accent">{formatPhone(r.phone)}</a> : "Donnée manquante"],
     ["E-mail", r.email ?? "Donnée manquante"],
     ["Provenance", sourceLabel(r.source)],
+    ...(r.allergies ? [["Allergies (déclarées en ligne)", <span key="al" className="font-medium text-danger">{r.allergies}{r.allergiesConsentAt ? ` · accord du client le ${fmtDateTime(r.allergiesConsentAt)}` : ""}</span>] as [string, React.ReactNode]] : []),
     ["Demande du client", r.request ?? "—"],
     ["Note interne", r.internalNote ?? "—"],
     ["Prise par", `${g.createdBy}, le ${fmtDateTime(r.createdAt)}`],
@@ -71,6 +73,11 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
             {r.email && isActive(r.status) && <Card>
               <h2 className="mb-3 text-[15px] font-semibold text-fg">E-mail au client</h2>
               <ActionForm action={resendAction} hidden={{ id: r.id }} submit={r.confirmationSentAt ? "Renvoyer la confirmation" : "Envoyer la confirmation"} pending="Envoi…" buttonClass={`${btn} border-border`} />
+            </Card>}
+            {r.allergies && <Card>
+              <h2 className="mb-1 text-[15px] font-semibold text-fg">Allergies déclarées en ligne</h2>
+              <p className="mb-3 text-xs text-muted">Le client retire son accord : les allergies sont effacées de cette réservation.</p>
+              <ActionForm action={withdrawAllergiesAction} hidden={{ id: r.id }} submit="Effacer (retrait de l'accord)" buttonClass={`${btn} border-danger/50 text-danger`} />
             </Card>}
             {canTransition(r.status, "annulee") && <Card>
               <h2 className="mb-3 text-[15px] font-semibold text-fg">Annuler</h2>
