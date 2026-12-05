@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ProductThumb } from "@/components/purchasing/module-header";
+import { productImage } from "@/lib/purchasing/product-images";
 import { Search, Upload } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -67,7 +69,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
             <tbody>
               {view === "produits" ? products.map(({ best: r, count }) => (
                 <tr key={r.offer.itemId} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3"><Link href={`/achats/prix/${r.offer.itemId}`} className="font-semibold hover:text-accent">{r.itemName}</Link>{r.family && <p className="text-xs text-muted">{r.family}</p>}</td>
+                  <td className="px-4 py-3"><span className="flex items-center gap-3"><ProductThumb src={productImage(r.itemName, r.family)} size="sm" /><span className="min-w-0"><Link href={`/achats/prix/${r.offer.itemId}`} className="font-semibold hover:text-accent">{r.itemName}</Link>{r.family && <p className="text-xs text-muted">{r.family}</p>}</span></span></td>
                   <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} € ${r.base.label}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}</p></td>
                   <td className="px-3 py-3"><span className="flex items-center gap-2"><SupplierAvatar id={r.offer.supplierId} name={r.supplierName} logo={logos.get(r.offer.supplierId) ?? null} size="sm" />{r.supplierName}</span></td>
                   <td className="num px-3 py-3 text-right">{count > 1 ? <Badge tone="info">{count} offres</Badge> : <span className="text-muted">1</span>}</td>

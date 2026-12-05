@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ProductThumb } from "@/components/purchasing/module-header";
+import { productImage } from "@/lib/purchasing/product-images";
 import { Download, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -90,8 +92,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                 {rows.map((r) => (
                   <tr key={r.item.id}>
                     <td>
+                      <span className="flex items-start gap-3"><ProductThumb src={productImage(r.item.name, r.item.family, r.item.category)} size="sm" /><span className="min-w-0">
                       <Link href={`/stocks/produits/${r.item.id}?e=${est}`} className="font-medium hover:text-accent">{r.item.name}</Link>
                       <div className="mt-0.5 flex flex-wrap gap-1">{r.item.family && <Badge>{r.item.family}</Badge>}{r.item.storageZone && <span className="text-xs text-muted">{r.item.storageZone}</span>}</div>
+                      </span></span>
                     </td>
                     <td className="num text-right font-medium">{r.quantity === null ? <span className="text-xs font-normal text-muted">Donnée manquante</span> : `${formatQuantity(r.quantity)} ${r.item.unit}`}</td>
                     <td className="num text-right" data-theoretical={r.item.name}>{theoCell(r)}</td>

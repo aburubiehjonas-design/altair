@@ -1,18 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, ClipboardList } from "lucide-react";
+import { ClipboardList } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { consumptionBetween, listInventories, StockError } from "@/lib/services/stock";
 import { EXPENSE_CATEGORIES, Money, formatEUR, valuationLabel } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, EmptyState, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { ModuleHeader } from "@/components/purchasing/module-header";
+import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { loadScope } from "../../scope-data";
 import { NewInventoryForm, ValuationForm } from "../forms";
 import { getValuationMethod } from "@/lib/services/valuation";
 
 export const metadata: Metadata = { title: "Inventaires" };
 const day = (d: string) => d.split("-").reverse().join("/");
+const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const initials = (name: string) => name.split(/\s+/).filter((w) => w.length > 2 || /^[A-Z]/.test(w)).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || name.slice(0, 2).toUpperCase();
+function byDay<T extends { inv: { countDate: string } }>(list: T[]): [string, T[]][] {
+  const m = new Map<string, T[]>();
+  for (const x of list) m.set(x.inv.countDate, [...(m.get(x.inv.countDate) ?? []), x]);
+  return [...m];
+}
 const catLabel = (c: string) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.label ?? c;
 
 export default async function StocksPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -22,6 +31,9 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
   const inventories = await listInventories(s.ctx, scope.establishmentIds);
   const validated = inventories.filter((i) => i.inv.status === "validated");
   const canManage = hasPermission(s.ctx, "stock.manage");
+  const etat = sp.etat === "brouillons" || sp.etat === "termines" ? sp.etat : "";
+  const shown = inventories.filter((i) => etat === "" || (etat === "termines") === (i.inv.status === "validated"));
+  const tabHref = (k: string) => { const p = new URLSearchParams(); if (k) p.set("etat", k); if (scope.selection !== "all") p.set("e", scope.selection); return `/stocks/inventaires${p.size ? `?${p}` : ""}`; };
   const canSetMethod = hasPermission(s.ctx, "structure.manage");
   const method = await getValuationMethod(s.ctx);
   const a = typeof sp.debut === "string" ? sp.debut : validated[1]?.inv.id;
@@ -33,9 +45,47 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
   }
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Stocks" title="Inventaires et consommation"
-        description={`Inventaires physiques valorisés selon la méthode choisie (${valuationLabel(method).toLowerCase()}), et consommation réelle entre deux inventaires : stock initial + achats − stock final.`}
-        actions={canManage ? <Link href="/stocks/inventaires/importer" className={buttonClass("secondary", "sm")}>Importer un inventaire (Excel, CSV, PDF)</Link> : undefined} />
+      <ModuleHeader title="Inventaires" addHref={canManage ? "#nouvel-inventaire" : undefined} addLabel="Nouvel inventaire" />
+      <StatusTabs label="État des inventaires" active={etat} items={[
+        { key: "", label: "Tous", count: inventories.length, href: tabHref("") },
+        { key: "brouillons", label: "Brouillons", count: inventories.length - validated.length, href: tabHref("brouillons") },
+        { key: "termines", label: "Terminés", count: validated.length, href: tabHref("termines") },
+      ]} />
+      <section className="mb-8" aria-label="Inventaires" data-inventory-cards>
+        {!shown.length ? <EmptyState title={etat ? "Rien dans cet onglet" : "Aucun inventaire"}>{!etat && "Les articles proposés au comptage sont ceux suivis dans vos factures d'achat."}</EmptyState> : (
+          <div className="space-y-6">
+            {byDay(shown).map(([d, list]) => (
+              <div key={d}>
+                <h2 className="mb-3 text-[15px] font-medium text-muted">{longDay(d)}</h2>
+                <ul className="grid gap-3 lg:grid-cols-2">
+                  {list.map(({ inv, establishmentName, lines }) => {
+                    const done = inv.status === "validated";
+                    return (
+                      <li key={inv.id}>
+                        <Link href={`/stocks/inventaires/${inv.id}`} className="flex items-center gap-4 rounded-3xl border border-border bg-surface p-5 shadow-xs hover:border-border-strong touch-manipulation" data-inventory-card={done ? "validated" : "draft"}>
+                          <span className="relative shrink-0">
+                            <span className="grid h-14 w-14 place-items-center rounded-2xl border border-border bg-surface text-base font-bold">{initials(establishmentName)}</span>
+                            <span className={`absolute -bottom-1.5 -right-1.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface text-white ${done ? "bg-accent" : "bg-warning"}`} aria-hidden><ClipboardList className="h-3.5 w-3.5" /></span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[17px] font-bold leading-snug">{inv.label ?? `Inventaire du ${day(inv.countDate)}`}</span>
+                            <span className="block text-sm text-muted">{establishmentName}{done ? "" : " · Brouillon"}</span>
+                            <span className="block text-sm text-muted">{lines} produit{lines > 1 ? "s" : ""} compté{lines > 1 ? "s" : ""}</span>
+                          </span>
+                          <span className="shrink-0 text-right">
+                            <span className="num block text-lg font-bold">{inv.totalValue ? formatEUR(Money.of(inv.totalValue)) : "—"}</span>
+                            <span className="block text-sm text-muted">HT</span>
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <Card>
           <CardTitle hint="Entre deux inventaires validés du même établissement">Consommation réelle</CardTitle>
@@ -67,41 +117,15 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
           )}
         </Card>
         {canManage && (
-          <Card>
+          <Card id="nouvel-inventaire" className="scroll-mt-20">
             <CardTitle>Nouvel inventaire</CardTitle>
+            <p className="mb-3 text-sm"><Link href="/stocks/inventaires/importer" className="font-medium text-accent hover:underline">Importer un inventaire (Excel, CSV, PDF)</Link></p>
             {!scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : (
               <NewInventoryForm establishments={scope.establishments} defaults={{ establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection, countDate: todayParis() }} />
             )}
           </Card>
         )}
       </div>
-      <section className="mt-6" aria-label="Inventaires" data-inventory-cards>
-        <h2 className="mb-3 text-base font-semibold">Inventaires <span className="text-sm font-normal text-muted">{inventories.length} · {inventories.filter((i) => i.inv.status !== "validated").length} en cours</span></h2>
-        {!inventories.length ? <EmptyState title="Aucun inventaire">Les articles proposés au comptage sont ceux suivis dans vos factures d&apos;achat.</EmptyState> : (
-          <ul className="grid gap-3 lg:grid-cols-2">
-            {inventories.map(({ inv, establishmentName, lines }) => {
-              const done = inv.status === "validated";
-              return (
-                <li key={inv.id}>
-                  <Link href={`/stocks/inventaires/${inv.id}`} className="flex items-center gap-4 rounded-2xl border border-border bg-surface p-4 shadow-xs hover:border-border-strong touch-manipulation" data-inventory-card={done ? "validated" : "draft"}>
-                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-surface-2 text-accent"><ClipboardList className="h-6 w-6" aria-hidden /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="mb-0.5 block">{done ? <Badge tone="success">Validé</Badge> : <Badge tone="warning">Brouillon</Badge>}</span>
-                      <span className="block truncate font-semibold">{inv.label ?? `Inventaire du ${day(inv.countDate)}`}</span>
-                      <span className="block truncate text-xs text-muted">{day(inv.countDate)} · {establishmentName} · {lines} produit{lines > 1 ? "s" : ""} compté{lines > 1 ? "s" : ""}</span>
-                    </span>
-                    <span className="text-right">
-                      <span className="num block font-semibold">{inv.totalValue ? formatEUR(Money.of(inv.totalValue)) : "—"}</span>
-                      <span className="block text-[11px] text-muted">{done ? "HT" : "Consulter le brouillon"}</span>
-                    </span>
-                    <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
       <Card className="mt-6">
         <CardTitle hint="Estimation de gestion, pas une écriture comptable">Méthode de valorisation du stock</CardTitle>
         {canSetMethod ? <ValuationForm current={method} /> : <p className="text-sm">Méthode actuelle : <strong>{valuationLabel(method)}</strong>. Seul le dirigeant peut la changer.</p>}

@@ -1,9 +1,25 @@
 # Journal des modifications
 
-## [0.203.0] — 05/12/2026 — Plan de nettoyage : modifier, supprimer, réordonner
+## [0.204.0] — 05/12/2026 — Plan de nettoyage : modifier, supprimer, réordonner
 
 ### Ajouté
 - **Modifier le plan de nettoyage** (demande du porteur) : pour chaque zone et chaque poste, boutons monter / descendre (ordre suivi au nettoyage et sur la tablette), « Modifier » (poste : zone, nom, fréquence, méthode, heure limite ; zone : nom) et « Supprimer ». Un poste jamais nettoyé est effacé ; un poste déjà nettoyé est retiré du plan et ses passages restent au registre. Une zone est effacée avec ses postes vides, ou retirée si l'un d'eux a un historique. Les éléments retirés sont masqués, visibles et réactivables via « Retirés (n) ».
+
+## [0.203.0] — 05/12/2026 — Module Achats : écrans tablette et téléphone refaits, image automatique des produits
+
+### Ajouté
+- **Vraie photo de chaque produit, automatiquement** (`src/lib/purchasing/product-images.ts`, `src/lib/services/product-photos.ts`, route `/produits/photo/<mot>`) : le mot reconnu dans le nom (« tomate », « carpaccio ») est cherché sur Wikipédia et la photo de l'article est servie par ALTAIR (7 jours en mémoire). Seules les photos du domaine public, CC0, CC BY ou CC BY-SA sont gardées ; auteur et licence sur la page « Crédits des photos » (`/produits/credits`). Seul ce mot part, jamais le nom du produit. Sans réponse, une des 87 illustrations livrées avec ALTAIR (`public/produits/`, Microsoft Fluent Emoji, licence MIT). Aucune saisie ; au catalogue, au panier, dans les stocks, les mercuriales et les fiches techniques sans photo.
+- **Barre du bas du module Achats** (téléphone et tablette) : flottante et arrondie, Commandes · Réceptions · Menu (au centre, logo) · Inventaires · Recettes.
+- **Commander** : onglets Commander / Panier / Réception, recherche large, bascule liste ou grille (gardée sur l'appareil), favoris (cœur, gardés sur l'appareil), pastilles de familles avec image et compteur, produits regroupés par famille, prix au kilo ou au litre et prix du colis, bouton « + Ajouter », barre « Voir mon panier » (références, fournisseurs, total).
+- **Recettes** sur téléphone et tablette : cartes avec photo du plat (ou illustration), « Entièrement chiffrée » ou prix manquants, nombre d'ingrédients, coût par portion ; onglets Tout / Préparations / Recettes.
+
+### Modifié
+- **Réceptions** et **Inventaires** : grandes cartes classées par date (logo ou initiales avec pastille, montant, nombre de références, état « Prévue le … » en couleur) ; onglets Tous / Brouillons / Terminés pour les inventaires.
+- **Accueil du module** : date du jour et « Bonjour. » en tête, tuiles inchangées.
+
+### Retiré (porteur, 05/12/2026)
+- Encadré « Installez ALTAIR sur votre iPhone » en haut des pages (l'aide reste dans Aide › Applications et dans le profil).
+- En-têtes des écrans du module : flèche retour, grand titre, loupe et bouton « + ».
 
 ## [0.202.0] — 05/12/2026 — Design v4 « Aigle tricolore » avec le logo du porteur
 
