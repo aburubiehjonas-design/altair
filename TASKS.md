@@ -10,6 +10,7 @@
 - [x] Créer la vue des encaissements à vérifier sur les dossiers commerciaux et l'aperçu du Flash de fermeture.
 - [x] Retirer la messagerie d'équipe et l'entraide de tout le site (v0.192, demande du porteur du 05/12/2026).
 - [x] HACCP (v0.193) : tuiles en couleurs d'état, bandeau du jour, code HACCP de l'établissement et page « Tablettes et téléphones » (appareils qui n'ouvrent que l'HACCP, sans compte salarié).
+- [x] Design v4 « Aigle tricolore » (v0.195) : logo du porteur partout, favicon et icônes, couleurs et police tirées du logo, catégories en haut et pages à gauche, outils sous le logo, écran de chargement avec le logo.
 - [ ] HACCP : choix facultatif « qui fait le relevé » sur un appareil ouvert avec le code (K-330) ; HACCP hors ligne sur tablette (K-243).
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.

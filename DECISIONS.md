@@ -231,3 +231,15 @@
 
 **Conséquence.** Les relevés faits ainsi ne nomment pas la personne (K-330).
 
+
+## ADR-209 — Design v4 « Aigle tricolore » : logo du porteur, catégories en haut, pages à gauche (05/12/2026, v0.195)
+
+**Contexte.** Jonas fournit son logo (aigle blanc au trait rouge dans un carré bleu marine, mot « ALTAIR ») et demande un site minimaliste et épuré, dans l'esprit des captures d'un outil de commandes qu'il a partagées (clarté et mise en page seulement, ni nom, ni logo, ni palette repris), une petite couleur par module, les catégories en haut avec leurs pages à gauche, et plus aucun outil en haut de l'écran.
+
+**Décision.**
+- Le logo est redessiné en vectoriel à partir du fichier fourni (traçage par couche de couleur) ; favicon et icônes générés depuis ce dessin. Le mot « ALTAIR » est un masque CSS rempli de la couleur du texte, lisible sur fond clair comme sur les bandeaux « encre ».
+- Jetons v4 tirés du logo (ivoire, bleu marine, rouge rare), nouveau jeton `--canvas` (panneau de contenu) et neuf couleurs de catégorie `--mod-*` (texte AA sur leur teinte pâle). Titres, menu et boutons en Outfit ; texte et chiffres en Inter.
+- Les catégories (`src/lib/shell/categories.ts`) rangent les entrées déjà filtrées par `navigationFor` (droits, offres, interrupteurs) : aucune règle d'accès nouvelle. Une catégorie sans page n'apparaît pas ; un module absent de la table rejoint la catégorie de son groupe.
+- Ce design remplace la v3 « Ivoire et bordeaux » (ADR de la v0.174) ; le mode clair seul reste la règle.
+
+**Conséquence.** La branche du menu par catégories et favoris (PR #210, non fusionnée) devra être reprise sur ce nouveau cadre si Jonas la relance (K-332).

@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.195.0] — 05/12/2026 — Design v4 « Aigle tricolore » avec le logo du porteur
+
+### Modifié
+- **Logo** : le logo fourni par Jonas (aigle blanc au trait rouge dans un carré bleu marine, mot « ALTAIR ») redessiné en vectoriel (`public/brand/altair-mark.svg`, `altair-wordmark.svg`, `altair-logo.svg`) et utilisé partout ; favicon (`src/app/favicon.ico`, `icon.svg`), icônes de l'application (192, 512, masquable, Apple) régénérés.
+- **Couleurs et typographie** (DESIGN_SYSTEM.md v4) : ivoire `#F4F0E6` (cadre) et `#FBF9F4` (contenu), bleu marine `#0C3974` (actions), rouge `#C42F33` (rares repères), encre marine `#13213F` ; titres, menu et boutons en Outfit, texte et chiffres en Inter ; Instrument Serif et Plus Jakarta Sans retirés. Mode clair seul.
+- **Navigation** : catégories en haut (Mon espace, Pilotage, HACCP, RH & Planning, Achats, Finance, Salle & clients, Marketing, Réglages, selon les droits et les offres), pages de la catégorie dans la colonne de gauche (téléphone : toutes, dans le tiroir), outils sous le logo (organisation, recherche, idée ou souci, notifications, nouveautés, démonstration, plateforme), compte en bas. Plus rien en haut à droite. Une couleur discrète par catégorie (`--mod-*`) sur les pictogrammes. Règles : `src/lib/shell/categories.ts`.
+- **Chargement** : écran avec le logo et une barre de progression quand une page tarde (`loading.tsx` de l'application et des pages publiques), coupé si « réduire les animations ».
+
 ## [0.193.0] — 05/12/2026 — HACCP plus clair, tablettes et téléphones avec un code
 
 ### Ajouté

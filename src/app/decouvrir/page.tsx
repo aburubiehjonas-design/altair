@@ -60,7 +60,7 @@ export default async function SitePage() {
             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-aube" />Le système d&apos;exploitation du restaurant
           </p>
           <h1 className="page-enter mx-auto mt-6 max-w-4xl text-[42px] font-extrabold leading-[1.02] tracking-[-0.04em] sm:text-[68px]">
-            Tout voir. Tout comprendre. <span className="font-serif font-normal italic tracking-[-0.02em] text-aube">Tout anticiper.</span>
+            Tout voir. Tout comprendre. <span className="font-serif font-normal tracking-[-0.02em] text-aube">Tout anticiper.</span>
           </h1>
           <p className="page-enter mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
             ALTAIR réunit le planning, les ventes, les achats, l&apos;hygiène et la rentabilité de votre restaurant dans un seul outil, relié à vos logiciels. Moins de papier, moins de ressaisie, des décisions plus sûres.
@@ -85,7 +85,7 @@ export default async function SitePage() {
         <section id="fonctionnalites" className="mx-auto max-w-[1200px] scroll-mt-8 px-5 py-20 sm:px-8 sm:py-28">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Fonctionnalités</p>
-            <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.03em] sm:text-[44px] sm:leading-[1.05]">Tout votre restaurant, <span className="font-serif font-normal italic">au même endroit.</span></h2>
+            <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.03em] sm:text-[44px] sm:leading-[1.05]">Tout votre restaurant, <span className="font-serif font-normal">au même endroit.</span></h2>
             <p className="mt-4 text-base leading-relaxed text-muted">Chaque module parle aux autres : une facture reçue met à jour le coût d&apos;un plat, une vente met à jour la marge, un planning met à jour le coût du personnel.</p>
           </div>
           <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -103,12 +103,12 @@ export default async function SitePage() {
           <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8 sm:py-24">
             <div className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Comment ça marche</p>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.03em] sm:text-[40px] sm:leading-[1.08]">Vous reliez vos comptes. <span className="font-serif font-normal italic">ALTAIR fait le reste.</span></h2>
+              <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.03em] sm:text-[40px] sm:leading-[1.08]">Vous reliez vos comptes. <span className="font-serif font-normal">ALTAIR fait le reste.</span></h2>
             </div>
             <ol className="mt-12 grid gap-8 md:grid-cols-3">
               {STEPS.map((s, i) => (
                 <li key={s.title} className="relative">
-                  <p className="font-serif text-6xl italic leading-none text-border-strong" aria-hidden>{i + 1}</p>
+                  <p className="font-serif text-6xl leading-none text-border-strong" aria-hidden>{i + 1}</p>
                   <h3 className="mt-4 flex items-center gap-2 font-display text-lg font-bold tracking-[-0.02em]"><s.icon className="h-5 w-5 text-accent" aria-hidden />{s.title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted">{s.text}</p>
                 </li>
@@ -121,7 +121,7 @@ export default async function SitePage() {
           <div className="grid gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Confiance</p>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.03em] sm:text-[40px] sm:leading-[1.08]">Des chiffres que vous pouvez <span className="font-serif font-normal italic">vérifier.</span></h2>
+              <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.03em] sm:text-[40px] sm:leading-[1.08]">Des chiffres que vous pouvez <span className="font-serif font-normal">vérifier.</span></h2>
               <p className="mt-4 text-base leading-relaxed text-muted">Un tableau de bord n&apos;a de valeur que si l&apos;on peut s&apos;y fier. ALTAIR montre toujours d&apos;où vient un chiffre et à quel point il est fiable.</p>
               {/* Pas de témoignage inventé : des cas d'usage présentés comme des exemples fictifs. De vrais avis de clients les remplaceront (même emplacement). */}
               <div className="mt-8" data-placeholder="temoignages">
@@ -154,7 +154,7 @@ export default async function SitePage() {
         <section className="mx-auto max-w-[1200px] px-5 pb-20 sm:px-8 sm:pb-28">
           <div className="ink relative overflow-hidden rounded-[28px] bg-side px-6 py-14 text-center shadow-float sm:px-12 sm:py-20">
             <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_90%_at_50%_0%,var(--ink-glow),transparent_70%)]" />
-            <h2 className="relative mx-auto max-w-2xl text-3xl font-extrabold tracking-[-0.03em] sm:text-[44px] sm:leading-[1.05]">Prêt à piloter votre restaurant <span className="font-serif font-normal italic text-aube">autrement ?</span></h2>
+            <h2 className="relative mx-auto max-w-2xl text-3xl font-extrabold tracking-[-0.03em] sm:text-[44px] sm:leading-[1.05]">Prêt à piloter votre restaurant <span className="font-serif font-normal text-aube">autrement ?</span></h2>
             <p className="relative mx-auto mt-4 max-w-xl text-base leading-relaxed text-muted">{signupOpen ? "Créez votre compte, reliez vos outils et retrouvez tout votre établissement dans un seul écran." : "Connectez-vous pour retrouver tout votre établissement dans un seul écran."}</p>
             <div className="relative mt-8 flex flex-wrap justify-center gap-3">
               <Link href={primary.href} className={buttonClass() + " !h-12 !rounded-full !px-6 !text-[15px]"}>{primary.label}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
@@ -168,7 +168,7 @@ export default async function SitePage() {
         <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-5 py-10 sm:px-8 md:flex-row md:items-start md:justify-between">
           <div>
             <AltairWordmark />
-            <p className="mt-4 font-serif text-lg italic text-muted">Tout voir. Tout comprendre. Tout anticiper.</p>
+            <p className="mt-4 font-serif text-lg text-muted">Tout voir. Tout comprendre. Tout anticiper.</p>
           </div>
           <nav aria-label="Pied de page" className="grid grid-cols-2 gap-x-12 gap-y-2 text-sm">
             <a href="#fonctionnalites" className="text-muted hover:text-fg">Fonctionnalités</a>

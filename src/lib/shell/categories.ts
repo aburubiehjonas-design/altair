@@ -1,0 +1,133 @@
+/**
+ * Catégories du menu (design v4, demande du porteur du 05/12/2026) : les catégories sont en haut de l'écran,
+ * les pages de la catégorie choisie dans la colonne de gauche. Chaque catégorie a une couleur discrète
+ * (jetons `--mod-*` de globals.css) portée par les pictogrammes de ses pages.
+ *
+ * Règle pure, sans base : la liste des entrées vient de `navigationFor` (droits réels, offres et interrupteurs),
+ * cette table ne fait que les ranger. Un module absent de la table rejoint la catégorie de son groupe.
+ */
+import { MENU_ALSO } from "@/lib/shell/navigation";
+import { MODULES, type ModuleDef } from "@/lib/modules/registry";
+
+export const CATEGORY_TONES = ["espace", "pilotage", "finance", "haccp", "rh", "achats", "clients", "marketing", "reglages"] as const;
+export type CategoryTone = (typeof CATEGORY_TONES)[number];
+
+export interface CategoryDef {
+  code: CategoryTone;
+  label: string;
+  /** Pictogramme lucide (nom) de la catégorie. */
+  icon: string;
+  /** Modules du registre rangés dans la catégorie, dans l'ordre d'affichage. */
+  modules: readonly string[];
+}
+
+export const CATEGORIES: readonly CategoryDef[] = [
+  { code: "espace", label: "Mon espace", icon: "UserRound", modules: [] },
+  { code: "pilotage", label: "Pilotage", icon: "LayoutDashboard", modules: ["accueil", "alertes", "groupe", "rapports", "intelligence"] },
+  { code: "haccp", label: "HACCP", icon: "ShieldCheck", modules: ["haccp", "maintenance", "taches"] },
+  { code: "rh", label: "RH & Planning", icon: "CalendarRange", modules: ["planning", "rh", "pointeuse", "challenges"] },
+  { code: "achats", label: "Achats", icon: "PackageSearch", modules: ["achats", "fournisseurs", "stocks", "menus"] },
+  { code: "finance", label: "Finance", icon: "LineChart", modules: ["finance", "benefice", "budget", "charges", "ventes", "banque", "comptabilite", "clotures", "investissements", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"] },
+  { code: "clients", label: "Salle & clients", icon: "CalendarCheck", modules: ["service", "reservations", "plan-de-salle", "clientele", "commercial", "devis", "gmail"] },
+  { code: "marketing", label: "Marketing", icon: "Megaphone", modules: ["marketing", "studio", "reseaux-sociaux", "reputation", "referencement"] },
+  { code: "reglages", label: "Réglages", icon: "Settings", modules: ["documents", "conformite", "automatisations", "configuration", "integrations", "administration"] },
+];
+
+const GROUP_FALLBACK: Record<ModuleDef["group"], CategoryTone> = {
+  Pilotage: "pilotage", Finance: "finance", Opérations: "achats", Équipe: "rh", Clients: "clients", Croissance: "marketing", Système: "reglages",
+};
+
+/** Catégorie d'un module du registre. */
+export function categoryOfModule(slug: string): CategoryTone {
+  const hit = CATEGORIES.find((c) => c.modules.includes(slug));
+  if (hit) return hit.code;
+  const m = MODULES.find((x) => x.slug === slug);
+  return m ? GROUP_FALLBACK[m.group] : "reglages";
+}
+
+/** Entrées de l'espace personnel (libellé, pictogramme) ; la liste proposée vient de `navigationFor`. */
+export const PERSONAL_DEFS: Record<string, { label: string; icon: string; exact?: boolean }> = {
+  "/moi": { label: "Mon planning", icon: "CalendarDays", exact: true },
+  "/moi/pointer": { label: "Pointer", icon: "Timer" },
+  "/moi/equipe": { label: "L'équipe", icon: "Users" },
+  "/service": { label: "Mon service", icon: "ClipboardCheck" },
+  "/haccp": { label: "HACCP", icon: "ShieldCheck" },
+  "/taches": { label: "Tâches du jour", icon: "ListChecks" },
+  "/maintenance/panne": { label: "Signaler une panne", icon: "Wrench" },
+  "/moi/profil": { label: "Mon profil", icon: "UserRound" },
+  "/pointeuse/borne": { label: "Pointeuse", icon: "Timer" },
+  "/profil": { label: "Mon compte", icon: "UserRound" },
+};
+
+/** Entrées hors catégories, proposées sous le logo (outils) : jamais rangées dans « Mon espace ». */
+export const TOOL_ENTRIES: readonly string[] = ["/idees"];
+
+export interface NavEntry {
+  href: string;
+  label: string;
+  icon: string;
+  /** Autres chemins qui rendent l'entrée active. */
+  also: readonly string[];
+  exact?: boolean;
+  /** Module pas encore commencé (statut du registre) : phase affichée discrètement. */
+  phase?: number;
+  slug?: string;
+}
+
+export interface NavCategory {
+  code: CategoryTone;
+  label: string;
+  icon: string;
+  /** Page ouverte par un clic sur la catégorie (sa première entrée). */
+  href: string;
+  entries: NavEntry[];
+}
+
+/**
+ * Catégories proposées à un compte : `personal` et `modules` viennent de `navigationFor` (déjà filtrés par les droits).
+ * Une catégorie sans entrée n'est pas affichée.
+ */
+export function categoriesFor(personal: readonly string[], modules: readonly string[], started: (slug: string) => boolean = () => true): NavCategory[] {
+  const bySlug = new Map(MODULES.map((m) => [m.slug, m]));
+  const out: NavCategory[] = [];
+  for (const c of CATEGORIES) {
+    const entries: NavEntry[] = [];
+    if (c.code === "espace") {
+      for (const href of personal) {
+        const d = PERSONAL_DEFS[href];
+        if (d && !TOOL_ENTRIES.includes(href)) entries.push({ href, label: d.label, icon: d.icon, also: [], ...(d.exact ? { exact: true } : {}) });
+      }
+    } else {
+      const slugs = [...c.modules.filter((s) => modules.includes(s)), ...modules.filter((s) => !CATEGORIES.some((x) => x.modules.includes(s)) && categoryOfModule(s) === c.code)];
+      for (const slug of slugs) {
+        const m = bySlug.get(slug);
+        if (!m) continue;
+        entries.push({ href: m.href, label: m.label, icon: m.icon, also: MENU_ALSO[slug] ?? [], slug, ...(m.href === "/" ? { exact: true } : {}), ...(started(slug) ? {} : { phase: m.phase }) });
+      }
+    }
+    if (entries.length) out.push({ code: c.code, label: c.label, icon: c.icon, href: entries[0]!.href, entries });
+  }
+  return out;
+}
+
+/** Longueur du chemin d'entrée qui correspond à la page (0 : aucune). */
+function matchLength(path: string, e: NavEntry): number {
+  if (e.exact) return path === e.href ? e.href.length + 1 : 0;
+  let best = path === e.href || path.startsWith(`${e.href}/`) ? e.href.length : 0;
+  for (const a of e.also) if (path === a || path.startsWith(`${a}/`)) best = Math.max(best, a.length);
+  return best;
+}
+
+/**
+ * Entrée active et catégorie de la page : la correspondance la plus longue l'emporte (« /haccp » de l'espace personnel
+ * cède devant le module HACCP quand les deux existent). Aucune correspondance : null (pages de compte, recherche…).
+ */
+export function activeEntry(path: string, cats: readonly NavCategory[]): { category: CategoryTone; href: string } | null {
+  let best: { category: CategoryTone; href: string; len: number } | null = null;
+  for (const c of cats) for (const e of c.entries) {
+    const len = matchLength(path, e);
+    // À longueur égale, une catégorie métier passe avant « Mon espace ».
+    if (len > 0 && (!best || len > best.len || (len === best.len && best.category === "espace" && c.code !== "espace"))) best = { category: c.code, href: e.href, len };
+  }
+  return best ? { category: best.category, href: best.href } : null;
+}
