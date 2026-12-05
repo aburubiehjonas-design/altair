@@ -101,7 +101,7 @@ async function loadForManager(ctx: AccessContext, id: string, dbx: DB) {
 const listColumns = {
   id: schema.signatureRequests.id, kind: schema.signatureRequests.kind, title: schema.signatureRequests.title, status: schema.signatureRequests.status,
   signerEmail: schema.signatureRequests.signerEmail, expiresAt: schema.signatureRequests.expiresAt, signedAt: schema.signatureRequests.signedAt,
-  refusalNote: schema.signatureRequests.refusalNote, createdAt: schema.signatureRequests.createdAt, events: schema.signatureRequests.events,
+  refusalNote: schema.signatureRequests.refusalNote, createdAt: schema.signatureRequests.createdAt, events: schema.signatureRequests.events, fileId: schema.signatureRequests.fileId,
 };
 
 export async function listSignatures(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {

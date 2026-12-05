@@ -36,7 +36,7 @@ function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel
 const statusBadge = (m: DocumentMatch) => <Badge tone={m.status === "ok" ? "success" : m.status === "ecart" ? "warning" : "neutral"}>{m.status === "ok" ? "Conforme" : m.status === "ecart" ? `${m.gapCount} écart${m.gapCount > 1 ? "s" : ""}` : "À vérifier"}</Badge>;
 
 export function SupplierControlCard({ orderId, canManage, canScan, bl, pl, ackAt, connectLink = true }: {
-  /** Faux sur une tablette Achats : pas de lien hors du module (v0.212). */
+  /** Faux sur une tablette Achats : pas de lien hors du module (v0.213). */
   connectLink?: boolean;
   orderId: string; canManage: boolean; canScan: boolean; ackAt: Date | null;
   bl: Awaited<ReturnType<typeof deliveryNoteControl>>; pl: Awaited<ReturnType<typeof pennylaneInvoiceControl>> | null;

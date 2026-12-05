@@ -1,12 +1,28 @@
 # Journal des modifications
 
-## [0.212.0] — 05/12/2026 — Chaque tablette reste dans son module
+## [0.213.0] — 05/12/2026 — Chaque tablette reste dans son module
 
 ### Modifié
 - **Une tablette par module, sans lien vers les autres** (demande du porteur) : une tablette ou un téléphone lié à HACCP, à la Pointeuse ou aux Achats n'ouvre que ce module. Les liens restants vers d'autres modules sont masqués sur l'appareil (« Voir les alertes » après une mercuriale, « Importer des ventes » dans Recettes, « Connexions » et « Connecter Pennylane » dans les Achats) ; une adresse tapée à la main ramène toujours à l'accueil du module.
 
 ### Sécurité
 - **Gestion des appareils fermée aux appareils liés** : `/tablettes`, `/haccp/appareils`, `/pointeuse/appareils` et `/achats/appareils` ne s'ouvrent plus sur une tablette ou un téléphone lié (la tablette Achats, qui a le droit de gérer les achats, pouvait ouvrir sa page « Tablettes et téléphones »), et les actions d'ajout, de réappairage ou de retrait refusent un appareil lié. Lien retiré de la barre Achats sur l'appareil. Tests : `tablets.test.ts` et parcours e2e HACCP et Achats.
+
+## [0.212.0] — 05/12/2026 — Fiche salarié refaite : contrats, temps de travail, documents
+
+### Modifié
+- **Fiche salarié** (`/equipe/[id]`, demande du porteur avec ses captures d'un autre logiciel RH, mise en page seulement) : retour « à la liste des collaborateurs », en-tête en carte (initiales, nom, rôle, « Supervise N personnes », début et fin du contrat, type, établissement, équipe, responsable hiérarchique), six onglets en pilule : Informations personnelles, Contrats, Temps de travail et disponibilités, Congés et Absences, Documents, Planification et accès ; bouton flottant « Modifier les informations personnelles ». Les fenêtres et le volet de détail sont des états de l'adresse (`fenetre=`), sans JavaScript.
+- **Contrats** : carte « Contrat en cours » (type, poste, mesure du temps de travail, rémunération, début) avec menu Actions : Afficher le détail (volet à droite, champs verrouillés : contrat, emploi et qualification, catégorie, rattachement), Déclarer un changement (Créer un avenant ou Rectifier des informations, puis Suivant), Terminer le contrat (date de fin et motif obligatoires). « Tous les contrats et avenants » en frise avec la DPAE de chaque contrat. Cartes **Mutuelle** (contrat en cours / futur / passé, adhésion ou dispense motivée, cotisations employeur et salarié) et **Indemnités de transport mensuelles** (abonnement, forfait mobilités durables, prime…).
+- **Temps de travail et disponibilités** : heures travaillées par mois (shift validé, sinon pointage, sinon planning, comme le relevé d'heures et la paie ; « Voir l'historique » sur 24 mois) et disponibilités du lundi au dimanche (disponible, créneau, indisponible, remarque).
+- **Congés et Absences** : soldes de congés payés, absences récentes et repos compensateur sur la fiche ; détail complet inchangé dans Équipe › Congés.
+- **Documents** : un seul tableau (document, type, signature, date, actions) avec filtre par type et recherche ; « Ajouter un document » → Générer (modèle recherchable rempli avec la fiche et le contrat, nom, type, aperçu, envoi pour signature ; le PDF est rangé dans le dossier) ou Importer ; carte **Bulletins de paie** à part ; dossier salarié numérique en bas.
+
+### Ajouté
+- **Responsable hiérarchique** (onglet Planification et accès), sans boucle possible.
+- **Rectifier un contrat sans avenant** : intitulé du poste, classification, statut, avantage repas, mesure du temps de travail (forfait jours réservé aux cadres), motif de CDD ; rétroactif, motif obligatoire, avant / après au journal, refusé sur un mois clôturé.
+- Migration `0143_fiche_salarie` (provisoire, à renuméroter à la fusion) : `employees.manager_id`, `employee_contracts.time_measure`, tables `employee_availabilities`, `employee_health_coverages`, `employee_transport_allowances` (isolation par organisation).
+- Service `src/lib/services/employee-file.ts`, tests `tests/integration/employee-file.test.ts`.
+
 
 ## [0.211.0] — 05/12/2026 — Nouveau salarié : suggestions d'adresses, salaire mensuel automatique, bouton SMIC
 

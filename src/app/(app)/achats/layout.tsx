@@ -3,7 +3,7 @@ import { SubNav } from "@/components/shell/sub-nav";
 import { requirePage } from "@/lib/auth/session";
 
 export default async function PurchasesLayout({ children }: { children: ReactNode }) {
-  // Tablette Achats : pas de gestion des appareils depuis l'appareil lui-même (v0.212).
+  // Tablette Achats : pas de gestion des appareils depuis l'appareil lui-même (v0.213).
   const s = await requirePage();
   return (
     <>

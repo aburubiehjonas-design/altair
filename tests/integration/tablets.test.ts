@@ -164,7 +164,7 @@ describe("Tablettes de l'établissement", () => {
     expect(tabletAllowedPath("haccp", true, "/")).toBe(false);
     for (const p of ["/achats/accueil", "/achats/catalogue", "/fournisseurs/x", "/stocks/inventaires", "/menus"]) expect(tabletAllowedPath("achats", true, p)).toBe(true);
     for (const p of ["/haccp", "/equipe", "/", "/finance"]) expect(tabletAllowedPath("achats", true, p)).toBe(false);
-    // Chaque appareil reste dans son module : ni les autres modules, ni la gestion des appareils (v0.212).
+    // Chaque appareil reste dans son module : ni les autres modules, ni la gestion des appareils (v0.213).
     for (const p of ["/achats", "/pointeuse", "/planning", "/maintenance/panne", "/taches", "/alertes", "/ventes", "/connect"]) expect(tabletAllowedPath("haccp", true, p)).toBe(false);
     for (const p of ["/pointeuse", "/pointeuse/borne", "/maintenance/panne", "/ventes", "/connect", "/banque/pennylane", "/alertes"]) expect(tabletAllowedPath("achats", true, p)).toBe(false);
     for (const m of ["haccp", "achats", "pointeuse"] as const) {

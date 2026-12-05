@@ -17,12 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.212.0",
+    version: "0.213.0",
     date: "2026-12-05",
     title: "Chaque tablette reste dans son module",
     highlights: [
       { text: "Une tablette ou un téléphone lié à HACCP, à la Pointeuse ou aux Achats n'affiche que ce module : aucun lien vers un autre module, et une adresse tapée à la main ramène à l'accueil du module." },
       { text: "Les tablettes et téléphones se gèrent depuis votre compte uniquement : un appareil lié ne peut plus en ajouter ni en retirer." },
+    ],
+  },
+  {
+    version: "0.212.0",
+    date: "2026-12-05",
+    title: "Fiche salarié refaite : contrats, temps de travail, documents",
+    highlights: [
+      { text: "En cliquant sur un salarié : une carte en haut avec ses initiales, son rôle, « Supervise N personnes », les dates et le type de contrat, l'établissement, l'équipe et le responsable hiérarchique, puis six onglets.", href: "/equipe" },
+      { text: "Contrats : le contrat en cours avec un menu Actions (afficher le détail, déclarer un changement par avenant ou rectification, terminer le contrat), l'historique des contrats et avenants, la mutuelle (ou la dispense) et les indemnités de transport." },
+      { text: "Temps de travail et disponibilités : les heures travaillées mois par mois, calculées depuis le planning et la pointeuse, et les jours où la personne est disponible." },
+      { text: "Documents : tous les documents dans un tableau avec filtre et recherche, « Ajouter un document » pour générer un contrat, un avenant, une attestation… à partir de la fiche ou pour importer un fichier, et les bulletins de paie à part." },
     ],
   },
   {

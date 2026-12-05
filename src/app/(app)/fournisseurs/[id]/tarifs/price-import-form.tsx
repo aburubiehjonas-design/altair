@@ -29,7 +29,7 @@ const statusOf = (thresholdPct: string): Record<PreviewRow["status"], { label: s
 });
 const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
 
-/** `alertsLink` : faux sur une tablette Achats, qui ne quitte pas son module (v0.212). */
+/** `alertsLink` : faux sur une tablette Achats, qui ne quitte pas son module (v0.213). */
 export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = true }: { supplierId: string; today: string; thresholdPct: string; alertsLink?: boolean }) {
   const [s, a, p] = useActionState(previewPriceListAction, idle);
   const aSubmit = useKeptSubmit(s, a);
