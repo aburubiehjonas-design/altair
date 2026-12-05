@@ -4,8 +4,11 @@
  *
  * - La tablette garde un jeton dans un cookie ; seule son empreinte est en base. Retirer la tablette coupe l'accès aussitôt.
  * - Borne : agit avec les droits de la personne qui l'a créée, réduits au seul pointage (clock.kiosk) dans son établissement.
- * - Tablette HACCP : sans salarié identifié, elle ne donne accès à rien. Le salarié tape son code PIN (le même que pour
- *   pointer) et la tablette agit 10 minutes avec SON compte, réduit à l'HACCP : chaque relevé porte son nom.
+ * - Tablette ou téléphone HACCP : fermé tant que personne n'a tapé de code. Deux façons de l'ouvrir :
+ *   · code de l'établissement (v0.193, recommandé) : un seul code fixé par le responsable, sans choisir de salarié ;
+ *     l'appareil agit alors avec son propre compte technique, réduit à l'HACCP (« Tablette HACCP · Cuisine »).
+ *   · sans code d'établissement : le salarié touche son nom et tape son code PIN (le même que pour pointer), l'appareil
+ *     agit avec SON compte réduit à l'HACCP, chaque relevé porte son nom.
  * - Si la personne qui a créé la tablette perd son accès (départ, droits retirés), la tablette cesse de fonctionner.
  */
 import { createHash, randomBytes, randomInt } from "node:crypto";
@@ -18,6 +21,8 @@ import { loadAccessContext } from "./access";
 import { requireEstablishment } from "./scope";
 import { ClockError, verifyEmployeePin } from "./clock";
 import { countRecent, recordFailure } from "./auth";
+import { HaccpCodeError, ensureDeviceUser, hasHaccpCode, verifyHaccpCode } from "./haccp-access";
+import { withoutTenant } from "@/lib/db/tenant";
 
 export class TabletError extends Error {}
 
@@ -37,6 +42,8 @@ export function tabletAllowedPath(mode: TabletMode, hasOperator: boolean, path: 
 
 export const PAIRING_MINUTES = 15;
 export const OPERATOR_MINUTES = 10;
+/** Appareil ouvert avec le code de l'établissement : il se referme après ce temps sans toucher l'écran. */
+export const CODE_IDLE_MINUTES = 5;
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const sha = (v: string) => createHash("sha256").update(v).digest("hex");
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -176,7 +183,10 @@ export type TabletSession = {
   device: { id: string; mode: TabletMode; name: string; photoOnPunch: boolean; signatureOnPunch: boolean; establishmentId: string; establishmentName: string; organizationId: string };
   ctx: AccessContext;
   user: { id: string; displayName: string; email: string };
-  operator: { employeeId: string; name: string; until: Date } | null;
+  /** employeeId null : appareil ouvert avec le code de l'établissement (aucun salarié identifié). */
+  operator: { employeeId: string | null; name: string; until: Date } | null;
+  /** Tablette HACCP : un code d'établissement est fixé (écran de code unique au lieu de la liste des salariés). */
+  establishmentCode: boolean;
 };
 
 /**
@@ -200,10 +210,25 @@ export async function loadTabletSession(token: string | null, operatorToken: str
   const device = { id: d.id, mode, name: d.name, photoOnPunch: d.photoOnPunch, signatureOnPunch: d.signatureOnPunch, establishmentId: d.establishmentId, establishmentName: row.est, organizationId: d.organizationId };
   const base = { organizationId: d.organizationId, role: "staff" as const, establishmentIds: [d.establishmentId] };
   const tabletUser = { id: d.createdBy, displayName: `${TABLET_MODE_LABEL[mode]} · ${d.name}`, email: "" };
-  if (mode === "pointeuse") return { device, ctx: { ...base, userId: d.createdBy, permissions: new Set(TABLET_PERMISSIONS.pointeuse) }, user: tabletUser, operator: null };
+  if (mode === "pointeuse") return { device, ctx: { ...base, userId: d.createdBy, permissions: new Set(TABLET_PERMISSIONS.pointeuse) }, user: tabletUser, operator: null, establishmentCode: false };
 
-  const none: TabletSession = { device, ctx: { ...base, userId: d.createdBy, permissions: new Set<Permission>() }, user: tabletUser, operator: null };
-  if (!operatorToken || !d.operatorEmployeeId || !d.operatorTokenHash || !d.operatorUntil || d.operatorUntil <= now || d.operatorTokenHash !== sha(operatorToken)) return none;
+  const establishmentCode = await hasHaccpCode(d.organizationId, d.establishmentId, dbx);
+  const none: TabletSession = { device, ctx: { ...base, userId: d.createdBy, permissions: new Set<Permission>() }, user: tabletUser, operator: null, establishmentCode };
+  if (!operatorToken || !d.operatorTokenHash || !d.operatorUntil || d.operatorUntil <= now || d.operatorTokenHash !== sha(operatorToken)) return none;
+  // Fenêtre glissante : chaque écran ouvert redonne 10 minutes (écriture au plus une fois par minute).
+  const slide = async () => {
+    if (d.operatorUntil!.getTime() - now.getTime() >= (OPERATOR_MINUTES - 1) * 60_000) return d.operatorUntil!;
+    const until = new Date(now.getTime() + OPERATOR_MINUTES * 60_000);
+    await dbx.update(schema.tabletDevices).set({ operatorUntil: until }).where(eq(schema.tabletDevices.id, d.id));
+    return until;
+  };
+  if (!d.operatorEmployeeId) {
+    // Ouvert avec le code de l'établissement : valable tant que ce code existe, avec le compte technique de l'appareil.
+    if (!establishmentCode || !d.serviceUserId) return none;
+    const until = await slide();
+    return { device, ctx: { ...base, userId: d.serviceUserId, permissions: new Set(TABLET_PERMISSIONS.haccp) }, user: { id: d.serviceUserId, displayName: `Tablette HACCP · ${d.name}`, email: "" },
+      operator: { employeeId: null, name: `Tablette ${d.name}`, until }, establishmentCode };
+  }
   const [emp] = await dbx.select().from(schema.employees).where(and(eq(schema.employees.id, d.operatorEmployeeId), eq(schema.employees.organizationId, d.organizationId)));
   if (!emp?.userId || emp.archivedAt || emp.establishmentId !== d.establishmentId) return none;
   const own = await loadAccessContext(emp.userId, d.organizationId, dbx);
@@ -211,13 +236,8 @@ export async function loadTabletSession(token: string | null, operatorToken: str
   if (!own || !u || u.disabledAt) return none;
   const permissions = new Set(TABLET_PERMISSIONS.haccp.filter((p) => hasPermission(own, p)));
   if (!permissions.has("haccp.record")) return none;
-  // Fenêtre glissante : chaque écran ouvert redonne 10 minutes (écriture au plus une fois par minute).
-  let until = d.operatorUntil;
-  if (until.getTime() - now.getTime() < (OPERATOR_MINUTES - 1) * 60_000) {
-    until = new Date(now.getTime() + OPERATOR_MINUTES * 60_000);
-    await dbx.update(schema.tabletDevices).set({ operatorUntil: until }).where(eq(schema.tabletDevices.id, d.id));
-  }
-  return { device, ctx: { ...base, userId: emp.userId, permissions }, user: { id: u.id, displayName: u.displayName, email: u.email }, operator: { employeeId: emp.id, name: fullName(emp), until } };
+  const until = await slide();
+  return { device, ctx: { ...base, userId: emp.userId, permissions }, user: { id: u.id, displayName: u.displayName, email: u.email }, operator: { employeeId: emp.id, name: fullName(emp), until }, establishmentCode };
 }
 
 /** Salariés qui peuvent s'identifier sur la tablette (ceux qui ont un code PIN) : prénom et initiale seulement. */
@@ -254,6 +274,32 @@ export async function startOperator(session: TabletSession, employeeId: string, 
     await writeAudit(tx, { organizationId: session.device.organizationId, userId: emp.userId, action: "tablet.operator_start", entityType: "tablet_device", entityId: session.device.id, after: { employeeId: emp.id } });
   });
   return { token, firstName: emp.firstName, until };
+}
+
+/**
+ * Ouvre la tablette ou le téléphone HACCP avec le code de l'établissement : pas de salarié à choisir.
+ * Les enregistrements sont signés par l'appareil (compte technique créé au premier usage).
+ */
+export async function startCodeOperator(session: TabletSession, pin: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  if (session.device.mode !== "haccp") throw new TabletError("Cette tablette sert au pointage.");
+  try {
+    await verifyHaccpCode(session.device.organizationId, session.device.establishmentId, String(pin), now, dbx);
+  } catch (e) {
+    if (e instanceof HaccpCodeError) throw new TabletError(e.message);
+    throw e;
+  }
+  const token = randomBytes(24).toString("base64url");
+  const until = new Date(now.getTime() + OPERATOR_MINUTES * 60_000);
+  await withoutTenant(async () => {
+    const [d] = await dbx.select().from(schema.tabletDevices).where(eq(schema.tabletDevices.id, session.device.id));
+    if (!d || d.revokedAt) throw new TabletError("Cet appareil a été retiré : demandez un nouveau code d'appairage à votre responsable.");
+    await dbx.transaction(async (tx) => {
+      const userId = await ensureDeviceUser({ id: d.id, name: d.name, organizationId: d.organizationId, serviceUserId: d.serviceUserId }, tx);
+      await tx.update(schema.tabletDevices).set({ operatorEmployeeId: null, operatorTokenHash: sha(token), operatorUntil: until }).where(eq(schema.tabletDevices.id, d.id));
+      await writeAudit(tx, { organizationId: d.organizationId, userId, action: "tablet.code_open", entityType: "tablet_device", entityId: d.id });
+    });
+  });
+  return { token, until };
 }
 
 /** Fin de session du salarié sur la tablette HACCP (bouton « Terminer » ou inactivité). */

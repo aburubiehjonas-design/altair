@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { requestMeta, clearSessionCookie, clearTabletOperatorCookie, currentTablet, readSessionToken, setTabletCookie, setTabletOperatorCookie, TABLET_OPERATOR_COOKIE } from "@/lib/auth/session";
 import { logout } from "@/lib/services/auth";
-import { TabletError, endOperator, pairTablet, startOperator } from "@/lib/services/tablets";
+import { TabletError, endOperator, pairTablet, startCodeOperator, startOperator } from "@/lib/services/tablets";
 import { cookies } from "next/headers";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -37,6 +37,21 @@ export async function operatorStartAction(input: { employeeId: string; pin: stri
   } catch (e) {
     if (e instanceof TabletError) return { ok: false, message: e.message };
     console.error("[tablette:pin]", e);
+    return { ok: false, message: "Erreur technique : réessayez dans un instant." };
+  }
+}
+
+/** Tablette ou téléphone HACCP : ouverture avec le code de l'établissement (aucun salarié à choisir). */
+export async function codeStartAction(input: { pin: string }): Promise<OperatorResult> {
+  const t = await currentTablet();
+  if (!t) return { ok: false, message: "Cet appareil n'est plus appairé : demandez un nouveau code à votre responsable." };
+  try {
+    const r = await startCodeOperator(t, String(input.pin));
+    await setTabletOperatorCookie(r.token);
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof TabletError) return { ok: false, message: e.message };
+    console.error("[tablette:code]", e);
     return { ok: false, message: "Erreur technique : réessayez dans un instant." };
   }
 }

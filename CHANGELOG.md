@@ -3,12 +3,22 @@
 ## [0.194.0] — 05/12/2026 — Inscription par module
 
 ### Ajouté
-- **Packs de modules** (`src/lib/modules/packs.ts`) : HACCP (HACCP, maintenance), RH & Planning (équipe, planning, pointeuse), Achats (achats, fournisseurs, stocks, fiches techniques), plus un socle commun (documents, conformité, automatisations, configuration, intégrations, administration). Colonne `organizations.module_packs` (migration 0136_packs_modules ; comptes existants : les trois packs).
+- **Packs de modules** (`src/lib/modules/packs.ts`) : HACCP (HACCP, maintenance), RH & Planning (équipe, planning, pointeuse), Achats (achats, fournisseurs, stocks, fiches techniques), plus un socle commun (documents, conformité, automatisations, configuration, intégrations, administration). Colonne `organizations.module_packs` (migration 0138_packs_modules ; comptes existants : les trois packs).
 - **Inscription** : choix d'un ou plusieurs packs (au moins un), enregistré sur l'organisation et dans l'audit.
 - **Accueil « Mes modules »** : un bloc par pack choisi avec son tableau de bord et ses écrans, filtrés par droits ; la direction change ses packs depuis l'accueil (`structure.manage`, tracé `organization.module_packs`).
 
 ### Modifié
 - **Finance et Pilotage masqués** par un interrupteur unique (`SIDES["finance-pilotage"] = false`) : menu, onglets, accueil et pages (redirection vers l'accueil). Modules hors packs (réservations, clientèle, marketing, service du jour…) masqués de la même façon (`SIDES["autres-modules"]`). Rien n'est supprimé : pages, calculs et données restent en place.
+
+## [0.193.0] — 05/12/2026 — HACCP plus clair, tablettes et téléphones avec un code
+
+### Ajouté
+- **HACCP, tablettes et téléphones** (`/haccp/appareils`) : code HACCP unique fixé par l'établissement (4 à 8 chiffres, empreinte argon2, codes trop simples refusés, blocage 10 min après 8 erreurs). Une tablette ou un téléphone appairé s'ouvre avec ce code, sans salarié à choisir, et n'ouvre que l'HACCP. Ajout, remplacement et retrait des appareils depuis le module HACCP, avec QR code.
+- **Signature des enregistrements** : un appareil ouvert avec le code signe avec son propre compte technique (« Tablette HACCP · Cuisine »), désactivé pour la connexion. Changer ou supprimer le code verrouille aussitôt les appareils ouverts.
+
+### Modifié
+- **Accueil HACCP** (ordinateur, tablette, téléphone) : tuiles en couleurs d'état (vert fait, orange commencé, rouge à faire, gris rien de prévu) et bandeau du jour avec pourcentage. Les autres contrôles sont regroupés en liens compacts, en rouge quand un écart attend.
+- **Tablette** : pavé numérique plus grand (clavier physique accepté), verrouillage après 5 minutes sans toucher l'écran en mode code, bouton « Verrouiller ». Sans code d'établissement, l'identification par salarié et son code PIN reste possible.
 
 ## [0.192.0] — 05/12/2026 — Retrait de la messagerie entre membres
 

@@ -1,5 +1,5 @@
 {
-  "id": "f4964f3b-66af-4eda-9578-ea57820f440a",
+  "id": "0610b9c1-e20e-4723-b8d7-8f458f832125",
   "prevId": "579fdcc6-4d96-4277-ba34-3a58e1bc82c1",
   "version": "7",
   "dialect": "postgresql",
@@ -14293,6 +14293,124 @@
       },
       "isRLSEnabled": false
     },
+    "public.haccp_access_codes": {
+      "name": "haccp_access_codes",
+      "schema": "",
+      "columns": {
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pin_hash": {
+          "name": "pin_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "failed_attempts": {
+          "name": "failed_attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "locked_until": {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "haccp_access_codes_org_idx": {
+          "name": "haccp_access_codes_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "haccp_access_codes_establishment_id_establishments_id_fk": {
+          "name": "haccp_access_codes_establishment_id_establishments_id_fk",
+          "tableFrom": "haccp_access_codes",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "haccp_access_codes_organization_id_organizations_id_fk": {
+          "name": "haccp_access_codes_organization_id_organizations_id_fk",
+          "tableFrom": "haccp_access_codes",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "haccp_access_codes_updated_by_users_id_fk": {
+          "name": "haccp_access_codes_updated_by_users_id_fk",
+          "tableFrom": "haccp_access_codes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "haccp_access_codes_failed_ck": {
+          "name": "haccp_access_codes_failed_ck",
+          "value": "\"haccp_access_codes\".\"failed_attempts\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.haccp_corrective_actions": {
       "name": "haccp_corrective_actions",
       "schema": "",
@@ -22580,13 +22698,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "module_packs": {
-          "name": "module_packs",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[\"haccp\",\"rh\",\"achats\"]'::jsonb"
         },
         "created_at": {
           "name": "created_at",
@@ -39930,6 +40041,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "service_user_id": {
+          "name": "service_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -40030,6 +40147,19 @@
           "tableTo": "employees",
           "columnsFrom": [
             "operator_employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "tablet_devices_service_user_id_users_id_fk": {
+          "name": "tablet_devices_service_user_id_users_id_fk",
+          "tableFrom": "tablet_devices",
+          "tableTo": "users",
+          "columnsFrom": [
+            "service_user_id"
           ],
           "columnsTo": [
             "id"
