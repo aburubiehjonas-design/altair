@@ -1,6 +1,6 @@
 import { mfaAvailable } from "@/lib/auth/permissions";
 import Link from "next/link";
-import { FlaskConical, LogOut, ShieldAlert } from "lucide-react";
+import { Bell, FlaskConical, LogOut, ShieldAlert } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { unreadNotificationCount } from "@/lib/services/feedback";
@@ -65,6 +65,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Compte : la pastille seule, en haut à droite (demande du porteur, 05/12/2026) ; nom et rôle en infobulle.
   const account = (
     <div className="flex shrink-0 items-center gap-0.5">
+      <Link href="/notifications" className="relative grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface/70 hover:text-fg" title="Notifications" aria-label={notes ? `Notifications : ${notes} non lue(s)` : "Notifications"}>
+        <Bell className="h-[18px] w-[18px]" aria-hidden />
+        {notes > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-aube px-1 text-[9px] font-bold text-white">{notes > 99 ? "99+" : notes}</span>}
+      </Link>
       <Link href="/profil" className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface/70" title={`${s.user.displayName} · ${ROLE_LABEL[s.ctx.role]}`} aria-label={`Mon profil : ${s.user.displayName}, ${ROLE_LABEL[s.ctx.role]}`}>
         <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-accent font-display text-[11px] font-bold text-white">{initials(s.user.displayName)}</span>
       </Link>
