@@ -182,7 +182,7 @@ export function FlashForm({ detail: d }: { detail: FlashDetail }) {
       )}
 
       {editable && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:left-[var(--sidebar-w,0px)]">
+        <div className="fixed inset-x-0 bottom-[var(--tabbar-h)] z-40 border-t border-border bg-surface/95 p-3 backdrop-blur lg:left-[var(--nav-w)]">
           <div className="mx-auto flex max-w-xl items-center gap-3">
             <p className="min-w-0 flex-1 truncate text-[13px] text-muted">{complete ? "Tout est prêt." : `Il manque : ${d.progress.missing.join(", ")}`}</p>
             <button type="button" disabled={!complete || pending || saved === "saving"} data-flash-validate

@@ -21,7 +21,7 @@ export default async function FlashKindPage({ params, searchParams }: { params: 
   const def = FLASH_DEFS[kind];
 
   return (
-    <div className="mx-auto max-w-xl pb-28">
+    <div className="mx-auto max-w-xl pb-32">
       <Link href={`/flash?${q.qs()}`} className={`${buttonClass("ghost", "sm")} -ml-2 mb-2`}><ArrowLeft className="h-4 w-4" aria-hidden />Flash du jour</Link>
       <header className="mb-4">
         <p className="text-[13px] font-semibold uppercase tracking-wide text-accent">{d.establishment.name}</p>

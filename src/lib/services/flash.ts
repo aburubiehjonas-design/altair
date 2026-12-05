@@ -123,7 +123,7 @@ function figureField(c: Ctx2, key: string, label: string, emoji: string, f: Figu
   if (manual !== null && o.input) return { key, label, emoji, origin: "manual", display: manualDisplay(o.input, manual), manual, required: o.required, input: o.input, ...(f ? { figure: f } : {}) };
   const today = todayParis(c.now);
   const pending = c.day >= today && o.origin === "sync";
-  return { key, label, emoji, origin: o.hint === NO_MONEY ? "unavailable" : pending ? "pending" : o.origin === "sync" ? "unavailable" : o.origin, display: null, required: o.required,
+  return { key, label, emoji, origin: o.hint === NO_MONEY ? "unavailable" : pending ? "pending" : "unavailable", display: null, required: o.required,
     hint: o.hint ?? f?.warnings[0] ?? "Donnée manquante", ...(o.input ? { input: o.input, manual: null } : {}), ...(f ? { figure: f } : {}) };
 }
 

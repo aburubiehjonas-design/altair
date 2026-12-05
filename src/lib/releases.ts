@@ -25,6 +25,9 @@ export const RELEASES = [
       { text: "Les chiffres se remplissent seuls : objectif de CA du jour, objectif de masse salariale, CA de la caisse de 7 h à 12 h, CA, couverts, ticket moyen et couvert moyen du midi, groupes, Go City, responsable au planning. Chaque valeur dit si elle vient de la caisse, d'un calcul ou d'une saisie ; une donnée absente reste « Donnée manquante »." },
       { text: "Photos prises depuis le téléphone (feuille de match, devanture, ardoise), brouillon enregistré tout seul, bouton Valider en bas de l'écran." },
       { text: "Une fois validé, le message est figé et prêt à partager : copiez-le ou ouvrez WhatsApp avec le message déjà écrit. ALTAIR n'envoie rien tout seul." },
+    ],
+  },
+  {
     version: "0.190.0",
     date: "2026-12-04",
     title: "Suivre les acomptes et préparer la fermeture",
