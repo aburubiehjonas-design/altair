@@ -12,8 +12,11 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { buildSessions, parisHHMM, serviceDay, allowedNext, type ClockKind, type ClockSession } from "@/lib/team/clock";
 import {
-  assignSessions, emargementStatus, initials, kioskStatus, offPlan, realDuration, suggestReal, type EmargementStatus, type KioskStatus, type PlannedShift,
+  assignSessions, emargementStatus, initials, kioskStatus, offPlan, realDuration, shiftGap, suggestReal, type EmargementStatus, type KioskStatus, type PlannedShift, type ShiftGap,
 } from "@/lib/team/emargement";
+import { isActiveOn } from "@/lib/team/hr";
+import { grossCost, hourlyRateWithMethod } from "@/lib/team/planning";
+import { listShiftAdjustments, type AdjustmentEntry } from "./shift-adjustments";
 import { requireEstablishment } from "./scope";
 import { unvalidateShift, validateShift } from "./planning";
 
@@ -85,6 +88,14 @@ export type EmargementRow = {
   duration: number | null;
   noShow: boolean; meals: number; mealTaken: boolean;
   status: EmargementStatus;
+  /** Rapprochement prévu / réel (V2 §5) : retard, dépassement, durée brute, pauses, durée nette, écart. */
+  gap: ShiftGap | null;
+  /** Impact estimé de l'écart sur la masse salariale, en euros bruts hors charges et majorations (droit « team.sensitive ») ; null si inconnu ou masqué. */
+  costImpact: string | null;
+  /** Référence avant validation (pointage, sinon planning) : toute valeur différente demande un motif. */
+  reference: { source: "pointage" | "prevu"; start: string; end: string; breakMinutes: number } | null;
+  /** Journal des corrections (ancienne valeur, nouvelle, auteur, date, motif). */
+  adjustments: AdjustmentEntry[];
 };
 
 /** Journée d'émargement d'un établissement : une ligne par shift prévu, plus les pointages sans shift. */
@@ -106,6 +117,12 @@ export async function emargementDay(ctx: AccessContext, establishmentId: string,
     eventIds.length ? dbx.select({ id: schema.clockEventSignatures.eventId }).from(schema.clockEventSignatures).where(and(eq(schema.clockEventSignatures.organizationId, ctx.organizationId), inArray(schema.clockEventSignatures.eventId, eventIds))) : Promise.resolve([]),
   ]);
   const hasPhoto = new Set(photos.map((p) => p.id)), hasSign = new Set(signatures.map((p) => p.id));
+  // Impact sur la masse salariale : taux horaire brut du contrat (donnée salariale, droit « team.sensitive »).
+  const withCost = hasPermission(ctx, "team.sensitive");
+  const contracts = withCost && ids.length ? await dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, ctx.organizationId),
+    inArray(schema.employeeContracts.employeeId, ids))).orderBy(asc(schema.employeeContracts.startDate)) : [];
+  const rateOf = (emp: string) => hourlyRateWithMethod(contracts.filter((c) => c.employeeId === emp && isActiveOn(c, d)).at(-1) ?? null)?.rate ?? null;
+  const adjustments = await listShiftAdjustments(ctx, establishmentId, shifts.map((x) => x.id), dbx);
 
   const rows: EmargementRow[] = [];
   for (const p of people) {
@@ -134,7 +151,13 @@ export async function emargementDay(ctx: AccessContext, establishmentId: string,
       const real: EmargementRow["real"] = s?.validatedAt
         ? (s.noShow || !s.actualStart || !s.actualEnd ? null : { start: s.actualStart, end: s.actualEnd, breakMinutes: s.actualBreakMinutes ?? 0, breakClocked: true, source: "valide" })
         : suggestion ? { ...suggestion, source: "pointage" } : null;
+      const gap = planned && real ? shiftGap(planned, real) : null;
+      const rate = gap ? rateOf(p.id) : null;
       return {
+        gap, costImpact: gap && rate ? grossCost(gap.deltaMin, rate).toFixed(2) : null,
+        reference: s && !s.validatedAt ? (suggestion ? { source: "pointage" as const, start: suggestion.start, end: suggestion.end, breakMinutes: suggestion.breakMinutes }
+          : { source: "prevu" as const, start: s.startTime, end: s.endTime, breakMinutes: s.breakMinutes }) : null,
+        adjustments: s ? adjustments.filter((a) => a.shiftId === s.id) : [],
         key: s?.id ?? `sans-shift-${p.id}`, shiftId: s?.id ?? null, employee, planned,
         clocked: { in: inEv ? punchOf(inEv, planned?.start ?? null) : null, out: outEv ? punchOf(outEv, planned?.end ?? null) : null,
           breakMinutes: closed.length ? closed.reduce((t, x) => t + x.breakMinutes, 0) : null, open: list.some((x) => !x.end) },
@@ -168,6 +191,7 @@ const itemSchema = z.object({
   actualEnd: z.string().optional().nullable(),
   actualBreakMinutes: z.union([z.number(), z.string()]).optional().nullable(),
   meals: z.union([z.number(), z.string()]).optional(),
+  reason: z.string().max(500).optional().nullable(),
 });
 
 /**
@@ -184,7 +208,7 @@ export async function validateEmargement(ctx: AccessContext, items: z.input<type
   for (const raw of items) {
     try {
       const v = itemSchema.parse(raw);
-      await validateShift(ctx, v.shiftId, v.noShow ? { noShow: true } : { actualStart: v.actualStart, actualEnd: v.actualEnd, actualBreakMinutes: v.actualBreakMinutes, meals: v.meals ?? 0 }, dbx);
+      await validateShift(ctx, v.shiftId, v.noShow ? { noShow: true, reason: v.reason } : { actualStart: v.actualStart, actualEnd: v.actualEnd, actualBreakMinutes: v.actualBreakMinutes, meals: v.meals ?? 0, reason: v.reason }, dbx);
       validated++;
     } catch (e) {
       errors.push(e instanceof Error ? e.message : "Erreur technique");

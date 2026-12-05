@@ -42,6 +42,7 @@ export const PERSONAL_ENTRIES = [
   { href: "/moi", permission: "self.view", office: true, needsEmployee: true },
   { href: "/moi/pointer", permission: "self.view", office: true, needsEmployee: true },
   { href: "/moi/equipe", permission: "self.view", office: false, needsEmployee: false },
+  { href: "/moi/challenges", permission: "self.view", office: false, needsEmployee: true },
   { href: "/service", permission: "tasks.view", office: false, needsEmployee: false },
   { href: "/messages", permission: "messages.use", office: true, needsEmployee: false },
   { href: "/haccp", permission: "haccp.view", office: false, needsEmployee: false },

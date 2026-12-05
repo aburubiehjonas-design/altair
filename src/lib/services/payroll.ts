@@ -6,7 +6,10 @@
  */
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D } from "@/lib/finance";
+import { buildSessions, serviceDay, type ClockKind } from "@/lib/team/clock";
+import { assignSessions, shiftGap, suggestReal } from "@/lib/team/emargement";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { EMPTY_SPLIT, addSplits, mondaysOfMonth, splitWeekAcross, type WeekSplit } from "@/lib/team/payroll";
@@ -36,6 +39,20 @@ export type PayrollRow = {
   noShows: number;
   absences: Record<string, number>;
   pendingClock: number;
+  /** Heures contractuelles des semaines du mois (somme des horaires hebdomadaires), minutes ; null sans horaire au contrat. */
+  contractMin: number | null;
+  /** Base mensualisée du contrat (horaire hebdo × 52 ÷ 12, en heures décimales « 151.67 ») ; null sans horaire. */
+  contractMonthly: string | null;
+  /** Retards (arrivée après l'heure prévue), dépassements (départ après l'heure prévue), pauses retenues : shifts validés ou pointés. */
+  late: { count: number; minutes: number };
+  overrunMin: number;
+  breakMin: number;
+  /** Corrections d'heures du mois (journal V2 §5). */
+  corrections: number;
+  /** Primes saisies (éléments variables, montants bruts) : visibles avec « team.sensitive », sinon null. */
+  bonuses: { label: string; amountGross: string }[] | null;
+  /** Anomalies non résolues à traiter avant l'envoi au cabinet. */
+  anomalies: string[];
 };
 
 /** Tableau de préparation de paie d'un mois (« AAAA-MM ») pour un établissement. */
@@ -55,6 +72,15 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
       .where(and(eq(schema.planningAbsences.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId), gte(schema.planningAbsences.date, from), lte(schema.planningAbsences.date, to))),
     dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId))),
   ]);
+  const canMoney = hasPermission(ctx, "team.sensitive");
+  const [bonuses, corrections] = await Promise.all([
+    canMoney ? dbx.select().from(schema.payrollBonuses).where(and(eq(schema.payrollBonuses.organizationId, ctx.organizationId), eq(schema.payrollBonuses.establishmentId, establishmentId),
+      gte(schema.payrollBonuses.date, from), lte(schema.payrollBonuses.date, to))) : Promise.resolve(null),
+    dbx.select({ employeeId: schema.shiftTimeAdjustments.employeeId, shiftId: schema.shiftTimeAdjustments.shiftId }).from(schema.shiftTimeAdjustments)
+      .innerJoin(schema.shifts, eq(schema.shifts.id, schema.shiftTimeAdjustments.shiftId))
+      .where(and(eq(schema.shiftTimeAdjustments.organizationId, ctx.organizationId), eq(schema.shiftTimeAdjustments.establishmentId, establishmentId), gte(schema.shifts.date, from), lte(schema.shifts.date, to))),
+  ]);
+  const today = serviceDay(new Date());
   const ids = new Set<string>([...shifts.flatMap((s) => (s.employeeId ? [s.employeeId] : [])), ...events.map((e) => e.employeeId), ...absences.map((x) => x.a.employeeId)]);
   // Un salarié muté vers un autre établissement en cours de mois garde ses heures ici : on charge aussi les salariés
   // présents dans les shifts / pointages de cet établissement, quel que soit leur rattachement actuel.
@@ -83,11 +109,17 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
     // Contrat affiché : le dernier en cours sur la période. Le seuil des heures complémentaires est, lui, pris semaine par semaine (avenant en cours de mois).
     const c = own.filter((x) => !x.endDate || x.endDate >= from).at(-1) ?? null;
     const row: PayrollRow = { employee: { id: p.id, name: fullName(p), team: p.team }, contract: c ? { kind: c.kind, weeklyHours: c.weeklyHours } : null,
-      workedMin: 0, plannedMin: 0, days: { validated: 0, clock: 0, planned: 0 }, split: EMPTY_SPLIT, elsewhereMin: 0, elsewherePendingMin: 0, elsewhereHidden: false, meals: 0, noShows: 0, absences: {}, pendingClock: 0 };
+      workedMin: 0, plannedMin: 0, days: { validated: 0, clock: 0, planned: 0 }, split: EMPTY_SPLIT, elsewhereMin: 0, elsewherePendingMin: 0, elsewhereHidden: false, meals: 0, noShows: 0, absences: {}, pendingClock: 0,
+      contractMin: null, contractMonthly: c?.weeklyHours ? new D(c.weeklyHours).times(52).div(12).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2) : null,
+      late: { count: 0, minutes: 0 }, overrunMin: 0, breakMin: 0,
+      corrections: new Set(corrections.filter((x) => x.employeeId === p.id).map((x) => x.shiftId)).size,
+      bonuses: bonuses ? bonuses.filter((b) => b.employeeId === p.id).map((b) => ({ label: b.label, amountGross: b.amountGross })) : null, anomalies: [] };
+    const issues = { unvalidated: 0, openSession: 0, withoutShift: 0 };
     for (const monday of mondays) {
       const sunday = addDays(monday, 6);
       const wc = own.filter((x) => x.startDate <= sunday && (!x.endDate || x.endDate >= monday)).at(-1) ?? null;
       const contractMin = wc?.weeklyHours ? Math.round(Number(wc.weeklyHours) * 60) : null;
+      if (contractMin !== null && wc?.kind !== "extra") row.contractMin = (row.contractMin ?? 0) + contractMin;
       let week = 0;
       const parts: { date: string; establishmentId: string; minutes: number }[] = [];
       for (let i = 0; i < 7; i++) {
@@ -96,6 +128,27 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         row.meals += mine.reduce((t, s) => t + (s.validatedAt ? s.meals : 0), 0);
         row.noShows += mine.filter((s) => s.validatedAt && s.noShow).length;
         const ev = events.filter((e) => e.employeeId === p.id && e.day === day);
+        // Rapprochement prévu / réel (V2 §5) : retard, dépassement et pauses, d'après le shift validé, sinon les pointages.
+        const ok = ev.filter((e) => e.status === "ok");
+        const { sessions } = buildSessions(ok.map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
+        const planned = mine.map((x) => ({ id: x.id, startTime: x.startTime, endTime: x.endTime, breakMinutes: x.breakMinutes }));
+        const assigned = assignSessions(planned, sessions, new Date(`${day}T23:59:00Z`));
+        if (sessions.some((x) => !x.end) && day < today) issues.openSession++;
+        if (!mine.length && ok.length) issues.withoutShift++;
+        for (const x of mine) {
+          let real: { start: string; end: string; breakMinutes: number } | null = null;
+          if (x.validatedAt) { if (!x.noShow && x.actualStart && x.actualEnd) real = { start: x.actualStart, end: x.actualEnd, breakMinutes: x.actualBreakMinutes ?? x.breakMinutes }; }
+          else {
+            if (day < today) issues.unvalidated++;
+            const sug = suggestReal({ id: x.id, startTime: x.startTime, endTime: x.endTime, breakMinutes: x.breakMinutes }, mine.length === 1 ? sessions : assigned.byShift.get(x.id) ?? []);
+            if (sug) real = sug;
+          }
+          if (!real) continue;
+          const g = shiftGap({ start: x.startTime, end: x.endTime, breakMinutes: x.breakMinutes }, real);
+          if (g.lateMin > 0) { row.late.count++; row.late.minutes += g.lateMin; }
+          row.overrunMin += g.overrunMin;
+          row.breakMin += g.breakMin;
+        }
         // Même choix que la masse salariale estimée (FIN-PAYROLL-001), planning pris même non publié ici (préparation, signalé).
         const h = chooseDayMinutes(mine, ev, { plannedFallback: "any" });
         row.plannedMin += h.plannedMin;
@@ -125,6 +178,13 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
     for (const { a } of absences.filter((x) => x.a.employeeId === p.id)) {
       row.absences[a.kind] = (row.absences[a.kind] ?? 0) + (a.part === "journee" ? 1 : 0.5);
     }
+    if (issues.unvalidated) row.anomalies.push(`${issues.unvalidated} shift(s) passé(s) non validé(s)`);
+    if (row.pendingClock) row.anomalies.push(`${row.pendingClock} pointage(s) hors ligne à valider`);
+    if (issues.openSession) row.anomalies.push(`${issues.openSession} journée(s) sans pointage de départ`);
+    if (issues.withoutShift) row.anomalies.push(`${issues.withoutShift} journée(s) pointée(s) sans shift prévu`);
+    if (row.days.planned) row.anomalies.push(`${row.days.planned} journée(s) comptée(s) d'après le planning seul`);
+    if (!row.contract) row.anomalies.push("Aucun contrat en cours");
+    if (row.elsewherePendingMin) row.anomalies.push("Heures planifiées dans un autre établissement, non validées");
     return row;
   }).filter((r) => r.workedMin > 0 || r.plannedMin > 0 || Object.keys(r.absences).length > 0 || r.pendingClock > 0)
     .sort((a, b) => a.employee.team.localeCompare(b.employee.team) || a.employee.name.localeCompare(b.employee.name));

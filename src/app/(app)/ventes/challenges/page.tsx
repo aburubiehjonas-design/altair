@@ -97,6 +97,7 @@ export default async function ChallengesPage({ searchParams }: { searchParams: P
             <div><Label htmlFor="c-r1">Récompense du 1er</Label><Input id="c-r1" name="reward1" placeholder="ex. 200 €" /></div>
             <div><Label htmlFor="c-r2">Récompense du 2e</Label><Input id="c-r2" name="reward2" placeholder="ex. 100 €" /></div>
             <div><Label htmlFor="c-r3">Récompense du 3e</Label><Input id="c-r3" name="reward3" placeholder="facultatif" /></div>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="staffVisible" defaultChecked className="h-4 w-4 accent-[var(--accent)]" /> Afficher dans l&apos;application des salariés et les prévenir</label>
           </ActionForm>
           <p className="mt-3 text-xs text-muted">Une prime en argent est un élément de salaire (cotisations et impôt) : faites valider son traitement par votre expert-comptable ou votre cabinet de paie. ALTAIR ne la verse pas.</p>
         </Card>

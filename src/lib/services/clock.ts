@@ -575,7 +575,7 @@ export async function applyToPlanning(ctx: AccessContext, establishmentId: strin
     const first = r.sessions[0]!, last = r.sessions[r.sessions.length - 1]!;
     const span = Math.round((last.end!.getTime() - first.start.getTime()) / 60000);
     const breakMinutes = Math.min(240, Math.max(0, span - (r.worked ?? 0)));
-    await validateShift(ctx, open[0]!.id, { actualStart: parisHHMM(first.start), actualEnd: parisHHMM(last.end!), actualBreakMinutes: breakMinutes }, dbx);
+    await validateShift(ctx, open[0]!.id, { actualStart: parisHHMM(first.start), actualEnd: parisHHMM(last.end!), actualBreakMinutes: breakMinutes }, dbx, { autoReason: "Report automatique des pointages dans le planning" });
     applied++;
   }
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.apply_planning", entityType: "establishment", entityId: establishmentId, after: { day, applied, skipped } });

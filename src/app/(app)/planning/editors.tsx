@@ -173,7 +173,8 @@ export function ValidationForm({ c, shift }: { c: Ctx; shift: { id: string; date
           <div><Label htmlFor="va-meals">Repas pris</Label><Select id="va-meals" name="meals" defaultValue={String(shift.meals)}>{[0, 1, 2].map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="noShow" defaultChecked={shift.noShow} /> N&apos;est pas venu(e)</label>
-        {shift.validated && <div><Label htmlFor="va-reason">Motif de la correction (obligatoire, gardé au journal)</Label><Input id="va-reason" name="reason" required minLength={5} maxLength={500} /></div>}
+        {shift.validated ? <div><Label htmlFor="va-reason">Motif de la correction (obligatoire, gardé au journal)</Label><Input id="va-reason" name="reason" required minLength={5} maxLength={500} /></div>
+          : <div><Label htmlFor="va-reason">Motif, si les heures diffèrent du pointage ou du planning (gardé au journal)</Label><Input id="va-reason" name="reason" maxLength={500} /></div>}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" size="sm" disabled={p}>{shift.validated ? "Mettre à jour la validation" : "Valider le shift"}</Button>
         </div>

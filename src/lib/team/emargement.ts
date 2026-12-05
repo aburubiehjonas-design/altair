@@ -129,3 +129,50 @@ export function emargementStatus(input: { shift: PlannedShift | null; validated:
 export function initials(first: string, last: string): string {
   return `${first.trim().charAt(0)}${last.trim().charAt(0)}`.toUpperCase() || "?";
 }
+
+/**
+ * Rapprochement prévu / réel d'un shift (V2 §5) : retard, départ anticipé, arrivée anticipée, dépassement,
+ * durée réelle avant pauses, pauses, durée réelle de travail et écart avec le temps prévu. Minutes entières.
+ * Exemple : prévu 11:00-23:00, réel 11:15-23:10 → retard 15, dépassement 10, durée brute 715 (11 h 55).
+ */
+export type ShiftGap = {
+  lateMin: number; earlyArrivalMin: number; earlyLeaveMin: number; overrunMin: number;
+  grossMin: number; breakMin: number; netMin: number; plannedNetMin: number; deltaMin: number;
+};
+export function shiftGap(planned: { start: string; end: string; breakMinutes: number }, real: { start: string; end: string; breakMinutes: number }): ShiftGap {
+  const p = shiftRange({ startTime: planned.start, endTime: planned.end });
+  const r = shiftRange({ startTime: real.start, endTime: real.end });
+  const grossMin = r.end - r.start;
+  const netMin = Math.max(0, grossMin - real.breakMinutes);
+  const plannedNetMin = Math.max(0, p.end - p.start - planned.breakMinutes);
+  return {
+    lateMin: Math.max(0, r.start - p.start), earlyArrivalMin: Math.max(0, p.start - r.start),
+    earlyLeaveMin: Math.max(0, p.end - r.end), overrunMin: Math.max(0, r.end - p.end),
+    grossMin, breakMin: real.breakMinutes, netMin, plannedNetMin, deltaMin: netMin - plannedNetMin,
+  };
+}
+
+/** « 715 » → « 11 h 55 » ; négatif : « -0 h 20 ». */
+export function hoursText(min: number): string {
+  const sign = min < 0 ? "-" : "";
+  const a = Math.abs(min);
+  return `${sign}${Math.floor(a / 60)} h ${String(a % 60).padStart(2, "0")}`;
+}
+
+/** Valeur de référence d'un shift avant validation : validation précédente, sinon pointages, sinon planning prévu. */
+export type ShiftReference = { source: "valide" | "pointage" | "prevu"; noShow: boolean; start: string | null; end: string | null; breakMinutes: number | null };
+export type ShiftAdjustment = { field: "start" | "end" | "break" | "no_show"; oldValue: string | null; newValue: string | null };
+
+/** Champs qui changent entre la référence et les heures validées (aucun = rien à justifier). */
+export function adjustmentDiff(ref: ShiftReference, next: { noShow: boolean; start: string | null; end: string | null; breakMinutes: number | null }): ShiftAdjustment[] {
+  const out: ShiftAdjustment[] = [];
+  if (ref.noShow !== next.noShow) out.push({ field: "no_show", oldValue: ref.noShow ? "absent" : "présent", newValue: next.noShow ? "absent" : "présent" });
+  if (next.noShow) return out;
+  if (ref.start !== next.start) out.push({ field: "start", oldValue: ref.start, newValue: next.start });
+  if (ref.end !== next.end) out.push({ field: "end", oldValue: ref.end, newValue: next.end });
+  const rb = ref.breakMinutes === null ? null : String(ref.breakMinutes), nb = next.breakMinutes === null ? null : String(next.breakMinutes);
+  if (rb !== nb) out.push({ field: "break", oldValue: rb, newValue: nb });
+  return out;
+}
+export const ADJUSTMENT_FIELD_LABEL: Record<ShiftAdjustment["field"], string> = { start: "Arrivée", end: "Départ", break: "Pause (min)", no_show: "Présence" };
+export const REFERENCE_SOURCE_LABEL: Record<ShiftReference["source"], string> = { valide: "validation précédente", pointage: "pointage", prevu: "planning prévu" };
