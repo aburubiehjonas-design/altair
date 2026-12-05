@@ -20,6 +20,8 @@ import { viewFor } from "@/lib/modules/packs";
 import { switchOrganizationAction } from "./actions";
 import { logoutAction } from "../login/actions";
 import { OperatorBar } from "../tablette/operator-bar";
+import { Suspense } from "react";
+import { KeepScroll } from "@/components/shell/keep-scroll";
 import { TabletTabs } from "../tablette/tablet-tabs";
 
 /** Initiales de la pastille de profil (deux lettres au plus). */
@@ -36,7 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <span className="ml-auto" />
         <OperatorBar name={s.tablet.operator?.name ?? s.user.displayName} establishment={s.tablet.device.establishmentName} />
       </header>
-      <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">{children}</main>
+      <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8"><Suspense fallback={null}><KeepScroll /></Suspense>{children}</main>
       {s.tablet.device.mode === "achats" ? <TabBar tabs={[]} purchasing={{ inventory: true, recipes: true }} /> : <TabletTabs />}
     </div>
   );
@@ -103,7 +105,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {account}
         </header>
         <div className="flex flex-1 flex-col bg-canvas lg:rounded-tl-[28px] lg:border-l lg:border-t lg:border-border">
-          <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 lg:px-10 lg:py-9">{children}</main>
+          <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 lg:px-10 lg:py-9"><Suspense fallback={null}><KeepScroll /></Suspense>{children}</main>
           <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+3.5rem)] text-[11px] text-muted lg:px-10">ALTAIR {s.user.platformAdmin ? <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> : `v${CURRENT_RELEASE.version}`}</footer>
         </div>
       </div>

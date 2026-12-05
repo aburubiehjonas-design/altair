@@ -1,12 +1,17 @@
 # Journal des modifications
 
-## [0.213.0] — 05/12/2026 — Chaque tablette reste dans son module
+## [0.211.0] — 05/12/2026 — Chaque tablette reste dans son module
 
 ### Modifié
 - **Une tablette par module, sans lien vers les autres** (demande du porteur) : une tablette ou un téléphone lié à HACCP, à la Pointeuse ou aux Achats n'ouvre que ce module. Les liens restants vers d'autres modules sont masqués sur l'appareil (« Voir les alertes » après une mercuriale, « Importer des ventes » dans Recettes, « Connexions » et « Connecter Pennylane » dans les Achats) ; une adresse tapée à la main ramène toujours à l'accueil du module.
 
 ### Sécurité
 - **Gestion des appareils fermée aux appareils liés** : `/tablettes`, `/haccp/appareils`, `/pointeuse/appareils` et `/achats/appareils` ne s'ouvrent plus sur une tablette ou un téléphone lié (la tablette Achats, qui a le droit de gérer les achats, pouvait ouvrir sa page « Tablettes et téléphones »), et les actions d'ajout, de réappairage ou de retrait refusent un appareil lié. Lien retiré de la barre Achats sur l'appareil. Tests : `tablets.test.ts` et parcours e2e HACCP et Achats.
+
+## [0.210.0] — 05/12/2026 — La page ne remonte plus en haut à chaque clic
+
+### Corrigé (signalé par Jonas le 05/12/2026)
+- Un clic qui reste sur la même page (semaine suivante du planning, filtres, onglets en « ?… », filtres en formulaire) ramenait tout en haut : la position est gardée (`src/components/shell/keep-scroll.tsx`, aussi après le rechargement d'un formulaire de filtres). Une nouvelle page s'ouvre toujours en haut.
 
 ## [0.209.0] — 05/12/2026 — Photo facultative au contrôle à réception
 

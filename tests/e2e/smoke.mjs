@@ -1213,7 +1213,7 @@ await step("Achats : une page « Tablettes et téléphones », l'appareil lié s
   await m.waitForURL(/\/achats\/accueil$/);
   await m.goto(BASE + "/haccp");
   await m.waitForURL(/\/achats\/accueil$/);
-  // Son module seul : pas de gestion des appareils depuis l'appareil, ni de lien vers un autre module (v0.213).
+  // Son module seul : pas de gestion des appareils depuis l'appareil, ni de lien vers un autre module (v0.211).
   await m.goto(BASE + "/achats/appareils");
   await m.waitForURL(/\/achats\/accueil$/);
   await m.goto(BASE + "/pointeuse");
