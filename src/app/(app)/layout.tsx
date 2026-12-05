@@ -18,6 +18,7 @@ import { MODULES, isModuleStarted } from "@/lib/modules/registry";
 import { CategoryBar } from "@/components/shell/category-bar";
 import { SideTools } from "@/components/shell/side-tools";
 import { AltairMark } from "@/components/brand/logo";
+import { viewFor } from "@/lib/modules/packs";
 import { enterDemoAction, leaveDemoAction, switchOrganizationAction } from "./actions";
 import { DemoToggle } from "@/components/shell/demo-toggle";
 import { logoutAction } from "../login/actions";
@@ -50,7 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     limited ? 0 : countPendingDrafts(s.ctx),
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null, limited ? null : requestDashboardLayout(s.ctx)]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
-  const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null });
+  const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewFor(s.org.modulePacks) });
   const categories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); });
   const tools = (
     <SideTools search={nav.search} unread={notes} version={CURRENT_RELEASE.version} seenRelease={seen} platformAdmin={s.user.platformAdmin} before={<>

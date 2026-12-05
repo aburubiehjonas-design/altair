@@ -1,0 +1,1 @@
+ALTER TABLE "organizations" ADD COLUMN "module_packs" jsonb DEFAULT '["haccp","rh","achats"]'::jsonb NOT NULL;

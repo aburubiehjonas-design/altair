@@ -1,4 +1,5 @@
 import "server-only";
+import { pathHidden, viewFor } from "@/lib/modules/packs";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -130,6 +131,8 @@ export async function requirePage(permission?: Permission) {
   // Tablette appairée hors de ses pages : retour à son écran plutôt qu'à la connexion.
   if (!s) redirect((await currentTablet()) ? "/tablette" : "/login");
   if (!s.ctx || !s.org) redirect("/sans-organisation");
+  // Module masqué (pack non choisi, ou côté Finance et Pilotage coupé) : retour à l'accueil, jamais une page à moitié vide.
+  if (!s.tablet && pathHidden(await requestPath(), viewFor(s.org.modulePacks))) redirect("/?masque=1");
   // Sans clé de chiffrement, la double authentification ne peut pas s'activer : on n'enferme personne.
   if (mfaSetupRequired(s.org, s.ctx.role, s.user.mfaEnabled, s.user.platformAdmin) && encryptionAvailable()) {
     const path = await requestPath();

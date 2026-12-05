@@ -11,6 +11,8 @@ export async function signupAction(_p: SignupState, f: FormData): Promise<Signup
   const input: Record<string, unknown> = Object.fromEntries(FIELDS.map((k) => [k, String(f.get(k) ?? "").slice(0, 1000)]));
   if (String(f.get("confirm") ?? "") !== String(f.get("password") ?? "")) return { done: false, error: "Les deux mots de passe ne correspondent pas." };
   input.acceptTerms = f.get("acceptTerms") === "on";
+  // Packs cochés (HACCP, RH & Planning, Achats) : au moins un, vérifié par le service.
+  input.modulePacks = f.getAll("packs").map(String).slice(0, 10);
   try {
     const r = await registerRestaurant(input, await requestMeta(), { stamp: String(f.get("stamp") ?? ""), honeypot: String(f.get("website") ?? "") });
     if (!r.ok) return { done: false, error: r.error };

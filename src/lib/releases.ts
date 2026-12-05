@@ -28,6 +28,16 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.194.0",
+    date: "2026-12-05",
+    title: "Choisir ses modules : HACCP, RH & Planning, Achats",
+    highlights: [
+      { text: "À l'inscription, un restaurant choisit un, deux ou les trois modules : HACCP, RH & Planning, Achats. Chacun a son logiciel et son tableau de bord, et seuls les modules choisis apparaissent.", href: "/inscription" },
+      { text: "L'accueil devient « Mes modules » : un bloc par module avec ses écrans du quotidien. La direction peut ajouter ou retirer un module depuis cet accueil ; un module retiré garde ses données.", href: "/" },
+      { text: "Le côté Finance et Pilotage (résultat, bénéfice, trésorerie, Pennylane, rapports…) est masqué pour l'instant. Rien n'est supprimé : il reviendra tel quel une fois réactivé." },
+    ],
+  },
+  {
     version: "0.193.0",
     date: "2026-12-05",
     title: "Un HACCP plus clair, sur tablette et sur téléphone",

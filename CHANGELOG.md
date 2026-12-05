@@ -8,6 +8,16 @@
 - **Navigation** : catégories en haut (Mon espace, Pilotage, HACCP, RH & Planning, Achats, Finance, Salle & clients, Marketing, Réglages, selon les droits et les offres), pages de la catégorie dans la colonne de gauche (téléphone : toutes, dans le tiroir), outils sous le logo (organisation, recherche, idée ou souci, notifications, nouveautés, démonstration, plateforme), compte en bas. Plus rien en haut à droite. Une couleur discrète par catégorie (`--mod-*`) sur les pictogrammes. Règles : `src/lib/shell/categories.ts`.
 - **Chargement** : écran avec le logo et une barre de progression quand une page tarde (`loading.tsx` de l'application et des pages publiques), coupé si « réduire les animations ».
 
+## [0.194.0] — 05/12/2026 — Inscription par module
+
+### Ajouté
+- **Packs de modules** (`src/lib/modules/packs.ts`) : HACCP (HACCP, maintenance), RH & Planning (équipe, planning, pointeuse), Achats (achats, fournisseurs, stocks, fiches techniques), plus un socle commun (documents, conformité, automatisations, configuration, intégrations, administration). Colonne `organizations.module_packs` (migration 0138_packs_modules ; comptes existants : les trois packs).
+- **Inscription** : choix d'un ou plusieurs packs (au moins un), enregistré sur l'organisation et dans l'audit.
+- **Accueil « Mes modules »** : un bloc par pack choisi avec son tableau de bord et ses écrans, filtrés par droits ; la direction change ses packs depuis l'accueil (`structure.manage`, tracé `organization.module_packs`).
+
+### Modifié
+- **Finance et Pilotage masqués** par un interrupteur unique (`SIDES["finance-pilotage"] = false`) : menu, onglets, accueil et pages (redirection vers l'accueil). Modules hors packs (réservations, clientèle, marketing, service du jour…) masqués de la même façon (`SIDES["autres-modules"]`). Rien n'est supprimé : pages, calculs et données restent en place.
+
 ## [0.193.0] — 05/12/2026 — HACCP plus clair, tablettes et téléphones avec un code
 
 ### Ajouté
