@@ -174,7 +174,7 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   assert.match(await inv.getByLabel("Lien à copier").inputValue(), /\/bienvenue#jeton=/);
   await p.locator('[data-member="claire.compta@demo.altair.local"]').getByText("invitation en attente").waitFor();
   await shot(p, "07-administration");
-  // Double authentification retirée partout (DEC-2FA-OFF) : plus de carte de réglage dans l'administration.
+  // Double authentification retirée partout (ADR-205) : plus de carte de réglage dans l'administration.
   assert.equal(await p.locator("[data-mfa-policy]").count(), 0, "aucune carte de double authentification");
   // ALTAIR Mail (v0.160) : plus de module « à venir » ; boîte de réception ouverte, connexion Google en attente sans application.
   await p.goto(BASE + "/boite-mail/boites");
@@ -232,8 +232,10 @@ await step("profil : page sécurité, CSP avec nonce sans violation", async () =
   p.on("console", (m) => { if (m.type() === "error" && /Content Security Policy|CSP/i.test(m.text())) violations.push(m.text()); });
   const res = await p.goto(BASE + "/profil");
   assert.match(res.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
-  await p.getByText("Double authentification").first().waitFor();
+  // Double authentification retirée (ADR-205) : la page garde le mot de passe et les appareils connus.
   await p.getByText("Changer le mot de passe").first().waitFor();
+  await p.getByText("Appareils connus").first().waitFor();
+  assert.equal(await p.getByText("Double authentification", { exact: true }).count(), 0, "plus de carte de double authentification");
   await shot(p, "08-profil");
   await p.goto(BASE + "/");
   await p.goto(BASE + "/finance/resultat");
@@ -270,7 +272,8 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
   // 30,86 + 53,40 = 84,26 HT ; TVA 1,70 + 10,68 = 12,38 ; TTC 96,64
   await p.getByText("96,64 €").first().waitFor();
   await p.getByText("Échéance").waitFor();
-  assert.ok(await p.getByText("05/12/2026").isVisible(), "échéance = date + 30 j");
+  // Lu dans la case qui suit « Échéance » : la date du jour (création) peut aussi valoir 05/12/2026.
+  assert.equal((await p.locator("dt", { hasText: "Échéance" }).locator("xpath=following-sibling::dd[1]").innerText()).trim(), "05/12/2026", "échéance = date + 30 j");
   await shot(p, "10-facture");
   await p.goto(BASE + "/achats/prix");
   await p.getByText("Tomates E2E").waitFor();
@@ -969,7 +972,7 @@ await step("inscription publique d'un restaurant : confirmation de l'adresse, co
     await p.fill("#email", email);
     await p.fill("#password", "InscriptionE2E-2026");
     await p.click("button[type=submit]");
-    // Double authentification retirée (DEC-2FA-OFF) : le propriétaire arrive directement dans ALTAIR, sans code.
+    // Double authentification retirée (ADR-205) : le propriétaire arrive directement dans ALTAIR, sans code.
     await p.waitForURL((u) => !u.pathname.startsWith("/login") && !u.search.includes("2fa"));
     await p.goto(BASE + "/finance/charges");
     assert.ok(!p.url().includes("2fa=obligatoire"), "aucune double authentification imposée");
