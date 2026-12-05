@@ -4,73 +4,85 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { LOSS_REASONS, listLosses } from "@/lib/services/products";
 import { listItems } from "@/lib/services/stock";
+import { itemPhotos } from "@/lib/services/media";
+import { productImage } from "@/lib/purchasing/product-images";
 import { Money, formatEUR, formatQuantity } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, EmptyState } from "@/components/ui/primitives";
+import { ModalButton } from "@/components/ui/modal-button";
+import { ModuleHeader, ProductThumb } from "@/components/purchasing/module-header";
+import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
 import { CancelLossForm, LossForm } from "../product-forms";
 
-export const metadata: Metadata = { title: "Pertes" };
+export const metadata: Metadata = { title: "Déclarations" };
 const day = (d: string) => d.split("-").reverse().join("/");
-const reasonLabel = (c: string) => LOSS_REASONS.find((r) => r.code === c)?.label ?? c;
+/** Libellés des onglets (« DLC dépassée » pour la péremption, comme sur les écrans de référence du porteur). */
+const TAB_LABEL: Record<string, string> = { peremption: "DLC dépassée", repas_personnel: "Repas personnel", offert: "Offert client" };
+const reasonLabel = (c: string) => TAB_LABEL[c] ?? LOSS_REASONS.find((r) => r.code === c)?.label ?? c;
+const MAIN = ["casse", "peremption", "repas_personnel", "offert"];
 
+/**
+ * Déclarations (pertes, v0.208) : onglets par motif avec leur nombre, liste des déclarations, « Nouvelle déclaration » en fenêtre.
+ * Chaque perte sort du stock et est valorisée au dernier prix connu ; elle ne s'ajoute pas aux charges (achats déjà comptés).
+ */
 export default async function LossesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const preItem = typeof sp.produit === "string" ? sp.produit : undefined;
   const canManage = hasPermission(s.ctx, "stock.manage");
-  const [losses, items] = await Promise.all([listLosses(s.ctx, scope.establishmentIds, scope.period), canManage ? listItems(s.ctx) : []]);
+  const [losses, items, own] = await Promise.all([listLosses(s.ctx, scope.establishmentIds, scope.period), canManage ? listItems(s.ctx) : [], itemPhotos(s.ctx)]);
+  const motif = typeof sp.motif === "string" && LOSS_REASONS.some((r) => r.code === sp.motif) ? sp.motif : "";
+  const live = losses.rows.filter((r) => !r.loss.cancelledAt);
+  const count = (c: string) => live.filter((r) => r.loss.reason === c).length;
+  const tabs = [...MAIN, ...LOSS_REASONS.map((r) => r.code).filter((c) => !MAIN.includes(c) && count(c) > 0)];
+  const href = (k: string) => { const p = new URLSearchParams(); if (k) p.set("motif", k); if (scope.selection !== "all") p.set("e", scope.selection); if (typeof sp.from === "string") p.set("from", sp.from); if (typeof sp.to === "string") p.set("to", sp.to); return `/stocks/pertes${p.size ? `?${p}` : ""}`; };
+  const rows = losses.rows.filter((r) => !motif || r.loss.reason === motif);
+  const shownValue = Money.sum(rows.filter((r) => !r.loss.cancelledAt && r.loss.value).map((r) => Money.of(r.loss.value!)));
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Stocks" title="Pertes"
-        description="Casse, péremption, erreurs, repas du personnel : chaque perte sort du stock et est valorisée au dernier prix connu. Elle ne s'ajoute pas aux charges, les achats étant déjà comptés."
-        actions={<ScopeFilter action="/stocks/pertes" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />} />
-      {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
-      <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <div className="space-y-6">
-          <Card>
-            <CardTitle hint="Pertes non annulées de la période">Synthèse</CardTitle>
-            <div className="flex flex-wrap items-baseline gap-6">
-              <div><p className="text-xs text-muted">Valeur HT</p><p className="num text-[26px] font-bold leading-none tracking-[-0.035em]">{losses.rows.length ? formatEUR(losses.total) : "Donnée manquante"}</p></div>
-              {losses.byReason.map((r) => <div key={r.reason}><p className="text-xs text-muted">{reasonLabel(r.reason)} ({r.count})</p><p className="num text-sm font-medium">{formatEUR(r.value)}</p></div>)}
-            </div>
-            {losses.unvalued > 0 && <p className="mt-3 text-xs text-warning">{losses.unvalued} perte(s) sans prix connu, non valorisée(s).</p>}
-          </Card>
-          <Card>
-            <CardTitle>Détail</CardTitle>
-            {!losses.rows.length ? <EmptyState title="Aucune perte sur la période" /> : (
-              <div className="overflow-x-auto">
-                <table className={`${tableClass} [&_th.text-right]:text-right`}>
-                  <thead><tr><th>Date</th><th>Produit</th><th>Motif</th><th className="text-right">Quantité</th><th className="text-right">Valeur HT</th><th></th></tr></thead>
-                  <tbody>
-                    {losses.rows.map(({ loss, name, unit, establishmentName }) => (
-                      <tr key={loss.id} className={loss.cancelledAt ? "opacity-50" : undefined}>
-                        <td className="num">{day(loss.lossDate)}<p className="text-xs text-muted">{establishmentName}</p></td>
-                        <td><Link href={`/stocks/produits/${loss.itemId}?e=${loss.establishmentId}`} className="hover:text-accent">{name}</Link>{loss.comment && <p className="text-xs text-muted">{loss.comment}</p>}</td>
-                        <td>{reasonLabel(loss.reason)}{loss.cancelledAt && <p className="text-[11px]"><Badge>annulée</Badge> {loss.cancelReason}</p>}</td>
-                        <td className="num text-right">{formatQuantity(loss.quantity)} {unit}</td>
-                        <td className="num text-right">{loss.value ? formatEUR(Money.of(loss.value)) : <span className="text-xs text-muted">Donnée manquante</span>}</td>
-                        <td className="text-right">{canManage && !loss.cancelledAt && <CancelLossForm id={loss.id} />}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-        </div>
-        {canManage && (
-          <Card className="order-first xl:order-none xl:self-start">
-            <CardTitle>Déclarer une perte</CardTitle>
-            {!items.length ? <EmptyState title="Aucun produit">Créez d&apos;abord vos produits dans l&apos;onglet Stock.</EmptyState> : !scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : (
-              <LossForm establishments={scope.establishments} items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit }))} reasons={LOSS_REASONS}
-                defaults={{ establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection, lossDate: todayParis(), itemId: preItem && items.some((i) => i.id === preItem) ? preItem : undefined }} />
-            )}
-          </Card>
+      <ModuleHeader title="Déclarations">
+        {canManage && items.length > 0 && scope.establishments.length > 0 && (
+          <ModalButton label="Nouvelle déclaration" title="Nouvelle déclaration" id="nouvelle-declaration">
+            <LossForm establishments={scope.establishments} items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit }))} reasons={LOSS_REASONS.map((r) => ({ code: r.code, label: reasonLabel(r.code) }))}
+              defaults={{ establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection, lossDate: todayParis(), reason: motif || undefined, itemId: preItem && items.some((i) => i.id === preItem) ? preItem : undefined }} />
+          </ModalButton>
         )}
+      </ModuleHeader>
+      <StatusTabs label="Motif" active={motif} items={[{ key: "", label: "Toutes", count: live.length, href: href("") }, ...tabs.map((c) => ({ key: c, label: reasonLabel(c), count: count(c), href: href(c) }))]} />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <ScopeFilter action="/stocks/pertes" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />
+        <p className="text-sm text-muted">Valeur HT de l&apos;onglet : <span className="num font-semibold text-fg">{rows.some((r) => r.loss.value) ? formatEUR(shownValue) : "Donnée manquante"}</span></p>
       </div>
+      {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+      {canManage && !items.length && <div className="mb-4"><Alert tone="info" title="Aucun produit : créez d'abord vos produits (Produits et stock) pour déclarer une perte." /></div>}
+      {!rows.length ? <EmptyState title="Aucune déclaration.">Les pertes (casse, DLC dépassée, repas du personnel, offert…) apparaissent ici ; chacune sort du stock et est valorisée au dernier prix connu.</EmptyState> : (
+        <div className="overflow-x-auto rounded-3xl border border-border bg-surface shadow-xs" data-loss-list>
+          <table className="w-full min-w-[720px] text-sm">
+            <thead><tr className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+              <th className="px-5 py-3">Produit</th><th className="px-3 py-3">Date</th><th className="px-3 py-3">Motif</th><th className="px-3 py-3 text-right">Quantité</th><th className="px-3 py-3 text-right">Valeur HT</th><th className="px-3 py-3" />
+            </tr></thead>
+            <tbody>
+              {rows.map(({ loss, name, unit, establishmentName }) => (
+                <tr key={loss.id} className={`border-b border-border last:border-0 ${loss.cancelledAt ? "opacity-50" : ""}`}>
+                  <td className="px-5 py-3"><span className="flex items-center gap-3"><ProductThumb src={productImage(name, null, null, own.get(loss.itemId))} size="md" />
+                    <span className="min-w-0"><Link href={`/stocks/produits/${loss.itemId}?e=${loss.establishmentId}`} className="font-semibold hover:text-accent">{name}</Link>
+                      <span className="block text-xs text-muted">{[establishmentName, loss.comment].filter(Boolean).join(" · ")}</span></span></span></td>
+                  <td className="num px-3 py-3">{day(loss.lossDate)}</td>
+                  <td className="px-3 py-3"><Badge tone="neutral">{reasonLabel(loss.reason)}</Badge>{loss.cancelledAt && <p className="mt-1 text-[11px]"><Badge>annulée</Badge> {loss.cancelReason}</p>}</td>
+                  <td className="num px-3 py-3 text-right">{formatQuantity(loss.quantity)} {unit}</td>
+                  <td className="num px-3 py-3 text-right font-semibold">{loss.value ? formatEUR(Money.of(loss.value)) : <span className="text-xs font-normal text-muted">Donnée manquante</span>}</td>
+                  <td className="px-3 py-3 text-right">{canManage && !loss.cancelledAt && <CancelLossForm id={loss.id} />}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {losses.unvalued > 0 && <p className="mt-3 text-xs text-warning">{losses.unvalued} perte(s) sans prix connu, non valorisée(s).</p>}
+      <p className="mt-3 text-xs text-muted">Une perte sort du stock et est valorisée au dernier prix connu ; elle ne s&apos;ajoute pas aux charges, les achats étant déjà comptés.</p>
     </>
   );
 }

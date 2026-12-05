@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.208.0",
+    date: "2026-12-05",
+    title: "Commander comme sur une boutique en ligne",
+    highlights: [
+      { text: "Le module Achats a son menu en sections (Opérations, Achats, Recettes, Paramètres). Pour commander : filtre par fournisseur, familles avec icône, grandes images et votre panier toujours visible à droite.", href: "/achats/catalogue" },
+      { text: "Dans le panier, choisissez la date de livraison de chaque fournisseur avant de valider, ajoutez un commentaire et les produits recommandés." },
+      { text: "Mettez votre propre photo sur un produit depuis sa fiche, et supprimez une ligne ou toute la mercuriale d'un fournisseur.", href: "/achats/mercuriales" },
+      { text: "Inventaires et Déclarations (pertes) avec onglets et un bouton pour en créer un nouveau." },
+    ],
+  },
+  {
     version: "0.207.0",
     date: "2026-12-05",
     title: "Une page Équipe plus simple",

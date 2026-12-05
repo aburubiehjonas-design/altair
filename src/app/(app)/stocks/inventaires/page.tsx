@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ClipboardList } from "lucide-react";
+import { ArrowRight, ClipboardList } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { consumptionBetween, listInventories, StockError } from "@/lib/services/stock";
+import { consumptionBetween, listInventories, listItems, StockError } from "@/lib/services/stock";
+import { ModalButton } from "@/components/ui/modal-button";
 import { EXPENSE_CATEGORIES, Money, formatEUR, valuationLabel } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, CardTitle, EmptyState, Select, buttonClass, tableClass } from "@/components/ui/primitives";
@@ -28,7 +29,8 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
   const s = await requirePage("stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
-  const inventories = await listInventories(s.ctx, scope.establishmentIds);
+  const [inventories, products] = await Promise.all([listInventories(s.ctx, scope.establishmentIds), listItems(s.ctx)]);
+  const totalItems = products.length;
   const validated = inventories.filter((i) => i.inv.status === "validated");
   const canManage = hasPermission(s.ctx, "stock.manage");
   const etat = sp.etat === "brouillons" || sp.etat === "termines" ? sp.etat : "";
@@ -45,7 +47,14 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
   }
   return (
     <>
-      <ModuleHeader title="Inventaires" addHref={canManage ? "#nouvel-inventaire" : undefined} addLabel="Nouvel inventaire" />
+      <ModuleHeader title="Inventaires">
+        {canManage && scope.establishments.length > 0 && (
+          <ModalButton label="Nouvel inventaire" title="Nouvel inventaire" id="nouvel-inventaire">
+            <NewInventoryForm establishments={scope.establishments} defaults={{ establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection, countDate: todayParis() }} />
+            <p className="mt-4 border-t border-border pt-4 text-sm">Vous avez déjà compté sur papier ou dans un tableur ? <Link href="/stocks/inventaires/importer" className="font-medium text-accent hover:underline">Importer un inventaire (Excel, CSV, PDF)</Link></p>
+          </ModalButton>
+        )}
+      </ModuleHeader>
       <StatusTabs label="État des inventaires" active={etat} items={[
         { key: "", label: "Tous", count: inventories.length, href: tabHref("") },
         { key: "brouillons", label: "Brouillons", count: inventories.length - validated.length, href: tabHref("brouillons") },
@@ -57,25 +66,27 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
             {byDay(shown).map(([d, list]) => (
               <div key={d}>
                 <h2 className="mb-3 text-[15px] font-medium text-muted">{longDay(d)}</h2>
-                <ul className="grid gap-3 lg:grid-cols-2">
+                <ul className="grid gap-3">
                   {list.map(({ inv, establishmentName, lines }) => {
                     const done = inv.status === "validated";
                     return (
                       <li key={inv.id}>
-                        <Link href={`/stocks/inventaires/${inv.id}`} className="flex items-center gap-4 rounded-3xl border border-border bg-surface p-5 shadow-xs hover:border-border-strong touch-manipulation" data-inventory-card={done ? "validated" : "draft"}>
+                        <Link href={`/stocks/inventaires/${inv.id}`} className="flex flex-wrap items-center gap-4 rounded-3xl border border-border bg-surface p-5 shadow-xs hover:border-border-strong touch-manipulation sm:flex-nowrap" data-inventory-card={done ? "validated" : "draft"}>
                           <span className="relative shrink-0">
                             <span className="grid h-14 w-14 place-items-center rounded-2xl border border-border bg-surface text-base font-bold">{initials(establishmentName)}</span>
                             <span className={`absolute -bottom-1.5 -right-1.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface text-white ${done ? "bg-accent" : "bg-warning"}`} aria-hidden><ClipboardList className="h-3.5 w-3.5" /></span>
                           </span>
                           <span className="min-w-0 flex-1">
+                            <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{done ? "Terminé" : "Brouillon"}</span>
                             <span className="block text-[17px] font-bold leading-snug">{inv.label ?? `Inventaire du ${day(inv.countDate)}`}</span>
-                            <span className="block text-sm text-muted">{establishmentName}{done ? "" : " · Brouillon"}</span>
-                            <span className="block text-sm text-muted">{lines} produit{lines > 1 ? "s" : ""} compté{lines > 1 ? "s" : ""}</span>
+                            <span className="block text-sm text-muted">{establishmentName}</span>
                           </span>
-                          <span className="shrink-0 text-right">
-                            <span className="num block text-lg font-bold">{inv.totalValue ? formatEUR(Money.of(inv.totalValue)) : "—"}</span>
-                            <span className="block text-sm text-muted">HT</span>
+                          <span className="w-full shrink-0 sm:w-48">
+                            <span className="block text-[13px] font-semibold">{lines} / {Math.max(lines, totalItems)} produit{lines > 1 ? "s" : ""} compté{lines > 1 ? "s" : ""}</span>
+                            <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden><span className="block h-full rounded-full bg-accent" style={{ width: `${Math.min(100, Math.round((lines / Math.max(1, Math.max(lines, totalItems))) * 100))}%` }} /></span>
+                            <span className="num mt-1.5 block text-[13px] text-muted">{inv.totalValue ? `${formatEUR(Money.of(inv.totalValue))} HT` : done ? "Valeur : Donnée manquante" : "Valeur calculée à la validation"}</span>
                           </span>
+                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-[13px] font-semibold">{done ? "Voir l'inventaire" : "Consulter le brouillon"}<ArrowRight className="h-4 w-4" aria-hidden /></span>
                         </Link>
                       </li>
                     );
@@ -86,7 +97,7 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
           </div>
         )}
       </section>
-      <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+      <div className="grid gap-6">
         <Card>
           <CardTitle hint="Entre deux inventaires validés du même établissement">Consommation réelle</CardTitle>
           {validated.length < 2 ? (
@@ -116,15 +127,6 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
             </>
           )}
         </Card>
-        {canManage && (
-          <Card id="nouvel-inventaire" className="scroll-mt-20">
-            <CardTitle>Nouvel inventaire</CardTitle>
-            <p className="mb-3 text-sm"><Link href="/stocks/inventaires/importer" className="font-medium text-accent hover:underline">Importer un inventaire (Excel, CSV, PDF)</Link></p>
-            {!scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : (
-              <NewInventoryForm establishments={scope.establishments} defaults={{ establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection, countDate: todayParis() }} />
-            )}
-          </Card>
-        )}
       </div>
       <Card className="mt-6">
         <CardTitle hint="Estimation de gestion, pas une écriture comptable">Méthode de valorisation du stock</CardTitle>

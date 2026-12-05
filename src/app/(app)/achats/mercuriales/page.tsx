@@ -8,10 +8,13 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { listAllOffers } from "@/lib/services/supplier-offers";
 import { listSuppliers } from "@/lib/services/purchases";
 import { suppliersWithLogo } from "@/lib/services/supplier-directory";
+import { itemPhotos } from "@/lib/services/media";
 import { formatEUR, formatQuantity, formatUnitPrice, Money } from "@/lib/finance";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { Badge, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/action-form";
+import { archiveOfferAction, archiveSupplierOffersAction } from "../actions";
 
 export const metadata: Metadata = { title: "Mercuriales" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date inconnue");
@@ -25,8 +28,12 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const view = sp.vue === "references" ? "references" : "produits";
   const q = (sp.q ?? "").trim().toLowerCase();
-  const [offers, suppliers, logos] = await Promise.all([listAllOffers(s.ctx), listSuppliers(s.ctx), suppliersWithLogo(s.ctx)]);
+  const [offers, suppliers, logos, own] = await Promise.all([listAllOffers(s.ctx), listSuppliers(s.ctx), suppliersWithLogo(s.ctx), itemPhotos(s.ctx)]);
+  const per = (label: string) => label.replace(/^par /, "/ ");
   const canImport = hasPermission(s.ctx, "stock.manage");
+  const canDelete = hasPermission(s.ctx, "purchases.manage");
+  const chosen = sp.fournisseur ? suppliers.find((x) => x.id === sp.fournisseur) : undefined;
+  const chosenCount = chosen ? offers.filter((o) => o.offer.supplierId === chosen.id).length : 0;
   const rows = offers.filter((o) => (!sp.fournisseur || o.offer.supplierId === sp.fournisseur)
     && (!q || `${o.itemName} ${o.supplierName} ${o.offer.supplierRef ?? ""} ${o.offer.label ?? ""} ${o.family ?? ""}`.toLowerCase().includes(q)));
   const byItem = new Map<string, typeof rows>();
@@ -58,29 +65,37 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
           <input name="q" defaultValue={sp.q ?? ""} placeholder="Produit, référence, fournisseur…" className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
         </label>
       </form>
+      {chosen && canDelete && chosenCount > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm" data-mercuriale-delete>
+          <span>Mercuriale de <strong>{chosen.name}</strong> : {chosenCount} ligne{chosenCount > 1 ? "s" : ""}.</span>
+          <ActionForm action={archiveSupplierOffersAction} submit="Supprimer toute la mercuriale" hidden={{ supplierId: chosen.id }} buttonClass="text-sm font-semibold text-danger hover:underline"
+            confirm={`Supprimer toute la mercuriale de ${chosen.name} (${chosenCount} ligne${chosenCount > 1 ? "s" : ""}) ? Les commandes, réceptions et factures passées restent intactes.`} className="space-y-0" />
+        </div>
+      )}
       {!rows.length ? <EmptyState title={offers.length ? "Rien ne correspond" : "Aucune mercuriale pour l'instant"}>Déposez le fichier de prix d&apos;un fournisseur (Excel, CSV ou PDF) : ALTAIR reconnaît vos produits et compare les prix au kg, au litre ou à l&apos;unité.</EmptyState> : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs" data-mercuriale={view}>
           <table className="w-full min-w-[720px] text-sm">
             <thead><tr className="border-b border-border text-left text-xs text-muted">
               {view === "produits"
                 ? <><th className="px-4 py-3 font-medium">Produit</th><th className="px-3 py-3 font-medium">Meilleur prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 text-right font-medium">Offres</th></>
-                : <><th className="px-4 py-3 font-medium">Référence fournisseur</th><th className="px-3 py-3 font-medium">Prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 font-medium">Conditionnement</th><th className="px-3 py-3 font-medium">Mise à jour</th></>}
+                : <><th className="px-4 py-3 font-medium">Référence fournisseur</th><th className="px-3 py-3 font-medium">Prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 font-medium">Conditionnement</th><th className="px-3 py-3 font-medium">Mise à jour</th>{canDelete && <th className="px-3 py-3"><span className="sr-only">Supprimer</span></th>}</>}
             </tr></thead>
             <tbody>
               {view === "produits" ? products.map(({ best: r, count }) => (
                 <tr key={r.offer.itemId} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3"><span className="flex items-center gap-3"><ProductThumb src={productImage(r.itemName, r.family)} size="sm" /><span className="min-w-0"><Link href={`/achats/prix/${r.offer.itemId}`} className="font-semibold hover:text-accent">{r.itemName}</Link>{r.family && <p className="text-xs text-muted">{r.family}</p>}</span></span></td>
-                  <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} € ${r.base.label}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}</p></td>
+                  <td className="px-4 py-3"><span className="flex items-center gap-3"><ProductThumb src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))} size="md" /><span className="min-w-0"><Link href={`/achats/prix/${r.offer.itemId}`} className="font-semibold hover:text-accent">{r.itemName}</Link>{r.family && <p className="text-xs text-muted">{r.family}</p>}</span></span></td>
+                  <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}</p></td>
                   <td className="px-3 py-3"><span className="flex items-center gap-2"><SupplierAvatar id={r.offer.supplierId} name={r.supplierName} logo={logos.get(r.offer.supplierId) ?? null} size="sm" />{r.supplierName}</span></td>
                   <td className="num px-3 py-3 text-right">{count > 1 ? <Badge tone="info">{count} offres</Badge> : <span className="text-muted">1</span>}</td>
                 </tr>
               )) : rows.map((r) => (
                 <tr key={r.offer.id} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3"><p className="font-medium">{r.offer.label ?? r.itemName}</p><p className="text-xs text-muted">{[r.offer.supplierRef, r.offer.label ? r.itemName : null].filter(Boolean).join(" · ")}</p></td>
-                  <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} € ${r.base.label}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {r.offer.contentUnit}</p></td>
-                  <td className="px-3 py-3">{r.supplierName}</td>
+                  <td className="px-4 py-3"><span className="flex items-center gap-3"><ProductThumb src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))} size="md" /><span className="min-w-0"><p className="font-medium">{r.offer.label ?? r.itemName}</p><p className="text-xs text-muted">{[r.offer.supplierRef, r.offer.label ? r.itemName : null].filter(Boolean).join(" · ")}</p></span></span></td>
+                  <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {r.offer.contentUnit}</p></td>
+                  <td className="px-3 py-3"><span className="flex items-center gap-2"><SupplierAvatar id={r.offer.supplierId} name={r.supplierName} logo={logos.get(r.offer.supplierId) ?? null} size="sm" />{r.supplierName}</span></td>
                   <td className="num px-3 py-3 text-xs">1 conditionnement = {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}</td>
                   <td className="px-3 py-3 text-xs text-muted">{day(r.offer.priceDate)}</td>
+                  {canDelete && <td className="px-3 py-3 text-right"><ActionForm action={archiveOfferAction} submit="Supprimer" hidden={{ id: r.offer.id }} buttonClass="text-xs font-medium text-danger hover:underline" confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Les commandes passées restent intactes.`} className="space-y-0" /></td>}
                 </tr>
               ))}
             </tbody>

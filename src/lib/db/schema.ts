@@ -5445,6 +5445,8 @@ export const mediaAssets = pgTable("media_assets", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
   recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
+  /** Photo d'un produit acheté déposée par le restaurant (v0.208) : remplace la photo trouvée automatiquement. */
+  itemId: uuid("item_id").references(() => purchaseItems.id, { onDelete: "set null" }),
   title: text("title").notNull(),
   tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
   source: text("source").notNull().default("upload"),
@@ -5460,8 +5462,9 @@ export const mediaAssets = pgTable("media_assets", {
 }, (t) => [
   index("media_assets_org_idx").on(t.organizationId, t.createdAt),
   index("media_assets_recipe_idx").on(t.recipeId),
+  index("media_assets_item_idx").on(t.itemId),
   uniqueIndex("media_assets_hash_uq").on(t.organizationId, t.sha256),
-  check("media_assets_source_ck", sql`${t.source} IN ('upload', 'fiche', 'studio')`),
+  check("media_assets_source_ck", sql`${t.source} IN ('upload', 'fiche', 'studio', 'produit')`),
   check("media_assets_mime_ck", sql`${t.mime} IN ('image/jpeg', 'image/png', 'image/webp')`),
   check("media_assets_size_ck", sql`${t.size} BETWEEN 1 AND 5242880`),
   check("media_assets_title_ck", sql`char_length(${t.title}) BETWEEN 1 AND 120`),

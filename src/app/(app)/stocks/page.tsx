@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { productImage } from "@/lib/purchasing/product-images";
+import { itemPhotos } from "@/lib/services/media";
 import { Download, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -42,7 +43,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const canManage = hasPermission(s.ctx, "stock.manage");
   if (!est) return <><PageHeader eyebrow="ALTAIR Stocks" title="Stock" /><EmptyState title="Aucun établissement accessible" /></>;
   const today = todayParis();
-  const [all, vocab] = await Promise.all([stockLevels(s.ctx, est, { theoretical: true }), productVocabulary(s.ctx)]);
+  const [all, vocab, own] = await Promise.all([stockLevels(s.ctx, est, { theoretical: true }), productVocabulary(s.ctx), itemPhotos(s.ctx)]);
   const q = one("q").trim().toLowerCase(), fam = one("famille"), zone = one("zone"), view = one("vue") || "tous";
   const rows = all.filter((r) =>
     (!q || r.item.name.toLowerCase().includes(q) || (r.item.supplierRef ?? "").toLowerCase().includes(q) || (r.item.barcode ?? "") === q.replace(/\s/g, ""))
@@ -92,7 +93,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                 {rows.map((r) => (
                   <tr key={r.item.id}>
                     <td>
-                      <span className="flex items-start gap-3"><ProductThumb src={productImage(r.item.name, r.item.family, r.item.category)} size="sm" /><span className="min-w-0">
+                      <span className="flex items-start gap-3"><ProductThumb src={productImage(r.item.name, r.item.family, r.item.category, own.get(r.item.id))} size="sm" /><span className="min-w-0">
                       <Link href={`/stocks/produits/${r.item.id}?e=${est}`} className="font-medium hover:text-accent">{r.item.name}</Link>
                       <div className="mt-0.5 flex flex-wrap gap-1">{r.item.family && <Badge>{r.item.family}</Badge>}{r.item.storageZone && <span className="text-xs text-muted">{r.item.storageZone}</span>}</div>
                       </span></span>

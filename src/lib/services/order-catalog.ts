@@ -6,6 +6,7 @@
  * fournisseur si la personne le demande, puis attend sa réception.
  * Chaque fonction : permission, filtrage organization_id, établissement contrôlé, audit des écritures (par les services de commande).
  */
+import { itemPhotos } from "./media";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -104,12 +105,13 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
   await requireEstablishment(ctx, establishmentId, dbx);
   const today = todayParis(now), time = hhmmParis(now);
   const S = schema.suppliers;
-  const [sups, levels, dishes, offerSuppliers] = await Promise.all([
+  const [sups, levels, dishes, offerSuppliers, ownPhotos] = await Promise.all([
     dbx.select().from(S).where(and(eq(S.organizationId, ctx.organizationId), isNull(S.archivedAt))).orderBy(asc(sql`lower(${S.name})`)),
     stockLevels(ctx, establishmentId, { asOf: today }, dbx),
     dishesByItem(ctx, dbx),
     dbx.selectDistinct({ id: schema.supplierOffers.supplierId }).from(schema.supplierOffers)
       .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), isNull(schema.supplierOffers.archivedAt))),
+    itemPhotos(ctx, undefined, dbx),
   ]);
   const active = levels.filter((r) => !r.item.archivedAt);
   const itemsRef = active.map((r) => ({ id: r.item.id, unit: r.item.unit, supplierRef: r.item.supplierRef }));
@@ -150,7 +152,7 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
     offers.sort((a, b) => new D(a.normalized ?? a.unitPriceHt).comparedTo(new D(b.normalized ?? b.unitPriceHt)));
     items.push({
       itemId: r.item.id, name: r.item.name, family: r.item.family, category: r.item.category, unit: r.item.unit,
-      image: productImage(r.item.name, r.item.family, r.item.category), packLabel: r.item.packLabel, packSize: r.item.packSize, stock: r.levelQuantity?.toDecimalPlaces(4).toString() ?? null, status: r.status,
+      image: productImage(r.item.name, r.item.family, r.item.category, ownPhotos.get(r.item.id)), packLabel: r.item.packLabel, packSize: r.item.packSize, stock: r.levelQuantity?.toDecimalPlaces(4).toString() ?? null, status: r.status,
       suggested: suggested.get(r.item.id) ?? null, dishes: dishes.get(r.item.id) ?? [], baseLabel: base.label,
       defaultSupplierId: def, offers, cheapest: rank.cheapest, earliest: rank.earliest,
     });
@@ -170,6 +172,11 @@ export const cartSchema = z.object({
   })).min(1, "Le panier est vide.").max(300, "300 lignes au maximum"),
   send: z.boolean().default(false),
   email: z.boolean().default(true),
+  /** Par fournisseur (v0.208) : date de livraison choisie au panier et commentaire du bon. */
+  suppliers: z.record(z.string().uuid("Fournisseur invalide"), z.object({
+    expectedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date de livraison invalide").optional().nullable(),
+    comment: z.string().trim().max(500, "Commentaire : 500 caractères au plus").optional().nullable(),
+  })).optional(),
 });
 export type CartInput = z.input<typeof cartSchema>;
 
@@ -177,7 +184,7 @@ export interface CartResult { orderId: string; supplierId: string; supplierName:
 
 /**
  * Panier → un bon par fournisseur, au prix du catalogue (recalculé ici, jamais celui envoyé par le navigateur), livraison à la
- * prochaine date possible. `send` : chaque bon est validé (numéroté) puis, si `email`, envoyé par e-mail au fournisseur.
+ * prochaine date possible, ou à la date choisie au panier (v0.208). `send` : chaque bon est validé (numéroté) puis, si `email`, envoyé par e-mail au fournisseur.
  */
 export async function submitCart(ctx: AccessContext, input: CartInput, orgName: string, now = new Date(), dbx: DB = defaultDb): Promise<CartResult[]> {
   assertPermission(ctx, "purchases.manage");
@@ -203,9 +210,11 @@ export async function submitCart(ctx: AccessContext, input: CartInput, orgName: 
     for (const [sid, lines] of groups) {
       const s = sups.get(sid);
       if (!s) throw new OrderError("Fournisseur introuvable ou archivé.");
-      const expectedDate = s.delivery ?? dayAdd(today, Math.max(1, s.leadTimeDays ?? 1));
+      const opt = data.suppliers?.[sid];
+      if (opt?.expectedDate && opt.expectedDate < today) throw new OrderError(`${s.name} : la date de livraison est passée.`);
+      const expectedDate = opt?.expectedDate || s.delivery || dayAdd(today, Math.max(1, s.leadTimeDays ?? 1));
       const o = await createOrder(ctx, { establishmentId: data.establishmentId, supplierId: sid, expectedDate }, t);
-      await saveOrderDraft(ctx, o.id, { expectedDate, comment: null, lines }, t);
+      await saveOrderDraft(ctx, o.id, { expectedDate, comment: opt?.comment || null, lines }, t);
       out.push({ id: o.id, supplierId: sid, expectedDate });
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.cart", entityType: "establishment", entityId: data.establishmentId,
@@ -249,7 +258,8 @@ export async function receptionsByDate(ctx: AccessContext, establishmentIds: str
     const state: ReceptionState = r.o.status === "received" ? "recue" : d < today ? "en_retard" : d === today ? "aujourdhui" : "a_venir";
     const list = days.get(d) ?? [];
     list.push({ id: r.o.id, number: r.o.number, supplierId: r.o.supplierId, supplierName: r.supplierName, establishmentName: r.establishmentName, lines: r.lines,
-      totalHt: r.o.status === "received" ? r.o.receivedHt ?? r.o.totalHt : r.o.totalHt, state, confirmed: r.o.status === "confirmed", emailed: !!r.o.emailedTo });
+      totalHt: r.o.status === "received" ? r.o.receivedHt ?? r.o.totalHt : r.o.totalHt, state, confirmed: r.o.status === "confirmed", emailed: !!r.o.emailedTo,
+      expectedDate: String(r.o.expectedDate), orderedOn: r.o.orderedAt ? todayParis(r.o.orderedAt) : null });
     days.set(d, list);
   }
   const order = (d: string) => (d < today ? 1 : 0);
@@ -261,4 +271,4 @@ export async function receptionsByDate(ctx: AccessContext, establishmentIds: str
   }) };
 }
 export type ReceptionState = "en_retard" | "aujourdhui" | "a_venir" | "recue";
-export interface ReceptionRow { id: string; number: string | null; supplierId: string; supplierName: string; establishmentName: string; lines: number; totalHt: string; state: ReceptionState; confirmed: boolean; emailed: boolean }
+export interface ReceptionRow { id: string; number: string | null; supplierId: string; supplierName: string; establishmentName: string; lines: number; totalHt: string; state: ReceptionState; confirmed: boolean; emailed: boolean; expectedDate: string; orderedOn: string | null }

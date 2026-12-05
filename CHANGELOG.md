@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.208.0] — 05/12/2026 — Module Achats : catalogue, panier et menu comme sur les captures
+
+### Modifié (demandes de Jonas du 05/12/2026, captures = mise en page seulement, thème ALTAIR v4)
+- **Menu du module Achats en sections** (`purchasingEntries`, `src/lib/shell/categories.ts`) : Opérations (Commander, Réceptions, Inventaires, Déclarations), Achats (Commandes, Mercuriales, Fournisseurs), Recettes (Fiches techniques), Paramètres (Accueil du module, Produits et stock, Meilleur prix, Factures et avoirs, Réglages). L'ancienne barre d'onglets Achats disparaît.
+- **Commander sur ordinateur** : bouton « Fournisseurs » ouvrant un volet (cases à cocher, recherche, « Tout effacer », « Afficher N produits »), recherche, favoris, grille ou liste, familles avec **icône** et nombre de produits (Boissons, Viandes et volailles, Charcuterie, Poissons, Crèmerie, Boulangerie, Surgelés, Épicerie, Fruits et légumes, Hygiène), grandes images, prix « / kg » et prix au colis, panier « Votre panier » toujours visible à droite.
+- **Panier** : une carte par fournisseur avec franco (ou lien pour le renseigner), barre du minimum, **date de livraison modifiable avant de valider** (proposée d'après les jours de livraison et l'heure limite, date passée refusée, alerte si jour non livré), recommandation (produits suggérés manquants à ajouter), commentaire envoyé avec le bon, alerte si le fournisseur n'a pas d'e-mail ; récapitulatif à droite (envoi par e-mail, « Valider et envoyer », brouillon, « Ajouter d'autres produits »).
+- **Réceptions** en tableau sur ordinateur (commandée le, livraison prévue, statut, montant HT). **Inventaires** et **Déclarations** (ex-Pertes) : bouton « Nouvel inventaire » / « Nouvelle déclaration » en fenêtre, onglets à compteurs (Brouillons, Terminés ; Casse, DLC dépassée, Repas personnel, Offert client), progression « N / M produits comptés ».
+
+### Ajouté
+- **Photo propre d'un produit** : sur sa fiche (`/stocks/produits/[id]`), « Mettre ma photo » (réduite sur l'appareil) ou « Revenir à la photo automatique » ; elle passe avant la photo automatique partout (catalogue, panier, stocks, mercuriales). Migration `0141_photo_produit` (`media_assets.item_id`, source `produit`).
+- **Supprimer une ligne de mercuriale** (bouton par ligne) ou **toute la mercuriale d'un fournisseur** (filtre fournisseur, confirmation) : les offres sont archivées, l'historique des commandes et des prix est gardé.
+
+### Corrigé
+- Mercuriales : prix affiché « € € » remplacé par « / kg ». Redirection de la photo automatique vers l'illustration en adresse relative.
+
 ## [0.207.0] — 05/12/2026 — Équipe simplifiée et colonne plus étroite
 
 ### Modifié (demandes de Jonas du 05/12/2026)

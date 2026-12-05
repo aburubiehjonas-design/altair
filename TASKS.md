@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Module Achats d'après les captures du porteur : menu en sections, filtre fournisseurs, icônes de familles, panier à droite avec date de livraison par fournisseur, photo propre d'un produit, suppression de mercuriale (v0.208).
+- [ ] Photos Open Food Facts (crédits, accès production à vérifier) et colonne image de la mercuriale fournisseur.
 - [x] Inscription par module (HACCP, RH & Planning, Achats), accueil « Mes modules », Finance et Pilotage masqués (v0.194).
 - [x] Inscription immédiate sans e-mail de confirmation (v0.201).
 - [x] Page Équipe et fiche salarié d'après les captures du porteur, développement de l'équipe et pointage téléphone masqués, colonne réduite de 20 % (v0.207).

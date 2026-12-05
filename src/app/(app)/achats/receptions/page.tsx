@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Clock, Mail, Truck } from "lucide-react";
+import { ChevronRight, Clock, Mail, Truck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { receptionsByDate, type ReceptionState } from "@/lib/services/order-catalog";
 import { suppliersWithLogo } from "@/lib/services/supplier-directory";
@@ -46,7 +46,9 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
         { key: "recue", label: "Livrées (14 jours)", count: flat.length - waiting.length, href: href("recue") },
       ]} />
       {!days.length ? <EmptyState title={etat ? "Rien dans cet onglet" : "Aucune livraison attendue"} action={<Link href="/achats/catalogue" className={buttonClass("primary", "sm")}>Commander</Link>} /> : (
-        <div className="space-y-6">
+        <>
+        <ReceptionTable rows={days.flatMap((d) => d.orders.map((o) => ({ o, day: d.day })))} logos={logos} multi={scope.establishments.length > 1} />
+        <div className="space-y-6 lg:hidden">
           {days.map((d) => (
             <section key={d.day} aria-label={longDay(d.day, today)} data-reception-day={d.day}>
               <h2 className="mb-3 text-[15px] font-medium text-muted">{longDay(d.day, today)}</h2>
@@ -75,7 +77,42 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
             </section>
           ))}
         </div>
+        </>
       )}
     </>
+  );
+}
+
+const STATUS: Record<ReceptionState, { label: string; cls: string }> = {
+  en_retard: { label: "En retard", cls: "bg-danger/10 text-danger" }, aujourdhui: { label: "Aujourd'hui", cls: "bg-warning/15 text-warning" },
+  a_venir: { label: "En attente", cls: "bg-warning/10 text-warning" }, recue: { label: "Livrée", cls: "bg-success/12 text-success" },
+};
+
+/** Ordinateur : un tableau comme une liste de bons (fournisseur et commande, commandée le, livraison prévue, statut, montant). */
+function ReceptionTable({ rows, logos, multi }: { rows: { o: import("@/lib/services/order-catalog").ReceptionRow; day: string }[]; logos: Map<string, number>; multi: boolean }) {
+  return (
+    <div className="hidden overflow-hidden rounded-3xl border border-border bg-surface shadow-xs lg:block" data-reception-table>
+      <table className="w-full text-sm">
+        <thead><tr className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+          <th className="px-5 py-3">Fournisseur et commande</th><th className="px-3 py-3">Commandée le</th><th className="px-3 py-3">Livraison prévue</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3 text-right">Montant HT</th><th className="w-10" />
+        </tr></thead>
+        <tbody>
+          {rows.map(({ o, day }) => (
+            <tr key={o.id} className="group relative border-b border-border last:border-0 hover:bg-surface-2/50" data-reception={o.state}>
+              <td className="px-5 py-4"><Link href={`/achats/commandes/${o.id}`} className="flex items-center gap-3 after:absolute after:inset-0">
+                <SupplierAvatar id={o.supplierId} name={o.supplierName} logo={logos.get(o.supplierId) ?? null} />
+                <span className="min-w-0"><span className="block truncate text-[15px] font-bold">{o.supplierName}</span>
+                  <span className="block truncate text-xs text-muted">{[o.number ?? "Sans numéro", `${o.lines} référence${o.lines > 1 ? "s" : ""}`, multi ? o.establishmentName : null].filter(Boolean).join(" · ")}</span></span>
+              </Link></td>
+              <td className="px-3 py-4 text-muted">{o.orderedOn ? shortDay(o.orderedOn) : "Non datée"}</td>
+              <td className="px-3 py-4"><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold ${CHIP[o.state]}`}><Clock className="h-3.5 w-3.5" aria-hidden />{o.state === "recue" ? `Reçue le ${shortDay(day)}` : `Prévue le ${shortDay(o.expectedDate)}`}</span></td>
+              <td className="px-3 py-4"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ${STATUS[o.state].cls}`}><span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />{o.confirmed && o.state !== "recue" ? "Confirmée" : STATUS[o.state].label}</span></td>
+              <td className="num px-3 py-4 text-right"><span className="text-base font-bold">{formatEUR(Money.of(o.totalHt))}</span><span className="block text-[11px] text-muted">HT</span></td>
+              <td className="pr-4 text-muted"><ChevronRight className="h-5 w-5" aria-hidden /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
