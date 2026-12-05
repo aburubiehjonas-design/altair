@@ -4,7 +4,7 @@ import { SubNav } from "@/components/shell/sub-nav";
 export default function PurchasesLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      {/* Téléphone et tablette : la barre du bas et l'accueil du module remplacent ces onglets (v0.197). */}
+      {/* Téléphone et tablette : la barre du bas et l'accueil du module remplacent ces onglets (v0.203). */}
       <div className="hidden lg:block"><SubNav label="Sections des achats" items={[
         { href: "/achats/accueil", label: "Accueil" },
         { href: "/achats/catalogue", label: "Commander" },

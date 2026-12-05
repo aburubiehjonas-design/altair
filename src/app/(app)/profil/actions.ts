@@ -4,9 +4,8 @@ import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePage, requestMeta } from "@/lib/auth/session";
-import { forgetKnownDevice } from "@/lib/services/login-devices";
 import {
-  AccountError, beginTotpEnrollment, cancelTotpEnrollment, changePassword, confirmTotpEnrollment, disableTotp, regenerateRecoveryCodes, revokeOtherSessions,
+  AccountError, beginTotpEnrollment, cancelTotpEnrollment, changePassword, confirmTotpEnrollment, disableTotp, regenerateRecoveryCodes,
 } from "@/lib/services/account";
 
 export type FormState = { status: "idle" | "success" | "error"; message: string | null };
@@ -89,19 +88,3 @@ export async function disableMfaAction(_p: FormState, f: FormData): Promise<Form
   }, { status: "idle", message: null });
 }
 
-export async function revokeSessionsAction(): Promise<void> {
-  return quietAction("revokeSessionsAction", async () => {
-    const s = await requirePage();
-    await revokeOtherSessions(s.user.id, s.sessionId, await requestMeta());
-    revalidatePath("/profil");
-  });
-}
-
-/** Profil › Appareils connus : oublie un appareil (l'alerte repartira à sa prochaine connexion). */
-export async function forgetDeviceAction(form: FormData): Promise<void> {
-  return quietAction("forgetDeviceAction", async () => {
-    const s = await requirePage();
-    await forgetKnownDevice(s.user.id, String(form.get("deviceId") ?? ""), await requestMeta());
-    revalidatePath("/profil");
-  });
-}

@@ -239,7 +239,7 @@ export function FloorEditor({ roomId, version, initial, otherLabels = [] }: { ro
   return (
     <div className="space-y-3">
       {/* Barre d'outils : ajouter un élément */}
-      <div ref={toolbarRef} className="sticky top-14 z-10 -mx-4 border-b border-border bg-bg/95 px-4 py-2 backdrop-blur lg:mx-0 lg:rounded-2xl lg:border lg:px-2 lg:shadow-xs">
+      <div ref={toolbarRef} className="sticky top-16 lg:top-[72px] z-10 -mx-4 border-b border-border bg-canvas/95 px-4 py-2 backdrop-blur lg:mx-0 lg:rounded-2xl lg:border lg:px-2 lg:shadow-xs">
         <div className="flex items-center gap-2 overflow-x-auto pb-1" role="toolbar" aria-label="Ajouter au plan">
           {PALETTE.map((p) => (
             <button key={`${p.kind}-${p.shape ?? ""}`} type="button" className={tool} onClick={() => add(p.kind, p.shape)} aria-label={`Ajouter : ${p.label}`}>

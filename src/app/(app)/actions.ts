@@ -7,7 +7,6 @@ import { revalidatePath } from "next/cache";
 import { currentSession, requirePage } from "@/lib/auth/session";
 import { dismissGettingStarted } from "@/lib/services/getting-started";
 import { writeAudit } from "@/lib/services/audit";
-import { enterDemoMode, leaveDemoMode } from "@/lib/demo/demo-mode";
 import { ModulePacksError, setModulePacks } from "@/lib/services/module-packs";
 import { PACK_LABEL } from "@/lib/modules/packs";
 import type { FormState } from "@/components/ui/action-form";
@@ -29,25 +28,6 @@ export async function dismissGettingStartedAction() {
   const s = await requirePage("structure.manage");
   await dismissGettingStarted(s.ctx);
   revalidatePath("/");
-}
-
-/** Bouton « Démonstration » (super-administrateur) : ouvre l'organisation de démonstration du jour, tout relié, données fictives. */
-export async function enterDemoAction() {
-  const s = await currentSession();
-  if (!s) redirect("/login");
-  if (!s.user.platformAdmin) redirect("/acces-refuse?permission=platform.admin");
-  await enterDemoMode({ id: s.user.id, platformAdmin: s.user.platformAdmin }, s.sessionId, s.org?.id ?? null);
-  revalidatePath("/", "layout");
-  redirect("/");
-}
-
-/** Quitte la démonstration : retour à la vraie organisation. */
-export async function leaveDemoAction() {
-  const s = await currentSession();
-  if (!s) redirect("/login");
-  await leaveDemoMode(s.user.id, s.sessionId);
-  revalidatePath("/", "layout");
-  redirect("/");
 }
 
 /** Packs de modules de l'organisation (HACCP, RH & Planning, Achats), choisis depuis l'accueil par la direction. */

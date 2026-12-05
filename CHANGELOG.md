@@ -1,7 +1,6 @@
 # Journal des modifications
 
-<<<<<<< HEAD
-## [0.197.0] — 05/12/2026 — Module Achats : écrans tablette et téléphone refaits, image automatique des produits
+## [0.203.0] — 05/12/2026 — Module Achats : écrans tablette et téléphone refaits, image automatique des produits
 
 ### Ajouté
 - **Vraie photo de chaque produit, automatiquement** (`src/lib/purchasing/product-images.ts`, `src/lib/services/product-photos.ts`, route `/produits/photo/<mot>`) : le mot reconnu dans le nom (« tomate », « carpaccio ») est cherché sur Wikipédia et la photo de l'article est servie par ALTAIR (7 jours en mémoire). Seules les photos du domaine public, CC0, CC BY ou CC BY-SA sont gardées ; auteur et licence sur la page « Crédits des photos » (`/produits/credits`). Seul ce mot part, jamais le nom du produit. Sans réponse, une des 87 illustrations livrées avec ALTAIR (`public/produits/`, Microsoft Fluent Emoji, licence MIT). Aucune saisie ; au catalogue, au panier, dans les stocks, les mercuriales et les fiches techniques sans photo.
@@ -16,6 +15,48 @@
 ### Retiré (porteur, 05/12/2026)
 - Encadré « Installez ALTAIR sur votre iPhone » en haut des pages (l'aide reste dans Aide › Applications et dans le profil).
 - En-têtes des écrans du module : flèche retour, grand titre, loupe et bouton « + ».
+
+## [0.202.0] — 05/12/2026 — Design v4 « Aigle tricolore » avec le logo du porteur
+
+### Modifié
+- **Logo** : le logo fourni par Jonas (aigle blanc au trait rouge dans un carré bleu marine, mot « ALTAIR ») redessiné en vectoriel (`public/brand/altair-mark.svg`, `altair-wordmark.svg`, `altair-logo.svg`) et utilisé partout ; favicon (`src/app/favicon.ico`, `icon.svg`), icônes de l'application (192, 512, masquable, Apple) régénérés.
+- **Couleurs et typographie** (DESIGN_SYSTEM.md v4) : ivoire `#F4F0E6` (cadre) et `#FBF9F4` (contenu), bleu marine `#0C3974` (actions), rouge `#C42F33` (rares repères), encre marine `#13213F` ; titres, menu et boutons en Outfit, texte et chiffres en Inter ; Instrument Serif et Plus Jakarta Sans retirés. Mode clair seul.
+- **Navigation** : catégories en haut (Mon espace, Pilotage, HACCP, RH & Planning, Achats, Finance, Salle & clients, Marketing, Réglages, selon les droits et les offres), pages de la catégorie dans la colonne de gauche (téléphone : toutes, dans le tiroir), outils sous le logo (organisation ; nouveautés et plateforme pour le super-administrateur seulement), en haut à droite seulement une cloche de notifications, la pastille du compte (nom et rôle en infobulle) et la déconnexion. Plus rien en haut à droite. Une couleur discrète par catégorie (`--mod-*`) sur les pictogrammes. Règles : `src/lib/shell/categories.ts`.
+- **Un compte ne voit que ses modules** (demandes de Jonas du 05/12/2026) : socle réduit à l'Administration ; Automatisations, Conformité, Documents, Maintenance, Intégrations et Configuration guidée sous le nouvel interrupteur `SIDES["outils-secondaires"]` (`src/lib/modules/packs.ts`, masqués sans rien supprimer). « Mon profil » et la catégorie « Mon espace » retirés du menu (profil par le compte en bas de la colonne ; planning et pointage du salarié dans les onglets du téléphone). Menus : la carte (rentabilité de la carte, ventes ↔ fiches, menus et événements) masquée ; les fiches techniques restent dans Achats (entrée renommée « Fiches techniques »). « Bien démarrer avec ALTAIR » retiré. Nouveautés réservées au super-administrateur du site.
+- **Retirés du site** : boîte à idées (« Idées et suggestions », lien « Une idée ? Un souci ? », micro-question après usage, alerte des idées en retard), recherche sous le logo, configuration guidée (pages `/idees` et `/configuration` renvoyées à l'accueil ; code et données conservés), slogan en bas à gauche.
+- **Chargement** : écran avec le logo et une barre de progression quand une page de l'application tarde (`src/app/(app)/loading.tsx`), coupé si « réduire les animations ». Pas d'écran de chargement à la racine : il ferait passer les redirections (connexion) après l'affichage.
+
+## [0.201.0] — 05/12/2026 — Inscription immédiate
+
+### Modifié
+- **Inscription** : société, établissement et compte propriétaire créés et activés immédiatement, puis connexion automatique ; plus d'e-mail de confirmation ni de lien, plus besoin d'une boîte d'envoi de la plateforme pour ouvrir l'inscription. Une adresse déjà utilisée est refusée avec un message clair (connexion ou mot de passe oublié). Une inscription d'avant jamais confirmée est reprise par la nouvelle ; un compte encore « en attente » est activé à sa première connexion réussie.
+
+## [0.200.0] — 05/12/2026 — Un profil plus simple
+### Supprimé
+- **Mon profil** : sections « Sessions ouvertes » et « Appareils connus » retirées à la demande de Jonas (affichage et actions « Fermer les autres sessions » / « Oublier »). Côté serveur, rien ne change : appareils mémorisés, alerte de nouvel appareil, fermeture des autres sessions au changement de mot de passe.
+- **Alerte de nouvel appareil** : renvoie vers Mon profil pour changer le mot de passe (qui ferme les autres connexions) au lieu de la liste des appareils.
+
+## [0.199.0] — 05/12/2026 — Retrait du mode démonstration
+
+### Retiré (demande du porteur, 05/12/2026)
+- **Bouton « Démonstration » / « Quitter la démonstration »** du bandeau (super-administrateur), ses actions et `src/lib/demo/demo-mode.ts`.
+- **Contenu « tout relié »** (`src/lib/demo/showcase.ts`, `showcase-slug.ts`) : Comptes à relier et Intégrations affichent toujours l'état réel.
+- Migration 0140 : les organisations de démonstration créées par ce bouton (`altair-demo-u-…`, données fictives) sont suspendues, sans accès ni session ; aucune donnée effacée.
+
+### Conservé
+- Base de test `pnpm db:seed-demo` (organisation `altair-demo`, refusée en production) utilisée par la CI et les tests e2e, et les garde-fous `is_demo` (aucun envoi depuis une organisation de démonstration).
+## [0.198.0] — 05/12/2026 — Supprimer un équipement HACCP
+
+### Ajouté
+- **Équipements HACCP : bouton « Supprimer »** (demande du porteur). Un équipement sans aucun historique (relevé, sonde, contrôle d'huile, panne, intervention, facture) est effacé ; sinon il est retiré de la liste et ses enregistrements restent dans les registres (un registre HACCP ne s'efface jamais). Les équipements retirés sont masqués, consultables et réactivables via « Retirés (n) ».
+
+## [0.197.0] — 05/12/2026 — HACCP sans étiquettes, QR code des tablettes corrigé
+
+### Retiré
+- **Étiquettes** retirées du module HACCP (demande du porteur) : onglet « Étiquettes », tuile de l'accueil tablette et bouton « Étiquette » des fiches techniques. Les pages `/haccp/etiquettes` et les données restent en place, sans lien.
+
+### Corrigé
+- **QR code des tablettes** : il pointait vers un lien relatif (« /tablette?code=… ») quand `APP_URL` était vide en production, d'où une erreur au scan. L'adresse publique vient maintenant de `APP_URL`, sinon `https://ALTAIR_DOMAIN`, sinon de la requête (`src/lib/http/public-origin.ts`) ; même correction pour la pointeuse, les liens de réservation, le dossier HACCP, la page allergènes et le référencement.
 
 ## [0.196.0] — 05/12/2026 — Module Achats autonome sur tablette et téléphone, commandes envoyées par e-mail (V2 §6 et §10)
 
@@ -32,7 +73,7 @@
 ### Retiré (décisions du porteur, 05/12/2026)
 - **Demandes de prix** : menu et écrans retirés, anciens liens renvoyés vers les commandes (données conservées).
 - **Écran « Commandes du jour »** : remplacé par Commander (même rythme fournisseur au panier) et l'historique par date ; le rappel du matin mène à Commander.
-=======
+
 ## [0.195.0] — 05/12/2026 — Tablette HACCP ouverte directement
 
 ### Modifié
@@ -40,7 +81,6 @@
 
 ### Retiré
 - Code HACCP de l'établissement (v0.193), identification par salarié et code PIN sur la tablette HACCP, bouton « Verrouiller » et verrouillage après inactivité. La table `haccp_access_codes` reste en base, inutilisée (ADR-209).
->>>>>>> origin/main
 
 ## [0.194.0] — 05/12/2026 — Inscription par module
 
@@ -468,7 +508,6 @@
 - **Compte sans établissement** : l'organisation, les comptes et les accès restent. `loadScope` conduit la direction (`structure.manage`) vers `/administration?vide=1` (bandeau « Votre compte n'a plus aucun établissement ») et les autres vers leur profil ; l'accueil garde son état vide « Créer une société et un établissement ».
 ### Tests
 - Intégration `establishment-deletion` et `company-deletion` : le dernier établissement et la dernière société sont signalés (`isLast`) puis effacés avec toutes leurs données, l'organisation, les membres et l'organisation voisine restent, une nouvelle société peut être créée.
-
 
 ## [0.155.0] — 01/12/2026 — Documents : la liste des pièces est prête
 ### Ajouté
@@ -1025,7 +1064,6 @@
 ### Tests
 - `seo-rules.test.ts` (unitaires), `seo.test.ts` (intégration : droits, validation, horaires, annuaire à corriger, balisage public, isolement), scénario e2e « référencement ».
 
-
 ## [0.111.0] — 30/11/2026 — Campagnes suggérées et version SMS
 ### Ajouté
 - **Campagnes suggérées** sur `/marketing` : modèles (`CAMPAIGN_TEMPLATES` : à faire revenir, anniversaire, récompense fidélité, à une visite, nouveaux clients) proposés quand leur segment compte au moins un client d'accord, le plus grand public d'abord ; `/marketing/nouvelle?modele=…` ouvre la campagne pré-remplie (titre, segment, objet, message, SMS). Rien ne part sans action humaine.
@@ -1035,7 +1073,6 @@
 - Migration 0083 (`marketing_campaigns.sms_text`). Audience par canal (e-mail ou SMS) dans `marketing.ts`. ADR-121, K-191.
 ### Tests
 - `marketing-templates.test.ts` (unitaires), `marketing-sms.test.ts` (intégration : version SMS, export, droits, isolement, aucun e-mail mis en file, chiffre estimé), scénario e2e étendu.
-
 
 ## [0.110.0] — 30/11/2026 — Analyse de la clientèle
 ### Ajouté
@@ -1060,7 +1097,6 @@
 - Migration 0083 (`loyalty_programs`, `loyalty_events`). Règles pures `src/lib/loyalty/rules.ts`, service `loyalty.ts`. ADR-120, K-189.
 ### Tests
 - `loyalty-rules.test.ts` (unitaires), `loyalty.test.ts` (intégration : comptage, segments, remise, ajustements, pause, fusion, anonymisation, isolement), scénario e2e « fidélité ».
-
 
 ## [0.108.0] — 30/11/2026 — Configuration guidée, sans saisie
 ### Ajouté
@@ -1160,8 +1196,6 @@
 - `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0080 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-113, K-179 à K-182.
 ### Tests
 - `sales-detail.test.ts` et `sales-mapping.test.ts` (unitaires), `sales-detail.test.ts` et `sales-import-profiles.test.ts` (intégration : droits, isolation, recherche, annulation d'import, profils), 2 scénarios e2e.
-
-
 
 ## [0.101.0] — 30/11/2026 — Centre des connexions
 ### Ajouté

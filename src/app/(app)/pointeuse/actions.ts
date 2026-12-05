@@ -11,6 +11,7 @@ import QRCode from "qrcode";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
 import { parseCoordinate } from "@/lib/team/geofence";
 import type { FormState } from "@/components/ui/action-form";
+import { publicOrigin } from "@/lib/http/public-origin";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 type Perm = "clock.kiosk" | "clock.manage";
@@ -114,7 +115,7 @@ export async function kioskQrAction(establishmentId: string): Promise<{ svg: str
     const t = await kioskQrToken(s.ctx, establishmentId);
     if (!t) return null;
     const h = await headers();
-    const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+    const origin = publicOrigin(h);
     const url = `${origin}/moi/pointer?b=${establishmentId}&t=${encodeURIComponent(t.token)}`;
     return { svg: await QRCode.toString(url, { type: "svg", margin: 1 }), url, refreshInMs: Math.max(1000, t.refreshInMs) };
   } catch (e) { errorMessage(e, "qr"); return null; }

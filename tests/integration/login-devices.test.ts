@@ -56,13 +56,13 @@ describe("alerte de connexion depuis un nouvel appareil", () => {
     const a = await alerts();
     expect(a.length).toBe(before + 1);
     expect(a.at(-1)!.title).toBe("Nouvelle connexion à votre compte : Safari sur iPhone");
-    expect(a.at(-1)!.href).toBe("/profil#appareils");
+    expect(a.at(-1)!.href).toBe("/profil");
     const m = (await mails()).at(-1)!;
     expect(m.subject).toBe("Nouvelle connexion à votre compte ALTAIR");
     expect(m.text).toContain("Safari sur iPhone");
     expect(m.text).toContain("198.51.100.7");
     expect(m.text).toContain("20:30"); // heure de Paris
-    expect(m.text).toContain("https://altair.example/profil#appareils");
+    expect(m.text).toContain("https://altair.example/profil");
     expect(m.text).not.toContain("mot de passe :"); // jamais de mot de passe demandé
     const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.userId, A.userId), eq(schema.auditLog.action, "auth.new_device")));
     expect(audit.length).toBeGreaterThan(0);

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ArrowLeft, Plus, Search } from "lucide-react";
 
 /**
- * En-tête des écrans du module Achats sur tablette et téléphone (v0.197) : flèche retour, grand titre, puis à droite la loupe
+ * En-tête des écrans du module Achats sur tablette et téléphone (v0.203) : flèche retour, grand titre, puis à droite la loupe
  * et le bouton « + » foncé. Aucune phrase d'aide (écrans minimalistes, demande du porteur).
  */
 export function ModuleHeader({ title, back = "/achats/accueil", searchHref, addHref, addLabel = "Ajouter", children }: {

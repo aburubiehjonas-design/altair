@@ -38,7 +38,7 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
 };
 
 /**
- * Module Achats autonome (v0.196, refait en v0.197 comme les captures du porteur) : dans ses pages, la barre du bas devient
+ * Module Achats autonome (v0.196, refait en v0.203 comme les captures du porteur) : dans ses pages, la barre du bas devient
  * Commandes · Réceptions · Menu (au centre, accueil du module) · Inventaires · Recettes.
  */
 const PURCHASING_PREFIXES = ["/achats", "/fournisseurs", "/stocks", "/menus"];

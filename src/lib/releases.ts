@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.197.0",
+    version: "0.203.0",
     date: "2026-12-05",
     title: "Achats sur tablette et téléphone : écrans plus simples, images des produits",
     highlights: [
@@ -26,6 +26,61 @@ export const RELEASES = [
       { text: "Sur tablette et téléphone, une barre arrondie en bas de l'écran : Commandes, Réceptions, Menu au centre, Inventaires et Recettes.", href: "/achats/accueil" },
       { text: "Commander : onglets Commander, Panier et Réception, recherche, affichage en liste ou en grille, favoris (cœur), familles avec leur image, et la barre « Voir mon panier » avec le total.", href: "/achats/catalogue" },
       { text: "Réceptions, inventaires et recettes en grandes cartes classées par date, avec le montant et l'état en un coup d'œil.", href: "/achats/receptions" },
+    ],
+  },
+  {
+    version: "0.202.0",
+    date: "2026-12-05",
+    title: "Nouveau design avec le logo ALTAIR",
+    highlights: [
+      { text: "Le nouveau logo (l'aigle tricolore) est partout : sur le site, dans l'onglet du navigateur et sur l'icône de l'application installée sur le téléphone." },
+      { text: "Un design plus simple et plus aéré : fond ivoire, bleu marine et une touche de rouge, nouvelle police pour les titres, une petite couleur par catégorie (HACCP en vert, RH & Planning en violet, Achats en orange…)." },
+      { text: "Les catégories sont maintenant en haut de l'écran, et les pages de la catégorie choisie dans la colonne de gauche. Recherche, « Une idée ? », notifications, nouveautés, démonstration et changement de restaurant sont juste sous le logo." },
+      { text: "Quand une page met du temps à s'afficher, le logo ALTAIR apparaît avec une barre de chargement." },
+      { text: "Plus simple : chaque compte ne voit que ses modules et l'Administration. La boîte à idées, la recherche, la configuration guidée, « Mon espace », « Bien démarrer avec ALTAIR » et le slogan sont retirés ; Automatisations, Conformité, Documents, Maintenance, Intégrations et les menus de la carte sont masqués (les fiches techniques restent dans Achats) pour l'instant (rien n'est supprimé)." },
+    ],
+  },
+  {
+    version: "0.201.0",
+    date: "2026-12-05",
+    title: "Inscription immédiate, sans e-mail de confirmation",
+    highlights: [
+      { text: "Un restaurant qui s'inscrit est créé et activé tout de suite : plus d'e-mail de confirmation ni de lien à ouvrir. Il arrive directement sur son accueil, connecté.", href: "/inscription" },
+      { text: "Une adresse e-mail déjà utilisée est signalée clairement à l'inscription : il suffit de se connecter ou d'utiliser « Mot de passe oublié »." },
+    ],
+  },
+  {
+    version: "0.200.0",
+    date: "2026-12-05",
+    title: "Un profil plus simple",
+    highlights: [
+      { text: "Mon profil ne montre plus les listes « Sessions ouvertes » et « Appareils connus » : il garde votre identité, votre mot de passe et votre code de pointage.", href: "/profil" },
+      { text: "Vous êtes toujours prévenu à chaque connexion depuis un nouvel appareil. Si ce n'était pas vous, changez votre mot de passe : toutes les autres connexions se ferment aussitôt." },
+    ],
+  },
+  {
+    version: "0.199.0",
+    date: "2026-12-05",
+    title: "Le mode démonstration est retiré",
+    highlights: [
+      { text: "Le bouton « Démonstration » disparaît : ALTAIR n'affiche plus que vos vraies données et l'état réel de vos comptes reliés." },
+    ],
+  },
+  {
+    version: "0.198.0",
+    date: "2026-12-05",
+    title: "HACCP : supprimer un équipement",
+    highlights: [
+      { text: "Dans Équipements, un bouton « Supprimer » retire un frigo ou un congélateur de la liste. S'il a déjà des relevés, ils restent dans vos registres HACCP.", href: "/haccp/equipements" },
+    ],
+  },
+  {
+    version: "0.197.0",
+    date: "2026-12-05",
+    title: "HACCP : étiquettes retirées, QR code des tablettes corrigé",
+    highlights: [
+      { text: "L'entrée « Étiquettes » n'apparaît plus dans le module HACCP, ni sur la tablette, ni sur les fiches techniques.", href: "/haccp" },
+      { text: "Le QR code affiché pour lier une tablette ou un téléphone ouvre maintenant la bonne adresse du site (https://…/tablette), sans erreur.", href: "/haccp/appareils" },
     ],
   },
   {

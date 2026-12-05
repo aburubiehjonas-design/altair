@@ -121,7 +121,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
         <Link href="/achats/receptions" className="-mb-px flex h-12 shrink-0 items-center border-b-2 border-transparent px-3 text-[17px] font-medium text-muted hover:text-fg touch-manipulation">Réception</Link>
       </nav>
 
-      <div className="sticky top-14 z-10 -mx-4 mb-3 space-y-3 bg-bg/95 px-4 pb-2 pt-2 backdrop-blur lg:-mx-8 lg:px-8">
+      <div className="sticky top-16 z-10 -mx-4 mb-3 space-y-3 bg-canvas/95 px-4 pb-2 pt-2 backdrop-blur lg:top-[72px] lg:-mx-10 lg:px-10">
         <div className="flex items-center gap-2">
           <label className="relative block flex-1">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" aria-hidden />
@@ -133,7 +133,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
             <button type="button" aria-label="Affichage en liste" aria-pressed={view === "liste"} onClick={() => setView("liste")} className={cn("grid h-12 w-12 place-items-center rounded-xl touch-manipulation", view === "liste" ? "bg-surface shadow-xs" : "text-muted")}><List className="h-5 w-5" aria-hidden /></button>
           </div>
         </div>
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:-mx-8 lg:px-8" role="group" aria-label="Filtrer">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:-mx-10 lg:px-10" role="group" aria-label="Filtrer">
           <button type="button" aria-label="Mes favoris" aria-pressed={filter === "favoris"} onClick={() => setFilter(filter === "favoris" ? "tout" : "favoris")}
             className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-full border touch-manipulation", filter === "favoris" ? "border-accent bg-accent text-white" : "border-border bg-surface")}><Heart className={cn("h-5 w-5", filter === "favoris" && "fill-current")} aria-hidden /></button>
           {chips.map((c) => (

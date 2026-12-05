@@ -1,7 +1,7 @@
 import { isPhotoWord, photoQuery } from "@/lib/purchasing/product-images";
 
 /**
- * Vraie photo d'un produit (v0.197, demande du porteur : « image des vrais produits pas logo ») : la photo principale de
+ * Vraie photo d'un produit (v0.203, demande du porteur : « image des vrais produits pas logo ») : la photo principale de
  * l'article Wikipédia (français) du mot reconnu dans le nom du produit, servie par ALTAIR et gardée en mémoire.
  * Seul le mot reconnu (« tomate », « carpaccio ») part vers Wikipédia, jamais le nom du produit ni une donnée du restaurant.
  * Seules les photos du domaine public, CC0, CC BY ou CC BY-SA sont gardées, avec leur auteur et leur licence (page
@@ -12,7 +12,7 @@ export interface PhotoCredit { author: string; license: string; licenseUrl: stri
 export interface ProductPhoto { data: Uint8Array; mime: string; source: string; credit: PhotoCredit }
 
 const API = "https://fr.wikipedia.org/w/api.php";
-const UA = "ALTAIR/0.197 (logiciel de gestion de restaurant ; photos de produits)";
+const UA = "ALTAIR/0.203 (logiciel de gestion de restaurant ; photos de produits)";
 const MAX_BYTES = 400 * 1024;
 const MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const OK_TTL = 7 * 24 * 3600_000;

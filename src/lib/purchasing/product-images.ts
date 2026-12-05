@@ -1,5 +1,5 @@
 /**
- * Image automatique de chaque produit (v0.197, demandes du porteur du 05/12/2026 : « je rajoute des tomates, il y a déjà
+ * Image automatique de chaque produit (v0.203, demandes du porteur du 05/12/2026 : « je rajoute des tomates, il y a déjà
  * l'image de la tomate », puis « image des vrais produits pas logo ») : aucune saisie. Le nom du produit (puis sa famille)
  * est rapproché d'un mot connu ; la vraie photo de ce mot vient de Wikipédia (route `/produits/photo/<mot>`, mise en cache),
  * et l'illustration livrée avec ALTAIR (`public/produits/*.svg`, Microsoft Fluent Emoji, licence MIT) sert de secours.
@@ -150,7 +150,7 @@ export function productIllustration(name: string, family?: string | null, catego
 
 /**
  * Image du produit, toujours définie (jamais à ajouter à la main) : la vraie photo trouvée sur Wikipédia pour le mot reconnu
- * (`/produits/photo/<mot>`, v0.197), sinon l'illustration.
+ * (`/produits/photo/<mot>`, v0.203), sinon l'illustration.
  */
 export function productImage(name: string, family?: string | null, category?: string | null): string {
   const word = productPhotoWord(name, family);

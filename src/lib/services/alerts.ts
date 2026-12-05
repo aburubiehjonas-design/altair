@@ -297,7 +297,7 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
     for (const a of await treasuryAlerts(ctx, establishmentIds, today, dbx)) out.push({ kind: "tresorerie", severity: a.severity, title: a.title, detail: a.detail, href: a.href, date: a.date });
   }
   // Boîte à idées : retours sans réponse au-delà du délai promis.
-  if (can("feedback.manage")) {
+  if (false && can("feedback.manage")) { // boîte à idées retirée du site (05/12/2026)
     const late = await lateFeedbackCount(ctx.organizationId, new Date(), dbx);
     if (late > 0) out.push({ kind: "idee", severity: "warning", title: `${late} idée(s) ou problème(s) sans réponse depuis plus de ${RESPONSE_DAYS} jours`, detail: "L'équipe attend une première réponse.", href: "/idees/gestion", date: null });
   }

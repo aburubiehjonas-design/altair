@@ -17,7 +17,7 @@ export function AuthShell({ subtitle, children, wide, brandTitle = false, footer
         <div aria-hidden className="grain-grid pointer-events-none absolute inset-0 opacity-50" />
         <Link href="/" className="relative w-fit" aria-label="ALTAIR, accueil"><AltairWordmark /></Link>
         <div className="relative">
-          <p className="text-[44px] font-extrabold leading-[1.04] tracking-[-0.04em] xl:text-[54px]">Tout voir.<br />Tout comprendre.<br /><span className="font-serif font-normal italic tracking-[-0.02em] text-aube">Tout anticiper.</span></p>
+          <p className="text-[44px] font-extrabold leading-[1.04] tracking-[-0.04em] xl:text-[54px]">Tout voir.<br />Tout comprendre.<br /><span className="font-serif font-normal tracking-[-0.02em] text-aube">Tout anticiper.</span></p>
           <ul className="mt-8 space-y-3 text-sm text-muted">
             {POINTS.map((t) => <li key={t} className="flex items-start gap-2.5"><BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />{t}</li>)}
           </ul>

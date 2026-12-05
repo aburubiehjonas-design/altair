@@ -7,7 +7,6 @@ export const HACCP_FIELD_TABS = [
   { href: "/haccp/releves", label: "Relevés", record: true },
   { href: "/haccp/receptions", label: "Réceptions" },
   { href: "/haccp/nettoyage", label: "Nettoyage" },
-  { href: "/haccp/etiquettes", label: "Étiquettes" },
   { href: "/haccp/actions-correctives", label: "Actions correctives" },
 ] as const;
 
