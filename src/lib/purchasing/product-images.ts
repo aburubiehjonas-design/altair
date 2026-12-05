@@ -1,8 +1,9 @@
 /**
- * Image automatique de chaque produit (v0.197, demande du porteur du 05/12/2026 : « je rajoute des tomates, il y a déjà
- * l'image de la tomate ») : aucune saisie, aucune API. Le nom du produit (puis sa famille, puis sa catégorie d'achat) est
- * rapproché d'une illustration livrée avec ALTAIR (`public/produits/*.svg`, Microsoft Fluent Emoji, licence MIT,
- * voir `public/produits/LICENCE.txt`). Seuls les logos des fournisseurs restent déposés par l'établissement.
+ * Image automatique de chaque produit (v0.197, demandes du porteur du 05/12/2026 : « je rajoute des tomates, il y a déjà
+ * l'image de la tomate », puis « image des vrais produits pas logo ») : aucune saisie. Le nom du produit (puis sa famille)
+ * est rapproché d'un mot connu ; la vraie photo de ce mot vient de Wikipédia (route `/produits/photo/<mot>`, mise en cache),
+ * et l'illustration livrée avec ALTAIR (`public/produits/*.svg`, Microsoft Fluent Emoji, licence MIT) sert de secours.
+ * Seuls les logos des fournisseurs restent déposés par l'établissement.
  */
 
 /** Mots-clés (sans accents, minuscules ; `|` = ou ; mot entier, pluriel accepté) → illustration. Du plus précis au plus général. */
@@ -108,11 +109,33 @@ export function normalizeProductName(s: string): string {
   return `${s.toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 -]+/g, " ").replace(/\s+/g, " ").trim()}`;
 }
 
-function match(text: string | null | undefined): string | null {
+function matchRule(text: string | null | undefined): { icon: string; word: string } | null {
   if (!text) return null;
   const n = normalizeProductName(text).trim();
-  for (const [re, icon] of COMPILED) if (re.test(n)) return icon;
+  for (const [re, icon] of COMPILED) { const m = re.exec(n); if (m) return { icon, word: m[2]! }; }
   return null;
+}
+const match = (text: string | null | undefined) => matchRule(text)?.icon ?? null;
+
+/** Seul un mot reconnu par les règles peut être cherché en photo, jamais un texte libre (ni nom de produit, ni donnée du restaurant). */
+export function isPhotoWord(word: string): boolean {
+  return /^[a-z0-9 -]{2,40}$/.test(word) && matchRule(word)?.word === word;
+}
+
+/** Recherche Wikipédia d'un mot ambigu (« bar » le poisson, pas le débit de boissons). */
+const PHOTO_QUERY: Record<string, string> = {
+  bar: "Bar (poisson)", the: "Thé", sel: "Sel alimentaire", eau: "Eau minérale", pate: "Pâtes alimentaires", fond: "Fond de sauce",
+  coco: "Noix de coco", lime: "Citron vert", orange: "Orange (fruit)", cafe: "Café (boisson)", vin: "Vin", mais: "Maïs", peche: "Pêche (fruit)",
+  glace: "Crème glacée", gin: "Gin", fut: "Fût de bière", lait: "Lait", creme: "Crème fraîche", ble: "Blé tendre", avocat: "Avocat (fruit)",
+  olive: "Olive", sole: "Sole (poisson)", loup: "Bar (poisson)", lieu: "Lieu jaune", colin: "Merlu", cote: "Côte de bœuf", filet: "Filet de bœuf",
+  souris: "Souris d'agneau", joue: "Joue de bœuf", rouleau: "Essuie-tout", serviette: "Serviette en papier", film: "Film alimentaire",
+  carton: "Boîte en carton", pot: "Bocal", gant: "Gant jetable", boite: "Boîte de conserve", sachet: "Sachet", paille: "Paille (boisson)",
+};
+export function photoQuery(word: string): string { return PHOTO_QUERY[word] ?? word; }
+
+/** Mot du nom (ou de la famille) qui sert à chercher la vraie photo du produit, null si rien n'est reconnu. */
+export function productPhotoWord(name: string, family?: string | null): string | null {
+  return matchRule(name)?.word ?? matchRule(family)?.word ?? null;
 }
 
 /** Nom de l'illustration du produit (sans chemin). */
@@ -120,9 +143,18 @@ export function productIcon(name: string, family?: string | null, category?: str
   return match(name) ?? match(family) ?? (category ? BY_CATEGORY[category] : undefined) ?? DEFAULT_ICON;
 }
 
-/** Chemin public de l'image du produit, toujours défini (jamais d'image à ajouter à la main). */
-export function productImage(name: string, family?: string | null, category?: string | null): string {
+/** Illustration de secours (fichier livré avec ALTAIR). */
+export function productIllustration(name: string, family?: string | null, category?: string | null): string {
   return `/produits/${productIcon(name, family, category)}.svg`;
+}
+
+/**
+ * Image du produit, toujours définie (jamais à ajouter à la main) : la vraie photo trouvée sur Wikipédia pour le mot reconnu
+ * (`/produits/photo/<mot>`, v0.197), sinon l'illustration.
+ */
+export function productImage(name: string, family?: string | null, category?: string | null): string {
+  const word = productPhotoWord(name, family);
+  return word ? `/produits/photo/${encodeURIComponent(word)}` : productIllustration(name, family, category);
 }
 
 /** Toutes les illustrations utilisées (contrôle par test : chaque fichier existe). */

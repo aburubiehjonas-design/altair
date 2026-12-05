@@ -20,13 +20,15 @@ export function ModuleHeader({ title, back = "/achats/accueil", searchHref, addH
   );
 }
 
-/** Image d'un produit (illustration automatique) dans un cadre arrondi, comme une vignette photo. */
+/** Image d'un produit (vraie photo, sinon illustration) dans un cadre arrondi, comme une vignette photo. */
 export function ProductThumb({ src, size = "md" }: { src: string; size?: "sm" | "md" | "lg" }) {
-  const box = size === "sm" ? "h-9 w-9 p-1.5 rounded-full" : size === "lg" ? "h-full w-full p-[18%] rounded-none" : "h-16 w-16 p-2.5 rounded-2xl sm:h-[72px] sm:w-[72px]";
+  const photo = src.startsWith("/produits/photo/");
+  const box = size === "sm" ? "h-9 w-9 rounded-full" : size === "lg" ? "h-full w-full rounded-none" : "h-16 w-16 rounded-2xl sm:h-[72px] sm:w-[72px]";
+  const pad = photo ? "" : size === "sm" ? "p-1.5" : size === "lg" ? "p-[18%]" : "p-2.5";
   return (
-    <span className={`grid shrink-0 place-items-center border border-border bg-surface-2/60 ${size === "lg" ? "border-0" : ""} ${box}`} aria-hidden>
+    <span className={`grid shrink-0 place-items-center overflow-hidden border border-border bg-surface-2/60 ${size === "lg" ? "border-0" : ""} ${box} ${pad}`} aria-hidden>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="" className="h-full w-full object-contain" loading="lazy" decoding="async" />
+      <img src={src} alt="" className={`h-full w-full ${photo ? "object-cover" : "object-contain"}`} loading="lazy" decoding="async" />
     </span>
   );
 }

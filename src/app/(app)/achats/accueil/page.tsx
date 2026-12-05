@@ -54,7 +54,6 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
       <header>
         <p className="text-[15px] text-muted">{today()}</p>
         <h1 className="mt-1 text-[40px] font-bold leading-tight tracking-tight">Bonjour.</h1>
-        <p className="text-[17px] text-muted">Tout voir. Tout comprendre. Tout anticiper.</p>
       </header>
       {last && (
         <Link href={`/achats/commandes/${last.order.id}`} className="flex items-center gap-4 rounded-2xl bg-fg p-5 text-bg shadow-float touch-manipulation" data-last-activity>

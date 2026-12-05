@@ -45,7 +45,7 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
                   <Link href={`/menus/${r.id}`} className="flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-xs touch-manipulation" data-recipe-card={r.name}>
                     <span className="relative block aspect-square bg-surface-2">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {photo ? <img src={`/media/${photo}`} alt="" className="h-full w-full object-cover" loading="lazy" /> : <span className="block h-full w-full p-[22%]"><img src={productImage(r.name, null, "food")} alt="" className="h-full w-full object-contain" loading="lazy" /></span>}
+                      {photo ? <img src={`/media/${photo}`} alt="" className="h-full w-full object-cover" loading="lazy" /> : <img src={productImage(r.name, null, "food")} alt="" className={productImage(r.name, null, "food").startsWith("/produits/photo/") ? "h-full w-full object-cover" : "h-full w-full object-contain p-[22%]"} loading="lazy" />}
                       <span className={`absolute left-3 top-3 rounded-lg px-2 py-1 text-[12px] font-bold ${cost.missingPrices ? "bg-warning/15 text-warning" : "bg-success/15 text-success"}`}>{cost.missingPrices ? `${cost.missingPrices} prix manquant${cost.missingPrices > 1 ? "s" : ""}` : "Entièrement chiffrée"}</span>
                     </span>
                     <span className="flex flex-1 flex-col p-4">

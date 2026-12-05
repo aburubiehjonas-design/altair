@@ -228,6 +228,8 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
         </section>
       ))}
 
+      {shown.length > 0 && <p className="mt-2 text-[11px] text-muted">Photos des produits : Wikipédia et Wikimedia Commons (licences libres) ; illustrations Microsoft Fluent Emoji (MIT).</p>}
+
       {cart.length > 0 && !open && (
         <button type="button" onClick={() => setOpen(true)} data-cart-banner
           className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+1.75rem)] z-30 mx-auto flex max-w-3xl items-center gap-4 rounded-2xl bg-accent px-5 py-4 text-left text-white shadow-float touch-manipulation lg:bottom-6">

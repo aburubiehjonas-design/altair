@@ -1012,7 +1012,7 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   await p.locator('link[rel="apple-touch-icon"]').first().waitFor({ state: "attached" });
   const tabs = p.getByRole("navigation", { name: "Raccourcis" });
   await tabs.waitFor();
-  await p.getByText("Installez ALTAIR sur votre iPhone").waitFor();
+  assert.equal(await p.getByText("Installez ALTAIR sur votre iPhone").count(), 0, "encadré d'installation retiré (porteur, 05/12/2026)");
   // Onglets de la fonction Direction (lot 7) ; l'inventaire s'ouvre depuis le menu Stocks.
   await tabs.getByRole("link", { name: "Résultat" }).waitFor();
   assert.equal(await tabs.getByRole("link", { name: "Inventaire" }).count(), 0);

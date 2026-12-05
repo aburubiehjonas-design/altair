@@ -10,7 +10,6 @@ import { PulsePrompt } from "@/components/feedback/pulse";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { TabBar } from "@/components/shell/tab-bar";
 import { Badge } from "@/components/ui/primitives";
-import { InstallHint } from "@/components/shell/install-hint";
 import { ActiveSidebar } from "./active-sidebar";
 import { seenRelease } from "@/lib/services/account";
 import { requestDashboardLayout, requestMyEmployee } from "./request-cache";
@@ -101,7 +100,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </form>
           </div>
         </header>
-        <main className="mx-auto max-w-[1440px] px-4 py-6 lg:px-8 lg:py-8"><InstallHint />{children}</main>
+        <main className="mx-auto max-w-[1440px] px-4 py-6 lg:px-8 lg:py-8">{children}</main>
         <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+1.5rem)] text-[11px] text-muted lg:px-8">ALTAIR <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
       </div>
       {hasPermission(s.ctx, "feedback.use") && <PulsePrompt version={CURRENT_RELEASE.version} />}
