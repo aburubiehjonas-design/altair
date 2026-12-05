@@ -14,8 +14,10 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, frigo: string, congel: string, sup: string;
 let cook: AccessContext;
-const now = new Date("2026-11-28T09:30:00Z");
-const period = { from: "2026-11-01", to: "2026-11-30" };
+// Dates relatives au jour du test : le tableau de bord compte les non-conformités des 7 derniers jours à partir de l'heure réelle.
+const now = new Date(Date.now() - 3_600_000);
+const day = (offset: number) => new Date(now.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+const period = { from: day(-3), to: day(3) };
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -91,7 +93,7 @@ describe("relevés de température", () => {
 describe("contrôles à réception", () => {
   it("livraison conforme", async () => {
     const c = await createReceptionControl(cook, { establishmentId: est, supplierId: sup, truckTemperature: "2", vehicleClean: true, decision: "accepte", lines: [
-      { label: "Filet de bar", category: "poisson", temperature: "1,5", dlc: "2026-12-02", lotNumber: "L123" },
+      { label: "Filet de bar", category: "poisson", temperature: "1,5", dlc: day(4), lotNumber: "L123" },
       { label: "Farine", category: "ambiant" },
     ] }, now);
     expect(c.conform).toBe(true);
@@ -99,7 +101,7 @@ describe("contrôles à réception", () => {
   });
   it("température trop haute ou DLC dépassée : réserve et action obligatoires", async () => {
     const input = { establishmentId: est, supplierName: "Boucherie Dupont", decision: "accepte" as const, lines: [
-      { label: "Steak haché", category: "viande_hachee" as const, temperature: "5", dlc: "2026-11-27" },
+      { label: "Steak haché", category: "viande_hachee" as const, temperature: "5", dlc: day(-1) },
     ] };
     await expect(createReceptionControl(cook, input, now)).rejects.toThrow(/action corrective/);
     await expect(createReceptionControl(cook, { ...input, correctiveAction: "Repris par le livreur" }, now)).rejects.toThrow(/réserves/);
