@@ -90,3 +90,51 @@ export async function lookupSiret(raw: string, fetcher: DirectoryFetcher = defau
   if (!res.ok) throw new DirectoryError(`Annuaire des entreprises indisponible (code ${res.status}) : réessayez plus tard.`);
   return parseDirectoryResponse(await res.json(), siret);
 }
+
+/** Une entreprise proposée à la saisie d'un nom (fiche fournisseur, v0.196) : son siège, ou l'établissement qui porte le SIRET tapé. */
+export interface DirectorySuggestion {
+  siret: string; siren: string; name: string;
+  addressLine: string | null; postalCode: string | null; city: string | null;
+  apeCode: string | null; closed: boolean;
+}
+
+/** Lit la réponse d'une recherche par nom (ou par SIRET) : une suggestion par entreprise, établissements fermés en dernier. */
+export function parseDirectorySearch(json: unknown, wantedSiret: string | null = null): DirectorySuggestion[] {
+  const out: DirectorySuggestion[] = [];
+  for (const r of arr(obj(json)?.results)) {
+    const res = obj(r);
+    if (!res) continue;
+    const candidates = [...arr(res.matching_etablissements), res.siege].map(obj).filter((x): x is Obj => !!x);
+    const e = (wantedSiret ? candidates.find((c) => str(c.siret) === wantedSiret) : null) ?? obj(res.siege) ?? candidates[0];
+    const siret = e ? str(e.siret) : null;
+    if (!e || !siret || !/^\d{14}$/.test(siret)) continue;
+    const postalCode = str(e.code_postal), city = str(e.libelle_commune);
+    const street = streetOf(e, postalCode, city);
+    const ape = str(e.activite_principale) ?? str(res.activite_principale);
+    out.push({
+      siret, siren: str(res.siren) ?? siret.slice(0, 9),
+      name: title(str(res.nom_complet) ?? str(res.nom_raison_sociale) ?? siret),
+      addressLine: street ? title(street) : null, postalCode, city: city ? title(city) : null,
+      apeCode: ape && /^\d{2}\.\d{2}[A-Z]$/.test(ape) ? ape : null,
+      closed: str(e.etat_administratif) === "F",
+    });
+  }
+  return out.sort((a, b) => Number(a.closed) - Number(b.closed)).slice(0, 8);
+}
+
+/**
+ * Recherche dans l'annuaire public par nom (au moins 3 caractères) ou par SIRET / SIREN. Seul le texte tapé est envoyé.
+ * Lève DirectoryError si le service est indisponible.
+ */
+export async function searchDirectory(raw: string, fetcher: DirectoryFetcher = defaultFetcher): Promise<DirectorySuggestion[]> {
+  const q = raw.replace(/\s+/g, " ").trim().slice(0, 80);
+  const digits = compactDigits(q);
+  const wanted = digits && /^\d{14}$/.test(digits) ? digits : null;
+  if (!wanted && q.replace(/[^\p{L}\p{N}]/gu, "").length < 3) return [];
+  let res: Awaited<ReturnType<DirectoryFetcher>>;
+  try { res = await fetcher(`${DIRECTORY_URL}?q=${encodeURIComponent(wanted ?? (digits && /^\d{9}$/.test(digits) ? digits : q))}&page=1&per_page=8`); }
+  catch { throw new DirectoryError("Annuaire des entreprises injoignable pour le moment : remplissez la fiche à la main."); }
+  if (res.status === 429) throw new DirectoryError("Annuaire des entreprises très sollicité : réessayez dans une minute.");
+  if (!res.ok) throw new DirectoryError(`Annuaire des entreprises indisponible (code ${res.status}).`);
+  return parseDirectorySearch(await res.json(), wanted);
+}

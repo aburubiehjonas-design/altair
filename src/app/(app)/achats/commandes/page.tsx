@@ -1,65 +1,110 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { ChevronRight, Clock, Mail, Plus, Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { ORDER_STATUS_LABELS, listOrders, type OrderStatus } from "@/lib/services/orders";
-import { listSuppliers } from "@/lib/services/purchases";
+import { ORDER_STATUS_LABELS, listOrders, orderCounts, type OrderStatus } from "@/lib/services/orders";
+import { listOrderTemplates } from "@/lib/services/order-templates";
+import { suppliersWithLogo } from "@/lib/services/supplier-directory";
 import { Money, formatEUR } from "@/lib/finance";
-import { Badge, Card, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
+import { StatusTabs } from "@/components/purchasing/status-tabs";
+import { Badge, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 
 export const metadata: Metadata = { title: "Commandes" };
-const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const tone: Record<OrderStatus, "neutral" | "warning" | "info" | "success" | "danger"> = { draft: "neutral", sent: "warning", confirmed: "info", received: "success", cancelled: "danger" };
+const STATUS_LABEL: Record<OrderStatus, string> = { ...ORDER_STATUS_LABELS, sent: "En attente", received: "Livrée" };
+const TABS = [
+  { key: "", label: "Toutes" }, { key: "draft", label: "Brouillons" }, { key: "a_recevoir", label: "À recevoir" },
+  { key: "received", label: "Livrées" }, { key: "cancelled", label: "Annulées" },
+] as const;
+const short = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const heading = (iso: string, today: string) => iso === today ? "Aujourd'hui" : new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: iso.slice(0, 4) !== today.slice(0, 4) ? "numeric" : undefined, timeZone: "UTC" }).replace(/^./, (c) => c.toUpperCase());
 
+/** Historique des commandes (v0.196) : toutes les commandes, classées par date de commande, avec onglets d'état et recherche. */
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("purchases.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
-  const status = typeof sp.statut === "string" ? sp.statut : "";
-  const supplierId = typeof sp.fournisseur === "string" ? sp.fournisseur : "";
-  const [orders, suppliers] = await Promise.all([listOrders(s.ctx, scope.establishmentIds, { status: status || undefined, supplierId: supplierId || undefined }), listSuppliers(s.ctx, { includeArchived: true })]);
+  const status = typeof sp.statut === "string" && TABS.some((t) => t.key === sp.statut) ? sp.statut : "";
+  const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
+  const [all, counts, templates, logos] = await Promise.all([
+    listOrders(s.ctx, scope.establishmentIds, { status: status || undefined, byDate: true }),
+    orderCounts(s.ctx, scope.establishmentIds), listOrderTemplates(s.ctx, scope.establishmentIds), suppliersWithLogo(s.ctx),
+  ]);
+  const orders = q ? all.filter((o) => `${o.supplierName} ${o.order.number ?? ""} ${o.order.deliveryNoteNumber ?? ""}`.toLowerCase().includes(q)) : all;
   const canManage = hasPermission(s.ctx, "purchases.manage");
-  const late = orders.filter((o) => o.late).length;
+  const today = parisDay(new Date());
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const count: Record<string, number> = { "": total, draft: counts.draft, a_recevoir: counts.sent + counts.confirmed, received: counts.received, cancelled: counts.cancelled };
+  const qs = (k: string) => { const p = new URLSearchParams(); if (k) p.set("statut", k); if (scope.selection !== "all") p.set("e", scope.selection); return `/achats/commandes${p.size ? `?${p}` : ""}`; };
+  const groups = new Map<string, typeof orders>();
+  for (const o of orders) {
+    const d = parisDay(o.order.orderedAt ?? o.order.createdAt);
+    groups.set(d, [...(groups.get(d) ?? []), o]);
+  }
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Achats" title="Commandes fournisseurs"
-        description="Préparez vos bons de commande à partir du stock et des seuils, transmettez-les au fournisseur, puis réceptionnez la livraison : le stock se met à jour et la facture se saisit en un clic."
+      <PageHeader eyebrow="ALTAIR Achats" title="Commandes"
         actions={<div className="flex flex-wrap gap-2">
-          {scope.establishments.length > 1 && <Link href="/achats/commandes-groupees" className={buttonClass("secondary", "sm") + " h-9"}>Commandes groupées</Link>}
-          {canManage && <Link href="/achats/commandes/nouvelle" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau bon de commande</Link>}
+          {scope.establishments.length > 1 && <Link href="/achats/commandes-groupees" className={buttonClass("secondary", "sm") + " h-10"}>Commandes groupées</Link>}
+          {canManage && <Link href="/achats/catalogue" className={buttonClass("primary", "sm") + " h-10"}><Plus className="h-4 w-4" /> Nouvelle commande</Link>}
         </div>} />
-      <Card>
-        <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer les commandes">
-          {scope.establishments.length > 1 && <div><label htmlFor="c-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
-          <div><label htmlFor="c-s" className="mb-1.5 block text-[13px] font-medium text-fg/90">Statut</label><Select id="c-s" name="statut" defaultValue={status} className="h-9 text-[13px]"><option value="">Tous les statuts</option><option value="ouvertes">En cours (non reçues)</option>{Object.entries(ORDER_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></div>
-          <div><label htmlFor="c-f" className="mb-1.5 block text-[13px] font-medium text-fg/90">Fournisseur</label><Select id="c-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-[13px]"><option value="">Tous les fournisseurs</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
-          <button className={buttonClass("secondary", "sm") + " h-9"}>Filtrer</button>
-        </form>
-        {late > 0 && <p className="mb-3 rounded-xl border border-danger/25 bg-danger/8 px-3 py-2 text-xs font-medium text-danger">{late} commande{late > 1 ? "s" : ""} en retard de réception.</p>}
-        {!orders.length ? <EmptyState title="Aucune commande" action={canManage ? <Link href="/achats/commandes/nouvelle" className={buttonClass("secondary", "sm")}>Créer un bon de commande</Link> : undefined} /> : (
-          <div className="overflow-x-auto">
-            <table className={tableClass}>
-              <thead><tr><th>N°</th><th>Fournisseur</th><th>N° de BL</th><th>Commandée le</th><th className="text-right">Commandé HT</th><th>Livraison</th><th className="text-right">Livré HT</th><th>Statut</th></tr></thead>
-              <tbody>
-                {orders.map(({ order: o, supplierName, establishmentName, late: isLate, daysLate, invoiceId }) => (
-                  <tr key={o.id}>
-                    <td><Link href={`/achats/commandes/${o.id}`} className="font-medium text-accent hover:underline">{o.number ?? "Non attribué"}</Link>{scope.establishments.length > 1 && <p className="text-[11px] text-muted">{establishmentName}</p>}</td>
-                    <td>{supplierName}</td>
-                    <td className="text-muted">{o.deliveryNoteNumber ?? ""}</td>
-                    <td className="num">{o.orderedAt ? day(o.orderedAt.toISOString().slice(0, 10)) : ""}</td>
-                    <td className="num text-right">{formatEUR(Money.of(o.totalHt))}</td>
-                    <td className="num">{o.status === "received" ? day(o.receivedDate) : <span className={isLate ? "rounded-full bg-danger px-2 py-0.5 text-white" : ""} title={isLate ? `${daysLate} jour(s) de retard` : undefined}>{day(o.expectedDate)}</span>}</td>
-                    <td className="num text-right">{o.receivedHt ? formatEUR(Money.of(o.receivedHt)) : ""}</td>
-                    <td><Badge tone={tone[o.status as OrderStatus]}>{ORDER_STATUS_LABELS[o.status as OrderStatus]}</Badge>{o.status === "received" && !invoiceId && <p className="mt-0.5 text-[11px] text-warning">facture à saisir</p>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+      <StatusTabs label="État des commandes" active={status} items={[
+        ...TABS.map((t) => ({ key: t.key, label: t.label, count: count[t.key] ?? 0, href: qs(t.key) })),
+        { key: "recurrentes", label: "Récurrentes", count: templates.filter((t) => t.active).length, href: "/achats/commandes/recurrentes" },
+      ]} />
+      <form method="get" className="mb-5 flex flex-wrap items-center gap-2" role="search" aria-label="Rechercher une commande">
+        {status && <input type="hidden" name="statut" value={status} />}
+        {scope.establishments.length > 1 && <Select name="e" defaultValue={scope.selection} className="h-11 text-[13px]" aria-label="Établissement"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>}
+        <label className="relative min-w-60 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+          <span className="sr-only">Fournisseur ou numéro</span>
+          <input name="q" defaultValue={q} placeholder="Fournisseur, numéro de commande ou de BL…" className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
+        </label>
+      </form>
+      {!orders.length ? <EmptyState title={q ? "Aucune commande ne correspond" : "Aucune commande"} action={canManage ? <Link href="/achats/catalogue" className={buttonClass("secondary", "sm")}>Commander</Link> : undefined} /> : (
+        <div className="space-y-6" data-order-history>
+          {[...groups].map(([d, list]) => (
+            <section key={d} aria-label={heading(d, today)} data-order-day={d}>
+              <h2 className="mb-2 text-sm font-semibold text-muted">{heading(d, today)}</h2>
+              <ul className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
+                {list.map(({ order: o, supplierName, establishmentName, late, invoiceId, lineCount }) => {
+                  const st = o.status as OrderStatus;
+                  return (
+                    <li key={o.id} className="border-b border-border last:border-0">
+                      <Link href={`/achats/commandes/${o.id}`} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3.5 hover:bg-surface-2 sm:grid-cols-[auto_1.6fr_1fr_auto_auto_auto] touch-manipulation" data-order-row={st}>
+                        <SupplierAvatar id={o.supplierId} name={supplierName} logo={logos.get(o.supplierId) ?? null} />
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold">{supplierName}</p>
+                          <p className="truncate text-xs text-muted">{[o.number ?? "Brouillon", `${lineCount} référence${lineCount > 1 ? "s" : ""}`, scope.establishments.length > 1 ? establishmentName : null].filter(Boolean).join(" · ")}
+                            {o.emailedTo && <Mail className="ml-1 inline h-3 w-3" aria-label={`envoyée par e-mail à ${o.emailedTo}`} />}</p>
+                        </div>
+                        <div className="hidden sm:block">
+                          {st === "received" ? <span className="text-sm">Livrée le {short(String(o.receivedDate))}</span> : st === "cancelled" ? <span className="text-sm text-muted">—</span> : (
+                            <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium", late ? "bg-danger/10 text-danger" : "bg-success/10 text-success")}>
+                              <Clock className="h-3.5 w-3.5" aria-hidden />{late ? "En retard, prévue le" : "Prévue le"} {short(o.expectedDate)}</span>
+                          )}
+                        </div>
+                        <div className="hidden sm:block"><Badge tone={late ? "danger" : tone[st]}>{late ? "En retard" : STATUS_LABEL[st]}</Badge>{st === "received" && !invoiceId && <p className="mt-0.5 text-[11px] text-warning">facture à saisir</p>}</div>
+                        <div className="text-right">
+                          <p className="num font-semibold">{formatEUR(Money.of(st === "received" && o.receivedHt ? o.receivedHt : o.totalHt))}</p>
+                          <p className="text-[11px] text-muted sm:hidden">{late ? "En retard" : STATUS_LABEL[st]}</p>
+                          <p className="hidden text-[11px] text-muted sm:block">HT</p>
+                        </div>
+                        <ChevronRight className="hidden h-4 w-4 text-muted sm:block" aria-hidden />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
     </>
   );
 }

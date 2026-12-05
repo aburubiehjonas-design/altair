@@ -1,0 +1,52 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { WEEKDAYS } from "@/lib/purchasing/order-day";
+import { listOrderTemplates, templateItemOptions } from "@/lib/services/order-templates";
+import { listSuppliers } from "@/lib/services/purchases";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { loadScope } from "../../../scope-data";
+import { TemplateForm } from "./template-form";
+import { prepareTemplateAction, toggleTemplateAction } from "./actions";
+
+export const metadata: Metadata = { title: "Commandes récurrentes" };
+const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "jamais");
+
+export default async function OrderTemplatesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("purchases.view");
+  const scope = await loadScope(s.ctx, await searchParams, { allowAll: true });
+  const canManage = hasPermission(s.ctx, "purchases.manage");
+  const list = await listOrderTemplates(s.ctx, scope.establishmentIds);
+  const suppliers = canManage ? (await listSuppliers(s.ctx)).filter((x) => !x.archivedAt).map((x) => ({ id: x.id, name: x.name })) : [];
+  const items = canManage ? await templateItemOptions(s.ctx) : [];
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Achats" title="Commandes récurrentes"
+        description="Votre liste habituelle chez un fournisseur, saisie une fois. Les jours choisis, ALTAIR prépare le brouillon au prix du jour et vous prévient : vous relisez, ajustez puis validez. Rien n'est envoyé au fournisseur sans vous."
+        actions={<Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">← Commandes</Link>} />
+      <Card className="mb-6">
+        {!list.length ? <EmptyState title="Aucune commande récurrente">Créez-en une ci-dessous, par exemple « Crèmerie du lundi ».</EmptyState> : (
+          <ul className="divide-y divide-border">{list.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center gap-3 py-3" data-template={t.id}>
+              <div className="min-w-0 flex-1">
+                <Link href={`/achats/commandes/recurrentes/${t.id}`} className="font-semibold text-fg hover:underline">{t.name}</Link> {!t.active && <Badge tone="neutral">en pause</Badge>}
+                <p className="text-xs text-muted">{t.supplierName} · {t.lineCount} produit{t.lineCount > 1 ? "s" : ""} · {t.weekdays.length ? `préparée le ${t.weekdays.map((d) => WEEKDAYS[d - 1]!.short.toLowerCase()).join(", ")}` : "sur demande seulement"} · dernière préparation : {day(t.lastPreparedOn)}</p>
+              </div>
+              {canManage && <ActionForm action={prepareTemplateAction} hidden={{ id: t.id }} submit="Préparer maintenant" pending="Préparation…" className="space-y-1" />}
+              {canManage && <ActionForm action={toggleTemplateAction} hidden={{ id: t.id, active: t.active ? "0" : "1" }} submit={t.active ? "Mettre en pause" : "Réactiver"} className="space-y-1" buttonClass={buttonClass("secondary", "sm")} />}
+            </li>
+          ))}</ul>
+        )}
+      </Card>
+      {canManage && suppliers.length > 0 && scope.establishments.length > 0 && (
+        <Card>
+          <CardTitle>Nouvelle commande récurrente</CardTitle>
+          <TemplateForm id={null} establishments={scope.establishments} suppliers={suppliers} items={items}
+            initial={{ establishmentId: scope.establishments[0]!.id, supplierId: suppliers[0]!.id, name: "", weekdays: [], lines: [] }} />
+        </Card>
+      )}
+    </>
+  );
+}

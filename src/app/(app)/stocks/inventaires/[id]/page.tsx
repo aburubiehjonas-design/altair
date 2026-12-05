@@ -17,9 +17,10 @@ const catLabel = (c: string) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.la
 /** Libellés courts pour les filtres du comptage (sur le modèle Solide / Liquide / Hygiène). */
 const SHORT: Record<string, string> = { food: "Alimentaire", beverage: "Boissons", cleaning_maintenance: "Hygiène et entretien" };
 
-export default async function InventoryPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function InventoryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ import?: string }> }) {
   const s = await requirePage("stock.view");
   const { id } = await params;
+  const imported = (await searchParams).import === "1";
   const data = await getInventory(s.ctx, id);
   if (!data) notFound();
   const { inv, lines } = data;
@@ -56,6 +57,7 @@ export default async function InventoryPage({ params }: { params: Promise<{ id: 
         <Card>
           <CardTitle hint="Saisissez les quantités réellement présentes ce jour-là.">Comptage</CardTitle>
           <div className="mb-4 space-y-2">
+            {imported && <Alert tone="success" title="Inventaire importé en brouillon.">Vérifiez les quantités ci-dessous (vous pouvez les corriger), puis validez : l&apos;inventaire sera alors figé et servira de stock de départ.</Alert>}
             {late.length > 0 && (
               <Alert tone="warning" title={`${late.length} commande${late.length > 1 ? "s" : ""} en retard de réception`}>
                 Si la marchandise est déjà arrivée, <Link href="/achats/commandes?statut=ouvertes" className="underline underline-offset-2">réceptionnez-la</Link> avant de compter, sinon le stock théorique sera faux.
