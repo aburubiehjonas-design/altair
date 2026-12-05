@@ -110,7 +110,7 @@ export function Sidebar({ activePath, personal, menu, favorites: initialFavorite
           {draftBadge && <span className={pill} aria-label={`${drafts} brouillon(s) à valider`} title={`${drafts} brouillon(s) à valider`}>{drafts > 99 ? "99+" : drafts}</span>}
         </Link>
         <button type="button" onClick={() => toggleFavorite(m.id)} aria-pressed={fav} data-favorite-toggle={m.id}
-          aria-label={fav ? `Retirer ${m.label} des favoris` : `Ajouter ${m.label} aux favoris`} title={fav ? "Retirer des favoris" : "Ajouter aux favoris"}
+          aria-label={`Favori : ${m.label}`} title={fav ? "Retirer des favoris" : "Mettre en favori"}
           className={`nav-extra absolute right-0.5 top-0.5 grid h-7 w-7 place-items-center rounded-md bg-surface/90 hover:bg-surface-2 focus-visible:opacity-100 ${fav ? "text-aube" : "text-muted opacity-0 group-hover/fav:opacity-100"}`}>
           <Star className={`h-3.5 w-3.5 ${fav ? "fill-current" : ""}`} aria-hidden />
         </button>
