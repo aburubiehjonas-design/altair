@@ -127,7 +127,8 @@ describe("Planning publié et annuaire", () => {
     const w = await publishedWeek(cookCtx, "2026-11-25");
     expect(w.published).toBe(true);
     expect(w.people.map((p) => [p.firstName, p.isMe, p.minutes])).toEqual([["Inès", true, 330], ["Lou", false, 330]]);
-    expect(JSON.stringify(w)).not.toMatch(/hourlyRate|cost|12\.5/);
+    // Horodatages retirés (publishedAt, changedAt) : « …:12.5xxZ » faisait échouer le test au hasard des secondes.
+    expect(JSON.stringify(w).replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "")).not.toMatch(/hourlyRate|cost|12\.5/);
   });
 
   it("annuaire : collègues de son établissement seulement, sans coordonnées", async () => {

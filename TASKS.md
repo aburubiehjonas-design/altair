@@ -4,6 +4,7 @@
 
 - [x] Inscription par module (HACCP, RH & Planning, Achats), accueil « Mes modules », Finance et Pilotage masqués (v0.194).
 - [x] Inscription immédiate sans e-mail de confirmation (v0.201).
+- [x] Nouveau salarié : suggestions d'adresses et de commune de naissance, bouton SMIC, mensuel calculé dès le taux horaire (v0.211).
 - [x] Position de lecture gardée quand un clic reste sur la même page (v0.210).
 - [x] Page Équipe et fiche salarié d'après les captures du porteur, développement de l'équipe et pointage téléphone masqués, colonne réduite de 20 % (v0.207).
 - [x] Planning de la semaine simplifié d'après la capture du porteur : glisser-déposer des shifts et des absences, édition sur place, volet Nouveau shift / Nouvelle absence, sélection multiple, statistiques dans un volet (v0.214).
