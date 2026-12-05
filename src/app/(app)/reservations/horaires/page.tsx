@@ -17,6 +17,7 @@ import { getOnlineSettings } from "@/lib/services/online-booking";
 import { onlineSettingsAction } from "../actions";
 import { getBookingChannels } from "@/lib/services/booking-channels";
 import { BookingButtonCard } from "./booking-button";
+import { publicOrigin } from "@/lib/http/public-origin";
 
 export const metadata: Metadata = { title: "Horaires et capacité" };
 const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
@@ -37,7 +38,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
   const online = await getOnlineSettings(s.ctx, est.id);
   const channels = await getBookingChannels(s.ctx, est.id);
   const h = await headers();
-  const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  const origin = publicOrigin(h);
   const publicUrl = online.token ? `${origin}/reserver/${online.token}` : null;
   const qr = publicUrl && online.enabled ? await QRCode.toString(publicUrl, { type: "svg", margin: 1 }) : null;
   const seats = tables.reduce((a, t) => a + (t.seats ?? 0), 0);

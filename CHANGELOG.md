@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.197.0] — 05/12/2026 — Design v4 « Aigle tricolore » avec le logo du porteur
+## [0.198.0] — 05/12/2026 — Design v4 « Aigle tricolore » avec le logo du porteur
 
 ### Modifié
 - **Logo** : le logo fourni par Jonas (aigle blanc au trait rouge dans un carré bleu marine, mot « ALTAIR ») redessiné en vectoriel (`public/brand/altair-mark.svg`, `altair-wordmark.svg`, `altair-logo.svg`) et utilisé partout ; favicon (`src/app/favicon.ico`, `icon.svg`), icônes de l'application (192, 512, masquable, Apple) régénérés.
@@ -9,6 +9,14 @@
 - **Un compte ne voit que ses modules** (demandes de Jonas du 05/12/2026) : socle réduit à l'Administration ; Automatisations, Conformité, Documents, Maintenance, Intégrations et Configuration guidée sous le nouvel interrupteur `SIDES["outils-secondaires"]` (`src/lib/modules/packs.ts`, masqués sans rien supprimer). « Mon profil » et la catégorie « Mon espace » retirés du menu (profil par le compte en bas de la colonne ; planning et pointage du salarié dans les onglets du téléphone). Menus : la carte (rentabilité de la carte, ventes ↔ fiches, menus et événements) masquée ; les fiches techniques restent dans Achats (entrée renommée « Fiches techniques »). « Bien démarrer avec ALTAIR » retiré. Nouveautés réservées au super-administrateur du site.
 - **Retirés du site** : boîte à idées (« Idées et suggestions », lien « Une idée ? Un souci ? », micro-question après usage, alerte des idées en retard), recherche sous le logo, configuration guidée (pages `/idees` et `/configuration` renvoyées à l'accueil ; code et données conservés), slogan en bas à gauche.
 - **Chargement** : écran avec le logo et une barre de progression quand une page de l'application tarde (`src/app/(app)/loading.tsx`), coupé si « réduire les animations ». Pas d'écran de chargement à la racine : il ferait passer les redirections (connexion) après l'affichage.
+
+## [0.197.0] — 05/12/2026 — HACCP sans étiquettes, QR code des tablettes corrigé
+
+### Retiré
+- **Étiquettes** retirées du module HACCP (demande du porteur) : onglet « Étiquettes », tuile de l'accueil tablette et bouton « Étiquette » des fiches techniques. Les pages `/haccp/etiquettes` et les données restent en place, sans lien.
+
+### Corrigé
+- **QR code des tablettes** : il pointait vers un lien relatif (« /tablette?code=… ») quand `APP_URL` était vide en production, d'où une erreur au scan. L'adresse publique vient maintenant de `APP_URL`, sinon `https://ALTAIR_DOMAIN`, sinon de la requête (`src/lib/http/public-origin.ts`) ; même correction pour la pointeuse, les liens de réservation, le dossier HACCP, la page allergènes et le référencement.
 
 ## [0.196.0] — 05/12/2026 — Module Achats autonome sur tablette et téléphone, commandes envoyées par e-mail (V2 §6 et §10)
 
@@ -460,7 +468,6 @@
 - **Compte sans établissement** : l'organisation, les comptes et les accès restent. `loadScope` conduit la direction (`structure.manage`) vers `/administration?vide=1` (bandeau « Votre compte n'a plus aucun établissement ») et les autres vers leur profil ; l'accueil garde son état vide « Créer une société et un établissement ».
 ### Tests
 - Intégration `establishment-deletion` et `company-deletion` : le dernier établissement et la dernière société sont signalés (`isLast`) puis effacés avec toutes leurs données, l'organisation, les membres et l'organisation voisine restent, une nouvelle société peut être créée.
-
 
 ## [0.155.0] — 01/12/2026 — Documents : la liste des pièces est prête
 ### Ajouté
@@ -1017,7 +1024,6 @@
 ### Tests
 - `seo-rules.test.ts` (unitaires), `seo.test.ts` (intégration : droits, validation, horaires, annuaire à corriger, balisage public, isolement), scénario e2e « référencement ».
 
-
 ## [0.111.0] — 30/11/2026 — Campagnes suggérées et version SMS
 ### Ajouté
 - **Campagnes suggérées** sur `/marketing` : modèles (`CAMPAIGN_TEMPLATES` : à faire revenir, anniversaire, récompense fidélité, à une visite, nouveaux clients) proposés quand leur segment compte au moins un client d'accord, le plus grand public d'abord ; `/marketing/nouvelle?modele=…` ouvre la campagne pré-remplie (titre, segment, objet, message, SMS). Rien ne part sans action humaine.
@@ -1027,7 +1033,6 @@
 - Migration 0083 (`marketing_campaigns.sms_text`). Audience par canal (e-mail ou SMS) dans `marketing.ts`. ADR-121, K-191.
 ### Tests
 - `marketing-templates.test.ts` (unitaires), `marketing-sms.test.ts` (intégration : version SMS, export, droits, isolement, aucun e-mail mis en file, chiffre estimé), scénario e2e étendu.
-
 
 ## [0.110.0] — 30/11/2026 — Analyse de la clientèle
 ### Ajouté
@@ -1052,7 +1057,6 @@
 - Migration 0083 (`loyalty_programs`, `loyalty_events`). Règles pures `src/lib/loyalty/rules.ts`, service `loyalty.ts`. ADR-120, K-189.
 ### Tests
 - `loyalty-rules.test.ts` (unitaires), `loyalty.test.ts` (intégration : comptage, segments, remise, ajustements, pause, fusion, anonymisation, isolement), scénario e2e « fidélité ».
-
 
 ## [0.108.0] — 30/11/2026 — Configuration guidée, sans saisie
 ### Ajouté
@@ -1152,8 +1156,6 @@
 - `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0080 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-113, K-179 à K-182.
 ### Tests
 - `sales-detail.test.ts` et `sales-mapping.test.ts` (unitaires), `sales-detail.test.ts` et `sales-import-profiles.test.ts` (intégration : droits, isolation, recherche, annulation d'import, profils), 2 scénarios e2e.
-
-
 
 ## [0.101.0] — 30/11/2026 — Centre des connexions
 ### Ajouté

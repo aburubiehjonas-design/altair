@@ -8,6 +8,7 @@ import { LINK_KEYS } from "@/lib/seo/rules";
 import { SeoError, markListing, saveSeoProfile } from "@/lib/services/seo";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
+import { publicOrigin } from "@/lib/http/public-origin";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -18,7 +19,7 @@ function fail(e: unknown): FormState {
 }
 async function origin() {
   const h = await headers();
-  return process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  return publicOrigin(h);
 }
 
 export async function saveSeoAction(_p: FormState, f: FormData): Promise<FormState> {

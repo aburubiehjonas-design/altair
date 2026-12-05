@@ -11,6 +11,7 @@ import { PrintButton } from "@/components/ui/print-button";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { setAllergenPageAction } from "./actions";
+import { publicOrigin } from "@/lib/http/public-origin";
 
 export const metadata: Metadata = { title: "Matrice des allergènes" };
 
@@ -25,7 +26,7 @@ export default async function AllergenMatrixPage({ searchParams }: { searchParam
   const page = est ? await getAllergenPage(s.ctx, est.id) : null;
   const canManage = hasPermission(s.ctx, "recipes.manage");
   const h = await headers();
-  const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  const origin = publicOrigin(h);
   const url = page?.enabled ? `${origin}/allergenes/${page.token}` : null;
   const qr = url ? await QRCode.toString(url, { type: "svg", margin: 1 }) : null;
   const toCheck = dishes.filter((d) => d.undeclared.length);

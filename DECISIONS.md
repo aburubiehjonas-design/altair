@@ -251,7 +251,7 @@
 **Conséquence.** Quiconque a l'appareil en main peut faire et annuler (avec motif) des enregistrements HACCP ; les enregistrements ne nomment pas la personne (K-330).
 
 
-## ADR-210 — Design v4 « Aigle tricolore » : logo du porteur, catégories en haut, pages à gauche (05/12/2026, v0.197)
+## ADR-211 — Design v4 « Aigle tricolore » : logo du porteur, catégories en haut, pages à gauche (05/12/2026, v0.198)
 
 **Contexte.** Jonas fournit son logo (aigle blanc au trait rouge dans un carré bleu marine, mot « ALTAIR ») et demande un site minimaliste et épuré, dans l'esprit des captures d'un outil de commandes qu'il a partagées (clarté et mise en page seulement, ni nom, ni logo, ni palette repris), une petite couleur par module, les catégories en haut avec leurs pages à gauche, et plus aucun outil en haut de l'écran.
 
