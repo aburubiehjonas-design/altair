@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.198.0] — 05/12/2026 — Retrait du mode démonstration
+## [0.199.0] — 05/12/2026 — Retrait du mode démonstration
 
 ### Retiré (demande du porteur, 05/12/2026)
 - **Bouton « Démonstration » / « Quitter la démonstration »** du bandeau (super-administrateur), ses actions et `src/lib/demo/demo-mode.ts`.
@@ -9,6 +9,11 @@
 
 ### Conservé
 - Base de test `pnpm db:seed-demo` (organisation `altair-demo`, refusée en production) utilisée par la CI et les tests e2e, et les garde-fous `is_demo` (aucun envoi depuis une organisation de démonstration).
+## [0.198.0] — 05/12/2026 — Supprimer un équipement HACCP
+
+### Ajouté
+- **Équipements HACCP : bouton « Supprimer »** (demande du porteur). Un équipement sans aucun historique (relevé, sonde, contrôle d'huile, panne, intervention, facture) est effacé ; sinon il est retiré de la liste et ses enregistrements restent dans les registres (un registre HACCP ne s'efface jamais). Les équipements retirés sont masqués, consultables et réactivables via « Retirés (n) ».
+
 ## [0.197.0] — 05/12/2026 — HACCP sans étiquettes, QR code des tablettes corrigé
 
 ### Retiré

@@ -1,6 +1,6 @@
 # Feuille de route
 
-**05/12/2026 (v0.198)** : mode démonstration retiré à la demande du porteur ; ALTAIR n'affiche que les vraies données.
+**05/12/2026 (v0.199)** : mode démonstration retiré à la demande du porteur ; ALTAIR n'affiche que les vraies données.
 
 **05/12/2026 (v0.194)** : le pilote se concentre sur trois modules vendus séparément (HACCP, RH & Planning, Achats) ; Finance et Pilotage sont masqués jusqu'à nouvel ordre du porteur.
 

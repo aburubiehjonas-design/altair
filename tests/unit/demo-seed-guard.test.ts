@@ -31,7 +31,7 @@ describe("seed de démonstration : refus en production", () => {
     expect(src).toContain("isDemo: true");
   });
 
-  it("mode démonstration retiré (v0.198) : plus de bouton ni d'ouverture d'une organisation de démonstration", () => {
+  it("mode démonstration retiré (v0.199) : plus de bouton ni d'ouverture d'une organisation de démonstration", () => {
     expect(existsSync("src/lib/demo/demo-mode.ts")).toBe(false);
     expect(existsSync("src/components/shell/demo-toggle.tsx")).toBe(false);
     expect(readFileSync("src/app/(app)/layout.tsx", "utf8")).not.toContain("DemoToggle");

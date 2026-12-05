@@ -17,11 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.198.0",
+    version: "0.199.0",
     date: "2026-12-05",
     title: "Le mode démonstration est retiré",
     highlights: [
       { text: "Le bouton « Démonstration » disparaît : ALTAIR n'affiche plus que vos vraies données et l'état réel de vos comptes reliés." },
+    ],
+  },
+  {
+    version: "0.198.0",
+    date: "2026-12-05",
+    title: "HACCP : supprimer un équipement",
+    highlights: [
+      { text: "Dans Équipements, un bouton « Supprimer » retire un frigo ou un congélateur de la liste. S'il a déjà des relevés, ils restent dans vos registres HACCP.", href: "/haccp/equipements" },
     ],
   },
   {
