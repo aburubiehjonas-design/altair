@@ -1,6 +1,16 @@
 # Journal des modifications
 
-<<<<<<< HEAD
+## [0.197.0] — 05/12/2026 — Retrait du mode démonstration
+
+### Retiré (demande du porteur, 05/12/2026)
+- **Bouton « Démonstration » / « Quitter la démonstration »** du bandeau (super-administrateur), ses actions et `src/lib/demo/demo-mode.ts`.
+- **Contenu « tout relié »** (`src/lib/demo/showcase.ts`, `showcase-slug.ts`) : Comptes à relier et Intégrations affichent toujours l'état réel.
+- Migration 0140 : les organisations de démonstration créées par ce bouton (`altair-demo-u-…`, données fictives) sont suspendues, sans accès ni session ; aucune donnée effacée.
+
+### Conservé
+- Base de test `pnpm db:seed-demo` (organisation `altair-demo`, refusée en production) utilisée par la CI et les tests e2e, et les garde-fous `is_demo` (aucun envoi depuis une organisation de démonstration).
+- Note : correction des marqueurs de fusion laissés dans ce journal par la v0.196.
+
 ## [0.196.0] — 05/12/2026 — Module Achats autonome sur tablette et téléphone, commandes envoyées par e-mail (V2 §6 et §10)
 
 ### Ajouté
@@ -16,7 +26,7 @@
 ### Retiré (décisions du porteur, 05/12/2026)
 - **Demandes de prix** : menu et écrans retirés, anciens liens renvoyés vers les commandes (données conservées).
 - **Écran « Commandes du jour »** : remplacé par Commander (même rythme fournisseur au panier) et l'historique par date ; le rappel du matin mène à Commander.
-=======
+
 ## [0.195.0] — 05/12/2026 — Tablette HACCP ouverte directement
 
 ### Modifié
@@ -24,7 +34,6 @@
 
 ### Retiré
 - Code HACCP de l'établissement (v0.193), identification par salarié et code PIN sur la tablette HACCP, bouton « Verrouiller » et verrouillage après inactivité. La table `haccp_access_codes` reste en base, inutilisée (ADR-209).
->>>>>>> origin/main
 
 ## [0.194.0] — 05/12/2026 — Inscription par module
 

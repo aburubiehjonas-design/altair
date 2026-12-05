@@ -981,6 +981,13 @@
       "when": 1796489826790,
       "tag": "0139_commandes_recurrentes_reliquats",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1796489886790,
+      "tag": "0140_retrait_mode_demonstration",
+      "breakpoints": true
     }
   ]
 }

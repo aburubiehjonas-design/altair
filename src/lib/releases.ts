@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.197.0",
+    date: "2026-12-05",
+    title: "Le mode démonstration est retiré",
+    highlights: [
+      { text: "Le bouton « Démonstration » disparaît : ALTAIR n'affiche plus que vos vraies données et l'état réel de vos comptes reliés." },
+    ],
+  },
+  {
     version: "0.196.0",
     date: "2026-12-05",
     title: "Les achats en module à part, sur tablette et téléphone",
