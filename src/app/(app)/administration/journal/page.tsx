@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { ActionForm } from "@/components/ui/action-form";
+import { verifyAuditChainAction } from "../member-actions";
 import { listEstablishments } from "@/lib/services/structure";
 import { auditFilterOptions, listAuditLog, parseAuditFilters, visibleEstablishments, AUDIT_EXPORT_MAX } from "@/lib/services/audit-journal";
 import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
@@ -35,6 +37,8 @@ export default async function AuditJournalPage({ searchParams }: { searchParams:
       <PageHeader eyebrow="Administration" title="Journal d'audit"
         description="Qui a fait quoi, quand, où et pourquoi. Journal en ajout seul et chaîné : aucune ligne ne peut être modifiée ni supprimée. Les données personnelles y sont masquées."
         actions={<Link href="/administration" className={buttonClass("secondary", "sm")}>Retour à l&apos;administration</Link>} />
+      <ActionForm action={verifyAuditChainAction} submit="Vérifier l'intégrité du journal" pending="Vérification…" className="mb-4"
+        buttonClass="h-9 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
       {restricted && <div className="mb-4"><Alert tone="info" title="Vous voyez les événements de vos établissements uniquement.">Les événements du compte (membres, sociétés, réglages) sont réservés aux accès à tous les établissements.</Alert></div>}
       <Card className="mb-4">
         <form method="get" className="flex flex-wrap items-end gap-3" data-audit-filters>
