@@ -4,6 +4,7 @@
 
 - [x] Inscription par module (HACCP, RH & Planning, Achats), accueil « Mes modules », Finance et Pilotage masqués (v0.194).
 - [x] Inscription immédiate sans e-mail de confirmation (v0.201).
+- [x] Nouveau salarié : suggestions d'adresses et de commune de naissance, bouton SMIC, mensuel calculé dès le taux horaire (v0.206).
 - [ ] Réactiver Finance et Pilotage quand le porteur le demande (`SIDES` dans `src/lib/modules/packs.ts`).
 
 - [x] Cartographier les 43 chapitres et ordonner les lots dans [le plan du pilote](ALTAIR_V2_PILOTE.md).
