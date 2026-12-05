@@ -126,11 +126,13 @@ describe("contrôles à réception", () => {
 describe("tableau de bord", () => {
   it("fraîcheur, tournée du jour et non-conformités", async () => {
     const [s] = await haccpDashboard(A.ctx, [est]);
+    // Relevés non conformes datés du jour figé du fichier (`now`) : fenêtre de 7 jours calculée à cette date.
+    const [atNow] = await haccpDashboard(A.ctx, [est], now);
     expect(s!.temperatures.total).toBe(2);
     expect(s!.temperatures.freshness).toBe("ok");
     expect(s!.today.expected).toBe(3);
     expect(s!.today.equipment).toBe(2);
-    expect(s!.nonConform7d).toBe(1);
+    expect(atNow!.nonConform7d).toBe(1);
     expect(s!.receptions.total).toBe(1);
     const later = await haccpDashboard(A.ctx, [est], new Date(Date.now() + 5 * 86_400_000));
     expect(later[0]!.temperatures.freshness).toBe("overdue");
