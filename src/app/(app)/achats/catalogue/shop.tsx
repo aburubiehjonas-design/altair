@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Minus, Plus, Search, ShoppingBasket, Truck, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingBasket, ShoppingCart, Truck, X } from "lucide-react";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { minimumProgress, minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
 import { minimumAdvice } from "@/lib/purchasing/best-supplier";
 import type { CatalogItem, CatalogSupplier } from "@/lib/services/order-catalog";
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
+import { ProductThumb } from "@/components/purchasing/module-header";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { submitCartAction, type CartState } from "./actions";
@@ -35,6 +36,9 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<string>("tout");
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"liste" | "grille">("liste");
+  const [favs, setFavs] = useState<string[]>([]);
+  const favKey = `altair.favoris.${establishmentId}`;
   const [email, setEmail] = useState(true);
   const [s, action, pending] = useActionState<CartState, FormData>(submitCartAction, { status: "idle", message: null, results: [] });
 
@@ -46,6 +50,12 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
     setLoaded(true);
   }, [storeKey, byId]);
   useEffect(() => { if (loaded) localStorage.setItem(storeKey, JSON.stringify(cart)); }, [cart, loaded, storeKey]);
+  useEffect(() => {
+    try { setFavs(JSON.parse(localStorage.getItem(favKey) ?? "[]") as string[]); } catch { /* favoris illisibles : aucun */ }
+    const v = localStorage.getItem("altair.achats.vue"); if (v === "grille" || v === "liste") setView(v);
+  }, [favKey]);
+  useEffect(() => { if (loaded) localStorage.setItem("altair.achats.vue", view); }, [view, loaded]);
+  const toggleFav = (id: string) => setFavs((f) => { const n = f.includes(id) ? f.filter((x) => x !== id) : [...f, id]; localStorage.setItem(favKey, JSON.stringify(n)); return n; });
   useEffect(() => { if (s.status === "success") { setCart([]); localStorage.removeItem(storeKey); } }, [s, storeKey]);
 
   const inCart = (itemId: string) => cart.find((l) => l.itemId === itemId);
@@ -57,11 +67,24 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
 
   const shown = items.filter((it) => {
     if (q.trim() && !`${it.name} ${it.family ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())) return false;
+    if (filter === "favoris") return favs.includes(it.itemId);
     if (filter === "proposes") return !!it.suggested;
     if (filter === "carte") return it.dishes.length > 0;
     if (filter !== "tout") return it.family === filter;
     return true;
   });
+
+  const chips: { key: string; label: string; count?: number; image?: string }[] = [
+    { key: "tout", label: "Tous", count: items.length },
+    ...(items.some((i) => i.suggested) ? [{ key: "proposes", label: "Proposés", count: items.filter((i) => i.suggested).length }] : []),
+    ...(items.some((i) => i.dishes.length) ? [{ key: "carte", label: "Sur la carte" }] : []),
+    ...families.map((f) => ({ key: f, label: f, image: items.find((i) => i.family === f)?.image })),
+  ];
+  const sections = useMemo(() => {
+    const m = new Map<string, CatalogItem[]>();
+    for (const it of shown) { const k = it.family ?? "Autres produits"; m.set(k, [...(m.get(k) ?? []), it]); }
+    return [...m].map(([family, list]) => ({ family, items: list })).sort((a, b) => (a.family === "Autres produits" ? 1 : 0) - (b.family === "Autres produits" ? 1 : 0) || a.family.localeCompare(b.family, "fr"));
+  }, [shown]);
 
   const groups = useMemo(() => {
     const m = new Map<string, { line: CartLine; it: CatalogItem; ht: Money }[]>();
@@ -90,80 +113,130 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
 
   return (
     <div className="pb-28" data-catalog>
-      <div className="sticky top-14 z-10 -mx-4 mb-4 space-y-2 bg-bg/95 px-4 pb-3 pt-1 backdrop-blur lg:-mx-8 lg:px-8">
-        <label className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-          <span className="sr-only">Rechercher un produit</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un produit" className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
-        </label>
-        <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filtrer">
-          {[["tout", "Tout"], ["proposes", "Proposés"], ["carte", "Sur la carte"], ...families.map((f) => [f, f])].map(([k, label]) => (
-            <button key={k} type="button" onClick={() => setFilter(k!)} aria-pressed={filter === k}
-              className={cn("h-9 shrink-0 rounded-full border px-3.5 text-[13px] font-medium touch-manipulation", filter === k ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-border-strong")}>{label}</button>
+      <nav aria-label="Commande" className="-mx-1 mb-3 flex gap-1 overflow-x-auto border-b border-border" data-order-tabs>
+        <span aria-current="page" className="-mb-px flex h-12 shrink-0 items-center border-b-2 border-accent px-3 text-[17px] font-semibold">Commander</span>
+        <button type="button" onClick={() => setOpen(true)} className="-mb-px flex h-12 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-[17px] font-medium text-muted hover:text-fg touch-manipulation">
+          Panier{cart.length > 0 && <span className="num text-sm">{cart.length}</span>}
+        </button>
+        <Link href="/achats/receptions" className="-mb-px flex h-12 shrink-0 items-center border-b-2 border-transparent px-3 text-[17px] font-medium text-muted hover:text-fg touch-manipulation">Réception</Link>
+      </nav>
+
+      <div className="sticky top-14 z-10 -mx-4 mb-3 space-y-3 bg-bg/95 px-4 pb-2 pt-2 backdrop-blur lg:-mx-8 lg:px-8">
+        <div className="flex items-center gap-2">
+          <label className="relative block flex-1">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" aria-hidden />
+            <span className="sr-only">Rechercher un produit</span>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher parmi vos produits" className="h-14 w-full rounded-2xl border border-border bg-surface pl-11 pr-4 text-base shadow-xs placeholder:text-muted" />
+          </label>
+          <div className="flex h-14 shrink-0 items-center gap-1 rounded-2xl bg-surface-2 p-1" role="group" aria-label="Affichage">
+            <button type="button" aria-label="Affichage en grille" aria-pressed={view === "grille"} onClick={() => setView("grille")} className={cn("grid h-12 w-12 place-items-center rounded-xl touch-manipulation", view === "grille" ? "bg-surface shadow-xs" : "text-muted")}><LayoutGrid className="h-5 w-5" aria-hidden /></button>
+            <button type="button" aria-label="Affichage en liste" aria-pressed={view === "liste"} onClick={() => setView("liste")} className={cn("grid h-12 w-12 place-items-center rounded-xl touch-manipulation", view === "liste" ? "bg-surface shadow-xs" : "text-muted")}><List className="h-5 w-5" aria-hidden /></button>
+          </div>
+        </div>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:-mx-8 lg:px-8" role="group" aria-label="Filtrer">
+          <button type="button" aria-label="Mes favoris" aria-pressed={filter === "favoris"} onClick={() => setFilter(filter === "favoris" ? "tout" : "favoris")}
+            className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-full border touch-manipulation", filter === "favoris" ? "border-accent bg-accent text-white" : "border-border bg-surface")}><Heart className={cn("h-5 w-5", filter === "favoris" && "fill-current")} aria-hidden /></button>
+          {chips.map((c) => (
+            <button key={c.key} type="button" onClick={() => setFilter(c.key)} aria-pressed={filter === c.key}
+              className={cn("flex h-14 shrink-0 items-center gap-2 rounded-full border pl-2 pr-5 text-[15px] font-semibold touch-manipulation", !c.image && "pl-5", filter === c.key ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg")}>
+              {c.image && <ProductThumb src={c.image} size="sm" />}{c.label}
+              {c.count != null && <span className={cn("num rounded-full px-2 py-0.5 text-[13px]", filter === c.key ? "bg-white/90 text-accent" : "bg-surface-2 text-muted")}>{c.count}</span>}
+            </button>
           ))}
         </div>
       </div>
 
-      {!shown.length && <p className="py-10 text-center text-sm text-muted">Aucun produit ne correspond.</p>}
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {shown.map((it) => {
-          const line = inCart(it.itemId);
-          const chosen = line?.supplierId ?? it.cheapest ?? it.offers[0]!.supplierId;
-          const offer = it.offers.find((o) => o.supplierId === chosen)!;
-          const cs = sup.get(chosen);
-          return (
-            <li key={it.itemId} className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-xs" data-catalog-item={it.name}>
-              <div className="flex items-start gap-3">
-                <span aria-hidden className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-surface-2 text-lg font-semibold text-muted">{it.name.slice(0, 1).toUpperCase()}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold leading-snug">{it.name}</p>
-                  <p className="text-xs text-muted">{[it.family, it.packSize ? `${it.packLabel ?? "colis"} de ${formatQuantity(it.packSize)} ${it.unit}` : `à l'unité (${it.unit})`].filter(Boolean).join(" · ")}</p>
-                  {it.dishes.length > 0 && <p className="mt-0.5 truncate text-[11px] text-accent" title={it.dishes.join(", ")}>Sur la carte : {it.dishes.slice(0, 2).join(", ")}{it.dishes.length > 2 ? ` +${it.dishes.length - 2}` : ""}</p>}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                {cs && <SupplierAvatar id={cs.id} name={cs.name} logo={cs.logo} size="sm" />}
-                <div className="min-w-0 flex-1 text-xs">
-                  {it.offers.length > 1 ? (
-                    <select aria-label={`Fournisseur pour ${it.name}`} value={chosen} onChange={(e) => (line ? setLine(it.itemId, e.target.value, line.amount) : setLine(it.itemId, e.target.value, it.suggested ? new D(it.suggested).toString() : "1"))}
-                      className="h-8 w-full truncate rounded-lg border border-border bg-field px-2 text-xs">
+      <p className="mb-3 text-[13px] text-accent">{shown.length} produit{shown.length > 1 ? "s" : ""}</p>
+      {!shown.length && <p className="py-10 text-center text-sm text-muted">{filter === "favoris" ? "Aucun favori : touchez le cœur d'un produit pour le retrouver ici." : "Aucun produit ne correspond."}</p>}
+      {sections.map((sec) => (
+        <section key={sec.family} className="mb-6" data-catalog-family={sec.family}>
+          <div className="mb-1 flex items-baseline justify-between gap-3 border-b border-border pb-3">
+            <h2 className="text-xl font-bold tracking-tight">{sec.family}</h2>
+            <span className="text-sm text-muted">{sec.items.length} produit{sec.items.length > 1 ? "s" : ""}</span>
+          </div>
+          <ul className={view === "grille" ? "grid grid-cols-2 gap-3 pt-3 md:grid-cols-3 xl:grid-cols-4" : "divide-y divide-border"}>
+            {sec.items.map((it) => {
+              const line = inCart(it.itemId);
+              const chosen = line?.supplierId ?? it.cheapest ?? it.offers[0]!.supplierId;
+              const offer = it.offers.find((o) => o.supplierId === chosen)!;
+              const cs = sup.get(chosen);
+              const fav = favs.includes(it.itemId);
+              const supplierLine = (
+                <span className="relative flex min-w-0 items-center gap-2 text-[13px] text-muted">
+                  {cs && <SupplierAvatar id={cs.id} name={cs.name} logo={cs.logo} size="sm" />}
+                  <span className="min-w-0 truncate">{[it.family, cs?.name].filter(Boolean).join(" - ")}{it.offers.length > 1 ? ` · ${it.offers.length} offres` : ""}</span>
+                  {it.offers.length > 1 && <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />}
+                  {it.offers.length > 1 && (
+                    <select aria-label={`Fournisseur pour ${it.name}`} value={chosen} onChange={(e) => setLine(it.itemId, e.target.value, line?.amount ?? (it.suggested ? new D(it.suggested).toString() : "1"))}
+                      className="absolute inset-0 cursor-pointer opacity-0">
                       {it.offers.map((o) => <option key={o.supplierId} value={o.supplierId}>{sup.get(o.supplierId)?.name} · {o.normalized ? `${formatUnitPrice(o.normalized)} ${it.baseLabel}` : `${formatUnitPrice(o.unitPriceHt)} / ${it.unit}`}{o.supplierId === it.cheapest ? " · le moins cher" : ""}</option>)}
                     </select>
-                  ) : <p className="truncate font-medium">{cs?.name}</p>}
-                  <p className="mt-0.5 text-muted">Livraison {dayLabel(cs?.delivery ?? null)}{it.offers.length > 1 && chosen === it.cheapest ? " · le moins cher" : ""}</p>
+                  )}
+                </span>
+              );
+              const price = (
+                <div className="text-right">
+                  <p className="num text-xl font-bold leading-tight">{formatUnitPrice(offer.normalized ?? offer.unitPriceHt)}<span className="text-sm font-normal text-muted"> {offer.normalized ? it.baseLabel : `/ ${it.unit}`}</span></p>
+                  {it.packSize && <p className="num text-[13px] text-muted">{packPrice(it, offer.unitPriceHt)} / {it.packLabel ?? "Colis"}</p>}
                 </div>
-              </div>
-              <div className="mt-auto flex items-end justify-between gap-2">
-                <div>
-                  <p className="num text-lg font-semibold">{packPrice(it, offer.unitPriceHt)} <span className="text-xs font-normal text-muted">HT</span></p>
-                  {offer.normalized && <p className="num text-[11px] text-muted">{formatUnitPrice(offer.normalized)} € {it.baseLabel}</p>}
-                  {it.suggested && !line && <p className="text-[11px] text-warning">Proposé : {formatQuantity(it.suggested)} {it.packSize ? it.packLabel ?? "colis" : it.unit}</p>}
+              );
+              const control = !canManage ? null : line ? (
+                <div className="flex items-center gap-1" data-stepper>
+                  <button type="button" aria-label="Retirer un" onClick={() => setLine(it.itemId, line.supplierId, step(line.amount, -1))} className="grid h-12 w-12 place-items-center rounded-2xl border border-border bg-surface touch-manipulation"><Minus className="h-5 w-5" /></button>
+                  <input aria-label={`Quantité de ${it.name}`} value={line.amount.replace(".", ",")} inputMode="decimal" onChange={(e) => { const v = e.target.value.replace(",", "."); if (/^\d{0,7}(\.\d{0,4})?$/.test(v)) setLine(it.itemId, line.supplierId, v || "0"); }}
+                    className="num h-12 w-14 rounded-2xl border border-border bg-field text-center text-base font-semibold" />
+                  <button type="button" aria-label="Ajouter un" onClick={() => setLine(it.itemId, line.supplierId, step(line.amount, 1))} className="grid h-12 w-12 place-items-center rounded-2xl bg-accent text-white touch-manipulation"><Plus className="h-5 w-5" /></button>
                 </div>
-                {!canManage ? null : line ? (
-                  <div className="flex items-center gap-1" data-stepper>
-                    <button type="button" aria-label="Retirer un" onClick={() => setLine(it.itemId, line.supplierId, step(line.amount, -1))} className="grid h-11 w-11 place-items-center rounded-full border border-border bg-surface touch-manipulation"><Minus className="h-4 w-4" /></button>
-                    <input aria-label={`Quantité de ${it.name}`} value={line.amount.replace(".", ",")} inputMode="decimal" onChange={(e) => { const v = e.target.value.replace(",", "."); if (/^\d{0,7}(\.\d{0,4})?$/.test(v)) setLine(it.itemId, line.supplierId, v || "0"); }}
-                      className="num h-11 w-14 rounded-xl border border-border bg-field text-center text-base font-semibold" />
-                    <button type="button" aria-label="Ajouter un" onClick={() => setLine(it.itemId, line.supplierId, step(line.amount, 1))} className="grid h-11 w-11 place-items-center rounded-full bg-accent text-white touch-manipulation"><Plus className="h-4 w-4" /></button>
+              ) : (
+                <button type="button" onClick={() => add(it)} className="inline-flex h-12 items-center gap-2 rounded-2xl border border-border bg-surface px-5 text-base font-semibold shadow-xs touch-manipulation" data-add>
+                  <Plus className="h-5 w-5" aria-hidden />Ajouter
+                </button>
+              );
+              const heart = (
+                <button type="button" aria-label={fav ? `Retirer ${it.name} des favoris` : `Ajouter ${it.name} aux favoris`} aria-pressed={fav} onClick={() => toggleFav(it.itemId)}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted touch-manipulation"><Heart className={cn("h-6 w-6", fav && "fill-danger text-danger")} aria-hidden /></button>
+              );
+              return view === "grille" ? (
+                <li key={it.itemId} className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3 shadow-xs" data-catalog-item={it.name}>
+                  <div className="flex items-start justify-between"><ProductThumb src={it.image} />{heart}</div>
+                  <p className="font-bold leading-snug">{it.name}</p>
+                  {supplierLine}
+                  {it.suggested && !line && <p className="text-[12px] text-warning">Proposé : {formatQuantity(it.suggested)} {it.packSize ? it.packLabel ?? "colis" : it.unit}</p>}
+                  <div className="mt-auto space-y-2 pt-1">{price}<div className="flex justify-end">{control}</div></div>
+                </li>
+              ) : (
+                <li key={it.itemId} className="py-5" data-catalog-item={it.name}>
+                  <div className="flex gap-4">
+                    <ProductThumb src={it.image} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[17px] font-bold leading-snug">{it.name}</p>
+                          {it.dishes.length > 0 && <p className="truncate text-[12px] text-accent" title={it.dishes.join(", ")}>Sur la carte : {it.dishes.slice(0, 2).join(", ")}{it.dishes.length > 2 ? ` +${it.dishes.length - 2}` : ""}</p>}
+                        </div>
+                        {heart}
+                      </div>
+                      <div className="mt-3">{supplierLine}</div>
+                      {it.suggested && !line && <p className="mt-1 text-[12px] text-warning">Proposé : {formatQuantity(it.suggested)} {it.packSize ? it.packLabel ?? "colis" : it.unit}</p>}
+                      <div className="mt-3 flex flex-wrap items-center justify-end gap-3">{price}{control}</div>
+                    </div>
                   </div>
-                ) : (
-                  <button type="button" onClick={() => add(it)} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white shadow-xs touch-manipulation" data-add>
-                    <Plus className="h-4 w-4" aria-hidden />Ajouter
-                  </button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
 
       {cart.length > 0 && !open && (
         <button type="button" onClick={() => setOpen(true)} data-cart-banner
-          className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.75rem)] z-30 mx-auto flex max-w-3xl items-center gap-3 rounded-2xl bg-fg px-4 py-3 text-left text-bg shadow-float touch-manipulation lg:bottom-6">
-          <ShoppingBasket className="h-6 w-6 shrink-0" aria-hidden />
-          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Voir mon panier</span>
-            <span className="block text-xs opacity-80">{cart.length} référence{cart.length > 1 ? "s" : ""} · {groups.length} fournisseur{groups.length > 1 ? "s" : ""}</span></span>
-          <span className="num text-base font-semibold">{formatEUR(total)} HT</span>
+          className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+1.75rem)] z-30 mx-auto flex max-w-3xl items-center gap-4 rounded-2xl bg-accent px-5 py-4 text-left text-white shadow-float touch-manipulation lg:bottom-6">
+          <span className="relative shrink-0"><ShoppingCart className="h-7 w-7" aria-hidden />
+            <span className="num absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-md bg-white px-1 text-[11px] font-bold text-accent">{cart.length}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">Voir mon panier</span>
+            <span className="block text-[13px] opacity-80">{cart.length} référence{cart.length > 1 ? "s" : ""} · {groups.length} fournisseur{groups.length > 1 ? "s" : ""}</span></span>
+          <span className="num text-[17px] font-bold">{formatEUR(total)}</span>
+          <ArrowRight className="h-6 w-6 shrink-0" aria-hidden />
         </button>
       )}
 
@@ -208,6 +281,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
                     <ul className="divide-y divide-border">
                       {g.lines.map(({ line, it, ht }) => (
                         <li key={it.itemId} className="flex items-center gap-3 py-2">
+                          <ProductThumb src={it.image} size="sm" />
                           <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{it.name}</p>
                             <p className="text-[11px] text-muted">{it.packSize ? `${it.packLabel ?? "colis"} de ${formatQuantity(it.packSize)} ${it.unit}` : it.unit} · {packPrice(it, it.offers.find((o) => o.supplierId === g.s.id)!.unitPriceHt)}</p></div>
                           <div className="flex items-center gap-1">

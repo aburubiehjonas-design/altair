@@ -4,7 +4,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { orderingCatalog } from "@/lib/services/order-catalog";
 import { suppliersWithLogo } from "@/lib/services/supplier-directory";
-import { EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { EmptyState, Select, buttonClass } from "@/components/ui/primitives";
+import { ModuleHeader } from "@/components/purchasing/module-header";
 import { loadScope } from "../../scope-data";
 import { CatalogShop } from "./shop";
 
@@ -20,13 +21,12 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   const canManage = hasPermission(s.ctx, "purchases.manage");
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Achats" title="Commander"
-        actions={scope.establishments.length > 1 ? (
+      <ModuleHeader title="Commander">{scope.establishments.length > 1 ? (
           <form method="get" className="flex items-center gap-2" aria-label="Établissement">
             <Select name="e" defaultValue={est} className="h-9 text-[13px]" aria-label="Établissement">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>
-        ) : undefined} />
+        ) : null}</ModuleHeader>
       {!cat.items.length ? (
         <EmptyState title="Aucun produit à commander pour l'instant"
           action={<div className="flex flex-wrap justify-center gap-2"><Link href="/achats/mercuriales" className={buttonClass("primary", "sm")}>Importer une mercuriale</Link><Link href="/fournisseurs" className={buttonClass("secondary", "sm")}>Fournisseurs</Link></div>}>
