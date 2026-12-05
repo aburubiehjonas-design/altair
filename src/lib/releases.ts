@@ -28,6 +28,32 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.209.0",
+    date: "2026-12-05",
+    title: "HACCP : une photo au contrôle à réception",
+    highlights: [
+      { text: "En contrôlant une livraison, vous pouvez ajouter une photo (bon de livraison, produit, camion). Elle est facultative et reste avec le contrôle.", href: "/haccp/receptions/nouvelle" },
+    ],
+  },
+  {
+    version: "0.208.0",
+    date: "2026-12-05",
+    title: "Tablettes et téléphones : une page dans chaque module",
+    highlights: [
+      { text: "Chaque module a sa page « Tablettes et téléphones » : HACCP, Pointeuse et Achats. L'ancienne page générale des tablettes disparaît.", href: "/haccp/appareils" },
+      { text: "Une tablette ou un téléphone lié aux Achats s'ouvre directement sur les commandes, les réceptions et l'inventaire, sans code ni salarié.", href: "/achats/appareils" },
+    ],
+  },
+  {
+    version: "0.207.0",
+    date: "2026-12-05",
+    title: "Une page Équipe plus simple",
+    highlights: [
+      { text: "La page Équipe va à l'essentiel : une recherche, cinq filtres et un tableau clair avec le rôle, l'e-mail, le mobile, le rattachement et l'invitation de chacun. L'invitation s'envoie d'un clic.", href: "/equipe" },
+      { text: "Recrutement, intégration, formations, entretiens, compétences et le pointage par téléphone sont masqués pour l'instant, et la colonne de gauche est plus étroite." },
+    ],
+  },
+  {
     version: "0.206.0",
     date: "2026-12-05",
     title: "Déposer la mercuriale d'un fournisseur, et tout se range tout seul",

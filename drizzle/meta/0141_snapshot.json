@@ -1,5 +1,5 @@
 {
-  "id": "cd289e44-1487-47c7-95e4-ac5e0d66cba1",
+  "id": "ffa3501c-ec29-43ed-a56d-d398bfe6e6d5",
   "prevId": "dba4f403-dc17-4569-adcc-b78e26ea9089",
   "version": "7",
   "dialect": "postgresql",
@@ -9327,164 +9327,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.employee_availabilities": {
-      "name": "employee_availabilities",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "employee_id": {
-          "name": "employee_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "weekday": {
-          "name": "weekday",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_time": {
-          "name": "from_time",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "to_time": {
-          "name": "to_time",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "employee_availabilities_uq": {
-          "name": "employee_availabilities_uq",
-          "columns": [
-            {
-              "expression": "employee_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "weekday",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "employee_availabilities_org_idx": {
-          "name": "employee_availabilities_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "employee_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "employee_availabilities_organization_id_organizations_id_fk": {
-          "name": "employee_availabilities_organization_id_organizations_id_fk",
-          "tableFrom": "employee_availabilities",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "employee_availabilities_employee_id_employees_id_fk": {
-          "name": "employee_availabilities_employee_id_employees_id_fk",
-          "tableFrom": "employee_availabilities",
-          "tableTo": "employees",
-          "columnsFrom": [
-            "employee_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "employee_availabilities_weekday_ck": {
-          "name": "employee_availabilities_weekday_ck",
-          "value": "\"employee_availabilities\".\"weekday\" BETWEEN 1 AND 7"
-        },
-        "employee_availabilities_status_ck": {
-          "name": "employee_availabilities_status_ck",
-          "value": "\"employee_availabilities\".\"status\" IN ('disponible', 'partiel', 'indisponible')"
-        },
-        "employee_availabilities_time_ck": {
-          "name": "employee_availabilities_time_ck",
-          "value": "(\"employee_availabilities\".\"status\" <> 'partiel') OR (\"employee_availabilities\".\"from_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND \"employee_availabilities\".\"to_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND \"employee_availabilities\".\"from_time\" <> \"employee_availabilities\".\"to_time\")"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.employee_contracts": {
       "name": "employee_contracts",
       "schema": "",
@@ -9635,13 +9477,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "time_measure": {
-          "name": "time_measure",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'heures'"
-        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -9774,10 +9609,6 @@
         "employee_contracts_meal_ck": {
           "name": "employee_contracts_meal_ck",
           "value": "\"employee_contracts\".\"meal_benefit\" IS NULL OR \"employee_contracts\".\"meal_benefit\" IN ('nature', 'indemnite', 'aucun')"
-        },
-        "employee_contracts_time_measure_ck": {
-          "name": "employee_contracts_time_measure_ck",
-          "value": "\"employee_contracts\".\"time_measure\" IN ('heures', 'jours')"
         }
       },
       "isRLSEnabled": false
@@ -9979,233 +9810,6 @@
         "employee_files_size_ck": {
           "name": "employee_files_size_ck",
           "value": "\"employee_files\".\"size\" <= 5242880"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.employee_health_coverages": {
-      "name": "employee_health_coverages",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "employee_id": {
-          "name": "employee_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contract_id": {
-          "name": "contract_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "insurer": {
-          "name": "insurer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "employer_share": {
-          "name": "employer_share",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "employee_share": {
-          "name": "employee_share",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dispense_reason": {
-          "name": "dispense_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "start_date": {
-          "name": "start_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "end_date": {
-          "name": "end_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "employee_health_coverages_emp_idx": {
-          "name": "employee_health_coverages_emp_idx",
-          "columns": [
-            {
-              "expression": "employee_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "start_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "employee_health_coverages_org_idx": {
-          "name": "employee_health_coverages_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "employee_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "employee_health_coverages_contract_idx": {
-          "name": "employee_health_coverages_contract_idx",
-          "columns": [
-            {
-              "expression": "contract_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "employee_health_coverages_organization_id_organizations_id_fk": {
-          "name": "employee_health_coverages_organization_id_organizations_id_fk",
-          "tableFrom": "employee_health_coverages",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "employee_health_coverages_employee_id_employees_id_fk": {
-          "name": "employee_health_coverages_employee_id_employees_id_fk",
-          "tableFrom": "employee_health_coverages",
-          "tableTo": "employees",
-          "columnsFrom": [
-            "employee_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "employee_health_coverages_contract_id_employee_contracts_id_fk": {
-          "name": "employee_health_coverages_contract_id_employee_contracts_id_fk",
-          "tableFrom": "employee_health_coverages",
-          "tableTo": "employee_contracts",
-          "columnsFrom": [
-            "contract_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "employee_health_coverages_created_by_users_id_fk": {
-          "name": "employee_health_coverages_created_by_users_id_fk",
-          "tableFrom": "employee_health_coverages",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "employee_health_coverages_kind_ck": {
-          "name": "employee_health_coverages_kind_ck",
-          "value": "\"employee_health_coverages\".\"kind\" IN ('adhesion', 'dispense')"
-        },
-        "employee_health_coverages_dates_ck": {
-          "name": "employee_health_coverages_dates_ck",
-          "value": "\"employee_health_coverages\".\"end_date\" IS NULL OR \"employee_health_coverages\".\"end_date\" >= \"employee_health_coverages\".\"start_date\""
-        },
-        "employee_health_coverages_amounts_ck": {
-          "name": "employee_health_coverages_amounts_ck",
-          "value": "(\"employee_health_coverages\".\"employer_share\" IS NULL OR \"employee_health_coverages\".\"employer_share\" >= 0) AND (\"employee_health_coverages\".\"employee_share\" IS NULL OR \"employee_health_coverages\".\"employee_share\" >= 0)"
-        },
-        "employee_health_coverages_dispense_ck": {
-          "name": "employee_health_coverages_dispense_ck",
-          "value": "\"employee_health_coverages\".\"kind\" <> 'dispense' OR \"employee_health_coverages\".\"dispense_reason\" IS NOT NULL"
         }
       },
       "isRLSEnabled": false
@@ -10759,177 +10363,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.employee_transport_allowances": {
-      "name": "employee_transport_allowances",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "employee_id": {
-          "name": "employee_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "monthly_amount": {
-          "name": "monthly_amount",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "start_date": {
-          "name": "start_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "end_date": {
-          "name": "end_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "employee_transport_allowances_emp_idx": {
-          "name": "employee_transport_allowances_emp_idx",
-          "columns": [
-            {
-              "expression": "employee_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "start_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "employee_transport_allowances_org_idx": {
-          "name": "employee_transport_allowances_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "employee_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "employee_transport_allowances_organization_id_organizations_id_fk": {
-          "name": "employee_transport_allowances_organization_id_organizations_id_fk",
-          "tableFrom": "employee_transport_allowances",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "employee_transport_allowances_employee_id_employees_id_fk": {
-          "name": "employee_transport_allowances_employee_id_employees_id_fk",
-          "tableFrom": "employee_transport_allowances",
-          "tableTo": "employees",
-          "columnsFrom": [
-            "employee_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "employee_transport_allowances_created_by_users_id_fk": {
-          "name": "employee_transport_allowances_created_by_users_id_fk",
-          "tableFrom": "employee_transport_allowances",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "employee_transport_allowances_kind_ck": {
-          "name": "employee_transport_allowances_kind_ck",
-          "value": "\"employee_transport_allowances\".\"kind\" IN ('transports_publics', 'mobilites_durables', 'prime_transport', 'carburant', 'autre')"
-        },
-        "employee_transport_allowances_amount_ck": {
-          "name": "employee_transport_allowances_amount_ck",
-          "value": "\"employee_transport_allowances\".\"monthly_amount\" >= 0"
-        },
-        "employee_transport_allowances_dates_ck": {
-          "name": "employee_transport_allowances_dates_ck",
-          "value": "\"employee_transport_allowances\".\"end_date\" IS NULL OR \"employee_transport_allowances\".\"end_date\" >= \"employee_transport_allowances\".\"start_date\""
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.employees": {
       "name": "employees",
       "schema": "",
@@ -11154,12 +10587,6 @@
           "notNull": true,
           "default": false
         },
-        "manager_id": {
-          "name": "manager_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -11192,21 +10619,6 @@
             },
             {
               "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "employees_manager_idx": {
-          "name": "employees_manager_idx",
-          "columns": [
-            {
-              "expression": "manager_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -11278,19 +10690,6 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
-        },
-        "employees_manager_id_employees_id_fk": {
-          "name": "employees_manager_id_employees_id_fk",
-          "tableFrom": "employees",
-          "tableTo": "employees",
-          "columnsFrom": [
-            "manager_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -11304,10 +10703,6 @@
         "employees_birth_department_ck": {
           "name": "employees_birth_department_ck",
           "value": "\"employees\".\"birth_department\" IS NULL OR \"employees\".\"birth_department\" ~ '^([0-9]{2}|2[AB]|9[78][0-9])$'"
-        },
-        "employees_manager_ck": {
-          "name": "employees_manager_ck",
-          "value": "\"employees\".\"manager_id\" IS NULL OR \"employees\".\"manager_id\" <> \"employees\".\"id\""
         }
       },
       "isRLSEnabled": false
@@ -41338,7 +40733,7 @@
       "checkConstraints": {
         "tablet_devices_mode_ck": {
           "name": "tablet_devices_mode_ck",
-          "value": "\"tablet_devices\".\"mode\" IN ('pointeuse', 'haccp')"
+          "value": "\"tablet_devices\".\"mode\" IN ('pointeuse', 'haccp', 'achats')"
         }
       },
       "isRLSEnabled": false

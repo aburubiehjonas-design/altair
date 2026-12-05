@@ -992,8 +992,22 @@
     {
       "idx": 141,
       "version": "7",
-      "when": 1796500372218,
-      "tag": "0141_fiche_salarie",
+      "when": 1796497211474,
+      "tag": "0141_tablette_achats",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1796502685052,
+      "tag": "0142_photo_reception",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1796503606235,
+      "tag": "0143_fiche_salarie",
       "breakpoints": true
     }
   ]

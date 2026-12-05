@@ -462,3 +462,18 @@ export async function belowSmicEmployees(ctx: AccessContext, establishmentIds: s
     return below ? [{ id: r.id, name: `${r.firstName} ${r.lastName || r.birthName}`.trim(), ...below }] : [];
   });
 }
+
+/**
+ * Comptes liés aux fiches de la liste Équipe (05/12/2026) : rôle dans l'organisation et invitation acceptée
+ * (la personne s'est déjà connectée) ou seulement envoyée. Lecture seule, filtrée sur l'organisation.
+ */
+export async function teamAccounts(ctx: AccessContext, userIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  const out = new Map<string, { role: (typeof schema.memberships.$inferSelect)["role"]; accepted: boolean }>();
+  if (!userIds.length) return out;
+  const rows = await dbx.select({ userId: schema.memberships.userId, role: schema.memberships.role, lastLoginAt: schema.users.lastLoginAt })
+    .from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+    .where(and(eq(schema.memberships.organizationId, ctx.organizationId), inArray(schema.memberships.userId, userIds)));
+  for (const r of rows) out.set(r.userId, { role: r.role, accepted: !!r.lastLoginAt });
+  return out;
+}

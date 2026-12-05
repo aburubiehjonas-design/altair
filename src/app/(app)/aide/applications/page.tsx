@@ -43,7 +43,7 @@ export default async function InstallGuidePage() {
           <p className="mb-4 text-sm text-muted">Chaque salarié touche la carte de son shift du jour, « Commencer mon shift » ou « Terminer mon shift », puis la borne le prend en photo (3, 2, 1) et il signe au doigt : pas de code à retenir. Sans réseau, les pointages sont gardés et envoyés au retour (à valider). Le salarié peut aussi scanner le QR code de la borne avec son téléphone.</p>
           <ol className="space-y-3">
             <Step n={1}>{manager ? <>Créer les codes PIN : <Link href="/pointeuse/codes" className="text-accent hover:underline">Pointeuse, Codes PIN</Link> (4 à 6 chiffres, à donner de vive voix). </> : <>Le responsable crée un code PIN pour chaque salarié. </>}C&apos;est le même code pour la tablette HACCP.</Step>
-            <Step n={2}>{manager ? <><Link href="/tablettes" className="text-accent hover:underline">Tablettes</Link>, « Ajouter une tablette », usage « Borne de pointage ». </> : <>Le responsable ajoute la tablette dans le menu Tablettes. </>}Un code de 8 caractères et un QR code s&apos;affichent (valables 15 minutes).</Step>
+            <Step n={2}>{manager ? <><Link href="/pointeuse/appareils" className="text-accent hover:underline">Pointeuse › Tablettes et téléphones</Link>, « Ajouter un appareil ». </> : <>Le responsable ajoute la tablette dans Pointeuse › Tablettes et téléphones. </>}Un code de 8 caractères et un QR code s&apos;affichent (valables 15 minutes).</Step>
             <Step n={3}>Sur la tablette, ouvrir <span className="font-mono">altair.klencio.fr/tablette</span> (ou scanner le QR code avec l&apos;appareil photo) et taper le code. Aucun compte n&apos;est ouvert sur la tablette.</Step>
             <Step n={4}>Ajouter l&apos;icône sur l&apos;écran d&apos;accueil de la tablette (iPad : Safari, Partager, « Sur l&apos;écran d&apos;accueil » ; Android : Chrome, menu ⋮, « Installer l&apos;application ») : elle s&apos;ouvre en plein écran.</Step>
             <Step n={5}><span className="font-medium">Verrouiller la tablette sur ALTAIR :</span> iPad : Réglages, Accessibilité, « Accès guidé », puis triple clic sur le bouton latéral dans ALTAIR. Android : Réglages, Sécurité, « Épinglage d&apos;application », puis épingler ALTAIR. Désactiver la mise en veille automatique et laisser la tablette sur secteur.</Step>
@@ -53,11 +53,10 @@ export default async function InstallGuidePage() {
 
         <Card data-guide="haccp">
           <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><ClipboardCheck className="h-5 w-5 text-accent" aria-hidden />3. La tablette HACCP (en cuisine)</h2>
-          <p className="mb-4 text-sm text-muted">La tablette n&apos;ouvre que l&apos;HACCP : relevés de température, réceptions, nettoyage, listes de contrôle, huiles, traçabilité. Chaque relevé porte le nom du salarié qui l&apos;a fait.</p>
+          <p className="mb-4 text-sm text-muted">La tablette n&apos;ouvre que l&apos;HACCP de l&apos;établissement, directement, sans code ni salarié : relevés de température, réceptions, nettoyage, listes de contrôle, huiles, traçabilité. Chaque relevé porte le nom de la tablette.</p>
           <ol className="space-y-3">
-            <Step n={1}>Chaque salarié qui fait des relevés a un accès ALTAIR (étape 1, case « HACCP » cochée) et un code à 4 chiffres : fixé par le responsable dans Pointeuse › Codes PIN, ou choisi par le salarié dans Mon profil si vous l&apos;avez permis.</Step>
-            <Step n={2}>{manager ? <><Link href="/tablettes" className="text-accent hover:underline">Tablettes</Link>, « Ajouter une tablette », usage « Tablette HACCP ». </> : <>Le responsable ajoute la tablette HACCP dans le menu Tablettes. </>}Puis, sur la tablette, comme la borne : <span className="font-mono">altair.klencio.fr/tablette</span>, le code, l&apos;icône, l&apos;accès guidé.</Step>
-            <Step n={3}>Pour un relevé : toucher son nom, taper son code PIN, faire le relevé, puis « Terminer ». Sans toucher l&apos;écran pendant 3 minutes, la tablette se referme seule.</Step>
+            <Step n={1}>{manager ? <><Link href="/haccp/appareils" className="text-accent hover:underline">HACCP › Tablettes et téléphones</Link>, « Ajouter un appareil ». </> : <>Le responsable ajoute la tablette dans HACCP › Tablettes et téléphones. </>}Puis, sur la tablette, comme la borne : <span className="font-mono">altair.klencio.fr/tablette</span> (ou le QR code), le code, l&apos;icône, l&apos;accès guidé.</Step>
+            <Step n={2}>La tablette s&apos;ouvre ensuite toute seule sur l&apos;HACCP. Pour une tablette Achats (commandes, réceptions, inventaire), même chose depuis Achats › Tablettes et téléphones.</Step>
           </ol>
         </Card>
 

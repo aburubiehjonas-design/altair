@@ -12,8 +12,30 @@
 ### Ajouté
 - **Responsable hiérarchique** (onglet Planification et accès), sans boucle possible.
 - **Rectifier un contrat sans avenant** : intitulé du poste, classification, statut, avantage repas, mesure du temps de travail (forfait jours réservé aux cadres), motif de CDD ; rétroactif, motif obligatoire, avant / après au journal, refusé sur un mois clôturé.
-- Migration `0141_fiche_salarie` (provisoire, à renuméroter à la fusion) : `employees.manager_id`, `employee_contracts.time_measure`, tables `employee_availabilities`, `employee_health_coverages`, `employee_transport_allowances` (isolation par organisation).
+- Migration `0143_fiche_salarie` (provisoire, à renuméroter à la fusion) : `employees.manager_id`, `employee_contracts.time_measure`, tables `employee_availabilities`, `employee_health_coverages`, `employee_transport_allowances` (isolation par organisation).
 - Service `src/lib/services/employee-file.ts`, tests `tests/integration/employee-file.test.ts`.
+
+## [0.209.0] — 05/12/2026 — Photo facultative au contrôle à réception
+
+### Ajouté
+- **Contrôle à réception (HACCP) : photo facultative** (demande du porteur) : bon de livraison, produit ou camion, prise avec l'appareil photo de la tablette ou du téléphone. Gardée avec le contrôle dans une table à part (`reception_control_photos`, migration 0142, RLS), jamais modifiable ni supprimable comme le reste du registre, visible sur la fiche du contrôle. 5 Mo, JPEG, PNG ou WebP.
+
+## [0.208.0] — 05/12/2026 — Tablettes et téléphones dans chaque module
+
+### Modifié
+- **Une seule page « Tablettes et téléphones » par module** (demande du porteur) : HACCP (`/haccp/appareils`), Pointeuse (`/pointeuse/appareils`) et Achats (`/achats/appareils`). Chacune ajoute, renouvelle ou retire uniquement les appareils de son module. L'ancienne page générale « Tablettes de l'établissement » renvoie vers celle du module géré. Les appareils déjà liés restent liés.
+
+### Ajouté
+- **Tablette ou téléphone Achats** : une fois lié, il s'ouvre directement sur l'accueil Achats de l'établissement (commander, réceptions, inventaires, recettes), sans code ni salarié, avec son propre compte technique limité aux achats et aux stocks (ADR-216, migration 0141).
+
+## [0.207.0] — 05/12/2026 — Équipe simplifiée et colonne plus étroite
+
+### Modifié (demandes de Jonas du 05/12/2026)
+- **Page Équipe** (`/equipe`) refaite d'après sa capture (mise en page seulement, couleurs v4) : titre, « Registre Unique du Personnel », « Ajouter un collaborateur », recherche, 5 filtres (établissement avec nombre, rôle, type de contrat, actifs/sortis, tri nom/prénom/matricule, relance automatique) et tableau Collaborateur / Rôle / Email / Mobile / Rattachement / Invitation (Acceptée, Envoyée, Non envoyée avec bouton d'envoi). Les autres raccourcis (congés, demandes, mentions employeur, e-mails, accès groupés) ne sont plus sur cette page ; leurs pages restent.
+- **Colonne des pages** réduite de 20 % (264 → 212 px).
+
+### Masqué (réactivable, données gardées)
+- Recrutement, Intégration des nouveaux, Formations, Entretiens, Compétences (onglets et carte « Parcours ») et le réglage « Pointage par téléphone » : côté `outils-secondaires` de `src/lib/modules/packs.ts`.
 
 ## [0.206.0] — 05/12/2026 — Mercuriale déposée sur la fiche fournisseur, produits créés automatiquement
 
