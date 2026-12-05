@@ -228,7 +228,7 @@ export function assertEstablishment(ctx: AccessContext, establishmentId: string)
  * à la connexion, aucun rôle n'est obligé de l'activer, l'écran de profil ne la propose plus. Les secrets déjà enregistrés
  * restent chiffrés en base, inutilisés : la variable d'environnement ALTAIR_MFA=on la rétablit telle qu'elle était.
  * Protections conservées : mot de passe argon2id, verrouillage après échecs, limitation par adresse IP, alerte à chaque
- * connexion depuis un nouvel appareil, liste des appareils et fermeture des sessions à distance.
+ * connexion depuis un nouvel appareil, fermeture des autres connexions au changement de mot de passe.
  */
 export const mfaAvailable = (): boolean => process.env.ALTAIR_MFA === "on";
 

@@ -2,6 +2,7 @@
 
 | N° | Date | Décision | Raison | Réversible |
 |---|---|---|---|---|
+| ADR-212 | 05/12/2026 | Inscription sans confirmation d'adresse (v0.201, demande du porteur : « création directe et activée automatiquement ») : compte activé dès l'inscription et connexion automatique ; l'inscription ne dépend plus de la boîte d'envoi de la plateforme ; une adresse déjà inscrite est annoncée (le refus révèle qu'elle a un compte). Les liens de confirmation déjà envoyés restent valables ; la connexion active un compte encore en attente. | Ouvrir le pilote sans friction | Oui : remettre `emailVerificationPending: true` et l'envoi du lien |
 | ADR-211 | 05/12/2026 | Retrait du mode démonstration (demande du porteur, v0.199) : bouton du super-administrateur, actions et contenu « tout relié » supprimés, ADR-168 abandonnée. Les organisations `altair-demo-u-…` déjà créées sont suspendues sans accès par la migration 0140 (rien effacé). La base de test `pnpm db:seed-demo` (`altair-demo`) et les garde-fous `is_demo` restent pour la CI et les e2e | Le porteur ne veut plus de démonstration dans le logiciel ; la CI a besoin d'une base fictive isolée | Oui |
 | ADR-210 | 05/12/2026 | Reliquat = nouveau bon rattaché (`backorder_of_id`) plutôt qu'un statut « partiellement reçue » ; commandes récurrentes en tables `order_templates` (RLS), préparées en brouillon par le planificateur au nom du créateur, jamais envoyées ; import d'inventaire sans nouvelle table (inventaire brouillon via les services existants). Détail plus bas. | La commande reçue reste figée ; aucune commande ne part sans relecture ; aucune nouvelle voie d'écriture du stock | Oui : modèles mis en pause ; reliquats annulables |
 | ADR-208 | 05/12/2026 | Offres par module (v0.194, demande du porteur) : à l'inscription, un restaurant choisit un ou plusieurs packs (HACCP, RH & Planning, Achats), stockés dans `organizations.module_packs` (comptes existants : les trois). Le côté Finance et Pilotage et les modules hors packs sont **masqués, pas supprimés**, par deux interrupteurs dans `src/lib/modules/packs.ts` (`SIDES`), appliqués au menu, aux onglets, à l'accueil (« Mes modules ») et aux pages (`requirePage` redirige vers l'accueil). La CI e2e les affiche par `ALTAIR_SIDES_VISIBLE` pour garder leurs parcours testés. | Concentrer le pilote sur trois modules qui remplacent des abonnements existants, sans perdre le travail finance | Oui : passer l'interrupteur à `true` |
@@ -252,7 +253,7 @@
 **Conséquence.** Quiconque a l'appareil en main peut faire et annuler (avec motif) des enregistrements HACCP ; les enregistrements ne nomment pas la personne (K-330).
 
 
-## ADR-212 — Design v4 « Aigle tricolore » : logo du porteur, catégories en haut, pages à gauche (05/12/2026, v0.200)
+## ADR-213 — Design v4 « Aigle tricolore » : logo du porteur, catégories en haut, pages à gauche (05/12/2026, v0.202)
 
 **Contexte.** Jonas fournit son logo (aigle blanc au trait rouge dans un carré bleu marine, mot « ALTAIR ») et demande un site minimaliste et épuré, dans l'esprit des captures d'un outil de commandes qu'il a partagées (clarté et mise en page seulement, ni nom, ni logo, ni palette repris), une petite couleur par module, les catégories en haut avec leurs pages à gauche, et plus aucun outil en haut de l'écran.
 
@@ -263,4 +264,4 @@
 - Le même jour, Jonas réduit le site à l'essentiel : un compte ne voit que ses modules et l'Administration (interrupteur `outils-secondaires` pour Automatisations, Conformité, Documents, Maintenance, Intégrations, Configuration guidée) ; boîte à idées, recherche, configuration guidée et slogan retirés (pages renvoyées à l'accueil, données gardées) ; Nouveautés réservées au super-administrateur.
 - Ce design remplace la v3 « Ivoire et bordeaux » (ADR de la v0.174) ; le mode clair seul reste la règle.
 
-**Conséquence.** La branche du menu par catégories et favoris (PR #210, non fusionnée) devra être reprise sur ce nouveau cadre si Jonas la relance (K-333).
+**Conséquence.** La branche du menu par catégories et favoris (PR #210, non fusionnée) devra être reprise sur ce nouveau cadre si Jonas la relance (K-339).

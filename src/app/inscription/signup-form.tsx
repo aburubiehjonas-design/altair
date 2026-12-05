@@ -16,9 +16,8 @@ export function SignupForm({ stamp }: { stamp: string }) {
   const submit = useKeptSubmit(state, action);
   if (state.done) return (
     <div role="status" className="space-y-3 text-sm" data-signup-done>
-      <p className="font-medium text-fg">Merci ! Dernière étape : confirmez votre adresse e-mail.</p>
+      <p className="font-medium text-fg">Merci ! Votre restaurant est inscrit.</p>
       <p>{SIGNUP_DONE}</p>
-      <p className="text-muted">Rien reçu après quelques minutes ? Vérifiez les courriers indésirables, puis <Link href="/inscription/renvoyer" className="text-accent hover:underline">demandez un nouveau lien</Link>.</p>
       <Link href="/login" className="text-accent hover:underline">Aller à la connexion</Link>
     </div>
   );
@@ -66,7 +65,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
         <span>J&apos;accepte les <Link href="/cgu" target="_blank" className="text-accent hover:underline">conditions générales d&apos;utilisation</Link> et la <Link href="/confidentialite" target="_blank" className="text-accent hover:underline">politique de confidentialité</Link>.</span>
       </label>
       {state.error && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">{state.error}</p>}
-      <Button type="submit" className="w-full" disabled={pending}>{pending ? "Création du compte…" : "Créer mon compte"}</Button>
+      <Button type="submit" className="w-full" disabled={pending}>{pending ? "Création du compte…" : "Créer mon compte et commencer"}</Button>
       <p className="text-center text-sm text-muted">Déjà un compte ? <Link href="/login" className="text-accent hover:underline">Se connecter</Link></p>
     </form>
   );
