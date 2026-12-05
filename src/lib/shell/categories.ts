@@ -92,7 +92,9 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
   const out: NavCategory[] = [];
   for (const c of CATEGORIES) {
     const entries: NavEntry[] = [];
-    if (c.code === "espace") {
+    // « Mon espace » retiré du menu (demande du porteur, 05/12/2026) : planning et pointage du salarié restent dans les onglets du téléphone.
+    if (c.code === "espace") continue;
+    if (c.code === ("espace" as CategoryTone)) {
       for (const href of personal) {
         const d = PERSONAL_DEFS[href];
         if (d && !TOOL_ENTRIES.includes(href)) entries.push({ href, label: d.label, icon: d.icon, also: [], ...(d.exact ? { exact: true } : {}) });

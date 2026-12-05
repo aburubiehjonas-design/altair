@@ -901,7 +901,7 @@ await step("e-mails Gmail et signature électronique d'un contrat", async () => 
   } finally { await sql.end(); }
 });
 
-await step("inscription publique d'un restaurant : confirmation de l'adresse, connexion, liste « Bien démarrer », textes juridiques", async () => {
+await step("inscription publique d'un restaurant : confirmation de l'adresse, connexion, accueil des modules, textes juridiques", async () => {
   // Envoi simulé : une organisation de test créée pour l'essai (copie de la boîte Gmail de démonstration de l'étape précédente) sert
   // de boîte de la plateforme ; le lien est lu en base. La boîte d'une organisation de démonstration n'est jamais acceptée.
   const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
@@ -974,13 +974,9 @@ await step("inscription publique d'un restaurant : confirmation de l'adresse, co
     await p.goto(BASE + "/login/verification");
     assert.ok(!p.url().includes("/login/verification"), "l'étape de code n'existe plus");
     await p.goto(BASE + "/");
-    const start = p.locator("[data-getting-started]");
-    await start.waitFor();
-    assert.equal(await start.locator('[data-step="fournisseur"]').getAttribute("data-done"), "0");
-    await start.locator('[data-step="cashpad"]').getByText("bientôt", { exact: true }).waitFor();
-    await shot(p, "29d-bien-demarrer");
-    await start.locator('[data-step="horaires"] a').click();
-    await p.waitForURL(/\/reservations\/horaires/);
+    // « Bien démarrer avec ALTAIR » retiré du site (05/12/2026).
+    await p.locator("main h1").first().waitFor();
+    assert.equal(await p.locator("[data-getting-started]").count(), 0, "plus de liste « Bien démarrer »");
     // Aucune donnée d'une autre organisation n'est visible.
     await p.goto(BASE + "/fournisseurs");
     assert.ok(!(await p.getByText(e2eSupplier || "Fournisseur E2E inexistant").count()), "fournisseurs isolés");

@@ -16,8 +16,6 @@ import { COGS_METHOD_LABEL, Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { sameLastYear, sameYearsBack } from "@/lib/reports/period";
 import { loadScope } from "./scope-data";
-import { gettingStarted } from "@/lib/services/getting-started";
-import { GettingStarted } from "@/components/onboarding/getting-started";
 import type { ReactNode } from "react";
 import { Activity, ArrowUpRight, Bell, CalendarCheck, Landmark, Receipt, Share2, Star, Target, Users, type LucideIcon } from "lucide-react";
 import { requestDashboardLayout } from "./request-cache";
@@ -58,18 +56,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   // Côté Finance et Pilotage masqué (src/lib/modules/packs.ts) : accueil des modules choisis à la place du centre de commande.
   if (!view.sides["finance-pilotage"]) {
     const sp = await searchParams;
-    const start = hasPermission(s0.ctx, "structure.manage") ? await gettingStarted(s0.ctx) : null;
-    // Étapes « Bien démarrer » des modules masqués (ventes, charges, budget, rapports, Pennylane…) retirées.
-    const steps = (start?.steps ?? []).filter((x) => !x.href || !pathHidden(x.href.split("?")[0]!, view));
-    const req = steps.filter((x) => !x.optional);
-    return <PacksHome ctx={s0.ctx} orgName={s0.org.name} packs={view.packs} hiddenNotice={sp.masque === "1"}
-      startCard={start?.show ? <GettingStarted steps={steps} done={req.filter((x) => x.done).length} total={req.length} /> : null} />;
+    // « Bien démarrer avec ALTAIR » retiré du site (demande du porteur, 05/12/2026).
+    return <PacksHome ctx={s0.ctx} orgName={s0.org.name} packs={view.packs} hiddenNotice={sp.masque === "1"} startCard={null} />;
   }
   const s = await requirePage("dashboard.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowEmpty: true, closedDays: true });
   const canFinance = hasPermission(s.ctx, "finance.view");
-  const start = hasPermission(s.ctx, "structure.manage") ? await gettingStarted(s.ctx) : null;
-  const startCard = start?.show ? <GettingStarted steps={start.steps} done={start.done} total={start.total} /> : null;
+  // « Bien démarrer avec ALTAIR » retiré du site (demande du porteur, 05/12/2026).
+  const startCard = null;
 
   if (!scope.establishments.length) {
     return (

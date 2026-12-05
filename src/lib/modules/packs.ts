@@ -57,7 +57,7 @@ export const PACKS: readonly PackDef[] = [
     modules: ["achats", "fournisseurs", "stocks", "menus"],
     shortcuts: [
       { href: "/achats", label: "Tableau de bord Achats", permission: "purchases.view" }, { href: "/achats/commandes", label: "Commandes", permission: "purchases.view" },
-      { href: "/stocks", label: "Stocks", permission: "stock.view" }, { href: "/menus", label: "Fiches techniques", permission: "recipes.view" },
+      { href: "/stocks", label: "Stocks", permission: "stock.view" },
     ],
   },
 ];
@@ -74,9 +74,9 @@ export type Side = "finance-pilotage" | "autres-modules" | "outils-secondaires";
 
 /**
  * Modules masqués à la demande du porteur (05/12/2026), quel que soit le pack ou le socle : Automatisations,
- * Conformité, Documents, Maintenance, Intégrations, Configuration guidée. Un compte ne voit que ses modules et l'Administration. Interrupteur `SIDES["outils-secondaires"]`. Rien n'est supprimé.
+ * Conformité, Documents, Maintenance, Intégrations, Configuration guidée, Menus (fiches techniques). Un compte ne voit que ses modules et l'Administration. Interrupteur `SIDES["outils-secondaires"]`. Rien n'est supprimé.
  */
-export const SECONDARY_MODULES: readonly string[] = ["automatisations", "conformite", "documents", "maintenance", "integrations", "configuration"];
+export const SECONDARY_MODULES: readonly string[] = ["automatisations", "conformite", "documents", "maintenance", "integrations", "configuration", "menus"];
 
 /**
  * INTERRUPTEURS. `false` = masqué partout (menu, onglets, accueil, pages redirigées), rien n'est supprimé.
