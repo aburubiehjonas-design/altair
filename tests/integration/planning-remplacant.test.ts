@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
-import { PlanningError, assignReplacement, createShift, deleteShift, deleteShifts, findReplacements, getWeek, moveShift, setAbsence, shiftVersion, updateShift } from "@/lib/services/planning";
+import { PlanningError, assignReplacement, createShift, deleteShift, deleteShifts, findReplacements, getWeek, moveShift, planningReadAt, setAbsence, shiftVersion, updateShift } from "@/lib/services/planning";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -91,6 +91,12 @@ describe("Remplaçant : lundi suivant et demi-journées (revue lot 10)", () => {
     const ids = (await findReplacements(A.ctx, sunday)).candidates.map((c) => c.employeeId);
     expect(ids).not.toContain(gio);
     expect(ids).toContain(hugo);
+    // Iris est absente le dimanche après-midi : le shift du soir la recouvre, elle n'est pas proposée et ne peut pas être affectée.
+    const iris = await emp("Iris", "Salle");
+    await setAbsence(A.ctx, { employeeId: iris, date: "2027-02-14", kind: "maladie", part: "apres_midi" });
+    const again = (await findReplacements(A.ctx, sunday)).candidates.map((c) => c.employeeId);
+    expect(again).not.toContain(iris);
+    await expect(assignReplacement(A.ctx, sunday, iris, null)).rejects.toThrow(PlanningError);
   });
 });
 
@@ -110,7 +116,8 @@ describe("Suppression et déplacement sous garde de version (MET-007, revue lot 
     const s = await createShift(A.ctx, { establishmentId: est, team: "Salle", date: "2027-02-12", startTime: "11:00", endTime: "15:00" });
     const readAt = new Date(Date.now() - 60_000).toISOString();
     await expect(deleteShifts(A.ctx, est, { employeeIds: [], dates: ["2027-02-12"], includeUnassigned: true, readAt })).rejects.toThrow(PlanningError);
-    const n = await deleteShifts(A.ctx, est, { employeeIds: [], dates: ["2027-02-12"], includeUnassigned: true, readAt: new Date(Date.now() + 1000).toISOString() });
+    await expect(deleteShifts(A.ctx, est, { employeeIds: [], dates: ["2027-02-12"], includeUnassigned: true, readAt: "pas une date" })).rejects.toThrow(/rechargez/);
+    const n = await deleteShifts(A.ctx, est, { employeeIds: [], dates: ["2027-02-12"], includeUnassigned: true, readAt: await planningReadAt() });
     expect(n.deleted).toBeGreaterThanOrEqual(1);
     const w = await getWeek(A.ctx, est, "2027-02-12");
     expect(w.unassigned.some((x) => x.id === s.id)).toBe(false);

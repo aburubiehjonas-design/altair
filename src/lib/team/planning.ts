@@ -84,6 +84,8 @@ export const HCR_DAILY_REST_MIN = 11 * 60;
 export const dailyMaxMinutes = (team: string) => (/cuisine|kitchen|plonge/i.test(team) ? 11 * 60 : 11 * 60 + 30);
 
 export interface PlannedShift { id: string; employeeId: string | null; team: string; date: string; startTime: string; endTime: string; breakMinutes: number }
+/** Limite entre absence du matin et de l'après-midi, en minutes depuis minuit (13 h). */
+export const HALF_DAY_SPLIT_MIN = 13 * 60;
 export interface PlannedAbsence { employeeId: string; date: string; kind: string; part: string }
 export interface ComplianceAlert { employeeId: string; date: string | null; level: "danger" | "warning"; message: string }
 
@@ -119,6 +121,14 @@ export function checkEmployeeWeek(employeeId: string, team: string, monday: stri
   }
   for (const a of absences.filter((x) => x.employeeId === employeeId && x.part === "journee" && days.includes(x.date))) {
     if (inWeek.some((x) => x.s.date === a.date)) out.push({ employeeId, date: a.date, level: "danger", message: `Shift planifié le ${shortDate(a.date)} malgré : ${absenceLabel(a.kind)}` });
+  }
+  // Demi-journée : matin avant 13 h, après-midi à partir de 13 h (convention ALTAIR). Un shift qui la recouvre, y compris
+  // la partie d'un shift de la veille qui passe minuit, est en conflit.
+  for (const a of absences.filter((x) => x.employeeId === employeeId && x.part !== "journee" && days.includes(x.date))) {
+    const base = (Date.parse(`${a.date}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 60_000;
+    const [from, to] = a.part === "matin" ? [base, base + HALF_DAY_SPLIT_MIN] : [base + HALF_DAY_SPLIT_MIN, base + 1440];
+    if (own.some((x) => x.start < to && x.end > from))
+      out.push({ employeeId, date: a.date, level: "danger", message: `Shift planifié le ${shortDate(a.date)} ${a.part === "matin" ? "au matin" : "l'après-midi"} malgré : ${absenceLabel(a.kind)}` });
   }
   out.push(...extraChecks(employeeId, monday, own, inWeek, total, opts));
   return out;

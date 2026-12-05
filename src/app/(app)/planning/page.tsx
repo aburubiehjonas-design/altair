@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight, Plus, Printer, Trash2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { clockedTimesForWeek, cumulativeBalances, findReplacements, listShiftTemplates, shiftVersion, weekPerformance } from "@/lib/services/planning";
+import { clockedTimesForWeek, cumulativeBalances, findReplacements, listShiftTemplates, planningReadAt, shiftVersion, weekPerformance } from "@/lib/services/planning";
 import { planningCostStrip } from "@/lib/services/planning-strip";
 import { CostStrip } from "@/components/planning/cost-strip";
 import { D, formatEUR, Money } from "@/lib/finance";
@@ -57,7 +57,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const panel = bulk ? (
     <Card className="mb-6 max-w-4xl">
       <CardTitle action={<Link href={closeHref} className="text-xs text-muted hover:text-fg">Fermer</Link>} hint="Les shifts déjà validés (heures réelles) sont conservés">Supprimer des shifts sur plusieurs personnes</CardTitle>
-      <BulkDeleteForm c={c} readAt={new Date().toISOString()} employees={w.rows.filter((r) => shownTeams.includes(r.employee.team)).map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }))}
+      <BulkDeleteForm c={c} readAt={await planningReadAt()} employees={w.rows.filter((r) => shownTeams.includes(r.employee.team)).map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }))}
         days={w.days.map((d, i) => ({ date: d, label: `${DAY_LABELS[i]} ${shortDate(d)}` }))} />
     </Card>
   ) : canManage && (editShift || addFor || absFor) ? (

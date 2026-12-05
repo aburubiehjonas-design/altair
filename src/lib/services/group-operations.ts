@@ -81,8 +81,9 @@ export async function groupOperations(ctx: AccessContext, now: Date = new Date()
       }
       staff = { planned: people.length, absent: Number(ab!.n), late };
     }
-    // Rien d'attendu aujourd'hui (aucun relevé prévu, personne au planning) : on ne sait rien du site, il n'est pas « vert ».
-    const nothingExpected = (haccp?.expected ?? 0) === 0 && (staff?.planned ?? 0) === 0;
+    // Rien d'attendu aujourd'hui (aucun relevé prévu, personne au planning, blocs visibles) : rien à comparer, le site n'est pas « vert ».
+    // Un bloc seulement masqué au rôle donne déjà « Vue partielle » sans ce motif.
+    const nothingExpected = haccp !== null && staff !== null && haccp.expected === 0 && staff.planned === 0;
     if (nothingExpected && !reasons.length) reasons.push({ level: "incomplet", text: "Aucun relevé de température attendu ni personne au planning aujourd'hui : rien à comparer" });
     const complete = haccp !== null && maintenance !== null && staff !== null && staff.late !== null && !nothingExpected;
     const light: Light = reasons.some((r) => r.level === "rouge") ? "rouge" : reasons.some((r) => r.level === "orange") ? "orange" : complete ? "vert" : "incomplet";

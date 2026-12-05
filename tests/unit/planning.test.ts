@@ -109,3 +109,17 @@ describe("heures réelles et ratios", async () => {
     expect(costPct(new D("10"), new D("0"))).toBeNull();
   });
 });
+
+describe("absence d'une demi-journée (revue lot 10)", () => {
+  const abs = (date: string, part: string) => [{ employeeId: "e", date, kind: "maladie", part }];
+  const conflict = (shifts: PlannedShift[], a: ReturnType<typeof abs>) => checkEmployeeWeek("e", "Salle", MON, shifts, a).some((x) => x.level === "danger" && /malgré/.test(x.message));
+  it("le shift qui recouvre la demi-journée est en conflit, l'autre moitié reste libre", () => {
+    expect(conflict([sh("2026-11-25", "14:00", "22:00")], abs("2026-11-25", "apres_midi"))).toBe(true);
+    expect(conflict([sh("2026-11-25", "14:00", "22:00")], abs("2026-11-25", "matin"))).toBe(false);
+    expect(conflict([sh("2026-11-25", "09:00", "12:30")], abs("2026-11-25", "matin"))).toBe(true);
+    expect(conflict([sh("2026-11-25", "09:00", "12:30")], abs("2026-11-25", "apres_midi"))).toBe(false);
+    // Shift de la veille qui passe minuit : il empiète sur l'absence du matin.
+    expect(conflict([sh("2026-11-24", "19:00", "02:00")], abs("2026-11-25", "matin"))).toBe(true);
+  });
+});
+

@@ -22,7 +22,7 @@ export default async function BriefingPage({ searchParams }: { searchParams: Pro
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const b = est ? await serviceBriefing(s.ctx, est.id) : null;
   const canDeclare = hasPermission(s.ctx, "logbook.use");
-  const dateLabel = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  const dateLabel = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" }).format(b ? new Date(`${b.day}T12:00:00Z`) : new Date()); // journée de service (bascule à 5 h)
   const out = b?.outages.filter((o) => !o.restoredAt) ?? [];
   const back = b?.outages.filter((o) => o.restoredAt) ?? [];
   return (
