@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.211.0",
+    version: "0.212.0",
     date: "2026-12-05",
     title: "Fiche salarié refaite : contrats, temps de travail, documents",
     highlights: [
@@ -25,6 +25,14 @@ export const RELEASES = [
       { text: "Contrats : le contrat en cours avec un menu Actions (afficher le détail, déclarer un changement par avenant ou rectification, terminer le contrat), l'historique des contrats et avenants, la mutuelle (ou la dispense) et les indemnités de transport." },
       { text: "Temps de travail et disponibilités : les heures travaillées mois par mois, calculées depuis le planning et la pointeuse, et les jours où la personne est disponible." },
       { text: "Documents : tous les documents dans un tableau avec filtre et recherche, « Ajouter un document » pour générer un contrat, un avenant, une attestation… à partir de la fiche ou pour importer un fichier, et les bulletins de paie à part." },
+    ],
+  },
+  {
+    version: "0.210.0",
+    date: "2026-12-05",
+    title: "La page reste où vous êtes",
+    highlights: [
+      { text: "Changer de semaine, filtrer une liste ou changer d'onglet ne vous ramène plus tout en haut de la page : vous restez là où vous lisiez." },
     ],
   },
   {

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.211.0] — 05/12/2026 — Fiche salarié refaite : contrats, temps de travail, documents
+## [0.212.0] — 05/12/2026 — Fiche salarié refaite : contrats, temps de travail, documents
 
 ### Modifié
 - **Fiche salarié** (`/equipe/[id]`, demande du porteur avec ses captures d'un autre logiciel RH, mise en page seulement) : retour « à la liste des collaborateurs », en-tête en carte (initiales, nom, rôle, « Supervise N personnes », début et fin du contrat, type, établissement, équipe, responsable hiérarchique), six onglets en pilule : Informations personnelles, Contrats, Temps de travail et disponibilités, Congés et Absences, Documents, Planification et accès ; bouton flottant « Modifier les informations personnelles ». Les fenêtres et le volet de détail sont des états de l'adresse (`fenetre=`), sans JavaScript.
@@ -14,6 +14,11 @@
 - **Rectifier un contrat sans avenant** : intitulé du poste, classification, statut, avantage repas, mesure du temps de travail (forfait jours réservé aux cadres), motif de CDD ; rétroactif, motif obligatoire, avant / après au journal, refusé sur un mois clôturé.
 - Migration `0143_fiche_salarie` (provisoire, à renuméroter à la fusion) : `employees.manager_id`, `employee_contracts.time_measure`, tables `employee_availabilities`, `employee_health_coverages`, `employee_transport_allowances` (isolation par organisation).
 - Service `src/lib/services/employee-file.ts`, tests `tests/integration/employee-file.test.ts`.
+
+## [0.210.0] — 05/12/2026 — La page ne remonte plus en haut à chaque clic
+
+### Corrigé (signalé par Jonas le 05/12/2026)
+- Un clic qui reste sur la même page (semaine suivante du planning, filtres, onglets en « ?… », filtres en formulaire) ramenait tout en haut : la position est gardée (`src/components/shell/keep-scroll.tsx`, aussi après le rechargement d'un formulaire de filtres). Une nouvelle page s'ouvre toujours en haut.
 
 ## [0.209.0] — 05/12/2026 — Photo facultative au contrôle à réception
 
