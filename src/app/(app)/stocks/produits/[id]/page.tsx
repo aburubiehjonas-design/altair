@@ -11,6 +11,9 @@ import { Alert, Badge, Button, Card, CardTitle, PageHeader, tableClass } from "@
 import { loadScope } from "../../../scope-data";
 import { LossForm, ProductForm, SettingsForm } from "../../product-forms";
 import { archiveProductAction } from "../../product-actions";
+import { itemPhotos } from "@/lib/services/media";
+import { productImage } from "@/lib/purchasing/product-images";
+import { ProductPhoto } from "./product-photo";
 
 export const metadata: Metadata = { title: "Produit" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -26,12 +29,14 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishmentIds[0];
   const canManage = hasPermission(s.ctx, "stock.manage");
-  const [levels, moves, vocab, suppliers] = await Promise.all([
+  const [levels, moves, vocab, suppliers, own] = await Promise.all([
     est ? stockLevels(s.ctx, est, { includeArchived: true }) : [],
     productMovements(s.ctx, id, scope.establishments.map((e) => e.id)),
     canManage ? productVocabulary(s.ctx) : { families: [], zones: [] },
     canManage && hasPermission(s.ctx, "purchases.view") ? listSuppliers(s.ctx) : [],
+    itemPhotos(s.ctx, [id]),
   ]);
+  const ownPhoto = own.get(id) ?? null;
   const r = levels.find((x) => x.item.id === id);
   const estName = scope.establishments.find((e) => e.id === est)?.name ?? "";
   return (
@@ -44,6 +49,10 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         </div>} />
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Produit créé." /></div>}
       <div className="grid gap-6 xl:grid-cols-[1fr_1.3fr]">
+        <Card>
+          <CardTitle hint="Commander, panier, mercuriales et stock">Photo du produit</CardTitle>
+          <ProductPhoto itemId={id} name={item.name} src={productImage(item.name, item.family, item.category, ownPhoto)} own={!!ownPhoto} canManage={canManage || hasPermission(s.ctx, "purchases.manage")} />
+        </Card>
         <Card>
           <CardTitle hint={`${estName} · au ${day(todayParis())}`}>Stock en continu</CardTitle>
           {!r || r.quantity === null ? <p className="text-sm text-muted">Donnée manquante : aucun inventaire validé pour cet établissement.</p> : (

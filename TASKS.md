@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Module Achats d'après les captures du porteur : menu en sections, filtre fournisseurs, icônes de familles, panier à droite avec date de livraison par fournisseur, photo propre d'un produit, suppression de mercuriale (v0.214).
+- [ ] Photos Open Food Facts (crédits, accès production à vérifier) et colonne image de la mercuriale fournisseur.
 - [x] Inscription par module (HACCP, RH & Planning, Achats), accueil « Mes modules », Finance et Pilotage masqués (v0.194).
 - [x] Inscription immédiate sans e-mail de confirmation (v0.201).
 - [x] Nouveau salarié : suggestions d'adresses et de commune de naissance, bouton SMIC, mensuel calculé dès le taux horaire (v0.211).
@@ -34,7 +36,7 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (05/12/2026, v0.212 « Fiche salarié refaite »)
+## Terminé (05/12/2026, v0.214 « Fiche salarié refaite »)
 - [x] En-tête, six onglets, contrat en cours et ses actions, rectification sans avenant, mutuelle, transport, heures par mois, disponibilités, documents (générer, importer, bulletins).
 - [ ] À la fusion : renuméroter la migration 0143 et la version si d'autres lots passent avant (journal `when` croissant).
 

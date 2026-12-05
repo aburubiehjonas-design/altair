@@ -298,6 +298,7 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
 await step("stocks : brouillon d'inventaire compté puis supprimé", async () => {
   const p = owner.page;
   await p.goto(BASE + "/stocks/inventaires");
+  await p.click('[data-modal-open="nouvel-inventaire"]');
   await p.fill("#n-label", "E2E");
   await p.getByRole("button", { name: /Commencer l.inventaire/ }).click();
   await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}/);
@@ -355,9 +356,11 @@ await step("stocks : produit créé, seuils, perte déclarée, stock et export",
   assert.equal(csv.status(), 200);
   assert.ok((await csv.text()).includes("Crème E2E"), "export CSV contient le produit");
   await p.goto(BASE + "/stocks/pertes");
-  await p.getByText(name).first().waitFor();
+  // Dans le tableau des déclarations (le formulaire « Nouvelle déclaration », fermé, liste aussi le produit).
+  await p.locator("table").getByText(name).first().waitFor();
   // Scan à l'inventaire (code tapé, comme une douchette) : le produit est retrouvé.
   await p.goto(BASE + "/stocks/inventaires");
+  await p.click('[data-modal-open="nouvel-inventaire"]');
   await p.fill("#n-label", "E2E scan");
   await p.getByRole("button", { name: /Commencer l.inventaire/ }).click();
   await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}/);
@@ -1006,6 +1009,7 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   await tabs.getByRole("link", { name: "Résultat" }).waitFor();
   assert.equal(await tabs.getByRole("link", { name: "Inventaire" }).count(), 0);
   await p.goto(BASE + "/stocks/inventaires");
+  await p.click('[data-modal-open="nouvel-inventaire"]');
   await p.fill("#n-label", "E2E téléphone");
   await p.getByRole("button", { name: /Commencer l.inventaire/ }).click();
   await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}/);
@@ -1037,6 +1041,31 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   assert.ok(overflow2 <= 1, `commande : pas de défilement horizontal (${overflow2} px)`);
   await p.click("button:has-text('Supprimer le brouillon')");
   await ctx.close();
+});
+
+await step("ordinateur : module Achats (menu en sections, panier à droite, date de livraison au panier, déclarations)", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/achats/catalogue");
+  const nav = p.getByRole("navigation", { name: "Navigation principale" });
+  await nav.locator("[data-nav-section]", { hasText: "Opérations" }).first().waitFor();
+  await nav.getByRole("link", { name: "Mercuriales" }).waitFor();
+  if (await p.locator("[data-catalog]").count()) {
+    await p.locator("[data-cart-aside]").getByText("Votre panier").waitFor();
+    await p.locator("[data-supplier-filter]").click();
+    await p.locator("[data-supplier-drawer]").getByText("Fournisseurs").first().waitFor();
+    await p.locator("[data-supplier-apply]").click();
+    await p.locator("[data-add]").first().click();
+    await p.locator("[data-cart-open]").click();
+    await p.locator("[data-cart-summary]").getByText("Récapitulatif").waitFor();
+    const date = p.locator("[data-cart-date]").first();
+    assert.ok(await date.inputValue(), "date de livraison proposée");
+    await shot(p, "18a-panier-ordinateur");
+    await p.getByRole("button", { name: /Ajouter d.autres produits/ }).click();
+    await p.locator("[data-catalog]").waitFor();
+  }
+  await p.goto(BASE + "/stocks/pertes");
+  await p.getByRole("heading", { name: "Déclarations" }).waitFor();
+  await p.locator("[data-status-tabs]").getByRole("link", { name: /DLC dépassée/ }).waitFor();
 });
 
 await step("tablette : module Achats (accueil, catalogue et panier, historique, réceptions, planning, mercuriales), récurrentes, import d'inventaire", async () => {
@@ -2589,7 +2618,7 @@ await step("design v4 : boîte à idées, recherche, configuration guidée retir
   // Catégories en haut, pages de la catégorie à gauche.
   await g.page.goto(BASE + "/stocks");
   await g.page.getByRole("navigation", { name: "Catégories" }).getByRole("link", { name: "Achats" }).waitFor();
-  await g.page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Stocks" }).waitFor();
+  await g.page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Produits et stock" }).waitFor();
   await shot(g.page, "60-design-v4-achats");
   await g.ctx.close();
 });

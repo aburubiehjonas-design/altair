@@ -202,6 +202,22 @@ export async function archiveOffer(ctx: AccessContext, id: string, dbx: DB = def
 }
 
 /**
+ * Supprime toute la mercuriale d'un fournisseur (v0.208, demande du porteur) : ses offres actives sont archivées d'un coup.
+ * Les commandes passées, les factures et l'historique des prix restent intacts.
+ */
+export async function archiveSupplierOffers(ctx: AccessContext, supplierId: string, dbx: DB = defaultDb): Promise<number> {
+  assertPermission(ctx, "purchases.manage");
+  if (!isUuid(supplierId)) throw new SupplierOfferError("Fournisseur introuvable.");
+  return dbx.transaction(async (tx) => {
+    const r = await tx.update(schema.supplierOffers).set({ archivedAt: new Date(), updatedBy: ctx.userId, updatedAt: new Date() })
+      .where(and(eq(schema.supplierOffers.supplierId, supplierId), eq(schema.supplierOffers.organizationId, ctx.organizationId), isNull(schema.supplierOffers.archivedAt))).returning({ id: schema.supplierOffers.id });
+    if (!r.length) throw new SupplierOfferError("Ce fournisseur n'a aucune ligne de mercuriale active.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.archive_all", entityType: "supplier", entityId: supplierId, after: { offers: r.length } });
+    return r.length;
+  });
+}
+
+/**
  * Comparatif d'un produit : prix normalisé de chaque offre active, meilleure offre, écart, dernier prix payé normalisé
  * (factures et réceptions des établissements accessibles, transferts exclus) et économie potentielle sur 12 mois (Figure estimée).
  */

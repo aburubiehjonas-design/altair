@@ -97,7 +97,7 @@ const COMPATIBLE: Record<string, string[]> = { kg: ["kg", "g"], g: ["g", "kg"], 
 
 export function LossForm({ establishments, items, reasons, defaults }: {
   establishments: { id: string; name: string }[]; items: { id: string; name: string; unit: string }[]; reasons: readonly Opt[];
-  defaults: { establishmentId: string; lossDate: string; itemId?: string };
+  defaults: { establishmentId: string; lossDate: string; itemId?: string; reason?: string };
 }) {
   const [s, a, p] = useActionState(recordLossAction, idle);
   const aSubmit = useKeptSubmit(s, a);
@@ -117,7 +117,7 @@ export function LossForm({ establishments, items, reasons, defaults }: {
         <div><Label htmlFor="l-qty" required>Quantité perdue</Label><Stepper id="l-qty" name="quantity" label="Quantité perdue" value={qty} onChange={setQty} /></div>
         <div><Label htmlFor="l-unit" required>Unité</Label><Select id="l-unit" name="unit" key={itemId} defaultValue={item?.unit}>{units.map((u) => <option key={u}>{u}</option>)}</Select></div>
       </div>
-      <div><Label htmlFor="l-reason" required>Motif</Label><Select id="l-reason" name="reason">{reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select></div>
+      <div><Label htmlFor="l-reason" required>Motif</Label><Select id="l-reason" name="reason" defaultValue={defaults.reason}>{reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select></div>
       <div><Label htmlFor="l-comment">Commentaire</Label><Input id="l-comment" name="comment" placeholder="Facultatif" /></div>
       <Button type="submit" size="sm" disabled={p || !items.length}>{p ? "Enregistrement…" : "Déclarer la perte"}</Button>
       <Result s={s} />
