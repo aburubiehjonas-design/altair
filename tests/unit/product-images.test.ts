@@ -40,11 +40,19 @@ describe("image automatique des produits", () => {
 });
 
 describe("vraie photo d'un produit (Wikipédia)", async () => {
-  const { clearProductPhotoCache, findProductPhoto, parsePageImage } = await import("@/lib/services/product-photos");
-  const json = { query: { pages: [{ index: 1, title: "Tomate", thumbnail: { source: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Tomate.jpg/320px-Tomate.jpg" } }] } };
+  const { clearProductPhotoCache, findProductPhoto, parseCredit, parsePageImage, photoCredits } = await import("@/lib/services/product-photos");
+  const json = { query: { pages: [{ index: 1, title: "Tomate", pageimage: "Tomate.jpg", thumbnail: { source: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Tomate.jpg/320px-Tomate.jpg" } }] } };
+  const meta = (license: string) => ({ query: { pages: [{ imageinfo: [{ extmetadata: { Artist: { value: "<a href=\"//commons.wikimedia.org/wiki/User:X\">Jean X</a>" }, LicenseShortName: { value: license }, LicenseUrl: { value: "https://creativecommons.org/licenses/by-sa/4.0" } } }] }] } });
+
+  it("garde l'auteur et la licence, refuse une licence non libre", () => {
+    expect(parseCredit(meta("CC BY-SA 4.0"), "Tomate.jpg")).toMatchObject({ author: "Jean X", license: "CC BY-SA 4.0" });
+    expect(parseCredit(meta("Public domain"), "Tomate.jpg")?.license).toBe("Public domain");
+    expect(parseCredit(meta("Fair use"), "Tomate.jpg")).toBeNull();
+    expect(parseCredit({}, "Tomate.jpg")).toBeNull();
+  });
 
   it("ne garde que les photos de upload.wikimedia.org", () => {
-    expect(parsePageImage(json)).toMatch(/^https:\/\/upload\.wikimedia\.org\//);
+    expect(parsePageImage(json)?.src).toMatch(/^https:\/\/upload\.wikimedia\.org\//);
     expect(parsePageImage({ query: { pages: [{ thumbnail: { source: "https://exemple.fr/x.jpg" } }] } })).toBeNull();
     expect(parsePageImage({})).toBeNull();
   });
@@ -54,12 +62,15 @@ describe("vraie photo d'un produit (Wikipédia)", async () => {
     const urls: string[] = [];
     const fetcher = async (url: string) => {
       urls.push(url);
+      if (url.includes("prop=imageinfo")) return new Response(JSON.stringify(meta("CC BY-SA 4.0")), { headers: { "content-type": "application/json" } });
       return url.startsWith("https://fr.wikipedia.org/") ? new Response(JSON.stringify(json), { headers: { "content-type": "application/json" } })
         : new Response(new Uint8Array([255, 216, 255, 0]), { headers: { "content-type": "image/jpeg" } });
     };
     const p = await findProductPhoto("tomate", fetcher, 1);
     expect(p?.mime).toBe("image/jpeg");
     expect(urls[0]).toContain("gsrsearch=tomate");
+    expect(p?.credit.author).toBe("Jean X");
+    expect(photoCredits().map((c) => c.word)).toEqual(["tomate"]);
     expect(await findProductPhoto("Brasserie Démo", fetcher, 1)).toBeNull();
     clearProductPhotoCache();
     expect(await findProductPhoto("carotte", async () => { throw new Error("réseau"); }, 1)).toBeNull();

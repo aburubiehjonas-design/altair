@@ -228,7 +228,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
         </section>
       ))}
 
-      {shown.length > 0 && <p className="mt-2 text-[11px] text-muted">Photos des produits : Wikipédia et Wikimedia Commons (licences libres) ; illustrations Microsoft Fluent Emoji (MIT).</p>}
+      {shown.length > 0 && <p className="mt-2 text-[11px] text-muted"><Link href="/produits/credits" className="hover:underline">Photos des produits : Wikimedia Commons, auteurs et licences</Link></p>}
 
       {cart.length > 0 && !open && (
         <button type="button" onClick={() => setOpen(true)} data-cart-banner
