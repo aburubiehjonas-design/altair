@@ -25,14 +25,14 @@ export async function setCodeAction(_p: FormState, f: FormData): Promise<FormSta
   if (pin !== again) return { status: "error", message: "Les deux codes ne sont pas identiques." };
   try { await setHaccpCode(s.ctx, str(f, "establishmentId"), pin); } catch (e) { return { status: "error", message: errorMessage(e, "code") }; }
   revalidatePath(PATH);
-  return { status: "success", message: "Code enregistré. Les appareils déjà ouverts avec l'ancien code se sont verrouillés." };
+  return { status: "success", message: "Code enregistré." };
 }
 
 export async function removeCodeAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("haccp.manage");
   try { await removeHaccpCode(s.ctx, str(f, "establishmentId")); } catch (e) { return { status: "error", message: errorMessage(e, "suppression") }; }
   revalidatePath(PATH);
-  return { status: "success", message: "Code supprimé : chaque salarié s'identifie de nouveau avec son propre code." };
+  return { status: "success", message: "Code supprimé." };
 }
 
 export async function addDeviceAction(_p: PairingState, f: FormData): Promise<PairingState> {
@@ -57,5 +57,5 @@ export async function revokeDeviceAction(_p: FormState, f: FormData): Promise<Fo
   const s = await requirePage("haccp.manage");
   try { await revokeTablet(s.ctx, str(f, "id")); } catch (e) { return { status: "error", message: errorMessage(e, "retrait") }; }
   revalidatePath(PATH);
-  return { status: "success", message: "Appareil retiré : il n'a plus accès à ALTAIR." };
+  return { status: "success", message: "Appareil retiré." };
 }

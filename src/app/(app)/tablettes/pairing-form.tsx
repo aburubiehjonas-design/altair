@@ -25,7 +25,7 @@ export function PairingForm({ action, children, submit, hidden, buttonClass, cla
             <div className="min-w-0 flex-1 text-sm">
               <p className="text-muted">Sur la tablette ou le téléphone, ouvrez <span className="font-mono text-fg">{s.url?.replace(/\?.*$/, "")}</span> et tapez :</p>
               <p className="my-2 font-mono text-3xl font-semibold tracking-[0.2em]">{s.code}</p>
-              <p className="text-xs text-muted">{s.message} Ou scannez le QR code avec son appareil photo.</p>
+              <p className="text-xs text-muted">{s.message} Ou scannez le QR code.</p>
             </div>
           </div>
         )}
