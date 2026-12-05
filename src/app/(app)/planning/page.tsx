@@ -91,7 +91,13 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const chipBody = (x: (typeof allShifts)[number]) => (
     <>
       {x.tag && <span className="block font-semibold">{x.tag}</span>}
-      <span className="num">{hm(x.startTime)} - {hm(x.endTime)}{x.breakMinutes ? ` (${x.breakMinutes}mn)` : ""}</span>{x.validatedAt && <span className={x.noShow ? "ml-1 text-danger" : "ml-1 text-success"} title={x.noShow ? "Absent" : `Validé : ${x.actualStart}–${x.actualEnd}`}>{x.noShow ? "absent" : "✓"}</span>}
+      {x.validatedAt && !x.noShow && x.actualStart && x.actualEnd ? (
+        // V2 §5 : une fois validé, le réel fait référence (paie) ; le prévu d'origine reste affiché, barré.
+        <>
+          <span className="num font-semibold" title="Heures réelles validées (référence pour la paie)">{hm(x.actualStart)} - {hm(x.actualEnd)}{x.actualBreakMinutes ? ` (${x.actualBreakMinutes}mn)` : ""}<span className="ml-1 text-success">✓</span></span>
+          {(x.actualStart !== x.startTime || x.actualEnd !== x.endTime) && <span className="num block text-[10px] opacity-70" title="Planning prévu d'origine"><s>{hm(x.startTime)} - {hm(x.endTime)}</s> prévu</span>}
+        </>
+      ) : <><span className="num">{hm(x.startTime)} - {hm(x.endTime)}{x.breakMinutes ? ` (${x.breakMinutes}mn)` : ""}</span>{x.validatedAt && <span className={x.noShow ? "ml-1 text-danger" : "ml-1 text-success"} title={x.noShow ? "Absent" : "Validé"}>{x.noShow ? "absent" : "✓"}</span>}</>}
     </>
   );
   const chipClass = (x: (typeof allShifts)[number]) => cn("block rounded-md border px-1.5 py-1 text-[11px] leading-tight", shiftColor(x).cls, canManage && "hover:ring-1 hover:ring-accent");

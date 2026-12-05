@@ -20,6 +20,7 @@ import { dispatchNotification } from "./notification-center";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { requireEstablishment } from "./scope";
 import { assertPeriodOpen } from "./period-guard";
+import { adjustmentDiff, recordAdjustments, shiftReference } from "./shift-adjustments";
 
 export class PlanningError extends Error {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -448,7 +449,7 @@ export const validationSchema = z.object({
 export type ValidationInput = z.input<typeof validationSchema>;
 
 /** Valide un shift passé avec ses heures réelles (par défaut celles prévues). Ne modifie pas le planning publié. */
-export async function validateShift(ctx: AccessContext, id: string, input: ValidationInput, dbx: DB = defaultDb) {
+export async function validateShift(ctx: AccessContext, id: string, input: ValidationInput, dbx: DB = defaultDb, opts: { autoReason?: string } = {}) {
   assertPermission(ctx, "team.manage");
   const before = await loadShift(ctx, id, dbx);
   if (!before.employeeId) throw new PlanningError("Un shift à pourvoir ne se valide pas : affectez d'abord un salarié.");
@@ -458,7 +459,24 @@ export async function validateShift(ctx: AccessContext, id: string, input: Valid
   const actual = { startTime: v.actualStart ?? before.startTime, endTime: v.actualEnd ?? before.endTime };
   if (actual.startTime === actual.endTime && !v.noShow) throw new PlanningError("Heures réelles : la fin doit différer du début.");
   if (!v.noShow && (v.actualBreakMinutes ?? before.breakMinutes) >= span(actual).end - span(actual).start) throw new PlanningError("La pause dépasse la durée travaillée.");
+  // V2 §5 : toute valeur retenue qui diffère de la référence (validation précédente, pointages, sinon planning) est
+  // justifiée et inscrite au journal des corrections (ancienne valeur, nouvelle, auteur, date, motif).
+  const ref = await shiftReference(dbx, ctx.organizationId, before);
+  const diff = adjustmentDiff(ref, v.noShow ? { noShow: true, start: null, end: null, breakMinutes: null }
+    : { noShow: false, start: actual.startTime, end: actual.endTime, breakMinutes: v.actualBreakMinutes ?? before.breakMinutes });
+  let adjustReason: string | null = null;
+  if (diff.length) {
+    if (reason) adjustReason = reason;
+    else if (v.reason?.trim()) adjustReason = validationReason(v.reason);
+    else if (opts.autoReason) adjustReason = opts.autoReason;
+    else if (ref.source === "prevu" && v.noShow) adjustReason = "Aucun pointage : absence constatée par le responsable";
+    else {
+      const was = ref.source === "pointage" ? `pointé ${ref.start}–${ref.end}, pause ${ref.breakMinutes} min` : `prévu ${ref.start}–${ref.end}, pause ${ref.breakMinutes} min`;
+      throw new PlanningError(`Heures différentes du ${ref.source === "pointage" ? "pointage" : "planning"} (${was}) : indiquez un motif, il reste dans le journal.`);
+    }
+  }
   return dbx.transaction(async (tx) => {
+    if (adjustReason) await recordAdjustments(tx, ctx, before, ref, diff, adjustReason);
     const [row] = await tx.update(schema.shifts).set({
       actualStart: v.noShow ? null : actual.startTime, actualEnd: v.noShow ? null : actual.endTime, actualBreakMinutes: v.noShow ? null : v.actualBreakMinutes ?? before.breakMinutes,
       meals: v.noShow ? 0 : v.meals, noShow: v.noShow, validatedAt: new Date(), validatedBy: ctx.userId, updatedAt: new Date(),
@@ -487,7 +505,17 @@ export async function validateDay(ctx: AccessContext, establishmentId: string, d
   if (d > todayParis()) throw new PlanningError("Une journée ne se valide qu'une fois arrivée.");
   await openPeriod(dbx, ctx, establishmentId, d);
   const meals = Math.min(3, Math.max(0, opts.mealsPerShift ?? 0));
+  // Validation « telle que prévue » : un shift dont les pointages diffèrent du planning garde la trace de l'écart (V2 §5).
+  const pending = await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId),
+    eq(schema.shifts.date, d), sql`${schema.shifts.employeeId} is not null`, sql`${schema.shifts.validatedAt} is null`));
+  const gaps: { s: (typeof pending)[number]; ref: Awaited<ReturnType<typeof shiftReference>>; diff: ReturnType<typeof adjustmentDiff> }[] = [];
+  for (const s of pending) {
+    const ref = await shiftReference(dbx, ctx.organizationId, s);
+    const diff = adjustmentDiff(ref, { noShow: false, start: s.startTime, end: s.endTime, breakMinutes: s.breakMinutes });
+    if (diff.length) gaps.push({ s, ref, diff });
+  }
   return dbx.transaction(async (tx) => {
+    for (const g of gaps) await recordAdjustments(tx, ctx, g.s, g.ref, g.diff, "Journée validée telle que prévue (validation groupée)");
     const rows = await tx.update(schema.shifts).set({
       actualStart: sql`${schema.shifts.startTime}`, actualEnd: sql`${schema.shifts.endTime}`, actualBreakMinutes: sql`${schema.shifts.breakMinutes}`,
       meals, noShow: false, validatedAt: new Date(), validatedBy: ctx.userId, updatedAt: new Date(),

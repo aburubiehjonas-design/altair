@@ -1202,6 +1202,38 @@ export const shifts = pgTable("shifts", {
   check("shifts_break_ck", sql`${t.breakMinutes} >= 0 AND ${t.breakMinutes} <= 240`),
 ]);
 
+/**
+ * Journal des corrections d'heures réelles d'un shift (V2 §5, v0.188) : chaque écart entre la valeur de référence
+ * (validée, pointée ou prévue) et la valeur validée par le responsable, avec l'auteur, la date et le motif.
+ * Le planning prévu d'origine reste dans `shifts` (start_time, end_time, break_minutes) : il n'est jamais écrasé.
+ * Ajout seul : aucune ligne n'est modifiée ni supprimée par l'application.
+ */
+export const shiftTimeAdjustments = pgTable("shift_time_adjustments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  shiftId: uuid("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  /** start | end | break | no_show */
+  field: text("field").notNull(),
+  /** Origine de l'ancienne valeur : valide (validation précédente), pointage, prevu. */
+  oldSource: text("old_source").notNull(),
+  oldValue: text("old_value"),
+  newValue: text("new_value"),
+  reason: text("reason").notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("shift_time_adjustments_shift_idx").on(t.shiftId),
+  index("shift_time_adjustments_org_idx").on(t.organizationId, t.establishmentId, t.createdAt),
+  index("shift_time_adjustments_employee_id_fk_idx").on(t.employeeId),
+  index("shift_time_adjustments_establishment_id_fk_idx").on(t.establishmentId),
+  index("shift_time_adjustments_created_by_fk_idx").on(t.createdBy),
+  check("shift_time_adjustments_field_ck", sql`${t.field} IN ('start', 'end', 'break', 'no_show')`),
+  check("shift_time_adjustments_source_ck", sql`${t.oldSource} IN ('valide', 'pointage', 'prevu')`),
+  check("shift_time_adjustments_reason_ck", sql`length(btrim(${t.reason})) >= 3`),
+]);
+
 /** Shifts prédéfinis d'un établissement (Matin 10:00–15:00…) pour planifier en un clic ou par glisser-déposer. */
 export const shiftTemplates = pgTable("shift_templates", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -5663,11 +5695,18 @@ export const salesChallenges = pgTable("sales_challenges", {
   targetValue: numeric("target_value", { precision: 14, scale: 3 }),
   results: jsonb("results").$type<{ rank: number | null; label: string; employeeId: string | null; employeeName: string | null; score: string | null; reward: string | null }[]>(),
   closedAt: timestamp("closed_at", { withTimezone: true }),
+  /** Visible dans l'application des salariés de l'établissement (V2 §12, v0.188). */
+  staffVisible: boolean("staff_visible").notNull().default(true),
+  /** Validation finale du classement par le responsable, avant attribution des récompenses (V2 §12). */
+  validatedAt: timestamp("validated_at", { withTimezone: true }),
+  validatedBy: uuid("validated_by").references(() => users.id),
+  validationNote: text("validation_note"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
   index("sales_challenges_org_idx").on(t.organizationId, t.establishmentId, t.toDay),
-  check("sales_challenges_metric_ck", sql`${t.metric} IN ('quantite', 'ca_ht', 'ca_heure')`),
+  index("sales_challenges_validated_by_fk_idx").on(t.validatedBy),
+  check("sales_challenges_metric_ck", sql`${t.metric} IN ('quantite', 'ca_ht', 'ca_heure', 'ticket_moyen')`),
   check("sales_challenges_range_ck", sql`${t.toDay} >= ${t.fromDay} AND ${t.toDay} - ${t.fromDay} <= 366`),
   check("sales_challenges_target_ck", sql`${t.targetValue} IS NULL OR ${t.targetValue} > 0`),
 ]);

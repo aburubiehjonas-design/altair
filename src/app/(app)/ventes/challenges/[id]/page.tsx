@@ -10,7 +10,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
-import { deleteChallengeAction } from "../actions";
+import { deleteChallengeAction, staffVisibleAction, validateChallengeAction } from "../actions";
 
 export const metadata: Metadata = { title: "Challenge" };
 const fmtDay = (d: string) => d.split("-").reverse().join("/");
@@ -21,7 +21,8 @@ export default async function ChallengePage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   let d;
   try { d = await challengeBoard(s.ctx, id, todayParis()); } catch (e) { if (e instanceof ChallengeError) notFound(); throw e; }
-  const { challenge: c, board, state } = d;
+  const { challenge: c, board, state, rankings } = d;
+  const canManage = hasPermission(s.ctx, "team.manage");
   const metric = CHALLENGE_METRICS.find((m) => m.code === c.metric)!;
   const frozen = c.closedAt && c.results;
   const leader = board.rows.find((r) => r.rank === 1);
@@ -32,7 +33,8 @@ export default async function ChallengePage({ params }: { params: Promise<{ id: 
         description={`Du ${fmtDay(c.fromDay)} au ${fmtDay(c.toDay)} · ${metric.label}${c.keywords.length ? ` · produits : ${c.keywords.join(", ")}` : ""}${c.categories.length ? ` · familles : ${c.categories.join(", ")}` : ""}`}
         actions={<Link href="/ventes/challenges" className="text-sm text-muted hover:text-fg">← Tous les challenges</Link>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Badge tone={state === "en_cours" ? "success" : "neutral"}>{state === "en_cours" ? "En cours" : state === "a_venir" ? "À venir" : c.closedAt ? "Terminé, résultat envoyé" : "Terminé"}</Badge>
+        <Badge tone={state === "en_cours" ? "success" : "neutral"}>{state === "en_cours" ? "En cours" : state === "a_venir" ? "À venir" : c.validatedAt ? "Terminé, résultat validé" : c.closedAt ? "Terminé, à valider" : "Terminé"}</Badge>
+        <Badge tone={c.staffVisible ? "info" : "neutral"}>{c.staffVisible ? "Visible des salariés" : "Masqué des salariés"}</Badge>
         {leader && <span className="text-sm">En tête : <strong>{leader.employeeName ?? leader.label}</strong> ({scoreText(c.metric, leader.score)})</span>}
       </div>
       {board.warnings.map((w) => <div key={w} className="mb-2"><Alert tone="warning" title={w} /></div>)}
@@ -46,7 +48,7 @@ export default async function ChallengePage({ params }: { params: Promise<{ id: 
       )}
 
       <Card data-challenge-board>
-        <CardTitle hint={frozen ? "Classement figé à la clôture ; le tableau ci-dessous est recalculé depuis les ventes actuelles." : "Recalculé à chaque import de ventes."}>Classement</CardTitle>
+        <CardTitle hint={c.validatedAt ? "Résultat validé ci-dessous ; ce tableau est recalculé depuis les ventes actuelles." : "Recalculé à chaque import de ventes (annulations et remboursements déduits)."}>Classement {state === "en_cours" ? "depuis le début" : ""}</CardTitle>
         {!board.rows.length ? <p className="text-sm text-muted">Pas encore de vente correspondante.</p> : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
@@ -69,17 +71,42 @@ export default async function ChallengePage({ params }: { params: Promise<{ id: 
         )}
       </Card>
 
-      {frozen && (
+      {rankings.length > 0 && (
+        <div className="mt-6 grid gap-4 md:grid-cols-3" data-challenge-rankings>
+          {rankings.map((w) => (
+            <Card key={w.key}>
+              <CardTitle hint={w.from === w.to ? fmtDay(w.from) : `${fmtDay(w.from)} → ${fmtDay(w.to)}`}>{w.label}</CardTitle>
+              {!w.board.rows.length ? <p className="text-sm text-muted">Pas encore de vente.</p> : (
+                <ol className="space-y-1 text-sm">{w.board.rows.slice(0, 5).map((r) => <li key={r.serverKey}>{r.rank ?? "—"}. {r.employeeName ?? r.label} · <span className="num">{scoreText(c.metric, r.score)}</span></li>)}</ol>
+              )}
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {c.closedAt && !c.validatedAt && canManage && (
+        <Card className="mt-6" data-challenge-validate>
+          <CardTitle hint="Les annulations, remboursements et corrections de caisse importés depuis la clôture sont pris en compte : le classement ci-dessus est à jour.">Validation finale</CardTitle>
+          <ActionForm action={validateChallengeAction} hidden={{ id: c.id }} submit="Valider le classement et attribuer les récompenses" className="space-y-2">
+            <label htmlFor="ch-note" className="block text-sm font-medium">Commentaire (facultatif, gardé au journal)</label>
+            <input id="ch-note" name="note" maxLength={500} className="h-9 w-full rounded-[10px] border border-border bg-field px-3 text-sm" />
+          </ActionForm>
+        </Card>
+      )}
+
+      {frozen && c.validatedAt && (
         <Card className="mt-6" data-challenge-results>
-          <CardTitle hint={`Clôturé le ${new Date(c.closedAt!).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`}>Résultat officiel</CardTitle>
+          <CardTitle hint={`Validé le ${new Date(c.validatedAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}${c.validationNote ? ` · ${c.validationNote}` : ""}`}>Résultat officiel</CardTitle>
           <ol className="space-y-1 text-sm">
             {c.results!.filter((r) => r.rank !== null).slice(0, 10).map((r) => <li key={`${r.rank}-${r.label}`}>{r.rank}. {r.employeeName ?? r.label} · {scoreText(c.metric, r.score)}{r.reward ? ` · ${r.reward}` : ""}</li>)}
           </ol>
         </Card>
       )}
 
-      {hasPermission(s.ctx, "team.manage") && (
-        <div className="mt-6">
+      {canManage && (
+        <div className="mt-6 flex flex-wrap items-start gap-3">
+          <ActionForm action={staffVisibleAction} hidden={{ id: c.id, visible: c.staffVisible ? "0" : "1" }} submit={c.staffVisible ? "Masquer aux salariés" : "Afficher aux salariés"}
+            buttonClass="h-9 rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
           <ActionForm action={deleteChallengeAction} hidden={{ id: c.id }} submit="Supprimer ce challenge" confirm="Supprimer ce challenge et son historique ?" buttonClass="h-9 rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-danger hover:bg-danger/8 hover:text-danger" />
         </div>
       )}

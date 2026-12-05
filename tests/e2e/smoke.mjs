@@ -597,6 +597,8 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.getByRole("link", { name: "Semaine", exact: true }).click();
   await row.getByRole("link", { name: /10h00 - 23h30/ }).click();
   await p.fill("#va-end", "23:45");
+  // V2 §5 : heures différentes du planning sans pointage → motif obligatoire, gardé au journal des corrections.
+  await p.fill("#va-reason", "Fermeture retardée par une table");
   await p.click("button:has-text('Valider le shift')");
   await row.getByText("✓").waitFor();
   await p.getByRole("link", { name: "Heures et budget" }).click();
@@ -816,6 +818,15 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   }
   await m.getByText("Demande envoyée à votre responsable.").waitFor();
   await shot(m, "28-salarie-profil");
+  // V2 §12 : la direction lance un challenge visible des salariés ; le salarié ouvre « Mes challenges ».
+  await p.goto(BASE + "/ventes/challenges?modele=desserts");
+  await p.fill("#c-name", `Desserts ${first}`);
+  await p.getByRole("button", { name: "Créer le challenge" }).click();
+  await p.waitForURL(/\/ventes\/challenges\/[0-9a-f-]{36}$/);
+  await p.getByText("Visible des salariés").waitFor();
+  await m.goto(BASE + "/moi/challenges");
+  await m.getByRole("heading", { name: "Mes challenges" }).waitFor();
+  await shot(m, "28b-salarie-challenges");
   await m.goto(BASE + "/messages/nouveau");
   await m.getByLabel("Direction (démo)").check();
   await m.fill("#first", `Bonjour, c'est ${first}`);
@@ -1356,6 +1367,14 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   const csv = await p.request.get(BASE + href);
   assert.equal(csv.status(), 200);
   assert.match(await csv.text(), /^\uFEFFSalarié;Équipe;Contrat;Heures hebdo contrat;Heures travaillées/);
+  // V2 §5 : document de fin de mois aussi en PDF et en Excel, anomalies listées.
+  await shot(p, "52-paie-fin-de-mois");
+  const pdfRes = await p.request.get(BASE + (await p.locator("[data-payroll-export-pdf]").getAttribute("href")));
+  assert.equal(pdfRes.status(), 200);
+  assert.equal(Buffer.from(await pdfRes.body()).subarray(0, 5).toString(), "%PDF-");
+  const xlsxRes = await p.request.get(BASE + (await p.locator("[data-payroll-export-xlsx]").getAttribute("href")));
+  assert.equal(xlsxRes.status(), 200);
+  assert.equal(Buffer.from(await xlsxRes.body()).subarray(0, 2).toString(), "PK");
   await p.goto(BASE + "/alertes");
   await p.getByText(/panne\(s\) bloquante\(s\)/).waitFor();
   // Devis du réparateur en PDF (lu automatiquement), validé par la direction ; étapes de la panne.

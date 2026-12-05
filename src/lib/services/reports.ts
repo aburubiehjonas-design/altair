@@ -25,6 +25,7 @@ import { dueDocuments } from "./business-docs";
 import { activeMailConfig, deliverOutbox, enqueueMail } from "./mail";
 import { listEstablishments } from "./structure";
 import { groupSummary } from "./group-dashboard";
+import { challengesDigest } from "./challenges";
 import { resolveEstablishmentScope } from "./scope";
 import { dispatchNotification } from "./notification-center";
 import { writeAudit } from "./audit";
@@ -96,6 +97,13 @@ export async function managementReport(ctx: AccessContext, selection: string | "
   if (can("documents.view")) {
     const due = (await dueDocuments(ctx, ids, today, dbx)).filter((d) => d.due.state === "expired" || d.due.state === "soon");
     if (due.length) sections.push({ key: "echeances", title: "Échéances à surveiller", lines: [], table: { columns: ["Document", "Échéance"], rows: due.map((d) => [`${d.title} (${docCategoryLabel(d.category)})`, `${frDate(d.expiresOn)} · ${dueLabel(d.due.state, d.due.days)}`]) } });
+  }
+
+  // Challenges des serveurs (V2 §12) : podium de la période, pour le rapport hebdomadaire et le briefing.
+  if (can("sales.view") && can("team.view")) {
+    const ch = await challengesDigest(ctx, ids, period, today, dbx);
+    if (ch.length) sections.push({ key: "challenges", title: "Challenges des serveurs", lines: [], table: { columns: ["Challenge", "Podium sur la période", "État"],
+      rows: ch.map((c) => [`${c.name} (du ${frDate(c.period.from)} au ${frDate(c.period.to)})`, c.podium.join(" · ") || "Pas encore de vente", c.status]) } });
   }
 
   if (!sections.length) throw new ReportError("Votre rôle ne donne accès à aucune donnée de rapport.");

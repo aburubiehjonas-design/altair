@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.191.0] — 05/12/2026 — Planning, pointeuse et paie reliés ; challenges dans l'application des salariés (V2 §5 et §12)
+
+### Ajouté
+- **Émargement** : rapprochement prévu / réel de chaque shift (retard, arrivée anticipée, départ anticipé, dépassement, durée avant pauses, pauses, durée de travail, écart et impact estimé en euros bruts pour les profils qui voient les salaires).
+- **Journal des corrections d'heures** (`shift_time_adjustments`) : toute heure validée différente de la référence (validation précédente, pointage, sinon planning) exige un motif ; ancienne valeur, nouvelle, auteur, date et motif sont conservés et affichés. Le planning prévu d'origine n'est jamais écrasé ; une fois validé, le planning affiche le réel et le prévu barré.
+- **Préparation de la paie** : document de fin de mois en PDF, Excel et CSV avec heures contractuelles (semaines du mois et base mensualisée), retards, dépassements, pauses, corrections, primes (avec l'accès aux salaires) et anomalies non résolues. Les colonnes de l'ancien CSV gardent leur place.
+- **Challenges** : application des salariés (« Mes challenges ») avec illustration, objectif, récompenses, temps restant, progression personnelle et classements du jour, de la semaine et du mois ; notification au lancement ; indicateur « ticket moyen HT » ; nouveaux modèles (cocktails, champagne, bouteilles, cafés gourmands, plat du jour, produit phare) ; validation finale avant l'attribution des récompenses ; section « Challenges des serveurs » dans les rapports.
+
+### Modifié
+- **Clôture des challenges** : le classement est proposé au responsable (« À valider ») et recalculé avec les annulations, remboursements et corrections de caisse jusqu'à sa validation ; les salariés ne sont prévenus du résultat qu'après.
+
 ## [0.190.0] — 04/12/2026 — Premiers parcours du restaurant pilote
 
 ### Ajouté

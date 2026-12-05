@@ -28,6 +28,7 @@ export const REPORT_INDICATORS: readonly ReportIndicator[] = [
   { key: "tresorerie", label: "Trésorerie (solde et 30 jours)", section: "tresorerie", sensitive: true, numeric: false },
   { key: "devis", label: "Devis envoyés et acceptés", section: "devis", sensitive: false, numeric: false },
   { key: "echeances", label: "Échéances de documents", section: "echeances", sensitive: false, numeric: false },
+  { key: "challenges", label: "Challenges des serveurs", section: "challenges", sensitive: false, numeric: false },
 ];
 export const isReportIndicator = (k: string) => REPORT_INDICATORS.some((i) => i.key === k);
 
@@ -35,7 +36,7 @@ export const REPORT_AUDIENCES = [
   { code: "proprietaire", label: "Propriétaire et associés", allowed: null as readonly string[] | null },
   { code: "direction", label: "Directeur", allowed: null },
   { code: "comptable", label: "Comptable", allowed: null },
-  { code: "equipe", label: "Responsables de salle et serveurs", allowed: ["revenueHt", "revenueTtc", "covers", "averageTicketTtc", "devis"] },
+  { code: "equipe", label: "Responsables de salle et serveurs", allowed: ["revenueHt", "revenueTtc", "covers", "averageTicketTtc", "devis", "challenges"] },
   { code: "cuisine", label: "Cuisine", allowed: ["covers", "foodCostRatio", "echeances"] },
 ] as const;
 export type ReportAudience = (typeof REPORT_AUDIENCES)[number]["code"];

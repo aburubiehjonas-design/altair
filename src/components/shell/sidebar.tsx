@@ -20,6 +20,7 @@ const PERSONAL = [
   { href: "/moi", label: "Mon planning", icon: CalendarDays, match: (p: string) => p === "/moi" },
   { href: "/moi/pointer", label: "Pointer", icon: Timer, match: (p: string) => p.startsWith("/moi/pointer") },
   { href: "/moi/equipe", label: "L'équipe", icon: Users, match: (p: string) => p.startsWith("/moi/equipe") },
+  { href: "/moi/challenges", label: "Mes challenges", icon: Target, match: (p: string) => p.startsWith("/moi/challenges") },
   { href: "/service", label: "Mon service", icon: ClipboardCheck, match: (p: string) => p.startsWith("/service") },
   { href: "/messages", label: "Messages", icon: MessageSquare, match: (p: string) => p.startsWith("/messages") },
   { href: "/haccp", label: "HACCP", icon: ShieldCheck, match: (p: string) => p.startsWith("/haccp") },

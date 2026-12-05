@@ -119,6 +119,22 @@ describe("Émargement", () => {
     expect(pay.rows.find((x) => x.employee.id === ana)).toMatchObject({ workedMin: 621, meals: 1, days: { validated: 1 } });
     expect(pay.rows.find((x) => x.employee.id === bob)?.noShows).toBe(1);
     await expect(validateEmargement(as("chef"), [{ shiftId: a.shiftId! }])).rejects.toThrow(PermissionDeniedError);
+    // V2 §5 : rapprochement prévu / réel d'Ana (prévu 11:00-22:00, pause 30 ; réel 11:12-22:03, pause 30) et impact estimé.
+    const ar = after.rows.find((x) => x.employee.id === ana)!;
+    expect(ar.gap).toEqual({ lateMin: 12, earlyArrivalMin: 0, earlyLeaveMin: 0, overrunMin: 3, grossMin: 651, breakMin: 30, netMin: 621, plannedNetMin: 630, deltaMin: -9 });
+    expect(ar.costImpact).toBe("-1.80"); // 9 min × 12 € brut / h
+    expect((await emargementDay(as("manager"), est, DAY, t("23:30"))).rows.find((x) => x.employee.id === ana)!.costImpact).toBeNull(); // pas d'accès aux salaires
+    expect(pay.rows.find((x) => x.employee.id === ana)).toMatchObject({ late: { count: 1, minutes: 12 }, overrunMin: 3, breakMin: 30 });
+    // Correction manuelle de Cyd (pointé 10:02-15:01) : motif obligatoire, journal (ancienne valeur, nouvelle, auteur, motif).
+    const cydMidi = after.rows.find((x) => x.employee.id === cyd && x.planned?.start === "10:00")!;
+    expect(cydMidi.reference).toEqual({ source: "pointage", start: "10:02", end: "15:01", breakMinutes: 0 });
+    const bad = await validateEmargement(A.ctx, [{ shiftId: cydMidi.shiftId!, actualStart: "10:02", actualEnd: "15:30", actualBreakMinutes: 0 }]);
+    expect(bad.errors.join()).toMatch(/motif/);
+    expect((await validateEmargement(A.ctx, [{ shiftId: cydMidi.shiftId!, actualStart: "10:02", actualEnd: "15:30", actualBreakMinutes: 0, reason: "Départ réel après la plonge" }])).validated).toBe(1);
+    const cydAfter = (await emargementDay(A.ctx, est, DAY, t("23:30"))).rows.find((x) => x.shiftId === cydMidi.shiftId)!;
+    expect(cydAfter.adjustments).toEqual([expect.objectContaining({ field: "end", oldSource: "pointage", oldValue: "15:01", newValue: "15:30", reason: "Départ réel après la plonge", author: "Emargement" })]);
+    expect(cydAfter.planned).toEqual({ start: "10:00", end: "15:00", breakMinutes: 0 }); // planning d'origine conservé
+    expect((await payrollMonth(A.ctx, est, "2026-11")).rows.find((x) => x.employee.id === cyd)!.corrections).toBe(1);
     await expect(reopenEmargement(A.ctx, a.shiftId!, "")).rejects.toThrow(/Motif obligatoire/);
     await reopenEmargement(A.ctx, a.shiftId!, "Heure d'arrivée à revoir");
     expect((await emargementDay(A.ctx, est, DAY, t("23:30"))).rows.find((x) => x.employee.id === ana)!.status).toBe("a_traiter");

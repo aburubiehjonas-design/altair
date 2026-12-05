@@ -56,6 +56,12 @@ describe("préparation de la paie", () => {
     // FIN-012 : jusqu'au dixième du contrat (2 h 24) à +10 %, le reste (2 h 06) à +25 %.
     expect(m.split).toMatchObject({ comp10: 144, comp25: 126 });
     expect(p.absenceKinds.map((k) => k.code)).toEqual(expect.arrayContaining(["conge_paye", "maladie"]));
+    // V2 §5 : document de fin de mois.
+    expect(e).toMatchObject({ contractMin: 5 * 35 * 60, contractMonthly: "151.67", late: { count: 0, minutes: 0 }, breakMin: 5 * 30, corrections: 0, bonuses: [], anomalies: [] });
+    expect(m).toMatchObject({ contractMin: 5 * 24 * 60, contractMonthly: "104.00", overrunMin: 30 });
+    expect(m.anomalies).toEqual(["4 shift(s) passé(s) non validé(s)", "3 journée(s) comptée(s) d'après le planning seul"]);
+    // Sans accès aux données salariales : primes non communiquées.
+    expect((await payrollMonth({ ...A.ctx, role: "manager" }, est, "2026-11")).rows.find((r) => r.employee.id === eva)!.bonuses).toBeNull();
   });
 
   it("pointages à valider signalés", async () => {

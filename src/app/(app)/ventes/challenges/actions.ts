@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { ChallengeError, createChallenge, deleteChallenge } from "@/lib/services/challenges";
+import { ChallengeError, createChallenge, deleteChallenge, setChallengeStaffVisible, validateChallenge } from "@/lib/services/challenges";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -24,6 +24,7 @@ export async function createChallengeAction(_p: FormState, f: FormData): Promise
     const r = await createChallenge(s.ctx, {
       establishmentId: str(f, "establishmentId"), name: str(f, "name"), preset: str(f, "preset"), metric: str(f, "metric"),
       keywords: str(f, "keywords"), categories: str(f, "categories"), fromDay: str(f, "fromDay"), toDay: str(f, "toDay"), rewards, targetValue: str(f, "targetValue"),
+      staffVisible: f.get("staffVisible") === "on",
     });
     id = r.id;
   } catch (e) { return toError(e); }
@@ -36,4 +37,20 @@ export async function deleteChallengeAction(_p: FormState, f: FormData): Promise
   try { await deleteChallenge(s.ctx, str(f, "id")); } catch (e) { return toError(e); }
   revalidatePath("/ventes/challenges");
   redirect("/ventes/challenges");
+}
+
+export async function validateChallengeAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  const id = str(f, "id");
+  try { await validateChallenge(s.ctx, id, str(f, "note") || null); } catch (e) { return toError(e); }
+  revalidatePath(`/ventes/challenges/${id}`);
+  return { status: "success", message: "Classement validé : récompenses attribuées, salariés prévenus." };
+}
+
+export async function staffVisibleAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  const id = str(f, "id");
+  try { await setChallengeStaffVisible(s.ctx, id, str(f, "visible") === "1"); } catch (e) { return toError(e); }
+  revalidatePath(`/ventes/challenges/${id}`);
+  return { status: "success", message: str(f, "visible") === "1" ? "Visible dans l'application des salariés." : "Masqué de l'application des salariés." };
 }

@@ -4,11 +4,11 @@ import { useRouter } from "next/navigation";
 import { Hourglass, UtensilsCrossed, X } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { CLOCK_KIND_LABEL, CLOCK_SOURCE_LABEL } from "@/lib/team/clock";
-import { EMARGEMENT_STATUS_LABEL, realDuration, type EmargementStatus } from "@/lib/team/emargement";
+import { ADJUSTMENT_FIELD_LABEL, EMARGEMENT_STATUS_LABEL, REFERENCE_SOURCE_LABEL, hoursText, realDuration, shiftGap, type EmargementStatus, type ShiftGap } from "@/lib/team/emargement";
 import type { EmargementPunch, EmargementRow } from "@/lib/services/emargement";
 import { reopenEmargementAction, validateEmargementAction } from "../actions";
 
-type Draft = { mode: "hours" | "noshow" | "empty"; start: string; end: string; pause: string; meal: boolean };
+type Draft = { mode: "hours" | "noshow" | "empty"; start: string; end: string; pause: string; meal: boolean; reason: string };
 const STATUS_CLASS: Record<EmargementStatus, string> = {
   valide: "bg-success/12 text-success", absent_valide: "bg-surface-3 text-muted", a_traiter: "bg-warning/12 text-warning", en_cours: "bg-info/12 text-info", en_retard: "bg-danger/12 text-danger",
   a_venir: "bg-surface-3 text-muted", sans_shift: "bg-danger/12 text-danger",
@@ -19,8 +19,34 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const field = "h-9 rounded-lg border border-border bg-field px-2 text-sm text-fg shadow-xs";
 
 function initialDraft(r: EmargementRow): Draft {
-  if (r.real) return { mode: "hours", start: r.real.start, end: r.real.end, pause: String(r.real.breakMinutes), meal: r.meals > 0 || r.mealTaken };
-  return { mode: "empty", start: r.planned?.start ?? "", end: r.planned?.end ?? "", pause: String(r.planned?.breakMinutes ?? 0), meal: false };
+  if (r.real) return { mode: "hours", start: r.real.start, end: r.real.end, pause: String(r.real.breakMinutes), meal: r.meals > 0 || r.mealTaken, reason: "" };
+  return { mode: "empty", start: r.planned?.start ?? "", end: r.planned?.end ?? "", pause: String(r.planned?.breakMinutes ?? 0), meal: false, reason: "" };
+}
+/** Le brouillon s'écarte-t-il de la référence (pointage, sinon planning) ? Un motif est alors obligatoire (V2 §5). */
+function needsReason(r: EmargementRow, d: Draft): boolean {
+  const ref = r.reference;
+  if (!ref) return false;
+  if (d.mode === "noshow") return ref.source === "pointage";
+  if (d.mode !== "hours") return false;
+  return d.start !== ref.start || d.end !== ref.end || (Number(d.pause) || 0) !== ref.breakMinutes;
+}
+const draftGap = (r: EmargementRow, d: Draft): ShiftGap | null => (r.status === "valide" ? r.gap
+  : r.planned && d.mode === "hours" && TIME_RE.test(d.start) && TIME_RE.test(d.end) && d.start !== d.end ? shiftGap(r.planned, { start: d.start, end: d.end, breakMinutes: Number(d.pause) || 0 }) : null);
+
+function GapCell({ g, cost }: { g: ShiftGap | null; cost: string | null }) {
+  if (!g) return <span className="text-muted">-</span>;
+  const tags: { t: string; c: string }[] = [];
+  if (g.lateMin) tags.push({ t: `Retard ${g.lateMin} min`, c: "text-danger" });
+  if (g.earlyLeaveMin) tags.push({ t: `Départ anticipé ${g.earlyLeaveMin} min`, c: "text-warning" });
+  if (g.earlyArrivalMin) tags.push({ t: `Arrivée anticipée ${g.earlyArrivalMin} min`, c: "text-info" });
+  if (g.overrunMin) tags.push({ t: `Dépassement ${g.overrunMin} min`, c: "text-warning" });
+  return (
+    <div className="space-y-0.5 text-xs">
+      {tags.length ? tags.map((x) => <p key={x.t} className={`font-medium ${x.c}`}>{x.t}</p>) : <p className="font-medium text-success">Conforme au planning</p>}
+      <p className="text-muted">Brut {hoursText(g.grossMin)} · pauses {g.breakMin} min</p>
+      <p className="text-muted">Écart {g.deltaMin >= 0 ? "+" : ""}{hoursText(g.deltaMin)}{cost !== null ? ` · ${Number(cost) >= 0 ? "+" : ""}${cost.replace(".", ",")} € brut estimé` : ""}</p>
+    </div>
+  );
 }
 const draftMinutes = (d: Draft) => d.mode === "hours" && TIME_RE.test(d.start) && TIME_RE.test(d.end) && d.start !== d.end ? realDuration(d.start, d.end, Number(d.pause) || 0) : null;
 
@@ -35,7 +61,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
 
   const selectable = useMemo(() => rows.filter((r) => canValidate && r.shiftId && r.status === "a_traiter"), [rows, canValidate]);
   const draftOf = (r: EmargementRow) => drafts[r.key] ?? initialDraft(r);
-  const ready = (r: EmargementRow) => { const d = draftOf(r); return d.mode === "noshow" || draftMinutes(d) !== null; };
+  const ready = (r: EmargementRow) => { const d = draftOf(r); return (d.mode === "noshow" || draftMinutes(d) !== null) && (!needsReason(r, d) || d.reason.trim().length >= 5); };
   const set = (key: string, patch: Partial<Draft>) => setDrafts((all) => {
     const r = rows.find((x) => x.key === key)!;
     return { ...all, [key]: { ...(all[key] ?? initialDraft(r)), ...patch } };
@@ -49,7 +75,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
     const items = chosen.filter(ready).map((r) => {
       const d = draftOf(r);
       return { shiftId: r.shiftId!, noShow: d.mode === "noshow", actualStart: d.mode === "hours" ? d.start : null, actualEnd: d.mode === "hours" ? d.end : null,
-        actualBreakMinutes: d.mode === "hours" ? Number(d.pause) || 0 : null, meals: d.mode === "hours" && d.meal ? 1 : 0 };
+        actualBreakMinutes: d.mode === "hours" ? Number(d.pause) || 0 : null, meals: d.mode === "hours" && d.meal ? 1 : 0, reason: needsReason(r, d) ? d.reason.trim() : null };
     });
     if (!items.length) return;
     start(async () => {
@@ -63,21 +89,21 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface-2/60 px-4 py-3">
-        <p className="text-sm text-muted">{chosen.length ? `${chosen.length} shift(s) sélectionné(s)` : "0 shift sélectionné"}{blocked.length ? ` · ${blocked.length} sans heures réelles` : ""}</p>
+        <p className="text-sm text-muted">{chosen.length ? `${chosen.length} shift(s) sélectionné(s)` : "0 shift sélectionné"}{blocked.length ? ` · ${blocked.length} sans heures réelles ou sans motif` : ""}</p>
         {msg && <p role="status" className={`text-sm font-medium ${msg.ok ? "text-success" : "text-warning"}`}>{msg.text}</p>}
         <button type="button" onClick={validate} disabled={!canValidate || pending || !chosen.length || blocked.length === chosen.length}
           className="ml-auto h-10 rounded-[10px] bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-40">{pending ? "Validation…" : "Valider"}</button>
       </div>
 
       <div className="min-w-0 overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs">
-        <table className="w-full min-w-[1080px] text-sm">
+        <table className="w-full min-w-[1240px] text-sm">
           <thead className="bg-surface-2 text-left text-xs font-semibold text-muted">
             <tr>
               <th className="w-10 px-3 py-3"><input type="checkbox" aria-label="Tout sélectionner" disabled={!selectable.length} checked={allOn}
                 onChange={(e) => setChecked(e.target.checked ? new Set(selectable.map((r) => r.key)) : new Set())} className="h-4 w-4 accent-[var(--accent)]" /></th>
               <th className="px-3 py-3">Collaborateur</th><th className="px-3 py-3">Planifié</th><th className="px-3 py-3">Émargé</th>
               <th className="px-3 py-3" title="Photo prise par la borne à l'arrivée et au départ">Contrôle</th>
-              <th className="px-3 py-3">Réel renseigné</th><th className="px-3 py-3">Durée</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3"><span className="sr-only">Détail</span></th>
+              <th className="px-3 py-3">Réel renseigné</th><th className="px-3 py-3">Durée</th><th className="px-3 py-3">Écart prévu / réel</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3"><span className="sr-only">Détail</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">{rows.map((r) => {
@@ -100,8 +126,9 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                   {r.status === "valide" && r.real ? <><p>{hm(r.real.start)} - {hm(r.real.end)}</p><p className="text-xs text-muted">Pause : {r.real.breakMinutes} min{r.meals ? " · repas" : ""}</p></>
                     : r.status === "absent_valide" ? <p className="text-muted">Absent</p>
                     : !editable ? <p className="text-muted">—</p>
-                    : d.mode === "noshow" ? <p className="flex items-center gap-2"><span className="font-medium text-danger">Pas venu</span>
+                    : d.mode === "noshow" ? <div className="space-y-1.5"><p className="flex items-center gap-2"><span className="font-medium text-danger">Pas venu</span>
                       <button type="button" onClick={() => set(r.key, { mode: r.real ? "hours" : "empty" })} className="text-xs text-accent hover:underline">Annuler</button></p>
+                      {needsReason(r, d) && <ReasonInput r={r} d={d} onChange={(v) => set(r.key, { reason: v })} />}</div>
                     : d.mode === "empty" ? <div className="flex flex-wrap items-center gap-2">
                       <button type="button" onClick={() => { set(r.key, { mode: "noshow" }); toggle(r.key, true); }} className="font-medium text-danger hover:underline">Pas venu ?</button>
                       <button type="button" onClick={() => set(r.key, { mode: "hours" })} className="text-xs text-accent hover:underline">Saisir les heures</button></div>
@@ -117,9 +144,11 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                         {r.real && !r.real.breakClocked && <span title="Pause non pointée : la pause prévue est reprise">pause prévue</span>}
                         <button type="button" onClick={() => set(r.key, { mode: "noshow" })} className="text-danger hover:underline">Pas venu ?</button>
                       </div>
+                      {needsReason(r, d) && <ReasonInput r={r} d={d} onChange={(v) => set(r.key, { reason: v })} />}
                     </div>}
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 font-medium">{minutes !== null && minutes !== undefined ? dur(minutes) : "-"}</td>
+                <td className="min-w-[170px] px-3 py-3"><GapCell g={draftGap(r, d)} cost={r.status === "valide" ? r.costImpact : null} /></td>
                 <td className="px-3 py-3"><span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_CLASS[r.status]}`}>{EMARGEMENT_STATUS_LABEL[r.status]}</span></td>
                 <td className="px-3 py-3"><button type="button" onClick={() => setOpen(r)} className="h-9 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Voir</button></td>
               </tr>
@@ -148,6 +177,33 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                 </li>
               ))}</ul>
             )}
+            {open.gap && open.planned && open.real && (
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 rounded-2xl bg-surface-2 p-4 text-sm sm:grid-cols-3">
+                <div><dt className="text-xs text-muted">Shift prévu</dt><dd className="font-medium">{hm(open.planned.start)} - {hm(open.planned.end)}</dd></div>
+                <div><dt className="text-xs text-muted">Shift réel</dt><dd className="font-medium">{hm(open.real.start)} - {hm(open.real.end)}</dd></div>
+                <div><dt className="text-xs text-muted">Statut</dt><dd className="font-medium">{EMARGEMENT_STATUS_LABEL[open.status]}</dd></div>
+                <div><dt className="text-xs text-muted">Retard</dt><dd>{open.gap.lateMin} min</dd></div>
+                <div><dt className="text-xs text-muted">Dépassement</dt><dd>{open.gap.overrunMin} min</dd></div>
+                <div><dt className="text-xs text-muted">Départ anticipé</dt><dd>{open.gap.earlyLeaveMin} min</dd></div>
+                <div><dt className="text-xs text-muted">Durée avant pauses</dt><dd>{hoursText(open.gap.grossMin)}</dd></div>
+                <div><dt className="text-xs text-muted">Pauses</dt><dd>{open.gap.breakMin} min</dd></div>
+                <div><dt className="text-xs text-muted">Durée de travail</dt><dd className="font-semibold">{hoursText(open.gap.netMin)}</dd></div>
+                <div className="col-span-2 sm:col-span-3"><dt className="text-xs text-muted">Impact sur la masse salariale</dt>
+                  <dd>{open.gap.deltaMin >= 0 ? "+" : ""}{hoursText(open.gap.deltaMin)} par rapport au prévu{open.costImpact !== null && open.status === "valide" ? `, soit ${open.costImpact.replace(".", ",")} € brut estimé (hors charges et majorations)` : ""}</dd></div>
+              </dl>
+            )}
+            {open.adjustments.length > 0 && (
+              <div className="mt-4">
+                <h3 className="mb-2 text-sm font-semibold">Historique des corrections</h3>
+                <ul className="space-y-1.5 text-sm">{open.adjustments.map((a) => (
+                  <li key={a.id} className="rounded-xl border border-border px-3 py-2">
+                    <p><span className="font-medium">{ADJUSTMENT_FIELD_LABEL[a.field]}</span> : {a.oldValue ?? "vide"} ({REFERENCE_SOURCE_LABEL[a.oldSource]}) → <span className="font-medium">{a.newValue ?? "vide"}</span></p>
+                    <p className="text-xs text-muted">{a.author}, le {new Date(a.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })} · motif : {a.reason}</p>
+                  </li>
+                ))}</ul>
+              </div>
+            )}
+            <p className="mt-3 text-xs text-muted">Le planning prévu d&apos;origine est conservé ; les heures validées servent de référence pour la paie.</p>
             {open.mealTaken && <p className="mt-3 flex items-center gap-2 text-sm text-muted"><UtensilsCrossed className="h-4 w-4" aria-hidden />Repas déclaré pris sur place au départ.</p>}
             {canValidate && open.shiftId && (open.status === "valide" || open.status === "absent_valide") && (
               <ActionForm action={reopenEmargementAction} hidden={{ shiftId: open.shiftId }} submit="Rouvrir ce shift" className="mt-4 space-y-2"
@@ -176,4 +232,15 @@ function Thumb({ p, label }: { p: EmargementPunch | null; label: string }) {
   if (!p) return <span className="grid h-11 w-11 place-items-center rounded-lg bg-surface-2 text-muted" title={`Pas de pointage de ${label}`}><Hourglass className="h-4 w-4" aria-hidden /></span>;
   if (!p.photo) return <span className="grid h-11 w-11 place-items-center rounded-lg border border-dashed border-border text-[10px] text-muted" title={`Pas de photo à l'${label}`}>{p.signature ? "signé" : "—"}</span>;
   return <a href={`/pointeuse/photo/${p.id}`} target="_blank" rel="noopener"><img src={`/pointeuse/photo/${p.id}`} alt={`Photo de l'${label} à ${p.time}`} loading="lazy" className="h-11 w-11 rounded-lg object-cover" /></a>;
+}
+
+function ReasonInput({ r, d, onChange }: { r: EmargementRow; d: Draft; onChange: (v: string) => void }) {
+  const ref = r.reference!;
+  return (
+    <label className="block text-xs text-warning">
+      Différent du {ref.source === "pointage" ? "pointage" : "planning"} ({hm(ref.start)} - {hm(ref.end)}, pause {ref.breakMinutes} min) : motif obligatoire
+      <input value={d.reason} onChange={(e) => onChange(e.target.value)} maxLength={500} placeholder="Ex. oubli de badge au départ" aria-label={`Motif de correction ${r.employee.name}`}
+        className="mt-1 h-8 w-full rounded-lg border border-warning/50 bg-field px-2 text-xs text-fg" />
+    </label>
+  );
 }

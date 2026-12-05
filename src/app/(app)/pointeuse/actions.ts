@@ -146,7 +146,7 @@ export async function setPhoneSettingsAction(_p: FormState, f: FormData): Promis
 }
 
 /* Émargement (v0.176) : validation des heures réelles, en lot. */
-export type EmargementItem = { shiftId: string; noShow: boolean; actualStart: string | null; actualEnd: string | null; actualBreakMinutes: number | null; meals: number };
+export type EmargementItem = { shiftId: string; noShow: boolean; actualStart: string | null; actualEnd: string | null; actualBreakMinutes: number | null; meals: number; reason?: string | null };
 export async function validateEmargementAction(items: EmargementItem[]): Promise<{ ok: boolean; message: string }> {
   const s = await requirePage("clock.manage");
   try {
