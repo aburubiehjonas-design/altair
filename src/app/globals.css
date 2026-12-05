@@ -1,86 +1,97 @@
 @import "tailwindcss";
 
 /*
- * ALTAIR Design System v3 — ivoire, rouge pâle et bordeaux (DESIGN_SYSTEM.md).
+ * ALTAIR Design System v4 — « Aigle tricolore » : ivoire, bleu marine et rouge du logo (DESIGN_SYSTEM.md).
  * Toutes les couleurs, rayons, ombres et mouvements passent par ces jetons : aucun écran ne fixe sa propre couleur.
  */
 /* Un seul thème : le clair (décision du porteur, 01/12/2026). Seuls les bandeaux « encre » (.ink) sont sombres, par dessin. */
 
 /* ── Thème clair ──────────────────────────────────────────────────────────────────────────────────────── */
 :root, :root[data-theme="light"] {
-  --bg: #faf7f2;              /* ivoire */
+  --bg: #f4f0e6;              /* ivoire du logo : cadre (menu, catégories) */
+  --canvas: #fbf9f4;          /* panneau de contenu, plus clair que le cadre */
   --surface: #ffffff;
-  --surface-2: #f7f1ea;
-  --surface-3: #eee6db;
-  --border: #e9dfd5;
-  --border-strong: #d4c3b9;
-  --text: #2a1d20;            /* encre chaude */
-  --text-muted: #675b58;
-  --silver: #6f625e;
-  --accent: #8f353c;          /* bordeaux des actions */
-  --accent-strong: #7d1426;
-  --accent-text: #8f353c;
-  --accent-soft: #fae7e5;     /* rouge pâle des sélections et pictogrammes */
-  --aube: #b8862f;            /* or : rares mises en avant */
-  --success: #0a633c;
+  --surface-2: #f2eee4;
+  --surface-3: #e8e3d6;
+  --border: #e5dfd0;
+  --border-strong: #cdc5b2;
+  --text: #13213f;            /* encre marine */
+  --text-muted: #566079;
+  --silver: #636b80;
+  --accent: #0c3974;          /* bleu marine du logo : actions et liens */
+  --accent-strong: #082a57;
+  --accent-text: #0c3974;
+  --accent-soft: #e4ebf6;     /* bleu pâle des sélections */
+  --aube: #c42f33;            /* rouge du logo : rares repères */
+  --success: #19613a;
   --warning: #8a5200;
-  --danger: #a8330a;          /* rouge orangé : se distingue du bordeaux de la marque */
-  --info: #1b64b3;
+  --danger: #a8330a;          /* rouge orangé : se distingue du rouge de la marque */
+  --info: #1b5fa8;
   --demo: #7429c9;
-  --success-solid: #0a633c;
+  --success-solid: #19613a;
   --warning-solid: #8a5200;
   --danger-solid: #a8330a;
-  --info-solid: #1b64b3;
+  --info-solid: #1b5fa8;
   --field: #ffffff;
-  --ring: #9a5359;
-  --ring-soft: rgb(155 28 49 / 0.14);
-  --elev-xs: 0 1px 2px rgb(45 30 22 / 0.05);
-  --elev-sm: 0 1px 2px rgb(45 30 22 / 0.05), 0 2px 6px -2px rgb(45 30 22 / 0.06);
-  --elev-md: 0 2px 4px rgb(45 30 22 / 0.04), 0 14px 32px -14px rgb(45 30 22 / 0.18);
-  --elev-lg: 0 4px 8px rgb(45 30 22 / 0.04), 0 32px 64px -28px rgb(45 30 22 / 0.28);
-  --elev-accent: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 6px 16px -6px rgb(155 28 49 / 0.5);
-  --side-bg: #1f1a1b;         /* fond des bandeaux « encre » (anthracite) */
+  --ring: #3a62a3;
+  --ring-soft: rgb(12 57 116 / 0.15);
+  --elev-xs: 0 1px 2px rgb(19 33 63 / 0.04);
+  --elev-sm: 0 1px 2px rgb(19 33 63 / 0.04), 0 4px 14px -6px rgb(19 33 63 / 0.08);
+  --elev-md: 0 2px 4px rgb(19 33 63 / 0.04), 0 16px 32px -16px rgb(19 33 63 / 0.18);
+  --elev-lg: 0 4px 8px rgb(19 33 63 / 0.04), 0 32px 64px -28px rgb(19 33 63 / 0.28);
+  --elev-accent: 0 1px 0 rgb(255 255 255 / 0.14) inset, 0 6px 16px -8px rgb(12 57 116 / 0.55);
+  --side-bg: #0b2147;         /* fond des bandeaux « encre » (marine profond) */
   --side-border: var(--border);
-  --ink-glow: rgb(178 34 58 / 0.55);
+  --ink-glow: rgb(222 58 58 / 0.32);
   --logo-surface: transparent;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236a6260' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  /* Couleur discrète de chaque catégorie (pictogrammes, pastilles) : texte AA sur sa teinte pâle. */
+  --mod-espace: #4b5468;     --mod-espace-soft: #eceef3;
+  --mod-pilotage: #0c3974;   --mod-pilotage-soft: #e4ebf6;
+  --mod-finance: #0b6b63;    --mod-finance-soft: #dcf1ec;
+  --mod-haccp: #2c6e2f;      --mod-haccp-soft: #e2f0dc;
+  --mod-rh: #6438b5;         --mod-rh-soft: #ece5f8;
+  --mod-achats: #a24a07;     --mod-achats-soft: #fbe8d4;
+  --mod-clients: #a8204f;    --mod-clients-soft: #fae1ea;
+  --mod-marketing: #7f5a00;  --mod-marketing-soft: #f6ebc8;
+  --mod-reglages: #42506a;   --mod-reglages-soft: #e7ebf1;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23566079' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: light;
 }
 
 /*
- * Zone « encre » : les bandeaux d'accueil (centre de commande, page publique, connexion) sont en anthracite.
+ * Zone « encre » : les bandeaux d'accueil (page publique, connexion) sont en marine profond.
  * Les jetons y sont redéfinis : les classes habituelles (text-fg, text-muted, hover:bg-surface-2…) s'adaptent seules.
- * Le menu latéral, lui, est clair (esprit Combo) : il n'utilise plus cette zone.
  */
 .ink, :root[data-theme="light"] .ink {
-  --surface: #2a2425;
-  --surface-2: rgb(255 255 255 / 0.06);
-  --surface-3: rgb(255 255 255 / 0.1);
-  --border: rgb(255 255 255 / 0.1);
-  --border-strong: rgb(255 255 255 / 0.2);
-  --text: #f7f2ea;
-  --text-muted: #bdb2ab;
-  --silver: #cfc5bd;
-  --accent: #b82a41;
-  --accent-text: #f2aab4;
-  --accent-soft: rgb(214 70 92 / 0.2);
-  --aube: #dcae5a;
-  --info: #8cc4ff;
-  --success: #5fd6a0;
+  --surface: #13305f;
+  --surface-2: rgb(255 255 255 / 0.07);
+  --surface-3: rgb(255 255 255 / 0.12);
+  --border: rgb(255 255 255 / 0.12);
+  --border-strong: rgb(255 255 255 / 0.22);
+  --text: #f8f5ec;
+  --text-muted: #b9c3d8;
+  --silver: #cdd4e3;
+  --accent: #c42f33;
+  --accent-text: #ffb3b0;
+  --accent-soft: rgb(222 58 58 / 0.2);
+  --aube: #ff8f8a;
+  --info: #9cc8ff;
+  --success: #6fd9a6;
   --warning: #f2b34c;
   --danger: #ff9a7a;
   --demo: #d3a6ff;
-  --field: rgb(255 255 255 / 0.06);
+  --field: rgb(255 255 255 / 0.07);
   --elev-xs: none;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b9aea8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b9c3d8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: dark;
-  --ring: rgb(242 170 180 / 0.7);
-  --logo-surface: #fae7e5;
+  --ring: rgb(255 179 176 / 0.75);
+  --logo-surface: transparent;
   color: var(--text);
 }
 
 @theme inline {
   --color-bg: var(--bg);
+  --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
@@ -107,10 +118,10 @@
   --background-color-danger: var(--danger-solid);
   --background-color-info: var(--info-solid);
   --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-instrument), "Iowan Old Style", Georgia, serif;
+  --font-display: var(--font-outfit), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-outfit), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-  --radius-card: 20px;
+  --radius-card: 22px;
   --radius-control: 12px;
   --shadow-xs: var(--elev-xs);
   --shadow-card: var(--elev-sm);
@@ -221,18 +232,30 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 .halo { background-image: radial-gradient(60% 120% at 12% 0%, var(--accent-soft), transparent 70%); }
 .grain-grid { background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 44px 44px; mask-image: radial-gradient(70% 60% at 50% 30%, black, transparent); }
 
-/* ── Menu latéral : large (étiquettes) ou replié en rail d'icônes, choix mémorisé (data-nav sur <html>) ─── */
-:root { --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1); --nav-w: 216px; --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
+/* ── Menu latéral (design v4) : colonne ivoire 264 px, repliable en rail d'icônes (data-nav sur <html>) ─── */
+:root { --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1); --nav-w: 264px; --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
+.nav-rail-only { display: none; }
 @media (min-width: 1024px) {
   :root { --tabbar-h: 0px; }
-  :root[data-nav="rail"] { --nav-w: 64px; }
+  :root[data-nav="rail"] { --nav-w: 72px; }
   :root[data-nav="rail"] .nav-label, :root[data-nav="rail"] .nav-group-title, :root[data-nav="rail"] .nav-extra { display: none; }
+  :root[data-nav="rail"] .nav-rail-only { display: flex; }
   :root[data-nav="rail"] .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
-  :root[data-nav="rail"] .nav-group { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
   :root[data-nav="rail"] .nav-collapse svg { transform: rotate(180deg); }
   .app-grid { grid-template-columns: var(--nav-w) minmax(0, 1fr); transition: grid-template-columns 220ms var(--ease-out-soft); }
 }
-.nav-scroll { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.14) transparent; }
+.nav-scroll { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+/* Boutons et titres de carte : la voix du logo (Outfit). */
+:where(button, .btn, h3) { font-family: var(--font-display); }
+
+/* Écran de chargement : l'aigle respire doucement, la barre glisse (coupés si « réduire les animations »). */
+@keyframes breathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.94); opacity: 0.82; } }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: no-preference) {
+  .logo-breathe { animation: breathe 1.6s ease-in-out infinite; }
+  .loading-bar { animation: slide 1.2s var(--ease-out-soft) infinite; }
+  .loading-delay { animation: fade-in 200ms ease-out 250ms backwards; }
+}
 
 /* Impression : toujours sur fond blanc, quel que soit le thème. */
 @media print {

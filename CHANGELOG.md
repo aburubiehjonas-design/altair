@@ -1,9 +1,24 @@
 # Journal des modifications
 
-## [0.201.0] — 05/12/2026 — Installer ALTAIR en un geste, une administration allégée
+## [0.203.0] — 05/12/2026 — Installer ALTAIR en un geste, une administration allégée
 ### Modifié
 - **Administration** : blocs « Journal d'audit — 30 derniers événements », « Consultations sensibles — 30 dernières » et « Fichiers générés téléchargés — 30 derniers » retirés à la demande de Jonas (la journalisation serveur continue) ; bouton « Journal d'audit » vers la page complète, qui reçoit « Vérifier l'intégrité du journal ». Sociétés, établissements et formulaires en deux colonnes indépendantes, sans vide.
 - **Mon profil** : la carte « ALTAIR sur mon téléphone » passe en tête de page et remplace la liste d'étapes par un bouton « Installer sur mon téléphone » (invite d'installation du navigateur : Chrome, Edge, Samsung Internet), une seule consigne sur iPhone (Apple n'autorise pas de bouton) et, sur ordinateur, un QR code vers Mon profil. « Installé » s'affiche quand ALTAIR est déjà ouvert depuis son icône.
+
+## [0.202.0] — 05/12/2026 — Design v4 « Aigle tricolore » avec le logo du porteur
+
+### Modifié
+- **Logo** : le logo fourni par Jonas (aigle blanc au trait rouge dans un carré bleu marine, mot « ALTAIR ») redessiné en vectoriel (`public/brand/altair-mark.svg`, `altair-wordmark.svg`, `altair-logo.svg`) et utilisé partout ; favicon (`src/app/favicon.ico`, `icon.svg`), icônes de l'application (192, 512, masquable, Apple) régénérés.
+- **Couleurs et typographie** (DESIGN_SYSTEM.md v4) : ivoire `#F4F0E6` (cadre) et `#FBF9F4` (contenu), bleu marine `#0C3974` (actions), rouge `#C42F33` (rares repères), encre marine `#13213F` ; titres, menu et boutons en Outfit, texte et chiffres en Inter ; Instrument Serif et Plus Jakarta Sans retirés. Mode clair seul.
+- **Navigation** : catégories en haut (Mon espace, Pilotage, HACCP, RH & Planning, Achats, Finance, Salle & clients, Marketing, Réglages, selon les droits et les offres), pages de la catégorie dans la colonne de gauche (téléphone : toutes, dans le tiroir), outils sous le logo (organisation ; nouveautés et plateforme pour le super-administrateur seulement), en haut à droite seulement une cloche de notifications, la pastille du compte (nom et rôle en infobulle) et la déconnexion. Plus rien en haut à droite. Une couleur discrète par catégorie (`--mod-*`) sur les pictogrammes. Règles : `src/lib/shell/categories.ts`.
+- **Un compte ne voit que ses modules** (demandes de Jonas du 05/12/2026) : socle réduit à l'Administration ; Automatisations, Conformité, Documents, Maintenance, Intégrations et Configuration guidée sous le nouvel interrupteur `SIDES["outils-secondaires"]` (`src/lib/modules/packs.ts`, masqués sans rien supprimer). « Mon profil » et la catégorie « Mon espace » retirés du menu (profil par le compte en bas de la colonne ; planning et pointage du salarié dans les onglets du téléphone). Menus : la carte (rentabilité de la carte, ventes ↔ fiches, menus et événements) masquée ; les fiches techniques restent dans Achats (entrée renommée « Fiches techniques »). « Bien démarrer avec ALTAIR » retiré. Nouveautés réservées au super-administrateur du site.
+- **Retirés du site** : boîte à idées (« Idées et suggestions », lien « Une idée ? Un souci ? », micro-question après usage, alerte des idées en retard), recherche sous le logo, configuration guidée (pages `/idees` et `/configuration` renvoyées à l'accueil ; code et données conservés), slogan en bas à gauche.
+- **Chargement** : écran avec le logo et une barre de progression quand une page de l'application tarde (`src/app/(app)/loading.tsx`), coupé si « réduire les animations ». Pas d'écran de chargement à la racine : il ferait passer les redirections (connexion) après l'affichage.
+
+## [0.201.0] — 05/12/2026 — Inscription immédiate
+
+### Modifié
+- **Inscription** : société, établissement et compte propriétaire créés et activés immédiatement, puis connexion automatique ; plus d'e-mail de confirmation ni de lien, plus besoin d'une boîte d'envoi de la plateforme pour ouvrir l'inscription. Une adresse déjà utilisée est refusée avec un message clair (connexion ou mot de passe oublié). Une inscription d'avant jamais confirmée est reprise par la nouvelle ; un compte encore « en attente » est activé à sa première connexion réussie.
 
 ## [0.200.0] — 05/12/2026 — Un profil plus simple
 ### Supprimé

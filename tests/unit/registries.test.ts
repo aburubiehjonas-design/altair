@@ -100,7 +100,8 @@ describe("Menu", () => {
     const shown = visibleModules().map((m) => m.slug);
     for (const slug of ["intelligence", "taches", "marketing"]) expect(shown).not.toContain(slug);
     expect(MODULES.map((m) => m.slug)).toEqual(expect.arrayContaining(["intelligence", "taches", "marketing"]));
-    expect(shown.length).toBe(MODULES.length - 3);
+    // + « Configuration guidée », retirée du site le 05/12/2026.
+    expect(shown.length).toBe(MODULES.length - 4);
     // Les autres modules de Croissance restent dans le menu.
     for (const slug of ["studio", "reseaux-sociaux", "reputation", "referencement"]) expect(shown).toContain(slug);
   });

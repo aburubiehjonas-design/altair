@@ -912,30 +912,20 @@ await step("e-mails Gmail et signature électronique d'un contrat", async () => 
   } finally { await sql.end(); }
 });
 
-await step("inscription publique d'un restaurant : confirmation de l'adresse, connexion, liste « Bien démarrer », textes juridiques", async () => {
-  // Envoi simulé : une organisation de test créée pour l'essai (copie de la boîte Gmail de démonstration de l'étape précédente) sert
-  // de boîte de la plateforme ; le lien est lu en base. La boîte d'une organisation de démonstration n'est jamais acceptée.
+await step("inscription publique d'un restaurant : compte créé et activé tout de suite, accueil des modules, textes juridiques", async () => {
+  // Depuis v0.201 (décision du porteur) : aucun e-mail de confirmation ni lien ; la personne arrive connectée sur son accueil.
   const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await sql.connect();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR", colorScheme: "dark" });
-  const testSlug = `test-e2e-${Date.now()}`;
   try {
-    const [demoBox] = (await sql.query("SELECT organization_id, secret_enc, public_config FROM integration_connections WHERE provider = 'gmail' AND status = 'connected' AND establishment_id IS NULL AND public_config->>'address' = 'restaurant.demo@gmail.com'")).rows;
-    assert.ok(demoBox, "boîte Gmail de démonstration connectée (étape précédente)");
-    // Boîte d'une organisation de démonstration : inscription indisponible.
-    await sql.query("INSERT INTO platform_settings (id, signup_open, mail_organization_id) VALUES (1, true, $1) ON CONFLICT (id) DO UPDATE SET signup_open = true, mail_organization_id = $1", [demoBox.organization_id]);
-    const pd = await ctx.newPage();
-    await pd.goto(BASE + "/inscription");
-    await pd.locator("[data-signup-unavailable]").waitFor();
-    await pd.close();
-    const [{ id: mailOrg }] = (await sql.query("INSERT INTO organizations (name, slug, is_test) VALUES ('TEST e2e', $1, true) RETURNING id", [testSlug])).rows;
-    await sql.query("INSERT INTO integration_connections (organization_id, provider, status, secret_enc, public_config) VALUES ($1, 'gmail', 'connected', $2, $3)", [mailOrg, demoBox.secret_enc, demoBox.public_config]);
-    await sql.query("UPDATE platform_settings SET mail_organization_id = $1 WHERE id = 1", [mailOrg]);
+    await sql.query("INSERT INTO platform_settings (id, signup_open) VALUES (1, true) ON CONFLICT (id) DO UPDATE SET signup_open = true");
     const email = `inscription.${Date.now()}@exemple.test`;
     const p = await ctx.newPage();
     await p.goto(BASE + "/login");
     await p.getByRole("link", { name: "Créer un compte pour mon restaurant" }).click();
     await p.waitForURL(BASE + "/inscription");
+    // Les trois modules proposés, cochés par défaut.
+    assert.equal(await p.locator('[data-signup-packs] input[name="packs"]:checked').count(), 3);
     await p.fill("#companyName", "SAS Essai E2E");
     await p.fill("#establishmentName", "Bistrot E2E");
     await p.fill("#city", "Nantes");
@@ -948,50 +938,18 @@ await step("inscription publique d'un restaurant : confirmation de l'adresse, co
     await shot(p, "29c-inscription");
     // Temps de saisie minimum (3 secondes) : un formulaire validé plus vite est refusé.
     await p.waitForTimeout(3200);
-    await p.getByRole("button", { name: "Créer mon compte" }).click();
-    await p.locator("[data-signup-done]").waitFor();
-    const row = (await sql.query("SELECT text FROM email_outbox WHERE kind = 'inscription' AND to_email = $1 ORDER BY created_at DESC LIMIT 1", [email])).rows[0];
-    const token = /#jeton=([\w-]+)/.exec(row?.text ?? "")?.[1];
-    assert.ok(token, "e-mail de confirmation en file");
-    // Avant confirmation : connexion refusée, avec un lien pour recevoir un nouveau lien.
-    await p.goto(BASE + "/login");
-    await p.fill("#email", email);
-    await p.fill("#password", "InscriptionE2E-2026");
-    await p.click("button[type=submit]");
-    await p.getByText(/pas encore confirmée/).waitFor();
-    await p.goto(`${BASE}/inscription/confirmer#jeton=${token}`);
-    // Le lien seul ne suffit pas : mauvais mot de passe refusé, puis le mot de passe choisi à l'inscription confirme.
-    await p.fill("#password", "MauvaisMotDePasse-1");
-    await p.getByRole("button", { name: "Confirmer mon adresse e-mail" }).click();
-    await p.getByText(/Mot de passe incorrect/).waitFor();
-    await p.fill("#password", "InscriptionE2E-2026");
-    await p.getByRole("button", { name: "Confirmer mon adresse e-mail" }).click();
-    await p.locator("[data-confirm-ok]").waitFor();
-    assert.ok(!p.url().includes("jeton"), "jeton retiré de l'adresse");
-    // Le lien ne sert qu'une fois (nouvelle page : un simple changement de #fragment ne recharge pas).
-    await p.goto("about:blank");
-    await p.goto(`${BASE}/inscription/confirmer#jeton=${token}`);
-    await p.fill("#password", "InscriptionE2E-2026");
-    await p.getByRole("button", { name: "Confirmer mon adresse e-mail" }).click();
-    await p.locator("[data-confirm-invalid]").waitFor();
-    await p.goto(BASE + "/login");
-    await p.fill("#email", email);
-    await p.fill("#password", "InscriptionE2E-2026");
-    await p.click("button[type=submit]");
-    // Double authentification retirée (ADR-205) : le propriétaire arrive directement dans ALTAIR, sans code.
-    await p.waitForURL((u) => !u.pathname.startsWith("/login") && !u.search.includes("2fa"));
-    await p.goto(BASE + "/finance/charges");
-    assert.ok(!p.url().includes("2fa=obligatoire"), "aucune double authentification imposée");
+    await p.getByRole("button", { name: /Créer mon compte/ }).click();
+    await p.waitForURL((u) => u.pathname === "/");
+    const row = (await sql.query("SELECT count(*)::int AS n FROM email_outbox WHERE to_email = $1", [email])).rows[0];
+    assert.equal(row.n, 0, "aucun e-mail de confirmation");
+    const [u] = (await sql.query("SELECT email_verification_pending FROM users WHERE email = $1", [email])).rows;
+    assert.equal(u.email_verification_pending, false, "compte activé");
     await p.goto(BASE + "/login/verification");
     assert.ok(!p.url().includes("/login/verification"), "l'étape de code n'existe plus");
     await p.goto(BASE + "/");
-    const start = p.locator("[data-getting-started]");
-    await start.waitFor();
-    assert.equal(await start.locator('[data-step="fournisseur"]').getAttribute("data-done"), "0");
-    await start.locator('[data-step="cashpad"]').getByText("bientôt", { exact: true }).waitFor();
-    await shot(p, "29d-bien-demarrer");
-    await start.locator('[data-step="horaires"] a').click();
-    await p.waitForURL(/\/reservations\/horaires/);
+    // « Bien démarrer avec ALTAIR » retiré du site (05/12/2026).
+    await p.locator("main h1").first().waitFor();
+    assert.equal(await p.locator("[data-getting-started]").count(), 0, "plus de liste « Bien démarrer »");
     // Aucune donnée d'une autre organisation n'est visible.
     await p.goto(BASE + "/fournisseurs");
     assert.ok(!(await p.getByText(e2eSupplier || "Fournisseur E2E inexistant").count()), "fournisseurs isolés");
@@ -1000,9 +958,6 @@ await step("inscription publique d'un restaurant : confirmation de l'adresse, co
     await p.goto(BASE + "/confidentialite");
     await p.locator("[data-legal-draft]").waitFor();
   } finally {
-    await sql.query("UPDATE platform_settings SET mail_organization_id = NULL WHERE id = 1").catch(() => {});
-    // Supprime l'organisation de test de l'essai (sa boîte et ses e-mails en file partent avec elle).
-    await sql.query("DELETE FROM organizations WHERE slug = $1 AND is_test = true", [testSlug]).catch((e) => console.warn("nettoyage TEST e2e :", e.message));
     await sql.end();
     await ctx.close();
   }
@@ -2545,105 +2500,23 @@ await step("gérant restreint : ne voit que son établissement", async () => {
   await ctx.close();
 });
 
-await step("boîte à idées : idée envoyée depuis un écran, triée par la direction, livrée et notifiée", async () => {
-  const title = `Commander depuis la fiche produit (e2e ${Date.now()})`;
+await step("design v4 : boîte à idées, recherche, configuration guidée retirées ; Nouveautés réservées au super-administrateur", async () => {
   const g = await loginAs("demo.gerant@altair.local");
   await g.page.waitForURL(BASE + "/");
   await g.page.goto(BASE + "/stocks");
-  await g.page.getByRole("link", { name: "Une idée ? Un souci ?" }).click();
-  await g.page.waitForURL(/\/idees\/nouvelle\?depuis=%2Fstocks/);
-  assert.equal(await g.page.locator("#fb-module").inputValue(), "stocks");
-  await g.page.fill("#fb-title", title);
-  await g.page.fill("#fb-body", "Un bouton Commander qui pré-remplit le bon de commande.");
-  await shot(g.page, "60-idee-formulaire");
-  await g.page.getByRole("button", { name: "Envoyer" }).click();
-  await g.page.waitForURL(/\/idees\/[0-9a-f-]+\?merci=1/);
-  await g.page.getByText("Merci, c'est envoyé !").waitFor();
-  const ideaUrl = g.page.url().replace(/\?.*$/, "");
-  const d = await loginAs("demo.direction@altair.local");
-  await d.page.waitForURL(BASE + "/");
-  await d.page.goto(BASE + "/idees/gestion");
-  await d.page.getByRole("link", { name: new RegExp(title.replace(/[()]/g, ".")) }).click();
-  await d.page.getByText("/stocks", { exact: true }).waitFor();
-  await d.page.selectOption("#fb-st", "livree");
-  await d.page.fill("#fb-n", "Disponible dès aujourd'hui, merci pour l'idée !");
-  await d.page.getByRole("button", { name: "Enregistrer et prévenir" }).click();
-  await d.page.getByText(/Marquée livrée/).waitFor();
-  await shot(d.page, "61-idee-livree-direction");
-  await d.ctx.close();
-  await g.page.goto(BASE + "/notifications");
-  await g.page.getByText(`C'est livré : ${title}`).waitFor();
-  await g.page.goto(BASE + "/nouveautes");
-  await g.page.getByText(title).waitFor();
-  await g.page.goto(ideaUrl);
-  await g.page.getByText("Livrée :", { exact: false }).waitFor();
-  await shot(g.page, "62-idee-livree");
-  await g.ctx.close();
-  // Nouveautés vues : mémorisé sur le compte, la pastille ne revient pas sur un autre appareil (navigateur neuf).
-  const g2 = await loginAs("demo.gerant@altair.local");
-  await g2.page.waitForURL(BASE + "/");
-  await g2.page.getByRole("link", { name: /^Nouveautés/ }).first().waitFor();
-  assert.equal(await g2.page.locator('[aria-label="Nouvelle mise à jour"]').count(), 0, "pastille Nouveautés déjà vue sur le compte");
-  await g2.ctx.close();
-  // Recherche globale depuis l'en-tête (direction : tous les établissements).
-  const o2 = await loginAs("demo.direction@altair.local");
-  await o2.page.waitForURL(BASE + "/");
-  await o2.page.fill("#global-q", "Lefèvre");
-  await o2.page.press("#global-q", "Enter");
-  await o2.page.waitForURL(/\/recherche\?q=Lef/);
-  await o2.page.locator('[data-search-group="clients"]').getByRole("link", { name: /Claire Lefèvre \(démo\)/ }).waitFor();
-  await shot(o2.page, "63-recherche-globale");
-  await o2.ctx.close();
-});
-
-await step("boîte à idées : feuille de route, devenir testeur, micro-question après usage", async () => {
-  const g = await loginAs("demo.gerant@altair.local");
-  await g.page.waitForURL(BASE + "/");
-  await g.page.clock.install();
-  // Chaque visite doit être hydratée pour compter (le compteur vit dans un useEffect).
-  for (let i = 0; i < 3; i++) { await g.page.goto(BASE + "/stocks"); await g.page.waitForLoadState("networkidle"); }
-  await g.page.clock.fastForward(21_000);
-  const q = g.page.getByRole("dialog", { name: "Une petite question" });
-  await q.getByText("« Stocks » vous a fait gagner du temps ?").waitFor();
-  await shot(g.page, "63-micro-question");
-  await q.getByRole("button", { name: "Non" }).click();
-  await q.locator("#pulse-comment").fill("Trop de clics pour un inventaire (e2e)");
-  await q.getByRole("button", { name: "Envoyer" }).click();
-  await q.getByText("Merci, c'est noté").waitFor();
-  // Déjà répondu pour cette partie : plus de question.
+  assert.equal(await g.page.getByRole("link", { name: "Une idée ? Un souci ?" }).count(), 0, "plus de lien vers la boîte à idées");
+  assert.equal(await g.page.locator("#global-q").count(), 0, "plus de recherche sous le logo");
+  assert.equal(await g.page.getByRole("link", { name: /^Nouveautés/ }).count(), 0, "Nouveautés réservées au super-administrateur");
+  for (const path of ["/idees", "/idees/nouvelle", "/idees/gestion", "/configuration", "/configuration/salaries", "/nouveautes"]) {
+    await g.page.goto(BASE + path);
+    await g.page.waitForURL(BASE + "/");
+  }
+  // Catégories en haut, pages de la catégorie à gauche.
   await g.page.goto(BASE + "/stocks");
-  await g.page.waitForLoadState("networkidle");
-  await g.page.clock.fastForward(21_000);
-  assert.equal(await g.page.getByRole("dialog", { name: "Une petite question" }).count(), 0);
-  await g.page.goto(BASE + "/idees");
-  await g.page.getByRole("link", { name: "Feuille de route" }).click();
-  await g.page.waitForURL(BASE + "/idees/feuille-de-route");
-  await g.page.getByRole("heading", { name: /Livré récemment/ }).waitFor();
-  await g.page.getByRole("button", { name: "Devenir testeur" }).click();
-  await g.page.getByText(/Bienvenue parmi les Testeurs ALTAIR/).waitFor();
-  await g.page.getByText("vous en faites partie").waitFor();
-  await shot(g.page, "64-feuille-de-route");
+  await g.page.getByRole("navigation", { name: "Catégories" }).getByRole("link", { name: "Achats" }).waitFor();
+  await g.page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Stocks" }).waitFor();
+  await shot(g.page, "60-design-v4-achats");
   await g.ctx.close();
-  const d = await loginAs("demo.direction@altair.local");
-  await d.page.waitForURL(BASE + "/");
-  await d.page.goto(BASE + "/idees/gestion");
-  await d.page.getByText("Trop de clics pour un inventaire (e2e)").waitFor();
-  await d.page.getByRole("cell", { name: "Gérant Café (démo)" }).waitFor();
-  await shot(d.page, "65-resultats-direction");
-  await d.ctx.close();
-});
-
-await step("boîte à idées sans entraide : contributeurs comptés sur les idées, page Entraide retirée", async () => {
-  const d = await loginAs("demo.direction@altair.local");
-  await d.page.waitForURL(BASE + "/");
-  await d.page.goto(BASE + "/idees/contributeurs");
-  await d.page.getByRole("heading", { name: "Contributeurs" }).waitFor();
-  assert.equal(await d.page.getByRole("navigation", { name: "Boîte à idées" }).getByRole("link", { name: "Entraide" }).count(), 0, "plus d'onglet Entraide");
-  assert.equal(await d.page.getByRole("button", { name: "Nommer" }).count(), 0, "plus d'ambassadeurs");
-  await shot(d.page, "66-contributeurs");
-  await d.page.goto(BASE + "/idees/entraide");
-  await d.page.getByRole("heading", { name: "Page introuvable" }).waitFor();
-  await d.ctx.close();
 });
 
 await step("console de la plateforme : introuvable (404) pour un compte qui n'en est pas administrateur", async () => {
@@ -2780,42 +2653,6 @@ await step("masse salariale : prévu, réel, ratio et détail par jour", async (
   g.page.once("dialog", (d) => d.accept());
   await row.locator("button:has-text('Supprimer')").click();
   await row.waitFor({ state: "detached" });
-  await g.ctx.close();
-});
-
-await step("configuration guidée : 5 phases, prochaine étape, « pas concerné » puis annulation", async () => {
-  const g = await loginAs("demo.direction@altair.local");
-  await g.page.waitForURL(BASE + "/");
-  await g.page.goto(BASE + "/configuration");
-  await g.page.getByRole("heading", { name: "Configuration guidée" }).waitFor();
-  assert.equal(await g.page.locator("[data-phase]").count(), 5);
-  assert.equal(await g.page.locator('[data-step="cashpad"]').getAttribute("data-status"), "awaiting_api", "Cashpad jamais coché");
-  assert.ok(await g.page.locator("[data-quick-setup]").count() >= 1, "réglage express par établissement");
-  await shot(g.page, "70-configuration-guidee");
-  const gmail = g.page.locator('[data-step="gmail"]');
-  if ((await gmail.getAttribute("data-status")) === "todo") {
-    await gmail.getByRole("button", { name: "Pas concerné" }).click();
-    await g.page.locator('[data-step="gmail"][data-status="skipped"]').waitFor();
-    await g.page.locator('[data-step="gmail"]').getByRole("button", { name: "Annuler" }).click();
-    await g.page.locator('[data-step="gmail"][data-status="todo"]').waitFor();
-  }
-  await g.ctx.close();
-});
-
-await step("configuration guidée : import de salariés par fichier (aperçu, puis import) et carte depuis les ventes", async () => {
-  const g = await loginAs("demo.direction@altair.local");
-  await g.page.waitForURL(BASE + "/");
-  await g.page.goto(BASE + "/configuration/salaries");
-  const stamp = String(Date.now()).slice(-6);
-  await g.page.locator("#setup-file").setInputFiles({ name: "paie.csv", mimeType: "text/csv", buffer: Buffer.from(`Prénom;Nom;Service\nImport${stamp};Exemple;Cuisine\n`) });
-  await g.page.getByRole("button", { name: "Voir l'aperçu" }).click();
-  await g.page.getByText(/Aperçu : 1 salarié\(s\) à créer/).waitFor();
-  assert.equal(await g.page.locator('[data-import-line="new"]').count(), 1);
-  await g.page.getByRole("button", { name: /^Importer 1 ligne/ }).click();
-  await g.page.getByText("1 salarié(s) créé(s).").waitFor();
-  await g.page.goto(BASE + "/configuration/carte");
-  await g.page.getByRole("heading", { name: "Votre carte, depuis vos ventes" }).waitFor();
-  await shot(g.page, "71-carte-depuis-ventes");
   await g.ctx.close();
 });
 

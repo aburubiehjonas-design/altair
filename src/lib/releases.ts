@@ -17,12 +17,33 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.201.0",
+    version: "0.203.0",
     date: "2026-12-05",
     title: "Installer ALTAIR en un geste, une administration allégée",
     highlights: [
       { text: "La page Administration ne montre plus le journal d'audit, les consultations sensibles ni les fichiers téléchargés : elle garde sociétés, établissements et membres, rangés sans vide. Le journal complet reste accessible par le bouton « Journal d'audit ».", href: "/administration" },
       { text: "En haut de Mon profil, un bouton « Installer sur mon téléphone » remplace la liste d'étapes (Android). Sur iPhone, une seule ligne : Partager, puis « Sur l'écran d'accueil ». Sur ordinateur, un QR code ouvre ALTAIR sur le téléphone.", href: "/profil" },
+    ],
+  },
+  {
+    version: "0.202.0",
+    date: "2026-12-05",
+    title: "Nouveau design avec le logo ALTAIR",
+    highlights: [
+      { text: "Le nouveau logo (l'aigle tricolore) est partout : sur le site, dans l'onglet du navigateur et sur l'icône de l'application installée sur le téléphone." },
+      { text: "Un design plus simple et plus aéré : fond ivoire, bleu marine et une touche de rouge, nouvelle police pour les titres, une petite couleur par catégorie (HACCP en vert, RH & Planning en violet, Achats en orange…)." },
+      { text: "Les catégories sont maintenant en haut de l'écran, et les pages de la catégorie choisie dans la colonne de gauche. Recherche, « Une idée ? », notifications, nouveautés, démonstration et changement de restaurant sont juste sous le logo." },
+      { text: "Quand une page met du temps à s'afficher, le logo ALTAIR apparaît avec une barre de chargement." },
+      { text: "Plus simple : chaque compte ne voit que ses modules et l'Administration. La boîte à idées, la recherche, la configuration guidée, « Mon espace », « Bien démarrer avec ALTAIR » et le slogan sont retirés ; Automatisations, Conformité, Documents, Maintenance, Intégrations et les menus de la carte sont masqués (les fiches techniques restent dans Achats) pour l'instant (rien n'est supprimé)." },
+    ],
+  },
+  {
+    version: "0.201.0",
+    date: "2026-12-05",
+    title: "Inscription immédiate, sans e-mail de confirmation",
+    highlights: [
+      { text: "Un restaurant qui s'inscrit est créé et activé tout de suite : plus d'e-mail de confirmation ni de lien à ouvrir. Il arrive directement sur son accueil, connecté.", href: "/inscription" },
+      { text: "Une adresse e-mail déjà utilisée est signalée clairement à l'inscription : il suffit de se connecter ou d'utiliser « Mot de passe oublié »." },
     ],
   },
   {
