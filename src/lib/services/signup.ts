@@ -22,7 +22,7 @@ import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
-import { signupExistingMail, signupVerifyMail } from "@/lib/mail/messages";
+import { signupVerifyMail } from "@/lib/mail/messages";
 import { PACK_CODES } from "@/lib/modules/packs";
 import { writeAudit } from "./audit";
 import { countRecent, hashPassword, hashToken, isThrottled, recordFailure, validatePasswordPolicy, verifyPassword } from "./auth";
@@ -75,14 +75,15 @@ export const signupSchema = z.object({
 });
 export type SignupInput = z.input<typeof signupSchema>;
 
-export type SignupAvailability = { open: true; organizationId: string; cfg: MailConfig } | { open: false; reason: "closed" | "mail" };
+export type SignupAvailability = { open: true } | { open: false; reason: "closed" | "mail" };
 
-/** Inscription possible ? Fermée par la plateforme, ou aucune boîte d'envoi pour confirmer l'adresse. */
+/**
+ * Inscription possible ? Seulement fermée par la plateforme : depuis v0.201 (décision du porteur), le compte est créé et activé
+ * tout de suite, sans e-mail de confirmation, donc sans boîte d'envoi nécessaire.
+ */
 export async function signupAvailability(dbx: DB = defaultDb): Promise<SignupAvailability> {
   const settings = await getPlatformSettings(dbx);
-  if (!settings.signupOpen) return { open: false, reason: "closed" };
-  const mail = await platformMail(dbx);
-  return mail ? { open: true, ...mail } : { open: false, reason: "mail" };
+  return settings.signupOpen ? { open: true } : { open: false, reason: "closed" };
 }
 
 export const UNAVAILABLE_MESSAGE = {
@@ -140,8 +141,8 @@ export function checkStamp(stamp: string, now = Date.now(), ip: string | null = 
 }
 
 export type SignupResult =
-  | { ok: true; outcome: "created" | "existing" | "resent" | "ignored"; sent: boolean; mailOrganizationId?: string; organizationId?: string }
-  | { ok: false; error: string };
+  | { ok: true; outcome: "created" | "ignored"; sent: boolean; organizationId?: string; email?: string }
+  | { ok: false; error: string; outcome?: "existing" };
 
 async function userByEmail(dbx: DB | Tx, email: string) {
   const [u] = await dbx.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${email}`).limit(1);
@@ -179,61 +180,45 @@ async function homeOrganization(dbx: DB | Tx, userId: string) {
 type Submission = { v: z.output<typeof signupSchema>; passwordHash: string };
 
 /**
- * Adresse déjà inscrite : avertissement à cette adresse (2 par 24 heures au plus). Si le compte attend encore sa confirmation
- * (jamais connecté), la nouvelle inscription remplace l'ancienne (mot de passe, nom, société, restaurant) et un nouveau lien part :
- * les anciens liens cessent de fonctionner. Une inscription faite par quelqu'un d'autre avec cette adresse ne garde donc rien.
+ * Adresse déjà inscrite. Une inscription d'avant v0.201 jamais confirmée ni utilisée (seul membre de son organisation) est remplacée
+ * par la nouvelle et activée ; sinon l'inscription est refusée (la personne se connecte ou réinitialise son mot de passe).
  */
-async function handleExisting(user: typeof schema.users.$inferSelect, meta: Meta, mail: { organizationId: string; cfg: MailConfig }, sub: Submission, dbx: DB): Promise<SignupResult> {
-  if (user.disabledAt) return { ok: true, outcome: "existing", sent: false };
-  if (user.emailVerificationPending && !user.lastLoginAt) {
-    const home = await homeOrganization(dbx, user.id);
-    if (!home) return { ok: true, outcome: "resent", sent: false };
-    const { v } = sub;
-    const sent = await dbx.transaction(async (tx) => {
-      const ok = await issueVerification(tx, user, home.id, mail, meta.ip);
-      // Rien n'est remplacé si aucun lien ne part (limite atteinte) : l'ancien lien garde l'ancien mot de passe.
-      const [members] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.memberships).where(eq(schema.memberships.organizationId, home.id));
-      const replaced = ok && (members?.n ?? 0) === 1;
-      if (replaced) {
-        await tx.update(schema.users).set({ passwordHash: sub.passwordHash, displayName: `${v.firstName} ${v.lastName}`, failedLoginCount: 0, lockedUntil: null })
-          .where(and(eq(schema.users.id, user.id), eq(schema.users.emailVerificationPending, true)));
-        await tx.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
-        await tx.update(schema.organizations).set({ name: v.companyName, modulePacks: [...v.modulePacks] }).where(eq(schema.organizations.id, home.id));
-        await tx.update(schema.companies).set({ legalName: v.companyName }).where(eq(schema.companies.organizationId, home.id));
-        await tx.update(schema.establishments).set({ name: v.establishmentName, city: v.city }).where(eq(schema.establishments.organizationId, home.id));
-      }
-      await writeAudit(tx, { organizationId: home.id, userId: user.id, action: replaced ? "auth.signup_replaced" : "auth.signup_resend", entityType: "user", entityId: user.id, ip: meta.ip,
-        before: replaced ? { displayName: user.displayName, companyName: home.name } : undefined,
-        after: { emailed: ok, via: "inscription", ...(replaced ? { displayName: `${v.firstName} ${v.lastName}`, companyName: v.companyName } : {}) } });
-      return ok;
-    });
-    return { ok: true, outcome: "resent", sent, mailOrganizationId: mail.organizationId };
-  }
-  // Compte jamais utilisé (créé par un restaurant, jamais connecté) : personne à prévenir, rien n'est envoyé.
-  if (user.emailVerificationPending || !user.lastLoginAt) return { ok: true, outcome: "existing", sent: false };
-  const [recent] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.emailOutbox)
-    .where(and(eq(schema.emailOutbox.organizationId, mail.organizationId), eq(schema.emailOutbox.kind, SIGNUP_NOTICE_KIND), eq(schema.emailOutbox.toEmail, user.email.toLowerCase()),
-      gt(schema.emailOutbox.createdAt, new Date(Date.now() - 86_400_000))));
-  if ((recent?.n ?? 0) >= SIGNUP_LIMITS.noticePerEmailDay) return { ok: true, outcome: "existing", sent: false };
-  const sent = await dbx.transaction(async (tx) => {
-    if (await platformQuotaReached(tx, mail.organizationId, meta.ip)) return false;
-    const ok = await enqueueMail(tx, mail.organizationId, { kind: SIGNUP_NOTICE_KIND, to: user.email, ...signupExistingMail({ loginLink: `${mail.cfg.appUrl}/login`, forgotLink: `${mail.cfg.appUrl}/mot-de-passe-oublie`, sender: "L'équipe ALTAIR" }) }, mail.cfg);
-    await writeAudit(tx, { organizationId: null, userId: user.id, action: "auth.signup_existing", entityType: "user", entityId: user.id, ip: meta.ip, after: { emailed: ok } });
-    return ok;
+async function handleExisting(user: typeof schema.users.$inferSelect, meta: Meta, sub: Submission, dbx: DB): Promise<SignupResult> {
+  if (user.disabledAt || !user.emailVerificationPending || user.lastLoginAt) return { ok: false, error: EXISTING_MESSAGE, outcome: "existing" };
+  const home = await homeOrganization(dbx, user.id);
+  if (!home) return { ok: false, error: EXISTING_MESSAGE, outcome: "existing" };
+  const { v } = sub;
+  return dbx.transaction(async (tx) => {
+    const [members] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.memberships).where(eq(schema.memberships.organizationId, home.id));
+    if ((members?.n ?? 0) !== 1) return { ok: false as const, error: EXISTING_MESSAGE, outcome: "existing" as const };
+    await tx.update(schema.users).set({ passwordHash: sub.passwordHash, displayName: `${v.firstName} ${v.lastName}`, emailVerificationPending: false, failedLoginCount: 0, lockedUntil: null })
+      .where(eq(schema.users.id, user.id));
+    await tx.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
+    await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, user.id), isNull(schema.accountInvites.usedAt)));
+    await tx.update(schema.organizations).set({ name: v.companyName, modulePacks: [...v.modulePacks], requireMfa: false }).where(eq(schema.organizations.id, home.id));
+    await tx.update(schema.companies).set({ legalName: v.companyName }).where(eq(schema.companies.organizationId, home.id));
+    await tx.update(schema.establishments).set({ name: v.establishmentName, city: v.city }).where(eq(schema.establishments.organizationId, home.id));
+    await writeAudit(tx, { organizationId: home.id, userId: user.id, action: "auth.signup_replaced", entityType: "user", entityId: user.id, ip: meta.ip,
+      before: { displayName: user.displayName, companyName: home.name }, after: { displayName: `${v.firstName} ${v.lastName}`, companyName: v.companyName, activated: true } });
+    return { ok: true as const, outcome: "created" as const, sent: false, organizationId: home.id, email: user.email };
   });
-  return { ok: true, outcome: "existing", sent, mailOrganizationId: mail.organizationId };
 }
 
+/** Adresse déjà inscrite : la personne se connecte ou réinitialise son mot de passe. */
+export const EXISTING_MESSAGE = "Un compte existe déjà avec cette adresse e-mail. Connectez-vous, ou utilisez « Mot de passe oublié ».";
+
 /**
- * Inscription d'un restaurant. Les erreurs renvoyées ne disent jamais si l'adresse est déjà inscrite.
- * `outcome` et `sent` servent seulement aux tests et au journal (jamais montrés à l'utilisateur).
+ * Inscription d'un restaurant (v0.201, décision du porteur du 05/12/2026) : société, établissement et compte propriétaire créés
+ * ET activés immédiatement, sans e-mail de confirmation ni lien ; la page connecte ensuite la personne. Une adresse déjà utilisée
+ * est refusée avec un message clair, sauf une inscription d'avant v0.201 jamais confirmée ni utilisée, reprise par la nouvelle.
+ * `outcome` sert aux tests et au journal.
  */
 export async function registerRestaurant(input: Record<string, unknown>, meta: Meta, guard: { stamp: string; honeypot: string; now?: number }, dbx: DB = defaultDb): Promise<SignupResult> {
   const avail = await signupAvailability(dbx);
   if (!avail.open) return { ok: false, error: UNAVAILABLE_MESSAGE[avail.reason] };
   if (await isThrottled(meta.ip, dbx) || await countRecent(meta.ip, "signup", 60, dbx) >= SIGNUP_LIMITS.perIpHour)
     return { ok: false, error: "Trop de demandes depuis cette connexion. Réessayez dans une heure." };
-  // Champ piège rempli : un robot. Même réponse qu'une inscription réussie, rien n'est créé.
+  // Champ piège rempli : un robot. Rien n'est créé.
   if (guard.honeypot) { await recordFailure(meta.ip, "signup", dbx); return { ok: true, outcome: "ignored", sent: false }; }
   const stamp = checkStamp(guard.stamp, guard.now, meta.ip);
   if (stamp === "fast") return { ok: false, error: "Formulaire validé trop vite : vérifiez vos informations, puis validez à nouveau." };
@@ -243,50 +228,42 @@ export async function registerRestaurant(input: Record<string, unknown>, meta: M
   const v = parsed.data;
   const policy = validatePasswordPolicy(v.password);
   if (policy) return { ok: false, error: policy };
-  if (await platformQuotaReached(dbx, avail.organizationId, meta.ip)) return { ok: false, error: UNAVAILABLE_MESSAGE.busy };
   await recordFailure(meta.ip, "signup", dbx);
-  // Empreinte calculée dans tous les cas : même temps de réponse que l'adresse soit connue ou non.
   const passwordHash = await hashPassword(v.password);
   const existing = await userByEmail(dbx, v.email);
-  if (existing) return handleExisting(existing, meta, avail, { v, passwordHash }, dbx);
+  if (existing) return handleExisting(existing, meta, { v, passwordHash }, dbx);
 
   const displayName = `${v.firstName} ${v.lastName}`;
   try {
     return await dbx.transaction(async (tx) => {
       const slug = `${slugify(v.companyName).slice(0, 60)}-${randomBytes(3).toString("hex")}`;
-      const [org] = await tx.insert(schema.organizations).values({ name: v.companyName, slug, isDemo: false, requireMfa: true, createdVia: "inscription", modulePacks: [...v.modulePacks] }).returning({ id: schema.organizations.id });
+      const [org] = await tx.insert(schema.organizations).values({ name: v.companyName, slug, isDemo: false, requireMfa: false, createdVia: "inscription", modulePacks: [...v.modulePacks] }).returning({ id: schema.organizations.id });
       const organizationId = org!.id;
       const [company] = await tx.insert(schema.companies).values({ organizationId, legalName: v.companyName }).returning();
       const [est] = await tx.insert(schema.establishments).values({ organizationId, companyId: company!.id, name: v.establishmentName, city: v.city }).returning();
-      const [user] = await tx.insert(schema.users).values({ email: v.email, displayName, passwordHash, emailVerificationPending: true, createdByOrganizationId: organizationId }).returning();
+      const [user] = await tx.insert(schema.users).values({ email: v.email, displayName, passwordHash, emailVerificationPending: false, createdByOrganizationId: organizationId }).returning();
       await tx.insert(schema.memberships).values({ userId: user!.id, organizationId, role: "owner", allEstablishments: true });
       const base = { organizationId, userId: user!.id, ip: meta.ip };
       await writeAudit(tx, { ...base, action: "organization.create", entityType: "organization", entityId: organizationId, after: { name: v.companyName, via: "inscription", packs: v.modulePacks } });
       await writeAudit(tx, { ...base, action: "company.create", entityType: "company", entityId: company!.id, after: { legalName: v.companyName } });
       await writeAudit(tx, { ...base, action: "establishment.create", entityType: "establishment", entityId: est!.id, after: { name: v.establishmentName, city: v.city } });
-      await writeAudit(tx, { ...base, action: "auth.signup", entityType: "user", entityId: user!.id, after: { role: "owner" } });
-      const sent = await issueVerification(tx, user!, organizationId, avail, meta.ip);
-      // Boîte de la plateforme coupée entre-temps (ou limite globale atteinte) : rien n'est gardé (un compte qui ne pourrait jamais être confirmé).
-      if (!sent) throw new SignupUnavailable();
-      return { ok: true as const, outcome: "created" as const, sent, mailOrganizationId: avail.organizationId, organizationId };
+      await writeAudit(tx, { ...base, action: "auth.signup", entityType: "user", entityId: user!.id, after: { role: "owner", activated: true } });
+      return { ok: true as const, outcome: "created" as const, sent: false, organizationId, email: user!.email };
     });
   } catch (e) {
-    if (e instanceof SignupUnavailable) return { ok: false, error: UNAVAILABLE_MESSAGE.mail };
-    // Deux inscriptions simultanées avec la même adresse : la seconde reçoit la même réponse que pour une adresse déjà inscrite.
+    // Deux inscriptions simultanées avec la même adresse : la seconde est traitée comme une adresse déjà inscrite.
     if ((e as { code?: string }).code === "23505" || (e as { cause?: { code?: string } }).cause?.code === "23505") {
       const u = await userByEmail(dbx, v.email);
-      if (u) return handleExisting(u, meta, avail, { v, passwordHash }, dbx);
+      if (u) return handleExisting(u, meta, { v, passwordHash }, dbx);
     }
     throw e;
   }
 }
-class SignupUnavailable extends Error {}
 
 /** Renvoi du lien de confirmation. Toujours la même réponse ; `sent` sert seulement aux tests. */
 export async function resendVerification(email: string, meta: Meta, dbx: DB = defaultDb): Promise<{ ok: true; sent: boolean; mailOrganizationId?: string } | { ok: false; error: string }> {
-  const avail = await signupAvailability(dbx);
-  // Inscription fermée : on laisse quand même confirmer les comptes déjà créés, s'il existe une boîte d'envoi.
-  const mail = avail.open ? avail : await platformMail(dbx);
+  // Liens des inscriptions d'avant v0.201 encore en attente (une connexion les active aussi désormais).
+  const mail = await platformMail(dbx);
   if (!mail) return { ok: false, error: UNAVAILABLE_MESSAGE.mail };
   if (await isThrottled(meta.ip, dbx) || await countRecent(meta.ip, "signup_resend", 60, dbx) >= SIGNUP_LIMITS.resendPerIpHour)
     return { ok: false, error: "Trop de demandes depuis cette connexion. Réessayez dans une heure." };

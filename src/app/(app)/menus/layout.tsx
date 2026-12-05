@@ -2,12 +2,15 @@ import type { ReactNode } from "react";
 import { SubNav } from "@/components/shell/sub-nav";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { pathHidden, viewFor } from "@/lib/modules/packs";
 
 export default async function MenusLayout({ children }: { children: ReactNode }) {
   const s = await requirePage("recipes.view");
+  // Carte et menus masqués à la demande du porteur (05/12/2026) : seuls les onglets visibles de l'organisation sont proposés.
+  const view = viewFor(s.org.modulePacks);
   return (
     <>
-      <SubNav label="Sections des menus" items={[
+      <SubNav label="Sections des fiches techniques" items={[
         { href: "/menus", label: "Fiches techniques", exact: true, match: ["/menus/"], exclude: ["/menus/correspondances", "/menus/engineering", "/menus/repas-personnel", "/menus/allergenes"] },
         { href: "/menus/correspondances", label: "Ventes ↔ fiches" },
         { href: "/menus/engineering", label: "Rentabilité de la carte" },
@@ -15,7 +18,7 @@ export default async function MenusLayout({ children }: { children: ReactNode })
         { href: "/menus/repas-personnel", label: "Repas du personnel" },
         // Formules, menus de groupe et d'événement : gérés avec les devis (Commercial).
         ...(hasPermission(s.ctx, "quotes.view") ? [{ href: "/commercial/menus", label: "Mes menus et événements" }] : []),
-      ]} />
+      ].filter((i) => !pathHidden(i.href, view))} />
       {children}
     </>
   );

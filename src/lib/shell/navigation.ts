@@ -47,7 +47,6 @@ export const PERSONAL_ENTRIES = [
   { href: "/haccp", permission: "haccp.view", office: false, needsEmployee: false },
   { href: "/taches", permission: "tasks.view", office: false, needsEmployee: false },
   { href: "/maintenance/panne", permission: "maintenance.report", office: false, needsEmployee: false },
-  { href: "/idees", permission: "feedback.use", office: true, needsEmployee: false },
   { href: "/moi/profil", permission: "self.view", office: true, needsEmployee: false },
   { href: "/pointeuse/borne", permission: "clock.kiosk", office: false, needsEmployee: false, kioskOnly: true },
   { href: "/profil", permission: null, office: false, needsEmployee: false, kioskOnly: true },

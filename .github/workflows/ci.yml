@@ -115,7 +115,7 @@ jobs:
       ALTAIR_BOOKING_PARTNERS_TRANSPORT: mock
       ALTAIR_SCHEDULER: "off"
       # Finance, Pilotage et modules hors packs masqués en production (src/lib/modules/packs.ts) : affichés ici pour garder leur parcours testé.
-      ALTAIR_SIDES_VISIBLE: finance-pilotage,autres-modules
+      ALTAIR_SIDES_VISIBLE: finance-pilotage,autres-modules,outils-secondaires
       DEMO_PASSWORD: Demo-ci-e2e-2026
       BASE_URL: http://localhost:3000
     steps:
