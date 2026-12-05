@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.204.0",
+    date: "2026-12-05",
+    title: "Déposer la mercuriale d'un fournisseur, et tout se range tout seul",
+    highlights: [
+      { text: "Sur la fiche d'un fournisseur, dès sa création : déposez sa mercuriale Excel ou CSV à la souris (ou touchez pour la choisir). Le fichier est lu aussitôt.", href: "/fournisseurs" },
+      { text: "Les produits déjà connus prennent leur nouveau prix ; les autres sont proposés à la création avec leur famille, leur unité et leur prix. Vous vérifiez l'aperçu, puis un seul bouton enregistre tout.", href: "/fournisseurs" },
+    ],
+  },
+  {
     version: "0.203.0",
     date: "2026-12-05",
     title: "Achats sur tablette et téléphone : écrans plus simples, images des produits",

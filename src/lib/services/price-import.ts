@@ -13,6 +13,8 @@ import { lastPrices } from "./stock";
 import { listEstablishments } from "./structure";
 import { purchaseControlFor } from "./purchase-settings";
 import { recordOfferPriceUnchecked } from "./supplier-offers";
+import { guessProductSheet } from "@/lib/purchasing/product-images";
+import { PURCHASE_UNITS } from "./purchases";
 
 export class PriceImportError extends Error {}
 
@@ -30,6 +32,10 @@ export interface PreviewLine {
   oldPrice: string | null;
   variation: D | null;
   status: PreviewStatus;
+  /** Unité lue dans la colonne « Unité » du fichier (texte brut). */
+  fileUnit: string | null;
+  /** Produit non reconnu : fiche proposée à la création (famille, catégorie, unité devinées). */
+  proposal: { name: string; family: string | null; category: string; unit: string; priceHt: string } | null;
 }
 
 async function loadSupplier(ctx: AccessContext, id: string, dbx: DB) {
@@ -66,10 +72,15 @@ export async function previewPriceList(ctx: AccessContext, supplierId: string, r
     const byR = pick(refHit), it = byR ?? pick(nameHit);
     const matchedBy = byR ? "ref" : it ? "name" : null;
     if (it) used.add(it.id);
-    const base = { line: r.line, ref: r.ref, name: r.name, rawPrice: r.rawPrice, filePrice: r.price, matchedBy, item: it ? { id: it.id, name: it.name, unit: it.unit, packSize: it.packSize } : null } as const;
+    const base = { line: r.line, ref: r.ref, name: r.name, rawPrice: r.rawPrice, filePrice: r.price, matchedBy, item: it ? { id: it.id, name: it.name, unit: it.unit, packSize: it.packSize } : null, fileUnit: r.unit ?? null, proposal: null } as const;
     const oldPrice = it ? prices.get(it.id)?.price ?? null : null;
     if (r.price === null) return { ...base, newPrice: null, oldPrice, variation: null, status: "prix_illisible" };
-    if (!it) return { ...base, newPrice: r.price, oldPrice: null, variation: null, status: "non_reconnu" };
+    if (!it) {
+      const label = (r.name ?? "").trim();
+      const g = guessProductSheet(label, r.unit);
+      const proposal = label.length >= 2 && label.length <= 120 ? { name: label, family: g.family, category: g.category, unit: basis === "pack" ? "colis" : g.unit, priceHt: new D(r.price).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed() } : null;
+      return { ...base, newPrice: r.price, oldPrice: null, variation: null, status: "non_reconnu", proposal };
+    }
     if (basis === "pack" && !it.packSize) return { ...base, newPrice: null, oldPrice, variation: null, status: "sans_colis" };
     const newPrice = (basis === "pack" ? new D(r.price).div(it.packSize!) : new D(r.price)).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed();
     const variation = variationPct(oldPrice, newPrice);
@@ -160,4 +171,45 @@ export async function recentPriceChanges(ctx: AccessContext, opts: { since: stri
     .orderBy(desc(schema.catalogPriceChanges.effectiveDate), desc(schema.catalogPriceChanges.createdAt))
     .limit(opts.limit ?? 200);
   return rows.map((r) => ({ ...r, variation: variationPct(r.c.oldPriceHt, r.c.newPriceHt) }));
+}
+
+
+const createSchema = z.array(z.object({
+  name: z.string().trim().min(2).max(120),
+  unit: z.enum(PURCHASE_UNITS),
+  ref: z.string().trim().max(60).nullable().optional(),
+  priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix invalide"),
+})).max(5000);
+
+/**
+ * Produits d'une mercuriale absents d'ALTAIR (v0.204, demande du porteur : « tout se place automatiquement ») : chaque ligne
+ * cochée à l'aperçu devient une fiche produit (famille, catégorie devinées d'après le nom ; fournisseur habituel = ce fournisseur ;
+ * référence du fichier). Un produit déjà présent avec le même nom et la même unité est repris, jamais dupliqué.
+ * Renvoie les lignes de prix à appliquer ensuite avec `applyPriceList`.
+ */
+export async function createItemsFromPriceList(ctx: AccessContext, supplierId: string, input: unknown, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  const supplier = await loadSupplier(ctx, supplierId, dbx);
+  const rows = createSchema.parse(input);
+  const out: { itemId: string; priceHt: string; ref: string | null }[] = [];
+  let created = 0;
+  await dbx.transaction(async (tx) => {
+    for (const r of rows) {
+      const g = guessProductSheet(r.name);
+      const [existing] = await tx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(
+        eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt),
+        sql`lower(${schema.purchaseItems.name}) = ${r.name.toLowerCase()}`, eq(schema.purchaseItems.unit, r.unit)));
+      let id = existing?.id;
+      if (!id) {
+        const [row] = await tx.insert(schema.purchaseItems).values({
+          organizationId: ctx.organizationId, name: r.name, unit: r.unit, category: g.category, family: g.family,
+          defaultSupplierId: supplier.id, supplierRef: r.ref?.trim() || null,
+        }).returning();
+        await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.create", entityType: "purchase_item", entityId: row!.id, after: { ...row, source: "mercuriale" } });
+        id = row!.id; created++;
+      }
+      if (!out.some((o) => o.itemId === id)) out.push({ itemId: id, priceHt: r.priceHt, ref: r.ref?.trim() || null });
+    }
+  });
+  return { created, lines: out };
 }

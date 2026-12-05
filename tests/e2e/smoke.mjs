@@ -489,16 +489,18 @@ await step("tarifs et alertes : mercuriale CSV, hausse > 20 % signalée, valoris
   await p.getByText("Seuils d'achat enregistrés").first().waitFor();
   await p.goto(BASE + "/fournisseurs");
   await p.getByRole("link", { name: e2eSupplier }).first().click();
-  await p.click("text=Importer des tarifs");
+  await p.click("text=Importer une mercuriale");
   await p.waitForURL(/\/fournisseurs\/[0-9a-f-]{36}\/tarifs$/);
-  await p.setInputFiles("#t-file", { name: "mercuriale.csv", mimeType: "text/csv", buffer: Buffer.from("Mercuriale E2E\nDésignation;Prix HT\nTomates E2E;15,90\nProduit inconnu E2E;3,00\n", "utf8") });
-  await p.click("button:has-text('Lire le fichier')");
+  // Fichier choisi (ou déposé à la souris) : lu aussitôt, sans autre clic (v0.204).
+  await p.setInputFiles("#t-file", { name: "mercuriale.csv", mimeType: "text/csv", buffer: Buffer.from("Mercuriale E2E\nDésignation;Prix HT;Unité\nTomates E2E;15,90;kg\nCarottes nouvelles E2E;3,00;KG\n", "utf8") });
   await p.getByText("Hausse > 20 %").first().waitFor();
   await p.getByText("+28,8 %").waitFor(); // 12,345 → 15,90
-  await p.getByText("Produit non reconnu", { exact: true }).waitFor();
+  // Produit absent d'ALTAIR : proposé à la création, famille et unité devinées.
+  await p.getByText("Nouveau produit", { exact: true }).waitFor();
+  await p.getByText("Fruits et légumes · par kg").waitFor();
   await shot(p, "19-mercuriale");
-  await p.click("button:has-text('Appliquer 1 prix')");
-  await p.getByText(/1 prix mis à jour, dont 1 hausse/).waitFor();
+  await p.click("button:has-text('Enregistrer : 1 prix et 1 nouveau produit')");
+  await p.getByText(/1 produit créé · 2 prix mis à jour, dont 1 hausse/).waitFor();
   await p.goto(BASE + "/alertes");
   await p.getByText("Tomates E2E : +28,8 %").waitFor();
   await p.getByText(/Plus de 20 % sur 90 jours/).first().waitFor();

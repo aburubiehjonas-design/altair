@@ -17,6 +17,8 @@ import { archiveSupplierAction } from "../../achats/actions";
 import { suppliersWithLogo } from "@/lib/services/supplier-directory";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { SupplierLogoForm } from "./logo-form";
+import { PriceImportForm } from "./tarifs/price-import-form";
+import { priceListThreshold } from "@/lib/services/price-import";
 
 export const metadata: Metadata = { title: "Fournisseur" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -40,7 +42,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
       <PageHeader eyebrow="Fournisseur" title={sup.name} description={[sup.contactName, sup.phone, sup.email].filter(Boolean).join(" · ") || "Coordonnées non renseignées"}
         actions={<div className="flex items-center gap-3">
           <Link href="/fournisseurs" className="text-sm text-muted hover:text-fg">← Fournisseurs</Link>
-          {canPrices && !sup.archivedAt && <Link href={`/fournisseurs/${sup.id}/tarifs`} className={buttonClass("secondary", "sm")}><FileSpreadsheet className="h-4 w-4" /> Importer des tarifs</Link>}
+          {canPrices && !sup.archivedAt && <Link href={`/fournisseurs/${sup.id}/tarifs`} className={buttonClass("secondary", "sm")}><FileSpreadsheet className="h-4 w-4" /> Importer une mercuriale</Link>}
           {canManage && !sup.archivedAt && <Link href={`/achats/factures/nouvelle?fournisseur=${sup.id}`} className={buttonClass("primary", "sm")}><Plus className="h-4 w-4" /> Saisir une facture</Link>}
         </div>} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -48,7 +50,13 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         <p className="text-xs text-muted">{[sup.siret ? `SIRET ${sup.siret}` : null, [sup.addressLine, sup.postalCode, sup.city].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || "Fiche à compléter"}</p>
         {canManage && !sup.archivedAt && <div className="ml-auto"><SupplierLogoForm id={sup.id} hasLogo={!!logo} /></div>}
       </div>
-      {cree && <div className="mb-4"><Alert tone="success" title="Fournisseur créé." /></div>}
+      {cree && <div className="mb-4"><Alert tone="success" title="Fournisseur créé. Déposez sa mercuriale ci-dessous : ses produits et ses prix se rangent tout seuls." /></div>}
+      {canPrices && !sup.archivedAt && (cree || !offers.length) && (
+        <Card className="mb-6" data-supplier-mercuriale>
+          <CardTitle hint="Excel ou CSV : désignation, référence, prix HT, unité">Mercuriale de {sup.name}</CardTitle>
+          <PriceImportForm supplierId={sup.id} today={todayParis()} thresholdPct={await priceListThreshold(s.ctx)} />
+        </Card>
+      )}
       {sup.archivedAt && <div className="mb-4"><Alert tone="info" title="Fournisseur archivé">Il n&apos;est plus proposé à la saisie ; son historique reste consultable.</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Card>
