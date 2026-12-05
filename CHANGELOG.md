@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.207.0] — 05/12/2026 — Équipe simplifiée et colonne plus étroite
+
+### Modifié (demandes de Jonas du 05/12/2026)
+- **Page Équipe** (`/equipe`) refaite d'après sa capture (mise en page seulement, couleurs v4) : titre, « Registre Unique du Personnel », « Ajouter un collaborateur », recherche, 5 filtres (établissement avec nombre, rôle, type de contrat, actifs/sortis, tri nom/prénom/matricule, relance automatique) et tableau Collaborateur / Rôle / Email / Mobile / Rattachement / Invitation (Acceptée, Envoyée, Non envoyée avec bouton d'envoi). Les autres raccourcis (congés, demandes, mentions employeur, e-mails, accès groupés) ne sont plus sur cette page ; leurs pages restent.
+- **Colonne des pages** réduite de 20 % (264 → 212 px).
+
+### Masqué (réactivable, données gardées)
+- Recrutement, Intégration des nouveaux, Formations, Entretiens, Compétences (onglets et carte « Parcours ») et le réglage « Pointage par téléphone » : côté `outils-secondaires` de `src/lib/modules/packs.ts`.
+
 ## [0.206.0] — 05/12/2026 — Mercuriale déposée sur la fiche fournisseur, produits créés automatiquement
 
 ### Ajouté

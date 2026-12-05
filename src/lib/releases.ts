@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.207.0",
+    date: "2026-12-05",
+    title: "Une page Équipe plus simple",
+    highlights: [
+      { text: "La page Équipe va à l'essentiel : une recherche, cinq filtres et un tableau clair avec le rôle, l'e-mail, le mobile, le rattachement et l'invitation de chacun. L'invitation s'envoie d'un clic.", href: "/equipe" },
+      { text: "Recrutement, intégration, formations, entretiens, compétences et le pointage par téléphone sont masqués pour l'instant, et la colonne de gauche est plus étroite." },
+    ],
+  },
+  {
     version: "0.206.0",
     date: "2026-12-05",
     title: "Déposer la mercuriale d'un fournisseur, et tout se range tout seul",

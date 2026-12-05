@@ -1,7 +1,10 @@
 import { SubNav } from "@/components/shell/sub-nav";
+import { teamDevelopmentVisible } from "@/lib/modules/packs";
 
 /** Onglets du développement de l'équipe (v0.161). Les entretiens ne s'affichent qu'aux rôles qui les gèrent (team.manage). */
 export function DevelopmentNav({ canManage }: { canManage: boolean }) {
+  // Recrutement, intégration, formations, entretiens et compétences masqués (demande du porteur, 05/12/2026) : plus d'onglets.
+  if (!teamDevelopmentVisible()) return null;
   return (
     <SubNav label="Équipe" items={[
       { href: "/equipe", label: "Salariés", exact: true },

@@ -133,6 +133,11 @@ export function moduleVisible(slug: string, view: ModuleView): boolean {
   return side === null || view.sides[side];
 }
 
+/** Onglets « développement de l'équipe » masqués avec les outils secondaires (demande du porteur, 05/12/2026). */
+export const TEAM_DEVELOPMENT_PATHS: readonly string[] = ["/equipe/recrutement", "/equipe/integration", "/equipe/formations", "/equipe/entretiens", "/equipe/competences"];
+/** Les onglets de développement de l'équipe sont-ils affichés ? */
+export const teamDevelopmentVisible = (): boolean => SIDES["outils-secondaires"];
+
 /**
  * Chemins hors du registre rattachés à un pack ou à un côté (pages personnelles, sous-pages d'un autre module).
  * Le plus long préfixe trouvé l'emporte sur les chemins des modules.
@@ -143,6 +148,11 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/finance", owner: "finance-pilotage" }, { prefix: "/tableau-de-bord", owner: "finance-pilotage" },
   { prefix: "/intelligence", owner: "finance-pilotage" }, { prefix: "/moi", owner: "rh" },
   { prefix: "/maintenance/panne", owner: "outils-secondaires" },
+  // Développement de l'équipe masqué à la demande du porteur (05/12/2026) : recrutement, intégration des nouveaux,
+  // formations, entretiens et compétences. Données gardées ; réactivable avec le côté « outils-secondaires ».
+  ...TEAM_DEVELOPMENT_PATHS.map((prefix) => ({ prefix, owner: "outils-secondaires" as const })),
+  // Réglage « Pointage par téléphone » masqué (demande du porteur, 05/12/2026) ; le réglage enregistré reste appliqué.
+  { prefix: "/pointeuse/telephone", owner: "outils-secondaires" },
   // « Menus » masqué à la demande du porteur (05/12/2026) : la carte (rentabilité, ventes ↔ fiches) suit le côté Finance et Pilotage ;
   // les fiches techniques (recettes) restent dans le pack Achats.
   { prefix: "/menus/engineering", owner: "finance-pilotage" }, { prefix: "/menus/correspondances", owner: "finance-pilotage" },
