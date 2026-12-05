@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Boxes, Home, ShoppingCart, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, MessageSquare, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, type LucideIcon } from "lucide-react";
+import { Bell, Boxes, Home, ShoppingCart, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, type LucideIcon } from "lucide-react";
 
 /** Libellé et icône de chaque onglet possible ; la liste affichée vient des droits et de la fonction (`navigationFor`, UX-004). */
 const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -22,7 +22,6 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/stocks/inventaires": { label: "Inventaire", icon: ClipboardList },
   "/achats/commandes": { label: "Commandes", icon: Truck },
   "/fournisseurs": { label: "Fournisseurs", icon: Store },
-  "/messages": { label: "Messages", icon: MessageSquare },
   "/moi": { label: "Planning", icon: CalendarDays },
   "/moi/pointer": { label: "Pointer", icon: Timer },
   "/moi/profil": { label: "Profil", icon: UserRound },
@@ -57,7 +56,7 @@ export function tabLabel(href: string, hrefs: readonly string[]): { label: strin
   return { label: base };
 }
 
-export function TabBar({ tabs: baseTabs, unread = 0, purchasing = null }: { tabs: readonly string[]; unread?: number; purchasing?: { inventory: boolean } | null }) {
+export function TabBar({ tabs: baseTabs, purchasing = null }: { tabs: readonly string[]; purchasing?: { inventory: boolean } | null }) {
   const path = usePathname();
   const hrefs = purchasingTabs(path, purchasing) ?? baseTabs;
   const current = activeTab(path, hrefs);
@@ -70,7 +69,6 @@ export function TabBar({ tabs: baseTabs, unread = 0, purchasing = null }: { tabs
         return (
           <Link key={t.href} href={t.href} aria-current={active ? "page" : undefined} className={`${item} relative ${active ? "text-accent" : "text-muted"}`}>
             <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${active ? "bg-accent-soft" : ""}`}><t.icon className="h-5 w-5" aria-hidden /></span>{t.label}
-            {t.href === "/messages" && unread > 0 && <span className="absolute right-[calc(50%-1.25rem)] top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-semibold text-white" aria-label={`${unread} non lu(s)`}>{unread}</span>}
           </Link>
         );
       })}

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { FlaskConical, LogOut, Menu, Search, ShieldAlert } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
-import { unreadTotal } from "@/lib/services/messaging";
 import { unreadNotificationCount } from "@/lib/services/feedback";
 import { countPendingDrafts } from "@/lib/services/automation-drafts";
 import { FeedbackHeaderButtons } from "@/components/feedback/header-buttons";
@@ -16,11 +15,13 @@ import { ActiveSidebar } from "./active-sidebar";
 import { seenRelease } from "@/lib/services/account";
 import { requestDashboardLayout, requestMyEmployee } from "./request-cache";
 import { navigationFor } from "@/lib/shell/navigation";
+import { viewFor } from "@/lib/modules/packs";
 import { enterDemoAction, leaveDemoAction, switchOrganizationAction } from "./actions";
 import { DemoToggle } from "@/components/shell/demo-toggle";
 import { logoutAction } from "../login/actions";
 import { OperatorBar } from "../tablette/operator-bar";
 import { TabletTabs } from "../tablette/tablet-tabs";
+import { CODE_IDLE_MINUTES } from "@/lib/services/tablets";
 
 /** Initiales de la pastille de profil (deux lettres au plus). */
 const initials = (name: string) => name.replace(/[^\p{L}\s-]/gu, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
@@ -30,10 +31,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Tablette HACCP appairée, salarié identifié par son code : l'HACCP seul, sans menu ni compte.
   if (s.tablet) return (
     <div className="min-h-dvh" data-tablet="haccp">
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-bg/90 px-4 backdrop-blur lg:px-8">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:px-8">
         <span className="text-sm font-semibold tracking-[0.3em]">ALTAIR</span>
+        <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">HACCP</span>
         <span className="ml-auto" />
-        <OperatorBar name={s.tablet.operator?.name ?? s.user.displayName} establishment={s.tablet.device.establishmentName} />
+        <OperatorBar name={s.tablet.operator?.name ?? s.user.displayName} establishment={s.tablet.device.establishmentName}
+          {...(s.tablet.operator && !s.tablet.operator.employeeId ? { idleMinutes: CODE_IDLE_MINUTES, lockLabel: "Verrouiller" } : {})} />
       </header>
       <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">{children}</main>
       <TabletTabs />
@@ -41,16 +44,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
   const limited = !hasPermission(s.ctx, "dashboard.view");
   // Pastille « brouillons à valider » (K-144) : comptage filtré par droits et établissements, 0 sans droit.
-  const [unread, notes, seen, drafts, me, layout] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId),
+  const [notes, seen, drafts, me, layout] = await Promise.all([unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId),
     limited ? 0 : countPendingDrafts(s.ctx),
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null, limited ? null : requestDashboardLayout(s.ctx)]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
-  const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null });
+  const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewFor(s.org.modulePacks) });
   return (
     <div className="app-grid min-h-dvh lg:grid">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(280px,86vw)] -translate-x-full overflow-hidden border-r border-border bg-surface transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
-        <ActiveSidebar personal={nav.personal} modules={nav.modules} limited={limited} unread={unread} drafts={drafts} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
+        <ActiveSidebar personal={nav.personal} modules={nav.modules} limited={limited} drafts={drafts} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
       </aside>
       <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-[#1d1a1b]/45 backdrop-blur-[2px] peer-checked:block lg:hidden" aria-hidden />
       <div className="min-w-0">
@@ -104,7 +107,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+1.5rem)] text-[11px] text-muted lg:px-8">ALTAIR <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
       </div>
       {hasPermission(s.ctx, "feedback.use") && <PulsePrompt version={CURRENT_RELEASE.version} />}
-      <TabBar tabs={nav.tabs} unread={unread} purchasing={hasPermission(s.ctx, "purchases.view") ? { inventory: hasPermission(s.ctx, "stock.view") } : null} />
+      <TabBar tabs={nav.tabs} purchasing={hasPermission(s.ctx, "purchases.view") ? { inventory: hasPermission(s.ctx, "stock.view") } : null} />
     </div>
   );
 }

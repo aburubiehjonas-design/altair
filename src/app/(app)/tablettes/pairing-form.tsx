@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/primitives";
-import type { PairingState } from "./actions";
+import type { PairingState } from "./pairing";
 
 const IDLE: PairingState = { status: "idle", message: null };
 
@@ -23,9 +23,9 @@ export function PairingForm({ action, children, submit, hidden, buttonClass, cla
           <div className="mt-3 flex flex-wrap items-center gap-4 rounded-2xl border border-accent/40 bg-accent-soft p-4" data-pairing-code={s.code}>
             {s.qrSvg && <div className="h-36 w-36 shrink-0 rounded-lg bg-white p-2" dangerouslySetInnerHTML={{ __html: s.qrSvg }} />}
             <div className="min-w-0 flex-1 text-sm">
-              <p className="text-muted">Sur la tablette, ouvrez <span className="font-mono text-fg">{s.url?.replace(/\?.*$/, "")}</span> et tapez :</p>
+              <p className="text-muted">Sur la tablette ou le téléphone, ouvrez <span className="font-mono text-fg">{s.url?.replace(/\?.*$/, "")}</span> et tapez :</p>
               <p className="my-2 font-mono text-3xl font-semibold tracking-[0.2em]">{s.code}</p>
-              <p className="text-xs text-muted">{s.message} Ou scannez le QR code avec l&apos;appareil photo de la tablette.</p>
+              <p className="text-xs text-muted">{s.message} Ou scannez le QR code.</p>
             </div>
           </div>
         )}

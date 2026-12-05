@@ -5,7 +5,7 @@
 ### Ajouté
 - **Accueil du module Achats** (`/achats/accueil`) : dernière activité, grandes tuiles avec compteur (Commander, Réceptions, Inventaire, Pertes), puis l'administration (historique, fournisseurs, mercuriales, meilleur prix, fiches techniques, produits). Sur tablette et téléphone, dans les pages Achats, Stocks et Fournisseurs, les onglets du bas deviennent ceux du module (Accueil, Commander, Réceptions, Inventaire, Fournisseurs).
 - **Commander** (`/achats/catalogue`) : catalogue en cartes (recherche, filtres Proposés, Sur la carte, familles), prix de chaque fournisseur ramené au kg, au litre ou à l'unité (mercuriale, offre, sinon dernier prix payé), fournisseur le moins cher qui livre proposé (FIN-PURCH-012), plats de la carte qui utilisent le produit, quantité proposée. Panier gardé sur l'appareil, regroupé par fournisseur avec prochaine livraison, heure limite, barre du minimum et conseil « déplacer ce produit chez un fournisseur déjà au minimum ». Validation : un bon par fournisseur, au prix recalculé par le serveur.
-- **Commande envoyée par e-mail au fournisseur** : à la validation (case cochée par défaut, au panier comme dans le bon), le bon part à l'adresse de la fiche fournisseur par la boîte d'envoi de l'organisation (référence de sa mercuriale) ; adresse et heure gardées sur le bon (migration 0136). Sans boîte reliée ou sans adresse : rien ne part et c'est dit.
+- **Commande envoyée par e-mail au fournisseur** : à la validation (case cochée par défaut, au panier comme dans le bon), le bon part à l'adresse de la fiche fournisseur par la boîte d'envoi de l'organisation (référence de sa mercuriale) ; adresse et heure gardées sur le bon (migration 0139). Sans boîte reliée ou sans adresse : rien ne part et c'est dit.
 - **Réceptions** (`/achats/receptions`) : commandes attendues jour par jour avec onglets à compteurs (à recevoir, prévues aujourd'hui, en retard, livrées sur 14 jours).
 - **Fournisseurs** : cartes avec logo et nombre de références, onglet **Planning** (délai, heure limite, franco, jours de livraison). À la création, **fiche suggérée** depuis l'annuaire public des entreprises en tapant le nom ou le SIRET (SIRET, TVA calculée, adresse). **Logo** déposé par le restaurant (PNG, JPEG, WebP, 300 Ko, table `supplier_logos`), initiales sinon.
 - **Mercuriales** (`/achats/mercuriales`) : onglets Produits (meilleur prix) et Références fournisseurs, « Déposer une mercuriale » par fournisseur.
@@ -15,6 +15,35 @@
 ### Retiré (décisions du porteur, 05/12/2026)
 - **Demandes de prix** : menu et écrans retirés, anciens liens renvoyés vers les commandes (données conservées).
 - **Écran « Commandes du jour »** : remplacé par Commander (même rythme fournisseur au panier) et l'historique par date ; le rappel du matin mène à Commander.
+
+## [0.194.0] — 05/12/2026 — Inscription par module
+
+### Ajouté
+- **Packs de modules** (`src/lib/modules/packs.ts`) : HACCP (HACCP, maintenance), RH & Planning (équipe, planning, pointeuse), Achats (achats, fournisseurs, stocks, fiches techniques), plus un socle commun (documents, conformité, automatisations, configuration, intégrations, administration). Colonne `organizations.module_packs` (migration 0138_packs_modules ; comptes existants : les trois packs).
+- **Inscription** : choix d'un ou plusieurs packs (au moins un), enregistré sur l'organisation et dans l'audit.
+- **Accueil « Mes modules »** : un bloc par pack choisi avec son tableau de bord et ses écrans, filtrés par droits ; la direction change ses packs depuis l'accueil (`structure.manage`, tracé `organization.module_packs`).
+
+### Modifié
+- **Finance et Pilotage masqués** par un interrupteur unique (`SIDES["finance-pilotage"] = false`) : menu, onglets, accueil et pages (redirection vers l'accueil). Modules hors packs (réservations, clientèle, marketing, service du jour…) masqués de la même façon (`SIDES["autres-modules"]`). Rien n'est supprimé : pages, calculs et données restent en place.
+
+## [0.193.0] — 05/12/2026 — HACCP plus clair, tablettes et téléphones avec un code
+
+### Ajouté
+- **HACCP, tablettes et téléphones** (`/haccp/appareils`) : code HACCP unique fixé par l'établissement (4 à 8 chiffres, empreinte argon2, codes trop simples refusés, blocage 10 min après 8 erreurs). Une tablette ou un téléphone appairé s'ouvre avec ce code, sans salarié à choisir, et n'ouvre que l'HACCP. Ajout, remplacement et retrait des appareils depuis le module HACCP, avec QR code.
+- **Signature des enregistrements** : un appareil ouvert avec le code signe avec son propre compte technique (« Tablette HACCP · Cuisine »), désactivé pour la connexion. Changer ou supprimer le code verrouille aussitôt les appareils ouverts.
+
+### Modifié
+- **Accueil HACCP** (ordinateur, tablette, téléphone) : tuiles en couleurs d'état (vert fait, orange commencé, rouge à faire, gris rien de prévu) et bandeau du jour avec pourcentage. Les autres contrôles sont regroupés en liens compacts, en rouge quand un écart attend.
+- **Tablette** : pavé numérique plus grand (clavier physique accepté), verrouillage après 5 minutes sans toucher l'écran en mode code, bouton « Verrouiller ». Sans code d'établissement, l'identification par salarié et son code PIN reste possible.
+
+## [0.192.0] — 05/12/2026 — Retrait de la messagerie entre membres
+
+### Retiré
+- **Messagerie d'équipe** : pages `/messages`, entrée « Messages » du menu et de la barre d'onglets mobile, pastille de non-lus, bouton « Écrire » de l'annuaire, rappel e-mail des messages non lus (tâche planifiée), droit `messages.use`, préférence `users.message_emails`, fichier `messages.csv` de l'export RGPD. Tables `conversations`, `conversation_members`, `messages` supprimées (migration 0136).
+- **Entraide** (forum interne de la boîte à idées) : pages `/idees/entraide`, ambassadeurs, notifications `forum_*`. Tables `forum_topics`, `forum_replies`, `feedback_ambassadors` supprimées. Les points de contribution ne comptent plus que les idées, les idées livrées et les voix reçues.
+
+### Conservé
+- Boîte à idées (idées, votes, commentaires et réponses de la direction sur une idée), cahier de liaison du service, notifications et e-mails automatiques d'ALTAIR, assistant.
 
 ## [0.191.0] — 05/12/2026 — Double authentification retirée et mot de passe de 6 caractères (décisions du porteur)
 ### Supprimé

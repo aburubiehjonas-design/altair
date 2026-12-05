@@ -60,7 +60,7 @@ describe("micro-questions et feuille de route", () => {
 describe("points de contribution", () => {
   it("additionne le barème en entiers et donne un niveau", async () => {
     const { contributionPoints, contributionLevel } = await import("@/lib/feedback/rules");
-    expect(contributionPoints({ ideas: 1, delivered: 1, votesReceived: 3, replies: 2, solutions: 1, topics: 1 })).toBe(2 + 10 + 3 + 2 + 5 + 1);
+    expect(contributionPoints({ ideas: 1, delivered: 1, votesReceived: 3 })).toBe(2 + 10 + 3);
     expect(contributionLevel(0)).toBe("Nouveau venu");
     expect(contributionLevel(5)).toBe("Contributeur");
     expect(contributionLevel(20)).toBe("Contributeur confirmé");

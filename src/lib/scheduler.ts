@@ -8,7 +8,6 @@ import { runReservationReminders } from "@/lib/services/reservations";
 import { runOrderReminders } from "@/lib/services/order-planning";
 import { runOrderTemplates } from "@/lib/services/order-templates";
 import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
-import { runMessageReminders } from "@/lib/services/messaging";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
@@ -121,7 +120,6 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "commandes du jour", run: async () => { const orr = await runOrderReminders(now); if (orr.sent) info(`rappels « commandes du jour » : ${orr.sent}`); } },
     // Commandes récurrentes (V2 §6) : brouillons préparés les jours choisis, jamais envoyés sans relecture.
     { name: "commandes récurrentes", run: async () => { const ot = await runOrderTemplates(now); if (ot.prepared) info(`commandes récurrentes préparées : ${ot.prepared}`); } },
-    { name: "messages non lus", run: async () => { const mr = await runMessageReminders(now, parisHour(now)); if (mr.sent) info(`rappels de messages non lus : ${mr.sent}`); } },
     // Données publiques (v0.143) : météo de Paris et occupation des hôtels (INSEE), au plus une fois par jour.
     { name: "données publiques", run: async () => {
       const cx = await runContextSync(now, { hour: parisHour(now) });

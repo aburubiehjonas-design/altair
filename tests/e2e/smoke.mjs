@@ -773,7 +773,7 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   assert.notEqual(bad.status(), 200, "date des faits obligatoire");
 });
 
-await step("espace salarié : invitation, planning publié, bulletin, demande d'absence, messages", async () => {
+await step("espace salarié : invitation, planning publié, bulletin, demande d'absence, plus de messagerie", async () => {
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
@@ -817,13 +817,9 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   }
   await m.getByText("Demande envoyée à votre responsable.").waitFor();
   await shot(m, "28-salarie-profil");
-  await m.goto(BASE + "/messages/nouveau");
-  await m.getByLabel("Direction (démo)").check();
-  await m.fill("#first", `Bonjour, c'est ${first}`);
-  await m.click("button:has-text('Envoyer')");
-  await m.waitForURL(/\/messages\/[0-9a-f-]{36}$/);
-  await m.getByText(`Bonjour, c'est ${first}`).waitFor();
-  await shot(m, "29-salarie-message");
+  // Messagerie entre membres retirée (v0.192) : la page n'existe plus et aucun onglet n'y mène.
+  await m.goto(BASE + "/messages");
+  await m.getByRole("heading", { name: "Page introuvable" }).waitFor();
   // Pointage par QR code : la direction l'active, la borne affiche le code, le salarié le scanne avec son téléphone.
   await p.goto(BASE + "/pointeuse/codes");
   const qrCard = p.locator("[data-clock-qr]");
@@ -841,13 +837,11 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await m.goto(BASE + "/moi/pointer?b=00000000-0000-0000-0000-000000000000&t=faux");
   await m.getByText(/QR code|pas activé|expiré/).first().waitFor();
   await ctx.close();
-  // La direction accepte la demande et lit le message.
+  // La direction accepte la demande.
   await p.goto(BASE + "/equipe/demandes");
   const card = p.locator("section", { hasText: `${first} Testeur` });
   await card.getByRole("button", { name: "Accepter" }).click();
   await p.locator("li", { hasText: `${first} Testeur` }).getByText("Acceptée").waitFor();
-  await p.goto(BASE + "/messages");
-  await p.getByText(`Bonjour, c'est ${first}`).waitFor();
 });
 
 await step("e-mails Gmail et signature électronique d'un contrat", async () => {
@@ -1172,6 +1166,52 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   await ctx.close();
 });
 
+await step("HACCP : code de l'établissement, téléphone appairé qui n'ouvre que l'HACCP, tuiles en couleurs", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/haccp");
+  if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
+  await p.locator("[data-day-banner]").waitFor();
+  assert.equal(await p.locator("[data-module-tile]").count(), 5);
+  const est = new URL(p.url()).searchParams.get("e");
+  await p.goto(BASE + "/haccp/appareils" + (est ? `?e=${est}` : ""));
+  await p.fill('input[name="pin"]', "7319");
+  await p.fill('input[name="pin2"]', "7319");
+  await p.click("button:has-text('Enregistrer le code'), button:has-text('Changer le code')");
+  await p.getByText(/Code enregistré/).waitFor();
+  await p.fill('input[name="name"]', "Téléphone cuisine (e2e)");
+  await p.click("button:has-text(\"Créer le code d'appairage\")");
+  const code = await p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
+  await shot(p, "74-haccp-appareils");
+  await ctx.close();
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const m = await phone.newPage();
+  await m.goto(BASE + "/tablette?code=" + code);
+  await m.click("button:has-text(\"Appairer l'appareil\")");
+  await m.locator("[data-haccp-code-login]").waitFor();
+  for (const d of ["1", "1", "1", "1"]) await m.click(`button[aria-label="${d}"]`);
+  await m.click('button[aria-label="Valider le code"]');
+  await m.getByText("Code incorrect.").waitFor();
+  for (const d of ["7", "3", "1", "9"]) await m.click(`button[aria-label="${d}"]`);
+  await m.click('button[aria-label="Valider le code"]');
+  await m.waitForURL(/\/haccp$/);
+  await m.locator("[data-tablet-home]").waitFor();
+  assert.equal(await m.locator("[data-module-tile]").count(), 5);
+  const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `accueil HACCP téléphone : pas de défilement horizontal (${overflow} px)`);
+  await shot(m, "75-haccp-telephone-code");
+  // Le reste d'ALTAIR reste fermé sur cet appareil.
+  await m.goto(BASE + "/equipe");
+  await m.waitForURL(/\/tablette$|\/haccp$/);
+  await m.click("button:has-text('Verrouiller')");
+  await m.locator("[data-haccp-code-login]").waitFor();
+  await phone.close();
+});
+
 await step("HACCP sur téléphone : nettoyage, liste de contrôle avec un « Non », contrôle d'huile non conforme", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
   const p = await ctx.newPage();
@@ -1368,7 +1408,7 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await m.waitForURL(/\/haccp$/);
   const tabs = m.getByRole("navigation", { name: "Raccourcis" });
   for (const t of ["HACCP", "Relevés", "Service", "Panne", "Pointer"]) await tabs.getByRole("link", { name: t }).waitFor();
-  for (const url of ["/moi", "/stocks", "/equipe", "/messages", "/finance/resultat", "/pointeuse", "/pointeuse/codes"]) {
+  for (const url of ["/moi", "/stocks", "/equipe", "/finance/resultat", "/pointeuse", "/pointeuse/codes"]) {
     await m.goto(BASE + url);
     await m.waitForURL(/acces-refuse/);
   }
@@ -2591,44 +2631,17 @@ await step("boîte à idées : feuille de route, devenir testeur, micro-question
   await d.ctx.close();
 });
 
-await step("entraide : question, réponse, solution retenue, ambassadeur nommé, sujet devenu idée", async () => {
-  const title = `Corriger un relevé de température (e2e ${Date.now()})`;
-  const g = await loginAs("demo.gerant@altair.local");
-  await g.page.waitForURL(BASE + "/");
-  await g.page.goto(BASE + "/idees");
-  await g.page.getByRole("navigation", { name: "Boîte à idées" }).getByRole("link", { name: "Entraide" }).click();
-  await g.page.waitForURL(BASE + "/idees/entraide");
-  await g.page.getByRole("link", { name: "Nouveau sujet" }).click();
-  await g.page.fill("#ft-title", title);
-  await g.page.fill("#ft-body", "Je me suis trompé de frigo ce matin, comment corriger ?");
-  await g.page.selectOption("#ft-module", "haccp");
-  await g.page.getByRole("button", { name: "Publier le sujet" }).click();
-  await g.page.waitForURL(/\/idees\/entraide\/[0-9a-f-]+$/);
-  const topicUrl = g.page.url();
+await step("boîte à idées sans entraide : contributeurs comptés sur les idées, page Entraide retirée", async () => {
   const d = await loginAs("demo.direction@altair.local");
   await d.page.waitForURL(BASE + "/");
-  await d.page.goto(BASE + "/notifications");
-  await d.page.getByText(`Entraide : ${title}`).waitFor();
-  await d.page.goto(topicUrl);
-  await d.page.fill("#ft-reply", "Ouvrez le relevé puis « Corriger » : l'original reste dans l'historique.");
-  await d.page.getByRole("button", { name: "Répondre" }).click();
-  await d.page.getByText("Réponse publiée.").waitFor();
   await d.page.goto(BASE + "/idees/contributeurs");
-  await d.page.getByRole("row", { name: /Gérant Café \(démo\)/ }).getByRole("button", { name: "Nommer" }).click();
-  await d.page.getByText(/Nommé ambassadeur/).waitFor();
+  await d.page.getByRole("heading", { name: "Contributeurs" }).waitFor();
+  assert.equal(await d.page.getByRole("navigation", { name: "Boîte à idées" }).getByRole("link", { name: "Entraide" }).count(), 0, "plus d'onglet Entraide");
+  assert.equal(await d.page.getByRole("button", { name: "Nommer" }).count(), 0, "plus d'ambassadeurs");
   await shot(d.page, "66-contributeurs");
+  await d.page.goto(BASE + "/idees/entraide");
+  await d.page.getByRole("heading", { name: "Page introuvable" }).waitFor();
   await d.ctx.close();
-  await g.page.goto(topicUrl);
-  await g.page.getByRole("button", { name: "C'est la solution" }).click();
-  await g.page.getByText(/Solution retenue/).waitFor();
-  await g.page.reload();
-  await g.page.getByText("Solution", { exact: true }).waitFor();
-  await g.page.getByRole("button", { name: "Épingler en haut" }).waitFor(); // ambassadeur : peut animer
-  await shot(g.page, "67-entraide-sujet");
-  await g.page.getByRole("button", { name: "Transformer en idée" }).click();
-  await g.page.waitForURL(/\/idees\/[0-9a-f-]+\?merci=1/);
-  await g.page.getByText("Issu du sujet d'entraide", { exact: false }).waitFor();
-  await g.ctx.close();
 });
 
 await step("console de la plateforme : introuvable (404) pour un compte qui n'en est pas administrateur", async () => {
@@ -3160,7 +3173,8 @@ await step("application salarié : onglets, pointage par téléphone avec zone G
   await m.click("button[type=submit]");
   await m.waitForURL(/\/moi$/);
   const tabs = m.getByRole("navigation", { name: "Raccourcis" });
-  for (const t of ["Planning", "Pointer", "Service", "Messages", "Profil"]) await tabs.getByRole("link", { name: t, exact: true }).waitFor();
+  for (const t of ["Planning", "Pointer", "Service", "Profil"]) await tabs.getByRole("link", { name: t, exact: true }).waitFor();
+  assert.equal(await tabs.getByRole("link", { name: "Messages" }).count(), 0, "plus d'onglet Messages");
   await tabs.getByRole("link", { name: "Pointer", exact: true }).click();
   await m.waitForURL(/\/moi\/pointer$/);
   const spot = m.locator("[data-phone-spot]").first();

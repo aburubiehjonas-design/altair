@@ -31,9 +31,9 @@ export const TREATMENTS = [
     tables: ["marketing_campaigns", "campaign_recipients"],
   },
   {
-    key: "comptes", label: "Comptes utilisateurs, messagerie et journal d'activité", subjects: "Utilisateurs d'ALTAIR (direction, équipe)",
-    data: ["nom et e-mail du compte", "messages de la messagerie d'équipe", "journal des actions (qui, quoi, quand)"],
-    tables: ["users", "memberships", "messages", "audit_log"],
+    key: "comptes", label: "Comptes utilisateurs et journal d'activité", subjects: "Utilisateurs d'ALTAIR (direction, équipe)",
+    data: ["nom et e-mail du compte", "journal des actions (qui, quoi, quand)"],
+    tables: ["users", "memberships", "audit_log"],
   },
   {
     key: "droits", label: "Suivi des demandes d'exercice des droits", subjects: "Personnes ayant fait une demande",

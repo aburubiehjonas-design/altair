@@ -2,6 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Inscription par module (HACCP, RH & Planning, Achats), accueil « Mes modules », Finance et Pilotage masqués (v0.194).
+- [ ] Réactiver Finance et Pilotage quand le porteur le demande (`SIDES` dans `src/lib/modules/packs.ts`).
+
 - [x] Cartographier les 43 chapitres et ordonner les lots dans [le plan du pilote](ALTAIR_V2_PILOTE.md).
 - [x] Signaler les réponses Gmail illisibles et conserver la position de lecture pour la reprise.
 - [x] Appliquer une première palette rouge pâle sur les composants communs de l'interface.
@@ -9,7 +12,10 @@
 - [x] Conserver les lignes d'articles identiques sans référence dans les exports associés et empêcher les imports détaillés simultanés du même ticket.
 - [x] Créer la vue des encaissements à vérifier sur les dossiers commerciaux et l'aperçu du Flash de fermeture.
 - [x] V2 §6 et §10 (v0.195) : module Achats autonome (accueil à tuiles, onglets du bas, Commander en cartes avec panier par fournisseur et fournisseur le moins cher, envoi du bon par e-mail, Réceptions par date, historique, planning fournisseurs, mercuriales, fiche fournisseur suggérée par l'annuaire et logo), reliquats, commandes récurrentes, import d'inventaire. Demandes de prix et « Commandes du jour » retirés.
-- [ ] V2 §6 : envoi du bon par e-mail depuis ALTAIR (aujourd'hui e-mail prérempli dans la messagerie et bon imprimable) une fois Gmail pilote validé et sur accord du porteur ; catalogues METRO, Transgourmet, Sysco, Pomona à vérifier fournisseur par fournisseur.
+- [ ] V2 §6 : catalogues METRO, Transgourmet, Sysco, Pomona à vérifier fournisseur par fournisseur.
+- [x] Retirer la messagerie d'équipe et l'entraide de tout le site (v0.192, demande du porteur du 05/12/2026).
+- [x] HACCP (v0.193) : tuiles en couleurs d'état, bandeau du jour, code HACCP de l'établissement et page « Tablettes et téléphones » (appareils qui n'ouvrent que l'HACCP, sans compte salarié).
+- [ ] HACCP : choix facultatif « qui fait le relevé » sur un appareil ouvert avec le code (K-330) ; HACCP hors ligne sur tablette (K-243).
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.

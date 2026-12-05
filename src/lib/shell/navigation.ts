@@ -6,6 +6,7 @@
 import { hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
 import { suggestedPreset, type PresetCode } from "@/lib/dashboard/layouts";
 import { visibleModules } from "@/lib/modules/registry";
+import { moduleVisible, pathHidden, type ModuleView } from "@/lib/modules/packs";
 
 /**
  * Droit(s) exigé(s) par la page d'entrée de chaque module du menu (le même que son `requirePage`, vérifié par un test).
@@ -43,7 +44,6 @@ export const PERSONAL_ENTRIES = [
   { href: "/moi/pointer", permission: "self.view", office: true, needsEmployee: true },
   { href: "/moi/equipe", permission: "self.view", office: false, needsEmployee: false },
   { href: "/service", permission: "tasks.view", office: false, needsEmployee: false },
-  { href: "/messages", permission: "messages.use", office: true, needsEmployee: false },
   { href: "/haccp", permission: "haccp.view", office: false, needsEmployee: false },
   { href: "/taches", permission: "tasks.view", office: false, needsEmployee: false },
   { href: "/maintenance/panne", permission: "maintenance.report", office: false, needsEmployee: false },
@@ -59,11 +59,11 @@ const TAB_SETS: Record<string, readonly string[]> = {
   finance: ["/", "/finance/resultat", "/banque", "/alertes", "/rapports"],
   exploitation: ["/", "/reservations", "/service", "/planning", "/haccp"],
   cuisine: ["/", "/stocks", "/stocks/inventaires", "/achats/commandes", "/haccp"],
-  rh: ["/equipe", "/planning", "/pointeuse", "/messages", "/moi/profil"],
-  achats: ["/achats/commandes", "/stocks", "/stocks/inventaires", "/fournisseurs", "/messages"],
+  rh: ["/equipe", "/planning", "/pointeuse", "/moi/profil"],
+  achats: ["/achats/commandes", "/stocks", "/stocks/inventaires", "/fournisseurs"],
   marketing: ["/", "/reputation", "/reseaux-sociaux", "/reservations", "/clients"],
   complet: ["/", "/stocks", "/stocks/inventaires", "/achats/commandes", "/haccp"],
-  salarie: ["/moi", "/moi/pointer", "/service", "/messages", "/moi/profil"],
+  salarie: ["/moi", "/moi/pointer", "/service", "/moi/profil"],
   kiosque: ["/haccp", "/haccp/releves", "/service", "/maintenance/panne", "/pointeuse/borne"],
 };
 
@@ -73,10 +73,13 @@ export const TAB_ENTRY: Record<string, Permission | null> = {
   "/finance/resultat": "finance.view", "/banque": "bank.view", "/reservations": "reservations.view", "/service": "tasks.view",
   "/planning": "team.view", "/equipe": "team.view", "/pointeuse": "clock.view", "/haccp": "haccp.view", "/haccp/releves": "haccp.record",
   "/stocks": "stock.view", "/stocks/inventaires": "stock.view", "/achats/commandes": "purchases.view", "/fournisseurs": "purchases.view",
-  "/messages": "messages.use", "/moi": "self.view", "/moi/pointer": "self.view", "/moi/profil": "self.view",
+  "/moi": "self.view", "/moi/pointer": "self.view", "/moi/profil": "self.view",
   "/reputation": "reviews.view", "/reseaux-sociaux": "marketing.view", "/clients": "customers.view",
   "/maintenance/panne": "maintenance.report", "/pointeuse/borne": "clock.kiosk",
 };
+
+/** Écrans des packs proposés en onglets quand le pilotage est masqué (complètent les onglets d'une fonction). */
+const PACK_TABS = ["/planning", "/pointeuse", "/equipe", "/achats/commandes", "/stocks", "/haccp"];
 
 export interface NavPlan {
   /** Compte sans tableau de bord (espace personnel d'abord). */
@@ -89,7 +92,13 @@ export interface NavPlan {
   search: boolean;
 }
 
-export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; preset?: PresetCode | null }): NavPlan {
+/**
+ * `view` : packs de l'organisation et interrupteurs Finance/Pilotage (src/lib/modules/packs.ts). Absent : tout est proposé
+ * (règle des droits seule).
+ */
+export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; preset?: PresetCode | null; view?: ModuleView | null }): NavPlan {
+  const view = opts.view ?? null;
+  const open = (href: string) => !view || !pathHidden(href, view);
   const can = (p: Permission | null) => p === null || hasPermission(ctx, p);
   const limited = !can("dashboard.view");
   // Compte « Cuisine » partagé : sans tableau de bord ni espace salarié, avec la borne. Un compte en lecture seule
@@ -98,24 +107,26 @@ export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; 
   const noSelf = !can("self.view");
   const personal = PERSONAL_ENTRIES.filter((e) => {
     // « Mon compte » (/profil : mot de passe, double authentification) pour tout compte sans espace salarié.
-    if ("kioskOnly" in e && e.kioskOnly) return (e.permission === null ? noSelf : kiosk) && can(e.permission);
+    if ("kioskOnly" in e && e.kioskOnly) return (e.permission === null ? noSelf : kiosk) && can(e.permission) && open(e.href);
     if (noSelf && e.permission === "self.view") return false;
-    if (!can(e.permission)) return false;
+    if (!can(e.permission) || !open(e.href)) return false;
     if (!limited) return e.office && (!e.needsEmployee || opts.hasEmployee);
     return true;
   }).map((e): string => e.href);
   const modules = visibleModules()
     .filter((m) => m.menu !== false)
     .filter((m) => (MODULE_ENTRY[m.slug] ?? null)?.every(can) ?? false)
+    .filter((m) => !view || moduleVisible(m.slug, view))
     // Compte sans tableau de bord : un module déjà présent dans l'espace personnel n'est pas répété.
     .filter((m) => !limited || !personal.includes(m.href))
     .map((m) => m.slug);
   const fn = kiosk ? "kiosque" : limited ? (can("team.view") ? "rh" : can("purchases.view") ? "achats" : noSelf ? "kiosque" : "salarie")
     : opts.preset && opts.preset !== "perso" ? opts.preset : (ctx.role === "purchasing" ? "achats" : suggestedPreset(ctx.role));
-  const pick = (set: readonly string[]) => set.filter((h) => h in TAB_ENTRY && can(TAB_ENTRY[h]!));
+  // Accueil « / » : centre de commande, ou accueil des modules quand le pilotage est masqué (toujours ouvert).
+  const pick = (set: readonly string[]) => set.filter((h) => h in TAB_ENTRY && can(TAB_ENTRY[h]!) && open(h));
   let tabs = pick(TAB_SETS[fn] ?? TAB_SETS.complet!);
   // Fonction sans assez d'onglets accessibles : complétée par les écrans du quotidien accessibles.
-  if (tabs.length < 4) for (const h of pick([...(TAB_SETS.complet ?? []), ...(TAB_SETS.salarie ?? [])])) if (tabs.length < 5 && !tabs.includes(h)) tabs = [...tabs, h];
+  if (tabs.length < 4) for (const h of pick([...(TAB_SETS.complet ?? []), ...(TAB_SETS.salarie ?? []), ...(view ? PACK_TABS : [])])) if (tabs.length < 5 && !tabs.includes(h)) tabs = [...tabs, h];
   return { limited, kiosk, personal, modules, tabs: tabs.slice(0, 5), search: !limited };
 }
 
@@ -123,11 +134,12 @@ export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; 
  * Page d'arrivée d'un compte (après connexion, logo, changement d'organisation) : le centre de commande s'il est ouvert,
  * sinon l'espace salarié, le HACCP, ou le premier onglet permis ; jamais « Accès refusé ».
  */
-export function landingFor(ctx: AccessContext, opts: { hasEmployee: boolean }): string {
+export function landingFor(ctx: AccessContext, opts: { hasEmployee: boolean; view?: ModuleView | null }): string {
   const can = (p: Permission) => hasPermission(ctx, p);
+  const open = (href: string) => !opts.view || !pathHidden(href, opts.view);
   if (can("dashboard.view")) return "/";
-  if (can("self.view")) return "/moi";
-  if (can("haccp.view")) return "/haccp";
+  if (can("self.view") && open("/moi")) return "/moi";
+  if (can("haccp.view") && open("/haccp")) return "/haccp";
   const nav = navigationFor(ctx, opts);
-  return nav.tabs[0] ?? nav.personal[0] ?? "/profil";
+  return nav.tabs.find((h) => h !== "/") ?? nav.personal[0] ?? "/profil";
 }

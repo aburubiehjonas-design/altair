@@ -58,5 +58,5 @@ CREATE INDEX "supplier_logos_org_idx" ON "supplier_logos" USING btree ("organiza
 ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_backorder_of_id_purchase_orders_id_fk" FOREIGN KEY ("backorder_of_id") REFERENCES "public"."purchase_orders"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_template_id_order_templates_id_fk" FOREIGN KEY ("template_id") REFERENCES "public"."order_templates"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "purchase_orders_backorder_idx" ON "purchase_orders" USING btree ("backorder_of_id");--> statement-breakpoint
-CREATE INDEX "purchase_orders_template_idx" ON "purchase_orders" USING btree ("template_id");
+CREATE INDEX "purchase_orders_template_idx" ON "purchase_orders" USING btree ("template_id");--> statement-breakpoint
 SELECT altair_enable_tenant_rls();

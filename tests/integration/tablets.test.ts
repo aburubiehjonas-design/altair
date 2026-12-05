@@ -65,7 +65,7 @@ describe("Tablettes de l'établissement", () => {
     expect(t.ctx.role).toBe("staff");
     expect(t.ctx.establishmentIds).toEqual([est]);
     expect(hasPermission(t.ctx, "clock.kiosk")).toBe(true);
-    for (const p of ["clock.manage", "team.view", "haccp.view", "dashboard.view", "messages.use"] as const) expect(hasPermission(t.ctx, p)).toBe(false);
+    for (const p of ["clock.manage", "team.view", "haccp.view", "dashboard.view"] as const) expect(hasPermission(t.ctx, p)).toBe(false);
     // Pointage avec photo depuis la borne ; la photo n'est lisible que par le responsable.
     const r = await punch(t.ctx, { establishmentId: est, employeeId: tom, kind: "in", pin: "5931" }, at(3), undefined, JPEG);
     expect(r.photo).toBe(true);
@@ -132,7 +132,7 @@ describe("Tablettes de l'établissement", () => {
     expect(s.ctx.userId).toBe(leaUser);
     expect(s.ctx.role).toBe("staff");
     expect(hasPermission(s.ctx, "haccp.record")).toBe(true);
-    for (const p of ["self.view", "messages.use", "haccp.manage", "clock.kiosk", "team.view"] as const) expect(hasPermission(s.ctx, p)).toBe(false);
+    for (const p of ["self.view", "haccp.manage", "clock.kiosk", "team.view"] as const) expect(hasPermission(s.ctx, p)).toBe(false);
     // Mauvais jeton de salarié, ou délai dépassé : plus de salarié identifié.
     expect((await loadTabletSession(token, "autre", at(5)))!.operator).toBeNull();
     expect((await loadTabletSession(token, op.token, at(30)))!.operator).toBeNull();

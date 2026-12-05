@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import { operatorStartAction } from "./actions";
+import { PinPad } from "./pin-pad";
 
 type Person = { id: string; label: string; team: string };
 
@@ -10,44 +11,20 @@ type Person = { id: string; label: string; team: string };
 export function HaccpLogin({ people }: { people: Person[] }) {
   const router = useRouter();
   const [who, setWho] = useState<Person | null>(null);
-  const [pin, setPin] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const teams = [...new Set(people.map((p) => p.team))];
 
-  const submit = async () => {
-    if (!who || pin.length < 4) return;
-    setBusy(true); setError(null);
-    try {
-      const r = await operatorStartAction({ employeeId: who.id, pin });
-      if (r.ok) { router.replace("/haccp"); router.refresh(); return; }
-      setError(r.message); setPin("");
-    } catch { setError("Pas de réseau : réessayez dans un instant."); }
-    setBusy(false);
-  };
-  const press = (k: string) => {
-    if (k === "⌫") setPin((v) => v.slice(0, -1));
-    else if (k === "OK") void submit();
-    else setPin((v) => (v.length < 6 ? v + k : v));
-  };
-
-  if (!people.length) return <p className="rounded-2xl border border-border bg-surface p-6 text-center text-muted shadow-xs">Aucun salarié n&apos;a encore de code PIN. Le responsable les crée dans Pointeuse, « Codes PIN » : c&apos;est le même code pour pointer et pour l&apos;HACCP.</p>;
+  if (!people.length) return <p className="rounded-2xl border border-border bg-surface p-6 text-center text-muted shadow-xs">Aucun salarié n&apos;a encore de code PIN. Le plus simple : le responsable fixe un code unique pour l&apos;établissement dans HACCP, « Tablettes et téléphones ».</p>;
 
   if (who) return (
     <div className="mx-auto max-w-sm rounded-2xl border border-border bg-surface p-5 shadow-xs">
       <p className="text-center text-lg font-semibold">{who.label}</p>
       <p className="mb-4 text-center text-sm text-muted">Tapez votre code pour ouvrir l&apos;HACCP</p>
-      {error && <p role="alert" className="mb-3 rounded-xl bg-danger/12 p-3 text-center text-sm font-medium text-danger">{error}</p>}
-      <p className="mb-4 text-center font-mono text-3xl tracking-[0.5em]" aria-label={`${pin.length} chiffre(s) saisi(s)`}>{pin.replace(/./g, "•") || " "}</p>
-      <div className="grid grid-cols-3 gap-3">
-        {["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"].map((k) => (
-          <button key={k} type="button" disabled={busy || (k === "OK" && pin.length < 4)} onClick={() => press(k)} aria-label={k === "⌫" ? "Effacer" : k === "OK" ? "Valider le code" : k}
-            className={`h-16 rounded-xl text-2xl font-semibold touch-manipulation disabled:opacity-40 ${k === "OK" ? "bg-accent text-white" : "border border-border bg-surface-2"}`}>
-            {k === "OK" && busy ? "…" : k}
-          </button>
-        ))}
-      </div>
-      <button type="button" onClick={() => { setWho(null); setPin(""); setError(null); }} className="mt-4 w-full rounded-[10px] py-2 text-sm text-muted hover:text-fg">Annuler</button>
+      <PinPad max={6} onSubmit={async (pin) => {
+        const r = await operatorStartAction({ employeeId: who.id, pin });
+        if (r.ok) { router.replace("/haccp"); router.refresh(); return null; }
+        return r.message;
+      }} />
+      <button type="button" onClick={() => setWho(null)} className="mt-4 w-full rounded-[10px] py-2 text-sm text-muted hover:text-fg">Annuler</button>
     </div>
   );
 
