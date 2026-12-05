@@ -10,6 +10,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
 import { EVENT_KINDS } from "@/lib/quotes/rules";
 import { ACTIVITY_KINDS, LEAD_SOURCES, LEAD_STAGES, LOST_REASONS, OPEN_STAGES, isDue, isOverdue, lostReasonLabel, pipelineStats, stageAfterQuote, stageLabel, type LeadStage } from "@/lib/commercial/rules";
+import { isDepositPending } from "@/lib/commercial/payments";
 import { writeAudit } from "./audit";
 import { requireEstablishment, resolveEstablishmentScope } from "./scope";
 import { likePattern } from "./search";
@@ -178,13 +179,13 @@ export async function onQuoteEvent(dbx: DB, organizationId: string, quoteId: str
   });
 }
 
-export type LeadFilter = "en_cours" | "a_relancer" | "gagnes" | "perdus" | "tous";
+export type LeadFilter = "en_cours" | "a_relancer" | "encaissements" | "gagnes" | "perdus" | "tous";
 
 /** Demandes de l'établissement (ou de tous), avec devis liés et relances. */
 export async function listLeads(ctx: AccessContext, opts: { selection: string | "all"; filter?: LeadFilter; q?: string }, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "quotes.view");
   const ests = await resolveEstablishmentScope(ctx, opts.selection, dbx);
-  if (!ests.length) return { leads: [], stats: pipelineStats([]), due: 0 };
+  if (!ests.length) return { leads: [], stats: pipelineStats([]), due: 0, paymentFollowUps: 0 };
   const q = opts.q?.trim().slice(0, 80);
   const all = await dbx.select({ l: schema.leads, est: schema.establishments.name }).from(schema.leads)
     .innerJoin(schema.establishments, eq(schema.establishments.id, schema.leads.establishmentId))
@@ -192,19 +193,43 @@ export async function listLeads(ctx: AccessContext, opts: { selection: string | 
       ...(q ? [or(ilike(schema.leads.title, likePattern(q)), ilike(schema.leads.contactName, likePattern(q)), ilike(schema.leads.company, likePattern(q)))!] : [])))
     .orderBy(sql`${schema.leads.nextActionOn} ASC NULLS LAST`, desc(schema.leads.createdAt));
   const ids = all.map((r) => r.l.id);
-  const quotes = ids.length ? await dbx.select({ id: schema.quotes.id, leadId: schema.quotes.leadId, number: schema.quotes.number, status: schema.quotes.status, totalTtc: schema.quotes.totalTtc, createdAt: schema.quotes.createdAt })
-    .from(schema.quotes).where(and(eq(schema.quotes.organizationId, ctx.organizationId), inArray(schema.quotes.leadId, ids))).orderBy(desc(schema.quotes.createdAt)) : [];
-  const rows = all.map(({ l, est }) => ({
-    ...l, establishmentName: est, quotes: quotes.filter((x) => x.leadId === l.id),
-    overdue: isOverdue(l, today), due: isDue(l, today),
-  }));
+  const Q = schema.quotes;
+  const L = schema.leads;
+  const quotes = ids.length ? await dbx.select({
+    id: Q.id, leadId: L.id, number: Q.number, status: Q.status, totalTtc: Q.totalTtc, createdAt: Q.createdAt,
+    eventDate: Q.eventDate, depositAmount: Q.depositAmount, depositReceivedOn: Q.depositReceivedOn,
+  }).from(Q).innerJoin(L, and(eq(Q.leadId, L.id), eq(Q.establishmentId, L.establishmentId)))
+    .where(and(eq(Q.organizationId, ctx.organizationId), inArray(Q.establishmentId, ests), inArray(L.id, ids))).orderBy(desc(Q.createdAt)) : [];
+  const quotesByLead = new Map<string, typeof quotes>();
+  for (const quote of quotes) {
+    const list = quotesByLead.get(quote.leadId);
+    if (list) list.push(quote);
+    else quotesByLead.set(quote.leadId, [quote]);
+  }
+  const rows = all.map(({ l, est }) => {
+    const leadQuotes = quotesByLead.get(l.id) ?? [];
+    const pendingDeposits = leadQuotes.filter(isDepositPending);
+    return {
+      ...l, establishmentName: est, quotes: leadQuotes,
+      overdue: isOverdue(l, today), due: isDue(l, today),
+      paymentFollowUp: leadQuotes.some((quote) => quote.status === "accepte"),
+      pendingDeposit: pendingDeposits.length > 0,
+      eventReachedWithPendingDeposit: pendingDeposits.some((quote) => {
+        const eventDate = quote.eventDate ?? l.eventDate;
+        return eventDate !== null && eventDate <= today;
+      }),
+    };
+  });
   // Indicateurs sur les 12 derniers mois (demandes créées ou clôturées).
   const since = new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86_400_000);
   const stats = pipelineStats(rows.filter((r) => OPEN_STAGES.includes(r.stage as LeadStage) || (r.closedAt && r.closedAt >= since)));
   const f = opts.filter ?? "en_cours";
-  const shown = rows.filter((r) => f === "tous" ? true : f === "gagnes" ? r.stage === "gagne" : f === "perdus" ? r.stage === "perdu"
-    : f === "a_relancer" ? r.due : OPEN_STAGES.includes(r.stage as LeadStage));
-  return { leads: shown, stats, due: rows.filter((r) => r.due).length };
+  const paymentFollowUps = rows.filter((r) => r.paymentFollowUp);
+  const shown = f === "encaissements"
+    ? paymentFollowUps.sort((a, b) => Number(b.eventReachedWithPendingDeposit) - Number(a.eventReachedWithPendingDeposit) || Number(b.pendingDeposit) - Number(a.pendingDeposit))
+    : rows.filter((r) => f === "tous" ? true : f === "gagnes" ? r.stage === "gagne" : f === "perdus" ? r.stage === "perdu"
+      : f === "a_relancer" ? r.due : OPEN_STAGES.includes(r.stage as LeadStage));
+  return { leads: shown, stats, due: rows.filter((r) => r.due).length, paymentFollowUps: paymentFollowUps.length };
 }
 
 export async function getLead(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb) {
@@ -213,7 +238,7 @@ export async function getLead(ctx: AccessContext, id: string, today: string, dbx
   const activities = await dbx.select({ a: schema.leadActivities, by: schema.users.displayName }).from(schema.leadActivities)
     .leftJoin(schema.users, eq(schema.users.id, schema.leadActivities.createdBy))
     .where(eq(schema.leadActivities.leadId, id)).orderBy(desc(schema.leadActivities.createdAt));
-  const quotes = await dbx.select().from(schema.quotes).where(and(eq(schema.quotes.organizationId, ctx.organizationId), eq(schema.quotes.leadId, id))).orderBy(desc(schema.quotes.createdAt));
+  const quotes = await dbx.select().from(schema.quotes).where(and(eq(schema.quotes.organizationId, ctx.organizationId), eq(schema.quotes.establishmentId, l.establishmentId), eq(schema.quotes.leadId, id))).orderBy(desc(schema.quotes.createdAt));
   const free = await dbx.select({ id: schema.quotes.id, number: schema.quotes.number, title: schema.quotes.title, clientName: schema.quotes.clientName }).from(schema.quotes)
     .where(and(eq(schema.quotes.organizationId, ctx.organizationId), eq(schema.quotes.establishmentId, l.establishmentId), sql`${schema.quotes.leadId} IS NULL`))
     .orderBy(desc(schema.quotes.createdAt)).limit(30);

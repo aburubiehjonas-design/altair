@@ -17,6 +17,44 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.190.0",
+    date: "2026-12-04",
+    title: "Suivre les acomptes et préparer la fermeture",
+    highlights: [
+      { text: "Dans Commercial, la vue Encaissements à vérifier remonte les devis acceptés, en commençant par les événements arrivés à échéance dont l’acompte n’est pas enregistré.", href: "/commercial" },
+      { text: "Dans le rapport de fermeture, un aperçu mobile du Flash réunit les chiffres du jour accessibles à ton compte, avec leur source.", href: "/rapports/fermeture" },
+      { text: "L’import de caisse conserve les articles identiques dans un ticket quand le fichier ne donne pas de référence de ligne. Deux imports simultanés du même ticket détaillé ne peuvent plus le compter deux fois.", href: "/ventes" },
+    ],
+  },
+  {
+    version: "0.189.0",
+    date: "2026-12-04",
+    title: "Un nouvel emblème pour Altaïr",
+    highlights: [
+      { text: "L'aigle bordeaux et son étoile deviennent le logo d'Altaïr. Tu les retrouves dans le site, dans l'onglet du navigateur et sur l'icône de l'application installée." },
+    ],
+  },
+  {
+    version: "0.188.0",
+    date: "2026-12-04",
+    title: "Une nouvelle palette et une lecture Gmail plus fiable",
+    highlights: [
+      { text: "L'interface adopte des fonds ivoire, des sélections rouge pâle et des boutons bordeaux." },
+      { text: "Si Gmail renvoie une réponse illisible, Altaïr affiche une erreur dans Boîtes mail et programme une nouvelle tentative.", href: "/boite-mail/boites" },
+    ],
+  },
+  {
+    version: "0.187.0",
+    date: "2026-12-02",
+    title: "Un bénéfice estimé plus juste",
+    highlights: [
+      { text: "Le coût de la paie dans le bénéfice estimé compte maintenant les majorations d'heures supplémentaires et complémentaires, les primes, la provision de congés payés et les repas, et plus seulement les heures au taux de base." },
+      { text: "Le matériel et les travaux inscrits au registre des immobilisations sont répartis sur leur durée d'usage au lieu d'être comptés en entier le jour de l'achat. Liez chaque bien à sa facture dans Conformité, Registres, Immobilisations : sans ce lien, le résultat vous prévient que l'achat peut être compté deux fois.", href: "/conformite/registres" },
+      { text: "Les chiffres des mois déjà clôturés peuvent différer du recalcul actuel : la page Clôtures explique pourquoi.", href: "/finance/clotures" },
+      { text: "L'export de paie gagne des colonnes en fin de fichier, sans décaler les colonnes existantes. Ces chiffres restent des estimations : Pennylane reste la comptabilité officielle." },
+    ],
+  },
+  {
     version: "0.186.0",
     date: "2026-12-02",
     title: "Chacun voit ce qui concerne son métier",
