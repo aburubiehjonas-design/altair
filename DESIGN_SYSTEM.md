@@ -1,26 +1,28 @@
-# Design system ALTAIR — v3 « Ivoire et bordeaux »
+# Design system ALTAIR — v3 « Ivoire, rouge pâle et bordeaux »
 
 Direction artistique du 01/12/2026 (demande du porteur) : la clarté et la douceur des outils de planning modernes (interfaces aérées, menu clair, cartes très arrondies, typographie amicale), avec une palette et un emblème propres à ALTAIR. Le prénom Altaïr est celui du fils du porteur ; la palette évoque un univers d'aventure historique (ivoire, bordeaux, anthracite, or) **sans reprendre aucun logo, insigne, police ni élément d'une marque existante**. L'identité tient en quatre choix :
 
-1. **L'ivoire** (`#FAF7F2`) : fond chaud, cartes blanches, menu latéral blanc. Thème unique, clair.
-2. **Le bordeaux ALTAIR** (`#9B1C31`) pour l'action (boutons, liens, page active).
-3. **L'anthracite** (`#1F1A1B`) pour le texte et les bandeaux d'accueil (classe `.ink`), et **l'or de l'étoile** (`--aube`, `#B8862F`) réservé aux repères rares.
+1. **L'ivoire** (`#FAF7F2`) forme le fond chaud sous les cartes et le menu latéral blancs.
+2. **Le rouge pâle** (`#FAE7E5`) repère les sélections et accompagne les pictogrammes. Le **bordeaux** (`#8F353C`) marque les actions et les liens.
+3. **L'encre chaude** (`#2A1D20`) porte le texte courant. L'anthracite (`#1F1A1B`) reste la couleur des bandeaux d'accueil (classe `.ink`) et l'or de l'étoile (`--aube`, `#B8862F`) souligne les repères rares.
 4. **Trois voix typographiques** : Plus Jakarta Sans (titres), Inter (interface et chiffres tabulaires), Instrument Serif italique (accroches). Polices libres (OFL), servies par l'application.
 
 ## Identité
-- Emblème : dessin original, un aigle en vol qui porte une étoile à quatre branches (Altaïr est l'étoile la plus brillante de la constellation de l'Aigle). Ailes anthracite, corps bordeaux, étoile or. Fichiers : `src/components/brand/logo.tsx` (jetons `--logo-wing`, `--logo-body`, `--logo-star`), `public/brand/*` (icône d'application : aigle ivoire et étoile or sur fond bordeaux), favicon `src/app/icon.svg`.
-- Mot-symbole : « ALTAIR » espacé (0,3 em) + « RESTAURANT OS ». Slogan : Tout voir. Tout comprendre. Tout anticiper.
+- Emblème : aigle aux ailes relevées sous une étoile à quatre branches, inspiré par la constellation de l'Aigle. L'emblème bordeaux et rose est sur fond transparent dans le site et sur fond rouge pâle dans les icônes. Fichiers : `src/components/brand/logo.tsx`, `public/brand/*`, `src/app/favicon.ico` et `src/app/icon.svg`.
+- Mot-symbole : « ALTAÏR » + « RESTAURANT OS ». Slogan : Tout voir. Tout comprendre. Tout anticiper.
 
 ## Jetons (`src/app/globals.css`)
 | Jeton | Valeur | Zone « encre » | Usage |
 |---|---|---|---|
 | `--bg` | #FAF7F2 | #1F1A1B (`--side-bg`) | fond de page |
 | `--surface` | #FFFFFF | #2A2425 | cartes, menu latéral |
-| `--surface-2` / `--surface-3` | #F6F2EB / #EEE8DE | voiles blancs 6 % / 10 % | survols, puits, pistes |
-| `--border` / `--border-strong` | #EBE5DA / #D6CDBE | voiles blancs | filets |
-| `--text` / `--text-muted` | #1D1A1B / #675F5C | #F7F2EA / #BDB2AB | textes |
-| `--accent` / `--accent-strong` | #9B1C31 / #7D1426 | #B82A41 | aplats, bordures, focus (blanc lisible dessus) |
-| `--accent-text` | #9B1C31 | #F2AAB4 | liens et icônes (`text-accent`) |
+| `--surface-2` / `--surface-3` | #F7F1EA / #EEE6DB | voiles blancs 6 % / 10 % | survols, puits, pistes |
+| `--border` / `--border-strong` | #E9DFD5 / #D4C3B9 | voiles blancs | filets |
+| `--text` / `--text-muted` | #2A1D20 / #675B58 | #F7F2EA / #BDB2AB | textes |
+| `--accent` / `--accent-strong` | #8F353C / #7D1426 | #B82A41 / #7D1426 | actions et survols |
+| `--accent-text` | #8F353C | #F2AAB4 | liens et icônes (`text-accent`) |
+| `--accent-soft` | #FAE7E5 | rouge à 20 % | sélections, pastilles et pictogrammes |
+| `--ring` | #9A5359 | rose à 70 % | contour de focus clavier |
 | `--aube` | #B8862F | #DCAE5A | repères rares |
 | `--danger` | #A8330A | #FF9A7A | erreurs : rouge orangé, distinct du bordeaux de la marque |
 | `--success` `--warning` `--info` `--demo` | AA sur fond et teintes | AA | textes d'état |
@@ -42,7 +44,7 @@ Courts et rares, tous coupés par `prefers-reduced-motion` : entrée de page (`.
 Les champs écrits à la main (`<input>`, `<select>`, `<textarea>`) reçoivent le même fond, le même anneau de focus et la même flèche que `Input`/`Select` grâce aux règles de base de `globals.css`.
 
 ## Navigation
-- Menu latéral : 216 px, repliable en **rail d'icônes de 64 px** (bouton en bas du menu, choix mémorisé sur l'appareil, `data-nav="rail"` sur `<html>`). Menu blanc ; page active : fond bordeaux très léger, texte et trait bordeaux.
+- Le menu latéral mesure 216 px et se replie en **rail d'icônes de 64 px**. Le bouton se trouve en bas du menu et le choix est mémorisé sur l'appareil (`data-nav="rail"` sur `<html>`). L'entrée active combine un fond rouge pâle, un libellé et un trait bordeaux.
 - Téléphone : tiroir (86 % de la largeur, 280 px au plus) et barre d'onglets en bas.
 - En-tête : sélecteur d'organisation, recherche, idées, notifications, thème, profil (pastille d'initiales), déconnexion.
 

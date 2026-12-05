@@ -66,6 +66,35 @@ describe("Import automatique des fichiers de caisse (v0.102)", () => {
     expect(r).toMatchObject({ ok: true, format: "v1", profile: null });
   });
 
+  it("un profil conserve deux articles identiques, sans permettre le réimport du fichier ni du ticket", async () => {
+    const cafe = "05/11/2026;C-5;Café;1;2,20;10;Marc";
+    const content = [day1.split("\n")[0], cafe, cafe, ""].join("\n");
+    const input = { establishmentId: est, fileName: "cafes.csv", content, today: TODAY };
+    const imported = await autoImportSales(A.ctx, input);
+    expect(imported).toMatchObject({ ok: true, rows: 2, totals: { ttc: "4.40" }, profile: { name: "Ma caisse" }, warnings: [expect.objectContaining({ line: 3 })] });
+
+    const retry = await autoImportSales(A.ctx, { ...input, fileName: "cafes-bis.csv" });
+    expect(retry).toMatchObject({ ok: false, errors: [expect.objectContaining({ message: expect.stringMatching(/Ce fichier a déjà été importé/) })] });
+
+    const sameTicket = await autoImportSales(A.ctx, { ...input, content: content.replaceAll("2,20", "3,30") });
+    expect(sameTicket).toMatchObject({ ok: false, errors: [expect.objectContaining({ message: expect.stringMatching(/ticket C-5.*déjà importé/) })] });
+
+    const rows = await db.select().from(schema.salesEntries).where(and(eq(schema.salesEntries.establishmentId, est), eq(schema.salesEntries.ticketRef, "C-5")));
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.lineRef === null)).toBe(true);
+  });
+
+  it("deux imports simultanés ne peuvent pas ajouter des articles distincts pour le même ticket", async () => {
+    const header = day1.split("\n")[0];
+    const [first, second] = await Promise.all([
+      autoImportSales(A.ctx, { establishmentId: est, fileName: "premier-export.csv", content: `${header}\n06/11/2026;C-6;Café;1;2,20;10;Marc\n`, today: TODAY }),
+      autoImportSales(A.ctx, { establishmentId: est, fileName: "autre-export.csv", content: `${header}\n06/11/2026;C-6;Thé;1;3,30;10;Marc\n`, today: TODAY }),
+    ]);
+    expect([first, second].filter((r) => r.ok)).toHaveLength(1);
+    expect([first, second].find((r) => !r.ok)).toMatchObject({ errors: [expect.objectContaining({ message: expect.stringMatching(/ticket C-6.*déjà importé/) })] });
+    expect(await db.select().from(schema.salesEntries).where(and(eq(schema.salesEntries.establishmentId, est), eq(schema.salesEntries.ticketRef, "C-6")))).toHaveLength(1);
+  });
+
   it("isolation et droits : profil propre à l'organisation, lecture seule refusée", async () => {
     const r = await autoImportSales(B.ctx, { establishmentId: estB, fileName: "j2.csv", content: day2, today: TODAY });
     expect("needsMapping" in r).toBe(true);

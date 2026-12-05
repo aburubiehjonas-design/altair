@@ -5,7 +5,7 @@
  * Un compte limité à certains établissements ne voit que les clients venus (ou attendus) dans ses établissements.
  */
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -208,8 +208,15 @@ export async function updateCustomer(ctx: AccessContext, id: string, input: Cust
     const [row] = await tx.update(schema.customers).set({ ...d, ...allergy, phone, updatedAt: new Date() }).where(eq(schema.customers.id, id)).returning();
     const changed = (Object.keys(d) as (keyof typeof d)[]).filter((k) => (k === "tags" ? d.tags !== undefined && d.tags.join("|") !== before.tags.join("|") : k === "allergies" ? !sameText(allergy.allergies, before.allergies) : (k === "phone" ? phone : d[k]) !== before[k]));
     if ((before.allergiesConsentAt?.getTime() ?? null) !== (allergy.allergiesConsentAt?.getTime() ?? null)) changed.push(allergy.allergiesConsentAt ? "allergiesConsent" as never : "allergiesConsentWithdrawn" as never);
+    // Retrait de l'accord (REG-016) : les allergies déclarées en ligne sur les réservations de ce client sont effacées aussi.
+    let reservationsErased = 0;
+    if (before.allergiesConsentAt && !allergy.allergiesConsentAt) {
+      const R = schema.reservations;
+      reservationsErased = (await tx.update(R).set({ allergies: null, allergiesConsentAt: null, updatedAt: new Date() })
+        .where(and(eq(R.customerId, id), eq(R.organizationId, ctx.organizationId), or(isNotNull(R.allergies), isNotNull(R.allergiesConsentAt)))).returning({ id: R.id })).length;
+    }
     // Le journal garde quels champs ont changé, pas les données personnelles elles-mêmes.
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.update", entityType: "customer", entityId: id, after: { fields: changed } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.update", entityType: "customer", entityId: id, after: { fields: changed, ...(reservationsErased ? { reservationAllergiesErased: reservationsErased } : {}) } });
     return row!;
   });
 }
@@ -251,10 +258,6 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
   });
 }
 
-/**
- * Allergies déclarées par le client lui-même sur le formulaire de réservation, case d'accord cochée (REG-016) : ajoutées à la
- * fiche, accord daté du jour. Le journal garde le fait, jamais le contenu (donnée de santé).
- */
 /** Lignes d'export (fiches non anonymisées, établissements accessibles). */
 export async function exportCustomers(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");

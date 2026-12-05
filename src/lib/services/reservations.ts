@@ -360,7 +360,7 @@ async function mailContext(tx: Tx | DB, organizationId: string, establishmentId:
 }
 
 /** Crée une réservation. Renvoie la réservation et si un e-mail de confirmation a été mis en file. */
-export async function createReservation(ctx: AccessContext, input: ReservationInput, dbx: DB = defaultDb) {
+export async function createReservation(ctx: AccessContext, input: ReservationInput, dbx: DB = defaultDb, online?: { allergies: string; consentAt: Date }) {
   assertPermission(ctx, "reservations.manage");
   const d = reservationSchema.parse(input);
   await requireEstablishment(ctx, d.establishmentId, dbx);
@@ -376,7 +376,10 @@ export async function createReservation(ctx: AccessContext, input: ReservationIn
       const [row] = await tx.insert(schema.reservations).values({
         organizationId: ctx.organizationId, establishmentId: d.establishmentId, serviceId: slot.serviceId, customerId, day: d.day, time: d.time, startsAt: slot.startsAt, endsAt: slot.endsAt,
         covers: d.covers, status: d.status, source: d.source, name, phone, email: d.email, request: d.request, internalNote: d.internalNote, externalRef: d.externalRef, createdBy: ctx.userId,
+        // REG-016 : allergies déclarées en ligne, accord coché, écrites avec la réservation (jamais sur la fiche client).
+        ...(online ? { allergies: online.allergies, allergiesConsentAt: online.consentAt } : {}),
       }).returning();
+      if (online) await writeAudit(tx, { organizationId: ctx.organizationId, userId: null, action: "reservation.allergies_online", entityType: "reservation", entityId: row!.id, after: { fields: ["allergies", "allergiesConsent"] } });
       const labels = await attachTables(tx, ctx, d.establishmentId, row!.id, d.tableIds, slot.startsAt, slot.endsAt);
       let emailed = false;
       if (d.sendEmail && d.email) {
