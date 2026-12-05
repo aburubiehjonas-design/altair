@@ -18,7 +18,7 @@ export type ReleaseNote = {
 export const RELEASES = [
   {
     version: "0.191.0",
-    date: "2026-12-04",
+    date: "2026-12-05",
     title: "Connexion sans code de double authentification",
     highlights: [
       { text: "La connexion ne demande plus que l'adresse e-mail et le mot de passe : plus aucun code à 6 chiffres, pour personne, y compris la direction." },

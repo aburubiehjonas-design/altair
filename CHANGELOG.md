@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.191.0] — 04/12/2026 — Double authentification retirée (décision du porteur)
+## [0.191.0] — 05/12/2026 — Double authentification retirée (décision du porteur)
 ### Supprimé
 - **Double authentification** : plus de code demandé à la connexion, plus d'obligation pour les rôles de direction ni pour le super-administrateur, plus de bandeau ni de carte de réglage (profil, administration). L'étape `/login/verification` renvoie vers la connexion. Décision de Jonas du 04/12/2026 (D6, ADR-205), réversible sans migration par la variable d'environnement `ALTAIR_MFA=on`.
 ### Conservé
