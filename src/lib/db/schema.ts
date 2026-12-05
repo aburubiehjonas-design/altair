@@ -4754,7 +4754,7 @@ export const dishOutages = pgTable("dish_outages", {
   restoredBy: uuid("restored_by").references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
-  index("dish_outages_day_idx").on(t.organizationId, t.establishmentId, t.businessDay),
+  index("dish_outages_day_idx").on(t.establishmentId, t.businessDay),
 ]);
 
 /**

@@ -16,6 +16,6 @@ ALTER TABLE "dish_outages" ADD CONSTRAINT "dish_outages_organization_id_organiza
 ALTER TABLE "dish_outages" ADD CONSTRAINT "dish_outages_establishment_id_establishments_id_fk" FOREIGN KEY ("establishment_id") REFERENCES "public"."establishments"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "dish_outages" ADD CONSTRAINT "dish_outages_declared_by_users_id_fk" FOREIGN KEY ("declared_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "dish_outages" ADD CONSTRAINT "dish_outages_restored_by_users_id_fk" FOREIGN KEY ("restored_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "dish_outages_day_idx" ON "dish_outages" USING btree ("organization_id","establishment_id","business_day");
+CREATE INDEX "dish_outages_day_idx" ON "dish_outages" USING btree ("establishment_id","business_day");
 --> statement-breakpoint
 SELECT altair_enable_tenant_rls();

@@ -32856,6 +32856,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "allergies": {
+          "name": "allergies",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "allergies_consent_at": {
+          "name": "allergies_consent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "arrived_at": {
           "name": "arrived_at",
           "type": "timestamp with time zone",

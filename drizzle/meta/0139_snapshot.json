@@ -8634,12 +8634,6 @@
           "name": "dish_outages_day_idx",
           "columns": [
             {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
               "expression": "establishment_id",
               "isExpression": false,
               "asc": true,
@@ -33016,6 +33010,18 @@
         "internal_note": {
           "name": "internal_note",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "allergies": {
+          "name": "allergies",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "allergies_consent_at": {
+          "name": "allergies_consent_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
