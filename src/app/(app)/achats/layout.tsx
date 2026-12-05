@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import { SubNav } from "@/components/shell/sub-nav";
+import { requirePage } from "@/lib/auth/session";
 
-export default function PurchasesLayout({ children }: { children: ReactNode }) {
+export default async function PurchasesLayout({ children }: { children: ReactNode }) {
+  // Tablette Achats : pas de gestion des appareils depuis l'appareil lui-même (v0.213).
+  const s = await requirePage();
   return (
     <>
       {/* Téléphone et tablette : la barre du bas et l'accueil du module remplacent ces onglets (v0.203). */}
@@ -16,7 +19,7 @@ export default function PurchasesLayout({ children }: { children: ReactNode }) {
         { href: "/achats/avoirs", label: "Demandes d'avoir" },
         { href: "/achats/prix", label: "Prix" },
         { href: "/achats/reglages", label: "Réglages" },
-        { href: "/achats/appareils", label: "Tablettes et téléphones" },
+        ...(s.tablet ? [] : [{ href: "/achats/appareils", label: "Tablettes et téléphones" }]),
       ]} /></div>
       {children}
     </>

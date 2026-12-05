@@ -35,7 +35,9 @@ function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel
 
 const statusBadge = (m: DocumentMatch) => <Badge tone={m.status === "ok" ? "success" : m.status === "ecart" ? "warning" : "neutral"}>{m.status === "ok" ? "Conforme" : m.status === "ecart" ? `${m.gapCount} écart${m.gapCount > 1 ? "s" : ""}` : "À vérifier"}</Badge>;
 
-export function SupplierControlCard({ orderId, canManage, canScan, bl, pl, ackAt }: {
+export function SupplierControlCard({ orderId, canManage, canScan, bl, pl, ackAt, connectLink = true }: {
+  /** Faux sur une tablette Achats : pas de lien hors du module (v0.213). */
+  connectLink?: boolean;
   orderId: string; canManage: boolean; canScan: boolean; ackAt: Date | null;
   bl: Awaited<ReturnType<typeof deliveryNoteControl>>; pl: Awaited<ReturnType<typeof pennylaneInvoiceControl>> | null;
 }) {
@@ -54,7 +56,7 @@ export function SupplierControlCard({ orderId, canManage, canScan, bl, pl, ackAt
       {pl && (
         <div className="space-y-3 border-t border-border pt-4">
           <CardTitle hint="Prix commandés et quantités reçues, ligne à ligne" action={pl.match ? statusBadge(pl.match) : undefined}>Facture Pennylane</CardTitle>
-          {pl.state === "non_connecte" && <p className="text-sm text-muted">Pennylane n&apos;est pas connecté pour cet établissement : dès qu&apos;il l&apos;est, la facture du fournisseur est retrouvée et comparée d&apos;elle-même. <a href="/banque/pennylane" className="text-accent hover:underline">Connecter Pennylane</a></p>}
+          {pl.state === "non_connecte" && <p className="text-sm text-muted">Pennylane n&apos;est pas connecté pour cet établissement : dès qu&apos;il l&apos;est, la facture du fournisseur est retrouvée et comparée d&apos;elle-même.{connectLink && <> <a href="/banque/pennylane" className="text-accent hover:underline">Connecter Pennylane</a></>}</p>}
           {pl.state === "aucune_facture" && <p className="text-sm text-muted">Aucune facture de ce fournisseur trouvée dans Pennylane autour de la date de livraison (dernière synchronisation).</p>}
           {pl.invoice && <p className="text-xs text-muted">Facture {pl.invoice.number ?? "sans numéro"} du {day(pl.invoice.date)}{pl.invoice.thirdParty ? ` · ${pl.invoice.thirdParty}` : ""} · retrouvée par {pl.how}</p>}
           {pl.state === "lignes_absentes" && <p className="text-sm text-muted">Les lignes de cette facture n&apos;ont pas encore été lues dans Pennylane : elles le seront à la prochaine synchronisation.</p>}

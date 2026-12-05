@@ -30,7 +30,7 @@ export default async function SupplierPricesPage({ params }: { params: Promise<{
       <div className="space-y-6">
         <Card>
           <CardTitle hint="Colonnes attendues : Référence et/ou Désignation, Prix HT">Importer une mercuriale</CardTitle>
-          <PriceImportForm supplierId={id} today={today} thresholdPct={threshold} />
+          <PriceImportForm supplierId={id} today={today} thresholdPct={threshold} alertsLink={!s.tablet} />
         </Card>
         <Card>
           <CardTitle hint="12 derniers mois">Historique des prix</CardTitle>

@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.213.0",
+    date: "2026-12-05",
+    title: "Chaque tablette reste dans son module",
+    highlights: [
+      { text: "Une tablette ou un téléphone lié à HACCP, à la Pointeuse ou aux Achats n'affiche que ce module : aucun lien vers un autre module, et une adresse tapée à la main ramène à l'accueil du module." },
+      { text: "Les tablettes et téléphones se gèrent depuis votre compte uniquement : un appareil lié ne peut plus en ajouter ni en retirer." },
+    ],
+  },
+  {
     version: "0.209.0",
     date: "2026-12-05",
     title: "HACCP : une photo au contrôle à réception",

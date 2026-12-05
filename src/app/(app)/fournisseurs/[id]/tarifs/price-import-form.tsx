@@ -29,7 +29,8 @@ const statusOf = (thresholdPct: string): Record<PreviewRow["status"], { label: s
 });
 const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
 
-export function PriceImportForm({ supplierId, today, thresholdPct }: { supplierId: string; today: string; thresholdPct: string }) {
+/** `alertsLink` : faux sur une tablette Achats, qui ne quitte pas son module (v0.213). */
+export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = true }: { supplierId: string; today: string; thresholdPct: string; alertsLink?: boolean }) {
   const [s, a, p] = useActionState(previewPriceListAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
@@ -48,7 +49,7 @@ export function PriceImportForm({ supplierId, today, thresholdPct }: { supplierI
         <Button type="submit" size="sm" disabled={p} data-price-read>{p ? "Lecture…" : "Lire le fichier"}</Button>
         {s.status === "error" && <Alert tone="danger" title={s.message} />}
       </form>
-      {s.status === "preview" && <Preview key={`${s.fileName}-${s.effectiveDate}-${s.basis}-${s.rows.length}`} supplierId={supplierId} state={s} thresholdPct={thresholdPct} />}
+      {s.status === "preview" && <Preview key={`${s.fileName}-${s.effectiveDate}-${s.basis}-${s.rows.length}`} supplierId={supplierId} state={s} thresholdPct={thresholdPct} alertsLink={alertsLink} />}
     </div>
   );
 }
@@ -84,7 +85,7 @@ function DropZone() {
   );
 }
 
-function Preview({ supplierId, state, thresholdPct }: { supplierId: string; state: Extract<PriceImportState, { status: "preview" }>; thresholdPct: string }) {
+function Preview({ supplierId, state, thresholdPct, alertsLink }: { supplierId: string; state: Extract<PriceImportState, { status: "preview" }>; thresholdPct: string; alertsLink: boolean }) {
   const STATUS = statusOf(thresholdPct);
   const t = pctLabel(thresholdPct);
   const [r, a, p] = useActionState(applyPriceListAction, applyIdle);
@@ -103,7 +104,7 @@ function Preview({ supplierId, state, thresholdPct }: { supplierId: string; stat
   const payload = JSON.stringify(selected.map((x) => ({ itemId: x.itemId, priceHt: x.newPrice, ref: x.ref, offerPriceHt: state.basis === "pack" ? x.filePrice : null })));
   const toggle = (line: number) => setChecked((v) => { const n = new Set(v); if (n.has(line)) n.delete(line); else n.add(line); return n; });
 
-  if (r.status === "success") return <Alert tone="success" title={r.message!}><a href="/alertes" className="mt-2 inline-block text-sm underline">Voir les alertes</a></Alert>;
+  if (r.status === "success") return <Alert tone="success" title={r.message!}>{alertsLink && <a href="/alertes" className="mt-2 inline-block text-sm underline">Voir les alertes</a>}</Alert>;
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">
       <input type="hidden" name="supplierId" value={supplierId} />
