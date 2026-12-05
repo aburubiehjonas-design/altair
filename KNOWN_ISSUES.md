@@ -1,5 +1,7 @@
 # Problèmes connus et limites
 
+V2 : le traitement des réponses Gmail illisibles est couvert par des tests simulés. La validation sur une vraie boîte pilote et l'autorisation Google restent à vérifier (K-269, K-270).
+
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
 | K-320 | Moyenne | Double authentification retirée partout à la demande du porteur (04/12/2026, D6) : un mot de passe deviné ou volé suffit pour ouvrir un compte, y compris de direction ou de super-administrateur. Les secrets déjà enregistrés restent chiffrés en base, inutilisés. | Mots de passe longs et uniques ; alerte de nouvel appareil ; fermer les sessions inconnues dans Mon profil. Rétablir : `ALTAIR_MFA=on` dans l'environnement (ADR-205) |

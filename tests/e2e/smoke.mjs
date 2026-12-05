@@ -2951,6 +2951,19 @@ await step("service du jour sur téléphone : cahier de liaison avec photo, comp
   if (await p.locator("#f-e").count()) { await p.selectOption("#f-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
   await p.getByText("Service : caisse et registres").first().waitFor();
   await p.getByText("Plateau de verres cassé en salle (e2e)").waitFor();
+  const flashLink = p.getByRole("link", { name: "Aperçu du Flash" });
+  const flashPath = await flashLink.getAttribute("href");
+  assert.match(flashPath, /^\/rapports\/fermeture\/flash\?e=.+&jour=/);
+  await flashLink.click();
+  await p.waitForURL(BASE + flashPath);
+  await p.getByRole("heading", { name: "Aperçu du Flash de fermeture" }).waitFor();
+  const flashCash = p.locator('[data-flash-figure="service.cash_counted"]');
+  await flashCash.getByText(/152,00/).waitFor();
+  await flashCash.getByText("Source du chiffre", { exact: false }).click();
+  await flashCash.getByText("Comptage de caisse (Service du jour)", { exact: true }).waitFor();
+  assert.equal(await p.getByText("Plateau de verres cassé en salle (e2e)").count(), 0);
+  const flashWidth = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(flashWidth <= 392, `aperçu du Flash : pas de défilement horizontal (${flashWidth}px)`);
   await ctx.close();
 });
 

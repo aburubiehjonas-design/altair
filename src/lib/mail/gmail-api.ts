@@ -89,7 +89,11 @@ async function call(f: GmailFetcher, token: string, url: string): Promise<Record
   if (r.status === 403) throw new GmailError("Gmail refuse la lecture (droit non accordé, API Gmail non activée dans le projet Google, ou quota atteint).", "retryable");
   if (r.status === 429 || r.status >= 500) throw new GmailError(`Gmail indisponible pour le moment (code ${r.status}).`, "retryable");
   if (!r.ok) throw new GmailError(`Gmail a refusé la demande (code ${r.status}).`);
-  return ((await r.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const body = await r.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body) || "error" in body) {
+    throw new GmailError("Réponse Gmail illisible : la lecture sera retentée.", "retryable");
+  }
+  return body as Record<string, unknown>;
 }
 
 /** Identifiants des e-mails reçus après `afterSec` (secondes depuis 1970), hors discussions, au plus `max`. */
@@ -100,7 +104,16 @@ export async function listMessageIds(f: GmailFetcher, token: string, afterSec: n
     const q = new URLSearchParams({ q: `after:${Math.floor(afterSec)} -in:chats`, maxResults: String(Math.min(100, max - ids.length)) });
     if (page) q.set("pageToken", page);
     const o = await call(f, token, `${GMAIL_API}/messages?${q}`);
-    for (const m of (Array.isArray(o.messages) ? o.messages : []) as { id?: unknown }[]) if (typeof m.id === "string") ids.push(m.id);
+    if ((o.messages !== undefined && !Array.isArray(o.messages)) ||
+        (o.nextPageToken !== undefined && typeof o.nextPageToken !== "string")) {
+      throw new GmailError("Liste de messages Gmail illisible : la lecture sera retentée.", "retryable");
+    }
+    for (const m of o.messages ?? []) {
+      if (!m || typeof m.id !== "string" || !m.id) {
+        throw new GmailError("Identifiant de message Gmail manquant : la lecture sera retentée.", "retryable");
+      }
+      ids.push(m.id);
+    }
     page = typeof o.nextPageToken === "string" ? o.nextPageToken : null;
     if (!page) break;
   }
@@ -108,7 +121,11 @@ export async function listMessageIds(f: GmailFetcher, token: string, afterSec: n
 }
 
 export async function getMessage(f: GmailFetcher, token: string, id: string): Promise<GmailRawMessage> {
-  return (await call(f, token, `${GMAIL_API}/messages/${encodeURIComponent(id)}?format=full`)) as GmailRawMessage;
+  const message = await call(f, token, `${GMAIL_API}/messages/${encodeURIComponent(id)}?format=full`);
+  if (message.id !== id) {
+    throw new GmailError("Le message reçu ne correspond pas au message demandé : la lecture sera retentée.", "retryable");
+  }
+  return message as GmailRawMessage;
 }
 
 export async function getAttachment(f: GmailFetcher, token: string, messageId: string, attachmentId: string): Promise<Buffer> {

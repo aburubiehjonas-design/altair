@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, CalendarClock, Download, FileDown } from "lucide-react";
+import { ArrowLeft, CalendarClock, Download, FileDown, Moon } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDaysIso } from "@/lib/reports/period";
@@ -41,6 +41,7 @@ export default async function ClosingReportPage({ searchParams }: { searchParams
         actions={<div className="flex flex-wrap gap-2">
           <Link href="/rapports" className={btn}><ArrowLeft className="h-4 w-4" aria-hidden />Rapports</Link>
           {r && <>
+            <Link href={`/rapports/fermeture/flash?${q.qs}`} className={btn}><Moon className="h-4 w-4" aria-hidden />Aperçu du Flash</Link>
             <a href={`/rapports/fermeture/pdf?${q.qs}`} target="_blank" rel="noopener" className={btn}><FileDown className="h-4 w-4" aria-hidden />Voir le PDF</a>
             <a href={`/rapports/fermeture/pdf?${q.qs}&dl=1`} className={btn}><Download className="h-4 w-4" aria-hidden />Télécharger</a>
             {manage && <Link href={`/rapports?${new URLSearchParams({ type: "fermeture", ...(q.establishmentId ? { e: q.establishmentId } : {}) })}#envoi`} className={btn} data-closing-schedule><CalendarClock className="h-4 w-4" aria-hidden />Programmer l&apos;envoi quotidien</Link>}

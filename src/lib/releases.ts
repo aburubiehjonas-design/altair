@@ -17,12 +17,39 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.188.0",
+    version: "0.191.0",
     date: "2026-12-04",
     title: "Connexion sans code de double authentification",
     highlights: [
       { text: "La connexion ne demande plus que l'adresse e-mail et le mot de passe : plus aucun code à 6 chiffres, pour personne, y compris la direction." },
       { text: "Vous restez prévenu par notification et par e-mail à chaque connexion depuis un appareil jamais utilisé. Mon profil liste vos appareils et vos sessions ouvertes, et permet de fermer les autres sessions.", href: "/profil#appareils" },
+    ],
+  },
+  {
+    version: "0.190.0",
+    date: "2026-12-04",
+    title: "Suivre les acomptes et préparer la fermeture",
+    highlights: [
+      { text: "Dans Commercial, la vue Encaissements à vérifier remonte les devis acceptés, en commençant par les événements arrivés à échéance dont l’acompte n’est pas enregistré.", href: "/commercial" },
+      { text: "Dans le rapport de fermeture, un aperçu mobile du Flash réunit les chiffres du jour accessibles à ton compte, avec leur source.", href: "/rapports/fermeture" },
+      { text: "L’import de caisse conserve les articles identiques dans un ticket quand le fichier ne donne pas de référence de ligne. Deux imports simultanés du même ticket détaillé ne peuvent plus le compter deux fois.", href: "/ventes" },
+    ],
+  },
+  {
+    version: "0.189.0",
+    date: "2026-12-04",
+    title: "Un nouvel emblème pour Altaïr",
+    highlights: [
+      { text: "L'aigle bordeaux et son étoile deviennent le logo d'Altaïr. Tu les retrouves dans le site, dans l'onglet du navigateur et sur l'icône de l'application installée." },
+    ],
+  },
+  {
+    version: "0.188.0",
+    date: "2026-12-04",
+    title: "Une nouvelle palette et une lecture Gmail plus fiable",
+    highlights: [
+      { text: "L'interface adopte des fonds ivoire, des sélections rouge pâle et des boutons bordeaux." },
+      { text: "Si Gmail renvoie une réponse illisible, Altaïr affiche une erreur dans Boîtes mail et programme une nouvelle tentative.", href: "/boite-mail/boites" },
     ],
   },
   {
