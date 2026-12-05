@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.195.0] — 05/12/2026 — Tablette HACCP ouverte directement
+
+### Modifié
+- **Tablettes et téléphones HACCP** : un appareil appairé en mode HACCP ouvre directement l'HACCP de son établissement, sans code d'établissement ni choix de salarié (demande du porteur après essai). Il agit avec son compte technique, désactivé pour la connexion et limité à `haccp.view` et `haccp.record` ; les enregistrements sont signés « Tablette HACCP · nom de l'appareil ». Retirer l'appareil coupe l'accès aussitôt.
+
+### Retiré
+- Code HACCP de l'établissement (v0.193), identification par salarié et code PIN sur la tablette HACCP, bouton « Verrouiller » et verrouillage après inactivité. La table `haccp_access_codes` reste en base, inutilisée (ADR-209).
+
 ## [0.194.0] — 05/12/2026 — Inscription par module
 
 ### Ajouté

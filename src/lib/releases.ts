@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.195.0",
+    date: "2026-12-05",
+    title: "Tablette HACCP : ouverte directement, sans code",
+    highlights: [
+      { text: "Une tablette ou un téléphone lié au module HACCP s'ouvre maintenant directement sur l'HACCP de l'établissement : plus de code à taper ni de nom de salarié à choisir.", href: "/haccp/appareils" },
+      { text: "La page « Tablettes et téléphones » ne sert plus qu'à ajouter, remplacer ou retirer un appareil.", href: "/haccp/appareils" },
+    ],
+  },
+  {
     version: "0.194.0",
     date: "2026-12-05",
     title: "Choisir ses modules : HACCP, RH & Planning, Achats",

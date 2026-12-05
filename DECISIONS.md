@@ -232,3 +232,11 @@
 
 **Conséquence.** Les relevés faits ainsi ne nomment pas la personne (K-330).
 
+## ADR-209 — Tablette HACCP ouverte directement, sans code (05/12/2026, v0.195)
+
+**Contexte.** Après essai en production, Jonas ne veut ni code d'établissement ni choix de salarié : une tablette ou un téléphone lié au module HACCP doit ouvrir directement l'HACCP de l'établissement.
+
+**Décision.** Remplace l'ouverture par code de l'ADR-207. L'appairage (code à usage unique, 15 minutes, par une personne qui a `haccp.manage`) suffit : l'appareil ouvre l'HACCP avec son compte technique (`tablet_devices.service_user_id`, créé au premier usage), désactivé pour la connexion, droits `haccp.view` et `haccp.record` seulement, établissement de l'appareil seulement. Retirer l'appareil coupe l'accès. La table `haccp_access_codes` reste en base, inutilisée, pour une suppression ultérieure.
+
+**Conséquence.** Quiconque a l'appareil en main peut faire et annuler (avec motif) des enregistrements HACCP ; les enregistrements ne nomment pas la personne (K-330).
+
