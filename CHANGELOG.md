@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.201.0] — 05/12/2026 — Inscription immédiate
+
+### Modifié
+- **Inscription** : société, établissement et compte propriétaire créés et activés immédiatement, puis connexion automatique ; plus d'e-mail de confirmation ni de lien, plus besoin d'une boîte d'envoi de la plateforme pour ouvrir l'inscription. Une adresse déjà utilisée est refusée avec un message clair (connexion ou mot de passe oublié). Une inscription d'avant jamais confirmée est reprise par la nouvelle ; un compte encore « en attente » est activé à sa première connexion réussie.
+
 ## [0.200.0] — 05/12/2026 — Un profil plus simple
 ### Supprimé
 - **Mon profil** : sections « Sessions ouvertes » et « Appareils connus » retirées à la demande de Jonas (affichage et actions « Fermer les autres sessions » / « Oublier »). Côté serveur, rien ne change : appareils mémorisés, alerte de nouvel appareil, fermeture des autres sessions au changement de mot de passe.
