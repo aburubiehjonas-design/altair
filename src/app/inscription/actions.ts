@@ -9,7 +9,7 @@ export type SignupState = { done: boolean; error: string | null };
 const FIELDS = ["companyName", "establishmentName", "city", "firstName", "lastName", "email", "password"] as const;
 
 /**
- * Inscription (v0.196) : le compte est créé et activé tout de suite, puis la personne est connectée et arrive sur son accueil.
+ * Inscription (v0.200) : le compte est créé et activé tout de suite, puis la personne est connectée et arrive sur son accueil.
  * Aucun e-mail de confirmation.
  */
 export async function signupAction(_p: SignupState, f: FormData): Promise<SignupState> {

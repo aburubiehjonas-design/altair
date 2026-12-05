@@ -16,8 +16,7 @@ import { seenRelease } from "@/lib/services/account";
 import { requestDashboardLayout, requestMyEmployee } from "./request-cache";
 import { navigationFor } from "@/lib/shell/navigation";
 import { viewFor } from "@/lib/modules/packs";
-import { enterDemoAction, leaveDemoAction, switchOrganizationAction } from "./actions";
-import { DemoToggle } from "@/components/shell/demo-toggle";
+import { switchOrganizationAction } from "./actions";
 import { logoutAction } from "../login/actions";
 import { OperatorBar } from "../tablette/operator-bar";
 import { TabletTabs } from "../tablette/tablet-tabs";
@@ -76,7 +75,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </select>
             {s.orgs.length > 1 && <button className="h-9 shrink-0 rounded-full border border-border bg-surface px-3 text-xs font-medium text-muted shadow-xs hover:border-border-strong hover:text-fg" type="submit">Changer</button>}
           </form>
-          {s.user.platformAdmin && <DemoToggle inDemo={s.org.isDemo} action={s.org.isDemo ? leaveDemoAction : enterDemoAction} />}
           {s.org.isTest && <Badge tone="info" className="hidden xl:inline-flex" title="Société interne servant aux essais : ce n'est pas un vrai restaurant.">Société de test</Badge>}
           {!limited && (
             <form method="get" action="/recherche" role="search" className="relative ml-auto hidden min-w-0 flex-1 md:block md:max-w-xs" data-global-search>
