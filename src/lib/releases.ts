@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.197.0",
+    date: "2026-12-05",
+    title: "HACCP : les étiquettes retirées",
+    highlights: [
+      { text: "L'entrée « Étiquettes » n'apparaît plus dans le module HACCP, ni sur la tablette, ni sur les fiches techniques.", href: "/haccp" },
+    ],
+  },
+  {
     version: "0.195.0",
     date: "2026-12-05",
     title: "Tablette HACCP : ouverte directement, sans code",

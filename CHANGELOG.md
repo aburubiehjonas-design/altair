@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.197.0] — 05/12/2026 — HACCP sans étiquettes
+
+### Retiré
+- **Étiquettes** retirées du module HACCP (demande du porteur) : onglet « Étiquettes », tuile de l'accueil tablette et bouton « Étiquette » des fiches techniques. Les pages `/haccp/etiquettes` et les données restent en place, sans lien.
+
 ## [0.195.0] — 05/12/2026 — Tablette HACCP ouverte directement
 
 ### Modifié

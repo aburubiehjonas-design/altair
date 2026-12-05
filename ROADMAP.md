@@ -19,6 +19,7 @@ Le [plan du restaurant pilote V2](ALTAIR_V2_PILOTE.md) rapproche les 43 chapitre
 | 10 | Consolidation groupe, investissements, commercialisation | **Commencée** — flux entre sociétés liées et éliminations indicatives (v0.161) ; simulations d'investissement (v0.37.0), tableau de bord groupe avec résumé hebdomadaire en aperçu (v0.119.0), bouton « Démonstration » tout relié pour présenter ALTAIR (v0.157) |
 | 11 | Applications mobiles, partenaires, international | À faire |
 
+> 05/12/2026, v0.197 : entrée « Étiquettes » retirée du module HACCP.
 > 05/12/2026, v0.195 : tablette ou téléphone HACCP ouvert directement, sans code ni salarié (ADR-209).
 
 > 05/12/2026, v0.193 : HACCP plus lisible (tuiles vert / orange / rouge, pourcentage du jour) et tablettes ou téléphones HACCP ouverts avec un code unique de l'établissement, sans compte salarié (`/haccp/appareils`, ADR-207).
