@@ -137,6 +137,11 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
         {nonConform && <Alert tone="warning" title="Non-conformité : choisissez « Avec réserves » ou « Refusée » et indiquez l'action corrective." />}
         <div><Label htmlFor="rc-action" required={nonConform}>Action corrective</Label><Input id="rc-action" className={big} value={correctiveAction} onChange={(e) => setCorrectiveAction(e.target.value)} maxLength={1000} placeholder="Ex. produit refusé et repris par le livreur, avoir demandé" /></div>
         <div><Label htmlFor="rc-comment">Commentaire</Label><Input id="rc-comment" className={big} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} /></div>
+        <div>
+          <Label htmlFor="rc-photo">Photo (facultative)</Label>
+          <input id="rc-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-reception-photo
+            className="block w-full rounded-[10px] border border-border bg-field px-3 py-3 text-sm text-fg file:mr-3 file:rounded-lg file:border-0 file:bg-accent-soft file:px-3 file:py-2 file:text-sm file:font-semibold file:text-accent" />
+        </div>
       </section>
       <div aria-live="polite">{s.message && <Alert tone="danger" title={s.message} />}</div>
       <button type="submit" disabled={pending} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 shadow-accent">{pending ? "Enregistrement…" : "Enregistrer le contrôle"}</button>

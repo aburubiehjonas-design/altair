@@ -1,0 +1,107 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { addContract, createEmployee } from "@/lib/services/team";
+import {
+  EmployeeFileError, addCoverage, addTransport, deleteTransport, employeeHierarchy, getAvailability, listCoverages, listTransport,
+  managerCandidates, monthlyWorkedHours, periodOf, rectifyContract, saveAvailability, setManager,
+} from "@/lib/services/employee-file";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, boss: string, waiter: string, cook: string, contractId: string;
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Fiche");
+  B = await makeTenant("Ailleurs");
+  const co = await createCompany(A.ctx, { legalName: "Fiche SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Fiche Paris" })).id;
+  boss = (await createEmployee(A.ctx, { establishmentId: est, team: "Direction", firstName: "Alice", birthName: "Directrice" })).id;
+  waiter = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Bruno", birthName: "Serveur",
+    contract: { kind: "cdi", startDate: "2026-09-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "12,50" } })).id;
+  cook = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Chloé", birthName: "Cuisine" })).id;
+  const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, waiter));
+  contractId = c!.id;
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Fiche salarié : responsable hiérarchique", () => {
+  it("rattache deux salariés à un responsable : « Supervise 2 personnes »", async () => {
+    await setManager(A.ctx, waiter, boss);
+    await setManager(A.ctx, cook, boss);
+    const h = await employeeHierarchy(A.ctx, boss);
+    expect(h.supervised.map((p) => p.firstName).sort()).toEqual(["Bruno", "Chloé"]);
+    expect((await employeeHierarchy(A.ctx, waiter)).manager?.id).toBe(boss);
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, waiter), eq(schema.auditLog.action, "employee.manager")));
+    expect(audit).toHaveLength(1);
+  });
+  it("refuse soi-même, une boucle, une autre organisation et un rôle sans droit", async () => {
+    await expect(setManager(A.ctx, boss, boss)).rejects.toThrow(EmployeeFileError);
+    await expect(setManager(A.ctx, boss, waiter)).rejects.toThrow(/boucle/);
+    await expect(setManager(B.ctx, waiter, null)).rejects.toThrow(EmployeeFileError);
+    await expect(setManager(as("staff"), waiter, null)).rejects.toThrow(PermissionDeniedError);
+    expect((await managerCandidates(A.ctx, boss)).map((c) => c.id)).not.toContain(waiter);
+  });
+});
+
+describe("Fiche salarié : temps de travail et disponibilités", () => {
+  it("additionne les heures par mois (planning, puis shift validé), jusqu'à aujourd'hui", async () => {
+    const base = { organizationId: A.ctx.organizationId, establishmentId: est, employeeId: waiter, team: "Salle", createdBy: A.ctx.userId };
+    await db.insert(schema.shifts).values([
+      { ...base, date: "2026-10-05", startTime: "10:00", endTime: "15:00", breakMinutes: 30 },
+      { ...base, date: "2026-11-02", startTime: "18:00", endTime: "23:00", breakMinutes: 0, actualStart: "18:00", actualEnd: "23:30", actualBreakMinutes: 0, validatedAt: new Date() },
+      { ...base, date: "2026-11-20", startTime: "10:00", endTime: "14:00", breakMinutes: 0 },
+    ]);
+    const months = await monthlyWorkedHours(A.ctx, waiter, { months: 4, today: "2026-11-10" });
+    expect(months.map((m) => [m.month, m.minutes])).toEqual([["2026-11", 330], ["2026-10", 270]]);
+    expect(months[0]!.partial).toBe(true);
+  });
+  it("sept jours disponibles par défaut ; un créneau exige ses heures", async () => {
+    expect((await getAvailability(A.ctx, waiter)).every((d) => d.status === "disponible" && !d.set)).toBe(true);
+    await expect(saveAvailability(A.ctx, waiter, [{ weekday: 2, status: "partiel", fromTime: "", toTime: "" }])).rejects.toThrow(/Mardi/);
+    await saveAvailability(A.ctx, waiter, [{ weekday: 1, status: "indisponible", note: "Cours le lundi" }, { weekday: 6, status: "partiel", fromTime: "18:00", toTime: "23:59" }]);
+    const days = await getAvailability(A.ctx, waiter);
+    expect(days[0]).toMatchObject({ status: "indisponible", note: "Cours le lundi" });
+    expect(days[5]).toMatchObject({ status: "partiel", fromTime: "18:00", toTime: "23:59" });
+    await expect(saveAvailability(as("staff"), waiter, [])).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("Fiche salarié : contrat, mutuelle, transport", () => {
+  it("rectifie un contrat sans avenant, motif obligatoire, journal avant / après", async () => {
+    await expect(rectifyContract(A.ctx, contractId, { position: "Chef de rang", category: "employe", timeMeasure: "heures", reason: "" })).rejects.toThrow();
+    await expect(rectifyContract(A.ctx, contractId, { position: "Serveur", category: "employe", timeMeasure: "jours", reason: "Forfait" })).rejects.toThrow(/cadres/);
+    const row = await rectifyContract(A.ctx, contractId, { position: "Chef de rang", level: "II", step: "1", category: "employe", timeMeasure: "heures", reason: "Faute de frappe dans le poste" });
+    expect(row.position).toBe("Chef de rang");
+    expect(row.weeklyHours).toBe("35.00");
+    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, contractId), eq(schema.auditLog.action, "contract.rectify")));
+    expect(audit!.reason).toBe("Faute de frappe dans le poste");
+  });
+  it("enregistre une mutuelle et une dispense motivée", async () => {
+    await expect(addCoverage(A.ctx, waiter, { kind: "adhesion", startDate: "2026-09-01" })).rejects.toThrow();
+    await expect(addCoverage(A.ctx, waiter, { kind: "dispense", startDate: "2026-09-01" })).rejects.toThrow();
+    await addCoverage(A.ctx, waiter, { kind: "adhesion", contractId, insurer: "Mutuelle fictive", employerShare: "25,50", employeeShare: "20", startDate: "2026-09-01" });
+    await addCoverage(A.ctx, waiter, { kind: "dispense", dispenseReason: "ayant_droit", startDate: "2027-01-01" });
+    const rows = await listCoverages(A.ctx, waiter);
+    expect(rows.map((r) => periodOf(r, "2026-12-05")).sort()).toEqual(["en_cours", "futur"]);
+    expect(rows.find((r) => r.kind === "adhesion")!.employerShare).toBe("25.5000");
+    await expect(listCoverages(B.ctx, waiter)).rejects.toThrow(EmployeeFileError);
+  });
+  it("ajoute puis supprime une indemnité de transport", async () => {
+    await expect(addTransport(A.ctx, waiter, { kind: "transports_publics", monthlyAmount: "abc", startDate: "2026-09-01" })).rejects.toThrow();
+    const t = await addTransport(A.ctx, waiter, { kind: "transports_publics", label: "Abonnement mensuel", monthlyAmount: "45,10", startDate: "2026-09-01" });
+    expect((await listTransport(A.ctx, waiter))).toHaveLength(1);
+    await expect(deleteTransport(B.ctx, t.id)).rejects.toThrow(EmployeeFileError);
+    await deleteTransport(A.ctx, t.id);
+    expect((await listTransport(A.ctx, waiter))).toHaveLength(0);
+  });
+  it("un avenant reprend la mesure du temps de travail par défaut (heures)", async () => {
+    const av = await addContract(A.ctx, waiter, { kind: "cdi", startDate: "2027-02-01", position: "Chef de rang", weeklyHours: "39", hourlyRateGross: "13", amendsId: contractId } as never);
+    expect(av.timeMeasure).toBe("heures");
+  });
+});

@@ -4,6 +4,7 @@ import { createEmployeeAction, updateEmployeeAction, type ActionState } from "./
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ContractFields } from "./contract-fields";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { AddressField } from "./address-field";
 
 export type EmployeeValues = Partial<Record<"establishmentId" | "team" | "gender" | "firstName" | "birthName" | "lastName" | "birthDate" | "birthPlace" | "birthCountry" | "birthDepartment" | "nationality" | "familySituation"
   | "workPermitType" | "workPermitNumber" | "workPermitExpiry" | "email" | "phone" | "addressLine" | "postalCode" | "city" | "emergencyContact" | "emergencyPhone"
@@ -64,7 +65,12 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
           <Select id="e-gender" name="gender" defaultValue={v("gender")}><option value="">Non renseigné</option><option value="F">Femme</option><option value="M">Homme</option><option value="X">Autre</option></Select>
         </div>
         {field("birthDate", "Date de naissance", { type: "date" })}
-        {field("birthPlace", "Commune de naissance")}
+        <div>
+          <Label htmlFor="e-birthPlace">Commune de naissance</Label>
+          <AddressField id="e-birthPlace" name="birthPlace" kind="municipality" defaultValue={v("birthPlace")} invalid={!!fe.birthPlace}
+            placeholder="Tapez la commune, ALTAIR propose" fill={{ department: "e-birthDepartment", country: "e-birthCountry" }} />
+          {fe.birthPlace && <p className="mt-1 text-xs text-danger">{fe.birthPlace}</p>}
+        </div>
         {field("birthDepartment", "Département de naissance (DPAE)", { maxLength: 3, placeholder: "75, 2A, 971 ; 99 si né à l'étranger" })}
         {field("birthCountry", "Pays de naissance")}
         {field("nationality", "Nationalité")}
@@ -83,7 +89,12 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
       <Section title="Coordonnées">
         {field("email", "E-mail", { type: "email", autoComplete: "off" })}
         {field("phone", "Téléphone", { type: "tel", autoComplete: "off" })}
-        <div className="sm:col-span-2">{field("addressLine", "Adresse")}</div>
+        <div className="sm:col-span-2">
+          <Label htmlFor="e-addressLine">Adresse</Label>
+          <AddressField id="e-addressLine" name="addressLine" kind="address" defaultValue={v("addressLine")} invalid={!!fe.addressLine}
+            placeholder="Tapez l'adresse, ALTAIR propose et remplit code postal et ville" fill={{ postalCode: "e-postalCode", city: "e-city" }} />
+          {fe.addressLine && <p className="mt-1 text-xs text-danger">{fe.addressLine}</p>}
+        </div>
         {field("postalCode", "Code postal", { inputMode: "numeric" })}
         {field("city", "Ville")}
       </Section>

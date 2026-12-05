@@ -1,9 +1,10 @@
 /**
  * Contrôle du SMIC à la saisie d'un contrat (aide, non bloquante). Les minima conventionnels HCR par niveau et échelon
- * ne sont pas contrôlés : ils changent par avenant et restent à vérifier avec l'expert-comptable (K-037).
+ * ne sont pas contrôlés à l'enregistrement ; depuis la v0.211 ils servent au bouton « SMIC » du contrat (grille datée
+ * ci-dessous, à vérifier avec l'expert-comptable, K-037).
  *
  * SMIC horaire brut en métropole, DATÉ (REG-004) : le contrôle et les calculs utilisent le montant en vigueur à la date
- * concernée. Sources vérifiées le 02/12/2026 :
+ * concernée. Sources vérifiées le 02/12/2026, 12,51 € revérifié le 05/12/2026 (entreprendre.service-public.gouv.fr, actualité A17008) :
  *  - 12,51 € au 1er décembre 2026 (+1,6 %, décret n° 2026-1082 du 25/11/2026) : DREETS Normandie « Revalorisation annuelle
  *    du SMIC au 1er décembre 2026 », Code du travail numérique « Augmentation du SMIC au 1er décembre 2026 » ;
  *  - 12,31 € au 1er juin 2026 (+2,41 %, revalorisation automatique) : info.gouv.fr « Le SMIC revalorisé le 1er juin 2026 » ;
@@ -11,7 +12,7 @@
  *  - 11,88 € au 1er novembre 2024.
  * À compléter à chaque revalorisation (une ligne de plus, jamais de modification d'une ligne passée).
  */
-import { D } from "@/lib/finance";
+import { D } from "@/lib/finance/decimal";
 
 export const SMIC_HISTORY: readonly { from: string; hourlyGross: string }[] = [
   { from: "2024-11-01", hourlyGross: "11.88" },
@@ -21,7 +22,7 @@ export const SMIC_HISTORY: readonly { from: string; hourlyGross: string }[] = [
 ];
 
 export const SMIC_REFERENCE = {
-  verifiedOn: "2026-12-02",
+  verifiedOn: "2026-12-05",
   source: "service-public.gouv.fr, info.gouv.fr, DREETS et Code du travail numérique (montant en métropole, salarié majeur)",
 } as const;
 
@@ -30,6 +31,55 @@ export function smicOn(on: string): string | null {
   let v: string | null = null;
   for (const s of SMIC_HISTORY) if (s.from <= on) v = s.hourlyGross;
   return v;
+}
+
+/**
+ * Minima conventionnels HCR (IDCC 1979), taux horaires bruts par niveau et échelon, DATÉS comme le SMIC.
+ * Avenant n° 36 du 4 juin 2026, étendu par arrêté du 12 octobre 2026 (JO du 15 octobre 2026), en vigueur le 1er novembre 2026.
+ * Sources lues le 05/12/2026, concordantes : GHR « Revalorisation du SMIC au 1er décembre 2026 : impact sur les salaires dans la
+ * branche », Juristique « Salaires des hôtels et cafés restaurants (HCR) en 2026 », Panoraveille « Salaires HCR : nouvelle grille
+ * au 1er novembre 2026 » ; texte de l'arrêté sur Légifrance non relu. Depuis le 1er décembre 2026, tout le niveau I est sous le
+ * SMIC (12,51 €) : c'est le SMIC qui s'applique (une grille n'est jamais indexée automatiquement sur le SMIC).
+ * Mise à jour : ajouter une grille datée à chaque nouvel avenant étendu, sans modifier les grilles passées.
+ */
+export const HCR_GRID_HISTORY: readonly { from: string; reference: string; grid: Record<string, Record<string, string>> }[] = [
+  {
+    from: "2026-11-01",
+    reference: "avenant n° 36 du 4 juin 2026 (arrêté d'extension du 12 octobre 2026)",
+    grid: {
+      I: { "1": "12.31", "2": "12.37", "3": "12.47" },
+      II: { "1": "12.58", "2": "12.80", "3": "13.43" },
+      III: { "1": "13.59", "2": "13.81", "3": "14.28" },
+      IV: { "1": "14.69", "2": "15.07", "3": "15.71" },
+      V: { "1": "18.80", "2": "22.22", "3": "28.68" },
+    },
+  },
+];
+
+export const HCR_GRID_REFERENCE = {
+  verifiedOn: "2026-12-05",
+  source: "GHR, Juristique et Panoraveille (avenant n° 36, en vigueur le 1er novembre 2026)",
+} as const;
+
+/** Minimum conventionnel HCR d'un niveau et d'un échelon à une date ; null si inconnu (pas de grille, niveau ou échelon absent). */
+export function hcrMinimumOn(level: string | null | undefined, step: string | null | undefined, on: string): { hourlyGross: string; reference: string } | null {
+  if (!level || !step) return null;
+  let g: (typeof HCR_GRID_HISTORY)[number] | null = null;
+  for (const x of HCR_GRID_HISTORY) if (x.from <= on) g = x;
+  const v = g?.grid[level]?.[step];
+  return g && v ? { hourlyGross: v, reference: g.reference } : null;
+}
+
+/**
+ * Taux horaire brut minimum à proposer (bouton « SMIC » du contrat) : le plus élevé du SMIC et du minimum HCR du niveau et de
+ * l'échelon choisis, à la date de début du contrat. Pour un salarié majeur ; à valider par l'expert-comptable.
+ */
+export function minimumHourlyOn(level: string | null | undefined, step: string | null | undefined, on: string): { hourlyGross: string; smic: string | null; hcr: string | null; source: "smic" | "hcr" } | null {
+  const smic = smicOn(on);
+  const hcr = hcrMinimumOn(level, step, on)?.hourlyGross ?? null;
+  if (!smic && !hcr) return null;
+  if (hcr && (!smic || new D(hcr).gt(smic))) return { hourlyGross: hcr, smic, hcr, source: "hcr" };
+  return { hourlyGross: smic!, smic, hcr, source: "smic" };
 }
 
 /** Contrats sans contrôle : rémunération en pourcentage du SMIC (apprentissage, professionnalisation), gratification de stage, non-salarié. */

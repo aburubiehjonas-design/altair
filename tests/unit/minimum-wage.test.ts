@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { D } from "@/lib/finance";
 import { SMIC_REFERENCE, belowSmic, smicOn, weightedWeeklyHours } from "@/lib/team/minimum-wage";
+import { hcrMinimumOn, minimumHourlyOn } from "@/lib/team/minimum-wage";
 
 const c = (o: Partial<Parameters<typeof belowSmic>[0]>) => ({ kind: "cdi", weeklyHours: "35", hourlyRateGross: null, monthlyGross: null, ...o });
 const ON = "2026-11-29";
 
 describe("contrôle du SMIC", () => {
   it("REG-004 : montant daté, celui en vigueur à la date contrôlée", () => {
-    expect(SMIC_REFERENCE.verifiedOn).toBe("2026-12-02");
+    expect(SMIC_REFERENCE.verifiedOn).toBe("2026-12-05");
     expect(smicOn("2026-11-30")).toBe("12.31");
     expect(smicOn("2026-12-01")).toBe("12.51");
     expect(smicOn("2026-05-31")).toBe("12.02");
@@ -44,5 +45,23 @@ describe("contrôle du SMIC", () => {
     expect(belowSmic(c({ hourlyRateGross: "10" }), "2008-11-29", ON)).toEqual({ rate: "10.00", smic: "12.31" });
     for (const kind of ["apprentissage", "professionnalisation", "stage", "dirigeant"]) expect(belowSmic(c({ kind, hourlyRateGross: "5" }), null, ON)).toBeNull();
     expect(belowSmic(c({}), null, ON)).toBeNull();
+  });
+});
+
+describe("bouton SMIC : SMIC ou minimum HCR, le plus élevé, à la date de début", () => {
+  it("grille HCR datée (avenant 36, 1er novembre 2026)", () => {
+    expect(hcrMinimumOn("II", "1", "2026-11-01")).toMatchObject({ hourlyGross: "12.58" });
+    expect(hcrMinimumOn("V", "3", "2026-12-05")?.hourlyGross).toBe("28.68");
+    expect(hcrMinimumOn("II", "1", "2026-10-31")).toBeNull();
+    expect(hcrMinimumOn("", "1", "2026-12-05")).toBeNull();
+  });
+  it("niveau I sous le SMIC de décembre 2026 : le SMIC s'applique", () => {
+    expect(minimumHourlyOn("I", "3", "2026-12-05")).toEqual({ hourlyGross: "12.51", smic: "12.51", hcr: "12.47", source: "smic" });
+    expect(minimumHourlyOn("I", "3", "2026-11-15")).toEqual({ hourlyGross: "12.47", smic: "12.31", hcr: "12.47", source: "hcr" });
+  });
+  it("niveau au-dessus du SMIC : minimum HCR ; sans niveau : SMIC", () => {
+    expect(minimumHourlyOn("III", "2", "2026-12-05")).toMatchObject({ hourlyGross: "13.81", source: "hcr" });
+    expect(minimumHourlyOn("", "", "2026-12-05")).toEqual({ hourlyGross: "12.51", smic: "12.51", hcr: null, source: "smic" });
+    expect(minimumHourlyOn(null, null, "2020-01-01")).toBeNull();
   });
 });

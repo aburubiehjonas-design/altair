@@ -563,15 +563,19 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   await p.click("text=Afficher en clair");
   await p.getByText("290022A00401119").waitFor();
   await shot(p, "21-fiche-salarie");
-  await p.click("text=Contrats et avenants");
+  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Contrats", exact: true }).click();
+  // Fiche v0.206 : Actions › Déclarer un changement › Créer un avenant › Suivant.
+  await p.locator("[data-menu=contrat-actions] summary").click();
+  await p.getByRole("menuitem", { name: "Déclarer un changement" }).click();
+  await p.getByRole("button", { name: "Suivant" }).click();
   await p.fill("#k-startDate", "2026-06-01");
   await p.fill("#k-weeklyHours", "35");
   // Avenant daté dans le passé (FIN-013) : motif obligatoire, effet chiffré affiché après enregistrement.
   await p.fill('input[name="retroReason"]', "Passage à 35 h convenu en mai");
   await p.getByRole("button", { name: "Enregistrer l'avenant" }).click();
   await p.locator("[data-retro-impact]").waitFor();
-  await p.getByText("Avenant 1").waitFor();
-  await p.getByText("05/01/2026 → 31/05/2026").waitFor();
+  await p.getByText("Avenant n° 1").first().waitFor();
+  await p.getByText(/^31 mai 2026/).first().waitFor();
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).waitFor();
   await shot(p, "22-equipe");
@@ -690,12 +694,14 @@ await step("équipe : masquer du planning, supprimer une fiche créée par erreu
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
   await p.waitForLoadState("networkidle");
+  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
   await p.getByRole("button", { name: "Masquer du planning" }).click();
   await p.getByText("Salarié masqué du planning.").waitFor();
   await p.goto(BASE + "/planning?semaine=2026-12-07");
   await p.locator("[data-hidden-employees]", { hasText: `${first} Testeur` }).waitFor();
   await p.locator("[data-hidden-employees]").getByRole("link", { name: `${first} Testeur` }).click();
   await p.waitForLoadState("networkidle");
+  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
   await p.getByRole("button", { name: "Afficher au planning" }).click();
   await p.getByText("Salarié de nouveau affiché au planning.").waitFor();
   // Supprimer : seulement une fiche sans contrat, pointage ni document.
@@ -707,6 +713,7 @@ await step("équipe : masquer du planning, supprimer une fiche créée par erreu
   await p.click("button:has-text('Créer le salarié')");
   await p.waitForURL(/\/equipe\/[0-9a-f-]{36}\?cree=1/);
   await p.waitForLoadState("networkidle");
+  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
   p.once("dialog", (d) => d.accept());
   await p.locator("[data-delete-employee]").getByRole("button", { name: "Supprimer la fiche" }).click();
   await p.waitForURL(/\/equipe\?supprime=1/);
@@ -766,9 +773,13 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
+  // Fiche v0.206 : « Ajouter un document » › Générer un document (modèles remplis avec la fiche).
+  await p.locator("[data-menu=ajouter-document] summary").click();
+  await p.getByRole("menuitem", { name: "Générer un document" }).click();
   await p.getByText("Attestation employeur", { exact: true }).waitFor();
   await shot(p, "26-documents-rh");
-  const links = await p.getByRole("link", { name: "Voir le PDF" }).evaluateAll((els) => els.map((a) => a.getAttribute("href")));
+  const models = await p.locator("input[name=model]").evaluateAll((els) => els.map((x) => x.value));
+  const links = models.filter((v) => /^(contrat|avenant|attestation)~/.test(v)).map((v) => { const [k, c] = v.split("~"); return `${new URL(p.url()).pathname}/document?type=${k}${c ? `&c=${c}` : ""}`; });
   assert.equal(links.length, 3, "contrat, avenant, attestation");
   for (const href of links) {
     const r = await p.request.get(BASE + href);
@@ -776,7 +787,11 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
     assert.equal(r.headers()["content-type"], "application/pdf");
     assert.equal((await r.body()).subarray(0, 5).toString(), "%PDF-");
   }
-  assert.equal(await p.getByRole("button", { name: "Générer le PDF" }).count(), 3, "relevé d'heures, avertissement, acompte");
+  for (const k of ["releve_heures", "avertissement", "acompte"]) assert.ok(models.some((v) => v.startsWith(`${k}~`)), k);
+  await p.locator("label", { hasText: "Attestation employeur" }).click();
+  await p.getByRole("button", { name: "Générer le document" }).click();
+  await p.getByText("Document généré et rangé dans les documents du salarié.").waitFor();
+  await p.locator("td", { hasText: /^Attestation employeur/ }).first().waitFor();
   await p.getByText("Dossier salarié numérique").waitFor();
   await p.getByText("Accusé de réception de la DPAE").waitFor();
   const base = links[0].split("?")[0], c = new URL(BASE + links[0]).searchParams.get("c");
@@ -793,14 +808,16 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
+  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
   assert.match(invite, /\/bienvenue#jeton=[\w-]{40,}$/);
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
+  await p.getByRole("link", { name: "Déposer un bulletin" }).click();
   await p.selectOption("#f-cat", "bulletin");
   await p.fill("#f-period", "2026-10");
   await p.setInputFiles("#f-file", { name: "bulletin-octobre.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%fictif\n") });
-  await p.click("button:has-text('Déposer le fichier')");
+  await p.click("button:has-text('Importer le document')");
   await p.getByText("Fichier déposé.").waitFor();
   // Le salarié, sur téléphone.
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
@@ -885,7 +902,11 @@ await step("e-mails Gmail et signature électronique d'un contrat", async () => 
     await p.goto(BASE + "/equipe?q=" + first);
     await p.getByRole("link", { name: `${first} Testeur` }).click();
     await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
-    await p.locator("li", { hasText: "Contrat de travail" }).filter({ has: p.getByRole("button", { name: "Envoyer pour signature" }) }).first().getByRole("button", { name: "Envoyer pour signature" }).click();
+    // Fiche v0.211 : Ajouter un document › Générer › modèle « Contrat de travail » › Envoyer pour signature.
+    await p.locator("[data-menu=ajouter-document] summary").click();
+    await p.getByRole("menuitem", { name: "Générer un document" }).click();
+    await p.locator("label", { hasText: "Contrat de travail" }).first().click();
+    await p.getByRole("button", { name: "Envoyer pour signature" }).click();
     await p.getByText("Document envoyé pour signature : le salarié a reçu le lien par e-mail.").waitFor();
     const to = `${first.toLowerCase()}@exemple.test`;
     const link = /#jeton=([\w-]+)/.exec((await mail("signature_demande", to)).text)[1];
@@ -908,7 +929,7 @@ await step("e-mails Gmail et signature électronique d'un contrat", async () => 
     await m.getByText(/Document signé/).first().waitFor();
     await ctx.close();
     await p.reload();
-    await p.locator("#signatures").getByText("Signé", { exact: true }).waitFor();
+    await p.locator("#signatures").getByText(/^Signé le/).first().waitFor();
     const href = await p.locator("#signatures").getByRole("link", { name: "Voir l'exemplaire signé" }).first().getAttribute("href");
     const r = await p.request.get(BASE + href);
     assert.equal(r.headers()["content-type"], "application/pdf");
@@ -1420,6 +1441,7 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await p.waitForLoadState("networkidle");
   // HACCP seulement : case « HACCP » seule (v0.163, accès cumulables). Vérifié avant l'envoi : une case décochée
   // pendant l'hydratation pouvait revenir cochée sur la CI.
+  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
   const espace = p.locator("input[name=parts][value=espace]"), haccpBox = p.locator("input[name=parts][value=haccp]");
   for (let i = 0; i < 5 && ((await espace.isChecked()) || !(await haccpBox.isChecked())); i++) {
     await espace.uncheck();

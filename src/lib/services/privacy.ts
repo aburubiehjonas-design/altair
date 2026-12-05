@@ -174,6 +174,9 @@ export const EMPLOYEE_EXPORT_TABLES: Record<string, { included: true; file: stri
   employee_reviews: { included: true, file: "entretiens.csv (comptes rendus remis dans fichiers/)" },
   employee_skills: { included: true, file: "competences.csv" },
   staff_meals: { included: true, file: "repas_personnel.csv (plat, prix payé, valeur du repas)" },
+  employee_availabilities: { included: true, file: "disponibilites.csv" },
+  employee_health_coverages: { included: true, file: "mutuelle.csv (adhésion ou dispense, cotisations)" },
+  employee_transport_allowances: { included: true, file: "transport.csv (indemnités de transport)" },
 };
 export const CUSTOMER_EXPORT_TABLES: Record<string, { included: true; file: string } | { included: false; reason: string }> = {
   customers: { included: true, file: "fiche.json" },
@@ -303,6 +306,16 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
   const meals = await dbx.select().from(SM).where(mine(SM)).orderBy(asc(SM.mealDate));
   entries.push(csvEntry("repas_personnel.csv", ["Date", "Service", "Plat", "Portions", "Prix", "Payé (€)", "Valeur du repas (€)", "Annulé le", "Motif"],
     meals.map((m) => [m.mealDate, m.service, m.dishLabel, m.portions, m.pricing, m.amountPaid, m.mealValue, iso(m.cancelledAt), m.cancelReason])));
+  const AV = schema.employeeAvailabilities;
+  const avail = await dbx.select().from(AV).where(mine(AV)).orderBy(asc(AV.weekday));
+  entries.push(csvEntry("disponibilites.csv", ["Jour (1 = lundi)", "Disponibilité", "De", "À", "Remarque"], avail.map((x) => [x.weekday, x.status, x.fromTime, x.toTime, x.note])));
+  const HC = schema.employeeHealthCoverages;
+  const cov = await dbx.select().from(HC).where(mine(HC)).orderBy(asc(HC.startDate));
+  entries.push(csvEntry("mutuelle.csv", ["Type", "Organisme", "Part employeur (€/mois)", "Part salarié (€/mois)", "Motif de dispense", "Du", "Au", "Remarque"],
+    cov.map((x) => [x.kind, x.insurer, x.employerShare, x.employeeShare, x.dispenseReason, x.startDate, x.endDate, x.note])));
+  const TA = schema.employeeTransportAllowances;
+  const tr = await dbx.select().from(TA).where(mine(TA)).orderBy(asc(TA.startDate));
+  entries.push(csvEntry("transport.csv", ["Dispositif", "Nom", "Montant mensuel employeur (€)", "Du", "Au"], tr.map((x) => [x.kind, x.label, x.monthlyAmount, x.startDate, x.endDate])));
 
   const [pin] = await dbx.select({ updatedAt: schema.clockPins.updatedAt }).from(schema.clockPins).where(mine(schema.clockPins));
   entries.push(json("code_pin.json", { codePinDefini: !!pin, modifieLe: pin?.updatedAt ?? null, note: "Le code lui-même n'est jamais exporté (seule son empreinte est conservée)." }));

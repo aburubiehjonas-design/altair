@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.212.0] — 05/12/2026 — Module Achats : catalogue, panier et menu comme sur les captures
+## [0.214.0] — 05/12/2026 — Module Achats : catalogue, panier et menu comme sur les captures
 
 ### Modifié (demandes de Jonas du 05/12/2026, captures = mise en page seulement, thème ALTAIR v4)
 - **Menu du module Achats en sections** (`purchasingEntries`, `src/lib/shell/categories.ts`) : Opérations (Commander, Réceptions, Inventaires, Déclarations), Achats (Commandes, Mercuriales, Fournisseurs), Recettes (Fiches techniques), Paramètres (Accueil du module, Produits et stock, Meilleur prix, Factures et avoirs, Réglages). L'ancienne barre d'onglets Achats disparaît.
@@ -9,11 +9,46 @@
 - **Réceptions** en tableau sur ordinateur (commandée le, livraison prévue, statut, montant HT). **Inventaires** et **Déclarations** (ex-Pertes) : bouton « Nouvel inventaire » / « Nouvelle déclaration » en fenêtre, onglets à compteurs (Brouillons, Terminés ; Casse, DLC dépassée, Repas personnel, Offert client), progression « N / M produits comptés ».
 
 ### Ajouté
-- **Photo propre d'un produit** : sur sa fiche (`/stocks/produits/[id]`), « Mettre ma photo » (réduite sur l'appareil) ou « Revenir à la photo automatique » ; elle passe avant la photo automatique partout (catalogue, panier, stocks, mercuriales). Migration `0142_photo_produit` (`media_assets.item_id`, source `produit`).
+- **Photo propre d'un produit** : sur sa fiche (`/stocks/produits/[id]`), « Mettre ma photo » (réduite sur l'appareil) ou « Revenir à la photo automatique » ; elle passe avant la photo automatique partout (catalogue, panier, stocks, mercuriales). Migration `0144_photo_produit` (`media_assets.item_id`, source `produit`).
 - **Supprimer une ligne de mercuriale** (bouton par ligne) ou **toute la mercuriale d'un fournisseur** (filtre fournisseur, confirmation) : les offres sont archivées, l'historique des commandes et des prix est gardé.
 
 ### Corrigé
 - Mercuriales : prix affiché « € € » remplacé par « / kg ». Redirection de la photo automatique vers l'illustration en adresse relative.
+
+## [0.212.0] — 05/12/2026 — Fiche salarié refaite : contrats, temps de travail, documents
+
+### Modifié
+- **Fiche salarié** (`/equipe/[id]`, demande du porteur avec ses captures d'un autre logiciel RH, mise en page seulement) : retour « à la liste des collaborateurs », en-tête en carte (initiales, nom, rôle, « Supervise N personnes », début et fin du contrat, type, établissement, équipe, responsable hiérarchique), six onglets en pilule : Informations personnelles, Contrats, Temps de travail et disponibilités, Congés et Absences, Documents, Planification et accès ; bouton flottant « Modifier les informations personnelles ». Les fenêtres et le volet de détail sont des états de l'adresse (`fenetre=`), sans JavaScript.
+- **Contrats** : carte « Contrat en cours » (type, poste, mesure du temps de travail, rémunération, début) avec menu Actions : Afficher le détail (volet à droite, champs verrouillés : contrat, emploi et qualification, catégorie, rattachement), Déclarer un changement (Créer un avenant ou Rectifier des informations, puis Suivant), Terminer le contrat (date de fin et motif obligatoires). « Tous les contrats et avenants » en frise avec la DPAE de chaque contrat. Cartes **Mutuelle** (contrat en cours / futur / passé, adhésion ou dispense motivée, cotisations employeur et salarié) et **Indemnités de transport mensuelles** (abonnement, forfait mobilités durables, prime…).
+- **Temps de travail et disponibilités** : heures travaillées par mois (shift validé, sinon pointage, sinon planning, comme le relevé d'heures et la paie ; « Voir l'historique » sur 24 mois) et disponibilités du lundi au dimanche (disponible, créneau, indisponible, remarque).
+- **Congés et Absences** : soldes de congés payés, absences récentes et repos compensateur sur la fiche ; détail complet inchangé dans Équipe › Congés.
+- **Documents** : un seul tableau (document, type, signature, date, actions) avec filtre par type et recherche ; « Ajouter un document » → Générer (modèle recherchable rempli avec la fiche et le contrat, nom, type, aperçu, envoi pour signature ; le PDF est rangé dans le dossier) ou Importer ; carte **Bulletins de paie** à part ; dossier salarié numérique en bas.
+
+### Ajouté
+- **Responsable hiérarchique** (onglet Planification et accès), sans boucle possible.
+- **Rectifier un contrat sans avenant** : intitulé du poste, classification, statut, avantage repas, mesure du temps de travail (forfait jours réservé aux cadres), motif de CDD ; rétroactif, motif obligatoire, avant / après au journal, refusé sur un mois clôturé.
+- Migration `0143_fiche_salarie` (provisoire, à renuméroter à la fusion) : `employees.manager_id`, `employee_contracts.time_measure`, tables `employee_availabilities`, `employee_health_coverages`, `employee_transport_allowances` (isolation par organisation).
+- Service `src/lib/services/employee-file.ts`, tests `tests/integration/employee-file.test.ts`.
+
+
+## [0.211.0] — 05/12/2026 — Nouveau salarié : suggestions d'adresses, salaire mensuel automatique, bouton SMIC
+
+### Ajouté
+- **Suggestions d'adresses** (`src/lib/structure/address-directory.ts`, `src/app/(app)/equipe/address-field.tsx`, action `lookupAddressAction`) : dans la fiche salarié, l'adresse propose les adresses de la Base Adresse Nationale (géocodage de la Géoplateforme IGN, `data.geopf.fr/geocodage/search`, gratuit, sans clé) et remplit voie, code postal et ville ; la commune de naissance propose les communes et remplit le département de naissance et le pays. Appel côté serveur (CSP inchangée, `team.manage`), seul le texte tapé est envoyé, 5 s maximum ; sans réponse, saisie libre avec un message (K-344). Clavier : flèches, Entrée, Échap.
+- **Bouton « SMIC »** du contrat (`minimumHourlyOn`, `hcrMinimumOn`, `HCR_GRID_HISTORY` dans `src/lib/team/minimum-wage.ts`) : écrit le plus élevé du SMIC et du minimum HCR du niveau et de l'échelon à la date de début (grille de l'avenant n° 36, en vigueur le 1er novembre 2026 ; tout le niveau I est sous le SMIC de 12,51 € depuis le 1er décembre 2026), puis recalcule le salaire mensuel.
+
+### Modifié
+- **Heures du contrat** placées juste au-dessus du taux horaire, avec choix rapides 35 h, 39 h, 42 h (ou autre durée) ; changer les heures recalcule le salaire mensuel. Taux saisi sans durée : 35 h par défaut. Texte d'explication sous le salaire retiré (porteur, 05/12/2026).
+- SMIC de 12,51 € au 1er décembre 2026 revérifié le 05/12/2026 (service-public.gouv.fr, décret n° 2026-1082).
+## [0.210.0] — 05/12/2026 — La page ne remonte plus en haut à chaque clic
+
+### Corrigé (signalé par Jonas le 05/12/2026)
+- Un clic qui reste sur la même page (semaine suivante du planning, filtres, onglets en « ?… », filtres en formulaire) ramenait tout en haut : la position est gardée (`src/components/shell/keep-scroll.tsx`, aussi après le rechargement d'un formulaire de filtres). Une nouvelle page s'ouvre toujours en haut.
+
+## [0.209.0] — 05/12/2026 — Photo facultative au contrôle à réception
+
+### Ajouté
+- **Contrôle à réception (HACCP) : photo facultative** (demande du porteur) : bon de livraison, produit ou camion, prise avec l'appareil photo de la tablette ou du téléphone. Gardée avec le contrôle dans une table à part (`reception_control_photos`, migration 0142, RLS), jamais modifiable ni supprimable comme le reste du registre, visible sur la fiche du contrôle. 5 Mo, JPEG, PNG ou WebP.
 
 ## [0.208.0] — 05/12/2026 — Tablettes et téléphones dans chaque module
 

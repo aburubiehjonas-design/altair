@@ -6,68 +6,42 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { recordSensitiveView } from "@/lib/services/sensitive-views";
 import { listEstablishments } from "@/lib/services/structure";
-import { END_REASONS, employeeDeletionBlockers, getEmployee, teamNames } from "@/lib/services/team";
-import { availableDocuments, employeeDossier } from "@/lib/services/hr-documents";
-import { SETTLEMENT_LINES, WARNING_KINDS } from "@/lib/team/templates";
-import { FILE_CATEGORIES, employeeAccess, fileCategoryLabel, listEmployeeFilesDetailed } from "@/lib/services/employee-space";
+import { employeeDeletionBlockers, getEmployee, teamNames } from "@/lib/services/team";
+import { employeeAccess } from "@/lib/services/employee-space";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
 import { AccessPartsFields } from "@/components/team/access-parts-fields";
 import { describeParts } from "@/lib/team/access-parts";
-import { accessKindAction, deleteFileAction, grantAccessAction, revokeAccessAction, uploadFileAction } from "../space-actions";
-import { cancelSignatureAction, resendSignatureAction, sendForSignatureAction } from "../signature-actions";
-import { SIGNABLE_KINDS, SIGNATURE_STATUS_LABEL, listSignatures } from "@/lib/services/signatures";
-import { activeMailConfig } from "@/lib/services/mail";
-import { signatureEventLabel } from "@/lib/documents/sign";
-import { CDD_REASONS, DEFAULT_TEAMS, contractChains, MEAL_BENEFITS, categoryLabel, contractKindLabel, formatIban } from "@/lib/team/hr";
-import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
+import { accessKindAction, grantAccessAction, revokeAccessAction } from "../space-actions";
+import { DEFAULT_TEAMS, contractChains, contractKindLabel, formatIban } from "@/lib/team/hr";
+import { Alert, Badge, Card, CardTitle, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { ArrowLeft, ChevronRight, IdCard, Pencil, Smartphone, Users } from "lucide-react";
+import { employeeHierarchy, managerCandidates } from "@/lib/services/employee-file";
+import { setManagerAction } from "../fiche-actions";
+import { Modal } from "./fiche-parts";
+import { ContratsTab } from "./tab-contrats";
+import { TempsTab } from "./tab-temps";
+import { CongesTab } from "./tab-conges";
+import { DocumentsTab } from "./tab-documents";
 import { EmployeeForm } from "../employee-form";
 import { SMIC_REFERENCE, belowSmic } from "@/lib/team/minimum-wage";
-import { AddContractForm, ArchiveEmployeeForm, DeleteEmployeeForm, EndContractForm, PlanningHiddenForm } from "../contract-forms";
-import { recordDpaeAction } from "../actions";
-import { attachDpaeReceiptAction, declareDpaeAction } from "../dpae-actions";
-import { dpaeOverview, type DpaeOverview } from "@/lib/services/dpae";
-import { DPAE_API } from "@/lib/integrations/dpae";
-import { DPAE_STATE_LABEL, dpaeState } from "@/lib/compliance/rules";
+import { ArchiveEmployeeForm, DeleteEmployeeForm, PlanningHiddenForm } from "../contract-forms";
 import { DevelopmentCard } from "@/components/team/development-card";
-
 
 export const metadata: Metadata = { title: "Fiche salarié" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
 const dec = (v: string | null, unit: string) => (v ? `${String(Number(v)).replace(".", ",")} ${unit}` : "Donnée manquante");
-const TABS = [{ key: "informations", label: "Informations" }, { key: "contrats", label: "Contrats et avenants" }, { key: "documents", label: "Documents" }] as const;
+// Onglets de la fiche (demande du porteur, 05/12/2026, mise en page d'après sa capture).
+const TABS = [
+  { key: "informations", label: "Informations personnelles" }, { key: "contrats", label: "Contrats" },
+  { key: "temps", label: "Temps de travail et disponibilités" }, { key: "conges", label: "Congés et Absences" },
+  { key: "documents", label: "Documents" }, { key: "acces", label: "Planification et accès" },
+] as const;
+type TabKey = (typeof TABS)[number]["key"];
+const LEAD_ROLES = ["owner", "admin", "director", "manager"];
+const longDay = (d: string | null | undefined) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) : null);
 const GENDER: Record<string, string> = { F: "Femme", M: "Homme", X: "Autre" };
-
-const small = "mt-1 h-8 rounded-[10px] border border-border px-2 text-xs text-fg";
-/** Saisie au moment de la génération : le PDF s'ouvre dans un nouvel onglet, rien n'est enregistré hormis la trace d'audit. */
-function DocInputForm({ employeeId, kind, contractId, today, canSign }: { employeeId: string; kind: string; contractId: string | null; today: string; canSign: boolean }) {
-  return (
-    <form method="get" action={`/equipe/${employeeId}/document`} target="_blank" className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
-      <input type="hidden" name="type" value={kind} />
-      <input type="hidden" name="employeeId" value={employeeId} />
-      {contractId && <input type="hidden" name="c" value={contractId} />}
-      {kind === "avertissement" && (<>
-        <label className="text-[11px] text-muted">Motif<select name="warningKind" className={`${small} block`}>{WARNING_KINDS.map((w) => <option key={w.code} value={w.code}>{w.label}</option>)}</select></label>
-        <label className="text-[11px] text-muted">Rang<select name="rank" className={`${small} block`}><option value="1">1er</option><option value="2">2e</option><option value="3">3e</option></select></label>
-        <label className="text-[11px] text-muted">Date des faits<input type="date" name="date" max={today} required className={`${small} block`} /></label>
-        <label className="min-w-[14rem] flex-1 text-[11px] text-muted">Faits (durée du retard, description)<input name="detail" maxLength={1500} className={`${small} block w-full`} /></label>
-      </>)}
-      {kind === "fin_essai" && <label className="text-[11px] text-muted">Fin de l&apos;essai le<input type="date" name="endDate" min={today} required className={`${small} block`} /></label>}
-      {kind === "releve_heures" && <label className="text-[11px] text-muted">Mois<input type="month" name="month" max={today.slice(0, 7)} defaultValue={today.slice(0, 7)} required className={`${small} block`} /></label>}
-      {kind === "acompte" && (<>
-        <label className="text-[11px] text-muted">Montant (€)<input name="amount" inputMode="decimal" className={`${small} block w-24`} /></label>
-        <label className="text-[11px] text-muted">Mois<input type="month" name="month" className={`${small} block`} /></label>
-      </>)}
-      {kind === "solde_tout_compte" && (<>
-        {SETTLEMENT_LINES.map((l) => <label key={l.code} className="text-[11px] text-muted">{l.label} (€)<input name={`stc_${l.code}`} inputMode="decimal" className={`${small} block w-28`} /></label>)}
-        <p className="w-full text-[11px] text-muted">Montants bruts du dernier bulletin de paie (logiciel de paie). Sans montant, le reçu sort en projet à compléter.</p>
-      </>)}
-      <button type="submit" className="h-8 rounded-[10px] border border-border px-2.5 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Générer le PDF</button>
-      {canSign && <button type="submit" formAction={sendForSignatureAction} formTarget="_self" className="h-8 rounded-[10px] bg-accent px-2.5 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong">Envoyer pour signature</button>}
-    </form>
-  );
-}
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return <div className="grid grid-cols-[11rem_1fr] gap-2 py-1.5 text-sm"><dt className="text-muted">{label}</dt><dd>{children ?? <span className="text-muted">Non renseigné</span>}</dd></div>;
@@ -77,7 +51,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const s = await requirePage("team.view");
   const { id } = await params;
   const sp = await searchParams;
-  const tab = sp.onglet === "contrats" ? "contrats" : sp.onglet === "documents" ? "documents" : "informations";
+  const tab: TabKey = TABS.some((t) => t.key === sp.onglet) ? sp.onglet as TabKey : "informations";
   let data;
   try { data = await getEmployee(s.ctx, id, { reveal: sp.voir === "1" }); } catch { notFound(); }
   // Fiche ouverte par un membre qui voit les données RH sensibles (NIR, IBAN, santé, salaires) : consultation tracée
@@ -89,36 +63,57 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const smic = current && !e.archivedAt ? belowSmic(current, e.birthDate, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })) : null;
   const canManage = hasPermission(s.ctx, "team.manage");
   const [ests, teams] = canManage && tab === "informations" && sp.modifier === "1" ? await Promise.all([listEstablishments(s.ctx), teamNames(s.ctx)]) : [[], []];
-  const latest = contracts[0];
   const chains = contractChains(contracts);
-  const docs = tab === "documents" ? await availableDocuments(s.ctx, e.id) : [];
-  const dossier = tab === "documents" ? await employeeDossier(s.ctx, e.id) : null;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-  const fileList = tab === "documents" ? await listEmployeeFilesDetailed(s.ctx, e.id) : { files: [], hiddenCount: 0 };
-  const files = fileList.files;
   const canSensitiveFiles = hasPermission(s.ctx, "team.sensitive");
   const canPrivacyExport = hasPermission(s.ctx, "privacy.manage") && canSensitiveFiles;
-  const signatures = tab === "documents" ? await listSignatures(s.ctx, e.id) : [];
-  const mailReady = tab === "documents" && canManage && !!(await activeMailConfig(s.ctx.organizationId));
-  const canSign = (kind: string) => mailReady && !!e.email && !e.archivedAt && SIGNABLE_KINDS.includes(kind as never);
-  const access = tab === "informations" ? await employeeAccess(s.ctx, e.id) : null;
-  const dpae = new Map<string, DpaeOverview>(tab === "contrats" ? await Promise.all(chains.map(async ({ root }) => [root.id, await dpaeOverview(s.ctx, root.id)] as const)) : []);
+  const access = await employeeAccess(s.ctx, e.id);
+  const role = access.linked && access.active && access.role ? access.role as keyof typeof ROLE_LABEL : null;
+  const hierarchy = await employeeHierarchy(s.ctx, e.id);
+  const candidates = tab === "acces" && canManage ? await managerCandidates(s.ctx, e.id) : [];
   return (
     <>
-      <PageHeader eyebrow={`ALTAIR Équipe · Matricule ${e.registryNumber}`} title={`${e.firstName} ${e.lastName}`}
-        description={<>{e.team} · {data.establishmentName}{current ? ` · ${current.position} (${contractKindLabel(current.kind)})` : ""}{e.archivedAt && <Badge className="ml-2">Sorti des effectifs</Badge>}</>}
-        actions={<div className="flex flex-wrap items-start gap-3">
-          {canPrivacyExport && (
-            <details className="text-sm" data-privacy-export>
-              <summary className="cursor-pointer font-medium text-accent hover:underline">Export RGPD (ZIP)</summary>
-              <div className="mt-2 max-w-xs rounded-xl border border-border bg-surface-2/60 p-4 text-xs">
-                <p className="mb-2">Cet export contient des données sensibles (numéro de sécurité sociale, IBAN, documents) : il est tracé dans le journal. Vérifiez-le avant de le remettre à la personne.</p>
-                <a href={`/conformite/rgpd/export?salarie=${e.id}`} className="font-medium text-accent hover:underline">Télécharger l&apos;export</a>
-              </div>
-            </details>
-          )}
-          <Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>
-        </div>} />
+      <Link href="/equipe" className="mb-6 inline-flex items-center gap-2 text-[15px] font-semibold text-fg hover:text-accent"><ArrowLeft className="h-4 w-4" aria-hidden /> Retour à la liste des collaborateurs</Link>
+      <section className="mb-6 rounded-[28px] bg-surface-2 p-6 sm:p-8" data-employee-header>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-5">
+            <span aria-hidden className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-[28px] font-bold text-accent">{`${e.firstName.trim()[0] ?? ""}${e.lastName.trim()[0] ?? ""}`.toUpperCase()}</span>
+            <div className="min-w-0">
+              <h1 className="text-[28px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[34px]">{e.firstName} {e.lastName.toUpperCase()}</h1>
+              <p className="mt-1 text-sm text-muted">Matricule {e.registryNumber}{current ? ` · ${current.position}` : ""}{e.archivedAt && <Badge className="ml-2">Sorti des effectifs</Badge>}</p>
+              {hierarchy.supervised.length > 0 && (
+                <Link href={`/equipe/${e.id}?onglet=${tab}&fenetre=supervises`} scroll={false} data-supervises
+                  className="mt-2 inline-flex items-center gap-2 rounded-full bg-[var(--mod-rh-soft)] px-3 py-1 text-sm font-medium text-[var(--mod-rh)] hover:brightness-95">
+                  <Users className="h-4 w-4" aria-hidden /> Supervise {hierarchy.supervised.length} personne{hierarchy.supervised.length > 1 ? "s" : ""} <ChevronRight className="h-4 w-4" aria-hidden /></Link>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {role ? <Badge tone={LEAD_ROLES.includes(role) ? "accent" : "neutral"} className="px-3 py-1 text-[13px] font-medium">{ROLE_LABEL[role]}</Badge> : <Badge className="px-3 py-1 text-[13px] font-medium">Sans accès</Badge>}
+            {canPrivacyExport && (
+              <details className="text-sm" data-privacy-export>
+                <summary className="cursor-pointer font-medium text-accent hover:underline">Export RGPD (ZIP)</summary>
+                <div className="mt-2 max-w-xs rounded-xl border border-border bg-surface p-4 text-xs">
+                  <p className="mb-2">Cet export contient des données sensibles (numéro de sécurité sociale, IBAN, documents) : il est tracé dans le journal. Vérifiez-le avant de le remettre à la personne.</p>
+                  <a href={`/conformite/rgpd/export?salarie=${e.id}`} className="font-medium text-accent hover:underline">Télécharger l&apos;export</a>
+                </div>
+              </details>
+            )}
+          </div>
+        </div>
+        <dl className="mt-7 grid gap-5 text-sm sm:grid-cols-3 lg:grid-cols-6">
+          {([
+            ["Début du contrat", longDay(chains.find((c) => c.versions.some((v) => v.id === current?.id))?.root.startDate ?? current?.startDate)],
+            ["Fin du contrat", current ? (current.endDate ? longDay(current.endDate) : "-") : null],
+            ["Type de contrat", current ? contractKindLabel(current.kind) : null],
+            ["Établissement", data.establishmentName],
+            ["Équipe", e.team],
+            ["Responsable hiérarchique", hierarchy.manager ? <Link href={`/equipe/${hierarchy.manager.id}`} className="hover:text-accent">{hierarchy.manager.firstName} {hierarchy.manager.lastName}</Link> : "-"],
+          ] as const).map(([k, v]) => (
+            <div key={k}><dt className="font-semibold text-fg">{k}</dt><dd className="mt-1.5 first-letter:uppercase">{v ?? <span className="text-muted">Non renseigné</span>}</dd></div>
+          ))}
+        </dl>
+      </section>
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Fiche salarié créée." /></div>}
       {sp.avenant && (() => {
         const [weeks, delta, kind] = sp.avenant.split("~");
@@ -128,12 +123,13 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         </Alert></div>;
       })()}
       {sp.embauche && <div className="mb-4" data-hired><Alert tone="success" title={`Fiche salarié créée et parcours d'intégration démarré (${Number(sp.embauche) || 0} étapes).`}>Saisissez maintenant le contrat et la DPAE ; l&apos;intégration se suit dans <Link href="/equipe/integration" className="text-accent hover:underline">Équipe › Intégration</Link>.</Alert></div>}
-      <nav className="mb-7 flex gap-1 overflow-x-auto border-b border-border" aria-label="Sections de la fiche">
+      <nav className="mb-8 flex gap-1 overflow-x-auto rounded-full border border-border bg-surface p-1.5 [scrollbar-width:none]" aria-label="Sections de la fiche">
         {TABS.map((t) => (
           <Link key={t.key} href={`/equipe/${e.id}?onglet=${t.key}`} aria-current={tab === t.key ? "page" : undefined}
-            className={cn("-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm", tab === t.key ? "border-accent font-semibold text-fg" : "border-transparent font-medium text-muted hover:text-fg")}>{t.label}</Link>
+            className={cn("whitespace-nowrap rounded-full px-4 py-2.5 text-[15px]", tab === t.key ? "bg-surface-2 font-semibold text-fg" : "font-medium text-muted hover:text-fg")}>{t.label}</Link>
         ))}
       </nav>
+      {tab !== "documents" && tab !== "contrats" && <h2 className="mb-6 text-[24px] font-bold tracking-[-0.02em] text-fg">{TABS.find((t) => t.key === tab)?.label}</h2>}
 
       {tab === "informations" && (sp.modifier === "1" && canManage ? (
         <Card className="max-w-4xl">
@@ -144,7 +140,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       ) : (
         <div className="grid gap-6 xl:grid-cols-2">
           <Card>
-            <CardTitle action={canManage ? <Link href={`/equipe/${e.id}?modifier=1`} className="text-xs text-accent hover:underline">Modifier</Link> : undefined}>Identité et situation</CardTitle>
+            <CardTitle><span className="inline-flex items-center gap-3"><span aria-hidden className="grid h-9 w-9 place-items-center rounded-[10px] bg-accent-soft text-accent"><IdCard className="h-4 w-4" /></span>État civil</span></CardTitle>
             <dl>
               <Row label="Prénom">{e.firstName}</Row>
               <Row label="Nom de naissance">{e.birthName}</Row>
@@ -157,7 +153,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             </dl>
           </Card>
           <Card>
-            <CardTitle>Coordonnées</CardTitle>
+            <CardTitle><span className="inline-flex items-center gap-3"><span aria-hidden className="grid h-9 w-9 place-items-center rounded-[10px] bg-accent-soft text-accent"><Smartphone className="h-4 w-4" /></span>Coordonnées</span></CardTitle>
             <dl>
               <Row label="E-mail">{e.email && <a href={`mailto:${e.email}`} className="hover:text-accent">{e.email}</a>}</Row>
               <Row label="Téléphone">{e.phone && <a href={`tel:${e.phone}`} className="hover:text-accent">{e.phone}</a>}</Row>
@@ -188,6 +184,31 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           </Card>
           <DevelopmentCard employeeId={e.id} />
           {e.notes && <Card className="xl:col-span-2"><CardTitle>Notes internes</CardTitle><p className="whitespace-pre-line text-sm">{e.notes}</p></Card>}
+        </div>
+      ))}
+
+      {tab === "informations" && sp.modifier !== "1" && canManage && (
+        <div className="pointer-events-none sticky bottom-20 z-10 mt-8 flex justify-center lg:bottom-6">
+          <Link href={`/equipe/${e.id}?modifier=1`} className="pointer-events-auto inline-flex h-12 items-center gap-2 rounded-full border border-border bg-surface px-6 text-[15px] font-semibold text-fg shadow-float hover:border-border-strong"><Pencil className="h-4 w-4" aria-hidden /> Modifier les informations personnelles</Link>
+        </div>
+      )}
+
+      {tab === "temps" && <TempsTab ctx={s.ctx} employeeId={e.id} canManage={canManage} archived={!!e.archivedAt} sp={sp}
+        contractLine={current ? `${contractKindLabel(current.kind)}${current.weeklyHours ? ` · ${dec(current.weeklyHours, "h par semaine")}` : ""} · ${current.position}` : null} />}
+      {tab === "conges" && <CongesTab ctx={s.ctx} employeeId={e.id} />}
+
+      {tab === "acces" && (
+        <div className="grid gap-6 xl:grid-cols-2">
+          <Card className="xl:col-span-2" data-manager-card>
+            <CardTitle hint="Sert à « Supervise N personnes » sur la fiche du responsable">Responsable hiérarchique</CardTitle>
+            {canManage && !e.archivedAt ? (
+              <ActionForm action={setManagerAction} hidden={{ employeeId: e.id }} submit="Enregistrer" className="flex flex-wrap items-end gap-2 space-y-0"
+                buttonClass="inline-flex h-10 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
+                <div className="min-w-[16rem]"><Label htmlFor="mgr">Responsable</Label>
+                  <Select id="mgr" name="managerId" defaultValue={hierarchy.manager?.id ?? ""}><option value="">Aucun</option>{candidates.map((c) => <option key={c.id} value={c.id}>{c.firstName} {c.lastName} ({c.team})</option>)}</Select></div>
+              </ActionForm>
+            ) : <p className="text-sm">{hierarchy.manager ? `${hierarchy.manager.firstName} ${hierarchy.manager.lastName}` : "Aucun"}</p>}
+          </Card>
           {access && (
             <Card className="xl:col-span-2">
               <CardTitle hint="Espace salarié, HACCP, RH et planning : un, deux ou les trois">Accès salarié</CardTitle>
@@ -234,260 +255,22 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             </Card>
           )}
         </div>
-      ))}
-
-      {tab === "documents" && dossier && (
-        <Card className="mb-6 max-w-3xl" id="dossier">
-          <CardTitle hint="Calculé à partir de la fiche, des fichiers et des signatures : liste indicative ALTAIR, à valider par un professionnel">Dossier salarié numérique</CardTitle>
-          <div className="mb-3 flex items-center gap-3">
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={dossier.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Dossier complet">
-              <div className={`h-full ${dossier.pct === 100 ? "bg-success" : "bg-accent"}`} style={{ width: `${dossier.pct}%` }} />
-            </div>
-            <span className="text-sm font-medium">{dossier.done} / {dossier.total} pièces</span>
-          </div>
-          <ul className="divide-y divide-border">
-            {dossier.items.map((it) => (
-              <li key={it.code} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                <span><span className="font-medium">{it.label}</span><span className="block text-xs text-muted">{it.detail}</span></span>
-                <span className="flex items-center gap-2">
-                  {canManage && it.action === "fiche" && <Link href={`/equipe/${e.id}?modifier=1`} className="text-xs text-accent hover:underline">Compléter la fiche</Link>}
-                  {canManage && it.action === "fichier" && <a href="#fichiers" className="text-xs text-accent hover:underline">Déposer</a>}
-                  <Badge tone={it.status === "ok" ? "success" : it.status === "alerte" ? "warning" : it.status === "manquant" ? "danger" : "neutral"}>
-                    {it.status === "ok" ? "Présent" : it.status === "alerte" ? "À surveiller" : it.status === "manquant" ? "Manquant" : "Réservé"}</Badge>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
       )}
 
-      {tab === "documents" && (
-        <Card className="max-w-3xl">
-          <CardTitle hint="Générés à partir de la fiche et du contrat, sans ressaisie">Documents RH</CardTitle>
-          {!docs.length ? <p className="text-sm text-muted">Saisissez d&apos;abord un contrat pour générer des documents.</p> : (
-            <ul className="divide-y divide-border">
-              {docs.map((d) => {
-                const href = `/equipe/${e.id}/document?type=${d.kind}${d.contractId ? `&c=${d.contractId}` : ""}`;
-                return (
-                  <li key={`${d.kind}-${d.contractId}`} className="flex flex-wrap items-start justify-between gap-3 py-3">
-                    <div>
-                      <p className="text-sm font-medium">{d.label}</p>
-                      <p className="text-xs text-muted">{d.detail}</p>
-                      {d.blocked && <p className="mt-1 text-xs text-muted">{d.blocked}</p>}
-                      {!d.blocked && d.missing.length > 0 && (
-                        <div className="mt-1 text-xs text-warning">À compléter : {d.missing.join(" ; ")}.{" "}
-                          {canManage && <Link href="/equipe/employeur" className="text-accent hover:underline">Mentions employeur</Link>}
-                        </div>
-                      )}
-                    </div>
-                    {canManage && !d.blocked && !d.missing.length && d.needsInput && <DocInputForm employeeId={e.id} kind={d.kind} contractId={d.contractId} today={today} canSign={canSign(d.kind)} />}
-                    {canManage && !d.blocked && !d.missing.length && !d.needsInput && (
-                      <div className="flex flex-wrap gap-2">
-                        <a href={href} target="_blank" rel="noopener" className="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Voir le PDF</a>
-                        <a href={`${href}&dl=1`} className="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Télécharger</a>
-                        {canSign(d.kind) && (
-                          <form action={sendForSignatureAction}>
-                            <input type="hidden" name="employeeId" value={e.id} /><input type="hidden" name="type" value={d.kind} />
-                            {d.contractId && <input type="hidden" name="c" value={d.contractId} />}
-                            <button type="submit" className="rounded-lg bg-accent px-2.5 py-1 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong">Envoyer pour signature</button>
-                          </form>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <p className="mt-4 text-[11px] text-muted">Modèles repris de vos documents, remplis avec la fiche et les mentions employeur : faites-les relire une fois par votre expert-comptable.
-            {canManage && !mailReady && <> Pour les faire signer par e-mail, <Link href="/equipe/emails" className="text-accent hover:underline">activez l&apos;envoi d&apos;e-mails</Link>.</>}
-            {canManage && mailReady && !e.email && " Pour les faire signer, renseignez l'e-mail du salarié."}</p>
-        </Card>
+      {sp.fenetre === "supervises" && (
+        <Modal title={`Personnes supervisées par ${e.firstName}`} closeHref={`/equipe/${e.id}?onglet=${tab}`}>
+          <ul className="divide-y divide-border">{hierarchy.supervised.map((p) => (
+            <li key={p.id} className="flex items-center justify-between py-2.5 text-sm"><Link href={`/equipe/${p.id}`} className="font-medium hover:text-accent">{p.firstName} {p.lastName}</Link><span className="text-xs text-muted">{p.team}</span></li>
+          ))}</ul>
+        </Modal>
       )}
-
-      {tab === "documents" && (
-        <Card className="mt-6 max-w-3xl" id="signatures">
-          <CardTitle hint="Lien personnel et code à usage unique envoyés par e-mail ; l'exemplaire signé est rangé dans les fichiers du salarié">Signatures électroniques</CardTitle>
-          {sp.signature === "envoyee" && <div className="mb-3"><Alert tone="success" title="Document envoyé pour signature : le salarié a reçu le lien par e-mail." /></div>}
-          {sp.erreur && <div className="mb-3"><Alert tone="danger" title={sp.erreur.slice(0, 300)} /></div>}
-          {signatures.length ? (
-            <ul className="divide-y divide-border">
-              {signatures.map((x) => (
-                <li key={x.id} className="py-3 text-sm">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-medium">{x.title}</p>
-                      <p className="text-xs text-muted">Envoyé le {x.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} à {x.signerEmail}
-                        {x.signedAt ? ` · signé le ${x.signedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}` : x.status === "en_attente" ? ` · lien valable jusqu'au ${x.expiresAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}` : ""}</p>
-                      {x.refusalNote && <p className="text-xs text-danger">Motif du refus : {x.refusalNote}</p>}
-                      {x.status === "en_attente" && x.events.length > 1 && <p className="text-xs text-muted">Dernière étape : {signatureEventLabel(x.events[x.events.length - 1]!.event).toLowerCase()}</p>}
-                    </div>
-                    <Badge tone={x.status === "signe" ? "success" : x.status === "en_attente" ? (x.expiresAt < new Date() ? "danger" : "warning") : "neutral"}>
-                      {x.status === "en_attente" && x.expiresAt < new Date() ? "Lien expiré" : SIGNATURE_STATUS_LABEL[x.status]}</Badge>
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-start gap-2">
-                    <a href={`/equipe/signatures/${x.id}`} target="_blank" rel="noopener" className="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">{x.status === "signe" ? "Voir l'exemplaire signé" : "Voir le document envoyé"}</a>
-                    {canManage && x.status === "en_attente" && <>
-                      <ActionForm action={resendSignatureAction} hidden={{ id: x.id, employeeId: e.id }} submit="Renvoyer le lien" pending="Envoi…" className="space-y-1" buttonClass="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
-                      <ActionForm action={cancelSignatureAction} hidden={{ id: x.id, employeeId: e.id }} submit="Annuler" pending="…" className="space-y-1" confirm="Annuler cette demande de signature ?" buttonClass="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg" />
-                    </>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="text-sm text-muted">Aucun document envoyé pour signature. Utilisez « Envoyer pour signature » sur un contrat, un avenant ou un courrier ci-dessus.</p>}
-        </Card>
-      )}
-
-      {tab === "documents" && (
-        <Card className="mt-6 max-w-3xl" id="fichiers">
-          <CardTitle hint="Bulletins de paie, contrats signés, pièces : PDF ou image, 5 Mo maximum">Fichiers du salarié</CardTitle>
-          {files.length ? (
-            <ul className="mb-4 divide-y divide-border">
-              {files.map((f) => (
-                <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                  <span className="min-w-0"><span className="block truncate font-medium">{f.title}{f.duplicateOfId && <Badge tone="warning" className="ml-2" title="Même contenu qu'un fichier déjà déposé">Doublon</Badge>}{f.sensitivity !== "normal" && <Badge className="ml-2" title="Téléchargements enregistrés">{f.sensitivity === "restreint" ? "Accès restreint" : "Confidentiel"}</Badge>}</span><span className="text-xs text-muted">{fileCategoryLabel(f.category)} · {Math.max(1, Math.round(f.size / 1024))} Ko · {f.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}{!f.visibleToEmployee && " · non visible par le salarié"}</span></span>
-                  <span className="flex items-center gap-2">
-                    <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="rounded-lg border border-border px-2.5 py-1 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Voir</a>
-                    {canManage && <ActionForm action={deleteFileAction} hidden={{ fileId: f.id, employeeId: e.id }} submit="Supprimer" confirm="Supprimer ce fichier ?" className="space-y-0" buttonClass="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger" />}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="mb-4 text-sm text-muted">Aucun fichier déposé.</p>}
-          {fileList.hiddenCount > 0 && <p className="mb-4 text-xs text-muted">{fileList.hiddenCount} document(s) de santé réservé(s) aux rôles qui voient les données sensibles.</p>}
-          {canManage && (
-            <ActionForm action={uploadFileAction} hidden={{ employeeId: e.id }} submit="Déposer le fichier" pending="Envoi…" reset>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div><Label htmlFor="f-cat" required>Catégorie</Label><Select id="f-cat" name="category" defaultValue="bulletin">{FILE_CATEGORIES.filter((c) => c.code !== "sante" || canSensitiveFiles).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
-                <div><Label htmlFor="f-period">Mois (bulletin)</Label><Input id="f-period" name="period" type="month" /></div>
-                <div><Label htmlFor="f-title">Titre</Label><Input id="f-title" name="title" maxLength={120} placeholder="Automatique pour un bulletin" /></div>
-              </div>
-              <div><Label htmlFor="f-file" required>Fichier</Label><Input id="f-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required className="pt-2" /></div>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="hidden" /> Ne pas montrer ce fichier au salarié</label>
-            </ActionForm>
-          )}
-        </Card>
-      )}
-
+      {tab === "documents" && <DocumentsTab ctx={s.ctx} employee={e} canManage={canManage} sp={sp} today={today} />}
       {tab === "contrats" && smic && (
         <div className="mb-4" data-smic-warning><Alert tone="warning" title={`Taux horaire brut du contrat en cours : ${smic.rate.replace(".", ",")} €, sous le SMIC horaire brut (${smic.smic.replace(".", ",")} €).`}>
           Vérifiez la rémunération avec votre expert-comptable. Montant du SMIC vérifié le {SMIC_REFERENCE.verifiedOn.split("-").reverse().join("/")} sur {SMIC_REFERENCE.source} ; les minima de la grille HCR ne sont pas contrôlés.
         </Alert></div>
       )}
-      {tab === "contrats" && (
-        <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-          <Card>
-            <CardTitle hint={`${contracts.length} version(s)`}>Historique</CardTitle>
-            {!contracts.length ? <p className="text-sm text-muted">Aucun contrat saisi.</p> : (
-              <div className="space-y-5">
-                {chains.map(({ root, versions }) => (
-                  <div key={root.id} className="overflow-x-auto">
-                    <h3 className="mb-1 text-[15px] font-semibold text-fg">{contractKindLabel(root.kind)} du {day(root.startDate)}</h3>
-                    <DpaeBlock contract={root} canManage={canManage && !e.archivedAt} today={today} overview={dpae.get(root.id) ?? null} />
-                    <table className={tableClass}>
-                      <thead><tr><th>Version</th><th>Période</th><th>Poste</th><th>Classification</th><th className="text-right">Durée</th><th className="text-right">Rémunération brute</th></tr></thead>
-                      <tbody>
-                        {versions.map((c, i) => (
-                          <tr key={c.id}>
-                            <td>{i === 0 ? "Contrat initial" : `Avenant ${i}`}{c.id === current?.id && <Badge tone="success" className="ml-2">En cours</Badge>}</td>
-                            <td className="num text-xs">{day(c.startDate)} → {c.endDate ? day(c.endDate) : "…"}{c.endReason && c.endReason !== "avenant" && <p className="text-muted">{END_REASONS.find((r) => r.code === c.endReason)?.label}</p>}{c.trialEndDate && <p className="text-muted">essai jusqu&apos;au {day(c.trialEndDate)}</p>}</td>
-                            <td>{c.position}{c.cddReason && <p className="text-[11px] text-muted">{CDD_REASONS.find((r) => r.code === c.cddReason)?.label}{c.replacedPerson ? ` : ${c.replacedPerson}` : ""}</p>}</td>
-                            <td className="text-xs">{c.level ? `Niveau ${c.level}${c.step ? `, échelon ${c.step}` : ""}` : "—"}<p className="text-muted">{categoryLabel(c.category)}</p></td>
-                            <td className="num text-right">{dec(c.weeklyHours, "h")}</td>
-                            <td className="num text-right">{c.monthlyGross ? `${String(Number(c.monthlyGross)).replace(".", ",")} € / mois` : c.hourlyRateGross ? `${String(Number(c.hourlyRateGross)).replace(".", ",")} € / h` : "Donnée manquante"}{c.mealBenefit && <p className="text-[11px] text-muted">{MEAL_BENEFITS.find((m) => m.code === c.mealBenefit)?.label}</p>}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-          {canManage && !e.archivedAt && (
-            <div className="space-y-6">
-              {current && (
-                <Card>
-                  <CardTitle>Avenant au contrat en cours</CardTitle>
-                  <AddContractForm employeeId={e.id} amends={{ id: current.id, values: current }} />
-                </Card>
-              )}
-              {current && (
-                <Card>
-                  <CardTitle>Fin du contrat en cours</CardTitle>
-                  <EndContractForm contractId={current.id} reasons={END_REASONS} defaultDate={current.endDate ?? undefined} />
-                </Card>
-              )}
-              {!current && (
-                <Card>
-                  <CardTitle>{latest ? "Nouveau contrat" : "Premier contrat"}</CardTitle>
-                  <AddContractForm employeeId={e.id} />
-                </Card>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+      {tab === "contrats" && <ContratsTab ctx={s.ctx} employee={e} contracts={contracts} current={current} chains={chains} canManage={canManage} sp={sp} today={today} />}
     </>
   );
 }
-
-/** DPAE du contrat initial (ADR-094) : constat sur ce qui est enregistré dans ALTAIR, sans délai légal. */
-function DpaeBlock({ contract, canManage, today, overview: o }: { contract: { id: string; startDate: string; hireTime: string | null; dpaeStatus: string | null; dpaeDeclaredOn: string | null; dpaeReference: string | null; dpaeNote: string | null }; canManage: boolean; today: string; overview: DpaeOverview | null }) {
-  const st = dpaeState(contract, today);
-  const btn = "inline-flex h-8 items-center rounded-[10px] bg-accent px-3 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
-  return (
-    <div className="mb-2 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-xs" data-dpae={st}>
-      <p className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">DPAE</span>
-        <Badge tone={st === "enregistree" ? "success" : st === "non_concernee_declaree" ? "info" : st === "non_enregistree_contrat_commence" ? "warning" : "neutral"}>{DPAE_STATE_LABEL[st]}</Badge>
-        {contract.dpaeDeclaredOn && <span className="text-muted">le {day(contract.dpaeDeclaredOn)}</span>}
-        {contract.dpaeReference && <span className="text-muted">· n° {contract.dpaeReference}</span>}
-        {contract.dpaeNote && <span className="text-muted">· {contract.dpaeNote}</span>}
-        {o?.receipt && <a href={`/fichiers/${o.receipt.id}`} target="_blank" rel="noopener" className="text-accent hover:underline">Accusé de réception</a>}
-        {o?.prepared && <a href={`/fichiers/${o.prepared.id}`} target="_blank" rel="noopener" className="text-accent hover:underline">DPAE préparée le {o.prepared.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</a>}
-      </p>
-      {o && o.notApplicable && <p className="mt-1 text-muted">{o.notApplicable}</p>}
-      {o && !o.notApplicable && canManage && st !== "enregistree" && st !== "non_concernee_declaree" && (
-        <div className="mt-2 space-y-2" data-dpae-un-clic>
-          {o.blocking.filter((x) => !x.startsWith("Heure d'embauche")).length > 0 ? (
-            <div className="rounded-lg border border-border bg-surface p-3">
-              <p className="mb-1 font-medium">Pour déclarer en un clic, complétez :</p>
-              <ul className="list-disc pl-4">{o.blocking.filter((x) => !x.startsWith("Heure d'embauche")).map((m) => <li key={m}>{m}</li>)}</ul>
-            </div>
-          ) : (
-            <ActionForm action={declareDpaeAction} hidden={{ contractId: contract.id }} submit={o.prepared ? "Préparer à nouveau la DPAE" : "Déclarer la DPAE"} pending="Préparation…" buttonClass={btn} className="flex flex-wrap items-end gap-2 space-y-0">
-              <div><Label htmlFor={`dpae-h-${contract.id}`} required>Heure d&apos;embauche</Label><Input id={`dpae-h-${contract.id}`} name="hireTime" type="time" required defaultValue={contract.hireTime ?? ""} className="h-8 w-28" /></div>
-            </ActionForm>
-          )}
-          {o.missing.some((x) => x.startsWith("Numéro de sécurité sociale")) && <p className="text-muted">Numéro de sécurité sociale non renseigné : la DPAE se fait alors avec la date et le lieu de naissance.</p>}
-          <p className="text-muted">{o.transport.reason} Tout est repris de la fiche et du contrat : rien à ressaisir. Dépôt sur <a href={DPAE_API.depositUrl} target="_blank" rel="noopener" className="text-accent hover:underline">net-entreprises.fr</a> ou urssaf.fr.</p>
-          <ActionForm action={attachDpaeReceiptAction} hidden={{ contractId: contract.id }} submit="Ranger l'accusé de réception" pending="Envoi…" reset buttonClass="inline-flex h-8 items-center rounded-[10px] border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" className="flex flex-wrap items-end gap-2 space-y-0">
-            <div><Label htmlFor={`dpae-ar-${contract.id}`} required>Accusé de réception (PDF ou photo)</Label><Input id={`dpae-ar-${contract.id}`} name="file" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp" className="h-8 pt-1 text-xs" /></div>
-            <div><Label htmlFor={`dpae-ard-${contract.id}`}>Date</Label><Input id={`dpae-ard-${contract.id}`} name="declaredOn" type="date" max={today} defaultValue={today} className="h-8" /></div>
-            <div><Label htmlFor={`dpae-arr-${contract.id}`}>N° (facultatif)</Label><Input id={`dpae-arr-${contract.id}`} name="reference" maxLength={40} className="h-8 w-36" /></div>
-          </ActionForm>
-        </div>
-      )}
-      {canManage && (
-        <details className="mt-2">
-          <summary className="cursor-pointer font-medium text-accent hover:underline">Saisir à la main ou corriger</summary>
-          <ActionForm action={recordDpaeAction} hidden={{ contractId: contract.id }} submit="Enregistrer" className="mt-2 space-y-2" buttonClass="inline-flex h-8 items-center rounded-[10px] bg-accent px-3 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div><Label htmlFor={`dpae-s-${contract.id}`}>État</Label>
-                <Select id={`dpae-s-${contract.id}`} name="status" defaultValue={contract.dpaeStatus ?? ""}>
-                  <option value="">Non renseignée</option><option value="enregistree">DPAE enregistrée</option><option value="non_concernee_declaree">Non concerné (déclaration de l&apos;établissement)</option>
-                </Select></div>
-              <div><Label htmlFor={`dpae-d-${contract.id}`}>Date de la DPAE</Label><Input id={`dpae-d-${contract.id}`} name="declaredOn" type="date" max={today} defaultValue={contract.dpaeDeclaredOn ?? ""} /></div>
-              <div><Label htmlFor={`dpae-r-${contract.id}`}>N° d&apos;accusé (facultatif)</Label><Input id={`dpae-r-${contract.id}`} name="reference" maxLength={40} defaultValue={contract.dpaeReference ?? ""} /></div>
-              <div><Label htmlFor={`dpae-n-${contract.id}`}>Motif ou note</Label><Input id={`dpae-n-${contract.id}`} name="note" maxLength={300} defaultValue={contract.dpaeNote ?? ""} placeholder="Obligatoire pour « non concerné »" /></div>
-            </div>
-            <p className="text-[11px] text-muted">ALTAIR ne transmet rien à l&apos;URSSAF et n&apos;indique aucun délai : il garde la trace de ce que vous avez fait. Chaque correction est inscrite au journal.</p>
-          </ActionForm>
-        </details>
-      )}
-    </div>
-  );
-}
-

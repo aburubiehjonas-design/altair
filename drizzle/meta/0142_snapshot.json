@@ -1,5 +1,5 @@
 {
-  "id": "65704f6d-ec89-4b2c-b3f2-a9258e5b3009",
+  "id": "8b5ab7e0-a845-40c6-807f-0ebfe228744b",
   "prevId": "ffa3501c-ec29-43ed-a56d-d398bfe6e6d5",
   "version": "7",
   "dialect": "postgresql",
@@ -20861,12 +20861,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "title": {
           "name": "title",
           "type": "text",
@@ -20981,21 +20975,6 @@
           "method": "btree",
           "with": {}
         },
-        "media_assets_item_idx": {
-          "name": "media_assets_item_idx",
-          "columns": [
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "media_assets_hash_uq": {
           "name": "media_assets_hash_uq",
           "columns": [
@@ -21058,19 +21037,6 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "media_assets_item_id_purchase_items_id_fk": {
-          "name": "media_assets_item_id_purchase_items_id_fk",
-          "tableFrom": "media_assets",
-          "tableTo": "purchase_items",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "media_assets_created_by_users_id_fk": {
           "name": "media_assets_created_by_users_id_fk",
           "tableFrom": "media_assets",
@@ -21091,7 +21057,7 @@
       "checkConstraints": {
         "media_assets_source_ck": {
           "name": "media_assets_source_ck",
-          "value": "\"media_assets\".\"source\" IN ('upload', 'fiche', 'studio', 'produit')"
+          "value": "\"media_assets\".\"source\" IN ('upload', 'fiche', 'studio')"
         },
         "media_assets_mime_ck": {
           "name": "media_assets_mime_ck",
@@ -29706,6 +29672,104 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.reception_control_photos": {
+      "name": "reception_control_photos",
+      "schema": "",
+      "columns": {
+        "control_id": {
+          "name": "control_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime": {
+          "name": "mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "reception_control_photos_org_idx": {
+          "name": "reception_control_photos_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "reception_control_photos_control_id_reception_controls_id_fk": {
+          "name": "reception_control_photos_control_id_reception_controls_id_fk",
+          "tableFrom": "reception_control_photos",
+          "tableTo": "reception_controls",
+          "columnsFrom": [
+            "control_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "reception_control_photos_organization_id_organizations_id_fk": {
+          "name": "reception_control_photos_organization_id_organizations_id_fk",
+          "tableFrom": "reception_control_photos",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "reception_control_photos_size_ck": {
+          "name": "reception_control_photos_size_ck",
+          "value": "\"reception_control_photos\".\"size\" <= 5242880"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.reception_controls": {

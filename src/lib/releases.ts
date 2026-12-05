@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.212.0",
+    version: "0.214.0",
     date: "2026-12-05",
     title: "Commander comme sur une boutique en ligne",
     highlights: [
@@ -25,6 +25,44 @@ export const RELEASES = [
       { text: "Dans le panier, choisissez la date de livraison de chaque fournisseur avant de valider, ajoutez un commentaire et les produits recommandés." },
       { text: "Mettez votre propre photo sur un produit depuis sa fiche, et supprimez une ligne ou toute la mercuriale d'un fournisseur.", href: "/achats/mercuriales" },
       { text: "Inventaires et Déclarations (pertes) avec onglets et un bouton pour en créer un nouveau." },
+    ],
+  },
+  {
+    version: "0.212.0",
+    date: "2026-12-05",
+    title: "Fiche salarié refaite : contrats, temps de travail, documents",
+    highlights: [
+      { text: "En cliquant sur un salarié : une carte en haut avec ses initiales, son rôle, « Supervise N personnes », les dates et le type de contrat, l'établissement, l'équipe et le responsable hiérarchique, puis six onglets.", href: "/equipe" },
+      { text: "Contrats : le contrat en cours avec un menu Actions (afficher le détail, déclarer un changement par avenant ou rectification, terminer le contrat), l'historique des contrats et avenants, la mutuelle (ou la dispense) et les indemnités de transport." },
+      { text: "Temps de travail et disponibilités : les heures travaillées mois par mois, calculées depuis le planning et la pointeuse, et les jours où la personne est disponible." },
+      { text: "Documents : tous les documents dans un tableau avec filtre et recherche, « Ajouter un document » pour générer un contrat, un avenant, une attestation… à partir de la fiche ou pour importer un fichier, et les bulletins de paie à part." },
+    ],
+  },
+  {
+    version: "0.211.0",
+    date: "2026-12-05",
+    title: "Nouveau salarié : adresse proposée automatiquement, bouton SMIC",
+    highlights: [
+      { text: "Adresse du salarié : tapez le début, ALTAIR propose les adresses françaises ; en touchant la bonne, la rue, le code postal et la ville se remplissent tout seuls. La saisie à la main reste possible.", href: "/equipe/nouveau" },
+      { text: "Commune de naissance : ALTAIR propose la commune et remplit le département de naissance (utile pour la DPAE) et le pays.", href: "/equipe/nouveau" },
+      { text: "Heures du contrat en un geste (35 h, 39 h, 42 h ou autre) juste au-dessus du taux : le salaire mensuel brut se recalcule aussitôt, majorations HCR comprises." },
+      { text: "Nouveau bouton « SMIC » à côté du taux horaire : il écrit le SMIC en vigueur (12,51 € depuis le 1er décembre 2026) ou le minimum de la grille HCR du niveau et de l'échelon choisis s'il est plus élevé, à la date de début du contrat." },
+    ],
+  },
+  {
+    version: "0.210.0",
+    date: "2026-12-05",
+    title: "La page reste où vous êtes",
+    highlights: [
+      { text: "Changer de semaine, filtrer une liste ou changer d'onglet ne vous ramène plus tout en haut de la page : vous restez là où vous lisiez." },
+    ],
+  },
+  {
+    version: "0.209.0",
+    date: "2026-12-05",
+    title: "HACCP : une photo au contrôle à réception",
+    highlights: [
+      { text: "En contrôlant une livraison, vous pouvez ajouter une photo (bon de livraison, produit, camion). Elle est facultative et reste avec le contrôle.", href: "/haccp/receptions/nouvelle" },
     ],
   },
   {

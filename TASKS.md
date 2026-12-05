@@ -2,10 +2,12 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Module Achats d'après les captures du porteur : menu en sections, filtre fournisseurs, icônes de familles, panier à droite avec date de livraison par fournisseur, photo propre d'un produit, suppression de mercuriale (v0.212).
+- [x] Module Achats d'après les captures du porteur : menu en sections, filtre fournisseurs, icônes de familles, panier à droite avec date de livraison par fournisseur, photo propre d'un produit, suppression de mercuriale (v0.214).
 - [ ] Photos Open Food Facts (crédits, accès production à vérifier) et colonne image de la mercuriale fournisseur.
 - [x] Inscription par module (HACCP, RH & Planning, Achats), accueil « Mes modules », Finance et Pilotage masqués (v0.194).
 - [x] Inscription immédiate sans e-mail de confirmation (v0.201).
+- [x] Nouveau salarié : suggestions d'adresses et de commune de naissance, bouton SMIC, mensuel calculé dès le taux horaire (v0.211).
+- [x] Position de lecture gardée quand un clic reste sur la même page (v0.210).
 - [x] Page Équipe et fiche salarié d'après les captures du porteur, développement de l'équipe et pointage téléphone masqués, colonne réduite de 20 % (v0.207).
 - [ ] Réactiver Finance et Pilotage quand le porteur le demande (`SIDES` dans `src/lib/modules/packs.ts`).
 
@@ -16,11 +18,12 @@
 - [x] Conserver les lignes d'articles identiques sans référence dans les exports associés et empêcher les imports détaillés simultanés du même ticket.
 - [x] Créer la vue des encaissements à vérifier sur les dossiers commerciaux et l'aperçu du Flash de fermeture.
 - [x] v0.199 : mode démonstration retiré (bouton, actions, contenu « tout relié ») à la demande du porteur ; base de test CI `pnpm db:seed-demo` conservée.
-- [x] Mercuriale déposée à la souris sur la fiche fournisseur, produits absents créés automatiquement (v0.206).
+- [x] Mercuriale déposée à la souris sur la fiche fournisseur, produits absents créés automatiquement (v0.211).
 - [x] Module Achats (v0.203) : écrans tablette et téléphone refaits sur les captures du porteur (barre du bas arrondie, Commander en liste ou grille avec favoris, cartes par date), aux couleurs ALTAIR ; image automatique de chaque produit (illustrations libres par mots-clés).
 - [x] V2 §6 et §10 (v0.196) : module Achats autonome (accueil à tuiles, onglets du bas, Commander en cartes avec panier par fournisseur et fournisseur le moins cher, envoi du bon par e-mail, Réceptions par date, historique, planning fournisseurs, mercuriales, fiche fournisseur suggérée par l'annuaire et logo), reliquats, commandes récurrentes, import d'inventaire. Demandes de prix et « Commandes du jour » retirés.
 - [ ] V2 §6 : catalogues METRO, Transgourmet, Sysco, Pomona à vérifier fournisseur par fournisseur.
 - [x] Retirer la messagerie d'équipe et l'entraide de tout le site (v0.192, demande du porteur du 05/12/2026).
+- [x] HACCP (v0.209) : photo facultative au contrôle à réception.
 - [x] Appareils (v0.208) : une page « Tablettes et téléphones » par module (HACCP, Pointeuse, Achats), tablette Achats ouverte directement.
 - [x] HACCP (v0.204) : plan de nettoyage modifiable, supprimable, réordonnable.
 - [x] HACCP (v0.193) : tuiles en couleurs d'état, bandeau du jour, code HACCP de l'établissement et page « Tablettes et téléphones » (appareils qui n'ouvrent que l'HACCP, sans compte salarié).
@@ -32,6 +35,10 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (05/12/2026, v0.214 « Fiche salarié refaite »)
+- [x] En-tête, six onglets, contrat en cours et ses actions, rectification sans avenant, mutuelle, transport, heures par mois, disponibilités, documents (générer, importer, bulletins).
+- [ ] À la fusion : renuméroter la migration 0143 et la version si d'autres lots passent avant (journal `when` croissant).
 
 ## Terminé (01/12/2026, v0.176 « Pointeuse sur tablette et émargement »)
 - [x] Borne : shifts du jour, retards, détail du shift, photo 3-2-1, signature, repas déclaré

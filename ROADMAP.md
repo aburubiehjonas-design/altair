@@ -1,5 +1,7 @@
 # Feuille de route
 
+**05/12/2026 (v0.212)** : fiche salarié refaite sur le modèle demandé par le porteur (contrats, temps de travail et disponibilités, congés, documents, mutuelle, transport).
+
 **05/12/2026 (v0.199)** : mode démonstration retiré à la demande du porteur ; ALTAIR n'affiche que les vraies données.
 
 **05/12/2026 (v0.194)** : le pilote se concentre sur trois modules vendus séparément (HACCP, RH & Planning, Achats) ; Finance et Pilotage sont masqués jusqu'à nouvel ordre du porteur.
@@ -53,6 +55,7 @@ Registres et administration (v0.162, 01/12/2026) : registres EPI, incendie, cont
 Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-dessert à choix et suppléments, commandes du jour (qui commander, combien, au colis, rappel du matin), annulation de réservation par le client depuis un lien. Suite possible : prévision des commandes par les réservations.
 
 ## Prochaines étapes recommandées (ordre)
+- ✓ 05/12/2026 (v0.211) : fiche salarié, adresse et commune de naissance proposées automatiquement (Base Adresse Nationale), bouton SMIC (SMIC ou minimum HCR) et salaire mensuel calculé dès le taux horaire.
 - ✓ 01/12/2026 : refonte graphique complète (design system v2, page publique, 198 pages relues en clair, sombre et téléphone). Reste : vrais témoignages, ouverture de la page publique aux moteurs de recherche sur accord du porteur.
 0. ✓ v0.154 (01/12/2026) : tablettes de l'établissement (borne de pointage et tablette HACCP sans compte ouvert, guide d'installation). ✓ v0.163 : tablettes verrouillées sur leur usage, accueil HACCP en tuiles avec compteurs et onglets, code choisi par le salarié en option, accès salarié cumulables et ouverture en groupe. Ensuite : relevés HACCP hors ligne sur la tablette.
 1. ✓ En ligne sur https://altair.klencio.fr (28/11/2026), déploiement automatique à chaque push sur `main`. Données fictives uniquement tant que K-001/K-002/K-004 ne sont pas levés.
