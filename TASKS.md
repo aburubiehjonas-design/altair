@@ -15,6 +15,7 @@
 - [ ] V2 §6 : catalogues METRO, Transgourmet, Sysco, Pomona à vérifier fournisseur par fournisseur.
 - [x] Retirer la messagerie d'équipe et l'entraide de tout le site (v0.192, demande du porteur du 05/12/2026).
 - [x] HACCP (v0.193) : tuiles en couleurs d'état, bandeau du jour, code HACCP de l'établissement et page « Tablettes et téléphones » (appareils qui n'ouvrent que l'HACCP, sans compte salarié).
+- [x] HACCP (v0.198) : supprimer un équipement (effacé sans historique, sinon retiré avec relevés conservés).
 - [x] HACCP (v0.197) : entrée « Étiquettes » retirée du module.
 - [x] HACCP (v0.195) : tablette ou téléphone lié ouvert directement, sans code ni salarié.
 - [ ] HACCP : choix facultatif « qui fait le relevé » sur la tablette (K-330) ; HACCP hors ligne sur tablette (K-243).
