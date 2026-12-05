@@ -1,5 +1,5 @@
 /**
- * Chez qui commander (v0.195, FIN-PURCH-012) : pour un produit, l'offre la moins chère ramenée à la même base (kg, L ou unité)
+ * Chez qui commander (v0.196, FIN-PURCH-012) : pour un produit, l'offre la moins chère ramenée à la même base (kg, L ou unité)
  * parmi les fournisseurs qui peuvent livrer à temps, et la livraison la plus proche. Au panier, un fournisseur sous son minimum
  * de commande se voit proposer de déplacer ses produits chez un autre fournisseur qui les vend aussi et qui a atteint le sien.
  * Estimation de gestion : la personne choisit, rien ne part sans sa validation.

@@ -562,7 +562,7 @@ export const suppliers = pgTable("suppliers", {
 ]);
 
 /**
- * Logo d'un fournisseur (v0.195), à part de sa fiche pour ne pas alourdir les listes : déposé par le restaurant
+ * Logo d'un fournisseur (v0.196), à part de sa fiche pour ne pas alourdir les listes : déposé par le restaurant
  * (PNG, JPEG ou WebP, 300 Ko au plus). Sans logo, ses initiales sont affichées.
  */
 export const supplierLogos = pgTable("supplier_logos", {
@@ -971,7 +971,7 @@ export const purchaseOrders = pgTable("purchase_orders", {
   backorderOfId: uuid("backorder_of_id").references((): AnyPgColumn => purchaseOrders.id, { onDelete: "no action" }),
   /** Commande récurrente (V2 §6) qui a préparé ce brouillon. */
   templateId: uuid("template_id").references((): AnyPgColumn => orderTemplates.id, { onDelete: "no action" }),
-  /** Bon envoyé par e-mail au fournisseur depuis ALTAIR (v0.195) : adresse et heure de mise en file d'envoi. */
+  /** Bon envoyé par e-mail au fournisseur depuis ALTAIR (v0.196) : adresse et heure de mise en file d'envoi. */
   emailedTo: text("emailed_to"),
   emailedAt: timestamp("emailed_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),

@@ -6,12 +6,10 @@ import { ActionForm } from "@/components/ui/action-form";
 import { currentTablet } from "@/lib/auth/session";
 import { getQrEnabled } from "@/lib/services/clock";
 import { kioskBoard } from "@/lib/services/emargement";
-import { TABLET_MODE_LABEL, tabletPeople } from "@/lib/services/tablets";
+import { TABLET_MODE_LABEL } from "@/lib/services/tablets";
 import { ShiftKiosk } from "../(app)/pointeuse/borne/shift-kiosk";
 import { KioskQr } from "../(app)/pointeuse/borne/qr";
 import { pairAction } from "./actions";
-import { HaccpLogin } from "./haccp-login";
-import { CodeLogin } from "./code-login";
 
 export const metadata: Metadata = { title: "Tablette de l'établissement" };
 
@@ -45,23 +43,8 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
     );
   }
 
-  if (t.device.mode === "haccp") {
-    if (t.operator) redirect("/haccp");
-    // Code de l'établissement fixé : un seul pavé numérique, sans liste de salariés (v0.193).
-    if (t.establishmentCode) return (
-      <main className="flex min-h-dvh flex-col px-4 py-6">
-        <TabletHeader title={TABLET_MODE_LABEL.haccp} name={t.device.name} establishment={t.device.establishmentName} />
-        <div className="grid flex-1 place-items-center py-4"><CodeLogin establishment={t.device.establishmentName} /></div>
-      </main>
-    );
-    const people = await tabletPeople(t.device);
-    return (
-      <main className="mx-auto min-h-dvh max-w-5xl px-4 py-6">
-        <TabletHeader title={TABLET_MODE_LABEL.haccp} name={t.device.name} establishment={t.device.establishmentName} />
-        <HaccpLogin people={people} />
-      </main>
-    );
-  }
+  // Tablette ou téléphone HACCP : ouvert directement sur l'HACCP de l'établissement, sans code ni salarié (v0.196).
+  if (t.device.mode === "haccp") redirect("/haccp");
 
   const board = await kioskBoard(t.ctx, t.device.establishmentId);
   const qr = await getQrEnabled(t.ctx, t.device.establishmentId);

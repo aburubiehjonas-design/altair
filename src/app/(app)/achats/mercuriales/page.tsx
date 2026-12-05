@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Mercuriales" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date inconnue");
 
 /**
- * Mercuriales (v0.195) : les prix de chaque fournisseur. Onglet Produits = le meilleur prix de chaque produit ramené au kg, au litre
+ * Mercuriales (v0.196) : les prix de chaque fournisseur. Onglet Produits = le meilleur prix de chaque produit ramené au kg, au litre
  * ou à l'unité ; onglet Références = chaque ligne de mercuriale (référence, conditionnement, prix). Dépôt d'un fichier par fournisseur.
  */
 export default async function MercurialesPage({ searchParams }: { searchParams: Promise<{ vue?: string; q?: string; fournisseur?: string }> }) {

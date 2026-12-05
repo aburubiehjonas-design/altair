@@ -1,7 +1,7 @@
 /**
  * Bons de commande fournisseurs et réceptions (lot 3 bis, étape 2).
  * Cycle : brouillon → envoyée → confirmée (facultatif) → reçue, ou annulée. Reçue ou annulée = figée (triggers).
- * Envoi au fournisseur : seulement quand la personne valide la commande (v0.195), par la boîte d'envoi de l'organisation
+ * Envoi au fournisseur : seulement quand la personne valide la commande (v0.196), par la boîte d'envoi de l'organisation
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
@@ -332,7 +332,7 @@ export async function listOrders(ctx: AccessContext, establishmentIds: string[],
       opts.supplierId && isUuid(opts.supplierId) ? eq(schema.purchaseOrders.supplierId, opts.supplierId) : undefined,
     ))
     .orderBy(...(opts.byDate
-      // Historique (v0.195) : de la plus récente à la plus ancienne, date de commande (ou de création pour un brouillon).
+      // Historique (v0.196) : de la plus récente à la plus ancienne, date de commande (ou de création pour un brouillon).
       ? [desc(sql`coalesce(${schema.purchaseOrders.orderedAt}, ${schema.purchaseOrders.createdAt})`)]
       : [sql`case ${schema.purchaseOrders.status} when 'draft' then 0 when 'sent' then 1 when 'confirmed' then 1 else 2 end`, desc(schema.purchaseOrders.expectedDate), desc(schema.purchaseOrders.createdAt)]));
   return rows.map((r) => ({ ...r, late: (r.order.status === "sent" || r.order.status === "confirmed") && r.order.expectedDate < t, daysLate: Math.max(0, Math.round((Date.parse(t) - Date.parse(r.order.expectedDate)) / 86_400_000)) }));
@@ -486,7 +486,7 @@ export function orderEmailText(o: NonNullable<Awaited<ReturnType<typeof getOrder
 export type OrderEmailResult = { emailed: true; to: string } | { emailed: false; reason: "sans_adresse" | "sans_boite" | "adresse_invalide" };
 
 /**
- * Envoie le bon validé au fournisseur (v0.195) : e-mail mis en file par la boîte d'envoi de l'organisation, à l'adresse de la
+ * Envoie le bon validé au fournisseur (v0.196) : e-mail mis en file par la boîte d'envoi de l'organisation, à l'adresse de la
  * fiche fournisseur. Appelée seulement quand la personne valide la commande en demandant l'envoi. Sans adresse ou sans boîte
  * active : rien ne part, la page propose l'e-mail prérempli. La commande reste « envoyée » (en attente de réception).
  */

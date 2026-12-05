@@ -209,7 +209,7 @@
 | ADR-129 | 30/11/2026 | Compteurs de congés (v0.120, migration 0088) **calculés à l'affichage**, jamais stockés : contrats + absences du planning (où arrivent aussi les demandes acceptées) + heures validées ou pointées ; seuls les réglages par établissement (unité, heures sup en repos, désactivé par défaut) et les reprises motivées sont en base. Un mois est crédité quand il est terminé ; le reliquat est reporté (signalé) plutôt que perdu ; le planning seul ne crédite jamais de repos | Spec §8 et demande du 30/11 : soldes à jour sans saisie ; un compteur stocké divergerait dès qu'une absence passée est corrigée ; les règles restent « à valider par un professionnel » | Oui |
 | ADR-165 | 01/12/2026 | Tablettes de l'établissement (v0.154, migration 0113) : appairage par code à usage unique (empreinte SHA-256, 15 min) qui dépose un jeton longue durée dans un cookie `HttpOnly` ; la tablette tient lieu de session **seulement sur ses pages** (`/tablette`, `/haccp` avec salarié identifié). Borne : droits du créateur réduits à `clock.kiosk` ; tablette HACCP : droits du compte du salarié identifié par son code PIN, réduits à l'HACCP, 10 min glissantes. Les pages HACCP existantes sont réutilisées telles quelles (pas d'écran HACCP dupliqué) ; `recorded_by` reste un compte, donc un salarié sans accès ne peut pas s'identifier. Complète ADR-065 (la borne n'a plus besoin d'un compte Cuisine ou gérant ouvert) | Demande du porteur du 01/12 : deux tablettes au restaurant, sans compte gérant ouvert, et la même chose pour chaque restaurant inscrit ; traçabilité HACCP nominative | Oui : retirer les tablettes ; la borne dans un compte connecté reste disponible |
 
-## ADR-210 — Module Achats autonome, reliquats et commandes récurrentes (v0.195, 05/12/2026)
+## ADR-210 — Module Achats autonome, reliquats et commandes récurrentes (v0.196, 05/12/2026)
 - **Reliquat = nouveau bon**, pas un statut « partiellement reçue » : la commande reçue reste figée (triggers existants, aucun changement), le reste attendu porte son propre numéro, sa réception, sa facture et son contrôle BL/Pennylane. Lien par `purchase_orders.backorder_of_id`. Numérotation sous verrou consultatif transactionnel par organisation.
 - **Commandes récurrentes** : tables `order_templates` + `order_template_lines` (RLS), jamais effacées (pause), FK sans action en cascade vers les bons (un bon reçu est figé). Le planificateur prépare un brouillon au nom du créateur (`loadAccessContext`), jamais un envoi : la règle « aucun envoi sans le porteur » est conservée.
 - **Import d'inventaire** sans nouvelle table : il crée un inventaire en brouillon par les services existants (`createInventory`, `saveInventoryCounts`, `createProduct`), dans une transaction ; lecteur .xlsx/CSV réutilisé de la mercuriale, PDF par unpdf (texte seulement).
@@ -241,4 +241,12 @@
 - La gestion se fait dans le module HACCP (`/haccp/appareils`, droit `haccp.manage`) ; `/tablettes` reste la vue commune avec la borne de pointage.
 
 **Conséquence.** Les relevés faits ainsi ne nomment pas la personne (K-330).
+
+## ADR-209 — Tablette HACCP ouverte directement, sans code (05/12/2026, v0.195)
+
+**Contexte.** Après essai en production, Jonas ne veut ni code d'établissement ni choix de salarié : une tablette ou un téléphone lié au module HACCP doit ouvrir directement l'HACCP de l'établissement.
+
+**Décision.** Remplace l'ouverture par code de l'ADR-207. L'appairage (code à usage unique, 15 minutes, par une personne qui a `haccp.manage`) suffit : l'appareil ouvre l'HACCP avec son compte technique (`tablet_devices.service_user_id`, créé au premier usage), désactivé pour la connexion, droits `haccp.view` et `haccp.record` seulement, établissement de l'appareil seulement. Retirer l'appareil coupe l'accès. La table `haccp_access_codes` reste en base, inutilisée, pour une suppression ultérieure.
+
+**Conséquence.** Quiconque a l'appareil en main peut faire et annuler (avec motif) des enregistrements HACCP ; les enregistrements ne nomment pas la personne (K-330).
 

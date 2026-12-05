@@ -98,7 +98,7 @@ export async function listOffers(ctx: AccessContext, ref: { itemId?: string; sup
     .orderBy(asc(schema.purchaseItems.name), asc(schema.suppliers.name));
 }
 
-/** Toutes les références actives de l'organisation (page Mercuriales, v0.195), produit et fournisseur non archivés. */
+/** Toutes les références actives de l'organisation (page Mercuriales, v0.196), produit et fournisseur non archivés. */
 export async function listAllOffers(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   const rows = await dbx.select({ offer: schema.supplierOffers, supplierName: schema.suppliers.name, itemName: schema.purchaseItems.name, itemUnit: schema.purchaseItems.unit, family: schema.purchaseItems.family })

@@ -1,5 +1,5 @@
 /**
- * Commander au catalogue (v0.195, V2 §6) : tous les produits commandables d'un établissement, avec, pour chacun, le prix de chaque
+ * Commander au catalogue (v0.196, V2 §6) : tous les produits commandables d'un établissement, avec, pour chacun, le prix de chaque
  * fournisseur qui le vend (mercuriale importée, offre saisie, sinon dernier prix payé chez le fournisseur habituel) ramené au kg,
  * au litre ou à l'unité, la prochaine livraison possible (jours de livraison, heure limite, délai) et le fournisseur conseillé
  * (le moins cher qui livre à temps, FIN-PURCH-012). Le panier crée un bon par fournisseur ; validé, chaque bon part par e-mail au

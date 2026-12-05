@@ -24,7 +24,7 @@ const short = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const heading = (iso: string, today: string) => iso === today ? "Aujourd'hui" : new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: iso.slice(0, 4) !== today.slice(0, 4) ? "numeric" : undefined, timeZone: "UTC" }).replace(/^./, (c) => c.toUpperCase());
 
-/** Historique des commandes (v0.195) : toutes les commandes, classées par date de commande, avec onglets d'état et recherche. */
+/** Historique des commandes (v0.196) : toutes les commandes, classées par date de commande, avec onglets d'état et recherche. */
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("purchases.view");
   const sp = await searchParams;

@@ -1,6 +1,7 @@
 # Journal des modifications
 
-## [0.195.0] — 05/12/2026 — Module Achats autonome sur tablette et téléphone, commandes envoyées par e-mail (V2 §6 et §10)
+<<<<<<< HEAD
+## [0.196.0] — 05/12/2026 — Module Achats autonome sur tablette et téléphone, commandes envoyées par e-mail (V2 §6 et §10)
 
 ### Ajouté
 - **Accueil du module Achats** (`/achats/accueil`) : dernière activité, grandes tuiles avec compteur (Commander, Réceptions, Inventaire, Pertes), puis l'administration (historique, fournisseurs, mercuriales, meilleur prix, fiches techniques, produits). Sur tablette et téléphone, dans les pages Achats, Stocks et Fournisseurs, les onglets du bas deviennent ceux du module (Accueil, Commander, Réceptions, Inventaire, Fournisseurs).
@@ -15,6 +16,15 @@
 ### Retiré (décisions du porteur, 05/12/2026)
 - **Demandes de prix** : menu et écrans retirés, anciens liens renvoyés vers les commandes (données conservées).
 - **Écran « Commandes du jour »** : remplacé par Commander (même rythme fournisseur au panier) et l'historique par date ; le rappel du matin mène à Commander.
+=======
+## [0.195.0] — 05/12/2026 — Tablette HACCP ouverte directement
+
+### Modifié
+- **Tablettes et téléphones HACCP** : un appareil appairé en mode HACCP ouvre directement l'HACCP de son établissement, sans code d'établissement ni choix de salarié (demande du porteur après essai). Il agit avec son compte technique, désactivé pour la connexion et limité à `haccp.view` et `haccp.record` ; les enregistrements sont signés « Tablette HACCP · nom de l'appareil ». Retirer l'appareil coupe l'accès aussitôt.
+
+### Retiré
+- Code HACCP de l'établissement (v0.193), identification par salarié et code PIN sur la tablette HACCP, bouton « Verrouiller » et verrouillage après inactivité. La table `haccp_access_codes` reste en base, inutilisée (ADR-209).
+>>>>>>> origin/main
 
 ## [0.194.0] — 05/12/2026 — Inscription par module
 

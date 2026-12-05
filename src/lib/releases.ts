@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.195.0",
+    version: "0.196.0",
     date: "2026-12-05",
     title: "Les achats en module à part, sur tablette et téléphone",
     highlights: [
@@ -26,6 +26,15 @@ export const RELEASES = [
       { text: "Nouveau fournisseur : tapez son nom ou son SIRET, ALTAIR retrouve sa fiche (SIRET, TVA, adresse). Ajoutez son logo, et consultez le planning de livraison de tous vos fournisseurs.", href: "/fournisseurs" },
       { text: "Mercuriales de chaque fournisseur réunies sur une page, historique de toutes les commandes par date, inventaires en cartes, et une page d'accueil des achats avec des onglets en bas de l'écran comme pour l'HACCP.", href: "/achats/accueil" },
       { text: "Retirés à votre demande : les demandes de prix et l'écran « Commandes du jour ».", href: "/achats/commandes" },
+    ],
+  },
+  {
+    version: "0.195.0",
+    date: "2026-12-05",
+    title: "Tablette HACCP : ouverte directement, sans code",
+    highlights: [
+      { text: "Une tablette ou un téléphone lié au module HACCP s'ouvre maintenant directement sur l'HACCP de l'établissement : plus de code à taper ni de nom de salarié à choisir.", href: "/haccp/appareils" },
+      { text: "La page « Tablettes et téléphones » ne sert plus qu'à ajouter, remplacer ou retirer un appareil.", href: "/haccp/appareils" },
     ],
   },
   {

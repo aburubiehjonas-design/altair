@@ -1,5 +1,5 @@
 /**
- * Fiche fournisseur suggérée à la saisie (v0.195) : recherche par nom ou SIRET dans l'annuaire public des entreprises
+ * Fiche fournisseur suggérée à la saisie (v0.196) : recherche par nom ou SIRET dans l'annuaire public des entreprises
  * (recherche-entreprises.api.gouv.fr, sans clé, voir INTEGRATION_REGISTRY « sirene_public »), et logo déposé par le restaurant.
  * Rien n'est enregistré par la recherche : la personne choisit une suggestion, relit la fiche et l'enregistre.
  */

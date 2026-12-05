@@ -35,7 +35,7 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/achats/receptions": { label: "Réceptions", icon: Truck },
 };
 
-/** Module Achats autonome (v0.195) : dans ses pages, les onglets du bas deviennent ceux du module, comme sur la tablette HACCP. */
+/** Module Achats autonome (v0.196) : dans ses pages, les onglets du bas deviennent ceux du module, comme sur la tablette HACCP. */
 const PURCHASING_PREFIXES = ["/achats", "/fournisseurs", "/stocks"];
 export function purchasingTabs(path: string, opts: { inventory: boolean } | null): string[] | null {
   if (!opts || !PURCHASING_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return null;

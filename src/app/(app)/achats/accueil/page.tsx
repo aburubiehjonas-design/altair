@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Achats et stocks" };
 const short = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
 
 /**
- * Accueil du module Achats (v0.195), pensé pour la tablette et le téléphone : la dernière activité, puis une grande tuile par
+ * Accueil du module Achats (v0.196), pensé pour la tablette et le téléphone : la dernière activité, puis une grande tuile par
  * geste du quotidien (commander, réceptionner, compter, déclarer une perte) avec son compteur, puis l'administration.
  */
 export default async function PurchasingHome({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

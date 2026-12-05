@@ -91,7 +91,7 @@ export async function lookupSiret(raw: string, fetcher: DirectoryFetcher = defau
   return parseDirectoryResponse(await res.json(), siret);
 }
 
-/** Une entreprise proposée à la saisie d'un nom (fiche fournisseur, v0.195) : son siège, ou l'établissement qui porte le SIRET tapé. */
+/** Une entreprise proposée à la saisie d'un nom (fiche fournisseur, v0.196) : son siège, ou l'établissement qui porte le SIRET tapé. */
 export interface DirectorySuggestion {
   siret: string; siren: string; name: string;
   addressLine: string | null; postalCode: string | null; city: string | null;
