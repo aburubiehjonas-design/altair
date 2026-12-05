@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.209.0] — 05/12/2026 — Nouveau salarié : suggestions d'adresses, salaire mensuel automatique, bouton SMIC
+## [0.210.0] — 05/12/2026 — Nouveau salarié : suggestions d'adresses, salaire mensuel automatique, bouton SMIC
 
 ### Ajouté
 - **Suggestions d'adresses** (`src/lib/structure/address-directory.ts`, `src/app/(app)/equipe/address-field.tsx`, action `lookupAddressAction`) : dans la fiche salarié, l'adresse propose les adresses de la Base Adresse Nationale (géocodage de la Géoplateforme IGN, `data.geopf.fr/geocodage/search`, gratuit, sans clé) et remplit voie, code postal et ville ; la commune de naissance propose les communes et remplit le département de naissance et le pays. Appel côté serveur (CSP inchangée, `team.manage`), seul le texte tapé est envoyé, 5 s maximum ; sans réponse, saisie libre avec un message (K-344). Clavier : flèches, Entrée, Échap.
@@ -9,6 +9,11 @@
 ### Modifié
 - **Heures du contrat** placées juste au-dessus du taux horaire, avec choix rapides 35 h, 39 h, 42 h (ou autre durée) ; changer les heures recalcule le salaire mensuel. Taux saisi sans durée : 35 h par défaut. Texte d'explication sous le salaire retiré (porteur, 05/12/2026).
 - SMIC de 12,51 € au 1er décembre 2026 revérifié le 05/12/2026 (service-public.gouv.fr, décret n° 2026-1082).
+## [0.209.0] — 05/12/2026 — Photo facultative au contrôle à réception
+
+### Ajouté
+- **Contrôle à réception (HACCP) : photo facultative** (demande du porteur) : bon de livraison, produit ou camion, prise avec l'appareil photo de la tablette ou du téléphone. Gardée avec le contrôle dans une table à part (`reception_control_photos`, migration 0142, RLS), jamais modifiable ni supprimable comme le reste du registre, visible sur la fiche du contrôle. 5 Mo, JPEG, PNG ou WebP.
+
 ## [0.208.0] — 05/12/2026 — Tablettes et téléphones dans chaque module
 
 ### Modifié

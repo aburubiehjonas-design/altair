@@ -1,5 +1,5 @@
 /**
- * Suggestions d'adresses et de communes françaises pendant la saisie (fiche salarié, v0.209).
+ * Suggestions d'adresses et de communes françaises pendant la saisie (fiche salarié, v0.210).
  * Source : service de géocodage de la Géoplateforme de l'IGN (data.geopf.fr/geocodage/search), qui a repris l'API Adresse
  * de la Base Adresse Nationale (api-adresse.data.gouv.fr redirige vers lui depuis mi-2025). Gratuit, sans clé ni compte,
  * limité à 50 requêtes par seconde et par adresse IP. Voir INTEGRATION_REGISTRY.md, « adresse_ban ».
