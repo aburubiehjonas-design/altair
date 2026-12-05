@@ -1,0 +1,2 @@
+ALTER TABLE "tablet_devices" DROP CONSTRAINT "tablet_devices_mode_ck";--> statement-breakpoint
+ALTER TABLE "tablet_devices" ADD CONSTRAINT "tablet_devices_mode_ck" CHECK ("tablet_devices"."mode" IN ('pointeuse', 'haccp', 'achats'));

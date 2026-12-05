@@ -136,6 +136,23 @@ describe("Tablettes de l'établissement", () => {
     expect(await loadTabletSession(token, null, at(4))).toBeNull();
   });
 
+  it("tablette Achats : ouverte directement sur les achats, compte technique, rien d'autre", async () => {
+    await expect(createTablet(as("staff"), { establishmentId: est, mode: "achats", name: "Réserve" })).rejects.toThrow(PermissionDeniedError);
+    const { id, code } = await createTablet(A.ctx, { establishmentId: est, mode: "achats", name: "Réserve" }, T0);
+    const { token, mode } = await pairTablet(code, at(1));
+    expect(mode).toBe("achats");
+    const t = (await loadTabletSession(token, null, at(2)))!;
+    expect(t.user.displayName).toBe("Tablette Achats · Réserve");
+    expect(t.ctx.establishmentIds).toEqual([est]);
+    for (const p of ["purchases.view", "purchases.manage", "stock.view", "stock.manage", "recipes.view"] as const) expect(hasPermission(t.ctx, p)).toBe(true);
+    for (const p of ["haccp.view", "clock.kiosk", "team.view", "expenses.view", "purchases.cancel"] as const) expect(hasPermission(t.ctx, p)).toBe(false);
+    const [dev] = await db.select().from(schema.tabletDevices).where(eq(schema.tabletDevices.id, id));
+    expect(t.ctx.userId).toBe(dev!.serviceUserId);
+    expect((await listTablets(A.ctx)).find((x) => x.id === id)?.mode).toBe("achats");
+    await revokeTablet(A.ctx, id);
+    expect(await loadTabletSession(token, null, at(3))).toBeNull();
+  });
+
   it("pages ouvertes sur la tablette", () => {
     expect(tabletAllowedPath("pointeuse", false, "/tablette")).toBe(true);
     expect(tabletAllowedPath("pointeuse", false, "/haccp")).toBe(false);
@@ -145,5 +162,7 @@ describe("Tablettes de l'établissement", () => {
     expect(tabletAllowedPath("haccp", true, "/haccpx")).toBe(false);
     expect(tabletAllowedPath("haccp", true, "/equipe")).toBe(false);
     expect(tabletAllowedPath("haccp", true, "/")).toBe(false);
+    for (const p of ["/achats/accueil", "/achats/catalogue", "/fournisseurs/x", "/stocks/inventaires", "/menus"]) expect(tabletAllowedPath("achats", true, p)).toBe(true);
+    for (const p of ["/haccp", "/equipe", "/", "/finance"]) expect(tabletAllowedPath("achats", true, p)).toBe(false);
   });
 });

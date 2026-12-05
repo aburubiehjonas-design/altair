@@ -17,6 +17,14 @@
 ### Retiré de l'écran
 - Long texte d'introduction, carte de synthèse et filtres d'équipe sous la barre (filtre d'équipe et « Supprimer sur plusieurs jours » dans le menu ⋯).
 
+## [0.208.0] — 05/12/2026 — Tablettes et téléphones dans chaque module
+
+### Modifié
+- **Une seule page « Tablettes et téléphones » par module** (demande du porteur) : HACCP (`/haccp/appareils`), Pointeuse (`/pointeuse/appareils`) et Achats (`/achats/appareils`). Chacune ajoute, renouvelle ou retire uniquement les appareils de son module. L'ancienne page générale « Tablettes de l'établissement » renvoie vers celle du module géré. Les appareils déjà liés restent liés.
+
+### Ajouté
+- **Tablette ou téléphone Achats** : une fois lié, il s'ouvre directement sur l'accueil Achats de l'établissement (commander, réceptions, inventaires, recettes), sans code ni salarié, avec son propre compte technique limité aux achats et aux stocks (ADR-216, migration 0141).
+
 ## [0.207.0] — 05/12/2026 — Équipe simplifiée et colonne plus étroite
 
 ### Modifié (demandes de Jonas du 05/12/2026)

@@ -12,7 +12,6 @@ export default async function HaccpRegistersPage() {
   const s = await requirePage("haccp.view");
   const groups = [...HACCP_REGISTER_GROUPS.map((g) => ({ title: g.title, items: [...g.items] as { href: string; label: string; hint: string }[] }))];
   // Gestion des tablettes : responsables HACCP seulement.
-  if (hasPermission(s.ctx, "haccp.manage")) groups[groups.length - 1]!.items.push({ href: "/tablettes", label: "Tablettes", hint: "Appairer et retirer les tablettes de cuisine." });
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Registres et réglages" description="Tout ce qui ne se fait pas chaque jour en cuisine : registres, suivi, dossier de contrôle et réglages." />
