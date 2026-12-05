@@ -13,7 +13,6 @@ import {
   listAbsenceRequests, myAbsenceRequests, myFiles, myProfile, pendingRequestCount, publishedWeek, readEmployeeFile, requestAbsence, revokeEmployeeAccess,
   sniffMime, updateMyContact, uploadEmployeeFile, uploadEmployeeFileDetailed, listEmployeeFilesDetailed,
 } from "@/lib/services/employee-space";
-import { MessagingError, contacts, getConversation, leaveConversation, listConversations, sendMessage, startConversation, unreadTotal } from "@/lib/services/messaging";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { inviteMember, removeMember } from "@/lib/services/members";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -282,40 +281,7 @@ describe("Demandes d'absence", () => {
   });
 });
 
-describe("Messagerie", () => {
-  let dm: string, group: string;
-  it("conversation à deux réutilisée, groupe, non-lus", async () => {
-    const people = await contacts(cookCtx);
-    expect(people.map((p) => p.name)).toEqual(expect.arrayContaining(["Espace", "Lou Exemple"]));
-    expect(people.map((p) => p.name)).not.toContain("Inès Exemple");
-    dm = await startConversation(cookCtx, { userIds: [waiterCtx.userId] });
-    expect(await startConversation(waiterCtx, { userIds: [cookCtx.userId] })).toBe(dm);
-    await sendMessage(cookCtx, dm, "  Tu peux me remplacer samedi ?  ");
-    await expect(sendMessage(cookCtx, dm, "   ")).rejects.toThrow(/vide/);
-    await expect(sendMessage(cookCtx, dm, "x".repeat(2001))).rejects.toThrow(/2000/);
-    expect(await unreadTotal(waiterCtx)).toBe(1);
-    const list = await listConversations(waiterCtx);
-    expect(list[0]).toMatchObject({ id: dm, title: "Inès Exemple", unread: 1, last: { body: "Tu peux me remplacer samedi ?", mine: false } });
-    const c = await getConversation(waiterCtx, dm);
-    expect(c.messages.map((m) => [m.author, m.mine])).toEqual([["Inès Exemple", false]]);
-    expect(await unreadTotal(waiterCtx)).toBe(0);
-    group = await startConversation(A.ctx, { userIds: [cookCtx.userId, waiterCtx.userId], title: "Équipe du soir" });
-    await sendMessage(A.ctx, group, "Réunion à 15 h");
-    expect((await listConversations(cookCtx)).map((x) => x.title)).toEqual(["Équipe du soir", "Lou Exemple"]);
-  });
-
-  it("isolement : non-participant et autre organisation refusés ; audit sans contenu", async () => {
-    await expect(getConversation(B.ctx, dm)).rejects.toThrow(MessagingError);
-    await expect(sendMessage(A.ctx, dm, "intrusion")).rejects.toThrow(MessagingError);
-    await expect(startConversation(cookCtx, { userIds: [B.userId] })).rejects.toThrow(/membre/);
-    await expect(leaveConversation(cookCtx, dm)).rejects.toThrow(/groupe/);
-    await leaveConversation(cookCtx, group);
-    await expect(getConversation(cookCtx, group)).rejects.toThrow(MessagingError);
-    const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "message.send"));
-    expect(logs).toHaveLength(2);
-    expect(JSON.stringify(logs)).not.toMatch(/remplacer|Réunion/);
-  });
-
+describe("Retrait d'accès", () => {
   it("retirer l'accès ferme la porte", async () => {
     await revokeEmployeeAccess(A.ctx, waiter);
     expect(await loadAccessContext(waiterCtx.userId, A.org.id)).toBeNull();
@@ -333,8 +299,6 @@ describe("compte Cuisine (HACCP seulement)", () => {
     const ctx = (await loadAccessContext(s.userId, A.org.id))!;
     expect(ctx.role).toBe("cuisine");
     expect(ctx.establishmentIds).toEqual([est]);
-    expect(await unreadTotal(ctx)).toBe(0);
-    await expect(listConversations(ctx)).rejects.toThrow(PermissionDeniedError);
     await setEmployeeAccessKind(A.ctx, chefDePartie, "staff");
     expect((await loadAccessContext(s.userId, A.org.id))!.role).toBe("staff");
     await expect(setEmployeeAccessKind(A.ctx, chefDePartie, "admin" as "staff")).rejects.toThrow(/invalide/);

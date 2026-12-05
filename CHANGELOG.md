@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.191.0] — 05/12/2026 — Retrait de la messagerie entre membres
+
+### Retiré
+- **Messagerie d'équipe** : pages `/messages`, entrée « Messages » du menu et de la barre d'onglets mobile, pastille de non-lus, bouton « Écrire » de l'annuaire, rappel e-mail des messages non lus (tâche planifiée), droit `messages.use`, préférence `users.message_emails`, fichier `messages.csv` de l'export RGPD. Tables `conversations`, `conversation_members`, `messages` supprimées (migration 0136).
+- **Entraide** (forum interne de la boîte à idées) : pages `/idees/entraide`, ambassadeurs, notifications `forum_*`. Tables `forum_topics`, `forum_replies`, `feedback_ambassadors` supprimées. Les points de contribution ne comptent plus que les idées, les idées livrées et les voix reçues.
+
+### Conservé
+- Boîte à idées (idées, votes, commentaires et réponses de la direction sur une idée), cahier de liaison du service, notifications et e-mails automatiques d'ALTAIR, assistant.
+
 ## [0.190.0] — 04/12/2026 — Premiers parcours du restaurant pilote
 
 ### Ajouté

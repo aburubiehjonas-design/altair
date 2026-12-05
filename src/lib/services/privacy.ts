@@ -3,7 +3,7 @@
  * - Registre des demandes (accès, rectification, effacement, opposition) : dates saisies, statut, qui a traité. ALTAIR ne calcule
  *   aucun délai légal de réponse (K-132) : la « date visée » est celle que le restaurateur se fixe, facultative.
  * - Export individuel (ZIP de JSON/CSV et des fichiers) d'un salarié ou d'un client, limité à SES données dans l'organisation ;
- *   les données de tiers sont exclues (messages des autres, contenu avant/après du journal d'audit).
+ *   les données de tiers sont exclues (contenu avant/après du journal d'audit).
  * - Modèles (registre des traitements, mentions d'information) : brouillons « à valider par un professionnel ».
  * Chaque fonction : permission, filtrage organisation, établissement, audit des écritures et des exports.
  */
@@ -221,7 +221,7 @@ async function requestsCsv(ctx: AccessContext, where: ReturnType<typeof eq>, dbx
 
 /**
  * Export RGPD d'un salarié : toutes SES données dans l'organisation (fiche avec NIR et IBAN déchiffrés, contrats, planning,
- * absences, pointages, fichiers, signatures, compte, messages qu'il a écrits, journal de ses actions). Réservé à privacy.manage
+ * absences, pointages, fichiers, signatures, compte, journal de ses actions). Réservé à privacy.manage
  * ET team.sensitive ; tracé (audit + file_downloads). Jamais d'empreinte de mot de passe, de code PIN ou de jeton.
  */
 export async function exportEmployeeData(ctx: AccessContext, employeeId: string, opts: { requestId?: string | null; ip?: string | null } = {}, dbx: DB = defaultDb): Promise<PersonalExport> {
@@ -346,18 +346,13 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
     const [m] = await dbx.select({ role: schema.memberships.role, createdAt: schema.memberships.createdAt }).from(schema.memberships)
       .where(and(eq(schema.memberships.userId, e.userId), eq(schema.memberships.organizationId, org)));
     entries.push(json("compte.json", u ? { email: u.email, nom: u.name, creeLe: u.createdAt, derniereConnexion: u.lastLoginAt, doubleAuthentification: !!u.totp, roleDansOrganisation: m ? ROLE_LABEL[m.role] : null, membreDepuis: m?.createdAt ?? null } : null));
-    // Seulement les messages ÉCRITS par la personne, dans les conversations de cette organisation.
-    const msgs = await dbx.select({ at: schema.messages.createdAt, body: schema.messages.body, title: schema.conversations.title, isGroup: schema.conversations.isGroup }).from(schema.messages)
-      .innerJoin(schema.conversations, and(eq(schema.conversations.id, schema.messages.conversationId), eq(schema.conversations.organizationId, org)))
-      .where(and(eq(schema.messages.organizationId, org), eq(schema.messages.userId, e.userId))).orderBy(asc(schema.messages.createdAt));
-    entries.push(csvEntry("messages.csv", ["Date", "Conversation", "Message"], msgs.map((x) => [iso(x.at), x.isGroup ? x.title ?? "Groupe" : "Conversation à deux", x.body])));
     // Journal : actions de la personne et actions sur sa fiche, SANS le contenu avant/après (données de tiers possibles).
     const L = schema.auditLog;
     const logs = await dbx.select({ at: L.createdAt, action: L.action, entityType: L.entityType, userId: L.userId }).from(L)
       .where(and(eq(L.organizationId, org), or(eq(L.userId, e.userId), and(eq(L.entityType, "employee"), eq(L.entityId, e.id))))).orderBy(asc(L.createdAt)).limit(10_000);
     entries.push(csvEntry("journal.csv", ["Date", "Action", "Objet", "Faite par la personne"], logs.map((l) => [iso(l.at), l.action, l.entityType, l.userId === e.userId ? "oui" : "non"])));
   } else {
-    extra.push("compte, messages : aucun compte ALTAIR relié à cette fiche");
+    extra.push("compte : aucun compte ALTAIR relié à cette fiche");
     const L = schema.auditLog;
     const logs = await dbx.select({ at: L.createdAt, action: L.action, entityType: L.entityType }).from(L)
       .where(and(eq(L.organizationId, org), eq(L.entityType, "employee"), eq(L.entityId, e.id))).orderBy(asc(L.createdAt)).limit(10_000);
@@ -365,7 +360,6 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
   }
   entries.push(await requestsCsv(ctx, eq(P.employeeId, e.id), dbx));
   extra.push("compte.json : e-mail, nom, rôle dans cette organisation (jamais le mot de passe ni le secret de double authentification)",
-    "messages.csv : messages écrits par la personne uniquement (les messages des autres sont exclus)",
     "journal.csv : date, action et type d'objet (le contenu avant/après est exclu : il peut concerner des tiers)");
   entries.unshift(await readme(ctx, dbx, `salarié ${e.firstName} ${e.lastName}`.trim(), EMPLOYEE_EXPORT_TABLES, extra));
 

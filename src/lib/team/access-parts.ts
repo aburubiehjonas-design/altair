@@ -16,7 +16,7 @@ export const ACCESS_PART_LABEL: Record<AccessPart, { label: string; hint: string
 
 /** Ce que chaque case apporte en plus du rôle de base. */
 const PART_PERMISSIONS: Record<AccessPart, readonly Permission[]> = {
-  espace: ["feedback.use", "self.view", "messages.use", "tasks.view", "tasks.do", "maintenance.view", "maintenance.report", "logbook.use", "cash.count"],
+  espace: ["feedback.use", "self.view", "tasks.view", "tasks.do", "maintenance.view", "maintenance.report", "logbook.use", "cash.count"],
   haccp: ["feedback.use", "haccp.view", "haccp.record", "tasks.view", "tasks.do", "maintenance.view", "maintenance.report", "logbook.use"],
   rh: ROLE_PERMISSIONS.rh,
 };

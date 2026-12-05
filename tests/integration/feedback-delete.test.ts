@@ -4,7 +4,6 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/auth";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
 import { FeedbackError, addComment, canDeleteFeedback, deleteFeedback, getFeedback, mergeFeedback, submitFeedback, toggleVote } from "@/lib/services/feedback";
-import { createTopic } from "@/lib/services/forum";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -59,18 +58,14 @@ describe("Suppression d'une idée", () => {
     await expect(getFeedback(staff, r.id)).rejects.toThrow(FeedbackError);
   });
 
-  it("la direction (directeur, propriétaire) supprime toute idée ; un sujet d'entraide lié reste", async () => {
+  it("la direction (directeur, propriétaire) supprime toute idée", async () => {
     const r1 = await submitFeedback(cook, { kind: "question", title: "Comment changer mon code ?" }, null);
     const r2 = await submitFeedback(staff, { kind: "probleme", title: "Le bouton ne répond pas" }, null);
-    const topic = await createTopic(staff, { category: "question", title: "Changer son code", body: "Comment faire pour changer son code ?" });
-    await db.update(schema.forumTopics).set({ ideaId: r1.id }).where(eq(schema.forumTopics.id, topic.id));
     expect((await getFeedback(director, r1.id)).canDelete).toBe(true);
     await deleteFeedback(director, r1.id);
     await deleteFeedback(A.ctx, r2.id);
     expect(await exists(r1.id)).toBe(false);
     expect(await exists(r2.id)).toBe(false);
-    const [t] = await db.select().from(schema.forumTopics).where(eq(schema.forumTopics.id, topic.id));
-    expect(t).toMatchObject({ ideaId: null, title: "Changer son code" });
   });
 
   it("organisation cliente : le super-administrateur invité comme employé n'a que les droits de son rôle", async () => {

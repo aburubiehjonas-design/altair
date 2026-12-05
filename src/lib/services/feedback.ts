@@ -9,7 +9,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { CURRENT_RELEASE } from "@/lib/releases";
-import { KIND_CODES, PULSE_GAP_HOURS, RESPONSE_DAYS, ROADMAP_DELIVERED_DAYS, STATUS_CODES, moduleForPath, moduleLabel, moduleOptions, pulseModuleFor, rankSimilar, safePagePath, statusDef, type FeedbackStatus } from "@/lib/feedback/rules";
+import { KIND_CODES, PULSE_GAP_HOURS, RESPONSE_DAYS, ROADMAP_DELIVERED_DAYS, STATUS_CODES, contributionLevel, contributionPoints, moduleForPath, moduleLabel, moduleOptions, pulseModuleFor, rankSimilar, safePagePath, statusDef, type FeedbackStatus } from "@/lib/feedback/rules";
 import { feedbackStatusMail } from "@/lib/mail/messages";
 import { sniffMime } from "./employee-space";
 import { activeMailConfig, enqueueMail } from "./mail";
@@ -302,7 +302,7 @@ export async function canDeleteFeedback(ctx: AccessContext, id: string, dbx: DB 
  * Suppression définitive d'une idée (problème ou question), dans une seule transaction :
  * votes et commentaires (cascade), capture (dans la ligne), idées regroupées dedans (leurs voix y avaient été transférées :
  * sans cela elles réapparaîtraient comme idées ouvertes, sans voix), notifications qui pointent vers elles.
- * Un sujet d'entraide lié garde son contenu (idea_id remis à vide par la base). Le journal d'audit garde la trace.
+ * Le journal d'audit garde la trace.
  */
 export async function deleteFeedback(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "feedback.use");
@@ -532,4 +532,23 @@ export async function listTesters(ctx: AccessContext, dbx: DB = defaultDb) {
     .innerJoin(schema.memberships, and(eq(schema.memberships.userId, T.userId), eq(schema.memberships.organizationId, T.organizationId)))
     .where(eq(T.organizationId, ctx.organizationId)).orderBy(asc(T.createdAt));
   return rows.map((r) => ({ ...r, ideas: Number(r.ideas), comments: Number(r.comments) }));
+}
+
+/** Tous les membres avec leurs contributions à la boîte à idées, points et niveau ; les plus actifs d'abord. */
+export async function contributors(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  const M = schema.memberships, U = schema.users, FI = schema.feedbackItems;
+  const org = ctx.organizationId;
+  const rows = await dbx.select({
+    userId: M.userId, name: U.displayName, role: M.role,
+    ideas: sql<number>`(select count(*)::int from ${FI} f where f.organization_id = ${org} and f.author_id = ${M.userId} and f.kind = 'idee')`,
+    delivered: sql<number>`(select count(*)::int from ${FI} f where f.organization_id = ${org} and f.author_id = ${M.userId} and f.status = 'livree' and f.merged_into_id is null)`,
+    votesReceived: sql<number>`(select count(*)::int from ${schema.feedbackVotes} v join ${FI} f on f.id = v.feedback_id where f.organization_id = ${org} and f.author_id = ${M.userId} and v.user_id <> ${M.userId})`,
+    tester: sql<boolean>`exists (select 1 from ${schema.feedbackTesters} x where x.organization_id = ${org} and x.user_id = ${M.userId})`,
+  }).from(M).innerJoin(U, eq(U.id, M.userId)).where(eq(M.organizationId, org));
+  return rows.map((r) => {
+    const c = { ideas: Number(r.ideas), delivered: Number(r.delivered), votesReceived: Number(r.votesReceived) };
+    const points = contributionPoints(c);
+    return { userId: r.userId, name: r.name, role: r.role, ...c, points, level: contributionLevel(points), tester: !!r.tester };
+  }).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, "fr"));
 }

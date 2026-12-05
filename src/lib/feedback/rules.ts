@@ -44,7 +44,7 @@ export function moduleForPath(path: string | null | undefined): string | null {
   if (!path || !path.startsWith("/")) return null;
   const clean = path.split(/[?#]/)[0]!;
   if (clean === "/") return "accueil";
-  if (clean.startsWith("/moi") || clean.startsWith("/messages")) return "espace-salarie";
+  if (clean.startsWith("/moi")) return "espace-salarie";
   let best: { slug: string; len: number } | null = null;
   for (const m of MODULES) {
     if (m.href === "/" || m.href.startsWith("/modules/")) continue;
@@ -135,24 +135,15 @@ export function yesShare(yes: number, total: number): number | null {
   return Math.floor((yes * 200 + total) / (total * 2));
 }
 
-/* ──────────────── Lot 3 : entraide et contributeurs ──────────────── */
-
-export const FORUM_CATEGORIES = [
-  { code: "question", label: "Question", hint: "Vous cherchez comment faire quelque chose" },
-  { code: "astuce", label: "Astuce", hint: "Vous partagez une façon de gagner du temps" },
-  { code: "discussion", label: "Discussion", hint: "Un échange sur la façon de travailler" },
-] as const;
-export type ForumCategory = (typeof FORUM_CATEGORIES)[number]["code"];
-export const FORUM_CATEGORY_CODES = FORUM_CATEGORIES.map((c) => c.code) as unknown as readonly [ForumCategory, ...ForumCategory[]];
-export const forumCategoryDef = (code: string) => FORUM_CATEGORIES.find((c) => c.code === code) ?? FORUM_CATEGORIES[0];
+/* ──────────────── Contributeurs ──────────────── */
 
 /** Barème des points de contribution (entiers). */
-export const CONTRIBUTION_POINTS = { idea: 2, delivered: 10, voteReceived: 1, reply: 1, solution: 5, topic: 1 } as const;
-export type ContributionCounts = { ideas: number; delivered: number; votesReceived: number; replies: number; solutions: number; topics: number };
+export const CONTRIBUTION_POINTS = { idea: 2, delivered: 10, voteReceived: 1 } as const;
+export type ContributionCounts = { ideas: number; delivered: number; votesReceived: number };
 
 export function contributionPoints(c: ContributionCounts): number {
   const P = CONTRIBUTION_POINTS;
-  return c.ideas * P.idea + c.delivered * P.delivered + c.votesReceived * P.voteReceived + c.replies * P.reply + c.solutions * P.solution + c.topics * P.topic;
+  return c.ideas * P.idea + c.delivered * P.delivered + c.votesReceived * P.voteReceived;
 }
 
 /** Niveau affiché à côté du nom, selon les points. */
