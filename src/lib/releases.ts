@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.191.0",
+    date: "2026-12-05",
+    title: "Une page Intégrations plus simple",
+    highlights: [
+      { text: "Intégrations montre une carte par application, rangée par rubrique (comptabilité, caisse, communication, marketing, réservations, ressources humaines, achats, autres) : logo, état, compte relié, dernière synchronisation et boutons Connecter, Configurer, Tester et Déconnecter.", href: "/connect" },
+      { text: "Le bouton Tester fait un vrai échange avec Pennylane, Gmail, Google ou Meta et le note dans l'historique. Une application n'est jamais affichée « Connectée » sans échange réussi.", href: "/connect" },
+      { text: "Si une application reliée ne répond plus, tu es prévenu une fois (cloche, e-mail ou téléphone selon tes préférences) avec un lien pour la reconnecter.", href: "/notifications/preferences" },
+      { text: "Les détails techniques (API, autorisations, sources vérifiées, historique) passent dans « Paramètres avancés » de chaque carte. Ajout des fiches METRO, Transgourmet, Sysco, Pomona, Net-entreprises et données touristiques, avec ce que chaque éditeur permet vraiment." },
+    ],
+  },
+  {
     version: "0.190.0",
     date: "2026-12-04",
     title: "Suivre les acomptes et préparer la fermeture",

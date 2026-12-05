@@ -7,6 +7,8 @@ import { ConnectError, disconnectConnector, setAutoSync, syncNow } from "@/lib/s
 import { PennylaneError } from "@/lib/services/pennylane";
 import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
 import type { FormState } from "@/components/ui/action-form";
+import { IntegrationError, disconnectApp, testIntegration } from "@/lib/services/integrations-hub";
+import { SocialError } from "@/lib/services/social";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PROVIDER_RE = /^[a-z_]{2,40}$/;
@@ -53,4 +55,35 @@ export async function disconnectConnectorAction(_p: FormState, f: FormData): Pro
   try { r = await disconnectConnector(s.ctx, provider, establishmentId); } catch (e) { return fail(e); }
   refresh(provider);
   redirect(`/connect/${provider}?deconnecte=1&efface=${r.recordsDeleted}&historique=${r.historyDeleted}`);
+}
+
+/** Test réel d'une connexion depuis sa carte (Intégrations). */
+export async function testIntegrationAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("connect.manage");
+  const provider = str(f, "provider");
+  if (!PROVIDER_RE.test(provider)) return { status: "error", message: "Service inconnu." };
+  try {
+    const r = await testIntegration(s.ctx, provider, str(f, "establishmentId") || null);
+    refresh(provider);
+    return { status: r.ok ? "success" : "error", message: r.message };
+  } catch (e) {
+    if (e instanceof IntegrationError) return { status: "error", message: e.message };
+    return fail(e);
+  }
+}
+
+/** Déconnexion depuis la carte : accès effacé, rien n'est supprimé chez l'éditeur. */
+export async function disconnectAppAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("connect.manage");
+  const provider = str(f, "provider");
+  if (!PROVIDER_RE.test(provider)) return { status: "error", message: "Service inconnu." };
+  try {
+    const r = await disconnectApp(s.ctx, provider, str(f, "establishmentId") || null);
+    refresh(provider);
+    return { status: "success", message: `Déconnecté. Accès effacé${r.recordsDeleted ? `, ${r.recordsDeleted} donnée(s) lue(s) effacée(s)` : ""}. Rien n'a été supprimé chez l'éditeur.` };
+  } catch (e) {
+    if (e instanceof IntegrationError) return { status: "error", message: e.message };
+    if (e instanceof SocialError) return { status: "error", message: e.message };
+    return fail(e);
+  }
 }

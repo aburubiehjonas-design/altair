@@ -154,15 +154,15 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await p.getByText("Détail par catégorie").waitFor();
   await shot(p, "05-resultat");
   await p.goto(BASE + "/connect");
-  await p.locator('[data-connector="cashpad"]').getByText("API non confirmée").waitFor();
+  // Intégrations (V2 §3) : une carte par application, état honnête (jamais « Connecté » sans échange réel).
+  await p.locator('[data-app="cashpad"]').getByText("Accès à obtenir").waitFor();
   await shot(p, "06-connect");
-  // Filtre par catégorie : la caisse seule, avec un état honnête (jamais « connecté » sans test réel).
-  await p.locator('[data-connect-filter] [data-family="caisse"]').click();
+  await p.locator("[data-integrations-filter]").getByRole("link", { name: "Logiciels de caisse" }).click();
   await p.waitForURL(BASE + "/connect?categorie=caisse");
-  assert.equal(await p.locator('[data-connector="cashpad"]').getAttribute("data-availability"), "unavailable");
-  assert.equal(await p.locator('[data-connector="pennylane"]').count(), 0);
-  await p.locator('[data-connect-filter] [data-family="banque"]').click();
-  await p.locator('[data-connector="bank_aggregator"]').getByText("Import des relevés bancaires").first().waitFor();
+  assert.equal(await p.locator('[data-app="cashpad"]').getAttribute("data-state"), "waiting");
+  assert.equal(await p.locator('[data-app="pennylane"]').count(), 0);
+  await p.locator("[data-integrations-filter]").getByRole("link", { name: "Comptabilité" }).click();
+  await p.locator('[data-app="banques"]').getByText("Non connecté").waitFor();
   await p.goto(BASE + "/administration");
   await p.getByText("Holding Démo SAS").first().waitFor();
   const inv = p.locator("[data-invite]");
@@ -1838,10 +1838,16 @@ await step("centre des connexions : santé, historique, synchronisation automati
   await p.getByRole("button", { name: "Connecter Pennylane" }).click();
   await p.getByText(/Connecté à Société de démonstration/).waitFor();
   await p.goto(BASE + "/connect");
-  await p.locator("[data-connect-summary]").waitFor();
-  assert.equal(await p.locator('[data-connector="pennylane"]').getAttribute("data-health"), "healthy");
-  await p.locator('[data-connector="pennylane"] [data-connector-link]').click();
+  await p.locator("[data-integrations-summary]").waitFor();
+  const plCard = p.locator('[data-app="pennylane"]');
+  assert.equal(await plCard.getAttribute("data-state"), "connected");
+  await plCard.locator("[data-account]").getByText("Société de démonstration").waitFor();
+  // Test de connexion depuis la carte : appel réel (transport simulé en e2e), noté dans l'historique.
+  await plCard.getByRole("button", { name: /^Tester/ }).first().click();
+  await p.getByText(/Pennylane répond/).waitFor();
+  await plCard.getByRole("link", { name: "Paramètres avancés" }).click();
   await p.waitForURL(BASE + "/connect/pennylane");
+  await p.locator("[data-sync-history]").getByText("Test de connexion").first().waitFor();
   const row = p.locator('li[data-health="healthy"]');
   await row.waitFor();
   // Depuis v0.144 le transport simulé fournit aussi transactions et comptes bancaires : synchronisation complète.

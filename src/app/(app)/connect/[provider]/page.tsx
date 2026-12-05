@@ -10,7 +10,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { autoSyncAction, disconnectConnectorAction, syncNowAction } from "../actions";
 
-export const metadata: Metadata = { title: "ALTAIR Connect" };
+export const metadata: Metadata = { title: "Intégrations : paramètres avancés" };
 
 const AVAIL_TONE: Record<Availability, "success" | "warning" | "danger" | "neutral"> = { verified: "success", to_verify: "warning", access_required: "neutral", unavailable: "danger" };
 const OUTCOME_TONE: Record<SyncOutcome, "success" | "warning" | "danger"> = { success: "success", partial: "warning", error: "danger" };
@@ -33,9 +33,9 @@ export default async function ConnectorPage({ params, searchParams }: { params: 
 
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Connect" title={def.name}
+      <PageHeader eyebrow="Intégrations · Paramètres avancés" title={def.name}
         description={`${def.category} · ${VERIFICATION_LABEL[def.verification]}. ${d.demo ? "Démonstration : affiché relié avec des données fictives, aucun appel réel." : "Aucune connexion n'est simulée : l'état ci-dessous vient des derniers appels réels."}`}
-        actions={<Link href="/connect" className={buttonClass("secondary", "sm")}>← Tous les connecteurs</Link>} />
+        actions={<Link href="/connect" className={buttonClass("secondary", "sm")}>← Intégrations</Link>} />
 
       {erased && (
         <div className="mb-4" aria-live="polite">
@@ -152,23 +152,24 @@ export default async function ConnectorPage({ params, searchParams }: { params: 
         </div>
       </div>
 
-      {d.syncable && (
+      {(d.syncable || d.history.length > 0) && (
         <Card className="mt-6">
-          <CardTitle hint="50 dernières lectures. Effacé à la déconnexion.">Historique des synchronisations</CardTitle>
+          <CardTitle hint="50 dernières lectures et tests de connexion. Effacé à la déconnexion.">Historique des synchronisations</CardTitle>
           {d.history.length ? (
             <div className="overflow-x-auto">
               <table className={tableClass} data-sync-history>
                 <thead><tr><th>Début</th><th>Établissement</th><th>Type</th><th>Résultat</th><th>Éléments lus</th><th>Erreurs</th></tr></thead>
                 <tbody>
                   {d.history.map((h) => {
-                    const counts = Object.entries(h.counts as Record<string, number>).map(([k, n]) => `${k.replace(/_/g, " ")} : ${n}`).join(" · ");
+                    const isTest = "test" in (h.counts as Record<string, number>);
+                    const counts = isTest ? "" : Object.entries(h.counts as Record<string, number>).map(([k, n]) => `${k.replace(/_/g, " ")} : ${n}`).join(" · ");
                     const errors = Object.values(h.errors as Record<string, string>).join(" · ");
                     const outcome = h.outcome as SyncOutcome;
                     return (
                       <tr key={h.id}>
                         <td className="whitespace-nowrap">{when(h.startedAt)}</td>
                         <td>{h.establishmentName ?? "—"}</td>
-                        <td>{TRIGGER_LABEL[h.trigger as "manual" | "auto"] ?? h.trigger}</td>
+                        <td>{isTest ? "Test de connexion" : TRIGGER_LABEL[h.trigger as "manual" | "auto"] ?? h.trigger}</td>
                         <td><Badge tone={OUTCOME_TONE[outcome] ?? "neutral"}>{OUTCOME_LABEL[outcome] ?? h.outcome}</Badge></td>
                         <td className="text-xs">{counts || "—"}</td>
                         <td className="text-xs text-danger">{errors || "—"}</td>
