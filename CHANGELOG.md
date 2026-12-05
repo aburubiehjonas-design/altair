@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.188.0] — 04/12/2026 — Flash de la journée (cahier des charges V2 §14 à §17)
+### Ajouté
+- **Flash** (`/flash`, menu Pilotage) : les quatre Flash d'une journée et d'un établissement (Let's Start, Avant midi, Flash 16h, fermeture), heure prévue réglable, état (à venir, à compléter, prêt à valider, validé, envoyé, en retard), avancement et éléments manquants, historique de 14 jours.
+- **Données automatiques avec provenance** (synchronisée, calculée, saisie, en attente, non disponible) : objectif CA HT et TTC du jour (budget du mois, conversion TTC sur les 28 jours précédents), objectif masse salariale du mois, masse salariale prévisionnelle du jour et proposition d'objectif MS du jour (modifiable seulement avec le droit budget), CA TTC sur la plage « Avant midi », CA, couverts, TM et CM du midi, groupes (CA repéré par un mot réglable, toujours sous-total du CA midi ; participants depuis les réservations), Go City (masquable), responsable au planning. Aucune valeur inventée : la météo est « non disponible » tant qu'aucune source n'est connectée.
+- **Saisie de secours** seulement quand la caisse ne donne rien ; le commentaire du manager est le seul champ à écrire au Flash 16h.
+- **Photos** depuis l'appareil photo ou la galerie (réduites sur le téléphone avant l'envoi), gardées dans l'historique.
+- **Brouillon enregistré automatiquement** (et gardé sur le téléphone en cas de coupure), **validation** impossible tant qu'un élément obligatoire manque, **instantané figé** (une vente importée plus tard ne change pas un Flash validé), **partage manuel** tracé (copie ou WhatsApp ouvert avec le message), **réouverture** avec motif et nouvelle version, ancienne version au journal d'audit.
+- **Réglages par établissement** (`/flash/reglages`) : heures, plages « Avant midi » et midi, nom du service midi de la caisse, seuil et mot des groupes, Go City, photo de la feuille de caisse, compléments du Flash 16h (objectif, N-1).
+- **Droits** `flash.view` et `flash.record` ; migration 0136 (tables `flash_settings`, `flash_reports`, `flash_photos`, isolation RLS).
+
 ## [0.187.0] — 02/12/2026 — Un bénéfice estimé plus juste (lot 8 du plan 90/100)
 ### Modifié
 - **Immobilisations** : un bien inscrit au registre des immobilisations n'est plus compté en charge le jour de son achat ; son coût est réparti sur sa durée d'usage (dotation estimée, jusqu'à sa cession). Le plan officiel reste celui de l'expert-comptable.

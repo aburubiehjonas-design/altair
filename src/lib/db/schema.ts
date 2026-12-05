@@ -5770,3 +5770,69 @@ export const supplierOrderReminders = pgTable("supplier_order_reminders", {
   suppliers: integer("suppliers").notNull(),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("supplier_order_reminders_uq").on(t.establishmentId, t.day)]);
+
+/* ───────── Flash : communication opérationnelle de la journée (V2 §14-18, v0.188) ───────── */
+
+/**
+ * Réglages Flash d'un établissement : horaires des quatre Flash, plage du CA « Avant midi », catégories facultatives
+ * (Go City, groupes). Un seul enregistrement par établissement ; absent = réglages par défaut (`src/lib/flash/settings.ts`).
+ */
+export const flashSettings = pgTable("flash_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("flash_settings_org_idx").on(t.organizationId)]);
+
+/**
+ * Un Flash d'une journée : brouillon (saisies du manager), puis validé (instantané figé des chiffres et du message),
+ * puis partagé. Jamais supprimé ; une réouverture exige un motif et garde l'ancienne version au journal d'audit.
+ */
+export const flashReports = pgTable("flash_reports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  day: date("day", { mode: "string" }).notNull(),
+  kind: text("kind").notNull(),
+  status: text("status").notNull().default("brouillon"),
+  /** Saisies du manager (commentaire, objectif masse salariale du jour, valeurs corrigées…). */
+  manual: jsonb("manual").$type<Record<string, string | null>>().notNull().default({}),
+  /** Instantané figé à la validation : chiffres (Figure) et message ; null tant que le Flash n'est pas validé. */
+  snapshot: jsonb("snapshot").$type<Record<string, unknown>>(),
+  message: text("message"),
+  version: integer("version").notNull().default(1),
+  validatedBy: uuid("validated_by").references(() => users.id, { onDelete: "set null" }),
+  validatedAt: timestamp("validated_at", { withTimezone: true }),
+  sharedBy: uuid("shared_by").references(() => users.id, { onDelete: "set null" }),
+  sharedAt: timestamp("shared_at", { withTimezone: true }),
+  shareChannel: text("share_channel"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("flash_reports_uq").on(t.establishmentId, t.day, t.kind),
+  index("flash_reports_org_day_idx").on(t.organizationId, t.day),
+  check("flash_reports_kind_ck", sql`${t.kind} IN ('lets_start', 'avant_midi', 'flash_16h', 'fermeture')`),
+  check("flash_reports_status_ck", sql`${t.status} IN ('brouillon', 'valide', 'partage')`),
+  check("flash_reports_share_ck", sql`${t.shareChannel} IS NULL OR ${t.shareChannel} IN ('whatsapp', 'copie')`),
+]);
+
+/** Photos d'un Flash (feuille de match, devanture, ardoise…). Retirées seulement tant que le Flash est en brouillon (date de retrait gardée). */
+export const flashPhotos = pgTable("flash_photos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  flashId: uuid("flash_id").notNull().references(() => flashReports.id, { onDelete: "restrict" }),
+  slot: text("slot").notNull(),
+  data: bytea("data").notNull(),
+  mime: text("mime").notNull(),
+  uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+  uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+  removedAt: timestamp("removed_at", { withTimezone: true }),
+}, (t) => [
+  index("flash_photos_flash_idx").on(t.flashId, t.slot),
+  index("flash_photos_org_idx").on(t.organizationId),
+  index("flash_photos_est_idx").on(t.establishmentId),
+]);

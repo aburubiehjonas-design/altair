@@ -17,6 +17,8 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     { code: "expenses.delete", label: "Supprimer une dépense" },
     { code: "budget.manage", label: "Saisir le budget mensuel" },
     { code: "reports.manage", label: "Programmer les rapports par e-mail" },
+    { code: "flash.view", label: "Voir les Flash de la journée" },
+    { code: "flash.record", label: "Compléter, valider et partager les Flash" },
     { code: "investments.view", label: "Voir les simulations d'investissement" },
     { code: "investments.manage", label: "Créer et modifier les simulations d'investissement" },
     { code: "bank.view", label: "Voir la banque et la trésorerie", sensitive: true },
