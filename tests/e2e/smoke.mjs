@@ -356,7 +356,8 @@ await step("stocks : produit créé, seuils, perte déclarée, stock et export",
   assert.equal(csv.status(), 200);
   assert.ok((await csv.text()).includes("Crème E2E"), "export CSV contient le produit");
   await p.goto(BASE + "/stocks/pertes");
-  await p.getByText(name).first().waitFor();
+  // Dans le tableau des déclarations (le formulaire « Nouvelle déclaration », fermé, liste aussi le produit).
+  await p.locator("table").getByText(name).first().waitFor();
   // Scan à l'inventaire (code tapé, comme une douchette) : le produit est retrouvé.
   await p.goto(BASE + "/stocks/inventaires");
   await p.click('[data-modal-open="nouvel-inventaire"]');
@@ -2587,7 +2588,7 @@ await step("design v4 : boîte à idées, recherche, configuration guidée retir
   // Catégories en haut, pages de la catégorie à gauche.
   await g.page.goto(BASE + "/stocks");
   await g.page.getByRole("navigation", { name: "Catégories" }).getByRole("link", { name: "Achats" }).waitFor();
-  await g.page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Stocks" }).waitFor();
+  await g.page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Produits et stock" }).waitFor();
   await shot(g.page, "60-design-v4-achats");
   await g.ctx.close();
 });
