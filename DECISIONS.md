@@ -211,3 +211,15 @@
 - **Nuisibles** : le technicien signe sur un lien de 7 jours (empreinte SHA-256 seule en base, usage unique), même modèle que la signature des documents RH ; aucun compte prestataire.
 - **Dossier scellé** : on scelle l'empreinte SHA-256 du fichier final (pas un horodatage qualifié ni une signature PDF) ; la vérification se fait dans le navigateur de l'inspecteur, le fichier n'est jamais envoyé. Simple, gratuit, et suffit à prouver qu'un PDF n'a pas été retouché.
 - **Hors ligne** : file en localStorage plutôt qu'un service worker avec cache de pages (CSP à nonce, sessions) ; idempotence par `client_ref` unique par organisation ; heure de l'appareil bornée à 72 h et marquée « saisi hors ligne ».
+
+## ADR-206 — Tablettes de service à modules (v0.192, 05/12/2026)
+- Le mode « haccp » devient « modules » : une tablette porte une liste de modules (`tablet_devices.modules`, catalogue `src/lib/tablets/modules.ts` : chemins ouverts, droits au plus, droit d'entrée du salarié, droit de gestion). La borne de pointage reste un mode à part, sans identification.
+- Droits sur la tablette = droits des modules ∩ droits du compte du salarié identifié par son code ; la tablette ne donne jamais plus que le compte. Le créateur doit gérer chacun des modules ; s'il perd ce droit, la tablette s'arrête (règle d'ADR-165 étendue).
+- Pages ouvertes limitées aux préfixes des modules accessibles au salarié ; le reste renvoie à `/tablette`. Signal de vie chaque minute (action serveur) pour le statut « en ligne » ; dernière activité écrite au plus une fois par minute.
+- Pas de nouveau modèle d'identification ni d'écran dupliqué : les modules réutilisent les pages existantes (la mise au doigt des commandes et inventaires est faite par le lot « Commander et suivre les stocks sur tablette »).
+
+## ADR-207 — Accès par module, par action et par service ; profils modifiables (v0.192, 05/12/2026)
+- La matrice (module × action) est une présentation des permissions existantes : chaque code figure dans une seule case (test). On n'a pas découpé `*.manage` en créer/modifier pour ne pas réécrire 180 services ; seuls les exports, réellement distincts, deviennent des droits (`*.export`), dérivés des droits qui les ouvraient (aucune perte d'accès), jamais pour le compte de cuisine partagé.
+- Services : `memberships.teams` (vide = tous), porté par `AccessContext.teams` et vérifié dans les services (`canAccessTeam`, `assertTeam`), jamais pour propriétaire et administrateur. Opérations d'ensemble (publication, budget) refusées ou limitées pour un périmètre partiel.
+- Profils : table `access_profiles` (RLS), droits exacts et services ; appliquer = écrire l'écart au rôle sur le membre comme les accès personnalisés (le profil n'est pas une référence vivante : le modifier ne change pas les membres sans le réappliquer).
+

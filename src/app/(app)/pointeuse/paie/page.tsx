@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { payrollMonth } from "@/lib/services/payroll";
 import { contractKindLabel } from "@/lib/team/hr";
 import { absenceShort } from "@/lib/team/planning";
@@ -54,7 +55,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
             <Card data-payroll>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-muted">Heures en décimal (7,50 = 7 h 30). Source : shift validé, sinon pointage, sinon planning.</p>
-                <a href={`/pointeuse/paie/export?e=${est.id}&m=${month}`} className={buttonClass("secondary", "sm")} data-payroll-export>Exporter pour le cabinet (CSV)</a>
+                {hasPermission(s.ctx, "clock.export") && (<a href={`/pointeuse/paie/export?e=${est.id}&m=${month}`} className={buttonClass("secondary", "sm")} data-payroll-export>Exporter pour le cabinet (CSV)</a>)}
               </div>
               <div className="overflow-x-auto">
                 <table className={tableClass}>

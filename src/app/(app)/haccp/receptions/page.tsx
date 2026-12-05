@@ -24,7 +24,7 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
         description="Chaque livraison contrôlée : fournisseur, température, DLC, emballage, décision et action corrective."
         actions={<>
           <ScopeFilter action="/haccp/receptions" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />
-          <a href={`/haccp/receptions/export?${qs}`} className={`${buttonClass("secondary")} self-end`}><Download className="h-4 w-4" aria-hidden />Export CSV</a>
+          {hasPermission(s.ctx, "haccp.export") && (<a href={`/haccp/receptions/export?${qs}`} className={`${buttonClass("secondary")} self-end`}><Download className="h-4 w-4" aria-hidden />Export CSV</a>)}
           {hasPermission(s.ctx, "haccp.record") && <Link href={newHref} className={`${buttonClass()} self-end`}><Plus className="h-4 w-4" aria-hidden />Contrôler une livraison</Link>}
         </>} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}

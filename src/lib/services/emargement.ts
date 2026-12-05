@@ -9,7 +9,7 @@
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessTeam, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { buildSessions, parisHHMM, serviceDay, allowedNext, type ClockKind, type ClockSession } from "@/lib/team/clock";
 import {
   assignSessions, emargementStatus, initials, kioskStatus, offPlan, realDuration, suggestReal, type EmargementStatus, type KioskStatus, type PlannedShift,
@@ -108,7 +108,7 @@ export async function emargementDay(ctx: AccessContext, establishmentId: string,
   const hasPhoto = new Set(photos.map((p) => p.id)), hasSign = new Set(signatures.map((p) => p.id));
 
   const rows: EmargementRow[] = [];
-  for (const p of people) {
+  for (const p of people.filter((x) => canAccessTeam(ctx, x.team))) {
     const mine = shifts.filter((s) => s.employeeId === p.id).sort((a, b) => a.startTime.localeCompare(b.startTime));
     const ev = events.filter((e) => e.employeeId === p.id);
     const counted = ev.filter((e) => e.status === "ok");

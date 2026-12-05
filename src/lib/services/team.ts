@@ -6,7 +6,7 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, assertTeam, canAccessTeam, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { CDD_REASONS, CONTRACT_KINDS, contractChains, FIXED_TERM, HCR_LEVELS, HCR_STEPS, isActiveOn, mask, normalizeIban, normalizeNir, type ContractKind } from "@/lib/team/hr";
 import { writeAudit } from "./audit";
@@ -123,6 +123,8 @@ async function loadEmployee(ctx: AccessContext, id: string, dbx: DB) {
   const [e] = await dbx.select().from(schema.employees).where(and(eq(schema.employees.id, id), eq(schema.employees.organizationId, ctx.organizationId)));
   if (!e) return null;
   await requireEstablishment(ctx, e.establishmentId, dbx);
+  // Salarié d'un autre service : invisible pour qui est limité à certains services (V2 §9).
+  if (!canAccessTeam(ctx, e.team)) return null;
   return e;
 }
 
@@ -131,6 +133,7 @@ export async function createEmployee(ctx: AccessContext, input: EmployeeInput & 
   const data = employeeSchema.parse(input);
   const contract = input.contract ? contractSchema.parse(input.contract) : null;
   await requireEstablishment(ctx, data.establishmentId, dbx);
+  assertTeam(ctx, data.team);
   if ((data.socialSecurity || data.iban) && !hasPermission(ctx, "team.sensitive")) throw new TeamError("Votre rôle ne permet pas de saisir le NIR ou l'IBAN.");
   if (data.medicalVisitNextDue !== undefined && !hasPermission(ctx, "team.sensitive")) throw new TeamError(NEXT_DUE_REFUSED);
   if (!hasPermission(ctx, "team.sensitive") && (data.workPermitType || data.workPermitNumber || data.workPermitExpiry || data.medicalVisitDate)) throw new TeamError(HR_SENSITIVE_REFUSED);
@@ -156,6 +159,7 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
   if (!before) throw new TeamError("Salarié introuvable.");
   const data = employeeSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
+  assertTeam(ctx, data.team);
   const sensitive = hasPermission(ctx, "team.sensitive");
   if (!sensitive && (data.socialSecurity !== undefined || data.iban !== undefined)) throw new TeamError("Votre rôle ne permet pas de modifier le NIR ou l'IBAN.");
   if (!sensitive && data.medicalVisitNextDue !== undefined) throw new TeamError(NEXT_DUE_REFUSED);
@@ -391,7 +395,7 @@ export async function listEmployees(ctx: AccessContext, establishmentIds: string
     // Date d'embauche : début du contrat initial dont la version affichée est un avenant.
     const hiredOn = current ? contractChains(own).find((ch) => ch.versions.some((v) => v.id === current.id))?.root.startDate ?? current.startDate : null;
     return { employee: hideHrSensitive(ctx, r.e), establishmentName: r.establishmentName, contract: current, hiredOn, contractCount: own.length };
-  }).filter((r) => (!f.kind || r.contract?.kind === f.kind)
+  }).filter((r) => canAccessTeam(ctx, r.employee.team) && (!f.kind || r.contract?.kind === f.kind)
     && (!q || `${r.employee.firstName} ${r.employee.lastName} ${r.employee.birthName} ${r.employee.registryNumber}`.toLowerCase().includes(q)));
 }
 

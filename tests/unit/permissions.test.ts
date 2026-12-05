@@ -68,3 +68,34 @@ describe("RBAC", () => {
     }
   });
 });
+
+describe("V2 §9 : matrice des accès et exports", () => {
+  it("chaque droit figure une fois dans la matrice (module × action)", async () => {
+    const { matrixCodes } = await import("@/lib/auth/permission-catalog");
+    const codes = matrixCodes();
+    expect(new Set(codes).size).toBe(codes.length);
+    expect([...codes].sort()).toEqual([...PERMISSIONS].sort());
+  });
+  it("l'export est un droit à part, donné par défaut à qui avait déjà l'accès, jamais au compte de cuisine partagé", async () => {
+    const { EXPORT_GATES, ROLE_PERMISSIONS } = await import("@/lib/auth/permissions");
+    for (const [exp, gate] of Object.entries(EXPORT_GATES)) {
+      for (const role of Object.keys(ROLE_PERMISSIONS) as (keyof typeof ROLE_PERMISSIONS)[]) {
+        if (role === "cuisine") expect(hasPermission(role, exp as never)).toBe(false);
+        else expect(hasPermission(role, exp as never)).toBe(hasPermission(role, gate as never));
+      }
+    }
+    // Un membre à qui le propriétaire retire l'export garde la consultation.
+    const { effectivePermissions } = await import("@/lib/auth/permissions");
+    const p = effectivePermissions("manager", [], ["haccp.export"]);
+    expect(p.has("haccp.view")).toBe(true);
+    expect(p.has("haccp.export")).toBe(false);
+  });
+  it("périmètre par service : insensible à la casse, vide = tous", async () => {
+    const { canAccessTeam } = await import("@/lib/auth/permissions");
+    expect(canAccessTeam({ teams: null }, "Salle")).toBe(true);
+    expect(canAccessTeam({ teams: [] }, "Salle")).toBe(true);
+    expect(canAccessTeam({ teams: ["salle"] }, " Salle ")).toBe(true);
+    expect(canAccessTeam({ teams: ["Salle"] }, "Cuisine")).toBe(false);
+    expect(canAccessTeam({ teams: ["Salle"] }, null)).toBe(false);
+  });
+});

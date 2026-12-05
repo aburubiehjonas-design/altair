@@ -419,6 +419,7 @@ export async function* streamVault(ctx: AccessContext, plan: VaultPlan, opts: { 
 
 /** Plan + flux (raccourci pour la route et les tests). */
 export async function exportVault(ctx: AccessContext, opts: { selection: string | "all"; includeArchived?: boolean; includeVersions?: boolean; ip?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "documents.export");
   const plan = await planVaultExport(ctx, opts, dbx);
   return { plan, entries: streamVault(ctx, plan, { ip: opts.ip }, dbx) };
 }

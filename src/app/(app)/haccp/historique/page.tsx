@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Download } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { HISTORY_MODULES, haccpHistory, isHistoryModule } from "@/lib/services/haccp-history";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { ScopeFilter } from "@/components/shell/period-filter";
@@ -41,7 +42,7 @@ export default async function HaccpHistoryPage({ searchParams }: { searchParams:
           <input id="h-q" name="q" defaultValue={q} maxLength={80} placeholder={mod.search} className="h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg" />
         </div>
         <button type="submit" className="h-10 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white">Rechercher</button>
-        <a href={`/haccp/historique/export?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}) })}`} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><Download className="h-4 w-4" aria-hidden />Export Excel</a>
+        {hasPermission(s.ctx, "haccp.export") && (<a href={`/haccp/historique/export?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}) })}`} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><Download className="h-4 w-4" aria-hidden />Export Excel</a>)}
       </form>
       <Card>
         <p className="mb-3 text-xs text-muted">{mod.label} · {active.length} enregistrement(s){active.some((r) => r.conform === false) ? ` · ${active.filter((r) => r.conform === false).length} non conforme(s)` : ""}{rows.length > active.length ? ` · ${rows.length - active.length} annulé(s)` : ""}</p>

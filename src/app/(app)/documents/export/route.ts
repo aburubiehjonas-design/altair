@@ -12,7 +12,7 @@ import { requestIp } from "@/lib/web/request-ip";
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "documents.manage")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "documents.manage") || !hasPermission(s.ctx, "documents.export")) return new Response("Accès refusé", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const selection = sp.get("e") && sp.get("e") !== "all" ? sp.get("e")! : "all";
   const ip = requestIp(req);

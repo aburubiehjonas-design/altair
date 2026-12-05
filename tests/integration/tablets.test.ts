@@ -6,7 +6,7 @@ import { createUser } from "@/lib/services/auth";
 import { clockEventPhoto, dayBoard, kioskRoster, punch, punchPhoto, setPin } from "@/lib/services/clock";
 import {
   TabletError, createTablet, endOperator, listTablets, loadTabletSession, normalizePairingCode, pairTablet, PAIRING_MAX_FAILURES, renewPairingCode, revokeTablet, setTabletPhoto,
-  startOperator, tabletAllowedPath, tabletPeople,
+  startOperator, tabletAllowedPath, tabletPeople, updateTablet,
 } from "@/lib/services/tablets";
 import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -113,9 +113,9 @@ describe("Tablettes de l'établissement", () => {
     expect(await loadTabletSession(token, null, at(3))).toBeNull();
   });
 
-  it("tablette HACCP : rien sans salarié identifié, puis les droits HACCP du salarié pendant 10 minutes", async () => {
-    await expect(setTabletPhoto(A.ctx, (await createTablet(A.ctx, { establishmentId: est, mode: "haccp", name: "Essai" }, T0)).id, true)).rejects.toThrow(/borne/);
-    const { code } = await createTablet(A.ctx, { establishmentId: est, mode: "haccp", name: "Cuisine" }, T0);
+  it("tablette HACCP seule : rien sans salarié identifié, puis les droits HACCP du salarié pendant 10 minutes", async () => {
+    await expect(setTabletPhoto(A.ctx, (await createTablet(A.ctx, { establishmentId: est, mode: "modules", modules: ["haccp"], name: "Essai" }, T0)).id, true)).rejects.toThrow(/borne/);
+    const { code } = await createTablet(A.ctx, { establishmentId: est, mode: "modules", modules: ["haccp"], name: "Cuisine" }, T0);
     const { token } = await pairTablet(code, at(1));
     const t = (await loadTabletSession(token, null, at(2)))!;
     expect(t.operator).toBeNull();
@@ -148,10 +148,57 @@ describe("Tablettes de l'établissement", () => {
     expect(tabletAllowedPath("pointeuse", false, "/tablette")).toBe(true);
     expect(tabletAllowedPath("pointeuse", false, "/haccp")).toBe(false);
     expect(tabletAllowedPath("pointeuse", false, "/pointeuse/borne")).toBe(false);
-    expect(tabletAllowedPath("haccp", false, "/haccp")).toBe(false);
-    expect(tabletAllowedPath("haccp", true, "/haccp/releves")).toBe(true);
-    expect(tabletAllowedPath("haccp", true, "/haccpx")).toBe(false);
-    expect(tabletAllowedPath("haccp", true, "/equipe")).toBe(false);
-    expect(tabletAllowedPath("haccp", true, "/")).toBe(false);
+    expect(tabletAllowedPath("modules", false, "/haccp", ["haccp"])).toBe(false);
+    expect(tabletAllowedPath("modules", true, "/haccp/releves", ["haccp"])).toBe(true);
+    expect(tabletAllowedPath("modules", true, "/haccpx", ["haccp"])).toBe(false);
+    expect(tabletAllowedPath("modules", true, "/equipe", ["haccp"])).toBe(false);
+    expect(tabletAllowedPath("modules", true, "/", ["haccp"])).toBe(false);
+    expect(tabletAllowedPath("modules", true, "/stocks/inventaires/12", ["inventaires"])).toBe(true);
+    expect(tabletAllowedPath("modules", true, "/stocks/pertes", ["inventaires"])).toBe(false);
+    expect(tabletAllowedPath("modules", true, "/pointeuse/emargement", ["pointages"])).toBe(true);
+    expect(tabletAllowedPath("modules", true, "/pointeuse/paie", ["pointages"])).toBe(false);
+    expect(tabletAllowedPath("modules", true, "/achats/commandes/nouvelle", ["commandes"])).toBe(true);
+    expect(tabletAllowedPath("modules", true, "/achats/factures/nouvelle", ["commandes"])).toBe(false);
+  });
+
+  it("tablette de service à modules : choix des modules, droits = modules ∩ salarié, modification et révocation à distance", async () => {
+    // Il faut une tablette avec au moins un module, et pouvoir gérer chacun de ses modules.
+    await expect(createTablet(A.ctx, { establishmentId: est, mode: "modules", modules: [], name: "Vide" })).rejects.toThrow(/au moins un module/);
+    await expect(createTablet(A.ctx, { establishmentId: est, mode: "modules", modules: ["inconnu"], name: "Vide" })).rejects.toThrow(/au moins un module/);
+    await expect(createTablet(as("chef"), { establishmentId: est, mode: "modules", modules: ["haccp", "pointages"], name: "Mixte" })).rejects.toThrow(PermissionDeniedError);
+    const chefTablet = await createTablet(as("chef"), { establishmentId: est, mode: "modules", modules: ["haccp", "stocks", "inventaires", "commandes", "fiches"], name: "Cuisine chef", service: "Cuisine" }, T0);
+    expect(chefTablet.code).toHaveLength(8);
+
+    const { id, code } = await createTablet(A.ctx, { establishmentId: est, mode: "modules", modules: ["reservations", "pointages", "haccp", "maintenance"], name: "Manager", service: "Direction" }, T0);
+    const { token } = await pairTablet(code, at(1));
+    const t = (await loadTabletSession(token, null, at(2)))!;
+    expect(t.device).toMatchObject({ mode: "modules", service: "Direction", modules: ["haccp", "reservations", "maintenance", "pointages"] });
+    expect(t.ctx.permissions?.size).toBe(0);
+    // Léa (salariée) : seuls HACCP et maintenance s'ouvrent pour elle, jamais la validation des pointages.
+    const op = await startOperator(t, lea, "4827", at(3));
+    const s = (await loadTabletSession(token, op.token, at(4)))!;
+    expect(s.operator!.modules).toEqual(["haccp", "maintenance"]);
+    expect(hasPermission(s.ctx, "maintenance.report")).toBe(true);
+    for (const p of ["clock.manage", "reservations.view", "maintenance.manage", "self.view", "cash.count"] as const) expect(hasPermission(s.ctx, p)).toBe(false);
+    expect(tabletAllowedPath(s.device.mode, true, "/pointeuse/emargement", s.operator!.modules)).toBe(false);
+
+    // Modification à distance : la tablette perd l'HACCP et la maintenance, Léa n'y a plus rien.
+    await expect(updateTablet(as("chef"), id, { name: "Manager", modules: ["reservations"] })).rejects.toThrow(PermissionDeniedError);
+    await updateTablet(A.ctx, id, { name: "Manager salle", service: "Salle", modules: ["reservations", "pointages"] });
+    const after = (await loadTabletSession(token, op.token, at(5)))!;
+    expect(after.device).toMatchObject({ name: "Manager salle", service: "Salle", modules: ["reservations", "pointages"] });
+    expect(after.operator).toBeNull();
+    expect(after.ctx.permissions?.size).toBe(0);
+    await expect(startOperator(after, lea, "4827", at(6))).rejects.toThrow(/aucun des modules/);
+    const row = (await listTablets(A.ctx, at(6))).find((x) => x.id === id)!;
+    expect(row).toMatchObject({ online: true, service: "Salle", modules: ["reservations", "pointages"] });
+    expect((await listTablets(A.ctx, at(30))).find((x) => x.id === id)!.online).toBe(false);
+
+    // Révocation : plus rien, même avec un jeton de salarié encore valable (retour en ligne après une coupure).
+    await updateTablet(A.ctx, id, { name: "Manager salle", modules: ["haccp", "reservations"] });
+    const op2 = await startOperator((await loadTabletSession(token, null, at(7)))!, lea, "4827", at(7));
+    expect((await loadTabletSession(token, op2.token, at(7)))!.operator!.modules).toEqual(["haccp"]);
+    await revokeTablet(A.ctx, id, at(8));
+    expect(await loadTabletSession(token, op2.token, at(9))).toBeNull();
   });
 });

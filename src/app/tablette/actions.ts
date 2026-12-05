@@ -26,7 +26,7 @@ export async function pairAction(_p: FormState, f: FormData): Promise<FormState>
 
 export type OperatorResult = { ok: true } | { ok: false; message: string };
 
-/** Tablette HACCP : le salarié s'identifie avec son code PIN. */
+/** Tablette de service : le salarié s'identifie avec son code PIN. */
 export async function operatorStartAction(input: { employeeId: string; pin: string }): Promise<OperatorResult> {
   const t = await currentTablet();
   if (!t) return { ok: false, message: "Cette tablette n'est plus appairée : demandez un nouveau code à votre responsable." };
@@ -48,4 +48,9 @@ export async function operatorEndAction() {
   if (t) await endOperator(t.device.id, op);
   await clearTabletOperatorCookie();
   redirect("/tablette");
+}
+
+/** Signal de vie de la tablette (chaque minute) : faux si elle a été retirée ou n'est plus valable. */
+export async function tabletPingAction(): Promise<boolean> {
+  return !!(await currentTablet());
 }

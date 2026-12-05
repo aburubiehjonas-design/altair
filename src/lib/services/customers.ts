@@ -231,6 +231,7 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
 /** Lignes d'export (fiches non anonymisées, établissements accessibles). */
 export async function exportCustomers(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
+  assertPermission(ctx, "customers.export");
   const all: Awaited<ReturnType<typeof listCustomers>>["rows"] = [];
   for (let page = 1; page <= 200; page++) {
     const p = await listCustomers(ctx, { today, page }, dbx);

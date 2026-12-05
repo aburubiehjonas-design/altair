@@ -18,8 +18,8 @@ export interface JobProfile {
  */
 export const WRITE_CAPABLE_VIEWS: readonly Permission[] = ["self.view"];
 
-/** Droit de pure lecture : consulter, sans rien créer, modifier, valider ni envoyer. */
-export const isReadPermission = (p: Permission) => p.endsWith(".view") && !WRITE_CAPABLE_VIEWS.includes(p);
+/** Droit de pure lecture : consulter ou exporter, sans rien créer, modifier, valider ni envoyer. */
+export const isReadPermission = (p: Permission) => (p.endsWith(".view") || p.endsWith(".export")) && !WRITE_CAPABLE_VIEWS.includes(p);
 
 export const JOB_PROFILES: readonly JobProfile[] = [
   { code: "maitre_hotel", label: "Maître d'hôtel", role: "staff", add: ["reservations.view", "reservations.manage", "floor.view", "customers.view"], remove: [],

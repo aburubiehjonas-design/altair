@@ -6,7 +6,7 @@ import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, assertTeam, canAccessTeam, hasPermission, teamScoped, type AccessContext } from "@/lib/auth/permissions";
 import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
 import {
@@ -70,6 +70,7 @@ async function resolveShift(ctx: AccessContext, input: ShiftInput, dbx: DB) {
   let team = data.team;
   if (data.employeeId) team = (await loadEmployeeIn(ctx, data.employeeId, data.establishmentId, dbx)).team;
   if (!team) throw new PlanningError("Équipe obligatoire pour un shift à pourvoir.");
+  assertTeam(ctx, team);
   return { ...data, team };
 }
 
@@ -89,6 +90,7 @@ async function loadShift(ctx: AccessContext, id: string, dbx: DB, opts: { write?
   const [s] = await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.id, id), eq(schema.shifts.organizationId, ctx.organizationId)));
   if (!s) throw new PlanningError("Shift introuvable.");
   await requireEstablishment(ctx, s.establishmentId, dbx);
+  assertTeam(ctx, s.team);
   if (opts.write !== false) await openPeriod(dbx, ctx, s.establishmentId, s.date);
   return s;
 }
@@ -189,6 +191,10 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
     () => dbx.select().from(schema.planningWeeks).where(and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)))]);
   const noteRows = await dbx.select().from(schema.planningDayNotes).where(and(eq(schema.planningDayNotes.organizationId, ctx.organizationId),
     eq(schema.planningDayNotes.establishmentId, establishmentId), gte(schema.planningDayNotes.date, monday), lte(schema.planningDayNotes.date, sunday)));
+  // Périmètre par service (V2 §9) : seulement les salariés et shifts des services de la personne.
+  if (teamScoped(ctx)) {
+    for (const list of [localEmps, shiftRows] as { team: string }[][]) list.splice(0, list.length, ...list.filter((x) => canAccessTeam(ctx, x.team)));
+  }
   // Un salarié muté depuis garde ici ses shifts de cet établissement : on le recharge par ses shifts.
   const localIds = new Set(localEmps.map((e) => e.id));
   const movedIds = [...new Set(shiftRows.flatMap((s) => (s.employeeId && !localIds.has(s.employeeId) ? [s.employeeId] : [])))];
@@ -196,12 +202,12 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
     ? await dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId),
       or(eq(schema.employees.establishmentId, establishmentId), inArray(schema.employees.id, movedIds)))).orderBy(...empOrder)
     : localEmps;
-  const empIds = emps.map((e) => e.id);
+  const empIds = emps.filter((e) => canAccessTeam(ctx, e.team) || shiftRows.some((s) => s.employeeId === e.id)).map((e) => e.id);
   const [contracts, absences] = empIds.length ? await allFor(dbx, [
     () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, empIds)),
     () => dbx.select().from(schema.planningAbsences).where(and(inArray(schema.planningAbsences.employeeId, empIds), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday)))]) : [[], []];
   // Présents : sous contrat au moins un jour de la semaine, ou déjà planifiés.
-  const all = emps.map((e) => {
+  const all = emps.filter((e) => empIds.includes(e.id)).map((e) => {
     const own = contracts.filter((c) => c.employeeId === e.id);
     const byDay = Object.fromEntries(days.map((d) => [d, own.find((c) => isActiveOn(c, d)) ?? null]));
     const contract = days.map((d) => byDay[d]).find(Boolean) ?? null;
@@ -253,6 +259,8 @@ export async function duplicateWeek(ctx: AccessContext, establishmentId: string,
   await openPeriod(dbx, ctx, establishmentId, { from: to, to: addDays(to, 6) });
   const offset = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
   const src = await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, from), lte(schema.shifts.date, addDays(from, 6))));
+  // Limité à certains services : on ne copie que leurs shifts.
+  if (teamScoped(ctx)) src.splice(0, src.length, ...src.filter((x) => canAccessTeam(ctx, x.team)));
   if (!src.length) throw new PlanningError("La semaine source ne contient aucun shift.");
   const target = await getWeek(ctx, establishmentId, to, dbx);
   const active = new Map(target.rows.filter((r) => !r.employee.archivedAt && r.employee.establishmentId === establishmentId).map((r) => [r.employee.id, r]));
@@ -287,6 +295,11 @@ export async function setWeekPublished(ctx: AccessContext, establishmentId: stri
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate));
+  // Limité à certains services : on publie service par service, jamais tout l'établissement.
+  if (teamScoped(ctx)) {
+    if (!opts.team?.trim()) throw new PlanningError("Vous gérez certains services seulement : publiez service par service.");
+    assertTeam(ctx, opts.team);
+  }
   // La publication décide si les heures prévues comptent dans la masse salariale : semaine d'un mois clos figée.
   // Republier une semaine déjà publiée pour la même équipe (après un changement d'un jour ouvert) ne change rien aux jours
   // du mois clos : autorisé. Publier une nouvelle équipe ou retirer la publication change ces jours : refusé.
@@ -487,12 +500,13 @@ export async function validateDay(ctx: AccessContext, establishmentId: string, d
   if (d > todayParis()) throw new PlanningError("Une journée ne se valide qu'une fois arrivée.");
   await openPeriod(dbx, ctx, establishmentId, d);
   const meals = Math.min(3, Math.max(0, opts.mealsPerShift ?? 0));
+  const scope = teamScoped(ctx) ? inArray(sql`lower(trim(${schema.shifts.team}))`, ctx.teams!.map((t) => t.trim().toLocaleLowerCase("fr"))) : undefined;
   return dbx.transaction(async (tx) => {
     const rows = await tx.update(schema.shifts).set({
       actualStart: sql`${schema.shifts.startTime}`, actualEnd: sql`${schema.shifts.endTime}`, actualBreakMinutes: sql`${schema.shifts.breakMinutes}`,
       meals, noShow: false, validatedAt: new Date(), validatedBy: ctx.userId, updatedAt: new Date(),
     }).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId), eq(schema.shifts.date, d),
-      sql`${schema.shifts.employeeId} is not null`, sql`${schema.shifts.validatedAt} is null`)).returning({ id: schema.shifts.id });
+      sql`${schema.shifts.employeeId} is not null`, sql`${schema.shifts.validatedAt} is null`, scope)).returning({ id: schema.shifts.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.validate_day", entityType: "establishment", entityId: establishmentId, after: { date: d, count: rows.length, meals } });
     return rows.length;
   });
@@ -505,6 +519,7 @@ const moneyInput = (label: string) => z.string().optional().nullable().transform
 export async function setWeekBudget(ctx: AccessContext, establishmentId: string, anyDate: string, input: { salesForecastHt?: string | null; hoursBudget?: string | null }, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
+  if (teamScoped(ctx)) throw new PlanningError("Le budget de la semaine concerne tout l'établissement : réservé à qui gère tous les services.");
   const monday = mondayOf(isoDate.parse(anyDate));
   const v = z.object({ salesForecastHt: moneyInput("Chiffre d'affaires prévu"), hoursBudget: moneyInput("Heures prévues") }).parse(input);
   await dbx.transaction(async (tx) => {
@@ -616,7 +631,7 @@ export async function deleteShifts(ctx: AccessContext, establishmentId: string, 
   return dbx.transaction(async (tx) => {
     const rows = await tx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId),
       inArray(schema.shifts.date, dates), who));
-    const del = rows.filter((x) => !x.validatedAt);
+    const del = rows.filter((x) => !x.validatedAt && canAccessTeam(ctx, x.team));
     if (del.length) await tx.delete(schema.shifts).where(inArray(schema.shifts.id, del.map((x) => x.id)));
     for (const m of new Set(del.map((x) => mondayOf(x.date)))) await markChanged(tx, ctx, establishmentId, m);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.bulk_delete", entityType: "establishment", entityId: establishmentId,

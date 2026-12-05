@@ -3,8 +3,8 @@ import { useEffect, useRef } from "react";
 import { LogOut } from "lucide-react";
 import { operatorEndAction } from "./actions";
 
-/** Tablette HACCP : bouton « Terminer » et fermeture automatique après 3 minutes sans toucher l'écran. */
-export function OperatorBar({ name, establishment }: { name: string; establishment: string }) {
+/** Tablette de service : bouton « Terminer » et fermeture automatique après 3 minutes sans toucher l'écran. */
+export function OperatorBar({ name, establishment, label = "Tablette" }: { name: string; establishment: string; label?: string }) {
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -18,7 +18,7 @@ export function OperatorBar({ name, establishment }: { name: string; establishme
     <div className="flex items-center gap-3">
       <div className="min-w-0 text-right">
         <p className="truncate text-sm font-semibold">{name}</p>
-        <p className="truncate text-[11px] text-muted">Tablette HACCP · {establishment}</p>
+        <p className="truncate text-[11px] text-muted">{label} · {establishment}</p>
       </div>
       <form ref={form} action={operatorEndAction}>
         <button type="submit" className="flex h-11 items-center gap-2 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white touch-manipulation"><LogOut className="h-4 w-4" aria-hidden />Terminer</button>

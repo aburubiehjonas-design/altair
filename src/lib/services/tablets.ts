@@ -4,8 +4,10 @@
  *
  * - La tablette garde un jeton dans un cookie ; seule son empreinte est en base. Retirer la tablette coupe l'accès aussitôt.
  * - Borne : agit avec les droits de la personne qui l'a créée, réduits au seul pointage (clock.kiosk) dans son établissement.
- * - Tablette HACCP : sans salarié identifié, elle ne donne accès à rien. Le salarié tape son code PIN (le même que pour
- *   pointer) et la tablette agit 10 minutes avec SON compte, réduit à l'HACCP : chaque relevé porte son nom.
+ * - Tablette de service (V2 §4, ex-« tablette HACCP ») : on choisit ses modules (HACCP, commandes, stocks, inventaires,
+ *   réservations, maintenance, planning, validation des pointages…). Sans salarié identifié, elle ne donne accès à rien.
+ *   Le salarié tape son code PIN et la tablette agit 10 minutes avec SON compte, réduit aux modules de la tablette :
+ *   chaque action porte son nom, et la tablette ne donne jamais plus que ses propres droits.
  * - Si la personne qui a créé la tablette perd son accès (départ, droits retirés), la tablette cesse de fonctionner.
  */
 import { createHash, randomBytes, randomInt } from "node:crypto";
@@ -18,21 +20,34 @@ import { loadAccessContext } from "./access";
 import { requireEstablishment } from "./scope";
 import { ClockError, verifyEmployeePin } from "./clock";
 import { countRecent, recordFailure } from "./auth";
+import { TABLET_MODULES, cleanModules, modulesAllowPath, modulesManagePermissions, modulesPermissions, type TabletModule } from "@/lib/tablets/modules";
 
 export class TabletError extends Error {}
 
-export const TABLET_MODES = ["pointeuse", "haccp"] as const;
+export const TABLET_MODES = ["pointeuse", "modules"] as const;
 export type TabletMode = (typeof TABLET_MODES)[number];
-export const TABLET_MODE_LABEL: Record<TabletMode, string> = { pointeuse: "Borne de pointage", haccp: "Tablette HACCP" };
-/** Droit nécessaire pour créer, réappairer ou retirer une tablette de ce type. */
-export const TABLET_MANAGE_PERMISSION: Record<TabletMode, Permission> = { pointeuse: "clock.manage", haccp: "haccp.manage" };
-/** Ce que la tablette peut faire. Tablette HACCP : droits du salarié identifié, réduits à ceux-ci. */
-export const TABLET_PERMISSIONS: Record<TabletMode, readonly Permission[]> = { pointeuse: ["clock.kiosk"], haccp: ["haccp.view", "haccp.record"] };
+export const TABLET_MODE_LABEL: Record<TabletMode, string> = { pointeuse: "Borne de pointage", modules: "Tablette de service" };
+/** Services proposés (équipes par défaut) ; libre sinon. */
+export const TABLET_SERVICES = ["Cuisine", "Salle", "Bar", "Plonge", "Direction"] as const;
+/** Une tablette est « en ligne » si elle s'est manifestée depuis moins de 3 minutes (elle se signale chaque minute). */
+export const ONLINE_MINUTES = 3;
+
+/** Droits nécessaires pour créer, réappairer, modifier ou retirer cette tablette. */
+export function tabletManagePermissions(mode: TabletMode, modules: readonly TabletModule[]): Permission[] {
+  return mode === "pointeuse" ? ["clock.manage"] : modulesManagePermissions(modules);
+}
+const canManage = (ctx: AccessContext, mode: TabletMode, modules: readonly TabletModule[]) => tabletManagePermissions(mode, modules).every((p) => hasPermission(ctx, p));
+function assertManage(ctx: AccessContext, mode: TabletMode, modules: readonly TabletModule[]) {
+  for (const p of tabletManagePermissions(mode, modules)) assertPermission(ctx, p);
+}
+/** Peut-on gérer au moins un type de tablette (menu Tablettes) ? */
+export const canManageAnyTablet = (ctx: AccessContext) => hasPermission(ctx, "clock.manage") || Object.values(TABLET_MODULES).some((m) => hasPermission(ctx, m.manage));
+
 /** Pages ouvertes sur la tablette (tout le reste renvoie vers /tablette). */
-export function tabletAllowedPath(mode: TabletMode, hasOperator: boolean, path: string): boolean {
+export function tabletAllowedPath(mode: TabletMode, hasOperator: boolean, path: string, modules: readonly TabletModule[] = []): boolean {
   const under = (p: string) => path === p || path.startsWith(`${p}/`);
   if (under("/tablette")) return true;
-  return mode === "haccp" && hasOperator && under("/haccp");
+  return mode === "modules" && hasOperator && modulesAllowPath(modules, path);
 }
 
 export const PAIRING_MINUTES = 15;
@@ -50,19 +65,32 @@ export function newPairingCode(): string {
 export const formatPairingCode = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;
 export const normalizePairingCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
 
+const nameSchema = z.string().trim().min(1, "Donnez un nom à la tablette (par exemple « Entrée du personnel »).").max(60, "60 caractères au maximum.");
+const serviceSchema = z.string().trim().max(40, "40 caractères au maximum.").nullish().transform((v) => v || null);
 const createSchema = z.object({
   establishmentId: z.string().uuid("Établissement invalide"),
   mode: z.enum(TABLET_MODES, { message: "Type de tablette invalide" }),
-  name: z.string().trim().min(1, "Donnez un nom à la tablette (par exemple « Entrée du personnel »).").max(60, "60 caractères au maximum."),
+  name: nameSchema,
+  service: serviceSchema,
+  modules: z.array(z.string()).default([]),
   photoOnPunch: z.boolean().default(false),
   signatureOnPunch: z.boolean().default(false),
 });
+
+/** Modules valides d'une tablette de service (au moins un) ; aucun pour la borne. */
+function checkModules(mode: TabletMode, raw: readonly string[]): TabletModule[] {
+  if (mode === "pointeuse") return [];
+  const modules = cleanModules(raw);
+  if (!modules.length) throw new TabletError("Choisissez au moins un module pour cette tablette.");
+  return modules;
+}
+const rowModules = (d: { mode: string; modules: string[] }) => (d.mode === "modules" ? cleanModules(d.modules) : []);
 
 async function loadOwned(ctx: AccessContext, id: string, dbx: DB) {
   if (!isUuid(id)) throw new TabletError("Tablette introuvable.");
   const [d] = await dbx.select().from(schema.tabletDevices).where(and(eq(schema.tabletDevices.id, id), eq(schema.tabletDevices.organizationId, ctx.organizationId)));
   if (!d) throw new TabletError("Tablette introuvable.");
-  assertPermission(ctx, TABLET_MANAGE_PERMISSION[d.mode as TabletMode]);
+  assertManage(ctx, d.mode as TabletMode, rowModules(d));
   await requireEstablishment(ctx, d.establishmentId, dbx);
   return d;
 }
@@ -70,15 +98,17 @@ async function loadOwned(ctx: AccessContext, id: string, dbx: DB) {
 /** Crée une tablette et son code d'appairage (à taper sur la tablette dans les 15 minutes). */
 export async function createTablet(ctx: AccessContext, input: z.input<typeof createSchema>, now: Date = new Date(), dbx: DB = defaultDb) {
   const v = createSchema.parse(input);
-  assertPermission(ctx, TABLET_MANAGE_PERMISSION[v.mode]);
+  const modules = checkModules(v.mode, v.modules);
+  assertManage(ctx, v.mode, modules);
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const code = newPairingCode();
   const id = await dbx.transaction(async (tx) => {
     const [d] = await tx.insert(schema.tabletDevices).values({
-      organizationId: ctx.organizationId, establishmentId: v.establishmentId, mode: v.mode, name: v.name, photoOnPunch: v.mode === "pointeuse" && v.photoOnPunch, signatureOnPunch: v.mode === "pointeuse" && v.signatureOnPunch,
+      organizationId: ctx.organizationId, establishmentId: v.establishmentId, mode: v.mode, name: v.name, service: v.service, modules,
+      photoOnPunch: v.mode === "pointeuse" && v.photoOnPunch, signatureOnPunch: v.mode === "pointeuse" && v.signatureOnPunch,
       pairingCodeHash: sha(code), pairingExpiresAt: new Date(now.getTime() + PAIRING_MINUTES * 60_000), createdBy: ctx.userId,
     }).returning({ id: schema.tabletDevices.id });
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "tablet.create", entityType: "tablet_device", entityId: d!.id, after: { mode: v.mode, name: v.name, establishmentId: v.establishmentId } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "tablet.create", entityType: "tablet_device", entityId: d!.id, after: { mode: v.mode, name: v.name, service: v.service, modules, establishmentId: v.establishmentId } });
     return d!.id;
   });
   return { id, code };
@@ -111,6 +141,25 @@ export async function revokeTablet(ctx: AccessContext, id: string, now: Date = n
   });
 }
 
+const updateSchema = z.object({ name: nameSchema, service: serviceSchema, modules: z.array(z.string()).default([]) });
+
+/**
+ * Modifier une tablette à distance (nom, service, modules) : effet dès son prochain écran, sans la réappairer.
+ * Il faut pouvoir gérer les modules retirés comme ceux ajoutés.
+ */
+export async function updateTablet(ctx: AccessContext, id: string, input: z.input<typeof updateSchema>, dbx: DB = defaultDb) {
+  const d = await loadOwned(ctx, id, dbx);
+  const v = updateSchema.parse(input);
+  const modules = checkModules(d.mode as TabletMode, v.modules);
+  assertManage(ctx, d.mode as TabletMode, modules);
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.tabletDevices).set({ name: v.name, service: v.service, modules }).where(eq(schema.tabletDevices.id, d.id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "tablet.update", entityType: "tablet_device", entityId: d.id,
+      before: { name: d.name, service: d.service, modules: d.modules }, after: { name: v.name, service: v.service, modules } });
+  });
+  return { modules };
+}
+
 export async function setTabletPhoto(ctx: AccessContext, id: string, on: boolean, dbx: DB = defaultDb) {
   const d = await loadOwned(ctx, id, dbx);
   if (d.mode !== "pointeuse") throw new TabletError("La photo au pointage concerne seulement la borne de pointage.");
@@ -132,8 +181,7 @@ export async function setTabletSignature(ctx: AccessContext, id: string, on: boo
 
 /** Tablettes des établissements accessibles, pour les types que la personne gère. */
 export async function listTablets(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb) {
-  const modes = TABLET_MODES.filter((m) => hasPermission(ctx, TABLET_MANAGE_PERMISSION[m]));
-  if (!modes.length) assertPermission(ctx, "clock.manage");
+  if (!canManageAnyTablet(ctx)) assertPermission(ctx, "clock.manage");
   const rows = await dbx.select({ d: schema.tabletDevices, est: schema.establishments.name, by: schema.users.displayName })
     .from(schema.tabletDevices)
     .innerJoin(schema.establishments, eq(schema.establishments.id, schema.tabletDevices.establishmentId))
@@ -141,10 +189,12 @@ export async function listTablets(ctx: AccessContext, now: Date = new Date(), db
     .where(and(eq(schema.tabletDevices.organizationId, ctx.organizationId), isNull(schema.tabletDevices.revokedAt)))
     .orderBy(asc(schema.establishments.name), asc(schema.tabletDevices.createdAt));
   return rows
-    .filter((r) => modes.includes(r.d.mode as TabletMode) && (ctx.establishmentIds === null || ctx.establishmentIds.includes(r.d.establishmentId)))
+    .filter((r) => canManage(ctx, r.d.mode as TabletMode, rowModules(r.d)) && (ctx.establishmentIds === null || ctx.establishmentIds.includes(r.d.establishmentId)))
     .map(({ d, est, by }) => ({
-      id: d.id, name: d.name, mode: d.mode as TabletMode, establishmentId: d.establishmentId, establishmentName: est, createdByName: by,
+      id: d.id, name: d.name, mode: d.mode as TabletMode, modules: rowModules(d), service: d.service, establishmentId: d.establishmentId, establishmentName: est, createdByName: by,
       photoOnPunch: d.photoOnPunch, signatureOnPunch: d.signatureOnPunch, paired: !!d.tokenHash, pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt,
+      online: !!d.tokenHash && !!d.lastSeenAt && now.getTime() - d.lastSeenAt.getTime() < ONLINE_MINUTES * 60_000,
+      operatorActive: !!d.operatorEmployeeId && !!d.operatorUntil && d.operatorUntil > now,
       waitingCode: !d.tokenHash && !!d.pairingExpiresAt && d.pairingExpiresAt > now, pairingExpiresAt: d.pairingExpiresAt,
     }));
 }
@@ -173,10 +223,10 @@ export async function pairTablet(rawCode: string, now: Date = new Date(), dbx: D
 }
 
 export type TabletSession = {
-  device: { id: string; mode: TabletMode; name: string; photoOnPunch: boolean; signatureOnPunch: boolean; establishmentId: string; establishmentName: string; organizationId: string };
+  device: { id: string; mode: TabletMode; name: string; service: string | null; modules: TabletModule[]; photoOnPunch: boolean; signatureOnPunch: boolean; establishmentId: string; establishmentName: string; organizationId: string };
   ctx: AccessContext;
   user: { id: string; displayName: string; email: string };
-  operator: { employeeId: string; name: string; until: Date } | null;
+  operator: { employeeId: string; name: string; until: Date; modules: TabletModule[] } | null;
 };
 
 /**
@@ -191,16 +241,18 @@ export async function loadTabletSession(token: string | null, operatorToken: str
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.tabletDevices.organizationId))
     .where(and(eq(schema.tabletDevices.tokenHash, sha(token)), isNull(schema.tabletDevices.revokedAt)));
   if (!row || row.org.suspendedAt) return null;
-  const d = row.d, mode = d.mode as TabletMode;
+  const d = row.d, mode = d.mode as TabletMode, modules = rowModules(d);
+  if (mode === "modules" && !modules.length) return null;
   const creator = await loadAccessContext(d.createdBy, d.organizationId, dbx);
-  if (!creator || !hasPermission(creator, TABLET_MANAGE_PERMISSION[mode]) || (creator.establishmentIds !== null && !creator.establishmentIds.includes(d.establishmentId))) return null;
-  if (!d.lastSeenAt || now.getTime() - d.lastSeenAt.getTime() > 5 * 60_000) {
+  if (!creator || !canManage(creator, mode, modules) || (creator.establishmentIds !== null && !creator.establishmentIds.includes(d.establishmentId))) return null;
+  // Dernière activité : au plus une écriture par minute (la tablette se signale chaque minute).
+  if (!d.lastSeenAt || now.getTime() - d.lastSeenAt.getTime() > 60_000) {
     await dbx.update(schema.tabletDevices).set({ lastSeenAt: now }).where(eq(schema.tabletDevices.id, d.id));
   }
-  const device = { id: d.id, mode, name: d.name, photoOnPunch: d.photoOnPunch, signatureOnPunch: d.signatureOnPunch, establishmentId: d.establishmentId, establishmentName: row.est, organizationId: d.organizationId };
+  const device = { id: d.id, mode, name: d.name, service: d.service, modules, photoOnPunch: d.photoOnPunch, signatureOnPunch: d.signatureOnPunch, establishmentId: d.establishmentId, establishmentName: row.est, organizationId: d.organizationId };
   const base = { organizationId: d.organizationId, role: "staff" as const, establishmentIds: [d.establishmentId] };
   const tabletUser = { id: d.createdBy, displayName: `${TABLET_MODE_LABEL[mode]} · ${d.name}`, email: "" };
-  if (mode === "pointeuse") return { device, ctx: { ...base, userId: d.createdBy, permissions: new Set(TABLET_PERMISSIONS.pointeuse) }, user: tabletUser, operator: null };
+  if (mode === "pointeuse") return { device, ctx: { ...base, userId: d.createdBy, permissions: new Set<Permission>(["clock.kiosk"]) }, user: tabletUser, operator: null };
 
   const none: TabletSession = { device, ctx: { ...base, userId: d.createdBy, permissions: new Set<Permission>() }, user: tabletUser, operator: null };
   if (!operatorToken || !d.operatorEmployeeId || !d.operatorTokenHash || !d.operatorUntil || d.operatorUntil <= now || d.operatorTokenHash !== sha(operatorToken)) return none;
@@ -209,15 +261,21 @@ export async function loadTabletSession(token: string | null, operatorToken: str
   const own = await loadAccessContext(emp.userId, d.organizationId, dbx);
   const [u] = await dbx.select({ id: schema.users.id, displayName: schema.users.displayName, email: schema.users.email, disabledAt: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, emp.userId));
   if (!own || !u || u.disabledAt) return none;
-  const permissions = new Set(TABLET_PERMISSIONS.haccp.filter((p) => hasPermission(own, p)));
-  if (!permissions.has("haccp.record")) return none;
+  // Droits de la tablette = ceux de ses modules ∩ ceux du salarié ; il lui faut au moins un module ouvrable.
+  const permissions = new Set([...modulesPermissions(modules)].filter((p) => hasPermission(own, p)));
+  if (!operatorModules(own, modules).length) return none;
   // Fenêtre glissante : chaque écran ouvert redonne 10 minutes (écriture au plus une fois par minute).
   let until = d.operatorUntil;
   if (until.getTime() - now.getTime() < (OPERATOR_MINUTES - 1) * 60_000) {
     until = new Date(now.getTime() + OPERATOR_MINUTES * 60_000);
     await dbx.update(schema.tabletDevices).set({ operatorUntil: until }).where(eq(schema.tabletDevices.id, d.id));
   }
-  return { device, ctx: { ...base, userId: emp.userId, permissions }, user: { id: u.id, displayName: u.displayName, email: u.email }, operator: { employeeId: emp.id, name: fullName(emp), until } };
+  return { device, ctx: { ...base, userId: emp.userId, permissions }, user: { id: u.id, displayName: u.displayName, email: u.email }, operator: { employeeId: emp.id, name: fullName(emp), until, modules: operatorModules(own, modules) } };
+}
+
+/** Modules de la tablette que ce salarié peut ouvrir (droit d'entrée du module dans son propre compte). */
+export function operatorModules(own: AccessContext, modules: readonly TabletModule[]): TabletModule[] {
+  return modules.filter((m) => hasPermission(own, TABLET_MODULES[m].entry));
 }
 
 /** Salariés qui peuvent s'identifier sur la tablette (ceux qui ont un code PIN) : prénom et initiale seulement. */
@@ -226,15 +284,18 @@ export async function tabletPeople(device: TabletSession["device"], dbx: DB = de
     .innerJoin(schema.clockPins, eq(schema.clockPins.employeeId, schema.employees.id))
     .where(and(eq(schema.employees.organizationId, device.organizationId), eq(schema.employees.establishmentId, device.establishmentId), isNull(schema.employees.archivedAt)))
     .orderBy(asc(schema.employees.team), asc(schema.employees.firstName));
-  return rows.map(({ e }) => ({ id: e.id, label: shortName(e), team: e.team }));
+  // Le service de la tablette passe en premier (les autres restent accessibles : un extra peut aider en cuisine).
+  const first = device.service?.toLowerCase();
+  const people = rows.map(({ e }) => ({ id: e.id, label: shortName(e), team: e.team }));
+  return first ? [...people.filter((p) => p.team.toLowerCase() === first), ...people.filter((p) => p.team.toLowerCase() !== first)] : people;
 }
 
 /**
- * Tablette HACCP : le salarié s'identifie avec son code PIN (même blocage après 5 erreurs que la borne).
- * Il lui faut un accès ALTAIR (compte relié à sa fiche) avec le droit de faire des relevés HACCP.
+ * Tablette de service : le salarié s'identifie avec son code PIN (même blocage après 5 erreurs que la borne).
+ * Il lui faut un accès ALTAIR (compte relié à sa fiche) ouvrant au moins un module de la tablette.
  */
 export async function startOperator(session: TabletSession, employeeId: string, pin: string, now: Date = new Date(), dbx: DB = defaultDb) {
-  if (session.device.mode !== "haccp") throw new TabletError("Cette tablette sert au pointage.");
+  if (session.device.mode !== "modules") throw new TabletError("Cette tablette sert au pointage.");
   if (!isUuid(employeeId)) throw new TabletError("Salarié introuvable.");
   const [emp] = await dbx.select().from(schema.employees).where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, session.device.organizationId)));
   if (!emp || emp.archivedAt || emp.establishmentId !== session.device.establishmentId) throw new TabletError("Salarié introuvable dans cet établissement.");
@@ -246,7 +307,7 @@ export async function startOperator(session: TabletSession, employeeId: string, 
   }
   const own = emp.userId ? await loadAccessContext(emp.userId, session.device.organizationId, dbx) : null;
   if (!own) throw new TabletError(`${emp.firstName}, votre fiche n'est pas encore reliée à un accès ALTAIR : demandez à votre responsable de vous l'ouvrir (Équipe, votre fiche, Accès salarié).`);
-  if (!hasPermission(own, "haccp.record")) throw new TabletError(`${emp.firstName}, votre accès ALTAIR ne permet pas de faire des relevés HACCP : voyez votre responsable.`);
+  if (!operatorModules(own, session.device.modules).length) throw new TabletError(`${emp.firstName}, votre accès ALTAIR n'ouvre aucun des modules de cette tablette (${session.device.modules.map((m) => TABLET_MODULES[m].label).join(", ")}) : voyez votre responsable.`);
   const token = randomBytes(24).toString("base64url");
   const until = new Date(now.getTime() + OPERATOR_MINUTES * 60_000);
   await dbx.transaction(async (tx) => {
@@ -256,7 +317,7 @@ export async function startOperator(session: TabletSession, employeeId: string, 
   return { token, firstName: emp.firstName, until };
 }
 
-/** Fin de session du salarié sur la tablette HACCP (bouton « Terminer » ou inactivité). */
+/** Fin de session du salarié sur la tablette de service (bouton « Terminer » ou inactivité). */
 export async function endOperator(deviceId: string, operatorToken: string | null, dbx: DB = defaultDb) {
   if (!operatorToken || !isUuid(deviceId)) return;
   await dbx.update(schema.tabletDevices).set({ operatorEmployeeId: null, operatorTokenHash: null, operatorUntil: null })

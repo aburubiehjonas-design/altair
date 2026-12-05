@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.192.0",
+    date: "2026-12-05",
+    title: "Des tablettes à ta mesure et des accès module par module",
+    highlights: [
+      { text: "Dans Tablettes, chaque tablette affiche les modules que tu choisis : cuisine (HACCP, commandes, stocks, inventaires, fiches techniques, réception), bar, manager (réservations, groupes, checklists, maintenance, planning, validation des pointages). Tu vois si elle est en ligne, qui l’utilise, et tu la modifies ou la révoques à distance.", href: "/tablettes" },
+      { text: "Sur la fiche d’accès d’une personne, une grille par module : voir, créer et modifier, valider, supprimer, exporter, finances. Le serveur refuse ce qui n’est pas coché, même si quelqu’un tape l’adresse à la main.", href: "/administration" },
+      { text: "Tu peux limiter un responsable à un service (par exemple la salle) : il ne voit et ne modifie que ses salariés, leur planning et leurs pointages." },
+      { text: "Les exports (HACCP, stocks, paie, clients, documents, rapports…) deviennent des droits à part : on peut consulter sans pouvoir télécharger." },
+      { text: "Nouveaux profils d’accès modifiables : « Responsable de salle », « Second de cuisine »… à créer une fois et appliquer en un clic.", href: "/administration/profils" },
+    ],
+  },
+  {
     version: "0.190.0",
     date: "2026-12-04",
     title: "Suivre les acomptes et préparer la fermeture",

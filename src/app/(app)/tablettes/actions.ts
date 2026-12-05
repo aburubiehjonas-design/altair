@@ -1,14 +1,20 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import QRCode from "qrcode";
 import { ZodError } from "zod";
-import { requireAnyPage } from "@/lib/auth/session";
+import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { TabletError, createTablet, formatPairingCode, renewPairingCode, revokeTablet, setTabletPhoto, setTabletSignature, PAIRING_MINUTES } from "@/lib/services/tablets";
+import { TabletError, canManageAnyTablet, createTablet, updateTablet, formatPairingCode, renewPairingCode, revokeTablet, setTabletPhoto, setTabletSignature, PAIRING_MINUTES } from "@/lib/services/tablets";
 import type { FormState } from "@/components/ui/action-form";
 
-const PERMS = ["clock.manage", "haccp.manage"] as const;
+/** Garde des actions : il faut pouvoir gérer au moins un type de tablette ; le service vérifie le reste. */
+async function manager() {
+  const s = await requirePage();
+  if (!canManageAnyTablet(s.ctx)) redirect("/acces-refuse?permission=clock.manage");
+  return s;
+}
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 export type PairingState = { status: "idle" | "success" | "error"; message: string | null; code?: string; url?: string; qrSvg?: string };
 
@@ -27,16 +33,17 @@ async function pairingState(code: string): Promise<PairingState> {
 }
 
 export async function createTabletAction(_p: PairingState, f: FormData): Promise<PairingState> {
-  const s = await requireAnyPage(PERMS);
+  const s = await manager();
   try {
-    const r = await createTablet(s.ctx, { establishmentId: str(f, "establishmentId"), mode: str(f, "mode") as "pointeuse", name: str(f, "name"), photoOnPunch: str(f, "photo") === "1", signatureOnPunch: str(f, "signature") === "1" });
+    const r = await createTablet(s.ctx, { establishmentId: str(f, "establishmentId"), mode: str(f, "mode") as "pointeuse", name: str(f, "name"), service: str(f, "service"),
+      modules: f.getAll("modules").map(String), photoOnPunch: str(f, "photo") === "1", signatureOnPunch: str(f, "signature") === "1" });
     revalidatePath("/tablettes");
     return pairingState(r.code);
   } catch (e) { return { status: "error", message: errorMessage(e, "creation") }; }
 }
 
 export async function renewTabletAction(_p: PairingState, f: FormData): Promise<PairingState> {
-  const s = await requireAnyPage(PERMS);
+  const s = await manager();
   try {
     const r = await renewPairingCode(s.ctx, str(f, "id"));
     revalidatePath("/tablettes");
@@ -45,14 +52,14 @@ export async function renewTabletAction(_p: PairingState, f: FormData): Promise<
 }
 
 export async function revokeTabletAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requireAnyPage(PERMS);
+  const s = await manager();
   try { await revokeTablet(s.ctx, str(f, "id")); } catch (e) { return { status: "error", message: errorMessage(e, "retrait") }; }
   revalidatePath("/tablettes");
   return { status: "success", message: "Tablette retirée : elle n'a plus accès à ALTAIR." };
 }
 
 export async function tabletPhotoAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requireAnyPage(PERMS);
+  const s = await manager();
   const on = str(f, "on") === "1";
   try { await setTabletPhoto(s.ctx, str(f, "id"), on); } catch (e) { return { status: "error", message: errorMessage(e, "photo") }; }
   revalidatePath("/tablettes");
@@ -60,9 +67,18 @@ export async function tabletPhotoAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function tabletSignatureAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requireAnyPage(PERMS);
+  const s = await manager();
   const on = str(f, "on") === "1";
   try { await setTabletSignature(s.ctx, str(f, "id"), on); } catch (e) { return { status: "error", message: errorMessage(e, "signature") }; }
   revalidatePath("/tablettes");
   return { status: "success", message: on ? "Signature au pointage activée." : "Signature au pointage désactivée." };
+}
+
+export async function updateTabletAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await manager();
+  try {
+    await updateTablet(s.ctx, str(f, "id"), { name: str(f, "name"), service: str(f, "service"), modules: f.getAll("modules").map(String) });
+  } catch (e) { return { status: "error", message: errorMessage(e, "modification") }; }
+  revalidatePath("/tablettes");
+  return { status: "success", message: "Tablette modifiée : elle affiche ses nouveaux modules dès son prochain écran." };
 }

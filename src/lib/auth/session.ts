@@ -102,7 +102,7 @@ async function tabletAsSession() {
   const t = await currentTablet();
   if (!t) return null;
   // Seules les pages de la tablette s'ouvrent (pointage, ou HACCP une fois le salarié identifié) : ailleurs, pas de session.
-  if (!tabletAllowedPath(t.device.mode, !!t.operator, await requestPath())) return null;
+  if (!tabletAllowedPath(t.device.mode, !!t.operator, await requestPath(), t.operator?.modules ?? [])) return null;
   bindTenant(t.ctx.organizationId);
   const org = await getOrganization(t.ctx);
   if (!org) return null;

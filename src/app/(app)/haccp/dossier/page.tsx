@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -20,7 +21,8 @@ export default async function DossierPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Dossier HACCP"
         description="Tous les enregistrements d'un établissement sur une période, en un PDF scellé à présenter lors d'un contrôle sanitaire : températures, réceptions, températures produit, huiles, nettoyage, listes de contrôle, traçabilité, nuisibles et actions correctives." />
-      {!scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : (
+      {!hasPermission(s.ctx, "haccp.export") ? <EmptyState title="Export non autorisé">Le dossier HACCP en PDF demande le droit « Exporter les relevés HACCP » : demandez-le au propriétaire.</EmptyState>
+        : !scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : (
         <Card className="max-w-xl">
           <CardTitle>Éditer le dossier</CardTitle>
           <form method="get" action="/haccp/dossier/pdf" className="space-y-4">

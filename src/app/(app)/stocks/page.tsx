@@ -58,7 +58,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       <PageHeader eyebrow="ALTAIR Stocks" title="Stock"
         description="Stock en continu : dernier inventaire validé + achats − pertes. Les seuils déclenchent les alertes et les quantités à commander."
         actions={<div className="flex flex-wrap gap-2">
-          <a href={`/stocks/export?${exportQs}`} className={buttonClass("secondary", "sm") + " h-9"}><Download className="h-4 w-4" /> Exporter</a>
+          {hasPermission(s.ctx, "stock.export") && (<a href={`/stocks/export?${exportQs}`} className={buttonClass("secondary", "sm") + " h-9"}><Download className="h-4 w-4" /> Exporter</a>)}
           {canManage && <Link href="/stocks/produits/nouveau" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau produit</Link>}
         </div>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>section]:p-5">

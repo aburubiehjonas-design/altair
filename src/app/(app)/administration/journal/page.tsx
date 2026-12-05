@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { listEstablishments } from "@/lib/services/structure";
 import { auditFilterOptions, listAuditLog, parseAuditFilters, visibleEstablishments, AUDIT_EXPORT_MAX } from "@/lib/services/audit-journal";
 import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
@@ -56,8 +57,8 @@ export default async function AuditJournalPage({ searchParams }: { searchParams:
             <input id="j-act" name="action" defaultValue={f.action ?? ""} placeholder="ex. purchase" maxLength={60} className={field} /></div>
           <button type="submit" className={buttonClass("primary", "sm")}>Filtrer</button>
           <Link href="/administration/journal" className={buttonClass("secondary", "sm")}>Effacer</Link>
-          <a href={`/administration/journal/export?${params({})}`} className={buttonClass("secondary", "sm")} data-audit-export
-            title={`Fichier CSV des événements filtrés (${AUDIT_EXPORT_MAX.toLocaleString("fr-FR")} au plus). Le téléchargement est lui-même inscrit au journal.`}>Exporter en CSV</a>
+          {hasPermission(s.ctx, "audit.export") && (<a href={`/administration/journal/export?${params({})}`} className={buttonClass("secondary", "sm")} data-audit-export
+            title={`Fichier CSV des événements filtrés (${AUDIT_EXPORT_MAX.toLocaleString("fr-FR")} au plus). Le téléchargement est lui-même inscrit au journal.`}>Exporter en CSV</a>)}
         </form>
       </Card>
       <Card>

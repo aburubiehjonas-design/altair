@@ -19,7 +19,9 @@ export async function loadAccessContext(userId: string, organizationId: string, 
     establishmentIds = rows.map((r) => r.id);
   }
   const subject = memberSubject(m);
-  return { userId, organizationId, role: subject.role, permissions: subject.permissions, establishmentIds };
+  // Périmètre par service : jamais pour le propriétaire ni l'administrateur.
+  const teams = m.teams?.length && m.role !== "owner" && m.role !== "admin" ? [...m.teams] : null;
+  return { userId, organizationId, role: subject.role, permissions: subject.permissions, establishmentIds, teams };
 }
 
 /** Organisations accessibles au compte (les organisations suspendues n'y figurent pas). */
