@@ -7,7 +7,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessTeam, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   CLOCK_KINDS, OFFLINE_MAX_AGE_HOURS, PIN_LOCK_MINUTES, PIN_MAX_FAILURES, allowedNext, buildSessions, compareWithPlan, parisHHMM, planGaps,
   pinProblem, plannedMinutes, serviceDay, stateAfter, workedMinutes, type ClockKind,
@@ -31,7 +31,7 @@ const fullName = (e: { firstName: string; lastName: string; birthName: string })
 async function loadEmployee(ctx: AccessContext, employeeId: string, dbx: DB) {
   if (!isUuid(employeeId)) throw new ClockError("Salarié introuvable.");
   const [e] = await dbx.select().from(schema.employees).where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!e) throw new ClockError("Salarié introuvable.");
+  if (!e || !canAccessTeam(ctx, e.team)) throw new ClockError("Salarié introuvable.");
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
 }
@@ -418,7 +418,7 @@ export async function clockDayRowsUnchecked(ctx: AccessContext, establishmentId:
   const shifts = await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId), eq(schema.shifts.date, d)));
   const ids = [...new Set([...all.map((e) => e.employeeId), ...shifts.flatMap((s) => (s.employeeId ? [s.employeeId] : []))])];
   const people = ids.length ? await dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids))) : [];
-  return people.map((p) => {
+  return people.filter((p) => canAccessTeam(ctx, p.team)).map((p) => {
     const events = all.filter((e) => e.employeeId === p.id);
     const valid = events.filter((e) => e.status !== "annule");
     const counted = valid.filter((e) => e.status === "ok");
@@ -470,7 +470,7 @@ export async function weekBoard(ctx: AccessContext, establishmentId: string, mon
     gte(schema.shifts.date, days[0]!), lte(schema.shifts.date, days[6]!)));
   const ids = [...new Set([...ev.map((e) => e.employeeId), ...shifts.flatMap((s) => (s.employeeId ? [s.employeeId] : []))])];
   const people = ids.length ? await dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids))) : [];
-  const rows = people.map((p) => {
+  const rows = people.filter((p) => canAccessTeam(ctx, p.team)).map((p) => {
     const cells = days.map((day) => {
       const { sessions } = buildSessions(ev.filter((e) => e.employeeId === p.id && e.day === day).map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
       const planned = shifts.filter((s) => s.employeeId === p.id && s.date === day).reduce((t, s) => t + plannedMinutes(s), 0);
@@ -487,6 +487,7 @@ async function loadEvent(ctx: AccessContext, id: string, dbx: DB) {
   const [e] = await dbx.select().from(schema.clockEvents).where(and(eq(schema.clockEvents.id, id), eq(schema.clockEvents.organizationId, ctx.organizationId)));
   if (!e) throw new ClockError("Pointage introuvable.");
   await requireEstablishment(ctx, e.establishmentId, dbx);
+  if (ctx.teams?.length) await loadEmployee(ctx, e.employeeId, dbx).catch(() => { throw new ClockError("Pointage introuvable."); });
   return e;
 }
 

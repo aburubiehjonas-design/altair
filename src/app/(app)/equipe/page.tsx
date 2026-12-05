@@ -40,7 +40,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         actions={<div className="flex flex-wrap gap-2">
           <Link href="/equipe/conges" className={buttonClass("secondary", "sm") + " h-9"}>Compteurs de congés</Link>
           <Link href="/equipe/demandes" className={buttonClass(pending ? "primary" : "secondary", "sm") + " h-9"}>Demandes d&apos;absence et échanges{pending ? ` (${pending})` : ""}</Link>
-          <a href={registerHref} className={buttonClass("secondary", "sm") + " h-9"}><Download className="h-4 w-4" /> Registre du personnel</a>
+          {hasPermission(s.ctx, "team.export") && <a href={registerHref} className={buttonClass("secondary", "sm") + " h-9"}><Download className="h-4 w-4" /> Registre du personnel</a>}
           {canManage && <Link href="/equipe/employeur" className={buttonClass("secondary", "sm") + " h-9"}>Mentions employeur</Link>}
           {canManage && <Link href="/equipe/emails" className={buttonClass("secondary", "sm") + " h-9"}>E-mails et signature</Link>}
           {canManage && <Link href="/equipe/nouveau" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau salarié</Link>}

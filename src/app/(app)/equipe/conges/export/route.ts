@@ -13,7 +13,7 @@ import { requestIp } from "@/lib/web/request-ip";
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "team.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "team.view") || !hasPermission(s.ctx, "team.export")) return new Response("Accès refusé", { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
   const { selection } = parseScope(sp, ests);

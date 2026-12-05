@@ -28,7 +28,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         description={`${list.total} client(s)${filter !== "tous" ? ` · ${CUSTOMER_FILTERS.find((f) => f.code === filter)!.label}` : ""}${tag ? ` · étiquette « ${tag} »` : ""} · créées à chaque réservation avec téléphone ou e-mail`}
         actions={canManage ? <div className="flex flex-wrap gap-2">
           <Link href="/clients/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouveau client</Link>
-          <a href="/clients/export" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border px-4 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-10" download><Download className="h-4 w-4" aria-hidden />Exporter (Excel)</a>
+          {hasPermission(s.ctx, "customers.export") && (<a href="/clients/export" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border px-4 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-10" download><Download className="h-4 w-4" aria-hidden />Exporter (Excel)</a>)}
         </div> : undefined} />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Fiche enregistrée." /></div>}
       <form method="get" action="/clients" className="mb-4 flex gap-2">

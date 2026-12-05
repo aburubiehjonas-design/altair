@@ -4,7 +4,9 @@ import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MemberError, inviteMember, memberResetLink, removeMember, resendInvite, resetMemberPermissions, applyJobProfile, setMemberPermissions, updateMember } from "@/lib/services/members";
+import { MemberError, inviteMember, memberResetLink, removeMember, resendInvite, resetMemberPermissions, applyJobProfile, setMemberPermissions, setMemberTeams, updateMember } from "@/lib/services/members";
+import { AccessProfileError, applyAccessProfile, deleteAccessProfile, installPredefinedProfiles, saveAccessProfile } from "@/lib/services/access-profiles";
+import { redirect } from "next/navigation";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { verifyAuditChain } from "@/lib/services/audit-chain";
 import type { FormState } from "@/components/ui/action-form";
@@ -106,4 +108,56 @@ export async function verifyAuditChainAction(_p: FormState, _f: FormData): Promi
       ? { status: "success", message: `Journal intègre : ${r.lines} ligne(s) vérifiée(s), aucune modification ni suppression.${r.last ? ` Dernière ligne n° ${r.last.seq}, empreinte ${r.last.hash} : notez-les, une prochaine vérification doit montrer un numéro au moins égal et la même empreinte pour cette ligne.` : ""}` }
       : { status: "error", message: `Journal altéré${r.broken!.seq === null ? "" : ` à la ligne n° ${r.broken!.seq}`} (${r.broken!.reason}). Prévenez l'exploitant : la dernière sauvegarde fait foi.` };
   } catch (e) { return fail(e); }
+}
+
+/** Profil métier livré (code simple) ou profil d'accès de l'organisation (« profil:<id> »). */
+export async function applyProfileAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  const id = str(f, "id"), profile = str(f, "profile");
+  try {
+    const r = profile.startsWith("profil:") ? await applyAccessProfile(s.ctx, id, profile.slice(7)) : await applyJobProfile(s.ctx, id, profile);
+    revalidatePath(`/administration/membres/${id}`);
+    return { status: "success", message: `Profil appliqué : ${r.added.length} accès ajouté(s), ${r.removed.length} retiré(s) par rapport au rôle. Modifiable case par case ci-dessous.` };
+  } catch (e) { return e instanceof AccessProfileError ? { status: "error", message: e.message } : fail(e); }
+}
+
+export async function setMemberTeamsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  const id = str(f, "id");
+  try {
+    const teams = await setMemberTeams(s.ctx, id, [...f.getAll("teams").map(String), ...str(f, "otherTeam").split(",")]);
+    revalidatePath(`/administration/membres/${id}`);
+    return { status: "success", message: teams.length ? `Services enregistrés : ${teams.join(", ")}.` : "Tous les services." };
+  } catch (e) { return fail(e); }
+}
+
+const profileInput = (f: FormData) => ({
+  name: str(f, "name"), role: str(f, "role") as "manager", description: str(f, "description"),
+  permissions: f.getAll("permissions").map(String), teams: [...f.getAll("teams").map(String), ...str(f, "otherTeam").split(",")],
+});
+
+export async function saveAccessProfileAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  const id = str(f, "profileId") || null;
+  let saved: string;
+  try { saved = (await saveAccessProfile(s.ctx, id, profileInput(f))).id; } catch (e) { return e instanceof AccessProfileError ? { status: "error", message: e.message } : fail(e); }
+  revalidatePath("/administration/profils");
+  if (!id) redirect(`/administration/profils?p=${saved}&ok=1`);
+  return { status: "success", message: "Profil enregistré. Réappliquez-le aux personnes concernées pour mettre à jour leurs accès." };
+}
+
+export async function deleteAccessProfileAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  try { await deleteAccessProfile(s.ctx, str(f, "profileId")); } catch (e) { return e instanceof AccessProfileError ? { status: "error", message: e.message } : fail(e); }
+  revalidatePath("/administration/profils");
+  redirect("/administration/profils");
+}
+
+export async function installProfilesAction(_p: FormState, _f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  try {
+    const r = await installPredefinedProfiles(s.ctx);
+    revalidatePath("/administration/profils");
+    return { status: "success", message: r.created ? `${r.created} profil(s) prédéfini(s) ajouté(s) : modifiez-les à votre façon.` : "Les profils prédéfinis sont déjà là." };
+  } catch (e) { return e instanceof AccessProfileError ? { status: "error", message: e.message } : fail(e); }
 }

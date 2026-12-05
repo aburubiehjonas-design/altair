@@ -123,7 +123,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
           {!annual.isZero() && <p className="border-t border-border bg-surface-2/70 px-5 py-2.5 text-xs text-muted">Coût annuel des documents affichés (renseigné) : {formatEUR(annual)} TTC</p>}
         </Card>
       )}
-      {manage && (
+      {manage && hasPermission(s.ctx, "documents.export") && (
         <Card className="mt-6">
           <form method="get" action="/documents/export" className="flex flex-wrap items-end gap-3">
             <input type="hidden" name="e" value={scope.selection} />

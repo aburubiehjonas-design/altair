@@ -290,7 +290,8 @@ export async function getMemberAccess(ctx: AccessContext, membershipId: string, 
   if (ctx.role !== "owner") throw new MemberError("Seul le propriétaire personnalise les accès d'une personne.");
   const m = await loadMember(ctx, membershipId, dbx);
   const role = m.m.role as Role;
-  return { id: m.m.id, name: m.displayName, email: m.email, role, roleDefaults: [...ROLE_PERMISSIONS[role]] as Permission[], added: m.m.permissionsAdded as Permission[], removed: m.m.permissionsRemoved as Permission[] };
+  return { id: m.m.id, name: m.displayName, email: m.email, role, roleDefaults: [...ROLE_PERMISSIONS[role]] as Permission[], added: m.m.permissionsAdded as Permission[], removed: m.m.permissionsRemoved as Permission[],
+    teams: m.m.teams, accessProfile: m.m.accessProfile };
 }
 
 /**
@@ -306,7 +307,7 @@ export async function setMemberPermissions(ctx: AccessContext, membershipId: str
   const base = ROLE_PERMISSIONS[role];
   const custom = normalizeCustom(role, [...want], base.filter((p) => !want.has(p)));
   await dbx.transaction(async (tx) => {
-    await tx.update(schema.memberships).set({ permissionsAdded: custom.added, permissionsRemoved: custom.removed }).where(eq(schema.memberships.id, membershipId));
+    await tx.update(schema.memberships).set({ permissionsAdded: custom.added, permissionsRemoved: custom.removed, accessProfile: profile?.label ?? null }).where(eq(schema.memberships.id, membershipId));
     // Les droits sont relus à chaque page : la personne n'a pas besoin de se reconnecter.
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.permissions", entityType: "membership", entityId: membershipId,
       before: { added: before.m.permissionsAdded, removed: before.m.permissionsRemoved }, after: profile ? { ...custom, profile } : custom });
@@ -327,4 +328,19 @@ export async function applyJobProfile(ctx: AccessContext, membershipId: string, 
 export async function resetMemberPermissions(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
   const m = await getMemberAccess(ctx, membershipId, dbx);
   return setMemberPermissions(ctx, membershipId, m.roleDefaults, dbx);
+}
+
+/**
+ * Services (équipes) dont la personne gère les salariés, le planning et les pointages (V2 §9). Vide = tous.
+ * Le propriétaire et l'administrateur voient toujours tout : le réglage ne leur est pas proposé.
+ */
+export async function setMemberTeams(ctx: AccessContext, membershipId: string, teams: readonly string[], dbx: DB = defaultDb) {
+  const m = await getMemberAccess(ctx, membershipId, dbx);
+  if (m.role === "admin") throw new MemberError("Un administrateur voit tous les services.");
+  const clean = [...new Map(teams.map((t) => t.trim()).filter(Boolean).map((t) => [t.toLocaleLowerCase("fr"), t.slice(0, 40)])).values()].slice(0, 20).sort();
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.memberships).set({ teams: clean }).where(eq(schema.memberships.id, membershipId));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.teams", entityType: "membership", entityId: membershipId, before: { teams: m.teams }, after: { teams: clean } });
+  });
+  return clean;
 }

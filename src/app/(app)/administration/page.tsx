@@ -92,7 +92,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         )}
         {members && (
           <Card className="xl:col-span-2" data-members>
-            <CardTitle hint="Rôle et établissements de chacun. Les droits changent dès la prochaine connexion.">Membres ({members.length})</CardTitle>
+            <CardTitle hint="Rôle et établissements de chacun. Les droits changent dès la prochaine connexion."
+              action={s.ctx.role === "owner" ? <Link href="/administration/profils" className="text-sm font-semibold text-accent hover:underline" data-access-profiles-link>Profils d&apos;accès</Link> : undefined}>Membres ({members.length})</CardTitle>
             <MembersCard members={members} ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))} isOwner={s.ctx.role === "owner"} restricted={s.ctx.establishmentIds !== null} />
           </Card>
         )}

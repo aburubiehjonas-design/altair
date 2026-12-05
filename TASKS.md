@@ -8,6 +8,10 @@
 - [x] Décliner le nouvel emblème Altaïr sur le site, le favicon et les icônes de l'application.
 - [x] Conserver les lignes d'articles identiques sans référence dans les exports associés et empêcher les imports détaillés simultanés du même ticket.
 - [x] Créer la vue des encaissements à vérifier sur les dossiers commerciaux et l'aperçu du Flash de fermeture.
+- [x] Tablettes de service à modules (cuisine, bar, manager), statut en ligne, modification et révocation à distance (v0.192, §4).
+- [x] Accès par module et par action, exports séparés, accès par service, profils d'accès modifiables (v0.192, §9).
+- [ ] Étendre l'accès par service aux congés, à la paie, aux documents RH et à la masse salariale (K-321).
+- [ ] Afficher le planning personnel sur la borne de pointage (K-322).
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.

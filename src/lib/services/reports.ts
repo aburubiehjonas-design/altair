@@ -145,6 +145,7 @@ export const EXPORTS = [
 export type ExportCode = (typeof EXPORTS)[number]["code"];
 
 export async function exportCsv(ctx: AccessContext, code: string, selection: string | "all", period: Period, dbx: DB = defaultDb): Promise<{ fileName: string; body: string }> {
+  assertPermission(ctx, "reports.export");
   const t = await exportTable(ctx, code, selection, period, dbx);
   return { fileName: `${t.base}.csv`, body: csvDoc(t.head, t.rows) };
 }
@@ -154,6 +155,7 @@ const MONEY_COLUMNS = ["HT", "TVA", "TTC", "Montant", "Acompte", "Remise TTC", "
 
 /** Même export au format Excel (.xlsx) : montants en euros, dates en vraies dates, en-tête figé avec filtres. */
 export async function exportXlsx(ctx: AccessContext, code: string, selection: string | "all", period: Period, dbx: DB = defaultDb): Promise<{ fileName: string; body: Uint8Array }> {
+  assertPermission(ctx, "reports.export");
   const t = await exportTable(ctx, code, selection, period, dbx);
   return { fileName: `${t.base}.xlsx`, body: xlsxDoc(t.label, t.head, t.rows, { moneyColumns: MONEY_COLUMNS }) };
 }

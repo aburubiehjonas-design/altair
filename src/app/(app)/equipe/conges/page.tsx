@@ -42,7 +42,7 @@ export default async function LeaveCountersPage({ searchParams }: { searchParams
         description={<>Compteurs au {fr(today)}. Période d&apos;acquisition du 1er juin N au 31 mai N+1{first ? <> (actuelle : du {fr(first.periodStart)} au {fr(first.periodEnd)}, mois crédités jusqu&apos;au {first.countedThrough ? fr(first.countedThrough) : "—"})</> : null}. Tout est calculé seul à partir des contrats, du planning et des demandes acceptées.</>}
         actions={<div className="flex flex-wrap gap-2">
           <Link href="/equipe/demandes" className={buttonClass("secondary", "sm") + " h-9"}>Demandes d&apos;absence</Link>
-          <a href={exportHref} className={buttonClass("secondary", "sm") + " h-9"} data-leave-export>Exporter (CSV)</a>
+          {hasPermission(s.ctx, "team.export") && <a href={exportHref} className={buttonClass("secondary", "sm") + " h-9"} data-leave-export>Exporter (CSV)</a>}
         </div>} />
       <form method="get" action="/equipe/conges" className="mb-4 flex flex-wrap items-end gap-2" role="search">
         <div><label htmlFor="l-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>

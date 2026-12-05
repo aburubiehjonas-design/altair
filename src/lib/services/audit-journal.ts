@@ -101,6 +101,7 @@ const json = (v: unknown) => (v === null || v === undefined ? "" : JSON.stringif
 /** Export CSV des lignes filtrées (plafonné à AUDIT_EXPORT_MAX). Le téléchargement est tracé par l'appelant. */
 export async function exportAuditLogCsv(ctx: AccessContext, f: AuditFilters, dbx: DB = defaultDb): Promise<{ fileName: string; body: string; rows: number; truncated: boolean }> {
   assertPermission(ctx, "audit.view");
+  assertPermission(ctx, "audit.export");
   const A = schema.auditLog;
   const rows = await select(dbx).where(and(...conditions(ctx, f))).orderBy(desc(A.createdAt), desc(A.chainSeq)).limit(AUDIT_EXPORT_MAX + 1);
   const truncated = rows.length > AUDIT_EXPORT_MAX;

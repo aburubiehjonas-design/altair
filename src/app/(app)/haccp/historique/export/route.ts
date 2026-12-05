@@ -13,7 +13,7 @@ import { fmtDateTime } from "@/lib/haccp/format";
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "haccp.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "haccp.view") || !hasPermission(s.ctx, "haccp.export")) return new Response("Accès refusé", { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   if (!isHistoryModule(sp.m ?? "")) return new Response("Module inconnu", { status: 400 });
   const m = sp.m as (typeof HISTORY_MODULES)[number]["code"];

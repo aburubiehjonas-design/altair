@@ -14,7 +14,7 @@ const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "haccp.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "haccp.view") || !hasPermission(s.ctx, "haccp.export")) return new Response("Accès refusé", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const e = sp.get("e") ?? "", from = sp.get("from"), to = sp.get("to");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(e)) return new Response("Établissement invalide.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });

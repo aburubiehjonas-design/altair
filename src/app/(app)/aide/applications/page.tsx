@@ -53,17 +53,17 @@ export default async function InstallGuidePage() {
 
         <Card data-guide="haccp">
           <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><ClipboardCheck className="h-5 w-5 text-accent" aria-hidden />3. La tablette HACCP (en cuisine)</h2>
-          <p className="mb-4 text-sm text-muted">La tablette n&apos;ouvre que l&apos;HACCP : relevés de température, réceptions, nettoyage, listes de contrôle, huiles, traçabilité. Chaque relevé porte le nom du salarié qui l&apos;a fait.</p>
+          <p className="mb-4 text-sm text-muted">La tablette n&apos;ouvre que les modules choisis (HACCP seul, ou cuisine : HACCP, commandes, stocks, inventaires, fiches techniques, réception ; bar ; manager : réservations, groupes, checklists, maintenance, planning, validation des pointages). Chaque action porte le nom du salarié identifié, qui n&apos;y voit que ce que ses propres droits permettent.</p>
           <ol className="space-y-3">
             <Step n={1}>Chaque salarié qui fait des relevés a un accès ALTAIR (étape 1, case « HACCP » cochée) et un code à 4 chiffres : fixé par le responsable dans Pointeuse › Codes PIN, ou choisi par le salarié dans Mon profil si vous l&apos;avez permis.</Step>
-            <Step n={2}>{manager ? <><Link href="/tablettes" className="text-accent hover:underline">Tablettes</Link>, « Ajouter une tablette », usage « Tablette HACCP ». </> : <>Le responsable ajoute la tablette HACCP dans le menu Tablettes. </>}Puis, sur la tablette, comme la borne : <span className="font-mono">altair.klencio.fr/tablette</span>, le code, l&apos;icône, l&apos;accès guidé.</Step>
+            <Step n={2}>{manager ? <><Link href="/tablettes" className="text-accent hover:underline">Tablettes</Link>, « Ajouter une tablette », usage « Tablette de service », modèle « Tablette HACCP seule » ou « Tablette cuisine » (vous cochez les modules affichés). </> : <>Le responsable ajoute la tablette dans le menu Tablettes et choisit ses modules. </>}Puis, sur la tablette, comme la borne : <span className="font-mono">altair.klencio.fr/tablette</span>, le code, l&apos;icône, l&apos;accès guidé.</Step>
             <Step n={3}>Pour un relevé : toucher son nom, taper son code PIN, faire le relevé, puis « Terminer ». Sans toucher l&apos;écran pendant 3 minutes, la tablette se referme seule.</Step>
           </ol>
         </Card>
 
         <Card>
           <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><Tablet className="h-5 w-5 text-accent" aria-hidden />Tablette perdue, volée ou remplacée</h2>
-          <p className="text-sm text-muted">Dans Tablettes : « Retirer » coupe l&apos;accès tout de suite ; « Réappairer » donne un nouveau code pour la tablette de remplacement (l&apos;ancienne est déconnectée).</p>
+          <p className="text-sm text-muted">Dans Tablettes : « Révoquer » coupe l&apos;accès tout de suite, même si la tablette revient en ligne plus tard ; « Réappairer » donne un nouveau code pour la tablette de remplacement (l&apos;ancienne est déconnectée).</p>
         </Card>
       </div>
     </>

@@ -18,7 +18,7 @@ const num = (v: { toString(): string } | null | undefined) => (v == null ? "" : 
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "stock.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "stock.view") || !hasPermission(s.ctx, "stock.export")) return new Response("Accès refusé", { status: 403 });
   const ests = await listEstablishments(s.ctx);
   const wanted = new URL(req.url).searchParams.get("e");
   const est = ests.find((e) => e.e.id === wanted) ?? ests[0];

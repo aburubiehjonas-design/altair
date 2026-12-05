@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.192.0] — 05/12/2026 — Tablettes à modules et accès par module (V2 §4 et §9)
+
+### Ajouté
+- **Tablettes** : la « tablette HACCP » devient une tablette de service dont on choisit les modules (HACCP, réception, commandes, stocks, inventaires, fiches techniques, réservations, demandes de groupes, checklists, maintenance, planning, validation des pointages). Modèles cuisine, bar et manager, service associé, statut en ligne (signal chaque minute), dernière activité, salarié identifié, modification et révocation à distance. Les droits d'une tablette sont ceux de ses modules croisés avec ceux du salarié identifié ; une tablette révoquée ne peut plus rien envoyer, même en revenant en ligne. Migration 0136 : les tablettes HACCP existantes deviennent des tablettes de service avec le seul module HACCP.
+- **Accès et permissions** : matrice par module et par action (voir, créer et modifier, valider, supprimer ou annuler, exporter, finances et données sensibles) sur la fiche d'accès d'un membre.
+- **Exports** : huit droits d'export séparés de la consultation (HACCP, stocks, équipe, préparation de paie, clients, documents, rapports, journal d'audit), vérifiés dans les routes de téléchargement et dans les services. Donnés par défaut à qui avait déjà l'accès (aucune perte), jamais au compte de cuisine partagé.
+- **Accès par service** : un membre peut être limité à certains services (Cuisine, Salle, Bar…). Équipe, fiches salariés, planning, émargement et pointeuse ne montrent et ne modifient alors que ces services, y compris par appel direct ; publication service par service, budget de semaine réservé à qui voit tout.
+- **Profils d'accès modifiables** (Administration › Profils d'accès) : profils de l'organisation créés, modifiés, supprimés, appliqués en un clic (droits et services), avec des profils prédéfinis (un par rôle et par métier) à installer puis adapter.
+
 ## [0.190.0] — 04/12/2026 — Premiers parcours du restaurant pilote
 
 ### Ajouté

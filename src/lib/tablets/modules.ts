@@ -32,9 +32,9 @@ export interface TabletModuleDef {
 export const TABLET_MODULES: Record<TabletModule, TabletModuleDef> = {
   haccp: { label: "HACCP", href: "/haccp", paths: ["/haccp"], permissions: ["haccp.view", "haccp.record"], entry: "haccp.record", manage: "haccp.manage",
     hint: "Relevés de températures, traçabilité, nettoyage, huiles, checklists HACCP." },
-  reception: { label: "Réception des marchandises", href: "/haccp/receptions", paths: ["/haccp/receptions"], permissions: ["haccp.view", "haccp.record"], entry: "haccp.record", manage: "haccp.manage",
-    hint: "Contrôle à réception : températures, DLC, état des colis, photos." },
-  commandes: { label: "Commandes fournisseurs", href: "/achats/commandes", paths: ["/achats/commandes"], permissions: ["purchases.view", "purchases.manage"], entry: "purchases.view", manage: "purchases.manage",
+  reception: { label: "Réception des marchandises", href: "/haccp/receptions", paths: ["/haccp/receptions", "/achats/commandes"], permissions: ["haccp.view", "haccp.record", "purchases.view", "purchases.manage"], entry: "haccp.record", manage: "haccp.manage",
+    hint: "Contrôle à réception (températures, DLC, photos) et réception des commandes, y compris livraison partielle." },
+  commandes: { label: "Commandes fournisseurs", href: "/achats/commandes/du-jour", paths: ["/achats/commandes"], permissions: ["purchases.view", "purchases.manage"], entry: "purchases.view", manage: "purchases.manage",
     hint: "Commandes du jour, bons de commande, réception d'une commande (cuisine ou boissons au bar)." },
   stocks: { label: "Stocks", href: "/stocks", paths: ["/stocks"], permissions: ["stock.view", "stock.manage"], entry: "stock.view", manage: "stock.manage",
     hint: "Niveaux de stock, pertes, dates limites, transferts." },

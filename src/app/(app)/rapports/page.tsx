@@ -31,7 +31,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const chosen = q.custom.indicators ?? [];
   const effective = customized ? effectiveIndicators(q.custom.indicators, q.custom.audience) : null;
   const audienceLabel = REPORT_AUDIENCES.find((a) => a.code === q.custom.audience)?.label ?? null;
-  const exports = EXPORTS.filter((x) => hasPermission(s.ctx, x.permission));
+  const exports = hasPermission(s.ctx, "reports.export") ? EXPORTS.filter((x) => hasPermission(s.ctx, x.permission)) : [];
   const manage = hasPermission(s.ctx, "reports.manage");
   const [schedules, mail] = manage ? await Promise.all([listSchedules(s.ctx), activeMailConfig(s.ctx.organizationId)]) : [[], null];
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs lg:h-8 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
