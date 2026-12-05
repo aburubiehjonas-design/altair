@@ -8650,6 +8650,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "dish_outages_org_idx": {
+          "name": "dish_outages_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {

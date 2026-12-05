@@ -4755,6 +4755,7 @@ export const dishOutages = pgTable("dish_outages", {
   createdAt: createdAt(),
 }, (t) => [
   index("dish_outages_day_idx").on(t.establishmentId, t.businessDay),
+  index("dish_outages_org_idx").on(t.organizationId),
 ]);
 
 /**
