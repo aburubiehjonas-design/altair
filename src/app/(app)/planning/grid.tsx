@@ -156,11 +156,11 @@ const btnGhost = cn(btn, "border border-border bg-surface text-fg hover:bg-surfa
 /** Horaires du shift (début, fin, pause, étiquette) : formulaire commun à l'ajout et à la modification. */
 function ShiftFields({ v, set, idp }: { v: { startTime: string; endTime: string; breakMinutes: string; tag: string }; set: (k: "startTime" | "endTime" | "breakMinutes" | "tag", x: string) => void; idp: string }) {
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-2 gap-2">
       <div><label htmlFor={`${idp}-s`} className={small}>Début</label><input id={`${idp}-s`} type="time" value={v.startTime} onChange={(e) => set("startTime", e.target.value)} className={field} required /></div>
       <div><label htmlFor={`${idp}-e`} className={small}>Fin</label><input id={`${idp}-e`} type="time" value={v.endTime} onChange={(e) => set("endTime", e.target.value)} className={field} required /></div>
       <div><label htmlFor={`${idp}-b`} className={small}>Pause (min)</label><input id={`${idp}-b`} inputMode="numeric" value={v.breakMinutes} onChange={(e) => set("breakMinutes", e.target.value)} className={field} placeholder="0" /></div>
-      <div className="col-span-3"><label htmlFor={`${idp}-t`} className={small}>Nom du shift</label>
+      <div><label htmlFor={`${idp}-t`} className={small}>Nom du shift</label>
         <input id={`${idp}-t`} list="pl-tags" value={v.tag} onChange={(e) => set("tag", e.target.value)} className={field} placeholder="Matin, Fermeture…" />
         <datalist id="pl-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>
       </div>
