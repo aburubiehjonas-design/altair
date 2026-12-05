@@ -16,6 +16,7 @@ export default function PurchasesLayout({ children }: { children: ReactNode }) {
         { href: "/achats/avoirs", label: "Demandes d'avoir" },
         { href: "/achats/prix", label: "Prix" },
         { href: "/achats/reglages", label: "Réglages" },
+        { href: "/achats/appareils", label: "Tablettes et téléphones" },
       ]} /></div>
       {children}
     </>

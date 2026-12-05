@@ -988,6 +988,13 @@
       "when": 1796489886790,
       "tag": "0140_retrait_mode_demonstration",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1796497211474,
+      "tag": "0141_tablette_achats",
+      "breakpoints": true
     }
   ]
 }
