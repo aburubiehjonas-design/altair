@@ -88,5 +88,8 @@ export async function declareOutageAction(_p: FormState, f: FormData): Promise<F
   });
 }
 export async function restoreOutageAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("logbook.use", async (ctx) => { await restoreOutage(ctx, str(f, "id")); return "Plat de nouveau disponible : l'équipe est prévenue."; });
+  return run("logbook.use", async (ctx) => {
+    const r = await restoreOutage(ctx, str(f, "id"));
+    return r.notified ? `Plat de nouveau disponible : ${r.notified} personne(s) prévenue(s).` : "Plat de nouveau disponible (personne d'autre au planning à prévenir).";
+  });
 }

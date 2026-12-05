@@ -63,7 +63,7 @@ export function ShiftEditor({ c, employees, teams, shift, defaults, templates = 
       </form>
       {shift && (
         <form action={da} onSubmit={daSubmit}>
-          <Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><input type="hidden" name="date" value={shift.date} />
+          <Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><input type="hidden" name="date" value={shift.date} /><input type="hidden" name="version" value={shift.updatedAt ? new Date(shift.updatedAt).toISOString() : "none"} />
           <Button type="submit" size="sm" variant="danger" disabled={dp}>Supprimer ce shift</Button>
           <Msg s={ds} />
         </form>
@@ -258,13 +258,13 @@ function TemplateQuickAdd({ c, templates, defaults }: { c: Ctx; templates: { id:
 }
 
 /** Suppression de shifts sur plusieurs salariés et plusieurs jours à la fois (les shifts validés restent). */
-export function BulkDeleteForm({ c, employees, days }: { c: Ctx; employees: { id: string; name: string; team: string }[]; days: { date: string; label: string }[] }) {
+export function BulkDeleteForm({ c, employees, days, readAt }: { c: Ctx; employees: { id: string; name: string; team: string }[]; days: { date: string; label: string }[]; readAt: string }) {
   const [s, a, p] = useActionState(bulkDeleteAction, init);
   const aSubmit = useKeptSubmit(s, a);
   const teams = [...new Set(employees.map((e) => e.team))];
   return (
     <form action={a} onSubmit={(e) => { if (!window.confirm("Supprimer les shifts sélectionnés ? Les shifts déjà validés sont conservés.")) { e.preventDefault(); return; } aSubmit(e); }} className="space-y-3" data-bulk-delete>
-      <Hidden c={c} />
+      <Hidden c={c} /><input type="hidden" name="readAt" value={readAt} />
       <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
         <fieldset className="space-y-2 text-sm">
           <legend className="mb-1.5 text-[13px] font-medium text-fg">Salariés</legend>

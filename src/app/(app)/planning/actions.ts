@@ -49,7 +49,7 @@ export async function assignReplacementAction(_p: ActionState, f: FormData): Pro
 
 export async function deleteShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
-  try { await deleteShift(s.ctx, str(f, "id")); } catch (e) { return toError(e); }
+  try { await deleteShift(s.ctx, str(f, "id"), undefined, str(f, "version") || null); } catch (e) { return toError(e); }
   revalidatePath("/planning");
   redirect(back(f, str(f, "date")));
 }
@@ -138,7 +138,7 @@ export async function setBudgetAction(_p: ActionState, f: FormData): Promise<Act
 export async function bulkDeleteAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    const r = await deleteShifts(s.ctx, str(f, "establishmentId"), { employeeIds: f.getAll("employeeIds").map(String), dates: f.getAll("dates").map(String), includeUnassigned: f.get("unassigned") === "on" });
+    const r = await deleteShifts(s.ctx, str(f, "establishmentId"), { employeeIds: f.getAll("employeeIds").map(String), dates: f.getAll("dates").map(String), includeUnassigned: f.get("unassigned") === "on", readAt: str(f, "readAt") || null });
     revalidatePath("/planning");
     return { status: "success", message: `${r.deleted} shift(s) supprimé(s).${r.keptValidated ? ` ${r.keptValidated} shift(s) déjà validé(s) conservé(s).` : ""}`, fieldErrors: {} };
   } catch (e) { return toError(e); }
@@ -148,14 +148,14 @@ export type DndResult = { ok: boolean; message: string };
 const dndError = (e: unknown): DndResult => ({ ok: false, message: toError(e).message ?? "Erreur" });
 
 /** Glisser-déposer d'un shift (déplacer, ou copier avec Alt / Ctrl) : autre salarié, autre jour ou nouveaux horaires. */
-export async function moveShiftDnd(input: { id: string; employeeId?: string | null; team?: string | null; date?: string; startTime?: string; endTime?: string; copy?: boolean }): Promise<DndResult> {
+export async function moveShiftDnd(input: { id: string; version?: string | null; employeeId?: string | null; team?: string | null; date?: string; startTime?: string; endTime?: string; copy?: boolean }): Promise<DndResult> {
   const s = await requirePage("team.manage");
   try {
     await moveShift(s.ctx, String(input.id), {
       employeeId: input.employeeId === undefined ? undefined : input.employeeId ? String(input.employeeId) : null,
       team: input.team ? String(input.team) : null, date: input.date ? String(input.date) : undefined,
       startTime: input.startTime ? String(input.startTime) : undefined, endTime: input.endTime ? String(input.endTime) : undefined, copy: !!input.copy,
-    });
+    }, undefined, input.version ? String(input.version) : null);
   } catch (e) { return dndError(e); }
   revalidatePath("/planning");
   return { ok: true, message: input.copy ? "Shift copié." : "Shift déplacé." };

@@ -6,6 +6,7 @@
  * Plats épuisés (« 86 ») : déclarés par la cuisine ou la salle (logbook.use), diffusés en notification à l'équipe de service
  * du jour et aux responsables de salle, remis « disponible » de la même façon. Jamais supprimés : la trace du service reste.
  */
+import { serviceDay } from "@/lib/team/clock";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
@@ -21,7 +22,8 @@ import { dayAgenda } from "./reservations";
 
 export { BriefingError };
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+// Journée de service (bascule à 5 h, comme la pointeuse) : un plat épuisé à 23 h le reste après minuit, jusqu'à la fin du service.
+const parisDay = (d: Date) => serviceDay(d);
 
 export const outageSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -66,12 +68,13 @@ export async function restoreOutage(ctx: AccessContext, id: string, now: Date = 
   const est = await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.restoredAt) throw new BriefingError("Ce plat est déjà de nouveau disponible.");
   const to = await serviceRecipients(dbx, ctx, r.establishmentId, r.businessDay);
-  await dbx.transaction(async (tx) => {
-    const [u] = await tx.update(o).set({ restoredAt: now, restoredBy: ctx.userId }).where(and(eq(o.id, id), isNull(o.restoredAt))).returning({ id: o.id });
+  return dbx.transaction(async (tx) => {
+    const [u] = await tx.update(o).set({ restoredAt: now, restoredBy: ctx.userId }).where(and(eq(o.id, id), eq(o.organizationId, ctx.organizationId), isNull(o.restoredAt))).returning({ id: o.id });
     if (!u) throw new BriefingError("Ce plat est déjà de nouveau disponible.");
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "dish_outage.restore", entityType: "dish_outage", entityId: id, before: { restoredAt: null }, after: { restoredAt: now } });
     if (to.length) await dispatchNotification(tx, ctx.organizationId, to, { category: "service", kind: "plat_disponible", title: `${est.name} : ${r.label} de nouveau disponible`,
       body: "Il peut de nouveau être proposé aux clients.", href: `/service/briefing?e=${r.establishmentId}` });
+    return { notified: to.length };
   });
 }
 
@@ -101,7 +104,9 @@ export async function serviceBriefing(ctx: AccessContext, establishmentId: strin
   let reservations: null | {
     closed: boolean; totals: { count: number; covers: number; pending: number };
     services: { name: string; count: number; covers: number; closed: boolean }[];
-    watch: { time: string; name: string; covers: number; vip: boolean; allergies: string | null; consentMissing: boolean; request: string | null; tables: string }[];
+    watch: { time: string; name: string; covers: number; vip: boolean; allergies: string | null; consentMissing: boolean; onlineAllergies: string | null; request: string | null; tables: string }[];
+    /** Fiches clients non lues (pas de customers.view) : VIP et allergies des fiches masqués ; celles déclarées en ligne restent visibles. */
+    customersHidden: boolean;
   } = null;
   if (can("reservations.view")) {
     const a = await dayAgenda(ctx, establishmentId, day, dbx);
@@ -113,12 +118,14 @@ export async function serviceBriefing(ctx: AccessContext, establishmentId: strin
       : [];
     const watch = counted.map((r) => {
       const cu = customers.find((x) => x.id === r.customerId);
-      return { time: r.time, name: r.name, covers: r.covers, vip: !!cu?.vip, allergies: cu?.allergies ?? null, consentMissing: !!cu?.allergies && !cu.consent, request: r.request, tables: r.tables.map((t) => t.label).join(", ") };
-    }).filter((r) => r.vip || r.allergies || r.request || r.covers >= 8).sort((x, y) => x.time.localeCompare(y.time));
+      // Allergies déclarées en ligne avec l'accord du client (lot 9) : propres à la réservation, toujours montrées.
+      return { time: r.time, name: r.name, covers: r.covers, vip: !!cu?.vip, allergies: cu?.allergies ?? null, consentMissing: !!cu?.allergies && !cu.consent,
+        onlineAllergies: r.allergies ?? null, request: r.request, tables: r.tables.map((t) => t.label).join(", ") };
+    }).filter((r) => r.vip || r.allergies || r.onlineAllergies || r.request || r.covers >= 8).sort((x, y) => x.time.localeCompare(y.time));
     reservations = {
       closed: !!a.closedDay, totals: a.totals,
       services: a.services.map((s) => ({ name: s.service.name, count: s.count, covers: s.covers, closed: s.closed })),
-      watch,
+      watch, customersHidden: !can("customers.view") && ids.length > 0,
     };
   }
 
@@ -138,6 +145,6 @@ export async function serviceBriefing(ctx: AccessContext, establishmentId: strin
   }
 
   const outages = await listOutages(ctx, establishmentId, day, dbx);
-  return { day, establishment: { id: est.id, name: est.name }, teams, staffCount: roster.length, reservations, logbook, openIncidents, outages };
+  return { day, establishment: { id: est.id, name: est.name }, teams, staffCount: new Set(roster.map((r) => r.employeeId)).size, reservations, logbook, openIncidents, outages };
 }
 export type ServiceBriefing = Awaited<ReturnType<typeof serviceBriefing>>;

@@ -136,12 +136,17 @@ export async function updateShift(ctx: AccessContext, id: string, input: ShiftIn
   });
 }
 
-export async function deleteShift(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+export async function deleteShift(ctx: AccessContext, id: string, dbx: DB = defaultDb, expectedVersion?: string | null) {
   assertPermission(ctx, "team.manage");
   const before = await loadShift(ctx, id, dbx);
   assertNotValidated(before, "le supprimer");
+  // MET-007 : on ne supprime pas un shift qu'un autre responsable vient de modifier sans l'avoir revu.
+  const expected = expectedVersion || shiftVersion(before);
+  if (expected !== shiftVersion(before)) throw new PlanningError(SHIFT_CHANGED_MESSAGE);
   await dbx.transaction(async (tx) => {
-    await tx.delete(schema.shifts).where(eq(schema.shifts.id, id));
+    const same = expected === "none" ? isNull(schema.shifts.updatedAt) : sql`date_trunc('milliseconds', ${schema.shifts.updatedAt}) = ${new Date(expected).toISOString()}::timestamptz`;
+    const del = await tx.delete(schema.shifts).where(and(eq(schema.shifts.id, id), eq(schema.shifts.organizationId, ctx.organizationId), isNull(schema.shifts.validatedAt), same)).returning({ id: schema.shifts.id });
+    if (!del.length) throw new PlanningError(SHIFT_CHANGED_MESSAGE);
     await markChanged(tx, ctx, before.establishmentId, before.date);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.delete", entityType: "shift", entityId: id, before });
   });
@@ -289,13 +294,22 @@ export async function findReplacements(ctx: AccessContext, shiftId: string, dbx:
   const prevSunday = addDays(w.monday, -1);
   const prev = shift.date === w.monday ? await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.date, prevSunday))) : [];
   const others = allShifts.filter((s) => s.id !== shift.id);
+  // Un shift du dimanche : le repos de 11 h se vérifie aussi avec le lundi suivant (semaine d'après).
+  const nextMonday = addDays(w.monday, 7);
+  const next = shift.date === addDays(w.monday, 6) ? await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.date, nextMonday))) : [];
   const candidates = [];
   for (const r of w.rows) {
     const e = r.employee;
     if (e.id === shift.employeeId || e.archivedAt || e.team !== shift.team || !r.contractByDay[shift.date]) continue;
-    if (r.absences.some((a) => a.date === shift.date)) continue;
+    // Seule une absence d'une journée entière écarte le salarié ; une demi-journée est contrôlée par les règles ci-dessous.
+    if (r.absences.some((a) => a.date === shift.date && a.part === "journee")) continue;
+    const mine = { ...shift, employeeId: e.id };
     const before = checkEmployeeWeek(e.id, e.team, w.monday, [...prev, ...others], r.absences, { birthDate: e.birthDate });
-    const after = checkEmployeeWeek(e.id, e.team, w.monday, [...prev, ...others, { ...shift, employeeId: e.id }], r.absences, { birthDate: e.birthDate });
+    const after = checkEmployeeWeek(e.id, e.team, w.monday, [...prev, ...others, mine], r.absences, { birthDate: e.birthDate });
+    if (next.length) {
+      before.push(...checkEmployeeWeek(e.id, e.team, nextMonday, [...others, ...next], [], { birthDate: e.birthDate }).filter((a) => a.date === nextMonday));
+      after.push(...checkEmployeeWeek(e.id, e.team, nextMonday, [...others, ...next, mine], [], { birthDate: e.birthDate }).filter((a) => a.date === nextMonday));
+    }
     const key = (a: ComplianceAlert) => `${a.level}|${a.date}|${a.message}`;
     const known = new Set(before.map(key));
     const added = after.filter((a) => !known.has(key(a)));
@@ -674,7 +688,7 @@ export async function weekPerformance(ctx: AccessContext, establishmentId: strin
  * Supprime en une fois les shifts de plusieurs salariés (et/ou à pourvoir) sur les jours choisis d'une semaine.
  * Les shifts déjà validés (heures réelles) sont gardés : ils servent à la paie.
  */
-export async function deleteShifts(ctx: AccessContext, establishmentId: string, input: { employeeIds: string[]; dates: string[]; includeUnassigned?: boolean; team?: string | null }, dbx: DB = defaultDb) {
+export async function deleteShifts(ctx: AccessContext, establishmentId: string, input: { employeeIds: string[]; dates: string[]; includeUnassigned?: boolean; team?: string | null; readAt?: string | null }, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const ids = [...new Set(input.employeeIds)].filter(isUuid);
@@ -692,6 +706,9 @@ export async function deleteShifts(ctx: AccessContext, establishmentId: string, 
     const rows = await tx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId),
       inArray(schema.shifts.date, dates), who));
     const del = rows.filter((x) => !x.validatedAt);
+    // MET-007 : un shift créé ou modifié après l'affichage de la page n'a pas été vu par la personne qui supprime.
+    const readAt = input.readAt ? Date.parse(input.readAt) : NaN;
+    if (Number.isFinite(readAt) && del.some((x) => (x.updatedAt ?? x.createdAt).getTime() > readAt)) throw new PlanningError(SHIFT_CHANGED_MESSAGE);
     if (del.length) await tx.delete(schema.shifts).where(inArray(schema.shifts.id, del.map((x) => x.id)));
     for (const m of new Set(del.map((x) => mondayOf(x.date)))) await markChanged(tx, ctx, establishmentId, m);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.bulk_delete", entityType: "establishment", entityId: establishmentId,
@@ -704,7 +721,7 @@ export async function deleteShifts(ctx: AccessContext, establishmentId: string, 
  * Glisser-déposer : déplace (ou copie) un shift vers un autre salarié, une autre équipe, un autre jour, ou de nouveaux horaires.
  * Mêmes contrôles qu'une modification ; un shift validé ne bouge pas.
  */
-export async function moveShift(ctx: AccessContext, id: string, to: { employeeId?: string | null; team?: string | null; date?: string; startTime?: string; endTime?: string; copy?: boolean }, dbx: DB = defaultDb) {
+export async function moveShift(ctx: AccessContext, id: string, to: { employeeId?: string | null; team?: string | null; date?: string; startTime?: string; endTime?: string; copy?: boolean }, dbx: DB = defaultDb, expectedVersion?: string | null) {
   assertPermission(ctx, "team.manage");
   // Une copie lit le shift d'origine sans le modifier : elle peut partir d'un mois clos (la cible est contrôlée à la création).
   const s = await loadShift(ctx, id, dbx, { write: !to.copy });
@@ -714,7 +731,7 @@ export async function moveShift(ctx: AccessContext, id: string, to: { employeeId
     establishmentId: s.establishmentId, employeeId, team: employeeId ? null : (to.team ?? s.team), date: to.date ?? s.date,
     startTime: to.startTime ?? s.startTime, endTime: to.endTime ?? s.endTime, breakMinutes: s.breakMinutes, tag: s.tag, note: s.note, color: s.color,
   };
-  return to.copy ? createShift(ctx, input, dbx) : updateShift(ctx, id, input, dbx);
+  return to.copy ? createShift(ctx, input, dbx) : updateShift(ctx, id, input, dbx, expectedVersion);
 }
 
 export const templateSchema = z.object({

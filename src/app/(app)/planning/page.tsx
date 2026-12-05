@@ -57,7 +57,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const panel = bulk ? (
     <Card className="mb-6 max-w-4xl">
       <CardTitle action={<Link href={closeHref} className="text-xs text-muted hover:text-fg">Fermer</Link>} hint="Les shifts déjà validés (heures réelles) sont conservés">Supprimer des shifts sur plusieurs personnes</CardTitle>
-      <BulkDeleteForm c={c} employees={w.rows.filter((r) => shownTeams.includes(r.employee.team)).map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }))}
+      <BulkDeleteForm c={c} readAt={new Date().toISOString()} employees={w.rows.filter((r) => shownTeams.includes(r.employee.team)).map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }))}
         days={w.days.map((d, i) => ({ date: d, label: `${DAY_LABELS[i]} ${shortDate(d)}` }))} />
     </Card>
   ) : canManage && (editShift || addFor || absFor) ? (
@@ -112,7 +112,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const chipClass = (x: (typeof allShifts)[number]) => cn("block rounded-md border px-1.5 py-1 text-[11px] leading-tight", shiftColor(x).cls, canManage && "hover:ring-1 hover:ring-accent");
   const chipHref = (x: (typeof allShifts)[number]) => `${base}&semaine=${monday}&shift=${x.id}${vue === "jour" ? `&vue=jour&jour=${jour}` : ""}`;
   const chip = (x: (typeof allShifts)[number]) => canManage && !x.validatedAt
-    ? <DraggableShift key={x.id} id={x.id} href={chipHref(x)} className={chipClass(x)} title="Glisser vers une autre case pour déplacer (Alt ou Ctrl : copier)">{chipBody(x)}</DraggableShift>
+    ? <DraggableShift key={x.id} id={x.id} version={shiftVersion(x)} href={chipHref(x)} className={chipClass(x)} title="Glisser vers une autre case pour déplacer (Alt ou Ctrl : copier)">{chipBody(x)}</DraggableShift>
     : <Link key={x.id} href={canManage ? chipHref(x) : "#"} className={chipClass(x)}>{chipBody(x)}</Link>;
   /** Heures réellement pointées (pointeuse), sous le planning : seulement pour les rôles qui voient la pointeuse. */
   const clockedLine = (empId: string, d: string) => {
@@ -372,7 +372,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                         <div key={x.id} className="grid grid-cols-[9rem_1fr] items-center gap-2 text-xs">
                           <span className="truncate">{r ? `${r.employee.firstName} ${r.employee.lastName}` : <span className="text-warning">À pourvoir</span>}</span>
                           <div className="relative h-7 rounded-md bg-surface-2">
-                            <TimelineBar id={x.id} href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&shift=${x.id}`} start={sp2.start} end={sp2.end} from={from} to={to}
+                            <TimelineBar id={x.id} version={shiftVersion(x)} href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&shift=${x.id}`} start={sp2.start} end={sp2.end} from={from} to={to}
                               label={`${x.startTime}–${x.endTime}${x.tag ? ` · ${x.tag}` : ""}`} className={shiftColor(x).cls} canEdit={canManage && !x.validatedAt} />
                           </div>
                           {x.employeeId && clocked?.get(`${x.employeeId}|${jour}`) && <><span /><div className="-mt-1">{clockedLine(x.employeeId, jour)}</div></>}

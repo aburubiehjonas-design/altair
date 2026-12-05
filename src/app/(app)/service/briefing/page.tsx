@@ -60,12 +60,14 @@ export default async function BriefingPage({ searchParams }: { searchParams: Pro
                   <p className="text-sm"><span className="font-semibold">{b.reservations.totals.count}</span> réservation(s), <span className="font-semibold">{b.reservations.totals.covers}</span> couvert(s){b.reservations.totals.pending ? `, dont ${b.reservations.totals.pending} à confirmer` : ""}.</p>
                   {b.reservations.services.length > 0 && <ul className="mt-2 flex flex-wrap gap-2 text-sm">{b.reservations.services.map((x) => <li key={x.name}><Badge tone={x.closed ? "neutral" : "info"}>{x.name} : {x.closed ? "fermé" : `${x.covers} couverts`}</Badge></li>)}</ul>}
                   <h3 className="mb-2 mt-4 text-sm font-semibold">À surveiller (VIP, allergies, demandes, grandes tables)</h3>
-                  {!b.reservations.watch.length ? <p className="text-sm text-muted">Rien de particulier signalé.</p> : (
+                  {b.reservations.customersHidden && <p className="mb-2 text-xs text-muted">Fiches clients non visibles avec votre rôle : VIP et allergies notées sur les fiches ne sont pas affichés ici (celles déclarées en ligne le sont). Demandez-les au responsable.</p>}
+                  {!b.reservations.watch.length ? <p className="text-sm text-muted">Rien de particulier signalé{b.reservations.customersHidden ? " dans ce que votre rôle peut voir" : ""}.</p> : (
                     <ul className="divide-y divide-border text-sm">{b.reservations.watch.map((r, i) => (
                       <li key={i} className="py-2">
                         <span className="font-medium">{r.time} · {r.name} · {r.covers} pers.</span>{r.tables && <span className="text-muted"> · table {r.tables}</span>}
                         {r.vip && <Badge tone="warning" className="ml-2"><Star className="mr-0.5 inline h-3 w-3" aria-hidden />VIP</Badge>}
                         {r.allergies && <p className="font-medium text-danger"><AlertTriangle className="mr-1 inline h-3.5 w-3.5" aria-hidden />Allergies : {r.allergies}{r.consentMissing && <span className="font-normal text-muted"> (accord du client à recueillir)</span>}</p>}
+                        {r.onlineAllergies && <p className="font-medium text-danger"><AlertTriangle className="mr-1 inline h-3.5 w-3.5" aria-hidden />Allergies déclarées en ligne : {r.onlineAllergies}</p>}
                         {r.request && <p className="text-muted">{r.request}</p>}
                       </li>
                     ))}</ul>

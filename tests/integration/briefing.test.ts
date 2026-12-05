@@ -95,4 +95,20 @@ describe("Briefing du service", () => {
     expect(w.logbook).not.toBeNull();
     await expect(serviceBriefing(B.ctx, est)).rejects.toThrow(PermissionDeniedError);
   });
+
+  it("allergies déclarées en ligne, fiches clients masquées et effectif sans doublon de coupure (revue lot 10)", async () => {
+    await createReservation(A.ctx, { establishmentId: est, day: today, time: "20:00", covers: 2, name: "Leroy", phone: "0612345604" }, undefined, { allergies: "Sésame", consentAt: new Date() });
+    // Nina fait une coupure : un second shift le soir, elle compte toujours pour une personne.
+    const [nina] = await db.select().from(schema.employees).where(and(eq(schema.employees.organizationId, A.ctx.organizationId), eq(schema.employees.firstName, "Nina")));
+    await createShift(A.ctx, { establishmentId: est, employeeId: nina!.id, date: today, startTime: "19:00", endTime: "23:00" });
+    const b = await serviceBriefing(A.ctx, est);
+    expect(b.staffCount).toBe(2);
+    expect(b.reservations!.watch.find((r) => r.name === "Leroy")).toMatchObject({ onlineAllergies: "Sésame" });
+    expect(b.reservations!.customersHidden).toBe(false);
+    // Lecteur : voit les réservations, pas les fiches clients ; le briefing le dit au lieu de taire les allergies de fiche.
+    const v = await serviceBriefing({ ...A.ctx, role: "viewer" }, est);
+    expect(v.reservations!.customersHidden).toBe(true);
+    expect(v.reservations!.watch.find((r) => r.name === "Leroy")).toMatchObject({ onlineAllergies: "Sésame" });
+  });
 });
+

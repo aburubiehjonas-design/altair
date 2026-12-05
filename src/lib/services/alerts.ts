@@ -86,8 +86,8 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
     });
     out.push(...perEst.flat());
   }
-  // Tâches en retard et maintenance (pannes en cours, entretiens dépassés).
-  if (can("tasks.view") || can("maintenance.view")) {
+  // Tâches en retard, maintenance (pannes en cours, entretiens dépassés) et écart de caisse.
+  if (can("tasks.view") || can("maintenance.view") || (can("finance.view") && can("sales.view"))) {
     const perEst = await mapLimit(dbx, (await estList()).filter((r) => establishmentIds.includes(r.e.id)), 4, async ({ e }) => {
       const out: AlertItem[] = [];
       const id = e.id, name = e.name;
@@ -95,22 +95,24 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
         const t = await taskStats(ctx, id, new Date(), 7, dbx);
         if (t.today.late > 0) out.push({ kind: "tache", severity: "warning", title: `${name} : ${t.today.late} tâche(s) en retard`, detail: t.today.lateTitles.join(", "), href: `/taches?e=${id}`, date: null });
       }
+      // MET-013 : écart de caisse de la veille ou du jour (comptage de fermeture contre espèces attendues d'après les ventes importées).
+      if (can("finance.view") && can("sales.view")) {
+        for (const day of [minusDays(today, 1), today]) {
+          const c = await cashDay(ctx, id, day, dbx);
+          if (!c.gap || c.gap.isZero()) continue;
+          const abs = c.gap.isNegative() ? c.gap.negate() : c.gap;
+          // Couverture partielle des modes de paiement : l'attendu est incertain, l'écart n'est qu'une estimation (jamais en rouge).
+          const partial = c.warnings.length > 0;
+          out.push({ kind: "caisse", severity: !partial && abs.compare(Money.of(CASH_GAP_DANGER)) >= 0 ? "danger" : "warning",
+            title: `${name} : écart de caisse${partial ? " estimé" : ""} de ${c.gap.isNegative() ? "−" : "+"}${formatEUR(abs)} le ${frDay(day)}`,
+            detail: `Compté ${formatEUR(Money.of(c.closing!.countedTotal))}, attendu ${formatEUR(c.expected!)} (espèces des ventes importées moins les sorties).${partial ? ` Écart estimé, à vérifier : ${c.warnings.join(" ")}` : " À expliquer dans le comptage."}`, href: `/service/caisse?e=${id}`, date: day });
+        }
+      }
       if (can("maintenance.view")) {
         const m = await maintenanceStats(ctx, id, new Date(), dbx);
         if (m.blockingIssues > 0) out.push({ kind: "maintenance", severity: "danger", title: `${name} : ${m.blockingIssues} panne(s) bloquante(s)`, detail: "Équipement à l'arrêt signalé par l'équipe.", href: `/maintenance?e=${id}`, date: null });
         else if (m.openIssues > 0) out.push({ kind: "maintenance", severity: "warning", title: `${name} : ${m.openIssues} panne(s) en cours`, detail: "Signalées par l'équipe, pas encore réparées.", href: `/maintenance?e=${id}`, date: null });
         if (m.overdue.length) out.push({ kind: "maintenance", severity: "warning", title: `${name} : entretien en retard`, detail: m.overdue.join(", "), href: `/maintenance?e=${id}`, date: null });
-        // MET-013 : écart de caisse de la veille ou du jour (comptage de fermeture contre espèces attendues d'après les ventes importées).
-        if (can("finance.view") && can("sales.view")) {
-          for (const day of [minusDays(today, 1), today]) {
-            const c = await cashDay(ctx, id, day, dbx);
-            if (!c.gap || c.gap.isZero()) continue;
-            const abs = c.gap.isNegative() ? c.gap.negate() : c.gap;
-            out.push({ kind: "caisse", severity: abs.compare(Money.of(CASH_GAP_DANGER)) >= 0 ? "danger" : "warning",
-              title: `${name} : écart de caisse de ${c.gap.isNegative() ? "−" : "+"}${formatEUR(abs)} le ${frDay(day)}`,
-              detail: `Compté ${formatEUR(Money.of(c.closing!.countedTotal))}, attendu ${formatEUR(c.expected!)} (espèces des ventes importées moins les sorties). À expliquer dans le comptage.`, href: `/service/caisse?e=${id}`, date: day });
-          }
-        }
         // MET-003 : accident ou incident grave encore ouvert, jusqu'à sa clôture avec la suite donnée.
         const urgent = (await listIncidents(ctx, id, { openOnly: true }, dbx)).filter((i) => i.kind === "accident" || i.severity === "grave");
         if (urgent.length) out.push({ kind: "incident", severity: "danger", title: `${name} : ${urgent.length} accident(s) ou incident(s) grave(s) ouvert(s)`,

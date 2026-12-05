@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { db, pool } from "@/lib/db/pool";
+import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
 import { createShift } from "@/lib/services/planning";
@@ -12,7 +12,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 // MET-012 : exploitation du jour par site, feu tricolore, sites à risque en tête. Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>;
-let paris: string, lyon: string, nice: string;
+let paris: string, lyon: string, nice: string, tomId: string;
 const today = todayParis();
 // 10 h à Paris (hiver comme été : l'heure exacte importe peu, seul l'ordre compte).
 const at10 = new Date(`${today}T09:00:00Z`);
@@ -30,6 +30,7 @@ beforeAll(async () => {
   await reportIssue(A.ctx, { equipmentId: frigo, title: "Compresseur arrêté", severity: "bloquant" }, null);
   // Lyon : un serveur prévu à 7 h 30, pas d'arrivée pointée.
   const tom = await createEmployee(A.ctx, { establishmentId: lyon, team: "Salle", firstName: "Tom", birthName: "Fictif", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" } });
+  tomId = tom.id;
   await createShift(A.ctx, { establishmentId: lyon, employeeId: tom.id, date: today, startTime: "07:30", endTime: "15:00" });
   // Nice : un frigo relevé, conforme.
   const f2 = (await saveEquipment(A.ctx, null, { establishmentId: nice, name: "Frigo", kind: "refrigerateur", tempMin: "0", tempMax: "4" })).id;
@@ -55,5 +56,17 @@ describe("Exploitation du jour (vue groupe)", () => {
     // Sans les blocs hygiène et maintenance, Paris n'est jamais présenté « vert » : vue partielle.
     expect(controller.find((x) => x.name === "Paris")!.light).toBe("incomplet");
     await expect(groupOperations({ ...A.ctx, role: "staff" } as AccessContext, at10)).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("un pointage annulé ne vaut pas arrivée ; un site sans rien d'attendu n'est pas vert (revue lot 10)", async () => {
+    await db.insert(schema.clockEvents).values({ organizationId: A.ctx.organizationId, establishmentId: lyon, employeeId: tomId, kind: "in", at: new Date(`${today}T06:31:00Z`),
+      day: today, source: "manuel", status: "annule", cancelReason: "Erreur de saisie", createdBy: A.ctx.userId });
+    const co = await createCompany(A.ctx, { legalName: "Brest SAS" });
+    await createEstablishment(A.ctx, { companyId: co.id, name: "Brest" });
+    const s = await groupOperations(A.ctx, at10);
+    expect(s.find((x) => x.name === "Lyon")!.staff!.late).toEqual(["Tom F. (07:30)"]);
+    const brest = s.find((x) => x.name === "Brest")!;
+    expect(brest.light).toBe("incomplet");
+    expect(brest.reasons.join(" ")).toMatch(/rien à comparer/);
   });
 });

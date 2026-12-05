@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
-import { PlanningError, assignReplacement, createShift, findReplacements, getWeek, setAbsence, shiftVersion, updateShift } from "@/lib/services/planning";
+import { PlanningError, assignReplacement, createShift, deleteShift, deleteShifts, findReplacements, getWeek, moveShift, setAbsence, shiftVersion, updateShift } from "@/lib/services/planning";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -77,5 +77,42 @@ describe("Modifications simultanées du planning (MET-007)", () => {
     expect(again.endTime).toBe("22:00");
     // Le remplaçant suit la même garde.
     await expect(assignReplacement(A.ctx, s.id, dan, shiftVersion(first))).rejects.toThrow(/modifié entre-temps/);
+  });
+});
+
+describe("Remplaçant : lundi suivant et demi-journées (revue lot 10)", () => {
+  it("contrôle le repos avec le lundi de la semaine suivante et n'écarte pas une absence d'une demi-journée", async () => {
+    const gio = await emp("Gio", "Salle"), hugo = await emp("Hugo", "Salle");
+    const sunday = (await createShift(A.ctx, { establishmentId: est, team: "Salle", date: "2027-02-14", startTime: "18:00", endTime: "01:00" })).id;
+    // Gio reprend le lundi 15 à 7 h : 6 h de repos seulement s'il prenait le dimanche soir.
+    await createShift(A.ctx, { establishmentId: est, employeeId: gio, date: "2027-02-15", startTime: "07:00", endTime: "12:00" });
+    // Hugo est absent le dimanche matin seulement : le shift du soir reste possible.
+    await setAbsence(A.ctx, { employeeId: hugo, date: "2027-02-14", kind: "conge_paye", part: "matin" });
+    const ids = (await findReplacements(A.ctx, sunday)).candidates.map((c) => c.employeeId);
+    expect(ids).not.toContain(gio);
+    expect(ids).toContain(hugo);
+  });
+});
+
+describe("Suppression et déplacement sous garde de version (MET-007, revue lot 10)", () => {
+  it("refuse de supprimer ou déplacer un shift modifié depuis la lecture", async () => {
+    const s = await createShift(A.ctx, { establishmentId: est, team: "Salle", date: "2027-02-10", startTime: "18:00", endTime: "23:00" });
+    const read = shiftVersion(s);
+    const changed = await updateShift(A.ctx, s.id, { establishmentId: est, team: "Salle", date: "2027-02-10", startTime: "18:00", endTime: "22:30" }, undefined, read);
+    await expect(deleteShift(A.ctx, s.id, undefined, read)).rejects.toThrow(/modifié entre-temps/);
+    await expect(moveShift(A.ctx, s.id, { date: "2027-02-11" }, undefined, read)).rejects.toThrow(/modifié entre-temps/);
+    const moved = await moveShift(A.ctx, s.id, { date: "2027-02-11" }, undefined, shiftVersion(changed));
+    expect(moved.date).toBe("2027-02-11");
+    await deleteShift(A.ctx, s.id, undefined, shiftVersion(moved));
+  });
+
+  it("la suppression en masse refuse si un shift a changé après l'ouverture de la page", async () => {
+    const s = await createShift(A.ctx, { establishmentId: est, team: "Salle", date: "2027-02-12", startTime: "11:00", endTime: "15:00" });
+    const readAt = new Date(Date.now() - 60_000).toISOString();
+    await expect(deleteShifts(A.ctx, est, { employeeIds: [], dates: ["2027-02-12"], includeUnassigned: true, readAt })).rejects.toThrow(PlanningError);
+    const n = await deleteShifts(A.ctx, est, { employeeIds: [], dates: ["2027-02-12"], includeUnassigned: true, readAt: new Date(Date.now() + 1000).toISOString() });
+    expect(n.deleted).toBeGreaterThanOrEqual(1);
+    const w = await getWeek(A.ctx, est, "2027-02-12");
+    expect(w.unassigned.some((x) => x.id === s.id)).toBe(false);
   });
 });

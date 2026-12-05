@@ -104,6 +104,8 @@ describe("comptage de caisse", () => {
     const cash = (await listAlerts(A.ctx, [est], today)).filter((a) => a.kind === "caisse");
     expect(cash).toEqual([expect.objectContaining({ severity: "danger", title: expect.stringMatching(/Le Bistrot : écart de caisse de \+145,70\s€ le /) })]);
     expect((await listAlerts(waiter, [est], today)).some((a) => a.kind === "caisse")).toBe(false);
+    // Revue lot 10 : le contrôleur de gestion (finance et ventes, sans la maintenance) voit aussi l'écart.
+    expect((await listAlerts({ ...A.ctx, role: "controller" }, [est], today)).some((a) => a.kind === "caisse")).toBe(true);
   });
   it("sorties d'espèces notées par l'équipe et déduites de l'attendu ; annulées par la direction, jamais supprimées", async () => {
     const w = await recordCashWithdrawal(waiter, { establishmentId: est, kind: "fournisseur", amount: "20,00", label: "Pain du boulanger" });
@@ -197,6 +199,8 @@ describe("cahier de liaison et incidents", () => {
     expect((await listIncidents(A.ctx, est, { openOnly: true })).find((i) => i.id === acc.id)!.accident).toMatchObject({ injury: "Brûlure main droite", victim: "Marc Test" });
     const staffView = await listIncidents({ ...waiter, role: "staff" }, est, { openOnly: true }).catch(() => null);
     if (staffView) expect(staffView.find((i) => i.id === acc.id)!.accident).toBeNull();
+    // Le comptable a le dossier sensible pour la paie, pas le détail de santé d'un accident (revue lot 10).
+    expect((await listIncidents({ ...A.ctx, role: "accountant" }, est, { openOnly: true })).find((i) => i.id === acc.id)!.accident).toBeNull();
     const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, acc.id));
     expect(JSON.stringify(audit!.after)).not.toContain("Brûlure");
     const alert = () => listAlerts(A.ctx, [est], today).then((a) => a.filter((x) => x.kind === "incident"));

@@ -57,11 +57,14 @@ export async function reportIncident(ctx: AccessContext, input: z.input<typeof i
   const p = proofPhoto(photo);
   const { victim, witnesses, injury, care, stoppage, ...base } = d;
   const accident = d.kind === "accident" ? { victim, witnesses, injury, care, stoppage } : null;
-  // MET-003 : accident ou incident grave, responsables (maintenance.manage) et RH (team.sensitive) de l'établissement prévenus.
+  // MET-003 : accident ou incident grave, responsables (maintenance.manage) et RH (dossier sensible ET gestion de l'équipe) de l'établissement prévenus.
   const urgent = d.kind === "accident" || d.severity === "grave";
   return dbx.transaction(async (tx) => {
-    const to = urgent ? [...new Set([...await membersWith(tx, ctx.organizationId, "maintenance.manage", d.establishmentId, ctx.userId),
-      ...await membersWith(tx, ctx.organizationId, "team.sensitive", d.establishmentId, ctx.userId)])] : [];
+    const hr = async () => {
+      const manage = new Set(await membersWith(tx, ctx.organizationId, "team.manage", d.establishmentId, ctx.userId));
+      return (await membersWith(tx, ctx.organizationId, "team.sensitive", d.establishmentId, ctx.userId)).filter((u) => manage.has(u));
+    };
+    const to = urgent ? [...new Set([...await membersWith(tx, ctx.organizationId, "maintenance.manage", d.establishmentId, ctx.userId), ...await hr()])] : [];
     const [row] = await tx.insert(schema.incidents).values({ organizationId: ctx.organizationId, establishmentId: d.establishmentId, kind: d.kind, severity: d.severity, title: d.title,
       description: d.description, actionsTaken: d.actionsTaken, occurredAt, photo: p?.data ?? null, photoMime: p?.mime ?? null, reportedBy: ctx.userId, reportedAt: now,
       accident, notifiedUserIds: urgent ? to : null }).returning({ id: schema.incidents.id });
@@ -87,8 +90,12 @@ const cols = () => {
     occurredAt: i.occurredAt, status: i.status, reportedAt: i.reportedAt, closedAt: i.closedAt, followUp: i.followUp, hasPhoto: sql<boolean>`${i.photo} IS NOT NULL`,
     by: reporter.displayName, closedBy: closer.displayName, accident: i.accident, notifiedCount: sql<number>`coalesce(cardinality(${i.notifiedUserIds}), 0)::int` };
 };
-/** Détail d'un accident (lésion, soins, arrêt) : responsables et RH seulement ; les autres voient l'incident sans ce détail. */
-const redact = <T extends { accident: unknown }>(ctx: AccessContext, r: T): T => (hasPermission(ctx, "maintenance.manage") || hasPermission(ctx, "team.sensitive") ? r : { ...r, accident: null });
+/**
+ * Détail d'un accident (lésion, soins, arrêt) : donnée de santé, réservée aux responsables d'exploitation et aux RH
+ * (dossier sensible ET gestion de l'équipe). Le comptable, qui a le dossier sensible pour la paie, voit l'incident sans ce détail.
+ */
+const redact = <T extends { accident: unknown }>(ctx: AccessContext, r: T): T =>
+  (hasPermission(ctx, "maintenance.manage") || (hasPermission(ctx, "team.sensitive") && hasPermission(ctx, "team.manage")) ? r : { ...r, accident: null });
 
 export async function listIncidents(ctx: AccessContext, establishmentId: string, opts: { from?: string; to?: string; openOnly?: boolean } = {}, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
@@ -120,7 +127,7 @@ export async function closeIncident(ctx: AccessContext, id: string, followUp: st
   const before = await getIncident(ctx, id, dbx);
   if (before.status === "clos") throw new IncidentError("Cet incident est déjà clos.");
   await dbx.transaction(async (tx) => {
-    await tx.update(schema.incidents).set({ status: "clos", closedAt: new Date(), closedBy: ctx.userId, followUp: what.slice(0, 1000) }).where(eq(schema.incidents.id, id));
+    await tx.update(schema.incidents).set({ status: "clos", closedAt: new Date(), closedBy: ctx.userId, followUp: what.slice(0, 1000) }).where(and(eq(schema.incidents.id, id), eq(schema.incidents.organizationId, ctx.organizationId)));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "incident.close", entityType: "incident", entityId: id, before: { status: before.status }, after: { status: "clos", followUp: what } });
   });
 }

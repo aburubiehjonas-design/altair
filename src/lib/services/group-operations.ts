@@ -6,7 +6,7 @@
  *  - équipe : personnes au planning, absences du jour, retards de pointage (shift commencé depuis plus de 15 minutes sans arrivée pointée).
  * Chaque bloc n'est rempli que si le rôle y a droit (null = non visible, jamais « 0 »). Lecture seule, sans audit.
  */
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { todayRound } from "./haccp";
@@ -71,7 +71,7 @@ export async function groupOperations(ctx: AccessContext, now: Date = new Date()
       let late: string[] | null = null;
       if (can("clock.view")) {
         const clocked = new Set(people.length ? (await dbx.selectDistinct({ id: c.employeeId }).from(c)
-          .where(and(eq(c.organizationId, ctx.organizationId), eq(c.day, day), eq(c.kind, "in"), inArray(c.employeeId, people)))).map((r) => r.id) : []);
+          .where(and(eq(c.organizationId, ctx.organizationId), eq(c.day, day), eq(c.kind, "in"), ne(c.status, "annule"), inArray(c.employeeId, people)))).map((r) => r.id) : []);
         // Premier shift du jour de chaque personne, commencé depuis plus de 15 minutes, sans arrivée pointée (un shift de nuit commencé la veille n'est pas compté).
         const first = new Map<string, (typeof shifts)[number]>();
         for (const x of shifts) { const f = first.get(x.employeeId!); if (!f || x.start < f.start) first.set(x.employeeId!, x); }
@@ -81,9 +81,12 @@ export async function groupOperations(ctx: AccessContext, now: Date = new Date()
       }
       staff = { planned: people.length, absent: Number(ab!.n), late };
     }
-    const complete = haccp !== null && maintenance !== null && staff !== null && staff.late !== null;
-    const light: Light = reasons.some((r) => r.level === "rouge") ? "rouge" : reasons.length ? "orange" : complete ? "vert" : "incomplet";
-    out.push({ establishmentId: est.id, name: est.name, light, reasons: [...reasons.filter((r) => r.level === "rouge"), ...reasons.filter((r) => r.level === "orange")].map((r) => r.text), haccp, maintenance, incidents, staff });
+    // Rien d'attendu aujourd'hui (aucun relevé prévu, personne au planning) : on ne sait rien du site, il n'est pas « vert ».
+    const nothingExpected = (haccp?.expected ?? 0) === 0 && (staff?.planned ?? 0) === 0;
+    if (nothingExpected && !reasons.length) reasons.push({ level: "incomplet", text: "Aucun relevé de température attendu ni personne au planning aujourd'hui : rien à comparer" });
+    const complete = haccp !== null && maintenance !== null && staff !== null && staff.late !== null && !nothingExpected;
+    const light: Light = reasons.some((r) => r.level === "rouge") ? "rouge" : reasons.some((r) => r.level === "orange") ? "orange" : complete ? "vert" : "incomplet";
+    out.push({ establishmentId: est.id, name: est.name, light, reasons: [...reasons.filter((r) => r.level === "rouge"), ...reasons.filter((r) => r.level === "orange"), ...reasons.filter((r) => r.level === "incomplet")].map((r) => r.text), haccp, maintenance, incidents, staff });
   }
   const rank: Record<Light, number> = { rouge: 0, orange: 1, incomplet: 2, vert: 3 };
   return out.sort((x, y) => rank[x.light] - rank[y.light] || y.reasons.length - x.reasons.length || x.name.localeCompare(y.name, "fr"));

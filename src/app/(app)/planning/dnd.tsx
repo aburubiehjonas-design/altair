@@ -27,10 +27,11 @@ function useDrop() {
   return { pending, msg, run };
 }
 
-export function DraggableShift({ id, href, className, title, children }: { id: string; href: string; className?: string; title?: string; children: ReactNode }) {
+/** `version` (MET-007) : version du shift affiché ; le dépôt est refusé si un collègue l'a modifié entre-temps. */
+export function DraggableShift({ id, version, href, className, title, children }: { id: string; version: string; href: string; className?: string; title?: string; children: ReactNode }) {
   return (
     <Link href={href} draggable data-shift-id={id} title={title} className={cn("cursor-grab active:cursor-grabbing", className)}
-      onDragStart={(e) => { e.dataTransfer.setData(SHIFT_MIME, id); e.dataTransfer.setData("text/plain", id); e.dataTransfer.effectAllowed = "copyMove"; }}>
+      onDragStart={(e) => { e.dataTransfer.setData(SHIFT_MIME, `${id}|${version}`); e.dataTransfer.setData("text/plain", id); e.dataTransfer.effectAllowed = "copyMove"; }}>
       {children}
     </Link>
   );
@@ -63,11 +64,11 @@ export function DropCell({ employeeId, team, date, className, children, disabled
       onDrop={(e) => {
         setOver(false);
         if (disabled) return;
-        const shiftId = e.dataTransfer.getData(SHIFT_MIME), templateId = e.dataTransfer.getData(TEMPLATE_MIME);
+        const [shiftId, version] = e.dataTransfer.getData(SHIFT_MIME).split("|"), templateId = e.dataTransfer.getData(TEMPLATE_MIME);
         if (!shiftId && !templateId) return;
         e.preventDefault();
         if (templateId) run(dropTemplateDnd({ templateId, employeeId, team, date }));
-        else run(moveShiftDnd({ id: shiftId, employeeId, team, date, copy: e.altKey || e.ctrlKey || e.metaKey }));
+        else run(moveShiftDnd({ id: shiftId!, version: version || null, employeeId, team, date, copy: e.altKey || e.ctrlKey || e.metaKey }));
       }}>
       {children}
       {msg && <p role="status" className={cn("mt-1 text-[11px]", msg.ok ? "text-success" : "text-danger")}>{msg.message}</p>}
@@ -82,7 +83,7 @@ const toHHMM = (m: number) => { const x = ((m % 1440) + 1440) % 1440; return `${
  * Barre d'un shift dans la frise du jour : glisser pour décaler (pas de 15 min), glisser le bord droit pour changer la fin.
  * Un simple clic ouvre le shift.
  */
-export function TimelineBar({ id, href, start, end, from, to, label, className, canEdit }: { id: string; href: string; start: number; end: number; from: number; to: number; label: string; className?: string; canEdit: boolean }) {
+export function TimelineBar({ id, version, href, start, end, from, to, label, className, canEdit }: { id: string; version: string; href: string; start: number; end: number; from: number; to: number; label: string; className?: string; canEdit: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const [delta, setDelta] = useState<{ s: number; e: number } | null>(null);
@@ -113,7 +114,7 @@ export function TimelineBar({ id, href, start, end, from, to, label, className, 
     if (!d) return;
     if (!d.moved || !delta || (delta.s === 0 && delta.e === 0)) { setDelta(null); if (!d.moved) router.push(href); return; }
     const ns = toHHMM(start + delta.s), ne = toHHMM(end + delta.e);
-    run(moveShiftDnd({ id, startTime: ns, endTime: ne }).then((r) => { setDelta(null); return r; }));
+    run(moveShiftDnd({ id, version, startTime: ns, endTime: ne }).then((r) => { setDelta(null); return r; }));
   };
   return (
     <div ref={ref} data-timeline-shift={id} role={canEdit ? "button" : undefined} tabIndex={canEdit ? 0 : undefined}
