@@ -53,7 +53,7 @@ export async function importWithMapping(ctx: AccessContext, input: {
   await requireEstablishment(ctx, input.establishmentId, dbx);
   const conv = convertWithMapping(input.content, input.mapping);
   if (conv.errors.length) return { ok: false, errors: conv.errors.slice(0, 200), warnings: conv.warnings };
-  const r = await importSalesFile(ctx, { establishmentId: input.establishmentId, fileName: input.fileName, content: conv.content, today: input.today, format: "v2" }, dbx);
+  const r = await importSalesFile(ctx, { establishmentId: input.establishmentId, fileName: input.fileName, content: conv.content, today: input.today, format: "v2", mappedExport: true }, dbx);
   if (!r.ok) return { ok: false, errors: r.errors, warnings: [...conv.warnings, ...r.warnings] };
   const headers = sniffCsv(input.content).headers;
   const signature = headerSignature(headers);

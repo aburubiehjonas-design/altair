@@ -17,14 +17,38 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.188.0",
-    date: "2026-12-04",
+    version: "0.191.0",
+    date: "2026-12-05",
     title: "Les Flash de la journée, préparés pour vous",
     highlights: [
       { text: "Nouvelle page Flash : les quatre Flash de la journée (Let's Start, Avant midi, Flash 16h, fermeture) avec leur heure, leur avancement et ce qu'il reste à faire.", href: "/flash" },
       { text: "Les chiffres se remplissent seuls : objectif de CA du jour, objectif de masse salariale, CA de la caisse de 7 h à 12 h, CA, couverts, ticket moyen et couvert moyen du midi, groupes, Go City, responsable au planning. Chaque valeur dit si elle vient de la caisse, d'un calcul ou d'une saisie ; une donnée absente reste « Donnée manquante »." },
       { text: "Photos prises depuis le téléphone (feuille de match, devanture, ardoise), brouillon enregistré tout seul, bouton Valider en bas de l'écran." },
       { text: "Une fois validé, le message est figé et prêt à partager : copiez-le ou ouvrez WhatsApp avec le message déjà écrit. ALTAIR n'envoie rien tout seul." },
+    version: "0.190.0",
+    date: "2026-12-04",
+    title: "Suivre les acomptes et préparer la fermeture",
+    highlights: [
+      { text: "Dans Commercial, la vue Encaissements à vérifier remonte les devis acceptés, en commençant par les événements arrivés à échéance dont l’acompte n’est pas enregistré.", href: "/commercial" },
+      { text: "Dans le rapport de fermeture, un aperçu mobile du Flash réunit les chiffres du jour accessibles à ton compte, avec leur source.", href: "/rapports/fermeture" },
+      { text: "L’import de caisse conserve les articles identiques dans un ticket quand le fichier ne donne pas de référence de ligne. Deux imports simultanés du même ticket détaillé ne peuvent plus le compter deux fois.", href: "/ventes" },
+    ],
+  },
+  {
+    version: "0.189.0",
+    date: "2026-12-04",
+    title: "Un nouvel emblème pour Altaïr",
+    highlights: [
+      { text: "L'aigle bordeaux et son étoile deviennent le logo d'Altaïr. Tu les retrouves dans le site, dans l'onglet du navigateur et sur l'icône de l'application installée." },
+    ],
+  },
+  {
+    version: "0.188.0",
+    date: "2026-12-04",
+    title: "Une nouvelle palette et une lecture Gmail plus fiable",
+    highlights: [
+      { text: "L'interface adopte des fonds ivoire, des sélections rouge pâle et des boutons bordeaux." },
+      { text: "Si Gmail renvoie une réponse illisible, Altaïr affiche une erreur dans Boîtes mail et programme une nouvelle tentative.", href: "/boite-mail/boites" },
     ],
   },
   {

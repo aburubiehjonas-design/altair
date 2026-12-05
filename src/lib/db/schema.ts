@@ -5771,7 +5771,7 @@ export const supplierOrderReminders = pgTable("supplier_order_reminders", {
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("supplier_order_reminders_uq").on(t.establishmentId, t.day)]);
 
-/* ───────── Flash : communication opérationnelle de la journée (V2 §14-18, v0.188) ───────── */
+/* ───────── Flash : communication opérationnelle de la journée (V2 §14-18, v0.191) ───────── */
 
 /**
  * Réglages Flash d'un établissement : horaires des quatre Flash, plage du CA « Avant midi », catégories facultatives

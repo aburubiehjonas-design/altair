@@ -42,7 +42,7 @@ export default async function FlashPage({ searchParams }: { searchParams: Promis
         {list.map((f) => {
           const def = FLASH_DEFS[f.kind];
           const pct = f.progress.total ? Math.round((f.progress.done / f.progress.total) * 100) : 0;
-          const href = def.ready ? `/flash/${f.kind}?${q.qs()}` : `/rapports/fermeture?${new URLSearchParams({ e: q.establishmentId!, jour: q.day })}`;
+          const href = def.ready ? `/flash/${f.kind}?${q.qs()}` : `/rapports/fermeture/flash?${new URLSearchParams({ e: q.establishmentId!, jour: q.day })}`;
           return (
             <Link key={f.kind} href={href} className="group block" data-flash-card={f.kind}>
               <Card className="h-full transition-colors group-hover:border-border-strong">
@@ -51,7 +51,7 @@ export default async function FlashPage({ searchParams }: { searchParams: Promis
                     <p className="text-[13px] text-muted">{f.time.replace(":", "h")}</p>
                     <h2 className="text-[17px] font-bold text-fg"><span aria-hidden>{def.emoji} </span>{def.label}</h2>
                   </div>
-                  {def.ready ? <Badge tone={STATE_TONE[f.state]}>{STATE_LABEL[f.state]}</Badge> : <Badge>Rapport de fermeture</Badge>}
+                  {def.ready ? <Badge tone={STATE_TONE[f.state]}>{STATE_LABEL[f.state]}</Badge> : <Badge>Aperçu</Badge>}
                 </div>
                 {def.ready ? <>
                   <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={f.progress.done} aria-valuemin={0} aria-valuemax={f.progress.total} aria-label="Avancement">
@@ -61,7 +61,7 @@ export default async function FlashPage({ searchParams }: { searchParams: Promis
                   {!f.frozen && f.progress.missing.length > 0 && <p className="mt-1 text-[13px] text-warning">À faire : {f.progress.missing.slice(0, 3).join(", ")}{f.progress.missing.length > 3 ? "…" : ""}</p>}
                   {f.frozen && <p className="mt-1 text-[13px] text-muted">Validé par {f.validatedBy ?? "un ancien compte"}{f.sharedAt ? " · envoyé" : ""}</p>}
                   {f.onDuty.length > 0 && <p className="mt-1 text-[13px] text-muted">Responsable : {f.onDuty.join(", ")}</p>}
-                </> : <p className="mt-3 text-[13px] text-muted">Le Flash fermeture arrive avec la suite du cahier des charges ; en attendant, le rapport de fermeture de la journée.</p>}
+                </> : <p className="mt-3 text-[13px] text-muted">Le Flash fermeture arrive avec la suite du cahier des charges ; en attendant, l&apos;aperçu des chiffres de fermeture.</p>}
                 <span className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-accent">{def.ready ? (f.frozen ? "Voir" : "Compléter") : "Ouvrir"}<ChevronRight className="h-4 w-4" aria-hidden /></span>
               </Card>
             </Link>

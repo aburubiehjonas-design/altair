@@ -1,6 +1,6 @@
 # Flash — cahier des charges V2 §14 à §18
 
-État au 4 décembre 2026 (v0.188.0). Code : `src/lib/flash/rules.ts` (règles pures), `src/lib/services/flash.ts`
+État au 4 décembre 2026 (v0.191.0). Code : `src/lib/flash/rules.ts` (règles pures), `src/lib/services/flash.ts`
 (service), pages `/flash`, `/flash/[kind]`, `/flash/reglages`. Tests : `tests/integration/flash.test.ts`.
 
 ## Ce qui est livré
@@ -13,7 +13,7 @@
 | Fermeture | 23:30 | — | — | — |
 
 \* obligatoire pour valider. Le Flash fermeture attend la suite du cahier des charges (§18 et suivants) : la carte
-mène en attendant au rapport de fermeture existant.
+mène en attendant à l'aperçu du Flash de fermeture (`/rapports/fermeture/flash`).
 
 ## Définition des indicateurs
 
