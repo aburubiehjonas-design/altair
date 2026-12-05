@@ -163,7 +163,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         <Link href={`/planning/proposition?e=${est.id}&semaine=${monday}`} className={buttonClass("ghost", "sm") + " h-8"} data-auto-planning-link>Planning proposé</Link>
       </div>
       {canManage && vue === "semaine" && templates.length > 0 && (
-        <div className="sticky top-14 z-10 -mx-2 mb-3 flex flex-wrap items-center gap-1.5 rounded-control bg-bg/90 px-2 py-2 text-xs backdrop-blur print:hidden" data-template-palette>
+        <div className="sticky top-16 lg:top-[72px] z-10 -mx-2 mb-3 flex flex-wrap items-center gap-1.5 rounded-control bg-canvas/90 px-2 py-2 text-xs backdrop-blur print:hidden" data-template-palette>
           <span className="text-muted">Glissez un shift prédéfini sur une case :</span>
           {templates.map((t) => (
             <DraggableTemplate key={t.id} id={t.id} title={`${t.startTime}–${t.endTime}${t.breakMinutes ? `, pause ${t.breakMinutes} min` : ""}`} className={cn("rounded-md border px-2 py-1", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>

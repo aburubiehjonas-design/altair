@@ -90,7 +90,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
 
   return (
     <div className="pb-28" data-catalog>
-      <div className="sticky top-14 z-10 -mx-4 mb-4 space-y-2 bg-bg/95 px-4 pb-3 pt-1 backdrop-blur lg:-mx-8 lg:px-8">
+      <div className="sticky top-16 lg:top-[72px] z-10 -mx-4 mb-4 space-y-2 bg-canvas/95 px-4 pb-3 pt-1 backdrop-blur lg:-mx-10 lg:px-10">
         <label className="relative block">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           <span className="sr-only">Rechercher un produit</span>
