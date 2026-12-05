@@ -17,11 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.208.0",
+    version: "0.209.0",
     date: "2026-12-05",
     title: "La page reste où vous êtes",
     highlights: [
       { text: "Changer de semaine, filtrer une liste ou changer d'onglet ne vous ramène plus tout en haut de la page : vous restez là où vous lisiez." },
+    ],
+  },
+  {
+    version: "0.208.0",
+    date: "2026-12-05",
+    title: "Tablettes et téléphones : une page dans chaque module",
+    highlights: [
+      { text: "Chaque module a sa page « Tablettes et téléphones » : HACCP, Pointeuse et Achats. L'ancienne page générale des tablettes disparaît.", href: "/haccp/appareils" },
+      { text: "Une tablette ou un téléphone lié aux Achats s'ouvre directement sur les commandes, les réceptions et l'inventaire, sans code ni salarié.", href: "/achats/appareils" },
     ],
   },
   {

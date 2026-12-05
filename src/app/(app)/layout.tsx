@@ -29,17 +29,17 @@ const initials = (name: string) => name.replace(/[^\p{L}\s-]/gu, " ").split(/\s+
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requirePage();
-  // Tablette HACCP appairée, salarié identifié par son code : l'HACCP seul, sans menu ni compte.
+  // Tablette ou téléphone appairé (HACCP ou Achats) : son module seul, sans menu ni compte.
   if (s.tablet) return (
-    <div className="min-h-dvh" data-tablet="haccp">
+    <div className="min-h-dvh" data-tablet={s.tablet.device.mode}>
       <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:px-8">
         <AltairMark className="h-8 w-8" title="ALTAIR" />
-        <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">HACCP</span>
+        <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">{s.tablet.device.mode === "achats" ? "Achats" : "HACCP"}</span>
         <span className="ml-auto" />
         <OperatorBar name={s.tablet.operator?.name ?? s.user.displayName} establishment={s.tablet.device.establishmentName} />
       </header>
       <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8"><Suspense fallback={null}><KeepScroll /></Suspense>{children}</main>
-      <TabletTabs />
+      {s.tablet.device.mode === "achats" ? <TabBar tabs={[]} purchasing={{ inventory: true, recipes: true }} /> : <TabletTabs />}
     </div>
   );
   const limited = !hasPermission(s.ctx, "dashboard.view");

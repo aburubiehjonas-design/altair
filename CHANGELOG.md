@@ -1,9 +1,17 @@
 # Journal des modifications
 
-## [0.208.0] — 05/12/2026 — La page ne remonte plus en haut à chaque clic
+## [0.209.0] — 05/12/2026 — La page ne remonte plus en haut à chaque clic
 
 ### Corrigé (signalé par Jonas le 05/12/2026)
 - Un clic qui reste sur la même page (semaine suivante du planning, filtres, onglets en « ?… », filtres en formulaire) ramenait tout en haut : la position est gardée (`src/components/shell/keep-scroll.tsx`, aussi après le rechargement d'un formulaire de filtres). Une nouvelle page s'ouvre toujours en haut.
+
+## [0.208.0] — 05/12/2026 — Tablettes et téléphones dans chaque module
+
+### Modifié
+- **Une seule page « Tablettes et téléphones » par module** (demande du porteur) : HACCP (`/haccp/appareils`), Pointeuse (`/pointeuse/appareils`) et Achats (`/achats/appareils`). Chacune ajoute, renouvelle ou retire uniquement les appareils de son module. L'ancienne page générale « Tablettes de l'établissement » renvoie vers celle du module géré. Les appareils déjà liés restent liés.
+
+### Ajouté
+- **Tablette ou téléphone Achats** : une fois lié, il s'ouvre directement sur l'accueil Achats de l'établissement (commander, réceptions, inventaires, recettes), sans code ni salarié, avec son propre compte technique limité aux achats et aux stocks (ADR-216, migration 0141).
 
 ## [0.207.0] — 05/12/2026 — Équipe simplifiée et colonne plus étroite
 
