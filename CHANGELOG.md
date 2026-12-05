@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.199.0] — 05/12/2026 — Retrait du mode démonstration
+
+### Retiré (demande du porteur, 05/12/2026)
+- **Bouton « Démonstration » / « Quitter la démonstration »** du bandeau (super-administrateur), ses actions et `src/lib/demo/demo-mode.ts`.
+- **Contenu « tout relié »** (`src/lib/demo/showcase.ts`, `showcase-slug.ts`) : Comptes à relier et Intégrations affichent toujours l'état réel.
+- Migration 0140 : les organisations de démonstration créées par ce bouton (`altair-demo-u-…`, données fictives) sont suspendues, sans accès ni session ; aucune donnée effacée.
+
+### Conservé
+- Base de test `pnpm db:seed-demo` (organisation `altair-demo`, refusée en production) utilisée par la CI et les tests e2e, et les garde-fous `is_demo` (aucun envoi depuis une organisation de démonstration).
 ## [0.198.0] — 05/12/2026 — Supprimer un équipement HACCP
 
 ### Ajouté

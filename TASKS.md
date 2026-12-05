@@ -11,6 +11,7 @@
 - [x] Décliner le nouvel emblème Altaïr sur le site, le favicon et les icônes de l'application.
 - [x] Conserver les lignes d'articles identiques sans référence dans les exports associés et empêcher les imports détaillés simultanés du même ticket.
 - [x] Créer la vue des encaissements à vérifier sur les dossiers commerciaux et l'aperçu du Flash de fermeture.
+- [x] v0.199 : mode démonstration retiré (bouton, actions, contenu « tout relié ») à la demande du porteur ; base de test CI `pnpm db:seed-demo` conservée.
 - [x] V2 §6 et §10 (v0.196) : module Achats autonome (accueil à tuiles, onglets du bas, Commander en cartes avec panier par fournisseur et fournisseur le moins cher, envoi du bon par e-mail, Réceptions par date, historique, planning fournisseurs, mercuriales, fiche fournisseur suggérée par l'annuaire et logo), reliquats, commandes récurrentes, import d'inventaire. Demandes de prix et « Commandes du jour » retirés.
 - [ ] V2 §6 : catalogues METRO, Transgourmet, Sysco, Pomona à vérifier fournisseur par fournisseur.
 - [x] Retirer la messagerie d'équipe et l'entraide de tout le site (v0.192, demande du porteur du 05/12/2026).
@@ -119,7 +120,7 @@
 
 ## Terminé (01/12/2026, v0.157 « Bouton Démonstration »)
 - [x] Bouton « Démonstration » / « Quitter » du super-administrateur, organisation de démonstration du jour, tout affiché relié, contenu complet (ventes au ticket, achats, Pennylane, fiches, équipe, avis, réseaux sociaux), historique N-2 → jour, e-mails et push coupés
-- [ ] Éventuel : préparer la démonstration du jour en tâche de nuit (clic instantané même le premier de la journée)
+- [x] ~~Éventuel : préparer la démonstration du jour en tâche de nuit~~ (sans objet : mode démonstration retiré en v0.199)
 
 ## Terminé (session du 27/11/2026)
 - [x] Inspection de l'environnement et vérification des versions
