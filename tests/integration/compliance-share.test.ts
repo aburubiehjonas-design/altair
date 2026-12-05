@@ -105,6 +105,22 @@ describe("lien temporaire pour le contrôleur (§15.6)", () => {
     await db.insert(schema.membershipEstablishments).values({ membershipId: managerMembership, establishmentId: paris });
   });
 
+  it("titres de travail : figés à la création, seulement si l'organisme y a droit et si l'auteur a team.sensitive (contrôle du lot 9)", async () => {
+    const owner = await create(A.ctx, { inspector: "urssaf" });
+    expect((await publicShareView(owner.token, T, null)).generated).toContain("Registre unique du personnel (titres de travail compris, accès tracé)");
+    const mgr = await create(manager, { inspector: "urssaf" });
+    expect((await publicShareView(mgr.token, T, null)).generated).toContain("Registre unique du personnel (sans titres de travail)");
+    // Lien créé avant cette règle (colonne à faux) : le registre reste sans titres, même pour un auteur qui y a droit.
+    await db.update(schema.inspectionShares).set({ workPermits: false }).where(eq(schema.inspectionShares.id, owner.id));
+    expect((await publicShareView(owner.token, T, null)).generated).toContain("Registre unique du personnel (sans titres de travail)");
+    // Liste des liens : « transmis » seulement si l'auteur a encore team.sensitive (drapeau à vrai, auteur sans ce droit : non transmis).
+    await db.update(schema.inspectionShares).set({ workPermits: true }).where(eq(schema.inspectionShares.id, mgr.id));
+    const list = await listInspectionShares(A.ctx, paris);
+    expect(list.find((x) => x.id === mgr.id)?.workPermits).toBe(false);
+    await db.update(schema.inspectionShares).set({ workPermits: true }).where(eq(schema.inspectionShares.id, owner.id));
+    expect((await listInspectionShares(A.ctx, paris)).find((x) => x.id === owner.id)?.workPermits).toBe(true);
+  });
+
   it(`au plus ${MAX_ACTIVE_SHARES} liens actifs par établissement`, async () => {
     const active = (await listInspectionShares(A.ctx, paris)).filter((x) => x.state === "actif").length;
     for (let i = active; i < MAX_ACTIVE_SHARES; i++) await create(A.ctx);

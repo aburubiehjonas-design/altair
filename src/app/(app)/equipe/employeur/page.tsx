@@ -31,7 +31,7 @@ export default async function EmployerPage({ searchParams }: { searchParams: Pro
       )}
       <Card className="max-w-3xl">
         <p className="mb-4 text-sm text-muted">Société : <span className="text-fg">{employer.companyName}</span>{employer.siren ? ` · SIREN ${employer.siren}` : ""} · Établissement : <span className="text-fg">{employer.establishmentName}</span></p>
-        <EmployerForm key={est.id} establishmentId={est.id} values={{ ...employer, addressLine: establishment.addressLine, postalCode: establishment.postalCode, city: establishment.city }} />
+        <EmployerForm key={est.id} establishmentId={est.id} values={{ ...employerFormValues(employer), internalRules: employer.internalRules === true ? "oui" : employer.internalRules === false ? "non" : null, addressLine: establishment.addressLine, postalCode: establishment.postalCode, city: establishment.city }} />
       </Card>
       <Card className="mt-6 max-w-3xl" id="signature">
         <CardTitle hint="Tracée une fois, apposée automatiquement sur tous les documents RH générés de la société">Signature de l&apos;employeur</CardTitle>
@@ -44,4 +44,9 @@ export default async function EmployerPage({ searchParams }: { searchParams: Pro
       </Card>
     </>
   );
+}
+
+/** Champs texte du formulaire (le booléen « caméras » vient du profil réglementaire, pas de ce formulaire). */
+function employerFormValues({ cameras: _cameras, internalRules: _rules, ...rest }: Awaited<ReturnType<typeof getEmployer>>["employer"]) {
+  return rest;
 }

@@ -10,7 +10,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   ReservationError, addException, assignTables, availability, seatWalkIn, createDefaultServices, createReservation, findCustomers, freeTables, removeException, saveReminderSettings, saveSelfCancelSettings, saveService, sendConfirmation,
-  setReservationStatus, updateReservation, type ReservationInput,
+  setReservationStatus, updateReservation, withdrawReservationAllergies, type ReservationInput,
 } from "@/lib/services/reservations";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { parisInstant, suggestTables, timeInService, toMinutes, type ReservationStatus } from "@/lib/reservations/rules";
@@ -67,6 +67,13 @@ export async function statusAction(_p: FormState, f: FormData): Promise<FormStat
   if (r.emailed || r.waitlistOffered) deliverAfterResponse(s.ctx.organizationId);
   revalidatePath("/reservations", "layout");
   return { status: "success", message: `${r.emailed ? "Fait · e-mail envoyé au client." : "Fait."}${r.waitlistOffered ? ` Place proposée par e-mail à ${r.waitlistOffered} (liste d'attente).` : ""}` };
+}
+
+export async function withdrawAllergiesAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.manage");
+  try { await withdrawReservationAllergies(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: "Allergies effacées de la réservation." };
 }
 
 export async function resendAction(_p: FormState, f: FormData): Promise<FormState> {

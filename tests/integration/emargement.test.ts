@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
 import { createShift } from "@/lib/services/planning";
-import { ClockError, clockEventSignature, punch, punchSignature, setPin } from "@/lib/services/clock";
+import { ClockError, clockEventSignature, purgeClockProofs, punch, punchSignature, setPin } from "@/lib/services/clock";
 import { EmargementError, emargementDay, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/emargement";
 import { payrollMonth } from "@/lib/services/payroll";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -58,16 +58,19 @@ describe("Émargement", () => {
     await expect(kioskBoard(B.ctx, est, t("12:30"))).rejects.toThrow();
   });
 
-  it("borne sans code : photo et signature obligatoires, même sans code personnel", async () => {
+  it("borne sans code : signature obligatoire, photo jamais exigée (REG-001)", async () => {
     const eve = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Eve", birthName: "Sanscode", contract })).id;
     const at = new Date("2026-11-25T11:00:00+01:00");
     const kitchen = as("cuisine");
-    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at)).rejects.toThrow("Photo et signature obligatoires pour pointer.");
-    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG)).rejects.toThrow(/obligatoires/);
-    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, null, { signature: PNG })).rejects.toThrow(/obligatoires/);
-    const r = await punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG, { signature: PNG });
-    expect(r).toMatchObject({ firstName: "Eve", kind: "in", photo: true, signature: true });
-    await expect(punch(B.ctx, { establishmentId: est, employeeId: eve, kind: "out" }, at, undefined, JPEG, { signature: PNG })).rejects.toThrow();
+    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at)).rejects.toThrow("Signature obligatoire pour pointer.");
+    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG)).rejects.toThrow(/Signature obligatoire/);
+    // Sans caméra ni photo : le pointage passe avec la seule signature.
+    const r = await punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, null, { signature: PNG });
+    expect(r).toMatchObject({ firstName: "Eve", kind: "in", photo: false, signature: true });
+    // Tablette avec l'option photo (désactivée par défaut) : la photo est jointe, jamais exigée.
+    const r2 = await punch(kitchen, { establishmentId: est, employeeId: eve, kind: "break_start" }, new Date("2026-11-25T15:00:00+01:00"), undefined, JPEG, { signature: PNG });
+    expect(r2).toMatchObject({ photo: true, signature: true });
+    await expect(punch(B.ctx, { establishmentId: est, employeeId: eve, kind: "out" }, at, undefined, null, { signature: PNG })).rejects.toThrow();
   });
 
   it("signature : PNG seulement, 60 Ko au plus, visible du responsable seulement", async () => {
@@ -122,5 +125,17 @@ describe("Émargement", () => {
     await expect(reopenEmargement(A.ctx, a.shiftId!, "")).rejects.toThrow(/Motif obligatoire/);
     await reopenEmargement(A.ctx, a.shiftId!, "Heure d'arrivée à revoir");
     expect((await emargementDay(A.ctx, est, DAY, t("23:30"))).rows.find((x) => x.employee.id === ana)!.status).toBe("a_traiter");
+  });
+  it("REG-016 : le planificateur efface photos et signatures de plus de 31 jours, même sans nouveau pointage", async () => {
+    const count = async () => (await db.select().from(schema.clockEventSignatures).where(eq(schema.clockEventSignatures.organizationId, A.ctx.organizationId))).length
+      + (await db.select().from(schema.clockEventPhotos).where(eq(schema.clockEventPhotos.organizationId, A.ctx.organizationId))).length;
+    const n = await count();
+    expect(n).toBeGreaterThan(0);
+    expect(await purgeClockProofs(new Date())).toBe(0);
+    expect(await purgeClockProofs(new Date(Date.now() + 32 * 86_400_000))).toBeGreaterThanOrEqual(n);
+    expect(await count()).toBe(0);
+    // Trace dans le journal de l'organisation (nombres seulement, aucun contenu).
+    const [log] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "clock.proofs_purge")));
+    expect((log!.after as { signatures: number }).signatures).toBeGreaterThan(0);
   });
 });

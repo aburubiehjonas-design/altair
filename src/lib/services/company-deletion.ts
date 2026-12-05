@@ -16,7 +16,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "./audit";
 import { assertCanDeleteStructure } from "./structure-deletion-rights";
-import { INTERNAL, previewScope, purgeScope, summarize, type Conn, type DeletionGroup, type PurgeRoot } from "./establishment-deletion";
+import { EstablishmentDeletionError, INTERNAL, assertRetentionExported, previewScope, purgeScope, summarize, type Conn, type DeletionGroup, type PurgeRoot } from "./establishment-deletion";
 
 export class CompanyDeletionError extends Error {
   constructor(message: string) { super(message); this.name = "CompanyDeletionError"; }
@@ -118,6 +118,13 @@ export async function deleteCompany(ctx: AccessContext, input: { companyId: stri
     // Relecture après verrou : la dernière société peut être supprimée (v0.156), le compte reste alors sans établissement.
     const { company, establishments } = await guard(ctx, input.companyId, tx);
     const ids = establishments.map((e) => e.id);
+    // REG-009 : archive de conservation téléchargée pour chaque établissement dont une durée légale court encore.
+    for (const e of establishments) {
+      try { await assertRetentionExported(ctx, e.id, tx); } catch (err) {
+        if (err instanceof EstablishmentDeletionError) throw new CompanyDeletionError(`« ${e.name} » : ${err.message}`);
+        throw err;
+      }
+    }
     const holdings = await holdingsOf(ctx, company.id, tx);
     const { counts, blockers } = await purgeScope(tx, root(ctx, company.id), ids);
     if (blockers.length) throw new CompanyDeletionError(`Suppression impossible : des données d'un établissement d'une autre société en dépendent (${blockers.join(", ")}). Rien n'a été effacé.`);

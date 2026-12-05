@@ -4,7 +4,7 @@ import { Input, Label, Select } from "@/components/ui/primitives";
 import { hourlyFromMonthly, monthlyFromHourly } from "@/lib/team/salary";
 import { CATEGORIES, CDD_REASONS, CONTRACT_KINDS, FIXED_TERM, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, type ContractKind } from "@/lib/team/hr";
 
-export type ContractValues = Partial<Record<"kind" | "startDate" | "endDate" | "trialEndDate" | "position" | "level" | "step" | "category" | "weeklyHours" | "hourlyRateGross" | "monthlyGross" | "cddReason" | "replacedPerson" | "mealBenefit" | "hireTime", string | null>>;
+export type ContractValues = Partial<Record<"kind" | "startDate" | "endDate" | "trialEndDate" | "position" | "level" | "step" | "category" | "weeklyHours" | "hourlyRateGross" | "monthlyGross" | "cddReason" | "replacedPerson" | "mealBenefit" | "hireTime" | "partTimeSchedule" | "partTimeDerogation", string | null>>;
 const dec = (v: string | null | undefined) => (v ? String(Number(v)).replace(".", ",") : "");
 
 /** Champs d'un contrat (ou d'un avenant). `prefix` distingue le contrat initial dans le formulaire de création. */
@@ -33,6 +33,9 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
     </div>
   );
   const err = (k: string) => errors[prefix + k] ?? errors[k];
+  const weekly = Number(raw(pay.weeklyHours));
+  const partTime = kind !== "extra" && Number.isFinite(weekly) && weekly > 0 && weekly < 35;
+  const underMin = partTime && weekly < 24;
   const f = (k: keyof ContractValues, label: string, props: Record<string, unknown> = {}, required = false) => (
     <div>
       <Label htmlFor={`${prefix}k-${k}`} required={required}>{label}</Label>
@@ -78,6 +81,25 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
           {err("cddReason") && <p className="mt-1 text-xs text-danger">{err("cddReason")}</p>}
         </div>
       ) : null}
+      {partTime && (
+        <div className="sm:col-span-2">
+          <Label htmlFor={`${prefix}k-partTimeSchedule`}>Répartition des heures entre les jours (temps partiel)</Label>
+          <Input id={`${prefix}k-partTimeSchedule`} name={prefix + "partTimeSchedule"} defaultValue={initial?.partTimeSchedule ?? ""} maxLength={400} placeholder="Ex. lundi 5 h, mardi 5 h, vendredi 5 h, samedi 5 h" aria-invalid={!!err("partTimeSchedule")} />
+          <p className="mt-1 text-[11px] text-muted">Obligatoire dans un contrat à temps partiel (article L3123-6 du Code du travail) : le contrat ne peut pas être généré sans elle.</p>
+        </div>
+      )}
+      {partTime && underMin && (
+        <div className="sm:col-span-2">
+          <Label htmlFor={`${prefix}k-partTimeDerogation`}>Motif d&apos;une durée inférieure à 24 h par semaine</Label>
+          <Input id={`${prefix}k-partTimeDerogation`} name={prefix + "partTimeDerogation"} defaultValue={initial?.partTimeDerogation ?? ""} maxLength={200} list={`${prefix}k-derog-list`} aria-invalid={!!err("partTimeDerogation")} />
+          <datalist id={`${prefix}k-derog-list`}>
+            <option value="Demande écrite et motivée du salarié (contraintes personnelles)" />
+            <option value="Demande écrite et motivée du salarié (cumul de plusieurs activités)" />
+            <option value="Étudiant de moins de 26 ans poursuivant ses études" />
+          </datalist>
+          <p className="mt-1 text-[11px] text-muted">La durée minimale est de 24 h par semaine (article L3123-27) ; en dessous, le motif est écrit dans le contrat et la demande du salarié est conservée.</p>
+        </div>
+      )}
       {reason === "remplacement" && (kind === "cdd" || kind === "extra" || kind === "saisonnier") && f("replacedPerson", "Personne remplacée (nom, poste)", {}, true)}
     </div>
   );

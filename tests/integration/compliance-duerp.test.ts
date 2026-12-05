@@ -9,6 +9,7 @@ import {
 } from "@/lib/services/compliance-duerp";
 import { sosDossier } from "@/lib/services/compliance-sos";
 import { deleteEstablishment } from "@/lib/services/establishment-deletion";
+import { retentionArchive } from "@/lib/services/retention-archive";
 import { DUERP_TEMPLATE } from "@/lib/compliance/duerp";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -119,6 +120,10 @@ describe("DUERP : versions publiées", () => {
     const tmp = (await createEstablishment(A.ctx, { companyId: co.id, name: "Éphémère" })).id;
     await loadDuerpTemplate(A.ctx, tmp);
     await publishDuerp(A.ctx, tmp, { note: "Création", authorName: "Test" });
+    // REG-009 : le DUERP se conserve 40 ans, la suppression exige l'archive de conservation.
+    await expect(deleteEstablishment(A.ctx, { establishmentId: tmp, confirmName: "Éphémère" })).rejects.toThrow(/archive de conservation/);
+    const archive = await retentionArchive(A.ctx, tmp, { today: new Date().toISOString().slice(0, 10) });
+    expect(archive.entries.map((e) => e.name)).toContain("Prévention/duerp-version-1.pdf");
     await deleteEstablishment(A.ctx, { establishmentId: tmp, confirmName: "Éphémère" });
     expect(await db.select().from(schema.duerpVersions).where(eq(schema.duerpVersions.establishmentId, tmp))).toHaveLength(0);
   });

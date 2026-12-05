@@ -27,6 +27,7 @@ export default async function SosInspectorPage({ params, searchParams }: { param
   const today = todayParis();
   const f = await sosFile(s.ctx, scope.selection, organisme, today);
   const canShare = hasPermission(s.ctx, "compliance.manage") && f.canDownload;
+  const canSensitive = hasPermission(s.ctx, "team.sensitive");
   const shares = (await listInspectionShares(s.ctx, f.establishment.id)).filter((x) => x.inspectorCode === f.inspector.code);
   const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
   return (
@@ -53,12 +54,12 @@ export default async function SosInspectorPage({ params, searchParams }: { param
             <div className="min-w-48 flex-1"><Label htmlFor="sh-label">Destinataire (facultatif)</Label><Input id="sh-label" name="label" maxLength={120} placeholder="Ex. : contrôleur, service, date de visite" /></div>
           </ActionForm>
         )}
-        <p className="text-xs text-muted">Le contrôleur voit la liste des pièces et télécharge le même dossier que ci-dessus, sans votre suivi interne (manques, référentiel à valider) et avec le registre du personnel sans données sensibles. Le lien cesse de fonctionner à son échéance, à sa révocation ou si son auteur perd ses droits.</p>
+        <p className="text-xs text-muted">Le contrôleur voit la liste des pièces et télécharge le même dossier que ci-dessus, sans votre suivi interne (manques, référentiel à valider). Le registre du personnel n'y contient jamais le numéro de sécurité sociale ; {f.inspector.workPermits ? (canSensitive ? "les titres de travail (type, numéro, échéance) y figurent, car cet organisme peut les demander : ce choix est figé à la création de chaque lien (indiqué ci-dessous ; les liens créés auparavant ne les transmettent pas)" : "les titres de travail n'y figurent pas, votre rôle n'y ayant pas accès") : "les titres de travail n'y figurent pas"}. Le lien cesse de fonctionner à son échéance, à sa révocation ou si son auteur perd ses droits.</p>
         {shares.length > 0 && (
           <ul className="mt-3 divide-y divide-border text-sm">
             {shares.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-share={x.state}>
-                <span>{x.label ?? "Sans destinataire"}<span className="block text-xs text-muted">Créé le {dt(x.createdAt)} par {x.createdByName} · jusqu&apos;au {dt(x.expiresAt)} · {x.accessCount} consultation{x.accessCount > 1 ? "s" : ""}{x.lastAccessAt ? `, dernière le ${dt(x.lastAccessAt)}` : ""}</span></span>
+                <span>{x.label ?? "Sans destinataire"}<span className="block text-xs text-muted">Créé le {dt(x.createdAt)} par {x.createdByName} · jusqu&apos;au {dt(x.expiresAt)} · {x.accessCount} consultation{x.accessCount > 1 ? "s" : ""}{f.inspector.workPermits ? ` · titres de travail ${x.workPermits ? "transmis" : "non transmis"}` : ""}{x.lastAccessAt ? `, dernière le ${dt(x.lastAccessAt)}` : ""}</span></span>
                 <span className="flex items-center gap-2"><Badge tone={x.state === "actif" ? "success" : "neutral"}>{SHARE_STATE_LABEL[x.state]}</Badge>
                   {canShare && x.state === "actif" && <ActionForm action={revokeShareAction} hidden={{ establishmentId: f.establishment.id, id: x.id }} submit="Révoquer" confirm="Révoquer ce lien ? Le contrôleur ne pourra plus l'ouvrir." className="space-y-0" buttonClass="inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs hover:border-danger" />}</span>
               </li>

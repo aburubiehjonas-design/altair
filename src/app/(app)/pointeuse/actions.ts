@@ -74,8 +74,10 @@ export type KioskResult = { ok: true; firstName: string; kind: ClockKind; time: 
 export async function kioskPunchAction(input: { establishmentId: string; employeeId: string; kind: ClockKind; photo?: string | null; signature?: string | null; mealTaken?: boolean | null }): Promise<KioskResult> {
   const s = await requirePage("clock.kiosk");
   try {
-    // Pas de code sur la borne (choix du porteur, 2026-12-01) : photo et signature obligatoires à chaque pointage.
-    const raw = typeof input.photo === "string" && input.photo.length <= 420_000 ? Buffer.from(input.photo, "base64") : null;
+    // Pas de code sur la borne (choix du porteur, 2026-12-01) : la signature valide le pointage. La photo n'est gardée que
+    // si la tablette appairée a l'option (désactivée par défaut, REG-001) ; ailleurs, elle est ignorée.
+    const photoOn = !!s.tablet?.device.photoOnPunch;
+    const raw = photoOn && typeof input.photo === "string" && input.photo.length <= 420_000 ? Buffer.from(input.photo, "base64") : null;
     const sign = typeof input.signature === "string" && input.signature.length <= 82_000 ? Buffer.from(input.signature, "base64") : null;
     const r = await punch(s.ctx, { establishmentId: input.establishmentId, employeeId: input.employeeId, kind: input.kind }, new Date(), undefined, raw,
       { signature: sign, mealTaken: typeof input.mealTaken === "boolean" ? input.mealTaken : null });

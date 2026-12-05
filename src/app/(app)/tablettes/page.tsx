@@ -8,7 +8,7 @@ import { TABLET_MANAGE_PERMISSION, TABLET_MODES, TABLET_MODE_LABEL, listTablets 
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { PairingForm } from "./pairing-form";
-import { createTabletAction, renewTabletAction, revokeTabletAction } from "./actions";
+import { createTabletAction, renewTabletAction, revokeTabletAction, tabletPhotoAction } from "./actions";
 
 export const metadata: Metadata = { title: "Tablettes de l'établissement" };
 
@@ -38,7 +38,7 @@ export default async function TabletsPage() {
               <label className="block text-[13px] font-medium text-fg/90">Nom de la tablette
                 <input name="name" required maxLength={60} placeholder="Entrée du personnel, Cuisine…" className={input} />
               </label>
-              {modes.includes("pointeuse") && <p className="text-xs text-muted">Borne : à chaque pointage, photo automatique et signature au doigt, sans code. Visibles du responsable seulement dans l&apos;émargement, effacées après 31 jours. Prévenez l&apos;équipe.</p>}
+              {modes.includes("pointeuse") && <p className="text-xs text-muted">Borne : à chaque pointage, signature au doigt, sans code ni photo. Signatures visibles du responsable seulement dans l&apos;émargement, effacées après 31 jours. Prévenez l&apos;équipe.</p>}
             </PairingForm>
           )}
         </Card>
@@ -51,12 +51,18 @@ export default async function TabletsPage() {
                   <Tablet className="h-4 w-4 text-muted" aria-hidden />
                   <span className="font-medium">{t.name}</span>
                   <Badge tone={t.mode === "haccp" ? "info" : "neutral"}>{TABLET_MODE_LABEL[t.mode]}</Badge>
+                  {t.mode === "pointeuse" && t.photoOnPunch && <Badge tone="warning">Photo au pointage</Badge>}
                   {t.paired ? <Badge tone="success">Appairée</Badge> : t.waitingCode ? <Badge tone="warning">Code en attente</Badge> : <Badge tone="danger">Code expiré</Badge>}
                 </div>
                 <p className="text-xs text-muted">{t.establishmentName} · créée par {t.createdByName}{t.paired ? ` · vue le ${when(t.lastSeenAt)}` : ""}</p>
                 <div className="flex flex-wrap items-start gap-2">
                   <PairingForm action={renewTabletAction} hidden={{ id: t.id }} submit={t.paired ? "Réappairer (nouvelle tablette)" : "Nouveau code"} className="space-y-0"
                     buttonClass="h-8 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50" />
+                  {t.mode === "pointeuse" && (
+                    <ActionForm action={tabletPhotoAction} hidden={{ id: t.id, on: t.photoOnPunch ? "0" : "1" }} submit={t.photoOnPunch ? "Désactiver la photo" : "Activer la photo (option)"} className="space-y-0"
+                      confirm={t.photoOnPunch ? undefined : "La CNIL juge excessive une photo à chaque pointage : à réserver à un besoin justifié et documenté (analyse d'impact, information du CSE et des salariés). Activer quand même sur cette tablette ? Sans caméra, le pointage reste possible."}
+                      buttonClass="h-8 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
+                  )}
                   <ActionForm action={revokeTabletAction} hidden={{ id: t.id }} submit="Retirer" confirm={`Retirer « ${t.name} » ? Elle n'aura plus accès à ALTAIR.`} className="space-y-0"
                     buttonClass="h-8 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger" />
                 </div>

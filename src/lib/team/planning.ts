@@ -90,7 +90,8 @@ export interface ComplianceAlert { employeeId: string; date: string | null; leve
 /**
  * Contrôles d'une semaine pour un salarié. `shifts` peut inclure la veille (dimanche précédent) pour le repos de 11 h.
  */
-export function checkEmployeeWeek(employeeId: string, team: string, monday: string, shifts: PlannedShift[], absences: PlannedAbsence[]): ComplianceAlert[] {
+export function checkEmployeeWeek(employeeId: string, team: string, monday: string, shifts: PlannedShift[], absences: PlannedAbsence[],
+  opts: { birthDate?: string | null; previousWeeksMinutes?: readonly (number | null)[] } = {}): ComplianceAlert[] {
   const out: ComplianceAlert[] = [];
   const days = weekDates(monday);
   const own = shifts.filter((s) => s.employeeId === employeeId)
@@ -118,6 +119,114 @@ export function checkEmployeeWeek(employeeId: string, team: string, monday: stri
   }
   for (const a of absences.filter((x) => x.employeeId === employeeId && x.part === "journee" && days.includes(x.date))) {
     if (inWeek.some((x) => x.s.date === a.date)) out.push({ employeeId, date: a.date, level: "danger", message: `Shift planifié le ${shortDate(a.date)} malgré : ${absenceLabel(a.kind)}` });
+  }
+  out.push(...extraChecks(employeeId, monday, own, inWeek, total, opts));
+  return out;
+}
+
+/* ── Contrôles complémentaires (REG-010) : chaque règle cite sa source et reste « à valider » ───────────────────── */
+
+const VALIDATE = "à valider avec votre expert-comptable";
+const easter = (y: number) => {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${y}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+};
+/** Jours fériés légaux en métropole (C. trav. L3133-1), hors jours propres à l'Alsace-Moselle et aux outre-mer. */
+export function frenchHolidays(year: number): Map<string, string> {
+  const e = easter(year);
+  return new Map([
+    [`${year}-01-01`, "Jour de l'an"], [addDays(e, 1), "Lundi de Pâques"], [`${year}-05-01`, "1er mai"], [`${year}-05-08`, "8 mai"], [addDays(e, 39), "Ascension"],
+    [addDays(e, 50), "Lundi de Pentecôte"], [`${year}-07-14`, "14 juillet"], [`${year}-08-15`, "Assomption"], [`${year}-11-01`, "Toussaint"], [`${year}-11-11`, "11 novembre"], [`${year}-12-25`, "Noël"],
+  ]);
+}
+const ageOn = (birth: string, date: string) => Number(date.slice(0, 4)) - Number(birth.slice(0, 4)) - (date.slice(5) < birth.slice(5) ? 1 : 0);
+/** Minutes d'un intervalle [start, end[ (minutes depuis le lundi 0 h) comprises dans les plages [from, to[ de chaque jour. */
+const overlapDaily = (start: number, end: number, from: number, to: number) => {
+  let n = 0;
+  for (let d = Math.floor(start / 1440) - 1; d <= Math.floor(end / 1440) + 1; d++) {
+    const a = d * 1440 + from, b = d * 1440 + (to > from ? to : to + 1440);
+    n += Math.max(0, Math.min(end, b) - Math.max(start, a));
+  }
+  return n;
+};
+
+function extraChecks(employeeId: string, monday: string, own: { s: PlannedShift; start: number; end: number }[], inWeek: { s: PlannedShift; start: number; end: number }[], total: number,
+  opts: { birthDate?: string | null; previousWeeksMinutes?: readonly (number | null)[] }): ComplianceAlert[] {
+  const out: ComplianceAlert[] = [];
+  // Âge au jour de chaque shift (pas au lundi) : un salarié qui a 18 ans en cours de semaine n'est plus mineur dès ce jour-là.
+  const age = (date: string) => (opts.birthDate ? ageOn(opts.birthDate, date) : null);
+  const isMinor = (date: string) => { const a = age(date); return a !== null && a < 18; };
+  // Pause : 20 min dès que le travail atteint 6 h (L3121-16) ; jeune travailleur : 30 min au-delà de 4 h 30 (L3162-3). Temps travaillé, pause déduite.
+  // Deux shifts du même jour séparés de moins que la pause due forment une seule période de travail. La pause doit être prise
+  // d'un seul tenant : on retient la plus longue interruption (pause d'un shift ou écart entre deux shifts), jamais une somme.
+  const periods: { s: PlannedShift; worked: number; pause: number; end: number }[] = [];
+  for (const x of [...inWeek].sort((a, b) => a.start - b.start)) {
+    const last = periods.at(-1);
+    const pauseMin = isMinor(x.s.date) ? 30 : 20;
+    if (last && last.s.date === x.s.date && x.start - last.end >= 0 && x.start - last.end < pauseMin) {
+      last.worked += workedMinutes(x.s); last.pause = Math.max(last.pause, x.s.breakMinutes, x.start - last.end); last.end = x.end;
+    } else periods.push({ s: x.s, worked: workedMinutes(x.s), pause: x.s.breakMinutes, end: x.end });
+  }
+  for (const x of periods) {
+    const minor = isMinor(x.s.date), worked = x.worked;
+    const needs = minor ? worked > 270 : worked >= 360, pauseMin = minor ? 30 : 20;
+    if (needs && x.pause < pauseMin) out.push({ employeeId, date: x.s.date, level: "warning",
+      message: `Pause de ${pauseMin} min prévue ${minor ? "au-delà de 4 h 30" : "dès 6 h"} de travail le ${shortDate(x.s.date)} (${minor ? "art. L3162-3" : "art. L3121-16"}, ${VALIDATE})` });
+  }
+  const minorShifts = inWeek.filter((x) => isMinor(x.s.date));
+  if (minorShifts.length) {
+    // Jeunes travailleurs (L3162-1, L3163-2, L3164-1) : 8 h par jour, 35 h par semaine, nuit interdite, repos de 12 h (14 h avant 16 ans).
+    for (const d of [...new Set(minorShifts.map((x) => x.s.date))]) {
+      const m = inWeek.filter((x) => x.s.date === d).reduce((n, x) => n + workedMinutes(x.s), 0);
+      if (m > 8 * 60) out.push({ employeeId, date: d, level: "danger", message: `Salarié de ${age(d)} ans : ${fmtHours(m)} le ${shortDate(d)}, 8 h maximum par jour (art. L3162-1, ${VALIDATE})` });
+    }
+    // 35 h par semaine : quand le salarié est mineur toute la semaine ; sinon, heures des jours où il l'est encore.
+    const minorTotal = minorShifts.reduce((n, x) => n + workedMinutes(x.s), 0);
+    const sundayAge = age(addDays(monday, 6))!;
+    const weekMinutes = sundayAge < 18 ? total : minorTotal;
+    if (weekMinutes > 35 * 60) out.push({ employeeId, date: null, level: "danger", message: `Salarié de ${age(monday)} ans : ${fmtHours(weekMinutes)} planifiées, 35 h maximum par semaine (art. L3162-1, ${VALIDATE})` });
+    for (const x of minorShifts) {
+      const a = age(x.s.date)!;
+      const [from, to] = a < 16 ? [20 * 60, 6 * 60] : [22 * 60, 6 * 60];
+      if (overlapDaily(x.start, x.end, from, to) > 0) out.push({ employeeId, date: x.s.date, level: "danger",
+        message: `Salarié de ${a} ans planifié la nuit le ${shortDate(x.s.date)} (interdit entre ${a < 16 ? "20 h" : "22 h"} et 6 h, art. L3163-2 ; dérogation possible jusqu'à 23 h 30 dans la restauration pour les 16-18 ans, ${VALIDATE})` });
+    }
+    // Repos quotidien : y compris entre le dimanche précédent et le lundi.
+    for (let i = 1; i < own.length; i++) {
+      const prev = own[i - 1]!, cur = own[i]!;
+      if (!inWeek.includes(cur) || !isMinor(cur.s.date)) continue;
+      const a = age(cur.s.date)!, rest = a < 16 ? 14 * 60 : 12 * 60;
+      if (cur.s.date !== prev.s.date && cur.start - prev.end >= 0 && cur.start - prev.end < rest)
+        out.push({ employeeId, date: cur.s.date, level: "danger", message: `Salarié de ${a} ans : repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)}, ${fmtHours(rest)} minimum (art. L3164-1, ${VALIDATE})` });
+    }
+  }
+  // Travail de nuit (adulte) : statut de travailleur de nuit dès 3 h entre 22 h et 7 h au moins deux fois dans la semaine (L3122-5, convention HCR).
+  // La pause est déduite du temps de nuit au prorata de la part de nuit du shift (son horaire n'étant pas connu).
+  const nights = inWeek.filter((x) => !isMinor(x.s.date)).map((x) => { const o = overlapDaily(x.start, x.end, 22 * 60, 7 * 60); return { x, n: x.end > x.start ? o - Math.round(x.s.breakMinutes * o / (x.end - x.start)) : o }; }).filter((v) => v.n >= 3 * 60);
+  if (nights.length >= 2) out.push({ employeeId, date: null, level: "warning",
+    message: `${nights.length} shifts avec 3 h ou plus entre 22 h et 7 h cette semaine (${nights.map((v) => shortDate(v.x.s.date)).join(", ")}) : travail de nuit, contreparties prévues par la convention HCR (art. L3122-5 et suivants, ${VALIDATE})` });
+  // Moyenne sur 12 semaines consécutives : 46 h au plus dans la convention HCR (avenant n° 2 du 5 février 2007).
+  // Une semaine sans aucun planning dans l'organisation est inconnue (null), pas « 0 h » : pas de moyenne calculée sur des trous.
+  if (opts.previousWeeksMinutes && opts.previousWeeksMinutes.length >= 11 && opts.previousWeeksMinutes.slice(-11).every((m) => m !== null)) {
+    const twelve = [...(opts.previousWeeksMinutes.slice(-11) as number[]), total];
+    const avg = twelve.reduce((a, b) => a + b, 0) / 12;
+    if (avg > 46 * 60) out.push({ employeeId, date: null, level: "danger", message: `Moyenne de ${fmtHours(Math.round(avg))} par semaine sur 12 semaines : 46 h au plus (convention HCR, avenant n° 2, ${VALIDATE})` });
+  }
+  // Jours fériés : 1er mai chômé et payé, travaillé seulement si l'activité ne peut s'interrompre, payé double (L3133-4 à L3133-6).
+  // Un shift qui passe minuit touche aussi le jour suivant (ex. 30 avril 20 h – 1 h : une heure le 1er mai).
+  const touched = new Set(inWeek.flatMap((x) => { const base = Date.parse(`${monday}T00:00:00Z`) / 60_000; const out: string[] = [];
+    for (let d = Math.floor(x.start / 1440); d * 1440 < x.end; d++) out.push(new Date((base + d * 1440) * 60_000).toISOString().slice(0, 10));
+    return out; }));
+  const years = new Set([...touched].map((d) => Number(d.slice(0, 4))));
+  const holidays = new Map([...years].flatMap((y) => [...frenchHolidays(y)]));
+  for (const d of [...touched].sort()) {
+    const h = holidays.get(d);
+    if (!h) continue;
+    out.push({ employeeId, date: d, level: "warning", message: h === "1er mai"
+      ? `1er mai le ${shortDate(d)} : jour férié chômé et payé ; s'il est travaillé, salaire doublé (art. L3133-6, ${VALIDATE})`
+      : `${h} le ${shortDate(d)} : jour férié, compensation prévue par la convention HCR (${VALIDATE})` });
   }
   return out;
 }

@@ -27,6 +27,11 @@ export interface Inspector {
   haccp: boolean;
   /** Registre unique du personnel (CSV) inclus si l'utilisateur a team.view. */
   register: boolean;
+  /**
+   * Agents habilités à contrôler le travail illégal (C. trav. L8271-1-2 : inspection du travail, URSSAF, police) : le titre
+   * de travail figure dans le registre remis, si l'auteur du dossier ou du lien a le droit « team.sensitive » (REG-008).
+   */
+  workPermits?: boolean;
   /** Dernière version publiée du DUERP (PDF) incluse si elle existe (v0.93). */
   duerp?: boolean;
   /** Pièces susceptibles d'être demandées (cahier des charges, à valider). */
@@ -57,9 +62,9 @@ const SECURITE_PIECES = ["Registre de sécurité ERP", "Classement, catégorie e
 
 export const INSPECTORS: Inspector[] = [
   { code: "urssaf", label: "URSSAF", role: "Organisme de recouvrement des cotisations sociales ; contrôle de l'application de la législation sociale.", specSection: "§15.3",
-    domains: ["social"], docCategories: ["contrat", "fiscal"], haccp: false, register: true, pieces: [...SOCIAL_PIECES, "DSN et justificatifs de cotisations", "Attestations de vigilance des prestataires lorsque requises"] },
+    domains: ["social"], docCategories: ["contrat", "fiscal"], haccp: false, register: true, workPermits: true, pieces: [...SOCIAL_PIECES, "DSN et justificatifs de cotisations", "Attestations de vigilance des prestataires lorsque requises"] },
   { code: "inspection_travail", label: "Inspection du travail", role: "Contrôle de l'application du droit du travail dans l'établissement.", specSection: "§15.4",
-    domains: ["social", "affichage"], docCategories: ["controle", "contrat"], haccp: false, register: true, duerp: true, pieces: INSPECTION_PIECES },
+    domains: ["social", "affichage"], docCategories: ["controle", "contrat"], haccp: false, register: true, workPermits: true, duerp: true, pieces: INSPECTION_PIECES },
   { code: "fiscal", label: "Administration fiscale", role: "Contrôle des déclarations fiscales et de la comptabilité.", specSection: "§15.5",
     domains: ["fiscal"], docCategories: ["fiscal", "juridique", "banque", "contrat"], haccp: false, register: false, pieces: FISCAL_PIECES },
   { code: "ddpp", label: "DDPP / DDETSPP", role: "Services départementaux chargés notamment de l'hygiène alimentaire et de la protection des consommateurs.", specSection: "§15.6 et §15.7",
@@ -73,7 +78,7 @@ export const INSPECTORS: Inspector[] = [
   { code: "pompiers", label: "Pompiers", role: "Prévention et sécurité incendie.", specSection: "§15.9",
     domains: ["securite"], docCategories: ["controle"], haccp: false, register: false, pieces: SECURITE_PIECES },
   { code: "police_nationale", label: "Police nationale", role: "Contrôles de police dans l'établissement.", specSection: "§15.8",
-    domains: ["licences", "affichage"], docCategories: ["licence"], haccp: false, register: true, pieces: [...LICENCE_PIECES, "Registre unique du personnel"] },
+    domains: ["licences", "affichage"], docCategories: ["licence"], haccp: false, register: true, workPermits: true, pieces: [...LICENCE_PIECES, "Registre unique du personnel"] },
   { code: "police_municipale", label: "Police municipale", role: "Application des arrêtés du maire (terrasses, horaires, nuisances, affichages).", specSection: "§15.8",
     domains: ["licences"], docCategories: ["licence"], haccp: false, register: false, pieces: LICENCE_PIECES },
   { code: "prefecture", label: "Préfecture", role: "Police administrative des débits de boissons (fermetures, dérogations horaires).", specSection: "§15.8",

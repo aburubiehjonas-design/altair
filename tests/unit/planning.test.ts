@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { D } from "@/lib/finance";
-import { checkEmployeeWeek, fmtHours, grossCost, hourlyRate, mondayOf, span, weekDates, workedMinutes, type PlannedShift } from "@/lib/team/planning";
+import { checkEmployeeWeek, fmtHours, frenchHolidays, grossCost, hourlyRate, mondayOf, span, weekDates, workedMinutes, type PlannedShift } from "@/lib/team/planning";
 
 const sh = (date: string, startTime: string, endTime: string, breakMinutes = 0, id = `${date}${startTime}`): PlannedShift => ({ id, employeeId: "e", team: "Salle", date, startTime, endTime, breakMinutes });
 const MON = "2026-11-23";
@@ -31,6 +31,57 @@ describe("planning", () => {
     const six = weekDates(MON).slice(0, 6).map((d) => sh(d, "11:00", "15:00"));
     expect(checkEmployeeWeek("e", "Salle", MON, six, []).map((x) => x.level)).toEqual(["warning"]);
     expect(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "11:00", "15:00")], [{ employeeId: "e", date: MON, kind: "conge_paye", part: "journee" }])[0]!.message).toMatch(/Congé payé/);
+  });
+
+  it("REG-010 : pause, jeunes travailleurs, nuit, moyenne sur 12 semaines, jours fériés", () => {
+    const msgs = (shifts: PlannedShift[], opts = {}, mon = MON) => checkEmployeeWeek("e", "Salle", mon, shifts, [], opts).map((x) => x.message);
+    // Pause : 20 min dès 6 h (adulte), 30 min dès 4 h 30 (moins de 18 ans).
+    expect(msgs([sh(MON, "10:00", "17:00")]).some((m) => /Pause de 20 min.*L3121-16/.test(m))).toBe(true);
+    expect(msgs([sh(MON, "10:00", "17:00", 30)]).some((m) => m.startsWith("Pause"))).toBe(false);
+    const ado = { birthDate: "2010-06-01" }; // 16 ans le 23/11/2026
+    expect(msgs([sh(MON, "10:00", "15:00", 20)], ado).some((m) => /Pause de 30 min prévue au-delà de 4 h 30/.test(m))).toBe(true);
+    // Temps travaillé, pause déduite : 18 h – 0 h sans pause atteint 6 h ; 10 h – 16 h 10 avec 15 min = 5 h 55, pas d'alerte.
+    expect(msgs([sh(MON, "18:00", "00:00")]).some((m) => /Pause de 20 min/.test(m))).toBe(true);
+    expect(msgs([sh(MON, "10:00", "16:10", 15)]).some((m) => m.startsWith("Pause"))).toBe(false);
+    // Âge au jour du shift : né le 25/11/2008, majeur le 27/11/2026 (contrôle du lot 9).
+    const birthday = msgs([sh("2026-11-27", "18:00", "23:30", 30)], { birthDate: "2008-11-25" });
+    expect(birthday.some((m) => /ans/.test(m))).toBe(false);
+    expect(msgs([sh(MON, "18:00", "23:30", 30)], { birthDate: "2008-11-25" }).some((m) => /17 ans planifié la nuit/.test(m))).toBe(true);
+    // Repos des mineurs contrôlé aussi du dimanche précédent au lundi.
+    expect(msgs([sh("2026-11-22", "14:00", "22:00", 30), sh(MON, "08:00", "12:00")], ado).some((m) => /repos de 10h avant le 23\/11, 12h minimum/.test(m))).toBe(true);
+    // Apprenti de 16 ans planifié 9 h et jusqu'à 23 h : 8 h par jour et nuit interdite.
+    const a = msgs([sh(MON, "13:00", "23:00", 60)], ado);
+    expect(a.some((m) => /16 ans : 9h le 23\/11, 8 h maximum par jour/.test(m))).toBe(true);
+    expect(a.some((m) => /planifié la nuit.*entre 22 h et 6 h.*L3163-2/.test(m))).toBe(true);
+    expect(msgs([sh(MON, "13:00", "23:00", 60)], { birthDate: "1990-01-01" }).some((m) => /ans/.test(m))).toBe(false);
+    // Moins de 16 ans : nuit dès 20 h, repos de 14 h.
+    const young = msgs([sh(MON, "12:00", "20:30", 60), sh("2026-11-24", "09:00", "13:00")], { birthDate: "2011-01-01" });
+    expect(young.some((m) => /15 ans planifié la nuit.*20 h/.test(m))).toBe(true);
+    expect(young.some((m) => /repos de 12h30 avant le 24\/11, 14h minimum/.test(m))).toBe(true);
+    // Adulte : travail de nuit signalé à partir de deux shifts de 3 h ou plus entre 22 h et 7 h (pause déduite), pas pour un seul.
+    expect(msgs([sh(MON, "20:00", "02:00", 20)]).some((m) => /entre 22 h et 7 h/.test(m))).toBe(false);
+    expect(msgs([sh(MON, "20:00", "02:00", 20), sh("2026-11-25", "20:00", "02:00", 20)]).some((m) => /2 shifts avec 3 h ou plus entre 22 h et 7 h/.test(m))).toBe(true);
+    expect(msgs([sh(MON, "21:00", "01:00", 60), sh("2026-11-25", "21:00", "01:00", 60)]).some((m) => /entre 22 h et 7 h/.test(m))).toBe(false);
+    // Moyenne sur 12 semaines au-delà de 46 h.
+    // Deux shifts du même jour séparés de moins que la pause due : une seule période pour la pause.
+    expect(msgs([sh(MON, "10:00", "14:00"), sh(MON, "14:10", "17:00")]).some((m) => /Pause de 20 min/.test(m))).toBe(true);
+    expect(msgs([sh(MON, "10:00", "14:00"), sh(MON, "18:00", "22:00")]).some((m) => m.startsWith("Pause"))).toBe(false);
+    // Pause d'un seul tenant : 10 min d'écart + 10 min de pause ne font pas 20 min consécutives.
+    expect(msgs([sh(MON, "10:00", "13:00"), sh(MON, "13:10", "16:30", 10)]).some((m) => /Pause de 20 min/.test(m))).toBe(true);
+    expect(msgs([sh(MON, "10:00", "13:00"), sh(MON, "13:10", "16:30", 20)]).some((m) => m.startsWith("Pause"))).toBe(false);
+    // Pause de nuit déduite au prorata : 21 h – 2 h avec 60 min = 5 h de nuit × 4/5 = 3 h 12 (≥ 3 h) ; 22 h – 1 h avec 60 min = 2 h.
+    expect(msgs([sh(MON, "21:00", "02:00", 60), sh("2026-11-25", "21:00", "02:00", 60)]).some((m) => /2 shifts avec 3 h ou plus entre 22 h et 7 h/.test(m))).toBe(true);
+    const week = weekDates(MON).slice(0, 5).map((d) => sh(d, "10:00", "20:00", 60)); // 45 h
+    expect(msgs(week, { previousWeeksMinutes: Array(11).fill(47 * 60) }).some((m) => /sur 12 semaines : 46 h au plus/.test(m))).toBe(true);
+    expect(msgs(week, { previousWeeksMinutes: Array(11).fill(45 * 60) }).some((m) => /12 semaines/.test(m))).toBe(false);
+    // Semaine sans planning (null) : pas de moyenne calculée sur un trou compté 0 h.
+    expect(msgs(week, { previousWeeksMinutes: [...Array(10).fill(47 * 60), null] }).some((m) => /12 semaines/.test(m))).toBe(false);
+    // Jours fériés : 1er mai et lundi de Pâques 2027.
+    expect(frenchHolidays(2027).get("2027-03-29")).toMatch(/Pâques/);
+    expect(msgs([sh("2027-05-01", "10:00", "15:00")], {}, "2027-04-26").some((m) => /1er mai.*salaire doublé.*L3133-6/.test(m))).toBe(true);
+    expect(msgs([sh("2026-12-25", "10:00", "15:00")], {}, "2026-12-21").some((m) => /jour férié/.test(m))).toBe(true);
+    // Shift du 30 avril qui passe minuit : il touche le 1er mai.
+    expect(msgs([sh("2027-04-30", "20:00", "01:00")], {}, "2027-04-26").some((m) => /1er mai/.test(m))).toBe(true);
   });
 
   it("taux horaire et coût brut sans flottant", () => {

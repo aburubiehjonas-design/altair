@@ -13,7 +13,7 @@ import { D } from "@/lib/finance";
 import { SETTLEMENT_LINES, WARNING_KINDS, advanceRequestDoc, finalSettlementDoc, timesheetDoc, cdiDoc, extraDoc, hoursAmendmentDoc, titleAmendmentDoc, trialEndDoc, trialRenewalDoc, warningDoc, workAttestationDoc } from "@/lib/team/templates";
 import { categoryLabel, contractChains, contractKindLabel } from "@/lib/team/hr";
 import { monthDays, timesheetDays } from "@/lib/team/timesheet";
-import { HR_DOC_INPUTS, HR_DOC_LABELS, NOT_GENERATED, amendmentDoc, attestationDoc, certificateDoc, contractDoc, missingFor, type ContractData, type Employer, type HrDocKind, type Person } from "@/lib/team/documents";
+import { HR_DOC_INPUTS, HR_DOC_LABELS, NOT_GENERATED, amendmentDoc, attestationDoc, partTimeTermsChanged, certificateDoc, contractDoc, missingFor, type ContractData, type Employer, type HrDocKind, type Person } from "@/lib/team/documents";
 import { apeField, siretField } from "@/lib/structure/identifiers";
 import { DrawnSignatureError, parseDrawnSignature, withEmployerSignature } from "@/lib/documents/drawn-signature";
 import { writeAudit } from "./audit";
@@ -35,12 +35,15 @@ export async function loadEmployer(ctx: AccessContext, establishmentId: string, 
     .where(and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)));
   if (!r) throw new HrDocumentError("Établissement introuvable.");
   const h = r.c.hrSettings ?? {};
+  const [profile] = await dbx.select({ cameras: schema.establishmentRegulatoryProfiles.cameras }).from(schema.establishmentRegulatoryProfiles)
+    .where(and(eq(schema.establishmentRegulatoryProfiles.establishmentId, establishmentId), eq(schema.establishmentRegulatoryProfiles.organizationId, ctx.organizationId)));
   const address = [r.e.addressLine, [r.e.postalCode, r.e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
   const employer: Employer = {
     companyName: r.c.legalName, legalForm: r.c.legalForm, siren: r.c.siren, siret: r.e.siret, apeCode: r.e.apeCode, establishmentName: r.e.name, address, city: r.e.city,
     representativeName: h.representativeName ?? null, representativeTitle: h.representativeTitle ?? null, representativeCivility: h.representativeCivility ?? null,
     rcsCity: h.rcsCity ?? null, urssafNumber: h.urssafNumber ?? null, mobilityArea: h.mobilityArea ?? null, urssaf: h.urssaf ?? null, pensionFund: h.pensionFund ?? null,
     healthInsurer: h.healthInsurer ?? null, welfareFund: h.welfareFund ?? null, occupationalHealth: h.occupationalHealth ?? null,
+    cameras: profile?.cameras ?? null, cctvRetentionDays: h.cctvRetentionDays ?? null, internalRules: h.internalRules === "oui" ? true : h.internalRules === "non" ? false : null,
   };
   return { employer, establishment: r.e, company: r.c };
 }
@@ -49,6 +52,9 @@ const opt = (max: number) => z.string().trim().max(max).optional().nullable().tr
 export const employerSchema = z.object({
   representativeName: opt(120), representativeTitle: opt(80), urssaf: opt(80),
   representativeCivility: z.enum(["Monsieur", "Madame", ""]).optional().nullable().transform((v) => v || null), rcsCity: opt(60), urssafNumber: opt(40), mobilityArea: opt(200), pensionFund: opt(120), healthInsurer: opt(120), welfareFund: opt(120), occupationalHealth: opt(160),
+  /** Vidéosurveillance : durée de conservation des images en jours (la CNIL recommande un mois au plus). */
+  cctvRetentionDays: z.string().trim().optional().nullable().transform((v) => v || null).refine((v) => v === null || (/^\d{1,2}$/.test(v) && Number(v) >= 1 && Number(v) <= 31), "Durée de conservation : un nombre de jours entre 1 et 31"),
+  internalRules: z.enum(["oui", "non", ""]).optional().nullable().transform((v) => v || null),
   siret: siretField,
   apeCode: apeField,
   addressLine: opt(160), postalCode: opt(10), city: opt(80),
@@ -278,8 +284,10 @@ async function generate(ctx: AccessContext, employeeId: string, kind: HrDocKind,
       const same = (a: unknown, b: unknown) => (a ?? "") === (b ?? "");
       const payOrHours = !same(prev.weeklyHours, next.weeklyHours) || !same(prev.hourlyRateGross, next.hourlyRateGross) || !same(prev.monthlyGross, next.monthlyGross);
       const otherTerms = !same(prev.kind, next.kind) || !same(prev.level, next.level) || !same(prev.step, next.step) || !same(prev.category, next.category) || !same(prev.mealBenefit, next.mealBenefit) || (next.kind !== "cdi" && !same(prev.endDate, next.endDate));
+      // Temps partiel (passage, durée, répartition ou motif) : jamais l'avenant « purement formel » de changement d'intitulé.
+      const partTime = partTimeTermsChanged(prev, next);
       blocks = !otherTerms && payOrHours && prev.position === next.position ? hoursAmendmentDoc(employer, person, toData(chain.root), prev, next, now)
-        : !otherTerms && !payOrHours && prev.position !== next.position ? titleAmendmentDoc(employer, person, toData(chain.root), prev, next, now)
+        : !otherTerms && !payOrHours && !partTime && prev.position !== next.position ? titleAmendmentDoc(employer, person, toData(chain.root), prev, next, now)
         : amendmentDoc(employer, person, toData(chain.root), prev, next, i);
     } else {
       const last = chain.versions[chain.versions.length - 1]!;
