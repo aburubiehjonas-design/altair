@@ -1,0 +1,78 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { PRODUCT_ICONS, isPhotoWord, photoQuery, productIcon, productImage, productPhotoWord } from "@/lib/purchasing/product-images";
+
+describe("image automatique des produits", () => {
+  it.each([
+    ["Tomates grappe", "tomato"], ["Tomate cerise", "tomato"], ["Carottes fanes", "carrot"], ["Pommes de terre Agata", "potato"],
+    ["Patate douce", "roasted-sweet-potato"], ["Gingembre frais", "ginger-root"], ["Gin Bombay 70 cl", "tumbler-glass"],
+    ["Laitue", "green-salad"], ["Lait entier 1 L", "glass-of-milk"], ["Carpaccio de bœuf", "cut-of-meat"], ["Egrene de boeuf", "cut-of-meat"],
+    ["Œufs frais x30", "egg"], ["Saumon fumé", "fish"], ["Crevettes roses", "shrimp"], ["Champagne brut", "bottle-with-popping-cork"],
+    ["Bière blonde fût 30 L", "beer-mug"], ["Coca-Cola 33 cl", "cup-with-straw"], ["Eau minérale Evian", "potable-water"],
+    ["Citron jaune", "lemon"], ["Mozzarella di bufala", "cheese-wedge"], ["Baguette tradition", "baguette-bread"],
+    ["Huile d'olive vierge extra", "jar"], ["Gousse d'ail", "garlic"], ["Essuie-tout", "roll-of-paper"], ["Glaçons", "ice"],
+  ])("%s → %s", (name, icon) => { expect(productIcon(name)).toBe(icon); });
+
+  it("se rabat sur la famille puis la catégorie, jamais sans image", () => {
+    expect(productIcon("Réf. 4471", "Fruits rouges")).toBe("blueberries");
+    expect(productIcon("Réf. 4471", null, "beverage")).toBe("beverage-box");
+    expect(productIcon("Réf. 4471")).toBe("takeout-box");
+    expect(productImage("Réf. 4471", null, "beverage")).toBe("/produits/beverage-box.svg");
+  });
+
+  it("cherche la vraie photo d'un mot reconnu, jamais d'un texte libre", () => {
+    expect(productPhotoWord("Tomates grappe")).toBe("tomate");
+    expect(productImage("Tomates grappe")).toBe("/produits/photo/tomate");
+    expect(productPhotoWord("Carpaccio de bœuf")).toBe("carpaccio");
+    expect(productPhotoWord("Pommes de terre Agata")).toBe("pommes de terre");
+    expect(productPhotoWord("Réf. 4471", "Fruits rouges")).toBe("fruits rouges");
+    expect(isPhotoWord("tomate")).toBe(true);
+    expect(isPhotoWord("pommes de terre")).toBe(true);
+    expect(isPhotoWord("Brasserie Démo")).toBe(false);
+    expect(isPhotoWord("../etc")).toBe(false);
+    expect(photoQuery("bar")).toBe("Bar (poisson)");
+  });
+
+  it("chaque illustration utilisée existe dans public/produits", () => {
+    for (const icon of PRODUCT_ICONS) expect(existsSync(join(process.cwd(), "public", "produits", `${icon}.svg`)), icon).toBe(true);
+  });
+});
+
+describe("vraie photo d'un produit (Wikipédia)", async () => {
+  const { clearProductPhotoCache, findProductPhoto, parseCredit, parsePageImage, photoCredits } = await import("@/lib/services/product-photos");
+  const json = { query: { pages: [{ index: 1, title: "Tomate", pageimage: "Tomate.jpg", thumbnail: { source: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Tomate.jpg/320px-Tomate.jpg" } }] } };
+  const meta = (license: string) => ({ query: { pages: [{ imageinfo: [{ extmetadata: { Artist: { value: "<a href=\"//commons.wikimedia.org/wiki/User:X\">Jean X</a>" }, LicenseShortName: { value: license }, LicenseUrl: { value: "https://creativecommons.org/licenses/by-sa/4.0" } } }] }] } });
+
+  it("garde l'auteur et la licence, refuse une licence non libre", () => {
+    expect(parseCredit(meta("CC BY-SA 4.0"), "Tomate.jpg")).toMatchObject({ author: "Jean X", license: "CC BY-SA 4.0" });
+    expect(parseCredit(meta("Public domain"), "Tomate.jpg")?.license).toBe("Public domain");
+    expect(parseCredit(meta("Fair use"), "Tomate.jpg")).toBeNull();
+    expect(parseCredit({}, "Tomate.jpg")).toBeNull();
+  });
+
+  it("ne garde que les photos de upload.wikimedia.org", () => {
+    expect(parsePageImage(json)?.src).toMatch(/^https:\/\/upload\.wikimedia\.org\//);
+    expect(parsePageImage({ query: { pages: [{ thumbnail: { source: "https://exemple.fr/x.jpg" } }] } })).toBeNull();
+    expect(parsePageImage({})).toBeNull();
+  });
+
+  it("n'envoie que le mot reconnu, et se rabat sur l'illustration sans réponse", async () => {
+    clearProductPhotoCache();
+    const urls: string[] = [];
+    const fetcher = async (url: string) => {
+      urls.push(url);
+      if (url.includes("prop=imageinfo")) return new Response(JSON.stringify(meta("CC BY-SA 4.0")), { headers: { "content-type": "application/json" } });
+      return url.startsWith("https://fr.wikipedia.org/") ? new Response(JSON.stringify(json), { headers: { "content-type": "application/json" } })
+        : new Response(new Uint8Array([255, 216, 255, 0]), { headers: { "content-type": "image/jpeg" } });
+    };
+    const p = await findProductPhoto("tomate", fetcher, 1);
+    expect(p?.mime).toBe("image/jpeg");
+    expect(urls[0]).toContain("gsrsearch=tomate");
+    expect(p?.credit.author).toBe("Jean X");
+    expect(photoCredits().map((c) => c.word)).toEqual(["tomate"]);
+    expect(await findProductPhoto("Brasserie Démo", fetcher, 1)).toBeNull();
+    clearProductPhotoCache();
+    expect(await findProductPhoto("carotte", async () => { throw new Error("réseau"); }, 1)).toBeNull();
+  });
+});

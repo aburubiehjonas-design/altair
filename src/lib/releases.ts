@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.203.0",
+    date: "2026-12-05",
+    title: "Achats sur tablette et téléphone : écrans plus simples, images des produits",
+    highlights: [
+      { text: "Chaque produit a maintenant sa photo, trouvée automatiquement d'après son nom : des tomates affichent une vraie photo de tomates. Rien à ajouter à la main ; seuls les logos des fournisseurs restent à déposer.", href: "/achats/catalogue" },
+      { text: "L'encadré « Installez ALTAIR sur votre iPhone » ne s'affiche plus en haut des pages." },
+      { text: "Sur tablette et téléphone, une barre arrondie en bas de l'écran : Commandes, Réceptions, Menu au centre, Inventaires et Recettes.", href: "/achats/accueil" },
+      { text: "Commander : onglets Commander, Panier et Réception, recherche, affichage en liste ou en grille, favoris (cœur), familles avec leur image, et la barre « Voir mon panier » avec le total.", href: "/achats/catalogue" },
+      { text: "Réceptions, inventaires et recettes en grandes cartes classées par date, avec le montant et l'état en un coup d'œil.", href: "/achats/receptions" },
+    ],
+  },
+  {
     version: "0.202.0",
     date: "2026-12-05",
     title: "Nouveau design avec le logo ALTAIR",

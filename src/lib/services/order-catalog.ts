@@ -13,6 +13,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, comparisonBase, deliveryFee, normalizeStockPrice } from "@/lib/finance";
 import { dayAdd, deliveryFor, normalizeDays } from "@/lib/purchasing/order-day";
 import { rankOffers } from "@/lib/purchasing/best-supplier";
+import { productImage } from "@/lib/purchasing/product-images";
 import { requireEstablishment } from "./scope";
 import { stockLevels } from "./products";
 import { offerPricesFor } from "./supplier-offers";
@@ -33,6 +34,8 @@ export interface CatalogOffer {
 }
 export interface CatalogItem {
   itemId: string; name: string; family: string | null; category: string; unit: string;
+  /** Illustration choisie automatiquement d'après le nom (jamais à ajouter à la main). */
+  image: string;
   packLabel: string | null; packSize: string | null;
   stock: string | null; status: string;
   /** Quantité proposée (colis, ou unités de stock sans conditionnement) d'après la prévision et le stock cible. */
@@ -147,7 +150,7 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
     offers.sort((a, b) => new D(a.normalized ?? a.unitPriceHt).comparedTo(new D(b.normalized ?? b.unitPriceHt)));
     items.push({
       itemId: r.item.id, name: r.item.name, family: r.item.family, category: r.item.category, unit: r.item.unit,
-      packLabel: r.item.packLabel, packSize: r.item.packSize, stock: r.levelQuantity?.toDecimalPlaces(4).toString() ?? null, status: r.status,
+      image: productImage(r.item.name, r.item.family, r.item.category), packLabel: r.item.packLabel, packSize: r.item.packSize, stock: r.levelQuantity?.toDecimalPlaces(4).toString() ?? null, status: r.status,
       suggested: suggested.get(r.item.id) ?? null, dishes: dishes.get(r.item.id) ?? [], baseLabel: base.label,
       defaultSupplierId: def, offers, cheapest: rank.cheapest, earliest: rank.earliest,
     });
