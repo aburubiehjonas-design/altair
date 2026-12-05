@@ -11,6 +11,7 @@ import { ShiftKiosk } from "../(app)/pointeuse/borne/shift-kiosk";
 import { KioskQr } from "../(app)/pointeuse/borne/qr";
 import { pairAction } from "./actions";
 import { HaccpLogin } from "./haccp-login";
+import { CodeLogin } from "./code-login";
 
 export const metadata: Metadata = { title: "Tablette de l'établissement" };
 
@@ -27,11 +28,11 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
         <div className="w-full max-w-md">
           <div className="mb-6 flex flex-col items-center text-center">
             <AltairMark className="h-16 w-16" />
-            <h1 className="mt-4 text-xl font-semibold">Appairer cette tablette</h1>
-            <p className="mt-2 text-sm text-muted">Dans ALTAIR, sur votre ordinateur ou votre téléphone : menu <span className="text-fg">Tablettes</span>, « Ajouter une tablette ». Tapez ici le code affiché (valable 15 minutes).</p>
+            <h1 className="mt-4 text-xl font-semibold">Appairer cette tablette ou ce téléphone</h1>
+            <p className="mt-2 text-sm text-muted">Dans ALTAIR, sur votre ordinateur ou votre téléphone : menu <span className="text-fg">HACCP › Tablettes et téléphones</span> (ou <span className="text-fg">Tablettes</span> pour la borne). Tapez ici le code affiché (valable 15 minutes).</p>
           </div>
           <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs">
-            <ActionForm action={pairAction} submit="Appairer la tablette" pending="Vérification…" buttonClass="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-semibold text-white disabled:opacity-50">
+            <ActionForm action={pairAction} submit="Appairer l'appareil" pending="Vérification…" buttonClass="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-semibold text-white disabled:opacity-50">
               <label className="block text-sm font-medium" htmlFor="code">Code d&apos;appairage</label>
               <input id="code" name="code" required autoComplete="off" autoCapitalize="characters" spellCheck={false} defaultValue={code ?? ""} maxLength={12} placeholder="K7PM-4QXT"
                 className="h-14 w-full rounded-xl border border-border px-4 text-center font-mono text-2xl uppercase tracking-[0.3em] text-fg" />
@@ -46,6 +47,13 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
 
   if (t.device.mode === "haccp") {
     if (t.operator) redirect("/haccp");
+    // Code de l'établissement fixé : un seul pavé numérique, sans liste de salariés (v0.191).
+    if (t.establishmentCode) return (
+      <main className="flex min-h-dvh flex-col px-4 py-6">
+        <TabletHeader title={TABLET_MODE_LABEL.haccp} name={t.device.name} establishment={t.device.establishmentName} />
+        <div className="grid flex-1 place-items-center py-4"><CodeLogin establishment={t.device.establishmentName} /></div>
+      </main>
+    );
     const people = await tabletPeople(t.device);
     return (
       <main className="mx-auto min-h-dvh max-w-5xl px-4 py-6">

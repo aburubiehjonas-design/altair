@@ -30,6 +30,7 @@ export const HACCP_REGISTER_GROUPS = [
   { title: "Réglages", items: [
     { href: "/haccp/equipements", label: "Équipements", hint: "Frigos, congélateurs et plages de température." },
     { href: "/haccp/sondes", label: "Sondes", hint: "Sondes de température connectées." },
+    { href: "/haccp/appareils", label: "Tablettes et téléphones", hint: "Code de l'établissement, appareils qui n'ouvrent que l'HACCP." },
   ] },
 ] as const;
 

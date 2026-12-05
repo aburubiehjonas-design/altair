@@ -211,3 +211,16 @@
 - **Nuisibles** : le technicien signe sur un lien de 7 jours (empreinte SHA-256 seule en base, usage unique), même modèle que la signature des documents RH ; aucun compte prestataire.
 - **Dossier scellé** : on scelle l'empreinte SHA-256 du fichier final (pas un horodatage qualifié ni une signature PDF) ; la vérification se fait dans le navigateur de l'inspecteur, le fichier n'est jamais envoyé. Simple, gratuit, et suffit à prouver qu'un PDF n'a pas été retouché.
 - **Hors ligne** : file en localStorage plutôt qu'un service worker avec cache de pages (CSP à nonce, sessions) ; idempotence par `client_ref` unique par organisation ; heure de l'appareil bornée à 72 h et marquée « saisi hors ligne ».
+
+## ADR-210 — Tablettes et téléphones HACCP ouverts avec un code d'établissement (05/12/2026, v0.191)
+
+**Contexte.** Jonas veut une ou plusieurs tablettes de cuisine, et un accès téléphone, qui n'ouvrent que l'HACCP avec un code fixé par l'établissement, sans créer d'accès salarié ni choisir de nom.
+
+**Décision.**
+- Table `haccp_access_codes` (une ligne par établissement, empreinte argon2, compteur d'erreurs, blocage atomique comme les codes de pointage). RLS activée.
+- Un appareil appairé (même appairage que v0.154, mode `haccp`, tablette ou téléphone) s'ouvre avec ce code. Il agit alors avec un **compte technique propre à l'appareil** (`tablet_devices.service_user_id`) : mot de passe aléatoire jeté, compte désactivé (aucune connexion possible), droits limités à `haccp.view` et `haccp.record`. Les enregistrements restent signés, horodatés et annulables seulement avec motif.
+- Changer ou supprimer le code verrouille les appareils ouverts avec l'ancien. Sans code, l'identification par salarié et code PIN (v0.154) reste en place.
+- La gestion se fait dans le module HACCP (`/haccp/appareils`, droit `haccp.manage`) ; `/tablettes` reste la vue commune avec la borne de pointage.
+
+**Conséquence.** Les relevés faits ainsi ne nomment pas la personne (K-330).
+

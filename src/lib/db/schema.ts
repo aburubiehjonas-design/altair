@@ -5086,6 +5086,11 @@ export const tabletDevices = pgTable("tablet_devices", {
   operatorTokenHash: text("operator_token_hash"),
   operatorUntil: timestamp("operator_until", { withTimezone: true }),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  /**
+   * Tablette ou téléphone HACCP ouvert avec le code de l'établissement (v0.191) : compte technique propre à l'appareil,
+   * sans mot de passe utilisable et désactivé pour la connexion, qui signe les enregistrements (« Tablette HACCP · Cuisine »).
+   */
+  serviceUserId: uuid("service_user_id").references(() => users.id, { onDelete: "set null" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
@@ -5093,6 +5098,23 @@ export const tabletDevices = pgTable("tablet_devices", {
   uniqueIndex("tablet_devices_token_uq").on(t.tokenHash),
   uniqueIndex("tablet_devices_pairing_uq").on(t.pairingCodeHash),
   check("tablet_devices_mode_ck", sql`${t.mode} IN ('pointeuse', 'haccp')`),
+]);
+
+/**
+ * Code HACCP de l'établissement (v0.191) : fixé par le responsable, il ouvre l'HACCP seul sur les tablettes et téléphones
+ * appairés de cet établissement, sans choisir de salarié. Empreinte seule en base ; blocage après plusieurs erreurs.
+ */
+export const haccpAccessCodes = pgTable("haccp_access_codes", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  pinHash: text("pin_hash").notNull(),
+  failedAttempts: integer("failed_attempts").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("haccp_access_codes_org_idx").on(t.organizationId),
+  check("haccp_access_codes_failed_ck", sql`${t.failedAttempts} >= 0`),
 ]);
 
 /** Photo prise par la borne au moment du pointage (facultative), effacée après 31 jours. */
