@@ -6,7 +6,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  HaccpError, cancelReading, cancelReceptionControl, createReceptionControl, recordTemperatures, saveEquipment, setEquipmentArchived, type EquipmentInput, type ReceptionInput,
+  HaccpError, cancelReading, cancelReceptionControl, createReceptionControl, recordTemperatures, saveEquipment, setEquipmentArchived, deleteEquipment, type EquipmentInput, type ReceptionInput,
 } from "@/lib/services/haccp";
 import {
   archiveChecklistTemplate, archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, createCleaningPreset, recordCleaning, recordOilCheck,
@@ -90,6 +90,14 @@ export async function archiveEquipmentAction(f: FormData): Promise<void> {
     await setEquipmentArchived(s.ctx, str(f, "id"), f.get("archived") === "1");
     revalidatePath("/haccp", "layout");
   });
+}
+
+export async function deleteEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("haccp.manage");
+  let r: "deleted" | "archived";
+  try { r = await deleteEquipment(s.ctx, str(f, "id")); } catch (e) { return toError(e); }
+  revalidatePath("/haccp", "layout");
+  return { status: "success", message: r === "deleted" ? "Équipement supprimé." : "Équipement retiré ; ses relevés restent dans les registres." };
 }
 
 export async function createReceptionAction(_p: FormState, f: FormData): Promise<FormState> {

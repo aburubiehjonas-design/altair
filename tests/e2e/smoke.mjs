@@ -902,7 +902,7 @@ await step("e-mails Gmail et signature électronique d'un contrat", async () => 
 });
 
 await step("inscription publique d'un restaurant : compte créé et activé tout de suite, modules, liste « Bien démarrer », textes juridiques", async () => {
-  // Depuis v0.198 (décision du porteur) : aucun e-mail de confirmation ni lien ; la personne arrive connectée sur son accueil.
+  // Depuis v0.199 (décision du porteur) : aucun e-mail de confirmation ni lien ; la personne arrive connectée sur son accueil.
   const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await sql.connect();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR", colorScheme: "dark" });

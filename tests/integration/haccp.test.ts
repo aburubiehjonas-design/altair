@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createSupplier } from "@/lib/services/purchases";
 import {
   HaccpError, cancelReading, cancelReceptionControl, createReceptionControl, getReceptionControl, haccpDashboard, listEquipment, listReadings, listReceptionControls,
-  recordTemperatures, saveEquipment, setEquipmentArchived, todayRound,
+  recordTemperatures, saveEquipment, setEquipmentArchived, deleteEquipment, todayRound,
 } from "@/lib/services/haccp";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createUser } from "@/lib/services/auth";
@@ -156,5 +156,20 @@ describe("suivi des températures hors plage", () => {
     const notes = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "temperature_hors_plage"));
     expect(notes.some((n) => n.userId === A.ctx.userId && n.title.includes("Frigo cuisine 1"))).toBe(true);
     expect(notes.some((n) => n.userId === cookUser)).toBe(false);
+  });
+});
+
+describe("suppression d'un équipement", () => {
+  it("sans historique : supprimé ; avec relevés : retiré, relevés conservés", async () => {
+    const vide = (await saveEquipment(A.ctx, null, { establishmentId: est, name: "Vitrine neuve", kind: "refrigerateur", tempMax: "4" })).id;
+    await expect(deleteEquipment(cook, vide)).rejects.toThrow(PermissionDeniedError);
+    expect(await deleteEquipment(A.ctx, vide)).toBe("deleted");
+    expect(await db.select().from(schema.equipment).where(eq(schema.equipment.id, vide))).toHaveLength(0);
+    const used = (await saveEquipment(A.ctx, null, { establishmentId: est, name: "Frigo à retirer", kind: "refrigerateur", tempMax: "4" })).id;
+    await recordTemperatures(cook, { establishmentId: est, entries: [{ equipmentId: used, temperature: "3" }] });
+    expect(await deleteEquipment(A.ctx, used)).toBe("archived");
+    const [row] = await db.select().from(schema.equipment).where(eq(schema.equipment.id, used));
+    expect(row!.archivedAt).not.toBeNull();
+    expect(await db.select().from(schema.temperatureReadings).where(eq(schema.temperatureReadings.equipmentId, used))).toHaveLength(1);
   });
 });

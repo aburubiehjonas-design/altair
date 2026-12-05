@@ -145,7 +145,7 @@ describe("boîte d'envoi de la plateforme", () => {
   const gmail = (organizationId: string, address: string) => db.insert(schema.integrationConnections).values({ organizationId, provider: "gmail", status: "connected",
     secretEnc: seal("abcdabcdabcdabcd"), publicConfig: { address, senderName: "ALTAIR", appUrl: "https://altair.example" } });
 
-  it("sans boîte choisie : la console le dit ; l'inscription reste ouverte (plus d'e-mail de confirmation depuis v0.198)", async () => {
+  it("sans boîte choisie : la console le dit ; l'inscription reste ouverte (plus d'e-mail de confirmation depuis v0.199)", async () => {
     expect(await platformMailState(A.userId)).toMatchObject({ organizationId: null, usable: false });
     expect(await signupAvailability()).toEqual({ open: true });
     expect(await listPlatformMailboxes(A.userId)).toEqual([expect.objectContaining({ organizationId: A.org.id, active: false, address: "" })]);

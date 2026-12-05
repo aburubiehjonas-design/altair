@@ -17,12 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.198.0",
+    version: "0.199.0",
     date: "2026-12-05",
     title: "Inscription immédiate, sans e-mail de confirmation",
     highlights: [
       { text: "Un restaurant qui s'inscrit est créé et activé tout de suite : plus d'e-mail de confirmation ni de lien à ouvrir. Il arrive directement sur son accueil, connecté.", href: "/inscription" },
       { text: "Une adresse e-mail déjà utilisée est signalée clairement à l'inscription : il suffit de se connecter ou d'utiliser « Mot de passe oublié »." },
+    ],
+  },
+  {
+    version: "0.198.0",
+    date: "2026-12-05",
+    title: "HACCP : supprimer un équipement",
+    highlights: [
+      { text: "Dans Équipements, un bouton « Supprimer » retire un frigo ou un congélateur de la liste. S'il a déjà des relevés, ils restent dans vos registres HACCP.", href: "/haccp/equipements" },
     ],
   },
   {

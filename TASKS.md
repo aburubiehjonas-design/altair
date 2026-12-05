@@ -3,7 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Inscription par module (HACCP, RH & Planning, Achats), accueil « Mes modules », Finance et Pilotage masqués (v0.194).
-- [x] Inscription immédiate sans e-mail de confirmation (v0.198).
+- [x] Inscription immédiate sans e-mail de confirmation (v0.199).
 - [ ] Réactiver Finance et Pilotage quand le porteur le demande (`SIDES` dans `src/lib/modules/packs.ts`).
 
 - [x] Cartographier les 43 chapitres et ordonner les lots dans [le plan du pilote](ALTAIR_V2_PILOTE.md).
@@ -16,6 +16,7 @@
 - [ ] V2 §6 : catalogues METRO, Transgourmet, Sysco, Pomona à vérifier fournisseur par fournisseur.
 - [x] Retirer la messagerie d'équipe et l'entraide de tout le site (v0.192, demande du porteur du 05/12/2026).
 - [x] HACCP (v0.193) : tuiles en couleurs d'état, bandeau du jour, code HACCP de l'établissement et page « Tablettes et téléphones » (appareils qui n'ouvrent que l'HACCP, sans compte salarié).
+- [x] HACCP (v0.199) : supprimer un équipement (effacé sans historique, sinon retiré avec relevés conservés).
 - [x] HACCP (v0.197) : entrée « Étiquettes » retirée du module.
 - [x] HACCP (v0.195) : tablette ou téléphone lié ouvert directement, sans code ni salarié.
 - [ ] HACCP : choix facultatif « qui fait le relevé » sur la tablette (K-330) ; HACCP hors ligne sur tablette (K-243).

@@ -1,9 +1,14 @@
 # Journal des modifications
 
-## [0.198.0] — 05/12/2026 — Inscription immédiate
+## [0.199.0] — 05/12/2026 — Inscription immédiate
 
 ### Modifié
 - **Inscription** : société, établissement et compte propriétaire créés et activés immédiatement, puis connexion automatique ; plus d'e-mail de confirmation ni de lien, plus besoin d'une boîte d'envoi de la plateforme pour ouvrir l'inscription. Une adresse déjà utilisée est refusée avec un message clair (connexion ou mot de passe oublié). Une inscription d'avant jamais confirmée est reprise par la nouvelle ; un compte encore « en attente » est activé à sa première connexion réussie.
+
+## [0.198.0] — 05/12/2026 — Supprimer un équipement HACCP
+
+### Ajouté
+- **Équipements HACCP : bouton « Supprimer »** (demande du porteur). Un équipement sans aucun historique (relevé, sonde, contrôle d'huile, panne, intervention, facture) est effacé ; sinon il est retiré de la liste et ses enregistrements restent dans les registres (un registre HACCP ne s'efface jamais). Les équipements retirés sont masqués, consultables et réactivables via « Retirés (n) ».
 
 ## [0.197.0] — 05/12/2026 — HACCP sans étiquettes, QR code des tablettes corrigé
 

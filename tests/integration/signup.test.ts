@@ -12,7 +12,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**
- * Inscription publique depuis v0.198 (décision du porteur du 05/12/2026) : compte créé et activé tout de suite,
+ * Inscription publique depuis v0.199 (décision du porteur du 05/12/2026) : compte créé et activé tout de suite,
  * sans e-mail de confirmation ni lien.
  */
 const PW = "MonRestaurant-2026";
@@ -106,7 +106,7 @@ describe("inscription : adresse déjà utilisée", () => {
     expect(await db.select().from(schema.memberships).where(eq(schema.memberships.userId, T.userId))).toHaveLength(1);
   });
 
-  it("inscription d'avant v0.198 jamais confirmée : reprise par la nouvelle et activée", async () => {
+  it("inscription d'avant v0.199 jamais confirmée : reprise par la nouvelle et activée", async () => {
     const [org] = await db.insert(schema.organizations).values({ name: "Ancienne", slug: "ancienne-0001", createdVia: "inscription", requireMfa: true }).returning();
     const [u] = await db.insert(schema.users).values({ email: "ancien@test.local", displayName: "Ancien", passwordHash: await hashPassword("Ancien-2026"), emailVerificationPending: true, createdByOrganizationId: org!.id }).returning();
     await db.insert(schema.memberships).values({ userId: u!.id, organizationId: org!.id, role: "owner", allEstablishments: true });
@@ -119,7 +119,7 @@ describe("inscription : adresse déjà utilisée", () => {
     expect((await login("ancien@test.local", "Ancien-2026", META)).ok).toBe(false);
   });
 
-  it("compte d'avant v0.198 encore en attente : activé à sa première connexion réussie", async () => {
+  it("compte d'avant v0.199 encore en attente : activé à sa première connexion réussie", async () => {
     const T = await makeTenant("Attente");
     await db.update(schema.users).set({ emailVerificationPending: true }).where(eq(schema.users.id, T.userId));
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, T.userId));
