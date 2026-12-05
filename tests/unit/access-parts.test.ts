@@ -32,7 +32,7 @@ describe("Accès salarié par cases cumulables", () => {
     const all = accessForParts(["haccp", "espace", "rh"]);
     expect(all.role).toBe("rh");
     const p = effectivePermissions("rh", all.added, all.removed);
-    for (const perm of [...ROLE_PERMISSIONS.rh, "self.view", "messages.use", "haccp.record", "cash.count"] as const) expect(p.has(perm)).toBe(true);
+    for (const perm of [...ROLE_PERMISSIONS.rh, "self.view", "haccp.record", "cash.count"] as const) expect(p.has(perm)).toBe(true);
     expect(partsOfMembership({ role: "rh", permissionsAdded: all.added })).toEqual(["espace", "haccp", "rh"]);
     expect(describeParts(["espace", "haccp", "rh"])).toBe("Espace salarié + HACCP + RH et planning");
   });

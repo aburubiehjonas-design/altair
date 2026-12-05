@@ -58,8 +58,6 @@ export const users = pgTable("users", {
   failedLoginCount: integer("failed_login_count").notNull().default(0),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
-  /** E-mail de rappel des messages non lus (désactivable par la personne dans Messages). */
-  messageEmails: boolean("message_emails").notNull().default(true),
   /** Téléphone pour les SMS du centre de notifications (format +33…). Canal SMS simulé tant qu'aucun prestataire n'est choisi. */
   notificationPhone: text("notification_phone"),
   /** Dernière version de la page « Nouveautés » consultée (pastille de la barre latérale, suit le compte d'un appareil à l'autre). */
@@ -1385,35 +1383,6 @@ export const shiftSwaps = pgTable("shift_swaps", {
   check("shift_swaps_status_ck", sql`${t.status} IN ('attente_collegue', 'attente_responsable', 'acceptee', 'refusee', 'annulee', 'expiree')`),
   check("shift_swaps_people_ck", sql`${t.fromEmployeeId} <> ${t.toEmployeeId}`),
 ]);
-
-/** Conversation de la messagerie d'équipe : à deux, ou groupe avec un titre. */
-export const conversations = pgTable("conversations", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  title: text("title"),
-  isGroup: boolean("is_group").notNull().default(false),
-  createdBy: uuid("created_by").notNull().references(() => users.id),
-  lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
-  createdAt: createdAt(),
-}, (t) => [index("conversations_org_idx").on(t.organizationId)]);
-
-export const conversationMembers = pgTable("conversation_members", {
-  conversationId: uuid("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
-  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  lastReadAt: timestamp("last_read_at", { withTimezone: true }),
-  /** Dernier e-mail « messages non lus » envoyé pour cette conversation (un seul rappel par lot de nouveaux messages). */
-  notifiedAt: timestamp("notified_at", { withTimezone: true }),
-  createdAt: createdAt(),
-}, (t) => [primaryKey({ columns: [t.conversationId, t.userId] }), index("conversation_members_user_idx").on(t.userId)]);
-
-export const messages = pgTable("messages", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  conversationId: uuid("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
-  userId: uuid("user_id").notNull().references(() => users.id),
-  body: text("body").notNull(),
-  createdAt: createdAt(),
-}, (t) => [index("messages_conv_idx").on(t.conversationId, t.createdAt)]);
 
 /** Fichiers du salarié déposés par la direction (bulletins de paie, pièces, documents). Contenu en base, 5 Mo maximum. */
 export const employeeFiles = pgTable("employee_files", {
@@ -3433,48 +3402,6 @@ export const feedbackPulses = pgTable("feedback_pulses", {
 export const feedbackTesters = pgTable("feedback_testers", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  createdAt: createdAt(),
-}, (t) => [primaryKey({ columns: [t.organizationId, t.userId] })]);
-
-/** Entraide (forum interne) : questions, astuces et discussions entre les membres d'une organisation. */
-export const forumTopics = pgTable("forum_topics", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  number: integer("number").notNull(),
-  category: text("category").notNull().default("question"),
-  title: text("title").notNull(),
-  body: text("body").notNull(),
-  module: text("module"),
-  authorId: uuid("author_id").notNull().references(() => users.id),
-  pinned: boolean("pinned").notNull().default(false),
-  locked: boolean("locked").notNull().default(false),
-  hidden: boolean("hidden").notNull().default(false),
-  solutionReplyId: uuid("solution_reply_id"),
-  ideaId: uuid("idea_id").references(() => feedbackItems.id, { onDelete: "set null" }),
-  lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
-  createdAt: createdAt(),
-}, (t) => [
-  uniqueIndex("forum_topics_number_uq").on(t.organizationId, t.number),
-  index("forum_topics_org_idx").on(t.organizationId, t.pinned, t.lastActivityAt),
-  check("forum_topics_category_ck", sql`${t.category} IN ('question', 'astuce', 'discussion')`),
-]);
-
-/** Réponses d'un sujet d'entraide ; une réponse masquée par la modération reste dans le journal. */
-export const forumReplies = pgTable("forum_replies", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  topicId: uuid("topic_id").notNull().references(() => forumTopics.id, { onDelete: "cascade" }),
-  authorId: uuid("author_id").notNull().references(() => users.id),
-  body: text("body").notNull(),
-  hidden: boolean("hidden").notNull().default(false),
-  createdAt: createdAt(),
-}, (t) => [index("forum_replies_topic_idx").on(t.topicId, t.createdAt)]);
-
-/** Ambassadeurs ALTAIR : membres désignés par la direction pour animer l'entraide (épingler, marquer la solution, accueillir). */
-export const feedbackAmbassadors = pgTable("feedback_ambassadors", {
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  appointedBy: uuid("appointed_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
 }, (t) => [primaryKey({ columns: [t.organizationId, t.userId] })]);
 

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { FlaskConical, LogOut, Menu, Search, ShieldAlert } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
-import { unreadTotal } from "@/lib/services/messaging";
 import { unreadNotificationCount } from "@/lib/services/feedback";
 import { countPendingDrafts } from "@/lib/services/automation-drafts";
 import { FeedbackHeaderButtons } from "@/components/feedback/header-buttons";
@@ -41,7 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
   const limited = !hasPermission(s.ctx, "dashboard.view");
   // Pastille « brouillons à valider » (K-144) : comptage filtré par droits et établissements, 0 sans droit.
-  const [unread, notes, seen, drafts, me, layout] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId),
+  const [notes, seen, drafts, me, layout] = await Promise.all([unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId),
     limited ? 0 : countPendingDrafts(s.ctx),
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null, limited ? null : requestDashboardLayout(s.ctx)]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
@@ -50,7 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="app-grid min-h-dvh lg:grid">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(280px,86vw)] -translate-x-full overflow-hidden border-r border-border bg-surface transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
-        <ActiveSidebar personal={nav.personal} modules={nav.modules} limited={limited} unread={unread} drafts={drafts} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
+        <ActiveSidebar personal={nav.personal} modules={nav.modules} limited={limited} drafts={drafts} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
       </aside>
       <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-[#1d1a1b]/45 backdrop-blur-[2px] peer-checked:block lg:hidden" aria-hidden />
       <div className="min-w-0">
@@ -104,7 +103,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+1.5rem)] text-[11px] text-muted lg:px-8">ALTAIR <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
       </div>
       {hasPermission(s.ctx, "feedback.use") && <PulsePrompt version={CURRENT_RELEASE.version} />}
-      <TabBar tabs={nav.tabs} unread={unread} />
+      <TabBar tabs={nav.tabs} />
     </div>
   );
 }

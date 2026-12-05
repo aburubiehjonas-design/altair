@@ -39,7 +39,6 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     { code: "clock.view", label: "Voir les heures pointées réelles" },
     { code: "clock.manage", label: "Corriger les pointages et codes PIN" },
     { code: "self.view", label: "Espace salarié (mon planning, mes documents)" },
-    { code: "messages.use", label: "Messagerie d'équipe" },
   ] },
   { module: "HACCP, tâches et maintenance", items: [
     { code: "haccp.view", label: "Voir les relevés HACCP" },

@@ -9,7 +9,6 @@ import { createEmployee } from "@/lib/services/team";
 import { createShift, setAbsence } from "@/lib/services/planning";
 import { acceptInvite, grantEmployeeAccess, uploadEmployeeFile } from "@/lib/services/employee-space";
 import { loadAccessContext } from "@/lib/services/access";
-import { sendMessage, startConversation } from "@/lib/services/messaging";
 import { setPin } from "@/lib/services/clock";
 import { anonymizeCustomer, createCustomer } from "@/lib/services/customers";
 import {
@@ -56,9 +55,6 @@ beforeAll(async () => {
   const act = async (emp: string, pw: string) => { const r = await grantEmployeeAccess(A.ctx, emp); const s = await acceptInvite(r.token!, pw, META); return (await loadAccessContext(s.userId, A.org.id))!; };
   xCtx = await act(X, "MotDePasseXav-2026");
   yCtx = await act(Y, "MotDePasseYan-2026");
-  const dm = await startConversation(xCtx, { userIds: [yCtx.userId] });
-  await sendMessage(xCtx, dm, "Message de Xavière");
-  await sendMessage(yCtx, dm, "Réponse secrète de Yannick");
 });
 afterAll(async () => { await pool.end(); });
 
@@ -140,12 +136,11 @@ describe("export RGPD d'un salarié", () => {
     const out = await exportEmployeeData(A.ctx, X, { requestId: req!.id, ip: "198.51.100.1" });
     expect(out.fileName).toMatch(/^rgpd-salarie-xaviere-xunique-\d{4}-\d{2}-\d{2}\.zip$/);
     const z = await unzip(out.entries);
-    for (const f of ["LISEZMOI.txt", "fiche.json", "contrats.json", "contrats.csv", "planning.csv", "absences.csv", "pointages.csv", "code_pin.json", "fichiers.csv", "signatures.csv", "compte.json", "messages.csv", "journal.csv", "demandes_rgpd.csv"]) expect(Object.keys(z), f).toContain(f);
+    for (const f of ["LISEZMOI.txt", "fiche.json", "contrats.json", "contrats.csv", "planning.csv", "absences.csv", "pointages.csv", "code_pin.json", "fichiers.csv", "signatures.csv", "compte.json", "journal.csv", "demandes_rgpd.csv"]) expect(Object.keys(z), f).toContain(f);
     const fiche = JSON.parse(strFromU8(z["fiche.json"]!));
     expect(fiche).toMatchObject({ id: X, firstName: "Xavière", socialSecurityNumber: NIR, iban: null });
     expect(fiche.socialSecurityEnc).toBeUndefined();
     expect(Object.keys(z).filter((k) => k.startsWith("fichiers/"))).toHaveLength(1);
-    expect(strFromU8(z["messages.csv"]!)).toContain("Message de Xavière");
     expect(JSON.parse(strFromU8(z["code_pin.json"]!)).codePinDefini).toBe(true);
     expect(JSON.parse(strFromU8(z["compte.json"]!))).toMatchObject({ email: "xaviere@test.local", roleDansOrganisation: "Salarié" });
     expect(strFromU8(z["LISEZMOI.txt"]!)).toContain("à vérifier avant transmission");
