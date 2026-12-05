@@ -17,12 +17,29 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.204.0",
+    version: "0.207.0",
     date: "2026-12-05",
     title: "Une page Équipe plus simple",
     highlights: [
       { text: "La page Équipe va à l'essentiel : une recherche, cinq filtres et un tableau clair avec le rôle, l'e-mail, le mobile, le rattachement et l'invitation de chacun. L'invitation s'envoie d'un clic.", href: "/equipe" },
       { text: "Recrutement, intégration, formations, entretiens, compétences et le pointage par téléphone sont masqués pour l'instant, et la colonne de gauche est plus étroite." },
+    ],
+  },
+  {
+    version: "0.205.0",
+    date: "2026-12-05",
+    title: "Installer ALTAIR en un geste, une administration allégée",
+    highlights: [
+      { text: "La page Administration ne montre plus le journal d'audit, les consultations sensibles ni les fichiers téléchargés : elle garde sociétés, établissements et membres, rangés sans vide. Le journal complet reste accessible par le bouton « Journal d'audit ».", href: "/administration" },
+      { text: "En haut de Mon profil, un bouton « Installer sur mon téléphone » remplace la liste d'étapes (Android). Sur iPhone, une seule ligne : Partager, puis « Sur l'écran d'accueil ». Sur ordinateur, un QR code ouvre ALTAIR sur le téléphone.", href: "/profil" },
+    ],
+  },
+  {
+    version: "0.204.0",
+    date: "2026-12-05",
+    title: "Plan de nettoyage : modifier, supprimer, changer l'ordre",
+    highlights: [
+      { text: "Dans « Modifier le plan de nettoyage », chaque zone et chaque poste a ses flèches pour monter ou descendre, un bouton Modifier et un bouton Supprimer. Ce qui a déjà été nettoyé reste dans le registre.", href: "/haccp/nettoyage/plan" },
     ],
   },
   {
