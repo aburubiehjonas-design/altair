@@ -130,8 +130,33 @@ export const memberships = pgTable("memberships", {
   /** Accès ajoutés ou retirés à cette personne par le propriétaire, en plus des droits de son rôle (codes de permission). */
   permissionsAdded: text("permissions_added").array().notNull().default(sql`'{}'::text[]`),
   permissionsRemoved: text("permissions_removed").array().notNull().default(sql`'{}'::text[]`),
+  /**
+   * Services (équipes : Cuisine, Salle, Bar…) dont la personne gère les salariés, le planning et les pointages (V2 §9).
+   * Vide = tous les services. Le propriétaire et l'administrateur voient toujours tout.
+   */
+  teams: text("teams").array().notNull().default(sql`'{}'::text[]`),
+  /** Profil d'accès appliqué en dernier (modèle maison ou profil métier), pour l'affichage : les droits restent ceux enregistrés. */
+  accessProfile: text("access_profile"),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("memberships_user_org_uq").on(t.userId, t.organizationId)]);
+
+/**
+ * Profils d'accès de l'organisation (V2 §9) : modèles modifiables (« Responsable de salle », « Second de cuisine »…)
+ * partant d'un rôle, avec la liste exacte des droits. Appliqués en un clic à un membre de ce rôle, puis modifiables case par case.
+ */
+export const accessProfiles = pgTable("access_profiles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  role: roleEnum("role").notNull(),
+  permissions: text("permissions").array().notNull().default(sql`'{}'::text[]`),
+  /** Services couverts par défaut (vide = tous). */
+  teams: text("teams").array().notNull().default(sql`'{}'::text[]`),
+  description: text("description"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("access_profiles_org_name_uq").on(t.organizationId, t.name)]);
 
 export const companies = pgTable("companies", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -5069,8 +5094,13 @@ export const tabletDevices = pgTable("tablet_devices", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** « pointeuse » (borne partagée) ou « modules » (tablette de service, V2 §4 : modules choisis, salarié identifié). */
   mode: text("mode").notNull(),
   name: text("name").notNull(),
+  /** Service de la tablette (Cuisine, Salle, Bar…) : ses salariés passent en premier sur l'écran d'identification. */
+  service: text("service"),
+  /** Modules ouverts sur une tablette de service (codes de src/lib/tablets/modules.ts) ; vide pour la borne. */
+  modules: text("modules").array().notNull().default(sql`'{}'::text[]`),
   /** Photo facultative au pointage (borne seulement). */
   photoOnPunch: boolean("photo_on_punch").notNull().default(false),
   /** Signature au doigt à chaque pointage (borne seulement, v0.176 émargement). */
@@ -5092,7 +5122,7 @@ export const tabletDevices = pgTable("tablet_devices", {
   index("tablet_devices_org_idx").on(t.organizationId, t.establishmentId),
   uniqueIndex("tablet_devices_token_uq").on(t.tokenHash),
   uniqueIndex("tablet_devices_pairing_uq").on(t.pairingCodeHash),
-  check("tablet_devices_mode_ck", sql`${t.mode} IN ('pointeuse', 'haccp')`),
+  check("tablet_devices_mode_ck", sql`${t.mode} IN ('pointeuse', 'modules')`),
 ]);
 
 /** Photo prise par la borne au moment du pointage (facultative), effacée après 31 jours. */

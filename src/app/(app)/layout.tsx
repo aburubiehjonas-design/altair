@@ -20,24 +20,32 @@ import { DemoToggle } from "@/components/shell/demo-toggle";
 import { logoutAction } from "../login/actions";
 import { OperatorBar } from "../tablette/operator-bar";
 import { TabletTabs } from "../tablette/tablet-tabs";
+import { ModuleTabs } from "../tablette/module-tabs";
+import { TabletHeartbeat } from "../tablette/heartbeat";
+import { TABLET_MODULES } from "@/lib/tablets/modules";
 
 /** Initiales de la pastille de profil (deux lettres au plus). */
 const initials = (name: string) => name.replace(/[^\p{L}\s-]/gu, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requirePage();
-  // Tablette HACCP appairée, salarié identifié par son code : l'HACCP seul, sans menu ni compte.
-  if (s.tablet) return (
-    <div className="min-h-dvh" data-tablet="haccp">
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-bg/90 px-4 backdrop-blur lg:px-8">
-        <span className="text-sm font-semibold tracking-[0.3em]">ALTAIR</span>
-        <span className="ml-auto" />
-        <OperatorBar name={s.tablet.operator?.name ?? s.user.displayName} establishment={s.tablet.device.establishmentName} />
-      </header>
-      <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">{children}</main>
-      <TabletTabs />
-    </div>
-  );
+  // Tablette de service appairée, salarié identifié par son code : ses modules seuls, sans menu ni compte.
+  if (s.tablet) {
+    const mods = s.tablet.operator?.modules ?? [];
+    const haccpOnly = s.tablet.device.modules.every((m) => m === "haccp" || m === "reception");
+    return (
+      <div className="min-h-dvh" data-tablet={haccpOnly ? "haccp" : "modules"}>
+        <TabletHeartbeat />
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-bg/90 px-4 backdrop-blur lg:px-8">
+          <span className="text-sm font-semibold tracking-[0.3em]">ALTAIR</span>
+          <span className="ml-auto" />
+          <OperatorBar name={s.tablet.operator?.name ?? s.user.displayName} establishment={s.tablet.device.establishmentName} label={s.tablet.device.name} />
+        </header>
+        <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">{children}</main>
+        {haccpOnly ? <TabletTabs /> : <ModuleTabs items={mods.map((m) => ({ href: TABLET_MODULES[m].href, label: TABLET_MODULES[m].label }))} />}
+      </div>
+    );
+  }
   const limited = !hasPermission(s.ctx, "dashboard.view");
   // Pastille « brouillons à valider » (K-144) : comptage filtré par droits et établissements, 0 sans droit.
   const [unread, notes, seen, drafts, me, layout] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId),

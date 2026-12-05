@@ -11,12 +11,15 @@ import { ShiftKiosk } from "../(app)/pointeuse/borne/shift-kiosk";
 import { KioskQr } from "../(app)/pointeuse/borne/qr";
 import { pairAction } from "./actions";
 import { HaccpLogin } from "./haccp-login";
+import { TabletHeartbeat } from "./heartbeat";
+import { OperatorBar } from "./operator-bar";
+import { TABLET_MODULES } from "@/lib/tablets/modules";
 
 export const metadata: Metadata = { title: "Tablette de l'établissement" };
 
 /**
  * Écran des tablettes de l'établissement (v0.154), sans compte connecté :
- * appairage par code, borne de pointage plein écran, ou identification par code PIN pour l'HACCP.
+ * appairage par code, borne de pointage plein écran, ou identification par code PIN puis modules de la tablette de service.
  */
 export default async function TabletPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const t = await currentTablet();
@@ -44,13 +47,38 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
     );
   }
 
-  if (t.device.mode === "haccp") {
-    if (t.operator) redirect("/haccp");
+  if (t.device.mode === "modules") {
+    const haccpOnly = t.device.modules.every((m) => m === "haccp" || m === "reception");
+    if (t.operator) {
+      // Un seul module ouvrable pour ce salarié : on y va directement ; sinon, l'accueil en tuiles.
+      if (t.operator.modules.length === 1 || haccpOnly) redirect(TABLET_MODULES[t.operator.modules[0] ?? "haccp"].href);
+      return (
+        <main className="mx-auto min-h-dvh max-w-5xl px-4 py-6" data-tablet="modules">
+          <TabletHeartbeat />
+          <div className="mb-5 flex flex-wrap items-center gap-3">
+            <TabletHeader title={t.device.name} name={t.device.service ?? TABLET_MODE_LABEL.modules} establishment={t.device.establishmentName} />
+            <span className="ml-auto" />
+            <OperatorBar name={t.operator.name} establishment={t.device.establishmentName} label={t.device.name} />
+          </div>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {t.operator.modules.map((m) => (
+              <li key={m}>
+                <Link href={TABLET_MODULES[m].href} data-tablet-module={m} className="flex h-full min-h-28 flex-col justify-center rounded-2xl border border-border bg-surface p-5 shadow-xs touch-manipulation hover:border-border-strong hover:bg-surface-2">
+                  <span className="text-lg font-semibold">{TABLET_MODULES[m].label}</span>
+                  <span className="mt-1 text-sm text-muted">{TABLET_MODULES[m].hint}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </main>
+      );
+    }
     const people = await tabletPeople(t.device);
     return (
-      <main className="mx-auto min-h-dvh max-w-5xl px-4 py-6">
-        <TabletHeader title={TABLET_MODE_LABEL.haccp} name={t.device.name} establishment={t.device.establishmentName} />
-        <HaccpLogin people={people} />
+      <main className="mx-auto min-h-dvh max-w-5xl px-4 py-6" data-tablet="modules">
+        <TabletHeartbeat />
+        <TabletHeader title={t.device.name} name={t.device.modules.map((m) => TABLET_MODULES[m].label).join(" · ")} establishment={t.device.establishmentName} />
+        <HaccpLogin people={people} haccpOnly={haccpOnly} target={haccpOnly ? "/haccp" : "/tablette"} />
       </main>
     );
   }
@@ -59,6 +87,7 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
   const qr = await getQrEnabled(t.ctx, t.device.establishmentId);
   return (
     <main className="mx-auto min-h-dvh max-w-[1600px] px-3 py-3" data-tablet="pointeuse">
+      <TabletHeartbeat />
       <TabletHeader title={TABLET_MODE_LABEL.pointeuse} name={t.device.name} establishment={t.device.establishmentName} />
       <ShiftKiosk establishmentId={t.device.establishmentId} establishmentName={board.establishment.name} initial={{ cards: board.cards, late: board.late, syncedAt: board.syncedAt }} />
       {qr && <KioskQr establishmentId={t.device.establishmentId} />}
