@@ -27,6 +27,15 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.192.0",
+    date: "2026-12-05",
+    title: "Plus de messagerie entre membres",
+    highlights: [
+      { text: "La messagerie d'équipe est retirée : plus de page Messages, plus d'onglet Messages sur le téléphone, plus de bouton « Écrire » dans L'équipe et plus d'e-mail de messages non lus. Les anciennes conversations sont effacées." },
+      { text: "L'entraide (questions et réponses entre collègues) et les ambassadeurs sont retirés de la boîte à idées. Les idées, les votes et les commentaires sur une idée restent, et les points des contributeurs ne comptent plus que les idées.", href: "/idees/contributeurs" },
+    ],
+  },
+  {
     version: "0.191.0",
     date: "2026-12-05",
     title: "Connexion plus simple : sans code et avec un mot de passe court",

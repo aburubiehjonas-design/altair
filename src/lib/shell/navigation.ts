@@ -44,7 +44,6 @@ export const PERSONAL_ENTRIES = [
   { href: "/moi/pointer", permission: "self.view", office: true, needsEmployee: true },
   { href: "/moi/equipe", permission: "self.view", office: false, needsEmployee: false },
   { href: "/service", permission: "tasks.view", office: false, needsEmployee: false },
-  { href: "/messages", permission: "messages.use", office: true, needsEmployee: false },
   { href: "/haccp", permission: "haccp.view", office: false, needsEmployee: false },
   { href: "/taches", permission: "tasks.view", office: false, needsEmployee: false },
   { href: "/maintenance/panne", permission: "maintenance.report", office: false, needsEmployee: false },
@@ -60,11 +59,11 @@ const TAB_SETS: Record<string, readonly string[]> = {
   finance: ["/", "/finance/resultat", "/banque", "/alertes", "/rapports"],
   exploitation: ["/", "/reservations", "/service", "/planning", "/haccp"],
   cuisine: ["/", "/stocks", "/stocks/inventaires", "/achats/commandes", "/haccp"],
-  rh: ["/equipe", "/planning", "/pointeuse", "/messages", "/moi/profil"],
-  achats: ["/achats/commandes", "/stocks", "/stocks/inventaires", "/fournisseurs", "/messages"],
+  rh: ["/equipe", "/planning", "/pointeuse", "/moi/profil"],
+  achats: ["/achats/commandes", "/stocks", "/stocks/inventaires", "/fournisseurs"],
   marketing: ["/", "/reputation", "/reseaux-sociaux", "/reservations", "/clients"],
   complet: ["/", "/stocks", "/stocks/inventaires", "/achats/commandes", "/haccp"],
-  salarie: ["/moi", "/moi/pointer", "/service", "/messages", "/moi/profil"],
+  salarie: ["/moi", "/moi/pointer", "/service", "/moi/profil"],
   kiosque: ["/haccp", "/haccp/releves", "/service", "/maintenance/panne", "/pointeuse/borne"],
 };
 
@@ -74,7 +73,7 @@ export const TAB_ENTRY: Record<string, Permission | null> = {
   "/finance/resultat": "finance.view", "/banque": "bank.view", "/reservations": "reservations.view", "/service": "tasks.view",
   "/planning": "team.view", "/equipe": "team.view", "/pointeuse": "clock.view", "/haccp": "haccp.view", "/haccp/releves": "haccp.record",
   "/stocks": "stock.view", "/stocks/inventaires": "stock.view", "/achats/commandes": "purchases.view", "/fournisseurs": "purchases.view",
-  "/messages": "messages.use", "/moi": "self.view", "/moi/pointer": "self.view", "/moi/profil": "self.view",
+  "/moi": "self.view", "/moi/pointer": "self.view", "/moi/profil": "self.view",
   "/reputation": "reviews.view", "/reseaux-sociaux": "marketing.view", "/clients": "customers.view",
   "/maintenance/panne": "maintenance.report", "/pointeuse/borne": "clock.kiosk",
 };

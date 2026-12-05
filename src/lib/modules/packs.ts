@@ -130,8 +130,8 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/intelligence", owner: "finance-pilotage" }, { prefix: "/moi", owner: "rh" },
   { prefix: "/maintenance/panne", owner: "haccp" },
 ];
-/** Chemins jamais masqués (compte, messages, idées, nouveautés, recherche, tablettes, accueil des modules). */
-const ALWAYS_OPEN = ["/profil", "/moi/profil", "/messages", "/idees", "/nouveautes", "/notifications", "/aide", "/modules", "/recherche", "/tablettes", "/acces-refuse", "/fichiers", "/media"];
+/** Chemins jamais masqués (compte, idées, nouveautés, recherche, tablettes, accueil des modules). */
+const ALWAYS_OPEN = ["/profil", "/moi/profil", "/idees", "/nouveautes", "/notifications", "/aide", "/modules", "/recherche", "/tablettes", "/acces-refuse", "/fichiers", "/media"];
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`);
 

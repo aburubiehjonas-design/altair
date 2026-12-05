@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, Building2, CalendarDays, Circle, Lightbulb, MessageSquare, Search, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
+import { Bell, Building2, CalendarDays, Circle, Lightbulb, Search, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
 import { isModuleStarted, visibleModules, type ModuleDef } from "@/lib/modules/registry";
 import { AltairWordmark } from "@/components/brand/logo";
 import { NavCollapse } from "./nav-collapse";
@@ -21,7 +21,6 @@ const PERSONAL = [
   { href: "/moi/pointer", label: "Pointer", icon: Timer, match: (p: string) => p.startsWith("/moi/pointer") },
   { href: "/moi/equipe", label: "L'équipe", icon: Users, match: (p: string) => p.startsWith("/moi/equipe") },
   { href: "/service", label: "Mon service", icon: ClipboardCheck, match: (p: string) => p.startsWith("/service") },
-  { href: "/messages", label: "Messages", icon: MessageSquare, match: (p: string) => p.startsWith("/messages") },
   { href: "/haccp", label: "HACCP", icon: ShieldCheck, match: (p: string) => p.startsWith("/haccp") },
   { href: "/taches", label: "Tâches du jour", icon: ListChecks, match: (p: string) => p.startsWith("/taches") },
   { href: "/maintenance/panne", label: "Signaler une panne", icon: Wrench, match: (p: string) => p.startsWith("/maintenance") },
@@ -33,7 +32,7 @@ const PERSONAL = [
 
 /**
  * `personal` et `modules` : entrées accessibles, calculées depuis les droits réels (`navigationFor`, MET-001/002) ;
- * `limited` : compte sans tableau de bord (pas de recherche). `unread` : messages non lus.
+ * `limited` : compte sans tableau de bord (pas de recherche).
  * `drafts` : brouillons d'automatisation à valider (K-144) ; s'il y en a, l'entrée « Automatisations » mène à `/automatisations/brouillons`
  * (page ouverte à toute personne pouvant valider un brouillon) et porte une pastille.
  * `platformAdmin` : lien vers la console de la plateforme (le droit est revérifié côté serveur sur la page) ; `testOrganization` : pastille « Société de test ».
@@ -43,7 +42,7 @@ const item = (active: boolean, started = true) =>
 const pill = "nav-extra grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold text-white";
 const groupTitle = "nav-group-title px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted";
 
-export function Sidebar({ activePath, personal, modules, limited = false, unread = 0, drafts = 0, seenRelease = null, platformAdmin = false, testOrganization = false }: { activePath: string; personal: readonly string[]; modules: readonly string[]; limited?: boolean; unread?: number; drafts?: number; seenRelease?: string | null; platformAdmin?: boolean; testOrganization?: boolean }) {
+export function Sidebar({ activePath, personal, modules, limited = false, drafts = 0, seenRelease = null, platformAdmin = false, testOrganization = false }: { activePath: string; personal: readonly string[]; modules: readonly string[]; limited?: boolean; drafts?: number; seenRelease?: string | null; platformAdmin?: boolean; testOrganization?: boolean }) {
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col bg-surface">
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 px-4">
@@ -78,7 +77,6 @@ export function Sidebar({ activePath, personal, modules, limited = false, unread
                   <Link href={x.href} aria-current={active ? "page" : undefined} title={x.label} className={item(active)}>
                     <span className={active ? "text-accent" : "text-muted group-hover:text-fg"}><x.icon className="h-4 w-4 shrink-0" aria-hidden /></span>
                     <span className="nav-label flex-1 truncate">{x.label}</span>
-                    {x.href === "/messages" && unread > 0 && <span className={pill} aria-label={`${unread} message(s) non lu(s)`}>{unread}</span>}
                   </Link>
                 </li>
               );

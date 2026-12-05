@@ -10,6 +10,15 @@
 ### Modifié
 - **Finance et Pilotage masqués** par un interrupteur unique (`SIDES["finance-pilotage"] = false`) : menu, onglets, accueil et pages (redirection vers l'accueil). Modules hors packs (réservations, clientèle, marketing, service du jour…) masqués de la même façon (`SIDES["autres-modules"]`). Rien n'est supprimé : pages, calculs et données restent en place.
 
+## [0.192.0] — 05/12/2026 — Retrait de la messagerie entre membres
+
+### Retiré
+- **Messagerie d'équipe** : pages `/messages`, entrée « Messages » du menu et de la barre d'onglets mobile, pastille de non-lus, bouton « Écrire » de l'annuaire, rappel e-mail des messages non lus (tâche planifiée), droit `messages.use`, préférence `users.message_emails`, fichier `messages.csv` de l'export RGPD. Tables `conversations`, `conversation_members`, `messages` supprimées (migration 0136).
+- **Entraide** (forum interne de la boîte à idées) : pages `/idees/entraide`, ambassadeurs, notifications `forum_*`. Tables `forum_topics`, `forum_replies`, `feedback_ambassadors` supprimées. Les points de contribution ne comptent plus que les idées, les idées livrées et les voix reçues.
+
+### Conservé
+- Boîte à idées (idées, votes, commentaires et réponses de la direction sur une idée), cahier de liaison du service, notifications et e-mails automatiques d'ALTAIR, assistant.
+
 ## [0.191.0] — 05/12/2026 — Double authentification retirée et mot de passe de 6 caractères (décisions du porteur)
 ### Supprimé
 - **Double authentification** : plus de code demandé à la connexion, plus d'obligation pour les rôles de direction ni pour le super-administrateur, plus de bandeau ni de carte de réglage (profil, administration). L'étape `/login/verification` renvoie vers la connexion. Décision de Jonas du 04/12/2026 (D6, ADR-205), réversible sans migration par la variable d'environnement `ALTAIR_MFA=on`.

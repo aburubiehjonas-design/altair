@@ -57,7 +57,7 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
     expect(pathHidden("/ventes/challenges", view)).toBe(true);
     expect(pathHidden("/groupe", view)).toBe(true);
     expect(pathHidden("/reservations", view)).toBe(true);
-    for (const p of ["/profil", "/moi/profil", "/messages", "/idees", "/nouveautes", "/administration", "/connect", "/documents", "/plateforme"]) expect(pathHidden(p, view), p).toBe(false);
+    for (const p of ["/profil", "/moi/profil", "/idees", "/nouveautes", "/administration", "/connect", "/documents", "/plateforme"]) expect(pathHidden(p, view), p).toBe(false);
     const rh = viewFor(["rh"], hidden);
     expect(pathHidden("/moi", rh)).toBe(false);
     expect(pathHidden("/moi/pointer", rh)).toBe(false);
