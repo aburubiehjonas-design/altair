@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.204.0] — 05/12/2026 — Plan de nettoyage : modifier, supprimer, réordonner
+
+### Ajouté
+- **Modifier le plan de nettoyage** (demande du porteur) : pour chaque zone et chaque poste, boutons monter / descendre (ordre suivi au nettoyage et sur la tablette), « Modifier » (poste : zone, nom, fréquence, méthode, heure limite ; zone : nom) et « Supprimer ». Un poste jamais nettoyé est effacé ; un poste déjà nettoyé est retiré du plan et ses passages restent au registre. Une zone est effacée avec ses postes vides, ou retirée si l'un d'eux a un historique. Les éléments retirés sont masqués, visibles et réactivables via « Retirés (n) ».
+
 ## [0.203.0] — 05/12/2026 — Module Achats : écrans tablette et téléphone refaits, image automatique des produits
 
 ### Ajouté

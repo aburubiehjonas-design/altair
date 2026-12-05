@@ -17,6 +17,7 @@
 - [x] V2 §6 et §10 (v0.196) : module Achats autonome (accueil à tuiles, onglets du bas, Commander en cartes avec panier par fournisseur et fournisseur le moins cher, envoi du bon par e-mail, Réceptions par date, historique, planning fournisseurs, mercuriales, fiche fournisseur suggérée par l'annuaire et logo), reliquats, commandes récurrentes, import d'inventaire. Demandes de prix et « Commandes du jour » retirés.
 - [ ] V2 §6 : catalogues METRO, Transgourmet, Sysco, Pomona à vérifier fournisseur par fournisseur.
 - [x] Retirer la messagerie d'équipe et l'entraide de tout le site (v0.192, demande du porteur du 05/12/2026).
+- [x] HACCP (v0.204) : plan de nettoyage modifiable, supprimable, réordonnable.
 - [x] HACCP (v0.193) : tuiles en couleurs d'état, bandeau du jour, code HACCP de l'établissement et page « Tablettes et téléphones » (appareils qui n'ouvrent que l'HACCP, sans compte salarié).
 - [x] Design v4 « Aigle tricolore » (v0.202) : logo du porteur partout, favicon et icônes, couleurs et police tirées du logo, catégories en haut et pages à gauche, outils sous le logo, écran de chargement avec le logo.
 - [x] HACCP (v0.198) : supprimer un équipement (effacé sans historique, sinon retiré avec relevés conservés).

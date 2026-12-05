@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.204.0",
+    date: "2026-12-05",
+    title: "Plan de nettoyage : modifier, supprimer, changer l'ordre",
+    highlights: [
+      { text: "Dans « Modifier le plan de nettoyage », chaque zone et chaque poste a ses flèches pour monter ou descendre, un bouton Modifier et un bouton Supprimer. Ce qui a déjà été nettoyé reste dans le registre.", href: "/haccp/nettoyage/plan" },
+    ],
+  },
+  {
     version: "0.203.0",
     date: "2026-12-05",
     title: "Achats sur tablette et téléphone : écrans plus simples, images des produits",
