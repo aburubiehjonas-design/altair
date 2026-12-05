@@ -13,6 +13,7 @@
 - [x] Conserver les lignes d'articles identiques sans référence dans les exports associés et empêcher les imports détaillés simultanés du même ticket.
 - [x] Créer la vue des encaissements à vérifier sur les dossiers commerciaux et l'aperçu du Flash de fermeture.
 - [x] v0.199 : mode démonstration retiré (bouton, actions, contenu « tout relié ») à la demande du porteur ; base de test CI `pnpm db:seed-demo` conservée.
+- [x] Mercuriale déposée à la souris sur la fiche fournisseur, produits absents créés automatiquement (v0.206).
 - [x] Module Achats (v0.203) : écrans tablette et téléphone refaits sur les captures du porteur (barre du bas arrondie, Commander en liste ou grille avec favoris, cartes par date), aux couleurs ALTAIR ; image automatique de chaque produit (illustrations libres par mots-clés).
 - [x] V2 §6 et §10 (v0.196) : module Achats autonome (accueil à tuiles, onglets du bas, Commander en cartes avec panier par fournisseur et fournisseur le moins cher, envoi du bon par e-mail, Réceptions par date, historique, planning fournisseurs, mercuriales, fiche fournisseur suggérée par l'annuaire et logo), reliquats, commandes récurrentes, import d'inventaire. Demandes de prix et « Commandes du jour » retirés.
 - [ ] V2 §6 : catalogues METRO, Transgourmet, Sysco, Pomona à vérifier fournisseur par fournisseur.

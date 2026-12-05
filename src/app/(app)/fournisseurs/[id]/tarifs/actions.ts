@@ -4,13 +4,14 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MAX_PRICE_LIST_BYTES, PriceListError, extractPriceRows, readTable } from "@/lib/imports/price-list";
-import { PriceImportError, applyPriceList, previewPriceList, priceListThreshold, type PreviewStatus } from "@/lib/services/price-import";
+import { PriceImportError, applyPriceList, createItemsFromPriceList, previewPriceList, priceListThreshold, type PreviewStatus } from "@/lib/services/price-import";
 import { fmtThreshold } from "@/lib/finance";
 
 export type PreviewRow = {
   line: number; ref: string | null; name: string | null; rawPrice: string;
   itemId: string | null; itemName: string | null; unit: string | null; matchedBy: "ref" | "name" | null;
   newPrice: string | null; filePrice: string | null; oldPrice: string | null; variation: string | null; status: PreviewStatus;
+  proposal: { name: string; family: string | null; category: string; unit: string; priceHt: string } | null;
 };
 export type PriceImportState =
   | { status: "idle" }
@@ -41,7 +42,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
       status: "preview", fileName: file.name, effectiveDate, basis, columns: list.columns, headerLine: list.headerLine,
       rows: lines.map((l) => ({
         line: l.line, ref: l.ref, name: l.name, rawPrice: l.rawPrice, itemId: l.item?.id ?? null, itemName: l.item?.name ?? null, unit: l.item?.unit ?? null,
-        matchedBy: l.matchedBy, newPrice: l.newPrice, filePrice: l.filePrice, oldPrice: l.oldPrice, variation: l.variation?.toString() ?? null, status: l.status,
+        matchedBy: l.matchedBy, newPrice: l.newPrice, filePrice: l.filePrice, oldPrice: l.oldPrice, variation: l.variation?.toString() ?? null, status: l.status, proposal: l.proposal,
       })),
     };
   } catch (e) { return { status: "error", message: fail(e, "tarifs") }; }
@@ -53,9 +54,14 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
   try {
     const lines = JSON.parse(String(f.get("lines") ?? "[]")) as { itemId: string; priceHt: string; ref: string | null; offerPriceHt?: string | null }[];
     const basis = f.get("basis") === "pack" ? "pack" : "unit";
+    // Produits absents d'ALTAIR cochés à l'aperçu : créés d'abord, puis leurs prix appliqués avec les autres (v0.206).
+    const toCreate = JSON.parse(String(f.get("create") ?? "[]")) as { name: string; unit: string; ref: string | null; priceHt: string }[];
+    const made = toCreate.length ? await createItemsFromPriceList(s.ctx, supplierId, toCreate) : { created: 0, lines: [] };
+    const known = new Set(lines.map((l) => l.itemId));
+    for (const l of made.lines) if (!known.has(l.itemId)) lines.push(l);
     const r = await applyPriceList(s.ctx, supplierId, { fileName: String(f.get("fileName") ?? ""), effectiveDate: String(f.get("effectiveDate") ?? ""), basis, lines });
     const threshold = fmtThreshold(await priceListThreshold(s.ctx));
     revalidatePath("/", "layout");
-    return { status: "success", message: `${r.applied} prix mis à jour${r.strongIncreases ? `, dont ${r.strongIncreases} hausse(s) de plus de ${threshold} %` : ""}. Les fiches techniques sont recalculées au nouveau prix et les offres du fournisseur mises à jour.` };
+    return { status: "success", message: `${made.created ? `${made.created} produit${made.created > 1 ? "s" : ""} créé${made.created > 1 ? "s" : ""} · ` : ""}${r.applied} prix mis à jour${r.strongIncreases ? `, dont ${r.strongIncreases} hausse(s) de plus de ${threshold} %` : ""}. Les fiches techniques sont recalculées au nouveau prix et les offres du fournisseur mises à jour.` };
   } catch (e) { return { status: "error", message: e instanceof SyntaxError ? "Sélection invalide." : fail(e, "tarifs") }; }
 }
