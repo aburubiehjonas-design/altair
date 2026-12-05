@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.214.0] — 05/12/2026 — Planning de la semaine simplifié, tout se fait sur la grille
+## [0.215.0] — 05/12/2026 — Planning de la semaine simplifié, tout se fait sur la grille
 
 ### Modifié (demandes de Jonas du 05/12/2026, d'après ses captures : mise en page seulement, couleurs ALTAIR v4)
 - **Grille de la semaine** (`/planning`) : barre unique (établissement, recherche d'un collaborateur sans rechargement, semaine « 30 nov. - 6 déc. 2026 », Aujourd'hui, Semaine/Jour, Sélectionner, statistiques, impression, menu ⋯, Publier/Dépublier) ; S. n° dans l'en-tête, jour courant en pastille ; par équipe : bandeau avec publication de l'équipe, ligne « Shifts non assignés », puis une ligne par collaborateur (initiales, nom, heures prévues | réalisées | écart au contrat, compteur, RC si l'établissement convertit les heures supplémentaires en repos).

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.214.0",
+    version: "0.215.0",
     date: "2026-12-05",
     title: "Un planning de la semaine plus simple, tout se fait sur la grille",
     highlights: [
