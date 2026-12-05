@@ -17,6 +17,8 @@ Le [plan du restaurant pilote V2](ALTAIR_V2_PILOTE.md) rapproche les 43 chapitre
 | 10 | Consolidation groupe, investissements, commercialisation | **Commencée** — flux entre sociétés liées et éliminations indicatives (v0.161) ; simulations d'investissement (v0.37.0), tableau de bord groupe avec résumé hebdomadaire en aperçu (v0.119.0), bouton « Démonstration » tout relié pour présenter ALTAIR (v0.157) |
 | 11 | Applications mobiles, partenaires, international | À faire |
 
+> 05/12/2026, v0.192 : V2 § 2, menu en sept catégories repliables avec favoris et Ctrl+K, tableau de bord à widgets redimensionnables et déplaçables.
+
 > 01/12/2026, v0.170 : étiquettes cuisine (préparation INCO, DLC secondaire, plat témoin, lot automatique, PDF Brother 62 / 102 mm) et repas du personnel depuis la fiche avec avantage en nature estimé.
 
 > 01/12/2026, v0.164 : P1 rentabilité (pertes de préparation, note des fournisseurs, demandes de prix multi-fournisseurs, commandes groupées, commissions et redevances) et P4 marketing (médiathèque, photo du plat, meilleurs horaires, idées de contenu, anti-répétition) livrés.

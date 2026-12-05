@@ -75,6 +75,7 @@ export const MENU_CATEGORIES: readonly MenuCategoryDef[] = [
     { id: "reservations", label: "Réservations", icon: "CalendarCheck", module: "reservations" },
     { id: "salle", label: "Plan de salle", icon: "LayoutGrid", module: "plan-de-salle" },
     { id: "devis", label: "Devis", icon: "FileSignature", module: "devis" },
+    { id: "paiements", label: "Suivi des paiements", icon: "HandCoins", href: "/commercial?f=encaissements", permissions: ["quotes.view"] },
     { id: "clientele", label: "Clientèle", icon: "Contact", module: "clientele" },
     { id: "mail", label: "Boîte mail", icon: "Mail", module: "gmail" },
   ] },
@@ -102,7 +103,7 @@ export interface MenuCategory { id: string; label: string; icon: string; items: 
 
 const pathOf = (href: string) => href.split("#")[0]!.split("?")[0]!;
 
-/** Entrée active pour un chemin (une ancre `#…` ne rend pas active : elle pointe dans une page portée par une autre entrée) : `/` exact, sinon préfixe (hors pages portées par une entrée plus précise). */
+/** Entrée active pour un chemin (une ancre `#…` ou un filtre `?…` ne rend pas active : elle pointe dans une page portée par une autre entrée) : `/` exact, sinon préfixe (hors pages portées par une entrée plus précise). */
 export function isActive(item: Pick<MenuItem, "match" | "except">, path: string): boolean {
   if (item.except.some((p) => path === p || path.startsWith(`${p}/`))) return false;
   return item.match.some((m) => (m === "/" ? path === "/" : path === m || path.startsWith(`${m}/`)));
@@ -129,7 +130,7 @@ export function menuFor(ctx: AccessContext, opts: { limited?: boolean; personal?
         if (e.permissions && !e.permissions.every(can)) continue;
         if (e.anyOf && !e.anyOf.some(can)) continue;
         if (!e.permissions && !e.anyOf) continue;
-        item = { id: e.id, label: e.label, icon: e.icon, href: e.href, started: true, phase: null, match: [...(e.href.includes("#") ? [] : [pathOf(e.href)]), ...(e.also ?? [])], except: e.except ?? [] };
+        item = { id: e.id, label: e.label, icon: e.icon, href: e.href, started: true, phase: null, match: [...(/[#?]/.test(e.href) ? [] : [pathOf(e.href)]), ...(e.also ?? [])], except: e.except ?? [] };
       }
       // Compte sans tableau de bord : une page déjà présente dans l'espace personnel n'est pas répétée.
       if (item && opts.limited && opts.personal?.includes(item.href)) continue;

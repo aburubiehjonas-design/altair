@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import {
   BarChart3, Bell, BookOpen, Boxes, Briefcase, Building2, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ChevronDown, Circle, ClipboardCheck, ClipboardList,
-  Contact, FileBarChart, FileSignature, FolderOpen, KeyRound, Landmark, LayoutDashboard, LayoutGrid, Lightbulb, LineChart, ListChecks, Mail, MapPin, Megaphone,
+  Contact, FileBarChart, FileSignature, FolderOpen, HandCoins, KeyRound, Landmark, LayoutDashboard, LayoutGrid, Lightbulb, LineChart, ListChecks, Mail, MapPin, Megaphone,
   MessageSquare, Network, PackageSearch, Palette, Plug, Receipt, Search, Settings, Share2, ShieldCheck, Sparkles, Star, Tablet, Target, Timer, TrendingUp, Truck,
   UserRound, Users, Workflow, Wrench, Zap, type LucideIcon,
 } from "lucide-react";
@@ -17,7 +17,7 @@ import { toggleNavFavoriteAction } from "@/app/(app)/actions";
 
 const ICONS: Record<string, LucideIcon> = {
   BarChart3, Bell, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, ClipboardList, Contact, FileBarChart, FileSignature,
-  FolderOpen, KeyRound, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, MapPin, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Search,
+  FolderOpen, HandCoins, KeyRound, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, MapPin, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Search,
   Settings, Share2, ShieldCheck, Sparkles, Star, Tablet, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench, Zap,
 };
 function Icon({ name, className = "h-4 w-4 shrink-0" }: { name: string; className?: string }) {

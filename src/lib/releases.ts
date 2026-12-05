@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.192.0",
+    date: "2026-12-05",
+    title: "Un menu plus court et un tableau de bord à ta main",
+    highlights: [
+      { text: "Le menu de gauche est rangé en catégories : Pilotage, Finances, Ressources humaines, Exploitation, Commercial, Marketing et Administration. Une catégorie ne s'ouvre que quand tu cliques dessus, celle de la page où tu es s'ouvre toute seule." },
+      { text: "Clique sur l'étoile à côté d'une page du menu pour la mettre dans tes favoris, en haut du menu. Tes favoris te suivent sur ton téléphone et ton ordinateur. Ctrl+K (⌘K sur Mac) ouvre la recherche." },
+      { text: "Nouveaux widgets sur le tableau de bord : ventes du jour (CA TTC et HT, objectif, écart, même jour l'an dernier, couverts, ticket et couvert moyens), mois en cours avec l'objectif cumulé, masse salariale réelle et prévue, groupes attendus, commandes en attente, HACCP du jour, maintenance urgente, acomptes non reçus et météo." },
+      { text: "Dans « Personnaliser les widgets », ajoute, retire, déplace (glisser-déposer ou flèches) et choisis la taille de chaque widget : petit, moyen ou large.", href: "/tableau-de-bord" },
+    ],
+  },
+  {
     version: "0.190.0",
     date: "2026-12-04",
     title: "Suivre les acomptes et préparer la fermeture",

@@ -10,7 +10,7 @@ const ctxOf = (role: Role): AccessContext => ({ userId: "u", organizationId: "o"
 /** Droits exigés par la page d'un chemin (`requirePage` ou `requireAnyPage`). */
 function pagePermissions(href: string): { all?: Permission; any?: Permission[] } | undefined {
   const clean = href.split("#")[0]!;
-  const file = path.join("src/app/(app)", clean === "/" ? "" : clean, "page.tsx");
+  const file = path.join("src/app/(app)", clean === "/" ? "" : clean.split("?")[0]!, "page.tsx");
   if (!existsSync(file)) return undefined;
   const src = readFileSync(file, "utf8");
   const any = src.match(/requireAnyPage\(\[([^\]]+)\]/);

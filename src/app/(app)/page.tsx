@@ -291,7 +291,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </Link>
     ),
     acomptes: day?.deposits && (
-      <Link href={`/devis?f=accepte${q ? `&${q.slice(1)}` : ""}`} className={tile} data-tile="acomptes">
+      <Link href={`/commercial?f=encaissements${q ? `&${q.slice(1)}` : ""}`} className={tile} data-tile="acomptes">
         <TileLabel icon={HandCoins}>Devis : acomptes non reçus</TileLabel>
         <p className={`num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em] ${day.deposits.count ? "text-warning" : ""}`}>{formatEUR(Money.of(day.deposits.amountTtc ?? "0"))}</p>
         <p className="mt-2 text-xs leading-snug text-muted">{day.deposits.count ? `${day.deposits.count} devis accepté(s) dont l'acompte n'est pas encaissé` : "Aucun acompte en attente"}</p>
