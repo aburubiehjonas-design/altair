@@ -8,6 +8,7 @@ import { currentSession, requirePage } from "@/lib/auth/session";
 import { dismissGettingStarted } from "@/lib/services/getting-started";
 import { writeAudit } from "@/lib/services/audit";
 import { enterDemoMode, leaveDemoMode } from "@/lib/demo/demo-mode";
+import { toggleNavFavorite } from "@/lib/services/account";
 
 export async function switchOrganizationAction(form: FormData) {
   return quietAction("switchOrganizationAction", async () => {
@@ -45,4 +46,16 @@ export async function leaveDemoAction() {
   await leaveDemoMode(s.user.id, s.sessionId);
   revalidatePath("/", "layout");
   redirect("/");
+}
+
+/** Ajoute ou retire une entrée des favoris du menu latéral (préférence personnelle, suit le compte). */
+export async function toggleNavFavoriteAction(id: string): Promise<{ ok: true; favorites: string[] } | { ok: false; message: string }> {
+  const s = await requirePage();
+  try {
+    const favorites = await toggleNavFavorite(s.ctx, String(id));
+    revalidatePath("/", "layout");
+    return { ok: true, favorites };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error && /favoris|inconnue/.test(e.message) ? e.message : "Favori non enregistré." };
+  }
 }

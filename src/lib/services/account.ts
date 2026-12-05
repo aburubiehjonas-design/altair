@@ -10,6 +10,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { open, seal } from "@/lib/auth/secret-box";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
 import { writeAudit } from "./audit";
+import { MAX_FAVORITES, MENU_ENTRY_IDS, cleanFavorites } from "@/lib/shell/menu";
 import {
   MFA_MAX_ATTEMPTS, createSession, hashPassword, hashToken, isThrottled, recordFailure, validatePasswordPolicy, verifyPassword,
 } from "./auth";
@@ -208,4 +209,28 @@ export async function markReleaseSeen(ctx: { userId: string; organizationId: str
   if (!rows.length) return false;
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "user.release_seen", entityType: "user", entityId: ctx.userId, after: { version } });
   return true;
+}
+
+/** Favoris du menu de la personne (identifiants inconnus ou retirés ignorés). */
+export async function navFavorites(userId: string, dbx: DB = defaultDb): Promise<string[]> {
+  const [u] = await dbx.select({ v: schema.users.navFavorites }).from(schema.users).where(eq(schema.users.id, userId));
+  return cleanFavorites(u?.v ?? []);
+}
+
+/**
+ * Ajoute ou retire une entrée des favoris du menu (préférence personnelle, tracée dans l'audit).
+ * Seuls les identifiants du menu sont acceptés ; au plus `MAX_FAVORITES` favoris.
+ */
+export async function toggleNavFavorite(ctx: { userId: string; organizationId: string }, id: string, dbx: DB = defaultDb): Promise<string[]> {
+  if (!MENU_ENTRY_IDS.has(id)) throw new Error("Entrée de menu inconnue.");
+  return dbx.transaction(async (tx) => {
+    const [u] = await tx.select({ v: schema.users.navFavorites }).from(schema.users).where(eq(schema.users.id, ctx.userId)).for("update");
+    const cur = cleanFavorites(u?.v ?? []);
+    const on = !cur.includes(id);
+    if (on && cur.length >= MAX_FAVORITES) throw new Error(`${MAX_FAVORITES} favoris au plus : retirez-en un d'abord.`);
+    const next = on ? [...cur, id] : cur.filter((x) => x !== id);
+    await tx.update(schema.users).set({ navFavorites: next }).where(eq(schema.users.id, ctx.userId));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: on ? "user.nav_favorite_added" : "user.nav_favorite_removed", entityType: "user", entityId: ctx.userId, after: { id } });
+    return next;
+  });
 }

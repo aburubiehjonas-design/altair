@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "nav_favorites" jsonb DEFAULT '[]'::jsonb NOT NULL;

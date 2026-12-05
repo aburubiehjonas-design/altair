@@ -1,19 +1,28 @@
+"use client";
 import Link from "next/link";
-import { Bell, Building2, CalendarDays, Circle, Lightbulb, MessageSquare, Search, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
-import { isModuleStarted, visibleModules, type ModuleDef } from "@/lib/modules/registry";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+import {
+  BarChart3, Bell, BookOpen, Boxes, Briefcase, Building2, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ChevronDown, Circle, ClipboardCheck, ClipboardList,
+  Contact, FileBarChart, FileSignature, FolderOpen, KeyRound, Landmark, LayoutDashboard, LayoutGrid, Lightbulb, LineChart, ListChecks, Mail, MapPin, Megaphone,
+  MessageSquare, Network, PackageSearch, Palette, Plug, Receipt, Search, Settings, Share2, ShieldCheck, Sparkles, Star, Tablet, Target, Timer, TrendingUp, Truck,
+  UserRound, Users, Workflow, Wrench, Zap, type LucideIcon,
+} from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
 import { NavCollapse } from "./nav-collapse";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { WhatsNewLink } from "./whats-new";
-import { MENU_ALSO } from "@/lib/shell/navigation";
+import { isActive, type MenuCategory, type MenuItem } from "@/lib/shell/menu";
+import { toggleNavFavoriteAction } from "@/app/(app)/actions";
 
-const GROUPS: ModuleDef["group"][] = ["Pilotage", "Finance", "Opérations", "Équipe", "Clients", "Croissance", "Système"];
-
-const ICONS: Record<string, LucideIcon> = { Bell, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Receipt, Search, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench };
-
-function Icon({ name }: { name: string }) {
+const ICONS: Record<string, LucideIcon> = {
+  BarChart3, Bell, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, ClipboardList, Contact, FileBarChart, FileSignature,
+  FolderOpen, KeyRound, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, MapPin, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Search,
+  Settings, Share2, ShieldCheck, Sparkles, Star, Tablet, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench, Zap,
+};
+function Icon({ name, className = "h-4 w-4 shrink-0" }: { name: string; className?: string }) {
   const C = ICONS[name] ?? Circle;
-  return <C className="h-4 w-4 shrink-0" aria-hidden />;
+  return <C className={className} aria-hidden />;
 }
 
 const PERSONAL = [
@@ -31,23 +40,104 @@ const PERSONAL = [
   { href: "/profil", label: "Mon compte", icon: UserRound, match: (p: string) => p.startsWith("/profil") },
 ];
 
-/**
- * `personal` et `modules` : entrées accessibles, calculées depuis les droits réels (`navigationFor`, MET-001/002) ;
- * `limited` : compte sans tableau de bord (pas de recherche). `unread` : messages non lus.
- * `drafts` : brouillons d'automatisation à valider (K-144) ; s'il y en a, l'entrée « Automatisations » mène à `/automatisations/brouillons`
- * (page ouverte à toute personne pouvant valider un brouillon) et porte une pastille.
- * `platformAdmin` : lien vers la console de la plateforme (le droit est revérifié côté serveur sur la page) ; `testOrganization` : pastille « Société de test ».
- */
 const item = (active: boolean, started = true) =>
-  `nav-item group relative flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] ${active ? "bg-accent-soft font-semibold text-accent before:absolute before:-left-3 before:top-1.5 before:h-5 before:w-[3px] before:rounded-r-full before:bg-accent" : started ? "font-medium text-fg/75 hover:bg-surface-2 hover:text-fg" : "text-muted hover:bg-surface-2 hover:text-fg/80"}`;
+  `nav-item group relative flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 text-[13px] ${active ? "bg-accent-soft font-semibold text-accent before:absolute before:-left-3 before:top-1.5 before:h-5 before:w-[3px] before:rounded-r-full before:bg-accent" : started ? "font-medium text-fg/75 hover:bg-surface-2 hover:text-fg" : "text-muted hover:bg-surface-2 hover:text-fg/80"}`;
 const pill = "nav-extra grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold text-white";
 const groupTitle = "nav-group-title px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted";
 
-export function Sidebar({ activePath, personal, modules, limited = false, unread = 0, drafts = 0, seenRelease = null, platformAdmin = false, testOrganization = false }: { activePath: string; personal: readonly string[]; modules: readonly string[]; limited?: boolean; unread?: number; drafts?: number; seenRelease?: string | null; platformAdmin?: boolean; testOrganization?: boolean }) {
+/**
+ * Menu latéral (cahier des charges V2, § 2) : favoris en tête, puis « Mon espace » et les catégories (Pilotage, Finances,
+ * Ressources humaines, Exploitation, Commercial, Marketing, Administration), chacune repliée tant qu'on ne l'ouvre pas.
+ * La catégorie de la page en cours s'ouvre seule ; ouvrir une catégorie referme les autres (menu court).
+ * `menu` est calculé côté serveur depuis les droits réels (`menuFor`) : aucun lien ne mène à « Accès refusé ».
+ * Ctrl+K (⌘K sur Mac) place le curseur dans la recherche globale.
+ */
+export function Sidebar({ activePath, personal, menu, favorites: initialFavorites = [], limited = false, unread = 0, drafts = 0, seenRelease = null, platformAdmin = false, testOrganization = false }: {
+  activePath: string; personal: readonly string[]; menu: readonly MenuCategory[]; favorites?: readonly string[]; limited?: boolean; unread?: number; drafts?: number;
+  seenRelease?: string | null; platformAdmin?: boolean; testOrganization?: boolean;
+}) {
+  const router = useRouter();
+  const activeCategory = menu.find((c) => c.items.some((i) => isActive(i, activePath)))?.id ?? null;
+  const personalItems = PERSONAL.filter((x) => personal.includes(x.href));
+  const personalActive = personalItems.some((x) => x.match(activePath));
+  const fallback = activeCategory ?? (personalActive || limited || !menu.length ? "moi" : null);
+  const [open, setOpen] = useState<string | null>(fallback);
+  const [favorites, setFavorites] = useState<string[]>([...initialFavorites]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  // Changement de page : la catégorie de la page s'ouvre (les autres se referment).
+  useEffect(() => { if (activeCategory) setOpen(activeCategory); }, [activeCategory]);
+  useEffect(() => setFavorites([...initialFavorites]), [initialFavorites]);
+
+  // Raccourci clavier de la recherche globale.
+  useEffect(() => {
+    if (limited) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        const input = document.getElementById("global-q") as HTMLInputElement | null;
+        if (input && input.offsetParent !== null) input.focus(); else router.push("/recherche");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [limited, router]);
+
+  const toggleFavorite = (id: string) => {
+    const before = favorites;
+    setFavorites(before.includes(id) ? before.filter((x) => x !== id) : [...before, id]);
+    setNotice(null);
+    startTransition(async () => {
+      const r = await toggleNavFavoriteAction(id);
+      if (r.ok) setFavorites(r.favorites); else { setFavorites(before); setNotice(r.message); }
+    });
+  };
+
+  const all = menu.flatMap((c) => c.items);
+  const favItems = favorites.map((id) => all.find((i) => i.id === id)).filter((x): x is MenuItem => !!x);
+
+  const entry = (m: MenuItem, where: string) => {
+    const active = isActive(m, activePath);
+    const fav = favorites.includes(m.id);
+    const draftBadge = m.id === "automatisations" && drafts > 0;
+    return (
+      <li key={`${where}-${m.id}`} className="group/fav flex items-center" data-menu-entry={m.id}>
+        <Link href={draftBadge ? "/automatisations/brouillons" : m.href} aria-current={active ? "page" : undefined} title={m.label} className={item(active, m.started)}>
+          <span className={active ? "text-accent" : "text-muted group-hover:text-fg"}><Icon name={m.icon} /></span>
+          <span className="nav-label flex-1 truncate">{m.label}</span>
+          {!m.started && m.phase !== null && <span className="nav-extra text-[9px] font-medium text-muted" title={`Prévu en phase ${m.phase}`}>P{m.phase}</span>}
+          {draftBadge && <span className={pill} aria-label={`${drafts} brouillon(s) à valider`} title={`${drafts} brouillon(s) à valider`}>{drafts > 99 ? "99+" : drafts}</span>}
+        </Link>
+        <button type="button" onClick={() => toggleFavorite(m.id)} aria-pressed={fav} data-favorite-toggle={m.id}
+          aria-label={fav ? `Retirer ${m.label} des favoris` : `Ajouter ${m.label} aux favoris`} title={fav ? "Retirer des favoris" : "Ajouter aux favoris"}
+          className={`nav-extra ml-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md hover:bg-surface-2 focus-visible:opacity-100 ${fav ? "text-aube" : "text-muted opacity-0 group-hover/fav:opacity-100"}`}>
+          <Star className={`h-3.5 w-3.5 ${fav ? "fill-current" : ""}`} aria-hidden />
+        </button>
+      </li>
+    );
+  };
+
+  const category = (id: string, label: string, icon: React.ReactNode, children: React.ReactNode, hasActive: boolean, badge?: React.ReactNode) => {
+    const isOpen = open === id;
+    return (
+      <div key={id} className="nav-group mt-1" data-menu-category={id}>
+        <button type="button" onClick={() => setOpen(isOpen ? null : id)} aria-expanded={isOpen} aria-controls={`nav-cat-${id}`} title={label}
+          className={`nav-item flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-semibold ${hasActive ? "text-accent" : "text-fg/85"} hover:bg-surface-2 hover:text-fg`}>
+          <span className={hasActive ? "text-accent" : "text-muted"}>{icon}</span>
+          <span className="nav-label flex-1 truncate text-left">{label}</span>
+          {!isOpen && badge}
+          <ChevronDown className={`nav-extra h-3.5 w-3.5 shrink-0 text-muted transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} aria-hidden />
+        </button>
+        {isOpen && <ul id={`nav-cat-${id}`} className="mb-1 ml-3 border-l border-border/70 pl-2">{children}</ul>}
+      </div>
+    );
+  };
+
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col bg-surface">
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 px-4">
-        <Link href="/" className="nav-item flex min-w-0 items-center rounded-lg" title="ALTAIR — centre de commande">
+        <Link href="/" className="nav-item flex min-w-0 items-center rounded-lg" title="ALTAIR — tableau de bord">
           <AltairWordmark />
         </Link>
       </div>
@@ -61,57 +151,37 @@ export function Sidebar({ activePath, personal, modules, limited = false, unread
           </Link>
         )}
         {!limited && (
-          <Link href="/recherche" aria-current={activePath.startsWith("/recherche") ? "page" : undefined} data-search-link title="Rechercher" className={item(activePath.startsWith("/recherche"))}>
+          <Link href="/recherche" aria-current={activePath.startsWith("/recherche") ? "page" : undefined} data-search-link title="Rechercher (Ctrl+K)" className={item(activePath.startsWith("/recherche"))}>
             <Search className="h-4 w-4 shrink-0" aria-hidden /><span className="nav-label flex-1 truncate">Rechercher</span>
+            <kbd className="nav-extra hidden rounded border border-border px-1 font-sans text-[10px] text-muted lg:inline">Ctrl K</kbd>
           </Link>
         )}
         <WhatsNewLink version={CURRENT_RELEASE.version} seen={seenRelease} active={activePath.startsWith("/nouveautes")} className={item(activePath.startsWith("/nouveautes"))} />
       </div>
       <div className="nav-scroll flex-1 overflow-y-auto px-3 pb-6">
-        <div className="nav-group mt-4">
-          <p className={groupTitle}>Mon espace</p>
-          <ul>
-            {PERSONAL.filter((x) => personal.includes(x.href)).map((x) => {
-              const active = x.match(activePath);
-              return (
-                <li key={x.href}>
-                  <Link href={x.href} aria-current={active ? "page" : undefined} title={x.label} className={item(active)}>
-                    <span className={active ? "text-accent" : "text-muted group-hover:text-fg"}><x.icon className="h-4 w-4 shrink-0" aria-hidden /></span>
-                    <span className="nav-label flex-1 truncate">{x.label}</span>
-                    {x.href === "/messages" && unread > 0 && <span className={pill} aria-label={`${unread} message(s) non lu(s)`}>{unread}</span>}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-        {GROUPS.map((g) => ({ g, list: visibleModules().filter((m) => m.group === g && modules.includes(m.slug)) })).filter((x) => x.list.length).map(({ g, list }) => (
-          <div key={g} className="nav-group mt-5">
-            <p className={groupTitle}>{g}</p>
-            <ul>
-              {list.map((m) => {
-                const active = m.href === "/" ? activePath === "/" : activePath.startsWith(m.href) || (MENU_ALSO[m.slug] ?? []).some((h) => activePath.startsWith(h));
-                const started = isModuleStarted(m);
-                const draftBadge = m.slug === "automatisations" && drafts > 0;
-                return (
-                  <li key={m.slug}>
-                    <Link
-                      href={draftBadge ? "/automatisations/brouillons" : m.href}
-                      aria-current={active ? "page" : undefined}
-                      title={m.label}
-                      className={item(active, started)}
-                    >
-                      <span className={active ? "text-accent" : "text-muted group-hover:text-fg"}><Icon name={m.icon} /></span>
-                      <span className="nav-label flex-1 truncate">{m.label}</span>
-                      {!started && <span className="nav-extra text-[9px] font-medium text-muted" title={`Prévu en phase ${m.phase}`}>P{m.phase}</span>}
-                      {draftBadge && <span className={pill} aria-label={`${drafts} brouillon(s) à valider`} title={`${drafts} brouillon(s) à valider`}>{drafts > 99 ? "99+" : drafts}</span>}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+        {favItems.length > 0 && (
+          <div className="nav-group mt-4" data-menu-favorites>
+            <p className={groupTitle}>Favoris</p>
+            <ul>{favItems.map((m) => entry(m, "fav"))}</ul>
           </div>
-        ))}
+        )}
+        {notice && <p role="status" className="nav-extra mx-2.5 mt-2 text-[11px] text-warning">{notice}</p>}
+        <div className={favItems.length ? "mt-4" : "mt-3"}>
+          {personalItems.length > 0 && category("moi", "Mon espace", <UserRound className="h-4 w-4 shrink-0" aria-hidden />, personalItems.map((x) => {
+            const active = x.match(activePath);
+            return (
+              <li key={x.href}>
+                <Link href={x.href} aria-current={active ? "page" : undefined} title={x.label} className={item(active)}>
+                  <span className={active ? "text-accent" : "text-muted group-hover:text-fg"}><x.icon className="h-4 w-4 shrink-0" aria-hidden /></span>
+                  <span className="nav-label flex-1 truncate">{x.label}</span>
+                  {x.href === "/messages" && unread > 0 && <span className={pill} aria-label={`${unread} message(s) non lu(s)`}>{unread}</span>}
+                </Link>
+              </li>
+            );
+          }), personalActive, unread > 0 && personalItems.some((x) => x.href === "/messages") ? <span className={pill} aria-label={`${unread} message(s) non lu(s)`}>{unread}</span> : undefined)}
+          {menu.map((c) => category(c.id, c.label, <Icon name={c.icon} />, c.items.map((m) => entry(m, c.id)), c.id === activeCategory,
+            drafts > 0 && c.items.some((m) => m.id === "automatisations") ? <span className={pill} aria-label={`${drafts} brouillon(s) à valider`}>{drafts > 99 ? "99+" : drafts}</span> : undefined))}
+        </div>
       </div>
       <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-3 py-2.5">
         <p className="nav-label min-w-0 pl-1 font-serif text-[12.5px] italic leading-tight text-muted">Tout voir. Tout comprendre. Tout anticiper.</p>

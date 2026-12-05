@@ -64,6 +64,8 @@ export const users = pgTable("users", {
   notificationPhone: text("notification_phone"),
   /** Dernière version de la page « Nouveautés » consultée (pastille de la barre latérale, suit le compte d'un appareil à l'autre). */
   seenRelease: text("seen_release"),
+  /** Favoris du menu latéral (identifiants d'entrée de `src/lib/shell/menu.ts`), suivent le compte d'un appareil à l'autre. */
+  navFavorites: jsonb("nav_favorites").$type<string[]>().notNull().default([]),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   /** Super-administrateur de la plateforme : accès à la console /plateforme (comptes, inscriptions, suspensions), jamais aux données métier des autres organisations. */
   platformAdmin: boolean("platform_admin").notNull().default(false),
