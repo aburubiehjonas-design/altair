@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.208.0] — 05/12/2026 — La page ne remonte plus en haut à chaque clic
+
+### Corrigé (signalé par Jonas le 05/12/2026)
+- Un clic qui reste sur la même page (semaine suivante du planning, filtres, onglets en « ?… », filtres en formulaire) ramenait tout en haut : la position est gardée (`src/components/shell/keep-scroll.tsx`, aussi après le rechargement d'un formulaire de filtres). Une nouvelle page s'ouvre toujours en haut.
+
 ## [0.207.0] — 05/12/2026 — Équipe simplifiée et colonne plus étroite
 
 ### Modifié (demandes de Jonas du 05/12/2026)
