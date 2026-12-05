@@ -162,7 +162,7 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   assert.equal(await p.locator('[data-app="cashpad"]').getAttribute("data-state"), "waiting");
   assert.equal(await p.locator('[data-app="pennylane"]').count(), 0);
   await p.locator("[data-integrations-filter]").getByRole("link", { name: "Comptabilité" }).click();
-  await p.locator('[data-app="banques"]').getByText("Non connecté").waitFor();
+  await p.locator('[data-app="banques"]').getByText("Non connecté").first().waitFor();
   await p.goto(BASE + "/administration");
   await p.getByText("Holding Démo SAS").first().waitFor();
   const inv = p.locator("[data-invite]");

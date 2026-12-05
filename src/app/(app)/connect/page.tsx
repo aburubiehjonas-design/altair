@@ -70,10 +70,10 @@ function AppCardView({ c }: { c: AppCard }) {
         {c.canConnect && app.connectHref && (!one || !liveHere(one.state) || c.state === "error") && !showEsts && (
           <Link href={one ? `${app.connectHref}?e=${one.id}` : app.connectHref} className={buttonClass("primary", "sm")} data-connect>{c.state === "error" ? "Reconnecter" : "Connecter"}</Link>
         )}
-        {c.canConfigure && app.configureHref && (c.state === "connected" || c.state === "active" || c.state === "checking" || c.state === "error" || !c.fallback) && (
+        {c.canConfigure && app.configureHref && (c.state !== "waiting" || !c.fallback) && (
           <Link href={app.configureHref} className={buttonClass("secondary", "sm")}>Configurer</Link>
         )}
-        {c.fallback && c.state !== "connected" && (
+        {c.fallback && c.state === "waiting" && (
           <Link href={c.fallback.href} className={buttonClass("secondary", "sm") + " h-auto! min-h-8 max-w-full whitespace-normal py-1.5 text-left leading-snug"} title={c.fallback.label}>En attendant : {c.fallback.label.split(/[,(]/)[0]!.trim()}</Link>
         )}
         {c.canTest && !app.perEstablishment && (
