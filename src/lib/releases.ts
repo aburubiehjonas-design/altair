@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.195.0",
+    version: "0.196.0",
     date: "2026-12-05",
     title: "Nouveau design avec le logo ALTAIR",
     highlights: [
@@ -26,6 +26,15 @@ export const RELEASES = [
       { text: "Les catégories sont maintenant en haut de l'écran, et les pages de la catégorie choisie dans la colonne de gauche. Recherche, « Une idée ? », notifications, nouveautés, démonstration et changement de restaurant sont juste sous le logo." },
       { text: "Quand une page met du temps à s'afficher, le logo ALTAIR apparaît avec une barre de chargement." },
       { text: "Plus simple : chaque compte ne voit que ses modules et l'Administration. La boîte à idées, la recherche, la configuration guidée et le slogan sont retirés ; Automatisations, Conformité, Documents, Maintenance et Intégrations sont masqués pour l'instant (rien n'est supprimé)." },
+    ],
+  },
+  {
+    version: "0.195.0",
+    date: "2026-12-05",
+    title: "Tablette HACCP : ouverte directement, sans code",
+    highlights: [
+      { text: "Une tablette ou un téléphone lié au module HACCP s'ouvre maintenant directement sur l'HACCP de l'établissement : plus de code à taper ni de nom de salarié à choisir.", href: "/haccp/appareils" },
+      { text: "La page « Tablettes et téléphones » ne sert plus qu'à ajouter, remplacer ou retirer un appareil.", href: "/haccp/appareils" },
     ],
   },
   {

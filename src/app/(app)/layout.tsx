@@ -23,7 +23,6 @@ import { DemoToggle } from "@/components/shell/demo-toggle";
 import { logoutAction } from "../login/actions";
 import { OperatorBar } from "../tablette/operator-bar";
 import { TabletTabs } from "../tablette/tablet-tabs";
-import { CODE_IDLE_MINUTES } from "@/lib/services/tablets";
 
 /** Initiales de la pastille de profil (deux lettres au plus). */
 const initials = (name: string) => name.replace(/[^\p{L}\s-]/gu, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
@@ -37,8 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <AltairMark className="h-8 w-8" title="ALTAIR" />
         <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">HACCP</span>
         <span className="ml-auto" />
-        <OperatorBar name={s.tablet.operator?.name ?? s.user.displayName} establishment={s.tablet.device.establishmentName}
-          {...(s.tablet.operator && !s.tablet.operator.employeeId ? { idleMinutes: CODE_IDLE_MINUTES, lockLabel: "Verrouiller" } : {})} />
+        <OperatorBar name={s.tablet.operator?.name ?? s.user.displayName} establishment={s.tablet.device.establishmentName} />
       </header>
       <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">{children}</main>
       <TabletTabs />

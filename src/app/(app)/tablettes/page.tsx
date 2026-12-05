@@ -22,7 +22,7 @@ export default async function TabletsPage() {
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Tablettes de l'établissement"
-        description="Une borne de pointage à l'entrée du personnel et une tablette HACCP en cuisine, sans compte de gérant ouvert dessus. Tablette ou téléphone HACCP : ouvert avec le code de l'établissement (réglé dans HACCP, « Tablettes et téléphones »), ou par chaque salarié avec son code PIN."
+        description="Une borne de pointage à l'entrée du personnel et une tablette HACCP en cuisine, sans compte de gérant ouvert dessus. Tablette ou téléphone HACCP : ouvert directement sur l'HACCP de l'établissement, sans code ni salarié."
         actions={<Link href="/aide/applications" className="inline-flex h-9 items-center rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Guide d&apos;installation</Link>} />
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_1.2fr]">
         <Card>

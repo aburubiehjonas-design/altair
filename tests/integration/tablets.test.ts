@@ -5,8 +5,8 @@ import { createEmployee } from "@/lib/services/team";
 import { createUser } from "@/lib/services/auth";
 import { clockEventPhoto, dayBoard, kioskRoster, punch, punchPhoto, setPin } from "@/lib/services/clock";
 import {
-  TabletError, createTablet, endOperator, listTablets, loadTabletSession, normalizePairingCode, pairTablet, PAIRING_MAX_FAILURES, renewPairingCode, revokeTablet, setTabletPhoto,
-  startOperator, tabletAllowedPath, tabletPeople,
+  TabletError, createTablet, listTablets, loadTabletSession, normalizePairingCode, pairTablet, PAIRING_MAX_FAILURES, renewPairingCode, revokeTablet, setTabletPhoto,
+  tabletAllowedPath,
 } from "@/lib/services/tablets";
 import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -113,35 +113,27 @@ describe("Tablettes de l'établissement", () => {
     expect(await loadTabletSession(token, null, at(3))).toBeNull();
   });
 
-  it("tablette HACCP : rien sans salarié identifié, puis les droits HACCP du salarié pendant 10 minutes", async () => {
+  it("tablette HACCP : ouverte directement, sans code ni salarié, signée par l'appareil, HACCP seulement", async () => {
     await expect(setTabletPhoto(A.ctx, (await createTablet(A.ctx, { establishmentId: est, mode: "haccp", name: "Essai" }, T0)).id, true)).rejects.toThrow(/borne/);
-    const { code } = await createTablet(A.ctx, { establishmentId: est, mode: "haccp", name: "Cuisine" }, T0);
+    const { id, code } = await createTablet(A.ctx, { establishmentId: est, mode: "haccp", name: "Cuisine" }, T0);
     const { token } = await pairTablet(code, at(1));
     const t = (await loadTabletSession(token, null, at(2)))!;
-    expect(t.operator).toBeNull();
-    expect(hasPermission(t.ctx, "haccp.view")).toBe(false);
-    expect(hasPermission(t.ctx, "clock.kiosk")).toBe(false);
-    expect((await tabletPeople(t.device)).map((p) => p.label).sort()).toEqual(["Léa E.", "Tom F."]);
-
-    await expect(startOperator(t, lea, "0000", at(3))).rejects.toThrow("Code incorrect.");
-    // Tom n'a pas d'accès ALTAIR : ses relevés ne peuvent pas porter son nom.
-    await expect(startOperator(t, tom, "5931", at(3))).rejects.toThrow(/pas encore reliée/);
-    const op = await startOperator(t, lea, "4827", at(4));
-    const s = (await loadTabletSession(token, op.token, at(5)))!;
-    expect(s.operator).toMatchObject({ employeeId: lea, name: "Léa Exemple" });
-    expect(s.ctx.userId).toBe(leaUser);
-    expect(s.ctx.role).toBe("staff");
-    expect(hasPermission(s.ctx, "haccp.record")).toBe(true);
-    for (const p of ["self.view", "haccp.manage", "clock.kiosk", "team.view"] as const) expect(hasPermission(s.ctx, p)).toBe(false);
-    // Mauvais jeton de salarié, ou délai dépassé : plus de salarié identifié.
-    expect((await loadTabletSession(token, "autre", at(5)))!.operator).toBeNull();
-    expect((await loadTabletSession(token, op.token, at(30)))!.operator).toBeNull();
-    // Activité : la fenêtre glisse ; « Terminer » referme.
-    const op2 = await startOperator(t, lea, "4827", at(40));
-    expect((await loadTabletSession(token, op2.token, at(48)))!.operator).not.toBeNull();
-    expect((await loadTabletSession(token, op2.token, at(55)))!.operator).not.toBeNull();
-    await endOperator(t.device.id, op2.token);
-    expect((await loadTabletSession(token, op2.token, at(56)))!.operator).toBeNull();
+    expect(t.operator).toMatchObject({ employeeId: null, name: "Tablette Cuisine" });
+    expect(t.user.displayName).toBe("Tablette HACCP · Cuisine");
+    expect(t.ctx.role).toBe("staff");
+    expect(t.ctx.establishmentIds).toEqual([est]);
+    expect(hasPermission(t.ctx, "haccp.view")).toBe(true);
+    expect(hasPermission(t.ctx, "haccp.record")).toBe(true);
+    for (const p of ["self.view", "haccp.manage", "clock.kiosk", "team.view"] as const) expect(hasPermission(t.ctx, p)).toBe(false);
+    // Compte technique propre à l'appareil, désactivé pour la connexion, réutilisé à chaque ouverture.
+    const [dev] = await db.select().from(schema.tabletDevices).where(eq(schema.tabletDevices.id, id));
+    expect(t.ctx.userId).toBe(dev!.serviceUserId);
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.id, dev!.serviceUserId!));
+    expect(u!.disabledAt).not.toBeNull();
+    expect((await loadTabletSession(token, null, at(3)))!.ctx.userId).toBe(dev!.serviceUserId);
+    // Retirer l'appareil coupe l'accès.
+    await revokeTablet(A.ctx, id);
+    expect(await loadTabletSession(token, null, at(4))).toBeNull();
   });
 
   it("pages ouvertes sur la tablette", () => {
