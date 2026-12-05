@@ -1,27 +1,39 @@
 "use server";
-import { requestMeta } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
+import { requestMeta, setSessionCookie } from "@/lib/auth/session";
+import { login } from "@/lib/services/auth";
 import { confirmSignupEmail, registerRestaurant, resendVerification } from "@/lib/services/signup";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
 export type SignupState = { done: boolean; error: string | null };
 const FIELDS = ["companyName", "establishmentName", "city", "firstName", "lastName", "email", "password"] as const;
 
-/** Réponse identique que l'adresse soit nouvelle ou déjà inscrite : on ne révèle jamais si une adresse a un compte. */
+/**
+ * Inscription (v0.196) : le compte est créé et activé tout de suite, puis la personne est connectée et arrive sur son accueil.
+ * Aucun e-mail de confirmation.
+ */
 export async function signupAction(_p: SignupState, f: FormData): Promise<SignupState> {
   const input: Record<string, unknown> = Object.fromEntries(FIELDS.map((k) => [k, String(f.get(k) ?? "").slice(0, 1000)]));
   if (String(f.get("confirm") ?? "") !== String(f.get("password") ?? "")) return { done: false, error: "Les deux mots de passe ne correspondent pas." };
   input.acceptTerms = f.get("acceptTerms") === "on";
   // Packs cochés (HACCP, RH & Planning, Achats) : au moins un, vérifié par le service.
   input.modulePacks = f.getAll("packs").map(String).slice(0, 10);
+  let session: { token: string; expiresAt: Date; userId: string } | null = null;
   try {
-    const r = await registerRestaurant(input, await requestMeta(), { stamp: String(f.get("stamp") ?? ""), honeypot: String(f.get("website") ?? "") });
+    const meta = await requestMeta();
+    const r = await registerRestaurant(input, meta, { stamp: String(f.get("stamp") ?? ""), honeypot: String(f.get("website") ?? "") });
     if (!r.ok) return { done: false, error: r.error };
-    if (r.sent && r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
-    return { done: true, error: null };
+    if (r.outcome !== "created" || !r.email) return { done: true, error: null };
+    const l = await login(r.email, String(f.get("password") ?? ""), meta);
+    if (l.ok === true) session = { token: l.token, expiresAt: l.expiresAt, userId: l.userId };
   } catch (e) {
     console.error("[inscription]", e);
-    return { done: false, error: "Erreur technique : rien n'a été créé. Réessayez dans un instant." };
+    return { done: false, error: "Erreur technique : réessayez dans un instant." };
   }
+  // Compte créé mais connexion impossible (limite de tentatives…) : la page invite à se connecter.
+  if (!session) return { done: true, error: null };
+  await setSessionCookie(session.token, session.expiresAt);
+  redirect("/");
 }
 
 export type ResendState = { done: boolean; error: string | null };

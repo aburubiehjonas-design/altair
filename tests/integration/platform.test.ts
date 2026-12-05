@@ -145,9 +145,9 @@ describe("boîte d'envoi de la plateforme", () => {
   const gmail = (organizationId: string, address: string) => db.insert(schema.integrationConnections).values({ organizationId, provider: "gmail", status: "connected",
     secretEnc: seal("abcdabcdabcdabcd"), publicConfig: { address, senderName: "ALTAIR", appUrl: "https://altair.example" } });
 
-  it("sans boîte choisie : l'inscription est indisponible et la console le dit", async () => {
+  it("sans boîte choisie : la console le dit ; l'inscription reste ouverte (plus d'e-mail de confirmation depuis v0.196)", async () => {
     expect(await platformMailState(A.userId)).toMatchObject({ organizationId: null, usable: false });
-    expect(await signupAvailability()).toEqual({ open: false, reason: "mail" });
+    expect(await signupAvailability()).toEqual({ open: true });
     expect(await listPlatformMailboxes(A.userId)).toEqual([expect.objectContaining({ organizationId: A.org.id, active: false, address: "" })]);
   });
 
@@ -169,13 +169,13 @@ describe("boîte d'envoi de la plateforme", () => {
     expect(await setPlatformMailOrganization(A.userId, A.org.id, { ip: META.ip })).toEqual({ mailOrganizationId: A.org.id, changed: true });
     expect(await setPlatformMailOrganization(A.userId, A.org.id)).toEqual({ mailOrganizationId: A.org.id, changed: false });
     expect(await platformMailState(A.userId)).toMatchObject({ organizationId: A.org.id, source: "reglage", isTest: true, usable: true, address: "altair.exploitant@example.com" });
-    expect(await signupAvailability()).toMatchObject({ open: true, organizationId: A.org.id });
+    expect(await signupAvailability()).toEqual({ open: true });
     const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "platform.mail_organization"));
     expect(audit).toMatchObject({ organizationId: A.org.id, userId: A.userId, ip: META.ip, after: { mailOrganizationId: A.org.id } });
 
-    // Retrait : inscription indisponible.
+    // Retrait : l'inscription reste ouverte.
     await setPlatformMailOrganization(A.userId, null);
-    expect(await signupAvailability()).toEqual({ open: false, reason: "mail" });
+    expect(await signupAvailability()).toEqual({ open: true });
     await setPlatformMailOrganization(A.userId, A.org.id);
   });
 });

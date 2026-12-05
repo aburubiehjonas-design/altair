@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.196.0",
+    date: "2026-12-05",
+    title: "Inscription immédiate, sans e-mail de confirmation",
+    highlights: [
+      { text: "Un restaurant qui s'inscrit est créé et activé tout de suite : plus d'e-mail de confirmation ni de lien à ouvrir. Il arrive directement sur son accueil, connecté.", href: "/inscription" },
+      { text: "Une adresse e-mail déjà utilisée est signalée clairement à l'inscription : il suffit de se connecter ou d'utiliser « Mot de passe oublié »." },
+    ],
+  },
+  {
     version: "0.195.0",
     date: "2026-12-05",
     title: "Tablette HACCP : ouverte directement, sans code",
