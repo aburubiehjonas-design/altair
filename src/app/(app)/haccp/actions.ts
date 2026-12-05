@@ -10,7 +10,7 @@ import {
 } from "@/lib/services/haccp";
 import {
   archiveChecklistTemplate, archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, createCleaningPreset, recordCleaning, recordOilCheck,
-  saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist,
+  saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist, deleteCleaning, moveCleaning,
 } from "@/lib/services/haccp-routines";
 import { UNIDENTIFIED_TRACE_LABEL, cancelProductTemperature, cancelTrace, completeTrace, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
 import { productTempKindLabel } from "@/lib/haccp/rules";
@@ -149,6 +149,31 @@ export async function archiveCleaningAction(f: FormData): Promise<void> {
   return quietAction("archiveCleaningAction", async () => {
     const s = await requirePage("haccp.manage");
     await archiveCleaning(s.ctx, str(f, "kind") === "zone" ? "zone" : "task", str(f, "id"), f.get("archived") === "1");
+    revalidatePath("/haccp", "layout");
+  });
+}
+/** Modifier un poste ou renommer une zone depuis « Modifier le plan », puis revenir au plan. */
+export async function editCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("haccp.manage");
+  const est = str(f, "establishmentId");
+  try {
+    if (str(f, "kind") === "zone") await saveZone(s.ctx, str(f, "id"), { establishmentId: est, name: str(f, "name") });
+    else await saveCleaningTask(s.ctx, str(f, "id"), { zoneId: str(f, "zoneId"), name: str(f, "name"), frequency: str(f, "frequency") as "jour", method: str(f, "method"), dueBy: str(f, "dueBy") });
+  } catch (e) { return toError(e); }
+  revalidatePath("/haccp", "layout");
+  redirect(`/haccp/nettoyage/plan?e=${est}`);
+}
+export async function deleteCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => {
+    const kind = str(f, "kind") === "zone" ? "zone" : "task";
+    const r = await deleteCleaning(ctx, kind, str(f, "id"));
+    return r === "deleted" ? (kind === "zone" ? "Zone supprimée." : "Poste supprimé.") : "Retiré du plan ; les passages restent au registre.";
+  });
+}
+export async function moveCleaningAction(f: FormData): Promise<void> {
+  return quietAction("moveCleaningAction", async () => {
+    const s = await requirePage("haccp.manage");
+    await moveCleaning(s.ctx, str(f, "kind") === "zone" ? "zone" : "task", str(f, "id"), str(f, "dir") === "up" ? "up" : "down");
     revalidatePath("/haccp", "layout");
   });
 }

@@ -1,10 +1,14 @@
 # Journal des modifications
 
-## [0.204.0] — 05/12/2026 — Mercuriale déposée sur la fiche fournisseur, produits créés automatiquement
+## [0.207.0] — 05/12/2026 — Mercuriale déposée sur la fiche fournisseur, produits créés automatiquement
 
 ### Ajouté
 - **Mercuriale sur la fiche fournisseur** : à la création (et tant que le fournisseur n'a aucune offre), un encadré « Mercuriale de … » sur sa fiche ; zone où déposer le fichier Excel ou CSV à la souris, lu dès qu'il est déposé ou choisi (aussi sur `/fournisseurs/[id]/tarifs`).
 - **Produits absents créés depuis la mercuriale** (`createItemsFromPriceList`) : à l'aperçu, chaque ligne non reconnue est proposée « Nouveau produit » avec sa famille et sa catégorie devinées d'après le nom, son unité lue dans la colonne « Unité » (KG, Lt, Pce, Btl…) ou devinée, et son prix ; cochée par défaut. Un bouton enregistre les nouveaux produits (fournisseur habituel, référence du fichier) puis tous les prix et offres. Un produit de même nom et même unité est repris, jamais dupliqué.
+## [0.204.0] — 05/12/2026 — Plan de nettoyage : modifier, supprimer, réordonner
+
+### Ajouté
+- **Modifier le plan de nettoyage** (demande du porteur) : pour chaque zone et chaque poste, boutons monter / descendre (ordre suivi au nettoyage et sur la tablette), « Modifier » (poste : zone, nom, fréquence, méthode, heure limite ; zone : nom) et « Supprimer ». Un poste jamais nettoyé est effacé ; un poste déjà nettoyé est retiré du plan et ses passages restent au registre. Une zone est effacée avec ses postes vides, ou retirée si l'un d'eux a un historique. Les éléments retirés sont masqués, visibles et réactivables via « Retirés (n) ».
 
 ## [0.203.0] — 05/12/2026 — Module Achats : écrans tablette et téléphone refaits, image automatique des produits
 

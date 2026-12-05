@@ -491,7 +491,7 @@ await step("tarifs et alertes : mercuriale CSV, hausse > 20 % signalée, valoris
   await p.getByRole("link", { name: e2eSupplier }).first().click();
   await p.click("text=Importer une mercuriale");
   await p.waitForURL(/\/fournisseurs\/[0-9a-f-]{36}\/tarifs$/);
-  // Fichier choisi (ou déposé à la souris) : lu aussitôt, sans autre clic (v0.204).
+  // Fichier choisi (ou déposé à la souris) : lu aussitôt, sans autre clic (v0.207).
   await p.setInputFiles("#t-file", { name: "mercuriale.csv", mimeType: "text/csv", buffer: Buffer.from("Mercuriale E2E\nDésignation;Prix HT;Unité\nTomates E2E;15,90;kg\nCarottes nouvelles E2E;3,00;KG\n", "utf8") });
   await p.getByText("Hausse > 20 %").first().waitFor();
   await p.getByText("+28,8 %").waitFor(); // 12,345 → 15,90

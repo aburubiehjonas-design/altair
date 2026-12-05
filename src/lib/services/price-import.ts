@@ -182,7 +182,7 @@ const createSchema = z.array(z.object({
 })).max(5000);
 
 /**
- * Produits d'une mercuriale absents d'ALTAIR (v0.204, demande du porteur : « tout se place automatiquement ») : chaque ligne
+ * Produits d'une mercuriale absents d'ALTAIR (v0.207, demande du porteur : « tout se place automatiquement ») : chaque ligne
  * cochée à l'aperçu devient une fiche produit (famille, catégorie devinées d'après le nom ; fournisseur habituel = ce fournisseur ;
  * référence du fichier). Un produit déjà présent avec le même nom et la même unité est repris, jamais dupliqué.
  * Renvoie les lignes de prix à appliquer ensuite avec `applyPriceList`.
