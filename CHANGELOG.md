@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.200.0] — 05/12/2026 — Un profil plus simple
+### Supprimé
+- **Mon profil** : sections « Sessions ouvertes » et « Appareils connus » retirées à la demande de Jonas (affichage et actions « Fermer les autres sessions » / « Oublier »). Côté serveur, rien ne change : appareils mémorisés, alerte de nouvel appareil, fermeture des autres sessions au changement de mot de passe.
+- **Alerte de nouvel appareil** : renvoie vers Mon profil pour changer le mot de passe (qui ferme les autres connexions) au lieu de la liste des appareils.
+
 ## [0.199.0] — 05/12/2026 — Retrait du mode démonstration
 
 ### Retiré (demande du porteur, 05/12/2026)
