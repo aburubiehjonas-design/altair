@@ -7,7 +7,7 @@
 - **Bouton « SMIC »** du contrat (`minimumHourlyOn`, `hcrMinimumOn`, `HCR_GRID_HISTORY` dans `src/lib/team/minimum-wage.ts`) : écrit le plus élevé du SMIC et du minimum HCR du niveau et de l'échelon à la date de début (grille de l'avenant n° 36, en vigueur le 1er novembre 2026 ; tout le niveau I est sous le SMIC de 12,51 € depuis le 1er décembre 2026), puis recalcule le salaire mensuel.
 
 ### Modifié
-- **Taux horaire saisi avant la durée hebdomadaire** : 35 h sont écrites par défaut (modifiables) et le salaire mensuel brut se calcule aussitôt.
+- **Heures du contrat** placées juste au-dessus du taux horaire, avec choix rapides 35 h, 39 h, 42 h (ou autre durée) ; changer les heures recalcule le salaire mensuel. Taux saisi sans durée : 35 h par défaut. Texte d'explication sous le salaire retiré (porteur, 05/12/2026).
 - SMIC de 12,51 € au 1er décembre 2026 revérifié le 05/12/2026 (service-public.gouv.fr, décret n° 2026-1082).
 
 ## [0.203.0] — 05/12/2026 — Module Achats : écrans tablette et téléphone refaits, image automatique des produits

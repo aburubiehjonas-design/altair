@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { hourlyFromMonthly, monthlyFromHourly } from "@/lib/team/salary";
-import { HCR_GRID_REFERENCE, SMIC_REFERENCE, minimumHourlyOn } from "@/lib/team/minimum-wage";
+import { minimumHourlyOn } from "@/lib/team/minimum-wage";
 import { CATEGORIES, CDD_REASONS, CONTRACT_KINDS, FIXED_TERM, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, type ContractKind } from "@/lib/team/hr";
 
 export type ContractValues = Partial<Record<"kind" | "startDate" | "endDate" | "trialEndDate" | "position" | "level" | "step" | "category" | "weeklyHours" | "hourlyRateGross" | "monthlyGross" | "cddReason" | "replacedPerson" | "mealBenefit" | "hireTime", string | null>>;
@@ -37,20 +37,13 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
   );
   const err = (k: string) => errors[prefix + k] ?? errors[k];
   // Bouton « SMIC » : taux horaire minimum (SMIC ou minimum HCR du niveau et de l'échelon, le plus élevé) à la date de début.
-  const [minNote, setMinNote] = useState<string | null>(null);
   const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const applyMinimum = () => {
     const val = (k: string) => (document.getElementById(`${prefix}k-${k}`) as HTMLInputElement | HTMLSelectElement | null)?.value ?? "";
     const start = /^\d{4}-\d{2}-\d{2}$/.test(val("startDate")) ? val("startDate") : today();
-    const level = val("level"); const step = val("step");
-    const m = minimumHourlyOn(level, step, start);
-    if (!m) { setMinNote("Aucun montant connu à cette date : saisissez le taux à la main."); return; }
+    const m = minimumHourlyOn(val("level"), val("step"), start);
+    if (!m) return;
     onPay("hourlyRateGross", fr(m.hourlyGross));
-    const d = start.split("-").reverse().join("/");
-    const eur = (x: string) => `${x.replace(".", ",")} €`;
-    setMinNote(m.source === "hcr"
-      ? `Minimum HCR niveau ${level} échelon ${step} au ${d} : ${eur(m.hourlyGross)} (au-dessus du SMIC${m.smic ? ` de ${eur(m.smic)}` : ""}).`
-      : `SMIC horaire brut au ${d} : ${eur(m.hourlyGross)}${m.hcr ? ` (le minimum HCR niveau ${level} échelon ${step}, ${eur(m.hcr)}, est en dessous : le SMIC s'applique)` : level && step ? "" : " ; choisissez le niveau et l'échelon HCR pour appliquer la grille"}.`);
   };
   const f = (k: keyof ContractValues, label: string, props: Record<string, unknown> = {}, required = false) => (
     <div>
@@ -70,7 +63,6 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
       {f("hireTime", "Heure d'embauche (DPAE)", { type: "time" })}
       {fixed ? f("endDate", "Date de fin", { type: "date" }, true) : <div className="hidden" />}
       {f("trialEndDate", "Fin de la période d'essai", { type: "date" })}
-      {payField("weeklyHours", "Durée hebdomadaire (h)", "Ex. 39")}
       <div>
         <Label htmlFor={`${prefix}k-level`}>Niveau HCR</Label>
         <Select id={`${prefix}k-level`} name={prefix + "level"} defaultValue={initial?.level ?? ""}><option value="">—</option>{HCR_LEVELS.map((l) => <option key={l}>{l}</option>)}</Select>
@@ -87,6 +79,17 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
         <Label htmlFor={`${prefix}k-meal`}>Repas</Label>
         <Select id={`${prefix}k-meal`} name={prefix + "mealBenefit"} defaultValue={initial?.mealBenefit ?? "nature"}>{MEAL_BENEFITS.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}</Select>
       </div>
+      <div className="sm:col-span-2">
+        <Label htmlFor={`${prefix}k-weeklyHours`}>Heures du contrat par semaine</Label>
+        <div className="flex flex-wrap items-center gap-2">
+          {["35", "39", "42"].map((h) => (
+            <button key={h} type="button" onClick={() => onPay("weeklyHours", h)} data-hours={h}
+              className={`h-11 rounded-[10px] border px-4 text-sm font-semibold touch-manipulation ${raw(pay.weeklyHours) === h ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2"}`}>{h} h</button>
+          ))}
+          <Input id={`${prefix}k-weeklyHours`} name={prefix + "weeklyHours"} value={pay.weeklyHours} onChange={(e) => onPay("weeklyHours", e.target.value)} inputMode="decimal" placeholder="Autre" aria-label="Autre durée (heures par semaine)" aria-invalid={!!err("weeklyHours")} className="w-28" />
+        </div>
+        {err("weeklyHours") && <p className="mt-1 text-xs text-danger">{err("weeklyHours")}</p>}
+      </div>
       <div>
         <div className="flex items-end justify-between gap-2">
           <Label htmlFor={`${prefix}k-hourlyRateGross`}>Taux horaire brut (€)</Label>
@@ -95,10 +98,8 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
         </div>
         <Input id={`${prefix}k-hourlyRateGross`} name={prefix + "hourlyRateGross"} value={pay.hourlyRateGross} onChange={(e) => onPay("hourlyRateGross", e.target.value)} inputMode="decimal" aria-invalid={!!err("hourlyRateGross")} />
         {err("hourlyRateGross") && <p className="mt-1 text-xs text-danger">{err("hourlyRateGross")}</p>}
-        {minNote && <p className="mt-1 text-[11px] text-muted" role="status" data-smic-note>{minNote}</p>}
       </div>
       {payField("monthlyGross", "Salaire mensuel brut (€)")}
-      <p className="text-[11px] text-muted sm:col-span-2">Remplir le taux horaire calcule le salaire mensuel, et inversement : durée × 52 ÷ 12 (35 h = 151,67 h), heures au-delà de 35 h majorées selon la convention HCR (+10 % de la 36e à la 39e, +20 % de la 40e à la 43e, +50 % au-delà ; 39 h = 170,73 h payées). Bouton « SMIC » : SMIC ou minimum de la grille HCR (le plus élevé) à la date de début, montants vérifiés le {SMIC_REFERENCE.verifiedOn.split("-").reverse().join("/")} ({HCR_GRID_REFERENCE.source}). À valider par l&apos;expert-comptable.</p>
       {kind === "cdd" || kind === "extra" || kind === "saisonnier" ? (
         <div>
           <Label htmlFor={`${prefix}k-reason`} required={kind === "cdd"}>Motif du recours</Label>
