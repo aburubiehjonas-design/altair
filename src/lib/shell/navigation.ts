@@ -12,7 +12,7 @@ import { visibleModules } from "@/lib/modules/registry";
  * Un module absent de cette table n'est jamais proposé.
  */
 export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
-  accueil: ["dashboard.view"], alertes: ["dashboard.view"], groupe: ["dashboard.view"], rapports: ["dashboard.view"],
+  accueil: ["dashboard.view"], flash: ["flash.view"], alertes: ["dashboard.view"], groupe: ["dashboard.view"], rapports: ["dashboard.view"],
   intelligence: ["ai.use"],
   finance: ["finance.view"], benefice: ["finance.view"], "categories-pennylane": ["finance.view"], clotures: ["finance.view"],
   "pre-bilan": ["finance.view"], "commissions-redevances": ["finance.view"], budget: ["finance.view"], previsions: ["finance.view"],
