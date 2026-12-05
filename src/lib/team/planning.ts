@@ -73,7 +73,23 @@ export const ABSENCE_KINDS = [
   { code: "recuperation", label: "Repos compensateur", short: "Récup" },
   { code: "ferie", label: "Jour férié chômé", short: "Férié" },
   { code: "formation", label: "Formation", short: "Formation" },
+  // v0.208 : liste complète proposée à la création d'une absence depuis le planning.
+  { code: "absence_injustifiee", label: "Absence injustifiée", short: "Abs. injust." },
+  { code: "absence_justifiee", label: "Absence justifiée", short: "Abs. just." },
+  { code: "accident_trajet", label: "Accident de trajet", short: "Acc. trajet" },
+  { code: "accident_travail", label: "Accident du travail", short: "AT" },
+  { code: "chomage_partiel", label: "Chômage partiel", short: "Chôm. partiel" },
+  { code: "conge_parental", label: "Congé parental", short: "C. parental" },
+  { code: "conge_maternite", label: "Congé maternité", short: "Maternité" },
+  { code: "conge_paternite", label: "Congé paternité", short: "Paternité" },
+  { code: "conge_naissance", label: "Congé de naissance", short: "Naissance" },
+  { code: "examen", label: "Examen", short: "Examen" },
+  { code: "repos_comp_nuit", label: "Repos compensateur de nuit", short: "RC nuit" },
+  { code: "recup_ferie", label: "Récupération jour férié", short: "Récup. férié" },
+  { code: "visite_medicale", label: "Visite médicale", short: "Visite méd." },
 ] as const;
+/** Absences les plus utilisées, en haut de la liste de choix. */
+export const FREQUENT_ABSENCE_KINDS = ["maladie", "conge_paye", "recuperation", "repos_hebdo"] as const;
 export type AbsenceKind = (typeof ABSENCE_KINDS)[number]["code"];
 export const absenceLabel = (k: string) => ABSENCE_KINDS.find((a) => a.code === k)?.label ?? k;
 export const absenceShort = (k: string) => ABSENCE_KINDS.find((a) => a.code === k)?.short ?? k;

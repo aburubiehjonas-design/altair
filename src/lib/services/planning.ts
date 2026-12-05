@@ -39,6 +39,8 @@ export const shiftSchema = z.object({
   tag: z.string().trim().max(30).optional().nullable().transform((v) => v || null),
   note: z.string().trim().max(300).optional().nullable().transform((v) => v || null),
   color: z.string().optional().nullable().transform((v) => (v ? v : null)).refine((v) => v === null || isShiftColor(v), "Couleur inconnue"),
+  /** Repas prévus (avantage en nature) ; absent = inchangé. La validation des heures réelles peut le corriger. */
+  meals: z.union([z.number(), z.string()]).optional().transform((v) => (v === undefined || v === "" ? undefined : Number(v))).refine((v) => v === undefined || (Number.isInteger(v) && v >= 0 && v <= 3), "Repas : de 0 à 3"),
 }).superRefine((s, ctx) => {
   if (s.startTime === s.endTime) ctx.addIssue({ code: "custom", path: ["endTime"], message: "La fin doit différer du début" });
   else if (s.breakMinutes >= span(s).end - span(s).start) ctx.addIssue({ code: "custom", path: ["breakMinutes"], message: "La pause dépasse la durée du shift" });
@@ -172,6 +174,43 @@ export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = de
     await markChanged(tx, ctx, a.est, a.a.date);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "absence.remove", entityType: "employee", entityId: a.a.employeeId, before: a.a });
   });
+}
+
+/**
+ * Glisser-déposer d'un repos ou d'une absence sur la grille : déplace (ou copie) un bloc de jours d'un même salarié
+ * vers un autre jour et/ou un autre salarié du même établissement, en gardant l'écart entre les jours.
+ * Sur les jours d'arrivée, l'absence remplace celle qui s'y trouvait (comme `setAbsence`).
+ */
+export async function moveAbsences(ctx: AccessContext, ids: string[], to: { employeeId?: string; dayOffset: number; copy?: boolean }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const list = [...new Set(ids)].filter(isUuid);
+  if (!list.length || list.length > 62) throw new PlanningError("Absence introuvable.");
+  if (!Number.isInteger(to.dayOffset) || Math.abs(to.dayOffset) > 366) throw new PlanningError("Jour d'arrivée invalide.");
+  const rows = await dbx.select({ a: schema.planningAbsences, est: schema.employees.establishmentId }).from(schema.planningAbsences)
+    .innerJoin(schema.employees, eq(schema.employees.id, schema.planningAbsences.employeeId))
+    .where(and(inArray(schema.planningAbsences.id, list), eq(schema.planningAbsences.organizationId, ctx.organizationId)));
+  if (rows.length !== list.length) throw new PlanningError("Absence introuvable.");
+  const from = rows[0]!;
+  if (rows.some((r) => r.a.employeeId !== from.a.employeeId)) throw new PlanningError("Un bloc d'absence ne concerne qu'un salarié.");
+  await requireEstablishment(ctx, from.est, dbx);
+  const target = to.employeeId && to.employeeId !== from.a.employeeId ? await loadEmployeeIn(ctx, to.employeeId, from.est, dbx) : null;
+  const employeeId = target?.id ?? from.a.employeeId;
+  if (!target && to.dayOffset === 0 && !to.copy) return { moved: 0 };
+  const moves = rows.map((r) => ({ old: r.a, date: addDays(r.a.date, to.dayOffset) }));
+  const dates = [...rows.map((r) => r.a.date), ...moves.map((m) => m.date)].sort();
+  await openPeriod(dbx, ctx, from.est, { from: dates[0]!, to: dates[dates.length - 1]! });
+  await dbx.transaction(async (tx) => {
+    if (!to.copy) await tx.delete(schema.planningAbsences).where(inArray(schema.planningAbsences.id, list));
+    for (const m of moves) {
+      await tx.delete(schema.planningAbsences).where(and(eq(schema.planningAbsences.employeeId, employeeId), eq(schema.planningAbsences.date, m.date),
+        m.old.part === "journee" ? undefined : or(eq(schema.planningAbsences.part, m.old.part), eq(schema.planningAbsences.part, "journee"))));
+    }
+    await tx.insert(schema.planningAbsences).values(moves.map((m) => ({ organizationId: ctx.organizationId, employeeId, date: m.date, kind: m.old.kind, part: m.old.part, note: m.old.note, createdBy: ctx.userId })));
+    for (const m of new Set(dates.map(mondayOf))) await markChanged(tx, ctx, from.est, m);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: to.copy ? "absence.copy" : "absence.move", entityType: "employee", entityId: employeeId,
+      before: rows.map((r) => r.a), after: { employeeId, dates: moves.map((m) => m.date), kind: from.a.kind } });
+  });
+  return { moved: moves.length };
 }
 
 /** Semaine complète d'un établissement : salariés présents, shifts, absences, alertes HCR, compteurs et coût brut estimé. */
@@ -625,6 +664,29 @@ export async function deleteShifts(ctx: AccessContext, establishmentId: string, 
   });
 }
 
+/** Supprime en une fois les shifts cochés sur la grille (200 au plus). Les shifts validés sont conservés (paie). */
+export async function deleteShiftsById(ctx: AccessContext, ids: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const list = [...new Set(ids)].filter(isUuid);
+  if (!list.length) throw new PlanningError("Cochez au moins un shift.");
+  if (list.length > 200) throw new PlanningError("200 shifts au maximum en une fois.");
+  const rows = await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.id, list)));
+  if (rows.length !== list.length) throw new PlanningError("Shift introuvable.");
+  for (const est of new Set(rows.map((r) => r.establishmentId))) await requireEstablishment(ctx, est, dbx);
+  const del = rows.filter((x) => !x.validatedAt);
+  for (const est of new Set(del.map((r) => r.establishmentId))) {
+    const ds = del.filter((r) => r.establishmentId === est).map((r) => r.date).sort();
+    await openPeriod(dbx, ctx, est, { from: ds[0]!, to: ds[ds.length - 1]! });
+  }
+  return dbx.transaction(async (tx) => {
+    if (del.length) await tx.delete(schema.shifts).where(inArray(schema.shifts.id, del.map((x) => x.id)));
+    for (const k of new Set(del.map((x) => `${x.establishmentId}|${mondayOf(x.date)}`))) { const [e, m] = k.split("|") as [string, string]; await markChanged(tx, ctx, e, m); }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.bulk_delete", entityType: "shift", entityId: del[0]?.id ?? list[0]!,
+      before: del, after: { deleted: del.length, keptValidated: rows.length - del.length } });
+    return { deleted: del.length, keptValidated: rows.length - del.length };
+  });
+}
+
 /**
  * Glisser-déposer : déplace (ou copie) un shift vers un autre salarié, une autre équipe, un autre jour, ou de nouveaux horaires.
  * Mêmes contrôles qu'une modification ; un shift validé ne bouge pas.
@@ -796,7 +858,10 @@ export async function weekPlanningPdf(ctx: AccessContext, establishmentId: strin
  * Indicateur de gestion : ni la paie, ni un décompte d'heures supplémentaires.
  */
 /** Absences qui dispensent des heures du contrat (le repos hebdomadaire et l'indisponibilité n'en font pas partie). */
-const PAID_ABSENCE_KINDS = new Set(["conge_paye", "maladie", "evenement_familial", "recuperation", "ferie", "formation", "sans_solde"]);
+/** Absences qui dispensent des heures du contrat dans le compteur (toutes sauf le repos hebdomadaire, l'indisponibilité et l'absence injustifiée). */
+const PAID_ABSENCE_KINDS = new Set(["conge_paye", "maladie", "evenement_familial", "recuperation", "ferie", "formation", "sans_solde",
+  "absence_justifiee", "accident_trajet", "accident_travail", "chomage_partiel", "conge_parental", "conge_maternite", "conge_paternite", "conge_naissance",
+  "examen", "repos_comp_nuit", "recup_ferie", "visite_medicale"]);
 
 export async function cumulativeBalances(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
