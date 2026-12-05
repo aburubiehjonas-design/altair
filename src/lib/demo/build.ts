@@ -2,8 +2,7 @@
  * Contenu de l'organisation de DÉMONSTRATION (`is_demo = true`) : sociétés, établissements, ventes, charges, équipe,
  * HACCP, salle, réservations, banque, devis, avis, achats… Données 100 % fictives, générées de façon déterministe (graine fixe).
  * Les ventes passent par le vrai parcours d'import CSV ; les charges par le vrai service.
- * Utilisé par scripts/seed-demo.ts (poste local, CI) et par le bouton « Démonstration » du super-administrateur
- * (src/lib/demo/demo-mode.ts), toujours dans une organisation de démonstration isolée : jamais dans une organisation réelle.
+ * Utilisé uniquement par scripts/seed-demo.ts (poste local, CI), dans une organisation de démonstration isolée : jamais dans une organisation réelle.
  */
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -39,7 +38,6 @@ import { createInvoice, createSupplier } from "@/lib/services/purchases";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/stock";
 import { saveOffer } from "@/lib/services/supplier-offers";
 import { createTransfer } from "@/lib/services/stock-transfers";
-import { populateShowcase } from "./showcase";
 
 
 
@@ -66,12 +64,8 @@ function monthBounds(iso: string, back: number) {
   return { start, end: d.toISOString().slice(0, 10) };
 }
 
-/** Remplit une organisation de démonstration déjà créée (le contexte doit être celui de son propriétaire). */
-/**
- * `showcase` (bouton « Démonstration » du super-administrateur) : ventes au ticket, achats, fiches techniques, équipe complète…
- * (src/lib/demo/showcase.ts) à la place des ventes agrégées et des charges d'achats et de personnel saisies.
- */
-export async function populateDemoOrganization(ctx: AccessContext, today: string, log: (line: string) => void = console.log, opts: { showcase?: boolean } = {}) {
+/** Remplit une organisation de démonstration déjà créée (le contexte doit être celui de son propriétaire). Sert à la base de test (scripts/seed-demo.ts). */
+export async function populateDemoOrganization(ctx: AccessContext, today: string, log: (line: string) => void = console.log) {
   const holding = await createCompany(ctx, { legalName: "Holding Démo SAS", legalForm: "SAS", isHolding: true });
   const brasserieCo = await createCompany(ctx, { legalName: "Brasserie Démo SAS", legalForm: "SAS" });
   const cafeCo = await createCompany(ctx, { legalName: "Café Démo SARL", legalForm: "SARL" });
@@ -115,7 +109,7 @@ export async function populateDemoOrganization(ctx: AccessContext, today: string
       lines.push(`${date};DEMO-${est.name.slice(0, 3).toUpperCase()}-${date}-S;Boissons sans alcool;${cents(soft)};10;0;Mixte`);
       lines.push(`${date};DEMO-${est.name.slice(0, 3).toUpperCase()}-${date}-A;Boissons alcoolisées;${cents(alcohol)};20;0;Mixte`);
     }
-    if (!opts.showcase) {
+    {
       const r = await importSalesFile(ctx, { establishmentId: est.id, fileName: `demo-ventes-${est.name}.csv`, content: lines.join("\n"), today, format: v2 ? "v2" : "v1" });
       if (!r.ok) throw new Error("Import démo refusé : " + JSON.stringify(r.errors.slice(0, 3)));
       log(`Ventes fictives importées pour ${est.name} : ${r.rows} lignes, TTC ${r.totals.ttc} €`);
@@ -134,24 +128,13 @@ export async function populateDemoOrganization(ctx: AccessContext, today: string
       const exp = async (category: Parameters<typeof createExpense>[1]["category"], label: string, ht: number, vatRate: string, dataStatus: "real_unvalidated" | "provisional" | "estimated") =>
         createExpense(ctx, { establishmentId: est.id, category, label: `${label} (démo)`, supplier: "Fournisseur fictif", periodStart: start, periodEnd: end, amountHt: cents(FIXED.has(category) ? ht * scale : ht * k * (0.95 + rnd() * 0.1)), vatRate, dataStatus });
       const status = back === 0 ? "provisional" : "real_unvalidated";
-      // Démonstration complète : achats par factures (14 derniers mois) et masse salariale estimée depuis les plannings validés.
-      if (!opts.showcase || back > 13) {
-        await exp("food", "Achats alimentaires", 4_200_000, "0.055", status);
-        await exp("beverage", "Achats boissons", 1_100_000, "0.20", status);
-      }
-      if (!opts.showcase) await exp("payroll", "Masse salariale chargée", 5_200_000, "0", back === 0 ? "estimated" : "real_unvalidated");
+      await exp("food", "Achats alimentaires", 4_200_000, "0.055", status);
+      await exp("beverage", "Achats boissons", 1_100_000, "0.20", status);
+      await exp("payroll", "Masse salariale chargée", 5_200_000, "0", back === 0 ? "estimated" : "real_unvalidated");
       await exp("rent", "Loyer", 1_200_000, "0.20", "real_unvalidated");
       await exp("energy", "Électricité et gaz", 450_000, "0.20", back === 0 ? "estimated" : "real_unvalidated");
       await exp("insurance", "Assurance multirisque", 80_000, "0", "real_unvalidated");
       await exp("bank_fees", "Commissions CB", 200_000, "0.20", status);
-      if (opts.showcase) {
-        await exp("telecom_software", "Téléphone, internet et logiciels", 60_000, "0.20", "real_unvalidated");
-        await exp("cleaning_maintenance", "Nettoyage et entretien", 180_000, "0.20", status);
-        await exp("fees", "Expert-comptable", 150_000, "0.20", "real_unvalidated");
-        await exp("marketing", "Communication et réseaux sociaux", 90_000, "0.20", status);
-        await exp("taxes", "CFE et taxes locales", 70_000, "0", "real_unvalidated");
-        await exp("other", "Fournitures et petit matériel", 50_000, "0.20", status);
-      }
     }
   }
   // Équipe fictive (aucune personne réelle).
@@ -249,7 +232,7 @@ export async function populateDemoOrganization(ctx: AccessContext, today: string
   const bank = await saveAccount(ctx, null, { establishmentId: brasserie.id, name: "Compte courant (démo)", bankName: "Banque fictive", ibanLast4: "0000", openingBalance: "18000.00", openingDate: addDays(today, -400), alertThreshold: "5000" });
   await createDefaultRules(ctx);
   const stmt = ["Date;Libellé;Montant"];
-  for (let i = 400; i >= (opts.showcase ? 0 : 1); i--) {
+  for (let i = 400; i >= 1; i--) {
     const d = addDays(today, -i);
     const dom = Number(d.slice(8, 10));
     stmt.push(`${d.split("-").reverse().join("/")};REMISE CARTE DEMO ${d.replace(/-/g, "")};${cents(380_000 + rnd() * 160_000).replace(".", ",")}`);
@@ -340,6 +323,5 @@ export async function populateDemoOrganization(ctx: AccessContext, today: string
   await validateInventory(ctx, stockCount.id);
   await createTransfer(ctx, { fromEstablishmentId: brasserie.id, toEstablishmentId: cafe.id, transferDate: addDays(today, -3), comment: "Dépannage du Café (démo)", lines: [{ itemId: farine!.id, quantity: "3", unit: "kg" }] });
 
-  if (opts.showcase) await populateShowcase(ctx, today, { brasserie, cafe }, log);
   return { brasserie, cafe };
 }
