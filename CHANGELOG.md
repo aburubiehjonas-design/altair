@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.191.0] — 05/12/2026 — Retrait de la messagerie entre membres
+## [0.192.0] — 05/12/2026 — Retrait de la messagerie entre membres
 
 ### Retiré
 - **Messagerie d'équipe** : pages `/messages`, entrée « Messages » du menu et de la barre d'onglets mobile, pastille de non-lus, bouton « Écrire » de l'annuaire, rappel e-mail des messages non lus (tâche planifiée), droit `messages.use`, préférence `users.message_emails`, fichier `messages.csv` de l'export RGPD. Tables `conversations`, `conversation_members`, `messages` supprimées (migration 0136).
@@ -8,6 +8,14 @@
 
 ### Conservé
 - Boîte à idées (idées, votes, commentaires et réponses de la direction sur une idée), cahier de liaison du service, notifications et e-mails automatiques d'ALTAIR, assistant.
+
+## [0.191.0] — 05/12/2026 — Double authentification retirée et mot de passe de 6 caractères (décisions du porteur)
+### Supprimé
+- **Double authentification** : plus de code demandé à la connexion, plus d'obligation pour les rôles de direction ni pour le super-administrateur, plus de bandeau ni de carte de réglage (profil, administration). L'étape `/login/verification` renvoie vers la connexion. Décision de Jonas du 04/12/2026 (D6, ADR-205), réversible sans migration par la variable d'environnement `ALTAIR_MFA=on`.
+### Modifié
+- **Mot de passe** : 6 caractères minimum, sans obligation de lettres et de chiffres (décision de Jonas du 05/12/2026), partout où un mot de passe se choisit (installation, inscription, invitation, réinitialisation, profil).
+### Conservé
+- Mot de passe argon2id, verrouillage après échecs, limitation par adresse IP, alerte à chaque connexion depuis un nouvel appareil, liste des appareils et fermeture des autres sessions dans Mon profil.
 
 ## [0.190.0] — 04/12/2026 — Premiers parcours du restaurant pilote
 

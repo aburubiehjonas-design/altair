@@ -174,11 +174,8 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   assert.match(await inv.getByLabel("Lien à copier").inputValue(), /\/bienvenue#jeton=/);
   await p.locator('[data-member="claire.compta@demo.altair.local"]').getByText("invitation en attente").waitFor();
   await shot(p, "07-administration");
-  // Double authentification : toujours obligatoire pour la direction d'une organisation réelle (non retirable) ;
-  // l'organisation de démonstration en est seule dispensée, et la carte le dit.
-  const mfa = p.locator("[data-mfa-policy]");
-  await mfa.getByText(/Organisation de démonstration : la double authentification n.y est pas imposée/).waitFor();
-  assert.equal(await mfa.getByRole("checkbox").count(), 0, "aucun réglage pour retirer la double authentification");
+  // Double authentification retirée partout (ADR-205) : plus de carte de réglage dans l'administration.
+  assert.equal(await p.locator("[data-mfa-policy]").count(), 0, "aucune carte de double authentification");
   // ALTAIR Mail (v0.160) : plus de module « à venir » ; boîte de réception ouverte, connexion Google en attente sans application.
   await p.goto(BASE + "/boite-mail/boites");
   await p.getByRole("heading", { name: "Boîtes mail reliées" }).waitFor();
@@ -235,8 +232,10 @@ await step("profil : page sécurité, CSP avec nonce sans violation", async () =
   p.on("console", (m) => { if (m.type() === "error" && /Content Security Policy|CSP/i.test(m.text())) violations.push(m.text()); });
   const res = await p.goto(BASE + "/profil");
   assert.match(res.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
-  await p.getByText("Double authentification").first().waitFor();
+  // Double authentification retirée (ADR-205) : la page garde le mot de passe et les appareils connus.
   await p.getByText("Changer le mot de passe").first().waitFor();
+  await p.getByText("Appareils connus").first().waitFor();
+  assert.equal(await p.getByText("Double authentification", { exact: true }).count(), 0, "plus de carte de double authentification");
   await shot(p, "08-profil");
   await p.goto(BASE + "/");
   await p.goto(BASE + "/finance/resultat");
@@ -273,7 +272,8 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
   // 30,86 + 53,40 = 84,26 HT ; TVA 1,70 + 10,68 = 12,38 ; TTC 96,64
   await p.getByText("96,64 €").first().waitFor();
   await p.getByText("Échéance").waitFor();
-  assert.ok(await p.getByText("05/12/2026", { exact: true }).isVisible(), "échéance = date + 30 j");
+  // Lu dans la case qui suit « Échéance » : la date du jour (création) peut aussi valoir 05/12/2026.
+  assert.equal((await p.locator("dt", { hasText: "Échéance" }).locator("xpath=following-sibling::dd[1]").innerText()).trim(), "05/12/2026", "échéance = date + 30 j");
   await shot(p, "10-facture");
   await p.goto(BASE + "/achats/prix");
   await p.getByText("Tomates E2E").waitFor();
@@ -772,7 +772,7 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   assert.notEqual(bad.status(), 200, "date des faits obligatoire");
 });
 
-await step("espace salarié : invitation, planning publié, bulletin, demande d'absence, plus de messagerie", async () => {
+await step("espace salarié : invitation, planning publié, bulletin, demande d'absence, messages", async () => {
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
@@ -816,9 +816,13 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   }
   await m.getByText("Demande envoyée à votre responsable.").waitFor();
   await shot(m, "28-salarie-profil");
-  // Messagerie entre membres retirée (v0.191) : la page n'existe plus et aucun onglet n'y mène.
-  await m.goto(BASE + "/messages");
-  await m.getByRole("heading", { name: "Page introuvable" }).waitFor();
+  await m.goto(BASE + "/messages/nouveau");
+  await m.getByLabel("Direction (démo)").check();
+  await m.fill("#first", `Bonjour, c'est ${first}`);
+  await m.click("button:has-text('Envoyer')");
+  await m.waitForURL(/\/messages\/[0-9a-f-]{36}$/);
+  await m.getByText(`Bonjour, c'est ${first}`).waitFor();
+  await shot(m, "29-salarie-message");
   // Pointage par QR code : la direction l'active, la borne affiche le code, le salarié le scanne avec son téléphone.
   await p.goto(BASE + "/pointeuse/codes");
   const qrCard = p.locator("[data-clock-qr]");
@@ -836,11 +840,13 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await m.goto(BASE + "/moi/pointer?b=00000000-0000-0000-0000-000000000000&t=faux");
   await m.getByText(/QR code|pas activé|expiré/).first().waitFor();
   await ctx.close();
-  // La direction accepte la demande.
+  // La direction accepte la demande et lit le message.
   await p.goto(BASE + "/equipe/demandes");
   const card = p.locator("section", { hasText: `${first} Testeur` });
   await card.getByRole("button", { name: "Accepter" }).click();
   await p.locator("li", { hasText: `${first} Testeur` }).getByText("Acceptée").waitFor();
+  await p.goto(BASE + "/messages");
+  await p.getByText(`Bonjour, c'est ${first}`).waitFor();
 });
 
 await step("e-mails Gmail et signature électronique d'un contrat", async () => {
@@ -966,16 +972,12 @@ await step("inscription publique d'un restaurant : confirmation de l'adresse, co
     await p.fill("#email", email);
     await p.fill("#password", "InscriptionE2E-2026");
     await p.click("button[type=submit]");
-    // Nouvelle organisation : la double authentification est obligatoire pour le propriétaire avant toute page.
-    await p.waitForURL(/\/profil\?2fa=obligatoire/);
+    // Double authentification retirée (ADR-205) : le propriétaire arrive directement dans ALTAIR, sans code.
+    await p.waitForURL((u) => !u.pathname.startsWith("/login") && !u.search.includes("2fa"));
     await p.goto(BASE + "/finance/charges");
-    await p.waitForURL(/\/profil\?2fa=obligatoire/);
-    await p.fill("#mfa-pw", "InscriptionE2E-2026");
-    await p.getByRole("button", { name: "Configurer la double authentification" }).click();
-    const secret = (await p.getByText("Clé à saisir manuellement").locator("xpath=following-sibling::p[1]").innerText()).replace(/\s/g, "");
-    await p.fill("#mfa-code", totpCode(secret));
-    await p.getByRole("button", { name: "Activer" }).click();
-    await p.getByText("Notez ces codes de secours maintenant").waitFor();
+    assert.ok(!p.url().includes("2fa=obligatoire"), "aucune double authentification imposée");
+    await p.goto(BASE + "/login/verification");
+    assert.ok(!p.url().includes("/login/verification"), "l'étape de code n'existe plus");
     await p.goto(BASE + "/");
     const start = p.locator("[data-getting-started]");
     await start.waitFor();
@@ -1290,7 +1292,7 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await m.waitForURL(/\/haccp$/);
   const tabs = m.getByRole("navigation", { name: "Raccourcis" });
   for (const t of ["HACCP", "Relevés", "Service", "Panne", "Pointer"]) await tabs.getByRole("link", { name: t }).waitFor();
-  for (const url of ["/moi", "/stocks", "/equipe", "/finance/resultat", "/pointeuse", "/pointeuse/codes"]) {
+  for (const url of ["/moi", "/stocks", "/equipe", "/messages", "/finance/resultat", "/pointeuse", "/pointeuse/codes"]) {
     await m.goto(BASE + url);
     await m.waitForURL(/acces-refuse/);
   }
@@ -2513,17 +2515,44 @@ await step("boîte à idées : feuille de route, devenir testeur, micro-question
   await d.ctx.close();
 });
 
-await step("boîte à idées sans entraide : contributeurs comptés sur les idées, page Entraide retirée", async () => {
+await step("entraide : question, réponse, solution retenue, ambassadeur nommé, sujet devenu idée", async () => {
+  const title = `Corriger un relevé de température (e2e ${Date.now()})`;
+  const g = await loginAs("demo.gerant@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/idees");
+  await g.page.getByRole("navigation", { name: "Boîte à idées" }).getByRole("link", { name: "Entraide" }).click();
+  await g.page.waitForURL(BASE + "/idees/entraide");
+  await g.page.getByRole("link", { name: "Nouveau sujet" }).click();
+  await g.page.fill("#ft-title", title);
+  await g.page.fill("#ft-body", "Je me suis trompé de frigo ce matin, comment corriger ?");
+  await g.page.selectOption("#ft-module", "haccp");
+  await g.page.getByRole("button", { name: "Publier le sujet" }).click();
+  await g.page.waitForURL(/\/idees\/entraide\/[0-9a-f-]+$/);
+  const topicUrl = g.page.url();
   const d = await loginAs("demo.direction@altair.local");
   await d.page.waitForURL(BASE + "/");
+  await d.page.goto(BASE + "/notifications");
+  await d.page.getByText(`Entraide : ${title}`).waitFor();
+  await d.page.goto(topicUrl);
+  await d.page.fill("#ft-reply", "Ouvrez le relevé puis « Corriger » : l'original reste dans l'historique.");
+  await d.page.getByRole("button", { name: "Répondre" }).click();
+  await d.page.getByText("Réponse publiée.").waitFor();
   await d.page.goto(BASE + "/idees/contributeurs");
-  await d.page.getByRole("heading", { name: "Contributeurs" }).waitFor();
-  assert.equal(await d.page.getByRole("navigation", { name: "Boîte à idées" }).getByRole("link", { name: "Entraide" }).count(), 0, "plus d'onglet Entraide");
-  assert.equal(await d.page.getByRole("button", { name: "Nommer" }).count(), 0, "plus d'ambassadeurs");
+  await d.page.getByRole("row", { name: /Gérant Café \(démo\)/ }).getByRole("button", { name: "Nommer" }).click();
+  await d.page.getByText(/Nommé ambassadeur/).waitFor();
   await shot(d.page, "66-contributeurs");
-  await d.page.goto(BASE + "/idees/entraide");
-  await d.page.getByRole("heading", { name: "Page introuvable" }).waitFor();
   await d.ctx.close();
+  await g.page.goto(topicUrl);
+  await g.page.getByRole("button", { name: "C'est la solution" }).click();
+  await g.page.getByText(/Solution retenue/).waitFor();
+  await g.page.reload();
+  await g.page.getByText("Solution", { exact: true }).waitFor();
+  await g.page.getByRole("button", { name: "Épingler en haut" }).waitFor(); // ambassadeur : peut animer
+  await shot(g.page, "67-entraide-sujet");
+  await g.page.getByRole("button", { name: "Transformer en idée" }).click();
+  await g.page.waitForURL(/\/idees\/[0-9a-f-]+\?merci=1/);
+  await g.page.getByText("Issu du sujet d'entraide", { exact: false }).waitFor();
+  await g.ctx.close();
 });
 
 await step("console de la plateforme : introuvable (404) pour un compte qui n'en est pas administrateur", async () => {
@@ -3055,8 +3084,7 @@ await step("application salarié : onglets, pointage par téléphone avec zone G
   await m.click("button[type=submit]");
   await m.waitForURL(/\/moi$/);
   const tabs = m.getByRole("navigation", { name: "Raccourcis" });
-  for (const t of ["Planning", "Pointer", "Service", "Profil"]) await tabs.getByRole("link", { name: t, exact: true }).waitFor();
-  assert.equal(await tabs.getByRole("link", { name: "Messages" }).count(), 0, "plus d'onglet Messages");
+  for (const t of ["Planning", "Pointer", "Service", "Messages", "Profil"]) await tabs.getByRole("link", { name: t, exact: true }).waitFor();
   await tabs.getByRole("link", { name: "Pointer", exact: true }).click();
   await m.waitForURL(/\/moi\/pointer$/);
   const spot = m.locator("[data-phone-spot]").first();

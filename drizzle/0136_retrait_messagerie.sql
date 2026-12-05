@@ -1,4 +1,4 @@
--- v0.191 : retrait complet de la messagerie entre membres (demande du porteur, 05/12/2026).
+-- v0.192 : retrait complet de la messagerie entre membres (demande du porteur, 05/12/2026).
 -- Supprime la messagerie d'équipe (conversations, participants, messages, rappel e-mail des non-lus) et l'entraide
 -- (forum interne : sujets, réponses, ambassadeurs). Les notifications qui pointaient vers ces pages sont retirées.
 -- La boîte à idées (idées, votes, commentaires) et le cahier de liaison restent.

@@ -24,7 +24,7 @@ export function WelcomeForm() {
       <input type="hidden" name="token" value={token} />
       <p className="text-sm">Bonjour <strong>{info.name}</strong>, choisissez votre mot de passe pour accéder à l&apos;espace de <strong>{info.organization}</strong>.</p>
       <div><Label htmlFor="email">Identifiant</Label><Input id="email" name="username" value={info.email} readOnly autoComplete="username" /></div>
-      <div><Label htmlFor="password" required>Mot de passe (12 caractères minimum, lettres et chiffres)</Label><Input id="password" name="password" type="password" required minLength={12} autoComplete="new-password" /></div>
+      <div><Label htmlFor="password" required>Mot de passe (6 caractères minimum)</Label><Input id="password" name="password" type="password" required minLength={6} autoComplete="new-password" /></div>
       <div><Label htmlFor="confirm" required>Confirmer le mot de passe</Label><Input id="confirm" name="confirm" type="password" required autoComplete="new-password" /></div>
       {state.error && <p role="alert" className="rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-medium text-danger">{state.error}</p>}
       <Button type="submit" className="w-full" disabled={pending}>{pending ? "Création…" : "Créer mon accès"}</Button>

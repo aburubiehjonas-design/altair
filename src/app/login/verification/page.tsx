@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AltairMark } from "@/components/brand/logo";
 import { readMfaToken } from "@/lib/auth/session";
+import { mfaAvailable } from "@/lib/auth/permissions";
 import { MfaForm } from "./mfa-form";
 
 export const metadata: Metadata = { title: "Vérification" };
 
 export default async function VerificationPage() {
-  if (!(await readMfaToken())) redirect("/login");
+  // Double authentification retirée (DEC-2FA-OFF) : cette étape n'existe plus.
+  if (!mfaAvailable() || !(await readMfaToken())) redirect("/login");
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_60%)]" />

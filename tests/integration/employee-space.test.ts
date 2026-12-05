@@ -64,7 +64,7 @@ describe("Accès salarié", () => {
     // Un nouveau lien annule le précédent.
     const r2 = await grantEmployeeAccess(A.ctx, cook);
     expect(await inviteInfo(r.token!)).toBeNull();
-    await expect(acceptInvite(r2.token!, "court", META)).rejects.toThrow(/12 caractères/);
+    await expect(acceptInvite(r2.token!, "court", META)).rejects.toThrow(/6 caractères/);
     const s = await acceptInvite(r2.token!, "MotDePasseInes-2026", META);
     expect(s.ok).toBe(true);
     await expect(acceptInvite(r2.token!, "MotDePasseInes-2026", META)).rejects.toThrow(SpaceError);

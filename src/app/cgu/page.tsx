@@ -20,7 +20,7 @@ export default function CguPage() {
       <section>
         <h2>3. Création du compte</h2>
         <p>Le compte est créé depuis la page d&apos;inscription par une personne habilitée à représenter le restaurant. Elle indique des informations exactes et confirme son adresse e-mail : sans cette confirmation, le compte ne peut pas être utilisé et il est effacé après 7 jours. La personne qui crée le compte en devient « Propriétaire » : elle peut inviter d&apos;autres personnes et leur donner un rôle (direction, comptabilité, cuisine, salarié…).</p>
-        <p>Chacun garde son mot de passe pour lui. La double authentification est proposée et peut être imposée par le restaurant aux rôles de direction.</p>
+        <p>Chacun garde son mot de passe pour lui. Chaque connexion depuis un nouvel appareil est signalée au titulaire du compte.</p>
       </section>
       <section>
         <h2>4. Ce que fait ALTAIR, et ce qu&apos;il ne fait pas</h2>

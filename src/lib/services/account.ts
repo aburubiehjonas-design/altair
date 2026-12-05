@@ -1,3 +1,4 @@
+import { mfaAvailable } from "@/lib/auth/permissions";
 /**
  * Sécurité du compte de l'utilisateur connecté : mot de passe, double authentification (TOTP),
  * codes de secours. Ces actions portent sur le propre compte de l'utilisateur : aucune permission
@@ -64,6 +65,7 @@ export async function changePassword(
 
 /** Étape 1 : génère un secret (non actif tant qu'un code n'a pas été confirmé). */
 export async function beginTotpEnrollment(userId: string, password: string, dbx: DB = defaultDb) {
+  if (!mfaAvailable()) throw new AccountError("La double authentification n'est pas proposée dans ALTAIR.");
   const u = await loadUser(userId, dbx);
   if (u.totpEnabledAt) throw new AccountError("La double authentification est déjà active.");
   await requireCurrentPassword(u, password);
@@ -145,6 +147,7 @@ export type MfaResult =
 
 /** Deuxième étape de connexion : code TOTP à 6 chiffres ou code de secours. */
 export async function completeMfaLogin(challengeToken: string, code: string, meta: Meta, dbx: DB = defaultDb): Promise<MfaResult> {
+  if (!mfaAvailable()) return { ok: false, reason: "expired" };
   if (await isThrottled(meta.ip, dbx)) return { ok: false, reason: "throttled" };
   const id = hashToken(challengeToken);
   // Un essai est réservé avant toute vérification, de façon atomique : des requêtes simultanées ne dépassent jamais le plafond.

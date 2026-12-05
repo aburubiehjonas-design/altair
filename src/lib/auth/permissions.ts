@@ -223,7 +223,16 @@ export function assertEstablishment(ctx: AccessContext, establishmentId: string)
   if (!canAccessEstablishment(ctx, establishmentId)) throw new PermissionDeniedError("establishment");
 }
 
-/** Rôles de direction pour lesquels la double authentification est obligatoire (hors organisation de démonstration). */
+/**
+ * Double authentification retirée partout (décision du porteur, 4 décembre 2026, DEC-2FA-OFF) : aucun code n'est demandé
+ * à la connexion, aucun rôle n'est obligé de l'activer, l'écran de profil ne la propose plus. Les secrets déjà enregistrés
+ * restent chiffrés en base, inutilisés : la variable d'environnement ALTAIR_MFA=on la rétablit telle qu'elle était.
+ * Protections conservées : mot de passe argon2id, verrouillage après échecs, limitation par adresse IP, alerte à chaque
+ * connexion depuis un nouvel appareil, liste des appareils et fermeture des sessions à distance.
+ */
+export const mfaAvailable = (): boolean => process.env.ALTAIR_MFA === "on";
+
+/** Rôles de direction pour lesquels la double authentification était obligatoire (inactif tant que mfaAvailable() est faux). */
 export const MFA_REQUIRED_ROLES: readonly Role[] = ["owner", "admin", "director", "manager", "accountant", "rh", "controller"];
 
 /**
@@ -232,7 +241,7 @@ export const MFA_REQUIRED_ROLES: readonly Role[] = ["owner", "admin", "director"
  * un super-administrateur de la plateforme (accès à toutes les organisations). Jamais en démonstration.
  */
 export function mfaSetupRequired(o: { requireMfa: boolean; isDemo: boolean } | null, role: Role, mfaEnabled: boolean, platformAdmin = false): boolean {
-  if (mfaEnabled) return false;
+  if (!mfaAvailable() || mfaEnabled) return false;
   if (platformAdmin) return true;
   return !!o && !o.isDemo && MFA_REQUIRED_ROLES.includes(role);
 }

@@ -68,7 +68,7 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 | SEC-004 | P1 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Révocation systématique à l'échéance, notification si accès conservé | tests/integration/employee-exit.test.ts (12/12, échoue sans la correction) |
 | SEC-005 | P2 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Réponses identiques, verrouillage par adresse + connexion | tests/integration/login-hardening.test.ts (3/3, échoue sans la correction) |
 | SEC-007 | P2 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | Garde commune des routes de téléchargement | tests/integration/require-mfa.test.ts ; typecheck |
-| SEC-008 | P2 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ✅ Corrigé (branche, non déployé) | 2FA étendue (gérant, super-administrateur, nouvelles organisations) | tests/integration/require-mfa.test.ts |
+| SEC-008 | P2 | 1 | Sécurité : détail dans l'annexe privée | annexe privée | ⏸️ Justifié (décision D6 du porteur, 04/12 : double authentification retirée) | 2FA étendue (gérant, super-administrateur, nouvelles organisations) | tests/integration/require-mfa.test.ts |
 | SEC-011 | P3 | 1 | Code d'appairage de tablette sans limitation d'essais | annexe privée | ✅ Corrigé (branche, non déployé) | Essais d'appairage limités par connexion | tests/integration/tablets.test.ts |
 | SEC-012 | P3 | 1 | Compteur d'essais 2FA non atomique | annexe privée | ✅ Corrigé (branche, non déployé) | Réservation atomique de l'essai | tests/integration/account.test.ts (échoue sans la correction) |
 | SEC-013 | P3 | 1 | Une action visant une ressource d'une autre organisation renvoie une erreur 500 | annexe privée | ✅ Corrigé (branche, non déployé) | Ressource introuvable sans erreur 500 sur les boutons simples | tests/unit/quiet-action.test.ts |
@@ -192,6 +192,7 @@ Colonnes : identifiant · gravité · lot · problème · annexe de l'audit · s
 | D3 | Stockage externe payant des sauvegardes chiffrées (≈ 0,01 €/Go/mois) | Refusé « pas maintenant » le 1er et le 2 décembre (carte du 02/12, 10:51 UTC) : SEC-009 reste ouvert et justifié par la décision du porteur ; à reproposer au re-audit (lot 14) |
 | D4 | Validation juridique des modèles de contrats, CGU, confidentialité et DPA | Juriste à désigner par Jonas |
 | D5 | Accès API Cashpad | Rendez-vous Cashpad le 4 décembre |
+| D6 | Double authentification | Retirée partout par décision de Jonas le 04/12/2026 (« Pas de double authentification nulle part ») : SEC-008 passe en « justifié par décision du porteur », risque K-320, réversible (ADR-205). Le 05/12, mot de passe ramené à 6 caractères minimum à sa demande |
 
 ## Dépendances externes
 
