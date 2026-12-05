@@ -5087,7 +5087,7 @@ export const tabletDevices = pgTable("tablet_devices", {
   operatorUntil: timestamp("operator_until", { withTimezone: true }),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   /**
-   * Tablette ou téléphone HACCP ouvert avec le code de l'établissement (v0.191) : compte technique propre à l'appareil,
+   * Tablette ou téléphone HACCP ouvert avec le code de l'établissement (v0.192) : compte technique propre à l'appareil,
    * sans mot de passe utilisable et désactivé pour la connexion, qui signe les enregistrements (« Tablette HACCP · Cuisine »).
    */
   serviceUserId: uuid("service_user_id").references(() => users.id, { onDelete: "set null" }),
@@ -5101,7 +5101,7 @@ export const tabletDevices = pgTable("tablet_devices", {
 ]);
 
 /**
- * Code HACCP de l'établissement (v0.191) : fixé par le responsable, il ouvre l'HACCP seul sur les tablettes et téléphones
+ * Code HACCP de l'établissement (v0.192) : fixé par le responsable, il ouvre l'HACCP seul sur les tablettes et téléphones
  * appairés de cet établissement, sans choisir de salarié. Empreinte seule en base ; blocage après plusieurs erreurs.
  */
 export const haccpAccessCodes = pgTable("haccp_access_codes", {

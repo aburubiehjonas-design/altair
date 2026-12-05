@@ -1,5 +1,5 @@
 /**
- * Code HACCP de l'établissement (v0.191) : un seul code, fixé par le responsable, ouvre l'HACCP sur les tablettes
+ * Code HACCP de l'établissement (v0.192) : un seul code, fixé par le responsable, ouvre l'HACCP sur les tablettes
  * et téléphones appairés de cet établissement, sans choisir de salarié ni ouvrir de compte.
  *
  * - Seule l'empreinte du code est en base (argon2, comme les mots de passe).

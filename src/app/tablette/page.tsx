@@ -47,7 +47,7 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
 
   if (t.device.mode === "haccp") {
     if (t.operator) redirect("/haccp");
-    // Code de l'établissement fixé : un seul pavé numérique, sans liste de salariés (v0.191).
+    // Code de l'établissement fixé : un seul pavé numérique, sans liste de salariés (v0.192).
     if (t.establishmentCode) return (
       <main className="flex min-h-dvh flex-col px-4 py-6">
         <TabletHeader title={TABLET_MODE_LABEL.haccp} name={t.device.name} establishment={t.device.establishmentName} />

@@ -1,3 +1,4 @@
+import { mfaAvailable } from "@/lib/auth/permissions";
 import Link from "next/link";
 import { FlaskConical, LogOut, Menu, Search, ShieldAlert } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -62,7 +63,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span>ENVIRONNEMENT DE DÉMONSTRATION — tous les comptes sont affichés comme reliés, avec des données fictives isolées de vos vraies données. Rien n&apos;est envoyé à l&apos;extérieur.</span>
           </div>
         )}
-        {!s.org.isDemo && !s.user.mfaEnabled && (
+        {mfaAvailable() && !s.org.isDemo && !s.user.mfaEnabled && (
           <div role="status" className="print:hidden flex items-center justify-center gap-2 border-b border-warning/25 bg-warning/10 px-4 py-1.5 text-center text-xs font-medium text-warning">
             <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />
             <span>La double authentification n&apos;est pas activée sur votre compte. <Link href="/profil" className="underline underline-offset-2">L&apos;activer maintenant</Link></span>

@@ -18,7 +18,7 @@ const when = (d: Date | null) => d ? d.toLocaleString("fr-FR", { timeZone: "Euro
 const online = (d: Date | null, now: Date) => !!d && now.getTime() - d.getTime() < 10 * 60_000;
 
 /**
- * Tablettes et téléphones HACCP (v0.191) : le code unique de l'établissement et les appareils qui ouvrent l'HACCP seul.
+ * Tablettes et téléphones HACCP (v0.192) : le code unique de l'établissement et les appareils qui ouvrent l'HACCP seul.
  * Aucun compte salarié à créer : l'appareil est appairé une fois, puis s'ouvre avec le code de l'établissement.
  */
 export default async function HaccpDevicesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

@@ -47,7 +47,7 @@ export default function PrivacyPage() {
       </section>
       <section>
         <h2>6. Sécurité</h2>
-        <p>Connexion chiffrée (HTTPS), mots de passe protégés par une empreinte argon2id, double authentification disponible, données les plus sensibles chiffrées, données de chaque restaurant isolées, journal des actions, sauvegarde de la base avant chaque mise à jour. Aucune certification n&apos;est revendiquée.</p>
+        <p>Connexion chiffrée (HTTPS), mots de passe protégés par une empreinte argon2id, alerte à chaque connexion depuis un nouvel appareil, données les plus sensibles chiffrées, données de chaque restaurant isolées, journal des actions, sauvegarde de la base avant chaque mise à jour. Aucune certification n&apos;est revendiquée.</p>
       </section>
       <section>
         <h2>7. Vos droits</h2>

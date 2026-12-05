@@ -5,7 +5,7 @@
  * - La tablette garde un jeton dans un cookie ; seule son empreinte est en base. Retirer la tablette coupe l'accès aussitôt.
  * - Borne : agit avec les droits de la personne qui l'a créée, réduits au seul pointage (clock.kiosk) dans son établissement.
  * - Tablette ou téléphone HACCP : fermé tant que personne n'a tapé de code. Deux façons de l'ouvrir :
- *   · code de l'établissement (v0.191, recommandé) : un seul code fixé par le responsable, sans choisir de salarié ;
+ *   · code de l'établissement (v0.192, recommandé) : un seul code fixé par le responsable, sans choisir de salarié ;
  *     l'appareil agit alors avec son propre compte technique, réduit à l'HACCP (« Tablette HACCP · Cuisine »).
  *   · sans code d'établissement : le salarié touche son nom et tape son code PIN (le même que pour pointer), l'appareil
  *     agit avec SON compte réduit à l'HACCP, chaque relevé porte son nom.

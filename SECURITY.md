@@ -1,7 +1,7 @@
 # Sécurité
 
 ## 1. En place (Phase 1)
-- Mots de passe : argon2id (m = 19 Mio, t = 2, p = 1), 12 caractères min. avec lettres et chiffres, jamais stockés en clair.
+- Mots de passe : argon2id (m = 19 Mio, t = 2, p = 1), 6 caractères minimum sans autre règle (décision du porteur, 05/12/2026, ADR-205), jamais stockés en clair.
 - Temps de réponse égalisé pour les e-mails inconnus (pas d'énumération de comptes).
 - Verrouillage 15 min après 5 échecs ; chaque échec, verrouillage et connexion est journalisé.
 - Limitation de débit par adresse IP : au-delà de 20 échecs (mot de passe ou code 2FA) en 15 minutes, l'IP est refusée 15 minutes (table `auth_throttle`). L'IP vient de `X-Forwarded-For`, réécrit par Nginx avec `$remote_addr` (non falsifiable par le client).

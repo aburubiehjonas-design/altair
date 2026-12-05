@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.191.0] — 05/12/2026 — HACCP plus clair, tablettes et téléphones avec un code
+## [0.192.0] — 05/12/2026 — HACCP plus clair, tablettes et téléphones avec un code
 
 ### Ajouté
 - **HACCP, tablettes et téléphones** (`/haccp/appareils`) : code HACCP unique fixé par l'établissement (4 à 8 chiffres, empreinte argon2, codes trop simples refusés, blocage 10 min après 8 erreurs). Une tablette ou un téléphone appairé s'ouvre avec ce code, sans salarié à choisir, et n'ouvre que l'HACCP. Ajout, remplacement et retrait des appareils depuis le module HACCP, avec QR code.
@@ -9,6 +9,14 @@
 ### Modifié
 - **Accueil HACCP** (ordinateur, tablette, téléphone) : tuiles en couleurs d'état (vert fait, orange commencé, rouge à faire, gris rien de prévu) et bandeau du jour avec pourcentage. Les autres contrôles sont regroupés en liens compacts, en rouge quand un écart attend.
 - **Tablette** : pavé numérique plus grand (clavier physique accepté), verrouillage après 5 minutes sans toucher l'écran en mode code, bouton « Verrouiller ». Sans code d'établissement, l'identification par salarié et son code PIN reste possible.
+
+## [0.191.0] — 05/12/2026 — Double authentification retirée et mot de passe de 6 caractères (décisions du porteur)
+### Supprimé
+- **Double authentification** : plus de code demandé à la connexion, plus d'obligation pour les rôles de direction ni pour le super-administrateur, plus de bandeau ni de carte de réglage (profil, administration). L'étape `/login/verification` renvoie vers la connexion. Décision de Jonas du 04/12/2026 (D6, ADR-205), réversible sans migration par la variable d'environnement `ALTAIR_MFA=on`.
+### Modifié
+- **Mot de passe** : 6 caractères minimum, sans obligation de lettres et de chiffres (décision de Jonas du 05/12/2026), partout où un mot de passe se choisit (installation, inscription, invitation, réinitialisation, profil).
+### Conservé
+- Mot de passe argon2id, verrouillage après échecs, limitation par adresse IP, alerte à chaque connexion depuis un nouvel appareil, liste des appareils et fermeture des autres sessions dans Mon profil.
 
 ## [0.190.0] — 04/12/2026 — Premiers parcours du restaurant pilote
 

@@ -19,8 +19,8 @@ export function PasswordForm() {
     <form action={a} onSubmit={aSubmit} className="space-y-3" key={s.status === "success" ? "ok" + Date.now() : "f"}>
       <input type="text" name="username" autoComplete="username" hidden readOnly />
       <div><Label htmlFor="pw-cur" required>Mot de passe actuel</Label><Input id="pw-cur" name="current" type="password" autoComplete="current-password" required /></div>
-      <div><Label htmlFor="pw-new" required>Nouveau mot de passe</Label><Input id="pw-new" name="next" type="password" autoComplete="new-password" required minLength={12} aria-describedby="pw-hint" /></div>
-      <p id="pw-hint" className="text-xs text-muted">Au moins 12 caractères, avec des lettres et des chiffres. Une phrase de passe est idéale.</p>
+      <div><Label htmlFor="pw-new" required>Nouveau mot de passe</Label><Input id="pw-new" name="next" type="password" autoComplete="new-password" required minLength={6} aria-describedby="pw-hint" /></div>
+      <p id="pw-hint" className="text-xs text-muted">Au moins 6 caractères. Plus il est long, plus il est sûr.</p>
       <div><Label htmlFor="pw-conf" required>Confirmer le nouveau mot de passe</Label><Input id="pw-conf" name="confirm" type="password" autoComplete="new-password" required /></div>
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : "Changer le mot de passe"}</Button>
       <Result s={s} />

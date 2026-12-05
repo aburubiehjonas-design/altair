@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.191.0",
+    version: "0.192.0",
     date: "2026-12-05",
     title: "Un HACCP plus clair, sur tablette et sur téléphone",
     highlights: [
       { text: "L'accueil HACCP montre en couleurs où tu en es : vert c'est fait, orange c'est commencé, rouge c'est à faire. Un grand pourcentage indique ce qui a été fait aujourd'hui.", href: "/haccp" },
       { text: "Nouveau : un code HACCP unique pour l'établissement. Une tablette en cuisine ou un téléphone s'ouvre avec ce code, sans compte salarié et sans choisir de nom, et n'affiche que l'HACCP.", href: "/haccp/appareils" },
       { text: "Ajoute une ou plusieurs tablettes ou téléphones depuis HACCP, « Tablettes et téléphones » : un QR code à scanner, et c'est prêt. L'appareil se verrouille seul après 5 minutes sans toucher l'écran.", href: "/haccp/appareils" },
+    ],
+  },
+  {
+    version: "0.191.0",
+    date: "2026-12-05",
+    title: "Connexion plus simple : sans code et avec un mot de passe court",
+    highlights: [
+      { text: "La connexion ne demande plus que l'adresse e-mail et le mot de passe : plus aucun code à 6 chiffres, pour personne, y compris la direction." },
+      { text: "Un mot de passe de 6 caractères suffit désormais, sans obligation de mélanger lettres et chiffres." },
+      { text: "Vous restez prévenu par notification et par e-mail à chaque connexion depuis un appareil jamais utilisé. Mon profil liste vos appareils et vos sessions ouvertes, et permet de fermer les autres sessions.", href: "/profil#appareils" },
     ],
   },
   {
