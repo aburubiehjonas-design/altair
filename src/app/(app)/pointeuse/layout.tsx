@@ -10,7 +10,7 @@ export default async function ClockLayout({ children }: { children: ReactNode })
   const items = [
     ...(can("clock.view") ? [{ href: "/pointeuse", label: "Aujourd'hui", exact: true }, { href: "/pointeuse/semaine", label: "Semaine" }] : []),
     ...(can("clock.kiosk") ? [{ href: "/pointeuse/borne", label: "Borne" }] : []),
-    ...(can("clock.manage") ? [{ href: "/pointeuse/emargement", label: "Émargement" }, { href: "/pointeuse/codes", label: "Codes PIN" }, { href: "/pointeuse/telephone", label: "Téléphone et report" }, { href: "/pointeuse/paie", label: "Paie du mois" }, { href: "/tablettes", label: "Tablettes" }] : []),
+    ...(can("clock.manage") ? [{ href: "/pointeuse/emargement", label: "Émargement" }, { href: "/pointeuse/codes", label: "Codes PIN" }, { href: "/pointeuse/telephone", label: "Téléphone et report" }, { href: "/pointeuse/paie", label: "Paie du mois" }, { href: "/pointeuse/appareils", label: "Tablettes et téléphones" }] : []),
   ].filter((i) => !pathHidden(i.href, viewFor(s.org.modulePacks))); // « Téléphone et report » masqué (05/12/2026)
   return (
     <>

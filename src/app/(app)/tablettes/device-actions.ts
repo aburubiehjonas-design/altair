@@ -1,0 +1,58 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { TABLET_MANAGE_PERMISSION, TABLET_MODES, TabletError, createTablet, renewPairingCode, revokeTablet, type TabletMode } from "@/lib/services/tablets";
+import type { FormState } from "@/components/ui/action-form";
+import { pairingState, type PairingState } from "./pairing";
+
+/**
+ * « Tablettes et téléphones » de chaque module (v0.202) : une seule page par module (HACCP, Pointeuse, Achats), chacune
+ * n'ajoute que des appareils de ce module. Le service vérifie le droit de gestion du module et l'établissement.
+ */
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const DEVICE_PAGES: Record<TabletMode, string> = { haccp: "/haccp/appareils", pointeuse: "/pointeuse/appareils", achats: "/achats/appareils" };
+
+function modeOf(f: FormData): TabletMode {
+  const m = str(f, "mode");
+  if (!(TABLET_MODES as readonly string[]).includes(m)) throw new TabletError("Type d'appareil invalide.");
+  return m as TabletMode;
+}
+
+function errorMessage(e: unknown, tag: string) {
+  if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
+  if (e instanceof TabletError || e instanceof PermissionDeniedError) return e.message;
+  console.error(`[appareils:${tag}]`, e);
+  return "Erreur technique : rien n'a été enregistré.";
+}
+
+export async function addDeviceAction(_p: PairingState, f: FormData): Promise<PairingState> {
+  try {
+    const mode = modeOf(f);
+    const s = await requirePage(TABLET_MANAGE_PERMISSION[mode]);
+    const r = await createTablet(s.ctx, { establishmentId: str(f, "establishmentId"), mode, name: str(f, "name") });
+    revalidatePath(DEVICE_PAGES[mode]);
+    return pairingState(r.code);
+  } catch (e) { return { status: "error", message: errorMessage(e, "ajout") }; }
+}
+
+export async function renewDeviceAction(_p: PairingState, f: FormData): Promise<PairingState> {
+  try {
+    const mode = modeOf(f);
+    const s = await requirePage(TABLET_MANAGE_PERMISSION[mode]);
+    const r = await renewPairingCode(s.ctx, str(f, "id"));
+    revalidatePath(DEVICE_PAGES[mode]);
+    return pairingState(r.code);
+  } catch (e) { return { status: "error", message: errorMessage(e, "renouvellement") }; }
+}
+
+export async function revokeDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
+  try {
+    const mode = modeOf(f);
+    const s = await requirePage(TABLET_MANAGE_PERMISSION[mode]);
+    await revokeTablet(s.ctx, str(f, "id"));
+    revalidatePath(DEVICE_PAGES[mode]);
+  } catch (e) { return { status: "error", message: errorMessage(e, "retrait") }; }
+  return { status: "success", message: "Appareil retiré." };
+}
