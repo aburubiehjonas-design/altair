@@ -159,3 +159,45 @@ export function productImage(name: string, family?: string | null, category?: st
 
 /** Toutes les illustrations utilisées (contrôle par test : chaque fichier existe). */
 export const PRODUCT_ICONS: readonly string[] = [...new Set([...RULES.map(([, i]) => i), ...Object.values(BY_CATEGORY), DEFAULT_ICON])];
+
+const FAMILY_OF: Record<string, string> = {};
+const FAMILIES: [string, string[]][] = [
+  ["Fruits et légumes", ["tomato", "carrot", "potato", "roasted-sweet-potato", "eggplant", "cucumber", "bell-pepper", "hot-pepper", "broccoli", "green-salad", "leafy-green", "brown-mushroom", "onion", "garlic", "ginger-root", "ear-of-corn", "pea-pod", "avocado", "olive", "herb", "red-apple", "pear", "peach", "cherries", "strawberry", "blueberries", "grapes", "banana", "pineapple", "mango", "kiwi-fruit", "melon", "watermelon", "lemon", "tangerine", "coconut", "chestnut"]],
+  ["Viandes et volailles", ["cut-of-meat", "chicken"]],
+  ["Charcuterie", ["bacon", "meat-on-bone"]],
+  ["Poissons et fruits de mer", ["fish", "shrimp", "crab", "lobster", "oyster", "squid"]],
+  ["Crèmerie", ["egg", "glass-of-milk", "butter", "cheese-wedge", "custard"]],
+  ["Boulangerie", ["baguette-bread", "croissant", "bread"]],
+  ["Surgelés et glaces", ["soft-ice-cream", "ice"]],
+  ["Épicerie", ["beans", "spaghetti", "cooked-rice", "sheaf-of-rice", "candy", "chocolate-bar", "honey-pot", "salt", "jar", "peanuts", "shortcake", "cookie", "pizza", "french-fries"]],
+  ["Boissons", ["wine-glass", "beer-mug", "tumbler-glass", "tropical-drink", "hot-beverage", "teacup-without-handle", "potable-water", "cup-with-straw", "bottle-with-popping-cork"]],
+  ["Hygiène et entretien", ["roll-of-paper", "soap", "sponge", "wastebasket", "takeout-box"]],
+];
+for (const [f, icons] of FAMILIES) for (const i of icons) FAMILY_OF[i] = f;
+const BY_WEIGHT = new Set(["Fruits et légumes", "Viandes et volailles", "Charcuterie", "Poissons et fruits de mer"]);
+
+/** Unité de stock lue dans une colonne « Unité » de mercuriale (KG, Lt, Pce, Btl…), null si illisible. */
+export function unitFromText(raw: string | null | undefined): string | null {
+  const u = (raw ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+  if (!u) return null;
+  const map: Record<string, string> = {
+    kg: "kg", kilo: "kg", kilos: "kg", kilogramme: "kg", g: "g", gr: "g", gramme: "g", grammes: "g",
+    l: "L", lt: "L", ltr: "L", litre: "L", litres: "L", cl: "cl",
+    p: "pièce", pc: "pièce", pce: "pièce", pcs: "pièce", piece: "pièce", pieces: "pièce", u: "pièce", un: "pièce", unite: "pièce", ut: "pièce", uv: "pièce",
+    bt: "bouteille", btl: "bouteille", bte: "bouteille", bouteille: "bouteille", bouteilles: "bouteille",
+    colis: "colis", col: "colis", cs: "colis", carton: "carton", crt: "carton", ct: "carton", botte: "botte", bottes: "botte", fut: "fût", futs: "fût", lot: "lot",
+  };
+  return map[u] ?? null;
+}
+
+/**
+ * Fiche d'un produit créé depuis une mercuriale (v0.206) : famille, catégorie d'achat et unité devinées d'après le nom
+ * (et la colonne « Unité » du fichier quand elle existe). Toujours modifiables ensuite sur la fiche produit.
+ */
+export function guessProductSheet(name: string, fileUnit?: string | null): { family: string | null; category: "food" | "beverage" | "cleaning_maintenance"; unit: string } {
+  const icon = match(name);
+  const family = icon ? FAMILY_OF[icon] ?? null : null;
+  const category = family === "Boissons" ? "beverage" : family === "Hygiène et entretien" ? "cleaning_maintenance" : "food";
+  const unit = unitFromText(fileUnit) ?? (family === "Boissons" ? "bouteille" : family && BY_WEIGHT.has(family) ? "kg" : "pièce");
+  return { family, category, unit };
+}
