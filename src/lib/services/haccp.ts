@@ -12,6 +12,7 @@ import {
 } from "@/lib/haccp/rules";
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "./audit";
+import { proofPhoto } from "./photo-proof";
 import { requireEstablishment } from "./scope";
 import { openCorrectiveActionTx } from "./haccp-corrective";
 import { dispatchNotification, membersWith } from "./notification-center";
@@ -317,9 +318,10 @@ export function receptionLineCheck(l: { category: ReceptionCategory; temperature
   return { max, conform: problems.length === 0, problems };
 }
 
-export async function createReceptionControl(ctx: AccessContext, input: ReceptionInput, now: Date = new Date(), dbx: DB = defaultDb) {
+export async function createReceptionControl(ctx: AccessContext, input: ReceptionInput, now: Date = new Date(), dbx: DB = defaultDb, photoBytes: Uint8Array | null = null) {
   assertPermission(ctx, "haccp.record");
   const data = receptionSchema.parse(input);
+  const photo = proofPhoto(photoBytes, "La photo de la livraison");
   await requireEstablishment(ctx, data.establishmentId, dbx);
   let supplierName = data.supplierName;
   if (data.supplierId) {
@@ -356,7 +358,8 @@ export async function createReceptionControl(ctx: AccessContext, input: Receptio
       organizationId: ctx.organizationId, controlId: row!.id, position: i + 1, itemId: l.itemId, label: l.label, category: l.category, temperature: l.temperature,
       tempMax: checks[i]!.max, dlc: l.dlc, lotNumber: l.lotNumber, quantity: l.quantity, stockLotId: lotIds[i] ?? null, packagingOk: l.packagingOk, labelOk: l.labelOk, conform: checks[i]!.conform, note: l.note,
     })));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reception_control.create", entityType: "reception_control", entityId: row!.id, after: { ...row, lines: data.lines.length, stockLots: lotIds.filter(Boolean).length } });
+    if (photo) await tx.insert(schema.receptionControlPhotos).values({ controlId: row!.id, organizationId: ctx.organizationId, data: photo.data, mime: photo.mime, size: photo.data.length });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reception_control.create", entityType: "reception_control", entityId: row!.id, after: { ...row, lines: data.lines.length, stockLots: lotIds.filter(Boolean).length, photo: !!photo } });
     return row!;
   });
 }
@@ -412,7 +415,18 @@ export async function getReceptionControl(ctx: AccessContext, id: string, dbx: D
   if (!row) throw new HaccpError("Contrôle introuvable.");
   await requireEstablishment(ctx, row.control.establishmentId, dbx);
   const lines = await dbx.select().from(schema.receptionControlLines).where(eq(schema.receptionControlLines.controlId, id)).orderBy(asc(schema.receptionControlLines.position));
-  return { ...row, lines };
+  const [ph] = await dbx.select({ id: schema.receptionControlPhotos.controlId }).from(schema.receptionControlPhotos).where(eq(schema.receptionControlPhotos.controlId, id));
+  return { ...row, lines, hasPhoto: !!ph };
+}
+
+/** Photo d'un contrôle à réception, pour les personnes qui ont accès à l'établissement. */
+export async function readReceptionPhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  const r = await getReceptionControl(ctx, id, dbx);
+  if (!r.hasPhoto) throw new HaccpError("Photo introuvable.");
+  const [p] = await dbx.select({ data: schema.receptionControlPhotos.data, mime: schema.receptionControlPhotos.mime }).from(schema.receptionControlPhotos)
+    .where(and(eq(schema.receptionControlPhotos.controlId, id), eq(schema.receptionControlPhotos.organizationId, ctx.organizationId)));
+  if (!p) throw new HaccpError("Photo introuvable.");
+  return p;
 }
 
 export async function listReceptionControls(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb, limit = 2000) {

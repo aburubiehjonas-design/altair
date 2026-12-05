@@ -105,7 +105,9 @@ export async function createReceptionAction(_p: FormState, f: FormData): Promise
   let payload: ReceptionInput;
   try { payload = JSON.parse(str(f, "payload")) as ReceptionInput; } catch { return { status: "error", message: "Formulaire illisible : rechargez la page." }; }
   let id: string;
-  try { id = (await createReceptionControl(s.ctx, payload)).id; } catch (e) { return toError(e); }
+  const file = f.get("photo");
+  const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+  try { id = (await createReceptionControl(s.ctx, payload, new Date(), undefined, photo)).id; } catch (e) { return toError(e); }
   revalidatePath("/haccp", "layout");
   redirect(`/haccp/receptions/${id}?ok=1`);
 }

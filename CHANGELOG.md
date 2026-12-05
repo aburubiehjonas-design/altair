@@ -1,9 +1,14 @@
 # Journal des modifications
 
-## [0.209.0] — 05/12/2026 — La page ne remonte plus en haut à chaque clic
+## [0.210.0] — 05/12/2026 — La page ne remonte plus en haut à chaque clic
 
 ### Corrigé (signalé par Jonas le 05/12/2026)
 - Un clic qui reste sur la même page (semaine suivante du planning, filtres, onglets en « ?… », filtres en formulaire) ramenait tout en haut : la position est gardée (`src/components/shell/keep-scroll.tsx`, aussi après le rechargement d'un formulaire de filtres). Une nouvelle page s'ouvre toujours en haut.
+
+## [0.209.0] — 05/12/2026 — Photo facultative au contrôle à réception
+
+### Ajouté
+- **Contrôle à réception (HACCP) : photo facultative** (demande du porteur) : bon de livraison, produit ou camion, prise avec l'appareil photo de la tablette ou du téléphone. Gardée avec le contrôle dans une table à part (`reception_control_photos`, migration 0142, RLS), jamais modifiable ni supprimable comme le reste du registre, visible sur la fiche du contrôle. 5 Mo, JPEG, PNG ou WebP.
 
 ## [0.208.0] — 05/12/2026 — Tablettes et téléphones dans chaque module
 
