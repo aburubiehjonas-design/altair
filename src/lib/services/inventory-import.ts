@@ -1,0 +1,159 @@
+/**
+ * Import d'un inventaire (V2 §10) : inventaire initial ou comptage fait ailleurs, depuis Excel, CSV ou PDF.
+ * 1. Aperçu : chaque ligne du fichier est rapprochée d'un produit (référence, code-barres, puis libellé), la quantité est
+ *    convertie dans l'unité de stock (g → kg, cl → L, colis × contenance) ; rien n'est écrit.
+ * 2. Application : la personne corrige les rapprochements, choisit de créer les produits absents, puis ALTAIR crée un
+ *    inventaire en BROUILLON. Il se relit et se valide comme un comptage normal ; validé, il est figé (triggers).
+ */
+import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D } from "@/lib/finance";
+import { labelSimilarity, normalizeLabel, toStock, MATCH_THRESHOLD } from "@/lib/finance/document-match";
+import type { InventoryFileRow } from "@/lib/imports/inventory-file";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { createInventory, saveInventoryCounts } from "./stock";
+import { createProduct } from "./products";
+import { PURCHASE_UNITS as PURCHASE_UNITS_FOR_IMPORT } from "./purchases";
+
+export class InventoryImportError extends Error {}
+
+export type ImportStatus = "ok" | "converti" | "a_creer" | "non_reconnu" | "quantite_illisible" | "unite_incompatible" | "doublon";
+export const IMPORT_STATUS_LABELS: Record<ImportStatus, string> = {
+  ok: "Reconnu", converti: "Reconnu, unité convertie", a_creer: "Produit à créer", non_reconnu: "Produit non reconnu",
+  quantite_illisible: "Quantité illisible", unite_incompatible: "Unité incompatible", doublon: "Produit déjà présent plus haut",
+};
+
+export interface ImportPreviewRow {
+  line: number; label: string; rawQuantity: string; rawUnit: string | null;
+  itemId: string | null; itemName: string | null; itemUnit: string | null; matchedBy: "reference" | "code_barres" | "libelle" | "ressemblance" | null; score: number | null;
+  /** Quantité en unité de stock du produit, null si non calculable. */
+  quantity: string | null; status: ImportStatus; note: string | null;
+  /** Produit à créer : unité de stock reconnue, catégorie (food/beverage) et prix lus. */
+  create: { unit: string; category: "food" | "beverage"; priceHt: string | null } | null;
+}
+
+const BEVERAGE = /\b(boisson|boissons|biere|bieres|vin|vins|alcool|alcools|spiritueux|soft|softs|cafe|the|sirop|jus|eau|eaux|cave|bar|liquide)\b/;
+/** Catégorie proposée pour un produit créé : boisson si la colonne catégorie (ou le libellé) l'indique. */
+export function guessCategory(category: string | null, name: string): "food" | "beverage" {
+  return BEVERAGE.test(normalizeLabel(category ?? "")) || (!category && /\b(biere|vin|soda|sirop|jus de|eau minerale|whisky|vodka|rhum|gin|champagne)\b/.test(normalizeLabel(name))) ? "beverage" : "food";
+}
+
+/** Unité de stock reconnue d'une cellule (kg, g, L, cl, pièce, bouteille…), sinon null. */
+export function stockUnitOf(raw: string | null): string | null {
+  if (!raw) return null;
+  const u = normalizeLabel(raw).replace(/ /g, "");
+  const map: Record<string, string> = { kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", g: "g", gr: "g", gramme: "g", grammes: "g", l: "L", lt: "L", litre: "L", litres: "L", cl: "cl",
+    piece: "pièce", pieces: "pièce", pce: "pièce", pces: "pièce", pc: "pièce", u: "pièce", unite: "pièce", unites: "pièce", botte: "botte", bottes: "botte",
+    bouteille: "bouteille", bouteilles: "bouteille", btl: "bouteille", fut: "fût", futs: "fût", colis: "colis", carton: "carton", cartons: "carton", lot: "lot", lots: "lot" };
+  const v = map[u] ?? null;
+  return v && (PURCHASE_UNITS_FOR_IMPORT as readonly string[]).includes(v) ? v : null;
+}
+
+type Item = { id: string; name: string; unit: string; packSize: string | null; supplierRef: string | null; barcode: string | null };
+
+/** Rapprochement pur (testé sans base) : références, codes-barres, libellé exact, puis ressemblance ≥ seuil. */
+export function matchInventoryRows(rows: readonly InventoryFileRow[], items: readonly Item[]): ImportPreviewRow[] {
+  const byRef = new Map<string, Item>(), byCode = new Map<string, Item>(), byName = new Map<string, Item>();
+  for (const it of items) {
+    if (it.supplierRef) byRef.set(normalizeLabel(it.supplierRef), it);
+    if (it.barcode) byCode.set(it.barcode.replace(/\D/g, ""), it);
+    byName.set(normalizeLabel(it.name), it);
+  }
+  const seen = new Set<string>();
+  return rows.map((r) => {
+    const label = r.name ?? r.ref ?? "";
+    let it: Item | null = null, matchedBy: ImportPreviewRow["matchedBy"] = null, score: number | null = null;
+    const ref = r.ref ? normalizeLabel(r.ref) : "";
+    if (ref && byCode.has(ref.replace(/\D/g, "")) && /^\d{8,14}$/.test(ref.replace(/\D/g, ""))) { it = byCode.get(ref.replace(/\D/g, ""))!; matchedBy = "code_barres"; }
+    else if (ref && byRef.has(ref)) { it = byRef.get(ref)!; matchedBy = "reference"; }
+    else if (r.name && byName.has(normalizeLabel(r.name))) { it = byName.get(normalizeLabel(r.name))!; matchedBy = "libelle"; }
+    else if (r.name) {
+      let best = 0;
+      for (const x of items) { const s = labelSimilarity(x.name, r.name); if (s > best) { best = s; it = x; } }
+      if (best >= MATCH_THRESHOLD) { matchedBy = "ressemblance"; score = Math.round(best * 100) / 100; } else it = null;
+    }
+    const base = { line: r.line, label, rawQuantity: r.rawQuantity, rawUnit: r.unit, matchedBy, score, note: null as string | null, create: null as ImportPreviewRow["create"] };
+    if (r.quantity === null) return { ...base, itemId: it?.id ?? null, itemName: it?.name ?? null, itemUnit: it?.unit ?? null, quantity: null, status: "quantite_illisible" as const };
+    if (!it) {
+      const unit = stockUnitOf(r.unit);
+      const create = unit && r.name && r.name.length >= 2 ? { unit, category: guessCategory(r.category, r.name), priceHt: r.price } : null;
+      return { ...base, itemId: null, itemName: null, itemUnit: null, quantity: r.quantity, status: create ? "a_creer" as const : "non_reconnu" as const, create,
+        note: create ? null : "Choisissez le produit, ou indiquez une unité (kg, L, pièce…) dans le fichier pour le créer." };
+    }
+    const conv = toStock({ unit: it.unit, packSize: it.packSize }, new D(r.quantity), r.unit);
+    const dup = seen.has(it.id);
+    seen.add(it.id);
+    if (conv.q === null) return { ...base, itemId: it.id, itemName: it.name, itemUnit: it.unit, quantity: null, status: "unite_incompatible" as const, note: conv.why };
+    const converted = !conv.q.eq(r.quantity);
+    return { ...base, itemId: it.id, itemName: it.name, itemUnit: it.unit, quantity: conv.q.toDecimalPlaces(4).toString(),
+      status: dup ? "doublon" as const : converted ? "converti" as const : "ok" as const, note: dup ? "Additionné à la ligne précédente du même produit." : converted ? `${r.rawQuantity} ${r.unit ?? ""} → ${conv.q.toDecimalPlaces(4).toString().replace(".", ",")} ${it.unit}` : null };
+  });
+}
+
+async function activeItems(ctx: AccessContext, dbx: DB): Promise<Item[]> {
+  const I = schema.purchaseItems;
+  return dbx.select({ id: I.id, name: I.name, unit: I.unit, packSize: I.packSize, supplierRef: I.supplierRef, barcode: I.barcode }).from(I)
+    .where(and(eq(I.organizationId, ctx.organizationId), isNull(I.archivedAt)));
+}
+
+export async function previewInventoryImport(ctx: AccessContext, rows: readonly InventoryFileRow[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  if (!rows.length) throw new InventoryImportError("Aucune ligne à importer.");
+  return matchInventoryRows(rows, await activeItems(ctx, dbx));
+}
+
+const qty = z.string().trim().transform((v) => v.replace(",", ".")).refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité invalide");
+export const applyImportSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  countDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide"),
+  fileName: z.string().trim().max(200).default(""),
+  lines: z.array(z.union([
+    z.object({ itemId: z.string().uuid(), quantity: qty }),
+    z.object({ create: z.object({ name: z.string().trim().min(2).max(120), unit: z.string(), category: z.enum(["food", "beverage"]), priceHt: z.string().nullable().optional() }), quantity: qty }),
+  ])).min(1, "Aucune ligne retenue.").max(3000),
+});
+export type ApplyImportInput = z.input<typeof applyImportSchema>;
+
+/**
+ * Crée les produits absents choisis, puis un inventaire en brouillon avec les quantités (même produit sur plusieurs lignes :
+ * additionnées). L'inventaire n'est PAS validé : la personne le relit, puis le valide (figé ensuite).
+ */
+export async function applyInventoryImport(ctx: AccessContext, input: ApplyImportInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  const data = applyImportSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+  if (data.countDate > today) throw new InventoryImportError("La date de l'inventaire ne peut pas être dans le futur.");
+  const known = new Map((await activeItems(ctx, dbx)).map((i) => [normalizeLabel(i.name) + "|" + i.unit, i.id]));
+  return dbx.transaction(async (tx) => {
+    const t = tx as unknown as DB;
+    let created = 0;
+    const totals = new Map<string, D>();
+    for (const l of data.lines) {
+      let itemId: string;
+      if ("itemId" in l) itemId = l.itemId;
+      else {
+        const key = normalizeLabel(l.create.name) + "|" + l.create.unit;
+        const found = known.get(key);
+        if (found) itemId = found;
+        else {
+          const unit = stockUnitOf(l.create.unit);
+          if (!unit) throw new InventoryImportError(`« ${l.create.name} » : unité « ${l.create.unit} » inconnue.`);
+          itemId = (await createProduct(ctx, { name: l.create.name, unit: unit as (typeof PURCHASE_UNITS_FOR_IMPORT)[number], category: l.create.category, catalogPriceHt: l.create.priceHt ?? null }, t)).id;
+          // Prix lu dans le fichier : valable à la date du comptage (sinon la valorisation de l'inventaire l'ignorerait).
+          if (l.create.priceHt) await tx.update(schema.purchaseItems).set({ catalogPriceDate: data.countDate }).where(eq(schema.purchaseItems.id, itemId));
+          known.set(key, itemId);
+          created++;
+        }
+      }
+      totals.set(itemId, (totals.get(itemId) ?? new D(0)).plus(l.quantity));
+    }
+    const inv = await createInventory(ctx, { establishmentId: data.establishmentId, countDate: data.countDate, label: `Import ${data.fileName}`.slice(0, 80).trim() }, t);
+    const n = await saveInventoryCounts(ctx, inv.id, [...totals].map(([itemId, q]) => ({ itemId, quantity: q.toDecimalPlaces(4).toString() })), t);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "inventory.import", entityType: "inventory", entityId: inv.id, after: { fileName: data.fileName, lines: n, productsCreated: created } });
+    return { id: inv.id, lines: n, created };
+  });
+}

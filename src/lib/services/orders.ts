@@ -202,6 +202,12 @@ export const receptionSchema = z.object({
     /** Date limite du lot reçu (DLC ou DDM), facultative : alimente l'alerte de péremption. */
     expiry: receptionExpirySchema.optional(),
   })),
+  /**
+   * Réception partielle (V2 §6) : le manquant arrivera plus tard. ALTAIR crée un reliquat (nouveau bon déjà « envoyée »,
+   * rattaché à celui-ci) pour les quantités non livrées ; elles restent « en livraison » dans le stock et les commandes du jour.
+   */
+  backorder: z.boolean().optional().default(false),
+  backorderDate: isoDate.optional().nullable().transform((v) => v || null),
 });
 export type ReceptionInput = z.input<typeof receptionSchema>;
 
@@ -234,9 +240,65 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
       const g = given.get(l.id)!;
       return { orderLineId: l.id, itemId: l.itemId, quantity: g.receivedQuantity, expiry: g.expiry ?? { expiresOn: null, kind: "dlc", lotNumber: null } };
     }));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.receive", entityType: "purchase_order", entityId: id, before: { status }, after: { receivedHt: total.toFixed(), deliveryNoteNumber: data.deliveryNoteNumber, expiryLots: lots.map((x) => x.id) } });
+    const backorder = data.backorder ? await createBackorderUnchecked(tx, ctx, order, lines, given, data.receivedDate, data.backorderDate) : null;
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.receive", entityType: "purchase_order", entityId: id, before: { status }, after: { receivedHt: total.toFixed(), deliveryNoteNumber: data.deliveryNoteNumber, expiryLots: lots.map((x) => x.id), backorder } });
   });
   return total;
+}
+
+/** Quantité restant à livrer par ligne (commandé − reçu), seulement les lignes avec un manquant. */
+export function missingQuantities<L extends { id: string; quantity: string }>(lines: readonly L[], received: ReadonlyMap<string, { receivedQuantity: string }>) {
+  return lines.map((l) => ({ line: l, rest: new D(l.quantity).minus(received.get(l.id)?.receivedQuantity ?? "0") })).filter((x) => x.rest.gt(0));
+}
+
+/** Prochain numéro BC-AAAA-NNNN, sous verrou transactionnel de l'organisation (deux reliquats simultanés ne se télescopent pas). */
+async function nextOrderNumberUnchecked(tx: Tx, organizationId: string): Promise<string> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`altair:po-number:${organizationId}`}))`);
+  const year = today().slice(0, 4);
+  const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(substring(${schema.purchaseOrders.number} from 9)::int), 0)` }).from(schema.purchaseOrders)
+    .where(and(eq(schema.purchaseOrders.organizationId, organizationId), sql`${schema.purchaseOrders.number} ~ ${`^BC-${year}-[0-9]+$`}`)) as [{ max: number }];
+  return `BC-${year}-${String(max + 1).padStart(4, "0")}`;
+}
+
+/**
+ * Reliquat : nouveau bon « envoyée » chez le même fournisseur, au prix commandé, pour ce qui n'a pas été livré. Il ne repart
+ * pas chez le fournisseur (c'est le reste de la même commande) ; il porte son propre numéro pour la réception et la facture.
+ */
+async function createBackorderUnchecked(tx: Tx, ctx: AccessContext, order: Order, lines: (typeof schema.purchaseOrderLines.$inferSelect)[], given: Map<string, { receivedQuantity: string }>, receivedDate: string, wanted: string | null) {
+  const rest = missingQuantities(lines, given);
+  if (!rest.length) return null;
+  if (wanted && wanted < receivedDate) throw new OrderError("La date de livraison du reliquat ne peut pas précéder la réception.");
+  const number = await nextOrderNumberUnchecked(tx, ctx.organizationId);
+  const expectedDate = wanted ?? new Date(Date.parse(`${receivedDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const rows = rest.map(({ line: l, rest: q }, i) => {
+    const packSize = l.packSize ? new D(l.packSize) : null;
+    const packs = packSize && q.div(packSize).isInteger() ? q.div(packSize) : null;
+    return {
+      organizationId: ctx.organizationId, position: i + 1, itemId: l.itemId, packs: packs ? packs.toFixed(4) : null, packSize: packs ? l.packSize : null, packLabel: packs ? l.packLabel : null,
+      quantity: q.toFixed(4), unitPriceHt: l.unitPriceHt, lineHt: Money.of(q.times(l.unitPriceHt)).round().toFixed(),
+    };
+  });
+  const linesHt = Money.sum(rows.map((r) => Money.of(r.lineHt)));
+  const [bo] = await tx.insert(schema.purchaseOrders).values({
+    organizationId: ctx.organizationId, establishmentId: order.establishmentId, supplierId: order.supplierId, number, status: "sent", expectedDate,
+    comment: `Reliquat de ${order.number ?? "la commande"} (reste non livré le ${receivedDate.split("-").reverse().join("/")}).`,
+    linesHt: linesHt.toFixed(), deliveryFeeHt: "0", totalHt: linesHt.toFixed(), orderedAt: order.orderedAt ?? new Date(), backorderOfId: order.id, createdBy: ctx.userId,
+  }).returning({ id: schema.purchaseOrders.id });
+  await tx.insert(schema.purchaseOrderLines).values(rows.map((r) => ({ ...r, orderId: bo!.id })));
+  await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.backorder", entityType: "purchase_order", entityId: bo!.id, after: { backorderOf: order.id, number, lines: rows.length, linesHt: linesHt.toFixed(), expectedDate } });
+  return { id: bo!.id, number };
+}
+
+/** Reliquats d'une commande et commande d'origine d'un reliquat (fiche de la commande). */
+export async function backorderLinks(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const o = await loadOrder(ctx, id, dbx);
+  if (!o) return { parent: null, children: [] };
+  const O = schema.purchaseOrders;
+  const cols = { id: O.id, number: O.number, status: O.status, expectedDate: O.expectedDate };
+  const [parent] = o.backorderOfId ? await dbx.select(cols).from(O).where(and(eq(O.id, o.backorderOfId), eq(O.organizationId, ctx.organizationId))) : [];
+  const children = await dbx.select(cols).from(O).where(and(eq(O.backorderOfId, o.id), eq(O.organizationId, ctx.organizationId))).orderBy(asc(O.createdAt));
+  return { parent: parent ?? null, children };
 }
 
 export async function deleteDraftOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

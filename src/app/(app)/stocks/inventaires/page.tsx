@@ -33,7 +33,8 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader eyebrow="ALTAIR Stocks" title="Inventaires et consommation"
-        description={`Inventaires physiques valorisés selon la méthode choisie (${valuationLabel(method).toLowerCase()}), et consommation réelle entre deux inventaires : stock initial + achats − stock final.`} />
+        description={`Inventaires physiques valorisés selon la méthode choisie (${valuationLabel(method).toLowerCase()}), et consommation réelle entre deux inventaires : stock initial + achats − stock final.`}
+        actions={canManage ? <Link href="/stocks/inventaires/importer" className={buttonClass("secondary", "sm")}>Importer un inventaire (Excel, CSV, PDF)</Link> : undefined} />
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <Card>
           <CardTitle hint="Entre deux inventaires validés du même établissement">Consommation réelle</CardTitle>

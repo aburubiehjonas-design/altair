@@ -1,0 +1,177 @@
+/**
+ * Commandes récurrentes (V2 §6) : la liste habituelle d'un fournisseur (ex. « Crèmerie du lundi »), enregistrée une fois,
+ * préparée en brouillon les jours choisis au prix du jour (offre, dernier prix, catalogue). Jamais envoyée toute seule :
+ * le brouillon attend la relecture de la personne qui commande (rien ne part chez le fournisseur sans elle).
+ */
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D } from "@/lib/finance";
+import { deliveryFor, isoWeekdayOf, normalizeDays } from "@/lib/purchasing/order-day";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { createOrder, orderCatalog, saveOrderDraft, otherOrderableItems } from "./orders";
+import { loadAccessContext } from "./access";
+import { dispatchNotification } from "./notification-center";
+
+export class OrderTemplateError extends Error {}
+
+const todayParis = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
+const qty = z.string().trim().transform((v) => v.replace(/\s/g, "").replace(",", ".")).refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité invalide");
+
+export const orderTemplateSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  supplierId: z.string().uuid("Fournisseur obligatoire"),
+  name: z.string().trim().min(2, "Nom trop court").max(80),
+  weekdays: z.array(z.coerce.number().int().min(1).max(7)).max(7).default([]),
+  lines: z.array(z.object({ itemId: z.string().uuid("Produit invalide"), amount: qty })).max(300, "300 produits au maximum"),
+});
+export type OrderTemplateInput = z.input<typeof orderTemplateSchema>;
+
+async function loadTemplate(ctx: AccessContext, id: string, dbx: DB) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [t] = await dbx.select().from(schema.orderTemplates).where(and(eq(schema.orderTemplates.id, id), eq(schema.orderTemplates.organizationId, ctx.organizationId)));
+  if (!t) return null;
+  await requireEstablishment(ctx, t.establishmentId, dbx);
+  return t;
+}
+
+async function checkedLines(ctx: AccessContext, lines: { itemId: string; amount: string }[], dbx: DB) {
+  const kept = lines.filter((l) => new D(l.amount).gt(0));
+  if (!kept.length) throw new OrderTemplateError("Ajoutez au moins un produit avec une quantité.");
+  if (new Set(kept.map((l) => l.itemId)).size !== kept.length) throw new OrderTemplateError("Un produit apparaît deux fois.");
+  const found = await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt), inArray(schema.purchaseItems.id, kept.map((l) => l.itemId))));
+  if (found.length !== kept.length) throw new OrderTemplateError("Un produit est inconnu ou archivé.");
+  return kept;
+}
+
+/** Crée (id null) ou remplace une commande récurrente. */
+export async function saveOrderTemplate(ctx: AccessContext, id: string | null, input: OrderTemplateInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const data = orderTemplateSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const [sup] = await dbx.select({ id: schema.suppliers.id }).from(schema.suppliers)
+    .where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.archivedAt)));
+  if (!sup) throw new OrderTemplateError("Fournisseur introuvable.");
+  const lines = await checkedLines(ctx, data.lines, dbx);
+  const weekdays = normalizeDays(data.weekdays);
+  const before = id ? await loadTemplate(ctx, id, dbx) : null;
+  if (id && !before) throw new OrderTemplateError("Commande récurrente introuvable.");
+  return dbx.transaction(async (tx) => {
+    let tid = id;
+    if (before) {
+      await tx.update(schema.orderTemplates).set({ establishmentId: data.establishmentId, supplierId: data.supplierId, name: data.name, weekdays, updatedAt: new Date() }).where(eq(schema.orderTemplates.id, before.id));
+      await tx.delete(schema.orderTemplateLines).where(eq(schema.orderTemplateLines.templateId, before.id));
+    } else {
+      const [row] = await tx.insert(schema.orderTemplates).values({ organizationId: ctx.organizationId, establishmentId: data.establishmentId, supplierId: data.supplierId, name: data.name, weekdays, createdBy: ctx.userId }).returning({ id: schema.orderTemplates.id });
+      tid = row!.id;
+    }
+    await tx.insert(schema.orderTemplateLines).values(lines.map((l, i) => ({ organizationId: ctx.organizationId, templateId: tid!, position: i + 1, itemId: l.itemId, amount: new D(l.amount).toFixed(4) })));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: before ? "order_template.update" : "order_template.create", entityType: "order_template", entityId: tid!, before: before ?? undefined, after: { name: data.name, weekdays, lines: lines.length } });
+    return { id: tid! };
+  });
+}
+
+/** Met en pause ou réactive (une commande récurrente n'est jamais effacée : les brouillons qu'elle a préparés y restent rattachés). */
+export async function setOrderTemplateActive(ctx: AccessContext, id: string, active: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const t = await loadTemplate(ctx, id, dbx);
+  if (!t) throw new OrderTemplateError("Commande récurrente introuvable.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.orderTemplates).set({ active, updatedAt: new Date() }).where(eq(schema.orderTemplates.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: active ? "order_template.resume" : "order_template.pause", entityType: "order_template", entityId: id });
+  });
+}
+
+export async function listOrderTemplates(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  if (!establishmentIds.length) return [];
+  const T = schema.orderTemplates;
+  const rows = await dbx.select({ t: T, supplier: schema.suppliers.name, lines: sql<number>`(select count(*)::int from ${schema.orderTemplateLines} l where l.template_id = ${T.id})` })
+    .from(T).innerJoin(schema.suppliers, eq(schema.suppliers.id, T.supplierId))
+    .where(and(eq(T.organizationId, ctx.organizationId), inArray(T.establishmentId, establishmentIds))).orderBy(asc(sql`lower(${T.name})`));
+  return rows.map((r) => ({ ...r.t, supplierName: r.supplier, lineCount: r.lines }));
+}
+
+export async function getOrderTemplate(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const t = await loadTemplate(ctx, id, dbx);
+  if (!t) return null;
+  const lines = await dbx.select({ itemId: schema.orderTemplateLines.itemId, amount: schema.orderTemplateLines.amount }).from(schema.orderTemplateLines)
+    .where(eq(schema.orderTemplateLines.templateId, id)).orderBy(asc(schema.orderTemplateLines.position));
+  return { ...t, lines };
+}
+
+/** Produits proposables dans une commande récurrente (tous les produits actifs, avec conditionnement). */
+export async function templateItemOptions(ctx: AccessContext, dbx: DB = defaultDb) {
+  return (await otherOrderableItems(ctx, [], dbx)).map((r) => ({ id: r.id, name: r.name, unit: r.unit, packSize: r.packSize, packLabel: r.packLabel }));
+}
+
+/**
+ * Prépare le brouillon d'une commande récurrente (bouton « Préparer maintenant » ou planificateur) : livraison = prochain jour
+ * de livraison du fournisseur, prix du jour. Produits archivés depuis : ignorés. Retourne le brouillon existant s'il y en a déjà
+ * un pour ce modèle et cette livraison.
+ */
+export async function prepareFromTemplate(ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const t = await getOrderTemplate(ctx, id, dbx);
+  if (!t) throw new OrderTemplateError("Commande récurrente introuvable.");
+  const [sup] = await dbx.select().from(schema.suppliers).where(and(eq(schema.suppliers.id, t.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.archivedAt)));
+  if (!sup) throw new OrderTemplateError("Fournisseur archivé : commande récurrente impossible.");
+  const day = todayParis(now);
+  const expectedDate = deliveryFor(day, { deliveryDays: sup.deliveryDays, cutoff: sup.orderCutoff, leadTimeDays: sup.leadTimeDays }) ?? day;
+  const O = schema.purchaseOrders;
+  const [existing] = await dbx.select({ id: O.id }).from(O).where(and(eq(O.organizationId, ctx.organizationId), eq(O.templateId, t.id), eq(O.status, "draft"), eq(O.expectedDate, expectedDate)));
+  if (existing) return { id: existing.id, created: false, skipped: 0 };
+  const active = new Set((await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt), t.lines.length ? inArray(schema.purchaseItems.id, t.lines.map((l) => l.itemId)) : sql`false`))).map((r) => r.id));
+  const kept = t.lines.filter((l) => active.has(l.itemId));
+  if (!kept.length) throw new OrderTemplateError("Aucun produit de cette commande récurrente n'est encore actif.");
+  return dbx.transaction(async (tx) => {
+    const x = tx as unknown as DB;
+    const o = await createOrder(ctx, { establishmentId: t.establishmentId, supplierId: t.supplierId, expectedDate, comment: `Commande récurrente « ${t.name} » (préparée par ALTAIR, à relire).` }, x);
+    await tx.update(O).set({ templateId: t.id }).where(eq(O.id, o.id));
+    const known = new Map([...(await orderCatalog(ctx, o.id, x)).map((c) => [c.itemId, c.price?.price ?? null] as const),
+      ...(await otherOrderableItems(ctx, [], x, t.supplierId)).map((r) => [r.id, r.price] as const)].reverse());
+    await saveOrderDraft(ctx, o.id, { expectedDate, comment: o.comment, lines: kept.map((l) => ({ itemId: l.itemId, amount: new D(l.amount).toFixed(4), unitPriceHt: new D(known.get(l.itemId) ?? "0").toFixed(6) })) }, x);
+    await tx.update(schema.orderTemplates).set({ lastPreparedOn: day }).where(eq(schema.orderTemplates.id, t.id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.from_template", entityType: "purchase_order", entityId: o.id, after: { templateId: t.id, lines: kept.length, skipped: t.lines.length - kept.length, expectedDate } });
+    return { id: o.id, created: true, skipped: t.lines.length - kept.length };
+  });
+}
+
+/**
+ * Passe du planificateur : prépare les brouillons des commandes récurrentes actives dont c'est le jour, une fois par jour,
+ * au nom de la personne qui a créé le modèle (si elle a encore le droit de commander), et la prévient dans la cloche.
+ * Organisations de démonstration exclues. Aucun envoi au fournisseur.
+ */
+export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): Promise<{ prepared: number }> {
+  const day = todayParis(now);
+  const T = schema.orderTemplates;
+  const due = await dbx.select({ id: T.id, organizationId: T.organizationId, createdBy: T.createdBy, name: T.name, establishmentId: T.establishmentId })
+    .from(T).innerJoin(schema.organizations, eq(schema.organizations.id, T.organizationId))
+    .where(and(eq(T.active, true), eq(schema.organizations.isDemo, false), sql`${isoWeekdayOf(day)} = ANY(${T.weekdays})`, sql`(${T.lastPreparedOn} IS NULL OR ${T.lastPreparedOn} < ${day})`));
+  let prepared = 0;
+  for (const t of due) {
+    try {
+      const ctx = await loadAccessContext(t.createdBy, t.organizationId, dbx);
+      if (!ctx) { await dbx.update(T).set({ lastPreparedOn: day }).where(eq(T.id, t.id)); continue; }
+      const r = await prepareFromTemplate(ctx, t.id, now, dbx);
+      if (r.created) {
+        prepared++;
+        await dbx.transaction(async (tx) => dispatchNotification(tx, t.organizationId, [t.createdBy], {
+          category: "commandes", kind: "commande_recurrente",
+          title: `Commande récurrente prête à relire : ${t.name}`,
+          body: "ALTAIR a préparé le brouillon au prix du jour. Relisez les quantités puis validez-la : rien n'est envoyé au fournisseur sans vous.",
+          href: `/achats/commandes/${r.id}`,
+        }));
+      }
+    } catch (err) {
+      console.error("[commandes récurrentes]", t.id, err);
+      await dbx.update(T).set({ lastPreparedOn: day }).where(eq(T.id, t.id)).catch(() => undefined);
+    }
+  }
+  return { prepared };
+}

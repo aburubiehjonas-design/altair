@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Mail } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { ORDER_STATUS_LABELS, feeRule, getOrder, orderCatalog, orderEmailText, otherOrderableItems, receptionControl, type OrderLinePrice, type OrderStatus } from "@/lib/services/orders";
+import { ORDER_STATUS_LABELS, backorderLinks, feeRule, getOrder, orderCatalog, orderEmailText, otherOrderableItems, receptionControl, type OrderLinePrice, type OrderStatus } from "@/lib/services/orders";
 import { CONTROL_ORIGIN_LABEL, fmtThreshold, type D as Dec } from "@/lib/finance";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -46,6 +46,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const bl = supplierCheck ? await deliveryNoteControl(s.ctx, id) : null;
   const pl = status === "received" ? await pennylaneInvoiceControl(s.ctx, id) : null;
   const gapPct = (d: Dec | null) => (d === null ? "Donnée manquante" : `${d.gt(0) ? "+" : d.lt(0) ? "−" : ""}${d.abs().toString().replace(".", ",")} %`);
+  const links = await backorderLinks(s.ctx, id);
   const receivedRows = lines.map((l) => ({ ...l, gap: l.line.receivedQuantity !== null && !new D(l.line.receivedQuantity).eq(l.line.quantity) }));
   return (
     <>
@@ -61,6 +62,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       {ok === "envoyee" && o.number && status !== "draft" && <div className="mb-4"><Alert tone="success" title={`Commande ${o.number} enregistrée comme envoyée.`}>Transmettez-la au fournisseur : e-mail prérempli ou bon imprimable.</Alert></div>}
       {ok === "recue" && status === "received" && o.receivedHt && <div className="mb-4"><Alert tone="success" title={`Réception enregistrée : ${new D(o.receivedHt).toFixed(2).replace(".", ",")} € HT livrés. Le stock est à jour.`} /></div>}
       {o.groupId && <div className="mb-4"><Alert tone="info" title="Ce bon fait partie d'une commande groupée.">Il garde ses propres lignes, sa réception et sa facture ; les frais de livraison sont répartis entre les établissements et l&apos;envoi se fait en une fois. <Link href={`/achats/commandes-groupees/${o.groupId}`} className="underline">Voir la commande groupée</Link></Alert></div>}
+      {links.parent && <div className="mb-4"><Alert tone="info" title={`Reliquat de la commande ${links.parent.number ?? ""}`}>Reste non livré à la première réception, déjà commandé chez le fournisseur : il se réceptionne ici. <Link href={`/achats/commandes/${links.parent.id}`} className="underline">Voir la commande d&apos;origine</Link></Alert></div>}
+      {links.children.length > 0 && <div className="mb-4"><Alert tone="info" title="Livraison partielle : le reste suit dans un reliquat.">{links.children.map((c, i) => <span key={c.id}>{i ? " · " : ""}<Link href={`/achats/commandes/${c.id}`} className="underline">{c.number}</Link> ({ORDER_STATUS_LABELS[c.status as OrderStatus].toLowerCase()}, prévu le {day(c.expectedDate)})</span>)}</Alert></div>}
+      {status === "sent" && !links.parent && <div className="mb-4" data-unconfirmed><Alert tone="warning" title="Envoyée, pas encore confirmée par le fournisseur.">Une commande envoyée n&apos;est pas une commande acceptée : dès que le fournisseur répond (e-mail, appel, accusé de réception), cliquez « Le fournisseur a confirmé ».</Alert></div>}
       {data.late && <div className="mb-4"><Alert tone="danger" title="Livraison en retard">La date souhaitée ({day(o.expectedDate)}) est dépassée et la commande n&apos;est pas réceptionnée.</Alert></div>}
       {status === "draft" && canManage && (
         <Card>

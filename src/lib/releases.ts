@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.191.0",
+    date: "2026-12-05",
+    title: "Commander sur la tablette et importer son inventaire",
+    highlights: [
+      { text: "Commandes du jour : une tuile par fournisseur, avec l'heure limite et le temps qu'il reste, le jour de livraison et une barre qui passe du rouge au vert quand le minimum de commande est atteint. Un geste sur « Commander » prépare le bon.", href: "/achats/commandes/du-jour" },
+      { text: "Livraison incomplète : cochez « le manquant arrivera plus tard » à la réception, ALTAIR crée le reliquat et le compte comme « en livraison ». Les commandes envoyées mais pas encore confirmées par le fournisseur sont listées à part.", href: "/achats/commandes/du-jour" },
+      { text: "Commandes récurrentes : votre liste habituelle (ex. la crèmerie du lundi) est préparée toute seule en brouillon les jours choisis, au prix du jour. Rien ne part chez le fournisseur sans vous.", href: "/achats/commandes/recurrentes" },
+      { text: "Importer un inventaire depuis Excel, CSV ou PDF : ALTAIR reconnaît vos produits, convertit les unités (grammes en kilos, colis en unités), peut créer les produits absents, et vous montre tout avant d'enregistrer. L'inventaire reste un brouillon jusqu'à votre validation, puis il est figé.", href: "/stocks/inventaires/importer" },
+    ],
+  },
+  {
     version: "0.190.0",
     date: "2026-12-04",
     title: "Suivre les acomptes et préparer la fermeture",

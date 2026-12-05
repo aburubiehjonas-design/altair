@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.191.0] — 05/12/2026 — Commandes sur tablette et import d'inventaire (V2 §6 et §10)
+
+### Ajouté
+- **Commandes du jour** : tuiles par fournisseur (statut du jour, heure limite avec compte à rebours, jour de livraison, barre du minimum de commande rouge → orange → vert, bouton « Commander »), liste « À réceptionner » et liste « Envoyées, pas encore confirmées ». La même barre du minimum accompagne le bon en cours de saisie.
+- **Réception partielle** : case « le manquant arrivera plus tard » ; ALTAIR crée un reliquat (nouveau bon « envoyée », numéro propre, au prix commandé, rattaché à la commande d'origine), compté « en livraison » dans le stock et les commandes du jour (migration 0136).
+- **Commandes récurrentes** (`/achats/commandes/recurrentes`) : liste habituelle par fournisseur et jours de préparation ; le planificateur prépare le brouillon une fois par jour au prix du jour et prévient la personne qui l'a créée (cloche « Commandes du jour »). Jamais envoyée sans relecture. Mise en pause possible, jamais effacée.
+- **Import d'inventaire** (`/stocks/inventaires/importer`) : Excel (.xlsx), CSV ou PDF texte ; en-tête reconnu (désignation, quantité, et si présentes référence, unité, famille, prix) ou lignes libres « libellé quantité unité » pour un PDF ; rapprochement par code-barres, référence, libellé puis ressemblance ; conversion d'unités (g → kg, cl → L, colis × contenance) ; création facultative des produits absents (catégorie boisson ou alimentaire devinée, prix lu daté du comptage) ; aperçu modifiable avant tout enregistrement ; inventaire créé en brouillon, figé après validation.
+- **Bon de commande** : rappel « Envoyée, pas encore confirmée par le fournisseur » et liens entre une commande et ses reliquats.
+
 ## [0.190.0] — 04/12/2026 — Premiers parcours du restaurant pilote
 
 ### Ajouté

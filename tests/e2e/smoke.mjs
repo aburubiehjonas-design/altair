@@ -1059,6 +1059,36 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   await ctx.close();
 });
 
+await step("tablette : commandes du jour en tuiles, commandes récurrentes, import d'inventaire avec aperçu", async () => {
+  const ctx = await browser.newContext({ ...devices["iPad (gen 7)"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local");
+  await p.fill("#password", PW);
+  await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/achats/commandes/du-jour");
+  await p.getByRole("heading", { name: "Commandes du jour" }).waitFor();
+  if (await p.locator("[data-order-tiles]").count()) await p.locator("[data-supplier-tile]").first().waitFor();
+  await shot(p, "18b-commandes-du-jour-tablette");
+  await p.goto(BASE + "/achats/commandes/recurrentes");
+  await p.getByRole("heading", { name: "Commandes récurrentes" }).waitFor();
+  // Import d'inventaire : CSV en grammes, converti en kilos dans l'aperçu ; rien n'est écrit avant la confirmation.
+  await p.goto(BASE + "/stocks/inventaires/importer");
+  await p.setInputFiles("#i-file", { name: "inventaire-e2e.csv", mimeType: "text/csv", buffer: Buffer.from("Désignation;Quantité;Unité\nTomates E2E;2500;g\n", "utf8") });
+  await p.click("button:has-text('Lire le fichier')");
+  await p.locator("[data-import-preview]").waitFor();
+  await p.getByText("Unité convertie").first().waitFor();
+  await p.getByText("2,5 kg").first().waitFor();
+  await shot(p, "18c-import-inventaire");
+  await p.getByRole("button", { name: /Créer l.inventaire en brouillon/ }).click();
+  await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}\?import=1/);
+  await p.getByText("Inventaire importé en brouillon.").waitFor();
+  await p.click("button:has-text('Supprimer ce brouillon')");
+  await p.waitForURL(/\/stocks\/inventaires$/);
+  await ctx.close();
+});
+
 await step("HACCP sur téléphone : tournée des températures, hors plage avec action corrective, contrôle à réception", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
   const p = await ctx.newPage();

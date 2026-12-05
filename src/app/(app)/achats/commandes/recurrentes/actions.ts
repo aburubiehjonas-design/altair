@@ -1,0 +1,42 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { OrderError } from "@/lib/services/orders";
+import { OrderTemplateError, prepareFromTemplate, saveOrderTemplate, setOrderTemplateActive, type OrderTemplateInput } from "@/lib/services/order-templates";
+import type { FormState } from "@/components/ui/action-form";
+
+function toError(e: unknown): FormState {
+  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof OrderTemplateError || e instanceof OrderError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[commandes récurrentes]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
+
+export async function saveTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("purchases.manage");
+  const id = String(f.get("id") ?? "") || null;
+  let saved: string;
+  try { saved = (await saveOrderTemplate(s.ctx, id, JSON.parse(String(f.get("payload") ?? "{}")) as OrderTemplateInput)).id; }
+  catch (e) { return e instanceof SyntaxError ? { status: "error", message: "Formulaire invalide." } : toError(e); }
+  revalidatePath("/achats/commandes/recurrentes");
+  redirect(`/achats/commandes/recurrentes/${saved}?ok=1`);
+}
+
+export async function prepareTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("purchases.manage");
+  let id: string;
+  try { id = (await prepareFromTemplate(s.ctx, String(f.get("id") ?? ""))).id; } catch (e) { return toError(e); }
+  revalidatePath("/achats", "layout");
+  redirect(`/achats/commandes/${id}`);
+}
+
+export async function toggleTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("purchases.manage");
+  const active = f.get("active") === "1";
+  try { await setOrderTemplateActive(s.ctx, String(f.get("id") ?? ""), active); } catch (e) { return toError(e); }
+  revalidatePath("/achats/commandes/recurrentes", "layout");
+  return { status: "success", message: active ? "Commande récurrente réactivée." : "Commande récurrente en pause : plus de brouillon automatique." };
+}
