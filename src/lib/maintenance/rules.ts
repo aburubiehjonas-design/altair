@@ -124,6 +124,8 @@ export interface CostLine {
   date: string;
   equipmentId: string;
   equipmentName: string;
+  /** Type d'équipement (froid, cuisson, lave-vaisselle…) pour la répartition par catégorie. */
+  equipmentKind?: string | null;
   repairer: string | null;
   kind: CostKind;
   amountHt: string | null;
@@ -139,6 +141,8 @@ export interface CostReport {
   byKind: { kind: CostKind; label: string; bucket: CostBucket }[];
   byEquipment: { id: string; name: string; months: string[]; bucket: CostBucket }[];
   byRepairer: { name: string; bucket: CostBucket }[];
+  /** Par catégorie d'équipement (code de type d'équipement). */
+  byCategory: { code: string; bucket: CostBucket }[];
 }
 
 const empty = (): CostBucket => ({ totalHt: "0.00", count: 0, ttcOnly: "0.00", ttcOnlyCount: 0 });
@@ -155,6 +159,7 @@ export function buildCostReport(year: number, lines: readonly CostLine[]): CostR
   const kinds = new Map<CostKind, CostBucket>(COST_KINDS.map((k) => [k.code, empty()]));
   const eqs = new Map<string, { id: string; name: string; months: CostBucket[]; bucket: CostBucket }>();
   const reps = new Map<string, { name: string; bucket: CostBucket }>();
+  const cats = new Map<string, CostBucket>();
   for (const l of lines) {
     if (Number(l.date.slice(0, 4)) !== year) continue;
     const m = Number(l.date.slice(5, 7)) - 1;
@@ -165,6 +170,9 @@ export function buildCostReport(year: number, lines: readonly CostLine[]): CostR
     const key = normalized(rName) || rName;
     const r = reps.get(key) ?? { name: rName, bucket: empty() };
     add(r.bucket, l); reps.set(key, r);
+    const c = l.equipmentKind ?? "autre";
+    const cb = cats.get(c) ?? empty();
+    add(cb, l); cats.set(c, cb);
   }
   const byTotal = (a: { bucket: CostBucket }, b: { bucket: CostBucket }) => new D(b.bucket.totalHt).comparedTo(new D(a.bucket.totalHt)) || b.bucket.count - a.bucket.count;
   return {
@@ -172,7 +180,51 @@ export function buildCostReport(year: number, lines: readonly CostLine[]): CostR
     byKind: COST_KINDS.map((k) => ({ kind: k.code, label: k.label, bucket: kinds.get(k.code)! })),
     byEquipment: [...eqs.values()].sort(byTotal).map((e) => ({ id: e.id, name: e.name, months: e.months.map((b) => b.totalHt), bucket: e.bucket })),
     byRepairer: [...reps.values()].sort(byTotal),
+    byCategory: [...cats.entries()].map(([code, bucket]) => ({ code, bucket })).sort(byTotal),
   };
+}
+
+/* ──────────────── Budget, équipements trop chers, garantie ──────────────── */
+
+/**
+ * Budget annuel : consommé (%), reste, et rythme : le budget au prorata des jours écoulés de l'année (au jour `to`).
+ * « En avance sur le budget » quand la dépense dépasse ce prorata. Une estimation de gestion, pas un résultat comptable.
+ */
+export function budgetStatus(budgetHt: string, spentHt: string, year: number, to: string) {
+  const budget = new D(budgetHt), spent = new D(spentHt);
+  const start = Date.UTC(year, 0, 1), end = Date.UTC(year + 1, 0, 1);
+  const days = Math.round((end - start) / 86_400_000);
+  const elapsed = Math.min(days, Math.max(0, Math.round((Date.parse(`${to}T00:00:00Z`) - start) / 86_400_000) + 1));
+  const prorata = budget.times(elapsed).div(days);
+  return {
+    budgetHt: budget.toFixed(2), spentHt: spent.toFixed(2),
+    remainingHt: budget.minus(spent).toFixed(2),
+    consumedPct: budget.gt(0) ? spent.times(100).div(budget).toDecimalPlaces(0).toFixed(0) : null,
+    prorataHt: prorata.toFixed(2),
+    overPace: spent.gt(prorata),
+    over: spent.gt(budget),
+  };
+}
+
+/** Seuil de répétition : à partir de 3 réparations en 12 mois, un équipement est signalé même sans prix d'achat connu. */
+export const REPEAT_REPAIRS = 3;
+
+/**
+ * Équipements qui coûtent trop cher : réparations des 12 derniers mois ≥ seuil du prix d'achat (repairVerdict),
+ * ou au moins REPEAT_REPAIRS réparations. Raison lisible pour chacun ; triés du plus cher au moins cher.
+ */
+export function costlyEquipment<T extends { id: string; name: string; cost12Ht: string | null; repairs12: number; verdict: { ratioPct: number; replace: boolean } | null }>(rows: readonly T[]) {
+  return rows.flatMap((r) => {
+    const reasons: string[] = [];
+    if (r.verdict?.replace) reasons.push(`réparations des 12 derniers mois = ${r.verdict.ratioPct} % du prix d'achat`);
+    if (r.repairs12 >= REPEAT_REPAIRS) reasons.push(`${r.repairs12} réparations en 12 mois`);
+    return reasons.length ? [{ ...r, reasons }] : [];
+  }).sort((a, b) => new D(b.cost12Ht ?? "0").comparedTo(new D(a.cost12Ht ?? "0")));
+}
+
+/** Réparation facturée alors que l'équipement était encore sous garantie (à vérifier avec le réparateur). */
+export function paidUnderWarranty(kind: string, invoiceDate: string, warrantyUntil: string | null): boolean {
+  return kind === "reparation" && !!warrantyUntil && invoiceDate <= warrantyUntil;
 }
 
 /** Part du chiffre d'affaires HT (en %, 1 décimale) ; null sans chiffre d'affaires. */

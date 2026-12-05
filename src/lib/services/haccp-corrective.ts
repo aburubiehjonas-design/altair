@@ -10,7 +10,8 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { cleaningDue } from "@/lib/haccp/rules";
-import { previousDay, sensorSilent, SENSOR_SILENT_MINUTES, type CorrectiveSource } from "@/lib/haccp/automation";
+import { previousDay, sensorSilent, type CorrectiveSource } from "@/lib/haccp/automation";
+import { dispatchNotification, membersWith } from "./notification-center";
 import { HaccpError } from "@/lib/haccp/errors";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -132,9 +133,15 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
     .innerJoin(schema.equipment, eq(schema.equipment.id, schema.temperatureSensors.equipmentId))
     .where(and(isNull(schema.temperatureSensors.archivedAt), isNull(schema.equipment.archivedAt)));
   for (const { s, eqName } of sensors) {
-    if (!sensorSilent(s.lastSeenAt ? new Date(s.lastSeenAt) : null, new Date(s.createdAt), now)) continue;
+    if (!sensorSilent(s.lastSeenAt ? new Date(s.lastSeenAt) : null, new Date(s.createdAt), now, s.silentAfterMinutes)) continue;
+    const delay = s.silentAfterMinutes % 60 ? `${s.silentAfterMinutes} min` : `${s.silentAfterMinutes / 60} h`;
+    const title = `Sonde « ${s.name} » (${eqName}) muette`;
     if (await open({ organizationId: s.organizationId, establishmentId: s.establishmentId, source: "sonde_muette", sourceId: s.id, dedupKey: `sonde_muette:${s.id}:${today}`,
-      title: `Sonde « ${s.name} » (${eqName}) muette`, detail: `Aucune mesure reçue depuis plus de ${SENSOR_SILENT_MINUTES / 60} h${s.lastSeenAt ? ` (dernière : ${new Date(s.lastSeenAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })})` : " (jamais reçue)"}. Vérifier la pile, le réseau ou la passerelle ; faire les relevés à la main en attendant.`, detectedAt: now })) rep.silent++;
+      title, detail: `Aucune mesure reçue depuis plus de ${delay}${s.lastSeenAt ? ` (dernière : ${new Date(s.lastSeenAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })})` : " (jamais reçue)"}. Vérifier la pile, le réseau ou la passerelle ; faire les relevés à la main en attendant. Les mesures manquantes ne sont jamais reconstituées.`, detectedAt: now })) {
+      rep.silent++;
+      const to = await membersWith(dbx, s.organizationId, "haccp.manage", s.establishmentId);
+      if (to.length) await dispatchNotification(dbx, s.organizationId, to, { category: "hygiene", kind: "sonde_muette", title, body: `Plus de mesure depuis ${delay}. Relevés à la main en attendant.`, href: "/haccp/sondes" });
+    }
   }
 
   // 2. Relevés de température de la veille : un écart par établissement et par jour.

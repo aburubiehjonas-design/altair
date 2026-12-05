@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.191.0] — 05/12/2026 — Thermomètres connectés et coûts de maintenance (cahier V2 §11 et §13)
+
+### Ajouté
+- **Sondes de température** : passerelles des fabricants Disruptive Technologies (Data Connector), LoRaWAN via The Things Stack (Milesight, Elsys, Dragino…) et Shelly (Wi-Fi) ; un capteur inconnu apparaît sous sa passerelle et se rattache à un équipement en un clic (`/api/haccp/sondes/[fabricant]/[jeton]`).
+- **Dépassements de température** : début, fin, durée, pic, action corrective et panne liée ; délai de tolérance réglable par sonde (porte ouverte pendant une livraison) ; notification immédiate aux responsables HACCP ; « Déclarer une panne » depuis un dépassement.
+- **Pile et réseau** transmis par le capteur (jamais estimés), notification « pile faible » ; délai « sonde muette » réglable par sonde avec notification ; trous de données des 7 derniers jours affichés et jamais comblés.
+- **Coûts de maintenance** : budget annuel HT (consommé, reste, rythme au prorata), dépenses par catégorie d'équipement, devis en attente, factures impayées selon Pennylane, équipements qui coûtent trop cher (ratio au prix d'achat ou 3 réparations en 12 mois), réparations facturées sous garantie.
+- **Signalement Flash → maintenance** : `reportMaintenanceFromFlash` crée la panne ou rejoint celle déjà ouverte sur le même équipement (idempotent par Flash ; équipement « Bâtiment et divers » sans équipement précis) ; signalements visibles sur la fiche de la panne.
+
+### Modifié
+- Une action corrective de sonde close alors que la température est toujours hors plage en rouvre une nouvelle.
+- Migration 0136 (provisoire) : tables `temperature_sensor_gateways`, `temperature_excursions`, `maintenance_budgets`, `maintenance_issue_signals`, colonnes pile/réseau/délais sur `temperature_sensors` (RLS activée).
+
 ## [0.190.0] — 04/12/2026 — Premiers parcours du restaurant pilote
 
 ### Ajouté

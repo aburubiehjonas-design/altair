@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { MaintenanceError, listInterventions } from "@/lib/services/maintenance";
 import { issueRepairs } from "@/lib/services/maintenance-repairs";
+import { issueSignals } from "@/lib/services/maintenance-flash";
 import { INTERVENTION_KINDS, interventionKindLabel, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
 import { INVOICE_SOURCES, ISSUE_STAGES, quoteStatusLabel } from "@/lib/maintenance/rules";
 import { Money, formatEUR } from "@/lib/finance";
@@ -25,7 +26,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
   try { data = await issueRepairs(s.ctx, id); } catch (e) { if (e instanceof MaintenanceError) notFound(); throw e; }
   const { issue, quotes, invoices, validated, suggestions, stage, closed, waitingInvoice } = data;
   const canManage = hasPermission(s.ctx, "maintenance.manage"), canApprove = hasPermission(s.ctx, "maintenance.approve");
-  const interventions = await listInterventions(s.ctx, issue.establishmentId, { issueId: issue.id });
+  const [interventions, signals] = await Promise.all([listInterventions(s.ctx, issue.establishmentId, { issueId: issue.id }), issueSignals(s.ctx, issue.id)]);
   const active = invoices.find((i) => !i.cancelledAt) ?? null;
   const today = todayParis();
   const stageIndex = ISSUE_STAGES.findIndex((x) => x.code === stage);
@@ -52,6 +53,12 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {issue.hasPhoto && <a href={`/maintenance/photo/${issue.id}`} target="_blank" rel="noopener"><img src={`/maintenance/photo/${issue.id}`} alt="Photo de la panne" className="mb-3 max-h-72 rounded-xl border border-border" /></a>}
           {issue.status === "resolu" && <p className="text-sm text-success">Réparée le {fmtDateTime(issue.resolvedAt!)} : {issue.resolution}</p>}
+          {signals.length > 0 && (
+            <div className="mb-3 rounded-xl bg-surface-2 p-3" data-signals>
+              <p className="text-xs font-semibold">Signalé dans le Flash ({signals.length})</p>
+              <ul className="mt-1 space-y-1 text-xs">{signals.map((x) => <li key={x.id}>{fmtDateTime(x.reportedAt)} · {x.by}{x.createdIssue ? " (a ouvert la panne)" : ""} : {x.text}</li>)}</ul>
+            </div>
+          )}
           {canManage && <div className="mt-4"><IssueStatusForm id={issue.id} status={issue.status} /></div>}
           <p className="mt-4 text-sm"><Link href={`/maintenance/equipements/${issue.equipmentId}`} className="text-accent hover:underline">Fiche de l&apos;équipement</Link></p>
         </Card>

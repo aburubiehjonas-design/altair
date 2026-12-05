@@ -12,15 +12,15 @@ import { toDecimal } from "@/lib/finance";
 import type { Figure } from "@/lib/finance/data-status";
 import { DOCUMENT_MAX_BYTES, readRepairDocument, sniffDocumentMime } from "@/lib/maintenance/document-reader";
 import type { ReadDocument } from "@/lib/maintenance/invoice-text";
-import { autoMatch, buildCostReport, issueStage, kindOfIntervention, scoreCandidates, shareOfRevenue, type CostLine, type MatchCandidate } from "@/lib/maintenance/rules";
-import { MaintenanceError, cost, getIssue } from "./maintenance";
+import { autoMatch, budgetStatus, buildCostReport, costlyEquipment, issueStage, paidUnderWarranty, kindOfIntervention, scoreCandidates, shareOfRevenue, type CostLine, type MatchCandidate } from "@/lib/maintenance/rules";
+import { MaintenanceError, cost, equipmentRegister, getIssue } from "./maintenance";
 import { dispatchNotification, membersWith } from "./notification-center";
 import { getOperatingResult } from "./reporting";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-const Q = schema.maintenanceQuotes, I = schema.maintenanceInvoices, P = schema.maintenanceIssues, R = schema.pennylaneRecords;
+const Q = schema.maintenanceQuotes, I = schema.maintenanceInvoices, P = schema.maintenanceIssues, R = schema.pennylaneRecords, B = schema.maintenanceBudgets;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
@@ -379,10 +379,10 @@ export async function costLines(ctx: AccessContext, establishmentId: string, fro
   await requireEstablishment(ctx, establishmentId, dbx);
   const iv = schema.maintenanceInterventions, E = schema.equipment;
   const [invoices, interventions] = await Promise.all([
-    dbx.select({ date: I.invoiceDate, equipmentId: I.equipmentId, equipmentName: E.name, repairer: I.repairer, kind: I.kind, amountHt: I.amountHt, amountTtc: I.amountTtc }).from(I)
+    dbx.select({ date: I.invoiceDate, equipmentId: I.equipmentId, equipmentName: E.name, equipmentKind: E.kind, repairer: I.repairer, kind: I.kind, amountHt: I.amountHt, amountTtc: I.amountTtc }).from(I)
       .innerJoin(E, eq(E.id, I.equipmentId))
       .where(and(eq(I.organizationId, ctx.organizationId), eq(I.establishmentId, establishmentId), isNull(I.cancelledAt), sql`${I.invoiceDate} BETWEEN ${from}::date AND ${to}::date`)),
-    dbx.select({ date: iv.performedOn, equipmentId: iv.equipmentId, equipmentName: E.name, repairer: iv.provider, kind: iv.kind, issueId: iv.issueId, amountHt: iv.costHt }).from(iv)
+    dbx.select({ date: iv.performedOn, equipmentId: iv.equipmentId, equipmentName: E.name, equipmentKind: E.kind, repairer: iv.provider, kind: iv.kind, issueId: iv.issueId, amountHt: iv.costHt }).from(iv)
       .innerJoin(E, eq(E.id, iv.equipmentId))
       .where(and(eq(iv.organizationId, ctx.organizationId), eq(iv.establishmentId, establishmentId), isNull(iv.cancelledAt), isNotNull(iv.costHt),
         sql`${iv.performedOn} BETWEEN ${from}::date AND ${to}::date`,
@@ -390,8 +390,8 @@ export async function costLines(ctx: AccessContext, establishmentId: string, fro
   ]);
   const amt = (v: string | null) => (v === null ? null : toDecimal(v, "Montant").toFixed(2));
   return [
-    ...invoices.map((r) => ({ date: r.date, equipmentId: r.equipmentId, equipmentName: r.equipmentName, repairer: r.repairer, kind: r.kind as CostLine["kind"], amountHt: amt(r.amountHt), amountTtc: amt(r.amountTtc), source: "facture" as const })),
-    ...interventions.map((r) => ({ date: r.date, equipmentId: r.equipmentId, equipmentName: r.equipmentName, repairer: r.repairer, kind: kindOfIntervention(r.kind, !!r.issueId), amountHt: amt(r.amountHt), amountTtc: null, source: "intervention" as const })),
+    ...invoices.map((r) => ({ date: r.date, equipmentId: r.equipmentId, equipmentName: r.equipmentName, equipmentKind: r.equipmentKind, repairer: r.repairer, kind: r.kind as CostLine["kind"], amountHt: amt(r.amountHt), amountTtc: amt(r.amountTtc), source: "facture" as const })),
+    ...interventions.map((r) => ({ date: r.date, equipmentId: r.equipmentId, equipmentName: r.equipmentName, equipmentKind: r.equipmentKind, repairer: r.repairer, kind: kindOfIntervention(r.kind, !!r.issueId), amountHt: amt(r.amountHt), amountTtc: null, source: "intervention" as const })),
   ];
 }
 
@@ -445,5 +445,50 @@ export async function maintenanceCostReport(ctx: AccessContext, establishmentId:
       finance = { revenueHt: null, sharePct: null, chargesMaintenanceHt: null, gapHt: null };
     }
   }
-  return { year, from, to, report, prevSame, prevFull, totalFigure, prevFigure, monthFigure, committed, finance };
+  const [budgetRow] = await dbx.select({ amountHt: B.amountHt }).from(B).where(and(eq(B.organizationId, ctx.organizationId), eq(B.establishmentId, establishmentId), eq(B.year, year)));
+  const budget = budgetRow ? budgetStatus(budgetRow.amountHt, report.total.totalHt, year, to) : null;
+  const budgetFigure = figure("maintenance_budget", `Budget ${year} (HT)`, budget ? budget.budgetHt : null, from, end, "Budget annuel de réparation et d'entretien fixé par la direction", ["maintenance_budgets"],
+    { status: budget ? "forecast" : "missing", reliability: budget ? "medium" : "none" });
+
+  // Devis reçus, pas encore validés ni refusés (non comptés : ni engagés, ni payés).
+  const pending = await dbx.select({ issueId: Q.issueId, repairer: Q.repairer, amountHt: Q.amountHt, amountTtc: Q.amountTtc, receivedOn: Q.receivedOn, equipmentName: schema.equipment.name, title: P.title })
+    .from(Q).innerJoin(P, eq(P.id, Q.issueId)).innerJoin(schema.equipment, eq(schema.equipment.id, P.equipmentId))
+    .where(and(eq(Q.organizationId, ctx.organizationId), eq(Q.establishmentId, establishmentId), eq(Q.status, "a_valider")));
+
+  // Factures non payées : seul Pennylane connaît le paiement ; une facture déposée ou saisie a un paiement « inconnu ».
+  const invoices = await dbx.select({ id: I.id, issueId: I.issueId, equipmentId: I.equipmentId, equipmentName: schema.equipment.name, warrantyUntil: schema.equipment.warrantyUntil,
+    repairer: I.repairer, kind: I.kind, invoiceDate: I.invoiceDate, invoiceNumber: I.invoiceNumber, amountHt: I.amountHt, amountTtc: I.amountTtc, source: I.source,
+    paymentStatus: R.paymentStatus, remaining: R.remaining, dueDate: R.dueDate })
+    .from(I).innerJoin(schema.equipment, eq(schema.equipment.id, I.equipmentId)).leftJoin(R, eq(R.id, I.pennylaneRecordId))
+    .where(and(eq(I.organizationId, ctx.organizationId), eq(I.establishmentId, establishmentId), isNull(I.cancelledAt), sql`${I.invoiceDate} BETWEEN ${prevFrom}::date AND ${end}::date`));
+  const unpaid = invoices.filter((x) => x.source === "pennylane" && (x.paymentStatus === "unpaid" || x.paymentStatus === "partial"));
+  const paymentUnknown = invoices.filter((x) => x.source !== "pennylane" && x.invoiceDate >= from).length;
+  const underWarranty = invoices.filter((x) => x.invoiceDate >= from && paidUnderWarranty(x.kind, x.invoiceDate, x.warrantyUntil));
+
+  // Équipements qui coûtent trop cher (12 derniers mois glissants, établissement entier).
+  const register = await equipmentRegister(ctx, establishmentId, now, dbx);
+  const costly = costlyEquipment(register.map((r) => ({ id: r.equipment.id, name: r.equipment.name, cost12Ht: r.cost12Ht, repairs12: r.repairs12, verdict: r.verdict, purchasePriceHt: r.equipment.purchasePriceHt })));
+
+  return { year, from, to, report, prevSame, prevFull, totalFigure, prevFigure, monthFigure, committed, finance, budget, budgetFigure, pending, unpaid, paymentUnknown, underWarranty, costly,
+    canSetBudget: hasPermission(ctx, "maintenance.approve") };
+}
+
+export const budgetSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  year: z.coerce.number().int().min(2000).max(2100),
+  amountHt: cost.refine((v) => v !== null, "Montant du budget obligatoire"),
+});
+
+/** Budget annuel HT de réparation et d'entretien (direction : droit maintenance.approve). Un seul par établissement et par an. */
+export async function setMaintenanceBudget(ctx: AccessContext, input: z.input<typeof budgetSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.approve");
+  const d = budgetSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(B).where(and(eq(B.establishmentId, d.establishmentId), eq(B.year, d.year)));
+    const [row] = await tx.insert(B).values({ organizationId: ctx.organizationId, establishmentId: d.establishmentId, year: d.year, amountHt: d.amountHt!, updatedBy: ctx.userId })
+      .onConflictDoUpdate({ target: [B.establishmentId, B.year], set: { amountHt: d.amountHt!, updatedBy: ctx.userId, updatedAt: new Date() } }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "maintenance_budget.set", entityType: "maintenance_budget", entityId: row!.id, before: before ?? null, after: row });
+    return row!;
+  });
 }

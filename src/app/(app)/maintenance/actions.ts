@@ -5,7 +5,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MaintenanceError, cancelIntervention, recordIntervention, reportIssue, saveEquipmentDetails, setIssueStatus } from "@/lib/services/maintenance";
-import { addQuote, attachInvoice, decideQuote, detachInvoice } from "@/lib/services/maintenance-repairs";
+import { addQuote, attachInvoice, decideQuote, detachInvoice, setMaintenanceBudget } from "@/lib/services/maintenance-repairs";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -89,4 +89,11 @@ export async function attachInvoiceAction(_p: FormState, f: FormData): Promise<F
 }
 export async function detachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("maintenance.manage", async (ctx) => { await detachInvoice(ctx, str(f, "id"), str(f, "reason")); return "Facture détachée (reste visible avec le motif)."; });
+}
+
+export async function setBudgetAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("maintenance.approve", async (ctx) => {
+    const r = await setMaintenanceBudget(ctx, { establishmentId: str(f, "establishmentId"), year: str(f, "year"), amountHt: str(f, "amountHt") });
+    return `Budget ${r.year} enregistré : ${formatEUR(Money.of(r.amountHt))} HT.`;
+  });
 }
