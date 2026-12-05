@@ -10,12 +10,14 @@ import {
 } from "@/lib/services/employee-file";
 import { HrDocumentError, DOC_OPTION_KEYS } from "@/lib/services/hr-documents";
 import { SpaceError } from "@/lib/services/employee-space";
+import { SignatureError, requestSignature } from "@/lib/services/signatures";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof EmployeeFileError || e instanceof PermissionDeniedError || e instanceof HrDocumentError || e instanceof SpaceError) return { status: "error", message: e.message };
+  if (e instanceof EmployeeFileError || e instanceof PermissionDeniedError || e instanceof HrDocumentError || e instanceof SpaceError || e instanceof SignatureError) return { status: "error", message: e.message };
   console.error("[fiche salarié]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
@@ -94,6 +96,13 @@ export async function generateDocumentAction(_p: FormState, f: FormData): Promis
   const [kind, modelContract] = str(f, "model").split("~") as [HrDocKind, string | undefined];
   if (!(kind in HR_DOC_LABELS)) return { status: "error", message: "Choisissez un modèle." };
   const options = Object.fromEntries(DOC_OPTION_KEYS.map((k) => [k, f.get(k) ? String(f.get(k)) : undefined]));
+  if (str(f, "intent") === "signer") {
+    // « Envoyer pour signature » depuis la même fenêtre : le document part par e-mail ; l'exemplaire signé sera rangé dans le dossier.
+    try { await requestSignature(s.ctx, id, kind, modelContract || null, options); } catch (e) { return fail(e); }
+    deliverAfterResponse(s.ctx.organizationId);
+    revalidatePath(`/equipe/${id}`);
+    redirect(back(id, "documents", "&signature=envoyee#signatures"));
+  }
   try {
     await generateToEmployeeFiles(s.ctx, id, { kind, contractId: modelContract || str(f, "contractId") || null, title: str(f, "title"), category: str(f, "category") || null,
       options, visibleToEmployee: f.get("visible") === "on" });

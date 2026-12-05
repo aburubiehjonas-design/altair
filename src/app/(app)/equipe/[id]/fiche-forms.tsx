@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { addCoverageAction, generateDocumentAction, saveAvailabilityAction } from "../fiche-actions";
-import { sendForSignatureAction } from "../signature-actions";
+const DOC_KEYS = ["warningKind", "rank", "date", "detail", "endDate", "amount", "month", "stc_salaire", "stc_conges", "stc_fin_contrat", "stc_rupture", "stc_autres"];
 
 const primary = "inline-flex h-10 items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
 const secondary = "inline-flex h-10 items-center justify-center rounded-full border border-border bg-surface px-5 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
@@ -136,13 +136,15 @@ export function GenerateDocumentForm({ employeeId, models, categories, warningKi
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visible" /> Le montrer au salarié dans son espace</label>
       {m && (
         <div className="flex flex-wrap gap-2">
-          <button type="submit" formAction={`/equipe/${employeeId}/document`} formMethod="get" formTarget="_blank" className={secondary}
-            onClick={(e) => { const f = e.currentTarget.form!; f.querySelector<HTMLInputElement>("input[name=type]")!.value = m.kind; f.querySelector<HTMLInputElement>("input[name=c]")!.value = m.contractId ?? ""; }}>Aperçu</button>
-          {m.signable && <button type="submit" formAction={sendForSignatureAction} className={secondary}
-            onClick={(e) => { const f = e.currentTarget.form!; f.querySelector<HTMLInputElement>("input[name=type]")!.value = m.kind; f.querySelector<HTMLInputElement>("input[name=c]")!.value = m.contractId ?? ""; }}>Envoyer pour signature</button>}
+          <button type="button" className={secondary} onClick={(e) => {
+            const fd = new FormData(e.currentTarget.form!);
+            const q = new URLSearchParams({ type: m.kind, ...(m.contractId ? { c: m.contractId } : {}) });
+            for (const k of DOC_KEYS) { const v = fd.get(k); if (typeof v === "string" && v) q.set(k, v); }
+            window.open(`/equipe/${employeeId}/document?${q.toString()}`, "_blank", "noopener");
+          }}>Aperçu</button>
+          {m.signable && <button type="submit" name="intent" value="signer" className={secondary}>Envoyer pour signature</button>}
         </div>
       )}
-      <input type="hidden" name="type" defaultValue="" /><input type="hidden" name="c" defaultValue="" />
     </ActionForm>
   );
 }
