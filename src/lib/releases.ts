@@ -25,6 +25,7 @@ export const RELEASES = [
       { text: "Un design plus simple et plus aéré : fond ivoire, bleu marine et une touche de rouge, nouvelle police pour les titres, une petite couleur par catégorie (HACCP en vert, RH & Planning en violet, Achats en orange…)." },
       { text: "Les catégories sont maintenant en haut de l'écran, et les pages de la catégorie choisie dans la colonne de gauche. Recherche, « Une idée ? », notifications, nouveautés, démonstration et changement de restaurant sont juste sous le logo." },
       { text: "Quand une page met du temps à s'afficher, le logo ALTAIR apparaît avec une barre de chargement." },
+      { text: "Plus simple : chaque compte ne voit que ses modules et l'Administration. La boîte à idées, la recherche, la configuration guidée et le slogan sont retirés ; Automatisations, Conformité, Documents, Maintenance et Intégrations sont masqués pour l'instant (rien n'est supprimé)." },
     ],
   },
   {

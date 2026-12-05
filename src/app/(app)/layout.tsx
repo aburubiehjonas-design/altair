@@ -5,7 +5,6 @@ import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { unreadNotificationCount } from "@/lib/services/feedback";
 import { countPendingDrafts } from "@/lib/services/automation-drafts";
-import { PulsePrompt } from "@/components/feedback/pulse";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { TabBar } from "@/components/shell/tab-bar";
 import { InstallHint } from "@/components/shell/install-hint";
@@ -108,10 +107,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </header>
         <div className="flex flex-1 flex-col bg-canvas lg:rounded-tl-[28px] lg:border-l lg:border-t lg:border-border">
           <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 lg:px-10 lg:py-9"><InstallHint />{children}</main>
-          <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+1.5rem)] text-[11px] text-muted lg:px-10">ALTAIR <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> · <Link href="/connect" className="hover:text-fg">État des intégrations</Link> · Tout voir. Tout comprendre. Tout anticiper.</footer>
+          <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+1.5rem)] text-[11px] text-muted lg:px-10">ALTAIR {s.user.platformAdmin ? <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> : `v${CURRENT_RELEASE.version}`}</footer>
         </div>
       </div>
-      {hasPermission(s.ctx, "feedback.use") && <PulsePrompt version={CURRENT_RELEASE.version} />}
       <TabBar tabs={nav.tabs} />
     </div>
   );

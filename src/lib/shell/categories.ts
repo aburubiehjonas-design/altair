@@ -59,8 +59,8 @@ export const PERSONAL_DEFS: Record<string, { label: string; icon: string; exact?
   "/profil": { label: "Mon compte", icon: "UserRound" },
 };
 
-/** Entrées hors catégories, proposées sous le logo (outils) : jamais rangées dans « Mon espace ». */
-export const TOOL_ENTRIES: readonly string[] = ["/idees"];
+/** Entrées jamais rangées dans « Mon espace » : le profil s'ouvre depuis le compte en bas de la colonne (demande du porteur, 05/12/2026). */
+export const TOOL_ENTRIES: readonly string[] = ["/idees", "/moi/profil", "/profil"];
 
 export interface NavEntry {
   href: string;

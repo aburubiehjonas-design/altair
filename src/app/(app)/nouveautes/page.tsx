@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -12,8 +13,11 @@ export const metadata: Metadata = { title: "Nouveautés" };
 
 export default async function NouveautesPage() {
   const s = await requirePage();
+  // Réservée au super-administrateur du site (demande du porteur, 05/12/2026).
+  if (!s.user.platformAdmin) redirect("/");
   await markReleaseSeen(s.ctx, CURRENT_RELEASE.version);
-  const ideas = hasPermission(s.ctx, "feedback.use") ? await deliveredIdeas(s.ctx, 12) : [];
+  // Boîte à idées retirée du site (05/12/2026) : plus de bloc « Vos idées devenues réalité ».
+  const ideas: Awaited<ReturnType<typeof deliveredIdeas>> = [];
   return (
     <>
       <PageHeader eyebrow="Mises à jour" title="Nouveautés" description="Ce qui a changé dans ALTAIR, version par version. Chaque mise à jour du site s'ajoute ici automatiquement." />

@@ -241,6 +241,7 @@
 - Le logo est redessiné en vectoriel à partir du fichier fourni (traçage par couche de couleur) ; favicon et icônes générés depuis ce dessin. Le mot « ALTAIR » est un masque CSS rempli de la couleur du texte, lisible sur fond clair comme sur les bandeaux « encre ».
 - Jetons v4 tirés du logo (ivoire, bleu marine, rouge rare), nouveau jeton `--canvas` (panneau de contenu) et neuf couleurs de catégorie `--mod-*` (texte AA sur leur teinte pâle). Titres, menu et boutons en Outfit ; texte et chiffres en Inter.
 - Les catégories (`src/lib/shell/categories.ts`) rangent les entrées déjà filtrées par `navigationFor` (droits, offres, interrupteurs) : aucune règle d'accès nouvelle. Une catégorie sans page n'apparaît pas ; un module absent de la table rejoint la catégorie de son groupe.
+- Le même jour, Jonas réduit le site à l'essentiel : un compte ne voit que ses modules et l'Administration (interrupteur `outils-secondaires` pour Automatisations, Conformité, Documents, Maintenance, Intégrations, Configuration guidée) ; boîte à idées, recherche, configuration guidée et slogan retirés (pages renvoyées à l'accueil, données gardées) ; Nouveautés réservées au super-administrateur.
 - Ce design remplace la v3 « Ivoire et bordeaux » (ADR de la v0.174) ; le mode clair seul reste la règle.
 
 **Conséquence.** La branche du menu par catégories et favoris (PR #210, non fusionnée) devra être reprise sur ce nouveau cadre si Jonas la relance (K-333).
