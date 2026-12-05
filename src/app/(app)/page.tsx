@@ -19,11 +19,14 @@ import { loadScope } from "./scope-data";
 import { gettingStarted } from "@/lib/services/getting-started";
 import { GettingStarted } from "@/components/onboarding/getting-started";
 import type { ReactNode } from "react";
-import { Activity, ArrowUpRight, Bell, CalendarCheck, Landmark, Receipt, Share2, Star, Target, Users, type LucideIcon } from "lucide-react";
+import { Activity, ArrowUpRight, Bell, Briefcase, CalendarCheck, CloudSun, Euro, HandCoins, Landmark, PackageSearch, Receipt, Share2, ShieldCheck, Star, Target, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import { requestDashboardLayout } from "./request-cache";
 import { landingFor } from "@/lib/shell/navigation";
 import { teamDevelopmentTile } from "@/lib/services/team-development";
-import { blockDef, presetLabel, renderGroups, type BlockKey } from "@/lib/dashboard/layouts";
+import { SIZE_CLASS, blockDef, presetLabel, visibleBlocks, type BlockKey } from "@/lib/dashboard/layouts";
+import { dashboardToday } from "@/lib/services/dashboard-today";
+import { FigureInline } from "@/components/finance/figure";
+import { formatFigure } from "@/components/finance/figure";
 
 const tile = "lift group relative block h-full rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs";
 /** En-tête d'une tuile du centre de commande : pictogramme, libellé et flèche qui apparaît au survol. */
@@ -44,7 +47,7 @@ const frDay = (iso: string) => iso.split("-").reverse().join("/");
 const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 /** Salutation selon l'heure de Paris. */
 const greeting = () => (Number(new Date().toLocaleString("fr-FR", { hour: "2-digit", hour12: false, timeZone: "Europe/Paris" }).slice(0, 2)) >= 18 ? "Bonsoir" : "Bonjour");
-export const metadata: Metadata = { title: "Centre de commande" };
+export const metadata: Metadata = { title: "Tableau de bord" };
 const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "stock"], ["commande", "commande(s)"], ["reception", "écart(s) de réception"], ["avoir", "avoir(s)"], ["marge", "marge(s)"], ["fiche", "fiche(s) incomplète(s)"], ["masse_salariale", "masse salariale"], ["surstock", "surstock(s)"], ["peremption", "date(s) limite(s)"], ["ecart_fournisseur", "écart(s) fournisseur"], ["tresorerie", "trésorerie"]];
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -61,7 +64,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   if (!scope.establishments.length) {
     return (
       <>
-        <PageHeader eyebrow={s.org.name} title="Centre de commande" />
+        <PageHeader eyebrow={s.org.name} title="Tableau de bord" />
         {startCard}
         <EmptyState title="Aucun établissement configuré" action={hasPermission(s.ctx, "structure.manage") ? <Link className={buttonClass()} href="/administration">Créer une société et un établissement</Link> : undefined}>
           Les indicateurs s&apos;afficheront dès qu&apos;un établissement aura été créé et que des ventes auront été importées.
@@ -75,13 +78,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const periods = [scope.period, sameLastYear(scope.period), sameYearsBack(scope.period, 2)] as const;
   // Tout est lancé en même temps : les lectures en base se chevauchent au lieu de s'enchaîner.
   const layout = await requestDashboardLayout(s.ctx);
-  const [results, metrics, alerts, tiles0, team, budget] = await Promise.all([
+  const shown = (...keys: BlockKey[]) => layout.blocks.some((b) => b.visible && keys.includes(b.key));
+  const [results, metrics, alerts, tiles0, team, budget, day] = await Promise.all([
     canFinance ? Promise.all(periods.map((p) => getOperatingResult(s.ctx, scope.establishmentIds, p))) : [null, null, null],
     // Tickets et ticket moyen calculés en base (TEC-001) : aucune ligne de vente chargée pour les 3 périodes.
     canFinance && canSales ? Promise.all(periods.map((p) => getTicketMetrics(s.ctx, scope.establishmentIds, p))) : [null, null, null],
     listAlerts(s.ctx, scope.establishmentIds, today), dashboardTiles(s.ctx, scope.establishmentIds, scope.selection, today),
     layout.blocks.some((b) => b.key === "equipe" && b.visible) ? teamDevelopmentTile(s.ctx, scope.establishmentIds, today) : null,
     canFinance ? budgetVsActual(s.ctx, scope.establishmentIds, today.slice(0, 7), today) : null,
+    // Widgets du jour (V2 § 2) : calculés seulement si l'un d'eux est affiché.
+    shown("ventes_jour", "masse_salariale", "groupes", "commandes", "haccp", "maintenance", "acomptes", "meteo") ? dashboardToday(s.ctx, scope.establishmentIds, today) : null,
   ]);
   const [r, n1, n2] = results;
   const [m, m1, m2] = metrics;
@@ -98,7 +104,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const large: Partial<Record<BlockKey, ReactNode>> = !r ? {} : {
     activite: (
-      <div><SectionTitle>Activité</SectionTitle><section aria-label="Activité" className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      <div><SectionTitle>Activité</SectionTitle><section aria-label="Activité" className="stagger grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3 @7xl:grid-cols-4">
         <FigureCard figure={r.revenueTtc} previous={n1?.revenueTtc} previous2={n2?.revenueTtc} />
         <FigureCard figure={r.revenueHt} previous={n1?.revenueHt} previous2={n2?.revenueHt} />
         <FigureCard figure={r.covers} previous={n1?.covers} previous2={n2?.covers} />
@@ -110,7 +116,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     rentabilite: (
       <div className="space-y-3">
         <SectionTitle hint="Estimations de gestion, jamais un résultat comptable">Rentabilité</SectionTitle>
-        <section aria-label="Rentabilité" className="stagger !mt-0 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <section aria-label="Rentabilité" className="stagger !mt-0 grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3 @7xl:grid-cols-4">
           <FigureCard figure={r.operatingResult} previous={n1?.operatingResult} previous2={n2?.operatingResult} emphasis />
           <FigureCard figure={r.operatingMargin} previous={n1?.operatingMargin} previous2={n2?.operatingMargin} />
           <FigureCard figure={r.grossMargin} previous={n1?.grossMargin} previous2={n2?.grossMargin} />
@@ -168,11 +174,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ),
     budget: budget && (
       <Link href={`/finance/budget${q}`} className={tile} data-tile="budget">
-        <TileLabel icon={Target}>Budget du mois (CA HT)</TileLabel>
+        <TileLabel icon={Target}>Mois en cours (CA HT)</TileLabel>
         <p className={`num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em] ${budgetRevenue?.favourable === true ? "text-success" : budgetRevenue?.favourable === false ? "text-danger" : "text-muted"}`}>
           {budgetRevenue?.attainment ? `${budgetRevenue.attainment.replace(".", ",")} %` : "—"}
         </p>
-        <p className="mt-2 text-xs leading-snug text-muted">{!budget.complete ? "Aucun objectif saisi pour ce mois : fixez-le dans Budget." : budgetRevenue?.attainment ? `de l'objectif à date (${budget.elapsed} j sur ${budget.daysInMonth}). Estimation, pas un résultat comptable.` : "Objectif saisi ; ventes du mois : Donnée manquante."}</p>
+        <dl className="mt-2 space-y-0.5 text-xs leading-snug text-muted" data-month-cumul>
+          <div className="flex justify-between gap-2"><dt>CA cumulé</dt><dd>{budgetRevenue ? <FigureInline figure={budgetRevenue.actual} /> : "Donnée manquante"}</dd></div>
+          <div className="flex justify-between gap-2"><dt>Objectif cumulé</dt><dd className="num">{budgetRevenue?.targetToDate ?? budgetRevenue?.target ? formatEUR(Money.of((budgetRevenue.targetToDate ?? budgetRevenue.target)!)) : "Donnée manquante"}</dd></div>
+          <div className="flex justify-between gap-2"><dt>Objectif du mois</dt><dd className="num">{budgetRevenue?.target ? formatEUR(Money.of(budgetRevenue.target)) : "Donnée manquante"}</dd></div>
+        </dl>
+        <p className="mt-2 text-[11px] leading-snug text-muted">{!budget.complete ? "Aucun objectif saisi pour ce mois : fixez-le dans Objectifs." : `Au prorata : ${budget.elapsed} j sur ${budget.daysInMonth}. Estimation, pas un résultat comptable.`}</p>
       </Link>
     ),
     banque: tiles0.bank && (
@@ -221,9 +232,90 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </p>
       </Link>
     ),
+    ventes_jour: day?.sales && (
+      <Link href={`/rapports/fermeture${q}`} className={tile} data-tile="ventes-jour">
+        <TileLabel icon={Euro}>Ventes du jour</TileLabel>
+        <div className="@container mt-3">
+          <p className="num text-[26px] font-bold leading-none tracking-[-0.035em]" title={day.sales.ttc.formula}>{day.sales.ttc.value === null ? "Donnée manquante" : formatFigure(day.sales.ttc)}<span className="ml-1.5 text-xs font-normal tracking-normal text-muted">TTC</span></p>
+          <dl className="mt-3 grid gap-x-6 gap-y-1 text-xs leading-snug text-muted @sm:grid-cols-2">
+            <div className="flex justify-between gap-2"><dt>CA HT</dt><dd><FigureInline figure={day.sales.ht} /></dd></div>
+            <div className="flex justify-between gap-2"><dt>Objectif du jour (HT)</dt><dd><FigureInline figure={day.sales.targetHt} /></dd></div>
+            <div className="flex justify-between gap-2"><dt>Écart à l&apos;objectif</dt><dd className={day.sales.gapHt.value?.startsWith("-") ? "text-danger" : day.sales.gapHt.value ? "text-success" : ""}><FigureInline figure={day.sales.gapHt} prefix={day.sales.gapHt.value && !day.sales.gapHt.value.startsWith("-") ? "+" : ""} /></dd></div>
+            <div className="flex justify-between gap-2" title={`Même jour de semaine un an avant (${frDay(day.sales.n1Day)})`}><dt>N-1 TTC ({frDay(day.sales.n1Day)})</dt><dd><FigureInline figure={day.sales.n1Ttc} /></dd></div>
+            <div className="flex justify-between gap-2"><dt>Couverts</dt><dd><FigureInline figure={day.sales.covers} /></dd></div>
+            <div className="flex justify-between gap-2"><dt>Ticket moyen</dt><dd><FigureInline figure={day.sales.averageTicket} /></dd></div>
+            <div className="flex justify-between gap-2"><dt>Couvert moyen</dt><dd><FigureInline figure={day.sales.averageCover} /></dd></div>
+          </dl>
+          <p className="mt-2 text-[11px] leading-snug text-muted">Journée en cours : chiffres provisoires, issus des ventes importées. Pennylane reste la comptabilité officielle.</p>
+        </div>
+      </Link>
+    ),
+    masse_salariale: day?.payroll && (
+      <Link href={`/finance/masse-salariale${q}`} className={tile} data-tile="masse-salariale">
+        <TileLabel icon={Wallet}>Masse salariale du mois</TileLabel>
+        <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]" title={day.payroll.actual.formula}>{day.payroll.actual.value === null ? "Donnée manquante" : formatFigure(day.payroll.actual)}<span className="ml-1.5 text-xs font-normal tracking-normal text-muted">réelle</span></p>
+        <dl className="mt-2 space-y-0.5 text-xs leading-snug text-muted">
+          <div className="flex justify-between gap-2"><dt>Prévue (planning)</dt><dd><FigureInline figure={day.payroll.planned} /></dd></div>
+          {day.payroll.ratio && <div className="flex justify-between gap-2"><dt>Masse salariale / CA HT</dt><dd><FigureInline figure={day.payroll.ratio} /></dd></div>}
+          {day.payroll.threshold && <div className="flex justify-between gap-2"><dt>Objectif</dt><dd><FigureInline figure={day.payroll.threshold} /></dd></div>}
+        </dl>
+        <p className="mt-2 text-[11px] leading-snug text-muted">{day.payroll.ratio ? "Estimation chargée (planning, pointages, contrats) : ce n'est pas la paie." : "Ratio et objectif affichés établissement par établissement."}</p>
+      </Link>
+    ),
+    groupes: day?.groups && (
+      <Link href={`/commercial${q}`} className={tile} data-tile="groupes">
+        <TileLabel icon={Briefcase}>Groupes attendus aujourd&apos;hui</TileLabel>
+        <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{day.groups.count}{day.groups.guests ? <span className="text-sm font-normal tracking-normal text-muted"> · {day.groups.guests} pers.</span> : null}</p>
+        <p className="mt-2 text-xs leading-snug text-muted">{day.groups.count ? day.groups.names.join(", ") || "Voir les demandes" : "Aucun groupe prévu aujourd'hui"}</p>
+      </Link>
+    ),
+    commandes: day?.orders && (
+      <Link href={`/achats/commandes${q}`} className={tile} data-tile="commandes">
+        <TileLabel icon={PackageSearch}>Commandes en attente</TileLabel>
+        <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{day.orders.drafts + day.orders.awaiting}</p>
+        <p className={`mt-2 text-xs leading-snug ${day.orders.drafts ? "text-warning" : "text-muted"}`}>{day.orders.drafts + day.orders.awaiting ? `${day.orders.drafts} à envoyer · ${day.orders.awaiting} envoyée(s) sans confirmation` : "Aucune commande en attente"}</p>
+      </Link>
+    ),
+    haccp: day?.haccp && (
+      <Link href={`/haccp${q}`} className={tile} data-tile="haccp">
+        <TileLabel icon={ShieldCheck}>HACCP du jour</TileLabel>
+        <p className={`num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em] ${day.haccp.expected && day.haccp.done < day.haccp.expected ? "text-warning" : ""}`}>{day.haccp.expected ? `${day.haccp.done} / ${day.haccp.expected}` : "—"}</p>
+        <p className="mt-2 text-xs leading-snug text-muted">{day.haccp.expected ? (day.haccp.done < day.haccp.expected ? `${day.haccp.expected - day.haccp.done} contrôle(s) encore à faire` : "Tous les contrôles du jour sont faits") : "Aucun contrôle programmé aujourd'hui"}</p>
+      </Link>
+    ),
+    maintenance: day?.maintenance && (
+      <Link href={`/maintenance${q}`} className={tile} data-tile="maintenance">
+        <TileLabel icon={Wrench}>Maintenance urgente</TileLabel>
+        <p className={`num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em] ${day.maintenance.blocking ? "text-danger" : ""}`}>{day.maintenance.blocking}<span className="text-sm font-normal tracking-normal text-muted"> bloquante{day.maintenance.blocking > 1 ? "s" : ""}</span></p>
+        <p className="mt-2 text-xs leading-snug text-muted">{day.maintenance.open ? `${day.maintenance.open} panne(s) non résolue(s) au total` : "Aucune panne en cours"}</p>
+      </Link>
+    ),
+    acomptes: day?.deposits && (
+      <Link href={`/devis?f=accepte${q ? `&${q.slice(1)}` : ""}`} className={tile} data-tile="acomptes">
+        <TileLabel icon={HandCoins}>Devis : acomptes non reçus</TileLabel>
+        <p className={`num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em] ${day.deposits.count ? "text-warning" : ""}`}>{formatEUR(Money.of(day.deposits.amountTtc ?? "0"))}</p>
+        <p className="mt-2 text-xs leading-snug text-muted">{day.deposits.count ? `${day.deposits.count} devis accepté(s) dont l'acompte n'est pas encaissé` : "Aucun acompte en attente"}</p>
+      </Link>
+    ),
+    meteo: day && (
+      <div className={tile.replace("lift ", "")} data-tile="meteo">
+        <TileLabel icon={CloudSun}>Météo</TileLabel>
+        {day.weather ? (
+          <>
+            <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{day.weather.tMax ? `${day.weather.tMax.replace(".", ",")} °C` : "Donnée manquante"}</p>
+            <p className="mt-2 text-xs leading-snug text-muted">Relevé Météo-France (Paris) du {frDay(day.weather.day)}{day.weather.tMin ? ` · min ${day.weather.tMin.replace(".", ",")} °C` : ""}{day.weather.rainMm ? ` · pluie ${day.weather.rainMm.replace(".", ",")} mm` : ""}. Prévisions par établissement à venir.</p>
+          </>
+        ) : (
+          <>
+            <p className="mt-3 text-[26px] font-bold leading-none tracking-[-0.035em] text-muted">Donnée manquante</p>
+            <p className="mt-2 text-xs leading-snug text-muted">Aucun relevé Météo-France récent. Prévisions par établissement à venir.</p>
+          </>
+        )}
+      </div>
+    ),
   };
-  const groups = renderGroups(layout.blocks, (k) => layout.allowed(k) && (blockDef(k).size === "large" ? !!large[k] : !!tiles[k]));
-  const layoutHas = (...keys: BlockKey[]) => layout.blocks.some((b) => b.visible && keys.includes(b.key));
+  const widgets = visibleBlocks(layout.blocks, (k) => layout.allowed(k) && (blockDef(k).size === "large" ? !!large[k] : !!tiles[k]));
+  const layoutHas = shown;
 
   return (
     <>
@@ -234,7 +326,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-accent"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-aube" />{s.org.name} · <span className="normal-case tracking-normal text-muted">{longDay(today)}</span></p>
             <p className="mt-3 font-serif text-[38px] italic leading-[1.05] text-fg sm:text-[46px]">{greeting()}, {s.user.displayName.split(/\s+/)[0]}.</p>
-            <h1 className="mt-2 text-lg font-semibold tracking-[-0.01em] text-fg/90">Centre de commande</h1>
+            <h1 className="mt-2 text-lg font-semibold tracking-[-0.01em] text-fg/90">Tableau de bord</h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">{scopeLabel}. Chaque chiffre indique sa source, sa formule et son statut. Aucune estimation n&apos;est présentée comme un résultat comptable.</p>
           </div>
           <ScopeFilter action="/" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />
@@ -249,16 +341,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           Importez un fichier de ventes depuis <Link href="/ventes" className="text-accent hover:underline">Ventes</Link> pour alimenter le tableau de bord.
         </Alert></div>
       )}
-      <div className="space-y-8" data-dashboard-layout={layout.preset}>
-        {groups.map((g) => g.kind === "large" ? <div key={g.key} data-block={g.key}>{large[g.key]}</div> : (
-          <section key={g.keys.join("-")} aria-label="Alertes et autres modules" className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {g.keys.map((k) => tiles[k] ? <div key={k}>{tiles[k]}</div> : null)}
-          </section>
+      <div className="mb-3 flex justify-end"><Link href="/tableau-de-bord" className={buttonClass("secondary", "sm")} data-customize>Personnaliser les widgets</Link></div>
+      <div className="stagger grid grid-flow-row-dense gap-4 sm:grid-cols-2 xl:grid-cols-4" data-dashboard-layout={layout.preset}>
+        {widgets.map((b) => (
+          <div key={b.key} className={`@container min-w-0 ${SIZE_CLASS[b.size]}`} data-block={b.key} data-size={b.size}>
+            {blockDef(b.key).size === "large" ? large[b.key] : tiles[b.key]}
+          </div>
         ))}
-        {!groups.length && <EmptyState title="Aucun bloc affiché" action={<Link href="/tableau-de-bord" className={buttonClass("secondary", "sm")}>Choisir les blocs</Link>}>Votre centre de commande est vide : choisissez une fonction ou les blocs à afficher.</EmptyState>}
       </div>
+      {!widgets.length && <EmptyState title="Aucun widget affiché" action={<Link href="/tableau-de-bord" className={buttonClass("secondary", "sm")}>Choisir les widgets</Link>}>Votre tableau de bord est vide : choisissez une fonction ou les widgets à afficher.</EmptyState>}
       <p className="mt-6 text-[11px] text-muted" data-layout-hint>
-        Affichage : {presetLabel(layout.preset)}{!layout.saved && layout.suggested !== "complet" ? " (proposé pour votre fonction)" : ""} · <Link href="/tableau-de-bord" className="text-accent hover:underline">Personnaliser le centre de commande</Link>
+        Affichage : {presetLabel(layout.preset)}{!layout.saved && layout.suggested !== "complet" ? " (proposé pour votre fonction)" : ""} · <Link href="/tableau-de-bord" className="text-accent hover:underline">Personnaliser le tableau de bord</Link>
       </p>
     </>
   );

@@ -2739,7 +2739,7 @@ export const dashboardLayouts = pgTable("dashboard_layouts", {
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   preset: text("preset").notNull(),
-  blocks: jsonb("blocks").$type<{ key: string; visible: boolean }[]>().notNull(),
+  blocks: jsonb("blocks").$type<{ key: string; visible: boolean; size?: string }[]>().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.userId, t.organizationId] })]);
 

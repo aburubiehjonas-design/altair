@@ -3028,7 +3028,7 @@ await step("tableau de bord groupe : établissements côte à côte, total, comp
   await p.goto(BASE + "/groupe");
   await table.locator("tr[data-line=establishment] th a").first().click();
   await p.waitForURL(/\/\?e=/);
-  await p.getByRole("heading", { name: "Centre de commande" }).waitFor();
+  await p.getByRole("heading", { name: "Tableau de bord" }).waitFor();
   await ctx.close();
 });
 

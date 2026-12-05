@@ -20,11 +20,11 @@ async function run(fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => 
 }
 
 export async function applyPresetAction(_p: FormState, f: FormData) {
-  return run(async (ctx) => { await applyDashboardPreset(ctx, String(f.get("preset") ?? "")); return "Centre de commande mis à jour."; });
+  return run(async (ctx) => { await applyDashboardPreset(ctx, String(f.get("preset") ?? "")); return "Tableau de bord mis à jour."; });
 }
 export async function saveLayoutAction(_p: FormState, f: FormData) {
   return run(async (ctx) => {
-    const blocks = DASHBOARD_BLOCKS.filter((b) => f.has(`rank:${b.key}`)).map((b) => ({ key: b.key, visible: f.get(`show:${b.key}`) === "on", rank: Number(f.get(`rank:${b.key}`) || 99) }));
+    const blocks = DASHBOARD_BLOCKS.filter((b) => f.has(`rank:${b.key}`)).map((b) => ({ key: b.key, visible: f.get(`show:${b.key}`) === "on", rank: Number(f.get(`rank:${b.key}`) || 99), size: String(f.get(`size:${b.key}`) ?? "") }));
     await saveDashboardLayout(ctx, blocks);
     return "Disposition enregistrée.";
   });

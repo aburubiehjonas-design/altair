@@ -6,7 +6,7 @@
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { DASHBOARD_BLOCKS, blockDef, isBlockKey, isPreset, presetBlocks, resolveLayout, suggestedPreset, type BlockKey, type LayoutBlock, type PresetCode } from "@/lib/dashboard/layouts";
+import { DASHBOARD_BLOCKS, blockDef, defaultSize, isBlockKey, isPreset, isWidgetSize, presetBlocks, resolveLayout, sizesFor, suggestedPreset, type BlockKey, type LayoutBlock, type PresetCode } from "@/lib/dashboard/layouts";
 import { writeAudit } from "./audit";
 
 export class LayoutError extends Error {}
@@ -40,17 +40,20 @@ export async function applyDashboardPreset(ctx: AccessContext, preset: string, d
 }
 
 /**
- * Disposition personnalisée : ordre (rang 1, 2, 3…) et blocs affichés. Les blocs non transmis gardent leur place, masqués.
- * Rangs égaux : ordre d'origine conservé.
+ * Disposition personnalisée : ordre (rang 1, 2, 3…), widgets affichés et taille (petit, moyen, large). Les blocs non transmis
+ * gardent leur place, masqués. Rangs égaux : ordre d'origine conservé. Taille absente ou non proposée : taille par défaut.
  */
-export async function saveDashboardLayout(ctx: AccessContext, input: { key: string; visible: boolean; rank: number }[], dbx: DB = defaultDb) {
+export async function saveDashboardLayout(ctx: AccessContext, input: { key: string; visible: boolean; rank: number; size?: string }[], dbx: DB = defaultDb) {
   assertPermission(ctx, "dashboard.view");
   const clean = input.filter((b) => isBlockKey(b.key) && Number.isFinite(b.rank));
   if (!clean.length) throw new LayoutError("Aucun bloc reçu.");
   const keys = new Set(clean.map((b) => b.key));
   if (keys.size !== clean.length) throw new LayoutError("Bloc en double.");
-  const ordered = clean.map((b, i) => ({ ...b, i })).sort((a, b) => a.rank - b.rank || a.i - b.i).map((b) => ({ key: b.key as BlockKey, visible: b.visible }));
-  const rest = DASHBOARD_BLOCKS.filter((b) => !keys.has(b.key)).map((b) => ({ key: b.key, visible: false }));
+  const ordered = clean.map((b, i) => ({ ...b, i })).sort((a, b) => a.rank - b.rank || a.i - b.i).map((b): LayoutBlock => {
+    const key = b.key as BlockKey;
+    return { key, visible: b.visible, size: isWidgetSize(b.size) && sizesFor(key).includes(b.size) ? b.size : defaultSize(key) };
+  });
+  const rest = DASHBOARD_BLOCKS.filter((b) => !keys.has(b.key)).map((b): LayoutBlock => ({ key: b.key, visible: false, size: defaultSize(b.key) }));
   await save(ctx, "perso", [...ordered, ...rest], dbx);
 }
 

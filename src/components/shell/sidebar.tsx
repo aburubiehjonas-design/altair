@@ -102,8 +102,8 @@ export function Sidebar({ activePath, personal, menu, favorites: initialFavorite
     const fav = favorites.includes(m.id);
     const draftBadge = m.id === "automatisations" && drafts > 0;
     return (
-      <li key={`${where}-${m.id}`} className="group/fav flex items-center" data-menu-entry={m.id}>
-        <Link href={draftBadge ? "/automatisations/brouillons" : m.href} aria-current={active ? "page" : undefined} title={m.label} className={item(active, m.started)}>
+      <li key={`${where}-${m.id}`} className="group/fav relative flex items-center" data-menu-entry={m.id}>
+        <Link href={draftBadge ? "/automatisations/brouillons" : m.href} aria-current={active ? "page" : undefined} title={m.label} className={`${item(active, m.started)}${fav ? " pr-8" : ""}`}>
           <span className={active ? "text-accent" : "text-muted group-hover:text-fg"}><Icon name={m.icon} /></span>
           <span className="nav-label flex-1 truncate">{m.label}</span>
           {!m.started && m.phase !== null && <span className="nav-extra text-[9px] font-medium text-muted" title={`Prévu en phase ${m.phase}`}>P{m.phase}</span>}
@@ -111,7 +111,7 @@ export function Sidebar({ activePath, personal, menu, favorites: initialFavorite
         </Link>
         <button type="button" onClick={() => toggleFavorite(m.id)} aria-pressed={fav} data-favorite-toggle={m.id}
           aria-label={fav ? `Retirer ${m.label} des favoris` : `Ajouter ${m.label} aux favoris`} title={fav ? "Retirer des favoris" : "Ajouter aux favoris"}
-          className={`nav-extra ml-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md hover:bg-surface-2 focus-visible:opacity-100 ${fav ? "text-aube" : "text-muted opacity-0 group-hover/fav:opacity-100"}`}>
+          className={`nav-extra absolute right-0.5 top-0.5 grid h-7 w-7 place-items-center rounded-md bg-surface/90 hover:bg-surface-2 focus-visible:opacity-100 ${fav ? "text-aube" : "text-muted opacity-0 group-hover/fav:opacity-100"}`}>
           <Star className={`h-3.5 w-3.5 ${fav ? "fill-current" : ""}`} aria-hidden />
         </button>
       </li>
