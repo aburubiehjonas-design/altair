@@ -18,8 +18,7 @@ import { CategoryBar } from "@/components/shell/category-bar";
 import { SideTools } from "@/components/shell/side-tools";
 import { AltairMark } from "@/components/brand/logo";
 import { viewFor } from "@/lib/modules/packs";
-import { enterDemoAction, leaveDemoAction, switchOrganizationAction } from "./actions";
-import { DemoToggle } from "@/components/shell/demo-toggle";
+import { switchOrganizationAction } from "./actions";
 import { logoutAction } from "../login/actions";
 import { OperatorBar } from "../tablette/operator-bar";
 import { TabletTabs } from "../tablette/tablet-tabs";
@@ -61,7 +60,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {s.orgs.length > 1 && <button className="h-9 shrink-0 rounded-full border border-border bg-surface px-3 text-xs font-medium text-muted shadow-xs hover:border-border-strong hover:text-fg" type="submit">Changer</button>}
       </form>
       {s.org.isTest && <p className="nav-extra mb-1 ml-1 inline-flex w-fit items-center rounded-full bg-info/15 px-2 py-0.5 text-[11px] font-semibold text-info" title="Société interne servant aux essais : ce n'est pas un vrai restaurant.">Société de test</p>}
-      {s.user.platformAdmin && <DemoToggle inDemo={s.org.isDemo} action={s.org.isDemo ? leaveDemoAction : enterDemoAction} />}
     </>} />
   );
   const account = (

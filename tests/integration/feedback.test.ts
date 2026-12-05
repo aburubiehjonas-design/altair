@@ -142,7 +142,7 @@ describe("Boîte à idées", () => {
     // Vieillir la question de 8 jours : elle passe en retard et déclenche l'alerte.
     await db.update(schema.feedbackItems).set({ createdAt: new Date(Date.now() - 8 * 864e5) }).where(eq(schema.feedbackItems.id, q));
     expect((await triageQueue(A.ctx)).find((r) => r.id === q)?.late).toBe(true);
-    // Boîte à idées retirée du site (05/12/2026, v0.199) : plus d'alerte « idées sans réponse ».
+    // Boîte à idées retirée du site (05/12/2026, v0.200) : plus d'alerte « idées sans réponse ».
     expect((await listAlerts(A.ctx, [], "2026-11-29")).filter((a) => a.kind === "idee")).toHaveLength(0);
     expect((await listAlerts({ ...A.ctx, role: "manager" }, [], "2026-11-29")).some((a) => a.kind === "idee")).toBe(false);
     await addComment(A.ctx, q, { body: "Dans Mon profil, rubrique Documents." });

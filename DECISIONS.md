@@ -2,6 +2,7 @@
 
 | N° | Date | Décision | Raison | Réversible |
 |---|---|---|---|---|
+| ADR-211 | 05/12/2026 | Retrait du mode démonstration (demande du porteur, v0.199) : bouton du super-administrateur, actions et contenu « tout relié » supprimés, ADR-168 abandonnée. Les organisations `altair-demo-u-…` déjà créées sont suspendues sans accès par la migration 0140 (rien effacé). La base de test `pnpm db:seed-demo` (`altair-demo`) et les garde-fous `is_demo` restent pour la CI et les e2e | Le porteur ne veut plus de démonstration dans le logiciel ; la CI a besoin d'une base fictive isolée | Oui |
 | ADR-210 | 05/12/2026 | Reliquat = nouveau bon rattaché (`backorder_of_id`) plutôt qu'un statut « partiellement reçue » ; commandes récurrentes en tables `order_templates` (RLS), préparées en brouillon par le planificateur au nom du créateur, jamais envoyées ; import d'inventaire sans nouvelle table (inventaire brouillon via les services existants). Détail plus bas. | La commande reçue reste figée ; aucune commande ne part sans relecture ; aucune nouvelle voie d'écriture du stock | Oui : modèles mis en pause ; reliquats annulables |
 | ADR-208 | 05/12/2026 | Offres par module (v0.194, demande du porteur) : à l'inscription, un restaurant choisit un ou plusieurs packs (HACCP, RH & Planning, Achats), stockés dans `organizations.module_packs` (comptes existants : les trois). Le côté Finance et Pilotage et les modules hors packs sont **masqués, pas supprimés**, par deux interrupteurs dans `src/lib/modules/packs.ts` (`SIDES`), appliqués au menu, aux onglets, à l'accueil (« Mes modules ») et aux pages (`requirePage` redirige vers l'accueil). La CI e2e les affiche par `ALTAIR_SIDES_VISIBLE` pour garder leurs parcours testés. | Concentrer le pilote sur trois modules qui remplacent des abonnements existants, sans perdre le travail finance | Oui : passer l'interrupteur à `true` |
 | ADR-206 | 05/12/2026 | Retrait complet de la messagerie entre membres (demande du porteur : « supprimer le système de messages entre membres ou autres complètement du site ») : messagerie d'équipe et entraide (forum, ambassadeurs) supprimées avec leurs tables, leur droit `messages.use`, leur rappel e-mail et leurs notifications. Restent : boîte à idées (commentaires sur une idée), cahier de liaison du service, notifications et e-mails automatiques. Remplace ADR-043. | Le porteur ne veut aucun échange de personne à personne dans ALTAIR | Non pour les données effacées ; le code reste dans l'historique git |
@@ -251,7 +252,7 @@
 **Conséquence.** Quiconque a l'appareil en main peut faire et annuler (avec motif) des enregistrements HACCP ; les enregistrements ne nomment pas la personne (K-330).
 
 
-## ADR-211 — Design v4 « Aigle tricolore » : logo du porteur, catégories en haut, pages à gauche (05/12/2026, v0.199)
+## ADR-212 — Design v4 « Aigle tricolore » : logo du porteur, catégories en haut, pages à gauche (05/12/2026, v0.200)
 
 **Contexte.** Jonas fournit son logo (aigle blanc au trait rouge dans un carré bleu marine, mot « ALTAIR ») et demande un site minimaliste et épuré, dans l'esprit des captures d'un outil de commandes qu'il a partagées (clarté et mise en page seulement, ni nom, ni logo, ni palette repris), une petite couleur par module, les catégories en haut avec leurs pages à gauche, et plus aucun outil en haut de l'écran.
 
