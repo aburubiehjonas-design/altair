@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen, ChefHat, ChevronRight, ClipboardList, FileSpreadsheet, Package, ShoppingCart, Store, Trash2, Truck, type LucideIcon } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { moduleVisible, viewFor } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listOrders, orderCounts } from "@/lib/services/orders";
 import { listInventories } from "@/lib/services/stock";
@@ -46,8 +45,7 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
     { href: "/fournisseurs", title: "Fournisseurs", hint: `${sups.length} fournisseur${sups.length > 1 ? "s" : ""} · planning de livraison`, icon: Store },
     { href: "/achats/mercuriales", title: "Mercuriales", hint: `${refTotal} référence${refTotal > 1 ? "s" : ""} fournisseurs`, icon: FileSpreadsheet },
     { href: "/achats/comparatif", title: "Meilleur prix", hint: "chez qui commander le moins cher", icon: ShoppingCart },
-    // Module Menus (fiches techniques) masqué à la demande du porteur (05/12/2026) : tuile seulement s'il est réactivé.
-    ...(moduleVisible("menus", viewFor(s.org.modulePacks)) ? [{ href: "/menus", title: "Fiches techniques", hint: "recettes et coût matière", icon: ChefHat }] : []),
+    { href: "/menus", title: "Fiches techniques", hint: "recettes et coût matière", icon: ChefHat },
     ...(canStock ? [{ href: "/stocks", title: "Produits et stock", hint: "stock, seuils, conditionnements", icon: Package }] : []),
   ];
   return (

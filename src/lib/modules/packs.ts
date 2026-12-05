@@ -57,7 +57,7 @@ export const PACKS: readonly PackDef[] = [
     modules: ["achats", "fournisseurs", "stocks", "menus"],
     shortcuts: [
       { href: "/achats", label: "Tableau de bord Achats", permission: "purchases.view" }, { href: "/achats/commandes", label: "Commandes", permission: "purchases.view" },
-      { href: "/stocks", label: "Stocks", permission: "stock.view" },
+      { href: "/stocks", label: "Stocks", permission: "stock.view" }, { href: "/menus", label: "Fiches techniques", permission: "recipes.view" },
     ],
   },
 ];
@@ -74,9 +74,9 @@ export type Side = "finance-pilotage" | "autres-modules" | "outils-secondaires";
 
 /**
  * Modules masqués à la demande du porteur (05/12/2026), quel que soit le pack ou le socle : Automatisations,
- * Conformité, Documents, Maintenance, Intégrations, Configuration guidée, Menus (fiches techniques). Un compte ne voit que ses modules et l'Administration. Interrupteur `SIDES["outils-secondaires"]`. Rien n'est supprimé.
+ * Conformité, Documents, Maintenance, Intégrations, Configuration guidée. Un compte ne voit que ses modules et l'Administration. Interrupteur `SIDES["outils-secondaires"]`. Rien n'est supprimé.
  */
-export const SECONDARY_MODULES: readonly string[] = ["automatisations", "conformite", "documents", "maintenance", "integrations", "configuration", "menus"];
+export const SECONDARY_MODULES: readonly string[] = ["automatisations", "conformite", "documents", "maintenance", "integrations", "configuration"];
 
 /**
  * INTERRUPTEURS. `false` = masqué partout (menu, onglets, accueil, pages redirigées), rien n'est supprimé.
@@ -143,6 +143,9 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/finance", owner: "finance-pilotage" }, { prefix: "/tableau-de-bord", owner: "finance-pilotage" },
   { prefix: "/intelligence", owner: "finance-pilotage" }, { prefix: "/moi", owner: "rh" },
   { prefix: "/maintenance/panne", owner: "outils-secondaires" },
+  // « Menus » masqué à la demande du porteur (05/12/2026) : la carte (rentabilité, ventes ↔ fiches) suit le côté Finance et Pilotage ;
+  // les fiches techniques (recettes) restent dans le pack Achats.
+  { prefix: "/menus/engineering", owner: "finance-pilotage" }, { prefix: "/menus/correspondances", owner: "finance-pilotage" },
 ];
 /** Chemins jamais masqués (compte, idées, nouveautés, recherche, tablettes, accueil des modules). */
 const ALWAYS_OPEN = ["/profil", "/moi/profil", "/nouveautes", "/notifications", "/aide", "/modules", "/recherche", "/tablettes", "/acces-refuse", "/fichiers", "/media"];
