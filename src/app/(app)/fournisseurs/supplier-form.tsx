@@ -5,6 +5,7 @@ import { createSupplierAction, updateSupplierAction, type ActionState } from "..
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { SupplierLookup } from "./supplier-lookup";
 
 type Values = Partial<Record<"name" | "siret" | "vatNumber" | "contactName" | "email" | "phone" | "addressLine" | "postalCode" | "city" | "defaultCategory" | "notes" | "minOrderHt" | "orderCutoff" | "deliveryFeeMode" | "deliveryFeeFixed" | "deliveryFeePercent", string | null>>
   & { paymentTermsDays?: number | null; leadTimeDays?: number | null; deliveryFeeTiers?: { from: string; fee: string }[] | null; deliveryDays?: number[] | null };
@@ -40,7 +41,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
             <input type="checkbox" name="deliveryDays" value={d.n} defaultChecked={supplier?.deliveryDays?.includes(d.n) ?? false} />{d.short}
           </label>
         ))}</div>
-        <p className="mt-1.5 text-xs leading-relaxed text-muted">Avec l&apos;heure limite et le délai, ALTAIR vous rappelle chaque matin les fournisseurs à commander aujourd&apos;hui (Achats › Commandes du jour). Aucun jour coché = livre tous les jours.</p>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted">Avec l&apos;heure limite et le délai, ALTAIR propose la prochaine livraison possible à chaque commande et vous rappelle chaque matin les fournisseurs à commander. Aucun jour coché = livre tous les jours.</p>
       </div>
       <div className="grid items-end gap-4 sm:grid-cols-2">
         <div><Label htmlFor="s-feemode">Frais de livraison</Label>
@@ -86,6 +87,7 @@ export function SupplierForm({ supplier }: { supplier?: Values & { id: string } 
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
       <div className="grid items-end gap-4 sm:grid-cols-2">
+        <SupplierLookup onlyEmpty={!!supplier} />
         {field("name", "Nom", { placeholder: "Ex. Metro Paris Nation" }, true)}
         <div>
           <Label htmlFor="s-cat">Catégorie proposée pour ses lignes</Label>

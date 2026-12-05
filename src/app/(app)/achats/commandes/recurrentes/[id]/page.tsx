@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { getOrderTemplate, templateItemOptions } from "@/lib/services/order-templates";
+import { listSuppliers } from "@/lib/services/purchases";
+import { Alert, Card, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../../../../scope-data";
+import { TemplateForm } from "../template-form";
+
+export const metadata: Metadata = { title: "Commande récurrente" };
+
+export default async function OrderTemplatePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("purchases.manage");
+  const { id } = await params;
+  const sp = await searchParams;
+  const t = await getOrderTemplate(s.ctx, id);
+  if (!t) notFound();
+  const scope = await loadScope(s.ctx, sp, { allowAll: true });
+  const suppliers = (await listSuppliers(s.ctx)).filter((x) => !x.archivedAt || x.id === t.supplierId).map((x) => ({ id: x.id, name: x.name }));
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Achats" title={t.name} actions={<Link href="/achats/commandes/recurrentes" className="text-sm text-muted hover:text-fg">← Commandes récurrentes</Link>} />
+      {sp.ok && <div className="mb-4"><Alert tone="success" title="Commande récurrente enregistrée." /></div>}
+      {hasPermission(s.ctx, "purchases.manage") && <Card>
+        <TemplateForm id={t.id} establishments={scope.establishments} suppliers={suppliers} items={await templateItemOptions(s.ctx)}
+          initial={{ establishmentId: t.establishmentId, supplierId: t.supplierId, name: t.name, weekdays: t.weekdays, lines: t.lines }} />
+      </Card>}
+    </>
+  );
+}

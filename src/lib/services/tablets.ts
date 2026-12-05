@@ -4,7 +4,7 @@
  *
  * - La tablette garde un jeton dans un cookie ; seule son empreinte est en base. Retirer la tablette coupe l'accès aussitôt.
  * - Borne : agit avec les droits de la personne qui l'a créée, réduits au seul pointage (clock.kiosk) dans son établissement.
- * - Tablette ou téléphone HACCP (v0.195) : une fois appairé, il ouvre directement l'HACCP de son établissement, sans code
+ * - Tablette ou téléphone HACCP (v0.196) : une fois appairé, il ouvre directement l'HACCP de son établissement, sans code
  *   ni salarié (demande du porteur). Il agit avec son propre compte technique, réduit à l'HACCP (« Tablette HACCP · Cuisine »).
  * - Si la personne qui a créé la tablette perd son accès (départ, droits retirés), la tablette cesse de fonctionner.
  */
@@ -202,7 +202,7 @@ export async function loadTabletSession(token: string | null, operatorToken: str
   const tabletUser = { id: d.createdBy, displayName: `${TABLET_MODE_LABEL[mode]} · ${d.name}`, email: "" };
   if (mode === "pointeuse") return { device, ctx: { ...base, userId: d.createdBy, permissions: new Set(TABLET_PERMISSIONS.pointeuse) }, user: tabletUser, operator: null };
 
-  // Tablette ou téléphone HACCP (v0.195) : ouvert directement sur l'HACCP de l'établissement, sans code ni salarié.
+  // Tablette ou téléphone HACCP (v0.196) : ouvert directement sur l'HACCP de l'établissement, sans code ni salarié.
   // L'appareil agit avec son propre compte technique (désactivé pour la connexion), réduit à l'HACCP.
   const serviceUserId = d.serviceUserId ?? await withoutTenant(() => ensureDeviceUser({ id: d.id, name: d.name, organizationId: d.organizationId, serviceUserId: null }, dbx));
   return {

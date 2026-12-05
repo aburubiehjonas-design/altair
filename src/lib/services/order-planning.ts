@@ -173,7 +173,7 @@ export async function runOrderReminders(now = new Date(), dbx: DB = defaultDb): 
           category: "commandes", kind: "commandes_du_jour",
           title: `${due.length} fournisseur${due.length > 1 ? "s" : ""} à commander aujourd'hui · ${e.name}`,
           body: names.slice(0, 6).join(" · ") + (names.length > 6 ? ` · et ${names.length - 6} autre(s)` : "") + ". Quantités proposées selon vos ventes prévues et vos fiches techniques.",
-          href: `/achats/commandes/du-jour?e=${e.id}`,
+          href: `/achats/catalogue?e=${e.id}`,
         });
         sent++;
       });

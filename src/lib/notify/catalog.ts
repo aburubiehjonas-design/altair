@@ -43,7 +43,7 @@ export const CATEGORIES: readonly Category[] = [
     channels: { in_app: on, email: { mode: "elsewhere", where: "dans la liste des destinataires du rapport", href: "/rapports" }, push: off, sms: none } },
   { code: "resume_groupe", label: "Résumé du groupe", description: "Résumé programmé de tous vos établissements (chiffre d'affaires, alertes) : par SMS ou sur le téléphone en plus de l'e-mail.", kinds: ["resume_groupe"],
     channels: { in_app: on, email: { mode: "elsewhere", where: "dans la liste des destinataires du résumé", href: "/groupe/resume" }, push: on, sms: on } },
-  { code: "commandes", label: "Commandes du jour", description: "Le matin : fournisseurs à commander aujourd'hui (heure limite, jour de livraison) et quantités proposées.", kinds: ["commandes_du_jour"],
+  { code: "commandes", label: "Commandes du jour", description: "Le matin : fournisseurs à commander aujourd'hui (heure limite, jour de livraison) et quantités proposées.", kinds: ["commandes_du_jour", "commande_recurrente"],
     channels: { in_app: on, email: on, push: on, sms: off } },
   { code: "reservations", label: "Réservations en ligne", description: "Nouvelle réservation ou demande de groupe arrivée par le site, réservation annulée par le client.", kinds: ["reservation_en_ligne", "groupe_en_ligne", "reservation_annulee_client"],
     channels: { in_app: on, email: off, push: on, sms: off } },

@@ -43,7 +43,7 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
     );
   }
 
-  // Tablette ou téléphone HACCP : ouvert directement sur l'HACCP de l'établissement, sans code ni salarié (v0.195).
+  // Tablette ou téléphone HACCP : ouvert directement sur l'HACCP de l'établissement, sans code ni salarié (v0.196).
   if (t.device.mode === "haccp") redirect("/haccp");
 
   const board = await kioskBoard(t.ctx, t.device.establishmentId);

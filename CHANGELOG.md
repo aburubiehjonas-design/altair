@@ -8,6 +8,22 @@
 ### Corrigé
 - **QR code des tablettes** : il pointait vers un lien relatif (« /tablette?code=… ») quand `APP_URL` était vide en production, d'où une erreur au scan. L'adresse publique vient maintenant de `APP_URL`, sinon `https://ALTAIR_DOMAIN`, sinon de la requête (`src/lib/http/public-origin.ts`) ; même correction pour la pointeuse, les liens de réservation, le dossier HACCP, la page allergènes et le référencement.
 
+## [0.196.0] — 05/12/2026 — Module Achats autonome sur tablette et téléphone, commandes envoyées par e-mail (V2 §6 et §10)
+
+### Ajouté
+- **Accueil du module Achats** (`/achats/accueil`) : dernière activité, grandes tuiles avec compteur (Commander, Réceptions, Inventaire, Pertes), puis l'administration (historique, fournisseurs, mercuriales, meilleur prix, fiches techniques, produits). Sur tablette et téléphone, dans les pages Achats, Stocks et Fournisseurs, les onglets du bas deviennent ceux du module (Accueil, Commander, Réceptions, Inventaire, Fournisseurs).
+- **Commander** (`/achats/catalogue`) : catalogue en cartes (recherche, filtres Proposés, Sur la carte, familles), prix de chaque fournisseur ramené au kg, au litre ou à l'unité (mercuriale, offre, sinon dernier prix payé), fournisseur le moins cher qui livre proposé (FIN-PURCH-012), plats de la carte qui utilisent le produit, quantité proposée. Panier gardé sur l'appareil, regroupé par fournisseur avec prochaine livraison, heure limite, barre du minimum et conseil « déplacer ce produit chez un fournisseur déjà au minimum ». Validation : un bon par fournisseur, au prix recalculé par le serveur.
+- **Commande envoyée par e-mail au fournisseur** : à la validation (case cochée par défaut, au panier comme dans le bon), le bon part à l'adresse de la fiche fournisseur par la boîte d'envoi de l'organisation (référence de sa mercuriale) ; adresse et heure gardées sur le bon (migration 0139). Sans boîte reliée ou sans adresse : rien ne part et c'est dit.
+- **Réceptions** (`/achats/receptions`) : commandes attendues jour par jour avec onglets à compteurs (à recevoir, prévues aujourd'hui, en retard, livrées sur 14 jours).
+- **Fournisseurs** : cartes avec logo et nombre de références, onglet **Planning** (délai, heure limite, franco, jours de livraison). À la création, **fiche suggérée** depuis l'annuaire public des entreprises en tapant le nom ou le SIRET (SIRET, TVA calculée, adresse). **Logo** déposé par le restaurant (PNG, JPEG, WebP, 300 Ko, table `supplier_logos`), initiales sinon.
+- **Mercuriales** (`/achats/mercuriales`) : onglets Produits (meilleur prix) et Références fournisseurs, « Déposer une mercuriale » par fournisseur.
+- **Historique des commandes** : toutes les commandes classées par date, onglets Toutes, Brouillons, À recevoir, Livrées, Annulées, Récurrentes, recherche.
+- **Inventaires en cartes** ; **réception partielle** avec reliquat (bon « envoyée » rattaché, `backorder_of_id`) ; **commandes récurrentes** préparées en brouillon ; **import d'inventaire** Excel, CSV ou PDF texte avec aperçu.
+
+### Retiré (décisions du porteur, 05/12/2026)
+- **Demandes de prix** : menu et écrans retirés, anciens liens renvoyés vers les commandes (données conservées).
+- **Écran « Commandes du jour »** : remplacé par Commander (même rythme fournisseur au panier) et l'historique par date ; le rappel du matin mène à Commander.
+
 ## [0.195.0] — 05/12/2026 — Tablette HACCP ouverte directement
 
 ### Modifié
@@ -442,7 +458,6 @@
 - **Compte sans établissement** : l'organisation, les comptes et les accès restent. `loadScope` conduit la direction (`structure.manage`) vers `/administration?vide=1` (bandeau « Votre compte n'a plus aucun établissement ») et les autres vers leur profil ; l'accueil garde son état vide « Créer une société et un établissement ».
 ### Tests
 - Intégration `establishment-deletion` et `company-deletion` : le dernier établissement et la dernière société sont signalés (`isLast`) puis effacés avec toutes leurs données, l'organisation, les membres et l'organisation voisine restent, une nouvelle société peut être créée.
-
 
 ## [0.155.0] — 01/12/2026 — Documents : la liste des pièces est prête
 ### Ajouté
@@ -999,7 +1014,6 @@
 ### Tests
 - `seo-rules.test.ts` (unitaires), `seo.test.ts` (intégration : droits, validation, horaires, annuaire à corriger, balisage public, isolement), scénario e2e « référencement ».
 
-
 ## [0.111.0] — 30/11/2026 — Campagnes suggérées et version SMS
 ### Ajouté
 - **Campagnes suggérées** sur `/marketing` : modèles (`CAMPAIGN_TEMPLATES` : à faire revenir, anniversaire, récompense fidélité, à une visite, nouveaux clients) proposés quand leur segment compte au moins un client d'accord, le plus grand public d'abord ; `/marketing/nouvelle?modele=…` ouvre la campagne pré-remplie (titre, segment, objet, message, SMS). Rien ne part sans action humaine.
@@ -1009,7 +1023,6 @@
 - Migration 0083 (`marketing_campaigns.sms_text`). Audience par canal (e-mail ou SMS) dans `marketing.ts`. ADR-121, K-191.
 ### Tests
 - `marketing-templates.test.ts` (unitaires), `marketing-sms.test.ts` (intégration : version SMS, export, droits, isolement, aucun e-mail mis en file, chiffre estimé), scénario e2e étendu.
-
 
 ## [0.110.0] — 30/11/2026 — Analyse de la clientèle
 ### Ajouté
@@ -1034,7 +1047,6 @@
 - Migration 0083 (`loyalty_programs`, `loyalty_events`). Règles pures `src/lib/loyalty/rules.ts`, service `loyalty.ts`. ADR-120, K-189.
 ### Tests
 - `loyalty-rules.test.ts` (unitaires), `loyalty.test.ts` (intégration : comptage, segments, remise, ajustements, pause, fusion, anonymisation, isolement), scénario e2e « fidélité ».
-
 
 ## [0.108.0] — 30/11/2026 — Configuration guidée, sans saisie
 ### Ajouté
@@ -1134,8 +1146,6 @@
 - `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0080 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-113, K-179 à K-182.
 ### Tests
 - `sales-detail.test.ts` et `sales-mapping.test.ts` (unitaires), `sales-detail.test.ts` et `sales-import-profiles.test.ts` (intégration : droits, isolation, recherche, annulation d'import, profils), 2 scénarios e2e.
-
-
 
 ## [0.101.0] — 30/11/2026 — Centre des connexions
 ### Ajouté
