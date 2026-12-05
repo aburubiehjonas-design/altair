@@ -1,6 +1,6 @@
 /**
  * Contrôle du SMIC à la saisie d'un contrat (aide, non bloquante). Les minima conventionnels HCR par niveau et échelon
- * ne sont pas contrôlés à l'enregistrement ; depuis la v0.210 ils servent au bouton « SMIC » du contrat (grille datée
+ * ne sont pas contrôlés à l'enregistrement ; depuis la v0.211 ils servent au bouton « SMIC » du contrat (grille datée
  * ci-dessous, à vérifier avec l'expert-comptable, K-037).
  *
  * SMIC horaire brut en métropole, DATÉ (REG-004) : le contrôle et les calculs utilisent le montant en vigueur à la date

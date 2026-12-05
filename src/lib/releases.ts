@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.210.0",
+    version: "0.211.0",
     date: "2026-12-05",
     title: "Nouveau salarié : adresse proposée automatiquement, bouton SMIC",
     highlights: [
@@ -25,6 +25,14 @@ export const RELEASES = [
       { text: "Commune de naissance : ALTAIR propose la commune et remplit le département de naissance (utile pour la DPAE) et le pays.", href: "/equipe/nouveau" },
       { text: "Heures du contrat en un geste (35 h, 39 h, 42 h ou autre) juste au-dessus du taux : le salaire mensuel brut se recalcule aussitôt, majorations HCR comprises." },
       { text: "Nouveau bouton « SMIC » à côté du taux horaire : il écrit le SMIC en vigueur (12,51 € depuis le 1er décembre 2026) ou le minimum de la grille HCR du niveau et de l'échelon choisis s'il est plus élevé, à la date de début du contrat." },
+    ],
+  },
+  {
+    version: "0.210.0",
+    date: "2026-12-05",
+    title: "La page reste où vous êtes",
+    highlights: [
+      { text: "Changer de semaine, filtrer une liste ou changer d'onglet ne vous ramène plus tout en haut de la page : vous restez là où vous lisiez." },
     ],
   },
   {

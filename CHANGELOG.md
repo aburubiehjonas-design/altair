@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.210.0] — 05/12/2026 — Nouveau salarié : suggestions d'adresses, salaire mensuel automatique, bouton SMIC
+## [0.211.0] — 05/12/2026 — Nouveau salarié : suggestions d'adresses, salaire mensuel automatique, bouton SMIC
 
 ### Ajouté
 - **Suggestions d'adresses** (`src/lib/structure/address-directory.ts`, `src/app/(app)/equipe/address-field.tsx`, action `lookupAddressAction`) : dans la fiche salarié, l'adresse propose les adresses de la Base Adresse Nationale (géocodage de la Géoplateforme IGN, `data.geopf.fr/geocodage/search`, gratuit, sans clé) et remplit voie, code postal et ville ; la commune de naissance propose les communes et remplit le département de naissance et le pays. Appel côté serveur (CSP inchangée, `team.manage`), seul le texte tapé est envoyé, 5 s maximum ; sans réponse, saisie libre avec un message (K-344). Clavier : flèches, Entrée, Échap.
@@ -9,6 +9,11 @@
 ### Modifié
 - **Heures du contrat** placées juste au-dessus du taux horaire, avec choix rapides 35 h, 39 h, 42 h (ou autre durée) ; changer les heures recalcule le salaire mensuel. Taux saisi sans durée : 35 h par défaut. Texte d'explication sous le salaire retiré (porteur, 05/12/2026).
 - SMIC de 12,51 € au 1er décembre 2026 revérifié le 05/12/2026 (service-public.gouv.fr, décret n° 2026-1082).
+## [0.210.0] — 05/12/2026 — La page ne remonte plus en haut à chaque clic
+
+### Corrigé (signalé par Jonas le 05/12/2026)
+- Un clic qui reste sur la même page (semaine suivante du planning, filtres, onglets en « ?… », filtres en formulaire) ramenait tout en haut : la position est gardée (`src/components/shell/keep-scroll.tsx`, aussi après le rechargement d'un formulaire de filtres). Une nouvelle page s'ouvre toujours en haut.
+
 ## [0.209.0] — 05/12/2026 — Photo facultative au contrôle à réception
 
 ### Ajouté
