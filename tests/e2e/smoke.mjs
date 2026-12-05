@@ -548,7 +548,7 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   await p.click("text=Afficher en clair");
   await p.getByText("290022A00401119").waitFor();
   await shot(p, "21-fiche-salarie");
-  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Contrats", exact: true }).click();
+  await p.click("text=Contrats et avenants");
   await p.fill("#k-startDate", "2026-06-01");
   await p.fill("#k-weeklyHours", "35");
   // Avenant daté dans le passé (FIN-013) : motif obligatoire, effet chiffré affiché après enregistrement.
@@ -675,14 +675,12 @@ await step("équipe : masquer du planning, supprimer une fiche créée par erreu
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
   await p.waitForLoadState("networkidle");
-  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
   await p.getByRole("button", { name: "Masquer du planning" }).click();
   await p.getByText("Salarié masqué du planning.").waitFor();
   await p.goto(BASE + "/planning?semaine=2026-12-07");
   await p.locator("[data-hidden-employees]", { hasText: `${first} Testeur` }).waitFor();
   await p.locator("[data-hidden-employees]").getByRole("link", { name: `${first} Testeur` }).click();
   await p.waitForLoadState("networkidle");
-  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
   await p.getByRole("button", { name: "Afficher au planning" }).click();
   await p.getByText("Salarié de nouveau affiché au planning.").waitFor();
   // Supprimer : seulement une fiche sans contrat, pointage ni document.
@@ -694,7 +692,6 @@ await step("équipe : masquer du planning, supprimer une fiche créée par erreu
   await p.click("button:has-text('Créer le salarié')");
   await p.waitForURL(/\/equipe\/[0-9a-f-]{36}\?cree=1/);
   await p.waitForLoadState("networkidle");
-  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
   p.once("dialog", (d) => d.accept());
   await p.locator("[data-delete-employee]").getByRole("button", { name: "Supprimer la fiche" }).click();
   await p.waitForURL(/\/equipe\?supprime=1/);
@@ -781,7 +778,6 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
-  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
   assert.match(invite, /\/bienvenue#jeton=[\w-]{40,}$/);
@@ -1354,7 +1350,6 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await p.waitForLoadState("networkidle");
   // HACCP seulement : case « HACCP » seule (v0.163, accès cumulables). Vérifié avant l'envoi : une case décochée
   // pendant l'hydratation pouvait revenir cochée sur la CI.
-  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
   const espace = p.locator("input[name=parts][value=espace]"), haccpBox = p.locator("input[name=parts][value=haccp]");
   for (let i = 0; i < 5 && ((await espace.isChecked()) || !(await haccpBox.isChecked())); i++) {
     await espace.uncheck();

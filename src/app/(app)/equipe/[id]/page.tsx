@@ -20,9 +20,8 @@ import { SIGNABLE_KINDS, SIGNATURE_STATUS_LABEL, listSignatures } from "@/lib/se
 import { activeMailConfig } from "@/lib/services/mail";
 import { signatureEventLabel } from "@/lib/documents/sign";
 import { CDD_REASONS, DEFAULT_TEAMS, contractChains, MEAL_BENEFITS, categoryLabel, contractKindLabel, formatIban } from "@/lib/team/hr";
-import { Alert, Badge, Card, CardTitle, Input, Label, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { ArrowLeft, IdCard, Pencil, Smartphone } from "lucide-react";
 import { EmployeeForm } from "../employee-form";
 import { SMIC_REFERENCE, belowSmic } from "@/lib/team/minimum-wage";
 import { AddContractForm, ArchiveEmployeeForm, DeleteEmployeeForm, EndContractForm, PlanningHiddenForm } from "../contract-forms";
@@ -37,15 +36,7 @@ import { DevelopmentCard } from "@/components/team/development-card";
 export const metadata: Metadata = { title: "Fiche salarié" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
 const dec = (v: string | null, unit: string) => (v ? `${String(Number(v)).replace(".", ",")} ${unit}` : "Donnée manquante");
-// Onglets de la fiche (demande du porteur, 05/12/2026, mise en page d'après sa capture).
-const TABS = [
-  { key: "informations", label: "Informations personnelles" }, { key: "contrats", label: "Contrats" },
-  { key: "temps", label: "Temps de travail et disponibilités" }, { key: "conges", label: "Congés et Absences" },
-  { key: "documents", label: "Documents" }, { key: "acces", label: "Planification et accès" },
-] as const;
-type TabKey = (typeof TABS)[number]["key"];
-const LEAD_ROLES = ["owner", "admin", "director", "manager"];
-const longDay = (d: string | null | undefined) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) : null);
+const TABS = [{ key: "informations", label: "Informations" }, { key: "contrats", label: "Contrats et avenants" }, { key: "documents", label: "Documents" }] as const;
 const GENDER: Record<string, string> = { F: "Femme", M: "Homme", X: "Autre" };
 
 const small = "mt-1 h-8 rounded-[10px] border border-border px-2 text-xs text-fg";
@@ -86,7 +77,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const s = await requirePage("team.view");
   const { id } = await params;
   const sp = await searchParams;
-  const tab: TabKey = TABS.some((t) => t.key === sp.onglet) ? sp.onglet as TabKey : "informations";
+  const tab = sp.onglet === "contrats" ? "contrats" : sp.onglet === "documents" ? "documents" : "informations";
   let data;
   try { data = await getEmployee(s.ctx, id, { reveal: sp.voir === "1" }); } catch { notFound(); }
   // Fiche ouverte par un membre qui voit les données RH sensibles (NIR, IBAN, santé, salaires) : consultation tracée
@@ -110,46 +101,24 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const signatures = tab === "documents" ? await listSignatures(s.ctx, e.id) : [];
   const mailReady = tab === "documents" && canManage && !!(await activeMailConfig(s.ctx.organizationId));
   const canSign = (kind: string) => mailReady && !!e.email && !e.archivedAt && SIGNABLE_KINDS.includes(kind as never);
-  const access = await employeeAccess(s.ctx, e.id);
-  const role = access.linked && access.active && access.role ? access.role as keyof typeof ROLE_LABEL : null;
+  const access = tab === "informations" ? await employeeAccess(s.ctx, e.id) : null;
   const dpae = new Map<string, DpaeOverview>(tab === "contrats" ? await Promise.all(chains.map(async ({ root }) => [root.id, await dpaeOverview(s.ctx, root.id)] as const)) : []);
   return (
     <>
-      <Link href="/equipe" className="mb-6 inline-flex items-center gap-2 text-[15px] font-semibold text-fg hover:text-accent"><ArrowLeft className="h-4 w-4" aria-hidden /> Retour à la liste des collaborateurs</Link>
-      <section className="mb-6 rounded-[28px] bg-surface-2 p-6 sm:p-8" data-employee-header>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-5">
-            <span aria-hidden className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-[28px] font-bold text-accent">{`${e.firstName.trim()[0] ?? ""}${e.lastName.trim()[0] ?? ""}`.toUpperCase()}</span>
-            <div className="min-w-0">
-              <h1 className="text-[28px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[34px]">{e.firstName} {e.lastName.toUpperCase()}</h1>
-              <p className="mt-1 text-sm text-muted">Matricule {e.registryNumber}{current ? ` · ${current.position}` : ""}{e.archivedAt && <Badge className="ml-2">Sorti des effectifs</Badge>}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {role ? <Badge tone={LEAD_ROLES.includes(role) ? "accent" : "neutral"} className="px-3 py-1 text-[13px] font-medium">{ROLE_LABEL[role]}</Badge> : <Badge className="px-3 py-1 text-[13px] font-medium">Sans accès</Badge>}
-            {canPrivacyExport && (
-              <details className="text-sm" data-privacy-export>
-                <summary className="cursor-pointer font-medium text-accent hover:underline">Export RGPD (ZIP)</summary>
-                <div className="mt-2 max-w-xs rounded-xl border border-border bg-surface p-4 text-xs">
-                  <p className="mb-2">Cet export contient des données sensibles (numéro de sécurité sociale, IBAN, documents) : il est tracé dans le journal. Vérifiez-le avant de le remettre à la personne.</p>
-                  <a href={`/conformite/rgpd/export?salarie=${e.id}`} className="font-medium text-accent hover:underline">Télécharger l&apos;export</a>
-                </div>
-              </details>
-            )}
-          </div>
-        </div>
-        <dl className="mt-7 grid gap-5 text-sm sm:grid-cols-3 lg:grid-cols-5">
-          {([
-            ["Début du contrat", longDay(chains.find((c) => c.versions.some((v) => v.id === current?.id))?.root.startDate ?? current?.startDate)],
-            ["Fin du contrat", current ? (current.endDate ? longDay(current.endDate) : "-") : null],
-            ["Type de contrat", current ? contractKindLabel(current.kind) : null],
-            ["Établissement", data.establishmentName],
-            ["Équipe", e.team],
-          ] as const).map(([k, v]) => (
-            <div key={k}><dt className="font-semibold text-fg">{k}</dt><dd className="mt-1.5 first-letter:uppercase">{v ?? <span className="text-muted">Non renseigné</span>}</dd></div>
-          ))}
-        </dl>
-      </section>
+      <PageHeader eyebrow={`ALTAIR Équipe · Matricule ${e.registryNumber}`} title={`${e.firstName} ${e.lastName}`}
+        description={<>{e.team} · {data.establishmentName}{current ? ` · ${current.position} (${contractKindLabel(current.kind)})` : ""}{e.archivedAt && <Badge className="ml-2">Sorti des effectifs</Badge>}</>}
+        actions={<div className="flex flex-wrap items-start gap-3">
+          {canPrivacyExport && (
+            <details className="text-sm" data-privacy-export>
+              <summary className="cursor-pointer font-medium text-accent hover:underline">Export RGPD (ZIP)</summary>
+              <div className="mt-2 max-w-xs rounded-xl border border-border bg-surface-2/60 p-4 text-xs">
+                <p className="mb-2">Cet export contient des données sensibles (numéro de sécurité sociale, IBAN, documents) : il est tracé dans le journal. Vérifiez-le avant de le remettre à la personne.</p>
+                <a href={`/conformite/rgpd/export?salarie=${e.id}`} className="font-medium text-accent hover:underline">Télécharger l&apos;export</a>
+              </div>
+            </details>
+          )}
+          <Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>
+        </div>} />
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Fiche salarié créée." /></div>}
       {sp.avenant && (() => {
         const [weeks, delta, kind] = sp.avenant.split("~");
@@ -159,13 +128,12 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         </Alert></div>;
       })()}
       {sp.embauche && <div className="mb-4" data-hired><Alert tone="success" title={`Fiche salarié créée et parcours d'intégration démarré (${Number(sp.embauche) || 0} étapes).`}>Saisissez maintenant le contrat et la DPAE ; l&apos;intégration se suit dans <Link href="/equipe/integration" className="text-accent hover:underline">Équipe › Intégration</Link>.</Alert></div>}
-      <nav className="mb-8 flex gap-1 overflow-x-auto rounded-full border border-border bg-surface p-1.5 [scrollbar-width:none]" aria-label="Sections de la fiche">
+      <nav className="mb-7 flex gap-1 overflow-x-auto border-b border-border" aria-label="Sections de la fiche">
         {TABS.map((t) => (
           <Link key={t.key} href={`/equipe/${e.id}?onglet=${t.key}`} aria-current={tab === t.key ? "page" : undefined}
-            className={cn("whitespace-nowrap rounded-full px-4 py-2.5 text-[15px]", tab === t.key ? "bg-surface-2 font-semibold text-fg" : "font-medium text-muted hover:text-fg")}>{t.label}</Link>
+            className={cn("-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm", tab === t.key ? "border-accent font-semibold text-fg" : "border-transparent font-medium text-muted hover:text-fg")}>{t.label}</Link>
         ))}
       </nav>
-      {tab !== "documents" && tab !== "contrats" && <h2 className="mb-6 text-[24px] font-bold tracking-[-0.02em] text-fg">{TABS.find((t) => t.key === tab)?.label}</h2>}
 
       {tab === "informations" && (sp.modifier === "1" && canManage ? (
         <Card className="max-w-4xl">
@@ -176,7 +144,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       ) : (
         <div className="grid gap-6 xl:grid-cols-2">
           <Card>
-            <CardTitle><span className="inline-flex items-center gap-3"><span aria-hidden className="grid h-9 w-9 place-items-center rounded-[10px] bg-accent-soft text-accent"><IdCard className="h-4 w-4" /></span>État civil</span></CardTitle>
+            <CardTitle action={canManage ? <Link href={`/equipe/${e.id}?modifier=1`} className="text-xs text-accent hover:underline">Modifier</Link> : undefined}>Identité et situation</CardTitle>
             <dl>
               <Row label="Prénom">{e.firstName}</Row>
               <Row label="Nom de naissance">{e.birthName}</Row>
@@ -189,7 +157,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             </dl>
           </Card>
           <Card>
-            <CardTitle><span className="inline-flex items-center gap-3"><span aria-hidden className="grid h-9 w-9 place-items-center rounded-[10px] bg-accent-soft text-accent"><Smartphone className="h-4 w-4" /></span>Coordonnées</span></CardTitle>
+            <CardTitle>Coordonnées</CardTitle>
             <dl>
               <Row label="E-mail">{e.email && <a href={`mailto:${e.email}`} className="hover:text-accent">{e.email}</a>}</Row>
               <Row label="Téléphone">{e.phone && <a href={`tel:${e.phone}`} className="hover:text-accent">{e.phone}</a>}</Row>
@@ -220,50 +188,6 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           </Card>
           <DevelopmentCard employeeId={e.id} />
           {e.notes && <Card className="xl:col-span-2"><CardTitle>Notes internes</CardTitle><p className="whitespace-pre-line text-sm">{e.notes}</p></Card>}
-        </div>
-      ))}
-
-      {tab === "informations" && sp.modifier !== "1" && canManage && (
-        <div className="pointer-events-none sticky bottom-20 z-10 mt-8 flex justify-center lg:bottom-6">
-          <Link href={`/equipe/${e.id}?modifier=1`} className="pointer-events-auto inline-flex h-12 items-center gap-2 rounded-full border border-border bg-surface px-6 text-[15px] font-semibold text-fg shadow-float hover:border-border-strong"><Pencil className="h-4 w-4" aria-hidden /> Modifier les informations personnelles</Link>
-        </div>
-      )}
-
-      {tab === "temps" && (
-        <div className="grid gap-6 xl:grid-cols-2">
-          <Card>
-            <CardTitle>Temps de travail</CardTitle>
-            <dl>
-              <Row label="Durée du contrat">{current?.weeklyHours ? dec(current.weeklyHours, "h par semaine") : null}</Row>
-              <Row label="Poste">{current?.position}</Row>
-              <Row label="Équipe">{e.team}</Row>
-              <Row label="Dans le planning">{e.planningHidden ? "Masqué (apparaît seulement s'il a un shift ou une absence)" : "Affiché"}</Row>
-            </dl>
-          </Card>
-          <Card>
-            <CardTitle>Planning et pointages</CardTitle>
-            <p className="mb-4 text-sm text-muted">Les shifts, les disponibilités et les heures pointées de {e.firstName} se consultent dans le planning et la pointeuse.</p>
-            <div className="flex flex-wrap gap-2">
-              <Link href="/planning" className={buttonClass("secondary", "sm")}>Ouvrir le planning</Link>
-              <Link href="/pointeuse/semaine" className={buttonClass("secondary", "sm")}>Pointages de la semaine</Link>
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {tab === "conges" && (
-        <Card className="max-w-3xl">
-          <CardTitle>Congés et absences</CardTitle>
-          <p className="mb-4 text-sm text-muted">Compteurs de congés payés, absences enregistrées et demandes de {e.firstName}.</p>
-          <div className="flex flex-wrap gap-2">
-            <Link href={`/equipe/conges/${e.id}`} className={buttonClass("primary", "sm")}>Voir les compteurs et absences</Link>
-            <Link href="/equipe/demandes" className={buttonClass("secondary", "sm")}>Demandes d&apos;absence</Link>
-          </div>
-        </Card>
-      )}
-
-      {tab === "acces" && (
-        <div className="grid gap-6 xl:grid-cols-2">
           {access && (
             <Card className="xl:col-span-2">
               <CardTitle hint="Espace salarié, HACCP, RH et planning : un, deux ou les trois">Accès salarié</CardTitle>
@@ -310,7 +234,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             </Card>
           )}
         </div>
-      )}
+      ))}
 
       {tab === "documents" && dossier && (
         <Card className="mb-6 max-w-3xl" id="dossier">
