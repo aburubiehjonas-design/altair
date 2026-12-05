@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.191.0",
+    date: "2026-12-05",
+    title: "Contrats, planning et données personnelles plus conformes",
+    highlights: [
+      { text: "La borne de pointage ne demande plus que la signature. La photo devient une option par tablette, désactivée par défaut, et les photos et signatures sont effacées après 31 jours." },
+      { text: "Les contrats à temps partiel indiquent la répartition des heures. Pour un salarié déjà embauché, complétez-la sur sa fiche avant d'éditer son contrat." },
+      { text: "Le planning signale les pauses manquantes, les règles des salariés mineurs, le travail de nuit, la moyenne sur 12 semaines et les jours fériés, avec l'article de loi. Ces alertes sont à valider avec votre expert-comptable." },
+      { text: "Le formulaire de réservation en ligne a un champ « Allergies » avec une case d'accord. L'allergie s'affiche en alerte sur la réservation et s'efface si le client retire son accord." },
+      { text: "Supprimer un établissement demande d'abord de télécharger l'archive des documents à conserver. Le registre du personnel remis à un contrôleur dit clairement si les titres de travail sont transmis." },
+    ],
+  },
+  {
     version: "0.190.0",
     date: "2026-12-04",
     title: "Suivre les acomptes et préparer la fermeture",

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [À numéroter] — 02/12/2026 — Contrats, registres et planning plus conformes (lot 9 du plan 90/100)
+## [0.191.0] — 05/12/2026 — Contrats, registres et planning plus conformes (lot 9 du plan 90/100)
 ### Modifié
 - **Borne de pointage** : la signature suffit ; la photo est désactivée par défaut et reste une option par tablette.
 - **Contrats générés** : article vidéosurveillance seulement si l'établissement déclare des caméras (avec durée de conservation) ; données personnelles fondées sur le contrat et la loi ; temps partiel avec répartition des horaires et dérogation sous 24 h ; contrat d'extra avec retraite, prévoyance et complémentaire santé ; règlement intérieur cité seulement s'il existe.
