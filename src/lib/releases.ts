@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.197.0",
+    date: "2026-12-05",
+    title: "Achats sur tablette et téléphone : écrans plus simples, images des produits",
+    highlights: [
+      { text: "Chaque produit a maintenant son image, mise automatiquement d'après son nom : des tomates affichent une tomate, une bière une chope. Rien à ajouter à la main ; seuls les logos des fournisseurs restent à déposer.", href: "/achats/catalogue" },
+      { text: "Sur tablette et téléphone, une barre arrondie en bas de l'écran : Commandes, Réceptions, Menu au centre, Inventaires et Recettes.", href: "/achats/accueil" },
+      { text: "Commander : onglets Commander, Panier et Réception, recherche, affichage en liste ou en grille, favoris (cœur), familles avec leur image, et la barre « Voir mon panier » avec le total.", href: "/achats/catalogue" },
+      { text: "Réceptions, inventaires et recettes en grandes cartes classées par date, avec le montant et l'état en un coup d'œil.", href: "/achats/receptions" },
+    ],
+  },
+  {
     version: "0.196.0",
     date: "2026-12-05",
     title: "Les achats en module à part, sur tablette et téléphone",

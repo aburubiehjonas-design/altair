@@ -1,6 +1,19 @@
 # Journal des modifications
 
 <<<<<<< HEAD
+## [0.197.0] — 05/12/2026 — Module Achats : écrans tablette et téléphone refaits, image automatique des produits
+
+### Ajouté
+- **Image automatique de chaque produit** (`src/lib/purchasing/product-images.ts`) : le nom (puis la famille, puis la catégorie) est rapproché d'une des 87 illustrations livrées avec ALTAIR (`public/produits/`, Microsoft Fluent Emoji, licence MIT). Aucune API, aucune saisie ; affichée au catalogue, au panier, dans les stocks, les mercuriales et les fiches techniques sans photo.
+- **Barre du bas du module Achats** (téléphone et tablette) : flottante et arrondie, Commandes · Réceptions · Menu (au centre, logo) · Inventaires · Recettes.
+- **Commander** : onglets Commander / Panier / Réception, recherche large, bascule liste ou grille (gardée sur l'appareil), favoris (cœur, gardés sur l'appareil), pastilles de familles avec image et compteur, produits regroupés par famille, prix au kilo ou au litre et prix du colis, bouton « + Ajouter », barre « Voir mon panier » (références, fournisseurs, total).
+- **Recettes** sur téléphone et tablette : cartes avec photo du plat (ou illustration), « Entièrement chiffrée » ou prix manquants, nombre d'ingrédients, coût par portion ; onglets Tout / Préparations / Recettes.
+
+### Modifié
+- **Réceptions** et **Inventaires** : grandes cartes classées par date (logo ou initiales avec pastille, montant, nombre de références, état « Prévue le … » en couleur) ; onglets Tous / Brouillons / Terminés pour les inventaires.
+- **Accueil du module** : date du jour et « Bonjour. » en tête, tuiles inchangées.
+- En-têtes des écrans du module : flèche retour, grand titre, loupe et bouton « + ».
+
 ## [0.196.0] — 05/12/2026 — Module Achats autonome sur tablette et téléphone, commandes envoyées par e-mail (V2 §6 et §10)
 
 ### Ajouté

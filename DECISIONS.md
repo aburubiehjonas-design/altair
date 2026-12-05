@@ -2,6 +2,7 @@
 
 | N° | Date | Décision | Raison | Réversible |
 |---|---|---|---|---|
+| ADR-211 | 05/12/2026 | Image des produits : illustrations libres (MIT) livrées avec ALTAIR et choisies par mots-clés du nom, plutôt qu'une banque de photos en ligne (aucune source gratuite vérifiée, CLAUDE.md : pas d'API supposée). Écrans Achats : disposition reprise des captures du porteur, couleurs du logo ALTAIR (choix du porteur du 05/12/2026). | Voir ci-dessous |
 | ADR-210 | 05/12/2026 | Reliquat = nouveau bon rattaché (`backorder_of_id`) plutôt qu'un statut « partiellement reçue » ; commandes récurrentes en tables `order_templates` (RLS), préparées en brouillon par le planificateur au nom du créateur, jamais envoyées ; import d'inventaire sans nouvelle table (inventaire brouillon via les services existants). Détail plus bas. | La commande reçue reste figée ; aucune commande ne part sans relecture ; aucune nouvelle voie d'écriture du stock | Oui : modèles mis en pause ; reliquats annulables |
 | ADR-208 | 05/12/2026 | Offres par module (v0.194, demande du porteur) : à l'inscription, un restaurant choisit un ou plusieurs packs (HACCP, RH & Planning, Achats), stockés dans `organizations.module_packs` (comptes existants : les trois). Le côté Finance et Pilotage et les modules hors packs sont **masqués, pas supprimés**, par deux interrupteurs dans `src/lib/modules/packs.ts` (`SIDES`), appliqués au menu, aux onglets, à l'accueil (« Mes modules ») et aux pages (`requirePage` redirige vers l'accueil). La CI e2e les affiche par `ALTAIR_SIDES_VISIBLE` pour garder leurs parcours testés. | Concentrer le pilote sur trois modules qui remplacent des abonnements existants, sans perdre le travail finance | Oui : passer l'interrupteur à `true` |
 | ADR-206 | 05/12/2026 | Retrait complet de la messagerie entre membres (demande du porteur : « supprimer le système de messages entre membres ou autres complètement du site ») : messagerie d'équipe et entraide (forum, ambassadeurs) supprimées avec leurs tables, leur droit `messages.use`, leur rappel e-mail et leurs notifications. Restent : boîte à idées (commentaires sur une idée), cahier de liaison du service, notifications et e-mails automatiques. Remplace ADR-043. | Le porteur ne veut aucun échange de personne à personne dans ALTAIR | Non pour les données effacées ; le code reste dans l'historique git |
@@ -250,3 +251,10 @@
 
 **Conséquence.** Quiconque a l'appareil en main peut faire et annuler (avec motif) des enregistrements HACCP ; les enregistrements ne nomment pas la personne (K-330).
 
+
+
+## ADR-211 — Image automatique des produits et écrans Achats refaits (v0.197, 05/12/2026)
+- Demande du porteur : « quand je mets un produit, ça me met l'image automatiquement… à l'exception des logos des fournisseurs ».
+- Choix : 87 illustrations Microsoft Fluent Emoji (licence MIT, `public/produits/LICENCE.txt`) servies en fichiers statiques ; `productImage(nom, famille, catégorie)` choisit par mots-clés français (mot entier, pluriel accepté), sinon par catégorie d'achat, sinon une boîte générique. Rien n'est stocké en base : renommer un produit change son image.
+- Écarté : Open Food Facts (photos de produits emballés seulement), Wikimedia ou banques de photos (non vérifiées, clés d'API, licences variables). Une vraie photo par produit pourra s'ajouter plus tard sans changer l'affichage.
+- Écrans : disposition des captures envoyées par le porteur (barre du bas arrondie avec « Menu » au centre, onglets à compteurs, lignes produit avec image et « + Ajouter », barre « Voir mon panier », cartes par date) ; couleurs, logo et textes ALTAIR, jamais ceux de l'autre application (choix du porteur sur la carte du 05/12/2026).
