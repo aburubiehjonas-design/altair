@@ -11,6 +11,7 @@ import { listSuppliers } from "@/lib/services/purchases";
 import { loadScope } from "../../scope-data";
 
 export const metadata: Metadata = { title: "Achats et stocks" };
+const today = () => new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" }).replace(/^./, (c) => c.toUpperCase());
 const short = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
 
 /**
@@ -50,7 +51,10 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
   ];
   return (
     <div className="space-y-6" data-purchasing-home>
-      <h1 className="text-3xl font-semibold tracking-tight">Achats et stocks</h1>
+      <header>
+        <p className="text-[15px] text-muted">{today()}</p>
+        <h1 className="mt-1 text-[40px] font-bold leading-tight tracking-tight">Bonjour.</h1>
+      </header>
       {last && (
         <Link href={`/achats/commandes/${last.order.id}`} className="flex items-center gap-4 rounded-2xl bg-fg p-5 text-bg shadow-float touch-manipulation" data-last-activity>
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-bg/10"><Truck className="h-6 w-6" aria-hidden /></span>

@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Boxes, Home, ShoppingCart, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, type LucideIcon } from "lucide-react";
+import { AltairMark } from "@/components/brand/logo";
+import { Bell, Boxes, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, type LucideIcon } from "lucide-react";
 
 /** Libellé et icône de chaque onglet possible ; la liste affichée vient des droits et de la fonction (`navigationFor`, UX-004). */
 const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -30,16 +31,21 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/clients": { label: "Clients", icon: Contact },
   "/maintenance/panne": { label: "Panne", icon: Wrench },
   "/pointeuse/borne": { label: "Pointer", icon: Timer },
-  "/achats/accueil": { label: "Accueil", icon: Home },
-  "/achats/catalogue": { label: "Commander", icon: ShoppingCart },
+  "/achats/accueil": { label: "Menu", icon: Boxes },
+  "/achats/catalogue": { label: "Commandes", icon: ShoppingCart },
   "/achats/receptions": { label: "Réceptions", icon: Truck },
+  "/menus": { label: "Recettes", icon: UtensilsCrossed },
 };
 
-/** Module Achats autonome (v0.196) : dans ses pages, les onglets du bas deviennent ceux du module, comme sur la tablette HACCP. */
-const PURCHASING_PREFIXES = ["/achats", "/fournisseurs", "/stocks"];
-export function purchasingTabs(path: string, opts: { inventory: boolean } | null): string[] | null {
+/**
+ * Module Achats autonome (v0.196, refait en v0.203 comme les captures du porteur) : dans ses pages, la barre du bas devient
+ * Commandes · Réceptions · Menu (au centre, accueil du module) · Inventaires · Recettes.
+ */
+const PURCHASING_PREFIXES = ["/achats", "/fournisseurs", "/stocks", "/menus"];
+export type PurchasingTabsOptions = { inventory: boolean; recipes?: boolean };
+export function purchasingTabs(path: string, opts: PurchasingTabsOptions | null): string[] | null {
   if (!opts || !PURCHASING_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return null;
-  return ["/achats/accueil", "/achats/catalogue", "/achats/receptions", ...(opts.inventory ? ["/stocks/inventaires"] : []), "/fournisseurs"];
+  return ["/achats/catalogue", "/achats/receptions", "/achats/accueil", ...(opts.inventory ? ["/stocks/inventaires"] : []), ...(opts.recipes ? ["/menus"] : [])];
 }
 
 /** Onglet actif : le plus long chemin d'onglet qui contient la page (« / » et « /moi » seulement exacts). */
@@ -56,9 +62,11 @@ export function tabLabel(href: string, hrefs: readonly string[]): { label: strin
   return { label: base };
 }
 
-export function TabBar({ tabs: baseTabs, purchasing = null }: { tabs: readonly string[]; purchasing?: { inventory: boolean } | null }) {
+export function TabBar({ tabs: baseTabs, purchasing = null }: { tabs: readonly string[]; purchasing?: PurchasingTabsOptions | null }) {
   const path = usePathname();
-  const hrefs = purchasingTabs(path, purchasing) ?? baseTabs;
+  const module = purchasingTabs(path, purchasing);
+  if (module) return <ModuleTabBar hrefs={module} path={path} />;
+  const hrefs = baseTabs;
   const current = activeTab(path, hrefs);
   const tabs = hrefs.filter((h) => TAB_DEFS[h]).map((href) => ({ href, ...TAB_DEFS[href]!, ...tabLabel(href, hrefs), match: () => href === current }));
   const item = "flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold touch-manipulation";
@@ -73,6 +81,27 @@ export function TabBar({ tabs: baseTabs, purchasing = null }: { tabs: readonly s
         );
       })}
       <label htmlFor="nav-toggle" className={`${item} cursor-pointer text-muted`}><span className="grid h-7 w-12 place-items-center"><Menu className="h-5 w-5" aria-hidden /></span>Menu</label>
+    </nav>
+  );
+}
+
+/** Barre flottante arrondie du module Achats : l'onglet actif sur fond clair, « Menu » au centre avec le logo. */
+function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
+  const current = activeTab(path, hrefs) ?? (path.startsWith("/achats/commandes") ? "/achats/catalogue" : path.startsWith("/fournisseurs") || path.startsWith("/achats") ? "/achats/accueil" : null);
+  const label = (h: string) => (h === "/stocks/inventaires" ? "Inventaires" : TAB_DEFS[h]!.label);
+  return (
+    <nav aria-label="Module Achats" data-module-tabbar className="print:hidden fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 mx-auto flex h-[calc(var(--tabbar-h)+0.75rem)] max-w-2xl items-stretch gap-1 rounded-[32px] border border-border bg-surface/95 p-1.5 shadow-float backdrop-blur-xl lg:hidden">
+      {hrefs.map((href) => {
+        const active = href === current;
+        const Icon = TAB_DEFS[href]!.icon;
+        return (
+          <Link key={href} href={href} aria-current={active ? "page" : undefined}
+            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[26px] text-[10.5px] font-semibold tracking-tighter sm:text-[13px] sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}>
+            {href === "/achats/accueil" ? <AltairMark className="h-7 w-7 shrink-0" title="" /> : <Icon className="h-6 w-6 shrink-0" aria-hidden />}
+            <span className="max-w-full truncate px-0.5">{label(href)}</span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }
