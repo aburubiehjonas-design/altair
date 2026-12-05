@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { KeyRound, Smartphone, Tablet } from "lucide-react";
+import { KeyRound, Tablet } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { haccpCodeStatus } from "@/lib/services/haccp-access";
 import { listTablets } from "@/lib/services/tablets";
@@ -73,7 +73,6 @@ export default async function HaccpDevicesPage({ searchParams }: { searchParams:
               confirm="Supprimer le code ? Les appareils ouverts se verrouillent et chaque salarié devra utiliser son propre code."
               buttonClass="h-9 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger" />
           )}
-          <p className="mt-4 text-xs leading-relaxed text-muted">Les relevés faits avec ce code sont signés par l&apos;appareil (par exemple « Tablette HACCP · Cuisine »), horodatés et non modifiables. Changez le code quand un salarié quitte l&apos;équipe.</p>
         </Card>
 
         <Card>
@@ -83,10 +82,6 @@ export default async function HaccpDevicesPage({ searchParams }: { searchParams:
               <input name="name" required maxLength={60} placeholder="Cuisine, Plonge, Téléphone du chef…" className="mt-1.5 h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm font-normal text-fg shadow-xs placeholder:text-muted" />
             </label>
           </PairingForm>
-          <div className="mt-4 rounded-xl bg-surface-2 p-3 text-xs leading-relaxed text-muted">
-            <p className="mb-1 flex items-center gap-2 font-semibold text-fg"><Smartphone className="h-4 w-4" aria-hidden />Sur un téléphone</p>
-            Scannez le QR code avec l&apos;appareil photo, puis dans le navigateur : « Ajouter à l&apos;écran d&apos;accueil » (iPhone : bouton Partager ; Android : menu ⋮). L&apos;icône ALTAIR ouvre alors directement l&apos;HACCP.
-          </div>
         </Card>
       </div>
 
