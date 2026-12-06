@@ -281,7 +281,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   );
 }
 
-/** Mot de passe choisi par le responsable pour le salarié (v0.232). */
+/** Mot de passe choisi par le responsable pour le salarié (v0.233). */
 function PasswordField({ hint, required }: { hint: string; required?: boolean }) {
   return (
     <div className="max-w-sm">

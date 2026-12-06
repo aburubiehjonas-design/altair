@@ -1,13 +1,21 @@
 # Journal des modifications
 
-## [0.232.0] — 06/12/2026 — Application « Mon planning » pour les salariés
+## [0.233.0] — 06/12/2026 — Application « Mon planning » pour les salariés
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « une application pour les salariés pour les plannings seulement et rien d'autre », accès par e-mail et mot de passe créés par le responsable)
 - **Application `/mon-planning`** hors de l'application générale (aucun menu) : en-tête logo + « Déconnexion », semaine publiée du salarié jour par jour (horaires, équipe, durée, pause, étiquette, note du jour, absences, shift validé), total de la semaine, semaines précédente/suivante. Ni collègues, ni documents, ni messages (`myPlanningWeek`, ne renvoie que ses propres shifts).
 - **Icône installable « Mon planning »** (bleu `#1d5fa6`, manifeste `/api/pwa/mon-planning`, même mécanisme que v0.224).
 - **Case d'accès « Mon planning »** (cochée par défaut, fiche salarié et ouverture groupée) : rôle Salarié réduit au seul droit `self.view`. Un tel compte est ramené sur `/mon-planning` depuis toute autre page (`isPlanningOnly`, `requirePage`) et y arrive après connexion (`landingFor`).
-- **Mot de passe choisi par le responsable** à l'ouverture de l'accès (6 caractères au moins) : connexion immédiate, pas de lien d'invitation ; laissé vide, le lien d'invitation reste proposé. **« Changer le mot de passe »** sur la fiche pour un salarié qui l'a oublié (sessions fermées, audit `employee.password_set`). Jamais sur un compte créé par une autre organisation, ayant un accès ailleurs, administrateur ALTAIR ou responsable (ADR-229).
+- **Mot de passe choisi par le responsable** à l'ouverture de l'accès (6 caractères au moins) : connexion immédiate, pas de lien d'invitation ; laissé vide, le lien d'invitation reste proposé. **« Changer le mot de passe »** sur la fiche pour un salarié qui l'a oublié (sessions fermées, audit `employee.password_set`). Jamais sur un compte créé par une autre organisation, ayant un accès ailleurs, administrateur ALTAIR ou responsable (ADR-230).
 - Guide « Installer ALTAIR » mis à jour. Tests unitaires et d'intégration (droits, connexion, planning limité à soi, garde-fous du mot de passe). Aucune migration.
+
+## [0.232.0] — 06/12/2026 — Site plus rapide
+
+### Modifié (question de Jonas du 06/12/2026 : « comment je peux accélérer le site ? »)
+- **Photos des produits gardées en base** (table commune `product_photos`, migration `0153_photos_produits`, sans `organization_id`) : elles ne sont plus retéléchargées depuis Wikipédia après chaque mise en ligne. Une même photo demandée plusieurs fois en même temps n'est téléchargée qu'une fois ; Wikipédia injoignable : l'ancienne photo reste servie, rien n'est écrit. L'absence de photo libre est gardée un jour. Page des crédits lue depuis la base. ADR-229.
+- **Lecture de l'établissement mémorisée pour l'affichage en cours** (`requireEstablishment`, hors transaction) : page HACCP 90 → 69 requêtes SQL (24 → 3 lectures de l'établissement), Planning 55 → 48, catalogue Achats 68 → 64.
+- **Page HACCP** : les lectures (routines, traçabilité, tâches du jour, actions correctives, grille du jour) partent en même temps au lieu de l'une après l'autre.
+- **Animations d'ouverture raccourcies** : entrée de page 360 → 160 ms (fondu sans déplacement), cascade des cartes 0,8 s → 0,3 s au plus, barres des graphiques 620 → 360 ms. « Réduire les animations » du système les coupe toujours.
 
 ## [0.231.0] — 06/12/2026 — Fournisseurs de la Base Achats choisis par compte client
 

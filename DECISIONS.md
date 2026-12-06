@@ -351,7 +351,15 @@
 
 **Décision.** `organizations.platform_suppliers_restricted` (faux par défaut = tous) et table `platform_supplier_assignments` (organisation × fournisseur de la base, RLS). Tous les points d'entrée de copie (inscription, ajout d'Achats, ajout ou import dans la base) passent par `addItemsToOrganization` / `addSuppliersAndOffers`, qui filtrent sur les fournisseurs autorisés ; en mode limité, un produit n'est copié que s'il est vendu par un fournisseur autorisé. Décocher retire sans écraser : prix non modifiés archivés, fiche et produits archivés seulement s'ils n'ont jamais servi. Réservé au super-administrateur.
 
-## ADR-229 — Application salarié « Mon planning » et mot de passe choisi par le responsable (v0.232, 06/12/2026)
+## ADR-229 — Photos de produits gardées en base (v0.232, 06/12/2026)
+
+**Contexte.** Les photos Wikipédia des produits (v0.203) n'étaient gardées qu'en mémoire du serveur : chaque mise en ligne (plusieurs par jour) les effaçait, et chaque photo était retéléchargée (jusqu'à 3 appels de 4 s) à la première ouverture du catalogue.
+
+**Décision.** Table commune `product_photos` (mot reconnu, photo, auteur et licence, date), sans `organization_id` ni RLS : aucune donnée de restaurant. Ordre de lecture : mémoire du serveur, puis base, puis Wikipédia. Photo rafraîchie après 30 jours (l'ancienne reste servie si Wikipédia ne répond pas) ; absence de photo libre gardée un jour ; erreur réseau jamais écrite, nouvel essai après une heure. Téléchargements simultanés du même mot regroupés.
+
+**Conséquence.** `requireEstablishment` mémorise aussi sa lecture pour l'affichage en cours (`cache` de React, seulement avec la base par défaut : une transaction relit toujours).
+
+## ADR-230 — Application salarié « Mon planning » et mot de passe choisi par le responsable (v0.233, 06/12/2026)
 
 **Contexte.** Le porteur veut une application pour les salariés « pour les plannings seulement et rien d'autre », avec un e-mail et un mot de passe créés par le responsable.
 

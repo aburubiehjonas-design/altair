@@ -1,5 +1,6 @@
 # Feuille de route
 
+**06/12/2026 (v0.232)** : site plus rapide (photos des produits gardées en base, moins de lectures sur la page HACCP, animations raccourcies). Reste : passer le serveur en HTTP/2 (accord du porteur).
 **06/12/2026 (v0.221)** : fiches techniques rangées par catégorie avec icônes (sauces, entrées, pizzas, pâtes, crêpes, viennoiseries, desserts, boissons…), modifiables, rangement automatique d'après le nom ; photo du plat dès la création.
 **06/12/2026 (v0.219)** : espace administrateur ALTAIR (clients, assistance sur le compte d'un client, suspension, suppression).
 
@@ -58,7 +59,7 @@ Registres et administration (v0.162, 01/12/2026) : registres EPI, incendie, cont
 Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-dessert à choix et suppléments, commandes du jour (qui commander, combien, au colis, rappel du matin), annulation de réservation par le client depuis un lien. Suite possible : prévision des commandes par les réservations.
 
 ## Prochaines étapes recommandées (ordre)
-- ✓ 06/12/2026 (v0.232) : application salarié « Mon planning » (son planning seulement, mot de passe choisi par le responsable, icône installable).
+- ✓ 06/12/2026 (v0.233) : application salarié « Mon planning » (son planning seulement, mot de passe choisi par le responsable, icône installable).
 - ✓ 06/12/2026 (v0.224) : une icône par module sur l'écran d'accueil (HACCP, Achats, Planning, Pointeuse), retour sur le module après connexion.
 - ✓ 05/12/2026 (v0.211) : fiche salarié, adresse et commune de naissance proposées automatiquement (Base Adresse Nationale), bouton SMIC (SMIC ou minimum HCR) et salaire mensuel calculé dès le taux horaire.
 - ✓ 01/12/2026 : refonte graphique complète (design system v2, page publique, 198 pages relues en clair, sombre et téléphone). Reste : vrais témoignages, ouverture de la page publique aux moteurs de recherche sur accord du porteur.
