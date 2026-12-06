@@ -523,7 +523,7 @@ await step("tarifs et alertes : mercuriale CSV, hausse > 20 % signalée, valoris
   await p.waitForURL(/fournisseur=[0-9a-f-]{36}/);
   await p.locator("[data-mercuriale-delete] button").getByText("Supprimer toute la mercuriale").waitFor();
   // Masquer une ligne dans Commandes (v0.222), puis la réafficher : elle reste dans la mercuriale.
-  await p.goto(p.url() + "&vue=references&q=" + encodeURIComponent("Tomates E2E"));
+  { const u = new URL(p.url()); u.searchParams.set("vue", "references"); u.searchParams.set("q", "Tomates E2E"); await p.goto(u.toString()); }
   await p.locator("[data-mercuriale=references] button", { hasText: "Masquer" }).first().click();
   await p.locator("[data-offer-hidden]").first().waitFor();
   await p.locator("[data-mercuriale=references] button", { hasText: "Afficher" }).first().click();
