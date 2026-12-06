@@ -6,7 +6,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { ProductError, cancelLoss, createProduct, recordLoss, saveStockSettings, setProductArchived, updateProduct, type ProductInput } from "@/lib/services/products";
+import { ProductError, cancelLoss, createProduct, recordLoss, saveStockSettings, setProductArchived, setProductFamily, updateProduct, type ProductInput } from "@/lib/services/products";
 
 export type ProductState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -34,6 +34,17 @@ export async function saveProductAction(_p: ProductState, f: FormData): Promise<
   revalidatePath("/stocks", "layout");
   if (!id) redirect(`/stocks/produits/${saved}?cree=1`);
   return { status: "success", message: "Produit enregistré." };
+}
+
+export async function setProductFamilyAction(_p: ProductState, f: FormData): Promise<ProductState> {
+  const s = await requirePage("stock.manage");
+  const choice = str(f, "family");
+  const family = choice === "__new__" ? str(f, "newFamily") : choice;
+  if (choice === "__new__" && !family.trim()) return { status: "error", message: "Écrivez le nom de la nouvelle famille." };
+  try { await setProductFamily(s.ctx, str(f, "id"), family); } catch (e) { return toError(e, "famille produit"); }
+  revalidatePath("/stocks", "layout");
+  revalidatePath("/achats", "layout");
+  return { status: "success", message: family.trim() ? `Famille : ${family.trim()}.` : "Produit sans famille." };
 }
 
 export async function archiveProductAction(f: FormData): Promise<void> {
