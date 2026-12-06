@@ -21,7 +21,7 @@ export const RELEASES = [
     date: "2026-12-06",
     title: "Base Achats rapide et Achats de tous les établissements",
     highlights: [
-      { text: "Admin ALTAIR › Base Achats s'ouvre tout de suite : 100 produits par page, et « Modifier » ouvre un seul produit à la fois.", href: "/plateforme/achats" },
+      { text: "Admin ALTAIR › Base Achats s'ouvre tout de suite : 20 produits par page, des catégories pour naviguer d'un clic, et « Modifier » ouvre un seul produit à la fois.", href: "/plateforme/achats" },
       { text: "Admin ALTAIR : nouveaux onglets Commandes, Avoirs et Fiches techniques, avec les données de tous les établissements inscrits, filtrables par établissement.", href: "/plateforme/commandes" },
       { text: "Le menu Achats du compte ALTAIR montre les établissements et la centrale d'achat, sans « Commander »." },
     ],
