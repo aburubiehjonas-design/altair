@@ -117,7 +117,8 @@ export const currentSession = cache(async () => {
   // Accès vérifié : la suite de la requête ne voit plus, dans la base, que les lignes de cette organisation (RLS, ADR-180).
   if (ctx) bindTenant(ctx.organizationId);
   const org = ctx ? await getOrganization(ctx) : null;
-  return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName, mfaEnabled: !!s.user.totpEnabledAt, platformAdmin: s.user.platformAdmin && !assistance, platformPurchasing: s.user.platformPurchasing && !assistance }, sessionId: s.session.id, orgs, ctx, org, tablet: null as TabletSession | null, assistance };
+  return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName, mfaEnabled: !!s.user.totpEnabledAt, platformAdmin: s.user.platformAdmin && !assistance, platformPurchasing: s.user.platformPurchasing && !assistance,
+    platformTeam: !assistance && (s.user.platformAdmin || s.user.platformPurchasing || s.user.platformHaccp || s.user.platformRh) }, sessionId: s.session.id, orgs, ctx, org, tablet: null as TabletSession | null, assistance };
 });
 
 async function tabletAsSession() {
@@ -130,7 +131,7 @@ async function tabletAsSession() {
   if (!org) return null;
   return {
     // La tablette elle-même est le second facteur : pas de double authentification à imposer.
-    user: { id: t.user.id, email: t.user.email, displayName: t.user.displayName, mfaEnabled: true, platformAdmin: false, platformPurchasing: false },
+    user: { id: t.user.id, email: t.user.email, displayName: t.user.displayName, mfaEnabled: true, platformAdmin: false, platformPurchasing: false, platformTeam: false },
     sessionId: `tablet:${t.device.id}`, orgs: [{ id: org.id, name: org.name, isDemo: org.isDemo, isTest: org.isTest, role: t.ctx.role }], ctx: t.ctx as AccessContext | null, org, tablet: t,
     assistance: null as { adminId: string; adminName: string } | null,
   };

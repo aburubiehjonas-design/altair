@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.234.0",
+    date: "2026-12-06",
+    title: "Admin ALTAIR : équipe par module et inventaires de tous les comptes",
+    highlights: [
+      { text: "Admin ALTAIR › Équipe : invitez une personne par e-mail et cochez son pôle (HACCP, RH & Planning, Achats).", href: "/plateforme/equipe" },
+      { text: "Chaque pôle voit seulement les clients de son module et peut se connecter sur leur compte pour les aider ; le pôle Achats gère aussi la Base Achats. Vous gardez tout." },
+      { text: "Admin ALTAIR › Inventaires : les inventaires de tous les comptes, par client et établissement, à ouvrir en lecture.", href: "/plateforme/inventaires" },
+      { text: "Le compte administrateur n'a plus besoin de restaurant : sans établissement, l'accueil ouvre directement l'Admin ALTAIR." },
+    ],
+  },
+  {
     version: "0.233.0",
     date: "2026-12-06",
     title: "Achats plus simple pour les restaurants",
