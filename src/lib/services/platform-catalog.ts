@@ -24,7 +24,7 @@ import { readCatalogueFiles } from "@/lib/imports/supplier-file";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { PlatformAccessError, PlatformActionError } from "./platform";
 import { CATALOG_CATEGORIES, assertCatalogManager, platformPurchasingRole, subscriberIds, uniqueViolation, type Meta, type Tx } from "./platform-catalog-common";
-import { SHARED_SUPPLIER_FIELDS, addSuppliersAndOffers, createCatalogSupplierUnscoped, deleteCatalogOfferUnscoped, deleteCatalogSupplierUnscoped, listCatalogSuppliersUnscoped, saveCatalogOfferUnscoped, setCatalogSupplierHiddenUnscoped, updateCatalogSupplierUnscoped, archiveOffersOfItem, catalogSupplierSchema, mergeSupplier, propagateOfferDelete, propagateOfferUpdate, propagateSupplierUpdate, sameField, seedOrganizationSuppliers, supplierValuesOf, type POffer, type PSupplier, type SupplierValues } from "./platform-catalog-suppliers";
+import { SHARED_SUPPLIER_FIELDS, addItemsToOrganization, addSuppliersAndOffers, listOrganizationSuppliersUnscoped, setOrganizationSuppliersUnscoped, createCatalogSupplierUnscoped, deleteCatalogOfferUnscoped, deleteCatalogSupplierUnscoped, listCatalogSuppliersUnscoped, saveCatalogOfferUnscoped, setCatalogSupplierHiddenUnscoped, updateCatalogSupplierUnscoped, archiveOffersOfItem, catalogSupplierSchema, mergeSupplier, propagateOfferDelete, propagateOfferUpdate, propagateSupplierUpdate, sameField, seedOrganizationSuppliers, supplierValuesOf, type POffer, type PSupplier, type SupplierValues } from "./platform-catalog-suppliers";
 import { todayParis } from "./platform-catalog-common";
 import { PURCHASE_UNITS } from "./purchases";
 import { itemHasHistory } from "./price-import";
@@ -60,20 +60,7 @@ export async function listCatalogUnscoped(userId: string, dbx: DB = defaultDb) {
   return { items: rows, subscribers: subs?.n ?? 0, restaurantsPerItem: new Map(linked.map((r) => [r.id!, r.n])) };
 }
 
-/** Ajoute des produits de la base dans une organisation (sans doublon nom + unité ; un produit identique non relié est relié). */
-async function addToOrganization(tx: Tx, organizationId: string, items: CatalogRow[], userId: string | null): Promise<number> {
-  let added = 0;
-  const I = schema.purchaseItems;
-  for (const c of items) {
-    const [same] = await tx.select({ id: I.id, link: I.platformItemId }).from(I)
-      .where(and(eq(I.organizationId, organizationId), eq(I.unit, c.unit), sql`lower(${I.name}) = ${c.name.toLowerCase()}`)).limit(1);
-    if (same) { if (!same.link) await tx.update(I).set({ platformItemId: c.id }).where(eq(I.id, same.id)); continue; }
-    await tx.insert(I).values({ organizationId, name: c.name, unit: c.unit, category: c.category, family: c.family, packLabel: c.packLabel, packSize: c.packSize, platformItemId: c.id });
-    added++;
-  }
-  if (added) await writeAudit(tx, { organizationId, userId, action: "product.platform_add", entityType: "organization", entityId: organizationId, after: { added, source: "base_achats_altair" } });
-  return added;
-}
+const addToOrganization = addItemsToOrganization;
 
 /** Copie de départ (inscription avec Achats, ou Achats ajouté) : produits visibles, puis fournisseurs visibles et leurs prix (v0.227). */
 export async function seedOrganizationCatalog(tx: Tx, organizationId: string, userId: string | null): Promise<number> {
@@ -369,3 +356,5 @@ export const setCatalogSupplierHidden = (...a: Parameters<typeof setCatalogSuppl
 export const deleteCatalogSupplier = (...a: Parameters<typeof deleteCatalogSupplierUnscoped>) => withoutTenant(() => deleteCatalogSupplierUnscoped(...a));
 export const saveCatalogOffer = (...a: Parameters<typeof saveCatalogOfferUnscoped>) => withoutTenant(() => saveCatalogOfferUnscoped(...a));
 export const deleteCatalogOffer = (...a: Parameters<typeof deleteCatalogOfferUnscoped>) => withoutTenant(() => deleteCatalogOfferUnscoped(...a));
+export const listOrganizationSuppliers = (...a: Parameters<typeof listOrganizationSuppliersUnscoped>) => withoutTenant(() => listOrganizationSuppliersUnscoped(...a));
+export const setOrganizationSuppliers = (...a: Parameters<typeof setOrganizationSuppliersUnscoped>) => withoutTenant(() => setOrganizationSuppliersUnscoped(...a));

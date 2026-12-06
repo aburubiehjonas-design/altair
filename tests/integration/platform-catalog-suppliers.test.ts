@@ -3,7 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PlatformAccessError } from "@/lib/services/platform";
 import {
-  createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, importCatalog, listCatalogSuppliers, saveCatalogOffer, setCatalogSupplierHidden, updateCatalogSupplier,
+  createCatalogItem, createCatalogSupplier, listOrganizationSuppliers, setOrganizationSuppliers, deleteCatalogOffer, deleteCatalogSupplier, importCatalog, listCatalogSuppliers, saveCatalogOffer, setCatalogSupplierHidden, updateCatalogSupplier,
 } from "@/lib/services/platform-catalog";
 import { formStamp, registerRestaurant } from "@/lib/services/signup";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -111,5 +111,26 @@ describe("base Achats commune : fournisseurs et prix partagés (v0.227)", () => 
     const r2 = await importCatalog(ADMIN.userId, [fournisseurs, refs2], { replace: true, fileName: "maj" });
     expect(r2.pricesUpdated).toBe(1);
     expect((await offersOf(R1.org.id)).find((o) => o.id === o1.id)!.priceHt).toBe("4.500000");
+  });
+
+  it("compte limité à certains fournisseurs : seuls ceux cochés arrivent, les décochés partent (v0.230)", async () => {
+    const { suppliers } = await listCatalogSuppliers(ADMIN.userId);
+    const laiterie = suppliers.find((x) => x.name === "Laiterie Exemple")!;
+    await expect(setOrganizationSuppliers(R1.userId, R2.org.id, { restricted: true, supplierIds: [] })).rejects.toBeInstanceOf(PlatformAccessError);
+    expect((await suppliersOf(R2.org.id)).map((x) => x.name).sort()).toEqual(["Caviste Exemple", "Laiterie Exemple", "Primeur Exemple"]);
+    const r = await setOrganizationSuppliers(ADMIN.userId, R2.org.id, { restricted: true, supplierIds: [laiterie.id] });
+    expect([r.assigned, r.suppliersRemoved]).toEqual([1, 2]);
+    // Caviste (jamais utilisé) archivé ; Primeur garde sa fiche (prix négocié par R2).
+    expect((await suppliersOf(R2.org.id)).map((x) => x.name).sort()).toEqual(["Laiterie Exemple", "Primeur Exemple"]);
+    const list = await listOrganizationSuppliers(ADMIN.userId, R2.org.id);
+    expect([list.restricted, [...list.assigned]]).toEqual([true, [laiterie.id]]);
+    // Un nouveau fournisseur de la base ne lui arrive plus ; R1 (tous) le reçoit.
+    await createCatalogSupplier(ADMIN.userId, { name: "Boulangerie Exemple" });
+    expect((await suppliersOf(R2.org.id)).map((x) => x.name)).not.toContain("Boulangerie Exemple");
+    expect((await suppliersOf(R1.org.id)).map((x) => x.name)).toContain("Boulangerie Exemple");
+    // Retour à « tous » : il arrive.
+    const back = await setOrganizationSuppliers(ADMIN.userId, R2.org.id, { restricted: false, supplierIds: [] });
+    expect(back.suppliersAdded).toBeGreaterThanOrEqual(1);
+    expect((await suppliersOf(R2.org.id)).map((x) => x.name)).toContain("Boulangerie Exemple");
   });
 });
