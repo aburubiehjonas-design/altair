@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-362 | Moyen | Photos sans fond v0.239 : détourage automatique (modèle U²-Netp, 320 px) ; une photo où le produit est mal séparé du fond (assiette, plusieurs objets, emballage) peut garder un bord ou perdre une partie ; si le modèle ne trouve pas de produit net, la photo originale est gardée. Calcul sur le serveur (environ 1 s et 0,4 Go de mémoire par photo, une à la fois), jamais lancé en production depuis le conteneur de développement : durée réelle et rendu à vérifier. Le téléchargement du modèle depuis GitHub (construction de l'image) dépend de github.com. | Photo du restaurant (fiche produit) ; annuler le détourage d'un mot (`resetCutout`) à la demande. |
 | K-361 | Info | « Mon planning » v0.235 : l'ouverture groupée garde le lien d'invitation (un mot de passe par salarié se choisit sur sa fiche). | Accepté : ce sont ses propres documents. |
 | K-360 | Faible | Le serveur sert encore ALTAIR en HTTP/1.1 : le navigateur ne charge que 6 fichiers à la fois (photos du catalogue, scripts). | Ajouter `http2 on;` au bloc Nginx d'ALTAIR (accord du porteur, sans toucher Klencio). |
 | K-359 | Info | Fournisseurs par compte v0.231 : un fournisseur décoché dont le client a modifié un prix, ou qu'il a déjà utilisé (commande, facture), reste chez lui (fiche gardée, prix modifiés gardés). Un produit déjà utilisé reste aussi. | Le client archive lui-même la fiche s'il le souhaite. |

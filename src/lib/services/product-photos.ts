@@ -111,5 +111,8 @@ export function photoCredits(): { word: string; credit: PhotoCredit }[] {
   return [...cache].flatMap(([word, v]) => (v.photo ? [{ word, credit: v.photo.credit }] : [])).sort((a, b) => a.word.localeCompare(b.word, "fr"));
 }
 
+/** Photo modifiée en base (détourage, v0.239) : relue au prochain affichage. */
+export function forgetProductPhoto(word: string) { cache.delete(word); }
+
 /** Pour les tests. */
 export function clearProductPhotoCache() { cache.clear(); inflight.clear(); }

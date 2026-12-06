@@ -25,7 +25,7 @@ export default async function PhotoCreditsPage() {
           ))}
         </ul>
       )}
-      <p className="mt-4 text-xs text-muted">Photos issues de Wikimedia Commons, utilisées selon leur licence. Illustrations de secours : Microsoft Fluent Emoji (licence MIT).</p>
+      <p className="mt-4 text-xs text-muted">Photos issues de Wikimedia Commons, utilisées selon leur licence ; la plupart sont modifiées par ALTAIR (fond retiré, recadrage), sous la même licence. Illustrations de secours : Microsoft Fluent Emoji (licence MIT).</p>
     </>
   );
 }

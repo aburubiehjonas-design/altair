@@ -156,7 +156,8 @@ export function productImage(name: string, family?: string | null, category?: st
   // Photo déposée par le restaurant (v0.208) : elle passe avant tout.
   if (ownPhotoId) return `/media/${ownPhotoId}`;
   const word = productPhotoWord(name, family);
-  return word ? `/produits/photo/${encodeURIComponent(word)}` : productIllustration(name, family, category);
+  // « ?v=2 » (v0.239) : les photos détourées remplacent celles déjà gardées par les navigateurs.
+  return word ? `/produits/photo/${encodeURIComponent(word)}?v=2` : productIllustration(name, family, category);
 }
 
 /** Toutes les illustrations utilisées (contrôle par test : chaque fichier existe). */

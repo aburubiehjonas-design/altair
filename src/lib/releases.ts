@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.239.0",
+    date: "2026-12-06",
+    title: "Photos des produits sans fond",
+    highlights: [
+      { text: "Admin ALTAIR › Base Achats : « Détourer les photos » retire le fond de chaque photo de produit, sur le serveur ALTAIR. Les vignettes montrent le produit entier sur fond blanc." },
+    ],
+  },
+  {
     version: "0.238.0",
     date: "2026-12-06",
     title: "Mercuriales à jour pour tous les restaurants",
