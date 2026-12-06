@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.232.0] — 06/12/2026 — Application « Mon planning » pour les salariés
+
+### Ajouté (demande de Jonas du 06/12/2026 : « une application pour les salariés pour les plannings seulement et rien d'autre », accès par e-mail et mot de passe créés par le responsable)
+- **Application `/mon-planning`** hors de l'application générale (aucun menu) : en-tête logo + « Déconnexion », semaine publiée du salarié jour par jour (horaires, équipe, durée, pause, étiquette, note du jour, absences, shift validé), total de la semaine, semaines précédente/suivante. Ni collègues, ni documents, ni messages (`myPlanningWeek`, ne renvoie que ses propres shifts).
+- **Icône installable « Mon planning »** (bleu `#1d5fa6`, manifeste `/api/pwa/mon-planning`, même mécanisme que v0.224).
+- **Case d'accès « Mon planning »** (cochée par défaut, fiche salarié et ouverture groupée) : rôle Salarié réduit au seul droit `self.view`. Un tel compte est ramené sur `/mon-planning` depuis toute autre page (`isPlanningOnly`, `requirePage`) et y arrive après connexion (`landingFor`).
+- **Mot de passe choisi par le responsable** à l'ouverture de l'accès (6 caractères au moins) : connexion immédiate, pas de lien d'invitation ; laissé vide, le lien d'invitation reste proposé. **« Changer le mot de passe »** sur la fiche pour un salarié qui l'a oublié (sessions fermées, audit `employee.password_set`). Jamais sur un compte créé par une autre organisation, ayant un accès ailleurs, administrateur ALTAIR ou responsable (ADR-229).
+- Guide « Installer ALTAIR » mis à jour. Tests unitaires et d'intégration (droits, connexion, planning limité à soi, garde-fous du mot de passe). Aucune migration.
+
 ## [0.231.0] — 06/12/2026 — Fournisseurs de la Base Achats choisis par compte client
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « attribuer des fournisseurs au compte sélectionné pour avoir que ce sélectionné pour le compte »)

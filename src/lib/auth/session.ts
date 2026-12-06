@@ -1,4 +1,5 @@
 import "server-only";
+import { isPlanningOnly } from "@/lib/team/access-parts";
 import { loginUrlFor } from "./return-path";
 import { pathHidden, viewFor } from "@/lib/modules/packs";
 import { cookies, headers } from "next/headers";
@@ -148,11 +149,19 @@ export async function routeSession() {
 }
 
 /** Garde de page : connexion obligatoire, organisation active, permission éventuelle. */
+/** Application salarié « Mon planning » (v0.232). */
+export const PLANNING_APP = "/mon-planning";
+
 export async function requirePage(permission?: Permission) {
   const s = await currentSession();
   // Tablette appairée hors de ses pages : retour à son écran plutôt qu'à la connexion.
   if (!s) redirect((await currentTablet()) ? "/tablette" : loginUrlFor(await requestPath()));
   if (!s.ctx || !s.org) redirect("/sans-organisation");
+  // Compte « Mon planning seulement » (v0.232) : l'application salarié et rien d'autre.
+  if (!s.tablet && isPlanningOnly(s.ctx)) {
+    const path = await requestPath();
+    if (path !== PLANNING_APP && !path.startsWith(`${PLANNING_APP}/`)) redirect(PLANNING_APP);
+  }
   // Module masqué (pack non choisi, ou côté Finance et Pilotage coupé) : retour à l'accueil, jamais une page à moitié vide.
   if (!s.tablet && pathHidden(await requestPath(), viewFor(s.org.modulePacks))) redirect("/?masque=1");
   // Sans clé de chiffrement, la double authentification ne peut pas s'activer : on n'enferme personne.

@@ -350,3 +350,15 @@
 **Contexte.** Le porteur veut choisir, depuis l'Admin, les fournisseurs de la base commune qu'un client reçoit.
 
 **Décision.** `organizations.platform_suppliers_restricted` (faux par défaut = tous) et table `platform_supplier_assignments` (organisation × fournisseur de la base, RLS). Tous les points d'entrée de copie (inscription, ajout d'Achats, ajout ou import dans la base) passent par `addItemsToOrganization` / `addSuppliersAndOffers`, qui filtrent sur les fournisseurs autorisés ; en mode limité, un produit n'est copié que s'il est vendu par un fournisseur autorisé. Décocher retire sans écraser : prix non modifiés archivés, fiche et produits archivés seulement s'ils n'ont jamais servi. Réservé au super-administrateur.
+
+## ADR-229 — Application salarié « Mon planning » et mot de passe choisi par le responsable (v0.232, 06/12/2026)
+
+**Contexte.** Le porteur veut une application pour les salariés « pour les plannings seulement et rien d'autre », avec un e-mail et un mot de passe créés par le responsable.
+
+**Décision.**
+- Nouvelle case d'accès `planning` : rôle `staff` réduit au seul droit `self.view` (pas de nouveau rôle ni de nouveau droit). `isPlanningOnly(ctx)` = ce droit et aucun autre ; `requirePage` ramène un tel compte sur `/mon-planning` depuis toute autre page, `landingFor` l'y fait arriver. `/mon-planning` est toujours ouvert (packs) pour éviter une boucle de redirection.
+- `/mon-planning` vit hors du groupe `(app)` : aucune requête de menu, aucun lien vers le reste. Les autres comptes avec `self.view` peuvent aussi l'installer.
+- Mot de passe fixé par le responsable seulement pour un compte créé ici (ou repris ici), sans accès dans une autre organisation, ni administrateur ALTAIR ni responsable : jamais de prise de contrôle d'un compte existant. Changement : invitations en cours annulées, sessions fermées, audit.
+
+**Conséquence.** Le responsable transmet lui-même le mot de passe (de vive voix) ; le lien d'invitation reste possible en laissant le champ vide.
+

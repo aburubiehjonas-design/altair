@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/planning";
-import { EMPLOYEE_ACCESS_KINDS, SpaceError, decideAbsenceRequest, type EmployeeAccessKind, deleteEmployeeFile, grantEmployeeAccess, grantEmployeeAccessBulk, revokeEmployeeAccess, setEmployeeAccessParts, uploadEmployeeFileDetailed } from "@/lib/services/employee-space";
+import { EMPLOYEE_ACCESS_KINDS, SpaceError, decideAbsenceRequest, type EmployeeAccessKind, deleteEmployeeFile, grantEmployeeAccess, grantEmployeeAccessBulk, revokeEmployeeAccess, setEmployeeAccessParts, setEmployeePassword, uploadEmployeeFileDetailed } from "@/lib/services/employee-space";
 import { describeParts } from "@/lib/team/access-parts";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -30,14 +30,24 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
-    const r = await grantEmployeeAccess(s.ctx, id, undefined, accessInput(f));
+    const r = await grantEmployeeAccess(s.ctx, id, undefined, accessInput(f), str(f, "password"));
     revalidatePath(`/equipe/${id}`);
+    if (r.reason === "password") return { status: "success", message: "Accès ouvert avec le mot de passe choisi. Donnez au salarié son e-mail et ce mot de passe : il ajoute l'application « Mon planning » sur son téléphone et se connecte." };
     if (!r.token) return { status: "success", message: r.reason === "shared_pending"
       ? "Accès ouvert. Ce compte n'est pas encore activé et a accès à une autre organisation : la personne choisit son mot de passe via « mot de passe oublié » sur la page de connexion."
       : "Accès ouvert. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel." };
     if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
     return { status: "success", message: r.emailed ? "Accès ouvert. Le lien a été envoyé au salarié par e-mail ; vous pouvez aussi le lui transmettre vous-même :" : "Accès ouvert. Transmettez ce lien au salarié (SMS, messagerie) : il y choisit son mot de passe.", link: `${await origin()}/bienvenue#jeton=${r.token}` };
   } catch (e) { return fail(e); }
+}
+
+/** Nouveau mot de passe choisi par le responsable (oubli ou première connexion du salarié). */
+export async function setPasswordAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  const id = str(f, "employeeId");
+  try { await setEmployeePassword(s.ctx, id, str(f, "password")); } catch (e) { return fail(e); }
+  revalidatePath(`/equipe/${id}`);
+  return { status: "success", message: "Mot de passe enregistré. Donnez-le au salarié : il se connecte avec son e-mail et ce mot de passe." };
 }
 
 export async function accessKindAction(_p: FormState, f: FormData): Promise<FormState> {

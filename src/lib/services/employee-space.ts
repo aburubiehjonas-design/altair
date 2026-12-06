@@ -98,6 +98,17 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
   return { ...base, people, unassigned };
 }
 
+/**
+ * Application « Mon planning » (v0.232) : seulement les shifts, absences et notes du jour du salarié lui-même,
+ * pour la semaine publiée de `anyDate`. Aucun nom de collègue n'en sort.
+ */
+export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: DB = defaultDb) {
+  const w = await publishedWeek(ctx, anyDate, dbx);
+  const mine = w.people.find((p) => p.isMe);
+  return { firstName: w.me.firstName, monday: w.monday, days: w.days, published: w.published, changedAt: w.changedAt, notes: w.notes,
+    shifts: mine?.shifts ?? [], absences: mine?.absences ?? [], minutes: mine?.minutes ?? 0 };
+}
+
 /* ── Annuaire ──────────────────────────────────────────────────────────── */
 
 /** Collègues en poste (contrat en cours) des établissements accessibles : nom, équipe, poste, compte pour écrire. Pas de coordonnées personnelles. */
@@ -450,10 +461,13 @@ function resolveParts(input: EmployeeAccessKind | readonly string[]): AccessPart
   return parts;
 }
 
-export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb, access: EmployeeAccessKind | readonly string[] = "staff"): Promise<
-  { token: string; expiresAt: Date; emailed: boolean; reason: null } | { token: null; expiresAt: null; emailed: false; reason: "existing" | "shared_pending" }> {
+export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb, access: EmployeeAccessKind | readonly string[] = "staff", password?: string | null): Promise<
+  { token: string; expiresAt: Date; emailed: boolean; reason: null; passwordSet?: false } | { token: null; expiresAt: null; emailed: false; reason: "existing" | "shared_pending" | "password"; passwordSet?: boolean }> {
   assertPermission(ctx, "team.manage");
   const parts = resolveParts(access);
+  // Mot de passe choisi par le responsable (v0.232) : le salarié se connecte tout de suite, sans lien d'invitation.
+  const pw = password?.trim() ? password : null;
+  if (pw) { const policy = validatePasswordPolicy(pw); if (policy) throw new SpaceError(policy); }
   const want = accessForParts(parts);
   const kind = want.role;
   assertCanGive(ctx, want.permissions);
@@ -490,6 +504,16 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
     const foreign = !created && await hasMembershipOutside(tx as unknown as DB, user.id, ctx.organizationId);
     const canInvite = created || (!user.lastLoginAt && (prior?.n ?? 0) > 0 && !foreign);
     let token: string | null = null, expiresAt: Date | null = null;
+    if (pw) {
+      // Jamais sur le compte d'un autre : seulement un compte créé ici (ou repris ici) qui n'a d'accès nulle part ailleurs.
+      if (!created && !canSetPassword(user, ctx.organizationId, foreign)) throw new SpaceError("Ce compte existe déjà et se connecte avec son propre mot de passe : laissez le champ « Mot de passe » vide.");
+      if (user.id === ctx.userId) throw new SpaceError("Changez votre propre mot de passe depuis votre profil.");
+      if (m && !isAccessKind(m.role)) throw new SpaceError("Ce compte a un rôle de responsable : il change son mot de passe lui-même.");
+      await tx.update(schema.users).set({ passwordHash: await hashPassword(pw), passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null }).where(eq(schema.users.id, user.id));
+      await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, user.id), isNull(schema.accountInvites.usedAt)));
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_grant", entityType: "employee", entityId: e.id, after: { userId: user.id, created, invite: false, passwordSet: true, kind, parts } });
+      return { token: null, expiresAt: null, emailed: false as const, reason: "password" as const, passwordSet: true };
+    }
     if (canInvite) {
       await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, user.id), eq(schema.accountInvites.organizationId, ctx.organizationId), isNull(schema.accountInvites.usedAt)));
       token = randomBytes(32).toString("base64url");
@@ -506,6 +530,37 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
     const reason = token ? null : !user.lastLoginAt && foreign ? "shared_pending" as const : "existing" as const;
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_grant", entityType: "employee", entityId: e.id, after: { userId: user.id, created, invite: canInvite, emailed, kind, parts, reason } });
     return token && expiresAt ? { token, expiresAt, emailed, reason: null } : { token: null, expiresAt: null, emailed: false, reason: reason ?? "existing" };
+  });
+}
+
+/** Le responsable peut-il fixer le mot de passe de ce compte ? Compte créé par son organisation, sans accès ailleurs, ni administrateur ALTAIR. */
+function canSetPassword(user: { createdByOrganizationId: string | null; platformAdmin: boolean; platformPurchasing: boolean }, organizationId: string, foreign: boolean) {
+  return user.createdByOrganizationId === organizationId && !foreign && !user.platformAdmin && !user.platformPurchasing;
+}
+
+/**
+ * Nouveau mot de passe choisi par le responsable pour un salarié (oubli, première connexion) : seulement pour un accès
+ * salarié créé par cette organisation et sans accès ailleurs. Les sessions ouvertes du salarié sont fermées.
+ */
+export async function setEmployeePassword(ctx: AccessContext, employeeId: string, password: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const policy = validatePasswordPolicy(password);
+  if (policy) throw new SpaceError(policy);
+  const e = await loadEmployeeFor(ctx, employeeId, dbx);
+  if (!e.userId) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
+  if (e.userId === ctx.userId) throw new SpaceError("Changez votre propre mot de passe depuis votre profil.");
+  await dbx.transaction(async (tx) => {
+    const [m] = await tx.select().from(schema.memberships).where(and(eq(schema.memberships.userId, e.userId!), eq(schema.memberships.organizationId, ctx.organizationId)));
+    if (!m) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
+    if (!isAccessKind(m.role)) throw new SpaceError("Ce compte a un rôle de responsable : il change son mot de passe lui-même.");
+    assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
+    const [u] = await tx.select().from(schema.users).where(eq(schema.users.id, e.userId!)).for("update");
+    const foreign = await hasMembershipOutside(tx as unknown as DB, e.userId!, ctx.organizationId);
+    if (!u || !canSetPassword(u, ctx.organizationId, foreign)) throw new SpaceError("Ce compte a aussi un accès ailleurs : la personne change son mot de passe elle-même (« mot de passe oublié »).");
+    await tx.update(schema.users).set({ passwordHash: await hashPassword(password), passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null }).where(eq(schema.users.id, u.id));
+    await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, u.id), isNull(schema.accountInvites.usedAt)));
+    await tx.delete(schema.sessions).where(eq(schema.sessions.userId, u.id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.password_set", entityType: "employee", entityId: e.id, after: { userId: u.id } });
   });
 }
 

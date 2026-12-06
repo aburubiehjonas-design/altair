@@ -41,7 +41,9 @@ describe("Une application installable par module", () => {
 
   it("chaque module branche ses métadonnées dans sa mise en page", () => {
     for (const app of MODULE_APPS) {
-      const layout = readFileSync(path.join(root, `src/app/(app)/${app.code}/layout.tsx`), "utf8");
+      // « Mon planning » (application salarié) vit hors de l'application générale, sans menu.
+      const dir = app.code === "mon-planning" ? `src/app/${app.code}` : `src/app/(app)/${app.code}`;
+      const layout = readFileSync(path.join(root, dir, "layout.tsx"), "utf8");
       expect(layout).toContain(`moduleAppMetadata("${app.code}")`);
     }
   });

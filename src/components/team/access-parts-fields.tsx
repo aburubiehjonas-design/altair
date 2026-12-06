@@ -1,7 +1,7 @@
 import { ACCESS_PARTS, ACCESS_PART_LABEL, type AccessPart } from "@/lib/team/access-parts";
 
-/** Cases cumulables « Espace salarié », « HACCP », « RH et planning » (une, deux ou les trois). */
-export function AccessPartsFields({ defaults = ["espace", "haccp"], form, legend = "Accès donnés" }: { defaults?: readonly AccessPart[]; form?: string; legend?: string }) {
+/** Cases cumulables « Mon planning », « Espace salarié », « HACCP », « RH et planning ». */
+export function AccessPartsFields({ defaults = ["planning"], form, legend = "Accès donnés" }: { defaults?: readonly AccessPart[]; form?: string; legend?: string }) {
   return (
     <fieldset className="space-y-1.5 text-sm">
       <legend className="mb-1.5 text-[13px] font-medium text-fg/90">{legend} (cochez un ou plusieurs)</legend>

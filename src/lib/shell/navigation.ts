@@ -3,6 +3,7 @@
  * Une entrée n'est proposée que si la page qu'elle ouvre est accessible : plus aucun lien du menu ne mène à
  * « Accès refusé ». Règle pure, sans base : le serveur revérifie toujours le droit sur chaque page.
  */
+import { isPlanningOnly } from "@/lib/team/access-parts";
 import { hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
 import { suggestedPreset, type PresetCode } from "@/lib/dashboard/layouts";
 import { visibleModules } from "@/lib/modules/registry";
@@ -137,6 +138,7 @@ export function landingFor(ctx: AccessContext, opts: { hasEmployee: boolean; vie
   const can = (p: Permission) => hasPermission(ctx, p);
   const open = (href: string) => !opts.view || !pathHidden(href, opts.view);
   if (can("dashboard.view")) return "/";
+  if (isPlanningOnly(ctx)) return "/mon-planning";
   if (can("self.view") && open("/moi")) return "/moi";
   if (can("haccp.view") && open("/haccp")) return "/haccp";
   const nav = navigationFor(ctx, opts);
