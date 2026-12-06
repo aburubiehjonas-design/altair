@@ -517,6 +517,11 @@ await step("tarifs et alertes : mercuriale CSV, hausse > 20 % signalée, valoris
   // Suppression de toute la mercuriale proposée sur la fiche du fournisseur (v0.217), sans l'exécuter ici.
   await p.goto(p.url().replace(/\/tarifs$/, ""));
   await p.locator("[data-supplier-mercuriale-delete] button").getByText("Supprimer toute la mercuriale").waitFor();
+  // Achats › Mercuriales : choisir le fournisseur suffit (sans Entrée) pour afficher la suppression de toute sa mercuriale.
+  await p.goto(BASE + "/achats/mercuriales");
+  await p.getByLabel("Fournisseur", { exact: true }).selectOption({ label: e2eSupplier });
+  await p.waitForURL(/fournisseur=[0-9a-f-]{36}/);
+  await p.locator("[data-mercuriale-delete] button").getByText("Supprimer toute la mercuriale").waitFor();
   await p.goto(BASE + "/alertes");
   await p.getByText("Tomates E2E : +28,8 %").waitFor();
   await p.getByText(/Plus de 20 % sur 90 jours/).first().waitFor();

@@ -22,6 +22,7 @@ export const RELEASES = [
     title: "Supprimer la mercuriale d'un fournisseur depuis sa fiche",
     highlights: [
       { text: "Sur la fiche d'un fournisseur, le bouton « Supprimer toute la mercuriale » retire tous ses prix en une fois. Les commandes, réceptions et factures passées restent intactes.", href: "/fournisseurs" },
+      { text: "Dans Achats › Mercuriales, choisir un fournisseur dans la liste affiche aussitôt le bouton « Supprimer toute la mercuriale ».", href: "/achats/mercuriales" },
     ],
   },
   {
