@@ -14,6 +14,8 @@ import { frDecimal, recipeFormOptions, recipeInitial } from "../recipe-data";
 import { archiveRecipeAction, duplicateRecipeAction } from "../../stocks/actions";
 import { recipePhotos } from "@/lib/services/media";
 import { RecipePhoto } from "../recipe-photo";
+import { listRecipeCategories } from "@/lib/services/recipe-categories";
+import { effectiveRecipeCategory } from "@/lib/recipes/categories";
 
 export const metadata: Metadata = { title: "Fiche technique" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -28,7 +30,8 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
   if (!data) notFound();
   const { recipe: r, lines, cost, shares, allergens, usedBy } = data;
   const canManage = hasPermission(s.ctx, "recipes.manage");
-  const [opts, versions, photos] = await Promise.all([canManage ? recipeFormOptions(s.ctx) : null, recipeVersionHistory(s.ctx, r.id), recipePhotos(s.ctx, [r.id])]);
+  const [opts, versions, photos, categories] = await Promise.all([canManage ? recipeFormOptions(s.ctx) : null, recipeVersionHistory(s.ctx, r.id), recipePhotos(s.ctx, [r.id]), listRecipeCategories(s.ctx)]);
+  const category = effectiveRecipeCategory(r, categories).category;
   const photoId = photos.get(r.id) ?? null;
   const margin = r.targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT;
   const suggestion = cost.costPerPortion ? suggestedPrice(cost.costPerPortion, margin, r.vatRate) : null;
@@ -36,7 +39,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
   return (
     <>
       <PageHeader eyebrow="ALTAIR Menus" title={r.name}
-        description={`${COURSES.find((c) => c.code === r.course)?.label ?? r.course} · ${frDecimal(r.portions)} portion${frDecimal(r.portions) === "1" ? "" : "s"}${r.yieldQuantity ? ` · rendement ${frDecimal(r.yieldQuantity)} ${r.yieldUnit}` : ""}${r.archivedAt ? " · archivée" : ""}`}
+        description={`${category?.name ?? COURSES.find((c) => c.code === r.course)?.label ?? r.course} · ${frDecimal(r.portions)} portion${frDecimal(r.portions) === "1" ? "" : "s"}${r.yieldQuantity ? ` · rendement ${frDecimal(r.yieldQuantity)} ${r.yieldUnit}` : ""}${r.archivedAt ? " · archivée" : ""}`}
         actions={<div className="flex flex-wrap items-center gap-2 print:hidden">
           <Link href={`/menus/${r.id}/fabrication`} className={buttonClass("secondary", "sm")}><ChefHat className="h-4 w-4" /> Fiche de fabrication</Link>
           {hasPermission(s.ctx, "stock.manage") && r.course !== "preparation" && <Link href={`/menus/repas-personnel?fiche=${r.id}`} className={buttonClass("secondary", "sm")}><UtensilsCrossed className="h-4 w-4" /> Repas du personnel</Link>}
@@ -45,6 +48,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
           <Link href="/menus" className="text-sm text-muted hover:text-fg">← Toutes les fiches</Link>
         </div>} />
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Fiche technique créée." /></div>}
+      {sp.photo === "erreur" && <div className="mb-4"><Alert tone="warning" title="La photo du plat n'a pas été enregistrée.">Ajoutez-la à nouveau ci-dessous (JPEG, PNG ou WebP).</Alert></div>}
       {sp.copie === "1" && <div className="mb-4"><Alert tone="success" title="Copie créée.">Renommez-la et ajustez-la ci-dessous.</Alert></div>}
       {(cost.cycle || cost.tooDeep) && <div className="mb-4"><Alert tone="danger" title={cost.cycle ? "Cette fiche s'utilise elle-même via une préparation" : "Trop de niveaux de préparations"}>Le coût ne peut pas être calculé : retirez la préparation en cause.</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1fr_1.4fr]">

@@ -1,6 +1,6 @@
 "use client";
-import { useActionState, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { useActionState, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { saveRecipeAction, type StockState } from "../stocks/actions";
 import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -12,6 +12,10 @@ import { PORTION_UNIT, costShares, grossQuantity, suggestedPrice } from "@/lib/f
 import { formatEUR } from "@/lib/finance/money";
 import { ALLERGENS, allergenLabel, mergeAllergens } from "@/lib/recipes/allergens";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { guessRecipeCategoryKey, recipeCategoryIconUrl } from "@/lib/recipes/categories";
+import { shrinkPhoto } from "@/lib/web/shrink-photo";
+
+export type RecipeCategoryOption = { id: string; key: string | null; name: string; icon: string };
 
 export type RecipeItemOption = { id: string; name: string; unit: string; price: string | null; allergens: string[]; allergenTraces: string[] };
 export type SubRecipeOption = {
@@ -20,7 +24,7 @@ export type SubRecipeOption = {
 };
 type Line = { key: number; source: string; quantity: string; unit: string; waste: string };
 export type RecipeInitial = {
-  id?: string; name: string; course: string; portions: string; sellingPriceTtc: string; vatRate: string; method: string;
+  id?: string; name: string; course: string; categoryId: string | null; portions: string; sellingPriceTtc: string; vatRate: string; method: string;
   yieldQuantity: string; yieldUnit: string; targetMarginPct: string; steps: string[]; allergens: string[]; allergenTraces: string[];
   lines: { itemId: string | null; subRecipeId: string | null; quantity: string; unit: string; wastePct?: string }[];
 };
@@ -33,17 +37,33 @@ const pct = (d: D) => `${d.toString().replace(".", ",")} %`;
 let seq = 1;
 
 /** Fiche technique complète : ingrédients et préparations, rendement, étapes, allergènes, marge visée. */
-export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: RecipeItemOption[]; subs: SubRecipeOption[]; initial: RecipeInitial; defaultMarginPct: string }) {
+export function RecipeForm({ items, subs, initial, defaultMarginPct, categories = [] }: { items: RecipeItemOption[]; subs: SubRecipeOption[]; initial: RecipeInitial; defaultMarginPct: string; categories?: RecipeCategoryOption[] }) {
   const [state, action, pending] = useActionState<StockState, FormData>(saveRecipeAction, { status: "idle", message: null });
   const actionSubmit = useKeptSubmit(state, action);
   const [head, setHead] = useState({
-    name: initial.name, course: initial.course, portions: initial.portions, sellingPriceTtc: initial.sellingPriceTtc, vatRate: initial.vatRate,
+    name: initial.name, course: initial.course, categoryId: initial.categoryId ?? "", portions: initial.portions, sellingPriceTtc: initial.sellingPriceTtc, vatRate: initial.vatRate,
     method: initial.method, yieldQuantity: initial.yieldQuantity, yieldUnit: initial.yieldUnit, targetMarginPct: initial.targetMarginPct,
   });
   const [lines, setLines] = useState<Line[]>(() => initial.lines.map((l) => ({ key: seq++, source: l.itemId ? `item:${l.itemId}` : `recipe:${l.subRecipeId}`, quantity: l.quantity, unit: l.unit, waste: l.wastePct ?? "" })));
   const [steps, setSteps] = useState<string[]>(initial.steps.length ? initial.steps : [""]);
   const [effectiveFrom, setEffectiveFrom] = useState("");
   const [extra, setExtra] = useState({ contains: initial.allergens, traces: initial.allergenTraces });
+  // Photo du plat dès la création (v0.218) : réduite dans le navigateur puis envoyée avec la fiche.
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<{ url: string; busy: boolean } | null>(null);
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setPhoto({ url: URL.createObjectURL(file), busy: true });
+    let blob: Blob = file;
+    try { blob = await shrinkPhoto(file); } catch { /* envoi tel quel */ }
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], "plat.jpg", { type: blob.type || "image/jpeg" }));
+    if (photoInput.current) photoInput.current.files = dt.files;
+    setPhoto({ url: URL.createObjectURL(blob), busy: false });
+  };
+  // Catégorie : choisie, sinon devinée d'après le nom et le type (« Pizza margherita » → Pizzas).
+  const guessedCategory = useMemo(() => { const k = guessRecipeCategoryKey(head.name, head.course); return categories.find((c) => c.key === k) ?? null; }, [head.name, head.course, categories]);
+  const shownCategory = categories.find((c) => c.id === head.categoryId) ?? guessedCategory;
 
   const itemsById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const subsById = useMemo(() => new Map(subs.map((r) => [r.id, r])), [subs]);
@@ -91,7 +111,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
   const toggle = (k: "contains" | "traces", code: string) => setExtra((e) => ({ ...e, [k]: e[k].includes(code) ? e[k].filter((c) => c !== code) : [...e[k], code] }));
 
   const payload = JSON.stringify({
-    ...head, steps: steps.map((s) => s.trim()).filter(Boolean), allergens: extra.contains, allergenTraces: extra.traces, effectiveFrom: effectiveFrom || null,
+    ...head, categoryId: head.categoryId || null, steps: steps.map((s) => s.trim()).filter(Boolean), allergens: extra.contains, allergenTraces: extra.traces, effectiveFrom: effectiveFrom || null,
     yieldQuantity: head.yieldQuantity.trim() || null, yieldUnit: head.yieldQuantity.trim() ? head.yieldUnit || null : null, targetMarginPct: head.targetMarginPct.trim() || null,
     lines: lines.map((l) => { const [kind, id] = l.source.split(":"); return { itemId: kind === "item" ? id : null, subRecipeId: kind === "recipe" ? id : null, quantity: norm(l.quantity), unit: l.unit, wastePct: norm(l.waste) || null }; }),
   });
@@ -101,6 +121,21 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
     <form action={action} onSubmit={actionSubmit} className="space-y-8">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="payload" value={payload} />
+      {!initial.id && (
+        <div className="flex items-center gap-4">
+          <label className="relative grid h-24 w-24 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-2xl border border-dashed border-border-strong bg-surface-2/60 text-muted hover:border-accent hover:text-accent" data-recipe-photo-pick>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {photo ? <img src={photo.url} alt="Photo du plat" className="h-full w-full object-cover" /> : <ImagePlus className="h-7 w-7" aria-hidden />}
+            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" aria-label="Photo du plat" onChange={(e) => void pickPhoto(e.target.files?.[0])} />
+          </label>
+          <input ref={photoInput} type="file" name="photo" className="hidden" tabIndex={-1} aria-hidden />
+          <div className="text-sm">
+            <p className="font-semibold text-fg">Photo du plat</p>
+            <p className="text-muted">{photo?.busy ? "Réduction…" : photo ? "Prête : envoyée avec la fiche." : "Facultative, modifiable ensuite."}</p>
+            {photo && !photo.busy && <button type="button" className="mt-1 text-xs font-semibold text-muted underline underline-offset-2 hover:text-danger" onClick={() => { setPhoto(null); if (photoInput.current) photoInput.current.value = ""; }}>Retirer</button>}
+          </div>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
         <div className="lg:col-span-2"><Label htmlFor="r-name" required>Nom</Label><Input id="r-name" value={head.name} onChange={(e) => setHead({ ...head, name: e.target.value })} placeholder="Ex. Entrecôte, frites maison" /></div>
         <div><Label htmlFor="r-course" required>Type</Label><Select id="r-course" value={head.course} onChange={(e) => setHead({ ...head, course: e.target.value })}>{COURSES.map(([c, l]) => <option key={c} value={c}>{l}</option>)}</Select></div>
@@ -111,6 +146,18 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
         </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {categories.length > 0 && (
+          <div className="lg:col-span-2"><Label htmlFor="r-category">Catégorie</Label>
+            <div className="flex items-center gap-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={recipeCategoryIconUrl(shownCategory?.icon)} alt="" className="h-9 w-9 shrink-0" aria-hidden />
+              <Select id="r-category" value={head.categoryId} onChange={(e) => setHead({ ...head, categoryId: e.target.value })} data-recipe-category>
+                <option value="">Automatique{guessedCategory ? ` : ${guessedCategory.name}` : ""}</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </Select>
+            </div>
+          </div>
+        )}
         <div><Label htmlFor="r-margin">Marge brute minimum</Label>
           <div className="flex items-center gap-2"><Input id="r-margin" inputMode="decimal" value={head.targetMarginPct} onChange={(e) => setHead({ ...head, targetMarginPct: e.target.value })} placeholder={defaultMarginPct.replace(".", ",")} className="w-24" /><span className="text-sm text-muted">%</span></div>
           <p className="mt-1 text-xs text-muted">Vide : {defaultMarginPct} % (food cost {100 - Number(defaultMarginPct)} %).</p></div>

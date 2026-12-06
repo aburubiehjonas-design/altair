@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.218.0] — 06/12/2026 — Fiches techniques par catégorie avec icônes, photo dès la création
+
+### Ajouté (demande de Jonas du 06/12/2026 : « placer les fiches techniques avec des catégories… tout d'un restaurant avec des icônes », « la possibilité de mettre la photo »)
+- **Catégories des fiches techniques** (table `recipe_categories`, colonne `recipes.category_id`, migration `0146_categories_fiches`, RLS) : 30 catégories d'un restaurant créées d'office pour chaque organisation au premier affichage (apéritifs, entrées, soupes, salades, plats, viandes, volailles, poissons, burgers, sandwichs, pizzas, pâtes, riz, végétarien, accompagnements, crêpes, brunch, fromages, desserts, pâtisseries, glaces, viennoiseries, pains, boissons chaudes et fraîches, cocktails, vins, bières, sauces et condiments, préparations de base), chacune avec une icône Fluent Emoji (MIT, 27 illustrations ajoutées dans `public/produits`).
+- **Rangement automatique** (`guessRecipeCategoryKey`, `src/lib/recipes/categories.ts`) : sans catégorie choisie, une fiche se range d'après les mots de son nom (le premier mot reconnu l'emporte : « Sauce bolognaise » → Sauces, « Pâtes sauce tomate » → Pâtes), sinon d'après son type. Choix possible sur le formulaire (« Automatique : Pizzas » ou une catégorie), gardé à la copie d'une fiche.
+- **Page Fiches techniques** (`/menus`) : bandeau de catégories (icône, nom, nombre de fiches, défilable au téléphone) qui filtre ; tableau (ordinateur) et cartes (tablette, téléphone) groupés par catégorie, miniature de la photo du plat dans le tableau.
+- **Gérer les catégories** (`/menus/categories`, droit `recipes.manage`) : renommer, choisir l'icône dans une grille, monter/descendre, ajouter, supprimer (les fiches de la catégorie redeviennent automatiques) ; chaque changement journalisé (`recipe_category.*`).
+- **Photo du plat dès la création** : vignette « Photo du plat » en tête du formulaire de nouvelle fiche, réduite dans le navigateur et envoyée avec la fiche (même rangement dans la médiathèque que la photo posée depuis la fiche). Une photo refusée n'empêche pas la création (message sur la fiche).
+
 ## [0.216.1] — 06/12/2026 — Correction : onglet Congés de la fiche salarié
 
 ### Corrigé (erreur signalée par Jonas, référence 2482472772)

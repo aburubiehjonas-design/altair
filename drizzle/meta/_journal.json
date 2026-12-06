@@ -1023,6 +1023,13 @@
       "when": 1796507276581,
       "tag": "0145_bon_commande_fournisseur",
       "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1796550208155,
+      "tag": "0146_categories_fiches",
+      "breakpoints": true
     }
   ]
 }

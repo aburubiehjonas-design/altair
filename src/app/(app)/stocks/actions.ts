@@ -10,12 +10,14 @@ import {
   StockError, createInventory, deleteDraftInventory, duplicateRecipe, saveInventoryCounts, saveRecipe, setRecipeArchived, validateInventory, type RecipeInput,
 } from "@/lib/services/stock";
 import { ValuationError, setValuationMethod } from "@/lib/services/valuation";
+import { MediaError, setRecipePhoto } from "@/lib/services/media";
+import { RecipeCategoryError } from "@/lib/services/recipe-categories";
 
 export type StockState = { status: "idle" | "success" | "error"; message: string | null };
 
 function toError(e: unknown, scope: string): StockState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof StockError || e instanceof ValuationError || e instanceof FinancialInputError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof StockError || e instanceof ValuationError || e instanceof FinancialInputError || e instanceof PermissionDeniedError || e instanceof RecipeCategoryError) return { status: "error", message: e.message };
   console.error(`[${scope}]`, e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
@@ -61,8 +63,16 @@ export async function saveRecipeAction(_p: StockState, f: FormData): Promise<Sto
   try { payload = JSON.parse(String(f.get("payload") ?? "{}")) as RecipeInput; } catch { return { status: "error", message: "Formulaire illisible : rechargez la page." }; }
   let saved: string;
   try { saved = (await saveRecipe(s.ctx, id, payload)).id; } catch (e) { return toError(e, "menus"); }
+  // Photo du plat choisie dans le formulaire (v0.218) : la fiche est déjà enregistrée, une photo refusée ne la bloque pas.
+  const photo = f.get("photo");
+  let photoError: string | null = null;
+  if (photo instanceof File && photo.size > 0) {
+    try { await setRecipePhoto(s.ctx, saved, new Uint8Array(await photo.arrayBuffer())); }
+    catch (e) { photoError = e instanceof MediaError ? e.message : "la photo n'a pas été enregistrée"; if (!(e instanceof MediaError)) console.error("[fiche-photo]", e); }
+  }
   revalidatePath("/menus", "layout");
-  if (!id) redirect(`/menus/${saved}?cree=1`);
+  if (!id) redirect(`/menus/${saved}?cree=1${photoError ? "&photo=erreur" : ""}`);
+  if (photoError) return { status: "error", message: `Fiche technique enregistrée, mais photo refusée : ${photoError}` };
   return { status: "success", message: "Fiche technique enregistrée." };
 }
 
