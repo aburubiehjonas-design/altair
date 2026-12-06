@@ -87,3 +87,44 @@ describe("Application salarié « Mon planning » : accès créé par le respons
     await expect(setEmployeePassword({ ...A.ctx, role: "staff" }, ids.eva!, "autre12")).rejects.toThrow();
   });
 });
+
+describe("Application « Mon planning » : documents du salarié (v0.237)", () => {
+  const pdf = (txt: string) => new TextEncoder().encode(`%PDF-1.4\n${txt}\n%%EOF`);
+
+  it("le salarié voit et télécharge son contrat et ses fiches de paie, pas les documents masqués", async () => {
+    const { uploadEmployeeFile, myFiles, readEmployeeFile } = await import("@/lib/services/employee-space");
+    await uploadEmployeeFile(A.ctx, ids.eva!, { category: "contrat", title: "Contrat CDI signé", fileName: "contrat.pdf", bytes: pdf("contrat") });
+    await uploadEmployeeFile(A.ctx, ids.eva!, { category: "bulletin", period: "2026-11", fileName: "bp.pdf", bytes: pdf("bp") });
+    await uploadEmployeeFile(A.ctx, ids.eva!, { category: "autre", title: "Note interne", fileName: "n.pdf", bytes: pdf("note"), visibleToEmployee: false });
+    await uploadEmployeeFile(A.ctx, ids.leo!, { category: "bulletin", period: "2026-11", fileName: "leo.pdf", bytes: pdf("leo") });
+    const eva = await ctxOf(ids.eva!);
+    const files = await myFiles(eva);
+    expect(files.map((f) => f.category).sort()).toEqual(["bulletin", "contrat"]);
+    const got = await readEmployeeFile(eva, files.find((f) => f.category === "contrat")!.id, { disposition: "attachment" });
+    expect(new TextDecoder().decode(got.data)).toContain("contrat");
+    // Jamais le fichier d'un collègue.
+    const leoFile = (await myFiles(await ctxOf(ids.leo!)))[0]!;
+    await expect(readEmployeeFile(eva, leoFile.id)).rejects.toThrow(/introuvable/);
+  });
+
+  it("le salarié envoie un arrêt maladie : sur sa fiche, lisible par la direction, notification sans le motif", async () => {
+    const { uploadMyFile, myFiles, listEmployeeFilesDetailed } = await import("@/lib/services/employee-space");
+    const eva = await ctxOf(ids.eva!);
+    await expect(uploadMyFile(eva, { category: "bulletin", fileName: "x.pdf", bytes: pdf("x") })).rejects.toThrow(/type de document/);
+    await expect(uploadMyFile(eva, { category: "sante", fileName: "x.txt", bytes: new TextEncoder().encode("texte") })).rejects.toThrow(/Format/);
+    const id = await uploadMyFile(eva, { category: "sante", title: "Arrêt du 8 au 12", fileName: "arret.jpg", bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]) });
+    expect((await myFiles(eva)).some((f) => f.id === id)).toBe(true);
+    expect((await listEmployeeFilesDetailed(A.ctx, ids.eva!)).files.some((f) => f.id === id)).toBe(true);
+    // Un responsable sans données sensibles ne le voit pas (compté comme masqué).
+    const manager = { ...A.ctx, role: "manager" as const };
+    const m = await listEmployeeFilesDetailed(manager, ids.eva!);
+    expect(m.files.some((f) => f.id === id)).toBe(false);
+    expect(m.hiddenCount).toBeGreaterThanOrEqual(1);
+    const notes = await db.select().from(schema.notifications).where(eq(schema.notifications.organizationId, A.org.id));
+    const n = notes.find((x) => x.title.startsWith("Document déposé par Eva"));
+    expect(n).toBeTruthy();
+    expect(`${n!.title} ${n!.body}`).not.toMatch(/arrêt|maladie|santé/i);
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "file.self_upload")));
+    expect(audit).toHaveLength(1);
+  });
+});

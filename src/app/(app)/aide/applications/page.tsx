@@ -29,7 +29,7 @@ export default async function InstallGuidePage() {
       <div className="grid max-w-5xl gap-4">
         <Card data-guide="telephone">
           <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><Smartphone className="h-5 w-5 text-accent" aria-hidden />1. L&apos;application « Mon planning » sur le téléphone de chaque salarié</h2>
-          <p className="mb-4 text-sm text-muted">Le salarié voit son planning de la semaine, et rien d&apos;autre : ni collègues, ni documents, ni messages.</p>
+          <p className="mb-4 text-sm text-muted">Le salarié voit son planning de la semaine et ses documents (contrat, fiches de paie), et il peut envoyer un document (arrêt maladie…). Rien d&apos;autre : ni collègues, ni messages.</p>
           <ol className="space-y-3">
             <Step n={1}>{team ? <>Le responsable ouvre l&apos;accès : <Link href="/equipe" className="text-accent hover:underline">Équipe</Link>, fiche du salarié, onglet « Planification et accès », case « Mon planning », et il choisit le mot de passe du salarié (6 caractères au moins). </> : <>Votre responsable ouvre votre accès depuis votre fiche salarié et vous donne votre mot de passe. </>}Le salarié se connecte avec son e-mail et ce mot de passe.</Step>
             <Step n={2}>Sur son téléphone, il ouvre <span className="font-mono">altair.klencio.fr/mon-planning</span> et se connecte.</Step>

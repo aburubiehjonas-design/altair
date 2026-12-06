@@ -268,6 +268,44 @@ export async function myFiles(ctx: AccessContext, dbx: DB = defaultDb) {
     .orderBy(desc(schema.employeeFiles.period), desc(schema.employeeFiles.createdAt));
 }
 
+/** Documents que le salarié peut déposer lui-même depuis « Mon planning » (v0.236). */
+export const SELF_UPLOAD_CATEGORIES = [
+  { code: "sante", label: "Arrêt maladie, justificatif médical" },
+  { code: "identite", label: "Pièce d'identité, titre de séjour" },
+  { code: "autre", label: "Autre justificatif" },
+] as const;
+
+/**
+ * Le salarié dépose un document sur sa propre fiche (arrêt maladie, pièce d'identité…). Visible de lui et de la direction
+ * (les documents de santé seulement des rôles qui voient les données sensibles). La direction est prévenue sans le motif.
+ */
+export async function uploadMyFile(ctx: AccessContext, input: { category: string; title?: string | null; fileName: string; bytes: Uint8Array }, dbx: DB = defaultDb) {
+  const me = await requireMe(ctx, dbx);
+  if (me.archivedAt) throw new SpaceError("Votre fiche n'est plus active : remettez le document à votre responsable.");
+  const cat = SELF_UPLOAD_CATEGORIES.find((c) => c.code === input.category);
+  if (!cat) throw new SpaceError("Choisissez le type de document.");
+  if (!input.bytes.length) throw new SpaceError("Fichier vide.");
+  if (input.bytes.length > MAX_FILE_BYTES) throw new SpaceError("Fichier trop lourd : 5 Mo au maximum.");
+  const mime = sniffMime(input.bytes);
+  if (!mime) throw new SpaceError("Format accepté : PDF ou photo (JPEG, PNG, WebP).");
+  const title = (input.title?.trim() || cat.label).slice(0, 120);
+  const fileName = input.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(-120) || "document";
+  const sha256 = createHash("sha256").update(input.bytes).digest("hex");
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.employeeFiles).values({
+      organizationId: ctx.organizationId, employeeId: me.id, category: cat.code, title, period: null, fileName, mime, size: input.bytes.length,
+      data: Buffer.from(input.bytes), sha256, visibleToEmployee: true, uploadedBy: ctx.userId,
+    }).returning({ id: schema.employeeFiles.id });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "file.self_upload", entityType: "employee", entityId: me.id,
+      after: { fileId: row!.id, category: cat.code, size: input.bytes.length, sha256 } });
+    // Santé : seuls les rôles qui peuvent le lire sont prévenus, et le motif n'apparaît jamais dans la notification.
+    const managers = await membersWith(tx, ctx.organizationId, cat.code === "sante" ? "team.sensitive" : "team.manage", me.establishmentId, ctx.userId);
+    if (managers.length) await dispatchNotification(tx, ctx.organizationId, managers, { category: "absences", kind: "document_salarie",
+      title: `Document déposé par ${me.firstName} ${me.lastName}`, body: "À consulter sur sa fiche, onglet Documents.", href: `/equipe/${me.id}?onglet=documents`, email: false });
+    return row!.id;
+  });
+}
+
 /**
  * Téléchargement : la direction (team.view, établissement accessible ; team.sensitive en plus pour la santé) ou le salarié lui-même
  * si le fichier lui est visible. Les niveaux « confidentiel » et « restreint » sont inscrits dans file_downloads (ADR-096).

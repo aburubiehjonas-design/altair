@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.237.0] — 06/12/2026 — « Mon planning » : les documents du salarié
+
+### Ajouté (demande de Jonas du 06/12/2026 : « voir ses documents, mettre un document (arrêt maladie etc.) et surtout télécharger son contrat et ses fiches de paie »)
+- **Onglet Documents** dans l'application salarié (`/mon-planning/documents`, barre du bas Planning / Documents) : « Mon contrat », « Mes fiches de paie » (par mois), « Autres documents », chacun avec Voir et Télécharger (`/fichiers/[id]`, seulement ses fichiers visibles, téléchargements confidentiels journalisés comme avant).
+- **Envoyer un document** : arrêt maladie ou justificatif médical, pièce d'identité, autre justificatif ; PDF ou photo, 5 Mo au plus (`uploadMyFile`, audit `file.self_upload`). Le fichier arrive sur la fiche du salarié ; la direction est prévenue sans le motif (pour un document de santé, seulement les rôles qui voient les données sensibles).
+- Tests d'intégration (ses fichiers seulement, pas ceux d'un collègue ni les masqués ; dépôt, formats, notification sans motif). Aucune migration.
+
 ## [0.236.0] — 06/12/2026 — Achats des restaurants : juste la base
 
 ### Modifié (décision de Jonas du 06/12/2026 : « les restaurants c'est juste la base : commandes, voir leurs commandes, réception commande + BL photo contrôle, fiche technique, demande d'avoir, inventaires et leurs historiques d'inventaire »)

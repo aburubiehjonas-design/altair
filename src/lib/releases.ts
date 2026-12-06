@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.237.0",
+    date: "2026-12-06",
+    title: "« Mon planning » : les documents du salarié",
+    highlights: [
+      { text: "Application « Mon planning » : nouvel onglet Documents. Le salarié voit et télécharge son contrat, ses fiches de paie et ses autres documents." },
+      { text: "Il peut aussi envoyer un document (arrêt maladie, pièce d'identité…) en PDF ou en photo : il arrive sur sa fiche et vous êtes prévenu." },
+    ],
+  },
+  {
     version: "0.236.0",
     date: "2026-12-06",
     title: "Achats : juste l'essentiel pour les restaurants",
