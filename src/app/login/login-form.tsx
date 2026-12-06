@@ -4,10 +4,11 @@ import { useActionState } from "react";
 import { loginAction, type LoginState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
 
-export function LoginForm() {
+export function LoginForm({ suite }: { suite?: string | null }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, { error: null, email: "" });
   return (
     <form action={action} className="space-y-4" noValidate>
+      {suite && <input type="hidden" name="suite" value={suite} />}
       <div>
         <Label htmlFor="email" required>Adresse e-mail</Label>
         <Input id="email" name="email" type="email" autoComplete="username" required defaultValue={state.email} aria-invalid={!!state.error} />

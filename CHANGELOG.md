@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.224.0] — 06/12/2026 — Une icône par module sur l'écran d'accueil
+
+### Ajouté (demande de Jonas du 06/12/2026 : « avoir les modules séparés sur son écran d'accueil »)
+- **Applications installables par module** (`src/lib/pwa/module-apps.ts`) : HACCP, Achats, Planning et Pointeuse ont chacun leur manifeste (`/api/pwa/<module>`, identifiant `/app/<module>` distinct de l'application générale, page de départ du module, portée `/`) et leurs icônes (`public/brand/apps/`, emblème ALTAIR sur la couleur de la catégorie, générées par `scripts/generate-module-icons.mjs`). Les mises en page des quatre modules exportent ces métadonnées (nom court sous l'icône sur iPhone). L'application générale (`/manifest.webmanifest`) ne change pas.
+- **Retour après connexion** (`src/lib/auth/return-path.ts`) : une page protégée ouverte sans session renvoie vers `/login?suite=<chemin>` ; après connexion, retour sur ce chemin (chemin interne simple uniquement, jamais une autre adresse ni une page de connexion).
+
 ## [0.223.0] — 06/12/2026 — Mercuriale : retiré partout, masquer le plus cher
 
 ### Ajouté (demande de Jonas du 06/12/2026)

@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.224.0",
+    date: "2026-12-06",
+    title: "Une icône par module sur l'écran d'accueil",
+    highlights: [
+      { text: "HACCP, Achats, Planning et Pointeuse s'installent chacun avec sa propre icône (le logo ALTAIR à la couleur du module) : ouvrez la page du module dans Safari ou Chrome, puis « Partager › Sur l'écran d'accueil » (iPhone) ou « ⋮ › Ajouter à l'écran d'accueil » (Android). Chaque icône s'ouvre directement sur son module.", href: "/haccp" },
+      { text: "Si la connexion a expiré, après vous être reconnecté vous revenez sur le module de l'icône, plus sur l'accueil." },
+    ],
+  },
+  {
     version: "0.223.0",
     date: "2026-12-06",
     title: "Mercuriale : un produit supprimé disparaît de Commandes, masquer le plus cher",

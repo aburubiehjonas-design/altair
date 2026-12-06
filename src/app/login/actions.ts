@@ -8,6 +8,7 @@ import { SUSPENDED_MESSAGE } from "@/lib/services/platform";
 import { clearAdminReturnCookie, readAdminReturnToken, clearMfaCookie, clearSessionCookie, currentTablet, readDeviceToken, readMfaToken, readSessionToken, requestMeta, setDeviceCookie, setMfaCookie, setSessionCookie } from "@/lib/auth/session";
 import { noteLoginDevice } from "@/lib/services/login-devices";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { safeReturnPath } from "@/lib/auth/return-path";
 
 const TABLET_LOCKED = "Cette tablette est verrouillée sur le pointage ou l'HACCP. Pour l'utiliser autrement, retirez-la depuis le menu Tablettes de votre compte, sur un autre appareil.";
 
@@ -56,7 +57,8 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
   }
   await setSessionCookie(result.token, result.expiresAt);
   await checkDevice(result.userId);
-  redirect("/");
+  // Retour à la page demandée (icône d'un module sur l'écran d'accueil), sinon l'accueil.
+  redirect(safeReturnPath(form.get("suite")) ?? "/");
 }
 
 export type MfaState = { error: string | null };
