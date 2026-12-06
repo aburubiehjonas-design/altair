@@ -167,9 +167,9 @@ export async function fetchSupplierLogos(ctx: AccessContext, supplierIds: string
   const T = schema.suppliers, L = schema.supplierLogos;
   const rows = await dbx.select({ id: T.id, email: T.email, orderEmail: T.orderEmail, logo: L.supplierId }).from(T)
     .leftJoin(L, eq(L.supplierId, T.id)).where(and(eq(T.organizationId, ctx.organizationId), isNull(T.archivedAt)));
-  const todo = rows.filter((r) => !r.logo && (!supplierIds || supplierIds.includes(r.id)))
-    .map((r) => ({ id: r.id, domain: siteDomainFromEmails([...orderMailboxes(r), ...(r.email ? [r.email] : [])]) }))
-    .filter((r): r is { id: string; domain: string } => !!r.domain).slice(0, opts.limit ?? 80);
+  const missing = rows.filter((r) => !r.logo && (!supplierIds || supplierIds.includes(r.id)))
+    .map((r) => ({ id: r.id, domain: siteDomainFromEmails([...orderMailboxes(r), ...(r.email ? [r.email] : [])]) }));
+  const todo = missing.filter((r): r is { id: string; domain: string } => !!r.domain).slice(0, opts.limit ?? 80);
   const end = Date.now() + (opts.deadlineMs ?? 25_000);
   let found = 0, tried = 0;
   const queue = [...todo];
@@ -182,5 +182,5 @@ export async function fetchSupplierLogos(ctx: AccessContext, supplierIds: string
       await saveSupplierLogo(ctx, r.id, bytes, dbx).then(() => { found++; }).catch(() => {});
     }
   }));
-  return { candidates: todo.length, tried, found };
+  return { candidates: todo.length, tried, found, missing: missing.length, withoutSite: missing.length - missing.filter((r) => r.domain).length, left: todo.length - tried };
 }

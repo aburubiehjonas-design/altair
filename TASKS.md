@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Compte administrateur « Propriétaire · ALTAIR » : renommer un client depuis l'admin, profil et menu sans mention « test » (v0.229).
+- [x] Compte administrateur « Propriétaire · ALTAIR » : renommer un client depuis l'admin, profil et menu sans mention « test » (v0.230).
 - [x] Fiches techniques rangées par catégorie avec icônes (liste d'un restaurant, modifiable, rangement automatique d'après le nom) et photo du plat dès la création (v0.221).
 - [x] Espace administrateur ALTAIR : clients, fiche client, se connecter sur le compte d'un client (assistance tracée), suspendre, supprimer (v0.219).
 - [x] Bon de commande PDF joint à l'e-mail du fournisseur, import fournisseurs + articles depuis un ancien logiciel, logos automatiques (v0.216).

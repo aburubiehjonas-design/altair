@@ -162,6 +162,8 @@ describe("Import des fournisseurs et articles", () => {
     const hostOk = async (h: string) => !h.startsWith("intranet.");
     const r = await fetchSupplierLogos(A.ctx, null, { fetcher, hostOk });
     expect(r.found).toBe(1);
+    expect(r.withoutSite).toBeGreaterThanOrEqual(1); // fournisseur en gmail : pas de site, signalé (v0.229)
+    expect(r.left).toBe(0);
     expect(seen.some((u) => u.includes("gmail"))).toBe(false);
     expect(seen.some((u) => u.includes("intranet"))).toBe(false);
     const cave = (await db.select().from(schema.suppliers).where(and(eq(schema.suppliers.organizationId, A.ctx.organizationId), eq(schema.suppliers.name, "Cave Exemple"))))[0]!;

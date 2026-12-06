@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, Image as ImageIcon, Plus, Search, Truck, Upload } from "lucide-react";
 import { fetchLogosAction } from "./actions";
+import { ActionForm } from "@/components/ui/action-form";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listSuppliers } from "@/lib/services/purchases";
@@ -58,7 +59,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
       <PageHeader eyebrow="ALTAIR Achats" title="Fournisseurs"
         actions={canManage ? (
           <div className="flex flex-wrap items-center gap-2">
-            <form action={fetchLogosAction}><button type="submit" data-fetch-logos className={buttonClass("ghost", "sm") + " h-10"}><ImageIcon className="h-4 w-4" /> Trouver les logos</button></form>
+            <ActionForm action={fetchLogosAction} pending="Recherche des logos…" className="max-w-md space-y-2" buttonClass={buttonClass("ghost", "sm") + " h-10"} submit={<span data-fetch-logos className="inline-flex items-center gap-1.5"><ImageIcon className="h-4 w-4" /> Trouver les logos</span>} />
             <Link href="/fournisseurs/importer" data-suppliers-import className={buttonClass("secondary", "sm") + " h-10"}><Upload className="h-4 w-4" /> Importer</Link>
             <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("primary", "sm") + " h-10"}><Plus className="h-4 w-4" /> Nouveau fournisseur</Link>
           </div>

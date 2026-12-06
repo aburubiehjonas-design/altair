@@ -9,7 +9,7 @@ import { EXPENSE_CATEGORIES, formatEUR, formatQuantity, formatUnitPrice } from "
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
-import { LossForm, ProductForm, SettingsForm } from "../../product-forms";
+import { FamilyPicker, LossForm, ProductForm, SettingsForm } from "../../product-forms";
 import { archiveProductAction } from "../../product-actions";
 import { itemPhotos } from "@/lib/services/media";
 import { productImage } from "@/lib/purchasing/product-images";
@@ -52,6 +52,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         <Card>
           <CardTitle hint="Commander, panier, mercuriales et stock">Photo du produit</CardTitle>
           <ProductPhoto itemId={id} name={item.name} src={productImage(item.name, item.family, item.category, ownPhoto)} own={!!ownPhoto} canManage={canManage || hasPermission(s.ctx, "purchases.manage")} />
+          {canManage && <div className="mt-4 max-w-xs"><FamilyPicker itemId={id} family={item.family} families={vocab.families} /></div>}
         </Card>
         <Card>
           <CardTitle hint={`${estName} · au ${day(todayParis())}`}>Stock en continu</CardTitle>
