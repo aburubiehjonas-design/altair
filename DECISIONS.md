@@ -2,6 +2,7 @@
 
 | N° | Date | Décision | Raison | Réversible |
 |---|---|---|---|---|
+| ADR-226 | 06/12/2026 | Base Achats commune (`platform_catalog_items`, sans organisation) copiée aux abonnés Achats ; mises à jour propagées seulement aux produits non modifiés ; rôle `users.platform_purchasing` limité à cette base | Centrale d'achat demandée par le porteur ; ne jamais écraser le travail d'un restaurant | Oui |
 | ADR-225 | 06/12/2026 | Prix d'import à l'unité de base (kg, L, pièce, bouteille) + colis propre à chaque fournisseur (`supplier_offers.pack_label`, contenu = `content_quantity`) | Même produit, colis différents selon le fournisseur ; commander dans le bon colis | Oui |
 | ADR-224 | 06/12/2026 | Mercuriale : retirer une ligne retire aussi le fournisseur habituel du produit (plus proposé dans Commandes) ; `supplier_offers.hidden_at` pour masquer une ligne dans Commandes | Demande de Jonas : « supprimé partout », masquer le plus cher | Oui |
 | ADR-223 | 06/12/2026 | Catégories des fiches techniques dans une table propre à l'organisation (`recipe_categories`, clé stable pour les 30 catégories par défaut, créées au premier affichage) plutôt qu'en élargissant `recipes.course` : le type (entrée, plat, dessert, boisson, accompagnement, préparation) reste utilisé tel quel par le menu engineering, les formules, les étiquettes et le Studio. Une fiche sans catégorie choisie (`category_id` null) est rangée à l'affichage d'après son nom puis son type, sans écriture. | Demande du porteur : catégories d'un restaurant avec icônes, modifiables, sans saisie (rangement automatique) | Oui |
@@ -315,3 +316,17 @@
 **Conséquence.** Données réelles du porteur jamais versionnées (tests sur données fictives). Jours de livraison et heure limite : absents des exports (K-356).
 
 **Complément (même version)** : planning fournisseurs importable (Groupe, Famille, Fournisseur, Commande « A/B · 21 h », Franco, Cas particulier, Lun…Dim) ; il REMPLACE délai, heure limite, jours, franco et cas particulier de la fiche (plus récent que l'export). Colonnes `suppliers.family` et `suppliers.order_note` (migration 0149 ; la famille rangée jusqu'ici dans la note « Famille : X » y est reprise). Planning affiché par pôle (catégorie du fournisseur) puis par famille. Bon de commande PDF refait sur le modèle du porteur (mise en page seulement, couleurs et logo ALTAIR) : Livré à / Facturé à (société : raison sociale, siège, SIREN, TVA) / Fournisseur, colonnes Qté | Colisage | Qté fact. | Unité fact. | P.U. HT (par unité facturée) | Total HT.
+
+## ADR-226 — Base Achats commune, gérée par la plateforme (v0.226, 06/12/2026)
+
+**Contexte.** Le porteur veut que chaque nouvel abonné Achats démarre avec la même base (« ensuite eux modifieront »), gérée depuis le compte administrateur par un responsable des achats qui met à jour pour tous les inscrits.
+
+**Décision.**
+- Table de plateforme `platform_catalog_items` (pas d'`organization_id`, donc pas de RLS de restaurant), lue et écrite seulement par `src/lib/services/platform-catalog.ts`, droit relu en base (super-administrateur ou `users.platform_purchasing`), dans `withoutTenant`.
+- Copie, pas partage : chaque restaurant reçoit ses propres `purchase_items` reliés par `platform_item_id`. Ses données restent les siennes (RLS intacte) et il les modifie librement.
+- Propagation prudente : une modification n'est reportée que si le produit du restaurant a encore les anciennes valeurs (non modifié) ; changement d'unité seulement sans historique ; suppression seulement sans historique, sans modification et sans offre fournisseur active. Masquer n'agit que pour les nouveaux.
+- Abonné = organisation non supprimée, hors démonstration, dont `module_packs` contient `achats`.
+- Produits seulement (question posée au porteur : partager aussi fournisseurs et prix ?). Les données réelles du porteur sont chargées en production depuis la page, jamais dans le dépôt.
+
+**Conséquence.** Un restaurant qui a renommé ou utilisé un produit garde sa version ; il ne reçoit plus les changements de ce produit.
+

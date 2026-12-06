@@ -75,6 +75,11 @@ export const users = pgTable("users", {
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   /** Super-administrateur de la plateforme : accès à la console /plateforme (comptes, inscriptions, suspensions), jamais aux données métier des autres organisations. */
   platformAdmin: boolean("platform_admin").notNull().default(false),
+  /**
+   * Responsable des achats de la plateforme (v0.226, centrale d'achat) : gère la base Achats commune (/plateforme/achats)
+   * copiée à chaque inscription Achats, sans aucun autre accès de l'administration ALTAIR. Donné par un super-administrateur.
+   */
+  platformPurchasing: boolean("platform_purchasing").notNull().default(false),
   /** Compte créé par l'inscription publique dont l'adresse e-mail n'est pas encore confirmée : connexion refusée tant que c'est vrai. */
   emailVerificationPending: boolean("email_verification_pending").notNull().default(false),
   /**
@@ -593,6 +598,31 @@ export const supplierLogos = pgTable("supplier_logos", {
 ]);
 
 /** Article acheté (ingrédient, boisson, consommable). Sert à l'historique des prix. */
+/**
+ * Base Achats commune (v0.226, « centrale d'achat » du porteur) : produits de départ copiés dans chaque nouvel abonné Achats,
+ * gérés depuis l'administration ALTAIR (super-administrateur ou responsable des achats de la plateforme). Pas d'organisation :
+ * table de la plateforme. Produits seulement pour l'instant ; fournisseurs et prix pourront s'y ajouter.
+ */
+export const platformCatalogItems = pgTable("platform_catalog_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  unit: text("unit").notNull(),
+  category: text("category").notNull().default("food"),
+  family: text("family"),
+  packLabel: text("pack_label"),
+  packSize: numeric("pack_size", { precision: 19, scale: 4 }),
+  /** Masqué : n'est plus proposé aux nouveaux abonnés ; les restaurants qui l'ont déjà le gardent. */
+  hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+  /** Supprimé : retiré aussi des restaurants qui ne l'ont ni modifié ni utilisé. */
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("platform_catalog_name_unit_uq").on(sql`lower(${t.name})`, t.unit).where(sql`${t.archivedAt} IS NULL`),
+  check("platform_catalog_pack_ck", sql`${t.packSize} IS NULL OR ${t.packSize} > 0`),
+]);
+
 export const purchaseItems = pgTable("purchase_items", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -625,9 +655,12 @@ export const purchaseItems = pgTable("purchase_items", {
   openedShelfLifeDays: smallint("opened_shelf_life_days"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
+  /** Produit venu de la base Achats commune (v0.226) : suit ses mises à jour tant que le restaurant ne l'a pas modifié. */
+  platformItemId: uuid("platform_item_id").references(() => platformCatalogItems.id, { onDelete: "set null" }),
   createdAt: createdAt(),
 }, (t) => [
   index("purchase_items_org_idx").on(t.organizationId),
+  index("purchase_items_platform_idx").on(t.platformItemId),
   check("purchase_items_opened_life_ck", sql`${t.openedShelfLifeDays} IS NULL OR ${t.openedShelfLifeDays} BETWEEN 1 AND 60`),
   check("purchase_items_pack_ck", sql`${t.packSize} IS NULL OR ${t.packSize} > 0`),
   check("purchase_items_catalog_ck", sql`${t.catalogPriceHt} IS NULL OR ${t.catalogPriceHt} >= 0`),

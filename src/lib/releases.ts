@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.226.0",
+    date: "2026-12-06",
+    title: "Base Achats commune pour tous les nouveaux restaurants",
+    highlights: [
+      { text: "Admin ALTAIR › Base Achats : la liste de produits que reçoit chaque nouveau restaurant abonné Achats, rangée par famille. Ajoutez, modifiez, masquez, supprimez, ou mettez-la à jour depuis vos exports.", href: "/plateforme/achats" },
+      { text: "Une mise à jour de la base arrive chez tous les abonnés, sans écraser un produit qu'un restaurant a modifié ou déjà utilisé." },
+      { text: "Un responsable des achats peut gérer cette base sans aucun autre accès à l'administration." },
+    ],
+  },
+  {
     version: "0.225.0",
     date: "2026-12-06",
     title: "Import : bonnes unités, colis, planning fournisseurs et nouveau bon de commande",

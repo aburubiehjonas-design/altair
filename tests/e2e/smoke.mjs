@@ -2731,8 +2731,12 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   // Page « introuvable » (le statut peut rester 200 quand la page est envoyée en flux après l'écran de chargement).
   await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   assert.equal(await p.getByText("Administration ALTAIR").count(), 0);
+  // Base Achats commune (v0.226) : réservée aussi au super-administrateur et au responsable des achats.
+  await p.goto(BASE + "/plateforme/achats");
+  await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   await p.goto(BASE + "/");
   assert.equal(await p.locator('nav a[href="/plateforme"]').count(), 0, "aucun lien Plateforme");
+  assert.equal(await p.locator('nav a[href="/plateforme/achats"]').count(), 0, "aucun lien Base Achats");
   assert.equal(await p.getByText("Société de test", { exact: true }).count(), 0, "la démonstration n'est pas la société de test");
   await ctx.close();
 });

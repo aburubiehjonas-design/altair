@@ -243,7 +243,7 @@ export async function createItemsFromPriceList(ctx: AccessContext, supplierId: s
 }
 
 /** Le produit a-t-il déjà servi (facture, commande, inventaire, fiche technique, perte, avoir, transfert, demande de prix) ? */
-async function itemHasHistory(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], itemId: string): Promise<boolean> {
+export async function itemHasHistory(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], itemId: string): Promise<boolean> {
   const r = await tx.execute(sql`SELECT EXISTS (SELECT 1 FROM purchase_invoice_lines WHERE item_id = ${itemId})
     OR EXISTS (SELECT 1 FROM purchase_order_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM inventory_lines WHERE item_id = ${itemId})
     OR EXISTS (SELECT 1 FROM recipe_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM stock_losses WHERE item_id = ${itemId})
