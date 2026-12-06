@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { finishProductTempAction, startProductTempAction } from "../actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
+import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
@@ -9,6 +10,11 @@ const idle: FormState = { status: "idle", message: null };
 /** Aides à la saisie uniquement : la conformité officielle est recalculée par le serveur. */
 const num = (v: string) => Number(v.replace(",", ".").replace("−", "-"));
 const big = "h-12 text-base";
+const signBtn = "h-12 w-12 shrink-0 rounded-[10px] border border-border bg-surface-2 text-xl font-semibold text-fg";
+const tempInput = "h-12 w-full min-w-0 rounded-[10px] border bg-field px-3 text-base text-fg shadow-xs";
+/** `temp` garde le signe ASCII (« -5 », « - » tant qu'aucun chiffre n'est tapé). */
+const split = (temp: string) => ({ neg: temp.startsWith("-"), digits: temp.replace(/^-/, "") });
+const join = (neg: boolean, digits: string) => `${neg ? "-" : ""}${digits}`;
 
 type Kind = { code: string; label: string; twoStep: boolean; rule: string };
 
@@ -35,7 +41,8 @@ export function StartForm({ establishmentId, kinds, products }: { establishmentI
       <div><Label htmlFor="pt-p" required>Produit</Label><Input id="pt-p" name="productLabel" required maxLength={160} list="pt-products" className={big} placeholder="Ex. blanquette de veau" /></div>
       <datalist id="pt-products">{products.map((p) => <option key={p} value={p} />)}</datalist>
       <div><Label htmlFor="pt-t" required>{def.twoStep ? "Température de départ (°C)" : "Température à cœur (°C)"}</Label>
-        <Input id="pt-t" name="temperature" required inputMode="decimal" className={`${big} ${out ? "border-danger" : ""}`} value={temp} onChange={(e) => setTemp(e.target.value)} /></div>
+        <div className="flex gap-1"><TemperatureInput id="pt-t" required {...split(temp)} onChange={(n, d) => setTemp(join(n, d))} invalid={out} buttonClassName={signBtn} inputClassName={tempInput} /></div>
+        <input type="hidden" name="temperature" value={signedTemperature(split(temp).neg, split(temp).digits)} /></div>
       {out && <div><Label htmlFor="pt-a" required>Action corrective</Label><Input id="pt-a" name="correctiveAction" required maxLength={500} className={`${big} border-danger`} placeholder="Ex. cuisson prolongée puis nouveau contrôle" /></div>}
       <div><Label htmlFor="pt-c">Commentaire</Label><Input id="pt-c" name="comment" maxLength={500} className={big} /></div>
       {def.twoStep && <p className="text-xs text-muted">L'heure de départ est enregistrée maintenant. Revenez prendre la température de fin : la durée est calculée automatiquement.</p>}
@@ -62,7 +69,8 @@ export function FinishForm({ id, kind, startAt, establishmentId }: { id: string;
       <input type="hidden" name="e" value={establishmentId} />
       <p className={`text-xs ${late ? "font-semibold text-danger" : "text-muted"}`}>{minutes} min écoulées sur {limit}{late ? " : délai dépassé" : ""}</p>
       <div className="flex gap-2">
-        <Input name="temperature" required inputMode="decimal" aria-label="Température de fin (°C)" placeholder={kind === "refroidissement" ? "T° fin (< 10)" : "T° fin (≥ 63)"} className={`${big} min-w-0 flex-1 ${bad && temp ? "border-danger" : ""}`} value={temp} onChange={(e) => setTemp(e.target.value)} />
+        <TemperatureInput required ariaLabel="Température de fin (°C)" placeholder={kind === "refroidissement" ? "T° fin (< 10)" : "T° fin (≥ 63)"} {...split(temp)} onChange={(n, d) => setTemp(join(n, d))} invalid={bad && temp !== ""} buttonClassName={signBtn} inputClassName={`${tempInput} flex-1`} />
+        <input type="hidden" name="temperature" value={signedTemperature(split(temp).neg, split(temp).digits)} />
         <button type="submit" disabled={pending} className="h-12 shrink-0 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 font-semibold text-white disabled:opacity-50">{pending ? "…" : "Terminer"}</button>
       </div>
       {bad && <Input name="correctiveAction" required maxLength={500} aria-label="Action corrective" placeholder="Action corrective (ex. produit jeté)" className={`${big} border-danger`} />}

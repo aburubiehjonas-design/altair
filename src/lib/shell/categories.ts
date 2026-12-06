@@ -120,7 +120,7 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
 }
 
 /**
- * Pages du module Achats (v0.214, sur le modèle des écrans envoyés par le porteur) : rangées en Opérations, Achats, Recettes
+ * Pages du module Achats (v0.244, sur le modèle des écrans envoyés par le porteur) : rangées en Opérations, Achats, Recettes
  * et Paramètres au lieu d'une entrée par module. Inventaires et Déclarations suivent le droit de voir le stock, Recettes celui des fiches.
  */
 export function purchasingEntries(modules: readonly string[], central = true): NavEntry[] {

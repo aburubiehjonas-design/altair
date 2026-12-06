@@ -5,7 +5,7 @@ import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 export const metadata = moduleAppMetadata("achats");
 
 /**
- * Module Achats : ses pages sont dans la colonne de gauche (Opérations, Achats, Recettes, Paramètres, v0.214) sur ordinateur,
+ * Module Achats : ses pages sont dans la colonne de gauche (Opérations, Achats, Recettes, Paramètres, v0.244) sur ordinateur,
  * et dans la barre du bas et l'accueil du module sur tablette et téléphone.
  */
 export default function PurchasesLayout({ children }: { children: ReactNode }) {

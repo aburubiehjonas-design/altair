@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { submitRoundAction, syncOfflineReadingsAction } from "./actions";
 import { batchFromForm, pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/haccp/offline-queue";
 import { Alert } from "@/components/ui/primitives";
+import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 
 export type RoundRow = { id: string; name: string; location: string | null; min: string | null; max: string | null; range: string; todayCount: number; expected: number; last: string | null; lastConform: boolean | null };
 
@@ -19,7 +20,7 @@ export const CORRECTIVE_ACTIONS = [
 /** Valeur affichée seulement (aide à la saisie) : la conformité officielle est recalculée par le serveur en Decimal. */
 const num = (v: string) => Number(v.replace(",", ".").replace("−", "-"));
 
-/** Tournée des températures sur téléphone : un champ par équipement, signe − prérempli pour le froid négatif, action corrective demandée si hors plage. */
+/** Tournée des températures sur téléphone : un champ par équipement, signe − affiché d'office dans le champ pour le froid négatif (bouton ± pour l'inverser), action corrective demandée si hors plage. */
 export function RoundForm({ establishmentId, rows }: { establishmentId: string; rows: RoundRow[] }) {
   const [s, setS] = useState<{ status: "idle" | "success" | "error"; message: string | null }>({ status: "idle", message: null });
   const [pending, setPending] = useState(false);
@@ -140,8 +141,7 @@ function Row({ r, hidden }: { r: RoundRow; hidden?: boolean }) {
   const negative = r.max !== null && num(r.max) <= 0;
   const [neg, setNeg] = useState(negative);
   const [digits, setDigits] = useState("");
-  const clean = digits.replace(/^[-−+]/, "").trim();
-  const value = clean ? `${neg ? "-" : ""}${clean}` : "";
+  const value = signedTemperature(neg, digits);
   const t = value ? num(value) : NaN;
   const out = !Number.isNaN(t) && ((r.min !== null && t < num(r.min)) || (r.max !== null && t > num(r.max)));
   const done = r.todayCount >= r.expected;
@@ -158,14 +158,12 @@ function Row({ r, hidden }: { r: RoundRow; hidden?: boolean }) {
       </div>
       <p className="mt-1 text-[11px] text-muted">{r.last ? <>Dernier relevé : {r.last}{r.lastConform === false && <span className="text-danger"> (hors plage)</span>}</> : "Aucun relevé : donnée manquante"}</p>
       <div className="mt-3 flex items-center gap-2">
-        <button type="button" onClick={() => setNeg((v) => !v)} aria-label={neg ? "Température négative (appuyer pour passer en positif)" : "Température positive (appuyer pour passer en négatif)"}
-          className="h-14 w-14 shrink-0 rounded-xl border border-border bg-surface-2 text-2xl font-semibold text-fg touch-manipulation">{neg ? "−" : "+"}</button>
-        <input aria-label={`Température ${r.name}`} inputMode="decimal" autoComplete="off" enterKeyHint="next" value={digits}
-          onChange={(e) => { const v = e.target.value; if (/^[-−]/.test(v)) setNeg(true); setDigits(v.replace(/[^\d,.]/g, "")); }}
-          placeholder={negative ? "18" : "3,5"}
-          className={`h-14 min-w-0 flex-1 rounded-xl border px-4 text-right text-2xl font-semibold tabular-nums text-fg ${out ? "border-danger" : "border-border"}`} />
+        <TemperatureInput neg={neg} digits={digits} onChange={(n, d) => { setNeg(n); setDigits(d); }} ariaLabel={`Température ${r.name}`} placeholder="3,5" invalid={out}
+          buttonClassName="h-14 w-14 shrink-0 rounded-xl border border-border bg-surface-2 text-2xl font-semibold text-fg"
+          inputClassName="h-14 min-w-0 flex-1 rounded-xl border px-4 text-right text-2xl font-semibold tabular-nums text-fg" />
         <span className="w-8 text-lg text-muted">°C</span>
       </div>
+      {negative && !neg && value !== "" && <p className="mt-2 text-sm font-medium text-warning" data-temp-sign-hint>Température positive pour un froid négatif ? Touchez ± pour la passer en « − ».</p>}
       {out && (
         <div className="mt-3 space-y-1">
           <p className="text-sm font-medium text-danger">Hors plage : que faites-vous ?</p>

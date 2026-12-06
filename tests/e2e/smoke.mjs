@@ -1308,7 +1308,10 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
   await p.getByLabel("Température Frigo cuisine (démo)").fill("7");
   await p.getByText("Hors plage : que faites-vous ?").waitFor();
+  // Clavier de l'iPhone sans touche « − » : le signe est déjà dans le champ du congélateur et y reste (v0.244).
+  assert.equal(await p.getByLabel("Température Congélateur (démo)").inputValue(), "−");
   await p.getByLabel("Température Congélateur (démo)").fill("19");
+  assert.equal(await p.getByLabel("Température Congélateur (démo)").inputValue(), "−19");
   await p.click("button:has-text('Enregistrer les relevés')");
   assert.equal(await p.getByText("relevé(s) enregistré(s)").count(), 0, "bloqué tant que l'action corrective manque");
   await p.getByLabel("Action corrective Frigo cuisine (démo)").fill("Porte mal fermée : refermée, contrôle refait 30 min après");
