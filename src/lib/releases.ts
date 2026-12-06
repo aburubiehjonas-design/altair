@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.217.0",
+    date: "2026-12-06",
+    title: "Espace administrateur ALTAIR",
+    highlights: [
+      { text: "Admin ALTAIR : tous vos clients sur une page (recherche, établissements, comptes, dernière connexion, état).", href: "/plateforme" },
+      { text: "Fiche d'un client : ses établissements et ses comptes, « Se connecter » pour l'aider depuis son compte, Suspendre, Supprimer." },
+      { text: "Pendant une assistance, un bandeau bleu rappelle le client ouvert ; « Quitter » vous ramène à l'administration. Tout est inscrit au journal du client." },
+      { text: "Supprimer un client efface toutes ses données (nom à retaper) ; son journal d'audit est gardé." },
+    ],
+  },
+  {
     version: "0.216.1",
     date: "2026-12-06",
     title: "Correction de l'onglet Congés de la fiche salarié",

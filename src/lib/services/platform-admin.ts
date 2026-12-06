@@ -1,0 +1,218 @@
+/**
+ * Espace administrateur ALTAIR (/plateforme) : fiche d'un client, assistance (connexion sur le compte du client) et
+ * suppression définitive d'un client. Réservé aux super-administrateurs (users.platform_admin), droit relu en base à chaque appel.
+ *
+ * Assistance (ADR-222) :
+ * - L'administrateur ouvre une session SUR LE COMPTE du propriétaire du client (sessions.impersonator_user_id = l'administrateur),
+ *   2 heures au plus. Il voit exactement ce que voit le client, avec ses droits (jamais ceux de la plateforme).
+ * - Début et fin inscrits au journal d'audit du client (« platform.assistance_start / _end », auteur = l'administrateur) ;
+ *   pendant la session, chaque écriture est marquée « assistance » (source du journal).
+ * - Refusée sur un client suspendu ou supprimé, et sur un compte d'administrateur de la plateforme.
+ * - Ni connexion enregistrée (dernière connexion, appareil connu), ni e-mail d'alerte au client.
+ *
+ * Suppression d'un client (ADR-222) :
+ * - Efface TOUTES les données de l'organisation (sociétés, établissements, équipe, HACCP, achats…) dans UNE transaction.
+ *   Les dépendances sont lues dans le catalogue PostgreSQL : une table ajoutée plus tard est prise en compte.
+ * - Les gardes « ajout seul » sont levées pour les seules lignes de cette organisation (réglage altair.purge_organization, migration 0146).
+ * - Le journal d'audit (ajout seul, chaîné) n'est jamais touché : la ligne de l'organisation reste, marquée supprimée
+ *   (deleted_at), et disparaît de la console.
+ * - Les comptes des membres qui n'appartiennent à aucune autre société sont anonymisés et désactivés (adresse libérée).
+ * - Refusée pour une organisation de test ou dont un administrateur de la plateforme est membre ; nom retapé exigé.
+ */
+import { randomBytes } from "node:crypto";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
+import { hashToken } from "./auth";
+import { writeAudit } from "./audit";
+import { PlatformActionError, assertPlatformAdmin } from "./platform";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+type Meta = { ip: string | null; userAgent?: string | null };
+
+/** Durée d'une session d'assistance. */
+export const ASSISTANCE_HOURS = 2;
+
+const idSchema = z.string().uuid();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type PlatformClient = {
+  id: string; name: string; isTest: boolean; isDemo: boolean; createdAt: Date; suspendedAt: Date | null; modulePacks: string[];
+  companies: { id: string; legalName: string; siren: string | null }[];
+  establishments: { id: string; name: string; city: string | null; companyId: string }[];
+  members: { userId: string; displayName: string; email: string; role: string; lastLoginAt: Date | null; disabled: boolean; platformAdmin: boolean }[];
+};
+
+async function loadOrg(dbx: DB | Tx, organizationId: string, lock = false) {
+  const id = idSchema.safeParse(organizationId);
+  if (!id.success) throw new PlatformActionError("Client introuvable.");
+  const q = dbx.select().from(schema.organizations).where(and(eq(schema.organizations.id, id.data), isNull(schema.organizations.deletedAt)));
+  const [org] = lock ? await q.for("update") : await q;
+  if (!org) throw new PlatformActionError("Client introuvable.");
+  return org;
+}
+
+/** Fiche d'un client : sociétés, établissements et comptes (informations de compte seulement). */
+async function getPlatformClientUnscoped(adminUserId: string, organizationId: string, dbx: DB = defaultDb): Promise<PlatformClient> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const org = await loadOrg(dbx, organizationId);
+  const [companies, establishments, members] = await Promise.all([
+    dbx.select({ id: schema.companies.id, legalName: schema.companies.legalName, siren: schema.companies.siren }).from(schema.companies)
+      .where(eq(schema.companies.organizationId, org.id)).orderBy(asc(schema.companies.legalName)),
+    dbx.select({ id: schema.establishments.id, name: schema.establishments.name, city: schema.establishments.city, companyId: schema.establishments.companyId })
+      .from(schema.establishments).where(eq(schema.establishments.organizationId, org.id)).orderBy(asc(schema.establishments.name)),
+    dbx.select({ userId: schema.users.id, displayName: schema.users.displayName, email: schema.users.email, role: schema.memberships.role,
+      lastLoginAt: schema.users.lastLoginAt, disabledAt: schema.users.disabledAt, platformAdmin: schema.users.platformAdmin })
+      .from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+      .where(eq(schema.memberships.organizationId, org.id)).orderBy(asc(schema.memberships.createdAt)),
+  ]);
+  return {
+    id: org.id, name: org.name, isTest: org.isTest, isDemo: org.isDemo, createdAt: org.createdAt, suspendedAt: org.suspendedAt, modulePacks: org.modulePacks,
+    companies, establishments,
+    members: members.map((m) => ({ userId: m.userId, displayName: m.displayName, email: m.email, role: m.role, lastLoginAt: m.lastLoginAt, disabled: !!m.disabledAt, platformAdmin: m.platformAdmin })),
+  };
+}
+
+/** Compte utilisé pour l'assistance : le propriétaire actif le plus ancien du client (jamais un administrateur de la plateforme). */
+async function assistanceTarget(dbx: DB | Tx, organizationId: string, userId?: string) {
+  const m = schema.memberships, u = schema.users;
+  const rows = await dbx.select({ id: u.id, displayName: u.displayName, role: m.role, disabledAt: u.disabledAt, platformAdmin: u.platformAdmin })
+    .from(m).innerJoin(u, eq(u.id, m.userId))
+    .where(and(eq(m.organizationId, organizationId), userId ? eq(u.id, userId) : eq(m.role, "owner")))
+    .orderBy(asc(m.createdAt));
+  return rows.find((r) => !r.disabledAt && !r.platformAdmin) ?? null;
+}
+
+/**
+ * Ouvre une session d'assistance sur le compte du client. Rend le jeton de la nouvelle session (le jeton de l'administrateur
+ * est gardé à part par l'appelant, pour le retour). `userId` : un membre précis ; sinon le propriétaire.
+ */
+async function startAssistanceUnscoped(adminUserId: string, organizationId: string, meta: Meta, userId?: string, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  if (userId && !idSchema.safeParse(userId).success) throw new PlatformActionError("Compte introuvable.");
+  return dbx.transaction(async (tx) => {
+    const org = await loadOrg(tx, organizationId);
+    if (org.suspendedAt) throw new PlatformActionError("Client suspendu : réactivez-le d'abord.");
+    const target = await assistanceTarget(tx, org.id, userId);
+    if (!target) throw new PlatformActionError(userId ? "Ce compte ne peut pas être ouvert." : "Aucun propriétaire actif sur ce compte.");
+    const token = randomBytes(32).toString("base64url");
+    const expiresAt = new Date(Date.now() + ASSISTANCE_HOURS * 3_600_000);
+    await tx.insert(schema.sessions).values({
+      id: hashToken(token), userId: target.id, organizationId: org.id, expiresAt, impersonatorUserId: adminUserId,
+      ip: meta.ip, userAgent: meta.userAgent?.slice(0, 300) ?? null,
+    });
+    await writeAudit(tx, { organizationId: org.id, userId: adminUserId, action: "platform.assistance_start", entityType: "user", entityId: target.id,
+      after: { role: target.role, expiresAt: expiresAt.toISOString() }, ip: meta.ip, source: "assistance" });
+    return { token, expiresAt, userId: target.id, organizationId: org.id };
+  });
+}
+
+/** Ferme une session d'assistance (jeton de la session d'assistance). Rend l'administrateur, ou null si ce n'en était pas une. */
+async function endAssistanceUnscoped(token: string, meta: Meta = { ip: null }, dbx: DB = defaultDb): Promise<string | null> {
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.delete(schema.sessions)
+      .where(and(eq(schema.sessions.id, hashToken(token)), sql`${schema.sessions.impersonatorUserId} IS NOT NULL`))
+      .returning({ admin: schema.sessions.impersonatorUserId, userId: schema.sessions.userId, org: schema.sessions.organizationId });
+    if (!row?.admin) return null;
+    await writeAudit(tx, { organizationId: row.org, userId: row.admin, action: "platform.assistance_end", entityType: "user", entityId: row.userId, ip: meta.ip, source: "assistance" });
+    return row.admin;
+  });
+}
+
+/** Ce qui sera effacé avec le client (écran de confirmation). */
+async function clientDeletionPreviewUnscoped(adminUserId: string, organizationId: string, dbx: DB = defaultDb) {
+  const c = await getPlatformClientUnscoped(adminUserId, organizationId, dbx);
+  const blocker = c.isTest ? "Organisation de test : elle ne se supprime pas d'ici." : c.members.some((m) => m.platformAdmin) ? "Un administrateur ALTAIR en est membre." : null;
+  return { client: c, blocker };
+}
+
+interface Fk { child: string; col: string; parent: string; pcol: string; action: string }
+const qi = (ident: string) => `"${ident.replace(/"/g, '""')}"`;
+
+/**
+ * Efface toutes les lignes qui dépendent de l'organisation (enfants d'abord), sans toucher à la ligne de l'organisation
+ * ni au journal d'audit (clé « SET NULL », jamais parcourue). À appeler DANS une transaction.
+ */
+async function purgeOrganizationData(tx: Tx, orgId: string) {
+  if (!UUID.test(orgId)) throw new PlatformActionError("Client introuvable.");
+  await tx.execute(sql`SELECT set_config('altair.purge_organization', ${orgId}, true)`);
+  const fks = (await tx.execute(sql`
+    SELECT cc.relname AS child, a.attname AS col, pc.relname AS parent, pa.attname AS pcol, c.confdeltype::text AS action
+    FROM pg_constraint c
+    JOIN pg_class cc ON cc.oid = c.conrelid JOIN pg_class pc ON pc.oid = c.confrelid
+    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+    JOIN pg_attribute pa ON pa.attrelid = c.confrelid AND pa.attnum = c.confkey[1]
+    WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace AND array_length(c.conkey, 1) = 1
+    ORDER BY 1, 2`)).rows as unknown as Fk[];
+  const withOrg = new Set(((await tx.execute(sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'organization_id'`)).rows as { table_name: string }[]).map((r) => r.table_name));
+  const orgWhere = `organization_id = '${orgId}'::uuid`;
+  const done = new Set<string>();
+  const counts = new Map<string, number>();
+
+  // Table portant organization_id : toutes ses lignes de l'organisation, effacées une seule fois (après leurs dépendances).
+  // Table sans organization_id : les lignes rattachées au parent, à chaque chemin.
+  async function visit(table: string, where: string, path: string[]) {
+    if (withOrg.has(table) && table !== "organizations") {
+      if (done.has(table)) return;
+      done.add(table);
+      where = orgWhere;
+    }
+    for (const fk of fks) {
+      if (fk.parent !== table || fk.child === table || path.includes(fk.child) || fk.action === "n" || fk.action === "d") continue;
+      await visit(fk.child, `${qi(fk.col)} IN (SELECT ${qi(fk.pcol)} FROM ${qi(table)} WHERE ${where})`, [...path, fk.child]);
+    }
+    if (table === "organizations") return;
+    const r = await tx.execute(sql.raw(`DELETE FROM ${qi(table)} WHERE ${where}`));
+    counts.set(table, (counts.get(table) ?? 0) + (r.rowCount ?? 0));
+  }
+  await visit("organizations", `id = '${orgId}'::uuid`, ["organizations"]);
+  await tx.execute(sql`SELECT set_config('altair.purge_organization', '', true)`);
+  return counts;
+}
+
+/** Supprime définitivement un client (toutes ses données). Confirmation : nom exact du client retapé. */
+async function deleteClientUnscoped(adminUserId: string, input: { organizationId: string; confirmName: string }, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return dbx.transaction(async (tx) => {
+    const org = await loadOrg(tx, input.organizationId, true);
+    if (input.confirmName.trim() !== org.name.trim()) throw new PlatformActionError("Le nom retapé ne correspond pas : rien n'a été supprimé.");
+    if (org.isTest) throw new PlatformActionError("Organisation de test : elle ne se supprime pas d'ici.");
+    const members = await tx.select({ userId: schema.memberships.userId, platformAdmin: schema.users.platformAdmin })
+      .from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId)).where(eq(schema.memberships.organizationId, org.id));
+    if (members.some((m) => m.platformAdmin)) throw new PlatformActionError("Un administrateur ALTAIR en est membre : suppression refusée.");
+    const memberIds = members.map((m) => m.userId);
+    // Comptes sans autre société : anonymisés et désactivés après la purge (adresse libérée pour une future inscription).
+    const others = memberIds.length ? await tx.selectDistinct({ userId: schema.memberships.userId }).from(schema.memberships)
+      .where(and(inArray(schema.memberships.userId, memberIds), ne(schema.memberships.organizationId, org.id))) : [];
+    const keep = new Set(others.map((o) => o.userId));
+    const orphans = memberIds.filter((id) => !keep.has(id));
+
+    const counts = await purgeOrganizationData(tx, org.id);
+    const now = new Date();
+    for (const id of orphans) {
+      await tx.update(schema.users).set({
+        email: `supprime-${id}@altair.invalid`, displayName: "Compte supprimé", passwordHash: `supprime:${randomBytes(16).toString("hex")}`,
+        totpSecretEnc: null, totpEnabledAt: null, disabledAt: now,
+      }).where(eq(schema.users.id, id));
+    }
+    if (orphans.length) await tx.delete(schema.sessions).where(inArray(schema.sessions.userId, orphans));
+    await tx.delete(schema.sessions).where(eq(schema.sessions.organizationId, org.id));
+    await tx.update(schema.organizations).set({ deletedAt: now, suspendedAt: org.suspendedAt ?? now }).where(eq(schema.organizations.id, org.id));
+    const rows = [...counts.values()].reduce((s, n) => s + n, 0);
+    await writeAudit(tx, { organizationId: org.id, userId: adminUserId, action: "platform.client_delete", entityType: "organization", entityId: org.id,
+      before: { name: org.name }, after: { deletedAt: now.toISOString(), rows, accountsAnonymized: orphans.length }, ip: meta.ip });
+    return { rows, accountsAnonymized: orphans.length };
+  });
+}
+
+/** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
+export const getPlatformClient = (...a: Parameters<typeof getPlatformClientUnscoped>) => withoutTenant(() => getPlatformClientUnscoped(...a));
+/** Sans isolation (ADR-180) : la session d'assistance est créée pour une autre organisation que celle de l'administrateur. */
+export const startAssistance = (...a: Parameters<typeof startAssistanceUnscoped>) => withoutTenant(() => startAssistanceUnscoped(...a));
+/** Sans isolation (ADR-180) : la fin d'assistance est journalisée dans l'organisation du client. */
+export const endAssistance = (...a: Parameters<typeof endAssistanceUnscoped>) => withoutTenant(() => endAssistanceUnscoped(...a));
+/** Sans isolation (ADR-180) : lecture d'une autre organisation par la plateforme. */
+export const clientDeletionPreview = (...a: Parameters<typeof clientDeletionPreviewUnscoped>) => withoutTenant(() => clientDeletionPreviewUnscoped(...a));
+/** Sans isolation (ADR-180) : effacement de toutes les lignes d'une autre organisation. */
+export const deleteClient = (...a: Parameters<typeof deleteClientUnscoped>) => withoutTenant(() => deleteClientUnscoped(...a));

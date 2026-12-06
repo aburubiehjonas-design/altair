@@ -43,6 +43,11 @@ export const organizations = pgTable("organizations", {
    * Seuls leurs écrans sont proposés ; les comptes d'avant v0.194 ont les trois.
    */
   modulePacks: jsonb("module_packs").$type<string[]>().notNull().default(sql`'["haccp","rh","achats"]'::jsonb`),
+  /**
+   * Client supprimé par l'administrateur ALTAIR (/plateforme) : toutes ses données sont effacées, ses comptes sans autre
+   * société anonymisés ; seule cette ligne reste, pour que le journal d'audit (ajout seul, chaîné) garde sa référence.
+   */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
   check("organizations_stock_valuation_ck", sql`${t.stockValuation} IN ('dernier_prix', 'cump', 'fifo')`),
@@ -88,6 +93,8 @@ export const sessions = pgTable("sessions", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   ip: text("ip"),
   userAgent: text("user_agent"),
+  /** Session d'assistance (/plateforme) : l'administrateur ALTAIR connecté sur le compte de ce client (2 h au plus, bandeau « Quitter »). */
+  impersonatorUserId: uuid("impersonator_user_id").references(() => users.id, { onDelete: "cascade" }),
   createdAt: createdAt(),
 }, (t) => [index("sessions_user_idx").on(t.userId)]);
 

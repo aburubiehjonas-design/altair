@@ -55,6 +55,13 @@ export async function isPlatformAdminInTestOrg(ctx: { userId: string | null | un
   return !!o && o.isTest && !o.isDemo;
 }
 
+/** Auteur d'une session d'assistance : rendu seulement s'il est toujours administrateur ALTAIR actif. */
+export async function assistanceAdmin(userId: string, dbx: DB = defaultDb): Promise<{ adminId: string; adminName: string } | null> {
+  if (!z.string().uuid().safeParse(userId).success) return null;
+  const [u] = await dbx.select({ name: schema.users.displayName, admin: schema.users.platformAdmin, disabledAt: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  return u && u.admin && !u.disabledAt ? { adminId: userId, adminName: u.name } : null;
+}
+
 export async function assertPlatformAdmin(userId: string | null | undefined, dbx: DB = defaultDb): Promise<void> {
   if (!(await isPlatformAdmin(userId, dbx))) throw new PlatformAccessError();
 }
@@ -80,6 +87,8 @@ export type PlatformOrganization = {
   emailVerified: boolean | null;
   /** Un super-administrateur en est membre : la suspendre fermerait la console, c'est refusé. */
   hasPlatformAdmin: boolean;
+  /** Adresse du premier propriétaire (contact du client). */
+  ownerEmail: string | null;
 };
 
 /** Liste des organisations : informations de compte uniquement. */
@@ -87,7 +96,7 @@ async function listPlatformOrganizationsUnscoped(adminUserId: string, dbx: DB = 
   await assertPlatformAdmin(adminUserId, dbx);
   const o = schema.organizations;
   const orgs = await dbx.select({ id: o.id, name: o.name, isDemo: o.isDemo, isTest: o.isTest, createdAt: o.createdAt, createdVia: o.createdVia, suspendedAt: o.suspendedAt })
-    .from(o).orderBy(o.createdAt);
+    .from(o).where(isNull(o.deletedAt)).orderBy(o.createdAt);
   if (!orgs.length) return [];
   const ids = orgs.map((x) => x.id);
   const est = await dbx.select({ org: schema.establishments.organizationId, n: sql<number>`count(*)::int` }).from(schema.establishments)
@@ -100,6 +109,7 @@ async function listPlatformOrganizationsUnscoped(adminUserId: string, dbx: DB = 
     owners: sql<number>`count(*) filter (where ${m.role} = 'owner')::int`,
     ownersPending: sql<number>`count(*) filter (where ${m.role} = 'owner' and ${u.emailVerificationPending})::int`,
     admins: sql<number>`count(*) filter (where ${u.platformAdmin})::int`,
+    ownerEmail: sql<string | null>`(array_agg(${u.email} order by ${m.createdAt}) filter (where ${m.role} = 'owner'))[1]`,
   }).from(m).innerJoin(u, eq(u.id, m.userId)).where(inArray(m.organizationId, ids)).groupBy(m.organizationId);
   const estBy = new Map(est.map((x) => [x.org, x.n]));
   const memBy = new Map(members.map((x) => [x.org, x]));
@@ -112,6 +122,7 @@ async function listPlatformOrganizationsUnscoped(adminUserId: string, dbx: DB = 
       lastLoginAt: mm?.lastLogin ? new Date(mm.lastLogin) : null,
       emailVerified: x.createdVia === "inscription" ? (mm ? mm.owners > 0 && mm.ownersPending === 0 : false) : null,
       hasPlatformAdmin: (mm?.admins ?? 0) > 0,
+      ownerEmail: mm?.ownerEmail ?? null,
     };
   });
 }
@@ -200,7 +211,7 @@ async function loadTarget(tx: DB | Parameters<Parameters<DB["transaction"]>[0]>[
   const id = idSchema.safeParse(organizationId);
   if (!id.success) throw new PlatformActionError("Organisation introuvable.");
   const [org] = await tx.select({ id: schema.organizations.id, name: schema.organizations.name, suspendedAt: schema.organizations.suspendedAt })
-    .from(schema.organizations).where(eq(schema.organizations.id, id.data)).for("update");
+    .from(schema.organizations).where(and(eq(schema.organizations.id, id.data), isNull(schema.organizations.deletedAt))).for("update");
   if (!org) throw new PlatformActionError("Organisation introuvable.");
   return org;
 }
