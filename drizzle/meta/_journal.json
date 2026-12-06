@@ -1086,6 +1086,13 @@
       "when": 1796572908711,
       "tag": "0154_equipe_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796584615645,
+      "tag": "0155_bande_heures",
+      "breakpoints": true
     }
   ]
 }

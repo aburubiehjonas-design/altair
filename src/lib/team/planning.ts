@@ -87,7 +87,13 @@ export const ABSENCE_KINDS = [
   { code: "repos_comp_nuit", label: "Repos compensateur de nuit", short: "RC nuit" },
   { code: "recup_ferie", label: "Récupération jour férié", short: "Récup. férié" },
   { code: "visite_medicale", label: "Visite médicale", short: "Visite méd." },
+  // v0.240 : repos posé pour ramener le compteur de la bande d'heures vers 0 (ne dispense pas des heures du contrat).
+  { code: "recup_bande", label: "Récupération bande d'heures", short: "RB" },
 ] as const;
+/** Absences qui dispensent des heures du contrat dans le compteur (toutes sauf le repos hebdomadaire, l'indisponibilité et l'absence injustifiée ; ni la récupération bande d'heures, v0.240). */
+export const PAID_ABSENCE_KINDS = new Set(["conge_paye", "maladie", "evenement_familial", "recuperation", "ferie", "formation", "sans_solde",
+  "absence_justifiee", "accident_trajet", "accident_travail", "chomage_partiel", "conge_parental", "conge_maternite", "conge_paternite", "conge_naissance",
+  "examen", "repos_comp_nuit", "recup_ferie", "visite_medicale"]);
 /** Absences les plus utilisées, en haut de la liste de choix. */
 export const FREQUENT_ABSENCE_KINDS = ["maladie", "conge_paye", "recuperation", "repos_hebdo"] as const;
 export type AbsenceKind = (typeof ABSENCE_KINDS)[number]["code"];

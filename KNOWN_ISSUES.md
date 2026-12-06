@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-362 | Moyen | Bande d'heures v0.240 : indicateur de gestion tiré du planning, pas un décompte légal ; le dispositif doit être prévu par un accord collectif (à vérifier avec l'expert-comptable). Pas de plafond annuel (1 607 h) ni de limite haute/basse de la modulation contrôlés ; le solde positif au 31 décembre n'est pas converti en heures sup automatiquement ; la paie compte les heures sup structurelles du contrat chaque semaine sous contrat, même partielle. Le compteur commence à la première semaine planifiée de l'année. | Contrôler le plafond et les limites de l'accord si le porteur les fournit ; valider le traitement de fin d'année avec l'expert-comptable. |
 | K-361 | Info | « Mon planning » v0.235 : l'ouverture groupée garde le lien d'invitation (un mot de passe par salarié se choisit sur sa fiche). | Accepté : ce sont ses propres documents. |
 | K-360 | Faible | Le serveur sert encore ALTAIR en HTTP/1.1 : le navigateur ne charge que 6 fichiers à la fois (photos du catalogue, scripts). | Ajouter `http2 on;` au bloc Nginx d'ALTAIR (accord du porteur, sans toucher Klencio). |
 | K-359 | Info | Fournisseurs par compte v0.231 : un fournisseur décoché dont le client a modifié un prix, ou qu'il a déjà utilisé (commande, facture), reste chez lui (fiche gardée, prix modifiés gardés). Un produit déjà utilisé reste aussi. | Le client archive lui-même la fiche s'il le souhaite. |

@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.240.0] — 06/12/2026 — Bande d'heures (lissage annuel)
+
+### Ajouté (demande de Jonas du 06/12/2026, maquette validée)
+- **Réglage par établissement** `establishments.hour_bank` (migration `0155_bande_heures`), page `/planning/bande-heures` (lien dans le menu « ⋯ » du planning) : interrupteur (droit `team.manage`, audité `hour_bank.enable/disable`), solde de chaque salarié, et pour le salarié choisi un tableau semaine par semaine : base du contrat (au prorata des jours sous contrat), heures réalisées (validées, sinon planifiées ; absences qui dispensent du contrat = 1/5 de la base par jour), écart, solde cumulé depuis le 1er janvier (`src/lib/services/hour-bank.ts`, ADR-232).
+- **Récupération bande d'heures** (`recup_bande`, code « RB ») : nouvelle absence qui ne dispense pas du contrat, donc fait baisser le solde. À partir du 1er novembre, alerte : jours de RB à poser pour revenir à 0 avant le 1er janvier (arrondi à la demi-journée).
+- **Planning** : avec la bande activée, le compteur à côté du nom devient « Bande ±Xh » et ouvre le détail du salarié.
+- **Préparation de la paie** (`/pointeuse/paie` et export CSV) : bande activée, chaque semaine sous contrat compte les seules heures sup structurelles du contrat (39 h : 4 h à +10 %), sans heures sup au-delà ; un encadré l'explique.
+- **Export du mois pour la comptable** : colonne « Bande d'heures » (solde à la fin de la semaine du dernier jour du mois) quand elle est activée. Test `tests/integration/bande-heures.test.ts` (exemple du porteur : +3, +9, +5, 0, +5, +6, 0). K-362.
+
 ## [0.239.0] — 06/12/2026 — Export du mois pour la comptable : un tableau sur une page
 
 ### Modifié (demande de Jonas du 06/12/2026, maquette validée)
