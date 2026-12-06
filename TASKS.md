@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Espace administrateur ALTAIR : clients, fiche client, se connecter sur le compte d'un client (assistance tracée), suspendre, supprimer (v0.219).
 - [x] Bon de commande PDF joint à l'e-mail du fournisseur, import fournisseurs + articles depuis un ancien logiciel, logos automatiques (v0.216).
 - [x] Module Achats d'après les captures du porteur : menu en sections, filtre fournisseurs, icônes de familles, panier à droite avec date de livraison par fournisseur, photo propre d'un produit, suppression de mercuriale (v0.214).
 - [ ] Photos Open Food Facts (crédits, accès production à vérifier) et colonne image de la mercuriale fournisseur.
@@ -11,7 +12,7 @@
 - [x] Position de lecture gardée quand un clic reste sur la même page (v0.210).
 - [x] Page Équipe et fiche salarié d'après les captures du porteur, développement de l'équipe et pointage téléphone masqués, colonne réduite de 20 % (v0.207).
 - [x] Planning de la semaine simplifié d'après la capture du porteur : glisser-déposer des shifts et des absences, édition sur place, volet Nouveau shift / Nouvelle absence, sélection multiple, statistiques dans un volet (v0.215).
-- [x] Planning : choix « Déplacer » ou « Dupliquer » au glisser-déposer (v0.218).
+- [x] Planning : choix « Déplacer » ou « Dupliquer » au glisser-déposer (v0.220).
 - [ ] Réactiver Finance et Pilotage quand le porteur le demande (`SIDES` dans `src/lib/modules/packs.ts`).
 
 - [x] Cartographier les 43 chapitres et ordonner les lots dans [le plan du pilote](ALTAIR_V2_PILOTE.md).

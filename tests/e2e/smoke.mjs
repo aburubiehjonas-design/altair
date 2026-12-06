@@ -2692,7 +2692,7 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   await p.goto(BASE + "/plateforme");
   // Page « introuvable » (le statut peut rester 200 quand la page est envoyée en flux après l'écran de chargement).
   await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
-  assert.equal(await p.getByText("Plateforme ALTAIR").count(), 0);
+  assert.equal(await p.getByText("Administration ALTAIR").count(), 0);
   await p.goto(BASE + "/");
   assert.equal(await p.locator('nav a[href="/plateforme"]').count(), 0, "aucun lien Plateforme");
   assert.equal(await p.getByText("Société de test", { exact: true }).count(), 0, "la démonstration n'est pas la société de test");
