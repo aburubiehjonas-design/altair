@@ -188,6 +188,14 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           <a href={`/planning/pdf?e=${est.id}&semaine=${monday}${eq}`} target="_blank" rel="noopener" aria-label="Imprimer" title={`Imprimer${teamFilter ? ` (${teamFilter})` : ""}`} data-print
             className="grid h-9 w-9 place-items-center rounded-[10px] border border-border bg-surface text-fg shadow-xs hover:bg-surface-2"><Printer className="h-4 w-4" /></a>
           <MoreMenu>
+            <form action="/planning/export-mois" method="get" target="_blank" className="mb-1 space-y-1.5 border-b border-border px-2.5 pb-2 pt-1" data-month-export>
+              <input type="hidden" name="e" value={est.id} />
+              <label className="block text-[11px] text-muted" htmlFor="export-mois">Export du mois pour la comptable</label>
+              <div className="flex gap-1.5">
+                <input id="export-mois" type="month" name="mois" required defaultValue={addDays(monday, 3).slice(0, 7)} className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-surface px-2 text-[13px]" />
+                <button type="submit" className={buttonClass("primary", "sm") + " h-8"}>PDF</button>
+              </div>
+            </form>
             {canManage && <DuplicateWeekButton c={c} week={monday} />}
             <Link href={`/planning/modeles?e=${est.id}`} className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2">Horaires types</Link>
             <Link href={`/planning/proposition?e=${est.id}&semaine=${monday}`} className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2" data-auto-planning-link>Planning proposé</Link>
