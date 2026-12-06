@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.224.0] — 06/12/2026 — Import : bonnes unités, colis, planning fournisseurs et nouveau bon de commande
+## [0.225.0] — 06/12/2026 — Import : bonnes unités, colis, planning fournisseurs et nouveau bon de commande
 
 ### Corrigé (signalé par Jonas le 06/12/2026 : « quand je commande c'est écrit par pièce tout »)
 - **Exports « produits » et « références fournisseurs »** d'un autre logiciel d'achats lus correctement (Fournisseurs › Importer, jusqu'à quatre fichiers avec l'export des fournisseurs) : prix à l'unité de base (€/kg, €/L, €/pièce, €/bouteille pour vins et alcools) et colis (« 1 pièce = 2,8 kg » → colis de 2,8 kg ; « Caisse », 6 → caisse de 6 bouteilles). Avant, tout devenait « pièce ».
@@ -12,6 +12,12 @@
 - **Planning fournisseurs importable** (Fournisseurs › Importer, avec les autres fichiers ou seul) : pour chaque fournisseur, règle de commande « A/B · 21 h » (délai et heure limite), franco, cas particulier et jours de livraison Lun → Dim. Ces informations remplacent celles de la fiche. Nouvelles colonnes `suppliers.family` et `suppliers.order_note` (famille et cas particulier, modifiables sur la fiche).
 - **Le planning** (Fournisseurs › Le planning) est regroupé par pôle (Cuisine, Boisson, Divers) puis par famille, cas particulier en rouge.
 - **Nouveau bon de commande PDF** pour toutes les commandes envoyées par ALTAIR, aux couleurs et au logo ALTAIR : bandeau « Bon de commande » + numéro, date de commande / livraison souhaitée / code client, blocs Livré à / Facturé à (raison sociale, SIREN, TVA) / Fournisseur (e-mail des commandes), tableau Référence-Désignation | Qté | Colisage | Qté fact. | Unité fact. | P.U. HT | Total HT, pied « établi via ALTAIR » et pagination.
+
+## [0.224.0] — 06/12/2026 — Une icône par module sur l'écran d'accueil
+
+### Ajouté (demande de Jonas du 06/12/2026 : « avoir les modules séparés sur son écran d'accueil »)
+- **Applications installables par module** (`src/lib/pwa/module-apps.ts`) : HACCP, Achats, Planning et Pointeuse ont chacun leur manifeste (`/api/pwa/<module>`, identifiant `/app/<module>` distinct de l'application générale, page de départ du module, portée `/`) et leurs icônes (`public/brand/apps/`, emblème ALTAIR sur la couleur de la catégorie, générées par `scripts/generate-module-icons.mjs`). Les mises en page des quatre modules exportent ces métadonnées (nom court sous l'icône sur iPhone). L'application générale (`/manifest.webmanifest`) ne change pas.
+- **Retour après connexion** (`src/lib/auth/return-path.ts`) : une page protégée ouverte sans session renvoie vers `/login?suite=<chemin>` ; après connexion, retour sur ce chemin (chemin interne simple uniquement, jamais une autre adresse ni une page de connexion).
 
 ## [0.223.0] — 06/12/2026 — Mercuriale : retiré partout, masquer le plus cher
 

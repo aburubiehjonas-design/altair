@@ -1,8 +1,12 @@
 import type { ReactNode } from "react";
+import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { SubNav } from "@/components/shell/sub-nav";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { pathHidden, viewFor } from "@/lib/modules/packs";
+
+/** Application installable du module : sa propre icône sur l'écran d'accueil (v0.224). */
+export const metadata = moduleAppMetadata("pointeuse");
 
 export default async function ClockLayout({ children }: { children: ReactNode }) {
   const s = await requirePage();

@@ -116,7 +116,7 @@ export async function importCatalogue(ctx: AccessContext, file: CatalogueFile, o
     if (!lines.length) continue;
     const applied = await applyPriceList(ctx, supplierId, { fileName: opts.fileName.slice(0, 200), effectiveDate: opts.effectiveDate, basis: "pack", lines }, dbx);
     out.offers += lines.length;
-    // La nouvelle mercuriale remplace l'ancienne : ses lignes absentes du fichier sont retirées (v0.224).
+    // La nouvelle mercuriale remplace l'ancienne : ses lignes absentes du fichier sont retirées (v0.225).
     if (opts.replace) out.offersRemoved += await replaceSupplierOffers(ctx, supplierId, applied.offerIds, dbx);
   }
   out.supplierIds = [...new Set(ids.values())];
@@ -127,7 +127,7 @@ export async function importCatalogue(ctx: AccessContext, file: CatalogueFile, o
 
 /**
  * Complète une fiche existante avec les champs vides seulement (e-mails de commande, numéro client, minimum, contact, téléphone, famille).
- * Le planning fournisseurs (v0.224), lui, remplace la règle de commande, le franco, le cas particulier et les jours de livraison.
+ * Le planning fournisseurs (v0.225), lui, remplace la règle de commande, le franco, le cas particulier et les jours de livraison.
  */
 async function completeSupplier(ctx: AccessContext, id: string, s: SupplierCandidate, dbx: DB): Promise<boolean> {
   const T = schema.suppliers;

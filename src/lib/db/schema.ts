@@ -540,9 +540,9 @@ export const suppliers = pgTable("suppliers", {
   orderEmail: text("order_email"),
   /** Numéro de client du restaurant chez ce fournisseur, imprimé sur le bon (v0.216). */
   customerRef: text("customer_ref"),
-  /** Famille d'achat du fournisseur (« Poissons », « Vins & Champagne »), regroupe le planning (v0.224). */
+  /** Famille d'achat du fournisseur (« Poissons », « Vins & Champagne »), regroupe le planning (v0.225). */
   family: text("family"),
-  /** Cas particulier de commande (« Commande le dimanche pour le lundi », franco non monétaire), en rouge au planning (v0.224). */
+  /** Cas particulier de commande (« Commande le dimanche pour le lundi », franco non monétaire), en rouge au planning (v0.225). */
   orderNote: text("order_note"),
   phone: text("phone"),
   addressLine: text("address_line"),
@@ -4247,7 +4247,7 @@ export const supplierOffers = pgTable("supplier_offers", {
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   /** Masquée (v0.222) : l'offre reste dans la mercuriale mais n'est plus proposée dans Commandes (ex. le même produit moins cher ailleurs). */
   hiddenAt: timestamp("hidden_at", { withTimezone: true }),
-  /** Nom du conditionnement de CE fournisseur (« Colis x40pcs », « Caisse ») quand l'offre est au colis (v0.224) ; contenu = content_quantity. */
+  /** Nom du conditionnement de CE fournisseur (« Colis x40pcs », « Caisse ») quand l'offre est au colis (v0.225) ; contenu = content_quantity. */
   packLabel: text("pack_label"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedBy: uuid("updated_by").references(() => users.id),

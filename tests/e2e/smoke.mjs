@@ -59,8 +59,26 @@ async function loginAs(email, password = PW) {
 await step("redirection vers /login sans session", async () => {
   const ctx = await browser.newContext(); const p = await ctx.newPage();
   await p.goto(BASE + "/finance/resultat");
-  assert.match(p.url(), /\/login$/);
+  // v0.224 : la page demandée est gardée pour y revenir après la connexion.
+  assert.match(p.url(), /\/login\?suite=%2Ffinance%2Fresultat$/);
   await shot(p, "01-login");
+  await ctx.close();
+});
+
+await step("icône d'un module : manifeste propre et retour sur le module après connexion", async () => {
+  const ctx = await browser.newContext(); const p = await ctx.newPage();
+  const res = await p.request.get(BASE + "/api/pwa/haccp");
+  assert.equal(res.status(), 200);
+  const m = await res.json();
+  assert.equal(m.id, "/app/haccp");
+  assert.equal(m.start_url, "/haccp");
+  await p.goto(BASE + "/haccp");
+  assert.match(p.url(), /\/login\?suite=%2Fhaccp$/);
+  await p.fill("#email", "demo.direction@altair.local");
+  await p.fill("#password", PW);
+  await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/haccp");
+  assert.equal(await p.locator('link[rel="manifest"]').getAttribute("href"), "/api/pwa/haccp");
   await ctx.close();
 });
 
@@ -1125,7 +1143,7 @@ await step("ordinateur : importer fournisseurs et articles (aperçu, import), bo
   await p.setInputFiles("#cat-files", [
     { name: "fournisseurs.csv", mimeType: "text/csv", buffer: Buffer.from("Fournisseur;E-mail des commandes;Minimum de commande\nBoisson - Cave e2e;commandes@cave-e2e.example;150\n", "utf8") },
     { name: "articles.csv", mimeType: "text/csv", buffer: Buffer.from("Nom du fournisseur;Nom;Code article;Prix HT;Conditionnement de facturation;Statut\nBoisson - Cave e2e;Eau e2e;E2E1;12;Colis x24;enabled\n", "utf8") },
-    // Planning fournisseurs (v0.224) : règle « A/C · 15 h », franco, cas particulier, jours de livraison.
+    // Planning fournisseurs (v0.225) : règle « A/C · 15 h », franco, cas particulier, jours de livraison.
     { name: "planning.csv", mimeType: "text/csv", buffer: Buffer.from("Groupe;Fournisseur;Commande;Franco;Cas particulier;Lun;Mar;Mer;Jeu;Ven;Sam;Dim\nBoisson;Boisson - Cave e2e;A/C · 15 h;150,00 € HT;Commande le samedi pour le lundi e2e;LIV;LIV;;;LIV;;\n", "utf8") },
   ]);
   await p.locator("[data-catalogue-preview]").waitFor({ timeout: 20000 });

@@ -1,8 +1,12 @@
 import type { ReactNode } from "react";
+import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { SubNav } from "@/components/shell/sub-nav";
 import { currentSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { HACCP_FIELD_TABS, HACCP_REGISTER_PATHS } from "@/lib/haccp/sections";
+
+/** Application installable du module : sa propre icône sur l'écran d'accueil (v0.224). */
+export const metadata = moduleAppMetadata("haccp");
 
 export default async function HaccpLayout({ children }: { children: ReactNode }) {
   const s = await currentSession();

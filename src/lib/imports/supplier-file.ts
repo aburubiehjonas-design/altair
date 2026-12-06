@@ -32,7 +32,7 @@ export interface SupplierCandidate {
   /** Frais offerts dès le minimum de commande atteint. */
   feeWaivedAtMinimum: boolean;
   customerRef: string | null;
-  /** Planning fournisseurs (v0.224) : règle de commande, franco, cas particulier, jours de livraison ; remplace ceux de la fiche. */
+  /** Planning fournisseurs (v0.225) : règle de commande, franco, cas particulier, jours de livraison ; remplace ceux de la fiche. */
   planning?: SupplierPlanning;
 }
 
@@ -60,7 +60,7 @@ export interface ArticleCandidate {
   packSize: string | null;
   /** Prix HT du conditionnement tel qu'écrit dans le fichier. */
   packPriceHt: string | null;
-  /** Famille du produit donnée par le fichier (export « produits », v0.224), sinon devinée d'après le nom. */
+  /** Famille du produit donnée par le fichier (export « produits », v0.225), sinon devinée d'après le nom. */
   family?: string | null;
 }
 
@@ -229,7 +229,7 @@ export function articlesFromTable(table: string[][]): ArticleCandidate[] {
   return out;
 }
 
-/* ───────────── Exports « produits » et « références fournisseurs » d'un autre logiciel d'achats (v0.224) ─────────────
+/* ───────────── Exports « produits » et « références fournisseurs » d'un autre logiciel d'achats (v0.225) ─────────────
  * Le prix HT y est toujours donné pour l'UNITÉ DE BASE écrite à droite du conditionnement : « 1 pièce = 2,8 kg » → prix au kg,
  * colis de 2,8 kg ; « 1 pièce = 40 piece » → prix à la pièce, colis de 40 ; « 1 Bouteille = 1 × 75 cl » → prix à la bouteille.
  * Le conditionnement commandé (« Caisse », 6 unités facturées) donne le colis de commande. */
@@ -380,7 +380,7 @@ export function parseFranco(raw: string): { minOrderHt: string | null; text: str
 const PLANNING_DAYS = [["lun", "lundi"], ["mar", "mardi"], ["mer", "mercredi"], ["jeu", "jeudi"], ["ven", "vendredi"], ["sam", "samedi"], ["dim", "dimanche"]] as const;
 
 /**
- * Planning fournisseurs (v0.224) : une ligne par fournisseur, colonnes Fournisseur | Commande (« A/B · 21 h ») | Franco |
+ * Planning fournisseurs (v0.225) : une ligne par fournisseur, colonnes Fournisseur | Commande (« A/B · 21 h ») | Franco |
  * Cas particulier | Lun … Dim (case remplie = jour de livraison), avec en option Groupe (Cuisine, Boisson, Divers) et Famille.
  */
 export function suppliersFromPlanning(table: string[][]): SupplierCandidate[] {

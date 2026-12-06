@@ -133,7 +133,7 @@ export interface OfferPrice {
   count: number;
   /** Toutes ses offres actives pour ce produit sont masquées (v0.222) : non proposé dans Commandes. */
   hidden: boolean;
-  /** Conditionnement de ce fournisseur en unités de stock (offre au colis), sinon null (v0.224). */
+  /** Conditionnement de ce fournisseur en unités de stock (offre au colis), sinon null (v0.225). */
   packSize: string | null;
   packLabel: string | null;
 }
@@ -242,7 +242,7 @@ export async function archiveOffer(ctx: AccessContext, id: string, dbx: DB = def
 }
 
 /**
- * Nouvelle mercuriale qui remplace l'ancienne (import, v0.224) : les offres actives du fournisseur absentes du nouveau fichier
+ * Nouvelle mercuriale qui remplace l'ancienne (import, v0.225) : les offres actives du fournisseur absentes du nouveau fichier
  * sont retirées, comme une suppression (fournisseur habituel retiré, historique intact). Renvoie le nombre de lignes retirées.
  */
 export async function replaceSupplierOffers(ctx: AccessContext, supplierId: string, keepOfferIds: string[], dbx: DB = defaultDb): Promise<number> {

@@ -9,8 +9,8 @@ import { cn } from "@/components/ui/cn";
 const eur = (v: string | null) => (v === null || /^0+(\.0+)?$/.test(v) ? "—" : `${v.replace(/\.00$/, "").replace(".", ",")} €`);
 
 /**
- * Import des fournisseurs et de leurs articles (v0.216) : déposer jusqu'à cinq fichiers (export des fournisseurs, des articles, planning fournisseurs v0.224,
- * ou des références et produits avec prix à l'unité de base, v0.224), relire l'aperçu, décocher au besoin, importer.
+ * Import des fournisseurs et de leurs articles (v0.216) : déposer jusqu'à cinq fichiers (export des fournisseurs, des articles, planning fournisseurs v0.225,
+ * ou des références et produits avec prix à l'unité de base, v0.225), relire l'aperçu, décocher au besoin, importer.
  */
 const DAY_SHORT = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
 

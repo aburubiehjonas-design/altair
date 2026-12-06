@@ -1,4 +1,8 @@
 import type { ReactNode } from "react";
+import { moduleAppMetadata } from "@/lib/pwa/module-apps";
+
+/** Application installable du module : sa propre icône sur l'écran d'accueil (v0.224). */
+export const metadata = moduleAppMetadata("achats");
 
 /**
  * Module Achats : ses pages sont dans la colonne de gauche (Opérations, Achats, Recettes, Paramètres, v0.214) sur ordinateur,

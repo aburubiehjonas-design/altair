@@ -20,7 +20,7 @@ type CartLine = { itemId: string; supplierId: string; amount: string };
 
 const dayLabel = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }) : "date inconnue");
 const step = (v: string, by: number) => { const n = new D(v || "0").plus(by); return n.lte(0) ? "0" : n.toString(); };
-/** Conditionnement du fournisseur choisi (v0.224 : chaque fournisseur a le sien, ex. colis de 40 chez l'un, de 20 chez l'autre). */
+/** Conditionnement du fournisseur choisi (v0.225 : chaque fournisseur a le sien, ex. colis de 40 chez l'un, de 20 chez l'autre). */
 const packOf = (it: CatalogItem, supplierId: string) => {
   const o = it.offers.find((x) => x.supplierId === supplierId);
   return o ? { size: o.packSize, label: o.packLabel } : { size: it.packSize, label: it.packLabel };

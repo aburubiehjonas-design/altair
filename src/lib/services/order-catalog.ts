@@ -33,7 +33,7 @@ export interface CatalogOffer {
   source: CatalogPriceSource;
   priceDate: string | null;
   label: string | null;
-  /** Conditionnement chez CE fournisseur (contenu en unités de stock), sinon celui de la fiche produit (v0.224). */
+  /** Conditionnement chez CE fournisseur (contenu en unités de stock), sinon celui de la fiche produit (v0.225). */
   packSize: string | null;
   packLabel: string | null;
 }

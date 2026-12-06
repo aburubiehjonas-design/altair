@@ -1,0 +1,63 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { MODULE_APPS, moduleAppMetadata, moduleIcon, moduleManifest } from "@/lib/pwa/module-apps";
+import { loginUrlFor, safeReturnPath } from "@/lib/auth/return-path";
+
+const root = path.resolve(__dirname, "../..");
+
+describe("Une application installable par module", () => {
+  it("chaque module a un identifiant distinct de l'application générale et une page de départ dans son module", () => {
+    const general = JSON.parse(readFileSync(path.join(root, "public/manifest.webmanifest"), "utf8"));
+    const ids = MODULE_APPS.map((a) => moduleManifest(a).id);
+    expect(new Set([...ids, general.id]).size).toBe(ids.length + 1);
+    for (const app of MODULE_APPS) {
+      const m = moduleManifest(app);
+      expect(m.start_url).toBe(`/${app.code}`);
+      expect(m.display).toBe("standalone");
+      expect(m.short_name.length).toBeLessThanOrEqual(12);
+      expect(m.icons.some((i) => i.purpose === "maskable")).toBe(true);
+    }
+  });
+
+  it("toutes les icônes existent (générées par scripts/generate-module-icons.mjs)", () => {
+    for (const app of MODULE_APPS) {
+      for (const kind of ["192", "512", "maskable-512", "apple"] as const) {
+        expect(existsSync(path.join(root, "public", moduleIcon(app.code, kind))), `${app.code} ${kind}`).toBe(true);
+      }
+    }
+  });
+
+  it("le script de génération et la liste des modules ont les mêmes couleurs", () => {
+    const script = readFileSync(path.join(root, "scripts/generate-module-icons.mjs"), "utf8");
+    for (const app of MODULE_APPS) expect(script).toContain(`{ code: "${app.code}", color: "${app.color}", soft: "${app.soft}" }`);
+  });
+
+  it("la page du module annonce son manifeste et son nom sous l'icône", () => {
+    const meta = moduleAppMetadata("haccp");
+    expect(meta.manifest).toBe("/api/pwa/haccp");
+    expect(meta.appleWebApp).toMatchObject({ capable: true, title: "HACCP" });
+  });
+
+  it("chaque module branche ses métadonnées dans sa mise en page", () => {
+    for (const app of MODULE_APPS) {
+      const layout = readFileSync(path.join(root, `src/app/(app)/${app.code}/layout.tsx`), "utf8");
+      expect(layout).toContain(`moduleAppMetadata("${app.code}")`);
+    }
+  });
+});
+
+describe("Retour à la page demandée après connexion", () => {
+  it("accepte un chemin interne simple", () => {
+    expect(safeReturnPath("/haccp")).toBe("/haccp");
+    expect(safeReturnPath("/achats/commandes")).toBe("/achats/commandes");
+    expect(loginUrlFor("/haccp")).toBe("/login?suite=%2Fhaccp");
+  });
+
+  it("refuse toute autre adresse, l'accueil et les pages de connexion", () => {
+    for (const bad of ["//exemple.com", "/\\exemple.com", "https://exemple.com", "/haccp/../x", "/", "", "/login", "/login/verification", "/tablette", "/api/pwa/haccp", "/a?b=c", "/a b", null, 42, `/${"a".repeat(250)}`]) {
+      expect(safeReturnPath(bad), String(bad)).toBeNull();
+    }
+    expect(loginUrlFor("/")).toBe("/login");
+  });
+});

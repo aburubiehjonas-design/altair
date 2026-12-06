@@ -1,5 +1,5 @@
 /**
- * Bon de commande en PDF (v0.216, nouvelle mise en page v0.224 sur le modèle fourni par le porteur — mise en page seulement,
+ * Bon de commande en PDF (v0.216, nouvelle mise en page v0.225 sur le modèle fourni par le porteur — mise en page seulement,
  * aux couleurs et au logo d'ALTAIR, jamais le nom ni l'apparence d'un autre logiciel) :
  * bandeau « BON DE COMMANDE » + numéro, date de commande / livraison souhaitée / code client, blocs Livré à / Facturé à /
  * Fournisseur, tableau Référence-Désignation | Qté | Colisage | Qté fact. | Unité fact. | P.U. HT | Total HT, totaux,

@@ -87,7 +87,7 @@ describe("Import des fournisseurs et articles", () => {
     expect((await db.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.organizationId, A.ctx.organizationId))).length).toBe(4);
   });
 
-  it("références : un colis par fournisseur pour le même produit, commandé dans le bon colis ; une unité fausse déjà importée est corrigée (v0.224)", async () => {
+  it("références : un colis par fournisseur pour le même produit, commandé dans le bon colis ; une unité fausse déjà importée est corrigée (v0.225)", async () => {
     const co = await createCompany(A.ctx, { legalName: "Import SAS" });
     const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Resto import" })).id;
     const csv = (name: string, rows: string[][]) => ({ name, bytes: new TextEncoder().encode(rows.map((r) => r.join(";")).join("\n")) });
@@ -125,7 +125,7 @@ describe("Import des fournisseurs et articles", () => {
     expect(after.items.find((i) => i.name === "Carpaccio exemple")!.offers.map((o) => o.unitPriceHt)).toEqual(["10.200000"]);
   });
 
-  it("planning fournisseurs : règle de commande, franco, cas particulier et jours remplacent ceux de la fiche existante (v0.224)", async () => {
+  it("planning fournisseurs : règle de commande, franco, cas particulier et jours remplacent ceux de la fiche existante (v0.225)", async () => {
     const A = await makeTenant("planning");
     const existing = await createSupplier(A.ctx, { name: "Marée Planning", minOrderHt: "590", orderCutoff: "10:00", leadTimeDays: 3, deliveryDays: [1] });
     const enc = (rows: string[][]) => ({ name: "planning.csv", bytes: new TextEncoder().encode(rows.map((r) => r.join(";")).join("\n")) });

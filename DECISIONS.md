@@ -303,7 +303,7 @@
 
 **Conséquence.** Le produit lui-même n'est pas archivé (stock, fiches techniques, historique) ; il disparaît seulement de Commandes s'il n'a plus aucun fournisseur.
 
-## ADR-225 — Import à l'unité de base et colis par fournisseur (v0.224, 06/12/2026)
+## ADR-225 — Import à l'unité de base et colis par fournisseur (v0.225, 06/12/2026)
 
 **Contexte.** Jonas : « quand je commande c'est écrit par pièce tout ». Ses exports d'un autre logiciel d'achats (produits, références fournisseurs) donnent le prix pour l'unité de base écrite à droite du conditionnement (« 1 pièce = 2,8 kg » → €/kg, colis de 2,8 kg ; « 1 Bouteille = 1 × 75 cl » → €/bouteille) et le colis commandé (« Caisse », 6). ALTAIR ne lisait pas ce format : tout devenait « pièce ». Le même produit a aussi des colis différents selon le fournisseur (40 pièces chez l'un, 20 chez l'autre), alors que le colis était porté par la fiche produit.
 

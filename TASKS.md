@@ -42,6 +42,10 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (06/12/2026, v0.224 « Une icône par module sur l'écran d'accueil »)
+- [x] Manifeste et icônes par module (HACCP, Achats, Planning, Pointeuse), installation depuis la page du module
+- [x] Retour sur la page demandée après connexion (`/login?suite=`)
+
 ## Terminé (05/12/2026, v0.214 « Fiche salarié refaite »)
 - [x] En-tête, six onglets, contrat en cours et ses actions, rectification sans avenant, mutuelle, transport, heures par mois, disponibilités, documents (générer, importer, bulletins).
 - [ ] À la fusion : renuméroter la migration 0143 et la version si d'autres lots passent avant (journal `when` croissant).

@@ -98,7 +98,7 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
   const items = kept.length ? await dbx.select().from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, kept.map((l) => l.itemId)))) : [];
   const byId = new Map(items.map((i) => [i.id, i]));
-  // Conditionnement propre au fournisseur du bon (v0.224) : il prime sur celui de la fiche produit.
+  // Conditionnement propre au fournisseur du bon (v0.225) : il prime sur celui de la fiche produit.
   const offerPacks = items.length ? await offerPricesFor(ctx, o.supplierId, items.map((i) => ({ id: i.id, unit: i.unit, supplierRef: i.supplierRef })), dbx) : new Map<string, never>();
   const lines = kept.map((l, i) => {
     const it = byId.get(l.itemId);
@@ -406,7 +406,7 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
     .map((r) => {
       const inc = incoming.get(r.item.id) ?? new D(0);
       const off = offers.get(r.item.id);
-      // Conditionnement de CE fournisseur s'il a le sien (v0.224), sinon celui de la fiche produit.
+      // Conditionnement de CE fournisseur s'il a le sien (v0.225), sinon celui de la fiche produit.
       const packSize = off?.packSize ? new D(off.packSize) : r.item.packSize ? new D(r.item.packSize) : null;
       const need = r.levelQuantity !== null && r.targetStock ? D.max(r.targetStock.minus(r.levelQuantity).minus(inc), 0) : null;
       const price: OrderLinePrice | null = off?.price

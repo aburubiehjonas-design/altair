@@ -97,7 +97,7 @@ const applySchema = z.object({
     itemId: z.string().uuid(), priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix invalide"), ref: z.string().trim().max(80).nullable().optional(),
     /** Prix du colis lu dans le fichier (base colis). */
     offerPriceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix invalide").nullable().optional(),
-    /** Conditionnement de ce fournisseur (contenu en unité de stock et nom), s'il diffère de la fiche produit (v0.224). */
+    /** Conditionnement de ce fournisseur (contenu en unité de stock et nom), s'il diffère de la fiche produit (v0.225). */
     offerPackSize: z.string().regex(/^\d{1,9}(\.\d{1,4})?$/).nullable().optional(),
     offerPackLabel: z.string().trim().max(40).nullable().optional(),
   })).min(1, "Aucune ligne cochée.").max(5000),
@@ -130,7 +130,7 @@ export async function applyPriceList(ctx: AccessContext, supplierId: string, inp
       if (isPriceRise(v, threshold)) strong++;
       if (v?.gt(0)) up++;
       // Offre du fournisseur : prix du colis et contenu si la mercuriale est au colis, sinon 1 × unité du produit.
-      // Conditionnement propre au fournisseur (import d'un catalogue, v0.224) : il prime sur celui de la fiche produit.
+      // Conditionnement propre au fournisseur (import d'un catalogue, v0.225) : il prime sur celui de la fiche produit.
       const packSize = l.offerPackSize && new D(l.offerPackSize).gt(0) ? l.offerPackSize : it.packSize;
       const pack = data.basis === "pack" && packSize && l.offerPriceHt;
       const offer = { priceHt: pack ? new D(l.offerPriceHt!).toFixed(6) : new D(l.priceHt).toFixed(6), contentQuantity: pack ? new D(packSize!).toFixed(4) : "1.0000", contentUnit: it.unit, priceDate: data.effectiveDate,
@@ -213,7 +213,7 @@ export async function createItemsFromPriceList(ctx: AccessContext, supplierId: s
       const same = await tx.select({ id: I.id, unit: I.unit }).from(I).where(and(
         eq(I.organizationId, ctx.organizationId), isNull(I.archivedAt), sql`lower(${I.name}) = ${r.name.toLowerCase()}`));
       let id = same.find((x) => x.unit === r.unit)?.id;
-      // Même produit déjà importé avec une mauvaise unité (« pièce » au lieu de kg, v0.224) : corrigé s'il n'a encore aucun historique.
+      // Même produit déjà importé avec une mauvaise unité (« pièce » au lieu de kg, v0.225) : corrigé s'il n'a encore aucun historique.
       // Jamais un produit déjà repris dans ce même import (un autre fournisseur le vend dans une autre unité : deux fiches).
       if (!id && same.length === 1 && !touched.has(same[0]!.id) && !(await itemHasHistory(tx, same[0]!.id))) {
         const pack = r.packSize && Number(r.packSize) > 0 ? { packSize: r.packSize, packLabel: r.packLabel || "Colis" } : { packSize: null, packLabel: null };

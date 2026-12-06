@@ -68,7 +68,7 @@ describe("Bon de commande PDF", () => {
   });
 });
 
-describe("Exports « produits » et « références » : prix à l'unité de base + colis (v0.224)", () => {
+describe("Exports « produits » et « références » : prix à l'unité de base + colis (v0.225)", () => {
   it("équivalence « 1 X = q u » et conditionnement commandé", () => {
     expect(readEquivalence("1 pièce = 2,8 kg", "Colis", "1")).toEqual({ unit: "kg", packLabel: "Colis", packSize: "2.8000" });
     expect(readEquivalence("1 pièce = 40 piece", "Colis x40pcs", "1")).toEqual({ unit: "pièce", packLabel: "Colis x40pcs", packSize: "40.0000" });
@@ -114,7 +114,7 @@ describe("Exports « produits » et « références » : prix à l'unité de bas
   });
 });
 
-describe("Planning fournisseurs (v0.224)", () => {
+describe("Planning fournisseurs (v0.225)", () => {
   it("règle « A/B · 21 h », franco et jours de livraison", () => {
     expect(parseOrderRule("A/B · 21 h")).toEqual({ leadTimeDays: 1, orderCutoff: "21:00" });
     expect(parseOrderRule("A/A · 1 h")).toEqual({ leadTimeDays: 0, orderCutoff: "01:00" });
