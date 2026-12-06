@@ -135,3 +135,23 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
     expect(navigationFor({ ...ctxOf("cuisine"), permissions: perms }, { hasEmployee: false }).tabs.length).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe("Centrale d'achat réservée à l'administration ALTAIR (v0.232)", () => {
+  it("client : ni Fournisseurs, ni Mercuriales, ni Meilleur prix ; Commander, Réceptions, Commandes, Inventaires, Fiches techniques et Tablettes restent", async () => {
+    const { purchasingEntries } = await import("@/lib/shell/categories");
+    const { isCentralPurchasing, isCentralPurchasingPath } = await import("@/lib/purchasing/central");
+    const all = ["achats", "stocks", "menus"];
+    const client = purchasingEntries(all, false).map((e) => e.href);
+    expect(client).toEqual(expect.arrayContaining(["/achats/catalogue", "/achats/receptions", "/achats/commandes", "/stocks/inventaires", "/menus", "/achats/appareils"]));
+    expect(client).not.toEqual(expect.arrayContaining(["/fournisseurs"]));
+    for (const h of ["/fournisseurs", "/achats/mercuriales", "/achats/comparatif"]) expect(client).not.toContain(h);
+    expect(purchasingEntries(all, true).map((e) => e.href)).toEqual(expect.arrayContaining(["/fournisseurs", "/achats/mercuriales", "/achats/comparatif"]));
+    expect(isCentralPurchasingPath("/achats/prix/abc")).toBe(true);
+    expect(isCentralPurchasingPath("/fournisseurs/123/logo")).toBe(false); // logos affichés dans Commander
+    expect(isCentralPurchasingPath("/achats/catalogue")).toBe(false);
+    expect([isCentralPurchasing({ platformAdmin: false, platformPurchasing: false }), isCentralPurchasing({ platformAdmin: false, platformPurchasing: true })]).toEqual([false, true]);
+    const ctx = { role: "owner" } as unknown as AccessContext;
+    const tabs = (central: boolean) => navigationFor({ ...ctx, role: "purchasing" } as AccessContext, { hasEmployee: false, centralPurchasing: central }).tabs;
+    expect(tabs(false)).not.toContain("/fournisseurs");
+  });
+});

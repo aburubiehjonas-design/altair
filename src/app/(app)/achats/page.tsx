@@ -1,3 +1,4 @@
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -36,7 +37,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
         description="Factures et avoirs fournisseurs saisis dans ALTAIR. Ils alimentent le food cost et le beverage cost du résultat estimé. Pennylane reste la comptabilité officielle."
         actions={<div className="flex flex-wrap items-end gap-2">
           <ScopeFilter action="/achats" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />
-          <Link href="/achats/prix" className={buttonClass("secondary", "sm") + " h-9"}>Historique des prix</Link>
+          {isCentralPurchasing(s.user) && <Link href="/achats/prix" className={buttonClass("secondary", "sm") + " h-9"}>Historique des prix</Link>}
           {canManage && <Link href={`/achats/factures/nouvelle?${qs}`} className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Saisir une facture</Link>}
         </div>} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}

@@ -1200,12 +1200,13 @@ await step("tablette : module Achats (accueil, catalogue et panier, historique, 
   await p.goto(BASE + "/achats/receptions");
   await p.locator("[data-status-tabs]").getByRole("link", { name: /À recevoir/ }).waitFor();
   await shot(p, "18e-receptions-tablette");
-  await p.goto(BASE + "/fournisseurs?vue=planning");
-  await p.locator("[data-supplier-planning]").waitFor();
-  await shot(p, "18f-planning-fournisseurs-tablette");
-  await p.goto(BASE + "/achats/mercuriales");
-  await p.getByRole("heading", { name: "Mercuriales" }).waitFor();
-  await shot(p, "18g-mercuriales-tablette");
+  // Fournisseurs, mercuriales et meilleur prix : réservés à l'administration ALTAIR (v0.232), absents de la tablette.
+  for (const path of ["/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/comparatif"]) {
+    await p.goto(BASE + path);
+    await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+  }
+  await p.goto(BASE + "/achats/accueil");
+  assert.equal(await p.locator('a[href="/achats/mercuriales"], a[href="/fournisseurs"], a[href="/achats/comparatif"]').count(), 0, "centrale d'achat absente de la tablette");
   assert.equal(await p.getByRole("link", { name: "Demandes de prix" }).count(), 0, "demandes de prix retirées");
   await p.goto(BASE + "/achats/demandes-de-prix");
   await p.waitForURL(/\/achats\/commandes$/);

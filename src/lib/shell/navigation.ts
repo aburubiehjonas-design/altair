@@ -7,6 +7,7 @@ import { hasPermission, type AccessContext, type Permission } from "@/lib/auth/p
 import { suggestedPreset, type PresetCode } from "@/lib/dashboard/layouts";
 import { visibleModules } from "@/lib/modules/registry";
 import { moduleVisible, pathHidden, type ModuleView } from "@/lib/modules/packs";
+import { isCentralPurchasingPath } from "@/lib/purchasing/central";
 
 /**
  * Droit(s) exigé(s) par la page d'entrée de chaque module du menu (le même que son `requirePage`, vérifié par un test).
@@ -95,9 +96,10 @@ export interface NavPlan {
  * `view` : packs de l'organisation et interrupteurs Finance/Pilotage (src/lib/modules/packs.ts). Absent : tout est proposé
  * (règle des droits seule).
  */
-export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; preset?: PresetCode | null; view?: ModuleView | null }): NavPlan {
+export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; preset?: PresetCode | null; view?: ModuleView | null; centralPurchasing?: boolean }): NavPlan {
   const view = opts.view ?? null;
-  const open = (href: string) => !view || !pathHidden(href, view);
+  // Fournisseurs, mercuriales, prix : réservés à l'administration ALTAIR (v0.232) ; absent = comportement d'avant.
+  const open = (href: string) => (!view || !pathHidden(href, view)) && (opts.centralPurchasing !== false || !isCentralPurchasingPath(href));
   const can = (p: Permission | null) => p === null || hasPermission(ctx, p);
   const limited = !can("dashboard.view");
   // Compte « Cuisine » partagé : sans tableau de bord ni espace salarié, avec la borne. Un compte en lecture seule
@@ -133,7 +135,7 @@ export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; 
  * Page d'arrivée d'un compte (après connexion, logo, changement d'organisation) : le centre de commande s'il est ouvert,
  * sinon l'espace salarié, le HACCP, ou le premier onglet permis ; jamais « Accès refusé ».
  */
-export function landingFor(ctx: AccessContext, opts: { hasEmployee: boolean; view?: ModuleView | null }): string {
+export function landingFor(ctx: AccessContext, opts: { hasEmployee: boolean; view?: ModuleView | null; centralPurchasing?: boolean }): string {
   const can = (p: Permission) => hasPermission(ctx, p);
   const open = (href: string) => !opts.view || !pathHidden(href, opts.view);
   if (can("dashboard.view")) return "/";
