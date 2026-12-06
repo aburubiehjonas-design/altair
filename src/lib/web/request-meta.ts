@@ -5,7 +5,18 @@
  */
 import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 
-export type RequestMeta = { inRequest: boolean; ip: string | null; userAgent: string | null };
+export type RequestMeta = { inRequest: boolean; ip: string | null; userAgent: string | null; assistance?: boolean };
+
+/** Requêtes faites pendant une session d'assistance de l'administrateur ALTAIR (la requête est la clé : rien ne survit à sa fin). */
+const assisted = new WeakSet<object>();
+
+/** Marque la requête en cours comme faite en assistance (appelé par la session) : le journal d'audit l'indique (source « assistance »). */
+export function markAssistanceRequest(): void {
+  try {
+    const s = workUnitAsyncStorage.getStore() as { type?: string } | undefined;
+    if (s && s.type === "request") assisted.add(s);
+  } catch { /* hors requête */ }
+}
 
 export function currentRequestMeta(): RequestMeta {
   try {
@@ -14,7 +25,7 @@ export function currentRequestMeta(): RequestMeta {
     const h = s.headers;
     const ip = h?.get("x-forwarded-for")?.split(",")[0]?.trim() || h?.get("x-real-ip")?.trim() || null;
     const ua = h?.get("user-agent")?.trim() || null;
-    return { inRequest: true, ip: ip ? ip.slice(0, 64) : null, userAgent: ua ? ua.slice(0, 300) : null };
+    return { inRequest: true, ip: ip ? ip.slice(0, 64) : null, userAgent: ua ? ua.slice(0, 300) : null, assistance: assisted.has(s) };
   } catch {
     return { inRequest: false, ip: null, userAgent: null };
   }

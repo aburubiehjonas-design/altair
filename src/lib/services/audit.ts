@@ -85,7 +85,7 @@ export async function writeAudit(dbx: DB | Tx, entry: AuditEntry): Promise<void>
     ip: entry.ip ?? req.ip,
     establishmentId: auditEstablishment(entry),
     reason: auditReason(entry),
-    source: (entry.source ?? (req.inRequest ? "web" : "systeme")).slice(0, 40),
+    source: (entry.source ?? (req.assistance ? "assistance" : req.inRequest ? "web" : "systeme")).slice(0, 40),
     userAgent: entry.userAgent ?? req.userAgent,
   });
 }

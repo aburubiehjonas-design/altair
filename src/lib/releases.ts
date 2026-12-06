@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.219.0",
+    version: "0.221.0",
     date: "2026-12-06",
     title: "Planning : export du mois pour la comptable",
     highlights: [
@@ -26,11 +26,31 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.218.0",
+    version: "0.220.0",
     date: "2026-12-06",
     title: "Planning : déplacer ou dupliquer en glissant",
     highlights: [
       { text: "Quand vous glissez un shift, un repos ou un congé sur une autre case du planning, ALTAIR vous demande « Déplacer » ou « Dupliquer ». Avec Alt ou Ctrl enfoncé, il duplique directement.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.219.0",
+    date: "2026-12-06",
+    title: "Espace administrateur ALTAIR",
+    highlights: [
+      { text: "Admin ALTAIR : tous vos clients sur une page (recherche, établissements, comptes, dernière connexion, état).", href: "/plateforme" },
+      { text: "Fiche d'un client : ses établissements et ses comptes, « Se connecter » pour l'aider depuis son compte, Suspendre, Supprimer." },
+      { text: "Pendant une assistance, un bandeau bleu rappelle le client ouvert ; « Quitter » vous ramène à l'administration. Tout est inscrit au journal du client." },
+      { text: "Supprimer un client efface toutes ses données (nom à retaper) ; son journal d'audit est gardé." },
+    ],
+  },
+  {
+    version: "0.217.0",
+    date: "2026-12-06",
+    title: "Supprimer la mercuriale d'un fournisseur depuis sa fiche",
+    highlights: [
+      { text: "Sur la fiche d'un fournisseur, le bouton « Supprimer toute la mercuriale » retire tous ses prix en une fois. Les commandes, réceptions et factures passées restent intactes.", href: "/fournisseurs" },
+      { text: "Dans Achats › Mercuriales, choisir un fournisseur dans la liste affiche aussitôt le bouton « Supprimer toute la mercuriale ».", href: "/achats/mercuriales" },
     ],
   },
   {

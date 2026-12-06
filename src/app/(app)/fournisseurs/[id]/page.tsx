@@ -13,7 +13,8 @@ import { SupplierForm } from "../supplier-form";
 import { supplierRatings } from "@/lib/services/supplier-rating";
 import { SupplierScoreDetail } from "@/components/purchases/supplier-score";
 import { todayParis } from "@/lib/web/scope";
-import { archiveSupplierAction } from "../../achats/actions";
+import { archiveSupplierAction, archiveSupplierOffersAction } from "../../achats/actions";
+import { ActionForm } from "@/components/ui/action-form";
 import { suppliersWithLogo } from "@/lib/services/supplier-directory";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { SupplierLogoForm } from "./logo-form";
@@ -103,7 +104,13 @@ export default async function SupplierPage({ params, searchParams }: { params: P
           )}
         </Card>
         <Card className="xl:col-span-2" data-supplier-offers>
-          <CardTitle hint="Prix normalisé au kg, au litre ou à l'unité de stock (FIN-PURCH-006)">{`Offres (${offers.length})`}</CardTitle>
+          <CardTitle hint="Prix normalisé au kg, au litre ou à l'unité de stock (FIN-PURCH-006)"
+            action={canManage && offers.length > 0 ? (
+              <div data-supplier-mercuriale-delete>
+                <ActionForm action={archiveSupplierOffersAction} submit="Supprimer toute la mercuriale" hidden={{ supplierId: sup.id }} buttonClass="text-sm font-semibold text-danger hover:underline"
+                  confirm={`Supprimer toute la mercuriale de ${sup.name} (${offers.length} ligne${offers.length > 1 ? "s" : ""}) ? Les commandes, réceptions et factures passées restent intactes.`} className="space-y-0" />
+              </div>
+            ) : undefined}>{`Mercuriale (${offers.length})`}</CardTitle>
           {!offers.length ? <EmptyState title="Aucune offre active">L&apos;import d&apos;une mercuriale crée les offres de ce fournisseur ; une offre peut aussi être saisie sur la fiche prix d&apos;un produit.</EmptyState> : (
             <div className="overflow-x-auto">
               <table className={tableClass}>

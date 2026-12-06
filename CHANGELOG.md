@@ -1,14 +1,32 @@
 # Journal des modifications
 
-## [0.219.0] — 06/12/2026 — Planning : export du mois pour la comptable
+## [0.221.0] — 06/12/2026 — Planning : export du mois pour la comptable
 
 ### Ajouté (demande de Jonas du 06/12/2026)
-- **Export mensuel du planning** (menu « ⋯ » du planning, champ mois + « PDF » ; route `/planning/export-mois?e=&mois=AAAA-MM`, permission `team.view`, téléchargement journalisé) : PDF A4 portrait, page de récapitulatif (salarié, équipe, contrat, jours travaillés, heures, repos, absences en jours) puis une page par salarié avec les 28 à 31 jours du mois (horaires, pause, heures, repos ou absence, week-ends et jours fériés marqués, « Hors contrat » avant/après le contrat). Heures réelles pour un shift validé (marquées *), planifiées sinon. Exportable en cours de mois : le PDF indique « jours à venir selon le planning prévu ». Service `monthPlanningData` / `monthPlanningPdf`, rendu `src/lib/team/planning-month-pdf.ts`. Test `tests/integration/planning-export-mois.test.ts` et étape e2e (K-352).
+- **Export mensuel du planning** (menu « ⋯ » du planning, champ mois + « PDF » ; route `/planning/export-mois?e=&mois=AAAA-MM`, permission `team.view`, téléchargement journalisé) : PDF A4 portrait, page de récapitulatif (salarié, équipe, contrat, jours travaillés, heures, repos, absences en jours) puis une page par salarié avec les 28 à 31 jours du mois (horaires, pause, heures, repos ou absence, week-ends et jours fériés marqués, « Hors contrat » avant/après le contrat). Heures réelles pour un shift validé (marquées *), planifiées sinon. Exportable en cours de mois : le PDF indique « jours à venir selon le planning prévu ». Service `monthPlanningData` / `monthPlanningPdf`, rendu `src/lib/team/planning-month-pdf.ts`. Test `tests/integration/planning-export-mois.test.ts` et étape e2e (K-353).
 
-## [0.218.0] — 06/12/2026 — Planning : déplacer ou dupliquer au glisser-déposer
+## [0.220.0] — 06/12/2026 — Planning : déplacer ou dupliquer au glisser-déposer
 
 ### Modifié (demande de Jonas du 06/12/2026)
 - **Planning de la semaine** : au dépôt d'un shift, d'un repos ou d'un congé sur une autre case, un petit choix « Déplacer » / « Dupliquer » s'ouvre à l'endroit du dépôt (Échap ou clic ailleurs : rien ne change). Alt ou Ctrl enfoncé : duplication directe, sans question. Un dépôt sur la case de départ ne fait rien. Les horaires types glissés sur la grille s'ajoutent toujours directement.
+
+
+## [0.219.0] — 06/12/2026 — Espace administrateur ALTAIR
+
+### Ajouté (demande de Jonas du 06/12/2026 : « tout ce qu'il faut à l'administrateur, minimaliste »)
+- **Admin ALTAIR** (`/plateforme`, lien « Admin ALTAIR » sous le logo, super-administrateur seulement) : onglets **Clients** et **Site**. Clients : 4 chiffres (clients, établissements, comptes actifs, suspendus), recherche par nom ou adresse, tableau Client / Propriétaire / Établ. / Comptes / Créé / Dernière connexion / État, bouton « Se connecter ». Site : supervision, inscriptions, boîte d'envoi (déplacés depuis l'ancienne page, textes raccourcis).
+- **Fiche client** (`/plateforme/[id]`) : packs, établissements (ville, société), comptes (rôle, dernière connexion), actions Se connecter, Suspendre / Réactiver, Supprimer.
+- **Assistance (se connecter sur le compte d'un client)** : session sur le compte du propriétaire (ou d'un membre choisi), 2 h au plus, `sessions.impersonator_user_id` ; la session de l'administrateur est gardée dans un cookie de retour. Bandeau bleu « Assistance · client · compte » avec **Quitter** (la déconnexion fait de même). Début et fin au journal d'audit du client (`platform.assistance_start/_end`), chaque écriture faite pendant l'assistance marquée source « assistance ». Aucune « dernière connexion » ni alerte d'appareil pour le client. Refusée sur un client suspendu et sur un compte administrateur ALTAIR ; la session tombe si l'administrateur perd son droit.
+- **Supprimer un client** (`/plateforme/[id]/supprimer`, nom retapé) : toutes les données de l'organisation effacées dans une transaction (graphe des clés étrangères lu en base), gardes « ajout seul » levées pour cette seule organisation (`altair.purge_organization`) ; journal d'audit intact, la ligne de l'organisation reste marquée `deleted_at` et disparaît de la console ; comptes sans autre société anonymisés et désactivés (adresse libérée). Refusée pour une organisation de test ou dont un administrateur ALTAIR est membre.
+- Migration `0146_administration_altair` (`organizations.deleted_at`, `sessions.impersonator_user_id`, fonctions `altair_purge_allows` / `altair_purge_covers`). ADR-222. Tests `tests/integration/platform-admin.test.ts`.
+## [0.217.0] — 06/12/2026 — Supprimer la mercuriale d'un fournisseur depuis sa fiche
+
+### Ajouté (demande de Jonas du 06/12/2026)
+- **Fiche fournisseur** (`/fournisseurs/[id]`) : la carte « Offres » devient « Mercuriale (n) » et porte le bouton « Supprimer toute la mercuriale » (droit `purchases.manage`, confirmation). Il réutilise `archiveSupplierOffersAction` (v0.214) : les offres sont archivées, les commandes, réceptions et factures passées restent intactes. Jusqu'ici le bouton n'apparaissait que sur `/achats/mercuriales` après filtrage par fournisseur. Étape e2e : bouton présent après l'import CSV.
+- **Achats › Mercuriales** : choisir un fournisseur dans la liste relance aussitôt la page (avant il fallait appuyer sur Entrée, sinon le bouton « Supprimer toute la mercuriale » n'apparaissait jamais, signalé par Jonas le 06/12) ; sans fournisseur choisi, une phrase indique comment faire. Étape e2e : choix du fournisseur puis bouton visible.
+
+### Corrigé
+- **Test « Catégories Pennylane »** rouge depuis le 06/12 (aussi sur main, déploiement de v0.216.1 bloqué) : la facture simulée datée de J-5 tombe désormais dans le mois en cours, et une charge « other » est proratisée aux jours du mois ; le test lit maintenant le montant sur une période couvrant tout le mois de la facture. Aucun changement de calcul.
 
 ## [0.216.1] — 06/12/2026 — Correction : onglet Congés de la fiche salarié
 
