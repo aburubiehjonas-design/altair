@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.220.0",
+    date: "2026-12-06",
+    title: "Planning : déplacer ou dupliquer en glissant",
+    highlights: [
+      { text: "Quand vous glissez un shift, un repos ou un congé sur une autre case du planning, ALTAIR vous demande « Déplacer » ou « Dupliquer ». Avec Alt ou Ctrl enfoncé, il duplique directement.", href: "/planning" },
+    ],
+  },
+  {
     version: "0.219.0",
     date: "2026-12-06",
     title: "Espace administrateur ALTAIR",

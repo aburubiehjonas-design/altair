@@ -685,16 +685,20 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   await p.waitForLoadState("networkidle");
   await cell.getByRole("status").waitFor({ state: "detached" }).catch(() => {});
   // Puis déplacer ce shift au vendredi 27/11.
+  // Au dépôt, ALTAIR demande « Déplacer » ou « Dupliquer » (v0.217).
   await cell.locator("[data-shift-id]").first().dragTo(row.locator("td[data-drop$='|2026-11-27']"));
+  await p.locator("[data-drop-choice]").getByRole("menuitem", { name: "Déplacer" }).click();
   await row.locator("td[data-drop$='|2026-11-27']").getByText("7h00 - 15h00 (30mn)").waitFor();
   assert.equal(await cell.getByText("7h00 - 15h00").count(), 0);
   // Glisser le repos du mercredi au jeudi (le bloc suit), puis le remettre.
   await p.waitForLoadState("networkidle");
   await row.locator("td[data-drop$='|2026-11-25'] [data-absence]").dragTo(cell);
+  await p.locator("[data-drop-choice]").getByRole("menuitem", { name: "Déplacer" }).click();
   await cell.locator("[data-absence=repos_hebdo]").waitFor();
   assert.equal(await row.locator("td[data-drop$='|2026-11-25'] [data-absence]").count(), 0);
   await p.waitForLoadState("networkidle");
   await cell.locator("[data-absence]").dragTo(row.locator("td[data-drop$='|2026-11-25']"));
+  await p.locator("[data-drop-choice]").getByRole("menuitem", { name: "Déplacer" }).click();
   await row.locator("td[data-drop$='|2026-11-25'] [data-absence=repos_hebdo]").waitFor();
   // Suppression de plusieurs shifts cochés sur la grille : seul celui du vendredi.
   await p.getByRole("button", { name: "Sélectionner" }).click();
