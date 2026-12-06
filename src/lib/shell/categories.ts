@@ -129,10 +129,12 @@ export function purchasingEntries(modules: readonly string[], central = true): N
     e("Opérations", "/achats/receptions", "Réceptions", "Truck"),
     ...(stock ? [e("Opérations", "/stocks/inventaires", "Inventaires", "ClipboardCheck"), e("Opérations", "/stocks/pertes", "Déclarations", "Trash2")] : []),
     e("Achats", "/achats/commandes", "Commandes", "Receipt", ["/achats/commandes-groupees"]),
+    // Restaurants (v0.235) : les demandes d'avoir ont leur entrée, puisque « Factures et avoirs » est réservé à l'administration.
+    ...(central ? [] : [e("Achats", "/achats/avoirs", "Demandes d'avoir", "FileMinus")]),
     e("Achats", "/achats/mercuriales", "Mercuriales", "FileBarChart", ["/achats/prix"]),
     e("Achats", "/fournisseurs", "Fournisseurs", "Store"),
     ...(recipes ? [e("Recettes", "/menus", "Fiches techniques", "ChefHat")] : []),
-    e("Paramètres", "/achats/accueil", "Accueil du module", "LayoutGrid"),
+    ...(central ? [e("Paramètres", "/achats/accueil", "Accueil du module", "LayoutGrid")] : []),
     ...(stock ? [e("Paramètres", "/stocks", "Produits et stock", "Boxes")] : []),
     e("Paramètres", "/achats/comparatif", "Meilleur prix", "Percent"),
     e("Paramètres", "/achats", "Factures et avoirs", "FolderOpen", ["/achats/factures", "/achats/avoirs"], true),

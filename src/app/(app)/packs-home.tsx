@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight, Boxes, CalendarRange, ShieldCheck, type LucideIcon } from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
+import { isCentralPurchasingPath } from "@/lib/purchasing/central";
 import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { saveModulePacksAction } from "./actions";
@@ -13,7 +14,7 @@ const PACK_ICON: Record<PackCode, LucideIcon> = { haccp: ShieldCheck, rh: Calend
  * Accueil quand le côté Finance et Pilotage est masqué (v0.194) : un bloc par pack choisi, avec son tableau de bord
  * et ses écrans du quotidien, seulement ceux que la personne a le droit d'ouvrir. La direction choisit ses packs ici.
  */
-export function PacksHome({ ctx, orgName, packs, hiddenNotice, startCard }: { ctx: AccessContext; orgName: string; packs: readonly PackCode[]; hiddenNotice: boolean; startCard?: ReactNode }) {
+export function PacksHome({ ctx, orgName, packs, hiddenNotice, startCard, central = true }: { ctx: AccessContext; orgName: string; packs: readonly PackCode[]; hiddenNotice: boolean; startCard?: ReactNode; central?: boolean }) {
   const mine = PACKS.filter((p) => packs.includes(p.code));
   const canManage = hasPermission(ctx, "structure.manage");
   return (
@@ -24,7 +25,8 @@ export function PacksHome({ ctx, orgName, packs, hiddenNotice, startCard }: { ct
       <div className="grid gap-4 lg:grid-cols-3" data-packs-home>
         {mine.map((p) => {
           const I = PACK_ICON[p.code];
-          const links = p.shortcuts.filter((x) => hasPermission(ctx, x.permission));
+          // Restaurants (v0.235) : sans les écrans réservés à l'administration ALTAIR (tableau de bord Achats, stock, factures).
+          const links = p.shortcuts.filter((x) => hasPermission(ctx, x.permission) && (central || !isCentralPurchasingPath(x.href)));
           const main = links.find((x) => x.href === p.dashboard) ?? links[0];
           return (
             <Card key={p.code} className="flex flex-col" data-pack={p.code} style={{ "--tone": `var(--mod-${p.code})`, "--tone-soft": `var(--mod-${p.code}-soft)` } as React.CSSProperties}>

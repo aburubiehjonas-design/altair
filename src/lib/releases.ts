@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.236.0",
+    date: "2026-12-06",
+    title: "Achats : juste l'essentiel pour les restaurants",
+    highlights: [
+      { text: "Les restaurants gardent Commander, Commandes, Réceptions (photo du bon de livraison et contrôle), Demandes d'avoir, Inventaires et Fiches techniques." },
+      { text: "Produits et stock, factures, déclarations et réglages sont gérés par l'équipe ALTAIR." },
+    ],
+  },
+  {
     version: "0.235.0",
     date: "2026-12-06",
     title: "Application « Mon planning » pour les salariés",

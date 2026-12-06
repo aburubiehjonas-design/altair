@@ -57,7 +57,7 @@ export const PACKS: readonly PackDef[] = [
     modules: ["achats", "fournisseurs", "stocks", "menus"],
     shortcuts: [
       { href: "/achats", label: "Tableau de bord Achats", permission: "purchases.view" }, { href: "/achats/commandes", label: "Commandes", permission: "purchases.view" },
-      { href: "/stocks", label: "Stocks", permission: "stock.view" }, { href: "/menus", label: "Fiches techniques", permission: "recipes.view" },
+      { href: "/stocks", label: "Stocks", permission: "stock.view" }, { href: "/stocks/inventaires", label: "Inventaires", permission: "stock.view" }, { href: "/menus", label: "Fiches techniques", permission: "recipes.view" },
     ],
   },
 ];

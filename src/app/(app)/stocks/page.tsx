@@ -1,3 +1,4 @@
+import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductThumb } from "@/components/purchasing/module-header";
@@ -36,6 +37,8 @@ function theoCell(r: StockRow) {
 
 export default async function StockPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("stock.view");
+  // Réservé à l'administration ALTAIR (v0.235) : les restaurants n'ont que la base du module Achats.
+  await requireCentralPurchasingPage();
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const scope = await loadScope(s.ctx, sp, { allowAll: false });

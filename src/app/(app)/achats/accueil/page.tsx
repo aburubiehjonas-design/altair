@@ -1,7 +1,7 @@
 import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, ChefHat, ChevronRight, ClipboardList, FileSpreadsheet, Package, ShoppingCart, Store, Trash2, Truck, type LucideIcon } from "lucide-react";
+import { BookOpen, ChefHat, ChevronRight, ClipboardList, FileMinus, FileSpreadsheet, Package, ShoppingCart, Store, Trash2, Truck, type LucideIcon } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listOrders, orderCounts } from "@/lib/services/orders";
@@ -42,12 +42,14 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
       { href: "/stocks/inventaires", title: "Inventaire", value: String(drafts.length), hint: drafts.length > 1 ? "inventaires en cours" : "inventaire en cours", icon: ClipboardList },
       { href: "/stocks/pertes", title: "Pertes", value: "", hint: "casse, DLC dépassée, repas du personnel", icon: Trash2 },
     ] : []),
-  ];
+ ].filter((t) => central || !isCentralPurchasingPath(t.href));
   const admin: { href: string; title: string; hint: string; icon: LucideIcon }[] = [
     { href: "/achats/commandes", title: "Historique des commandes", hint: `${Object.values(counts).reduce((a, b) => a + b, 0)} commandes`, icon: BookOpen },
     { href: "/fournisseurs", title: "Fournisseurs", hint: `${sups.length} fournisseur${sups.length > 1 ? "s" : ""} · planning de livraison`, icon: Store },
     { href: "/achats/mercuriales", title: "Mercuriales", hint: `${refTotal} référence${refTotal > 1 ? "s" : ""} fournisseurs`, icon: FileSpreadsheet },
     { href: "/achats/comparatif", title: "Meilleur prix", hint: "chez qui commander le moins cher", icon: ShoppingCart },
+    // Restaurants (v0.235) : leurs demandes d'avoir (manquant, abîmé, erreur de prix) ont leur tuile.
+    ...(central ? [] : [{ href: "/achats/avoirs", title: "Demandes d'avoir", hint: "manquant, abîmé, erreur de prix", icon: FileMinus }]),
     { href: "/menus", title: "Fiches techniques", hint: "recettes et coût matière", icon: ChefHat },
     ...(canStock ? [{ href: "/stocks", title: "Produits et stock", hint: "stock, seuils, conditionnements", icon: Package }] : []),
   ].filter((t) => central || !isCentralPurchasingPath(t.href));

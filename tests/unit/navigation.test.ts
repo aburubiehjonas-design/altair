@@ -154,4 +154,18 @@ describe("Centrale d'achat réservée à l'administration ALTAIR (v0.233)", () =
     const tabs = (central: boolean) => navigationFor({ ...ctx, role: "purchasing" } as AccessContext, { hasEmployee: false, centralPurchasing: central }).tabs;
     expect(tabs(false)).not.toContain("/fournisseurs");
   });
+  it("restaurant : juste la base (v0.235), commander, commandes, réceptions, demandes d'avoir, inventaires, fiches, tablettes", async () => {
+    const { purchasingEntries } = await import("@/lib/shell/categories");
+    const { isCentralPurchasingPath } = await import("@/lib/purchasing/central");
+    const all = ["achats", "stocks", "menus"];
+    expect(purchasingEntries(all, false).map((e) => e.href)).toEqual(["/achats/catalogue", "/achats/receptions", "/stocks/inventaires", "/achats/commandes", "/achats/avoirs", "/menus", "/achats/appareils"]);
+    const admin = purchasingEntries(all, true).map((e) => e.href);
+    expect(admin).toEqual(expect.arrayContaining(["/stocks", "/stocks/pertes", "/achats", "/achats/reglages", "/achats/accueil"]));
+    expect(admin).not.toContain("/achats/avoirs"); // inclus dans « Factures et avoirs »
+    for (const h of ["/achats", "/achats/factures/nouvelle", "/achats/reglages", "/stocks", "/stocks/pertes", "/stocks/produits/1", "/stocks/seuils"]) expect(isCentralPurchasingPath(h), h).toBe(true);
+    for (const h of ["/achats/catalogue", "/achats/commandes/1", "/achats/receptions", "/achats/avoirs/1", "/stocks/inventaires", "/stocks/inventaires/1", "/achats/accueil", "/menus"]) expect(isCentralPurchasingPath(h), h).toBe(false);
+    expect(isCentralPurchasingPath("/fournisseurs?vue=planning")).toBe(true);
+    const ctx = { role: "purchasing" } as unknown as AccessContext;
+    expect(navigationFor(ctx, { hasEmployee: false, centralPurchasing: false }).tabs).not.toContain("/stocks");
+  });
 });
