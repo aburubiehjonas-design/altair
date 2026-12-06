@@ -59,8 +59,26 @@ async function loginAs(email, password = PW) {
 await step("redirection vers /login sans session", async () => {
   const ctx = await browser.newContext(); const p = await ctx.newPage();
   await p.goto(BASE + "/finance/resultat");
-  assert.match(p.url(), /\/login$/);
+  // v0.224 : la page demandée est gardée pour y revenir après la connexion.
+  assert.match(p.url(), /\/login\?suite=%2Ffinance%2Fresultat$/);
   await shot(p, "01-login");
+  await ctx.close();
+});
+
+await step("icône d'un module : manifeste propre et retour sur le module après connexion", async () => {
+  const ctx = await browser.newContext(); const p = await ctx.newPage();
+  const res = await p.request.get(BASE + "/api/pwa/haccp");
+  assert.equal(res.status(), 200);
+  const m = await res.json();
+  assert.equal(m.id, "/app/haccp");
+  assert.equal(m.start_url, "/haccp");
+  await p.goto(BASE + "/haccp");
+  assert.match(p.url(), /\/login\?suite=%2Fhaccp$/);
+  await p.fill("#email", "demo.direction@altair.local");
+  await p.fill("#password", PW);
+  await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/haccp");
+  assert.equal(await p.locator('link[rel="manifest"]').getAttribute("href"), "/api/pwa/haccp");
   await ctx.close();
 });
 
