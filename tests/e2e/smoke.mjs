@@ -430,9 +430,11 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   const crImg = p.locator("[data-credit-photos] img").first();
   await crImg.waitFor();
   const crSrc = await crImg.getAttribute("src");
-  const crRes = await p.request.get(BASE + crSrc);
-  assert.equal(crRes.status(), 200);
-  assert.match(crRes.headers()["content-type"] ?? "", /^image\//);
+  // Lue par le navigateur (comme l'image affichée) : le contexte API de Playwright réutilisait une connexion keep-alive
+  // déjà fermée par le serveur (ECONNRESET sur main, 06/12/2026) ; le navigateur rejoue seul une requête GET sur socket périmé.
+  const crRes = await p.evaluate(async (src) => { const r = await fetch(src, { cache: "no-store" }); return { status: r.status, type: r.headers.get("content-type") ?? "" }; }, crSrc);
+  assert.equal(crRes.status, 200);
+  assert.match(crRes.type, /^image\//);
   await shot(p, "16b-demande-avoir-photo");
   await p.click("text=Saisir l'avoir reçu");
   await p.getByText(/Avoir de la demande DA-/).waitFor();
