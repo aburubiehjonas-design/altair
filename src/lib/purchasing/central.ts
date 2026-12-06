@@ -1,5 +1,5 @@
 /**
- * Pages de la centrale d'achat (v0.232, décision du porteur du 06/12/2026) : fournisseurs, mercuriales, prix et meilleur prix
+ * Pages de la centrale d'achat (v0.233, décision du porteur du 06/12/2026) : fournisseurs, mercuriales, prix et meilleur prix
  * sont gérés par l'administration ALTAIR (Base Achats). Les comptes clients n'ont, dans Achats, que commander, suivre les
  * commandes et réceptions, inventaires, fiches techniques et tablettes.
  */

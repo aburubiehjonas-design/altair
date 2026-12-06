@@ -16,6 +16,8 @@
 - [x] Planning de la semaine simplifié d'après la capture du porteur : glisser-déposer des shifts et des absences, édition sur place, volet Nouveau shift / Nouvelle absence, sélection multiple, statistiques dans un volet (v0.215).
 - [x] Planning : choix « Déplacer » ou « Dupliquer » au glisser-déposer (v0.220).
 - [x] Planning : export PDF du mois pour la comptable (v0.222).
+- [x] Site plus rapide : photos produits en base, lectures en double supprimées, animations raccourcies (v0.232).
+- [ ] Passer le bloc Nginx d'ALTAIR en HTTP/2 sur le serveur (`http2 on;`), avec l'accord du porteur.
 - [ ] Réactiver Finance et Pilotage quand le porteur le demande (`SIDES` dans `src/lib/modules/packs.ts`).
 
 - [x] Cartographier les 43 chapitres et ordonner les lots dans [le plan du pilote](ALTAIR_V2_PILOTE.md).

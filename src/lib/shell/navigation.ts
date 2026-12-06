@@ -98,7 +98,7 @@ export interface NavPlan {
  */
 export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; preset?: PresetCode | null; view?: ModuleView | null; centralPurchasing?: boolean }): NavPlan {
   const view = opts.view ?? null;
-  // Fournisseurs, mercuriales, prix : réservés à l'administration ALTAIR (v0.232) ; absent = comportement d'avant.
+  // Fournisseurs, mercuriales, prix : réservés à l'administration ALTAIR (v0.233) ; absent = comportement d'avant.
   const open = (href: string) => (!view || !pathHidden(href, view)) && (opts.centralPurchasing !== false || !isCentralPurchasingPath(href));
   const can = (p: Permission | null) => p === null || hasPermission(ctx, p);
   const limited = !can("dashboard.view");

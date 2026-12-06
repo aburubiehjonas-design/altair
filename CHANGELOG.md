@@ -1,11 +1,19 @@
 # Journal des modifications
 
-## [0.232.0] — 06/12/2026 — Achats des clients : commander, recevoir, inventorier, sans gérer les fournisseurs
+## [0.233.0] — 06/12/2026 — Achats des clients : commander, recevoir, inventorier, sans gérer les fournisseurs
 
 ### Modifié (décision de Jonas du 06/12/2026 : « pour tous les autres comptes à part ADMIN, pas besoin d'afficher Meilleur prix, Mercuriales, Fournisseurs »)
 - **Fournisseurs, Mercuriales, Historique des prix et Meilleur prix** sont réservés à l'administration ALTAIR (super-administrateur et pôle Achats), qui les gère depuis la Base Achats : retirés du menu, de l'accueil du module, des onglets et de la tablette des comptes clients ; « page introuvable » si l'adresse est tapée (`src/lib/purchasing/central.ts`, gabarits de ces pages).
 - Les clients gardent Commander, Réceptions, Commandes, Inventaires, Déclarations, Fiches techniques, Produits et stock, Factures et avoirs, Réglages et Tablettes et téléphones. Dans Commander, le nom du fournisseur n'est plus un lien vers sa fiche ; un fournisseur sans e-mail de commande indique que l'équipe ALTAIR doit le renseigner.
 - Pendant une assistance (« Se connecter » sur un compte client), l'administrateur voit le compte comme le client. Tests unitaire (menu) et e2e (tablette).
+
+## [0.232.0] — 06/12/2026 — Site plus rapide
+
+### Modifié (question de Jonas du 06/12/2026 : « comment je peux accélérer le site ? »)
+- **Photos des produits gardées en base** (table commune `product_photos`, migration `0153_photos_produits`, sans `organization_id`) : elles ne sont plus retéléchargées depuis Wikipédia après chaque mise en ligne. Une même photo demandée plusieurs fois en même temps n'est téléchargée qu'une fois ; Wikipédia injoignable : l'ancienne photo reste servie, rien n'est écrit. L'absence de photo libre est gardée un jour. Page des crédits lue depuis la base. ADR-229.
+- **Lecture de l'établissement mémorisée pour l'affichage en cours** (`requireEstablishment`, hors transaction) : page HACCP 90 → 69 requêtes SQL (24 → 3 lectures de l'établissement), Planning 55 → 48, catalogue Achats 68 → 64.
+- **Page HACCP** : les lectures (routines, traçabilité, tâches du jour, actions correctives, grille du jour) partent en même temps au lieu de l'une après l'autre.
+- **Animations d'ouverture raccourcies** : entrée de page 360 → 160 ms (fondu sans déplacement), cascade des cartes 0,8 s → 0,3 s au plus, barres des graphiques 620 → 360 ms. « Réduire les animations » du système les coupe toujours.
 
 ## [0.231.0] — 06/12/2026 — Fournisseurs de la Base Achats choisis par compte client
 

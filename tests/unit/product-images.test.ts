@@ -77,6 +77,55 @@ describe("vraie photo d'un produit (Wikipédia)", async () => {
   });
 });
 
+describe("photos gardées en base (v0.232)", async () => {
+  const { clearProductPhotoCache, findProductPhoto } = await import("@/lib/services/product-photos");
+  type Entry = { at: number; photo: import("@/lib/services/product-photos").ProductPhoto | null };
+  const memStore = () => { const m = new Map<string, Entry>(); return { m, get: async (w: string) => m.get(w) ?? null, put: async (w: string, photo: Entry["photo"], at: number) => { m.set(w, { at, photo }); } }; };
+  const photo = { data: new Uint8Array([1, 2, 3]), mime: "image/jpeg", source: "https://upload.wikimedia.org/x.jpg", credit: { author: "A", license: "CC0", licenseUrl: null, file: "x.jpg" } };
+
+  it("après un redémarrage, la photo vient de la base sans appeler Wikipédia", async () => {
+    clearProductPhotoCache();
+    const store = memStore();
+    store.m.set("tomate", { at: 1000, photo });
+    let calls = 0;
+    const p = await findProductPhoto("tomate", async () => { calls++; throw new Error("ne doit pas être appelé"); }, 2000, store);
+    expect(p?.data).toEqual(photo.data);
+    expect(calls).toBe(0);
+  });
+
+  it("Wikipédia injoignable : rien n'est écrit, l'ancienne photo reste servie", async () => {
+    clearProductPhotoCache();
+    const store = memStore();
+    store.m.set("tomate", { at: 0, photo });
+    const later = 400 * 24 * 3600_000;
+    expect(await findProductPhoto("tomate", async () => { throw new Error("réseau"); }, later, store)).toEqual(photo);
+    expect(store.m.get("tomate")?.at).toBe(0);
+    clearProductPhotoCache();
+    expect(await findProductPhoto("carotte", async () => { throw new Error("réseau"); }, later, store)).toBeNull();
+    expect(store.m.has("carotte")).toBe(false);
+  });
+
+  it("aucune photo libre : l'absence est gardée en base (pas de nouvelle recherche après une mise en ligne)", async () => {
+    clearProductPhotoCache();
+    const store = memStore();
+    let calls = 0;
+    const none = async () => { calls++; return new Response(JSON.stringify({ query: { pages: [] } }), { headers: { "content-type": "application/json" } }); };
+    expect(await findProductPhoto("carotte", none, 1, store)).toBeNull();
+    expect(store.m.get("carotte")).toEqual({ at: 1, photo: null });
+    clearProductPhotoCache();
+    expect(await findProductPhoto("carotte", none, 2, store)).toBeNull();
+    expect(calls).toBe(1);
+  });
+
+  it("la même photo demandée plusieurs fois en même temps n'est téléchargée qu'une fois", async () => {
+    clearProductPhotoCache();
+    let calls = 0;
+    const none = async () => { calls++; await new Promise((r) => setTimeout(r, 10)); return new Response(JSON.stringify({}), { headers: { "content-type": "application/json" } }); };
+    await Promise.all([findProductPhoto("tomate", none, 1), findProductPhoto("tomate", none, 1), findProductPhoto("tomate", none, 1)]);
+    expect(calls).toBe(1);
+  });
+});
+
 describe("fiche devinée pour un produit de mercuriale", async () => {
   const { guessProductSheet, unitFromText } = await import("@/lib/purchasing/product-images");
   it("famille, catégorie et unité", () => {

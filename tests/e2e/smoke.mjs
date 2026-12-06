@@ -95,7 +95,7 @@ await step("mot de passe erroné refusé avec message", async () => {
   await ctx.close();
 });
 
-// v0.232 : Fournisseurs, Mercuriales et Meilleur prix sont réservés à la centrale d'achat ALTAIR
+// v0.233 : Fournisseurs, Mercuriales et Meilleur prix sont réservés à la centrale d'achat ALTAIR
 // (super-administrateur ou responsable des achats). Les comptes de démonstration qui créent
 // fournisseurs et tarifs dans ce parcours reçoivent donc le rôle « responsable des achats ».
 async function setCentralPurchasing(on) {
@@ -1211,7 +1211,7 @@ await step("tablette : module Achats (accueil, catalogue et panier, historique, 
   await p.goto(BASE + "/achats/receptions");
   await p.locator("[data-status-tabs]").getByRole("link", { name: /À recevoir/ }).waitFor();
   await shot(p, "18e-receptions-tablette");
-  // Fournisseurs, mercuriales et meilleur prix : réservés à l'administration ALTAIR (v0.232), absents pour un compte client.
+  // Fournisseurs, mercuriales et meilleur prix : réservés à l'administration ALTAIR (v0.233), absents pour un compte client.
   await setCentralPurchasing(false);
   try {
     for (const path of ["/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/comparatif"]) {
@@ -2751,7 +2751,7 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   // Base Achats commune (v0.226) : réservée aussi au super-administrateur et au responsable des achats.
   await p.goto(BASE + "/plateforme/achats");
   await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
-  // v0.232 : un compte client n'ouvre ni Fournisseurs ni Mercuriales.
+  // v0.233 : un compte client n'ouvre ni Fournisseurs ni Mercuriales.
   await p.goto(BASE + "/fournisseurs");
   await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   await p.goto(BASE + "/achats/mercuriales");

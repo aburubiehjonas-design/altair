@@ -136,7 +136,7 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
   });
 });
 
-describe("Centrale d'achat réservée à l'administration ALTAIR (v0.232)", () => {
+describe("Centrale d'achat réservée à l'administration ALTAIR (v0.233)", () => {
   it("client : ni Fournisseurs, ni Mercuriales, ni Meilleur prix ; Commander, Réceptions, Commandes, Inventaires, Fiches techniques et Tablettes restent", async () => {
     const { purchasingEntries } = await import("@/lib/shell/categories");
     const { isCentralPurchasing, isCentralPurchasingPath } = await import("@/lib/purchasing/central");
