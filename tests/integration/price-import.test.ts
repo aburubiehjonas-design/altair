@@ -99,4 +99,17 @@ describe("Import de mercuriale", () => {
     await expect(previewPriceList(viewer, sup, [], "unit")).rejects.toThrow(PermissionDeniedError);
     await expect(applyPriceList(A.ctx, sup, { fileName: "", effectiveDate: "2026-11-20", lines: [] })).rejects.toThrow(/Aucune ligne/);
   });
+
+  it("v0.238 : reconnu par la référence de son offre ; référence changée = même prix repris, jamais doublé", async () => {
+    // Le lait est acheté surtout ailleurs (fournisseur habituel différent) : seule l'offre de la Crèmerie porte sa référence.
+    const other = (await createSupplier(A.ctx, { name: "Laiterie" })).id;
+    await db.update(schema.purchaseItems).set({ defaultSupplierId: other, supplierRef: "LAIT-AUTRE" }).where(eq(schema.purchaseItems.id, lait));
+    await applyPriceList(A.ctx, sup, { fileName: "a.csv", effectiveDate: "2026-11-23", lines: [{ itemId: lait, priceHt: "1.1", ref: "L01" }] });
+    const p = await previewPriceList(A.ctx, sup, csv("Réf;Désignation;Prix HT\nL01;LAIT ENTIER UHT BRIQUE;1,12\n"), "unit");
+    expect([p[0]!.item?.id, p[0]!.matchedBy]).toEqual([lait, "ref"]);
+    // Nouvelle référence chez le fournisseur : l'offre existante est reprise.
+    await applyPriceList(A.ctx, sup, { fileName: "b.csv", effectiveDate: "2026-11-24", lines: [{ itemId: lait, priceHt: "1.15", ref: "L02" }] });
+    const laitOffers = (await db.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.itemId, lait))).filter((o) => o.supplierId === sup && !o.archivedAt);
+    expect(laitOffers.map((o) => [o.supplierRef, o.priceHt])).toEqual([["L02", "1.150000"]]);
+  });
 });

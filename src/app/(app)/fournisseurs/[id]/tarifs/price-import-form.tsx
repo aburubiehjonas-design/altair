@@ -30,13 +30,15 @@ const statusOf = (thresholdPct: string): Record<PreviewRow["status"], { label: s
 const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
 
 /** `alertsLink` : faux sur une tablette Achats, qui ne quitte pas son module (v0.213). */
-export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = true }: { supplierId: string; today: string; thresholdPct: string; alertsLink?: boolean }) {
+/** `baseSupplierId` (v0.238) : la mercuriale met à jour la Base Achats ALTAIR (fournisseur de la base) et tous les restaurants. */
+export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = true, baseSupplierId = null }: { supplierId: string; today: string; thresholdPct: string; alertsLink?: boolean; baseSupplierId?: string | null }) {
   const [s, a, p] = useActionState(previewPriceListAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <div className="space-y-5">
       <form action={a} onSubmit={aSubmit} className="space-y-3" encType="multipart/form-data">
         <input type="hidden" name="supplierId" value={supplierId} />
+        {baseSupplierId && <input type="hidden" name="baseSupplierId" value={baseSupplierId} />}
         <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
           <DropZone />
           <div><Label htmlFor="t-date" required>Prix applicables au</Label><Input id="t-date" name="effectiveDate" type="date" defaultValue={today} required /></div>
@@ -49,7 +51,7 @@ export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = 
         <Button type="submit" size="sm" disabled={p} data-price-read>{p ? "Lecture…" : "Lire le fichier"}</Button>
         {s.status === "error" && <Alert tone="danger" title={s.message} />}
       </form>
-      {s.status === "preview" && <Preview key={`${s.fileName}-${s.effectiveDate}-${s.basis}-${s.rows.length}`} supplierId={supplierId} state={s} thresholdPct={thresholdPct} alertsLink={alertsLink} />}
+      {s.status === "preview" && <Preview key={`${s.fileName}-${s.effectiveDate}-${s.basis}-${s.rows.length}`} supplierId={supplierId} baseSupplierId={baseSupplierId} state={s} thresholdPct={thresholdPct} alertsLink={alertsLink} />}
     </div>
   );
 }
@@ -85,7 +87,7 @@ function DropZone() {
   );
 }
 
-function Preview({ supplierId, state, thresholdPct, alertsLink }: { supplierId: string; state: Extract<PriceImportState, { status: "preview" }>; thresholdPct: string; alertsLink: boolean }) {
+function Preview({ supplierId, baseSupplierId, state, thresholdPct, alertsLink }: { supplierId: string; baseSupplierId: string | null; state: Extract<PriceImportState, { status: "preview" }>; thresholdPct: string; alertsLink: boolean }) {
   const STATUS = statusOf(thresholdPct);
   const t = pctLabel(thresholdPct);
   const [r, a, p] = useActionState(applyPriceListAction, applyIdle);
@@ -104,10 +106,11 @@ function Preview({ supplierId, state, thresholdPct, alertsLink }: { supplierId: 
   const payload = JSON.stringify(selected.map((x) => ({ itemId: x.itemId, priceHt: x.newPrice, ref: x.ref, offerPriceHt: state.basis === "pack" ? x.filePrice : null })));
   const toggle = (line: number) => setChecked((v) => { const n = new Set(v); if (n.has(line)) n.delete(line); else n.add(line); return n; });
 
-  if (r.status === "success") return <Alert tone="success" title={r.message!}>{alertsLink && <a href="/alertes" className="mt-2 inline-block text-sm underline">Voir les alertes</a>}</Alert>;
+  if (r.status === "success") return <Alert tone="success" title={r.message!}>{alertsLink && !baseSupplierId && <a href="/alertes" className="mt-2 inline-block text-sm underline">Voir les alertes</a>}</Alert>;
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">
       <input type="hidden" name="supplierId" value={supplierId} />
+      {baseSupplierId && <input type="hidden" name="baseSupplierId" value={baseSupplierId} />}
       <input type="hidden" name="fileName" value={state.fileName} />
       <input type="hidden" name="effectiveDate" value={state.effectiveDate} />
       <input type="hidden" name="lines" value={payload} />

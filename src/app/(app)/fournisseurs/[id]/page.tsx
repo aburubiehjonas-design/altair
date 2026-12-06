@@ -55,7 +55,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
       {canPrices && !sup.archivedAt && (cree || !offers.length) && (
         <Card className="mb-6" data-supplier-mercuriale>
           <CardTitle hint="Excel ou CSV : désignation, référence, prix HT, unité">Mercuriale de {sup.name}</CardTitle>
-          <PriceImportForm supplierId={sup.id} today={todayParis()} thresholdPct={await priceListThreshold(s.ctx)} alertsLink={!s.tablet} />
+          <PriceImportForm supplierId={sup.id} today={todayParis()} thresholdPct={await priceListThreshold(s.ctx)} alertsLink={!s.tablet} baseSupplierId={sup.platformSupplierId ?? null} />
         </Card>
       )}
       {sup.archivedAt && <div className="mb-4"><Alert tone="info" title="Fournisseur archivé">Il n&apos;est plus proposé à la saisie ; son historique reste consultable.</Alert></div>}
