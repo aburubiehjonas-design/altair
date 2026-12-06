@@ -1044,6 +1044,13 @@
       "when": 1796553542251,
       "tag": "0148_masquer_offre",
       "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1796555884248,
+      "tag": "0149_colis_fournisseur",
+      "breakpoints": true
     }
   ]
 }

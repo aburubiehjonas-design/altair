@@ -1,18 +1,32 @@
 /**
- * Bon de commande en PDF (v0.216, demande du porteur avec un modèle) : titre, numéro et date de commande, date de livraison
- * souhaitée, adresse du fournisseur, adresse de livraison (l'établissement), tableau Article (référence dessous) /
- * Conditionnement / Prix HT / Quantité / Total HT, total HT, commentaire et pied « page x / y ».
- * Mise en page seulement inspirée du modèle : en-tête de l'établissement qui commande, jamais celui d'un autre logiciel.
+ * Bon de commande en PDF (v0.216, nouvelle mise en page v0.224 sur le modèle fourni par le porteur — mise en page seulement,
+ * aux couleurs et au logo d'ALTAIR, jamais le nom ni l'apparence d'un autre logiciel) :
+ * bandeau « BON DE COMMANDE » + numéro, date de commande / livraison souhaitée / code client, blocs Livré à / Facturé à /
+ * Fournisseur, tableau Référence-Désignation | Qté | Colisage | Qté fact. | Unité fact. | P.U. HT | Total HT, totaux,
+ * commentaire et pied « numéro · établi via ALTAIR » + « page x / y ».
  * Montants : chaînes décimales déjà calculées par le service (aucun flottant).
  */
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { D } from "@/lib/finance";
 
-export interface OrderPdfLine { name: string; ref: string | null; packaging: string; unitPriceHt: string; quantity: string; lineHt: string }
+export interface OrderPdfLine {
+  name: string; ref: string | null;
+  /** Quantité commandée (nombre de colis, ou quantité dans l'unité du produit sans colisage). */
+  quantity: string;
+  /** Colisage (« Colis de 40 pièce ») ; null sans colisage. */
+  packaging: string | null;
+  /** Quantité et unité facturées (unité du produit) ; P.U. HT exprimé dans cette unité. */
+  billedQuantity: string; billedUnit: string;
+  unitPriceHt: string; lineHt: string;
+}
+export interface OrderPdfParty { name: string; lines: string[] }
 export interface OrderPdfData {
   number: string; orderedOn: string; deliveryOn: string;
-  supplier: { name: string; lines: string[] };
-  delivery: { name: string; lines: string[] };
+  supplier: OrderPdfParty;
+  delivery: OrderPdfParty;
+  billing: OrderPdfParty;
   customerRef?: string | null;
   lines: OrderPdfLine[];
   linesHt: string; deliveryFeeHt: string | null; totalHt: string;
@@ -21,8 +35,11 @@ export interface OrderPdfData {
 }
 
 const A4 = { w: 595.28, h: 841.89 };
-const M = { x: 40, top: 48, bottom: 56 };
-const INK = rgb(0.08, 0.08, 0.1), MUTED = rgb(0.42, 0.42, 0.46), RULE = rgb(0.85, 0.85, 0.87);
+const M = { x: 36, top: 40, bottom: 52 };
+// Couleurs du logo ALTAIR (marine, rouge) et encre de l'application.
+const NAVY = rgb(0x0c / 255, 0x39 / 255, 0x74 / 255), RED = rgb(0xc4 / 255, 0x2f / 255, 0x33 / 255);
+const INK = rgb(0x13 / 255, 0x21 / 255, 0x3f / 255), MUTED = rgb(0x56 / 255, 0x60 / 255, 0x79 / 255);
+const RULE = rgb(0.88, 0.87, 0.84), SOFT = rgb(0xf4 / 255, 0xf0 / 255, 0xe6 / 255), WHITE = rgb(1, 1, 1);
 
 /** « 12.5 » → « 12,50 € » (deux décimales, espace des milliers). */
 export function euros(v: string): string {
@@ -42,82 +59,129 @@ export function qty(v: string): string {
 }
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
 
+let logoBytes: Promise<Uint8Array | null> | null = null;
+/** Logo ALTAIR (public/brand/icon-192.png) ; absent → bandeau sans logo, jamais d'erreur. */
+function altairLogo(): Promise<Uint8Array | null> {
+  logoBytes ??= readFile(path.join(process.cwd(), "public", "brand", "icon-192.png")).then((b) => new Uint8Array(b)).catch(() => null);
+  return logoBytes;
+}
+
 export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`Bon de commande ${d.number}`); doc.setAuthor(d.issuer); doc.setCreator("ALTAIR"); doc.setProducer("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const png = await altairLogo();
+  const logo: PDFImage | null = png ? await doc.embedPng(png).catch(() => null) : null;
   const charset = new Set(reg.getCharacterSet());
   const clean = (t: string) => [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[–—−]/g, "-")].map((c) => (charset.has(c.codePointAt(0)!) ? c : "?")).join("");
   const pages: PDFPage[] = [];
   let page!: PDFPage;
   let y = 0;
-  const newPage = () => { page = doc.addPage([A4.w, A4.h]); pages.push(page); y = A4.h - M.top; };
   const text = (t: string, x: number, yy: number, size: number, font: PDFFont = reg, color = INK) => page.drawText(clean(t), { x, y: yy, size, font, color });
   const right = (t: string, xr: number, yy: number, size: number, font: PDFFont = reg, color = INK) => text(t, xr - font.widthOfTextAtSize(clean(t), size), yy, size, font, color);
   const fit = (t: string, font: PDFFont, size: number, w: number) => {
     let s = clean(t);
     if (font.widthOfTextAtSize(s, size) <= w) return s;
-    while (s.length > 1 && font.widthOfTextAtSize(`${s}…`.replace("…", "..."), size) > w) s = s.slice(0, -1);
+    while (s.length > 1 && font.widthOfTextAtSize(`${s}...`, size) > w) s = s.slice(0, -1);
     return `${s}...`;
   };
-  const W = A4.w - 2 * M.x, colR = M.x + W / 2 + 10;
+  const W = A4.w - 2 * M.x;
 
-  newPage();
-  text("Bon de commande", M.x, y - 20, 20);
-  y -= 50;
-  const field = (label: string, lines: string[], x: number, yy: number) => {
-    text(label, x, yy, 9, bold);
-    lines.forEach((l, i) => text(fit(l, reg, 9, W / 2 - 20), x, yy - 14 - i * 12.5, 9, reg, MUTED));
-    return yy - 14 - lines.length * 12.5;
+  // Bandeau marine : logo, titre, numéro ; filet rouge du logo dessous.
+  const banner = (first: boolean) => {
+    const h = first ? 64 : 34;
+    page.drawRectangle({ x: 0, y: A4.h - h, width: A4.w, height: h, color: NAVY });
+    page.drawRectangle({ x: 0, y: A4.h - h - 3, width: A4.w, height: 3, color: RED });
+    const lx = M.x;
+    let tx = lx;
+    if (logo) { const s = first ? 40 : 22; page.drawImage(logo, { x: lx, y: A4.h - h / 2 - s / 2, width: s, height: s }); tx = lx + s + 12; }
+    if (first) {
+      text("BON DE COMMANDE", tx, A4.h - 30, 17, bold, WHITE);
+      text(`N° ${d.number}`, tx, A4.h - 47, 10, reg, WHITE);
+      right("ALTAIR", A4.w - M.x, A4.h - 30, 11, bold, WHITE);
+      right(fit(d.issuer, reg, 8.5, 200), A4.w - M.x, A4.h - 45, 8.5, reg, WHITE);
+    } else {
+      text(`BON DE COMMANDE · N° ${d.number}`, tx, A4.h - 22, 10, bold, WHITE);
+    }
+    y = A4.h - h - 3 - 24;
   };
-  const yA = field("Numéro de commande :", [d.number], M.x, y);
-  let yB = field("Date de la commande :", [frDate(d.orderedOn)], colR, y);
-  yB = field("Date de livraison souhaitée :", [frDate(d.deliveryOn)], colR, yB - 12);
-  if (d.customerRef) field("Numéro client :", [d.customerRef], M.x, yA - 12);
-  y = Math.min(yA - (d.customerRef ? 40 : 0), yB) - 16;
-  const ySup = field("Adresse du fournisseur :", [d.supplier.name, ...d.supplier.lines], M.x, y);
-  const yDel = field("Adresse de livraison :", [d.delivery.name, ...d.delivery.lines], colR, y);
-  y = Math.min(ySup, yDel) - 22;
+  const newPage = (first = false) => { page = doc.addPage([A4.w, A4.h]); pages.push(page); banner(first); };
 
-  // Tableau : Article | Conditionnement | Prix HT | Quantité | Total HT (bords droits des colonnes numériques).
-  const cols = { pack: M.x + W * 0.66, price: M.x + W * 0.77, qty: M.x + W * 0.88, total: M.x + W };
+  newPage(true);
+  // Rangée d'informations : date de commande / livraison souhaitée / code client.
+  const infos: [string, string][] = [["DATE DE COMMANDE", frDate(d.orderedOn)], ["LIVRAISON SOUHAITÉE", frDate(d.deliveryOn)], ["CODE CLIENT", d.customerRef?.trim() || "-"]];
+  const cw = W / 3;
+  page.drawRectangle({ x: M.x, y: y - 30, width: W, height: 42, color: SOFT });
+  infos.forEach(([l, v], i) => { text(l, M.x + 12 + i * cw, y - 2, 7.5, bold, MUTED); text(fit(v, bold, 11, cw - 20), M.x + 12 + i * cw, y - 19, 11, bold, INK); });
+  y -= 56;
+
+  // Trois blocs : Livré à / Facturé à / Fournisseur.
+  const parties: [string, OrderPdfParty][] = [["LIVRÉ À", d.delivery], ["FACTURÉ À", d.billing], ["FOURNISSEUR", d.supplier]];
+  let yMin = y;
+  parties.forEach(([label, p], i) => {
+    const x = M.x + i * cw;
+    text(label, x, y, 7.5, bold, NAVY);
+    page.drawLine({ start: { x, y: y - 5 }, end: { x: x + cw - 14, y: y - 5 }, thickness: 1, color: NAVY });
+    text(fit(p.name, bold, 9.5, cw - 14), x, y - 19, 9.5, bold);
+    let yy = y - 32;
+    for (const l of p.lines.slice(0, 6)) { text(fit(l, reg, 8.5, cw - 14), x, yy, 8.5, reg, MUTED); yy -= 11.5; }
+    yMin = Math.min(yMin, yy);
+  });
+  y = yMin - 18;
+
+  // Tableau. Bords droits des colonnes numériques.
+  const c = { qty: M.x + W * 0.43, pack: M.x + W * 0.46, billed: M.x + W * 0.70, unit: M.x + W * 0.72, price: M.x + W * 0.88, total: M.x + W };
   const header = () => {
-    text("Article", M.x, y, 9.5, bold);
-    right("Conditionnement", cols.pack, y, 9.5, bold); right("Prix HT", cols.price, y, 9.5, bold);
-    right("Quantité", cols.qty, y, 9.5, bold); right("Total HT", cols.total, y, 9.5, bold);
-    y -= 8; page.drawLine({ start: { x: M.x, y }, end: { x: M.x + W, y }, thickness: 0.6, color: RULE }); y -= 16;
+    page.drawRectangle({ x: M.x, y: y - 7, width: W, height: 20, color: NAVY });
+    const s = 7.5;
+    text("RÉFÉRENCE / DÉSIGNATION", M.x + 8, y, s, bold, WHITE);
+    right("QTÉ", c.qty, y, s, bold, WHITE);
+    text("COLISAGE", c.pack, y, s, bold, WHITE);
+    right("QTÉ FACT.", c.billed, y, s, bold, WHITE);
+    text("UNITÉ FACT.", c.unit, y, s, bold, WHITE);
+    right("P.U. HT", c.price, y, s, bold, WHITE);
+    right("TOTAL HT", c.total - 8, y, s, bold, WHITE);
+    y -= 26;
   };
   header();
-  for (const l of d.lines) {
-    const h = l.ref ? 32 : 24;
-    if (y - h < M.bottom + 40) { newPage(); header(); }
-    text(fit(l.name, bold, 9, W * 0.5), M.x, y, 9, bold);
-    if (l.ref) text(fit(l.ref, reg, 8.5, W * 0.5), M.x, y - 13, 8.5, reg, MUTED);
-    const ym = l.ref ? y - 6 : y;
-    right(fit(l.packaging, reg, 8.5, W * 0.15), cols.pack, ym, 8.5, reg, MUTED);
-    right(unitEuros(l.unitPriceHt), cols.price, ym, 8.5, reg, MUTED);
-    right(qty(l.quantity), cols.qty, ym, 9, bold);
-    right(euros(l.lineHt), cols.total, ym, 9, bold);
-    y -= h - 8;
-    page.drawLine({ start: { x: M.x, y }, end: { x: M.x + W, y }, thickness: 0.5, color: RULE });
-    y -= 16;
-  }
+  d.lines.forEach((l, i) => {
+    const h = l.ref ? 30 : 22;
+    if (y - h < M.bottom + 30) { newPage(); header(); }
+    if (i % 2 === 1) page.drawRectangle({ x: M.x, y: y - h + 12, width: W, height: h, color: SOFT });
+    text(fit(l.name, bold, 9, c.qty - M.x - 34), M.x + 8, y, 9, bold);
+    if (l.ref) text(fit(`Réf. ${l.ref}`, reg, 7.5, c.qty - M.x - 40), M.x + 8, y - 12, 7.5, reg, MUTED);
+    const ym = l.ref ? y - 5 : y;
+    right(qty(l.quantity), c.qty, ym, 9, bold);
+    text(fit(l.packaging ?? "-", reg, 7.5, c.billed - c.pack - 40), c.pack, ym, 8, reg, MUTED);
+    right(qty(l.billedQuantity), c.billed, ym, 8.5);
+    text(fit(l.billedUnit, reg, 8, c.price - c.unit - 50), c.unit, ym, 8, reg, MUTED);
+    right(unitEuros(l.unitPriceHt), c.price, ym, 8.5);
+    right(euros(l.lineHt), c.total - 8, ym, 9, bold);
+    y -= h;
+  });
+  page.drawLine({ start: { x: M.x, y: y + 8 }, end: { x: M.x + W, y: y + 8 }, thickness: 0.6, color: RULE });
+  y -= 8;
+
   const totalRow = (label: string, v: string, strong: boolean) => {
-    if (y < M.bottom + 20) newPage();
-    right(label, cols.qty, y, 9.5, strong ? bold : reg); right(euros(v), cols.total, y, 9.5, strong ? bold : reg); y -= 16;
+    if (y < M.bottom + 30) newPage();
+    if (strong) {
+      page.drawRectangle({ x: c.unit - 6, y: y - 8, width: c.total - c.unit + 6, height: 22, color: NAVY });
+      text(label, c.unit + 2, y, 9.5, bold, WHITE); right(euros(v), c.total - 8, y, 10.5, bold, WHITE); y -= 26;
+    } else { text(label, c.unit + 2, y, 9, reg, MUTED); right(euros(v), c.total - 8, y, 9, reg); y -= 16; }
   };
   if (d.deliveryFeeHt && new D(d.deliveryFeeHt).gt(0)) { totalRow("Sous-total HT", d.linesHt, false); totalRow("Frais de livraison HT", d.deliveryFeeHt, false); }
-  totalRow("Total HT", d.totalHt, true);
+  totalRow("TOTAL HT", d.totalHt, true);
   if (d.comment?.trim()) {
-    y -= 10;
+    y -= 8;
     if (y < M.bottom + 40) newPage();
-    text("Commentaire :", M.x, y, 9, bold); y -= 14;
-    for (const raw of d.comment.trim().split("\n").slice(0, 12)) { if (y < M.bottom) newPage(); text(fit(raw, reg, 9, W), M.x, y, 9, reg, MUTED); y -= 12.5; }
+    text("COMMENTAIRE", M.x, y, 7.5, bold, NAVY); y -= 14;
+    for (const raw of d.comment.trim().split("\n").slice(0, 12)) { if (y < M.bottom) newPage(); text(fit(raw, reg, 9, W), M.x, y, 9, reg, INK); y -= 12.5; }
   }
   pages.forEach((p, i) => {
+    p.drawLine({ start: { x: M.x, y: 40 }, end: { x: A4.w - M.x, y: 40 }, thickness: 0.5, color: RULE });
     const t = `${i + 1} / ${pages.length}`;
-    p.drawText(t, { x: A4.w - M.x - reg.widthOfTextAtSize(t, 8), y: 28, size: 8, font: reg, color: INK });
-    p.drawText(clean(`${d.issuer} · bon ${d.number}`), { x: M.x, y: 28, size: 7.5, font: reg, color: MUTED });
+    p.drawText(t, { x: A4.w - M.x - reg.widthOfTextAtSize(t, 8), y: 26, size: 8, font: reg, color: INK });
+    p.drawText(clean(`${d.number} · Établi via ALTAIR pour ${d.delivery.name}`).slice(0, 110), { x: M.x, y: 26, size: 7.5, font: reg, color: MUTED });
   });
   return doc.save();
 }

@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.224.0",
+    date: "2026-12-06",
+    title: "Import : bonnes unités, colis, planning fournisseurs et nouveau bon de commande",
+    highlights: [
+      { text: "Vos exports « produits » et « références » se lisent maintenant avec les bonnes unités : prix au kg, au litre, à la pièce ou à la bouteille, et le colis (colis de 2,8 kg, caisse de 6…). Déposez-les ensemble dans Fournisseurs › Importer.", href: "/fournisseurs/importer" },
+      { text: "Chaque fournisseur garde son propre colis pour un même produit : dans Commandes, le prix à l'unité s'affiche en gros, le prix du colis en dessous, et vous commandez dans le bon colis.", href: "/achats/catalogue" },
+      { text: "À l'import, « Remplacer l'ancienne mercuriale » retire les anciens prix de ces fournisseurs : seule la nouvelle mercuriale reste dans Commandes.", href: "/fournisseurs/importer" },
+      { text: "Votre planning fournisseurs s'importe aussi : jour et heure limite de commande, franco, cas particulier et jours de livraison de chacun, puis s'affiche par pôle (Cuisine, Boisson, Divers) et par famille.", href: "/fournisseurs?vue=planning" },
+      { text: "Nouveau bon de commande PDF aux couleurs d'ALTAIR : livré à, facturé à, fournisseur, colisage, quantité et unité facturées." },
+    ],
+    fixes: ["Les produits importés « à la pièce » par erreur sont corrigés en réimportant le fichier (tant qu'ils n'ont encore servi dans aucune commande, facture ou fiche technique)."],
+  },
+  {
     version: "0.223.0",
     date: "2026-12-06",
     title: "Mercuriale : un produit supprimé disparaît de Commandes, masquer le plus cher",

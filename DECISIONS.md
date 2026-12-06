@@ -2,6 +2,7 @@
 
 | N° | Date | Décision | Raison | Réversible |
 |---|---|---|---|---|
+| ADR-225 | 06/12/2026 | Prix d'import à l'unité de base (kg, L, pièce, bouteille) + colis propre à chaque fournisseur (`supplier_offers.pack_label`, contenu = `content_quantity`) | Même produit, colis différents selon le fournisseur ; commander dans le bon colis | Oui |
 | ADR-224 | 06/12/2026 | Mercuriale : retirer une ligne retire aussi le fournisseur habituel du produit (plus proposé dans Commandes) ; `supplier_offers.hidden_at` pour masquer une ligne dans Commandes | Demande de Jonas : « supprimé partout », masquer le plus cher | Oui |
 | ADR-223 | 06/12/2026 | Catégories des fiches techniques dans une table propre à l'organisation (`recipe_categories`, clé stable pour les 30 catégories par défaut, créées au premier affichage) plutôt qu'en élargissant `recipes.course` : le type (entrée, plat, dessert, boisson, accompagnement, préparation) reste utilisé tel quel par le menu engineering, les formules, les étiquettes et le Studio. Une fiche sans catégorie choisie (`category_id` null) est rangée à l'affichage d'après son nom puis son type, sans écriture. | Demande du porteur : catégories d'un restaurant avec icônes, modifiables, sans saisie (rangement automatique) | Oui |
 | ADR-221 | 05/12/2026 | Bon de commande PDF (pdf-lib, polices standard) joint à l'e-mail de commande via `email_attachments` ; e-mails des commandes en liste (1 à 5) sur la fiche fournisseur ; import fournisseurs + articles en deux temps (aperçu, import) réutilisant `createItemsFromPriceList` et `applyPriceList` ; logo lu sur le site du fournisseur (domaine de son e-mail, https, hôtes internes refusés). | Demandes du porteur (modèle de bon, exports de son ancien logiciel, logos automatiques). Pas de banque de logos tierce ni de copie depuis un autre logiciel. | Oui |
@@ -301,3 +302,16 @@
 - `supplier_offers.hidden_at` : une ligne masquée reste dans la mercuriale (badge « Masqué dans Commandes », bouton Afficher) mais n'est plus proposée dans Commandes ; le fournisseur habituel masqué n'y revient pas non plus. Masquer ou réafficher est audité (`supplier_offer.hide` / `.show`, droit `purchases.manage`).
 
 **Conséquence.** Le produit lui-même n'est pas archivé (stock, fiches techniques, historique) ; il disparaît seulement de Commandes s'il n'a plus aucun fournisseur.
+
+## ADR-225 — Import à l'unité de base et colis par fournisseur (v0.224, 06/12/2026)
+
+**Contexte.** Jonas : « quand je commande c'est écrit par pièce tout ». Ses exports d'un autre logiciel d'achats (produits, références fournisseurs) donnent le prix pour l'unité de base écrite à droite du conditionnement (« 1 pièce = 2,8 kg » → €/kg, colis de 2,8 kg ; « 1 Bouteille = 1 × 75 cl » → €/bouteille) et le colis commandé (« Caisse », 6). ALTAIR ne lisait pas ce format : tout devenait « pièce ». Le même produit a aussi des colis différents selon le fournisseur (40 pièces chez l'un, 20 chez l'autre), alors que le colis était porté par la fiche produit.
+
+**Décision.**
+- `readEquivalence`, `articlesFromReferences`, `articlesFromProducts` (`src/lib/imports/supplier-file.ts`) : unité de stock = unité de base ; colis = conditionnement commandé × contenu facturé ; vins et alcools comptés à la bouteille. L'export des références est préféré (une ligne par fournisseur), l'export des produits apporte la famille.
+- Colis propre à chaque fournisseur : l'offre importée garde son contenu (`content_quantity`) et son nom (`supplier_offers.pack_label`, migration `0149_colis_fournisseur`). Commandes, brouillons de bon et bons utilisent le colis du fournisseur choisi, sinon celui de la fiche.
+- Réimport : un produit de même nom importé avec une autre unité, sans aucun historique (facture, commande, inventaire, fiche technique, perte…), voit son unité et son colis corrigés et ses offres incompatibles retirées (audit `product.update`, source `import_unite_corrigee`).
+
+**Conséquence.** Données réelles du porteur jamais versionnées (tests sur données fictives). Jours de livraison et heure limite : absents des exports (K-356).
+
+**Complément (même version)** : planning fournisseurs importable (Groupe, Famille, Fournisseur, Commande « A/B · 21 h », Franco, Cas particulier, Lun…Dim) ; il REMPLACE délai, heure limite, jours, franco et cas particulier de la fiche (plus récent que l'export). Colonnes `suppliers.family` et `suppliers.order_note` (migration 0149 ; la famille rangée jusqu'ici dans la note « Famille : X » y est reprise). Planning affiché par pôle (catégorie du fournisseur) puis par famille. Bon de commande PDF refait sur le modèle du porteur (mise en page seulement, couleurs et logo ALTAIR) : Livré à / Facturé à (société : raison sociale, siège, SIREN, TVA) / Fournisseur, colonnes Qté | Colisage | Qté fact. | Unité fact. | P.U. HT (par unité facturée) | Total HT.

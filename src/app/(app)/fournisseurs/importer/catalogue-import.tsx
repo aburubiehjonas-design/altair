@@ -9,15 +9,18 @@ import { cn } from "@/components/ui/cn";
 const eur = (v: string | null) => (v === null || /^0+(\.0+)?$/.test(v) ? "—" : `${v.replace(/\.00$/, "").replace(".", ",")} €`);
 
 /**
- * Import des fournisseurs et de leurs articles (v0.216) : déposer un ou deux fichiers (export des fournisseurs, export des
- * articles), relire l'aperçu, décocher au besoin, importer. Les fichiers restent dans la page jusqu'à l'import.
+ * Import des fournisseurs et de leurs articles (v0.216) : déposer jusqu'à cinq fichiers (export des fournisseurs, des articles, planning fournisseurs v0.224,
+ * ou des références et produits avec prix à l'unité de base, v0.224), relire l'aperçu, décocher au besoin, importer.
  */
+const DAY_SHORT = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
+
 export function CatalogueImport() {
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [over, setOver] = useState(false);
   const [state, setState] = useState<CatalogueState>({ status: "idle" });
   const [skip, setSkip] = useState<Set<string>>(new Set());
+  const [replace, setReplace] = useState(true);
   const [pending, start] = useTransition();
   const form = (list: File[]) => { const fd = new FormData(); for (const f of list) fd.append("files", f); return fd; };
   const read = (list: File[]) => {
@@ -25,11 +28,12 @@ export function CatalogueImport() {
     if (!list.length) { setState({ status: "idle" }); return; }
     start(async () => setState(await previewCatalogueAction(form(list))));
   };
-  const add = (fl: FileList | null) => read([...files, ...Array.from(fl ?? [])].filter((f, i, a) => a.findIndex((x) => x.name === f.name) === i).slice(0, 4));
+  const add = (fl: FileList | null) => read([...files, ...Array.from(fl ?? [])].filter((f, i, a) => a.findIndex((x) => x.name === f.name) === i).slice(0, 5));
   const run = () => {
     if (state.status !== "preview") return;
     const fd = form(files);
     for (const s of state.preview.suppliers) if (!skip.has(s.key)) fd.append("only", s.key);
+    if (replace) fd.append("replace", "1");
     start(async () => setState(await importCatalogueAction(fd)));
   };
   if (state.status === "done") {
@@ -38,7 +42,7 @@ export function CatalogueImport() {
       <div className="space-y-4" data-catalogue-done>
         <Alert tone="success" title="Import terminé">
           {r.suppliersCreated} fournisseur{r.suppliersCreated > 1 ? "s" : ""} créé{r.suppliersCreated > 1 ? "s" : ""}{r.suppliersCompleted ? `, ${r.suppliersCompleted} complété${r.suppliersCompleted > 1 ? "s" : ""}` : ""},
-          {" "}{r.productsCreated} produit{r.productsCreated > 1 ? "s" : ""} créé{r.productsCreated > 1 ? "s" : ""} et {r.offers} prix enregistrés.
+          {" "}{r.productsCreated} produit{r.productsCreated > 1 ? "s" : ""} créé{r.productsCreated > 1 ? "s" : ""}{r.productsRepaired ? `, ${r.productsRepaired} unité${r.productsRepaired > 1 ? "s" : ""} corrigée${r.productsRepaired > 1 ? "s" : ""}` : ""} et {r.offers} prix enregistrés{r.offersRemoved ? ` ; ${r.offersRemoved} ancien${r.offersRemoved > 1 ? "s" : ""} prix remplacé${r.offersRemoved > 1 ? "s" : ""}` : ""}.
           {" "}Logos trouvés sur le site des fournisseurs : {state.logos.found} sur {state.logos.candidates}.
           {r.skipped.length ? ` Non importés : ${r.skipped.join(", ")}.` : ""}
         </Alert>
@@ -57,8 +61,8 @@ export function CatalogueImport() {
         className={cn("flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-6 text-center text-sm transition-colors",
           over ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong")}>
         <Upload className="h-8 w-8 text-muted" aria-hidden />
-        <span className="font-semibold">Déposez ici l&apos;export de vos fournisseurs, et celui de vos articles</span>
-        <span className="text-xs text-muted">Excel (.xlsx) ou CSV · un ou deux fichiers · ou touchez pour les choisir</span>
+        <span className="font-semibold">Déposez ici vos exports : fournisseurs, articles (ou références et produits), planning fournisseurs</span>
+        <span className="text-xs text-muted">Excel (.xlsx) ou CSV · jusqu&apos;à cinq fichiers ensemble · ou touchez pour les choisir</span>
         <input ref={input} id="cat-files" type="file" multiple accept=".xlsx,.csv,.txt" className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
       </label>
       {files.length > 0 && (
@@ -82,7 +86,7 @@ export function CatalogueImport() {
           <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted">
-                <tr><th className="w-10 px-3 py-2" /><th className="px-3 py-2">Fournisseur</th><th className="px-3 py-2">Reçoit les bons</th><th className="px-3 py-2 text-right">Minimum</th><th className="px-3 py-2 text-right">Frais</th><th className="px-3 py-2 text-right">Articles</th></tr>
+                <tr><th className="w-10 px-3 py-2" /><th className="px-3 py-2">Fournisseur</th><th className="px-3 py-2">Reçoit les bons</th><th className="px-3 py-2">Commande et livraison</th><th className="px-3 py-2 text-right">Minimum</th><th className="px-3 py-2 text-right">Frais</th><th className="px-3 py-2 text-right">Articles</th></tr>
               </thead>
               <tbody>
                 {state.preview.suppliers.map((s) => (
@@ -90,6 +94,11 @@ export function CatalogueImport() {
                     <td className="px-3 py-2"><input type="checkbox" aria-label={`Importer ${s.name}`} checked={!skip.has(s.key)} onChange={(e) => setSkip((p) => { const n = new Set(p); if (e.target.checked) n.delete(s.key); else n.add(s.key); return n; })} className="h-4 w-4 accent-[var(--accent)]" /></td>
                     <td className="px-3 py-2"><span className="font-medium">{s.name}</span>{s.family && <span className="ml-2 text-xs text-muted">{s.family}</span>}{s.existingId && <Badge tone="neutral" className="ml-2">Déjà présent</Badge>}</td>
                     <td className="px-3 py-2 text-xs text-muted">{s.orderEmails.length ? s.orderEmails.join(", ") : <span className="text-warning">aucune adresse</span>}</td>
+                    <td className="px-3 py-2 text-xs" data-catalogue-planning>{s.planning ? <>
+                      <span className="font-medium">{s.planning.leadTimeDays === 0 ? "Jour même" : s.planning.leadTimeDays !== null ? `J+${s.planning.leadTimeDays}` : ""}{s.planning.orderCutoff ? ` · avant ${s.planning.orderCutoff.replace(":", " h ").replace(/ h 00$/, " h")}` : ""}</span>
+                      {s.planning.deliveryDays.length > 0 && <span className="block text-muted">Livre {s.planning.deliveryDays.map((d) => DAY_SHORT[d - 1]).join(", ")}</span>}
+                      {s.planning.orderNote && <span className="block text-danger">{s.planning.orderNote}</span>}
+                    </> : <span className="text-muted">-</span>}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{eur(s.minOrderHt)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{eur(s.deliveryFeeHt)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{s.articles}</td>
@@ -98,6 +107,12 @@ export function CatalogueImport() {
               </tbody>
             </table>
           </div>
+          {state.preview.articles > 0 && (
+            <label className="flex items-start gap-2 text-sm" data-catalogue-replace>
+              <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]" />
+              <span>Remplacer l&apos;ancienne mercuriale de ces fournisseurs<span className="block text-xs text-muted">Les prix absents des nouveaux fichiers sont retirés de Commandes ; l&apos;historique reste intact.</span></span>
+            </label>
+          )}
           <Button type="button" onClick={run} disabled={pending} data-catalogue-import>
             <CheckCircle2 className="h-4 w-4" /> {pending ? "Import en cours…" : `Importer ${state.preview.suppliers.length - skip.size} fournisseurs et leurs articles`}
           </Button>
