@@ -3,9 +3,10 @@ import { LogOut } from "lucide-react";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { AltairMark } from "@/components/brand/logo";
 import { logoutAction } from "../login/actions";
+import { MyAppTabs } from "./tabs";
 
 /**
- * Application salarié « Mon planning » (v0.235) : son icône sur l'écran d'accueil, aucun menu, aucune autre page.
+ * Application salarié « Mon planning » (v0.235) : son icône sur l'écran d'accueil, aucun menu ; son planning et ses documents (v0.236), rien d'autre.
  * Le salarié se connecte avec l'e-mail et le mot de passe créés par son responsable (Équipe › fiche › Accès).
  */
 export const metadata = { ...moduleAppMetadata("mon-planning"), title: "Mon planning" };
@@ -22,7 +23,8 @@ export default function MyPlanningAppLayout({ children }: { children: ReactNode 
           </button>
         </form>
       </header>
-      <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-5">{children}</main>
+      <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5">{children}</main>
+      <MyAppTabs />
     </div>
   );
 }

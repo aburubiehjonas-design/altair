@@ -1,0 +1,74 @@
+import { Download, Eye, FileText } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { SELF_UPLOAD_CATEGORIES, fileCategoryLabel, myEmployee, myFiles } from "@/lib/services/employee-space";
+import { ActionForm } from "@/components/ui/action-form";
+import { EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { uploadMyFileAction } from "../actions";
+
+export const metadata = { title: "Mes documents" };
+
+const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const monthLabel = (p: string | null) => { if (!p) return null; const [y, m] = p.split("-"); return `${MONTHS[Number(m) - 1] ?? m} ${y}`; };
+const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+const btn = "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+
+type File = Awaited<ReturnType<typeof myFiles>>[number];
+
+function FileRow({ f, label }: { f: File; label: string }) {
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="flex min-w-0 flex-1 items-center gap-3">
+      <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><FileText className="h-4 w-4" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold leading-snug text-fg">{label}</span>
+        <span className="block text-xs text-muted">Ajouté le {day(f.createdAt)}</span>
+      </span>
+      </a>
+      <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className={btn} aria-label={`Voir : ${label}`} title="Voir"><Eye className="h-4 w-4" aria-hidden /></a>
+      <a href={`/fichiers/${f.id}?dl=1`} className={btn} aria-label={`Télécharger : ${label}`} title="Télécharger"><Download className="h-4 w-4" aria-hidden /></a>
+    </li>
+  );
+}
+
+function Section({ title, empty, files, label }: { title: string; empty: string; files: File[]; label: (f: File) => string }) {
+  return (
+    <section className="mb-4 rounded-[16px] border border-border bg-surface px-4 py-3 shadow-xs">
+      <h2 className="text-[15px] font-bold text-fg">{title}</h2>
+      {files.length ? <ul className="divide-y divide-border">{files.map((f) => <FileRow key={f.id} f={f} label={label(f)} />)}</ul> : <p className="py-2 text-sm text-muted">{empty}</p>}
+    </section>
+  );
+}
+
+/**
+ * Application salarié « Mon planning », onglet Documents (v0.236) : son contrat, ses fiches de paie et ses autres documents
+ * à voir et télécharger, et un dépôt (arrêt maladie, pièce d'identité…) envoyé à son responsable.
+ */
+export default async function MyDocuments() {
+  const s = await requirePage("self.view");
+  const me = await myEmployee(s.ctx);
+  if (!me) return <EmptyState title="Votre compte n'est relié à aucune fiche salarié">Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.</EmptyState>;
+  const files = await myFiles(s.ctx);
+  const contracts = files.filter((f) => f.category === "contrat");
+  const payslips = files.filter((f) => f.category === "bulletin");
+  const others = files.filter((f) => f.category !== "contrat" && f.category !== "bulletin");
+  return (
+    <>
+      <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Mes documents</h1>
+      <Section title="Mon contrat" empty="Aucun contrat déposé pour l'instant. Votre responsable l'ajoute sur votre fiche." files={contracts} label={(f) => f.title} />
+      <Section title="Mes fiches de paie" empty="Aucune fiche de paie pour l'instant." files={payslips} label={(f) => f.period ? `Fiche de paie de ${monthLabel(f.period)}` : f.title} />
+      <Section title="Autres documents" empty="Aucun autre document." files={others} label={(f) => f.title || fileCategoryLabel(f.category)} />
+
+      <section className="rounded-[16px] border border-border bg-surface px-4 py-4 shadow-xs" data-depot>
+        <h2 className="mb-1 text-[15px] font-bold text-fg">Envoyer un document</h2>
+        <p className="mb-3 text-xs text-muted">Arrêt maladie, pièce d&apos;identité… : il arrive sur votre fiche et votre responsable est prévenu. PDF ou photo, 5 Mo au plus.</p>
+        <ActionForm action={uploadMyFileAction} submit="Envoyer" pending="Envoi…" reset className="space-y-3"
+          buttonClass="inline-flex h-11 w-full items-center justify-center rounded-[12px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
+          <div><Label htmlFor="d-cat" required>Type de document</Label>
+            <Select id="d-cat" name="category" required defaultValue="sante">{SELF_UPLOAD_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
+          <div><Label htmlFor="d-title">Précision (facultatif)</Label><Input id="d-title" name="title" maxLength={120} placeholder="Ex. arrêt du 8 au 12 décembre" /></div>
+          <div><Label htmlFor="d-file" required>Fichier ou photo</Label><Input id="d-file" name="file" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp" className="pt-2" /></div>
+        </ActionForm>
+      </section>
+    </>
+  );
+}

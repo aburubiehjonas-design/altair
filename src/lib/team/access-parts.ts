@@ -10,7 +10,7 @@ export const ACCESS_PARTS = ["planning", "espace", "haccp", "rh"] as const;
 export type AccessPart = (typeof ACCESS_PARTS)[number];
 
 export const ACCESS_PART_LABEL: Record<AccessPart, { label: string; hint: string }> = {
-  planning: { label: "Mon planning", hint: "application salarié : son planning seulement, rien d'autre" },
+  planning: { label: "Mon planning", hint: "application salarié : son planning et ses documents (contrat, fiches de paie), rien d'autre" },
   espace: { label: "Espace salarié", hint: "son planning, ses documents, les messages de l'équipe" },
   haccp: { label: "HACCP", hint: "relevés de température, nettoyage, traçabilité, tâches du jour" },
   rh: { label: "RH et planning", hint: "fiches salariés, planning de l'équipe, pointeuse, documents RH" },
