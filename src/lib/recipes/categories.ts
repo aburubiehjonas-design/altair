@@ -1,5 +1,5 @@
 /**
- * Catégories des fiches techniques (v0.220, demande du porteur du 06/12/2026 : « placer les fiches techniques avec des
+ * Catégories des fiches techniques (v0.221, demande du porteur du 06/12/2026 : « placer les fiches techniques avec des
  * catégories sauces et condiments, entrée, plat, salades, pizzas, pâtes, crêpes, viennoiseries… tout d'un restaurant avec
  * des icônes »). Liste complète d'un restaurant créée d'office pour chaque organisation, modifiable (nom, icône, ordre,
  * ajout, suppression). Une fiche sans catégorie choisie est rangée automatiquement d'après son nom puis son type : aucune

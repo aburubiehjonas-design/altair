@@ -63,7 +63,7 @@ export async function saveRecipeAction(_p: StockState, f: FormData): Promise<Sto
   try { payload = JSON.parse(String(f.get("payload") ?? "{}")) as RecipeInput; } catch { return { status: "error", message: "Formulaire illisible : rechargez la page." }; }
   let saved: string;
   try { saved = (await saveRecipe(s.ctx, id, payload)).id; } catch (e) { return toError(e, "menus"); }
-  // Photo du plat choisie dans le formulaire (v0.220) : la fiche est déjà enregistrée, une photo refusée ne la bloque pas.
+  // Photo du plat choisie dans le formulaire (v0.221) : la fiche est déjà enregistrée, une photo refusée ne la bloque pas.
   const photo = f.get("photo");
   let photoError: string | null = null;
   if (photo instanceof File && photo.size > 0) {

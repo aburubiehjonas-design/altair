@@ -8,7 +8,7 @@ import { CategoryEditor } from "./category-editor";
 
 export const metadata: Metadata = { title: "Catégories des fiches techniques" };
 
-/** Catégories de la carte (v0.220) : nom, icône et ordre, modifiables ; les fiches s'y rangent d'après leur nom si on n'en choisit pas. */
+/** Catégories de la carte (v0.221) : nom, icône et ordre, modifiables ; les fiches s'y rangent d'après leur nom si on n'en choisit pas. */
 export default async function RecipeCategoriesPage() {
   const s = await requirePage("recipes.manage");
   const categories = await listRecipeCategories(s.ctx);

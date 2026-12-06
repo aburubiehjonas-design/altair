@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.220.0] — 06/12/2026 — Fiches techniques par catégorie avec icônes, photo dès la création
+## [0.221.0] — 06/12/2026 — Fiches techniques par catégorie avec icônes, photo dès la création
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « placer les fiches techniques avec des catégories… tout d'un restaurant avec des icônes », « la possibilité de mettre la photo »)
 - **Catégories des fiches techniques** (table `recipe_categories`, colonne `recipes.category_id`, migration `0147_categories_fiches`, RLS) : 30 catégories d'un restaurant créées d'office pour chaque organisation au premier affichage (apéritifs, entrées, soupes, salades, plats, viandes, volailles, poissons, burgers, sandwichs, pizzas, pâtes, riz, végétarien, accompagnements, crêpes, brunch, fromages, desserts, pâtisseries, glaces, viennoiseries, pains, boissons chaudes et fraîches, cocktails, vins, bières, sauces et condiments, préparations de base), chacune avec une icône Fluent Emoji (MIT, 27 illustrations ajoutées dans `public/produits`).
@@ -8,6 +8,11 @@
 - **Page Fiches techniques** (`/menus`) : bandeau de catégories (icône, nom, nombre de fiches, défilable au téléphone) qui filtre ; tableau (ordinateur) et cartes (tablette, téléphone) groupés par catégorie, miniature de la photo du plat dans le tableau.
 - **Gérer les catégories** (`/menus/categories`, droit `recipes.manage`) : renommer, choisir l'icône dans une grille, monter/descendre, ajouter, supprimer (les fiches de la catégorie redeviennent automatiques) ; chaque changement journalisé (`recipe_category.*`).
 - **Photo du plat dès la création** : vignette « Photo du plat » en tête du formulaire de nouvelle fiche, réduite dans le navigateur et envoyée avec la fiche (même rangement dans la médiathèque que la photo posée depuis la fiche). Une photo refusée n'empêche pas la création (message sur la fiche).
+## [0.220.0] — 06/12/2026 — Planning : déplacer ou dupliquer au glisser-déposer
+
+### Modifié (demande de Jonas du 06/12/2026)
+- **Planning de la semaine** : au dépôt d'un shift, d'un repos ou d'un congé sur une autre case, un petit choix « Déplacer » / « Dupliquer » s'ouvre à l'endroit du dépôt (Échap ou clic ailleurs : rien ne change). Alt ou Ctrl enfoncé : duplication directe, sans question. Un dépôt sur la case de départ ne fait rien. Les horaires types glissés sur la grille s'ajoutent toujours directement.
+
 
 ## [0.219.0] — 06/12/2026 — Espace administrateur ALTAIR
 

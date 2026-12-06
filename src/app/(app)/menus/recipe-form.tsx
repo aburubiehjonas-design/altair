@@ -48,7 +48,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
   const [steps, setSteps] = useState<string[]>(initial.steps.length ? initial.steps : [""]);
   const [effectiveFrom, setEffectiveFrom] = useState("");
   const [extra, setExtra] = useState({ contains: initial.allergens, traces: initial.allergenTraces });
-  // Photo du plat dès la création (v0.220) : réduite dans le navigateur puis envoyée avec la fiche.
+  // Photo du plat dès la création (v0.221) : réduite dans le navigateur puis envoyée avec la fiche.
   const photoInput = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<{ url: string; busy: boolean } | null>(null);
   const pickPhoto = async (file: File | undefined) => {

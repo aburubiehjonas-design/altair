@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.220.0",
+    version: "0.221.0",
     date: "2026-12-06",
     title: "Fiches techniques rangées par catégorie, avec photo",
     highlights: [
@@ -25,6 +25,14 @@ export const RELEASES = [
       { text: "Rien à trier : chaque fiche se range toute seule d'après son nom (« Pizza margherita » va dans Pizzas). Vous pouvez choisir une autre catégorie sur la fiche." },
       { text: "Les catégories se renomment, changent d'icône, se réordonnent ; ajoutez les vôtres.", href: "/menus/categories" },
       { text: "Ajoutez la photo du plat dès la création de la fiche ; elle apparaît sur la carte de la fiche." },
+    ],
+  },
+  {
+    version: "0.220.0",
+    date: "2026-12-06",
+    title: "Planning : déplacer ou dupliquer en glissant",
+    highlights: [
+      { text: "Quand vous glissez un shift, un repos ou un congé sur une autre case du planning, ALTAIR vous demande « Déplacer » ou « Dupliquer ». Avec Alt ou Ctrl enfoncé, il duplique directement.", href: "/planning" },
     ],
   },
   {

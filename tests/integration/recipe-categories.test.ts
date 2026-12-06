@@ -14,7 +14,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("Catégories des fiches techniques (v0.220)", () => {
+describe("Catégories des fiches techniques (v0.221)", () => {
   it("crée d'office la liste d'un restaurant, une seule fois, par organisation", async () => {
     const a = await listRecipeCategories(A.ctx);
     expect(a.map((c) => c.name)).toEqual(DEFAULT_RECIPE_CATEGORIES.map((c) => c.name));
