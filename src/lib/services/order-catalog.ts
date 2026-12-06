@@ -136,13 +136,16 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
   for (const r of active) {
     const base = comparisonBase(r.item.unit);
     const offers: CatalogOffer[] = [];
+    const hiddenAt = new Set<string>();
     for (const [sid, m] of offerMaps) {
       const o = m.get(r.item.id);
+      // Offre masquée dans la mercuriale (v0.222) : ce fournisseur n'est plus proposé pour ce produit.
+      if (o?.hidden) { hiddenAt.add(sid); continue; }
       if (!o?.price) continue;
       offers.push({ supplierId: sid, unitPriceHt: o.price, normalized: normalizeStockPrice(o.price, r.item.unit, base)?.toFixed(6) ?? null, source: "mercuriale", priceDate: o.priceDate, label: o.label });
     }
     const def = r.item.defaultSupplierId;
-    if (def && supById.has(def) && !offers.some((o) => o.supplierId === def)) {
+    if (def && supById.has(def) && !hiddenAt.has(def) && !offers.some((o) => o.supplierId === def)) {
       const last = r.price && r.price.supplierId === def && ["facture", "reception", "pennylane"].includes(r.price.source) ? r.price : null;
       const price = last?.price ?? r.item.catalogPriceHt;
       if (price && new D(price).gt(0)) offers.push({ supplierId: def, unitPriceHt: new D(price).toFixed(6), normalized: normalizeStockPrice(price, r.item.unit, base)?.toFixed(6) ?? null,

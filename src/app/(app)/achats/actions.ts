@@ -10,7 +10,7 @@ import {
   PurchaseError, cancelInvoice, createInvoice, createSupplier, setSupplierArchived, updateSupplier, type InvoiceInput,
 } from "@/lib/services/purchases";
 import { PurchaseSettingsError, savePurchaseControl } from "@/lib/services/purchase-settings";
-import { SupplierOfferError, archiveOffer, archiveSupplierOffers, saveOffer } from "@/lib/services/supplier-offers";
+import { SupplierOfferError, archiveOffer, archiveSupplierOffers, saveOffer, setOfferHidden } from "@/lib/services/supplier-offers";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
 const idle: ActionState = { status: "idle", message: null, fieldErrors: {} };
@@ -125,6 +125,16 @@ export async function archiveOfferAction(_p: FormState, f: FormData): Promise<Fo
   revalidatePath("/achats", "layout");
   revalidatePath("/fournisseurs", "layout");
   return { status: "success", message: "Offre archivée." };
+}
+
+/** Masque (ou réaffiche) une ligne de mercuriale dans Commandes (v0.222) : le même produit reste commandable chez un autre fournisseur. */
+export async function setOfferHiddenAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("purchases.manage");
+  const hidden = f.get("hidden") === "1";
+  try { await setOfferHidden(s.ctx, String(f.get("id") ?? ""), hidden); } catch (e) { return formError(e, "offres fournisseurs"); }
+  revalidatePath("/achats", "layout");
+  revalidatePath("/fournisseurs", "layout");
+  return { status: "success", message: hidden ? "Masqué dans Commandes." : "De nouveau proposé dans Commandes." };
 }
 
 /** Supprime toute la mercuriale d'un fournisseur (offres archivées, historique conservé). */

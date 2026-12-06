@@ -131,6 +131,8 @@ export interface OfferPrice {
   offerId: string; label: string | null; supplierRef: string | null; priceDate: string | null;
   /** Nombre d'offres actives de ce fournisseur pour ce produit (plusieurs références possibles). */
   count: number;
+  /** Toutes ses offres actives pour ce produit sont masquées (v0.222) : non proposé dans Commandes. */
+  hidden: boolean;
 }
 
 /**
@@ -148,10 +150,11 @@ export async function offerPricesFor(ctx: AccessContext, supplierId: string, ite
       inArray(schema.supplierOffers.itemId, items.map((i) => i.id))));
   for (const item of items) {
     const mine = rows.filter((o) => o.itemId === item.id);
-    const chosen = pickOffer(mine, item.supplierRef);
+    const visible = mine.filter((o) => !o.hiddenAt);
+    const chosen = pickOffer(visible.length ? visible : mine, item.supplierRef);
     if (!chosen) continue;
     const price = offerUnitPrice({ priceHt: chosen.priceHt, contentQuantity: chosen.contentQuantity, contentUnit: chosen.contentUnit }, item.unit);
-    out.set(item.id, { price: price?.toFixed(6) ?? null, offerId: chosen.id, label: chosen.label, supplierRef: chosen.supplierRef, priceDate: chosen.priceDate, count: mine.length });
+    out.set(item.id, { price: price?.toFixed(6) ?? null, offerId: chosen.id, label: chosen.label, supplierRef: chosen.supplierRef, priceDate: chosen.priceDate, count: mine.length, hidden: !visible.length });
   }
   return out;
 }
@@ -190,14 +193,44 @@ export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB =
   }
 }
 
+/**
+ * Produit retiré de la mercuriale d'un fournisseur (v0.222, demande du porteur : « supprimé partout ») : s'il n'y a plus d'offre
+ * active de ce fournisseur pour le produit et que c'était son fournisseur habituel, ce lien est retiré. Le produit n'est donc plus
+ * proposé chez lui dans Commandes ni dans les suggestions (avant, le dernier prix payé ou le prix catalogue le gardaient visible).
+ * Les commandes, réceptions, factures et l'historique restent intacts. Renvoie le nombre de produits concernés.
+ */
+async function releaseDefaultSupplier(tx: Tx, ctx: AccessContext, supplierId: string, itemIds: string[]): Promise<number> {
+  if (!itemIds.length) return 0;
+  const O = schema.supplierOffers, I = schema.purchaseItems;
+  const r = await tx.update(I).set({ defaultSupplierId: null, updatedAt: new Date() })
+    .where(and(eq(I.organizationId, ctx.organizationId), eq(I.defaultSupplierId, supplierId), inArray(I.id, itemIds),
+      sql`NOT EXISTS (SELECT 1 FROM ${O} WHERE ${O.itemId} = ${I.id} AND ${O.supplierId} = ${supplierId} AND ${O.archivedAt} IS NULL)`))
+    .returning({ id: I.id });
+  return r.length;
+}
+
+/** Masque ou réaffiche une offre (v0.222) : masquée, elle reste dans la mercuriale mais n'est plus proposée dans Commandes. */
+export async function setOfferHidden(ctx: AccessContext, id: string, hidden: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  if (!isUuid(id)) throw new SupplierOfferError("Offre introuvable.");
+  await dbx.transaction(async (tx) => {
+    const O = schema.supplierOffers;
+    const r = await tx.update(O).set({ hiddenAt: hidden ? new Date() : null, updatedBy: ctx.userId, updatedAt: new Date() })
+      .where(and(eq(O.id, id), eq(O.organizationId, ctx.organizationId), isNull(O.archivedAt))).returning({ id: O.id, itemId: O.itemId, supplierId: O.supplierId });
+    if (!r.length) throw new SupplierOfferError("Offre introuvable ou supprimée.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: hidden ? "supplier_offer.hide" : "supplier_offer.show", entityType: "supplier_offer", entityId: id, after: { itemId: r[0]!.itemId, supplierId: r[0]!.supplierId, hidden } });
+  });
+}
+
 export async function archiveOffer(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   if (!isUuid(id)) throw new SupplierOfferError("Offre introuvable.");
   await dbx.transaction(async (tx) => {
     const r = await tx.update(schema.supplierOffers).set({ archivedAt: new Date(), updatedBy: ctx.userId, updatedAt: new Date() })
-      .where(and(eq(schema.supplierOffers.id, id), eq(schema.supplierOffers.organizationId, ctx.organizationId), isNull(schema.supplierOffers.archivedAt))).returning({ id: schema.supplierOffers.id, itemId: schema.supplierOffers.itemId });
+      .where(and(eq(schema.supplierOffers.id, id), eq(schema.supplierOffers.organizationId, ctx.organizationId), isNull(schema.supplierOffers.archivedAt))).returning({ id: schema.supplierOffers.id, itemId: schema.supplierOffers.itemId, supplierId: schema.supplierOffers.supplierId });
     if (!r.length) throw new SupplierOfferError("Offre introuvable ou déjà archivée.");
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.archive", entityType: "supplier_offer", entityId: id, after: { itemId: r[0]!.itemId } });
+    const released = await releaseDefaultSupplier(tx, ctx, r[0]!.supplierId, [r[0]!.itemId]);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.archive", entityType: "supplier_offer", entityId: id, after: { itemId: r[0]!.itemId, defaultSupplierCleared: released } });
   });
 }
 
@@ -210,9 +243,10 @@ export async function archiveSupplierOffers(ctx: AccessContext, supplierId: stri
   if (!isUuid(supplierId)) throw new SupplierOfferError("Fournisseur introuvable.");
   return dbx.transaction(async (tx) => {
     const r = await tx.update(schema.supplierOffers).set({ archivedAt: new Date(), updatedBy: ctx.userId, updatedAt: new Date() })
-      .where(and(eq(schema.supplierOffers.supplierId, supplierId), eq(schema.supplierOffers.organizationId, ctx.organizationId), isNull(schema.supplierOffers.archivedAt))).returning({ id: schema.supplierOffers.id });
+      .where(and(eq(schema.supplierOffers.supplierId, supplierId), eq(schema.supplierOffers.organizationId, ctx.organizationId), isNull(schema.supplierOffers.archivedAt))).returning({ id: schema.supplierOffers.id, itemId: schema.supplierOffers.itemId });
     if (!r.length) throw new SupplierOfferError("Ce fournisseur n'a aucune ligne de mercuriale active.");
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.archive_all", entityType: "supplier", entityId: supplierId, after: { offers: r.length } });
+    const released = await releaseDefaultSupplier(tx, ctx, supplierId, [...new Set(r.map((x) => x.itemId))]);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.archive_all", entityType: "supplier", entityId: supplierId, after: { offers: r.length, defaultSupplierCleared: released } });
     return r.length;
   });
 }

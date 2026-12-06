@@ -2,6 +2,7 @@
 
 | N° | Date | Décision | Raison | Réversible |
 |---|---|---|---|---|
+| ADR-224 | 06/12/2026 | Mercuriale : retirer une ligne retire aussi le fournisseur habituel du produit (plus proposé dans Commandes) ; `supplier_offers.hidden_at` pour masquer une ligne dans Commandes | Demande de Jonas : « supprimé partout », masquer le plus cher | Oui |
 | ADR-223 | 06/12/2026 | Catégories des fiches techniques dans une table propre à l'organisation (`recipe_categories`, clé stable pour les 30 catégories par défaut, créées au premier affichage) plutôt qu'en élargissant `recipes.course` : le type (entrée, plat, dessert, boisson, accompagnement, préparation) reste utilisé tel quel par le menu engineering, les formules, les étiquettes et le Studio. Une fiche sans catégorie choisie (`category_id` null) est rangée à l'affichage d'après son nom puis son type, sans écriture. | Demande du porteur : catégories d'un restaurant avec icônes, modifiables, sans saisie (rangement automatique) | Oui |
 | ADR-221 | 05/12/2026 | Bon de commande PDF (pdf-lib, polices standard) joint à l'e-mail de commande via `email_attachments` ; e-mails des commandes en liste (1 à 5) sur la fiche fournisseur ; import fournisseurs + articles en deux temps (aperçu, import) réutilisant `createItemsFromPriceList` et `applyPriceList` ; logo lu sur le site du fournisseur (domaine de son e-mail, https, hôtes internes refusés). | Demandes du porteur (modèle de bon, exports de son ancien logiciel, logos automatiques). Pas de banque de logos tierce ni de copie depuis un autre logiciel. | Oui |
 | ADR-220 | 05/12/2026 | Planning sur la grille (v0.215) : déplacer, copier, créer et supprimer passent par de petites actions serveur sans redirection (`moveAbsences`, `deleteShiftsById`, création multiple par `createShift`), suivies d'un rafraîchissement de la grille ; un repos ou un congé se déplace par bloc de jours consécutifs ; pas de nouvelle table ni migration (pause rémunérée gardée en note, K-350). | Demande du porteur : « déplacer les shifts, repos etc. sans passer par mille pages » ; mêmes contrôles (droits, établissement, mois clos, audit) que les formulaires | Oui |
@@ -290,3 +291,13 @@
 - Protections : ni assistance ni suppression sur une organisation de test ou dont un administrateur ALTAIR est membre ; nom retapé pour supprimer.
 
 **Conséquence.** La console n'est plus « sans donnée métier » : l'assistance ouvre les données du client, ce qui est tracé dans son propre journal. Le client n'est pas prévenu par e-mail : choix de Jonas (06/12/2026, « pas d'email »).
+
+## ADR-224 — Mercuriale : un produit retiré l'est partout, une ligne peut être masquée dans Commandes (v0.223, 06/12/2026)
+
+**Contexte.** Jonas a supprimé la mercuriale d'un fournisseur mais les produits restaient dans Commandes : le catalogue gardait le fournisseur habituel du produit (`purchase_items.default_supplier_id`) au dernier prix payé ou au prix catalogue. Il veut aussi, quand deux fournisseurs vendent le même produit, masquer le plus cher pour ne voir que l'autre dans Commandes.
+
+**Décision.**
+- Retirer une ligne ou toute la mercuriale d'un fournisseur retire aussi ce fournisseur comme fournisseur habituel des produits concernés, s'il n'a plus d'offre active pour eux (`releaseDefaultSupplier`, audité). Le produit n'est plus proposé chez lui (Commandes, bons de commande, suggestions). Migration `0148_masquer_offre` : même correction pour ce qui a déjà été supprimé. Historique (commandes, réceptions, factures) intact. Le test K-122 « retour au dernier prix connu » est remplacé par ce comportement.
+- `supplier_offers.hidden_at` : une ligne masquée reste dans la mercuriale (badge « Masqué dans Commandes », bouton Afficher) mais n'est plus proposée dans Commandes ; le fournisseur habituel masqué n'y revient pas non plus. Masquer ou réafficher est audité (`supplier_offer.hide` / `.show`, droit `purchases.manage`).
+
+**Conséquence.** Le produit lui-même n'est pas archivé (stock, fiches techniques, historique) ; il disparaît seulement de Commandes s'il n'a plus aucun fournisseur.

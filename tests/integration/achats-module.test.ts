@@ -5,7 +5,7 @@ import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createSupplier } from "@/lib/services/purchases";
 import { createProduct } from "@/lib/services/products";
-import { saveOffer, listAllOffers } from "@/lib/services/supplier-offers";
+import { saveOffer, listAllOffers, setOfferHidden, archiveOffer, archiveSupplierOffers } from "@/lib/services/supplier-offers";
 import { getOrder, listOrders, orderCounts, receiveOrder } from "@/lib/services/orders";
 import { orderingCatalog, receptionsByDate, submitCart } from "@/lib/services/order-catalog";
 import { saveSupplierLogo, supplierLogo, suggestSuppliers, suppliersWithLogo, supplierReferenceCounts } from "@/lib/services/supplier-directory";
@@ -138,5 +138,35 @@ describe("Fiche fournisseur", () => {
     expect(all.map((o) => [o.itemName, o.normalized?.toString(), o.base.label])).toEqual([["Huile d'olive", "6.5", "par L"], ["Tomate ronde", "2.1", "par kg"]]);
     expect((await supplierReferenceCounts(A.ctx)).get(metro)!.refs).toBe(2);
     expect(await listAllOffers(B.ctx)).toEqual([]);
+  });
+
+  it("masquer une ligne de mercuriale : plus proposée dans Commandes, l'autre fournisseur reste ; réaffichable, audité (v0.222)", async () => {
+    const off = (await listAllOffers(A.ctx)).find((o) => o.offer.itemId === tomate && o.offer.supplierId === metro)!.offer;
+    await expect(setOfferHidden({ ...A.ctx, role: "viewer" }, off.id, true)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(setOfferHidden(B.ctx, off.id, true)).rejects.toThrow();
+    await setOfferHidden(A.ctx, off.id, true);
+    let t = (await orderingCatalog(A.ctx, est, NOW)).items.find((i) => i.itemId === tomate)!;
+    expect(t.offers.map((o) => o.supplierId)).toEqual([primeur]);
+    expect((await listAllOffers(A.ctx)).find((o) => o.offer.id === off.id)!.offer.hiddenAt).not.toBeNull(); // toujours dans la mercuriale
+    await setOfferHidden(A.ctx, off.id, false);
+    t = (await orderingCatalog(A.ctx, est, NOW)).items.find((i) => i.itemId === tomate)!;
+    expect(t.offers.map((o) => o.supplierId)).toEqual([metro, primeur]);
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.entityId, off.id)));
+    expect(audit.map((a) => a.action).filter((x) => x.startsWith("supplier_offer.h") || x === "supplier_offer.show").sort()).toEqual(["supplier_offer.hide", "supplier_offer.show"]);
+  });
+
+  it("produit retiré de la mercuriale : retiré de Commandes chez ce fournisseur, même s'il était le fournisseur habituel (v0.222)", async () => {
+    const huileOffer = (await listAllOffers(A.ctx)).find((o) => o.offer.itemId === huile)!.offer;
+    await archiveOffer(A.ctx, huileOffer.id);
+    const cat = await orderingCatalog(A.ctx, est, NOW);
+    expect(cat.items.some((i) => i.itemId === huile)).toBe(false); // avant : restait proposé au prix catalogue du grossiste
+    const [h] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, huile));
+    expect(h!.defaultSupplierId).toBeNull();
+    // Toute la mercuriale du grossiste : la tomate reste chez le primeur (son fournisseur habituel, sans mercuriale).
+    await archiveSupplierOffers(A.ctx, metro);
+    const t = (await orderingCatalog(A.ctx, est, NOW)).items.find((i) => i.itemId === tomate)!;
+    expect(t.offers.map((o) => [o.supplierId, o.source])).toEqual([[primeur, "catalogue"]]);
+    const [tm] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, tomate));
+    expect(tm!.defaultSupplierId).toBe(primeur);
   });
 });

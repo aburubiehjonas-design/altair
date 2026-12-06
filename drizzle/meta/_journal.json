@@ -1037,6 +1037,13 @@
       "when": 1796552087422,
       "tag": "0147_categories_fiches",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1796553542251,
+      "tag": "0148_masquer_offre",
+      "breakpoints": true
     }
   ]
 }

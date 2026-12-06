@@ -78,11 +78,13 @@ describe("Prix prérempli des bons de commande (K-122)", () => {
     expect(again.lines.map((l) => [l.name, l.line.unitPriceHt])).toEqual([["Beurre", "5.000000"]]);
   });
 
-  it("offre archivée : retour au dernier prix connu", async () => {
+  it("offre supprimée de la mercuriale : le produit n'est plus proposé chez ce fournisseur (v0.222, « supprimé partout »)", async () => {
     await archiveOffer(A.ctx, beurreOffer);
     const draft = (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: DELIVERY })).id;
-    const b = (await orderCatalog(A.ctx, draft)).find((c) => c.itemId === beurre)!;
-    expect(b.price).toMatchObject({ price: "9.000000", source: "facture" });
+    expect((await orderCatalog(A.ctx, draft)).find((c) => c.itemId === beurre)).toBeUndefined();
+    // Avant v0.222 : retour au dernier prix payé (9,00 € sur facture) ; le fournisseur habituel est maintenant retiré.
+    const [b] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, beurre));
+    expect(b!.defaultSupplierId).toBeNull();
   });
 
   it("ajout manuel d'un autre produit : offre du fournisseur, sinon prix catalogue", async () => {

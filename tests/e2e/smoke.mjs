@@ -522,6 +522,12 @@ await step("tarifs et alertes : mercuriale CSV, hausse > 20 % signalée, valoris
   await p.getByLabel("Fournisseur", { exact: true }).selectOption({ label: e2eSupplier });
   await p.waitForURL(/fournisseur=[0-9a-f-]{36}/);
   await p.locator("[data-mercuriale-delete] button").getByText("Supprimer toute la mercuriale").waitFor();
+  // Masquer une ligne dans Commandes (v0.222), puis la réafficher : elle reste dans la mercuriale.
+  { const u = new URL(p.url()); u.searchParams.set("vue", "references"); u.searchParams.set("q", "Tomates E2E"); await p.goto(u.toString()); }
+  await p.locator("[data-mercuriale=references] button", { hasText: "Masquer" }).first().click();
+  await p.locator("[data-offer-hidden]").first().waitFor();
+  await p.locator("[data-mercuriale=references] button", { hasText: "Afficher" }).first().click();
+  await p.locator("[data-mercuriale=references] button", { hasText: "Masquer" }).first().waitFor();
   await p.goto(BASE + "/alertes");
   await p.getByText("Tomates E2E : +28,8 %").waitFor();
   await p.getByText(/Plus de 20 % sur 90 jours/).first().waitFor();
