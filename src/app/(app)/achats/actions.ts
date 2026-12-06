@@ -26,7 +26,7 @@ function toError(e: unknown, scope: string): ActionState {
   return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
 }
 
-const SUPPLIER_FIELDS = ["name", "siret", "vatNumber", "contactName", "email", "orderEmail", "customerRef", "phone", "addressLine", "postalCode", "city", "paymentTermsDays", "defaultCategory", "notes",
+const SUPPLIER_FIELDS = ["name", "siret", "vatNumber", "contactName", "email", "orderEmail", "customerRef", "family", "orderNote", "phone", "addressLine", "postalCode", "city", "paymentTermsDays", "defaultCategory", "notes",
   "minOrderHt", "orderCutoff", "leadTimeDays", "deliveryFeeMode", "deliveryFeeFixed", "deliveryFeePercent"] as const;
 const supplierValues = (f: FormData) => {
   const from = f.getAll("tierFrom").map(String), fee = f.getAll("tierFee").map(String);

@@ -20,12 +20,23 @@ type CartLine = { itemId: string; supplierId: string; amount: string };
 
 const dayLabel = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }) : "date inconnue");
 const step = (v: string, by: number) => { const n = new D(v || "0").plus(by); return n.lte(0) ? "0" : n.toString(); };
-const qtyOf = (it: CatalogItem, amount: string) => new D(amount).times(it.packSize ?? "1");
+/** Conditionnement du fournisseur choisi (v0.225 : chaque fournisseur a le sien, ex. colis de 40 chez l'un, de 20 chez l'autre). */
+const packOf = (it: CatalogItem, supplierId: string) => {
+  const o = it.offers.find((x) => x.supplierId === supplierId);
+  return o ? { size: o.packSize, label: o.packLabel } : { size: it.packSize, label: it.packLabel };
+};
+const qtyOf = (it: CatalogItem, supplierId: string, amount: string) => new D(amount).times(packOf(it, supplierId).size ?? "1");
 const lineHt = (it: CatalogItem, supplierId: string, amount: string) => {
   const o = it.offers.find((x) => x.supplierId === supplierId);
-  return o ? Money.of(qtyOf(it, amount).times(o.unitPriceHt)).round() : null;
+  return o ? Money.of(qtyOf(it, supplierId, amount).times(o.unitPriceHt)).round() : null;
 };
-const packPrice = (it: CatalogItem, unitPrice: string) => (it.packSize ? formatEUR(Money.of(new D(unitPrice).times(it.packSize)).round()) : `${formatUnitPrice(unitPrice)} / ${it.unit}`);
+/** Quantité proposée (en colis de la fiche) ramenée aux colis du fournisseur choisi, arrondie au colis supérieur. */
+const proposedFor = (it: CatalogItem, supplierId: string) => {
+  if (!it.suggested) return "1";
+  const qty = new D(it.suggested).times(it.packSize ?? "1"), size = packOf(it, supplierId).size;
+  return (size ? qty.div(size).ceil().clamp(1, 9999999) : qty).toString();
+};
+const packPrice = (size: string, unitPrice: string) => formatEUR(Money.of(new D(unitPrice).times(size)).round());
 
 export function CatalogShop({ establishmentId, canManage, today, time, families, items, suppliers }: {
   establishmentId: string; canManage: boolean; today: string; time: string; families: string[]; items: CatalogItem[]; suppliers: Supplier[];
@@ -69,7 +80,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
     const rest = c.filter((l) => l.itemId !== itemId);
     return new D(amount || "0").gt(0) ? [...rest, { itemId, supplierId, amount }] : rest;
   });
-  const add = (it: CatalogItem, supplierId?: string) => setLine(it.itemId, supplierId ?? it.cheapest ?? it.offers[0]!.supplierId, it.suggested ? new D(it.suggested).toString() : "1");
+  const add = (it: CatalogItem, supplierId?: string) => { const sid = supplierId ?? it.cheapest ?? it.offers[0]!.supplierId; setLine(it.itemId, sid, proposedFor(it, sid)); };
 
   const bySupplier = (it: CatalogItem) => !onlySup.length || it.offers.some((o) => onlySup.includes(o.supplierId));
   const matchText = (it: CatalogItem) => !q.trim() || `${it.name} ${it.family ?? ""}`.toLowerCase().includes(q.trim().toLowerCase());
@@ -175,16 +186,17 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
                 <ul className="mt-3 divide-y divide-border">
                   {g.lines.map(({ line, it, ht }) => {
                     const off = it.offers.find((x) => x.supplierId === g.s.id)!;
+                    const pk = packOf(it, g.s.id);
                     return (
                       <li key={it.itemId} className="flex flex-wrap items-center gap-3 py-3 sm:flex-nowrap">
                         <ProductThumb src={it.image} />
                         <div className="min-w-0 flex-1"><p className="font-semibold text-accent">{it.name}</p>
-                          <p className="text-[12px] text-muted">{it.packSize ? `${it.packLabel ?? "Colis"} de ${formatQuantity(it.packSize)} ${it.unit}` : it.unit}</p>
+                          <p className="text-[12px] text-muted">{pk.size ? `${pk.label ?? "Colis"} de ${formatQuantity(pk.size)} ${it.unit}` : it.unit}</p>
                           <p className="num text-[12px] text-muted">{formatUnitPrice(off.unitPriceHt)} / {it.unit}</p></div>
                         <div className="flex items-center gap-1 rounded-2xl border border-border bg-surface p-1" data-stepper>
                           <button type="button" aria-label={`Retirer un ${it.name}`} onClick={() => setLine(it.itemId, g.s.id, step(line.amount, -1))} className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 touch-manipulation"><Minus className="h-4 w-4" /></button>
-                          <span className="w-24 text-center leading-tight"><span className="num block text-[15px] font-bold">{formatQuantity(line.amount)} {it.packSize ? (it.packLabel ?? "colis").toLowerCase() : it.unit}</span>
-                            {it.packSize && <span className="num block text-[11px] text-muted">{formatQuantity(qtyOf(it, line.amount).toString())} {it.unit}</span>}</span>
+                          <span className="w-24 text-center leading-tight"><span className="num block text-[15px] font-bold">{formatQuantity(line.amount)} {pk.size ? (pk.label ?? "colis").toLowerCase() : it.unit}</span>
+                            {pk.size && <span className="num block text-[11px] text-muted">{formatQuantity(qtyOf(it, g.s.id, line.amount).toString())} {it.unit}</span>}</span>
                           <button type="button" aria-label={`Ajouter un ${it.name}`} onClick={() => setLine(it.itemId, g.s.id, step(line.amount, 1))} className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 touch-manipulation"><Plus className="h-4 w-4" /></button>
                         </div>
                         <span className="num w-24 text-right font-semibold">{formatEUR(ht)}</span>
@@ -298,7 +310,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
                       <span className="min-w-0 truncate">{cs?.name}{it.offers.length > 1 ? ` · ${it.offers.length} offres` : ""}</span>
                       {it.offers.length > 1 && <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />}
                       {it.offers.length > 1 && (
-                        <select aria-label={`Fournisseur pour ${it.name}`} value={chosen} onChange={(e) => setLine(it.itemId, e.target.value, line?.amount ?? (it.suggested ? new D(it.suggested).toString() : "1"))}
+                        <select aria-label={`Fournisseur pour ${it.name}`} value={chosen} onChange={(e) => setLine(it.itemId, e.target.value, line ? (packOf(it, e.target.value).size === packOf(it, line.supplierId).size ? line.amount : qtyOf(it, line.supplierId, line.amount).div(packOf(it, e.target.value).size ?? "1").ceil().clamp(1, 9999999).toString()) : proposedFor(it, e.target.value))}
                           className="absolute inset-0 cursor-pointer opacity-0">
                           {it.offers.map((o) => <option key={o.supplierId} value={o.supplierId}>{sup.get(o.supplierId)?.name} · {o.normalized ? `${formatUnitPrice(o.normalized)} ${it.baseLabel}` : `${formatUnitPrice(o.unitPriceHt)} / ${it.unit}`}{o.supplierId === it.cheapest ? " · le moins cher" : ""}</option>)}
                         </select>
@@ -308,7 +320,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
                   const price = (
                     <div className="text-right">
                       <p className="num text-xl font-bold leading-tight">{formatUnitPrice(offer.normalized ?? offer.unitPriceHt)}<span className="text-sm font-normal text-muted"> {offer.normalized ? it.baseLabel.replace(/^par /, "/ ") : `/ ${it.unit}`}</span></p>
-                      {it.packSize && <p className="num text-[13px] text-muted">{packPrice(it, offer.unitPriceHt)} / {it.packLabel ?? "Colis"}</p>}
+                      {offer.packSize && <p className="num text-[13px] text-muted">{packPrice(offer.packSize, offer.unitPriceHt)} / {offer.packLabel ?? "Colis"}</p>}
                     </div>
                   );
                   const control = !canManage ? null : line ? (

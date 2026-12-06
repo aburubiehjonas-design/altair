@@ -47,7 +47,7 @@ describe("Import de mercuriale", () => {
     const r = await saveRecipe(A.ctx, null, { name: "Beurre blanc", course: "preparation", portions: "1", lines: [{ itemId: beurre, quantity: "1", unit: "kg" }] });
     expect((await getRecipe(A.ctx, r.id))!.cost.totalCost!.toFixed()).toBe("8.00");
     const res = await applyPriceList(A.ctx, sup, { fileName: "tarifs.csv", effectiveDate: "2026-11-20", lines: [{ itemId: beurre, priceHt: "10", ref: "B01" }, { itemId: creme, priceHt: "0.9", ref: "C35" }] });
-    expect(res).toEqual({ applied: 2, increases: 1, strongIncreases: 1 });
+    expect(res).toEqual({ applied: 2, increases: 1, strongIncreases: 1, offerIds: [expect.any(String), expect.any(String)] });
     const c = (await getProduct(A.ctx, creme))!;
     expect(c.item.catalogPriceHt).toBe("0.900000");
     expect(c.item.defaultSupplierId).toBe(sup);
@@ -67,7 +67,7 @@ describe("Import de mercuriale", () => {
       ["creme", "C35", "0.900000", "1.0000", "L", "import", "2026-11-20"],
     ]);
     const res = await applyPriceList(A.ctx, sup, { fileName: "cartons.csv", effectiveDate: "2026-11-22", basis: "pack", lines: [{ itemId: creme, priceHt: "0.95", offerPriceHt: "5.70", ref: "c35" }] });
-    expect(res).toEqual({ applied: 1, increases: 1, strongIncreases: 1 }); // +5,6 % > 5 % (seuil par défaut)
+    expect(res).toEqual({ applied: 1, increases: 1, strongIncreases: 1, offerIds: [expect.any(String)] }); // +5,6 % > 5 % (seuil par défaut)
     expect((await offers())[1]).toEqual(["creme", "C35", "5.700000", "6.0000", "L", "import", "2026-11-22"]);
     const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "price_list.apply")).orderBy(schema.auditLog.createdAt).offset(1);
     expect(audit!.after).toMatchObject({ thresholdPct: "5", basis: "pack", offers: [{ itemId: creme, created: false }] });

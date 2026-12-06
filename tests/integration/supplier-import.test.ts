@@ -2,8 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createSupplier } from "@/lib/services/purchases";
-import { fetchSupplierLogos, importCatalogue, previewCatalogue } from "@/lib/services/supplier-import";
+import { fetchSupplierLogos, importCatalogue, previewCatalogue, readCatalogue } from "@/lib/services/supplier-import";
 import { suppliersFromWorkbook, articlesFromTable, type CatalogueFile } from "@/lib/imports/supplier-file";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { orderingCatalog, submitCart } from "@/lib/services/order-catalog";
+import { getOrder } from "@/lib/services/orders";
 import { supplierLogo } from "@/lib/services/supplier-directory";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -82,6 +85,63 @@ describe("Import des fournisseurs et articles", () => {
     expect([again.suppliersCreated, again.productsCreated]).toEqual([0, 0]);
     expect((await db.select().from(schema.suppliers).where(eq(schema.suppliers.organizationId, A.ctx.organizationId))).length).toBe(3);
     expect((await db.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.organizationId, A.ctx.organizationId))).length).toBe(4);
+  });
+
+  it("références : un colis par fournisseur pour le même produit, commandé dans le bon colis ; une unité fausse déjà importée est corrigée (v0.225)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Import SAS" });
+    const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Resto import" })).id;
+    const csv = (name: string, rows: string[][]) => ({ name, bytes: new TextEncoder().encode(rows.map((r) => r.join(";")).join("\n")) });
+    // Produit déjà créé « à la pièce » par un ancien import (export produits sans conditionnement lisible), sans historique.
+    await importCatalogue(A.ctx, readCatalogue([csv("ancien.csv", [["Produit", "Prix HT", "Fournisseur", "Famille", "Conditionnement"], ["Carpaccio exemple", "9,96", "Grossiste - Exemple", "Viandes & volailles", "Colis"]])]),
+      { effectiveDate: "2026-12-05", fileName: "ancien.csv" });
+    const file2 = readCatalogue([csv("references.csv", [
+      ["Référence fournisseur", "Prix HT", "Fournisseur", "Conditionnement", "Statut", "Produit associé", "Conditionnement commandé", "Unités par conditionnement", "Code article"],
+      ["S1 · Steak x40", "1,6", "Grossiste - Exemple", "1 pièce = 40 piece", "Actif", "Steak exemple", "Colis x40pcs", "1", "S1"],
+      ["S2 · Steak 3kg", "1,93", "Surgelé - Froid Exemple", "1 kg = 6,667 piece", "Actif", "Steak exemple", "Colis X 3kg", "3", "S2"],
+      ["C1 · Carpaccio", "9,96", "Grossiste - Exemple", "1 pièce = 2,8 kg", "Actif", "Carpaccio exemple", "Colis", "1", "C1"],
+    ])]);
+    const r = await importCatalogue(A.ctx, file2, { effectiveDate: "2026-12-06", fileName: "references.csv", replace: true });
+    expect([r.productsCreated, r.productsRepaired, r.offersRemoved]).toEqual([1, 1, 0]);
+    const cat = await orderingCatalog(A.ctx, est, new Date("2026-12-06T09:00:00Z"));
+    const steak = cat.items.find((i) => i.name === "Steak exemple")!;
+    const name = (id: string) => cat.suppliers.find((s) => s.id === id)!.name;
+    expect(steak.offers.map((o) => [name(o.supplierId), o.unitPriceHt, o.packLabel, o.packSize])).toEqual([
+      ["Exemple", "1.600000", "Colis x40pcs", "40.0000"], ["Froid Exemple", "1.930000", "Colis X 3kg", "20.0000"]]);
+    const carp = cat.items.find((i) => i.name === "Carpaccio exemple")!;
+    expect([carp.unit, carp.offers[0]!.packSize, carp.offers.length]).toEqual(["kg", "2.8000", 1]);
+    // 2 colis chez le second fournisseur = 40 pièces (son colis de 20), pas 80.
+    const second = steak.offers.find((o) => o.unitPriceHt === "1.930000")!;
+    const [res] = await submitCart(A.ctx, { establishmentId: est, lines: [{ itemId: steak.itemId, supplierId: second.supplierId, amount: "2" }] }, "Resto");
+    const o = await getOrder(A.ctx, res!.orderId);
+    expect([o!.lines[0]!.line.packs, o!.lines[0]!.line.packSize, o!.lines[0]!.line.packLabel, o!.lines[0]!.line.quantity, o!.lines[0]!.line.lineHt]).toEqual(["2.0000", "20.0000", "Colis X 3kg", "40.0000", "77.2000"]);
+    // Nouvelle mercuriale qui remplace l'ancienne : le steak disparaît de ce fournisseur, le carpaccio reste.
+    const r3 = await importCatalogue(A.ctx, readCatalogue([csv("nouvelle.csv", [
+      ["Référence fournisseur", "Prix HT", "Fournisseur", "Conditionnement", "Statut", "Produit associé", "Conditionnement commandé", "Unités par conditionnement", "Code article"],
+      ["C1 · Carpaccio", "10,20", "Grossiste - Exemple", "1 pièce = 2,8 kg", "Actif", "Carpaccio exemple", "Colis", "1", "C1"],
+    ])]), { effectiveDate: "2026-12-07", fileName: "nouvelle.csv", replace: true });
+    expect(r3.offersRemoved).toBe(1);
+    const after = await orderingCatalog(A.ctx, est, new Date("2026-12-07T09:00:00Z"));
+    expect(after.items.find((i) => i.name === "Steak exemple")!.offers.map((o) => o.unitPriceHt)).toEqual(["1.930000"]);
+    expect(after.items.find((i) => i.name === "Carpaccio exemple")!.offers.map((o) => o.unitPriceHt)).toEqual(["10.200000"]);
+  });
+
+  it("planning fournisseurs : règle de commande, franco, cas particulier et jours remplacent ceux de la fiche existante (v0.225)", async () => {
+    const A = await makeTenant("planning");
+    const existing = await createSupplier(A.ctx, { name: "Marée Planning", minOrderHt: "590", orderCutoff: "10:00", leadTimeDays: 3, deliveryDays: [1] });
+    const enc = (rows: string[][]) => ({ name: "planning.csv", bytes: new TextEncoder().encode(rows.map((r) => r.join(";")).join("\n")) });
+    const file = readCatalogue([enc([
+      ["Groupe", "Fournisseur", "Commande", "Franco", "Cas particulier", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"],
+      ["Cuisine", "Poissons - Marée Planning", "A/B · 23 h 45", "80,00 € HT", "Commande le samedi pour le mardi", "", "LIV", "LIV", "LIV", "LIV", "LIV", ""],
+      ["Boisson", "Cave Planning", "A/D · 12 h", "300 litres", "", "LIV", "LIV", "LIV", "LIV", "LIV", "", ""],
+    ])]);
+    const prev = await previewCatalogue(A.ctx, file);
+    expect(prev.suppliers.find((s) => s.name === "Marée Planning")?.existingId).toBe(existing.id);
+    const r = await importCatalogue(A.ctx, file, { effectiveDate: "2026-12-06", fileName: "planning.csv" });
+    expect([r.suppliersCreated, r.suppliersCompleted]).toEqual([1, 1]);
+    const rows = await db.select().from(schema.suppliers).where(eq(schema.suppliers.organizationId, A.ctx.organizationId));
+    const m = rows.find((x) => x.name === "Marée Planning")!, c = rows.find((x) => x.name === "Cave Planning")!;
+    expect([m.minOrderHt, m.orderCutoff, m.leadTimeDays, m.deliveryDays, m.orderNote, m.family]).toEqual(["80.0000", "23:45", 1, [2, 3, 4, 5, 6], "Commande le samedi pour le mardi", "Poissons"]);
+    expect([c.minOrderHt, c.orderCutoff, c.leadTimeDays, c.deliveryDays, c.orderNote, c.defaultCategory]).toEqual([null, "12:00", 3, [1, 2, 3, 4, 5], "Franco : 300 litres", "beverage"]);
   });
 
   it("réservé aux droits achats, isolé par organisation", async () => {

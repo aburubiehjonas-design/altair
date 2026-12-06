@@ -448,9 +448,11 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   const crImg = p.locator("[data-credit-photos] img").first();
   await crImg.waitFor();
   const crSrc = await crImg.getAttribute("src");
-  const crRes = await p.request.get(BASE + crSrc);
-  assert.equal(crRes.status(), 200);
-  assert.match(crRes.headers()["content-type"] ?? "", /^image\//);
+  // Lue par le navigateur (comme l'image affichée) : le contexte API de Playwright réutilisait une connexion keep-alive
+  // déjà fermée par le serveur (ECONNRESET sur main, 06/12/2026) ; le navigateur rejoue seul une requête GET sur socket périmé.
+  const crRes = await p.evaluate(async (src) => { const r = await fetch(src, { cache: "no-store" }); return { status: r.status, type: r.headers.get("content-type") ?? "" }; }, crSrc);
+  assert.equal(crRes.status, 200);
+  assert.match(crRes.type, /^image\//);
   await shot(p, "16b-demande-avoir-photo");
   await p.click("text=Saisir l'avoir reçu");
   await p.getByText(/Avoir de la demande DA-/).waitFor();
@@ -1141,12 +1143,17 @@ await step("ordinateur : importer fournisseurs et articles (aperçu, import), bo
   await p.setInputFiles("#cat-files", [
     { name: "fournisseurs.csv", mimeType: "text/csv", buffer: Buffer.from("Fournisseur;E-mail des commandes;Minimum de commande\nBoisson - Cave e2e;commandes@cave-e2e.example;150\n", "utf8") },
     { name: "articles.csv", mimeType: "text/csv", buffer: Buffer.from("Nom du fournisseur;Nom;Code article;Prix HT;Conditionnement de facturation;Statut\nBoisson - Cave e2e;Eau e2e;E2E1;12;Colis x24;enabled\n", "utf8") },
+    // Planning fournisseurs (v0.225) : règle « A/C · 15 h », franco, cas particulier, jours de livraison.
+    { name: "planning.csv", mimeType: "text/csv", buffer: Buffer.from("Groupe;Fournisseur;Commande;Franco;Cas particulier;Lun;Mar;Mer;Jeu;Ven;Sam;Dim\nBoisson;Boisson - Cave e2e;A/C · 15 h;150,00 € HT;Commande le samedi pour le lundi e2e;LIV;LIV;;;LIV;;\n", "utf8") },
   ]);
   await p.locator("[data-catalogue-preview]").waitFor({ timeout: 20000 });
   await p.locator("[data-catalogue-row]", { hasText: "Cave e2e" }).waitFor();
+  await p.locator("[data-catalogue-row]", { hasText: "Cave e2e" }).locator("[data-catalogue-planning]").getByText("J+2 · avant 15 h").waitFor();
   await p.locator("[data-catalogue-import]").click();
   await p.locator("[data-catalogue-done]").waitFor({ timeout: 60000 });
   await shot(p, "18b-import-fournisseurs");
+  await p.goto(BASE + "/fournisseurs?vue=planning");
+  await p.locator('[data-planning-section="boisson"] [data-planning-row="Cave e2e"]').getByText("Commande le samedi pour le lundi e2e").waitFor();
   await p.goto(BASE + "/achats/commandes");
   const first = p.locator('a[href^="/achats/commandes/"]').filter({ hasNotText: "Nouvelle" });
   if (await first.count()) {

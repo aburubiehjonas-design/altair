@@ -97,6 +97,9 @@ const applySchema = z.object({
     itemId: z.string().uuid(), priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix invalide"), ref: z.string().trim().max(80).nullable().optional(),
     /** Prix du colis lu dans le fichier (base colis). */
     offerPriceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix invalide").nullable().optional(),
+    /** Conditionnement de ce fournisseur (contenu en unité de stock et nom), s'il diffère de la fiche produit (v0.225). */
+    offerPackSize: z.string().regex(/^\d{1,9}(\.\d{1,4})?$/).nullable().optional(),
+    offerPackLabel: z.string().trim().max(40).nullable().optional(),
   })).min(1, "Aucune ligne cochée.").max(5000),
 });
 export type ApplyPriceListInput = z.input<typeof applySchema>;
@@ -127,8 +130,11 @@ export async function applyPriceList(ctx: AccessContext, supplierId: string, inp
       if (isPriceRise(v, threshold)) strong++;
       if (v?.gt(0)) up++;
       // Offre du fournisseur : prix du colis et contenu si la mercuriale est au colis, sinon 1 × unité du produit.
-      const pack = data.basis === "pack" && it.packSize && l.offerPriceHt;
-      const offer = { priceHt: pack ? new D(l.offerPriceHt!).toFixed(6) : new D(l.priceHt).toFixed(6), contentQuantity: pack ? new D(it.packSize!).toFixed(4) : "1.0000", contentUnit: it.unit, priceDate: data.effectiveDate };
+      // Conditionnement propre au fournisseur (import d'un catalogue, v0.225) : il prime sur celui de la fiche produit.
+      const packSize = l.offerPackSize && new D(l.offerPackSize).gt(0) ? l.offerPackSize : it.packSize;
+      const pack = data.basis === "pack" && packSize && l.offerPriceHt;
+      const offer = { priceHt: pack ? new D(l.offerPriceHt!).toFixed(6) : new D(l.priceHt).toFixed(6), contentQuantity: pack ? new D(packSize!).toFixed(4) : "1.0000", contentUnit: it.unit, priceDate: data.effectiveDate,
+        packLabel: pack ? (l.offerPackLabel?.trim() || it.packLabel || "Colis").slice(0, 40) : null };
       const ref = l.ref?.trim() || null;
       const [existing] = await tx.select({ id: schema.supplierOffers.id }).from(schema.supplierOffers).where(and(
         eq(schema.supplierOffers.organizationId, ctx.organizationId), eq(schema.supplierOffers.itemId, it.id), eq(schema.supplierOffers.supplierId, supplier.id),
@@ -156,7 +162,7 @@ export async function applyPriceList(ctx: AccessContext, supplierId: string, inp
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "price_list.apply", entityType: "supplier", entityId: supplier.id,
       after: { fileName: data.fileName, effectiveDate: data.effectiveDate, lines: data.lines.length, increases: up, strongIncreases: strong, thresholdPct: threshold, basis: data.basis, offers } });
   });
-  return { applied: data.lines.length, increases: up, strongIncreases: strong };
+  return { applied: data.lines.length, increases: up, strongIncreases: strong, offerIds: offers.map((o) => o.offerId) };
 }
 
 /** Changements de prix récents (alertes et historique). */
@@ -184,6 +190,7 @@ const createSchema = z.array(z.object({
   packLabel: z.string().trim().max(40).nullable().optional(),
   /** Famille et catégorie connues (sinon devinées d'après le nom). */
   category: z.enum(["food", "beverage", "cleaning_maintenance", "other"]).nullable().optional(),
+  family: z.string().trim().max(60).nullable().optional(),
 })).max(5000);
 
 /**
@@ -192,30 +199,55 @@ const createSchema = z.array(z.object({
  * référence du fichier). Un produit déjà présent avec le même nom et la même unité est repris, jamais dupliqué.
  * Renvoie les lignes de prix à appliquer ensuite avec `applyPriceList`.
  */
-export async function createItemsFromPriceList(ctx: AccessContext, supplierId: string, input: unknown, dbx: DB = defaultDb) {
+export async function createItemsFromPriceList(ctx: AccessContext, supplierId: string, input: unknown, dbx: DB = defaultDb, touched: Set<string> = new Set()) {
   assertPermission(ctx, "stock.manage");
   const supplier = await loadSupplier(ctx, supplierId, dbx);
   const rows = createSchema.parse(input);
   const out: { itemId: string; priceHt: string; ref: string | null }[] = [];
-  let created = 0;
+  let created = 0, repaired = 0;
   await dbx.transaction(async (tx) => {
     for (const r of rows) {
       const g = guessProductSheet(r.name);
-      const [existing] = await tx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(
-        eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt),
-        sql`lower(${schema.purchaseItems.name}) = ${r.name.toLowerCase()}`, eq(schema.purchaseItems.unit, r.unit)));
-      let id = existing?.id;
+      const family = r.family || g.family;
+      const I = schema.purchaseItems;
+      const same = await tx.select({ id: I.id, unit: I.unit }).from(I).where(and(
+        eq(I.organizationId, ctx.organizationId), isNull(I.archivedAt), sql`lower(${I.name}) = ${r.name.toLowerCase()}`));
+      let id = same.find((x) => x.unit === r.unit)?.id;
+      // Même produit déjà importé avec une mauvaise unité (« pièce » au lieu de kg, v0.225) : corrigé s'il n'a encore aucun historique.
+      // Jamais un produit déjà repris dans ce même import (un autre fournisseur le vend dans une autre unité : deux fiches).
+      if (!id && same.length === 1 && !touched.has(same[0]!.id) && !(await itemHasHistory(tx, same[0]!.id))) {
+        const pack = r.packSize && Number(r.packSize) > 0 ? { packSize: r.packSize, packLabel: r.packLabel || "Colis" } : { packSize: null, packLabel: null };
+        const [before] = await tx.select().from(I).where(eq(I.id, same[0]!.id));
+        await tx.update(I).set({ unit: r.unit, ...pack, ...(r.family ? { family: r.family } : {}), updatedAt: new Date() }).where(eq(I.id, same[0]!.id));
+        // Ses offres gardaient l'ancienne unité : elles sont retirées, l'import en écrit de nouvelles.
+        await tx.update(schema.supplierOffers).set({ archivedAt: new Date(), updatedBy: ctx.userId, updatedAt: new Date() })
+          .where(and(eq(schema.supplierOffers.itemId, same[0]!.id), isNull(schema.supplierOffers.archivedAt), sql`${schema.supplierOffers.contentUnit} <> ${r.unit}`));
+        await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.update", entityType: "purchase_item", entityId: same[0]!.id,
+          before: { unit: before!.unit, packSize: before!.packSize, packLabel: before!.packLabel }, after: { unit: r.unit, ...pack, source: "import_unite_corrigee" } });
+        id = same[0]!.id; repaired++;
+      }
       if (!id) {
         const [row] = await tx.insert(schema.purchaseItems).values({
-          organizationId: ctx.organizationId, name: r.name, unit: r.unit, category: g.family ? g.category : r.category ?? g.category, family: g.family,
+          organizationId: ctx.organizationId, name: r.name, unit: r.unit, category: g.family ? g.category : r.category ?? g.category, family,
           defaultSupplierId: supplier.id, supplierRef: r.ref?.trim() || null,
           ...(r.packSize && Number(r.packSize) > 0 ? { packSize: r.packSize, packLabel: r.packLabel || "Colis" } : {}),
         }).returning();
         await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.create", entityType: "purchase_item", entityId: row!.id, after: { ...row, source: "mercuriale" } });
         id = row!.id; created++;
       }
+      touched.add(id);
       if (!out.some((o) => o.itemId === id)) out.push({ itemId: id, priceHt: r.priceHt, ref: r.ref?.trim() || null });
     }
   });
-  return { created, lines: out };
+  return { created, repaired, lines: out };
+}
+
+/** Le produit a-t-il déjà servi (facture, commande, inventaire, fiche technique, perte, avoir, transfert, demande de prix) ? */
+async function itemHasHistory(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], itemId: string): Promise<boolean> {
+  const r = await tx.execute(sql`SELECT EXISTS (SELECT 1 FROM purchase_invoice_lines WHERE item_id = ${itemId})
+    OR EXISTS (SELECT 1 FROM purchase_order_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM inventory_lines WHERE item_id = ${itemId})
+    OR EXISTS (SELECT 1 FROM recipe_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM stock_losses WHERE item_id = ${itemId})
+    OR EXISTS (SELECT 1 FROM credit_request_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM stock_transfer_lines WHERE item_id = ${itemId})
+    OR EXISTS (SELECT 1 FROM price_request_lines WHERE item_id = ${itemId}) AS used`);
+  return Boolean((r.rows[0] as { used?: boolean } | undefined)?.used);
 }

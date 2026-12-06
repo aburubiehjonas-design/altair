@@ -7,7 +7,7 @@ import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SupplierLookup } from "./supplier-lookup";
 
-type Values = Partial<Record<"name" | "siret" | "vatNumber" | "contactName" | "email" | "orderEmail" | "customerRef" | "phone" | "addressLine" | "postalCode" | "city" | "defaultCategory" | "notes" | "minOrderHt" | "orderCutoff" | "deliveryFeeMode" | "deliveryFeeFixed" | "deliveryFeePercent", string | null>>
+type Values = Partial<Record<"name" | "siret" | "vatNumber" | "contactName" | "email" | "orderEmail" | "customerRef" | "family" | "orderNote" | "phone" | "addressLine" | "postalCode" | "city" | "defaultCategory" | "notes" | "minOrderHt" | "orderCutoff" | "deliveryFeeMode" | "deliveryFeeFixed" | "deliveryFeePercent", string | null>>
   & { paymentTermsDays?: number | null; leadTimeDays?: number | null; deliveryFeeTiers?: { from: string; fee: string }[] | null; deliveryDays?: number[] | null };
 
 const money = (v: string | null | undefined) => (v ? String(Number(v)).replace(".", ",") : "");
@@ -33,6 +33,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
         <div><Label htmlFor="s-min">Minimum de commande HT (€)</Label><Input id="s-min" name="minOrderHt" inputMode="decimal" defaultValue={money(supplier?.minOrderHt)} placeholder="Ex. 200" /></div>
         <div><Label htmlFor="s-cutoff">Heure limite de commande</Label><Input id="s-cutoff" name="orderCutoff" type="time" defaultValue={supplier?.orderCutoff ?? ""} /></div>
         <div><Label htmlFor="s-lead">Délai de livraison (jours)</Label><Input id="s-lead" name="leadTimeDays" inputMode="numeric" defaultValue={supplier?.leadTimeDays ?? ""} placeholder="Ex. 1" /></div>
+        <div><Label htmlFor="s-ordernote">Cas particulier</Label><Input id="s-ordernote" name="orderNote" maxLength={300} defaultValue={supplier?.orderNote ?? ""} placeholder="Ex. commande le dimanche pour le lundi" /></div>
       </div>
       <div>
         <p className="mb-1.5 text-[13px] font-medium text-fg/90">Jours de livraison</p>
@@ -93,6 +94,7 @@ export function SupplierForm({ supplier }: { supplier?: Values & { id: string } 
           <Label htmlFor="s-cat">Catégorie proposée pour ses lignes</Label>
           <Select id="s-cat" name="defaultCategory" defaultValue={v("defaultCategory") || "food"}>{EXPENSE_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select>
         </div>
+        {field("family", "Famille (planning)", { placeholder: "Ex. Poissons", maxLength: 60 })}
         {field("contactName", "Contact")}
         {field("phone", "Téléphone", { type: "tel" })}
         {field("email", "E-mail", { type: "email" })}

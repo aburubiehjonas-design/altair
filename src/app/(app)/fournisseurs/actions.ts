@@ -53,7 +53,7 @@ export type CatalogueState =
   | { status: "done"; result: CatalogueImportResult; logos: { candidates: number; found: number } };
 
 async function filesOf(f: FormData) {
-  const list = f.getAll("files").filter((x): x is File => x instanceof File && x.size > 0).slice(0, 4);
+  const list = f.getAll("files").filter((x): x is File => x instanceof File && x.size > 0).slice(0, 5);
   return Promise.all(list.map(async (x) => ({ name: x.name, bytes: new Uint8Array(await x.arrayBuffer()) })));
 }
 const importError = (e: unknown): CatalogueState => {
@@ -77,7 +77,7 @@ export async function importCatalogueAction(f: FormData): Promise<CatalogueState
   try {
     const files = await filesOf(f);
     const only = f.getAll("only").map(String);
-    const result = await importCatalogue(s.ctx, readCatalogue(files), { effectiveDate: todayParis(), fileName: files.map((x) => x.name).join(" + "), only });
+    const result = await importCatalogue(s.ctx, readCatalogue(files), { effectiveDate: todayParis(), fileName: files.map((x) => x.name).join(" + "), only, replace: f.get("replace") === "1" });
     const logos = await fetchSupplierLogos(s.ctx, result.supplierIds).catch((e) => { console.error("[fournisseurs] logos", e); return { candidates: 0, tried: 0, found: 0 }; });
     revalidatePath("/fournisseurs", "layout");
     revalidatePath("/achats", "layout");

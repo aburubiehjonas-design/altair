@@ -33,6 +33,8 @@ export const supplierSchema = z.object({
   orderEmail: z.string().trim().optional().transform((v) => (v ? [...new Set(v.split(/[\s,;]+/).map((x) => x.toLowerCase()).filter(Boolean))].join(", ") : null))
     .refine((v) => v === null || (v.split(", ").length <= 5 && v.split(", ").every((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x))), "E-mails des commandes invalides (5 au plus, séparés par une virgule)"),
   customerRef: optText(60),
+  family: optText(60),
+  orderNote: optText(300),
   phone: optText(30),
   addressLine: optText(200),
   postalCode: optText(10),

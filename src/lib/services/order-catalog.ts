@@ -33,6 +33,9 @@ export interface CatalogOffer {
   source: CatalogPriceSource;
   priceDate: string | null;
   label: string | null;
+  /** Conditionnement chez CE fournisseur (contenu en unités de stock), sinon celui de la fiche produit (v0.225). */
+  packSize: string | null;
+  packLabel: string | null;
 }
 export interface CatalogItem {
   itemId: string; name: string; family: string | null; category: string; unit: string;
@@ -142,14 +145,15 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
       // Offre masquée dans la mercuriale (v0.222) : ce fournisseur n'est plus proposé pour ce produit.
       if (o?.hidden) { hiddenAt.add(sid); continue; }
       if (!o?.price) continue;
-      offers.push({ supplierId: sid, unitPriceHt: o.price, normalized: normalizeStockPrice(o.price, r.item.unit, base)?.toFixed(6) ?? null, source: "mercuriale", priceDate: o.priceDate, label: o.label });
+      offers.push({ supplierId: sid, unitPriceHt: o.price, normalized: normalizeStockPrice(o.price, r.item.unit, base)?.toFixed(6) ?? null, source: "mercuriale", priceDate: o.priceDate, label: o.label,
+        packSize: o.packSize ?? r.item.packSize, packLabel: o.packSize ? o.packLabel ?? r.item.packLabel ?? "Colis" : r.item.packLabel });
     }
     const def = r.item.defaultSupplierId;
     if (def && supById.has(def) && !hiddenAt.has(def) && !offers.some((o) => o.supplierId === def)) {
       const last = r.price && r.price.supplierId === def && ["facture", "reception", "pennylane"].includes(r.price.source) ? r.price : null;
       const price = last?.price ?? r.item.catalogPriceHt;
       if (price && new D(price).gt(0)) offers.push({ supplierId: def, unitPriceHt: new D(price).toFixed(6), normalized: normalizeStockPrice(price, r.item.unit, base)?.toFixed(6) ?? null,
-        source: last ? "dernier_prix" : "catalogue", priceDate: last?.date ?? r.item.catalogPriceDate ?? null, label: null });
+        source: last ? "dernier_prix" : "catalogue", priceDate: last?.date ?? r.item.catalogPriceDate ?? null, label: null, packSize: r.item.packSize, packLabel: r.item.packLabel });
     }
     if (!offers.length) continue;
     const rank = rankOffers(offers.map((o) => ({ supplierId: o.supplierId, normalized: o.normalized ? new D(o.normalized) : new D(o.unitPriceHt), delivery: supById.get(o.supplierId)?.delivery ?? null })));
@@ -198,13 +202,13 @@ export async function submitCart(ctx: AccessContext, input: CartInput, orgName: 
   const cat = await orderingCatalog(ctx, data.establishmentId, now, dbx);
   const items = new Map(cat.items.map((i) => [i.itemId, i]));
   const sups = new Map(cat.suppliers.map((s) => [s.id, s]));
-  const groups = new Map<string, { itemId: string; amount: string; unitPriceHt: string }[]>();
+  const groups = new Map<string, { itemId: string; amount: string; unitPriceHt: string; packSize: string | null; packLabel: string | null }[]>();
   for (const l of data.lines) {
     const it = items.get(l.itemId);
     const off = it?.offers.find((o) => o.supplierId === l.supplierId);
     if (!it || !off) throw new OrderError(`${it?.name ?? "Un produit"} n'a pas de prix connu chez ce fournisseur : choisissez-en un autre.`);
     const g = groups.get(l.supplierId) ?? [];
-    g.push({ itemId: l.itemId, amount: l.amount, unitPriceHt: off.unitPriceHt });
+    g.push({ itemId: l.itemId, amount: l.amount, unitPriceHt: off.unitPriceHt, packSize: off.packSize, packLabel: off.packLabel });
     groups.set(l.supplierId, g);
   }
   const today = todayParis(now);

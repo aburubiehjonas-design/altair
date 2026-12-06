@@ -133,6 +133,9 @@ export interface OfferPrice {
   count: number;
   /** Toutes ses offres actives pour ce produit sont masquées (v0.222) : non proposé dans Commandes. */
   hidden: boolean;
+  /** Conditionnement de ce fournisseur en unités de stock (offre au colis), sinon null (v0.225). */
+  packSize: string | null;
+  packLabel: string | null;
 }
 
 /**
@@ -154,7 +157,11 @@ export async function offerPricesFor(ctx: AccessContext, supplierId: string, ite
     const chosen = pickOffer(visible.length ? visible : mine, item.supplierRef);
     if (!chosen) continue;
     const price = offerUnitPrice({ priceHt: chosen.priceHt, contentQuantity: chosen.contentQuantity, contentUnit: chosen.contentUnit }, item.unit);
-    out.set(item.id, { price: price?.toFixed(6) ?? null, offerId: chosen.id, label: chosen.label, supplierRef: chosen.supplierRef, priceDate: chosen.priceDate, count: mine.length, hidden: !visible.length });
+    // Colis propre au fournisseur : nommé à l'import (même d'une seule unité, « Bouteille 1L »), ou ancien colis de plus d'une unité.
+    const q = new D(chosen.contentQuantity);
+    const content = chosen.contentUnit === item.unit && (chosen.packLabel ? q.gt(0) : q.gt(1)) ? q.toFixed(4) : null;
+    out.set(item.id, { price: price?.toFixed(6) ?? null, offerId: chosen.id, label: chosen.label, supplierRef: chosen.supplierRef, priceDate: chosen.priceDate, count: mine.length, hidden: !visible.length,
+      packSize: content, packLabel: content ? chosen.packLabel : null });
   }
   return out;
 }
@@ -231,6 +238,26 @@ export async function archiveOffer(ctx: AccessContext, id: string, dbx: DB = def
     if (!r.length) throw new SupplierOfferError("Offre introuvable ou déjà archivée.");
     const released = await releaseDefaultSupplier(tx, ctx, r[0]!.supplierId, [r[0]!.itemId]);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.archive", entityType: "supplier_offer", entityId: id, after: { itemId: r[0]!.itemId, defaultSupplierCleared: released } });
+  });
+}
+
+/**
+ * Nouvelle mercuriale qui remplace l'ancienne (import, v0.225) : les offres actives du fournisseur absentes du nouveau fichier
+ * sont retirées, comme une suppression (fournisseur habituel retiré, historique intact). Renvoie le nombre de lignes retirées.
+ */
+export async function replaceSupplierOffers(ctx: AccessContext, supplierId: string, keepOfferIds: string[], dbx: DB = defaultDb): Promise<number> {
+  assertPermission(ctx, "purchases.manage");
+  if (!isUuid(supplierId)) throw new SupplierOfferError("Fournisseur introuvable.");
+  return dbx.transaction(async (tx) => {
+    const O = schema.supplierOffers;
+    const r = await tx.update(O).set({ archivedAt: new Date(), updatedBy: ctx.userId, updatedAt: new Date() })
+      .where(and(eq(O.supplierId, supplierId), eq(O.organizationId, ctx.organizationId), isNull(O.archivedAt),
+        keepOfferIds.length ? sql`${O.id} NOT IN (${sql.join(keepOfferIds.map((x) => sql`${x}`), sql`, `)})` : undefined))
+      .returning({ id: O.id, itemId: O.itemId });
+    if (!r.length) return 0;
+    const released = await releaseDefaultSupplier(tx, ctx, supplierId, [...new Set(r.map((x) => x.itemId))]);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.replace", entityType: "supplier", entityId: supplierId, after: { removed: r.length, kept: keepOfferIds.length, defaultSupplierCleared: released } });
+    return r.length;
   });
 }
 

@@ -32,6 +32,18 @@ export interface SupplierCandidate {
   /** Frais offerts dès le minimum de commande atteint. */
   feeWaivedAtMinimum: boolean;
   customerRef: string | null;
+  /** Planning fournisseurs (v0.225) : règle de commande, franco, cas particulier, jours de livraison ; remplace ceux de la fiche. */
+  planning?: SupplierPlanning;
+}
+
+export interface SupplierPlanning {
+  leadTimeDays: number | null;
+  orderCutoff: string | null;
+  /** Jours de livraison ISO (1 = lundi … 7 = dimanche). */
+  deliveryDays: number[];
+  /** Franco en euros HT ; null si « Sans franco » ou franco non monétaire (gardé dans orderNote). */
+  minOrderHt: string | null;
+  orderNote: string | null;
 }
 
 export interface ArticleCandidate {
@@ -48,6 +60,8 @@ export interface ArticleCandidate {
   packSize: string | null;
   /** Prix HT du conditionnement tel qu'écrit dans le fichier. */
   packPriceHt: string | null;
+  /** Famille du produit donnée par le fichier (export « produits », v0.225), sinon devinée d'après le nom. */
+  family?: string | null;
 }
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
@@ -215,18 +229,223 @@ export function articlesFromTable(table: string[][]): ArticleCandidate[] {
   return out;
 }
 
+/* ───────────── Exports « produits » et « références fournisseurs » d'un autre logiciel d'achats (v0.225) ─────────────
+ * Le prix HT y est toujours donné pour l'UNITÉ DE BASE écrite à droite du conditionnement : « 1 pièce = 2,8 kg » → prix au kg,
+ * colis de 2,8 kg ; « 1 pièce = 40 piece » → prix à la pièce, colis de 40 ; « 1 Bouteille = 1 × 75 cl » → prix à la bouteille.
+ * Le conditionnement commandé (« Caisse », 6 unités facturées) donne le colis de commande. */
+
+const num = (raw: string) => { const p = parsePriceCell(raw); return p === null ? null : new D(p); };
+
+/** Unité de base (kg, L, pièce) et quantité, d'après « 2,8 kg », « 40 piece », « 500 g », « 75 cl ». */
+export function baseQuantity(text: string): { unit: "kg" | "L" | "pièce"; qty: D } | null {
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*([a-zA-Zéèêàç]+)\.?\s*$/.exec(text.trim());
+  if (!m) return null;
+  let qty = new D(m[1]!.replace(",", "."));
+  const u = normalizeLabel(m[2]!);
+  if (!qty.gt(0)) return null;
+  if (["kg", "kilo", "kilos"].includes(u)) return { unit: "kg", qty };
+  if (["g", "gr", "grammes"].includes(u)) return { unit: "kg", qty: qty.div(1000) };
+  if (["l", "lt", "litre", "litres"].includes(u)) return { unit: "L", qty };
+  if (u === "cl") return { unit: "L", qty: qty.div(100) };
+  if (u === "ml") return { unit: "L", qty: qty.div(1000) };
+  if (["piece", "pieces", "pce", "pcs", "pc", "unite", "unites", "u"].includes(u)) return { unit: "pièce", qty };
+  return null;
+}
+
+/** Unité de stock ALTAIR d'un contenant compté à l'unité (« Bouteille », « Magnum » → bouteille ; « Canette », « Boîte »… → pièce). */
+const countedUnit = (label: string) => (/^(bouteille|bouteilles|magnum|btl|bt)\b/.test(normalizeLabel(label)) ? "bouteille" : "pièce");
+const cleanLabel = (label: string) => label.replace(/^\s*\d+(?:[.,]\d+)?\s+/, "").replace(/\s+/g, " ").trim().slice(0, 40) || "Colis";
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export interface UnitPack { unit: string; packLabel: string | null; packSize: string | null }
+
+/**
+ * « 1 pièce = 2,8 kg » + conditionnement commandé (« Identique », « Colis », « Caisse X 6 ») et unités facturées par conditionnement
+ * → unité de stock, colis de commande (en unités de stock). Null si le conditionnement n'a pas cette forme.
+ */
+export function readEquivalence(cond: string, ordered: string, perPack: string): UnitPack | null {
+  const m = /^\s*(\d+(?:[.,]\d+)?)?\s*(.*?)\s*=\s*(.+?)\s*$/.exec(cond.trim());
+  if (!m) return null;
+  const left = (m[2] ?? "").trim(), right = m[3]!.trim();
+  let unit: string, billed: D;
+  const each = /^(\d+(?:[.,]\d+)?)\s*[×x]\s*(.+)$/i.exec(right);
+  if (each) { // « 1 × 75 cl » : compté au contenant (bouteille, canette…), une unité par unité facturée.
+    if (!baseQuantity(each[2]!)) return null;
+    unit = countedUnit(left); billed = new D(each[1]!.replace(",", "."));
+  } else {
+    const b = baseQuantity(right);
+    if (!b) return null;
+    unit = b.unit; billed = b.qty;
+  }
+  if (!billed.gt(0)) return null;
+  const sameAsBase = (label: string) => { const u = unitFromText(label); return u === unit || (u === "g" && unit === "kg") || (u === "cl" && unit === "L"); };
+  const o = ordered.trim(), n = num(perPack);
+  if (!o || normalizeLabel(o) === "identique") {
+    if (billed.eq(1) && (!left || sameAsBase(left) || unit !== "pièce" && countedUnit(left) === unit)) return { unit, packLabel: null, packSize: null };
+    if (billed.eq(1) && unit === "pièce") return { unit, packLabel: null, packSize: null };
+    return { unit, packLabel: cap(cleanLabel(left)), packSize: billed.toDecimalPlaces(4).toFixed(4) };
+  }
+  let size = billed.times(n && n.gt(0) ? n : new D(1));
+  // « 1 kg = 16,667 piece » × 1,2 = 20,0004 pièces : un compte de pièces est arrondi à l'entier (écart < 0,5 %).
+  if (unit !== "kg" && unit !== "L" && size.gt(1) && size.minus(size.round()).abs().lte(size.times(0.005))) size = size.round();
+  if (size.eq(1) && (unit !== "kg" && unit !== "L" || sameAsBase(o))) return { unit, packLabel: null, packSize: null };
+  return { unit, packLabel: cap(cleanLabel(o)), packSize: size.toDecimalPlaces(4).toFixed(4) };
+}
+
+/** Familles du fichier ramenées aux familles d'ALTAIR quand elles se correspondent (« Viandes & volailles » → « Viandes et volailles »). */
+export const fileFamily = (f: string) => { const t = f.replace(/\s*&\s*/g, " et ").replace(/\s+/g, " ").trim(); return t ? cap(t).slice(0, 60) : null; };
+
+/** Export « références fournisseurs » : une ligne par référence, rattachée à un « Produit associé ». */
+export function articlesFromReferences(table: string[][]): ArticleCandidate[] {
+  const hi = table.findIndex((r) => r.some((c) => normalizeLabel(c) === "produit associe") && r.some((c) => normalizeLabel(c) === "reference fournisseur"));
+  if (hi < 0) return [];
+  const h = headerIndex(table[hi]!);
+  const cRef = h("Référence fournisseur"), cPrice = h("Prix HT"), cSup = h("Fournisseur"), cCond = h("Conditionnement"), cStatus = h("Statut"),
+    cProduct = h("Produit associé"), cOrdered = h("Conditionnement commandé"), cPer = h("Unités par conditionnement"), cCode = h("Code article");
+  if (cPrice < 0 || cSup < 0 || cProduct < 0) return [];
+  const out: ArticleCandidate[] = [];
+  for (const r of table.slice(hi + 1)) {
+    const sup = cell(r, cSup), price = parsePriceCell(cell(r, cPrice)), refText = cell(r, cRef);
+    const name = (cell(r, cProduct) || refText.replace(/^[^·]*·\s*/, "")).slice(0, 120);
+    if (name.length < 2 || !sup || price === null) continue;
+    const status = normalizeLabel(cell(r, cStatus));
+    if (status && !["actif", "active", "enabled", "oui"].includes(status)) continue;
+    const p = readEquivalence(cell(r, cCond), cell(r, cOrdered), cell(r, cPer)) ?? readPackaging(cell(r, cCond), null, name);
+    const unitPrice = new D(price);
+    const code = cell(r, cCode) || (/^([^·]{1,40}?)\s*·/.exec(refText)?.[1]?.trim() ?? "");
+    out.push({
+      supplierKey: sup, supplierLabel: sup, name, ref: code.slice(0, 60) || null, unit: p.unit, unitPriceHt: unitPrice.toDecimalPlaces(6).toFixed(6),
+      packLabel: p.packLabel, packSize: p.packSize, packPriceHt: p.packSize ? unitPrice.times(p.packSize).toDecimalPlaces(6).toFixed(6) : null,
+    });
+  }
+  return out;
+}
+
+/**
+ * Export « produits » : « Produit », « Prix HT » (à l'unité de base), « Fournisseur », « Famille », « Conditionnement » écrit
+ * « Colis · 2,80 kg ». Seul, il donne le meilleur prix de chaque produit ; avec l'export des références, il apporte la famille.
+ */
+export function articlesFromProducts(table: string[][]): ArticleCandidate[] {
+  const hi = table.findIndex((r) => r.some((c) => normalizeLabel(c) === "produit") && r.some((c) => normalizeLabel(c) === "conditionnement") && r.some((c) => normalizeLabel(c) === "prix ht"));
+  if (hi < 0) return [];
+  const h = headerIndex(table[hi]!);
+  const cName = h("Produit"), cPrice = h("Prix HT"), cSup = h("Fournisseur"), cFam = h("Famille"), cCond = h("Conditionnement");
+  if (cSup < 0) return [];
+  const out: ArticleCandidate[] = [];
+  for (const r of table.slice(hi + 1)) {
+    const name = cell(r, cName).slice(0, 120), sup = cell(r, cSup), price = parsePriceCell(cell(r, cPrice)), family = fileFamily(cell(r, cFam));
+    if (name.length < 2 || !sup || price === null) continue;
+    const cond = cell(r, cCond);
+    const [left, right] = cond.includes("·") ? cond.split("·").map((x) => x.trim()) : [cond, ""];
+    let p: UnitPack;
+    const b = baseQuantity(right ?? "");
+    const drinks = /\b(vin|vins|spiritueux|aperitif|aperitifs|liqueur|liqueurs|champagne|biere|bieres|cidre|cidres|eaux|softs|boisson|boissons)\b/.test(normalizeLabel(family ?? ""));
+    if (b && b.unit === "L" && drinks && /^(bouteille|magnum)$/i.test(normalizeLabel(left ?? "")) && b.qty.lte(3)) p = { unit: "bouteille", packLabel: null, packSize: null };
+    else if (b) p = readEquivalence(`1 ${left} = ${right}`, "Identique", "") ?? { unit: b.unit, packLabel: null, packSize: null };
+    else if (/^\d+(?:[.,]\d+)?\s+bouteilles?$/i.test(right ?? "")) {
+      const n = new D(right!.split(/\s+/)[0]!.replace(",", "."));
+      p = n.eq(1) ? { unit: "bouteille", packLabel: null, packSize: null } : { unit: "bouteille", packLabel: cap(cleanLabel(left ?? "Caisse")), packSize: n.toFixed(4) };
+    } else p = readPackaging(left ?? "", null, name);
+    out.push({ supplierKey: sup, supplierLabel: sup, name, ref: null, unit: p.unit, unitPriceHt: new D(price).toDecimalPlaces(6).toFixed(6),
+      packLabel: p.packLabel, packSize: p.packSize, packPriceHt: p.packSize ? new D(price).times(p.packSize).toDecimalPlaces(6).toFixed(6) : null, family });
+  }
+  return out;
+}
+
+/**
+ * « A/B · 21 h » (commande le jour A pour une livraison le jour B, avant 21 h) → délai 1 jour, heure limite 21:00.
+ * A/A = jour même, A/C = 2 jours… « 14 h 30 », « 9h30 », « 23:45 » acceptés.
+ */
+export function parseOrderRule(raw: string): { leadTimeDays: number | null; orderCutoff: string | null } {
+  const t = raw.trim();
+  const m = /\b([A-Z])\s*\/\s*([A-Z])\b/i.exec(t);
+  const lead = m ? m[2]!.toUpperCase().charCodeAt(0) - m[1]!.toUpperCase().charCodeAt(0) : null;
+  const h = /(\d{1,2})\s*(?:h|:)\s*(\d{2})?/i.exec(m ? t.slice(m.index + m[0].length) : t);
+  const hh = h ? Number(h[1]) : NaN, mm = h?.[2] ? Number(h[2]) : 0;
+  return {
+    leadTimeDays: lead !== null && lead >= 0 && lead <= 60 ? lead : null,
+    orderCutoff: h && hh >= 0 && hh <= 24 && mm < 60 ? `${String(hh % 24).padStart(2, "0")}:${String(mm).padStart(2, "0")}` : null,
+  };
+}
+
+/** « 150,00 € HT » → 150.00 ; « 350,00 € HT · 10 boîtes » → 350.00 + reste ; « 30 kg », « 2 fûts » → texte seul ; « Sans franco », « — » → rien. */
+export function parseFranco(raw: string): { minOrderHt: string | null; text: string | null } {
+  const t = raw.trim();
+  if (!t || /^(sans( franco)?|aucun|non|-|—|–)$/i.test(t)) return { minOrderHt: null, text: null };
+  const m = /^(\d[\d\s\u00a0\u202f.]*(?:,\d{1,2})?)\s*€\s*(?:HT)?\s*(?:[·\-–—,;]\s*(.*))?$/i.exec(t);
+  if (m) { const v = amount(m[1]!); return { minOrderHt: v && new D(v).gt(0) ? v : null, text: m[2]?.trim() || null }; }
+  return { minOrderHt: null, text: t };
+}
+
+const PLANNING_DAYS = [["lun", "lundi"], ["mar", "mardi"], ["mer", "mercredi"], ["jeu", "jeudi"], ["ven", "vendredi"], ["sam", "samedi"], ["dim", "dimanche"]] as const;
+
+/**
+ * Planning fournisseurs (v0.225) : une ligne par fournisseur, colonnes Fournisseur | Commande (« A/B · 21 h ») | Franco |
+ * Cas particulier | Lun … Dim (case remplie = jour de livraison), avec en option Groupe (Cuisine, Boisson, Divers) et Famille.
+ */
+export function suppliersFromPlanning(table: string[][]): SupplierCandidate[] {
+  const hi = table.findIndex((r) => { const h = headerIndex(r); return h("Fournisseur") >= 0 && h("Commande") >= 0 && h("Lun", "Lundi") >= 0; });
+  if (hi < 0) return [];
+  const h = headerIndex(table[hi]!);
+  const cName = h("Fournisseur"), cRule = h("Commande"), cFranco = h("Franco"), cNote = h("Cas particulier", "Remarque", "Commentaire");
+  const cGroup = h("Groupe", "Section", "Pôle"), cFam = h("Famille");
+  const cDays = PLANNING_DAYS.map((names) => h(...names));
+  const out: SupplierCandidate[] = [];
+  for (const r of table.slice(hi + 1)) {
+    const full = cell(r, cName);
+    if (!full) continue;
+    const split = splitFamily(full);
+    const family = cell(r, cFam) || split.family;
+    const group = normalizeLabel(cell(r, cGroup));
+    const rule = parseOrderRule(cell(r, cRule));
+    const franco = parseFranco(cell(r, cFranco));
+    const note = [franco.text ? (/^franco/i.test(franco.text) ? franco.text : `Franco : ${franco.text}`) : null, cell(r, cNote) || null].filter(Boolean).join(" · ").slice(0, 300) || null;
+    const deliveryDays = cDays.flatMap((c, i) => (c >= 0 && cell(r, c) && !/^(non|no|-|—|0|false)$/i.test(cell(r, c)) ? [i + 1] : []));
+    const cat = group.startsWith("boisson") ? "beverage" : group.startsWith("divers") ? (categoryOfFamily(family) === "food" ? "other" : categoryOfFamily(family)) : group.startsWith("cuisine") ? "food" : categoryOfFamily(family);
+    out.push({
+      key: full, name: split.name, family: family || null, defaultCategory: cat, orderEmails: [], email: null, contactName: null, phone: null, siret: null,
+      addressLine: null, postalCode: null, city: null, minOrderHt: franco.minOrderHt, deliveryFeeHt: null, feeWaivedAtMinimum: false, customerRef: null,
+      planning: { ...rule, deliveryDays, minOrderHt: franco.minOrderHt, orderNote: note },
+    });
+  }
+  return out;
+}
+
 export interface CatalogueFile { suppliers: SupplierCandidate[]; articles: ArticleCandidate[] }
 
 /** Lit un ou deux fichiers déposés : fournisseurs, articles, ou les deux, dans n'importe quel ordre. */
 export function readCatalogueFiles(files: { name: string; bytes: Uint8Array }[]): CatalogueFile {
-  const suppliers: SupplierCandidate[] = [], articles: ArticleCandidate[] = [];
+  const suppliers: SupplierCandidate[] = [], articles: ArticleCandidate[] = [], references: ArticleCandidate[] = [], products: ArticleCandidate[] = [], planning: SupplierCandidate[] = [];
   for (const f of files) {
     const sheets: Sheet[] = /\.xlsx$/i.test(f.name) ? readXlsxSheets(f.bytes) : [{ name: "", rows: readTable(f.name, f.bytes) }];
     const wb = suppliersFromWorkbook(sheets);
     if (wb) { suppliers.push(...wb); continue; }
-    const arts = articlesFromTable(sheets[0]?.rows ?? []);
+    const rows = sheets[0]?.rows ?? [];
+    const plan = sheets.flatMap((sh) => suppliersFromPlanning(sh.rows));
+    if (plan.length) { planning.push(...plan); continue; }
+    const refs = articlesFromReferences(rows);
+    if (refs.length) { references.push(...refs); continue; }
+    const prods = articlesFromProducts(rows);
+    if (prods.length) { products.push(...prods); continue; }
+    const arts = articlesFromTable(rows);
     if (arts.length) { articles.push(...arts); continue; }
     suppliers.push(...suppliersFromTable(sheets[0]?.rows ?? []));
+  }
+  // Export des références : une ligne par référence (le plus précis) ; l'export des produits apporte alors la famille.
+  // Export des produits seul : un prix par produit (son fournisseur le moins cher).
+  if (references.length) {
+    const fam = new Map(products.map((p) => [normalizeLabel(p.name), p.family ?? null]));
+    articles.push(...references.map((a) => ({ ...a, family: fam.get(normalizeLabel(a.name)) ?? null })));
+  } else articles.push(...products);
+  // Planning : rattaché au fournisseur de même nom (avec ou sans famille), sinon fournisseur à part.
+  for (const p of planning) {
+    const same = suppliers.find((s) => normalizeLabel(s.name) === normalizeLabel(p.name) || normalizeLabel(s.key) === normalizeLabel(p.key));
+    if (same) {
+      same.planning = p.planning; same.family ??= p.family;
+      // Le planning est plus récent que l'export : son franco l'emporte (« Sans franco » efface le minimum).
+      if (p.planning?.minOrderHt || !/^franco/i.test(p.planning?.orderNote ?? "")) same.minOrderHt = p.planning?.minOrderHt ?? null;
+    }
+    else suppliers.push(p);
   }
   // Articles dont le fournisseur n'est pas dans le fichier des fournisseurs : fournisseur créé d'après son nom.
   const keys = new Set(suppliers.map((s) => s.key));

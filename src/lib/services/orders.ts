@@ -98,15 +98,19 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
   const items = kept.length ? await dbx.select().from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, kept.map((l) => l.itemId)))) : [];
   const byId = new Map(items.map((i) => [i.id, i]));
+  // Conditionnement propre au fournisseur du bon (v0.225) : il prime sur celui de la fiche produit.
+  const offerPacks = items.length ? await offerPricesFor(ctx, o.supplierId, items.map((i) => ({ id: i.id, unit: i.unit, supplierRef: i.supplierRef })), dbx) : new Map<string, never>();
   const lines = kept.map((l, i) => {
     const it = byId.get(l.itemId);
     if (!it) throw new OrderError(`Ligne ${i + 1} : produit inconnu.`);
-    const packSize = it.packSize ? new D(it.packSize) : null;
+    const op = offerPacks.get(it.id);
+    const packSize = op?.packSize ? new D(op.packSize) : it.packSize ? new D(it.packSize) : null;
+    const packLabel = op?.packSize ? op.packLabel ?? it.packLabel ?? "colis" : it.packLabel ?? "colis";
     const quantity = packSize ? new D(l.amount).times(packSize) : new D(l.amount);
     const lineHt = Money.of(quantity.times(l.unitPriceHt)).round();
     return {
       organizationId: ctx.organizationId, orderId: id, position: i + 1, itemId: it.id, packs: packSize ? new D(l.amount).toFixed(4) : null,
-      packSize: it.packSize, packLabel: packSize ? it.packLabel ?? "colis" : null, quantity: quantity.toFixed(4), unitPriceHt: new D(l.unitPriceHt).toFixed(6), lineHt: lineHt.toFixed(),
+      packSize: packSize ? packSize.toFixed(4) : null, packLabel: packSize ? packLabel : null, quantity: quantity.toFixed(4), unitPriceHt: new D(l.unitPriceHt).toFixed(6), lineHt: lineHt.toFixed(),
     };
   });
   const [sup] = await dbx.select().from(schema.suppliers).where(eq(schema.suppliers.id, o.supplierId));
@@ -401,14 +405,15 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
     .filter((r) => r.item.defaultSupplierId === o.supplierId || boughtIds.has(r.item.id) || offers.has(r.item.id))
     .map((r) => {
       const inc = incoming.get(r.item.id) ?? new D(0);
-      const packSize = r.item.packSize ? new D(r.item.packSize) : null;
-      const need = r.levelQuantity !== null && r.targetStock ? D.max(r.targetStock.minus(r.levelQuantity).minus(inc), 0) : null;
       const off = offers.get(r.item.id);
+      // Conditionnement de CE fournisseur s'il a le sien (v0.225), sinon celui de la fiche produit.
+      const packSize = off?.packSize ? new D(off.packSize) : r.item.packSize ? new D(r.item.packSize) : null;
+      const need = r.levelQuantity !== null && r.targetStock ? D.max(r.targetStock.minus(r.levelQuantity).minus(inc), 0) : null;
       const price: OrderLinePrice | null = off?.price
         ? { price: off.price, date: off.priceDate, supplier: sup?.name ?? "", source: "offre", supplierId: o.supplierId, offer: { id: off.offerId, label: off.label, supplierRef: off.supplierRef, count: off.count } }
         : r.price;
       return {
-        itemId: r.item.id, name: r.item.name, unit: r.item.unit, family: r.item.family, supplierRef: r.item.supplierRef, packLabel: r.item.packLabel, packSize,
+        itemId: r.item.id, name: r.item.name, unit: r.item.unit, family: r.item.family, supplierRef: r.item.supplierRef, packLabel: off?.packSize ? off.packLabel ?? r.item.packLabel ?? "Colis" : r.item.packLabel, packSize,
         stock: r.quantity, incoming: inc, status: r.status, price, lastPrice: r.price,
         /** Recommandation en colis (ou en unité de stock sans conditionnement). */
         suggested: need && need.gt(0) ? packsFor(need, packSize) : null,
@@ -462,7 +467,7 @@ export async function otherOrderableItems(ctx: AccessContext, exclude: string[],
   return rows.map((r) => {
     const off = offers.get(r.id);
     return off?.price
-      ? { ...r, price: off.price as string, priceSource: "offre" as const, priceDate: off.priceDate as string | null }
+      ? { ...r, ...(off.packSize ? { packSize: off.packSize as string, packLabel: (off.packLabel as string | null) ?? r.packLabel ?? "Colis" } : {}), price: off.price as string, priceSource: "offre" as const, priceDate: off.priceDate as string | null }
       : { ...r, price: r.catalogPriceHt, priceSource: r.catalogPriceHt ? ("catalogue" as const) : null, priceDate: null };
   });
 }
@@ -528,21 +533,31 @@ type LoadedOrder = NonNullable<Awaited<ReturnType<typeof getOrder>>>;
 
 /** Contenu du bon PDF d'une commande validée : l'établissement est l'adresse de livraison, montants du bon tels qu'enregistrés. */
 async function orderPdfBytes(ctx: AccessContext, data: LoadedOrder, orgName: string, refs: ReadonlyMap<string, string | null>, dbx: DB): Promise<Uint8Array> {
-  const [est] = await dbx.select({ name: schema.establishments.name, addressLine: schema.establishments.addressLine, postalCode: schema.establishments.postalCode, city: schema.establishments.city })
-    .from(schema.establishments).where(and(eq(schema.establishments.id, data.order.establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)));
+  const [est] = await dbx.select({ name: schema.establishments.name, addressLine: schema.establishments.addressLine, postalCode: schema.establishments.postalCode, city: schema.establishments.city,
+    legalName: schema.companies.legalName, legalForm: schema.companies.legalForm, siren: schema.companies.siren, vatNumber: schema.companies.vatNumber, hr: schema.companies.hrSettings })
+    .from(schema.establishments).innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))
+    .where(and(eq(schema.establishments.id, data.order.establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)));
   const s = data.supplier, o = data.order;
   const fee = new D(o.totalHt).minus(o.linesHt);
+  const present = (xs: (string | null | undefined)[]) => xs.filter((x): x is string => !!x && !!x.trim());
+  const estAddress = present([est?.addressLine, [est?.postalCode, est?.city].filter(Boolean).join(" ")]);
+  const orderMail = (s.orderEmail || s.email || "").split(/[,;\s]+/).filter(Boolean).join(", ");
   const pdf: OrderPdfData = {
     number: o.number ?? "Brouillon", orderedOn: (o.orderedAt ?? o.createdAt).toISOString().slice(0, 10), deliveryOn: o.expectedDate,
-    supplier: { name: s.name, lines: [s.addressLine, [s.postalCode, s.city].filter(Boolean).join(" "), "France", s.phone].filter((x): x is string => !!x && !!x.trim()) },
-    delivery: { name: est?.name ?? data.establishmentName, lines: [est?.addressLine, [est?.postalCode, est?.city].filter(Boolean).join(" "), "France"].filter((x): x is string => !!x && !!x.trim()) },
+    supplier: { name: s.name, lines: present([s.addressLine, [s.postalCode, s.city].filter(Boolean).join(" "), orderMail, s.phone]) },
+    delivery: { name: est?.name ?? data.establishmentName, lines: present([...estAddress, orgName]) },
+    // Facturé à : la société de l'établissement (raison sociale, siège déclaré sinon adresse de l'établissement, SIREN, TVA).
+    billing: { name: present([est?.legalName, est?.legalForm]).join(" ") || orgName, lines: present([...(est?.hr?.registeredAddress ? [est.hr.registeredAddress] : estAddress), est?.siren ? `SIREN ${est.siren}` : null, est?.vatNumber ? `TVA ${est.vatNumber}` : null]) },
     customerRef: s.customerRef,
     lines: data.lines.map((l) => {
       const ref = refs.get(l.line.itemId) ?? l.supplierRef;
       const packs = l.line.packs && l.line.packSize && new D(l.line.packs).gt(0);
-      return packs
-        ? { name: l.name, ref, packaging: `${l.line.packLabel ?? "Colis"} de ${pdfQty(l.line.packSize!)} ${l.unit}`, unitPriceHt: new D(l.line.lineHt).div(l.line.packs!).toDecimalPlaces(4).toFixed(4), quantity: l.line.packs!, lineHt: l.line.lineHt }
-        : { name: l.name, ref, packaging: l.unit, unitPriceHt: l.line.unitPriceHt, quantity: l.line.quantity, lineHt: l.line.lineHt };
+      return {
+        name: l.name, ref,
+        quantity: packs ? l.line.packs! : l.line.quantity,
+        packaging: packs ? `${l.line.packLabel ?? "Colis"} de ${pdfQty(l.line.packSize!)} ${l.unit}` : null,
+        billedQuantity: l.line.quantity, billedUnit: l.unit, unitPriceHt: l.line.unitPriceHt, lineHt: l.line.lineHt,
+      };
     }),
     linesHt: o.linesHt, deliveryFeeHt: fee.gt(0) ? fee.toFixed(2) : null, totalHt: o.totalHt, comment: o.comment, issuer: orgName,
   };

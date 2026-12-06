@@ -11,6 +11,7 @@ import { D } from "@/lib/finance";
 import { readCatalogueFiles, type ArticleCandidate, type CatalogueFile, type SupplierCandidate } from "@/lib/imports/supplier-file";
 import { PURCHASE_UNITS, createSupplier, orderMailboxes } from "./purchases";
 import { applyPriceList, createItemsFromPriceList } from "./price-import";
+import { replaceSupplierOffers } from "./supplier-offers";
 import { LOGO_MAX_BYTES, saveSupplierLogo, sniffImage } from "./supplier-directory";
 import { fetchSiteLogo, siteDomainFromEmails, type Fetcher } from "@/lib/purchasing/supplier-logo-fetch";
 import { writeAudit } from "./audit";
@@ -22,6 +23,7 @@ const key = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCas
 export interface CataloguePreviewRow {
   key: string; name: string; family: string | null; existingId: string | null; orderEmails: string[]; minOrderHt: string | null;
   deliveryFeeHt: string | null; articles: number; customerRef: string | null;
+  planning: SupplierCandidate["planning"] | null;
 }
 export interface CataloguePreview { suppliers: CataloguePreviewRow[]; articles: number; newSuppliers: number }
 
@@ -44,7 +46,7 @@ export async function previewCatalogue(ctx: AccessContext, file: CatalogueFile, 
   for (const a of file.articles) perSupplier.set(a.supplierKey, (perSupplier.get(a.supplierKey) ?? 0) + 1);
   const suppliers = file.suppliers.map((s) => ({
     key: s.key, name: s.name, family: s.family, existingId: known.get(key(s.name)) ?? null, orderEmails: s.orderEmails, minOrderHt: s.minOrderHt,
-    deliveryFeeHt: s.deliveryFeeHt, articles: perSupplier.get(s.key) ?? 0, customerRef: s.customerRef,
+    deliveryFeeHt: s.deliveryFeeHt, articles: perSupplier.get(s.key) ?? 0, customerRef: s.customerRef, planning: s.planning ?? null,
   })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
   return { suppliers, articles: file.articles.length, newSuppliers: suppliers.filter((s) => !s.existingId).length };
 }
@@ -63,19 +65,20 @@ function supplierInput(s: SupplierCandidate) {
     orderEmail: s.orderEmails.join(", ") || undefined, customerRef: s.customerRef?.slice(0, 60) ?? undefined, phone: s.phone ?? undefined, siret: s.siret ?? undefined,
     addressLine: s.addressLine?.slice(0, 200) ?? undefined, postalCode: s.postalCode?.slice(0, 10) ?? undefined, city: s.city?.slice(0, 80) ?? undefined,
     minOrderHt: s.minOrderHt && new D(s.minOrderHt).gt(0) ? s.minOrderHt : null, ...feeRuleOf(s),
-    notes: s.family ? `Famille : ${s.family}` : undefined,
+    family: s.family?.slice(0, 60) ?? undefined,
+    ...(s.planning ? { orderCutoff: s.planning.orderCutoff, leadTimeDays: s.planning.leadTimeDays, deliveryDays: s.planning.deliveryDays, orderNote: s.planning.orderNote ?? undefined } : {}),
   };
 }
 
-export interface CatalogueImportResult { suppliersCreated: number; suppliersCompleted: number; productsCreated: number; offers: number; supplierIds: string[]; skipped: string[] }
+export interface CatalogueImportResult { suppliersCreated: number; suppliersCompleted: number; productsCreated: number; productsRepaired: number; offers: number; offersRemoved: number; supplierIds: string[]; skipped: string[] }
 
-export async function importCatalogue(ctx: AccessContext, file: CatalogueFile, opts: { effectiveDate: string; fileName: string; only?: string[] }, dbx: DB = defaultDb): Promise<CatalogueImportResult> {
+export async function importCatalogue(ctx: AccessContext, file: CatalogueFile, opts: { effectiveDate: string; fileName: string; only?: string[]; replace?: boolean }, dbx: DB = defaultDb): Promise<CatalogueImportResult> {
   assertPermission(ctx, "purchases.manage");
   if (file.articles.length) assertPermission(ctx, "stock.manage");
   const keep = opts.only ? new Set(opts.only) : null;
   const known = await existingByName(ctx, dbx);
   const ids = new Map<string, string>();
-  const out: CatalogueImportResult = { suppliersCreated: 0, suppliersCompleted: 0, productsCreated: 0, offers: 0, supplierIds: [], skipped: [] };
+  const out: CatalogueImportResult = { suppliersCreated: 0, suppliersCompleted: 0, productsCreated: 0, productsRepaired: 0, offers: 0, offersRemoved: 0, supplierIds: [], skipped: [] };
   for (const s of file.suppliers) {
     if (keep && !keep.has(s.key)) continue;
     const existing = known.get(key(s.name));
@@ -92,33 +95,40 @@ export async function importCatalogue(ctx: AccessContext, file: CatalogueFile, o
       out.skipped.push(s.name);
     }
   }
+  const touched = new Set<string>();
   const bySupplier = new Map<string, ArticleCandidate[]>();
   for (const a of file.articles) { if (ids.has(a.supplierKey)) bySupplier.set(a.supplierKey, [...(bySupplier.get(a.supplierKey) ?? []), a]); }
   for (const [k, list] of bySupplier) {
     const supplierId = ids.get(k)!;
     const cat = file.suppliers.find((s) => s.key === k)?.defaultCategory ?? null;
     const rows = list.filter((a) => (PURCHASE_UNITS as readonly string[]).includes(a.unit)).map((a) => ({
-      name: a.name, unit: a.unit, ref: a.ref, priceHt: a.unitPriceHt, packSize: a.packSize, packLabel: a.packLabel, category: cat === "other" ? null : cat,
+      name: a.name, unit: a.unit, ref: a.ref, priceHt: a.unitPriceHt, packSize: a.packSize, packLabel: a.packLabel, category: cat === "other" ? null : cat, family: a.family ?? null,
     }));
     if (!rows.length) continue;
-    const created = await createItemsFromPriceList(ctx, supplierId, rows, dbx);
+    const created = await createItemsFromPriceList(ctx, supplierId, rows, dbx, touched);
     out.productsCreated += created.created;
+    out.productsRepaired += created.repaired;
     // Prix du conditionnement : article du fichier de même référence et même prix unitaire.
     const lines = created.lines.map((l) => {
       const src = list.find((a) => (a.ref ?? null) === l.ref && new D(a.unitPriceHt).eq(l.priceHt));
-      return { itemId: l.itemId, priceHt: l.priceHt, ref: l.ref, offerPriceHt: src?.packPriceHt ?? null };
+      return { itemId: l.itemId, priceHt: l.priceHt, ref: l.ref, offerPriceHt: src?.packPriceHt ?? null, offerPackSize: src?.packSize ?? null, offerPackLabel: src?.packLabel ?? null };
     });
     if (!lines.length) continue;
-    await applyPriceList(ctx, supplierId, { fileName: opts.fileName.slice(0, 200), effectiveDate: opts.effectiveDate, basis: "pack", lines }, dbx);
+    const applied = await applyPriceList(ctx, supplierId, { fileName: opts.fileName.slice(0, 200), effectiveDate: opts.effectiveDate, basis: "pack", lines }, dbx);
     out.offers += lines.length;
+    // La nouvelle mercuriale remplace l'ancienne : ses lignes absentes du fichier sont retirées (v0.225).
+    if (opts.replace) out.offersRemoved += await replaceSupplierOffers(ctx, supplierId, applied.offerIds, dbx);
   }
   out.supplierIds = [...new Set(ids.values())];
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier.catalogue_import", entityType: "organization", entityId: ctx.organizationId,
-    after: { fileName: opts.fileName, suppliersCreated: out.suppliersCreated, suppliersCompleted: out.suppliersCompleted, productsCreated: out.productsCreated, offers: out.offers, skipped: out.skipped.length } });
+    after: { fileName: opts.fileName, suppliersCreated: out.suppliersCreated, suppliersCompleted: out.suppliersCompleted, productsCreated: out.productsCreated, productsRepaired: out.productsRepaired, offers: out.offers, offersRemoved: out.offersRemoved, replace: !!opts.replace, skipped: out.skipped.length } });
   return out;
 }
 
-/** Complète une fiche existante avec les champs vides seulement (e-mails de commande, numéro client, minimum, contact, téléphone). */
+/**
+ * Complète une fiche existante avec les champs vides seulement (e-mails de commande, numéro client, minimum, contact, téléphone, famille).
+ * Le planning fournisseurs (v0.225), lui, remplace la règle de commande, le franco, le cas particulier et les jours de livraison.
+ */
 async function completeSupplier(ctx: AccessContext, id: string, s: SupplierCandidate, dbx: DB): Promise<boolean> {
   const T = schema.suppliers;
   const [cur] = await dbx.select().from(T).where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
@@ -130,6 +140,16 @@ async function completeSupplier(ctx: AccessContext, id: string, s: SupplierCandi
   if (!cur.minOrderHt && s.minOrderHt && new D(s.minOrderHt).gt(0)) patch.minOrderHt = s.minOrderHt;
   if (!cur.contactName && s.contactName) patch.contactName = s.contactName.slice(0, 120);
   if (!cur.phone && s.phone) patch.phone = s.phone;
+  if (!cur.family && s.family) patch.family = s.family.slice(0, 60);
+  if (s.planning) {
+    const p = s.planning;
+    if (p.leadTimeDays !== null && p.leadTimeDays !== cur.leadTimeDays) patch.leadTimeDays = p.leadTimeDays;
+    if (p.orderCutoff !== null && p.orderCutoff !== cur.orderCutoff) patch.orderCutoff = p.orderCutoff;
+    if (p.deliveryDays.length && p.deliveryDays.join() !== [...cur.deliveryDays].sort((a, b) => a - b).join()) patch.deliveryDays = p.deliveryDays;
+    if ((p.orderNote ?? null) !== (cur.orderNote ?? null)) patch.orderNote = p.orderNote;
+    if (p.minOrderHt && !(cur.minOrderHt && new D(cur.minOrderHt).eq(p.minOrderHt))) patch.minOrderHt = p.minOrderHt;
+    else if (!p.minOrderHt && cur.minOrderHt && !/^franco/i.test(p.orderNote ?? "")) patch.minOrderHt = null;
+  }
   if (!Object.keys(patch).length) return false;
   await dbx.transaction(async (tx) => {
     await tx.update(T).set(patch).where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
