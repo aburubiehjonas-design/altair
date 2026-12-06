@@ -8,6 +8,11 @@
 ### Corrigé
 - **Produit retiré de la mercuriale (ou mercuriale entière) encore proposé dans Commandes** : le fournisseur habituel du produit le gardait visible au dernier prix ou au prix catalogue. Il est maintenant retiré quand ce fournisseur n'a plus d'offre active pour le produit, y compris pour les suppressions déjà faites (migration). Commandes, réceptions et factures passées intactes. Tests d'intégration (masquer, retirer) et étape e2e (masquer puis afficher).
 
+## [0.222.0] — 06/12/2026 — Planning : export du mois pour la comptable
+
+### Ajouté (demande de Jonas du 06/12/2026)
+- **Export mensuel du planning** (menu « ⋯ » du planning, champ mois + « PDF » ; route `/planning/export-mois?e=&mois=AAAA-MM`, permission `team.view`, téléchargement journalisé) : PDF A4 portrait, page de récapitulatif (salarié, équipe, contrat, jours travaillés, heures, repos, absences en jours) puis une page par salarié avec les 28 à 31 jours du mois (horaires, pause, heures, repos ou absence, week-ends et jours fériés marqués, « Hors contrat » avant/après le contrat). Heures réelles pour un shift validé (marquées *), planifiées sinon. Exportable en cours de mois : le PDF indique « jours à venir selon le planning prévu ». Service `monthPlanningData` / `monthPlanningPdf`, rendu `src/lib/team/planning-month-pdf.ts`. Test `tests/integration/planning-export-mois.test.ts` et étape e2e (K-354).
+
 ## [0.221.0] — 06/12/2026 — Fiches techniques par catégorie avec icônes, photo dès la création
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « placer les fiches techniques avec des catégories… tout d'un restaurant avec des icônes », « la possibilité de mettre la photo »)
