@@ -1,5 +1,5 @@
 /**
- * Catégories des fiches techniques (v0.218) : liste d'un restaurant créée d'office, modifiable (nom, icône, ordre, ajout,
+ * Catégories des fiches techniques (v0.220) : liste d'un restaurant créée d'office, modifiable (nom, icône, ordre, ajout,
  * suppression). Niveau organisation, comme les fiches techniques. Voir src/lib/recipes/categories.ts.
  */
 import { and, asc, eq, sql } from "drizzle-orm";

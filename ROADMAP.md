@@ -1,6 +1,6 @@
 # Feuille de route
 
-**06/12/2026 (v0.218)** : fiches techniques rangées par catégorie avec icônes (sauces, entrées, pizzas, pâtes, crêpes, viennoiseries, desserts, boissons…), modifiables, rangement automatique d'après le nom ; photo du plat dès la création.
+**06/12/2026 (v0.220)** : fiches techniques rangées par catégorie avec icônes (sauces, entrées, pizzas, pâtes, crêpes, viennoiseries, desserts, boissons…), modifiables, rangement automatique d'après le nom ; photo du plat dès la création.
 
 **05/12/2026 (v0.212)** : fiche salarié refaite sur le modèle demandé par le porteur (contrats, temps de travail et disponibilités, congés, documents, mutuelle, transport).
 

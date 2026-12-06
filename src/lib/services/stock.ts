@@ -348,7 +348,7 @@ const allergenList = z.array(z.string()).max(14).optional().default([]).transfor
 export const recipeSchema = z.object({
   name: z.string().trim().min(2, "Nom obligatoire").max(120),
   course: z.enum(COURSES.map((c) => c.code) as [string, ...string[]]),
-  /** Catégorie de la carte (v0.218) ; vide = rangée automatiquement d'après le nom. Absente = inchangée. */
+  /** Catégorie de la carte (v0.220) ; vide = rangée automatiquement d'après le nom. Absente = inchangée. */
   categoryId: z.string().uuid().nullable().optional(),
   portions: z.string().trim().transform((v) => v.replace(",", ".")).refine((v) => /^\d{1,6}(\.\d{1,2})?$/.test(v) && Number.parseFloat(v) > 0, "Nombre de portions invalide"),
   sellingPriceTtc: z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))

@@ -721,7 +721,7 @@ export const inventoryLines = pgTable("inventory_lines", {
 ]);
 
 /**
- * Catégories des fiches techniques (v0.218) : Entrées, Pizzas, Sauces et condiments… avec une icône. Liste d'un restaurant
+ * Catégories des fiches techniques (v0.220) : Entrées, Pizzas, Sauces et condiments… avec une icône. Liste d'un restaurant
  * créée d'office (`key` = catégorie par défaut, src/lib/recipes/categories.ts), modifiable ; `key` null = ajoutée par le restaurant.
  */
 export const recipeCategories = pgTable("recipe_categories", {
@@ -745,7 +745,7 @@ export const recipes = pgTable("recipes", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   course: text("course").notNull().default("plat"),
-  /** Catégorie choisie (v0.218) ; null = rangée automatiquement d'après le nom et le type (guessRecipeCategoryKey). */
+  /** Catégorie choisie (v0.220) ; null = rangée automatiquement d'après le nom et le type (guessRecipeCategoryKey). */
   categoryId: uuid("category_id").references(() => recipeCategories.id, { onDelete: "set null" }),
   portions: numeric("portions", { precision: 10, scale: 2 }).notNull().default("1"),
   sellingPriceTtc: money("selling_price_ttc"),

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.218.0] — 06/12/2026 — Fiches techniques par catégorie avec icônes, photo dès la création
+## [0.220.0] — 06/12/2026 — Fiches techniques par catégorie avec icônes, photo dès la création
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « placer les fiches techniques avec des catégories… tout d'un restaurant avec des icônes », « la possibilité de mettre la photo »)
 - **Catégories des fiches techniques** (table `recipe_categories`, colonne `recipes.category_id`, migration `0146_categories_fiches`, RLS) : 30 catégories d'un restaurant créées d'office pour chaque organisation au premier affichage (apéritifs, entrées, soupes, salades, plats, viandes, volailles, poissons, burgers, sandwichs, pizzas, pâtes, riz, végétarien, accompagnements, crêpes, brunch, fromages, desserts, pâtisseries, glaces, viennoiseries, pains, boissons chaudes et fraîches, cocktails, vins, bières, sauces et condiments, préparations de base), chacune avec une icône Fluent Emoji (MIT, 27 illustrations ajoutées dans `public/produits`).

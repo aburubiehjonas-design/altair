@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { DEFAULT_RECIPE_CATEGORIES, RECIPE_CATEGORY_ICONS, effectiveRecipeCategory, guessRecipeCategoryKey, recipeCategoryIconUrl } from "@/lib/recipes/categories";
 
-describe("catégories des fiches techniques (v0.218)", () => {
+describe("catégories des fiches techniques (v0.220)", () => {
   it("la liste par défaut couvre les catégories demandées, avec des clés et noms uniques", () => {
     const names = DEFAULT_RECIPE_CATEGORIES.map((c) => c.name);
     for (const n of ["Sauces et condiments", "Entrées", "Plats", "Salades", "Pizzas", "Pâtes", "Crêpes et galettes", "Viennoiseries", "Desserts", "Boissons fraîches"]) expect(names).toContain(n);
