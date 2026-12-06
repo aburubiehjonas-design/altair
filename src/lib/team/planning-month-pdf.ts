@@ -16,7 +16,7 @@ export interface MonthGridCell {
   /** Demi-journée d'absence sans travail : compte 0,5 jour dans les totaux (une journée entière compte 1). */
   halfDay?: boolean;
 }
-export interface MonthGridRow { name: string; /** Heures hebdomadaires du contrat (« 35h »), vide si inconnues. */ contract: string; cells: MonthGridCell[]; hours: string; workedDays: number }
+export interface MonthGridRow { /** Solde de la bande d'heures en fin de mois (« +6h »), si elle est activée. */ bank?: string; name: string; /** Heures hebdomadaires du contrat (« 35h »), vide si inconnues. */ contract: string; cells: MonthGridCell[]; hours: string; workedDays: number }
 export interface MonthGridGroup { name: string; rows: MonthGridRow[] }
 export interface MonthGridDay { day: number; weekday: string; weekend: boolean; holiday: string | null }
 export interface MonthGridInput {
@@ -39,6 +39,7 @@ export const GRID_CODES: Record<string, { code: string; label: string; bg: strin
   accident_trajet: { code: "ATJ", label: "Accident de trajet", bg: "#F6D9C4", fg: "#9A4A12" },
   recuperation: { code: "RC", label: "Repos compensateur", bg: "#DCE6F5", fg: "#0C3974" },
   repos_comp_nuit: { code: "RCN", label: "Repos compensateur de nuit", bg: "#DCE6F5", fg: "#0C3974" },
+  recup_bande: { code: "RB", label: "Récupération bande d'heures", bg: "#DCE6F5", fg: "#0C3974" },
   recup_ferie: { code: "RF", label: "Récupération jour férié", bg: "#DCE6F5", fg: "#0C3974" },
   ferie: { code: "F", label: "Jour férié chômé", bg: "#F3E1F0", fg: "#7A2E6E" },
   formation: { code: "FO", label: "Formation", bg: "#FFF0C7", fg: "#7A5A00" },
@@ -110,11 +111,12 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
   const legendRows = Math.ceil(legend.length / 4) + (hasHalf ? 1 : 0);
   const legendH = 24 + legendRows * 13 + 22;
 
-  const nameW = 128, contractW = 28, hoursW = 42, daysW = 22, cntW = 19;
-  const cellW = (W - 2 * M - nameW - hoursW - daysW - countCols.length * cntW) / p.days.length;
+  const hasBank = allRows.some((r) => r.bank !== undefined);
+  const nameW = 128, contractW = 28, hoursW = 42, daysW = 22, cntW = 19, bankW = hasBank ? 34 : 0;
+  const cellW = (W - 2 * M - nameW - hoursW - daysW - bankW - countCols.length * cntW) / p.days.length;
   const rowH = 15, headH = 24;
   const xDay = (i: number) => M + nameW + i * cellW;
-  const xHours = M + nameW + p.days.length * cellW, xDays = xHours + hoursW, xCnt = (k: number) => xDays + daysW + k * cntW;
+  const xHours = M + nameW + p.days.length * cellW, xDays = xHours + hoursW, xBank = xDays + daysW, xCnt = (k: number) => xBank + bankW + k * cntW;
 
   type Line = { band: string } | { row: MonthGridRow } | { total: true };
   const lines: Line[] = [...p.groups.flatMap((g) => [{ band: g.name }, ...g.rows.map((row) => ({ row }))]), { total: true }];
@@ -148,6 +150,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     put(pg, "Heures", xHours, y - 15, { size: 7, font: bold, color: NAVY, width: hoursW, align: "center" });
     put(pg, "Jours", xDays, y - 10, { size: 6.5, font: bold, color: NAVY, width: daysW, align: "center" });
     put(pg, "trav.", xDays, y - 19, { size: 6.5, font: bold, color: NAVY, width: daysW, align: "center" });
+    if (hasBank) { put(pg, "Bande", xBank, y - 10, { size: 6.5, font: bold, color: NAVY, width: bankW, align: "center" }); put(pg, "d'heures", xBank, y - 19, { size: 6, font: bold, color: NAVY, width: bankW, align: "center" }); }
     countCols.forEach((c, k) => {
       pg.drawRectangle({ x: xCnt(k) + 2, y: y - 18, width: cntW - 4, height: 11, color: hex(c.bg) });
       put(pg, c.code, xCnt(k), y - 15, { size: c.code.length > 2 ? 5.5 : 6.5, font: bold, color: hex(c.fg), width: cntW, align: "center" });
@@ -190,6 +193,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
       });
       put(pg, r.hours, xHours, y - rowH + 4.5, { size: 7.5, font: bold, width: hoursW - 3, align: "right" });
       put(pg, String(r.workedDays), xDays, y - rowH + 4.5, { size: 7.5, width: daysW, align: "center" });
+      if (hasBank) put(pg, r.bank ?? "", xBank, y - rowH + 4.5, { size: 7, font: bold, color: r.bank?.startsWith("+") ? hex("#9A4A12") : r.bank?.startsWith("-") ? hex("#A3242A") : hex("#1F6B3A"), width: bankW, align: "center" });
       const rc = counts.get(r)!;
       countCols.forEach((c, k) => put(pg, fmtCount(rc.get(c.code) ?? 0), xCnt(k), y - rowH + 4.5, { size: 7.5, font: bold, color: hex(c.fg), width: cntW, align: "center" }));
       y -= rowH;
@@ -201,7 +205,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
       pg.drawLine({ start: { x: xDay(i), y: tableTop }, end: { x: xDay(i), y }, thickness: 0.4, color: GRID });
       if (sunday) pg.drawLine({ start: { x: xDay(i + 1), y: tableTop }, end: { x: xDay(i + 1), y }, thickness: 1, color: WEEK });
     });
-    for (const x of [xHours, xDays, ...countCols.map((_, k) => xCnt(k)), W - M]) pg.drawLine({ start: { x, y: tableTop }, end: { x, y }, thickness: x === xHours ? 1 : 0.4, color: x === xHours ? NAVY : GRID });
+    for (const x of [xHours, xDays, ...(hasBank ? [xBank] : []), ...countCols.map((_, k) => xCnt(k)), W - M]) pg.drawLine({ start: { x, y: tableTop }, end: { x, y }, thickness: x === xHours ? 1 : 0.4, color: x === xHours ? NAVY : GRID });
     pg.drawLine({ start: { x: M, y: tableTop }, end: { x: M, y }, thickness: 0.4, color: GRID });
     pg.drawLine({ start: { x: M, y: tableTop }, end: { x: W - M, y: tableTop }, thickness: 0.4, color: GRID });
     pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: NAVY });
@@ -224,7 +228,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
       put(pg, "4h", M, yy, { size: 7, color: INK, width: 22, align: "center" });
       put(pg, "Demi-journée : la moitié colorée indique l'absence (comptée 0,5 jour dans les totaux), le chiffre les heures travaillées ce jour-là", M + 27, yy, { size: 7.5, width: W - 2 * M - 32 });
     }
-    put(pg, "Heures : planifiées, pauses déduites ; réelles pour un shift validé. Colonnes de droite : nombre de jours par type dans le mois. Document de gestion établi à partir du planning, pour préparer la paie.",
+    put(pg, `Heures : planifiées, pauses déduites ; réelles pour un shift validé. Colonnes de droite : nombre de jours par type dans le mois${hasBank ? " ; Bande d'heures : solde du compteur en fin de mois" : ""}. Document de gestion établi à partir du planning, pour préparer la paie.`,
       M, M, { size: 6.5, color: MUTED, width: W - 2 * M - 150 });
     put(pg, `ALTAIR · ${p.generatedAt} · ${pi + 1}/${chunks.length}`, W - M - 150, M, { size: 6.5, color: MUTED, width: 150, align: "right" });
   });

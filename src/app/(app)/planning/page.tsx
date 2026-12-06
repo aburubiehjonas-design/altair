@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight, Printer, X } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { hourBankEnabled } from "@/lib/services/hour-bank";
 import { clockedTimesForWeek, cumulativeBalances, listShiftTemplates, weekPerformance } from "@/lib/services/planning";
 import { leaveBalancesFor } from "@/lib/services/leave";
 import { planningCostStrip } from "@/lib/services/planning-strip";
@@ -43,6 +44,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const vue = sp.vue === "jour" ? "jour" : sp.vue === "heures" ? "heures" : "semaine";
   const jour = isDate(sp.jour) && mondayOf(sp.jour) === monday ? sp.jour : monday <= today && today <= addDays(monday, 6) ? today : monday;
   const [perf, templates, clocked, balances, strip] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday)]);
+  const hourBank = await hourBankEnabled(s.ctx, est.id);
   const w = perf.week;
   const leave = await leaveBalancesFor(s.ctx, w.rows.map((r) => r.employee.id));
   const canManage = hasPermission(s.ctx, "team.manage");
@@ -198,6 +200,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             </form>
             {canManage && <DuplicateWeekButton c={c} week={monday} />}
             <Link href={`/planning/modeles?e=${est.id}`} className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2">Horaires types</Link>
+            <Link href={`/planning/bande-heures?e=${est.id}`} className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2" data-hour-bank-link>Bande d&apos;heures{hourBank ? "" : " (désactivée)"}</Link>
             <Link href={`/planning/proposition?e=${est.id}&semaine=${monday}`} className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2" data-auto-planning-link>Planning proposé</Link>
             {canManage && <Link href={`${base}&semaine=${monday}&panneau=suppression${vue !== "semaine" ? `&vue=${vue}` : ""}`} scroll={false} className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2">Supprimer sur plusieurs jours</Link>}
             {w.hasPublishedPdf && <a href={`/planning/pdf?e=${est.id}&semaine=${monday}&publie=1`} target="_blank" rel="noopener" className="block rounded-lg px-2.5 py-1.5 hover:bg-surface-2" data-published-pdf>PDF publié</a>}
@@ -343,7 +346,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                         : <span title="Durée du contrat inconnue">contrat ?</span>}
                     </p>
                     <p className="num mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted">
-                      {b ? <span title={`Compteur : écart cumulé avec le contrat depuis le ${b.since.split("-").reverse().join("/")} (heures validées, sinon planifiées). Indicateur de gestion, pas la paie.`} data-cumul>Compteur {signed(b.minutes)}</span> : null}
+                      {b && hourBank ? <Link href={`/planning/bande-heures?e=${est!.id}&salarie=${r.employee.id}`} title="Bande d'heures : solde cumulé depuis le 1er janvier" className="hover:text-fg hover:underline" data-cumul>Bande {signed(b.minutes)}</Link> : b ? <span title={`Compteur : écart cumulé avec le contrat depuis le ${b.since.split("-").reverse().join("/")} (heures validées, sinon planifiées). Indicateur de gestion, pas la paie.`} data-cumul>Compteur {signed(b.minutes)}</span> : null}
                       {rc?.enabled && <><span aria-hidden>|</span><span title="Solde de repos compensateur" data-rc>RC {signed(rc.balanceMin)}</span></>}
                     </p>
                     {al.length > 0 && <p className="text-[11px] text-danger" title={al.map((a) => a.message).join("\n")}>{al.length} alerte(s)</p>}

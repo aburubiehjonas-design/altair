@@ -1,0 +1,1 @@
+ALTER TABLE "establishments" ADD COLUMN "hour_bank" boolean DEFAULT false NOT NULL;

@@ -10,11 +10,12 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
 import {
-  ABSENCE_KINDS, TIME_RE, absenceLabel, isShiftColor, shiftColor, shortDate, addDays, fmtHours, checkEmployeeWeek, costPct, grossCost, hourlyRate, mondayOf, productivity, realWorkedMinutes, span, weekDates, workedMinutes, type ComplianceAlert,
+  ABSENCE_KINDS, PAID_ABSENCE_KINDS, TIME_RE, absenceLabel, isShiftColor, shiftColor, shortDate, addDays, fmtHours, checkEmployeeWeek, costPct, grossCost, hourlyRate, mondayOf, productivity, realWorkedMinutes, span, weekDates, workedMinutes, type ComplianceAlert,
 } from "@/lib/team/planning";
 import { planningMail, planningWithdrawnMail, type PlanningLine } from "@/lib/mail/messages";
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
+import { hourBankBalances, hourBankEnabled } from "./hour-bank";
 import { gridStyle, renderMonthPlanningPdf, type MonthGridCell, type MonthGridGroup } from "@/lib/team/planning-month-pdf";
 import { publicHolidayOn } from "@/lib/forecast/calendar";
 import { writeAudit } from "./audit";
@@ -906,9 +907,14 @@ export async function monthPlanningData(ctx: AccessContext, establishmentId: str
       });
       total += minutes;
       const position = covering[0]?.position?.trim() || e.team;
-      return { position, team: e.team, sort: `${e.lastName.toLowerCase()} ${e.firstName.toLowerCase()}`, row: { name: `${e.firstName} ${e.lastName}`, contract: covering[0]?.weeklyHours ? `${String(Number(covering[0].weeklyHours)).replace(".", ",")}h` : "", cells, hours: fmtHours(minutes), workedDays: worked } };
+      return { id: e.id, position, team: e.team, sort: `${e.lastName.toLowerCase()} ${e.firstName.toLowerCase()}`, row: { bank: undefined as string | undefined, name: `${e.firstName} ${e.lastName}`, contract: covering[0]?.weeklyHours ? `${String(Number(covering[0].weeklyHours)).replace(".", ",")}h` : "", cells, hours: fmtHours(minutes), workedDays: worked } };
     })
     .filter((x): x is NonNullable<typeof x> => !!x);
+  // Bande d'heures activée : solde du compteur à la fin de la semaine du dernier jour du mois.
+  if (await hourBankEnabled(ctx, establishmentId, dbx)) {
+    const bank = new Map((await hourBankBalances(ctx, establishmentId, last, {}, dbx)).map((b) => [b.id, b.balance]));
+    for (const x of rows) { const m = bank.get(x.id) ?? 0; x.row.bank = m === 0 ? "0h" : `${m > 0 ? "+" : "-"}${fmtHours(Math.abs(m))}`; }
+  }
   // Groupes par poste (intitulé du contrat, sinon l'équipe), rangés par équipe puis par poste.
   const groups: MonthGridGroup[] = [];
   for (const x of [...rows].sort((a, b) => a.team.localeCompare(b.team, "fr") || a.position.localeCompare(b.position, "fr") || a.sort.localeCompare(b.sort, "fr"))) {
@@ -940,11 +946,6 @@ export async function monthPlanningPdf(ctx: AccessContext, establishmentId: stri
  * de la semaine affichée. Heures réelles si le shift est validé, sinon planifiées. Contrat sans durée hebdomadaire : null.
  * Indicateur de gestion : ni la paie, ni un décompte d'heures supplémentaires.
  */
-/** Absences qui dispensent des heures du contrat (le repos hebdomadaire et l'indisponibilité n'en font pas partie). */
-/** Absences qui dispensent des heures du contrat dans le compteur (toutes sauf le repos hebdomadaire, l'indisponibilité et l'absence injustifiée). */
-const PAID_ABSENCE_KINDS = new Set(["conge_paye", "maladie", "evenement_familial", "recuperation", "ferie", "formation", "sans_solde",
-  "absence_justifiee", "accident_trajet", "accident_travail", "chomage_partiel", "conge_parental", "conge_maternite", "conge_paternite", "conge_naissance",
-  "examen", "repos_comp_nuit", "recup_ferie", "visite_medicale"]);
 
 export async function cumulativeBalances(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");

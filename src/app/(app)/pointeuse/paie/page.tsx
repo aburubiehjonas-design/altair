@@ -44,6 +44,11 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
       {!est || !p ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-4">
           <p className="text-sm text-muted">{est.name} · paie de {label} : semaines du lundi {fr(p.from)} au dimanche {fr(p.to)} ({p.weeks} semaines dont le lundi tombe dans le mois).</p>
+          {p.hourBank && (
+            <Alert tone="info" title="Bande d'heures activée">
+              Chaque salarié est payé sur la base de son contrat : les heures sup affichées sont celles prévues au contrat (39 h : de la 36e à la 39e heure). L&apos;écart de chaque semaine va au compteur, dans <Link href={`/planning/bande-heures?e=${est.id}`} className="underline">Bande d&apos;heures</Link>.
+            </Alert>
+          )}
           {(planned > 0 || pending > 0) && (
             <Alert tone="warning" title="À vérifier avant l'envoi">
               {planned > 0 && <>{planned} journée(s) comptée(s) d&apos;après le planning faute de shift validé ou de pointage. </>}

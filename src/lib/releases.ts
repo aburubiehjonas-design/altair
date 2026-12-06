@@ -27,6 +27,17 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.241.0",
+    date: "2026-12-06",
+    title: "Bande d'heures : le lissage des heures sur l'année",
+    highlights: [
+      { text: "Planning, menu « ⋯ », « Bande d'heures » : activez-la pour votre restaurant. Chaque salarié est payé sur son contrat ; chaque semaine, l'écart entre ses heures et son contrat s'ajoute à son compteur, remis à 0 au 1er janvier.", href: "/planning/bande-heures" },
+      { text: "Pour chaque salarié : base, heures réalisées, écart et solde cumulé, semaine par semaine. Le solde s'affiche aussi sur le planning à côté du nom." },
+      { text: "Nouveau repos « RB » (récupération bande d'heures) pour faire baisser un compteur positif ; à partir du 1er novembre, ALTAIR indique les jours de RB à poser avant le 1er janvier." },
+      { text: "La préparation de la paie et l'export du mois pour la comptable en tiennent compte (heures sup du contrat seulement, colonne « Bande d'heures »)." },
+    ],
+  },
+  {
     version: "0.240.0",
     date: "2026-12-06",
     title: "Export du mois pour la comptable : un tableau sur une page",
