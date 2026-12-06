@@ -5,6 +5,9 @@
 ### Ajouté (demande de Jonas du 06/12/2026)
 - **Fiche fournisseur** (`/fournisseurs/[id]`) : la carte « Offres » devient « Mercuriale (n) » et porte le bouton « Supprimer toute la mercuriale » (droit `purchases.manage`, confirmation). Il réutilise `archiveSupplierOffersAction` (v0.214) : les offres sont archivées, les commandes, réceptions et factures passées restent intactes. Jusqu'ici le bouton n'apparaissait que sur `/achats/mercuriales` après filtrage par fournisseur. Étape e2e : bouton présent après l'import CSV.
 
+### Corrigé
+- **Test « Catégories Pennylane »** rouge depuis le 06/12 (aussi sur main, déploiement de v0.216.1 bloqué) : la facture simulée datée de J-5 tombe désormais dans le mois en cours, et une charge « other » est proratisée aux jours du mois ; le test lit maintenant le montant sur une période couvrant tout le mois de la facture. Aucun changement de calcul.
+
 ## [0.216.1] — 06/12/2026 — Correction : onglet Congés de la fiche salarié
 
 ### Corrigé (erreur signalée par Jonas, référence 2482472772)
