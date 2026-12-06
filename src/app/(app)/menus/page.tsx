@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Settings2 } from "lucide-react";
+import { LayoutGrid, Settings2 } from "lucide-react";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -54,7 +54,7 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
       <Link href={href("")} aria-current={activeId === "" ? "page" : undefined}
         className={cn("flex h-[88px] w-[88px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border text-center touch-manipulation",
           activeId === "" ? "border-accent bg-accent/8 text-fg" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg")}>
-        <CategoryIcon icon="fork-and-knife-with-plate" className="h-8 w-8" />
+        <LayoutGrid className="h-8 w-8 text-accent" aria-hidden />
         <span className="text-[12px] font-semibold leading-tight">Toutes <span className="num">{recipes.length}</span></span>
       </Link>
       {groups.map((g) => (
