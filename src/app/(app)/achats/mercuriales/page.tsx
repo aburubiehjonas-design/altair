@@ -15,6 +15,7 @@ import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { Badge, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { archiveOfferAction, archiveSupplierOffersAction } from "../actions";
+import { MercurialeFiltersForm } from "./filters-form";
 
 export const metadata: Metadata = { title: "Mercuriales" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date inconnue");
@@ -56,7 +57,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
         { key: "produits", label: "Produits", count: byItem.size, href: href("produits") },
         { key: "references", label: "Références fournisseurs", count: rows.length, href: href("references") },
       ]} />
-      <form method="get" className="mb-5 flex flex-wrap items-center gap-2" role="search" aria-label="Rechercher">
+      <MercurialeFiltersForm>
         {view === "references" && <input type="hidden" name="vue" value="references" />}
         <Select name="fournisseur" defaultValue={sp.fournisseur ?? ""} className="h-11 text-[13px]" aria-label="Fournisseur"><option value="">Tous les fournisseurs</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
         <label className="relative min-w-60 flex-1">
@@ -64,7 +65,10 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
           <span className="sr-only">Produit, référence, fournisseur</span>
           <input name="q" defaultValue={sp.q ?? ""} placeholder="Produit, référence, fournisseur…" className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
         </label>
-      </form>
+      </MercurialeFiltersForm>
+      {!chosen && canDelete && offers.length > 0 && (
+        <p className="mb-4 text-xs text-muted" data-mercuriale-delete-hint>Pour supprimer toute la mercuriale d&apos;un fournisseur, choisissez-le dans la liste ci-dessus (ou ouvrez sa fiche).</p>
+      )}
       {chosen && canDelete && chosenCount > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm" data-mercuriale-delete>
           <span>Mercuriale de <strong>{chosen.name}</strong> : {chosenCount} ligne{chosenCount > 1 ? "s" : ""}.</span>

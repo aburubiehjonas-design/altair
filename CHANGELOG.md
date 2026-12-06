@@ -8,6 +8,14 @@
 - **Assistance (se connecter sur le compte d'un client)** : session sur le compte du propriétaire (ou d'un membre choisi), 2 h au plus, `sessions.impersonator_user_id` ; la session de l'administrateur est gardée dans un cookie de retour. Bandeau bleu « Assistance · client · compte » avec **Quitter** (la déconnexion fait de même). Début et fin au journal d'audit du client (`platform.assistance_start/_end`), chaque écriture faite pendant l'assistance marquée source « assistance ». Aucune « dernière connexion » ni alerte d'appareil pour le client. Refusée sur un client suspendu et sur un compte administrateur ALTAIR ; la session tombe si l'administrateur perd son droit.
 - **Supprimer un client** (`/plateforme/[id]/supprimer`, nom retapé) : toutes les données de l'organisation effacées dans une transaction (graphe des clés étrangères lu en base), gardes « ajout seul » levées pour cette seule organisation (`altair.purge_organization`) ; journal d'audit intact, la ligne de l'organisation reste marquée `deleted_at` et disparaît de la console ; comptes sans autre société anonymisés et désactivés (adresse libérée). Refusée pour une organisation de test ou dont un administrateur ALTAIR est membre.
 - Migration `0146_administration_altair` (`organizations.deleted_at`, `sessions.impersonator_user_id`, fonctions `altair_purge_allows` / `altair_purge_covers`). ADR-222. Tests `tests/integration/platform-admin.test.ts`.
+## [0.217.0] — 06/12/2026 — Supprimer la mercuriale d'un fournisseur depuis sa fiche
+
+### Ajouté (demande de Jonas du 06/12/2026)
+- **Fiche fournisseur** (`/fournisseurs/[id]`) : la carte « Offres » devient « Mercuriale (n) » et porte le bouton « Supprimer toute la mercuriale » (droit `purchases.manage`, confirmation). Il réutilise `archiveSupplierOffersAction` (v0.214) : les offres sont archivées, les commandes, réceptions et factures passées restent intactes. Jusqu'ici le bouton n'apparaissait que sur `/achats/mercuriales` après filtrage par fournisseur. Étape e2e : bouton présent après l'import CSV.
+- **Achats › Mercuriales** : choisir un fournisseur dans la liste relance aussitôt la page (avant il fallait appuyer sur Entrée, sinon le bouton « Supprimer toute la mercuriale » n'apparaissait jamais, signalé par Jonas le 06/12) ; sans fournisseur choisi, une phrase indique comment faire. Étape e2e : choix du fournisseur puis bouton visible.
+
+### Corrigé
+- **Test « Catégories Pennylane »** rouge depuis le 06/12 (aussi sur main, déploiement de v0.216.1 bloqué) : la facture simulée datée de J-5 tombe désormais dans le mois en cours, et une charge « other » est proratisée aux jours du mois ; le test lit maintenant le montant sur une période couvrant tout le mois de la facture. Aucun changement de calcul.
 
 ## [0.216.1] — 06/12/2026 — Correction : onglet Congés de la fiche salarié
 
