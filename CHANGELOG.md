@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.228.0] — 06/12/2026 — Meilleure offre toujours en premier
+
+### Modifié (demande de Jonas du 06/12/2026 : « dans Offres fournisseurs, toujours mettre la meilleure offre en 1er »)
+- **Offres fournisseurs** (fiche prix d'un produit) et **Comparatif** : les offres sont triées par prix ramené à l'unité de base (€/kg, €/L, €/pièce), la meilleure en premier ; les offres non comparables (unité incompatible) viennent à la fin. Avant, l'ordre était alphabétique par fournisseur. Test unitaire. Commandes triait déjà ainsi.
+
 ## [0.227.0] — 06/12/2026 — Base Achats commune : fournisseurs et prix partagés aussi
 
 ### Ajouté (décision de Jonas du 06/12/2026 : « Partage tout »)

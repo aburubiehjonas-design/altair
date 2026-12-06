@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.228.0",
+    date: "2026-12-06",
+    title: "La meilleure offre toujours en premier",
+    highlights: [
+      { text: "Offres fournisseurs et Comparatif : les offres sont rangées du prix au kilo (ou au litre, à la pièce) le plus bas au plus haut ; la meilleure est en tête." },
+    ],
+  },
+  {
     version: "0.227.0",
     date: "2026-12-06",
     title: "Base Achats commune : fournisseurs et prix partagés",

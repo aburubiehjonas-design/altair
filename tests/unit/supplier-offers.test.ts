@@ -27,6 +27,15 @@ describe("Offres fournisseurs normalisées (FIN-PURCH-006)", () => {
       ["a", true, "0", null], ["b", false, "10", null], ["c", false, null, "unité incompatible : pièce ↔ kg"],
     ]);
   });
+  it("meilleure offre toujours en premier, offres non comparables à la fin", () => {
+    const r = compareOffers([
+      { id: "c", priceHt: "3", contentQuantity: "1", contentUnit: "pièce" },
+      { id: "b", priceHt: "2.64", contentQuantity: "1", contentUnit: "kg" },
+      { id: "d", priceHt: "3", contentQuantity: "1", contentUnit: "kg" },
+      { id: "a", priceHt: "12", contentQuantity: "5", contentUnit: "kg" },
+    ], comparisonBase("kg"));
+    expect(r.rows.map((x) => [x.offer.id, x.best])).toEqual([["a", true], ["b", false], ["d", false], ["c", false]]);
+  });
   it("économie potentielle : (dernier prix payé − meilleure offre) × Q12", () => {
     const f = potentialSaving({ lastPaidNormalized: "2.64", best: "2.4", quantity12mInBase: "100", baseLabel: "par kg", firstPurchaseDate: "2025-01-01", today: "2026-11-28", isDemo: false });
     expect(f.value).toBe("24.00");
