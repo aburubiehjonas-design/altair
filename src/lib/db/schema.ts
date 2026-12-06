@@ -43,6 +43,8 @@ export const organizations = pgTable("organizations", {
    * Seuls leurs écrans sont proposés ; les comptes d'avant v0.194 ont les trois.
    */
   modulePacks: jsonb("module_packs").$type<string[]>().notNull().default(sql`'["haccp","rh","achats"]'::jsonb`),
+  /** Base Achats commune (v0.230) : vrai = ce compte ne reçoit que les fournisseurs de la base qui lui sont attribués (platform_supplier_assignments). */
+  platformSuppliersRestricted: boolean("platform_suppliers_restricted").notNull().default(false),
   /**
    * Client supprimé par l'administrateur ALTAIR (/plateforme) : toutes ses données sont effacées, ses comptes sans autre
    * société anonymisés ; seule cette ligne reste, pour que le journal d'audit (ajout seul, chaîné) garde sa référence.
@@ -683,6 +685,17 @@ export const platformCatalogOffers = pgTable("platform_catalog_offers", {
   index("platform_offers_item_idx").on(t.itemId),
   uniqueIndex("platform_offers_active_uq").on(t.supplierId, t.itemId, sql`lower(coalesce(${t.supplierRef}, ''))`).where(sql`${t.archivedAt} IS NULL`),
   check("platform_offers_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
+]);
+
+/** Fournisseurs de la base Achats attribués à un compte en mode « seulement ceux cochés » (v0.230, Admin ALTAIR › fiche client). */
+export const platformSupplierAssignments = pgTable("platform_supplier_assignments", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  supplierId: uuid("supplier_id").notNull().references(() => platformCatalogSuppliers.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  primaryKey({ columns: [t.organizationId, t.supplierId] }),
+  index("platform_supplier_assignments_supplier_idx").on(t.supplierId),
 ]);
 
 export const purchaseItems = pgTable("purchase_items", {

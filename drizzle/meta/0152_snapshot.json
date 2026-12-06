@@ -1,5 +1,5 @@
 {
-  "id": "1e257f2d-8f08-405a-a21d-d425f726df4f",
+  "id": "567c6408-0342-4c31-b142-da4d54211d40",
   "prevId": "a6d6ef0a-e159-4836-a9a9-9ab490f8f650",
   "version": "7",
   "dialect": "postgresql",
@@ -23708,6 +23708,13 @@
           "notNull": true,
           "default": "'[\"haccp\",\"rh\",\"achats\"]'::jsonb"
         },
+        "platform_suppliers_restricted": {
+          "name": "platform_suppliers_restricted",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "deleted_at": {
           "name": "deleted_at",
           "type": "timestamp with time zone",
@@ -26895,6 +26902,108 @@
           "value": "\"platform_settings\".\"id\" = 1"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.platform_supplier_assignments": {
+      "name": "platform_supplier_assignments",
+      "schema": "",
+      "columns": {
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "platform_supplier_assignments_supplier_idx": {
+          "name": "platform_supplier_assignments_supplier_idx",
+          "columns": [
+            {
+              "expression": "supplier_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "platform_supplier_assignments_organization_id_organizations_id_fk": {
+          "name": "platform_supplier_assignments_organization_id_organizations_id_fk",
+          "tableFrom": "platform_supplier_assignments",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "platform_supplier_assignments_supplier_id_platform_catalog_suppliers_id_fk": {
+          "name": "platform_supplier_assignments_supplier_id_platform_catalog_suppliers_id_fk",
+          "tableFrom": "platform_supplier_assignments",
+          "tableTo": "platform_catalog_suppliers",
+          "columnsFrom": [
+            "supplier_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "platform_supplier_assignments_created_by_users_id_fk": {
+          "name": "platform_supplier_assignments_created_by_users_id_fk",
+          "tableFrom": "platform_supplier_assignments",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "platform_supplier_assignments_organization_id_supplier_id_pk": {
+          "name": "platform_supplier_assignments_organization_id_supplier_id_pk",
+          "columns": [
+            "organization_id",
+            "supplier_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.posting_records": {
@@ -43768,20 +43877,6 @@
         },
         "platform_purchasing": {
           "name": "platform_purchasing",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "platform_haccp": {
-          "name": "platform_haccp",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "platform_rh": {
-          "name": "platform_rh",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

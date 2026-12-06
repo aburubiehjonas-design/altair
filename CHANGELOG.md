@@ -3,14 +3,21 @@
 ## [0.232.0] — 06/12/2026 — Admin ALTAIR : équipe par module et inventaires de tous les comptes
 
 ### Ajouté (vision de Jonas du 06/12/2026 : « ALTAIR ADMIN comme une équipe de 3 personnes », une par module)
-- **Pôles** HACCP, RH & Planning, Achats (`users.platform_haccp`, `users.platform_rh`, et `platform_purchasing` de la v0.226 pour Achats). Migration `0152_equipe_admin`. `platformAccess()` (src/lib/services/platform.ts) relit les droits en base.
+- **Pôles** HACCP, RH & Planning, Achats (`users.platform_haccp`, `users.platform_rh`, et `platform_purchasing` de la v0.226 pour Achats). Migration `0153_equipe_admin`. `platformAccess()` (src/lib/services/platform.ts) relit les droits en base.
 - **Onglet Équipe** (`/plateforme/equipe`, super-administrateur seulement) : liste de l'équipe, pôles cochés par personne (aucun = retiré), invitation par nom + e-mail + pôles. Adresse inconnue : compte créé dans la société ALTAIR en « Lecture seule » et lien d'invitation habituel par e-mail ; adresse connue : pôles ajoutés à son compte. Journal `platform.team_poles`, sessions du membre fermées à chaque changement.
 - **Périmètre d'un pôle** : lien « Admin ALTAIR » dans le menu ; onglet Clients limité aux clients ayant son module (jamais la société ALTAIR ni la démonstration), fiche client, « Se connecter » (assistance tracée) ; le pôle Achats a aussi la Base Achats. Ni Site, ni Équipe, ni renommer, suspendre ou supprimer. Une assistance tombe si la personne perd ses pôles.
-- Le lien « Base Achats ALTAIR » du menu devient « Admin ALTAIR » pour le pôle Achats. Tests `tests/integration/platform-team.test.ts`, ADR-228.
+- Le lien « Base Achats ALTAIR » du menu devient « Admin ALTAIR » pour le pôle Achats. Tests `tests/integration/platform-team.test.ts`, ADR-229.
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « dans ADMIN avoir les inventaires de tous les comptes », « ADMIN n'a pas de restaurant »)
 - **Onglet Inventaires** (`/plateforme/inventaires`, super-administrateur et pôle Achats) : inventaires de tous les comptes (date, client, établissement, libellé, nombre de produits, valeur HT, état), filtres client et état ; détail en lecture seule (`/plateforme/inventaires/[id]` : produit, famille, quantité, prix unitaire, valeur). Valeurs telles qu'enregistrées par le restaurant, aucune écriture. Pôle Achats : clients Achats seulement ; client supprimé masqué. Service `src/lib/services/platform-inventories.ts` (withoutTenant), tests `tests/integration/platform-inventories.test.ts`.
 - **Administrateur sans restaurant** : l'accueil `/` ouvre `/plateforme` pour le super-administrateur dont le compte n'a aucun établissement, et toujours pour un membre d'un pôle.
+
+## [0.231.0] — 06/12/2026 — Fournisseurs de la Base Achats choisis par compte client
+
+### Ajouté (demande de Jonas du 06/12/2026 : « attribuer des fournisseurs au compte sélectionné pour avoir que ce sélectionné pour le compte »)
+- **Admin ALTAIR › fiche client › Fournisseurs du compte** (clients Achats) : « Tous les fournisseurs » (par défaut, comme avant) ou « Seulement ceux cochés », liste rangée par famille.
+- En mode « cochés », le compte ne reçoit que ces fournisseurs, leurs prix et les produits qu'ils vendent ; un nouveau fournisseur de la base ne lui arrive plus. Un fournisseur décoché est retiré : ses prix non modifiés, puis sa fiche et ses produits s'ils n'ont jamais servi (commande, facture, inventaire, fiche technique). Retour à « tous » : tout ce qui manque arrive.
+- Table `platform_supplier_assignments`, colonne `organizations.platform_suppliers_restricted`, migration `0152_attribution_fournisseurs` (RLS), ADR-228, K-359. Test d'intégration (droits, retrait, nouveau fournisseur, retour à « tous »).
 
 ## [0.230.0] — 06/12/2026 — Compte administrateur ALTAIR
 

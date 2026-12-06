@@ -106,6 +106,42 @@ const sameOffer = (a: Pick<OfferValues, "priceHt" | "contentQuantity" | "packLab
 
 /* ───────────── Copie chez un restaurant ───────────── */
 
+type CatalogItemRow = typeof schema.platformCatalogItems.$inferSelect;
+
+/** Fournisseurs de la base autorisés pour un compte (v0.230) : null = tous (par défaut), sinon ceux attribués depuis l'Admin. */
+export async function allowedSuppliers(tx: Tx | DB, organizationId: string): Promise<Set<string> | null> {
+  const [o] = await tx.select({ r: schema.organizations.platformSuppliersRestricted }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
+  if (!o?.r) return null;
+  const rows = await tx.select({ id: schema.platformSupplierAssignments.supplierId }).from(schema.platformSupplierAssignments).where(eq(schema.platformSupplierAssignments.organizationId, organizationId));
+  return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * Ajoute des produits de la base dans une organisation (sans doublon nom + unité ; un produit identique non relié est relié).
+ * Compte limité à certains fournisseurs (v0.230) : seulement les produits qu'un de ses fournisseurs vend dans la base.
+ */
+export async function addItemsToOrganization(tx: Tx, organizationId: string, items: CatalogItemRow[], userId: string | null): Promise<number> {
+  const allowed = await allowedSuppliers(tx, organizationId);
+  let list = items;
+  if (allowed) {
+    if (!allowed.size || !items.length) return 0;
+    const sold = await tx.selectDistinct({ id: O().itemId }).from(O()).where(and(isNull(O().archivedAt), inArray(O().itemId, items.map((i) => i.id)), inArray(O().supplierId, [...allowed])));
+    const ok = new Set(sold.map((r) => r.id));
+    list = items.filter((i) => ok.has(i.id));
+  }
+  let added = 0;
+  const I = schema.purchaseItems;
+  for (const c of list) {
+    const [same] = await tx.select({ id: I.id, link: I.platformItemId }).from(I)
+      .where(and(eq(I.organizationId, organizationId), eq(I.unit, c.unit), sql`lower(${I.name}) = ${c.name.toLowerCase()}`)).limit(1);
+    if (same) { if (!same.link) await tx.update(I).set({ platformItemId: c.id }).where(eq(I.id, same.id)); continue; }
+    await tx.insert(I).values({ organizationId, name: c.name, unit: c.unit, category: c.category, family: c.family, packLabel: c.packLabel, packSize: c.packSize, platformItemId: c.id });
+    added++;
+  }
+  if (added) await writeAudit(tx, { organizationId, userId, action: "product.platform_add", entityType: "organization", entityId: organizationId, after: { added, source: "base_achats_altair" } });
+  return added;
+}
+
 /** Auteur des lignes créées chez un restaurant : l'utilisateur de l'action, sinon le propriétaire du restaurant. */
 async function authorFor(tx: Tx, organizationId: string, userId: string | null): Promise<string | null> {
   if (userId) return userId;
@@ -118,8 +154,16 @@ async function authorFor(tx: Tx, organizationId: string, userId: string | null):
  * modifié), prix seulement sur un produit relié de même unité, prix déjà présent relié. Les produits sans fournisseur habituel
  * reçoivent le moins cher comme fournisseur habituel et prix catalogue.
  */
-export async function addSuppliersAndOffers(tx: Tx, organizationId: string, suppliers: PSupplier[], offers: POffer[], userId: string | null) {
+export async function addSuppliersAndOffers(tx: Tx, organizationId: string, suppliersIn: PSupplier[], offersIn: POffer[], userId: string | null) {
+  const allowed = await allowedSuppliers(tx, organizationId);
+  const suppliers = allowed ? suppliersIn.filter((s) => allowed.has(s.id)) : suppliersIn;
+  const offers = allowed ? offersIn.filter((o) => allowed.has(o.supplierId)) : offersIn;
   if (!suppliers.length && !offers.length) return { suppliers: 0, offers: 0 };
+  // Compte limité : les produits de ses fournisseurs arrivent avec eux.
+  if (allowed && offers.length) {
+    const its = await tx.select().from(schema.platformCatalogItems).where(and(isNull(schema.platformCatalogItems.archivedAt), isNull(schema.platformCatalogItems.hiddenAt), inArray(schema.platformCatalogItems.id, [...new Set(offers.map((o) => o.itemId))])));
+    await addItemsToOrganization(tx, organizationId, its, userId);
+  }
   const author = await authorFor(tx, organizationId, userId);
   if (!author) return { suppliers: 0, offers: 0 };
   const RS = schema.suppliers, RI = schema.purchaseItems, RO = schema.supplierOffers;
@@ -437,4 +481,98 @@ export function mergeSupplier(cur: SupplierValues, next: SupplierValues, fromPla
   if (out.deliveryFeeMode !== "fixed") out.deliveryFeeFixed = null;
   if (out.deliveryFeeMode !== "tiers") out.deliveryFeeTiers = null;
   return out as SupplierValues;
+}
+
+/* ───────────── Fournisseurs attribués à un compte (v0.230) ───────────── */
+
+/** Retire d'un compte un fournisseur de la base qui ne lui est plus attribué : prix non modifiés, puis fiche et produits inutilisés. */
+async function removeSupplierFromOrganization(tx: Tx, organizationId: string, platformSupplierId: string, userId: string) {
+  const RS = schema.suppliers, RO = schema.supplierOffers, RI = schema.purchaseItems;
+  const [r] = await tx.select().from(RS).where(and(eq(RS.organizationId, organizationId), eq(RS.platformSupplierId, platformSupplierId), isNull(RS.archivedAt)));
+  if (!r) return { prices: 0, supplier: 0, items: 0 };
+  const linked = await tx.select({ o: RO, base: O() }).from(RO).innerJoin(O(), eq(O().id, RO.platformOfferId)).where(and(eq(RO.supplierId, r.id), isNull(RO.archivedAt)));
+  let prices = 0;
+  const itemIds = new Set<string>();
+  for (const { o, base } of linked) {
+    if (!sameOffer(o, base)) continue;
+    await tx.update(RO).set({ archivedAt: new Date(), updatedBy: userId, updatedAt: new Date() }).where(eq(RO.id, o.id));
+    itemIds.add(o.itemId);
+    prices++;
+  }
+  let supplier = 0;
+  const used = await tx.execute(sql`SELECT EXISTS (SELECT 1 FROM purchase_orders WHERE supplier_id = ${r.id}) OR EXISTS (SELECT 1 FROM purchase_invoices WHERE supplier_id = ${r.id}) AS used`);
+  const [left] = await tx.select({ id: RO.id }).from(RO).where(and(eq(RO.supplierId, r.id), isNull(RO.archivedAt))).limit(1);
+  if (!(used.rows[0] as { used?: boolean } | undefined)?.used && !left) { await tx.update(RS).set({ archivedAt: new Date() }).where(eq(RS.id, r.id)); supplier = 1; }
+  // Produits de la base devenus sans aucun prix, jamais utilisés : retirés aussi.
+  let items = 0;
+  for (const itemId of itemIds) {
+    const [it] = await tx.select().from(RI).where(and(eq(RI.id, itemId), isNull(RI.archivedAt)));
+    if (!it?.platformItemId) continue;
+    const [other] = await tx.select({ id: RO.id }).from(RO).where(and(eq(RO.itemId, itemId), isNull(RO.archivedAt))).limit(1);
+    if (other) continue;
+    const used = await tx.execute(sql`SELECT EXISTS (SELECT 1 FROM purchase_invoice_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM purchase_order_lines WHERE item_id = ${itemId})
+      OR EXISTS (SELECT 1 FROM inventory_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM recipe_lines WHERE item_id = ${itemId}) OR EXISTS (SELECT 1 FROM stock_losses WHERE item_id = ${itemId}) AS used`);
+    if ((used.rows[0] as { used?: boolean } | undefined)?.used) continue;
+    await tx.update(RI).set({ archivedAt: new Date(), updatedAt: new Date() }).where(eq(RI.id, itemId));
+    items++;
+  }
+  await writeAudit(tx, { organizationId, userId, action: "supplier.platform_remove", entityType: "supplier", entityId: r.id, after: { prices, supplierArchived: !!supplier, items, source: "base_achats_altair" } });
+  return { prices, supplier, items };
+}
+
+async function assertAdmin(userId: string, dbx: DB) {
+  if ((await assertCatalogManager(userId, dbx)) !== "admin") throw new PlatformActionError("Réservé au super-administrateur.");
+}
+
+/** Fournisseurs de la base et ceux attribués à un compte (fiche client de l'Admin). */
+export async function listOrganizationSuppliersUnscoped(adminUserId: string, organizationId: string, dbx: DB = defaultDb) {
+  await assertAdmin(adminUserId, dbx);
+  if (!z.string().uuid().safeParse(organizationId).success) throw new PlatformActionError("Client introuvable.");
+  const [o] = await dbx.select({ r: schema.organizations.platformSuppliersRestricted }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
+  if (!o) throw new PlatformActionError("Client introuvable.");
+  const suppliers = await dbx.select({ id: S().id, name: S().name, family: S().family, hiddenAt: S().hiddenAt }).from(S()).where(isNull(S().archivedAt)).orderBy(asc(sql`lower(coalesce(${S().family}, 'zzz'))`), asc(sql`lower(${S().name})`));
+  const assigned = await dbx.select({ id: schema.platformSupplierAssignments.supplierId }).from(schema.platformSupplierAssignments).where(eq(schema.platformSupplierAssignments.organizationId, organizationId));
+  return { restricted: o.r, assigned: new Set(assigned.map((a) => a.id)), suppliers };
+}
+
+/**
+ * Choisit les fournisseurs de la base d'un compte : « tous » (par défaut) ou « seulement ceux cochés ». Les fournisseurs
+ * nouvellement autorisés arrivent aussitôt (fiche, prix, produits) ; ceux retirés partent (prix non modifiés, puis fiche et
+ * produits jamais utilisés), sans toucher ce que le restaurant a changé ou déjà utilisé.
+ */
+export async function setOrganizationSuppliersUnscoped(adminUserId: string, organizationId: string, input: { restricted: boolean; supplierIds: string[] }, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertAdmin(adminUserId, dbx);
+  if (!z.string().uuid().safeParse(organizationId).success) throw new PlatformActionError("Client introuvable.");
+  const ids = [...new Set(input.supplierIds.filter((x) => z.string().uuid().safeParse(x).success))];
+  return dbx.transaction(async (tx) => {
+    const [org] = await tx.select({ id: schema.organizations.id, deletedAt: schema.organizations.deletedAt, isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
+    if (!org || org.deletedAt || org.isDemo) throw new PlatformActionError("Client introuvable.");
+    const before = await allowedSuppliers(tx, organizationId);
+    const base = await tx.select().from(S()).where(isNull(S().archivedAt));
+    const valid = new Set(base.map((b) => b.id));
+    const chosen = ids.filter((x) => valid.has(x));
+    await tx.update(schema.organizations).set({ platformSuppliersRestricted: input.restricted }).where(eq(schema.organizations.id, organizationId));
+    await tx.delete(schema.platformSupplierAssignments).where(eq(schema.platformSupplierAssignments.organizationId, organizationId));
+    if (input.restricted && chosen.length) await tx.insert(schema.platformSupplierAssignments).values(chosen.map((supplierId) => ({ organizationId, supplierId, createdBy: adminUserId })));
+    // Retraits : fournisseurs reliés qui ne sont plus autorisés.
+    let removed = 0;
+    if (input.restricted) {
+      const keep = new Set(chosen);
+      const linked = await tx.select({ link: schema.suppliers.platformSupplierId }).from(schema.suppliers)
+        .where(and(eq(schema.suppliers.organizationId, organizationId), isNull(schema.suppliers.archivedAt), sql`${schema.suppliers.platformSupplierId} IS NOT NULL`));
+      for (const l of linked) if (!keep.has(l.link!)) { await removeSupplierFromOrganization(tx, organizationId, l.link!, adminUserId); removed++; }
+    }
+    // Ajouts : « tous » = fournisseurs et produits visibles ; « cochés » = ceux-là, même masqués.
+    const toAdd = input.restricted ? base.filter((b) => chosen.includes(b.id)) : base.filter((b) => !b.hiddenAt);
+    if (!input.restricted && before) {
+      const items = await tx.select().from(schema.platformCatalogItems).where(and(isNull(schema.platformCatalogItems.archivedAt), isNull(schema.platformCatalogItems.hiddenAt)));
+      await addItemsToOrganization(tx, organizationId, items, adminUserId);
+    }
+    const offers = toAdd.length ? await tx.select({ o: O() }).from(O()).innerJoin(schema.platformCatalogItems, eq(schema.platformCatalogItems.id, O().itemId))
+      .where(and(isNull(O().archivedAt), isNull(schema.platformCatalogItems.archivedAt), inArray(O().supplierId, toAdd.map((s) => s.id)))) : [];
+    const added = await addSuppliersAndOffers(tx, organizationId, toAdd, offers.map((r) => r.o), adminUserId);
+    const out = { restricted: input.restricted, assigned: chosen.length, suppliersAdded: added.suppliers, pricesAdded: added.offers, suppliersRemoved: removed };
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.catalog_assign", entityType: "organization", entityId: organizationId, ip: meta.ip, after: { ...out, supplierIds: chosen } });
+    return out;
+  });
 }

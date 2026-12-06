@@ -7,6 +7,8 @@ import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { PACK_LABEL, isPackCode } from "@/lib/modules/packs";
 import { PlatformActionError, platformAccess } from "@/lib/services/platform";
 import { getPlatformClient } from "@/lib/services/platform-admin";
+import { listOrganizationSuppliers } from "@/lib/services/platform-catalog";
+import { SuppliersCard } from "./suppliers-card";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, Input, tableClass } from "@/components/ui/primitives";
 import { reactivateOrganizationAction, renameClientAction, startAssistanceAction, suspendOrganizationAction } from "../actions";
@@ -22,6 +24,8 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
   if (!access) notFound();
   const { id } = await params;
   const c = await getPlatformClient(s.user.id, id).catch((e) => { if (e instanceof PlatformActionError) notFound(); throw e; });
+  // Fournisseurs attribués (v0.231) : réservé au super-administrateur (service relu en base).
+  const base = access.admin ? await listOrganizationSuppliers(s.user.id, id) : null;
   const protectedOrg = c.isTest || c.members.some((m) => m.platformAdmin);
   // Membre d'un pôle : seulement « Se connecter » (ni renommer, ni suspendre, ni supprimer).
   const admin = access.admin;
@@ -108,6 +112,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
           </div>
         </Card>
       </div>
+      {base && c.modulePacks.includes("achats") && <SuppliersCard organizationId={c.id} restricted={base.restricted} assigned={base.assigned} suppliers={base.suppliers} />}
     </>
   );
 }

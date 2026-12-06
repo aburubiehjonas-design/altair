@@ -345,7 +345,13 @@
 
 **Conséquence.** À l'inscription, un restaurant reçoit produits, fournisseurs et prix dans la même transaction (insertions de prix par lots de 500).
 
-## ADR-228 — Équipe Admin ALTAIR par pôle de module (v0.232, 06/12/2026)
+## ADR-228 — Fournisseurs de la base Achats attribués par compte (v0.231, 06/12/2026)
+
+**Contexte.** Le porteur veut choisir, depuis l'Admin, les fournisseurs de la base commune qu'un client reçoit.
+
+**Décision.** `organizations.platform_suppliers_restricted` (faux par défaut = tous) et table `platform_supplier_assignments` (organisation × fournisseur de la base, RLS). Tous les points d'entrée de copie (inscription, ajout d'Achats, ajout ou import dans la base) passent par `addItemsToOrganization` / `addSuppliersAndOffers`, qui filtrent sur les fournisseurs autorisés ; en mode limité, un produit n'est copié que s'il est vendu par un fournisseur autorisé. Décocher retire sans écraser : prix non modifiés archivés, fiche et produits archivés seulement s'ils n'ont jamais servi. Réservé au super-administrateur.
+
+## ADR-229 — Équipe Admin ALTAIR par pôle de module (v0.232, 06/12/2026)
 
 **Contexte.** Jonas voit l'Admin ALTAIR comme une équipe de trois personnes, une par module (HACCP, RH & Planning, Achats / centrale d'achat) ; les comptes clients ne font que le nécessaire pour leur restaurant.
 
