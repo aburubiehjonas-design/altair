@@ -278,7 +278,7 @@
 - Complément du même jour (« image des vrais produits pas logo ») : la vraie photo vient de l'article Wikipédia du mot reconnu, cherchée par le serveur (route `/produits/photo/<mot>`, mots ambigus redirigés : « bar » → « Bar (poisson) »), servie depuis ALTAIR (aucune image externe dans la page, CSP inchangée), gardée 7 jours en mémoire ; l'illustration reste le secours. Écartés : Open Food Facts (produits emballés seulement), banques de photos (clé d'API, conditions commerciales).
 - Écrans : disposition des captures envoyées par le porteur (barre du bas arrondie avec « Menu » au centre, onglets à compteurs, lignes produit avec image et « + Ajouter », barre « Voir mon panier », cartes par date) ; couleurs, logo et textes ALTAIR, jamais ceux de l'autre application (choix du porteur sur la carte du 05/12/2026).
 
-## ADR-222 — Espace administrateur ALTAIR : assistance sur le compte d'un client et suppression d'un client (v0.217, 06/12/2026)
+## ADR-222 — Espace administrateur ALTAIR : assistance sur le compte d'un client et suppression d'un client (v0.219, 06/12/2026)
 
 **Contexte.** Jonas veut que son premier compte (super-administrateur, société « TEST ») soit l'administrateur d'ALTAIR : voir les clients, se connecter sur leur compte pour les aider, les supprimer, le tout minimaliste.
 

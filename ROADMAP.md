@@ -1,6 +1,6 @@
 # Feuille de route
 
-**06/12/2026 (v0.217)** : espace administrateur ALTAIR (clients, assistance sur le compte d'un client, suspension, suppression).
+**06/12/2026 (v0.219)** : espace administrateur ALTAIR (clients, assistance sur le compte d'un client, suspension, suppression).
 
 **05/12/2026 (v0.212)** : fiche salarié refaite sur le modèle demandé par le porteur (contrats, temps de travail et disponibilités, congés, documents, mutuelle, transport).
 

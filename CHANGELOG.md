@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.217.0] — 06/12/2026 — Espace administrateur ALTAIR
+## [0.219.0] — 06/12/2026 — Espace administrateur ALTAIR
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « tout ce qu'il faut à l'administrateur, minimaliste »)
 - **Admin ALTAIR** (`/plateforme`, lien « Admin ALTAIR » sous le logo, super-administrateur seulement) : onglets **Clients** et **Site**. Clients : 4 chiffres (clients, établissements, comptes actifs, suspendus), recherche par nom ou adresse, tableau Client / Propriétaire / Établ. / Comptes / Créé / Dernière connexion / État, bouton « Se connecter ». Site : supervision, inscriptions, boîte d'envoi (déplacés depuis l'ancienne page, textes raccourcis).
