@@ -57,7 +57,7 @@ export default async function PlatformPage({ searchParams }: { searchParams: Pro
                   <tr key={o.id}>
                     <td>
                       <Link href={`/plateforme/${o.id}`} className="font-medium text-fg hover:text-accent">{o.name}</Link>
-                      {o.kind !== "production" && <Badge tone={o.kind === "test" ? "info" : "demo"} className="ml-2">{o.kind === "test" ? "Test" : "Démo"}</Badge>}
+                      {o.kind !== "production" && <Badge tone={o.kind === "test" ? "info" : "demo"} className="ml-2">{o.kind === "test" ? "ALTAIR" : "Démo"}</Badge>}
                     </td>
                     <td className="text-muted">{o.ownerEmail ?? "—"}</td>
                     <td className="num text-right">{o.establishments}</td>

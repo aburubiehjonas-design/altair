@@ -46,6 +46,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <dt className="text-muted">Nom</dt><dd>{st.displayName}</dd>
             <dt className="text-muted">E-mail</dt><dd className="break-all">{st.email}</dd>
             <dt className="text-muted">Rôle</dt><dd>{ROLE_LABEL[s.ctx.role]} · {s.org.name}</dd>
+            {s.user.platformAdmin && <><dt className="text-muted">ALTAIR</dt><dd>Administrateur : tous les clients, tous les accès</dd></>}
             <dt className="text-muted">Dernière connexion</dt><dd>{fmt(st.lastLoginAt)}</dd>
             <dt className="text-muted">Mot de passe</dt><dd>{st.passwordChangedAt ? `modifié le ${fmt(st.passwordChangedAt)}` : "jamais modifié depuis la création du compte"}</dd>
           </dl>

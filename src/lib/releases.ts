@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.230.0",
+    date: "2026-12-06",
+    title: "Compte administrateur ALTAIR",
+    highlights: [
+      { text: "Admin ALTAIR : le crayon à côté du nom d'un client le renomme (par exemple votre société « TEST » en « ALTAIR »).", href: "/plateforme" },
+      { text: "Votre profil indique « Administrateur : tous les clients, tous les accès » ; le menu affiche « Compte ALTAIR » au lieu de « Société de test »." },
+    ],
+  },
+  {
     version: "0.229.0",
     date: "2026-12-06",
     title: "Famille du produit en un geste, logos fournisseurs expliqués",
