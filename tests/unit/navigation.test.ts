@@ -168,4 +168,13 @@ describe("Centrale d'achat réservée à l'administration ALTAIR (v0.233)", () =
     const ctx = { role: "purchasing" } as unknown as AccessContext;
     expect(navigationFor(ctx, { hasEmployee: false, centralPurchasing: false }).tabs).not.toContain("/stocks");
   });
+  it("compte ALTAIR (v0.242) : supervision des établissements et centrale, sans Commander ni Réceptions", async () => {
+    const { categoriesFor, platformPurchasingEntries } = await import("@/lib/shell/categories");
+    expect(platformPurchasingEntries(["achats"]).map((e) => e.href)).toEqual(["/plateforme/commandes", "/plateforme/avoirs", "/plateforme/fiches", "/plateforme/inventaires", "/plateforme/achats", "/achats/mercuriales", "/fournisseurs", "/achats/comparatif"]);
+    expect(platformPurchasingEntries([]).map((e) => e.href)).toEqual(["/plateforme/commandes", "/plateforme/avoirs", "/plateforme/fiches", "/plateforme/inventaires", "/plateforme/achats"]);
+    const achats = (o: { centralPurchasing?: boolean; platformSupervision?: boolean }) => categoriesFor([], ["achats", "stocks", "menus"], () => true, o).find((c) => c.code === "achats")!.entries.map((e) => e.href);
+    const admin = achats({ centralPurchasing: true, platformSupervision: true });
+    for (const h of ["/achats/catalogue", "/achats/receptions", "/achats/appareils", "/achats/commandes"]) expect(admin).not.toContain(h);
+    expect(achats({ centralPurchasing: true })).toContain("/achats/catalogue"); // centrale avec restaurants (démonstration) : inchangé
+  });
 });

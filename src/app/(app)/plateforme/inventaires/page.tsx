@@ -7,40 +7,27 @@ import { listAllInventories } from "@/lib/services/platform-inventories";
 import { Money, formatEUR } from "@/lib/finance";
 import { Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PlatformTabs, dateFr, dateTimeFr } from "../tabs";
+import { SupervisionFilter, parsePlace } from "../supervision-filter";
+import { listSupervisionPlaces } from "@/lib/services/platform-supervision";
 
 export const metadata: Metadata = { title: "Inventaires · Administration ALTAIR" };
 export const dynamic = "force-dynamic";
 
-const select = "h-9 rounded-lg border border-border bg-surface px-2.5 text-sm text-fg";
 
 /** Inventaires de tous les comptes, en lecture (super-administrateur ou pôle Achats). */
-export default async function PlatformInventoriesPage({ searchParams }: { searchParams: Promise<{ client?: string; etat?: string }> }) {
+export default async function PlatformInventoriesPage({ searchParams }: { searchParams: Promise<{ lieu?: string; etat?: string }> }) {
   const s = await requirePage();
   const access = await platformAccess(s.user.id);
   if (!access || !(access.admin || access.poles.includes("achats"))) notFound();
   const sp = await searchParams;
-  const all = await listAllInventories(s.user.id);
-  const clients = [...new Map(all.map((r) => [r.organizationId, r.organizationName])).entries()].sort((a, b) => a[1].localeCompare(b[1], "fr"));
-  const rows = all.filter((r) => (!sp.client || r.organizationId === sp.client) && (!sp.etat || r.status === sp.etat));
+  // v0.242 : filtre par client ou par établissement, comme les commandes, avoirs et fiches techniques.
+  const [places, rows] = await Promise.all([listSupervisionPlaces(s.user.id), listAllInventories(s.user.id, { ...parsePlace(sp.lieu), status: sp.etat })]);
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
       <PlatformTabs active="inventaires" admin={access.admin} achats />
       <Card className="p-0 sm:p-0">
-        <form method="get" className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
-          <label htmlFor="inv-client" className="sr-only">Client</label>
-          <select id="inv-client" name="client" defaultValue={sp.client ?? ""} className={select}>
-            <option value="">Tous les clients</option>
-            {clients.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-          <label htmlFor="inv-etat" className="sr-only">État</label>
-          <select id="inv-etat" name="etat" defaultValue={sp.etat ?? ""} className={select}>
-            <option value="">Tous</option>
-            <option value="validated">Validés</option>
-            <option value="draft">En cours</option>
-          </select>
-          <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm font-medium hover:border-accent hover:text-accent">Filtrer</button>
-        </form>
+        <SupervisionFilter places={places} lieu={sp.lieu} etat={sp.etat} states={{ validated: "Validés", draft: "En cours" }} />
         {rows.length === 0 ? <div className="p-4"><EmptyState title="Aucun inventaire" /></div> : (
           <div className="overflow-x-auto px-2 pb-2">
             <table className={tableClass} data-inventaires>

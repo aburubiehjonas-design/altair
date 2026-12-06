@@ -1,9 +1,10 @@
 import Link from "next/link";
 
-type Tab = "clients" | "inventaires" | "site" | "achats" | "equipe";
+type Tab = "clients" | "commandes" | "avoirs" | "fiches" | "inventaires" | "site" | "achats" | "equipe";
 /**
- * Onglets de l'espace administrateur ALTAIR : Clients · Inventaires · Site · Base Achats · Équipe. Super-administrateur : tous.
- * Membre d'un pôle : Clients (ceux de son module), plus Inventaires et Base Achats pour le pôle Achats.
+ * Onglets de l'espace administrateur ALTAIR : Clients · Commandes · Avoirs · Fiches techniques · Inventaires · Site · Base Achats · Équipe.
+ * Super-administrateur : tous. Membre d'un pôle : Clients (ceux de son module), plus la supervision Achats (v0.242 : commandes,
+ * avoirs, fiches techniques et inventaires de tous les établissements) et la Base Achats pour le pôle Achats.
  */
 export function PlatformTabs({ active, admin = true, achats = true }: { active: Tab; admin?: boolean; achats?: boolean }) {
   const tab = (key: Tab, href: string, label: string) => (
@@ -13,6 +14,9 @@ export function PlatformTabs({ active, admin = true, achats = true }: { active: 
   return (
     <nav aria-label="Administration ALTAIR" className="mb-6 flex flex-wrap gap-1">
       {tab("clients", "/plateforme", "Clients")}
+      {(admin || achats) && tab("commandes", "/plateforme/commandes", "Commandes")}
+      {(admin || achats) && tab("avoirs", "/plateforme/avoirs", "Avoirs")}
+      {(admin || achats) && tab("fiches", "/plateforme/fiches", "Fiches techniques")}
       {(admin || achats) && tab("inventaires", "/plateforme/inventaires", "Inventaires")}
       {admin && tab("site", "/plateforme/site", "Site")}
       {(admin || achats) && tab("achats", "/plateforme/achats", "Base Achats")}

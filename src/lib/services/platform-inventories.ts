@@ -43,7 +43,7 @@ async function visibleOrganizations(access: PlatformAccess, dbx: DB) {
   return rows.filter((r) => access.admin || (!r.isTest && !r.isDemo && clientInScope(scope, r.packs)));
 }
 
-async function listAllInventoriesUnscoped(adminId: string, filters: { organizationId?: string; status?: string } = {}, dbx: DB = defaultDb): Promise<PlatformInventoryRow[]> {
+async function listAllInventoriesUnscoped(adminId: string, filters: { organizationId?: string; establishmentId?: string; status?: string } = {}, dbx: DB = defaultDb): Promise<PlatformInventoryRow[]> {
   const access = await assertPlatformAccess(adminId, dbx);
   if (!canSeeInventories(access)) throw new PlatformAccessError();
   const orgs = await visibleOrganizations(access, dbx);
@@ -55,6 +55,8 @@ async function listAllInventoriesUnscoped(adminId: string, filters: { organizati
   const e = schema.establishments;
   const conds = [inArray(i.organizationId, ids)];
   if (filters.status === "draft" || filters.status === "validated") conds.push(eq(i.status, filters.status));
+  // Filtre par établissement (v0.242) ; un identifiant invalide ne renvoie rien.
+  if (filters.establishmentId) conds.push(z.string().uuid().safeParse(filters.establishmentId).success ? eq(i.establishmentId, filters.establishmentId) : sql`false`);
   const rows = await dbx.select({
     id: i.id, organizationId: i.organizationId, establishmentName: e.name, countDate: i.countDate, label: i.label,
     status: i.status, totalValue: i.totalValue, validatedAt: i.validatedAt,
