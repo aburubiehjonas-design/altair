@@ -23,12 +23,14 @@ export function ModuleHeader({ title, back = "/achats/accueil", searchHref, addH
 /** Image d'un produit (vraie photo, sinon illustration) dans un cadre arrondi, comme une vignette photo. */
 export function ProductThumb({ src, size = "md" }: { src: string; size?: "sm" | "md" | "lg" | "xl" }) {
   const photo = src.startsWith("/produits/photo/") || src.startsWith("/media/");
+  // Photo de la base (v0.239) : détourée (fond transparent), posée entière sur fond blanc au lieu d'être rognée.
+  const cutout = src.startsWith("/produits/photo/");
   const box = size === "sm" ? "h-9 w-9 rounded-full" : size === "lg" ? "h-full w-full rounded-none" : size === "xl" ? "h-20 w-20 rounded-2xl sm:h-24 sm:w-24" : "h-16 w-16 rounded-2xl sm:h-[72px] sm:w-[72px]";
-  const pad = photo ? "" : size === "sm" ? "p-1.5" : size === "lg" ? "p-[18%]" : size === "xl" ? "p-3.5" : "p-2.5";
+  const pad = cutout ? (size === "sm" ? "p-0.5" : "p-1") : photo ? "" : size === "sm" ? "p-1.5" : size === "lg" ? "p-[18%]" : size === "xl" ? "p-3.5" : "p-2.5";
   return (
-    <span className={`grid shrink-0 place-items-center overflow-hidden border border-border bg-surface-2/60 ${size === "lg" ? "border-0" : ""} ${box} ${pad}`} aria-hidden>
+    <span className={`grid shrink-0 place-items-center overflow-hidden border border-border ${cutout ? "bg-white" : "bg-surface-2/60"} ${size === "lg" ? "border-0" : ""} ${box} ${pad}`} aria-hidden>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="" className={`h-full w-full ${photo ? "object-cover" : "object-contain"}`} loading="lazy" decoding="async" />
+      <img src={src} alt="" className={`h-full w-full ${photo && !cutout ? "object-cover" : "object-contain"}`} loading="lazy" decoding="async" />
     </span>
   );
 }

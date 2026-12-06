@@ -17,12 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.239.0",
+    version: "0.240.0",
     date: "2026-12-06",
     title: "Export du mois pour la comptable : un tableau sur une page",
     highlights: [
       { text: "L'export du mois (Planning, menu « ⋯ ») tient maintenant dans un seul tableau : les salariés groupés par poste à gauche, une case par jour du 1er à la fin du mois.", href: "/planning" },
       { text: "Chaque case dit tout en un coup d'œil : les heures du jour travaillé, « R » pour le repos hebdomadaire, « MA » pour un arrêt maladie, « CP » pour un congé payé… avec une couleur par type et une légende en bas de page." },
+    ],
+  },
+  {
+    version: "0.239.0",
+    date: "2026-12-06",
+    title: "Photos des produits sans fond",
+    highlights: [
+      { text: "Admin ALTAIR › Base Achats : « Détourer les photos » retire le fond de chaque photo de produit, sur le serveur ALTAIR. Les vignettes montrent le produit entier sur fond blanc." },
     ],
   },
   {

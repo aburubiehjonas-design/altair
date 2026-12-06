@@ -1,9 +1,17 @@
 # Journal des modifications
 
-## [0.239.0] — 06/12/2026 — Export du mois pour la comptable : un tableau sur une page
+## [0.240.0] — 06/12/2026 — Export du mois pour la comptable : un tableau sur une page
 
 ### Modifié (demande de Jonas du 06/12/2026, maquette validée)
 - **Export mensuel du planning** (`/planning/export-mois`, v0.222) refait en tableau A4 paysage : salariés groupés par poste (intitulé du contrat, sinon l'équipe) à gauche, une colonne par jour (numéro + initiale, week-ends grisés, fériés en rouge), totaux heures et jours travaillés à droite. Case : heures du jour (pauses déduites, réelles si le shift est validé), « R » repos hebdomadaire (jour sans shift ni absence pendant le contrat), code coloré par type d'absence (MA, CP, AT, RC, FO…, table `GRID_CODES`), « NV » non venu, « - » hors contrat ; demi-journée d'absence avec travail : moitié de case colorée. Légende des seuls codes présents en bas de chaque page ; pagination si l'équipe dépasse une page. Heures du contrat (h/sem) à côté du nom ; colonnes de totaux en jours par type (R, CP, MA toujours, puis les codes présents ; demi-journée = 0,5), ligne TOTAL ; quadrillage complet, trait marqué entre les semaines. Remplace le récapitulatif + une page par salarié (K-354 mis à jour).
+
+## [0.239.0] — 06/12/2026 — Photos des produits sans fond
+
+### Ajouté (demande de Jonas du 06/12/2026 : « mettre toutes les photos sans fond de chaque produit » ; choix « détourer les photos actuelles »)
+- **Admin ALTAIR › Base Achats › Photos des produits sans fond** : le bouton cherche la photo de chaque produit de la base qui n'en a pas, puis retire le fond des photos gardées, par lots d'environ 45 s (relancer tant qu'il en reste). Compteur détourées / gardées telles quelles / à faire.
+- Détourage sur le serveur ALTAIR, sans service extérieur : modèle U²-Netp (Apache-2.0, 4,6 Mo) exécuté par onnxruntime-node (MIT) ; modèle téléchargé à la construction de l'image Docker, empreinte SHA-256 vérifiée (`scripts/fetch-cutout-model.mjs`), jamais commité. PNG transparent recadré sur le produit ; produit mal reconnu = photo originale gardée.
+- Photo originale gardée en base (`product_photos.cutout`, `cutout_at`, migration `0155_photos_sans_fond`) ; même photo retrouvée sur Wikipédia = détourage gardé. Vignettes : photo entière sur fond blanc ; adresse `?v=2` pour remplacer les photos déjà gardées par les navigateurs. Page des crédits : photos modifiées par ALTAIR, même licence.
+- Tests : unitaire (masque, entrée du modèle, vrai détourage d'une photo de test), intégration (lots, photo gardée, erreurs, même photo retrouvée). K-362.
 
 ## [0.238.0] — 06/12/2026 — Mercuriales déposées dans la Base Achats, sans doublon
 

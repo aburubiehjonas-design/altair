@@ -16,6 +16,8 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 FROM deps AS build
 COPY . .
 RUN pnpm build
+# Modèle de détourage des photos (v0.239, U²-Netp, Apache-2.0) : téléchargé ici, empreinte vérifiée.
+RUN node scripts/fetch-cutout-model.mjs /app/models
 
 # Outils d'exploitation : migrations Drizzle, création d'administrateur (tsx).
 FROM deps AS tools
@@ -34,6 +36,7 @@ WORKDIR /app
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
+COPY --from=build --chown=node:node /app/models ./models
 # Journal des migrations : la sonde de santé vérifie que toutes sont appliquées en base (ADR-185).
 COPY --from=build --chown=node:node /app/drizzle/meta/_journal.json ./drizzle/meta/_journal.json
 USER node

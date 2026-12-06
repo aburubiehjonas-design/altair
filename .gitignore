@@ -12,3 +12,6 @@ test-results/
 playwright-report/
 *.log
 .DS_Store
+
+# Modèle de détourage (téléchargé par scripts/fetch-cutout-model.sh, jamais commité)
+models/

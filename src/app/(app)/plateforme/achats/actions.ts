@@ -110,3 +110,27 @@ export async function deleteCatalogOfferAction(_p: FormState, f: FormData): Prom
   const a = await manager();
   try { const r = await deleteCatalogOffer(a.userId, text(f, "id"), a.meta); return done(`Prix retiré de la base.${r.restaurants ? ` Retiré chez ${r.restaurants} restaurant${r.restaurants > 1 ? "s" : ""} qui ne l'avaient pas changé.` : ""}`); } catch (e) { return fail(e); }
 }
+
+/**
+ * Photos sans fond (v0.239) : trouve d'abord la photo de chaque produit de la base qui n'en a pas encore, puis retire le fond
+ * des photos gardées, par lots d'environ 45 secondes (le bouton se relance tant qu'il en reste).
+ */
+export async function cutoutPhotosAction(_p: FormState): Promise<FormState> {
+  const a = await manager();
+  const { cutoutAvailable, removeBackground } = await import("@/lib/images/cutout");
+  if (!cutoutAvailable()) return { status: "error", message: "Le détourage n'est pas installé sur ce serveur (modèle absent) : rien n'a été modifié." };
+  try {
+    const { findProductPhoto } = await import("@/lib/services/product-photos");
+    const { productPhotoStore, cutoutPendingPhotos, cutoutStats } = await import("@/lib/services/product-photo-store");
+    const { productPhotoWord } = await import("@/lib/purchasing/product-images");
+    const { items } = await listCatalog(a.userId);
+    const words = [...new Set(items.map((i) => productPhotoWord(i.name, i.family)).filter((w): w is string => !!w))];
+    const start = Date.now();
+    for (const w of words) { if (Date.now() - start > 15_000) break; await findProductPhoto(w, fetch, Date.now(), productPhotoStore).catch(() => null); }
+    const r = await cutoutPendingPhotos(removeBackground, 45_000);
+    const st = await cutoutStats();
+    revalidatePath("/", "layout");
+    const parts = [`${r.done} photo${r.done > 1 ? "s" : ""} détourée${r.done > 1 ? "s" : ""}`, r.kept ? `${r.kept} gardée${r.kept > 1 ? "s" : ""} telle${r.kept > 1 ? "s" : ""} quelle${r.kept > 1 ? "s" : ""} (produit mal reconnu)` : null, r.failed ? `${r.failed} en erreur` : null].filter(Boolean).join(", ");
+    return { status: r.failed && !r.done ? "error" : "success", message: `${parts}. ${st.left ? `Il en reste ${st.left} : relancez le bouton.` : "Toutes les photos sont traitées."}` };
+  } catch (e) { return fail(e); }
+}

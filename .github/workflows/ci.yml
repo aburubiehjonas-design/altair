@@ -49,6 +49,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Modèle de détourage des photos (v0.239), testé pour de vrai : téléchargé depuis GitHub, empreinte vérifiée.
+      - run: node scripts/fetch-cutout-model.mjs
       - run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
 
   # Typage, construction (cache Next.js) et dépendances de production sans faille connue.

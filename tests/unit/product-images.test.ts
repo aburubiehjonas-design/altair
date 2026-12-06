@@ -23,7 +23,7 @@ describe("image automatique des produits", () => {
 
   it("cherche la vraie photo d'un mot reconnu, jamais d'un texte libre", () => {
     expect(productPhotoWord("Tomates grappe")).toBe("tomate");
-    expect(productImage("Tomates grappe")).toBe("/produits/photo/tomate");
+    expect(productImage("Tomates grappe")).toBe("/produits/photo/tomate?v=2");
     expect(productPhotoWord("Carpaccio de bœuf")).toBe("carpaccio");
     expect(productPhotoWord("Pommes de terre Agata")).toBe("pommes de terre");
     expect(productPhotoWord("Réf. 4471", "Fruits rouges")).toBe("fruits rouges");
