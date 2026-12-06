@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.217.0] — 06/12/2026 — Planning : déplacer ou dupliquer au glisser-déposer
+## [0.218.0] — 06/12/2026 — Planning : déplacer ou dupliquer au glisser-déposer
 
 ### Modifié (demande de Jonas du 06/12/2026)
 - **Planning de la semaine** : au dépôt d'un shift, d'un repos ou d'un congé sur une autre case, un petit choix « Déplacer » / « Dupliquer » s'ouvre à l'endroit du dépôt (Échap ou clic ailleurs : rien ne change). Alt ou Ctrl enfoncé : duplication directe, sans question. Un dépôt sur la case de départ ne fait rien. Les horaires types glissés sur la grille s'ajoutent toujours directement.

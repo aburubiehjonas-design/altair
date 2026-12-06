@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.217.0",
+    version: "0.218.0",
     date: "2026-12-06",
     title: "Planning : déplacer ou dupliquer en glissant",
     highlights: [
