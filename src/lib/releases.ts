@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.232.0",
+    date: "2026-12-06",
+    title: "Site plus rapide",
+    highlights: [
+      { text: "Les photos des produits s'affichent tout de suite, même juste après une mise à jour d'ALTAIR." },
+      { text: "La page HACCP s'ouvre plus vite, et les pages apparaissent sans attendre la fin d'une animation." },
+    ],
+  },
+  {
     version: "0.231.0",
     date: "2026-12-06",
     title: "Fournisseurs de la Base Achats choisis par client",

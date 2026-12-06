@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.232.0] — 06/12/2026 — Site plus rapide
+
+### Modifié (question de Jonas du 06/12/2026 : « comment je peux accélérer le site ? »)
+- **Photos des produits gardées en base** (table commune `product_photos`, migration `0153_photos_produits`, sans `organization_id`) : elles ne sont plus retéléchargées depuis Wikipédia après chaque mise en ligne. Une même photo demandée plusieurs fois en même temps n'est téléchargée qu'une fois ; Wikipédia injoignable : l'ancienne photo reste servie, rien n'est écrit. L'absence de photo libre est gardée un jour. Page des crédits lue depuis la base. ADR-229.
+- **Lecture de l'établissement mémorisée pour l'affichage en cours** (`requireEstablishment`, hors transaction) : page HACCP 90 → 69 requêtes SQL (24 → 3 lectures de l'établissement), Planning 55 → 48, catalogue Achats 68 → 64.
+- **Page HACCP** : les lectures (routines, traçabilité, tâches du jour, actions correctives, grille du jour) partent en même temps au lieu de l'une après l'autre.
+- **Animations d'ouverture raccourcies** : entrée de page 360 → 160 ms (fondu sans déplacement), cascade des cartes 0,8 s → 0,3 s au plus, barres des graphiques 620 → 360 ms. « Réduire les animations » du système les coupe toujours.
+
 ## [0.231.0] — 06/12/2026 — Fournisseurs de la Base Achats choisis par compte client
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « attribuer des fournisseurs au compte sélectionné pour avoir que ce sélectionné pour le compte »)

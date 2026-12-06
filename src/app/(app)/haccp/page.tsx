@@ -29,16 +29,20 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const all = scope.establishments.map((e) => e.id);
   const board = await haccpDashboard(s.ctx, all);
-  const routines = new Map(await Promise.all(board.map(async (b) => [b.establishmentId, await routineStats(s.ctx, b.establishmentId)] as const)));
-  const traces = new Map(await Promise.all(board.map(async (b) => [b.establishmentId, await traceStats(s.ctx, b.establishmentId)] as const)));
   const cur = board.find((b) => b.establishmentId === scope.selection) ?? board[0];
+  const canTasks = hasPermission(s.ctx, "tasks.view"), canReport = hasPermission(s.ctx, "maintenance.report") && moduleVisible("maintenance", viewFor(s.org.modulePacks));
+  // Toutes les lectures en même temps (v0.232) : la page attendait chaque bloc l'un après l'autre.
+  const [routineList, traceList, tasksToday, [ca, service, opened, grid]] = await Promise.all([
+    Promise.all(board.map(async (b) => [b.establishmentId, await routineStats(s.ctx, b.establishmentId)] as const)),
+    Promise.all(board.map(async (b) => [b.establishmentId, await traceStats(s.ctx, b.establishmentId)] as const)),
+    cur && canTasks ? dayTasks(s.ctx, cur.establishmentId) : null,
+    cur ? Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId), haccpDailyGrid(s.ctx, cur.establishmentId, { days: 1 })]) : [null, null, [], null] as const,
+  ]);
+  const routines = new Map(routineList), traces = new Map(traceList);
   const q = cur ? `?e=${cur.establishmentId}` : "";
   const rt = cur ? routines.get(cur.establishmentId)! : null;
   const tr = cur ? traces.get(cur.establishmentId)! : null;
-  const canTasks = hasPermission(s.ctx, "tasks.view"), canReport = hasPermission(s.ctx, "maintenance.report") && moduleVisible("maintenance", viewFor(s.org.modulePacks));
-  const tasksToday = cur && canTasks ? await dayTasks(s.ctx, cur.establishmentId) : null;
   const nc = cur ? cur.nonConform7d + rt!.nonConform7d + tr!.nonConform7d : 0;
-  const [ca, service, opened, grid] = cur ? await Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId), haccpDailyGrid(s.ctx, cur.establishmentId, { days: 1 })]) : [null, null, [], null];
   const dayCounter = grid ? taskCounters(grid, grid.days.at(-1)!.day).today : null;
   return (
     <>
