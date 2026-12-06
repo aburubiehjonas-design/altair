@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.244.0",
+    date: "2026-12-06",
+    title: "HACCP : températures négatives sur iPhone",
+    highlights: [
+      { text: "Le clavier de l'iPhone n'a pas de touche « − » : pour un congélateur, le « − » est déjà écrit dans le champ, il suffit de taper les chiffres (« −21,5 »). Le bouton ± à côté change le signe.", href: "/haccp/releves" },
+      { text: "Même bouton ± au contrôle à réception (camion et produits) et aux températures produit." },
+    ],
+  },
+  {
     version: "0.243.0",
     date: "2026-12-06",
     title: "Modifier le planning des jours et mois passés",

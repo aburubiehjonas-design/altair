@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.244.0] — 06/12/2026 — Températures négatives sur iPhone
+
+### Corrigé (Jonas, 06/12/2026 : « je peut pas mettre la température en - »)
+- **Clavier numérique de l'iPhone sans touche « − »** : le bouton de signe affichait l'état (« − » ou « + ») et se lisait comme une touche à presser, ce qui repassait le congélateur en positif (35 au lieu de −35, compté hors plage). Nouveau champ commun `src/components/haccp/temperature-input.tsx` : le signe s'écrit dans le champ (« −21,5 »), d'office pour un équipement dont la plage est négative, il reste quand on tape les chiffres, et le bouton s'appelle « ± » (surligné quand la valeur est négative). Avertissement si une valeur positive est saisie pour un froid négatif. Appliqué à la tournée des températures, au contrôle à réception (camion, produits) et aux températures produit (départ et fin, valeur envoyée par un champ caché au signe ASCII). Test e2e : le champ du congélateur affiche « − » puis « −19 ».
+
 ## [0.243.0] — 06/12/2026 — Modifier le planning des jours et mois passés
 
 ### Modifié (Jonas, 06/12/2026 : « La possibilité dans planning de modifier les jours et mois précédents » ; choix « Directement, comme les autres »)

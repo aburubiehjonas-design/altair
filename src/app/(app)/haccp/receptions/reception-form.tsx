@@ -3,6 +3,7 @@ import { useActionState, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { createReceptionAction } from "../actions";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
+import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
@@ -30,7 +31,7 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
   const [correctiveAction, setCorrectiveAction] = useState("");
   const [comment, setComment] = useState("");
   const set = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const signed = (neg: boolean, v: string) => (v.trim() ? `${neg ? "-" : ""}${v.trim()}` : "");
+  const signed = signedTemperature;
   const problems = (l: Line) => {
     const max = categories.find((c) => c.code === l.category)?.max ?? null;
     const out: string[] = [];
@@ -68,8 +69,8 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
           <div>
             <Label htmlFor="rc-truck">T° du camion (°C)</Label>
             <div className="flex gap-1">
-              <button type="button" onClick={() => setTruckNeg((v) => !v)} className="h-12 w-12 shrink-0 rounded-[10px] border border-border bg-surface-2 text-xl" aria-label="Changer le signe">{truckNeg ? "−" : "+"}</button>
-              <Input id="rc-truck" className={big} inputMode="decimal" value={truck} onChange={(e) => { if (/^[-−]/.test(e.target.value)) setTruckNeg(true); setTruck(e.target.value.replace(/[^\d,.]/g, "")); }} placeholder="—" />
+              <TemperatureInput id="rc-truck" neg={truckNeg} digits={truck} onChange={(n, d) => { setTruckNeg(n); setTruck(d); }} placeholder="—"
+                buttonClassName="h-12 w-12 shrink-0 rounded-[10px] border border-border bg-surface-2 text-xl font-semibold text-fg" inputClassName="h-12 w-full min-w-0 rounded-[10px] border bg-field px-3 text-base text-fg shadow-xs" />
             </div>
           </div>
         </div>
@@ -104,8 +105,8 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
                   <div>
                     <Label htmlFor={`rc-t-${l.key}`} required>Température (°C)</Label>
                     <div className="flex gap-1">
-                      <button type="button" onClick={() => set(l.key, { neg: !l.neg })} className="h-12 w-12 shrink-0 rounded-[10px] border border-border bg-surface-2 text-xl" aria-label="Changer le signe">{l.neg ? "−" : "+"}</button>
-                      <Input id={`rc-t-${l.key}`} className={big} inputMode="decimal" value={l.temp} onChange={(e) => set(l.key, { temp: e.target.value.replace(/[^\d,.]/g, ""), ...(/^[-−]/.test(e.target.value) ? { neg: true } : {}) })} />
+                      <TemperatureInput id={`rc-t-${l.key}`} neg={l.neg} digits={l.temp} onChange={(n, d) => set(l.key, { neg: n, temp: d })}
+                        buttonClassName="h-12 w-12 shrink-0 rounded-[10px] border border-border bg-surface-2 text-xl font-semibold text-fg" inputClassName="h-12 w-full min-w-0 rounded-[10px] border bg-field px-3 text-base text-fg shadow-xs" />
                     </div>
                   </div>
                 )}
