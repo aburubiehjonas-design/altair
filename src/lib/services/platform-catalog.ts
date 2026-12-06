@@ -4,7 +4,7 @@
  * ou un « responsable des achats » de la plateforme (users.platform_purchasing, aucun autre accès de l'administration).
  *
  * Règles (ADR-226) :
- * - Produits seulement (nom, unité, catégorie, famille, colis). Fournisseurs et prix pourront s'ajouter plus tard.
+ * - Produits (nom, unité, catégorie, famille, colis) ; depuis v0.227 aussi fournisseurs et prix (platform-catalog-suppliers.ts, ADR-227).
  * - Inscription avec Achats, ou Achats ajouté plus tard : les produits visibles sont copiés dans le restaurant
  *   (purchase_items.platform_item_id), sans écraser un produit de même nom et même unité.
  * - Ajout dans la base : ajouté aussi chez chaque abonné Achats.
@@ -15,7 +15,7 @@
  * - Import d'un fichier (exports produits / références / articles) : ajoute et met à jour ; « remplacer » supprime ce qui manque.
  * Chaque action est au journal d'audit de la plateforme ; chaque restaurant touché reçoit sa ligne d'audit.
  */
-import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -23,27 +23,17 @@ import { D } from "@/lib/finance";
 import { readCatalogueFiles } from "@/lib/imports/supplier-file";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { PlatformAccessError, PlatformActionError } from "./platform";
+import { CATALOG_CATEGORIES, assertCatalogManager, platformPurchasingRole, subscriberIds, uniqueViolation, type Meta, type Tx } from "./platform-catalog-common";
+import { SHARED_SUPPLIER_FIELDS, addSuppliersAndOffers, createCatalogSupplierUnscoped, deleteCatalogOfferUnscoped, deleteCatalogSupplierUnscoped, listCatalogSuppliersUnscoped, saveCatalogOfferUnscoped, setCatalogSupplierHiddenUnscoped, updateCatalogSupplierUnscoped, archiveOffersOfItem, catalogSupplierSchema, mergeSupplier, propagateOfferDelete, propagateOfferUpdate, propagateSupplierUpdate, sameField, seedOrganizationSuppliers, supplierValuesOf, type POffer, type PSupplier, type SupplierValues } from "./platform-catalog-suppliers";
+import { todayParis } from "./platform-catalog-common";
 import { PURCHASE_UNITS } from "./purchases";
 import { itemHasHistory } from "./price-import";
 import { writeAudit } from "./audit";
 
-type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-type Meta = { ip: string | null };
 const T = () => schema.platformCatalogItems;
-const CATEGORIES = ["food", "beverage", "cleaning_maintenance", "other"] as const;
-
-/** Qui peut gérer la base : super-administrateur ou responsable des achats de la plateforme, compte actif. Relu en base. */
-export async function platformPurchasingRole(userId: string | null | undefined, dbx: DB = defaultDb): Promise<"admin" | "purchasing" | null> {
-  if (!userId || !z.string().uuid().safeParse(userId).success) return null;
-  const [u] = await dbx.select({ admin: schema.users.platformAdmin, buyer: schema.users.platformPurchasing, off: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, userId)).limit(1);
-  if (!u || u.off) return null;
-  return u.admin ? "admin" : u.buyer ? "purchasing" : null;
-}
-async function assertCatalogManager(userId: string, dbx: DB) {
-  const r = await platformPurchasingRole(userId, dbx);
-  if (!r) throw new PlatformAccessError();
-  return r;
-}
+const CATEGORIES = CATALOG_CATEGORIES;
+export { platformPurchasingRole };
+export type { CatalogOfferInput, CatalogSupplierInput } from "./platform-catalog-suppliers";
 
 const packSize = z.union([z.string(), z.number()]).optional().nullable()
   .transform((v) => (v === undefined || v === null || String(v).trim() === "" ? null : String(v).replace(/\s/g, "").replace(",", ".")))
@@ -70,13 +60,6 @@ export async function listCatalogUnscoped(userId: string, dbx: DB = defaultDb) {
   return { items: rows, subscribers: subs?.n ?? 0, restaurantsPerItem: new Map(linked.map((r) => [r.id!, r.n])) };
 }
 
-/** Organisations abonnées à Achats (hors démonstration et supprimées). */
-async function subscriberIds(tx: Tx): Promise<string[]> {
-  const r = await tx.select({ id: schema.organizations.id }).from(schema.organizations)
-    .where(and(isNull(schema.organizations.deletedAt), eq(schema.organizations.isDemo, false), sql`${schema.organizations.modulePacks} ? 'achats'`));
-  return r.map((x) => x.id);
-}
-
 /** Ajoute des produits de la base dans une organisation (sans doublon nom + unité ; un produit identique non relié est relié). */
 async function addToOrganization(tx: Tx, organizationId: string, items: CatalogRow[], userId: string | null): Promise<number> {
   let added = 0;
@@ -92,10 +75,12 @@ async function addToOrganization(tx: Tx, organizationId: string, items: CatalogR
   return added;
 }
 
-/** Copie de départ (inscription avec Achats, ou Achats ajouté) : les produits visibles de la base. */
+/** Copie de départ (inscription avec Achats, ou Achats ajouté) : produits visibles, puis fournisseurs visibles et leurs prix (v0.227). */
 export async function seedOrganizationCatalog(tx: Tx, organizationId: string, userId: string | null): Promise<number> {
   const items = await tx.select().from(T()).where(and(isNull(T().archivedAt), isNull(T().hiddenAt)));
-  return items.length ? addToOrganization(tx, organizationId, items, userId) : 0;
+  const added = items.length ? await addToOrganization(tx, organizationId, items, userId) : 0;
+  await seedOrganizationSuppliers(tx, organizationId, userId);
+  return added;
 }
 
 const same = (a: Values, b: Values) => a.name === b.name && a.unit === b.unit && (a.family ?? null) === (b.family ?? null)
@@ -141,7 +126,6 @@ async function loadItem(tx: Tx | DB, id: string) {
   if (!row) throw new PlatformActionError("Produit introuvable ou supprimé.");
   return row;
 }
-const uniqueViolation = (e: unknown) => /duplicate key|unique constraint|23505/i.test(e instanceof Error ? e.message + String((e as { cause?: unknown }).cause ?? "") : String(e));
 
 export async function createCatalogItemUnscoped(userId: string, input: CatalogItemInput, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertCatalogManager(userId, dbx);
@@ -190,6 +174,7 @@ export async function deleteCatalogItemUnscoped(userId: string, id: string, meta
   await assertCatalogManager(userId, dbx);
   return dbx.transaction(async (tx) => {
     const item = await loadItem(tx, id);
+    await archiveOffersOfItem(tx, id, userId);
     await tx.update(T()).set({ archivedAt: new Date(), updatedBy: userId, updatedAt: new Date() }).where(eq(T().id, id));
     const restaurants = await propagateDelete(tx, item, userId);
     await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_delete", entityType: "platform_catalog_item", entityId: id, ip: meta.ip, before: item, after: { restaurants } });
@@ -197,16 +182,24 @@ export async function deleteCatalogItemUnscoped(userId: string, id: string, meta
   });
 }
 
+type ReadFiles = ReturnType<typeof readCatalogueFiles>;
+function readFiles(files: { name: string; bytes: Uint8Array }[]): ReadFiles {
+  try { return readCatalogueFiles(files); } catch (e) { throw new PlatformActionError(e instanceof Error ? e.message : "Fichier illisible."); }
+}
+const itemName = (n: string) => n.trim().slice(0, 120);
+const itemKey = (name: string, unit: string) => `${itemName(name).toLowerCase()}|${unit}`;
+
 /** Produits lus dans les fichiers déposés : un par nom + unité, colis le plus fréquent, famille du fichier sinon devinée. */
 export function catalogFromFiles(files: { name: string; bytes: Uint8Array }[]): Values[] {
-  let articles: ReturnType<typeof readCatalogueFiles>["articles"];
-  try { articles = readCatalogueFiles(files).articles; } catch (e) { throw new PlatformActionError(e instanceof Error ? e.message : "Fichier illisible."); }
+  return itemsFromArticles(readFiles(files).articles);
+}
+function itemsFromArticles(articles: ReadFiles["articles"]): Values[] {
   const byKey = new Map<string, { v: Values; packs: Map<string, number> }>();
   for (const a of articles) {
     if (!(PURCHASE_UNITS as readonly string[]).includes(a.unit)) continue;
-    const name = a.name.trim().slice(0, 120);
+    const name = itemName(a.name);
     if (name.length < 2) continue;
-    const k = `${name.toLowerCase()}|${a.unit}`;
+    const k = itemKey(name, a.unit);
     const g = guessProductSheet(name);
     const cur = byKey.get(k) ?? { v: { name, unit: a.unit, category: g.category, family: (a.family ?? g.family ?? null)?.slice(0, 60) ?? null, packLabel: null, packSize: null }, packs: new Map() };
     if (a.packSize && a.packLabel) { const pk = `${a.packLabel.slice(0, 40)}|${new D(a.packSize).toFixed(4)}`; cur.packs.set(pk, (cur.packs.get(pk) ?? 0) + 1); }
@@ -220,19 +213,28 @@ export function catalogFromFiles(files: { name: string; bytes: Uint8Array }[]): 
   });
 }
 
-/** Import dans la base : ajoute les nouveaux produits, met à jour les existants ; `replace` supprime ceux absents des fichiers. */
+const sameSupplier = (a: SupplierValues, b: SupplierValues) => SHARED_SUPPLIER_FIELDS.every((f) => sameField(f, a[f], b[f]));
+const refOf = (r: string | null | undefined) => (r ?? "").trim().toLowerCase();
+
+/**
+ * Import dans la base (v0.226, étendu v0.227) : produits, fournisseurs (export fournisseurs, planning) et prix (références,
+ * articles). Ajoute et met à jour, chez les abonnés aussi ; « remplacer » supprime les produits absents et, pour chaque
+ * fournisseur présent dans les fichiers, ses prix absents. Un fournisseur absent des fichiers est gardé.
+ */
 export async function importCatalogUnscoped(userId: string, files: { name: string; bytes: Uint8Array }[], opts: { replace: boolean; fileName: string }, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertCatalogManager(userId, dbx);
-  const rows = catalogFromFiles(files);
-  if (!rows.length) throw new PlatformActionError("Aucun produit reconnu dans ces fichiers (export produits, références ou articles).");
+  const file = readFiles(files);
+  const rows = itemsFromArticles(file.articles);
+  if (!rows.length && !file.suppliers.length) throw new PlatformActionError("Aucun produit ni fournisseur reconnu dans ces fichiers (exports fournisseurs, planning, produits, références ou articles).");
   return dbx.transaction(async (tx) => {
+    // 1. Produits
     const current = await tx.select().from(T()).where(isNull(T().archivedAt));
-    const byKey = new Map(current.map((c) => [`${c.name.toLowerCase()}|${c.unit}`, c]));
+    const byKey = new Map(current.map((c) => [itemKey(c.name, c.unit), c]));
     const seen = new Set<string>();
     const fresh: CatalogRow[] = [];
     let updated = 0, restaurantsUpdated = 0, removed = 0, restaurantsRemoved = 0;
     for (const v of rows) {
-      const k = `${v.name.toLowerCase()}|${v.unit}`;
+      const k = itemKey(v.name, v.unit);
       seen.add(k);
       const c = byKey.get(k);
       if (!c) { const [row] = await tx.insert(T()).values({ ...v, updatedBy: userId }).returning(); fresh.push(row!); byKey.set(k, row!); continue; }
@@ -242,18 +244,91 @@ export async function importCatalogUnscoped(userId: string, files: { name: strin
       restaurantsUpdated += await propagateUpdate(tx, c, next, userId);
       updated++;
     }
-    if (opts.replace) {
+    if (opts.replace && rows.length) {
       for (const c of current) {
-        if (seen.has(`${c.name.toLowerCase()}|${c.unit}`)) continue;
+        if (seen.has(itemKey(c.name, c.unit))) continue;
+        restaurantsRemoved += await archiveOffersOfItem(tx, c.id, userId);
         await tx.update(T()).set({ archivedAt: new Date(), updatedBy: userId, updatedAt: new Date() }).where(eq(T().id, c.id));
         restaurantsRemoved += await propagateDelete(tx, c, userId);
         removed++;
       }
     }
+    // 2. Fournisseurs (numéro client et contact du fichier jamais partagés)
+    const S = schema.platformCatalogSuppliers, O = schema.platformCatalogOffers;
+    const suppliersNow = await tx.select().from(S).where(isNull(S.archivedAt));
+    const sByName = new Map(suppliersNow.map((r) => [r.name.toLowerCase(), r]));
+    const sid = new Map<string, string>();
+    const freshSuppliers: PSupplier[] = [];
+    const skipped: string[] = [];
+    let suppliersUpdated = 0;
+    for (const s of file.suppliers) {
+      const parsed = catalogSupplierSchema.safeParse(supplierValuesOf(s));
+      if (!parsed.success) { skipped.push(s.name); continue; }
+      const c = sByName.get(parsed.data.name.toLowerCase());
+      if (!c) {
+        const [row] = await tx.insert(S).values({ ...parsed.data, updatedBy: userId }).returning();
+        freshSuppliers.push(row!); sByName.set(row!.name.toLowerCase(), row!); sid.set(s.key, row!.id);
+        continue;
+      }
+      sid.set(s.key, c.id);
+      const next = mergeSupplier(c, parsed.data, !!s.planning);
+      if (sameSupplier(next, c)) continue;
+      const [row] = await tx.update(S).set({ ...next, updatedBy: userId, updatedAt: new Date() }).where(eq(S.id, c.id)).returning();
+      restaurantsUpdated += await propagateSupplierUpdate(tx, c, next, userId);
+      sByName.set(row!.name.toLowerCase(), row!);
+      suppliersUpdated++;
+    }
+    // 3. Prix : prix du colis et son contenu si l'article est au colis, sinon 1 × unité du produit.
+    const wanted = new Map<string, { supplierId: string; item: CatalogRow; supplierRef: string | null; label: string | null; priceHt: string; contentQuantity: string; packLabel: string | null }>();
+    for (const a of file.articles) {
+      const supplierId = sid.get(a.supplierKey), item = byKey.get(itemKey(a.name, a.unit));
+      if (!supplierId || !item || item.archivedAt) continue;
+      const pack = a.packSize && a.packPriceHt && new D(a.packSize).gt(0);
+      const ref = a.ref?.trim().slice(0, 60) || null;
+      wanted.set(`${supplierId}|${item.id}|${refOf(ref)}`, { supplierId, item, supplierRef: ref, label: null,
+        priceHt: new D(pack ? a.packPriceHt! : a.unitPriceHt).toFixed(6), contentQuantity: pack ? new D(a.packSize!).toFixed(4) : "1.0000", packLabel: pack ? (a.packLabel || "Colis").slice(0, 40) : null });
+    }
+    const supplierIdsWithPrices = [...new Set([...wanted.values()].map((w) => w.supplierId))];
+    const offersNow = supplierIdsWithPrices.length ? await tx.select().from(O).where(and(isNull(O.archivedAt), inArray(O.supplierId, supplierIdsWithPrices))) : [];
+    const oByKey = new Map(offersNow.map((o) => [`${o.supplierId}|${o.itemId}|${refOf(o.supplierRef)}`, o]));
+    const freshOffers: POffer[] = [];
+    const keptOffers = new Set<string>();
+    let pricesUpdated = 0, pricesRemoved = 0;
+    const date = todayParis();
+    for (const [k, w] of wanted) {
+      const values = { supplierRef: w.supplierRef, label: w.label, priceHt: w.priceHt, contentQuantity: w.contentQuantity, contentUnit: w.item.unit, packLabel: w.packLabel, priceDate: date };
+      const c = oByKey.get(k);
+      if (!c) {
+        const [row] = await tx.insert(O).values({ ...values, supplierId: w.supplierId, itemId: w.item.id, updatedBy: userId }).returning();
+        freshOffers.push(row!); keptOffers.add(row!.id);
+        continue;
+      }
+      keptOffers.add(c.id);
+      if (new D(c.priceHt).eq(values.priceHt) && new D(c.contentQuantity).eq(values.contentQuantity) && (c.packLabel ?? null) === values.packLabel && c.contentUnit === values.contentUnit) continue;
+      await tx.update(O).set({ ...values, updatedBy: userId, updatedAt: new Date() }).where(eq(O.id, c.id));
+      restaurantsUpdated += await propagateOfferUpdate(tx, c, values, userId);
+      pricesUpdated++;
+    }
+    if (opts.replace) {
+      for (const o of offersNow) {
+        if (keptOffers.has(o.id)) continue;
+        await tx.update(O).set({ archivedAt: new Date(), updatedBy: userId, updatedAt: new Date() }).where(eq(O.id, o.id));
+        restaurantsRemoved += await propagateOfferDelete(tx, o, userId);
+        pricesRemoved++;
+      }
+    }
+    // 4. Nouveautés chez chaque abonné : produits, puis fournisseurs et prix.
     let restaurantsAdded = 0;
-    if (fresh.length) for (const org of await subscriberIds(tx)) restaurantsAdded += await addToOrganization(tx, org, fresh, userId);
-    const out = { created: fresh.length, updated, removed, restaurantsAdded, restaurantsUpdated, restaurantsRemoved };
-    await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_import", entityType: "platform_catalog", entityId: null, ip: meta.ip, after: { fileName: opts.fileName.slice(0, 200), replace: opts.replace, ...out } });
+    if (fresh.length || freshSuppliers.length || freshOffers.length) {
+      for (const org of await subscriberIds(tx)) {
+        if (fresh.length) restaurantsAdded += await addToOrganization(tx, org, fresh, userId);
+        const r = await addSuppliersAndOffers(tx, org, freshSuppliers, freshOffers, userId);
+        restaurantsAdded += r.suppliers + r.offers;
+      }
+    }
+    const out = { created: fresh.length, updated, removed, suppliersCreated: freshSuppliers.length, suppliersUpdated, pricesCreated: freshOffers.length, pricesUpdated, pricesRemoved,
+      restaurantsAdded, restaurantsUpdated, restaurantsRemoved, skipped };
+    await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_import", entityType: "platform_catalog", entityId: null, ip: meta.ip, after: { fileName: opts.fileName.slice(0, 200), replace: opts.replace, ...out, skipped: skipped.length } });
     return out;
   });
 }
@@ -287,3 +362,10 @@ export const deleteCatalogItem = (...a: Parameters<typeof deleteCatalogItemUnsco
 export const importCatalog = (...a: Parameters<typeof importCatalogUnscoped>) => withoutTenant(() => importCatalogUnscoped(...a));
 export const listCatalogManagers = (...a: Parameters<typeof listCatalogManagersUnscoped>) => withoutTenant(() => listCatalogManagersUnscoped(...a));
 export const setCatalogManager = (...a: Parameters<typeof setCatalogManagerUnscoped>) => withoutTenant(() => setCatalogManagerUnscoped(...a));
+export const listCatalogSuppliers = (...a: Parameters<typeof listCatalogSuppliersUnscoped>) => withoutTenant(() => listCatalogSuppliersUnscoped(...a));
+export const createCatalogSupplier = (...a: Parameters<typeof createCatalogSupplierUnscoped>) => withoutTenant(() => createCatalogSupplierUnscoped(...a));
+export const updateCatalogSupplier = (...a: Parameters<typeof updateCatalogSupplierUnscoped>) => withoutTenant(() => updateCatalogSupplierUnscoped(...a));
+export const setCatalogSupplierHidden = (...a: Parameters<typeof setCatalogSupplierHiddenUnscoped>) => withoutTenant(() => setCatalogSupplierHiddenUnscoped(...a));
+export const deleteCatalogSupplier = (...a: Parameters<typeof deleteCatalogSupplierUnscoped>) => withoutTenant(() => deleteCatalogSupplierUnscoped(...a));
+export const saveCatalogOffer = (...a: Parameters<typeof saveCatalogOfferUnscoped>) => withoutTenant(() => saveCatalogOfferUnscoped(...a));
+export const deleteCatalogOffer = (...a: Parameters<typeof deleteCatalogOfferUnscoped>) => withoutTenant(() => deleteCatalogOfferUnscoped(...a));

@@ -330,3 +330,17 @@
 
 **Conséquence.** Un restaurant qui a renommé ou utilisé un produit garde sa version ; il ne reçoit plus les changements de ce produit.
 
+
+## ADR-227 — Base Achats commune : fournisseurs et prix (v0.227, 06/12/2026)
+
+**Contexte.** Question laissée ouverte par l'ADR-226 ; le porteur a répondu « Partage tout » : la base commune doit aussi partager les fournisseurs et les prix.
+
+**Décision.**
+- Tables de plateforme `platform_catalog_suppliers` (fiche partagée, nom unique) et `platform_catalog_offers` (fournisseur × produit × référence, prix HT du conditionnement et contenu dans l'unité du produit), sans `organization_id`, gérées par `src/lib/services/platform-catalog-suppliers.ts` (mêmes droits et `withoutTenant` que l'ADR-226).
+- Copie reliée, comme pour les produits : `suppliers.platform_supplier_id`, `supplier_offers.platform_offer_id`. Un prix n'est copié que sur un produit relié de même unité, avec un point d'historique (`supplier_offer_prices`, source `import`).
+- Report d'une fiche **champ par champ** : un restaurant qui a changé son franco garde son franco mais reçoit la nouvelle heure limite. Numéro client, contact et notes ne sont jamais partagés.
+- Report d'un prix seulement si le prix du restaurant est encore celui de la base (prix, contenu, colis, référence) : un prix négocié n'est jamais écrasé. Le prix catalogue du produit suit si ce fournisseur est son fournisseur habituel (`catalog_price_changes`, source `import`).
+- Suppression : prix archivés s'ils n'ont pas été changés ; fiche archivée seulement sans commande, sans facture et sans autre prix actif. Supprimer un produit de la base retire d'abord ses prix.
+- Import : un fournisseur absent des fichiers est gardé ; « remplacer » ne retire que les prix absents des fournisseurs présents.
+
+**Conséquence.** À l'inscription, un restaurant reçoit produits, fournisseurs et prix dans la même transaction (insertions de prix par lots de 500).

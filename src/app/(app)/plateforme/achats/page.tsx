@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { listCatalog, listCatalogManagers, platformPurchasingRole } from "@/lib/services/platform-catalog";
+import Link from "next/link";
+import { listCatalog, listCatalogManagers, listCatalogSuppliers, platformPurchasingRole } from "@/lib/services/platform-catalog";
 import { PURCHASE_UNITS } from "@/lib/services/purchases";
 import { D } from "@/lib/finance";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { PlatformTabs } from "../tabs";
+import { SuppliersView } from "./suppliers-view";
 import { createCatalogItemAction, deleteCatalogItemAction, importCatalogAction, setCatalogItemHiddenAction, setCatalogManagerAction, updateCatalogItemAction } from "./actions";
 
 export const metadata: Metadata = { title: "Administration ALTAIR · Base Achats" };
@@ -37,52 +39,60 @@ function ItemFields({ item, prefix }: { item?: Item; prefix: string }) {
  * Base Achats commune (v0.226) : produits de départ de chaque nouvel abonné Achats, rangés par famille. Super-administrateur
  * ou responsable des achats de la plateforme (relu en base) ; « introuvable » pour tout autre compte.
  */
-export default async function PlatformPurchasingPage({ searchParams }: { searchParams: Promise<{ q?: string; famille?: string; masques?: string }> }) {
+export default async function PlatformPurchasingPage({ searchParams }: { searchParams: Promise<{ q?: string; famille?: string; masques?: string; vue?: string }> }) {
   const s = await requirePage();
   const role = await platformPurchasingRole(s.user.id);
   if (!role) notFound();
   const sp = await searchParams;
-  const [{ items, subscribers, restaurantsPerItem }, managers] = await Promise.all([listCatalog(s.user.id), role === "admin" ? listCatalogManagers(s.user.id) : Promise.resolve([])]);
+  const [{ items, subscribers, restaurantsPerItem }, managers, base] = await Promise.all([listCatalog(s.user.id), role === "admin" ? listCatalogManagers(s.user.id) : Promise.resolve([]), listCatalogSuppliers(s.user.id)]);
+  const vue = sp.vue === "fournisseurs" ? "fournisseurs" : "produits";
   const q = (sp.q ?? "").trim().toLowerCase();
   const families = [...new Set(items.map((i) => i.family ?? NO_FAMILY))].sort((a, b) => (a === NO_FAMILY ? 1 : b === NO_FAMILY ? -1 : a.localeCompare(b, "fr")));
   const shown = items.filter((i) => (!q || `${i.name} ${i.family ?? ""}`.toLowerCase().includes(q)) && (!sp.famille || (i.family ?? NO_FAMILY) === sp.famille) && (sp.masques === "1" || !i.hiddenAt));
   const groups = families.map((f) => ({ family: f, rows: shown.filter((i) => (i.family ?? NO_FAMILY) === f) })).filter((g) => g.rows.length);
   const hidden = items.filter((i) => i.hiddenAt).length;
-  const stats = [{ label: "Produits", value: items.length }, { label: "Familles", value: families.length }, { label: "Masqués", value: hidden }, { label: "Abonnés Achats", value: subscribers }];
+  const stats = [{ label: "Produits", value: items.length }, { label: "Fournisseurs", value: base.suppliers.length }, { label: "Prix", value: base.offers.length }, { label: "Masqués", value: hidden + base.suppliers.filter((x) => x.hiddenAt).length }, { label: "Abonnés Achats", value: subscribers }];
+  const view = (key: "produits" | "fournisseurs", label: string) => (
+    <Link href={key === "produits" ? "/plateforme/achats" : "/plateforme/achats?vue=fournisseurs"} aria-current={vue === key ? "page" : undefined}
+      className={vue === key ? "rounded-lg bg-surface px-3 py-1.5 text-sm font-semibold shadow-xs" : "rounded-lg px-3 py-1.5 text-sm font-medium text-muted hover:text-fg"}>{label}</Link>
+  );
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
       <PlatformTabs active="achats" purchasingOnly={role !== "admin"} />
-      <p className="mb-5 max-w-3xl text-sm text-muted">La base de départ de chaque nouvel abonné Achats. Un ajout arrive chez tous les abonnés ; une modification aussi, tant que le restaurant n&apos;a pas changé ce produit ; une suppression retire le produit chez ceux qui ne l&apos;ont jamais utilisé. Masquer : n&apos;est plus proposé aux nouveaux.</p>
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4" data-catalog-stats>
+      <p className="mb-5 max-w-3xl text-sm text-muted">La base de départ de chaque nouvel abonné Achats : produits, fournisseurs et prix. Un ajout arrive chez tous les abonnés ; une modification aussi, tant que le restaurant n&apos;a pas changé ce champ ou ce prix ; une suppression retire chez ceux qui ne l&apos;ont jamais utilisé. Masquer : n&apos;est plus proposé aux nouveaux.</p>
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5" data-catalog-stats>
         {stats.map((x) => (
           <div key={x.label} className="rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-xs"><p className="text-xs text-muted">{x.label}</p><p className="num text-2xl font-semibold">{x.value}</p></div>
         ))}
       </div>
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
         <Card data-catalog-import>
-          <CardTitle hint="Exports produits, références ou articles d'un logiciel d'achats (Excel ou CSV, 5 fichiers au plus)">Mettre à jour depuis un fichier</CardTitle>
+          <CardTitle hint="Exports fournisseurs, planning, produits, références ou articles d'un logiciel d'achats (Excel ou CSV, 5 fichiers au plus)">Mettre à jour depuis un fichier</CardTitle>
           <ActionForm action={importCatalogAction} submit="Importer dans la base" pending="Import…" reset>
             <input type="file" name="files" multiple accept=".xlsx,.csv,.txt" aria-label="Fichiers à importer" className="block w-full text-sm file:mr-3 file:rounded-lg file:border file:border-border file:bg-surface file:px-3 file:py-2 file:text-sm" />
-            <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="replace" value="1" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" /> <span>Remplacer l&apos;ancienne base : les produits absents de ces fichiers sont supprimés</span></label>
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="replace" value="1" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" /> <span>Remplacer l&apos;ancienne base : les produits absents de ces fichiers, et les prix absents des fournisseurs présents, sont supprimés</span></label>
           </ActionForm>
         </Card>
-        <Card data-catalog-new>
+        {vue === "produits" && <Card data-catalog-new>
           <CardTitle>Ajouter un produit</CardTitle>
           <ActionForm action={createCatalogItemAction} submit="Ajouter à la base" reset><ItemFields prefix="new" /></ActionForm>
-        </Card>
+        </Card>}
       </div>
+      <nav aria-label="Vue de la base" className="mb-4 inline-flex gap-1 rounded-xl bg-surface-2 p-1">{view("produits", "Produits")}{view("fournisseurs", "Fournisseurs et prix")}</nav>
       <form method="get" className="mb-4 flex flex-wrap items-center gap-3" role="search" aria-label="Rechercher dans la base">
+        {vue === "fournisseurs" && <input type="hidden" name="vue" value="fournisseurs" />}
         <label className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           <span className="sr-only">Rechercher un produit</span>
-          <input name="q" defaultValue={sp.q ?? ""} placeholder="Rechercher un produit ou une famille" className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
+          <input name="q" defaultValue={sp.q ?? ""} placeholder={vue === "fournisseurs" ? "Rechercher un fournisseur ou une famille" : "Rechercher un produit ou une famille"} className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
         </label>
-        <Select name="famille" defaultValue={sp.famille ?? ""} aria-label="Famille" className="w-56"><option value="">Toutes les familles</option>{families.map((f) => <option key={f} value={f}>{f}</option>)}</Select>
+        {vue === "produits" && <Select name="famille" defaultValue={sp.famille ?? ""} aria-label="Famille" className="w-56"><option value="">Toutes les familles</option>{families.map((f) => <option key={f} value={f}>{f}</option>)}</Select>}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="masques" value="1" defaultChecked={sp.masques === "1"} className="h-4 w-4" /> Afficher les masqués</label>
         <button type="submit" className="h-10 rounded-[10px] border border-border bg-surface px-4 text-sm font-medium hover:border-border-strong">Filtrer</button>
       </form>
-      {!groups.length ? <EmptyState title={items.length ? "Aucun produit ne correspond" : "Base vide"}>{items.length ? "Changez la recherche ou la famille." : "Importez vos exports de produits ou ajoutez un premier produit."}</EmptyState> : (
+      {vue === "fournisseurs" ? <SuppliersView suppliers={base.suppliers} offers={base.offers} restaurantsPerSupplier={base.restaurantsPerSupplier} items={items.map((i) => ({ name: i.name, unit: i.unit }))} q={q} showHidden={sp.masques === "1"} />
+        : !groups.length ? <EmptyState title={items.length ? "Aucun produit ne correspond" : "Base vide"}>{items.length ? "Changez la recherche ou la famille." : "Importez vos exports de produits ou ajoutez un premier produit."}</EmptyState> : (
         <div className="space-y-5" data-catalog-list>
           {groups.map((g) => (
             <section key={g.family} data-catalog-family={g.family}>

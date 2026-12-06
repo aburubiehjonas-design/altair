@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.227.0",
+    date: "2026-12-06",
+    title: "Base Achats commune : fournisseurs et prix partagés",
+    highlights: [
+      { text: "Admin ALTAIR › Base Achats › Fournisseurs et prix : la base partage aussi les fournisseurs (franco, jours de livraison, heure limite, e-mails des commandes) et leurs prix.", href: "/plateforme/achats?vue=fournisseurs" },
+      { text: "Vos exports fournisseurs, planning et références remplissent la base d'un coup ; chaque nouveau restaurant Achats reçoit tout dès l'inscription." },
+      { text: "Une mise à jour arrive chez tous les abonnés, sans toucher un franco ou un prix qu'un restaurant a négocié." },
+    ],
+  },
+  {
     version: "0.226.0",
     date: "2026-12-06",
     title: "Base Achats commune pour tous les nouveaux restaurants",

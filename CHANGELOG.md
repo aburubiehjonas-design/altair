@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.227.0] — 06/12/2026 — Base Achats commune : fournisseurs et prix partagés aussi
+
+### Ajouté (décision de Jonas du 06/12/2026 : « Partage tout »)
+- **Admin ALTAIR › Base Achats › Fournisseurs et prix** : la base partage aussi les fiches fournisseurs (famille, catégorie, e-mails des commandes, téléphone, franco, heure limite, délai, jours de livraison, frais, cas particulier) et leurs prix par produit (référence, prix HT, contenu du colis). Ajouter, modifier, masquer, supprimer un fournisseur ; ajouter, modifier, retirer un prix.
+- **Import** : l'export fournisseurs, le planning fournisseurs et les exports références / articles remplissent aussi les fournisseurs et les prix de la base (« remplacer » retire les prix absents des fournisseurs présents dans les fichiers ; un fournisseur absent des fichiers est gardé).
+- **Copie de départ** : à l'inscription avec Achats (ou Achats ajouté), les fournisseurs visibles et leurs prix arrivent après les produits ; un fournisseur ou un prix de même nom déjà présent est relié sans être modifié ; un produit sans fournisseur habituel prend le moins cher comme fournisseur et prix catalogue.
+- **Mises à jour pour tous les abonnés** : une fiche modifiée est reportée champ par champ, seulement là où le restaurant a encore l'ancienne valeur (son franco négocié reste le sien) ; un prix modifié suit tant que le restaurant ne l'a pas changé (historique de prix et prix catalogue suivent) ; un prix retiré l'est chez ceux qui ne l'avaient pas changé ; un fournisseur supprimé est archivé chez ceux qui n'ont ni commande, ni facture, ni autre prix chez lui. Numéro client, contact et notes ne sont jamais partagés.
+- Tables `platform_catalog_suppliers` et `platform_catalog_offers`, colonnes `suppliers.platform_supplier_id` et `supplier_offers.platform_offer_id`, migration `0151_base_achats_fournisseurs_prix`, ADR-227, K-358. Tests d'intégration avec des données fictives (propagation champ par champ, prix négocié gardé, historique, inscription, masqué, suppression, import).
+
 ## [0.226.0] — 06/12/2026 — Base Achats commune (centrale d'achat) dans l'Admin ALTAIR
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « tous les nouveaux entrants ont la même chose de base, ensuite eux modifieront »)
