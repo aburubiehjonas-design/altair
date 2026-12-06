@@ -10,7 +10,7 @@
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « dans ADMIN avoir les inventaires de tous les comptes », « ADMIN n'a pas de restaurant »)
 - **Onglet Inventaires** (`/plateforme/inventaires`, super-administrateur et pôle Achats) : inventaires de tous les comptes (date, client, établissement, libellé, nombre de produits, valeur HT, état), filtres client et état ; détail en lecture seule (`/plateforme/inventaires/[id]` : produit, famille, quantité, prix unitaire, valeur). Valeurs telles qu'enregistrées par le restaurant, aucune écriture. Pôle Achats : clients Achats seulement ; client supprimé masqué. Service `src/lib/services/platform-inventories.ts` (withoutTenant), tests `tests/integration/platform-inventories.test.ts`.
-- **Administrateur sans restaurant** : l'accueil `/` ouvre `/plateforme` pour le super-administrateur dont le compte n'a aucun établissement, et toujours pour un membre d'un pôle.
+- **Administrateur sans restaurant** : l'accueil `/` ouvre `/plateforme` pour un membre de l'équipe ALTAIR (super-administrateur ou pôle) dont le compte ouvert n'a aucun établissement.
 
 ## [0.233.0] — 06/12/2026 — Achats des clients : commander, recevoir, inventorier, sans gérer les fournisseurs
 
