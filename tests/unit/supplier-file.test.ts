@@ -49,6 +49,10 @@ describe("Logo du fournisseur", () => {
     const html = '<link rel="icon" href="/favicon.ico"><link rel="icon" type="image/png" sizes="32x32" href="/f32.png"><link rel="apple-touch-icon" sizes="180x180" href="https://cdn.example/a.png"><link rel="icon" href="http://x.example/i.png"><link rel="icon" href="/logo.svg">';
     expect(iconCandidates(html, "https://www.cave.example/")).toEqual(["https://cdn.example/a.png", "https://www.cave.example/f32.png"]);
   });
+  it("image de partage (og:image) essayée après les icônes, jamais en SVG (v0.229)", () => {
+    const html = '<head><meta property="og:image" content="/logo-partage.jpg"><meta property="og:image" content="/x.svg"><link rel="icon" sizes="32x32" href="/f32.png"></head>';
+    expect(iconCandidates(html, "https://www.cave.example/")).toEqual(["https://www.cave.example/f32.png", "https://www.cave.example/logo-partage.jpg"]);
+  });
   it("refuse les adresses internes", async () => {
     expect(await isPublicHost("localhost")).toBe(false);
     expect(await isPublicHost("10.0.0.1")).toBe(false);

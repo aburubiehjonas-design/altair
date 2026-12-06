@@ -41,6 +41,14 @@ export function iconCandidates(html: string, base: string): string[] {
     if (url.protocol !== "https:") continue;
     out.push({ href: url.toString(), score: (rel.includes("apple-touch-icon") ? 1000 : 0) + size });
   }
+  // Image de partage de la page (og:image) : souvent le logo chez les petits fournisseurs, essayée après les icônes.
+  for (const m of html.slice(0, 200_000).matchAll(/<meta\b[^>]*>/gi)) {
+    const tag = m[0];
+    if (!/\b(property|name)\s*=\s*["']?(og:image|twitter:image)\b/i.test(tag)) continue;
+    const content = /\bcontent\s*=\s*["']?([^"' >]+)/i.exec(tag)?.[1];
+    if (!content || /\.svg(\?|$)/i.test(content)) continue;
+    try { const url = new URL(content.replace(/&amp;/g, "&"), base); if (url.protocol === "https:") out.push({ href: url.toString(), score: -1 }); } catch { /* adresse illisible */ }
+  }
   return [...new Set(out.sort((a, b) => b.score - a.score).map((o) => o.href))];
 }
 
@@ -81,7 +89,7 @@ async function safeGet(url: string, fetcher: Fetcher, max: number, hostOk: (h: s
   for (let hop = 0; hop < 4; hop++) {
     const u = new URL(current);
     if (u.protocol !== "https:" || !(await hostOk(u.hostname))) return null;
-    const res = await fetcher(current, { redirect: "manual", signal: AbortSignal.timeout(6000), headers: { "User-Agent": "ALTAIR (logo fournisseur)", Accept: "text/html,image/*;q=0.9" } });
+    const res = await fetcher(current, { redirect: "manual", signal: AbortSignal.timeout(6000), headers: { "User-Agent": "Mozilla/5.0 (compatible; ALTAIR-logo-fournisseur/1.0)", Accept: "text/html,image/avif,image/webp,image/png,image/*;q=0.9,*/*;q=0.8", "Accept-Language": "fr-FR,fr;q=0.9" } });
     if (res.status >= 300 && res.status < 400) {
       const loc = res.headers.get("location");
       if (!loc) return null;
@@ -106,8 +114,8 @@ export async function fetchSiteLogo(domain: string, opts: { fetcher?: Fetcher; h
   for (const home of [`https://www.${domain}/`, `https://${domain}/`]) {
     const page = await safeGet(home, fetcher, MAX_HTML, hostOk).catch(() => null);
     const candidates = page ? iconCandidates(new TextDecoder().decode(page.bytes), page.url) : [];
-    candidates.push(new URL("/apple-touch-icon.png", page?.url ?? home).toString());
-    for (const c of candidates.slice(0, 5)) {
+    for (const f of ["/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/favicon.png"]) candidates.push(new URL(f, page?.url ?? home).toString());
+    for (const c of candidates.slice(0, 7)) {
       if (tried.has(c)) continue;
       tried.add(c);
       const img = await safeGet(c, fetcher, opts.maxBytes, hostOk).catch(() => null);
