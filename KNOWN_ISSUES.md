@@ -336,3 +336,8 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 | K-218 | Info | SMS du centre de notifications simulés : aucun prestataire choisi (pas de service payant au 30/11/2026), rien n'est envoyé | Choisir un prestataire si le porteur le décide, l'ajouter comme `SmsProvider` et dans le registre (source, date) |
 | K-219 | Faible | Push jamais envoyé vers un vrai service de notification depuis la production (transport simulé en test) ; sur iPhone, il faut d'abord installer ALTAIR sur l'écran d'accueil | Activer le push sur un téléphone du Soleil d'Or et vérifier l'historique après la mise en ligne |
 | K-220 | Faible | Messages d'équipe non lus, signatures, invitations et e-mails aux clients restent hors du centre (e-mails de service ou réglage propre, `users.message_emails`) ; un salarié sans compte ALTAIR reçoit son planning par l'e-mail de sa fiche, sans préférence | Ranger le rappel de messages dans le centre (sujet « messages ») |
+
+## Icônes par module sur l'écran d'accueil (v0.224)
+- iPhone : une icône de l'écran d'accueil a un stockage séparé de Safari ; il peut falloir se connecter une fois dans chaque icône (ensuite, retour direct sur le module).
+- Android : l'icône du module s'installe depuis la page du module (menu ⋮ › Ajouter à l'écran d'accueil) ; installée depuis une autre page, c'est l'application générale ALTAIR.
+
