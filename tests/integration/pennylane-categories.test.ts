@@ -14,11 +14,10 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
-const window = { from: addDays(today, -60), to: today };
-// Les charges d'exploitation (« other ») sont réparties sur le mois de la facture puis proratisées aux jours de la période :
-// pour lire leur montant entier, la période couvre tout le mois de la facture simulée (datée de J-5), quel que soit le jour du test.
-const monthEnd = (d: string) => { const [y, m] = d.split("-").map(Number); return `${d.slice(0, 7)}-${String(new Date(Date.UTC(y!, m!, 0)).getUTCDate()).padStart(2, "0")}`; };
-const fullMonths = { from: window.from, to: monthEnd(today) };
+// Une facture hors achats est étalée sur son mois civil : la fenêtre va jusqu'à la fin du mois en cours pour compter
+// en entier la facture boissons du jeu simulé (datée de J-5), même quand J-5 tombe dans le mois en cours (échec du 06/12/2026).
+const monthEnd = (d: string) => { const y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)); return addDays(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01`, -1); };
+const window = { from: addDays(today, -60), to: monthEnd(today) };
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -54,7 +53,7 @@ describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
 
   it("choix manuel en secours, audité ; « Non catégorisé » ne se range pas ; droits", async () => {
     await setPennylaneCategoryTarget(A.ctx, { label: "Beverage", target: "other" });
-    let r = await getOperatingResult(A.ctx, [est], fullMonths);
+    let r = await getOperatingResult(A.ctx, [est], window);
     expect(r.chargesByCategory.find((c) => c.category === "other")?.amountHt).toBe("265.33");
     await setPennylaneCategoryTarget(A.ctx, { label: "Beverage", target: "auto" });
     r = await getOperatingResult(A.ctx, [est], window);
