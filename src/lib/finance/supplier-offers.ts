@@ -54,7 +54,8 @@ export function compareOffers<T extends OfferInput>(offers: readonly T[], base: 
   const best = comparable.length ? comparable.map((n) => n.value!).reduce((a, b) => (b.lt(a) ? b : a)) : null;
   return {
     best,
-    rows: norm.map((n) => ({
+    // Meilleure offre toujours en premier (prix ramené à la base le plus bas), puis les offres non comparables (v0.228).
+    rows: [...norm].sort((a, b) => (a.value === null ? (b.value === null ? 0 : 1) : b.value === null ? -1 : a.value.comparedTo(b.value))).map((n) => ({
       offer: n.o, normalized: n.value, reason: n.reason,
       best: best !== null && n.value !== null && n.value.eq(best),
       gapPct: best !== null && n.value !== null && !best.isZero() ? n.value.minus(best).div(best).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP) : null,

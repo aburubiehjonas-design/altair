@@ -6,6 +6,10 @@
 - **Renommer un client** depuis sa fiche (`/plateforme/[id]`, crayon à côté du nom) : 2 à 80 caractères, journalisé (`platform.client_rename`), adresse interne (slug) inchangée. Sert à renommer la société « TEST » de l'administrateur en « ALTAIR ».
 - **Profil** : ligne « ALTAIR · Administrateur : tous les clients, tous les accès » pour le super-administrateur. Menu : « Compte ALTAIR » remplace « Société de test » et le suffixe « (test) » disparaît du sélecteur ; badge « ALTAIR » dans la liste des clients.
 - Accès vérifiés : rôle Propriétaire = tous les droits (`hasPermission`), plus la console et les droits de suppression du super-administrateur dans sa société (ADR-133, ADR-222). Les modules masqués pour tous (Finance, Pilotage…) le restent, choix du porteur.
+## [0.228.0] — 06/12/2026 — Meilleure offre toujours en premier
+
+### Modifié (demande de Jonas du 06/12/2026 : « dans Offres fournisseurs, toujours mettre la meilleure offre en 1er »)
+- **Offres fournisseurs** (fiche prix d'un produit) et **Comparatif** : les offres sont triées par prix ramené à l'unité de base (€/kg, €/L, €/pièce), la meilleure en premier ; les offres non comparables (unité incompatible) viennent à la fin. Avant, l'ordre était alphabétique par fournisseur. Test unitaire. Commandes triait déjà ainsi.
 
 ## [0.227.0] — 06/12/2026 — Base Achats commune : fournisseurs et prix partagés aussi
 
