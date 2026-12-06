@@ -21,6 +21,7 @@ const APPS = [
   { code: "achats", color: "#a24a07", soft: "#fbe8d4" },
   { code: "planning", color: "#6438b5", soft: "#ece5f8" },
   { code: "pointeuse", color: "#0b6b63", soft: "#dcf1ec" },
+  { code: "mon-planning", color: "#1d5fa6", soft: "#dfeaf7" },
 ];
 
 const base = readFileSync(path.join(root, "public/brand/altair-app-icon.svg"), "utf8");

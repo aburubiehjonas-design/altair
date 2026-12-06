@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.235.0",
+    date: "2026-12-06",
+    title: "Application « Mon planning » pour les salariés",
+    highlights: [
+      { text: "Fiche du salarié › Planification et accès : cochez « Mon planning » et choisissez son mot de passe. Il se connecte avec son e-mail et ce mot de passe, et ne voit que son planning, rien d'autre.", href: "/equipe" },
+      { text: "Sur son téléphone, il ouvre altair.klencio.fr/mon-planning puis ajoute l'icône « Mon planning » sur l'écran d'accueil : sa semaine, jour par jour, ses horaires et ses absences." },
+      { text: "Mot de passe oublié : « Changer le mot de passe » sur sa fiche ; il est déconnecté de ses appareils." },
+    ],
+  },
+  {
     version: "0.234.0",
     date: "2026-12-06",
     title: "Admin ALTAIR : équipe par module et inventaires de tous les comptes",
