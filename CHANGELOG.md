@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.230.0] — 06/12/2026 — Compte administrateur ALTAIR
+
+### Modifié (demande de Jonas du 06/12/2026 : « Propriétaire · ALTAIR », le compte qui gère tout ALTAIR)
+- **Renommer un client** depuis sa fiche (`/plateforme/[id]`, crayon à côté du nom) : 2 à 80 caractères, journalisé (`platform.client_rename`), adresse interne (slug) inchangée. Sert à renommer la société « TEST » de l'administrateur en « ALTAIR ».
+- **Profil** : ligne « ALTAIR · Administrateur : tous les clients, tous les accès » pour le super-administrateur. Menu : « Compte ALTAIR » remplace « Société de test » et le suffixe « (test) » disparaît du sélecteur ; badge « ALTAIR » dans la liste des clients.
+- Accès vérifiés : rôle Propriétaire = tous les droits (`hasPermission`), plus la console et les droits de suppression du super-administrateur dans sa société (ADR-133, ADR-222). Les modules masqués pour tous (Finance, Pilotage…) le restent, choix du porteur.
+
 ## [0.229.0] — 06/12/2026 — Famille du produit en un geste, logos fournisseurs expliqués
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « sur la fiche produit la possibilité de changer la famille »)

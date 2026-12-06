@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, LogIn, Trash2 } from "lucide-react";
+import { ArrowLeft, LogIn, Pencil, Trash2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { PACK_LABEL, isPackCode } from "@/lib/modules/packs";
@@ -10,8 +10,8 @@ import { getPlatformClient } from "@/lib/services/platform-admin";
 import { listOrganizationSuppliers } from "@/lib/services/platform-catalog";
 import { SuppliersCard } from "./suppliers-card";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
-import { reactivateOrganizationAction, startAssistanceAction, suspendOrganizationAction } from "../actions";
+import { Badge, Card, CardTitle, Input, tableClass } from "@/components/ui/primitives";
+import { reactivateOrganizationAction, renameClientAction, startAssistanceAction, suspendOrganizationAction } from "../actions";
 import { dateFr, dateTimeFr, iconButton } from "../tabs";
 
 export const metadata: Metadata = { title: "Client · Administration ALTAIR" };
@@ -31,10 +31,21 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
       <Link href="/plateforme" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg"><ArrowLeft className="h-4 w-4" aria-hidden />Clients</Link>
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[30px]">{c.name}</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[30px]">{c.name}</h1>
+            <details className="group relative">
+              <summary className="grid h-8 w-8 cursor-pointer list-none place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg" title="Renommer" aria-label="Renommer"><Pencil className="h-4 w-4" aria-hidden /></summary>
+              <div className="absolute left-0 top-10 z-10 w-72 rounded-[14px] border border-border bg-surface p-3 shadow-float">
+                <ActionForm action={renameClientAction} hidden={{ organizationId: c.id }} submit="Renommer" pending="…">
+                  <label htmlFor="pf-name" className="sr-only">Nouveau nom</label>
+                  <Input id="pf-name" name="name" defaultValue={c.name} required minLength={2} maxLength={80} />
+                </ActionForm>
+              </div>
+            </details>
+          </div>
           <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-muted">
             {c.suspendedAt ? <Badge tone="danger">Suspendu</Badge> : <Badge tone="success">Actif</Badge>}
-            {c.isTest && <Badge tone="info">Test</Badge>}
+            {c.isTest && <Badge tone="info">Compte ALTAIR</Badge>}
             {c.modulePacks.filter(isPackCode).map((p) => <Badge key={p} tone="accent">{PACK_LABEL[p]}</Badge>)}
             <span className="ml-1">Créé le {dateFr(c.createdAt)}</span>
           </p>

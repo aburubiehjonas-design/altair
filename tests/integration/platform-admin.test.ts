@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createSession, getSession } from "@/lib/services/auth";
 import { PlatformAccessError, PlatformActionError, listPlatformOrganizations, suspendOrganization, reactivateOrganization } from "@/lib/services/platform";
-import { clientDeletionPreview, deleteClient, endAssistance, getPlatformClient, startAssistance } from "@/lib/services/platform-admin";
+import { clientDeletionPreview, deleteClient, endAssistance, getPlatformClient, renameClient, startAssistance } from "@/lib/services/platform-admin";
 import { populateDemoOrganization } from "@/lib/demo/build";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -34,6 +34,19 @@ describe("espace administrateur : fiche client", () => {
     expect(c).toMatchObject({ id: R.org.id, name: "Bistrot", companies: [], establishments: [] });
     expect(c.members).toEqual([expect.objectContaining({ userId: R.userId, role: "owner", platformAdmin: false })]);
     await expect(getPlatformClient(A.userId, "pas-un-uuid")).rejects.toBeInstanceOf(PlatformActionError);
+  });
+});
+
+describe("renommer un client", () => {
+  it("la société de l'administrateur devient « ALTAIR », journalisé ; refusé hors administrateur et nom trop court", async () => {
+    await expect(renameClient(R.userId, { organizationId: A.org.id, name: "ALTAIR" })).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(renameClient(A.userId, { organizationId: A.org.id, name: " A " })).rejects.toThrow(/entre 2 et 80/);
+    expect(await renameClient(A.userId, { organizationId: A.org.id, name: "  ALTAIR " }, META)).toEqual({ changed: true });
+    expect(await renameClient(A.userId, { organizationId: A.org.id, name: "ALTAIR" }, META)).toEqual({ changed: false });
+    const [o] = await db.select({ name: schema.organizations.name, slug: schema.organizations.slug }).from(schema.organizations).where(eq(schema.organizations.id, A.org.id));
+    expect(o).toEqual({ name: "ALTAIR", slug: A.org.slug });
+    const log = await db.select({ before: schema.auditLog.before, after: schema.auditLog.after }).from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "platform.client_rename")));
+    expect(log).toEqual([{ before: { name: "TEST" }, after: { name: "ALTAIR" } }]);
   });
 });
 
@@ -76,7 +89,7 @@ describe("assistance : se connecter sur le compte d'un client", () => {
 describe("suppression définitive d'un client", () => {
   it("refusée pour l'organisation de test et sans le nom exact", async () => {
     expect((await clientDeletionPreview(A.userId, A.org.id)).blocker).toMatch(/test/);
-    await expect(deleteClient(A.userId, { organizationId: A.org.id, confirmName: "TEST" })).rejects.toThrow(/test/);
+    await expect(deleteClient(A.userId, { organizationId: A.org.id, confirmName: "ALTAIR" })).rejects.toThrow(/test/);
     await expect(deleteClient(A.userId, { organizationId: R.org.id, confirmName: "Autre" })).rejects.toThrow(/ne correspond pas/);
   });
 
