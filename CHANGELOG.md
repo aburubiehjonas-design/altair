@@ -8,6 +8,7 @@
 ### Ajouté (Jonas, 06/12/2026 : « pour ADMIN rien ne sert d'avoir commandes […] avoir dans le module toutes les commandes de tous les établissements, avoirs, fiches techniques, inventaires »)
 - **Admin ALTAIR › Commandes, Avoirs, Fiches techniques** (nouveaux onglets, à côté d'Inventaires) : toutes les commandes (détail ligne par ligne, quantités reçues), demandes d'avoir et fiches techniques (ingrédients, étapes) de tous les établissements inscrits, EN LECTURE SEULE, filtre par client ou par établissement, et par état. Inventaires : même filtre par établissement. Service `platform-supervision.ts` (accès relu en base : super-administrateur, ou pôle Achats pour les clients Achats hors test et démonstration ; `withoutTenant`).
 - **Menu Achats du compte ALTAIR** (super-administrateur ou responsable des achats, société de test) : Établissements (Commandes, Demandes d'avoir, Fiches techniques, Inventaires) puis Centrale d'achat (Base Achats, Mercuriales, Fournisseurs, Meilleur prix). Plus de Commander, Réceptions ni Tablettes pour l'administration (`platformPurchasingEntries`). Les comptes de démonstration (restaurants avec droits de centrale pour les tests) gardent le menu complet.
+
 ## [0.241.0] — 06/12/2026 — Bande d'heures (lissage annuel)
 
 ### Ajouté (demande de Jonas du 06/12/2026, maquette validée)
