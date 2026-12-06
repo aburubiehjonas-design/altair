@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.216.1",
+    date: "2026-12-06",
+    title: "Correction de l'onglet Congés de la fiche salarié",
+    highlights: [
+      { text: "L'onglet « Congés et Absences » de la fiche d'un salarié s'affiche de nouveau (il affichait « Une erreur est survenue »).", href: "/equipe" },
+    ],
+    fixes: ["Onglet « Congés et Absences » de la fiche salarié : les compteurs de congés et de repos s'affichent, un solde négatif reste en rouge."],
+  },
+  {
     version: "0.216.0",
     date: "2026-12-05",
     title: "Bon de commande PDF et import de vos fournisseurs",

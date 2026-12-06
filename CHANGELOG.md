@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.216.1] — 06/12/2026 — Correction : onglet Congés de la fiche salarié
+
+### Corrigé (erreur signalée par Jonas, référence 2482472772)
+- **Fiche salarié, onglet « Congés et Absences »** (`/equipe/[id]?onglet=conges`, v0.211) : la mise en rouge des soldes négatifs appelait `isNegative` sur le libellé affiché (« 16 j », « 0 h ») au lieu de la valeur brute ; Decimal le refusait et tout l'onglet tombait sur « Une erreur est survenue ». La couleur est maintenant calculée sur la valeur brute (jours décimaux, minutes). Test unitaire `tests/unit/fiche-salarie-conges.test.ts` et étape e2e (ouverture de l'onglet sur la fiche créée).
+
 ## [0.216.0] — 05/12/2026 — Bon de commande PDF, import des fournisseurs et des articles, logos
 
 ### Ajouté (demandes de Jonas du 05/12/2026)

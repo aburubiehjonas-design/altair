@@ -563,6 +563,10 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   await p.click("text=Afficher en clair");
   await p.getByText("290022A00401119").waitFor();
   await shot(p, "21-fiche-salarie");
+  // Erreur 2482472772 (v0.216) : l'onglet Congés plantait dès qu'un compteur s'affichait.
+  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Congés et Absences", exact: true }).click();
+  await p.locator("[data-leave-summary]").waitFor();
+  assert.equal(await p.getByText("Une erreur est survenue").count(), 0, "onglet Congés de la fiche salarié affiché");
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Contrats", exact: true }).click();
   // Fiche v0.206 : Actions › Déclarer un changement › Créer un avenant › Suivant.
   await p.locator("[data-menu=contrat-actions] summary").click();
