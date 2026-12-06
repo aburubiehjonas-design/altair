@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.239.0] — 06/12/2026 — Export du mois pour la comptable : un tableau sur une page
+
+### Modifié (demande de Jonas du 06/12/2026, maquette validée)
+- **Export mensuel du planning** (`/planning/export-mois`, v0.222) refait en tableau A4 paysage : salariés groupés par poste (intitulé du contrat, sinon l'équipe) à gauche, une colonne par jour (numéro + initiale, week-ends grisés, fériés en rouge), totaux heures et jours travaillés à droite. Case : heures du jour (pauses déduites, réelles si le shift est validé), « R » repos hebdomadaire (jour sans shift ni absence pendant le contrat), code coloré par type d'absence (MA, CP, AT, RC, FO…, table `GRID_CODES`), « NV » non venu, « - » hors contrat ; demi-journée d'absence avec travail : moitié de case colorée. Légende des seuls codes présents en bas de chaque page ; pagination si l'équipe dépasse une page. Heures du contrat (h/sem) à côté du nom ; colonnes de totaux en jours par type (R, CP, MA toujours, puis les codes présents ; demi-journée = 0,5), ligne TOTAL ; quadrillage complet, trait marqué entre les semaines. Remplace le récapitulatif + une page par salarié (K-354 mis à jour).
+
 ## [0.238.0] — 06/12/2026 — Mercuriales déposées dans la Base Achats, sans doublon
 
 ### Modifié (question de Jonas du 06/12/2026 : « demain j'ai les mercuriales de chaque fournisseur à jour, je les transfère, cela se met à jour sans doublon ni bug ? »)

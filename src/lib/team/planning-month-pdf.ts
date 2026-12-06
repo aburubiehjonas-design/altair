@@ -1,49 +1,68 @@
 /**
- * Planning du mois en PDF (A4 portrait), pour la ou le comptable : une page de récapitulatif (un salarié par ligne :
- * jours travaillés, heures, repos, absences), puis une page par salarié avec chaque jour du mois (horaires, pause,
- * heures, repos ou absence). Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
+ * Planning du mois en PDF (A4 paysage), pour la ou le comptable : un tableau unique, salariés groupés par poste à
+ * gauche, une colonne par jour du 1er à la fin du mois. Chaque case : heures du jour (jour travaillé), « R » (repos),
+ * code coloré pour une absence (« MA » arrêt maladie, « CP » congé payé…), « - » hors contrat. Légende en bas de page.
+ * Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
  */
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 
-export interface MonthPdfDay {
-  /** « lun. 01 » */
-  label: string;
-  weekend: boolean;
-  /** Jour férié (libellé) ou null. */
-  holiday: string | null;
-  /** « 09:00-15:00 / 18:30-23:00 » ou vide. */
-  times: string;
-  /** « 45 min » ou vide. */
-  pause: string;
-  /** « 7h30 » ou vide. */
-  hours: string;
-  /** Heures réelles (shift validé) plutôt que planifiées. */
-  real: boolean;
-  /** Absence(s) posée(s) ou « Repos » ; « Hors contrat » ; vide si travaillé sans absence. */
-  status: string;
-  kind: "work" | "rest" | "absence" | "off";
+/** Style d'une case : travail, repos, hors contrat, ou un type d'absence (code de `ABSENCE_KINDS`). */
+export type CellStyle = "work" | "rest" | "off" | string;
+export interface MonthGridCell {
+  text: string;
+  style: CellStyle;
+  /** Demi-journée : la moitié gauche prend ce style (absence), la case garde le texte (heures travaillées). */
+  half?: CellStyle;
+  /** Demi-journée d'absence sans travail : compte 0,5 jour dans les totaux (une journée entière compte 1). */
+  halfDay?: boolean;
 }
-export interface MonthPdfEmployee {
-  name: string; team: string; contract: string;
-  days: MonthPdfDay[];
-  workedDays: number; restDays: number; hours: string;
-  /** « CP 2 j · Maladie 1 j » */
-  absences: string;
-}
-export interface MonthPdfInput {
+export interface MonthGridRow { name: string; /** Heures hebdomadaires du contrat (« 35h »), vide si inconnues. */ contract: string; cells: MonthGridCell[]; hours: string; workedDays: number }
+export interface MonthGridGroup { name: string; rows: MonthGridRow[] }
+export interface MonthGridDay { day: number; weekday: string; weekend: boolean; holiday: string | null }
+export interface MonthGridInput {
   establishment: string; monthLabel: string; status: string; generatedAt: string;
-  employees: MonthPdfEmployee[]; totalHours: string;
+  days: MonthGridDay[]; groups: MonthGridGroup[]; totalHours: string;
 }
 
-const NAVY = rgb(0.047, 0.224, 0.455), INK = rgb(0.11, 0.11, 0.13), MUTED = rgb(0.45, 0.45, 0.48);
-const LINE = rgb(0.88, 0.87, 0.84), WEEKEND = rgb(0.968, 0.96, 0.94), ABS = rgb(0.93, 0.94, 0.97), RED = rgb(0.77, 0.18, 0.2);
+const hex = (h: string): RGB => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+const NAVY = hex("#0C3974"), RED = hex("#C42F33"), INK = hex("#1C1C21"), MUTED = hex("#73737A"), LINE = hex("#E2DED6"), BAND = hex("#F4F0E6"), WEEKEND = hex("#F7F5F0");
+
+/** Code court et couleurs (fond, texte) de chaque type de case. Une absence inconnue prend le style « autre ». */
+export const GRID_CODES: Record<string, { code: string; label: string; bg: string; fg: string }> = {
+  work: { code: "7h30", label: "Jour travaillé : heures du jour", bg: "#FFFFFF", fg: "#1C1C21" },
+  rest: { code: "R", label: "Repos hebdomadaire", bg: "#ECEAE4", fg: "#6B6B70" },
+  off: { code: "-", label: "Hors contrat (avant l'embauche ou après la sortie)", bg: "#FFFFFF", fg: "#B4B4B8" },
+  repos_hebdo: { code: "R", label: "Repos hebdomadaire", bg: "#ECEAE4", fg: "#6B6B70" },
+  conge_paye: { code: "CP", label: "Congé payé", bg: "#D9EEDD", fg: "#1F6B3A" },
+  maladie: { code: "MA", label: "Arrêt maladie", bg: "#F8D5D6", fg: "#A3242A" },
+  accident_travail: { code: "AT", label: "Accident du travail", bg: "#F6D9C4", fg: "#9A4A12" },
+  accident_trajet: { code: "ATJ", label: "Accident de trajet", bg: "#F6D9C4", fg: "#9A4A12" },
+  recuperation: { code: "RC", label: "Repos compensateur", bg: "#DCE6F5", fg: "#0C3974" },
+  repos_comp_nuit: { code: "RCN", label: "Repos compensateur de nuit", bg: "#DCE6F5", fg: "#0C3974" },
+  recup_ferie: { code: "RF", label: "Récupération jour férié", bg: "#DCE6F5", fg: "#0C3974" },
+  ferie: { code: "F", label: "Jour férié chômé", bg: "#F3E1F0", fg: "#7A2E6E" },
+  formation: { code: "FO", label: "Formation", bg: "#FFF0C7", fg: "#7A5A00" },
+  examen: { code: "EX", label: "Examen", bg: "#FFF0C7", fg: "#7A5A00" },
+  visite_medicale: { code: "VM", label: "Visite médicale", bg: "#FFF0C7", fg: "#7A5A00" },
+  evenement_familial: { code: "EF", label: "Évènement familial", bg: "#E6E0F3", fg: "#4B3A7A" },
+  sans_solde: { code: "SS", label: "Congé sans solde", bg: "#E6E0F3", fg: "#4B3A7A" },
+  absence_justifiee: { code: "AJ", label: "Absence justifiée", bg: "#E6E0F3", fg: "#4B3A7A" },
+  absence_injustifiee: { code: "AI", label: "Absence injustifiée", bg: "#FBE3C8", fg: "#8A3B00" },
+  indisponibilite: { code: "I", label: "Indisponibilité", bg: "#ECEAE4", fg: "#6B6B70" },
+  chomage_partiel: { code: "CHP", label: "Chômage partiel", bg: "#E6E0F3", fg: "#4B3A7A" },
+  conge_parental: { code: "CPA", label: "Congé parental", bg: "#E6E0F3", fg: "#4B3A7A" },
+  conge_maternite: { code: "MAT", label: "Congé maternité", bg: "#E6E0F3", fg: "#4B3A7A" },
+  conge_paternite: { code: "PAT", label: "Congé paternité", bg: "#E6E0F3", fg: "#4B3A7A" },
+  conge_naissance: { code: "NAI", label: "Congé de naissance", bg: "#E6E0F3", fg: "#4B3A7A" },
+  noshow: { code: "NV", label: "Non venu (shift prévu, absence constatée)", bg: "#FBE3C8", fg: "#8A3B00" },
+};
+export const gridStyle = (s: CellStyle) => GRID_CODES[s] ?? { code: "AU", label: "Autre absence", bg: "#E6E0F3", fg: "#4B3A7A" };
 
 function cleaner(font: PDFFont) {
   const charset = new Set(font.getCharacterSet());
   return (t: string) => [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"').replace(/[–—−]/g, "-")]
     .map((c) => (charset.has(c.codePointAt(0)!) ? c : "?")).join("");
 }
-
 function fit(text: string, font: PDFFont, size: number, width: number) {
   if (font.widthOfTextAtSize(text, size) <= width) return text;
   let t = text;
@@ -51,107 +70,163 @@ function fit(text: string, font: PDFFont, size: number, width: number) {
   return `${t}...`;
 }
 
-export async function renderMonthPlanningPdf(p: MonthPdfInput): Promise<Uint8Array> {
+/** Totaux en jours par code (« R », « CP », « MA »…) d'une ligne ; une demi-journée compte 0,5. */
+export function rowCounts(cells: MonthGridCell[]) {
+  const out = new Map<string, number>();
+  const add = (style: CellStyle, n: number) => { const c = gridStyle(style === "repos_hebdo" ? "rest" : style).code; out.set(c, (out.get(c) ?? 0) + n); };
+  for (const c of cells) {
+    if (c.half) add(c.half, 0.5);
+    if (c.style !== "work" && c.style !== "off") add(c.style, c.halfDay ? 0.5 : 1);
+  }
+  return out;
+}
+const fmtCount = (n: number) => (n ? String(n).replace(".", ",") : "");
+
+export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`Planning ${p.monthLabel} · ${p.establishment}`);
   doc.setAuthor("ALTAIR");
   const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const ital = await doc.embedFont(StandardFonts.HelveticaOblique);
   const clean = cleaner(reg);
-  const W = 595.28, H = 841.89, M = 40;
-  const text = (pg: PDFPage, t: string, x: number, y: number, o: { size?: number; font?: PDFFont; color?: ReturnType<typeof rgb>; width?: number; right?: boolean } = {}) => {
-    const size = o.size ?? 9, font = o.font ?? reg;
+  const W = 841.89, H = 595.28, M = 18;
+  const GRID = hex("#C9C3B8"), WEEK = hex("#8A8478");
+  const put = (pg: PDFPage, t: string, x: number, y: number, o: { size?: number; font?: PDFFont; color?: RGB; width?: number; align?: "left" | "center" | "right" } = {}) => {
+    const size = o.size ?? 8, font = o.font ?? reg;
     let s = clean(t);
     if (o.width) s = fit(s, font, size, o.width);
-    const dx = o.right && o.width ? o.width - font.widthOfTextAtSize(s, size) : 0;
+    const w = font.widthOfTextAtSize(s, size);
+    const dx = o.width && o.align === "center" ? (o.width - w) / 2 : o.width && o.align === "right" ? o.width - w : 0;
     pg.drawText(s, { x: x + dx, y, size, font, color: o.color ?? INK });
   };
-  const pages: PDFPage[] = [];
-  const header = (sub: string) => {
+
+  // Styles présents (légende) et colonnes de totaux par code : R, CP, MA toujours, puis les autres présents.
+  const allRows = p.groups.flatMap((g) => g.rows);
+  const used = new Set<string>(["work", "rest", "conge_paye", "maladie"]);
+  for (const r of allRows) for (const c of r.cells) { used.add(c.style === "repos_hebdo" ? "rest" : c.style); if (c.half) used.add(c.half); }
+  const legend = [...used].map((s) => ({ key: s, ...gridStyle(s) })).filter((v, i, a) => a.findIndex((x) => x.code === v.code) === i);
+  const countCols = legend.filter((l) => l.key !== "work" && l.key !== "off");
+  const counts = new Map(allRows.map((r) => [r, rowCounts(r.cells)]));
+  const hasHalf = allRows.some((r) => r.cells.some((c) => c.half || c.halfDay));
+  const legendRows = Math.ceil(legend.length / 4) + (hasHalf ? 1 : 0);
+  const legendH = 24 + legendRows * 13 + 22;
+
+  const nameW = 128, contractW = 28, hoursW = 42, daysW = 22, cntW = 19;
+  const cellW = (W - 2 * M - nameW - hoursW - daysW - countCols.length * cntW) / p.days.length;
+  const rowH = 15, headH = 24;
+  const xDay = (i: number) => M + nameW + i * cellW;
+  const xHours = M + nameW + p.days.length * cellW, xDays = xHours + hoursW, xCnt = (k: number) => xDays + daysW + k * cntW;
+
+  type Line = { band: string } | { row: MonthGridRow } | { total: true };
+  const lines: Line[] = [...p.groups.flatMap((g) => [{ band: g.name }, ...g.rows.map((row) => ({ row }))]), { total: true }];
+  const top = H - M - 56, perPage = Math.max(5, Math.floor((top - headH - M - legendH - 14) / rowH));
+  const chunks: Line[][] = [];
+  for (let i = 0; i < lines.length; i += perPage) chunks.push(lines.slice(i, i + perPage));
+
+  const sum = (code: string) => allRows.reduce((n, r) => n + (counts.get(r)!.get(code) ?? 0), 0);
+  const workedAll = allRows.reduce((n, r) => n + r.workedDays, 0);
+
+  chunks.forEach((chunk, pi) => {
     const pg = doc.addPage([W, H]);
-    pages.push(pg);
     pg.drawRectangle({ x: M, y: H - M - 4, width: 22, height: 4, color: NAVY });
     pg.drawRectangle({ x: M + 22, y: H - M - 4, width: 8, height: 4, color: RED });
-    text(pg, `Planning ${p.monthLabel}`, M, H - M - 26, { size: 17, font: bold });
-    text(pg, p.establishment, M, H - M - 42, { size: 10, color: MUTED, width: 300 });
-    text(pg, sub, W - M - 240, H - M - 26, { size: 11, font: bold, width: 240, right: true });
-    text(pg, p.status, W - M - 240, H - M - 42, { size: 8, color: MUTED, width: 240, right: true });
-    return pg;
-  };
+    put(pg, `Planning ${p.monthLabel}`, M, H - M - 24, { size: 16, font: bold });
+    put(pg, p.establishment, M, H - M - 39, { size: 9, color: MUTED, width: 300 });
+    put(pg, p.status, W - M - 380, H - M - 24, { size: 8.5, color: MUTED, width: 380, align: "right" });
+    put(pg, `Total des heures du mois : ${p.totalHours}`, W - M - 380, H - M - 39, { size: 9, font: bold, color: NAVY, width: 380, align: "right" });
 
-  /* Page 1 : récapitulatif. */
-  const cols = [
-    { label: "Salarié", w: 150 }, { label: "Équipe", w: 80 }, { label: "Contrat", w: 55, right: true },
-    { label: "Jours trav.", w: 50, right: true }, { label: "Heures", w: 50, right: true }, { label: "Repos", w: 35, right: true }, { label: "Absences", w: 0 },
-  ];
-  cols[cols.length - 1]!.w = W - 2 * M - cols.reduce((n, c) => n + c.w, 0);
-  let pg = header("Récapitulatif");
-  let y = H - M - 80;
-  const head = () => {
-    let x = M;
-    for (const c of cols) { text(pg, c.label, x + 4, y, { size: 8, font: bold, color: MUTED, width: c.w - 8, right: c.right }); x += c.w; }
-    y -= 8;
-    pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: NAVY });
-    y -= 15;
-  };
-  head();
-  for (const e of p.employees) {
-    if (y < M + 50) { pg = header("Récapitulatif (suite)"); y = H - M - 80; head(); }
-    const vals = [e.name, e.team, e.contract, String(e.workedDays), e.hours, String(e.restDays), e.absences || "-"];
-    let x = M;
-    vals.forEach((v, i) => { const c = cols[i]!; text(pg, v, x + 4, y, { size: 9, font: i === 0 || i === 4 ? bold : reg, width: c.w - 8, right: c.right, color: i === 6 && !e.absences ? MUTED : INK }); x += c.w; });
-    y -= 7;
-    pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.4, color: LINE });
-    y -= 13;
-  }
-  y -= 4;
-  text(pg, "Total des heures", M + 4, y, { size: 9, font: bold });
-  text(pg, p.totalHours, M + cols.slice(0, 4).reduce((n, c) => n + c.w, 0) + 4, y, { size: 9, font: bold, width: cols[4]!.w - 8, right: true });
-  y -= 26;
-  for (const l of [
-    "Heures : heures planifiées, pauses déduites. Les heures marquées * sont les heures réelles d'un shift validé.",
-    "Repos : jour sans shift ni absence pendant le contrat. Absences en jours (une demi-journée compte 0,5 j).",
-    "Document de gestion établi à partir du planning, à transmettre pour la préparation de la paie : il ne remplace pas la paie.",
-  ]) { text(pg, l, M, y, { size: 7.5, color: MUTED, width: W - 2 * M }); y -= 11; }
+    // En-tête du tableau.
+    let y = top;
+    put(pg, "Salarié", M + 4, y - 15, { size: 8, font: bold, color: MUTED });
+    put(pg, "Contrat", M + nameW - contractW, y - 10, { size: 6.5, font: bold, color: MUTED, width: contractW - 2, align: "right" });
+    put(pg, "h/sem", M + nameW - contractW, y - 19, { size: 6.5, color: MUTED, width: contractW - 2, align: "right" });
+    p.days.forEach((d, i) => {
+      if (d.weekend || d.holiday) pg.drawRectangle({ x: xDay(i), y: y - headH, width: cellW, height: headH, color: WEEKEND });
+      put(pg, d.weekday, xDay(i), y - 9, { size: 6.5, color: d.holiday ? RED : d.weekend ? INK : MUTED, width: cellW, align: "center" });
+      put(pg, String(d.day), xDay(i), y - 19, { size: 8, font: bold, color: d.holiday ? RED : INK, width: cellW, align: "center" });
+    });
+    pg.drawRectangle({ x: xHours, y: y - headH, width: W - M - xHours, height: headH, color: BAND });
+    put(pg, "Heures", xHours, y - 15, { size: 7, font: bold, color: NAVY, width: hoursW, align: "center" });
+    put(pg, "Jours", xDays, y - 10, { size: 6.5, font: bold, color: NAVY, width: daysW, align: "center" });
+    put(pg, "trav.", xDays, y - 19, { size: 6.5, font: bold, color: NAVY, width: daysW, align: "center" });
+    countCols.forEach((c, k) => {
+      pg.drawRectangle({ x: xCnt(k) + 2, y: y - 18, width: cntW - 4, height: 11, color: hex(c.bg) });
+      put(pg, c.code, xCnt(k), y - 15, { size: c.code.length > 2 ? 5.5 : 6.5, font: bold, color: hex(c.fg), width: cntW, align: "center" });
+    });
+    const tableTop = y;
+    y -= headH;
+    pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: NAVY });
 
-  /* Une page par salarié. */
-  const dc = [{ label: "Jour", w: 62 }, { label: "Horaires", w: 170 }, { label: "Pause", w: 50, right: true }, { label: "Heures", w: 50, right: true }, { label: "Repos / absence", w: 0 }];
-  dc[dc.length - 1]!.w = W - 2 * M - dc.reduce((n, c) => n + c.w, 0);
-  for (const e of p.employees) {
-    pg = header(e.name);
-    y = H - M - 62;
-    text(pg, [e.team, e.contract && `contrat ${e.contract}`].filter(Boolean).join(" · "), M, y, { size: 9, color: MUTED, width: W - 2 * M });
-    y -= 22;
-    let x = M;
-    for (const c of dc) { text(pg, c.label, x + 4, y, { size: 8, font: bold, color: MUTED, width: c.w - 8, right: c.right }); x += c.w; }
-    y -= 6;
-    pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: NAVY });
-    const rowH = Math.min(19, (y - M - 60) / Math.max(e.days.length, 28));
-    for (const d of e.days) {
-      const top = y;
-      if (d.weekend || d.holiday) pg.drawRectangle({ x: M, y: top - rowH, width: W - 2 * M, height: rowH, color: WEEKEND });
-      if (d.kind === "absence") pg.drawRectangle({ x: M + dc[0]!.w + dc[1]!.w + dc[2]!.w + dc[3]!.w, y: top - rowH + 2, width: dc[4]!.w, height: rowH - 4, color: ABS });
-      const ty = top - rowH / 2 - 3;
-      x = M;
-      text(pg, d.label, x + 4, ty, { size: 8.5, font: d.weekend ? bold : reg, color: d.holiday ? RED : INK, width: dc[0]!.w - 8 }); x += dc[0]!.w;
-      text(pg, d.times, x + 4, ty, { size: 8.5, width: dc[1]!.w - 8 }); x += dc[1]!.w;
-      text(pg, d.pause, x + 4, ty, { size: 8.5, color: MUTED, width: dc[2]!.w - 8, right: true }); x += dc[2]!.w;
-      text(pg, d.hours ? `${d.hours}${d.real ? "*" : ""}` : "", x + 4, ty, { size: 8.5, font: bold, width: dc[3]!.w - 8, right: true }); x += dc[3]!.w;
-      const st = [d.status, d.holiday ? `(${d.holiday})` : ""].filter(Boolean).join(" ");
-      text(pg, st, x + 6, ty, { size: 8.5, font: d.kind === "rest" || d.kind === "off" ? ital : reg, color: d.kind === "absence" ? NAVY : MUTED, width: dc[4]!.w - 10 });
-      y = top - rowH;
-      pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.3, color: LINE });
+    for (const line of chunk) {
+      if ("band" in line) {
+        pg.drawRectangle({ x: M, y: y - rowH, width: W - 2 * M, height: rowH, color: BAND });
+        put(pg, line.band.toUpperCase(), M + 4, y - rowH + 4.5, { size: 7, font: bold, color: NAVY, width: W - 2 * M - 8 });
+        y -= rowH;
+        pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.5, color: GRID });
+        continue;
+      }
+      if ("total" in line) {
+        y -= 2;
+        pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: NAVY });
+        pg.drawRectangle({ x: M, y: y - rowH, width: W - 2 * M, height: rowH, color: BAND });
+        put(pg, "TOTAL", M + 4, y - rowH + 4.5, { size: 7.5, font: bold, color: NAVY });
+        put(pg, p.totalHours, xHours, y - rowH + 4.5, { size: 7.5, font: bold, color: NAVY, width: hoursW - 3, align: "right" });
+        put(pg, String(workedAll), xDays, y - rowH + 4.5, { size: 7.5, font: bold, color: NAVY, width: daysW, align: "center" });
+        countCols.forEach((c, k) => put(pg, fmtCount(sum(c.code)), xCnt(k), y - rowH + 4.5, { size: 7.5, font: bold, color: NAVY, width: cntW, align: "center" }));
+        y -= rowH;
+        continue;
+      }
+      const r = line.row;
+      put(pg, r.name, M + 4, y - rowH + 4.5, { size: 8, width: nameW - contractW - 6 });
+      put(pg, r.contract || "-", M + nameW - contractW, y - rowH + 4.5, { size: 7.5, color: r.contract ? INK : MUTED, width: contractW - 3, align: "right" });
+      r.cells.forEach((c, i) => {
+        const st = gridStyle(c.style), d = p.days[i]!;
+        const x = xDay(i) + 0.8, w = cellW - 1.6, h = rowH - 1.6, yb = y - rowH + 0.8;
+        const bg = (c.style === "work" || c.style === "off") && (d.weekend || d.holiday) ? "#F7F5F0" : st.bg;
+        pg.drawRectangle({ x, y: yb, width: w, height: h, color: hex(bg) });
+        if (c.half) pg.drawRectangle({ x, y: yb, width: w / 2, height: h, color: hex(gridStyle(c.half).bg) });
+        if (c.halfDay) pg.drawRectangle({ x: x + w / 2, y: yb, width: w / 2, height: h, color: hex("#FFFFFF") });
+        const fg = c.half && c.style === "work" ? INK : hex(st.fg);
+        put(pg, c.text, xDay(i), y - rowH + 4.6, { size: c.text.length > 3 ? 5.8 : 7, font: c.style === "work" ? reg : bold, color: fg, width: cellW, align: "center" });
+      });
+      put(pg, r.hours, xHours, y - rowH + 4.5, { size: 7.5, font: bold, width: hoursW - 3, align: "right" });
+      put(pg, String(r.workedDays), xDays, y - rowH + 4.5, { size: 7.5, width: daysW, align: "center" });
+      const rc = counts.get(r)!;
+      countCols.forEach((c, k) => put(pg, fmtCount(rc.get(c.code) ?? 0), xCnt(k), y - rowH + 4.5, { size: 7.5, font: bold, color: hex(c.fg), width: cntW, align: "center" }));
+      y -= rowH;
+      pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.5, color: GRID });
     }
-    y -= 20;
-    pg.drawRectangle({ x: M, y: y - 8, width: W - 2 * M, height: 26, color: rgb(0.957, 0.941, 0.902) });
-    text(pg, `Total ${e.hours}`, M + 10, y, { size: 11, font: bold, color: NAVY });
-    if (e.days.some((d) => d.real)) text(pg, "* heures réelles d'un shift validé ; les autres sont les heures planifiées.", M, y - 26, { size: 7.5, color: MUTED, width: W - 2 * M });
-    text(pg, [`${e.workedDays} jour(s) travaillé(s)`, `${e.restDays} repos`, e.absences].filter(Boolean).join("  ·  "), M + 110, y + 1, { size: 9, width: W - 2 * M - 120 });
-  }
+    // Quadrillage : un trait par jour, trait plus marqué après chaque dimanche, cadre des colonnes de totaux.
+    p.days.forEach((d, i) => {
+      const sunday = d.weekday === "D" && i < p.days.length - 1;
+      pg.drawLine({ start: { x: xDay(i), y: tableTop }, end: { x: xDay(i), y }, thickness: 0.4, color: GRID });
+      if (sunday) pg.drawLine({ start: { x: xDay(i + 1), y: tableTop }, end: { x: xDay(i + 1), y }, thickness: 1, color: WEEK });
+    });
+    for (const x of [xHours, xDays, ...countCols.map((_, k) => xCnt(k)), W - M]) pg.drawLine({ start: { x, y: tableTop }, end: { x, y }, thickness: x === xHours ? 1 : 0.4, color: x === xHours ? NAVY : GRID });
+    pg.drawLine({ start: { x: M, y: tableTop }, end: { x: M, y }, thickness: 0.4, color: GRID });
+    pg.drawLine({ start: { x: M, y: tableTop }, end: { x: W - M, y: tableTop }, thickness: 0.4, color: GRID });
+    pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: NAVY });
 
-  pages.forEach((pg, i) => {
-    text(pg, `ALTAIR · ${p.generatedAt}`, M, M - 18, { size: 7, color: MUTED });
-    text(pg, `${i + 1} / ${pages.length}`, W - M - 60, M - 18, { size: 7, color: MUTED, width: 60, right: true });
+    // Légende.
+    let ly = M + legendH - 12;
+    put(pg, "Légende", M, ly, { size: 8.5, font: bold, color: NAVY });
+    ly -= 15;
+    const colW = (W - 2 * M) / 4;
+    legend.forEach((l, i) => {
+      const x = M + (i % 4) * colW, yy = ly - Math.floor(i / 4) * 13;
+      pg.drawRectangle({ x, y: yy - 3, width: 22, height: 11, color: hex(l.bg), borderColor: GRID, borderWidth: 0.4 });
+      put(pg, l.code, x, yy, { size: l.code.length > 3 ? 6 : 7, font: l.key === "work" ? reg : bold, color: hex(l.fg), width: 22, align: "center" });
+      put(pg, l.label, x + 27, yy, { size: 7.5, width: colW - 32 });
+    });
+    if (hasHalf) {
+      const yy = ly - Math.ceil(legend.length / 4) * 13;
+      pg.drawRectangle({ x: M, y: yy - 3, width: 22, height: 11, color: hex("#FFFFFF"), borderColor: GRID, borderWidth: 0.4 });
+      pg.drawRectangle({ x: M, y: yy - 3, width: 11, height: 11, color: hex(GRID_CODES.maladie!.bg) });
+      put(pg, "4h", M, yy, { size: 7, color: INK, width: 22, align: "center" });
+      put(pg, "Demi-journée : la moitié colorée indique l'absence (comptée 0,5 jour dans les totaux), le chiffre les heures travaillées ce jour-là", M + 27, yy, { size: 7.5, width: W - 2 * M - 32 });
+    }
+    put(pg, "Heures : planifiées, pauses déduites ; réelles pour un shift validé. Colonnes de droite : nombre de jours par type dans le mois. Document de gestion établi à partir du planning, pour préparer la paie.",
+      M, M, { size: 6.5, color: MUTED, width: W - 2 * M - 150 });
+    put(pg, `ALTAIR · ${p.generatedAt} · ${pi + 1}/${chunks.length}`, W - M - 150, M, { size: 6.5, color: MUTED, width: 150, align: "right" });
   });
   return doc.save();
 }
