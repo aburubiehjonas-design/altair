@@ -712,6 +712,13 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   const pdf = await p.request.get(BASE + href);
   assert.equal(pdf.status(), 200);
   assert.equal((await pdf.body()).subarray(0, 5).toString(), "%PDF-");
+  // Export du mois pour la comptable (menu « ⋯ ») : formulaire mois → PDF.
+  const est = await p.locator("[data-month-export] input[name=e]").getAttribute("value");
+  assert.equal(await p.locator("[data-month-export] input[name=mois]").inputValue(), "2026-11");
+  const month = await p.request.get(`${BASE}/planning/export-mois?e=${est}&mois=2026-11`);
+  assert.equal(month.status(), 200);
+  assert.equal(month.headers()["content-type"], "application/pdf");
+  assert.equal((await month.body()).subarray(0, 5).toString(), "%PDF-");
   // Dépublier : le planning n'est plus visible des salariés.
   await p.goto(BASE + "/planning?semaine=2026-11-23");
   await p.waitForLoadState("networkidle");
