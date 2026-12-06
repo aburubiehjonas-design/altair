@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.242.0",
+    date: "2026-12-06",
+    title: "Base Achats rapide et Achats de tous les établissements",
+    highlights: [
+      { text: "Admin ALTAIR › Base Achats s'ouvre tout de suite : 100 produits par page, et « Modifier » ouvre un seul produit à la fois.", href: "/plateforme/achats" },
+      { text: "Admin ALTAIR : nouveaux onglets Commandes, Avoirs et Fiches techniques, avec les données de tous les établissements inscrits, filtrables par établissement.", href: "/plateforme/commandes" },
+      { text: "Le menu Achats du compte ALTAIR montre les établissements et la centrale d'achat, sans « Commander »." },
+    ],
+  },
+  {
     version: "0.240.0",
     date: "2026-12-06",
     title: "Export du mois pour la comptable : un tableau sur une page",
