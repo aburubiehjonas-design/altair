@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
-import { type CatalogItemInput, createCatalogItem, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogManager, updateCatalogItem } from "@/lib/services/platform-catalog";
+import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogManager, updateCatalogItem } from "@/lib/services/platform-catalog";
 import type { FormState } from "@/components/ui/action-form";
 
 /** Chaque action relit le droit en base (super-administrateur ou responsable des achats) ; sinon « introuvable ». */
@@ -49,11 +49,64 @@ export async function importCatalogAction(_p: FormState, f: FormData): Promise<F
   try {
     const files = await Promise.all(list.map(async (x) => ({ name: x.name, bytes: new Uint8Array(await x.arrayBuffer()) })));
     const r = await importCatalog(a.userId, files, { replace: f.get("replace") === "1", fileName: list.map((x) => x.name).join(" + ") }, a.meta);
-    return done(`${r.created} produit${r.created > 1 ? "s" : ""} ajouté${r.created > 1 ? "s" : ""}, ${r.updated} mis à jour, ${r.removed} supprimé${r.removed > 1 ? "s" : ""}. Restaurants : ${r.restaurantsAdded} ajouts, ${r.restaurantsUpdated} mises à jour, ${r.restaurantsRemoved} retraits.`);
+    const pl = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
+    return done(`Produits : ${r.created} ajoutés, ${r.updated} mis à jour, ${r.removed} supprimés. Fournisseurs : ${r.suppliersCreated} ajoutés, ${r.suppliersUpdated} mis à jour. Prix : ${r.pricesCreated} ajoutés, ${r.pricesUpdated} mis à jour, ${r.pricesRemoved} retirés. Restaurants : ${pl(r.restaurantsAdded, "ajout")}, ${pl(r.restaurantsUpdated, "mise")} à jour, ${pl(r.restaurantsRemoved, "retrait")}.${r.skipped.length ? ` Ignorés (fiche invalide) : ${r.skipped.slice(0, 5).join(", ")}${r.skipped.length > 5 ? "…" : ""}.` : ""}`);
   } catch (e) { return fail(e); }
 }
 export async function setCatalogManagerAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await manager();
   const on = f.get("on") === "1";
   try { await setCatalogManager(a.userId, String(f.get("email") ?? ""), on, a.meta); return done(on ? "Responsable des achats ajouté : il gère la base Achats, rien d'autre." : "Accès à la base Achats retiré."); } catch (e) { return fail(e); }
+}
+
+/* ───────────── Fournisseurs et prix (v0.227) ───────────── */
+
+const text = (f: FormData, k: string) => String(f.get(k) ?? "");
+function supplierValues(f: FormData): CatalogSupplierInput {
+  const mode = text(f, "deliveryFeeMode") || "none";
+  let tiers: { from: string; fee: string }[] | null = null;
+  try { tiers = mode === "tiers" ? JSON.parse(text(f, "deliveryFeeTiers") || "[]") : null; } catch { tiers = null; }
+  return {
+    name: text(f, "name"), family: text(f, "family"), defaultCategory: (text(f, "defaultCategory") || "food") as CatalogSupplierInput["defaultCategory"],
+    orderEmail: text(f, "orderEmail"), email: text(f, "email"), phone: text(f, "phone"), siret: text(f, "siret"), addressLine: text(f, "addressLine"), postalCode: text(f, "postalCode"), city: text(f, "city"),
+    minOrderHt: text(f, "minOrderHt"), orderCutoff: text(f, "orderCutoff"), leadTimeDays: text(f, "leadTimeDays"), deliveryDays: f.getAll("deliveryDays").map(String),
+    deliveryFeeMode: mode as CatalogSupplierInput["deliveryFeeMode"], deliveryFeeFixed: text(f, "deliveryFeeFixed"), deliveryFeeTiers: tiers, orderNote: text(f, "orderNote"),
+  };
+}
+export async function createCatalogSupplierAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  try { const r = await createCatalogSupplier(a.userId, supplierValues(f), a.meta); return done(`Fournisseur ajouté à la base.${restos(r.restaurants)}`); } catch (e) { return fail(e); }
+}
+export async function updateCatalogSupplierAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  try { const r = await updateCatalogSupplier(a.userId, text(f, "id"), supplierValues(f), a.meta); return done(`Fiche modifiée.${restos(r.restaurants)}`); } catch (e) { return fail(e); }
+}
+export async function setCatalogSupplierHiddenAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  const hidden = f.get("hidden") === "1";
+  try { await setCatalogSupplierHidden(a.userId, text(f, "id"), hidden, a.meta); return done(hidden ? "Masqué : plus proposé aux nouveaux abonnés." : "De nouveau proposé aux nouveaux abonnés."); } catch (e) { return fail(e); }
+}
+export async function deleteCatalogSupplierAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  try { const r = await deleteCatalogSupplier(a.userId, text(f, "id"), a.meta); return done(`Fournisseur supprimé de la base.${r.restaurants ? ` Archivé chez ${r.restaurants} restaurant${r.restaurants > 1 ? "s" : ""} qui ne l'utilisaient pas.` : ""}`); } catch (e) { return fail(e); }
+}
+/** Prix : le produit est choisi par son libellé « Nom · unité » (liste de suggestions), retrouvé ici. */
+export async function saveCatalogOfferAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  try {
+    let itemId = text(f, "itemId");
+    if (!itemId) {
+      const label = text(f, "item").trim().toLowerCase();
+      const found = (await listCatalog(a.userId)).items.find((i) => `${i.name} · ${i.unit}`.toLowerCase() === label || i.name.toLowerCase() === label);
+      if (!found) return { status: "error", message: "Produit introuvable dans la base : choisissez-le dans la liste (ou ajoutez-le d'abord)." };
+      itemId = found.id;
+    }
+    const id = text(f, "id") || null;
+    const r = await saveCatalogOffer(a.userId, id, { supplierId: text(f, "supplierId"), itemId, supplierRef: text(f, "supplierRef"), priceHt: text(f, "priceHt"), contentQuantity: text(f, "contentQuantity"), packLabel: text(f, "packLabel") }, a.meta);
+    return done(`${id ? "Prix modifié" : "Prix ajouté"}.${restos(r.restaurants)}`);
+  } catch (e) { return fail(e); }
+}
+export async function deleteCatalogOfferAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  try { const r = await deleteCatalogOffer(a.userId, text(f, "id"), a.meta); return done(`Prix retiré de la base.${r.restaurants ? ` Retiré chez ${r.restaurants} restaurant${r.restaurants > 1 ? "s" : ""} qui ne l'avaient pas changé.` : ""}`); } catch (e) { return fail(e); }
 }

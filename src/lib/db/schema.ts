@@ -549,6 +549,8 @@ export const suppliers = pgTable("suppliers", {
   family: text("family"),
   /** Cas particulier de commande (« Commande le dimanche pour le lundi », franco non monétaire), en rouge au planning (v0.225). */
   orderNote: text("order_note"),
+  /** Fournisseur venu de la base Achats commune (v0.227) : suit ses mises à jour, champ par champ, tant que le restaurant ne l'a pas changé. */
+  platformSupplierId: uuid("platform_supplier_id").references(() => platformCatalogSuppliers.id, { onDelete: "set null" }),
   phone: text("phone"),
   addressLine: text("address_line"),
   postalCode: text("postal_code"),
@@ -573,6 +575,7 @@ export const suppliers = pgTable("suppliers", {
   createdAt: createdAt(),
 }, (t) => [
   index("suppliers_org_idx").on(t.organizationId),
+  index("suppliers_platform_idx").on(t.platformSupplierId),
   check("suppliers_fee_mode_ck", sql`${t.deliveryFeeMode} IN ('none', 'fixed', 'tiers', 'percent')`),
   check("suppliers_delivery_days_ck", sql`${t.deliveryDays} <@ ARRAY[1,2,3,4,5,6,7]`),
   check("suppliers_cutoff_ck", sql`${t.orderCutoff} IS NULL OR ${t.orderCutoff} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
@@ -621,6 +624,62 @@ export const platformCatalogItems = pgTable("platform_catalog_items", {
 }, (t) => [
   uniqueIndex("platform_catalog_name_unit_uq").on(sql`lower(${t.name})`, t.unit).where(sql`${t.archivedAt} IS NULL`),
   check("platform_catalog_pack_ck", sql`${t.packSize} IS NULL OR ${t.packSize} > 0`),
+]);
+
+/** Fournisseurs de la base Achats commune (v0.227, « partage tout ») : fiche, conditions et planning de commande. */
+export const platformCatalogSuppliers = pgTable("platform_catalog_suppliers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  family: text("family"),
+  defaultCategory: text("default_category").notNull().default("food"),
+  email: text("email"),
+  orderEmail: text("order_email"),
+  phone: text("phone"),
+  siret: text("siret"),
+  addressLine: text("address_line"),
+  postalCode: text("postal_code"),
+  city: text("city"),
+  minOrderHt: money("min_order_ht"),
+  orderCutoff: text("order_cutoff"),
+  leadTimeDays: integer("lead_time_days"),
+  deliveryDays: integer("delivery_days").array().notNull().default(sql`'{}'::integer[]`),
+  deliveryFeeMode: text("delivery_fee_mode").notNull().default("none"),
+  deliveryFeeFixed: money("delivery_fee_fixed"),
+  deliveryFeeTiers: jsonb("delivery_fee_tiers").$type<{ from: string; fee: string }[]>(),
+  orderNote: text("order_note"),
+  hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("platform_suppliers_name_uq").on(sql`lower(${t.name})`).where(sql`${t.archivedAt} IS NULL`),
+  check("platform_suppliers_fee_mode_ck", sql`${t.deliveryFeeMode} IN ('none', 'fixed', 'tiers')`),
+  check("platform_suppliers_days_ck", sql`${t.deliveryDays} <@ ARRAY[1,2,3,4,5,6,7]`),
+  check("platform_suppliers_cutoff_ck", sql`${t.orderCutoff} IS NULL OR ${t.orderCutoff} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+]);
+
+/** Prix de la base Achats commune (v0.227) : un fournisseur, un produit, sa référence, son prix et son colis. */
+export const platformCatalogOffers = pgTable("platform_catalog_offers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  supplierId: uuid("supplier_id").notNull().references(() => platformCatalogSuppliers.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => platformCatalogItems.id, { onDelete: "cascade" }),
+  supplierRef: text("supplier_ref"),
+  label: text("label"),
+  priceHt: numeric("price_ht", { precision: 19, scale: 6 }).notNull(),
+  contentQuantity: numeric("content_quantity", { precision: 19, scale: 4 }).notNull(),
+  contentUnit: text("content_unit").notNull(),
+  packLabel: text("pack_label"),
+  priceDate: date("price_date"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [
+  index("platform_offers_supplier_idx").on(t.supplierId),
+  index("platform_offers_item_idx").on(t.itemId),
+  uniqueIndex("platform_offers_active_uq").on(t.supplierId, t.itemId, sql`lower(coalesce(${t.supplierRef}, ''))`).where(sql`${t.archivedAt} IS NULL`),
+  check("platform_offers_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
 ]);
 
 export const purchaseItems = pgTable("purchase_items", {
@@ -4282,12 +4341,15 @@ export const supplierOffers = pgTable("supplier_offers", {
   hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   /** Nom du conditionnement de CE fournisseur (« Colis x40pcs », « Caisse ») quand l'offre est au colis (v0.225) ; contenu = content_quantity. */
   packLabel: text("pack_label"),
+  /** Prix venu de la base Achats commune (v0.227) : suit ses mises à jour tant que le restaurant ne l'a pas changé (prix négocié). */
+  platformOfferId: uuid("platform_offer_id").references(() => platformCatalogOffers.id, { onDelete: "set null" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedBy: uuid("updated_by").references(() => users.id),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("supplier_offers_item_idx").on(t.organizationId, t.itemId),
+  index("supplier_offers_platform_idx").on(t.platformOfferId),
   index("supplier_offers_supplier_idx").on(t.organizationId, t.supplierId),
   uniqueIndex("supplier_offers_active_uq").on(t.itemId, t.supplierId, sql`lower(coalesce(${t.supplierRef}, ''))`).where(sql`${t.archivedAt} IS NULL`),
   check("supplier_offers_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),

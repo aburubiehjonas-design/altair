@@ -1058,6 +1058,13 @@
       "when": 1796559596441,
       "tag": "0150_base_achats_commune",
       "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1796565586422,
+      "tag": "0151_base_achats_fournisseurs_prix",
+      "breakpoints": true
     }
   ]
 }
