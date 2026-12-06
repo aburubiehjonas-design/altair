@@ -80,6 +80,9 @@ export const users = pgTable("users", {
    * copiée à chaque inscription Achats, sans aucun autre accès de l'administration ALTAIR. Donné par un super-administrateur.
    */
   platformPurchasing: boolean("platform_purchasing").notNull().default(false),
+  /** Équipe Admin ALTAIR (v0.232) : pôle HACCP et pôle RH & Planning. Voient les clients de leur module et s'y connectent pour les aider. */
+  platformHaccp: boolean("platform_haccp").notNull().default(false),
+  platformRh: boolean("platform_rh").notNull().default(false),
   /** Compte créé par l'inscription publique dont l'adresse e-mail n'est pas encore confirmée : connexion refusée tant que c'est vrai. */
   emailVerificationPending: boolean("email_verification_pending").notNull().default(false),
   /**

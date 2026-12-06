@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Équipe Admin ALTAIR par pôle (HACCP, RH & Planning, Achats) : invitation, clients du module, assistance (v0.232).
+- [x] Admin ALTAIR › Inventaires de tous les comptes (lecture) + accueil Admin pour l'administrateur sans restaurant (v0.232).
 - [x] Compte administrateur « Propriétaire · ALTAIR » : renommer un client depuis l'admin, profil et menu sans mention « test » (v0.230).
 - [x] Fiches techniques rangées par catégorie avec icônes (liste d'un restaurant, modifiable, rangement automatique d'après le nom) et photo du plat dès la création (v0.221).
 - [x] Espace administrateur ALTAIR : clients, fiche client, se connecter sur le compte d'un client (assistance tracée), suspendre, supprimer (v0.219).

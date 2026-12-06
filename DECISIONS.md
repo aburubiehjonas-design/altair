@@ -344,3 +344,11 @@
 - Import : un fournisseur absent des fichiers est gardé ; « remplacer » ne retire que les prix absents des fournisseurs présents.
 
 **Conséquence.** À l'inscription, un restaurant reçoit produits, fournisseurs et prix dans la même transaction (insertions de prix par lots de 500).
+
+## ADR-228 — Équipe Admin ALTAIR par pôle de module (v0.232, 06/12/2026)
+
+**Contexte.** Jonas voit l'Admin ALTAIR comme une équipe de trois personnes, une par module (HACCP, RH & Planning, Achats / centrale d'achat) ; les comptes clients ne font que le nécessaire pour leur restaurant.
+
+**Décision.** Un drapeau par pôle sur le compte (`platform_haccp`, `platform_rh`, et `platform_purchasing` existant pour Achats), donnés par le super-administrateur depuis `/plateforme/equipe`. Le périmètre d'un pôle = les clients dont les packs contiennent son module : fiche et assistance seulement ; la Base Achats reste réservée au pôle Achats. Un nouveau membre reçoit un compte « Lecture seule » dans la société ALTAIR (une session exige une organisation) via l'invitation existante. Renommer, suspendre, supprimer, réglages du site et équipe restent au super-administrateur.
+
+**Conséquence.** Le pôle HACCP ou RH n'a pas encore de « base commune » propre comme la Base Achats : il aide les clients par l'assistance ; une base commune HACCP ou RH viendra si Jonas la décrit.

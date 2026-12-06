@@ -51,7 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewFor(s.org.modulePacks) });
   const categories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); });
   const tools = (
-    <SideTools search={nav.search} unread={notes} version={CURRENT_RELEASE.version} seenRelease={seen} platformAdmin={s.user.platformAdmin} platformPurchasing={s.user.platformPurchasing} before={<>
+    <SideTools search={nav.search} unread={notes} version={CURRENT_RELEASE.version} seenRelease={seen} platformAdmin={s.user.platformAdmin} platformTeam={s.user.platformTeam} before={<>
       <form action={switchOrganizationAction} className="nav-extra flex min-w-0 items-center gap-1.5 pb-1">
         <label htmlFor="org" className="sr-only">Organisation</label>
         <select id="org" name="organizationId" defaultValue={s.org.id} title="Changer de restaurant ou de société"

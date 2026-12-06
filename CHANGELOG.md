@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.232.0] — 06/12/2026 — Admin ALTAIR : équipe par module et inventaires de tous les comptes
+
+### Ajouté (vision de Jonas du 06/12/2026 : « ALTAIR ADMIN comme une équipe de 3 personnes », une par module)
+- **Pôles** HACCP, RH & Planning, Achats (`users.platform_haccp`, `users.platform_rh`, et `platform_purchasing` de la v0.226 pour Achats). Migration `0152_equipe_admin`. `platformAccess()` (src/lib/services/platform.ts) relit les droits en base.
+- **Onglet Équipe** (`/plateforme/equipe`, super-administrateur seulement) : liste de l'équipe, pôles cochés par personne (aucun = retiré), invitation par nom + e-mail + pôles. Adresse inconnue : compte créé dans la société ALTAIR en « Lecture seule » et lien d'invitation habituel par e-mail ; adresse connue : pôles ajoutés à son compte. Journal `platform.team_poles`, sessions du membre fermées à chaque changement.
+- **Périmètre d'un pôle** : lien « Admin ALTAIR » dans le menu ; onglet Clients limité aux clients ayant son module (jamais la société ALTAIR ni la démonstration), fiche client, « Se connecter » (assistance tracée) ; le pôle Achats a aussi la Base Achats. Ni Site, ni Équipe, ni renommer, suspendre ou supprimer. Une assistance tombe si la personne perd ses pôles.
+- Le lien « Base Achats ALTAIR » du menu devient « Admin ALTAIR » pour le pôle Achats. Tests `tests/integration/platform-team.test.ts`, ADR-228.
+
+### Ajouté (demande de Jonas du 06/12/2026 : « dans ADMIN avoir les inventaires de tous les comptes », « ADMIN n'a pas de restaurant »)
+- **Onglet Inventaires** (`/plateforme/inventaires`, super-administrateur et pôle Achats) : inventaires de tous les comptes (date, client, établissement, libellé, nombre de produits, valeur HT, état), filtres client et état ; détail en lecture seule (`/plateforme/inventaires/[id]` : produit, famille, quantité, prix unitaire, valeur). Valeurs telles qu'enregistrées par le restaurant, aucune écriture. Pôle Achats : clients Achats seulement ; client supprimé masqué. Service `src/lib/services/platform-inventories.ts` (withoutTenant), tests `tests/integration/platform-inventories.test.ts`.
+- **Administrateur sans restaurant** : l'accueil `/` ouvre `/plateforme` pour le super-administrateur dont le compte n'a aucun établissement, et toujours pour un membre d'un pôle.
+
 ## [0.230.0] — 06/12/2026 — Compte administrateur ALTAIR
 
 ### Modifié (demande de Jonas du 06/12/2026 : « Propriétaire · ALTAIR », le compte qui gère tout ALTAIR)

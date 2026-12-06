@@ -1065,6 +1065,13 @@
       "when": 1796565586422,
       "tag": "0151_base_achats_fournisseurs_prix",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1796570705801,
+      "tag": "0152_equipe_admin",
+      "breakpoints": true
     }
   ]
 }

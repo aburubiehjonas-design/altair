@@ -52,7 +52,7 @@ describe("console de la plateforme : accès", () => {
   it("la liste ne contient que des informations de compte (aucune donnée métier)", async () => {
     const [demo] = await db.insert(schema.organizations).values({ name: "Démo", slug: "demo-plateforme", isDemo: true }).returning();
     const list = await listPlatformOrganizations(A.userId);
-    expect(Object.keys(list[0]!).sort()).toEqual(["activeMembers", "createdAt", "createdVia", "emailVerified", "establishments", "hasPlatformAdmin", "id", "kind", "lastLoginAt", "name", "ownerEmail", "suspendedAt"]);
+    expect(Object.keys(list[0]!).sort()).toEqual(["activeMembers", "createdAt", "createdVia", "emailVerified", "establishments", "hasPlatformAdmin", "id", "kind", "lastLoginAt", "modulePacks", "name", "ownerEmail", "suspendedAt"]);
     const by = new Map(list.map((o) => [o.id, o]));
     expect(by.get(A.org.id)).toMatchObject({ kind: "test", activeMembers: 1, hasPlatformAdmin: true, emailVerified: null });
     expect(by.get(R.org.id)).toMatchObject({ kind: "production", activeMembers: 1, hasPlatformAdmin: false, establishments: 0, suspendedAt: null });

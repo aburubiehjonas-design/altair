@@ -5,7 +5,7 @@ import { ArrowLeft, LogIn, Pencil, Trash2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { PACK_LABEL, isPackCode } from "@/lib/modules/packs";
-import { PlatformActionError, isPlatformAdmin } from "@/lib/services/platform";
+import { PlatformActionError, platformAccess } from "@/lib/services/platform";
 import { getPlatformClient } from "@/lib/services/platform-admin";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, Input, tableClass } from "@/components/ui/primitives";
@@ -18,10 +18,13 @@ export const dynamic = "force-dynamic";
 /** Fiche d'un client : actions (se connecter, suspendre, supprimer), établissements et comptes. */
 export default async function PlatformClientPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage();
-  if (!(await isPlatformAdmin(s.user.id))) notFound();
+  const access = await platformAccess(s.user.id);
+  if (!access) notFound();
   const { id } = await params;
   const c = await getPlatformClient(s.user.id, id).catch((e) => { if (e instanceof PlatformActionError) notFound(); throw e; });
   const protectedOrg = c.isTest || c.members.some((m) => m.platformAdmin);
+  // Membre d'un pôle : seulement « Se connecter » (ni renommer, ni suspendre, ni supprimer).
+  const admin = access.admin;
   const companyName = new Map(c.companies.map((x) => [x.id, x.legalName]));
   return (
     <>
@@ -30,7 +33,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[30px]">{c.name}</h1>
-            <details className="group relative">
+            {admin && <details className="group relative">
               <summary className="grid h-8 w-8 cursor-pointer list-none place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg" title="Renommer" aria-label="Renommer"><Pencil className="h-4 w-4" aria-hidden /></summary>
               <div className="absolute left-0 top-10 z-10 w-72 rounded-[14px] border border-border bg-surface p-3 shadow-float">
                 <ActionForm action={renameClientAction} hidden={{ organizationId: c.id }} submit="Renommer" pending="…">
@@ -38,7 +41,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                   <Input id="pf-name" name="name" defaultValue={c.name} required minLength={2} maxLength={80} />
                 </ActionForm>
               </div>
-            </details>
+            </details>}
           </div>
           <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-muted">
             {c.suspendedAt ? <Badge tone="danger">Suspendu</Badge> : <Badge tone="success">Actif</Badge>}
@@ -53,14 +56,14 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
               submit={<><LogIn className="h-4 w-4" aria-hidden />Se connecter</>}
               buttonClass="inline-flex h-10 items-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50" />
           )}
-          {c.suspendedAt ? (
+          {!admin ? null : c.suspendedAt ? (
             <ActionForm action={reactivateOrganizationAction} hidden={{ organizationId: c.id }} submit="Réactiver" pending="…" confirm={`Réactiver « ${c.name} » ?`}
               buttonClass="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold hover:border-border-strong" />
           ) : !protectedOrg && (
             <ActionForm action={suspendOrganizationAction} hidden={{ organizationId: c.id }} submit="Suspendre" pending="…" confirm={`Suspendre « ${c.name} » ? Plus personne ne pourra s'y connecter. Rien n'est supprimé.`}
               buttonClass="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold hover:border-border-strong" />
           )}
-          {!protectedOrg && (
+          {admin && !protectedOrg && (
             <Link href={`/plateforme/${c.id}/supprimer`} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-danger/30 bg-surface px-4 text-sm font-semibold text-danger hover:bg-danger/8">
               <Trash2 className="h-4 w-4" aria-hidden />Supprimer
             </Link>
