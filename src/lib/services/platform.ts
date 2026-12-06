@@ -55,7 +55,7 @@ export async function isPlatformAdminInTestOrg(ctx: { userId: string | null | un
   return !!o && o.isTest && !o.isDemo;
 }
 
-/** Pôles de l'équipe Admin ALTAIR (v0.232) : un par module vendu. */
+/** Pôles de l'équipe Admin ALTAIR (v0.233) : un par module vendu. */
 export const PLATFORM_POLES = ["haccp", "rh", "achats"] as const;
 export type PlatformPole = (typeof PLATFORM_POLES)[number];
 export const POLE_LABEL: Record<PlatformPole, string> = { haccp: "HACCP", rh: "RH & Planning", achats: "Achats" };

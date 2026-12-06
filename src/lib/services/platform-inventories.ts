@@ -1,5 +1,5 @@
 /**
- * Inventaires de tous les comptes, vus depuis l'administration ALTAIR (v0.232, demande du porteur 06/12/2026 :
+ * Inventaires de tous les comptes, vus depuis l'administration ALTAIR (v0.233, demande du porteur 06/12/2026 :
  * « Dans ADMIN avoir les inventaires de tous les comptes »). LECTURE SEULE : aucune écriture, aucun calcul refait
  * (valeurs telles qu'enregistrées à la validation par le restaurant).
  *

@@ -51,7 +51,7 @@ const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "s
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s0 = await requirePage();
   const view = viewFor(s0.org.modulePacks);
-  // Administration ALTAIR (v0.232) : l'administrateur principal n'a pas de restaurant ; sans établissement, son accueil est
+  // Administration ALTAIR (v0.233) : l'administrateur principal n'a pas de restaurant ; sans établissement, son accueil est
   // l'espace administrateur. Un membre d'un pôle de l'équipe y arrive toujours (il n'a rien à gérer dans le compte ALTAIR).
   if (s0.user.platformTeam && !s0.tablet && (!s0.user.platformAdmin || (await listEstablishments(s0.ctx)).length === 0)) redirect("/plateforme");
   // Compte « Employé » : son espace remplace le centre de commande.

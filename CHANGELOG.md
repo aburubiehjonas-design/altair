@@ -1,16 +1,24 @@
 # Journal des modifications
 
-## [0.232.0] — 06/12/2026 — Admin ALTAIR : équipe par module et inventaires de tous les comptes
+## [0.233.0] — 06/12/2026 — Admin ALTAIR : équipe par module et inventaires de tous les comptes
 
 ### Ajouté (vision de Jonas du 06/12/2026 : « ALTAIR ADMIN comme une équipe de 3 personnes », une par module)
-- **Pôles** HACCP, RH & Planning, Achats (`users.platform_haccp`, `users.platform_rh`, et `platform_purchasing` de la v0.226 pour Achats). Migration `0153_equipe_admin`. `platformAccess()` (src/lib/services/platform.ts) relit les droits en base.
+- **Pôles** HACCP, RH & Planning, Achats (`users.platform_haccp`, `users.platform_rh`, et `platform_purchasing` de la v0.226 pour Achats). Migration `0154_equipe_admin`. `platformAccess()` (src/lib/services/platform.ts) relit les droits en base.
 - **Onglet Équipe** (`/plateforme/equipe`, super-administrateur seulement) : liste de l'équipe, pôles cochés par personne (aucun = retiré), invitation par nom + e-mail + pôles. Adresse inconnue : compte créé dans la société ALTAIR en « Lecture seule » et lien d'invitation habituel par e-mail ; adresse connue : pôles ajoutés à son compte. Journal `platform.team_poles`, sessions du membre fermées à chaque changement.
 - **Périmètre d'un pôle** : lien « Admin ALTAIR » dans le menu ; onglet Clients limité aux clients ayant son module (jamais la société ALTAIR ni la démonstration), fiche client, « Se connecter » (assistance tracée) ; le pôle Achats a aussi la Base Achats. Ni Site, ni Équipe, ni renommer, suspendre ou supprimer. Une assistance tombe si la personne perd ses pôles.
-- Le lien « Base Achats ALTAIR » du menu devient « Admin ALTAIR » pour le pôle Achats. Tests `tests/integration/platform-team.test.ts`, ADR-229.
+- Le lien « Base Achats ALTAIR » du menu devient « Admin ALTAIR » pour le pôle Achats. Tests `tests/integration/platform-team.test.ts`, ADR-230.
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « dans ADMIN avoir les inventaires de tous les comptes », « ADMIN n'a pas de restaurant »)
 - **Onglet Inventaires** (`/plateforme/inventaires`, super-administrateur et pôle Achats) : inventaires de tous les comptes (date, client, établissement, libellé, nombre de produits, valeur HT, état), filtres client et état ; détail en lecture seule (`/plateforme/inventaires/[id]` : produit, famille, quantité, prix unitaire, valeur). Valeurs telles qu'enregistrées par le restaurant, aucune écriture. Pôle Achats : clients Achats seulement ; client supprimé masqué. Service `src/lib/services/platform-inventories.ts` (withoutTenant), tests `tests/integration/platform-inventories.test.ts`.
 - **Administrateur sans restaurant** : l'accueil `/` ouvre `/plateforme` pour le super-administrateur dont le compte n'a aucun établissement, et toujours pour un membre d'un pôle.
+
+## [0.232.0] — 06/12/2026 — Site plus rapide
+
+### Modifié (question de Jonas du 06/12/2026 : « comment je peux accélérer le site ? »)
+- **Photos des produits gardées en base** (table commune `product_photos`, migration `0153_photos_produits`, sans `organization_id`) : elles ne sont plus retéléchargées depuis Wikipédia après chaque mise en ligne. Une même photo demandée plusieurs fois en même temps n'est téléchargée qu'une fois ; Wikipédia injoignable : l'ancienne photo reste servie, rien n'est écrit. L'absence de photo libre est gardée un jour. Page des crédits lue depuis la base. ADR-229.
+- **Lecture de l'établissement mémorisée pour l'affichage en cours** (`requireEstablishment`, hors transaction) : page HACCP 90 → 69 requêtes SQL (24 → 3 lectures de l'établissement), Planning 55 → 48, catalogue Achats 68 → 64.
+- **Page HACCP** : les lectures (routines, traçabilité, tâches du jour, actions correctives, grille du jour) partent en même temps au lieu de l'une après l'autre.
+- **Animations d'ouverture raccourcies** : entrée de page 360 → 160 ms (fondu sans déplacement), cascade des cartes 0,8 s → 0,3 s au plus, barres des graphiques 620 → 360 ms. « Réduire les animations » du système les coupe toujours.
 
 ## [0.231.0] — 06/12/2026 — Fournisseurs de la Base Achats choisis par compte client
 

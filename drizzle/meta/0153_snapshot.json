@@ -1,5 +1,5 @@
 {
-  "id": "93fcf19e-6285-4c5d-9b53-ef295a5c7c86",
+  "id": "a258c36b-276b-4686-a815-e5ad042fd252",
   "prevId": "567c6408-0342-4c31-b142-da4d54211d40",
   "version": "7",
   "dialect": "postgresql",
@@ -28104,6 +28104,56 @@
       },
       "isRLSEnabled": false
     },
+    "public.product_photos": {
+      "name": "product_photos",
+      "schema": "",
+      "columns": {
+        "word": {
+          "name": "word",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mime": {
+          "name": "mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "credit": {
+          "name": "credit",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.product_recalls": {
       "name": "product_recalls",
       "schema": "",
@@ -43877,20 +43927,6 @@
         },
         "platform_purchasing": {
           "name": "platform_purchasing",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "platform_haccp": {
-          "name": "platform_haccp",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "platform_rh": {
-          "name": "platform_rh",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

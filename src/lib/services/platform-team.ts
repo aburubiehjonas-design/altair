@@ -1,5 +1,5 @@
 /**
- * Équipe Admin ALTAIR (v0.232, demande du porteur du 06/12/2026) : une personne par module — pôle HACCP, pôle RH & Planning,
+ * Équipe Admin ALTAIR (v0.233, demande du porteur du 06/12/2026) : une personne par module — pôle HACCP, pôle RH & Planning,
  * pôle Achats (centrale d'achat, drapeau `platform_purchasing` de la v0.226). Le super-administrateur garde tout.
  *
  * - Un membre de pôle voit les clients qui ont son module, leur fiche, et s'y connecte pour les aider (assistance tracée) ;
