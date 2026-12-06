@@ -158,7 +158,7 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/menus/engineering", owner: "finance-pilotage" }, { prefix: "/menus/correspondances", owner: "finance-pilotage" },
 ];
 /** Chemins jamais masqués (compte, idées, nouveautés, recherche, tablettes, accueil des modules). */
-const ALWAYS_OPEN = ["/profil", "/moi/profil", "/nouveautes", "/notifications", "/aide", "/modules", "/recherche", "/tablettes", "/acces-refuse", "/fichiers", "/media"];
+const ALWAYS_OPEN = ["/mon-planning", "/profil", "/moi/profil", "/nouveautes", "/notifications", "/aide", "/modules", "/recherche", "/tablettes", "/acces-refuse", "/fichiers", "/media"];
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`);
 

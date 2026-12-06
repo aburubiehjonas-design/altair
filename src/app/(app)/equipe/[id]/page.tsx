@@ -12,9 +12,9 @@ import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
 import { AccessPartsFields } from "@/components/team/access-parts-fields";
 import { describeParts } from "@/lib/team/access-parts";
-import { accessKindAction, grantAccessAction, revokeAccessAction } from "../space-actions";
+import { accessKindAction, grantAccessAction, revokeAccessAction, setPasswordAction } from "../space-actions";
 import { DEFAULT_TEAMS, contractChains, contractKindLabel, formatIban } from "@/lib/team/hr";
-import { Alert, Badge, Card, CardTitle, Label, Select } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { ArrowLeft, ChevronRight, IdCard, Pencil, Smartphone, Users } from "lucide-react";
 import { employeeHierarchy, managerCandidates } from "@/lib/services/employee-file";
@@ -211,22 +211,28 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           </Card>
           {access && (
             <Card className="xl:col-span-2">
-              <CardTitle hint="Espace salarié, HACCP, RH et planning : un, deux ou les trois">Accès salarié</CardTitle>
+              <CardTitle hint="Mon planning (application salarié), Espace salarié, HACCP, RH et planning">Accès salarié</CardTitle>
               {access.linked && access.active ? (
                 <p className="mb-3 text-sm">Accès ouvert pour <strong>{access.email}</strong>{access.parts ? ` (${describeParts(access.parts)})` : access.role ? ` (${ROLE_LABEL[access.role as keyof typeof ROLE_LABEL]})` : ""}. {access.shared ? "Compte partagé avec une autre organisation : la personne utilise son mot de passe habituel (« mot de passe oublié » sinon)." : access.lastLoginAt ? `Dernière connexion le ${access.lastLoginAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.` : access.pendingInviteUntil ? `Lien d'invitation valable jusqu'au ${access.pendingInviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}, pas encore utilisé.` : "Pas encore connecté."}</p>
               ) : (
-                <p className="mb-3 text-sm text-muted">{access.email ? `Le salarié n'a pas encore d'accès. Un compte sera créé pour ${access.email}, limité à son établissement. Cochez un ou plusieurs accès : « Espace salarié » (son planning, ses documents, les messages), « HACCP » (relevés, nettoyage, traçabilité, tâches du jour), « RH et planning » (fiches salariés, planning de l'équipe, pointeuse, documents RH).` : "Renseignez l'e-mail du salarié sur sa fiche pour lui ouvrir un accès."}</p>
+                <p className="mb-3 text-sm text-muted">{access.email ? `Le salarié n'a pas encore d'accès. Un compte sera créé pour ${access.email}, limité à son établissement. Cochez un ou plusieurs accès : « Mon planning » (application salarié : son planning seulement), « Espace salarié » (son planning, ses documents), « HACCP » (relevés, nettoyage, traçabilité, tâches du jour), « RH et planning » (fiches salariés, planning de l'équipe, pointeuse, documents RH).` : "Renseignez l'e-mail du salarié sur sa fiche pour lui ouvrir un accès."}</p>
               )}
               {canManage && !e.archivedAt && (
                 <div className="flex flex-wrap items-start gap-3">
                   {(!access.linked || !access.active || (!access.lastLoginAt && !access.shared)) && access.email && (
-                    <ActionForm action={grantAccessAction} hidden={{ employeeId: e.id }} submit={access.linked && access.active ? "Nouveau lien d'invitation" : "Ouvrir l'accès"} pending="Ouverture…" className="min-w-0 flex-1">
+                    <ActionForm action={grantAccessAction} hidden={{ employeeId: e.id }} submit={access.linked && access.active ? "Enregistrer" : "Ouvrir l'accès"} pending="Ouverture…" className="min-w-0 flex-1">
                       <AccessPartsFields defaults={access.linked && access.parts?.length ? access.parts : undefined} />
+                      <PasswordField hint="Le salarié se connecte avec son e-mail et ce mot de passe (6 caractères au moins). Laissé vide : un lien d'invitation lui permet de choisir le sien." />
                     </ActionForm>
                   )}
                   {access.linked && access.active && (!!access.lastLoginAt || access.shared) && access.parts && (
                     <ActionForm action={accessKindAction} hidden={{ employeeId: e.id }} submit="Enregistrer les accès" buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" className="min-w-0 flex-1">
                       <AccessPartsFields defaults={access.parts} />
+                    </ActionForm>
+                  )}
+                  {access.linked && access.active && access.parts && !access.shared && (!!access.lastLoginAt) && (
+                    <ActionForm action={setPasswordAction} hidden={{ employeeId: e.id }} submit="Changer le mot de passe" reset buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" className="min-w-0 flex-1">
+                      <PasswordField required hint="Mot de passe oublié : choisissez-en un nouveau et donnez-le au salarié. Il est déconnecté de ses appareils." />
                     </ActionForm>
                   )}
                   {access.linked && access.active && access.parts && (
@@ -272,5 +278,16 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       )}
       {tab === "contrats" && <ContratsTab ctx={s.ctx} employee={e} contracts={contracts} current={current} chains={chains} canManage={canManage} sp={sp} today={today} />}
     </>
+  );
+}
+
+/** Mot de passe choisi par le responsable pour le salarié (v0.235). */
+function PasswordField({ hint, required }: { hint: string; required?: boolean }) {
+  return (
+    <div className="max-w-sm">
+      <Label htmlFor="acces-mdp" required={required}>Mot de passe du salarié</Label>
+      <Input id="acces-mdp" name="password" type="text" autoComplete="new-password" minLength={6} maxLength={256} required={required} spellCheck={false} />
+      <p className="mt-1 text-xs text-muted">{hint}</p>
+    </div>
   );
 }

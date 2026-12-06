@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Application salarié « Mon planning » : son planning seulement, accès e-mail + mot de passe choisis par le responsable, icône installable (v0.235).
 - [x] Équipe Admin ALTAIR par pôle (HACCP, RH & Planning, Achats) : invitation, clients du module, assistance (v0.234).
 - [x] Admin ALTAIR › Inventaires de tous les comptes (lecture) + accueil Admin pour l'administrateur sans restaurant (v0.234).
 - [x] Compte administrateur « Propriétaire · ALTAIR » : renommer un client depuis l'admin, profil et menu sans mention « test » (v0.230).

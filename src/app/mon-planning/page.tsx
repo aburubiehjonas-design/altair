@@ -1,0 +1,84 @@
+import Link from "next/link";
+import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { myEmployee, myPlanningWeek } from "@/lib/services/employee-space";
+import { DAY_LABELS, absenceLabel, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
+import { todayParis } from "@/lib/web/scope";
+import { Alert, Badge, EmptyState } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+
+const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
+const navBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+
+/**
+ * Application salarié « Mon planning » (v0.235) : ses shifts et absences de la semaine publiée, semaine par semaine.
+ * Ni collègues, ni documents, ni messages : le planning seulement (demande du porteur, 06/12/2026).
+ */
+export default async function MyPlanningApp({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const s = await requirePage("self.view");
+  const sp = await searchParams;
+  const today = todayParis();
+  const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : today;
+  const me = await myEmployee(s.ctx);
+  if (!me) {
+    return (
+      <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
+        Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche (Équipe › fiche › Accès).
+      </EmptyState>
+    );
+  }
+  const w = await myPlanningWeek(s.ctx, date);
+  const monday = mondayOf(date);
+  const thisWeek = monday === mondayOf(today);
+  return (
+    <>
+      <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Bonjour {w.firstName}</h1>
+      <div className="mb-4 flex items-center gap-2">
+        <Link href={`/mon-planning?date=${addDays(monday, -7)}`} className={navBtn} aria-label="Semaine précédente"><ChevronLeft className="h-4 w-4" /></Link>
+        <div className="min-w-0 flex-1 text-center">
+          <p className="text-sm font-semibold text-fg">Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}</p>
+          {thisWeek ? <p className="text-xs text-muted">Cette semaine</p> : <Link href="/mon-planning" className="text-xs font-medium text-accent">Revenir à cette semaine</Link>}
+        </div>
+        <Link href={`/mon-planning?date=${addDays(monday, 7)}`} className={navBtn} aria-label="Semaine suivante"><ChevronRight className="h-4 w-4" /></Link>
+      </div>
+
+      {!w.published ? (
+        <EmptyState title="Planning pas encore publié">Votre responsable n&apos;a pas encore publié le planning de cette semaine.</EmptyState>
+      ) : (
+        <>
+          {w.changedAt && <div className="mb-4"><Alert tone="warning" title="Planning modifié depuis sa publication">Vérifiez vos horaires.</Alert></div>}
+          <ul className="space-y-2" data-my-planning>
+            {w.days.map((d, i) => {
+              const shifts = w.shifts.filter((x) => x.date === d);
+              const abs = w.absences.filter((a) => a.date === d);
+              const isToday = d === today;
+              const off = !shifts.length && !abs.length;
+              return (
+                <li key={d} className={cn("flex gap-3 rounded-[16px] border bg-surface px-3.5 py-3 shadow-xs", isToday ? "border-accent ring-1 ring-accent/30" : "border-border")} aria-current={isToday ? "date" : undefined}>
+                  <div className="w-12 shrink-0 text-center">
+                    <p className={cn("text-[11px] font-semibold uppercase tracking-[0.08em]", isToday ? "text-accent" : "text-muted")}>{DAY_LABELS[i]!.slice(0, 3)}</p>
+                    <p className="num text-xl font-bold tracking-[-0.02em] text-fg">{d.slice(8, 10)}</p>
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1.5 self-center">
+                    {w.notes[d] && <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-fg">📌 {w.notes[d]}</p>}
+                    {abs.map((a) => <p key={a.kind + a.part} className="text-sm font-medium text-fg">{absenceLabel(a.kind)}{PART[a.part]}</p>)}
+                    {shifts.map((x) => (
+                      <div key={x.id}>
+                        <p className="num flex flex-wrap items-center gap-2 text-[17px] font-bold text-fg">{x.startTime} – {x.endTime}{x.tag && <Badge tone="accent">{x.tag}</Badge>}</p>
+                        <p className="text-xs text-muted">{x.team} · {fmtHours(x.minutes)}{x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}</p>
+                        {x.note && <p className="text-xs text-muted">{x.note}</p>}
+                        {x.validated && <p className="mt-0.5 flex items-center gap-1 text-xs text-success"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden />{x.noShow ? "Absence constatée" : `Validé${x.actualStart ? ` : ${x.actualStart} – ${x.actualEnd}` : ""}`}</p>}
+                      </div>
+                    ))}
+                    {off && <p className="text-sm text-muted">Pas de shift</p>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-4 text-center text-sm text-muted">Total de la semaine : <strong className="text-fg">{fmtHours(w.minutes)}</strong></p>
+        </>
+      )}
+    </>
+  );
+}

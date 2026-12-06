@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ClipboardCheck, Smartphone, Tablet, Timer } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { InstallButton, InstallSteps } from "@/components/shell/install-hint";
+import { InstallSteps } from "@/components/shell/install-hint";
 import { Card, PageHeader } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Installer ALTAIR : téléphones et tablettes" };
@@ -28,13 +28,13 @@ export default async function InstallGuidePage() {
         description="ALTAIR s'installe depuis le navigateur, sans passer par l'App Store ni le Play Store : une icône sur l'écran d'accueil, plein écran, notifications. Rien à payer en plus." />
       <div className="grid max-w-5xl gap-4">
         <Card data-guide="telephone">
-          <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><Smartphone className="h-5 w-5 text-accent" aria-hidden />1. L&apos;application salarié sur le téléphone de chacun</h2>
-          <p className="mb-4 text-sm text-muted">Chaque salarié voit son planning, ses documents (bulletins, contrats à signer), pointe, reçoit les messages de l&apos;équipe et du staff.</p>
+          <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><Smartphone className="h-5 w-5 text-accent" aria-hidden />1. L&apos;application « Mon planning » sur le téléphone de chaque salarié</h2>
+          <p className="mb-4 text-sm text-muted">Le salarié voit son planning de la semaine, et rien d&apos;autre : ni collègues, ni documents, ni messages.</p>
           <ol className="space-y-3">
-            <Step n={1}>{team ? <>Le responsable ouvre l&apos;accès : <Link href="/equipe" className="text-accent hover:underline">Équipe</Link>, fiche du salarié, « Accès salarié » (cocher « Espace salarié », et « HACCP » ou « RH et planning » si besoin). Pour plusieurs salariés d&apos;un coup : cochez-les dans la liste de l&apos;équipe. </> : <>Votre responsable ouvre votre accès depuis votre fiche salarié. </>}Le salarié reçoit un e-mail pour choisir son mot de passe.</Step>
-            <Step n={2}>Sur son téléphone, il ouvre le lien de l&apos;e-mail puis se connecte.</Step>
-            <Step n={3}><span className="font-medium">Ajouter l&apos;icône sur l&apos;écran d&apos;accueil :</span><div className="mt-2"><InstallSteps /></div><div className="mt-3"><InstallButton /></div></Step>
-            <Step n={4}>Dans <Link href="/notifications" className="text-accent hover:underline">Notifications</Link>, activer les notifications sur ce téléphone (planning publié, message reçu, document à signer). Sur iPhone, il faut d&apos;abord ajouter l&apos;icône (étape 3).</Step>
+            <Step n={1}>{team ? <>Le responsable ouvre l&apos;accès : <Link href="/equipe" className="text-accent hover:underline">Équipe</Link>, fiche du salarié, onglet « Planification et accès », case « Mon planning », et il choisit le mot de passe du salarié (6 caractères au moins). </> : <>Votre responsable ouvre votre accès depuis votre fiche salarié et vous donne votre mot de passe. </>}Le salarié se connecte avec son e-mail et ce mot de passe.</Step>
+            <Step n={2}>Sur son téléphone, il ouvre <span className="font-mono">altair.klencio.fr/mon-planning</span> et se connecte.</Step>
+            <Step n={3}><span className="font-medium">Ajouter l&apos;icône « Mon planning » sur l&apos;écran d&apos;accueil :</span><div className="mt-2"><InstallSteps /></div></Step>
+            <Step n={4}>Mot de passe oublié : le responsable en choisit un nouveau sur la fiche du salarié (« Changer le mot de passe »).</Step>
           </ol>
         </Card>
 

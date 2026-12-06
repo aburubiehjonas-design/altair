@@ -842,12 +842,20 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   await p.click("button:has-text('Enregistrer')");
   await p.getByText("Mentions employeur enregistrées.").waitFor();
   // Signature de l'employeur tracée à la souris (v0.102), apposée ensuite sur les documents générés.
-  const pad = p.getByRole("img", { name: /Signature de Direction Démo/ });
-  const box = await pad.boundingBox();
-  await p.mouse.move(box.x + 30, box.y + 80); await p.mouse.down();
-  await p.mouse.move(box.x + 120, box.y + 40, { steps: 8 }); await p.mouse.move(box.x + 220, box.y + 90, { steps: 8 }); await p.mouse.up();
-  await p.getByRole("button", { name: "Enregistrer la signature" }).click();
-  await p.getByText(/Signature enregistrée : elle sera apposée/).waitFor();
+  // La page se réaffiche après l'enregistrement des mentions (nouveau nom du représentant) : un tracé fait pendant ce
+  // réaffichage était perdu sur la CI. On attend la page stable, et on retrace au plus 3 fois si l'envoi n'aboutit pas.
+  const saved = p.getByText(/Signature enregistrée : elle sera apposée/);
+  for (let attempt = 1; ; attempt++) {
+    await p.waitForLoadState("networkidle");
+    const pad = p.getByRole("img", { name: /Signature de Direction Démo/ });
+    await pad.waitFor();
+    await pad.scrollIntoViewIfNeeded();
+    const box = await pad.boundingBox();
+    await p.mouse.move(box.x + 30, box.y + 80); await p.mouse.down();
+    await p.mouse.move(box.x + 120, box.y + 40, { steps: 8 }); await p.mouse.move(box.x + 220, box.y + 90, { steps: 8 }); await p.mouse.up();
+    await p.getByRole("button", { name: /^(Enregistrer|Remplacer) la signature$/ }).click();
+    try { await saved.waitFor({ timeout: 10_000 }); break; } catch (e) { if (attempt >= 3) throw e; }
+  }
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
@@ -882,11 +890,24 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   assert.notEqual(bad.status(), 200, "date des faits obligatoire");
 });
 
+/** Cases d'accès salarié cochées exactement (une case décochée pendant l'hydratation pouvait revenir cochée sur la CI). */
+async function setAccessParts(p, wanted) {
+  const all = ["planning", "espace", "haccp", "rh"];
+  const ok = async () => { for (const v of all) if ((await p.locator(`input[name=parts][value=${v}]`).isChecked()) !== wanted.includes(v)) return false; return true; };
+  for (let i = 0; i < 5 && !(await ok()); i++) {
+    for (const v of all) { const box = p.locator(`input[name=parts][value=${v}]`); if (wanted.includes(v)) await box.check(); else await box.uncheck(); }
+    await p.waitForTimeout(200);
+  }
+  assert.equal(await ok(), true, `cases d'accès ${wanted.join("+")}`);
+}
+
 await step("espace salarié : invitation, planning publié, bulletin, demande d'absence, plus de messagerie", async () => {
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
+  // « Mon planning » est cochée par défaut (v0.233) : ici l'espace salarié complet, comme avant.
+  await setAccessParts(p, ["espace", "haccp"]);
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
   assert.match(invite, /\/bienvenue#jeton=[\w-]{40,}$/);
@@ -1563,14 +1584,7 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   // HACCP seulement : case « HACCP » seule (v0.163, accès cumulables). Vérifié avant l'envoi : une case décochée
   // pendant l'hydratation pouvait revenir cochée sur la CI.
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
-  const espace = p.locator("input[name=parts][value=espace]"), haccpBox = p.locator("input[name=parts][value=haccp]");
-  for (let i = 0; i < 5 && ((await espace.isChecked()) || !(await haccpBox.isChecked())); i++) {
-    await espace.uncheck();
-    await haccpBox.check();
-    await p.waitForTimeout(200);
-  }
-  assert.equal(await espace.isChecked(), false);
-  assert.equal(await haccpBox.isChecked(), true);
+  await setAccessParts(p, ["haccp"]);
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
