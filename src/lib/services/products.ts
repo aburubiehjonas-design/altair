@@ -143,6 +143,21 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
   }
 }
 
+/** Change seulement la famille d'un produit (choix rapide sur la fiche, v0.229) ; vide = sans famille. */
+export async function setProductFamily(ctx: AccessContext, id: string, family: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  if (!isUuid(id)) throw new ProductError("Produit introuvable.");
+  const value = family.replace(/\s+/g, " ").trim().slice(0, 60) || null;
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select({ family: schema.purchaseItems.family }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+    if (!before) throw new ProductError("Produit introuvable.");
+    if ((before.family ?? null) === value) return value;
+    await tx.update(schema.purchaseItems).set({ family: value, updatedAt: new Date() }).where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.update", entityType: "purchase_item", entityId: id, before, after: { family: value } });
+    return value;
+  });
+}
+
 export async function setProductArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
   if (!isUuid(id)) throw new ProductError("Produit introuvable.");

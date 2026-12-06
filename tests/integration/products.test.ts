@@ -6,7 +6,7 @@ import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/pur
 import { createInventory, getRecipe, lastPrices, saveInventoryCounts, saveRecipe, validateInventory } from "@/lib/services/stock";
 import { createOrder, saveOrderDraft } from "@/lib/services/orders";
 import {
-  cancelLoss, createProduct, getProduct, listLosses, productMovements, productVocabulary, recordLoss, saveStockSettings, setProductArchived, stockLevels, updateProduct,
+  cancelLoss, createProduct, getProduct, listLosses, productMovements, productVocabulary, recordLoss, saveStockSettings, setProductArchived, setProductFamily, stockLevels, updateProduct,
 } from "@/lib/services/products";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -28,6 +28,7 @@ beforeAll(async () => {
 afterAll(async () => { await pool.end(); });
 
 describe("Fiche produit", () => {
+
   it("crée un produit sans facture, avec prix catalogue utilisé à défaut de facture", async () => {
     const p = await createProduct(A.ctx, { name: "Farine T55", unit: "kg", category: "food", family: "Épicerie", storageZone: "Réserve sèche", packLabel: "Sac", packSize: "25", defaultSupplierId: sup, supplierRef: "F55", catalogPriceHt: "0,95" });
     farine = p.id;
@@ -175,5 +176,15 @@ describe("Unité figée et prix catalogue datés", () => {
     await db.update(schema.purchaseItems).set({ catalogPriceHt: "15", catalogPriceDate: "2026-11-29" }).where(eq(schema.purchaseItems.id, sel));
     expect(await lastPrices(A.ctx, [e], "2026-11-01", [sel])).toEqual(new Map()); // pas 14
     expect((await lastPrices(A.ctx, [e], "2026-11-29", [sel])).get(sel)?.price).toBe("15.000000");
+  });
+});
+
+describe("Famille en un geste", () => {
+  it("famille changée en un geste, vide = sans famille, jamais chez une autre organisation (v0.229)", async () => {
+    expect(await setProductFamily(A.ctx, farine, "  Épicerie   sèche ")).toBe("Épicerie sèche");
+    expect((await getProduct(A.ctx, farine))!.item.family).toBe("Épicerie sèche");
+    await expect(setProductFamily(B.ctx, farine, "Piège")).rejects.toThrow("Produit introuvable");
+    expect(await setProductFamily(A.ctx, farine, "")).toBeNull();
+    expect((await getProduct(A.ctx, farine))!.item.family).toBeNull();
   });
 });
