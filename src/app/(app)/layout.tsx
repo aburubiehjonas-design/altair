@@ -1,6 +1,6 @@
 import { mfaAvailable } from "@/lib/auth/permissions";
 import Link from "next/link";
-import { Bell, FlaskConical, LogOut, ShieldAlert } from "lucide-react";
+import { Bell, FlaskConical, LifeBuoy, LogOut, ShieldAlert } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { unreadNotificationCount } from "@/lib/services/feedback";
@@ -86,13 +86,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </aside>
       <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-[#13213f]/40 backdrop-blur-[2px] peer-checked:block lg:hidden" aria-hidden />
       <div className="flex min-w-0 flex-col">
+        {/* Assistance de l'administrateur ALTAIR (connecté sur le compte du client) : toujours visible, « Quitter » ramène à la console. */}
+        {s.assistance && (
+          <div role="status" data-assistance className="print:hidden flex items-center justify-center gap-3 bg-accent px-4 py-1.5 text-xs font-medium text-white">
+            <LifeBuoy className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="truncate">Assistance · {s.org.name} · {s.user.displayName}</span>
+            <form action={logoutAction}>
+              <button type="submit" className="rounded-full bg-white px-3 py-0.5 text-[11px] font-semibold text-accent hover:bg-white/90">Quitter</button>
+            </form>
+          </div>
+        )}
         {s.org.isDemo && (
           <div role="status" className="print:hidden flex items-center justify-center gap-2 bg-demo/10 px-4 py-1.5 text-center text-xs font-medium text-demo">
             <FlaskConical className="hidden h-3.5 w-3.5 shrink-0 sm:block" aria-hidden />
             <span>ENVIRONNEMENT DE DÉMONSTRATION — tous les comptes sont affichés comme reliés, avec des données fictives isolées de vos vraies données. Rien n&apos;est envoyé à l&apos;extérieur.</span>
           </div>
         )}
-        {mfaAvailable() && !s.org.isDemo && !s.user.mfaEnabled && (
+        {mfaAvailable() && !s.org.isDemo && !s.user.mfaEnabled && !s.assistance && (
           <div role="status" className="print:hidden flex items-center justify-center gap-2 bg-warning/10 px-4 py-1.5 text-center text-xs font-medium text-warning">
             <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />
             <span>La double authentification n&apos;est pas activée sur votre compte. <Link href="/profil" className="underline underline-offset-2">L&apos;activer maintenant</Link></span>

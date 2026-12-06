@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.219.0] — 06/12/2026 — Espace administrateur ALTAIR
+
+### Ajouté (demande de Jonas du 06/12/2026 : « tout ce qu'il faut à l'administrateur, minimaliste »)
+- **Admin ALTAIR** (`/plateforme`, lien « Admin ALTAIR » sous le logo, super-administrateur seulement) : onglets **Clients** et **Site**. Clients : 4 chiffres (clients, établissements, comptes actifs, suspendus), recherche par nom ou adresse, tableau Client / Propriétaire / Établ. / Comptes / Créé / Dernière connexion / État, bouton « Se connecter ». Site : supervision, inscriptions, boîte d'envoi (déplacés depuis l'ancienne page, textes raccourcis).
+- **Fiche client** (`/plateforme/[id]`) : packs, établissements (ville, société), comptes (rôle, dernière connexion), actions Se connecter, Suspendre / Réactiver, Supprimer.
+- **Assistance (se connecter sur le compte d'un client)** : session sur le compte du propriétaire (ou d'un membre choisi), 2 h au plus, `sessions.impersonator_user_id` ; la session de l'administrateur est gardée dans un cookie de retour. Bandeau bleu « Assistance · client · compte » avec **Quitter** (la déconnexion fait de même). Début et fin au journal d'audit du client (`platform.assistance_start/_end`), chaque écriture faite pendant l'assistance marquée source « assistance ». Aucune « dernière connexion » ni alerte d'appareil pour le client. Refusée sur un client suspendu et sur un compte administrateur ALTAIR ; la session tombe si l'administrateur perd son droit.
+- **Supprimer un client** (`/plateforme/[id]/supprimer`, nom retapé) : toutes les données de l'organisation effacées dans une transaction (graphe des clés étrangères lu en base), gardes « ajout seul » levées pour cette seule organisation (`altair.purge_organization`) ; journal d'audit intact, la ligne de l'organisation reste marquée `deleted_at` et disparaît de la console ; comptes sans autre société anonymisés et désactivés (adresse libérée). Refusée pour une organisation de test ou dont un administrateur ALTAIR est membre.
+- Migration `0146_administration_altair` (`organizations.deleted_at`, `sessions.impersonator_user_id`, fonctions `altair_purge_allows` / `altair_purge_covers`). ADR-222. Tests `tests/integration/platform-admin.test.ts`.
 ## [0.217.0] — 06/12/2026 — Supprimer la mercuriale d'un fournisseur depuis sa fiche
 
 ### Ajouté (demande de Jonas du 06/12/2026)

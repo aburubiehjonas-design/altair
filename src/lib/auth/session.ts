@@ -12,6 +12,8 @@ import { loadTabletSession, tabletAllowedPath, type TabletSession } from "@/lib/
 import { bindTenant } from "@/lib/db/tenant";
 import { verifiedPath } from "./trusted-path";
 import { isSensitive, recordSensitiveView } from "@/lib/services/sensitive-views";
+import { assistanceAdmin } from "@/lib/services/platform";
+import { markAssistanceRequest } from "@/lib/web/request-meta";
 
 const PROD = process.env.NODE_ENV === "production";
 export const SESSION_COOKIE = PROD ? "__Host-altair_session" : "altair_session";
@@ -21,6 +23,17 @@ export async function setSessionCookie(token: string, expiresAt: Date) {
 }
 export async function clearSessionCookie() {
   (await cookies()).delete(SESSION_COOKIE);
+}
+/* Assistance de l'administrateur ALTAIR : sa propre session, gardée à part le temps d'être connecté sur le compte d'un client. */
+const RETURN_COOKIE = PROD ? "__Host-altair_admin_return" : "altair_admin_return";
+export async function setAdminReturnCookie(token: string, expiresAt: Date) {
+  (await cookies()).set(RETURN_COOKIE, token, { httpOnly: true, secure: PROD, sameSite: "lax", path: "/", expires: expiresAt });
+}
+export async function readAdminReturnToken() {
+  return (await cookies()).get(RETURN_COOKIE)?.value ?? null;
+}
+export async function clearAdminReturnCookie() {
+  (await cookies()).delete(RETURN_COOKIE);
 }
 const MFA_COOKIE = PROD ? "__Host-altair_mfa" : "altair_mfa";
 export async function setMfaCookie(token: string, expiresAt: Date) {
@@ -90,13 +103,20 @@ export const currentSession = cache(async () => {
   const token = await readSessionToken();
   const s = token ? await getSession(token) : null;
   if (!s) return null;
+  // Session d'assistance (/plateforme) : valable seulement si son auteur est toujours administrateur ALTAIR.
+  let assistance: { adminId: string; adminName: string } | null = null;
+  if (s.session.impersonatorUserId) {
+    assistance = await assistanceAdmin(s.session.impersonatorUserId);
+    if (!assistance) return null;
+    markAssistanceRequest();
+  }
   const orgs = await listUserOrganizations(s.user.id);
   const orgId = s.session.organizationId && orgs.some((o) => o.id === s.session.organizationId) ? s.session.organizationId : orgs[0]?.id ?? null;
   const ctx = orgId ? await loadAccessContext(s.user.id, orgId) : null;
   // Accès vérifié : la suite de la requête ne voit plus, dans la base, que les lignes de cette organisation (RLS, ADR-180).
   if (ctx) bindTenant(ctx.organizationId);
   const org = ctx ? await getOrganization(ctx) : null;
-  return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName, mfaEnabled: !!s.user.totpEnabledAt, platformAdmin: s.user.platformAdmin }, sessionId: s.session.id, orgs, ctx, org, tablet: null as TabletSession | null };
+  return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName, mfaEnabled: !!s.user.totpEnabledAt, platformAdmin: s.user.platformAdmin && !assistance }, sessionId: s.session.id, orgs, ctx, org, tablet: null as TabletSession | null, assistance };
 });
 
 async function tabletAsSession() {
@@ -111,6 +131,7 @@ async function tabletAsSession() {
     // La tablette elle-même est le second facteur : pas de double authentification à imposer.
     user: { id: t.user.id, email: t.user.email, displayName: t.user.displayName, mfaEnabled: true, platformAdmin: false },
     sessionId: `tablet:${t.device.id}`, orgs: [{ id: org.id, name: org.name, isDemo: org.isDemo, isTest: org.isTest, role: t.ctx.role }], ctx: t.ctx as AccessContext | null, org, tablet: t,
+    assistance: null as { adminId: string; adminName: string } | null,
   };
 }
 
