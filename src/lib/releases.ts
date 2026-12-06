@@ -17,12 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.221.0",
+    version: "0.222.0",
     date: "2026-12-06",
     title: "Planning : export du mois pour la comptable",
     highlights: [
       { text: "Dans le planning, menu « ⋯ » : choisissez un mois et obtenez un PDF à envoyer à votre comptable. Une page de récapitulatif (jours travaillés, heures, repos, absences par salarié), puis une page par salarié avec chaque jour du mois : horaires, pause, heures, repos, congés et autres absences.", href: "/planning" },
       { text: "Vous pouvez l'envoyer avant la fin du mois (le 27 par exemple) : les jours à venir reprennent le planning prévu, et le PDF l'indique. Les heures d'un shift validé sont les heures réelles (marquées d'une étoile)." },
+    ],
+  },
+  {
+    version: "0.221.0",
+    date: "2026-12-06",
+    title: "Fiches techniques rangées par catégorie, avec photo",
+    highlights: [
+      { text: "Vos fiches techniques sont rangées par catégorie avec une icône : sauces et condiments, entrées, salades, plats, pizzas, pâtes, crêpes, viennoiseries, desserts, boissons… Touchez une catégorie pour n'afficher qu'elle.", href: "/menus" },
+      { text: "Rien à trier : chaque fiche se range toute seule d'après son nom (« Pizza margherita » va dans Pizzas). Vous pouvez choisir une autre catégorie sur la fiche." },
+      { text: "Les catégories se renomment, changent d'icône, se réordonnent ; ajoutez les vôtres.", href: "/menus/categories" },
+      { text: "Ajoutez la photo du plat dès la création de la fiche ; elle apparaît sur la carte de la fiche." },
     ],
   },
   {
