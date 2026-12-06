@@ -4,6 +4,7 @@ import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
 import { createShift, monthPlanningData, monthPlanningPdf, setAbsence, validateShift } from "@/lib/services/planning";
+import { rowCounts } from "@/lib/team/planning-month-pdf";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -33,29 +34,31 @@ describe("export du mois", () => {
     expect(d.monthLabel).toBe("décembre 2026");
     expect(d.status).toMatch(/27\/12\/2026.*planning prévu/);
     // Tom : contrat à partir de février, ni shift ni absence en décembre → absent de l'export.
-    expect(d.employees.map((e) => e.name)).toEqual(["Lina Exemple"]);
-    const e = d.employees[0]!;
-    expect(e.days).toHaveLength(31);
-    expect(e.days[0]).toMatchObject({ status: "Hors contrat", kind: "off" });
-    expect(e.days[3]).toMatchObject({ times: "09:00-15:00 / 18:00-23:00", pause: "30 min", hours: "10h30", kind: "work" });
-    expect(e.days[6]).toMatchObject({ status: "Congé payé", kind: "absence" });
-    expect(e.days[8]).toMatchObject({ status: "Repos hebdomadaire", kind: "rest" });
-    expect(e.days[9]!.status).toContain("(matin)");
-    expect(e.days[24]!.holiday).toBe("Noël");
-    expect(e.hours).toBe("14h30");
-    expect(e.workedDays).toBe(2);
-    expect(e.absences).toBe("CP 2 j · Maladie 0,5 j");
-    // 3 → 31 décembre = 29 jours sous contrat : 2 travaillés, 2 CP, 1 demi-maladie (sans shift) → 24 repos (dont le repos hebdo).
-    expect(e.restDays).toBe(24);
-    expect(e.contract).toBe("35 h/sem");
+    expect(d.groups.map((g) => [g.name, g.rows.map((r) => r.name)])).toEqual([["Commis", ["Lina Exemple"]]]);
+    expect(d.days).toHaveLength(31);
+    expect(d.days[0]).toMatchObject({ day: 1, weekday: "M", weekend: false });
+    expect(d.days[5]).toMatchObject({ day: 6, weekday: "D", weekend: true });
+    expect(d.days[24]!.holiday).toBe("Noël");
+    const cells = d.groups[0]!.rows[0]!.cells;
+    expect(cells[0]).toEqual({ text: "-", style: "off" });
+    expect(cells[3]).toEqual({ text: "10h30", style: "work" });
+    expect(cells[4]).toEqual({ text: "R", style: "rest" });
+    expect(cells[6]).toEqual({ text: "CP", style: "conge_paye" });
+    expect(cells[8]).toEqual({ text: "R", style: "rest" });
+    expect(cells[9]).toEqual({ text: "MA", style: "maladie", halfDay: true });
+    expect(cells[28]).toEqual({ text: "4h", style: "work" });
+    expect(d.groups[0]!.rows[0]).toMatchObject({ contract: "35h", hours: "14h30", workedDays: 2 });
+    // Totaux par type : 3 → 31 déc. sous contrat = 29 jours ; 2 travaillés, 2 CP, 0,5 MA → 24 repos (dont le repos hebdo).
+    expect(Object.fromEntries(rowCounts(cells))).toEqual({ R: 24, CP: 2, MA: 0.5 });
     expect(d.totalHours).toBe("14h30");
   });
 
   it("heures réelles d'un shift validé, PDF valide, mois invalide refusé, organisations isolées", async () => {
     const s = await createShift(A.ctx, { establishmentId: est, employeeId: cook, date: "2026-12-05", startTime: "09:00", endTime: "15:00" });
     await validateShift(A.ctx, s.id, { actualStart: "09:00", actualEnd: "16:00", actualBreakMinutes: 0 });
-    const e = (await monthPlanningData(A.ctx, est, "2026-12")).employees[0]!;
-    expect(e.days[4]).toMatchObject({ times: "09:00-16:00", hours: "7h", real: true });
+    await setAbsence(A.ctx, { employeeId: cook, date: "2026-12-05", kind: "maladie", part: "apres_midi" });
+    const cells = (await monthPlanningData(A.ctx, est, "2026-12")).groups[0]!.rows[0]!.cells;
+    expect(cells[4]).toEqual({ text: "7h", style: "work", half: "maladie" });
     const pdf = await monthPlanningPdf(A.ctx, est, "2026-12");
     expect(Buffer.from(pdf.bytes.slice(0, 5)).toString()).toBe("%PDF-");
     expect(pdf.fileName).toBe("planning-2026-12.pdf");
