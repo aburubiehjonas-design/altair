@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.229.0] — 06/12/2026 — Famille du produit en un geste, logos fournisseurs expliqués
+
+### Ajouté (demande de Jonas du 06/12/2026 : « sur la fiche produit la possibilité de changer la famille »)
+- **Fiche produit** : liste « Famille » sous la photo (familles existantes, « Sans famille », « Nouvelle famille… »), enregistrée dès le choix ; Commandes et Stocks rangent aussitôt le produit dans sa famille (`setProductFamily`, audit `product.update`).
+
+### Corrigé (signalé par Jonas le 06/12/2026 : « Trouver des logos dans Fournisseurs ne fonctionne pas »)
+- **Trouver les logos** affiche un compte rendu : logos trouvés, sites consultés, fournisseurs sans adresse e-mail à leur nom (Gmail, Orange… ou vide : rien à chercher, logo à déposer sur la fiche), fournisseurs restants à relancer. Avant, le bouton ne disait rien.
+- Recherche élargie sur le site du fournisseur : image de partage de la page d'accueil (og:image), `/apple-touch-icon-precomposed.png`, `/favicon.png` ; en-tête de navigateur compatible. Accès des sites depuis la production toujours non vérifié (K-351).
+
 ## [0.228.0] — 06/12/2026 — Meilleure offre toujours en premier
 
 ### Modifié (demande de Jonas du 06/12/2026 : « dans Offres fournisseurs, toujours mettre la meilleure offre en 1er »)

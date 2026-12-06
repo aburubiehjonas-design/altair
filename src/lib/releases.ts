@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.229.0",
+    date: "2026-12-06",
+    title: "Famille du produit en un geste, logos fournisseurs expliqués",
+    highlights: [
+      { text: "Fiche produit : choisissez la famille dans une liste sous la photo, c'est enregistré tout de suite." },
+      { text: "Fournisseurs › Trouver les logos dit maintenant ce qu'il a trouvé, et pour quels fournisseurs il faut déposer le logo à la main.", href: "/fournisseurs" },
+    ],
+  },
+  {
     version: "0.228.0",
     date: "2026-12-06",
     title: "La meilleure offre toujours en premier",
