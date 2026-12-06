@@ -842,12 +842,20 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   await p.click("button:has-text('Enregistrer')");
   await p.getByText("Mentions employeur enregistrées.").waitFor();
   // Signature de l'employeur tracée à la souris (v0.102), apposée ensuite sur les documents générés.
-  const pad = p.getByRole("img", { name: /Signature de Direction Démo/ });
-  const box = await pad.boundingBox();
-  await p.mouse.move(box.x + 30, box.y + 80); await p.mouse.down();
-  await p.mouse.move(box.x + 120, box.y + 40, { steps: 8 }); await p.mouse.move(box.x + 220, box.y + 90, { steps: 8 }); await p.mouse.up();
-  await p.getByRole("button", { name: "Enregistrer la signature" }).click();
-  await p.getByText(/Signature enregistrée : elle sera apposée/).waitFor();
+  // La page se réaffiche après l'enregistrement des mentions (nouveau nom du représentant) : un tracé fait pendant ce
+  // réaffichage était perdu sur la CI. On attend la page stable, et on retrace au plus 3 fois si l'envoi n'aboutit pas.
+  const saved = p.getByText(/Signature enregistrée : elle sera apposée/);
+  for (let attempt = 1; ; attempt++) {
+    await p.waitForLoadState("networkidle");
+    const pad = p.getByRole("img", { name: /Signature de Direction Démo/ });
+    await pad.waitFor();
+    await pad.scrollIntoViewIfNeeded();
+    const box = await pad.boundingBox();
+    await p.mouse.move(box.x + 30, box.y + 80); await p.mouse.down();
+    await p.mouse.move(box.x + 120, box.y + 40, { steps: 8 }); await p.mouse.move(box.x + 220, box.y + 90, { steps: 8 }); await p.mouse.up();
+    await p.getByRole("button", { name: /^(Enregistrer|Remplacer) la signature$/ }).click();
+    try { await saved.waitFor({ timeout: 10_000 }); break; } catch (e) { if (attempt >= 3) throw e; }
+  }
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
