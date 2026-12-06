@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Fiches techniques rangées par catégorie avec icônes (liste d'un restaurant, modifiable, rangement automatique d'après le nom) et photo du plat dès la création (v0.220).
+- [x] Espace administrateur ALTAIR : clients, fiche client, se connecter sur le compte d'un client (assistance tracée), suspendre, supprimer (v0.219).
 - [x] Bon de commande PDF joint à l'e-mail du fournisseur, import fournisseurs + articles depuis un ancien logiciel, logos automatiques (v0.216).
 - [x] Module Achats d'après les captures du porteur : menu en sections, filtre fournisseurs, icônes de familles, panier à droite avec date de livraison par fournisseur, photo propre d'un produit, suppression de mercuriale (v0.214).
 - [ ] Photos Open Food Facts (crédits, accès production à vérifier) et colonne image de la mercuriale fournisseur.

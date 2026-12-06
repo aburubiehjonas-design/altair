@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2 } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { WhatsNewLink } from "./whats-new";
 import { navRow } from "./sidebar";
 
@@ -21,8 +21,8 @@ export function SideTools({ search, unread, version, seenRelease, platformAdmin,
       {/* Nouveautés : réservées au super-administrateur du site (demande du porteur, 05/12/2026). */}
       {platformAdmin && <WhatsNewLink version={version} seen={seenRelease} active={on("/nouveautes")} className={navRow(on("/nouveautes"))} tile={tile} />}
       {platformAdmin && (
-        <Link href="/plateforme" aria-current={on("/plateforme") ? "page" : undefined} title="Plateforme" className={navRow(on("/plateforme"))}>
-          <span className={tile}><Building2 className="h-4 w-4" aria-hidden /></span><span className="nav-label flex-1 truncate">Plateforme</span>
+        <Link href="/plateforme" aria-current={on("/plateforme") ? "page" : undefined} title="Administration ALTAIR" className={navRow(on("/plateforme"))}>
+          <span className={tile}><ShieldCheck className="h-4 w-4" aria-hidden /></span><span className="nav-label flex-1 truncate">Admin ALTAIR</span>
         </Link>
       )}
     </>

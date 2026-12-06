@@ -1,10 +1,11 @@
 "use server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { login, logout } from "@/lib/services/auth";
+import { getSession, login, logout } from "@/lib/services/auth";
+import { endAssistance } from "@/lib/services/platform-admin";
 import { completeMfaLogin } from "@/lib/services/account";
 import { SUSPENDED_MESSAGE } from "@/lib/services/platform";
-import { clearMfaCookie, clearSessionCookie, currentTablet, readDeviceToken, readMfaToken, readSessionToken, requestMeta, setDeviceCookie, setMfaCookie, setSessionCookie } from "@/lib/auth/session";
+import { clearAdminReturnCookie, readAdminReturnToken, clearMfaCookie, clearSessionCookie, currentTablet, readDeviceToken, readMfaToken, readSessionToken, requestMeta, setDeviceCookie, setMfaCookie, setSessionCookie } from "@/lib/auth/session";
 import { noteLoginDevice } from "@/lib/services/login-devices";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
@@ -89,9 +90,25 @@ export async function cancelMfaAction() {
   redirect("/login");
 }
 
+/**
+ * Déconnexion. Pendant une assistance de l'administrateur ALTAIR (bouton « Quitter » du bandeau), la session sur le compte
+ * du client est fermée (journalisée) et l'administrateur retrouve sa propre session, sur la console.
+ */
 export async function logoutAction() {
   const token = await readSessionToken();
-  if (token) await logout(token);
+  if (token) {
+    const admin = await endAssistance(token, { ip: (await requestMeta()).ip });
+    if (admin) {
+      const back = await readAdminReturnToken();
+      await clearAdminReturnCookie();
+      const own = back ? await getSession(back) : null;
+      if (own && own.user.id === admin && !own.session.impersonatorUserId) {
+        await setSessionCookie(back!, own.session.expiresAt);
+        redirect("/plateforme");
+      }
+    } else await logout(token);
+  }
+  await clearAdminReturnCookie();
   await clearSessionCookie();
   redirect("/login");
 }

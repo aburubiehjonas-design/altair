@@ -1023,6 +1023,20 @@
       "when": 1796507276581,
       "tag": "0145_bon_commande_fournisseur",
       "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1796549428029,
+      "tag": "0146_administration_altair",
+      "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1796552087422,
+      "tag": "0147_categories_fiches",
+      "breakpoints": true
     }
   ]
 }
