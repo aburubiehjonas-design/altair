@@ -14,7 +14,10 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
-  serverExternalPackages: ["@node-rs/argon2", "pg", "@napi-rs/canvas", "web-push", "unpdf"],
+  serverExternalPackages: ["@node-rs/argon2", "pg", "@napi-rs/canvas", "web-push", "unpdf", "onnxruntime-node"],
+  // Détourage des photos (v0.239) : bibliothèques natives d'onnxruntime chargées à l'exécution (sans les pilotes GPU).
+  outputFileTracingIncludes: { "/**": ["./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime.so.1", "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/onnxruntime_binding.node"] },
+  outputFileTracingExcludes: { "/**": ["./node_modules/onnxruntime-node/bin/napi-v6/{darwin,win32}/**", "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime_providers_{cuda,tensorrt}.so", "./node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**"] },
   experimental: { serverActions: { bodySizeLimit: "5mb" } },
   async headers() {
     return [

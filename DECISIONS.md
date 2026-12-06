@@ -378,7 +378,7 @@
 
 **Conséquence.** Le responsable transmet lui-même le mot de passe (de vive voix) ; le lien d'invitation reste possible en laissant le champ vide.
 
-## ADR-232 — Bande d'heures : compteur calculé à la volée, réglage par établissement (v0.240, 06/12/2026)
+## ADR-232 — Bande d'heures : compteur calculé à la volée, réglage par établissement (v0.241, 06/12/2026)
 
 **Contexte.** Le porteur veut pouvoir activer, restaurant par restaurant, le lissage annuel (« bande d'heures ») : payé sur le contrat, écarts hebdomadaires cumulés, compteur ramené à 0 avant le 1er janvier en posant des repos.
 

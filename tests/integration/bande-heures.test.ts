@@ -1,4 +1,4 @@
-/** Bande d'heures (v0.240) : compteur semaine par semaine, récupération RB, paie sur la base du contrat, export du mois. */
+/** Bande d'heures (v0.241) : compteur semaine par semaine, récupération RB, paie sur la base du contrat, export du mois. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";

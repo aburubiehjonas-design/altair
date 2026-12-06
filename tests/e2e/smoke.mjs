@@ -756,7 +756,7 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   assert.equal(month.status(), 200);
   assert.equal(month.headers()["content-type"], "application/pdf");
   assert.equal((await month.body()).subarray(0, 5).toString(), "%PDF-");
-  // Bande d'heures (v0.240) : activée pour le restaurant puis désactivée, le solde de chaque salarié s'affiche.
+  // Bande d'heures (v0.241) : activée pour le restaurant puis désactivée, le solde de chaque salarié s'affiche.
   await p.goto(`${BASE}/planning/bande-heures?e=${est}`);
   await p.locator("[data-hour-bank-toggle] button[aria-checked=false]").click();
   await p.locator("[data-hour-bank-toggle] button[aria-checked=true]").waitFor();

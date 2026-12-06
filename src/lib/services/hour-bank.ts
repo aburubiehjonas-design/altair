@@ -1,5 +1,5 @@
 /**
- * Bande d'heures (lissage annuel du temps de travail, v0.240) : réglage par établissement. Activée, chaque salarié est
+ * Bande d'heures (lissage annuel du temps de travail, v0.241) : réglage par établissement. Activée, chaque salarié est
  * payé sur la base de son contrat ; chaque semaine, l'écart entre les heures réalisées et la base du contrat s'ajoute à
  * un compteur individuel, remis à 0 au 1er janvier. Le gérant ramène le compteur vers 0 en posant des repos
  * « Récupération bande d'heures » (RB), qui ne dispensent pas des heures du contrat.

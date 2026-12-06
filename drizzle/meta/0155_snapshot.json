@@ -1,5 +1,5 @@
 {
-  "id": "fb849c0a-01c9-4c4b-957a-9b0e3d0f9609",
+  "id": "6eb53eb1-a956-46e5-b020-3cba6874a7a8",
   "prevId": "8daecff9-9d4c-4583-9da9-51f67be8d2b8",
   "version": "7",
   "dialect": "postgresql",
@@ -12167,13 +12167,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'EUR'"
-        },
-        "hour_bank": {
-          "name": "hour_bank",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -28151,6 +28144,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "cutout": {
+          "name": "cutout",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cutout_at": {
+          "name": "cutout_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},

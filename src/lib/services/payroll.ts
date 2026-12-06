@@ -118,7 +118,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         }
       }
       row.workedMin += week;
-      // Bande d'heures (v0.240) : payé sur la base du contrat ; seules les heures sup « structurelles » du contrat (39 h → 36e à
+      // Bande d'heures (v0.241) : payé sur la base du contrat ; seules les heures sup « structurelles » du contrat (39 h → 36e à
       // 39e heure) restent majorées, l'écart de la semaine va au compteur de la bande d'heures.
       if (hourBank && wc && wc.kind !== "extra" && contractMin !== null) {
         row.split = addSplits(row.split, splitWeek(contractMin, contractMin));
