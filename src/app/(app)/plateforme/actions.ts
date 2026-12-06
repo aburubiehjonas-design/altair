@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { readSessionToken, requestMeta, requirePage, setAdminReturnCookie, setSessionCookie } from "@/lib/auth/session";
 import { getSession } from "@/lib/services/auth";
-import { deleteClient, startAssistance } from "@/lib/services/platform-admin";
+import { deleteClient, renameClient, startAssistance } from "@/lib/services/platform-admin";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin, reactivateOrganization, setPlatformMailOrganization, setSignupOpen, suspendOrganization } from "@/lib/services/platform";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -85,4 +85,13 @@ export async function deleteClientAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) { return fail(e); }
   revalidatePath("/plateforme");
   redirect("/plateforme?supprime=1");
+}
+
+export async function renameClientAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  try {
+    await renameClient(a.userId, { organizationId: String(f.get("organizationId") ?? ""), name: String(f.get("name") ?? "") }, a.meta);
+  } catch (e) { return fail(e); }
+  revalidatePath("/", "layout");
+  return { status: "success", message: "Nom enregistré." };
 }

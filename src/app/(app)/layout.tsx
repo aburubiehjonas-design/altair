@@ -56,11 +56,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <label htmlFor="org" className="sr-only">Organisation</label>
         <select id="org" name="organizationId" defaultValue={s.org.id} title="Changer de restaurant ou de société"
           className="h-9 min-w-0 flex-1 rounded-full border border-border bg-surface pl-3.5 font-display text-[13px] font-semibold text-fg shadow-xs">
-          {s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}{o.isDemo ? " (démo)" : o.isTest ? " (test)" : ""}</option>)}
+          {s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}{o.isDemo ? " (démo)" : ""}</option>)}
         </select>
         {s.orgs.length > 1 && <button className="h-9 shrink-0 rounded-full border border-border bg-surface px-3 text-xs font-medium text-muted shadow-xs hover:border-border-strong hover:text-fg" type="submit">Changer</button>}
       </form>
-      {s.org.isTest && <p className="nav-extra mb-1 ml-1 inline-flex w-fit items-center rounded-full bg-info/15 px-2 py-0.5 text-[11px] font-semibold text-info" title="Société interne servant aux essais : ce n'est pas un vrai restaurant.">Société de test</p>}
+      {s.org.isTest && <p className="nav-extra mb-1 ml-1 inline-flex w-fit items-center rounded-full bg-info/15 px-2 py-0.5 text-[11px] font-semibold text-info" title="Société qui exploite ALTAIR : ce n'est pas un restaurant client.">Compte ALTAIR</p>}
     </>} />
   );
   // Compte : la pastille seule, en haut à droite (demande du porteur, 05/12/2026) ; nom et rôle en infobulle.

@@ -206,6 +206,23 @@ async function deleteClientUnscoped(adminUserId: string, input: { organizationId
   });
 }
 
+/** Renomme un client (nom affiché partout : menu, profil, documents). L'adresse interne (slug) ne change pas. */
+async function renameClientUnscoped(adminUserId: string, input: { organizationId: string; name: string }, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const name = input.name.replace(/\s+/g, " ").trim();
+  if (name.length < 2 || name.length > 80) throw new PlatformActionError("Le nom doit faire entre 2 et 80 caractères.");
+  return dbx.transaction(async (tx) => {
+    const org = await loadOrg(tx, input.organizationId, true);
+    if (org.name === name) return { changed: false };
+    await tx.update(schema.organizations).set({ name }).where(eq(schema.organizations.id, org.id));
+    await writeAudit(tx, { organizationId: org.id, userId: adminUserId, action: "platform.client_rename", entityType: "organization", entityId: org.id,
+      before: { name: org.name }, after: { name }, ip: meta.ip });
+    return { changed: true };
+  });
+}
+
+/** Sans isolation (ADR-180) : renommage d'une organisation par la plateforme. */
+export const renameClient = (...a: Parameters<typeof renameClientUnscoped>) => withoutTenant(() => renameClientUnscoped(...a));
 /** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
 export const getPlatformClient = (...a: Parameters<typeof getPlatformClientUnscoped>) => withoutTenant(() => getPlatformClientUnscoped(...a));
 /** Sans isolation (ADR-180) : la session d'assistance est créée pour une autre organisation que celle de l'administrateur. */
