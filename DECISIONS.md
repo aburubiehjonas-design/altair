@@ -289,3 +289,13 @@
 - Protections : ni assistance ni suppression sur une organisation de test ou dont un administrateur ALTAIR est membre ; nom retapé pour supprimer.
 
 **Conséquence.** La console n'est plus « sans donnée métier » : l'assistance ouvre les données du client, ce qui est tracé dans son propre journal. Le client n'est pas prévenu par e-mail : choix de Jonas (06/12/2026, « pas d'email »).
+
+## ADR-223 — Mercuriale : un produit retiré l'est partout, une ligne peut être masquée dans Commandes (v0.220, 06/12/2026)
+
+**Contexte.** Jonas a supprimé la mercuriale d'un fournisseur mais les produits restaient dans Commandes : le catalogue gardait le fournisseur habituel du produit (`purchase_items.default_supplier_id`) au dernier prix payé ou au prix catalogue. Il veut aussi, quand deux fournisseurs vendent le même produit, masquer le plus cher pour ne voir que l'autre dans Commandes.
+
+**Décision.**
+- Retirer une ligne ou toute la mercuriale d'un fournisseur retire aussi ce fournisseur comme fournisseur habituel des produits concernés, s'il n'a plus d'offre active pour eux (`releaseDefaultSupplier`, audité). Le produit n'est plus proposé chez lui (Commandes, bons de commande, suggestions). Migration `0147_masquer_offre` : même correction pour ce qui a déjà été supprimé. Historique (commandes, réceptions, factures) intact. Le test K-122 « retour au dernier prix connu » est remplacé par ce comportement.
+- `supplier_offers.hidden_at` : une ligne masquée reste dans la mercuriale (badge « Masqué dans Commandes », bouton Afficher) mais n'est plus proposée dans Commandes ; le fournisseur habituel masqué n'y revient pas non plus. Masquer ou réafficher est audité (`supplier_offer.hide` / `.show`, droit `purchases.manage`).
+
+**Conséquence.** Le produit lui-même n'est pas archivé (stock, fiches techniques, historique) ; il disparaît seulement de Commandes s'il n'a plus aucun fournisseur.

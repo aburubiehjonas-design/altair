@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.220.0",
+    date: "2026-12-06",
+    title: "Mercuriale : un produit supprimé disparaît de Commandes, masquer le plus cher",
+    highlights: [
+      { text: "Dans Achats › Mercuriales (vue Références), « Masquer » retire une ligne de Commandes sans la supprimer : quand deux fournisseurs vendent le même produit, masquez le plus cher et seul l'autre reste proposé.", href: "/achats/mercuriales?vue=references" },
+    ],
+    fixes: ["Un produit retiré de la mercuriale d'un fournisseur (ou toute sa mercuriale) n'est plus proposé chez lui dans Commandes, y compris pour ce qui avait déjà été supprimé."],
+  },
+  {
     version: "0.219.0",
     date: "2026-12-06",
     title: "Espace administrateur ALTAIR",

@@ -14,7 +14,7 @@ import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { Badge, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
-import { archiveOfferAction, archiveSupplierOffersAction } from "../actions";
+import { archiveOfferAction, archiveSupplierOffersAction, setOfferHiddenAction } from "../actions";
 import { MercurialeFiltersForm } from "./filters-form";
 
 export const metadata: Metadata = { title: "Mercuriales" };
@@ -40,8 +40,8 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const byItem = new Map<string, typeof rows>();
   for (const r of rows) byItem.set(r.offer.itemId, [...(byItem.get(r.offer.itemId) ?? []), r]);
   const products = [...byItem.values()].map((list) => {
-    const sorted = [...list].sort((a, b) => (a.normalized && b.normalized ? a.normalized.comparedTo(b.normalized) : a.normalized ? -1 : 1));
-    return { best: sorted[0]!, count: list.length };
+    const sorted = [...list].sort((a, b) => Number(!!a.offer.hiddenAt) - Number(!!b.offer.hiddenAt) || (a.normalized && b.normalized ? a.normalized.comparedTo(b.normalized) : a.normalized ? -1 : 1));
+    return { best: sorted[0]!, count: list.length, hidden: list.filter((x) => x.offer.hiddenAt).length };
   });
   const href = (v: string) => `/achats/mercuriales${v === "references" ? "?vue=references" : ""}`;
   return (
@@ -82,15 +82,17 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
             <thead><tr className="border-b border-border text-left text-xs text-muted">
               {view === "produits"
                 ? <><th className="px-4 py-3 font-medium">Produit</th><th className="px-3 py-3 font-medium">Meilleur prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 text-right font-medium">Offres</th></>
-                : <><th className="px-4 py-3 font-medium">Référence fournisseur</th><th className="px-3 py-3 font-medium">Prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 font-medium">Conditionnement</th><th className="px-3 py-3 font-medium">Mise à jour</th>{canDelete && <th className="px-3 py-3"><span className="sr-only">Supprimer</span></th>}</>}
+                : <><th className="px-4 py-3 font-medium">Référence fournisseur</th><th className="px-3 py-3 font-medium">Prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 font-medium">Conditionnement</th><th className="px-3 py-3 font-medium">Mise à jour</th>{canDelete && <th className="px-3 py-3"><span className="sr-only">Masquer ou supprimer</span></th>}</>}
             </tr></thead>
             <tbody>
-              {view === "produits" ? products.map(({ best: r, count }) => (
+              {view === "produits" ? products.map(({ best: r, count, hidden }) => (
                 <tr key={r.offer.itemId} className="border-b border-border last:border-0">
                   <td className="px-4 py-3"><span className="flex items-center gap-3"><ProductThumb src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))} size="md" /><span className="min-w-0"><Link href={`/achats/prix/${r.offer.itemId}`} className="font-semibold hover:text-accent">{r.itemName}</Link>{r.family && <p className="text-xs text-muted">{r.family}</p>}</span></span></td>
                   <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}</p></td>
                   <td className="px-3 py-3"><span className="flex items-center gap-2"><SupplierAvatar id={r.offer.supplierId} name={r.supplierName} logo={logos.get(r.offer.supplierId) ?? null} size="sm" />{r.supplierName}</span></td>
-                  <td className="num px-3 py-3 text-right">{count > 1 ? <Badge tone="info">{count} offres</Badge> : <span className="text-muted">1</span>}</td>
+                  <td className="num px-3 py-3 text-right">{count > 1
+                    ? <Link href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`} title="Voir les offres, masquer la plus chère dans Commandes" data-offers-link><Badge tone="info">{count} offres{hidden ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""}` : ""}</Badge></Link>
+                    : <span className="text-muted">1</span>}</td>
                 </tr>
               )) : rows.map((r) => (
                 <tr key={r.offer.id} className="border-b border-border last:border-0">
@@ -98,8 +100,11 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
                   <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {r.offer.contentUnit}</p></td>
                   <td className="px-3 py-3"><span className="flex items-center gap-2"><SupplierAvatar id={r.offer.supplierId} name={r.supplierName} logo={logos.get(r.offer.supplierId) ?? null} size="sm" />{r.supplierName}</span></td>
                   <td className="num px-3 py-3 text-xs">1 conditionnement = {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}</td>
-                  <td className="px-3 py-3 text-xs text-muted">{day(r.offer.priceDate)}</td>
-                  {canDelete && <td className="px-3 py-3 text-right"><ActionForm action={archiveOfferAction} submit="Supprimer" hidden={{ id: r.offer.id }} buttonClass="text-xs font-medium text-danger hover:underline" confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Les commandes passées restent intactes.`} className="space-y-0" /></td>}
+                  <td className="px-3 py-3 text-xs text-muted">{day(r.offer.priceDate)}{r.offer.hiddenAt && <p><Badge tone="warning" data-offer-hidden>Masqué dans Commandes</Badge></p>}</td>
+                  {canDelete && <td className="px-3 py-3 text-right"><div className="flex items-center justify-end gap-3">
+                    <ActionForm action={setOfferHiddenAction} submit={r.offer.hiddenAt ? "Afficher" : "Masquer"} hidden={{ id: r.offer.id, hidden: r.offer.hiddenAt ? "0" : "1" }} buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline" className="space-y-0" />
+                    <ActionForm action={archiveOfferAction} submit="Supprimer" hidden={{ id: r.offer.id }} buttonClass="text-xs font-medium text-danger hover:underline" confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`} className="space-y-0" />
+                  </div></td>}
                 </tr>
               ))}
             </tbody>

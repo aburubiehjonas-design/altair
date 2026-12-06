@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.220.0] — 06/12/2026 — Mercuriale : retiré partout, masquer le plus cher
+
+### Ajouté (demande de Jonas du 06/12/2026)
+- **Masquer une ligne de mercuriale** (Achats › Mercuriales, vue Références : boutons « Masquer » / « Afficher ») : la ligne reste dans la mercuriale avec le badge « Masqué dans Commandes », mais Commandes ne propose plus ce produit chez ce fournisseur ; s'il est vendu ailleurs, seul l'autre fournisseur reste. Vue Produits : « 2 offres » mène aux offres du produit. Colonne `supplier_offers.hidden_at`, migration `0147_masquer_offre`, ADR-223.
+
+### Corrigé
+- **Produit retiré de la mercuriale (ou mercuriale entière) encore proposé dans Commandes** : le fournisseur habituel du produit le gardait visible au dernier prix ou au prix catalogue. Il est maintenant retiré quand ce fournisseur n'a plus d'offre active pour le produit, y compris pour les suppressions déjà faites (migration). Commandes, réceptions et factures passées intactes. Tests d'intégration (masquer, retirer) et étape e2e (masquer puis afficher).
+
 ## [0.219.0] — 06/12/2026 — Espace administrateur ALTAIR
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « tout ce qu'il faut à l'administrateur, minimaliste »)
@@ -13,9 +21,6 @@
 ### Ajouté (demande de Jonas du 06/12/2026)
 - **Fiche fournisseur** (`/fournisseurs/[id]`) : la carte « Offres » devient « Mercuriale (n) » et porte le bouton « Supprimer toute la mercuriale » (droit `purchases.manage`, confirmation). Il réutilise `archiveSupplierOffersAction` (v0.214) : les offres sont archivées, les commandes, réceptions et factures passées restent intactes. Jusqu'ici le bouton n'apparaissait que sur `/achats/mercuriales` après filtrage par fournisseur. Étape e2e : bouton présent après l'import CSV.
 - **Achats › Mercuriales** : choisir un fournisseur dans la liste relance aussitôt la page (avant il fallait appuyer sur Entrée, sinon le bouton « Supprimer toute la mercuriale » n'apparaissait jamais, signalé par Jonas le 06/12) ; sans fournisseur choisi, une phrase indique comment faire. Étape e2e : choix du fournisseur puis bouton visible.
-
-### Corrigé
-- **Test « Catégories Pennylane »** rouge depuis le 06/12 (aussi sur main, déploiement de v0.216.1 bloqué) : la facture simulée datée de J-5 tombe désormais dans le mois en cours, et une charge « other » est proratisée aux jours du mois ; le test lit maintenant le montant sur une période couvrant tout le mois de la facture. Aucun changement de calcul.
 
 ## [0.216.1] — 06/12/2026 — Correction : onglet Congés de la fiche salarié
 

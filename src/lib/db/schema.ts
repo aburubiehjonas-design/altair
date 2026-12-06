@@ -4219,6 +4219,8 @@ export const supplierOffers = pgTable("supplier_offers", {
   priceDate: date("price_date"),
   source: text("source").notNull().default("manual"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
+  /** Masquée (v0.222) : l'offre reste dans la mercuriale mais n'est plus proposée dans Commandes (ex. le même produit moins cher ailleurs). */
+  hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedBy: uuid("updated_by").references(() => users.id),
   createdAt: createdAt(),
