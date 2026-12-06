@@ -7,6 +7,8 @@ import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { PACK_LABEL, isPackCode } from "@/lib/modules/packs";
 import { PlatformActionError, isPlatformAdmin } from "@/lib/services/platform";
 import { getPlatformClient } from "@/lib/services/platform-admin";
+import { listOrganizationSuppliers } from "@/lib/services/platform-catalog";
+import { SuppliersCard } from "./suppliers-card";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, Input, tableClass } from "@/components/ui/primitives";
 import { reactivateOrganizationAction, renameClientAction, startAssistanceAction, suspendOrganizationAction } from "../actions";
@@ -21,6 +23,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const { id } = await params;
   const c = await getPlatformClient(s.user.id, id).catch((e) => { if (e instanceof PlatformActionError) notFound(); throw e; });
+  const base = await listOrganizationSuppliers(s.user.id, id);
   const protectedOrg = c.isTest || c.members.some((m) => m.platformAdmin);
   const companyName = new Map(c.companies.map((x) => [x.id, x.legalName]));
   return (
@@ -105,6 +108,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
           </div>
         </Card>
       </div>
+      {c.modulePacks.includes("achats") && <SuppliersCard organizationId={c.id} restricted={base.restricted} assigned={base.assigned} suppliers={base.suppliers} />}
     </>
   );
 }

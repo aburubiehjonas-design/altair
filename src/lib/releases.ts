@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.231.0",
+    date: "2026-12-06",
+    title: "Fournisseurs de la Base Achats choisis par client",
+    highlights: [
+      { text: "Admin ALTAIR › fiche d'un client : cochez les fournisseurs de la Base Achats qu'il reçoit ; il ne voit plus que ceux-là, avec leurs prix et leurs produits." },
+    ],
+  },
+  {
     version: "0.230.0",
     date: "2026-12-06",
     title: "Compte administrateur ALTAIR",

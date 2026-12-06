@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.231.0] — 06/12/2026 — Fournisseurs de la Base Achats choisis par compte client
+
+### Ajouté (demande de Jonas du 06/12/2026 : « attribuer des fournisseurs au compte sélectionné pour avoir que ce sélectionné pour le compte »)
+- **Admin ALTAIR › fiche client › Fournisseurs du compte** (clients Achats) : « Tous les fournisseurs » (par défaut, comme avant) ou « Seulement ceux cochés », liste rangée par famille.
+- En mode « cochés », le compte ne reçoit que ces fournisseurs, leurs prix et les produits qu'ils vendent ; un nouveau fournisseur de la base ne lui arrive plus. Un fournisseur décoché est retiré : ses prix non modifiés, puis sa fiche et ses produits s'ils n'ont jamais servi (commande, facture, inventaire, fiche technique). Retour à « tous » : tout ce qui manque arrive.
+- Table `platform_supplier_assignments`, colonne `organizations.platform_suppliers_restricted`, migration `0152_attribution_fournisseurs` (RLS), ADR-228, K-359. Test d'intégration (droits, retrait, nouveau fournisseur, retour à « tous »).
+
 ## [0.230.0] — 06/12/2026 — Compte administrateur ALTAIR
 
 ### Modifié (demande de Jonas du 06/12/2026 : « Propriétaire · ALTAIR », le compte qui gère tout ALTAIR)

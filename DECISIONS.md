@@ -344,3 +344,9 @@
 - Import : un fournisseur absent des fichiers est gardé ; « remplacer » ne retire que les prix absents des fournisseurs présents.
 
 **Conséquence.** À l'inscription, un restaurant reçoit produits, fournisseurs et prix dans la même transaction (insertions de prix par lots de 500).
+
+## ADR-228 — Fournisseurs de la base Achats attribués par compte (v0.231, 06/12/2026)
+
+**Contexte.** Le porteur veut choisir, depuis l'Admin, les fournisseurs de la base commune qu'un client reçoit.
+
+**Décision.** `organizations.platform_suppliers_restricted` (faux par défaut = tous) et table `platform_supplier_assignments` (organisation × fournisseur de la base, RLS). Tous les points d'entrée de copie (inscription, ajout d'Achats, ajout ou import dans la base) passent par `addItemsToOrganization` / `addSuppliersAndOffers`, qui filtrent sur les fournisseurs autorisés ; en mode limité, un produit n'est copié que s'il est vendu par un fournisseur autorisé. Décocher retire sans écraser : prix non modifiés archivés, fiche et produits archivés seulement s'ils n'ont jamais servi. Réservé au super-administrateur.

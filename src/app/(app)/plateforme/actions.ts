@@ -5,6 +5,7 @@ import { readSessionToken, requestMeta, requirePage, setAdminReturnCookie, setSe
 import { getSession } from "@/lib/services/auth";
 import { deleteClient, renameClient, startAssistance } from "@/lib/services/platform-admin";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin, reactivateOrganization, setPlatformMailOrganization, setSignupOpen, suspendOrganization } from "@/lib/services/platform";
+import { setOrganizationSuppliers } from "@/lib/services/platform-catalog";
 import type { FormState } from "@/components/ui/action-form";
 
 /** Chaque action relit le droit en base ; un compte qui n'est pas administrateur de la plateforme reçoit « introuvable ». */
@@ -94,4 +95,19 @@ export async function renameClientAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) { return fail(e); }
   revalidatePath("/", "layout");
   return { status: "success", message: "Nom enregistré." };
+}
+
+/** Fournisseurs de la base Achats attribués à un client (v0.230) : tous, ou seulement ceux cochés. */
+export async function setOrganizationSuppliersAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  const organizationId = String(f.get("organizationId") ?? "");
+  const restricted = f.get("mode") === "selection";
+  try {
+    const r = await setOrganizationSuppliers(a.userId, organizationId, { restricted, supplierIds: f.getAll("supplierIds").map(String) }, a.meta);
+    revalidatePath(`/plateforme/${organizationId}`);
+    const parts = [restricted ? `${r.assigned} fournisseur${r.assigned > 1 ? "s" : ""} attribué${r.assigned > 1 ? "s" : ""}.` : "Tous les fournisseurs de la base."];
+    if (r.suppliersAdded || r.pricesAdded) parts.push(`Ajoutés chez le client : ${r.suppliersAdded} fournisseur${r.suppliersAdded > 1 ? "s" : ""}, ${r.pricesAdded} prix.`);
+    if (r.suppliersRemoved) parts.push(`Retirés : ${r.suppliersRemoved} fournisseur${r.suppliersRemoved > 1 ? "s" : ""} (sauf ce qu'il a déjà utilisé ou modifié).`);
+    return { status: "success", message: parts.join(" ") };
+  } catch (e) { return fail(e); }
 }
