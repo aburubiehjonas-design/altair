@@ -1,3 +1,4 @@
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -149,7 +150,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <CancelOrderForm id={id} />
               </div>
             )}
-            {status === "received" && (
+            {status === "received" && isCentralPurchasing(s.user) && (
               <div className="space-y-3">
                 <CardTitle>Facture</CardTitle>
                 {invoice ? <p className="text-sm">Facture <Link href={`/achats/factures/${invoice.id}`} className="font-medium text-accent hover:underline">{invoice.number}</Link> enregistrée.</p> : (

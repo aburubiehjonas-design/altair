@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.236.0] — 06/12/2026 — Achats des restaurants : juste la base
+
+### Modifié (décision de Jonas du 06/12/2026 : « les restaurants c'est juste la base : commandes, voir leurs commandes, réception commande + BL photo contrôle, fiche technique, demande d'avoir, inventaires et leurs historiques d'inventaire »)
+- **Compte restaurant** (hors administration ALTAIR) : menu Achats réduit à Commander, Réceptions, Inventaires, Commandes, Demandes d'avoir (nouvelle entrée), Fiches techniques, Tablettes et téléphones. Retirés : Déclarations, Produits et stock, Factures et avoirs, Réglages, Accueil du module (la page reste l'écran d'accueil des tablettes).
+- Pages « Page introuvable » pour un restaurant : tableau de bord `/achats`, `/achats/factures`, `/achats/reglages`, tout `/stocks` sauf `/stocks/inventaires` (`isCentralPurchasingPath`, `src/lib/purchasing/central-guard.ts`). Inventaires sans onglets vers le stock ; commande reçue et demande d'avoir sans lien vers les factures ; accueil du module et accueil des packs filtrés (raccourci Inventaires ajouté).
+- Tests : unitaire (menu restaurant exact, chemins) et e2e (compte client).
+
 ## [0.234.0] — 06/12/2026 — Admin ALTAIR : équipe par module et inventaires de tous les comptes
 
 ### Ajouté (vision de Jonas du 06/12/2026 : « ALTAIR ADMIN comme une équipe de 3 personnes », une par module)

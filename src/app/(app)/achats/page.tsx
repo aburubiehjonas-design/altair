@@ -1,3 +1,4 @@
+import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -17,6 +18,8 @@ const catLabel = (c: string) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.la
 
 export default async function PurchasesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("purchases.view");
+  // Réservé à l'administration ALTAIR (v0.235) : les restaurants n'ont que la base du module Achats.
+  await requireCentralPurchasingPage();
   const scope = await loadScope(s.ctx, await searchParams);
   const [summary, invoices] = await Promise.all([
     purchasesSummary(s.ctx, scope.establishmentIds, scope.period),

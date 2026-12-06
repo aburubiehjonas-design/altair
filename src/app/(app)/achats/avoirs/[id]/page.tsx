@@ -1,3 +1,4 @@
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,6 +17,7 @@ const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—")
 
 export default async function CreditRequestPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string }> }) {
   const s = await requirePage("purchases.view");
+  const central = isCentralPurchasing(s.user);
   const { id } = await params;
   const { ok } = await searchParams;
   const data = await getCreditRequest(s.ctx, id);
@@ -64,21 +66,23 @@ export default async function CreditRequestPage({ params, searchParams }: { para
           </dl>
           {r.comment && <p className="mt-3 text-sm text-muted">Commentaire : {r.comment}</p>}
           {r.closeReason && <p className={`mt-3 text-sm ${status === "refused" ? "text-danger" : "text-muted"}`}>{status === "refused" ? "Réponse du fournisseur" : "Annulée"} : {r.closeReason}</p>}
-          {data.removed.length > 0 && <p className="mt-3 text-sm">{data.removed.every((x) => x.cancelledAt) ? "La marchandise retirée du stock y est revenue (demande annulée)." : <>Marchandise retirée du stock à la création ({data.removed.length} produit{data.removed.length > 1 ? "s" : ""}), visible dans les <Link href="/stocks/pertes" className="text-accent hover:underline">pertes</Link> au motif « retour fournisseur ».</>}</p>}
+          {data.removed.length > 0 && <p className="mt-3 text-sm">{data.removed.every((x) => x.cancelledAt) ? "La marchandise retirée du stock y est revenue (demande annulée)." : <>Marchandise retirée du stock à la création ({data.removed.length} produit{data.removed.length > 1 ? "s" : ""}), visible dans les {central ? <Link href="/stocks/pertes" className="text-accent hover:underline">pertes</Link> : "pertes"} au motif « retour fournisseur ».</>}</p>}
           <p className="mt-4 text-[11px] text-muted">Une demande d&apos;avoir ne modifie ni le stock ni les achats. Seul l&apos;avoir saisi dans Achats réduit les achats de la période.</p>
         </Card>
         <Card>
           <CardTitle>Suivi</CardTitle>
           <div className="space-y-3 text-sm">
             <p className="text-muted">Créée le {day(r.requestDate)}{r.sentAt ? ` · envoyée le ${day(r.sentAt.toISOString().slice(0, 10))}` : ""}{!supplier.email && open ? " · aucun e-mail sur la fiche fournisseur" : ""}.</p>
-            {creditNote && <p>Avoir <Link href={`/achats/factures/${creditNote.id}`} className="font-medium text-accent hover:underline">{creditNote.number}</Link> du {day(creditNote.date)} enregistré.</p>}
+            {creditNote && <p>Avoir {central ? <Link href={`/achats/factures/${creditNote.id}`} className="font-medium text-accent hover:underline">{creditNote.number}</Link> : creditNote.number} du {day(creditNote.date)} enregistré.</p>}
             {open && canManage && (
               <>
                 {status === "open" && <form action={markCreditSentAction}><input type="hidden" name="id" value={id} /><Button type="submit" variant="secondary" size="sm">Marquer comme envoyée</Button></form>}
+                {central && (
                 <div>
-                  <p className="mb-2 text-muted">Avoir reçu du fournisseur ? Saisissez-le : les lignes sont préremplies et la demande sera soldée.</p>
-                  <Link href={`/achats/factures/nouvelle?demande=${id}`} className={buttonClass("primary", "sm")}>Saisir l&apos;avoir reçu</Link>
-                </div>
+                    <p className="mb-2 text-muted">Avoir reçu du fournisseur ? Saisissez-le : les lignes sont préremplies et la demande sera soldée.</p>
+                    <Link href={`/achats/factures/nouvelle?demande=${id}`} className={buttonClass("primary", "sm")}>Saisir l&apos;avoir reçu</Link>
+                  </div>
+                )}
                 <CloseCreditForm id={id} />
               </>
             )}
