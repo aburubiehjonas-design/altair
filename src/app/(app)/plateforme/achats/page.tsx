@@ -19,6 +19,7 @@ export const dynamic = "force-dynamic";
 
 const CATEGORY_LABEL = { food: "Alimentaire", beverage: "Boissons", cleaning_maintenance: "Entretien", other: "Autre" } as const;
 const NO_FAMILY = "Sans famille";
+const PAGE_SIZE = 20;
 const qty = (v: string) => new D(v).toDecimalPlaces(3).toString().replace(".", ",");
 
 type Item = { id?: string; name?: string; unit?: string; category?: string; family?: string | null; packLabel?: string | null; packSize?: string | null };
@@ -41,7 +42,7 @@ function ItemFields({ item, prefix }: { item?: Item; prefix: string }) {
  * Base Achats commune (v0.226) : produits de départ de chaque nouvel abonné Achats, rangés par famille. Super-administrateur
  * ou responsable des achats de la plateforme (relu en base) ; « introuvable » pour tout autre compte.
  */
-export default async function PlatformPurchasingPage({ searchParams }: { searchParams: Promise<{ q?: string; famille?: string; masques?: string; vue?: string }> }) {
+export default async function PlatformPurchasingPage({ searchParams }: { searchParams: Promise<{ q?: string; famille?: string; masques?: string; vue?: string; page?: string; modifier?: string; ouvrir?: string }> }) {
   const s = await requirePage();
   const role = await platformPurchasingRole(s.user.id);
   if (!role) notFound();
@@ -50,8 +51,23 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
   const vue = sp.vue === "fournisseurs" ? "fournisseurs" : "produits";
   const q = (sp.q ?? "").trim().toLowerCase();
   const families = [...new Set(items.map((i) => i.family ?? NO_FAMILY))].sort((a, b) => (a === NO_FAMILY ? 1 : b === NO_FAMILY ? -1 : a.localeCompare(b, "fr")));
-  const shown = items.filter((i) => (!q || `${i.name} ${i.family ?? ""}`.toLowerCase().includes(q)) && (!sp.famille || (i.family ?? NO_FAMILY) === sp.famille) && (sp.masques === "1" || !i.hiddenAt));
-  const groups = families.map((f) => ({ family: f, rows: shown.filter((i) => (i.family ?? NO_FAMILY) === f) })).filter((g) => g.rows.length);
+  const matching = items.filter((i) => (!q || `${i.name} ${i.family ?? ""}`.toLowerCase().includes(q)) && (sp.masques === "1" || !i.hiddenAt));
+  const shown = matching.filter((i) => !sp.famille || (i.family ?? NO_FAMILY) === sp.famille);
+  // Catégories (familles) avec leur nombre de produits, pour naviguer d'un clic (demande du porteur, 06/12/2026).
+  const perFamily = new Map<string, number>();
+  for (const i of matching) perFamily.set(i.family ?? NO_FAMILY, (perFamily.get(i.family ?? NO_FAMILY) ?? 0) + 1);
+  // v0.242 : 20 produits par page (demande du porteur) et un seul formulaire de modification ouvert (900 produits donnaient 12 Mo de page : le clic semblait ne rien faire).
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1));
+  const pageRows = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const groups = families.map((f) => ({ family: f, rows: pageRows.filter((i) => (i.family ?? NO_FAMILY) === f) })).filter((g) => g.rows.length);
+  const editing = sp.modifier ? items.find((i) => i.id === sp.modifier) ?? null : null;
+  const link = (extra: Record<string, string | undefined>) => {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries({ q: sp.q, famille: sp.famille, masques: sp.masques, page: page > 1 ? String(page) : undefined, ...extra })) if (v) u.set(k, v);
+    const qs = u.toString();
+    return `/plateforme/achats${qs ? `?${qs}` : ""}`;
+  };
   const hidden = items.filter((i) => i.hiddenAt).length;
   const stats = [{ label: "Produits", value: items.length }, { label: "Fournisseurs", value: base.suppliers.length }, { label: "Prix", value: base.offers.length }, { label: "Masqués", value: hidden + base.suppliers.filter((x) => x.hiddenAt).length }, { label: "Abonnés Achats", value: subscribers }];
   const view = (key: "produits" | "fournisseurs", label: string) => (
@@ -90,11 +106,21 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
           <span className="sr-only">Rechercher un produit</span>
           <input name="q" defaultValue={sp.q ?? ""} placeholder={vue === "fournisseurs" ? "Rechercher un fournisseur ou une famille" : "Rechercher un produit ou une famille"} className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
         </label>
-        {vue === "produits" && <Select name="famille" defaultValue={sp.famille ?? ""} aria-label="Famille" className="w-56"><option value="">Toutes les familles</option>{families.map((f) => <option key={f} value={f}>{f}</option>)}</Select>}
+        {vue === "produits" && sp.famille && <input type="hidden" name="famille" value={sp.famille} />}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="masques" value="1" defaultChecked={sp.masques === "1"} className="h-4 w-4" /> Afficher les masqués</label>
         <button type="submit" className="h-10 rounded-[10px] border border-border bg-surface px-4 text-sm font-medium hover:border-border-strong">Filtrer</button>
       </form>
-      {vue === "fournisseurs" ? <SuppliersView suppliers={base.suppliers} offers={base.offers} restaurantsPerSupplier={base.restaurantsPerSupplier} items={items.map((i) => ({ name: i.name, unit: i.unit }))} q={q} showHidden={sp.masques === "1"} />
+      {vue === "produits" && families.length > 1 && (
+        <nav aria-label="Catégories de produits" className="mb-5 flex flex-wrap gap-1.5" data-catalog-families>
+          {[{ key: "", label: "Toutes", n: matching.length }, ...families.filter((f) => perFamily.has(f)).map((f) => ({ key: f, label: f, n: perFamily.get(f) ?? 0 }))].map((c) => (
+            <Link key={c.key || "_all"} href={link({ famille: c.key || undefined, page: undefined, modifier: undefined })} aria-current={(sp.famille ?? "") === c.key ? "page" : undefined}
+              className={(sp.famille ?? "") === c.key ? "rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-white" : "rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-fg hover:border-accent hover:text-accent"}>
+              {c.label} <span className={(sp.famille ?? "") === c.key ? "text-white/80" : "text-muted"}>{c.n}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+      {vue === "fournisseurs" ? <SuppliersView suppliers={base.suppliers} offers={base.offers} restaurantsPerSupplier={base.restaurantsPerSupplier} items={items.map((i) => ({ name: i.name, unit: i.unit }))} q={q} showHidden={sp.masques === "1"} open={sp.ouvrir ?? null} />
         : !groups.length ? <EmptyState title={items.length ? "Aucun produit ne correspond" : "Base vide"}>{items.length ? "Changez la recherche ou la famille." : "Importez vos exports de produits ou ajoutez un premier produit."}</EmptyState> : (
         <div className="space-y-5" data-catalog-list>
           {groups.map((g) => (
@@ -102,7 +128,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
               <h2 className="mb-2 flex items-baseline justify-between text-sm font-semibold uppercase tracking-wider text-fg/80"><span>{g.family}</span><span className="text-xs text-muted">{g.rows.length}</span></h2>
               <ul className="divide-y divide-border rounded-2xl border border-border bg-surface shadow-xs">
                 {g.rows.map((i) => (
-                  <li key={i.id} className="px-4 py-3" data-catalog-item={i.name}>
+                  <li key={i.id} id={`p-${i.id}`} className="scroll-mt-24 px-4 py-3" data-catalog-item={i.name}>
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="font-medium">{i.name}{i.hiddenAt && <Badge tone="warning" className="ml-2">Masqué</Badge>}</p>
@@ -111,15 +137,29 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
                       <ActionForm action={setCatalogItemHiddenAction} submit={i.hiddenAt ? "Afficher" : "Masquer"} hidden={{ id: i.id, hidden: i.hiddenAt ? "0" : "1" }} buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline" className="space-y-0" />
                       <ActionForm action={deleteCatalogItemAction} submit="Supprimer" hidden={{ id: i.id }} confirm={`Supprimer « ${i.name} » de la base ? Il est aussi retiré chez les restaurants qui ne l'ont jamais utilisé.`} buttonClass="text-xs font-medium text-danger hover:underline" className="space-y-0" />
                     </div>
-                    <details className="mt-2">
-                      <summary className="cursor-pointer text-xs font-medium text-accent">Modifier</summary>
-                      <div className="mt-3"><ActionForm action={updateCatalogItemAction} submit="Enregistrer" hidden={{ id: i.id }}><ItemFields item={i} prefix={`e-${i.id}`} /></ActionForm></div>
-                    </details>
+                    {editing?.id === i.id ? (
+                      <div className="mt-3" data-catalog-edit>
+                        <ActionForm action={updateCatalogItemAction} submit="Enregistrer" hidden={{ id: i.id }}><ItemFields item={i} prefix={`e-${i.id}`} /></ActionForm>
+                        <Link href={link({ modifier: undefined })} scroll={false} className="mt-2 inline-block text-xs font-medium text-muted hover:text-fg">Fermer</Link>
+                      </div>
+                    ) : <Link href={`${link({ modifier: i.id })}#p-${i.id}`} className="mt-1 inline-block text-xs font-medium text-accent">Modifier</Link>}
                   </li>
                 ))}
               </ul>
             </section>
           ))}
+          {pages > 1 && (
+            <nav aria-label="Pages de la base" className="flex flex-wrap items-center gap-1 pt-2" data-catalog-pages>
+              <span className="mr-2 text-sm text-muted">{shown.length} produits</span>
+              {Array.from({ length: pages }, (_, k) => k + 1).filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 2).map((n, k, arr) => [
+                k > 0 && n - arr[k - 1]! > 1 ? <span key={`gap-${n}`} className="px-1 text-sm text-muted">…</span> : null,
+                (
+                <Link key={n} href={link({ page: n > 1 ? String(n) : undefined, modifier: undefined })} aria-current={n === page ? "page" : undefined}
+                  className={n === page ? "grid h-9 min-w-9 place-items-center rounded-lg bg-accent px-2 text-sm font-semibold text-white" : "grid h-9 min-w-9 place-items-center rounded-lg border border-border bg-surface px-2 text-sm hover:border-accent"}>{n}</Link>
+                ),
+              ])}
+            </nav>
+          )}
         </div>
       )}
       {role === "admin" && (

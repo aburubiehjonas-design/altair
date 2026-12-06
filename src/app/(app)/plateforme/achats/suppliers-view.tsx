@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { D } from "@/lib/finance";
 import type { PSupplier } from "@/lib/services/platform-catalog-suppliers";
 import { ActionForm } from "@/components/ui/action-form";
@@ -45,9 +46,18 @@ const rule = (s: PSupplier) => [
 ].filter(Boolean).join(" · ");
 
 /** Vue Fournisseurs et prix de la base Achats commune (v0.227). */
-export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items, q, showHidden }: {
+export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items, q, showHidden, open }: {
   suppliers: PSupplier[]; offers: Offer[]; restaurantsPerSupplier: Map<string, number>; items: { name: string; unit: string }[]; q: string; showHidden: boolean;
+  /** Fournisseur dont la fiche et les prix sont ouverts (v0.242 : un seul à la fois, la page reste légère). */
+  open?: string | null;
 }) {
+  const href = (id: string | null) => {
+    const u = new URLSearchParams({ vue: "fournisseurs" });
+    if (q) u.set("q", q);
+    if (showHidden) u.set("masques", "1");
+    if (id) u.set("ouvrir", id);
+    return `/plateforme/achats?${u.toString()}${id ? `#f-${id}` : ""}`;
+  };
   const shown = suppliers.filter((s) => (!q || `${s.name} ${s.family ?? ""}`.toLowerCase().includes(q)) && (showHidden || !s.hiddenAt));
   const families = [...new Set(shown.map((s) => s.family ?? NO_FAMILY))].sort((a, b) => (a === NO_FAMILY ? 1 : b === NO_FAMILY ? -1 : a.localeCompare(b, "fr")));
   const bySupplier = new Map<string, Offer[]>();
@@ -58,7 +68,7 @@ export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items
         <CardTitle hint="Numéro client et contact restent propres à chaque restaurant">Ajouter un fournisseur</CardTitle>
         <ActionForm action={createCatalogSupplierAction} submit="Ajouter à la base" reset><SupplierFields prefix="ns" /></ActionForm>
       </Card>
-      <datalist id="catalog-items">{items.map((i) => <option key={`${i.name}|${i.unit}`} value={`${i.name} · ${i.unit}`} />)}</datalist>
+      {open && <datalist id="catalog-items">{items.map((i) => <option key={`${i.name}|${i.unit}`} value={`${i.name} · ${i.unit}`} />)}</datalist>}
       {!shown.length ? <EmptyState title={suppliers.length ? "Aucun fournisseur ne correspond" : "Aucun fournisseur"}>{suppliers.length ? "Changez la recherche." : "Importez l'export fournisseurs et le planning, ou ajoutez un premier fournisseur."}</EmptyState> : (
         <div className="space-y-5" data-catalog-suppliers>
           {families.map((fam) => {
@@ -71,7 +81,7 @@ export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items
                     const list = bySupplier.get(s.id) ?? [];
                     const n = restaurantsPerSupplier.get(s.id) ?? 0;
                     return (
-                      <li key={s.id} className="px-4 py-3" data-catalog-supplier={s.name}>
+                      <li key={s.id} id={`f-${s.id}`} className="scroll-mt-24 px-4 py-3" data-catalog-supplier={s.name}>
                         <div className="flex flex-wrap items-center gap-3">
                           <div className="min-w-0 flex-1">
                             <p className="font-medium">{s.name}{s.hiddenAt && <Badge tone="warning" className="ml-2">Masqué</Badge>}</p>
@@ -81,9 +91,8 @@ export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items
                           <ActionForm action={setCatalogSupplierHiddenAction} submit={s.hiddenAt ? "Afficher" : "Masquer"} hidden={{ id: s.id, hidden: s.hiddenAt ? "0" : "1" }} buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline" className="space-y-0" />
                           <ActionForm action={deleteCatalogSupplierAction} submit="Supprimer" hidden={{ id: s.id }} confirm={`Supprimer « ${s.name} » et ses prix de la base ? Retiré aussi chez les restaurants qui ne l'utilisent pas.`} buttonClass="text-xs font-medium text-danger hover:underline" className="space-y-0" />
                         </div>
-                        <details className="mt-2">
-                          <summary className="cursor-pointer text-xs font-medium text-accent">Fiche et prix</summary>
-                          <div className="mt-3 space-y-4">
+                        {open !== s.id ? <Link href={href(s.id)} className="mt-1 inline-block text-xs font-medium text-accent">Fiche et prix</Link> : (
+                          <div className="mt-3 space-y-4" data-catalog-supplier-open>
                             <ActionForm action={updateCatalogSupplierAction} submit="Enregistrer la fiche" hidden={{ id: s.id }}><SupplierFields s={s} prefix={`s-${s.id}`} /></ActionForm>
                             {list.length > 0 && (
                               <ul className="divide-y divide-border rounded-xl border border-border" data-catalog-offers>
@@ -108,8 +117,9 @@ export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items
                                 <div><Label htmlFor={`o-${s.id}-qty`}>Contenu</Label><Input id={`o-${s.id}-qty`} name="contentQuantity" inputMode="decimal" placeholder="1" /></div>
                               </div>
                             </ActionForm>
+                            <Link href={href(null)} scroll={false} className="inline-block text-xs font-medium text-muted hover:text-fg">Fermer</Link>
                           </div>
-                        </details>
+                        )}
                       </li>
                     );
                   })}

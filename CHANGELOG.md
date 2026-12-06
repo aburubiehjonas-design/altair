@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.242.0] — 06/12/2026 — Base Achats qui s'ouvre tout de suite, Achats de tous les établissements dans Admin
+
+### Corrigé (Jonas, 06/12/2026 : « Base achat non disponible, quand je clique rien ne se passe »)
+- **Admin ALTAIR › Base Achats** : avec ~900 produits, la page envoyait 12 Mo (un formulaire de modification par produit) et le clic semblait ne rien faire. Maintenant 20 produits par page (pages 1, 2, 3…, à la demande de Jonas) et une rangée de catégories (familles, avec leur nombre de produits) pour naviguer d'un clic, un seul formulaire « Modifier » ouvert à la fois ; vue Fournisseurs et prix : la fiche et les prix d'un seul fournisseur ouverts à la fois. Écran de chargement entre deux onglets de l'administration (`plateforme/loading.tsx`).
+
+### Ajouté (Jonas, 06/12/2026 : « pour ADMIN rien ne sert d'avoir commandes […] avoir dans le module toutes les commandes de tous les établissements, avoirs, fiches techniques, inventaires »)
+- **Admin ALTAIR › Commandes, Avoirs, Fiches techniques** (nouveaux onglets, à côté d'Inventaires) : toutes les commandes (détail ligne par ligne, quantités reçues), demandes d'avoir et fiches techniques (ingrédients, étapes) de tous les établissements inscrits, EN LECTURE SEULE, filtre par client ou par établissement, et par état. Inventaires : même filtre par établissement. Service `platform-supervision.ts` (accès relu en base : super-administrateur, ou pôle Achats pour les clients Achats hors test et démonstration ; `withoutTenant`).
+- **Menu Achats du compte ALTAIR** (super-administrateur ou responsable des achats, société de test) : Établissements (Commandes, Demandes d'avoir, Fiches techniques, Inventaires) puis Centrale d'achat (Base Achats, Mercuriales, Fournisseurs, Meilleur prix). Plus de Commander, Réceptions ni Tablettes pour l'administration (`platformPurchasingEntries`). Les comptes de démonstration (restaurants avec droits de centrale pour les tests) gardent le menu complet.
+
 ## [0.241.0] — 06/12/2026 — Bande d'heures (lissage annuel)
 
 ### Ajouté (demande de Jonas du 06/12/2026, maquette validée)

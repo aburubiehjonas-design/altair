@@ -90,7 +90,7 @@ export interface NavCategory {
  * Catégories proposées à un compte : `personal` et `modules` viennent de `navigationFor` (déjà filtrés par les droits).
  * Une catégorie sans entrée n'est pas affichée.
  */
-export function categoriesFor(personal: readonly string[], modules: readonly string[], started: (slug: string) => boolean = () => true, opts: { centralPurchasing?: boolean } = {}): NavCategory[] {
+export function categoriesFor(personal: readonly string[], modules: readonly string[], started: (slug: string) => boolean = () => true, opts: { centralPurchasing?: boolean; platformSupervision?: boolean } = {}): NavCategory[] {
   const bySlug = new Map(MODULES.map((m) => [m.slug, m]));
   const out: NavCategory[] = [];
   for (const c of CATEGORIES) {
@@ -102,6 +102,8 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
         const d = PERSONAL_DEFS[href];
         if (d && !TOOL_ENTRIES.includes(href)) entries.push({ href, label: d.label, icon: d.icon, also: [], ...(d.exact ? { exact: true } : {}) });
       }
+    } else if (c.code === "achats" && opts.platformSupervision) {
+      entries.push(...platformPurchasingEntries(modules));
     } else if (c.code === "achats" && modules.includes("achats")) {
       entries.push(...purchasingEntries(modules, opts.centralPurchasing !== false));
     } else {
@@ -141,6 +143,29 @@ export function purchasingEntries(modules: readonly string[], central = true): N
     e("Paramètres", "/achats/appareils", "Tablettes et téléphones", "Smartphone"),
     e("Paramètres", "/achats/reglages", "Réglages", "Settings"),
   ].filter((x) => central || !isCentralPurchasingPath(x.href));
+}
+
+/**
+ * Module Achats du compte ALTAIR (v0.242, demande du porteur 06/12/2026) : l'administration ne commande pas, elle règle et
+ * surveille les établissements inscrits. Supervision (commandes, avoirs, fiches techniques, inventaires de tous les
+ * établissements, en lecture) puis centrale d'achat (Base Achats ; Mercuriales, Fournisseurs, Meilleur prix si le compte
+ * a le module Achats). Ni Commander, ni Réceptions, ni tablettes.
+ */
+export function platformPurchasingEntries(modules: readonly string[]): NavEntry[] {
+  const e = (section: string, href: string, label: string, icon: string, also: readonly string[] = []): NavEntry => ({ href, label, icon, also, section });
+  const own = modules.includes("achats");
+  return [
+    e("Établissements", "/plateforme/commandes", "Commandes", "Receipt"),
+    e("Établissements", "/plateforme/avoirs", "Demandes d'avoir", "FileMinus"),
+    e("Établissements", "/plateforme/fiches", "Fiches techniques", "ChefHat"),
+    e("Établissements", "/plateforme/inventaires", "Inventaires", "ClipboardCheck"),
+    e("Centrale d'achat", "/plateforme/achats", "Base Achats", "Boxes"),
+    ...(own ? [
+      e("Centrale d'achat", "/achats/mercuriales", "Mercuriales", "FileBarChart", ["/achats/prix"]),
+      e("Centrale d'achat", "/fournisseurs", "Fournisseurs", "Store"),
+      e("Centrale d'achat", "/achats/comparatif", "Meilleur prix", "Percent"),
+    ] : []),
+  ];
 }
 
 /** Longueur du chemin d'entrée qui correspond à la page (0 : aucune). */
