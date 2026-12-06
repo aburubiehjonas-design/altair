@@ -1072,6 +1072,13 @@
       "when": 1796569880827,
       "tag": "0152_attribution_fournisseurs",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796571420004,
+      "tag": "0153_photos_produits",
+      "breakpoints": true
     }
   ]
 }

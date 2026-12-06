@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-360 | Faible | Le serveur sert encore ALTAIR en HTTP/1.1 : le navigateur ne charge que 6 fichiers à la fois (photos du catalogue, scripts). | Ajouter `http2 on;` au bloc Nginx d'ALTAIR (accord du porteur, sans toucher Klencio). |
 | K-359 | Info | Fournisseurs par compte v0.231 : un fournisseur décoché dont le client a modifié un prix, ou qu'il a déjà utilisé (commande, facture), reste chez lui (fiche gardée, prix modifiés gardés). Un produit déjà utilisé reste aussi. | Le client archive lui-même la fiche s'il le souhaite. |
 | K-358 | Info | Base Achats commune v0.227 : un restaurant créé avant la v0.227 ne reçoit pas la copie de départ des fournisseurs et prix, seulement les ajouts suivants. Les frais de livraison par paliers ne se modifient pas depuis la page (repris de l'import). Un prix sur un produit dont le restaurant a changé l'unité n'est pas copié. | Recopier la base à un compte existant à la demande du porteur ; paliers modifiables sur la fiche du restaurant. |
 | K-357 | Info | Base Achats commune v0.226 : un produit modifié ou déjà utilisé par un restaurant ne reçoit plus les mises à jour de la base ; « Masquer » n'agit que sur les nouveaux abonnés. Les comptes existants avant la v0.226 ne reçoivent pas la copie de départ, seulement les ajouts suivants. | Recopier la base à un compte existant à sa demande. |
