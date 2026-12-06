@@ -271,7 +271,7 @@ export function BulkDeleteForm({ c, employees, days }: { c: Ctx; employees: { id
   const aSubmit = useKeptSubmit(s, a);
   const teams = [...new Set(employees.map((e) => e.team))];
   return (
-    <form action={a} onSubmit={(e) => { if (!window.confirm("Supprimer les shifts sélectionnés ? Les shifts déjà validés sont conservés.")) { e.preventDefault(); return; } aSubmit(e); }} className="space-y-3" data-bulk-delete>
+    <form action={a} onSubmit={(e) => { if (!window.confirm("Supprimer les shifts sélectionnés ? Les shifts déjà validés sont supprimés aussi (trace au journal).")) { e.preventDefault(); return; } aSubmit(e); }} className="space-y-3" data-bulk-delete>
       <Hidden c={c} />
       <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
         <fieldset className="space-y-2 text-sm">

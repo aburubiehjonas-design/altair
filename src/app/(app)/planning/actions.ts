@@ -130,7 +130,7 @@ export async function bulkDeleteAction(_p: ActionState, f: FormData): Promise<Ac
   try {
     const r = await deleteShifts(s.ctx, str(f, "establishmentId"), { employeeIds: f.getAll("employeeIds").map(String), dates: f.getAll("dates").map(String), includeUnassigned: f.get("unassigned") === "on" });
     revalidatePath("/planning");
-    return { status: "success", message: `${r.deleted} shift(s) supprimé(s).${r.keptValidated ? ` ${r.keptValidated} shift(s) déjà validé(s) conservé(s).` : ""}`, fieldErrors: {} };
+    return { status: "success", message: `${r.deleted} shift(s) supprimé(s)${r.deletedValidated ? `, dont ${r.deletedValidated} déjà validé(s)` : ""}.`, fieldErrors: {} };
   } catch (e) { return toError(e); }
 }
 

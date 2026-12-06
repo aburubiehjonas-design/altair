@@ -388,3 +388,14 @@
 - La paie de l'établissement, bande activée, retient `splitWeek(contrat, contrat)` par semaine sous contrat : seules les heures sup structurelles du contrat restent majorées.
 
 **Conséquence.** Pas de reprise de solde d'une autre application ni de solde manuel : à ajouter si le porteur en a besoin (K-362).
+
+## ADR-233 — Shifts validés modifiables directement (v0.243, 06/12/2026)
+
+**Contexte.** Le porteur veut modifier les jours et mois passés du planning ; on lui a proposé de garder l'étape « annuler la validation avec un motif » (FIN-005) ou de modifier directement. Il a choisi « Directement, comme les autres ».
+
+**Décision.**
+- `updateShift`, `deleteShift`, `moveShift`, `deleteShifts` et `deleteShiftsById` acceptent les shifts validés. Modifié, un shift validé garde sa validation et ses heures réelles prennent les nouveaux horaires (sauf « non venu », gardé ; passé à pourvoir : validation retirée).
+- Traçabilité : actions de journal distinctes `shift.update_validated` / `shift.delete_validated` (avant/après complets) ; suppressions groupées : `deletedValidated` dans l'audit.
+- Inchangé : un mois clos (`openPeriod`) bloque toute écriture ; correction motivée et annulation motivée restent possibles.
+
+**Conséquence.** La paie et le coût du personnel suivent immédiatement la modification ; le motif n'est plus demandé pour une modification directe, la trace d'audit en tient lieu.

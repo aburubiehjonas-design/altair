@@ -16,7 +16,7 @@ import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
 import { AbsenceEditor, BudgetForm, BulkDeleteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions, DayNoteForm, DuplicateWeekButton } from "./editors";
 import { DraggableTemplate, TimelineBar } from "./dnd";
-import { AbsenceBar, EmployeeSearch, EstablishmentSelect, GridCell, MoreMenu, PlanningGrid, PlanningToast, SelectionBar, ShiftCard, StatsDrawer } from "./grid";
+import { AbsenceBar, EmployeeSearch, EstablishmentSelect, GridCell, MoreMenu, PlanningGrid, WeekPicker, PlanningToast, SelectionBar, ShiftCard, StatsDrawer } from "./grid";
 
 export const metadata: Metadata = { title: "Planning" };
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -83,14 +83,10 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           existing={absFor.absences.filter((a) => a.date === editDate).map((a) => ({ id: a.id, label: `${absenceLabel(a.kind)}${PART[a.part] ?? ""}` }))} />
       ) : (
         <>
-          {editShift?.validatedAt ? (
-            // FIN-005 : un shift validé est figé (heures réelles, paie) ; ni « Enregistrer » ni « Supprimer », seulement l'annulation motivée.
-            <p className="text-sm text-muted" data-testid="shift-locked">Shift validé : ses heures sont figées. Pour le modifier ou le supprimer, annulez d&apos;abord la validation ci-dessous (motif obligatoire, tracé dans le journal).</p>
-          ) : (
-            <ShiftEditor c={c} employees={employees} teams={w.teams} shift={editShift}
-              templates={templates.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, team: t.team }))}
-              defaults={addFor ? (addFor.startsWith("equipe:") ? { team: addFor.slice(7), date: editDate } : { employeeId: addFor, date: editDate }) : undefined} />
-          )}
+          {editShift?.validatedAt && <p className="mb-3 text-sm text-muted" data-testid="shift-validated">Shift validé : vous pouvez le modifier ou le supprimer directement. Les nouveaux horaires remplacent ses heures réelles (paie) et chaque changement est noté au journal.</p>}
+          <ShiftEditor c={c} employees={employees} teams={w.teams} shift={editShift}
+            templates={templates.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, team: t.team }))}
+            defaults={addFor ? (addFor.startsWith("equipe:") ? { team: addFor.slice(7), date: editDate } : { employeeId: addFor, date: editDate }) : undefined} />
           {editShift && editShift.employeeId && editShift.date <= today && <div className="mt-4"><ValidationForm c={c} shift={{ ...editShift, validated: !!editShift.validatedAt }} /></div>}
         </>
       )) : null;
@@ -126,7 +122,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
     const real = realOf(x), planned = workedMinutes(x), col = shiftColor(x);
     const title = `${x.tag ? `${x.tag} · ` : ""}${hm(x.startTime)} - ${hm(x.endTime)}${x.breakMinutes ? `, pause ${x.breakMinutes} min` : ""}${x.note ? ` · ${x.note}` : ""}`;
     return (
-      <ShiftCard key={x.id} shift={{ id: x.id, date: x.date, startTime: x.startTime, endTime: x.endTime, breakMinutes: x.breakMinutes, tag: x.tag, employeeId: x.employeeId, team: x.team, locked: !!x.validatedAt, title }}
+      <ShiftCard key={x.id} shift={{ id: x.id, date: x.date, startTime: x.startTime, endTime: x.endTime, breakMinutes: x.breakMinutes, tag: x.tag, employeeId: x.employeeId, team: x.team, validated: !!x.validatedAt, title }}
         className={cn("block rounded-md border border-l-[3px] px-1.5 py-1 text-[11px] leading-tight", col.cls)}>
         <span className="flex items-center justify-between gap-1">
           <span className="truncate font-semibold">{x.tag ?? "Shift"}</span>
@@ -166,7 +162,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         {vue === "semaine" && <EmployeeSearch />}
         <div className="flex items-center gap-1">
           <Link href={weekHref(addDays(monday, -7))} className={buttonClass("ghost", "sm") + " h-9 px-2"} aria-label="Semaine précédente"><ChevronLeft className="h-4 w-4" /></Link>
-          <span className="num flex h-9 items-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-[13px] font-medium shadow-xs">{weekLabel}</span>
+          <WeekPicker label={weekLabel} value={vue === "jour" ? jour : monday} base={base} vue={vue} />
           <Link href={weekHref(addDays(monday, 7))} className={buttonClass("ghost", "sm") + " h-9 px-2"} aria-label="Semaine suivante"><ChevronRight className="h-4 w-4" /></Link>
           <Link href={`${base}&semaine=${mondayOf(today)}${vue === "jour" ? `&vue=jour&jour=${today}` : ""}`} className={buttonClass("ghost", "sm") + " h-9"}>Aujourd&apos;hui</Link>
         </div>

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Planning : modifier les jours et mois passés (shifts validés modifiables directement, calendrier pour choisir la date) (v0.243).
 - [x] « Mon planning » : onglet Documents (contrat, fiches de paie, envoi d'un arrêt maladie ou d'un justificatif) (v0.237).
 - [x] Application salarié « Mon planning » : son planning seulement, accès e-mail + mot de passe choisis par le responsable, icône installable (v0.235).
 - [x] Équipe Admin ALTAIR par pôle (HACCP, RH & Planning, Achats) : invitation, clients du module, assistance (v0.234).

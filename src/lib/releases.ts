@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.243.0",
+    date: "2026-12-06",
+    title: "Modifier le planning des jours et mois passés",
+    highlights: [
+      { text: "Planning : un clic sur la semaine affichée ouvre un calendrier pour aller directement à n'importe quelle date, passée ou à venir.", href: "/planning" },
+      { text: "Les shifts déjà validés se modifient, se déplacent et se suppriment directement, comme les autres : les nouveaux horaires deviennent les heures réelles, et chaque changement est noté au journal." },
+      { text: "Compteurs, bande d'heures, préparation de la paie et export du mois se mettent à jour tout seuls. Un mois clos reste verrouillé." },
+    ],
+  },
+  {
     version: "0.242.0",
     date: "2026-12-06",
     title: "Base Achats rapide et Achats de tous les établissements",

@@ -80,12 +80,14 @@ describe("Heures réelles et budget", () => {
   });
 });
 
-describe("FIN-005 : un shift validé ne bouge pas en silence", () => {
-  it("modification et suppression refusées, correction et annulation motivées et journalisées", async () => {
+describe("FIN-005 : un shift validé se modifie directement, jamais en silence", () => {
+  it("modification directe (heures réelles suivies, journal), correction et annulation motivées et journalisées", async () => {
     const id = (await createShift(A.ctx, { establishmentId: est, employeeId: emp, date: "2026-11-24", startTime: "11:00", endTime: "15:00" })).id;
     await validateShift(A.ctx, id, { actualStart: "11:00", actualEnd: "15:00" });
-    await expect(updateShift(A.ctx, id, { establishmentId: est, employeeId: emp, date: "2026-11-24", startTime: "09:00", endTime: "15:00" })).rejects.toThrow(/validé.*motif obligatoire/);
-    await expect(deleteShift(A.ctx, id)).rejects.toThrow(/validé.*motif obligatoire/);
+    // v0.242 (choix du porteur) : modifiable directement ; les nouveaux horaires deviennent les heures réelles, il reste validé.
+    const upd = await updateShift(A.ctx, id, { establishmentId: est, employeeId: emp, date: "2026-11-24", startTime: "09:00", endTime: "15:00" });
+    expect(upd).toMatchObject({ startTime: "09:00", actualStart: "09:00", actualEnd: "15:00" });
+    expect(upd.validatedAt).not.toBeNull();
     await expect(validateShift(A.ctx, id, { actualStart: "11:00", actualEnd: "16:00" })).rejects.toThrow(/Motif obligatoire/);
     await validateShift(A.ctx, id, { actualStart: "11:00", actualEnd: "16:00", reason: "Départ réel à 16 h, vu au registre" });
     await expect(unvalidateShift(A.ctx, id, "  ")).rejects.toThrow(/Motif obligatoire/);
@@ -96,7 +98,14 @@ describe("FIN-005 : un shift validé ne bouge pas en silence", () => {
     expect(by("shift.validation_corrected")?.after).toMatchObject({ actualEnd: "16:00", reason: "Départ réel à 16 h, vu au registre" });
     expect(by("shift.unvalidate")?.after).toEqual({ reason: "Erreur de salarié sur la ligne" });
     expect(by("shift.unvalidate")?.before).toMatchObject({ actualEnd: "16:00" });
-    // Une fois la validation annulée, le shift redevient modifiable.
+    expect(by("shift.update_validated")?.before).toMatchObject({ actualStart: "11:00" });
+    expect(by("shift.update_validated")?.after).toMatchObject({ actualStart: "09:00" });
+    // Suppression directe d'un shift validé : tracée comme telle.
+    const v2 = (await createShift(A.ctx, { establishmentId: est, employeeId: emp, date: "2026-11-25", startTime: "11:00", endTime: "15:00" })).id;
+    await validateShift(A.ctx, v2, {});
+    await deleteShift(A.ctx, v2);
+    const [del] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, v2), eq(schema.auditLog.action, "shift.delete_validated")));
+    expect(del?.before).toMatchObject({ actualStart: "11:00" });
     await deleteShift(A.ctx, id);
   });
 });

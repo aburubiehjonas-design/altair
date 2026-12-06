@@ -99,12 +99,11 @@ async function loadShift(ctx: AccessContext, id: string, dbx: DB, opts: { write?
 }
 
 /**
- * Un shift validé porte des heures réelles qui alimentent la paie et le coût du personnel (FIN-005) : on ne le modifie
- * ni ne le supprime en silence. Il faut d'abord annuler la validation, avec un motif écrit et journalisé.
+ * Un shift validé porte des heures réelles qui alimentent la paie et le coût du personnel (FIN-005). Depuis la v0.242
+ * (choix du porteur), il se modifie, se déplace et se supprime directement comme les autres : ses heures réelles sont
+ * remplacées par les nouveaux horaires, il reste validé, et le journal garde l'avant/après avec l'action
+ * `shift.update_validated` / `shift.delete_validated`. Seul un mois clos reste bloqué (openPeriod).
  */
-function assertNotValidated(s: { validatedAt: Date | null }, what: string) {
-  if (s.validatedAt) throw new PlanningError(`Ce shift est validé : annulez d'abord la validation (motif obligatoire) pour ${what}.`);
-}
 
 /** Motif d'annulation ou de correction d'une validation : écrit, 5 à 500 caractères. */
 export function validationReason(raw: string | null | undefined) {
@@ -117,13 +116,20 @@ export function validationReason(raw: string | null | undefined) {
 export async function updateShift(ctx: AccessContext, id: string, input: ShiftInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const before = await loadShift(ctx, id, dbx);
-  assertNotValidated(before, "le modifier");
   const data = await resolveShift(ctx, input, dbx);
+  const validated = !!before.validatedAt;
+  // Shift validé : les nouveaux horaires deviennent ses heures réelles (absence « NV » gardée telle quelle).
+  const actual = validated && !before.noShow && data.employeeId
+    ? { actualStart: data.startTime, actualEnd: data.endTime, actualBreakMinutes: data.breakMinutes }
+    : {};
+  const unvalidate = validated && !data.employeeId
+    ? { actualStart: null, actualEnd: null, actualBreakMinutes: null, meals: 0, noShow: false, validatedAt: null, validatedBy: null }
+    : {};
   return dbx.transaction(async (tx) => {
-    const [row] = await tx.update(schema.shifts).set({ ...data, updatedAt: new Date() }).where(eq(schema.shifts.id, id)).returning();
+    const [row] = await tx.update(schema.shifts).set({ ...data, ...actual, ...unvalidate, updatedAt: new Date() }).where(eq(schema.shifts.id, id)).returning();
     await markChanged(tx, ctx, before.establishmentId, before.date);
     await markChanged(tx, ctx, data.establishmentId, data.date);
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.update", entityType: "shift", entityId: id, before, after: row });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: validated ? "shift.update_validated" : "shift.update", entityType: "shift", entityId: id, before, after: row });
     return row!;
   });
 }
@@ -131,11 +137,10 @@ export async function updateShift(ctx: AccessContext, id: string, input: ShiftIn
 export async function deleteShift(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const before = await loadShift(ctx, id, dbx);
-  assertNotValidated(before, "le supprimer");
   await dbx.transaction(async (tx) => {
     await tx.delete(schema.shifts).where(eq(schema.shifts.id, id));
     await markChanged(tx, ctx, before.establishmentId, before.date);
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.delete", entityType: "shift", entityId: id, before });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: before.validatedAt ? "shift.delete_validated" : "shift.delete", entityType: "shift", entityId: id, before });
   });
 }
 
@@ -639,7 +644,7 @@ export async function weekPerformance(ctx: AccessContext, establishmentId: strin
 
 /**
  * Supprime en une fois les shifts de plusieurs salariés (et/ou à pourvoir) sur les jours choisis d'une semaine.
- * Les shifts déjà validés (heures réelles) sont gardés : ils servent à la paie.
+ * Les shifts validés sont supprimés aussi (v0.242) ; le journal garde leur détail et leur nombre.
  */
 export async function deleteShifts(ctx: AccessContext, establishmentId: string, input: { employeeIds: string[]; dates: string[]; includeUnassigned?: boolean; team?: string | null }, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
@@ -658,16 +663,17 @@ export async function deleteShifts(ctx: AccessContext, establishmentId: string, 
   return dbx.transaction(async (tx) => {
     const rows = await tx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId),
       inArray(schema.shifts.date, dates), who));
-    const del = rows.filter((x) => !x.validatedAt);
+    const del = rows;
+    const validated = del.filter((x) => x.validatedAt).length;
     if (del.length) await tx.delete(schema.shifts).where(inArray(schema.shifts.id, del.map((x) => x.id)));
     for (const m of new Set(del.map((x) => mondayOf(x.date)))) await markChanged(tx, ctx, establishmentId, m);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.bulk_delete", entityType: "establishment", entityId: establishmentId,
-      before: del, after: { deleted: del.length, keptValidated: rows.length - del.length, employees: ids.length, dates } });
-    return { deleted: del.length, keptValidated: rows.length - del.length };
+      before: del, after: { deleted: del.length, deletedValidated: validated, employees: ids.length, dates } });
+    return { deleted: del.length, deletedValidated: validated };
   });
 }
 
-/** Supprime en une fois les shifts cochés sur la grille (200 au plus). Les shifts validés sont conservés (paie). */
+/** Supprime en une fois les shifts cochés sur la grille (200 au plus), validés compris (journalisés). */
 export async function deleteShiftsById(ctx: AccessContext, ids: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const list = [...new Set(ids)].filter(isUuid);
@@ -676,7 +682,8 @@ export async function deleteShiftsById(ctx: AccessContext, ids: string[], dbx: D
   const rows = await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.id, list)));
   if (rows.length !== list.length) throw new PlanningError("Shift introuvable.");
   for (const est of new Set(rows.map((r) => r.establishmentId))) await requireEstablishment(ctx, est, dbx);
-  const del = rows.filter((x) => !x.validatedAt);
+  const del = rows;
+  const validated = del.filter((x) => x.validatedAt).length;
   for (const est of new Set(del.map((r) => r.establishmentId))) {
     const ds = del.filter((r) => r.establishmentId === est).map((r) => r.date).sort();
     await openPeriod(dbx, ctx, est, { from: ds[0]!, to: ds[ds.length - 1]! });
@@ -685,20 +692,19 @@ export async function deleteShiftsById(ctx: AccessContext, ids: string[], dbx: D
     if (del.length) await tx.delete(schema.shifts).where(inArray(schema.shifts.id, del.map((x) => x.id)));
     for (const k of new Set(del.map((x) => `${x.establishmentId}|${mondayOf(x.date)}`))) { const [e, m] = k.split("|") as [string, string]; await markChanged(tx, ctx, e, m); }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.bulk_delete", entityType: "shift", entityId: del[0]?.id ?? list[0]!,
-      before: del, after: { deleted: del.length, keptValidated: rows.length - del.length } });
-    return { deleted: del.length, keptValidated: rows.length - del.length };
+      before: del, after: { deleted: del.length, deletedValidated: validated } });
+    return { deleted: del.length, deletedValidated: validated };
   });
 }
 
 /**
  * Glisser-déposer : déplace (ou copie) un shift vers un autre salarié, une autre équipe, un autre jour, ou de nouveaux horaires.
- * Mêmes contrôles qu'une modification ; un shift validé ne bouge pas.
+ * Mêmes contrôles qu'une modification ; un shift validé bouge aussi (ses heures réelles suivent).
  */
 export async function moveShift(ctx: AccessContext, id: string, to: { employeeId?: string | null; team?: string | null; date?: string; startTime?: string; endTime?: string; copy?: boolean }, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   // Une copie lit le shift d'origine sans le modifier : elle peut partir d'un mois clos (la cible est contrôlée à la création).
   const s = await loadShift(ctx, id, dbx, { write: !to.copy });
-  if (s.validatedAt && !to.copy) throw new PlanningError("Ce shift est validé : annulez d'abord la validation pour le déplacer.");
   const employeeId = to.employeeId === undefined ? s.employeeId : to.employeeId;
   const input: ShiftInput = {
     establishmentId: s.establishmentId, employeeId, team: employeeId ? null : (to.team ?? s.team), date: to.date ?? s.date,

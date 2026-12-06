@@ -68,7 +68,7 @@ export function SelectionBar() {
     <div className="flex items-center gap-2 rounded-[10px] border border-accent/40 bg-accent-soft px-2 py-1 text-[13px]" data-selection-bar>
       <span className="font-medium text-accent">{n} shift{n > 1 ? "s" : ""} coché{n > 1 ? "s" : ""}</span>
       <button type="button" disabled={!n || pending} className={cn(btn, "bg-danger text-white hover:opacity-90")}
-        onClick={() => { if (window.confirm(`Supprimer ${n} shift${n > 1 ? "s" : ""} ? Les shifts déjà validés sont conservés.`)) run(quickDeleteShifts([...g.selected]), (r) => { if (r.ok) g.setSelecting(false); }); }}>
+        onClick={() => { if (window.confirm(`Supprimer ${n} shift${n > 1 ? "s" : ""} ? Les shifts déjà validés sont supprimés aussi (trace au journal).`)) run(quickDeleteShifts([...g.selected]), (r) => { if (r.ok) g.setSelecting(false); }); }}>
         Supprimer
       </button>
       <button type="button" onClick={() => g.setSelecting(false)} className={btnGhost}>Annuler</button>
@@ -460,17 +460,17 @@ function NewAbsenceForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }
 
 /* ───────── Shift ───────── */
 
-export type ShiftView = { id: string; date: string; startTime: string; endTime: string; breakMinutes: number; tag: string | null; employeeId: string | null; team: string; locked: boolean; title: string };
+export type ShiftView = { id: string; date: string; startTime: string; endTime: string; breakMinutes: number; tag: string | null; employeeId: string | null; team: string; validated: boolean; title: string };
 
 export function ShiftCard({ shift, className, children }: { shift: ShiftView; className?: string; children: ReactNode }) {
   const g = useGrid();
   const [open, setOpen] = useState<HTMLElement | null>(null);
-  const draggable = g.canManage && !shift.locked && !g.selecting;
+  const draggable = g.canManage && !g.selecting;
   const checked = g.selected.has(shift.id);
   if (g.selecting && g.canManage) return (
-    <label data-shift-id={shift.id} title={shift.locked ? "Shift validé : conservé" : shift.title}
-      className={cn(className, "relative flex cursor-pointer gap-1.5", checked && "ring-2 ring-danger", shift.locked && "cursor-not-allowed opacity-60")}>
-      <input type="checkbox" checked={checked} disabled={shift.locked} onChange={() => g.toggle(shift.id)} aria-label={`Cocher le shift ${shift.title}`} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+    <label data-shift-id={shift.id} title={shift.title}
+      className={cn(className, "relative flex cursor-pointer gap-1.5", checked && "ring-2 ring-danger")}>
+      <input type="checkbox" checked={checked} onChange={() => g.toggle(shift.id)} aria-label={`Cocher le shift ${shift.title}`} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span className="min-w-0 flex-1">{children}</span>
     </label>
   );
@@ -495,22 +495,16 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
   const done = (r: DndResult) => { if (r.ok) onClose(); };
   return (
     <Popover anchor={anchor} onClose={onClose} label={shift.tag ? `Shift ${shift.tag}` : "Shift"}>
-      {shift.locked ? (
-        <div className="space-y-2" data-shift-locked>
-          <p className="text-muted">Shift validé : ses heures servent à la paie et sont figées.</p>
-          <Link href={g.moreHref(`shift=${shift.id}`)} scroll={false} onClick={onClose} className="text-accent hover:underline">Voir ou annuler la validation</Link>
-        </div>
-      ) : (
-        <form onSubmit={(e) => { e.preventDefault(); run(quickSaveShift({ id: shift.id, establishmentId: g.establishmentId, employeeId: shift.employeeId, team: shift.team, date: shift.date, ...v }), done); }} className="space-y-2" data-shift-popover>
+      <form onSubmit={(e) => { e.preventDefault(); run(quickSaveShift({ id: shift.id, establishmentId: g.establishmentId, employeeId: shift.employeeId, team: shift.team, date: shift.date, ...v }), done); }} className="space-y-2" data-shift-popover>
           <ShiftFields v={v} set={(k, x) => setV((o) => ({ ...o, [k]: x }))} idp={`sp-${shift.id.slice(0, 8)}`} />
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button type="submit" disabled={pending} className={btnPrimary}>Enregistrer</button>
             <button type="button" disabled={pending} onClick={() => run(quickDeleteShift(shift.id), done)} className={cn(btnGhost, "text-danger")}>Supprimer</button>
             <Link href={g.moreHref(`shift=${shift.id}`)} scroll={false} onClick={onClose} className="ml-auto text-[12px] text-accent hover:underline">Plus d&apos;options</Link>
           </div>
+          {shift.validated && <p className="text-[11px] text-muted" data-shift-validated>Shift validé : les nouveaux horaires remplacent ses heures réelles (paie). Chaque changement est noté au journal.</p>}
           <p className="text-[11px] text-muted">Pour changer de jour ou de salarié : glissez le shift sur la grille.</p>
         </form>
-      )}
     </Popover>
   );
 }
@@ -624,5 +618,29 @@ export function MoreMenu({ children }: { children: ReactNode }) {
       </summary>
       <div onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a[href]") && ref.current) ref.current.open = false; }} className="absolute right-0 z-30 mt-1 w-64 space-y-0.5 rounded-[12px] border border-border bg-surface p-1.5 text-[13px] shadow-pop">{children}</div>
     </details>
+  );
+}
+
+/**
+ * Semaine affichée : un clic ouvre un calendrier pour aller directement à n'importe quel jour, passé ou à venir
+ * (la semaine qui le contient s'affiche ; en vue jour, ce jour-là).
+ */
+export function WeekPicker({ label, value, base, vue }: { label: string; value: string; base: string; vue: "semaine" | "jour" | "heures" }) {
+  const router = useRouter();
+  const ref = useRef<HTMLInputElement>(null);
+  const go = (d: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    router.push(`${base}&semaine=${d}${vue === "jour" ? `&vue=jour&jour=${d}` : vue === "heures" ? "&vue=heures" : ""}`, { scroll: false });
+  };
+  return (
+    <span className="relative inline-flex" data-week-picker>
+      <button type="button" title="Choisir une date" aria-label={`Semaine affichée : ${label}. Choisir une autre date`}
+        onClick={() => { const i = ref.current; if (!i) return; try { i.showPicker(); } catch { i.focus(); } }}
+        className="num flex h-9 items-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-[13px] font-medium shadow-xs hover:bg-surface-2">
+        {label}
+      </button>
+      <input ref={ref} type="date" defaultValue={value} aria-label="Aller à la date" tabIndex={-1} onChange={(e) => go(e.target.value)}
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-0" />
+    </span>
   );
 }
