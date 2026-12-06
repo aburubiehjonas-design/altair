@@ -1,12 +1,26 @@
 # Journal des modifications
 
-## [0.220.0] — 06/12/2026 — Mercuriale : retiré partout, masquer le plus cher
+## [0.223.0] — 06/12/2026 — Mercuriale : retiré partout, masquer le plus cher
 
 ### Ajouté (demande de Jonas du 06/12/2026)
-- **Masquer une ligne de mercuriale** (Achats › Mercuriales, vue Références : boutons « Masquer » / « Afficher ») : la ligne reste dans la mercuriale avec le badge « Masqué dans Commandes », mais Commandes ne propose plus ce produit chez ce fournisseur ; s'il est vendu ailleurs, seul l'autre fournisseur reste. Vue Produits : « 2 offres » mène aux offres du produit. Colonne `supplier_offers.hidden_at`, migration `0147_masquer_offre`, ADR-223.
+- **Masquer une ligne de mercuriale** (Achats › Mercuriales, vue Références : boutons « Masquer » / « Afficher ») : la ligne reste dans la mercuriale avec le badge « Masqué dans Commandes », mais Commandes ne propose plus ce produit chez ce fournisseur ; s'il est vendu ailleurs, seul l'autre fournisseur reste. Vue Produits : « 2 offres » mène aux offres du produit. Colonne `supplier_offers.hidden_at`, migration `0148_masquer_offre`, ADR-224.
 
 ### Corrigé
 - **Produit retiré de la mercuriale (ou mercuriale entière) encore proposé dans Commandes** : le fournisseur habituel du produit le gardait visible au dernier prix ou au prix catalogue. Il est maintenant retiré quand ce fournisseur n'a plus d'offre active pour le produit, y compris pour les suppressions déjà faites (migration). Commandes, réceptions et factures passées intactes. Tests d'intégration (masquer, retirer) et étape e2e (masquer puis afficher).
+
+## [0.221.0] — 06/12/2026 — Fiches techniques par catégorie avec icônes, photo dès la création
+
+### Ajouté (demande de Jonas du 06/12/2026 : « placer les fiches techniques avec des catégories… tout d'un restaurant avec des icônes », « la possibilité de mettre la photo »)
+- **Catégories des fiches techniques** (table `recipe_categories`, colonne `recipes.category_id`, migration `0147_categories_fiches`, RLS) : 30 catégories d'un restaurant créées d'office pour chaque organisation au premier affichage (apéritifs, entrées, soupes, salades, plats, viandes, volailles, poissons, burgers, sandwichs, pizzas, pâtes, riz, végétarien, accompagnements, crêpes, brunch, fromages, desserts, pâtisseries, glaces, viennoiseries, pains, boissons chaudes et fraîches, cocktails, vins, bières, sauces et condiments, préparations de base), chacune avec une icône Fluent Emoji (MIT, 27 illustrations ajoutées dans `public/produits`).
+- **Rangement automatique** (`guessRecipeCategoryKey`, `src/lib/recipes/categories.ts`) : sans catégorie choisie, une fiche se range d'après les mots de son nom (le premier mot reconnu l'emporte : « Sauce bolognaise » → Sauces, « Pâtes sauce tomate » → Pâtes), sinon d'après son type. Choix possible sur le formulaire (« Automatique : Pizzas » ou une catégorie), gardé à la copie d'une fiche.
+- **Page Fiches techniques** (`/menus`) : bandeau de catégories (icône, nom, nombre de fiches, défilable au téléphone) qui filtre ; tableau (ordinateur) et cartes (tablette, téléphone) groupés par catégorie, miniature de la photo du plat dans le tableau.
+- **Gérer les catégories** (`/menus/categories`, droit `recipes.manage`) : renommer, choisir l'icône dans une grille, monter/descendre, ajouter, supprimer (les fiches de la catégorie redeviennent automatiques) ; chaque changement journalisé (`recipe_category.*`).
+- **Photo du plat dès la création** : vignette « Photo du plat » en tête du formulaire de nouvelle fiche, réduite dans le navigateur et envoyée avec la fiche (même rangement dans la médiathèque que la photo posée depuis la fiche). Une photo refusée n'empêche pas la création (message sur la fiche).
+## [0.220.0] — 06/12/2026 — Planning : déplacer ou dupliquer au glisser-déposer
+
+### Modifié (demande de Jonas du 06/12/2026)
+- **Planning de la semaine** : au dépôt d'un shift, d'un repos ou d'un congé sur une autre case, un petit choix « Déplacer » / « Dupliquer » s'ouvre à l'endroit du dépôt (Échap ou clic ailleurs : rien ne change). Alt ou Ctrl enfoncé : duplication directe, sans question. Un dépôt sur la case de départ ne fait rien. Les horaires types glissés sur la grille s'ajoutent toujours directement.
+
 
 ## [0.219.0] — 06/12/2026 — Espace administrateur ALTAIR
 

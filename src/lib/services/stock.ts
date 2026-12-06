@@ -15,6 +15,7 @@ import { getValuationMethod, stockLots } from "./valuation";
 import { lastTransferPricesUnchecked, transferValuesByCategoryUnchecked } from "./stock-transfer-moves";
 import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
 import { writeAudit } from "./audit";
+import { assertRecipeCategory } from "./recipe-categories";
 import { closeConsumedLotsUnchecked } from "./stock-expiry-auto";
 import { requireEstablishment } from "./scope";
 import { listEstablishments } from "./structure";
@@ -347,6 +348,8 @@ const allergenList = z.array(z.string()).max(14).optional().default([]).transfor
 export const recipeSchema = z.object({
   name: z.string().trim().min(2, "Nom obligatoire").max(120),
   course: z.enum(COURSES.map((c) => c.code) as [string, ...string[]]),
+  /** Catégorie de la carte (v0.221) ; vide = rangée automatiquement d'après le nom. Absente = inchangée. */
+  categoryId: z.string().uuid().nullable().optional(),
   portions: z.string().trim().transform((v) => v.replace(",", ".")).refine((v) => /^\d{1,6}(\.\d{1,2})?$/.test(v) && Number.parseFloat(v) > 0, "Nombre de portions invalide"),
   sellingPriceTtc: z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
     .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Prix de vente invalide (ex. 18,50)"),
@@ -470,6 +473,7 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
     if (!before) throw new StockError("Fiche introuvable.");
   }
   await validateRecipeLines(ctx, id, data.lines, dbx);
+  if (data.categoryId) await assertRecipeCategory(ctx, data.categoryId, dbx);
   if (id && before && (before.yieldUnit !== data.yieldUnit)) {
     // Les fiches qui utilisent celle-ci au poids/volume doivent rester cohérentes.
     const users = await dbx.select({ unit: schema.recipeLines.unit, name: schema.recipes.name }).from(schema.recipeLines)
@@ -482,6 +486,7 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
     name: data.name, course: data.course, portions: data.portions, sellingPriceTtc: data.sellingPriceTtc, vatRate: vat.toFixed(4), method: data.method,
     yieldQuantity: data.yieldQuantity, yieldUnit: data.yieldUnit, steps: data.steps, targetMarginPct: data.targetMarginPct,
     allergens: data.allergens, allergenTraces: data.allergenTraces, updatedAt: new Date(),
+    ...(data.categoryId !== undefined ? { categoryId: data.categoryId } : {}),
   };
   const day = parisToday();
   if (data.effectiveFrom && data.effectiveFrom > day) throw new StockError("La date d'effet ne peut pas être dans le futur.");

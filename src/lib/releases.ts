@@ -17,13 +17,32 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.220.0",
+    version: "0.223.0",
     date: "2026-12-06",
     title: "Mercuriale : un produit supprimé disparaît de Commandes, masquer le plus cher",
     highlights: [
       { text: "Dans Achats › Mercuriales (vue Références), « Masquer » retire une ligne de Commandes sans la supprimer : quand deux fournisseurs vendent le même produit, masquez le plus cher et seul l'autre reste proposé.", href: "/achats/mercuriales?vue=references" },
     ],
     fixes: ["Un produit retiré de la mercuriale d'un fournisseur (ou toute sa mercuriale) n'est plus proposé chez lui dans Commandes, y compris pour ce qui avait déjà été supprimé."],
+  },
+  {
+    version: "0.221.0",
+    date: "2026-12-06",
+    title: "Fiches techniques rangées par catégorie, avec photo",
+    highlights: [
+      { text: "Vos fiches techniques sont rangées par catégorie avec une icône : sauces et condiments, entrées, salades, plats, pizzas, pâtes, crêpes, viennoiseries, desserts, boissons… Touchez une catégorie pour n'afficher qu'elle.", href: "/menus" },
+      { text: "Rien à trier : chaque fiche se range toute seule d'après son nom (« Pizza margherita » va dans Pizzas). Vous pouvez choisir une autre catégorie sur la fiche." },
+      { text: "Les catégories se renomment, changent d'icône, se réordonnent ; ajoutez les vôtres.", href: "/menus/categories" },
+      { text: "Ajoutez la photo du plat dès la création de la fiche ; elle apparaît sur la carte de la fiche." },
+    ],
+  },
+  {
+    version: "0.220.0",
+    date: "2026-12-06",
+    title: "Planning : déplacer ou dupliquer en glissant",
+    highlights: [
+      { text: "Quand vous glissez un shift, un repos ou un congé sur une autre case du planning, ALTAIR vous demande « Déplacer » ou « Dupliquer ». Avec Alt ou Ctrl enfoncé, il duplique directement.", href: "/planning" },
+    ],
   },
   {
     version: "0.219.0",

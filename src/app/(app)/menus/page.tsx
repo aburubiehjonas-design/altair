@@ -1,42 +1,99 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LayoutGrid, Settings2 } from "lucide-react";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { COURSES, FOOD_COST_ALERT_PCT, listRecipes } from "@/lib/services/stock";
+import { FOOD_COST_ALERT_PCT, listRecipes } from "@/lib/services/stock";
+import { listRecipeCategories, type RecipeCategory } from "@/lib/services/recipe-categories";
+import { effectiveRecipeCategory, recipeCategoryIconUrl } from "@/lib/recipes/categories";
 import { Money, formatEUR } from "@/lib/finance";
 import { Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
 import { ModuleHeader } from "@/components/purchasing/module-header";
-import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { productImage } from "@/lib/purchasing/product-images";
 import { recipePhotos } from "@/lib/services/media";
 
 export const metadata: Metadata = { title: "Fiches techniques" };
-const courseLabel = (c: string) => COURSES.find((x) => x.code === c)?.label ?? c;
 const pct = (d: { toString(): string }) => `${d.toString().replace(".", ",")} %`;
+const NONE = "sans";
+
+type Row = Awaited<ReturnType<typeof listRecipes>>[number];
+type Group = { id: string; name: string; icon: string | null; rows: Row[] };
+
+/** Icône d'une catégorie (illustration livrée avec ALTAIR). */
+function CategoryIcon({ icon, className }: { icon: string | null; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={recipeCategoryIconUrl(icon)} alt="" aria-hidden className={cn("shrink-0", className)} />;
+}
 
 export default async function MenusPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("recipes.view");
   const sp = await searchParams;
   const archived = sp.archives === "1";
-  const recipes = (await listRecipes(s.ctx, { includeArchived: archived })).filter((r) => archived ? r.recipe.archivedAt : true);
+  const [all, categories] = await Promise.all([listRecipes(s.ctx, { includeArchived: archived }), listRecipeCategories(s.ctx)]);
+  const recipes = all.filter((r) => archived ? r.recipe.archivedAt : true);
   const canManage = hasPermission(s.ctx, "recipes.manage");
-  const type = sp.type === "preparations" || sp.type === "recettes" ? sp.type : "";
-  const isPrep = (c: string) => c === "preparation";
-  const cards = recipes.filter(({ recipe: r }) => type === "" || (type === "preparations") === isPrep(r.course));
-  const photos = await recipePhotos(s.ctx, cards.map((c) => c.recipe.id));
-  const typeHref = (k: string) => { const p = new URLSearchParams(); if (k) p.set("type", k); if (archived) p.set("archives", "1"); return `/menus${p.size ? `?${p}` : ""}`; };
+
+  // Rangement par catégorie, dans l'ordre de la carte ; une fiche sans catégorie choisie est rangée d'après son nom.
+  const byId = new Map<string, Group>(categories.map((c: RecipeCategory) => [c.id, { id: c.id, name: c.name, icon: c.icon, rows: [] }]));
+  const none: Group = { id: NONE, name: "Sans catégorie", icon: null, rows: [] };
+  for (const row of recipes) {
+    const cat = effectiveRecipeCategory(row.recipe, categories).category;
+    (cat ? byId.get(cat.id)! : none).rows.push(row);
+  }
+  const groups = [...byId.values(), none].filter((g) => g.rows.length);
+  const activeId = typeof sp.categorie === "string" && groups.some((g) => g.id === sp.categorie) ? sp.categorie : "";
+  const shown = activeId ? groups.filter((g) => g.id === activeId) : groups;
+  const photos = await recipePhotos(s.ctx, shown.flatMap((g) => g.rows.map((r) => r.recipe.id)));
+  const href = (cat: string, arch = archived) => { const p = new URLSearchParams(); if (cat) p.set("categorie", cat); if (arch) p.set("archives", "1"); return `/menus${p.size ? `?${p}` : ""}`; };
+
+  // Bandeau des catégories : icône, nom, nombre de fiches ; défilable au téléphone.
+  const strip = groups.length > 0 && (
+    <nav aria-label="Catégories de fiches" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1" data-recipe-categories>
+      <Link href={href("")} aria-current={activeId === "" ? "page" : undefined}
+        className={cn("flex h-[88px] w-[88px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border text-center touch-manipulation",
+          activeId === "" ? "border-accent bg-accent/8 text-fg" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg")}>
+        <LayoutGrid className="h-8 w-8 text-accent" aria-hidden />
+        <span className="text-[12px] font-semibold leading-tight">Toutes <span className="num">{recipes.length}</span></span>
+      </Link>
+      {groups.map((g) => (
+        <Link key={g.id} href={href(g.id)} aria-current={activeId === g.id ? "page" : undefined} data-recipe-category-tab={g.name}
+          className={cn("flex h-[88px] w-[88px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 text-center touch-manipulation",
+            activeId === g.id ? "border-accent bg-accent/8 text-fg" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg")}>
+          <CategoryIcon icon={g.icon} className="h-8 w-8" />
+          <span className="line-clamp-2 text-[12px] font-semibold leading-tight">{g.name} <span className="num">{g.rows.length}</span></span>
+        </Link>
+      ))}
+      {canManage && (
+        <Link href="/menus/categories" aria-label="Gérer les catégories" title="Gérer les catégories"
+          className="flex h-[88px] w-[60px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-border-strong text-muted hover:text-fg touch-manipulation">
+          <Settings2 className="h-6 w-6" aria-hidden />
+        </Link>
+      )}
+    </nav>
+  );
+
+  const groupTitle = (g: Group) => (
+    <h2 className="mb-3 mt-6 flex items-center gap-2.5 text-lg font-bold first:mt-0" data-recipe-group={g.name}>
+      <CategoryIcon icon={g.icon} className="h-7 w-7" />{g.name}<span className="num text-sm font-medium text-muted">{g.rows.length}</span>
+    </h2>
+  );
+
   return (
     <>
       <div className="hidden lg:block">
       <PageHeader eyebrow="ALTAIR Menus" title="Fiches techniques"
-        description="Coût matière de chaque plat, calculé au dernier prix d'achat connu de chaque ingrédient. Le food cost est rapporté au prix de vente HT."
-        actions={canManage && <Link href="/menus/nouvelle" className={buttonClass()}>Nouvelle fiche</Link>} />
+        actions={<div className="flex items-center gap-2">
+          {canManage && <Link href="/menus/categories" className={buttonClass("secondary")}>Catégories</Link>}
+          {canManage && <Link href="/menus/nouvelle" className={buttonClass()}>Nouvelle fiche</Link>}
+        </div>} />
       <Card>
         <div className="mb-3 flex gap-3 text-sm">
-          <Link href="/menus" className={archived ? "text-muted hover:text-fg" : "font-medium"}>Actives</Link>
-          <Link href="/menus?archives=1" className={archived ? "font-medium" : "text-muted hover:text-fg"}>Archivées</Link>
+          <Link href={href(activeId, false)} className={archived ? "text-muted hover:text-fg" : "font-medium"}>Actives</Link>
+          <Link href={href(activeId, true)} className={archived ? "font-medium" : "text-muted hover:text-fg"}>Archivées</Link>
         </div>
+        {strip}
         {!recipes.length ? (
           <EmptyState title={archived ? "Aucune fiche archivée" : "Aucune fiche technique"}
             action={!archived && canManage ? <Link href="/menus/nouvelle" className={buttonClass("secondary", "sm")}>Créer une fiche</Link> : undefined}>
@@ -45,63 +102,69 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
         ) : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
-              <thead><tr><th>Fiche</th><th>Type</th><th className="text-right">Coût / portion</th><th className="text-right">Prix TTC</th><th className="text-right">Food cost</th><th className="text-right">Coefficient</th><th className="text-right">Marge HT / portion</th><th>Allergènes</th></tr></thead>
-              <tbody>
-                {recipes.map(({ recipe: r, cost, allergens }) => (
-                  <tr key={r.id}>
-                    <td><Link href={`/menus/${r.id}`} className="font-medium hover:underline">{r.name}</Link>{cost.missingPrices > 0 && <Badge tone="warning" className="ml-2">{cost.missingPrices} prix manquant{cost.missingPrices > 1 ? "s" : ""}</Badge>}</td>
-                    <td className="text-muted">{courseLabel(r.course)}</td>
-                    <td className="num text-right">{cost.costPerPortion ? formatEUR(cost.costPerPortion) : <span className="text-muted">Donnée manquante</span>}</td>
-                    <td className="num text-right">{r.sellingPriceTtc ? formatEUR(Money.of(r.sellingPriceTtc)) : <span className="text-muted">Non renseigné</span>}</td>
-                    <td className="num text-right">{cost.foodCostPct ? <Badge tone={cost.foodCostPct.gte(FOOD_COST_ALERT_PCT) ? "warning" : "success"}>{pct(cost.foodCostPct)}</Badge> : "—"}</td>
-                    <td className="num text-right">{cost.coefficient ? cost.coefficient.toString().replace(".", ",") : "—"}</td>
-                    <td className="num text-right">{cost.marginPerPortionHt ? formatEUR(cost.marginPerPortionHt) : "—"}</td>
-                    <td className="max-w-56 text-xs text-muted">{allergens.contains.length ? allergens.contains.map(allergenLabel).join(", ") : "—"}{allergens.traces.length > 0 && <span className="block text-xs text-muted">traces : {allergens.traces.map(allergenLabel).join(", ")}</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
+              <thead><tr><th>Fiche</th><th className="text-right">Coût / portion</th><th className="text-right">Prix TTC</th><th className="text-right">Food cost</th><th className="text-right">Coefficient</th><th className="text-right">Marge HT / portion</th><th>Allergènes</th></tr></thead>
+              {shown.map((g) => (
+                <tbody key={g.id}>
+                  <tr><td colSpan={7} className="bg-surface-2/40!"><span className="flex items-center gap-2 font-semibold"><CategoryIcon icon={g.icon} className="h-6 w-6" />{g.name}<span className="num text-xs font-medium text-muted">{g.rows.length}</span></span></td></tr>
+                  {g.rows.map(({ recipe: r, cost, allergens }) => {
+                    const photo = photos.get(r.id);
+                    return (
+                      <tr key={r.id}>
+                        <td><Link href={`/menus/${r.id}`} className="flex items-center gap-3 font-medium hover:underline">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {photo ? <img src={`/media/${photo}`} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" loading="lazy" /> : <span className="h-9 w-9 shrink-0 rounded-lg bg-surface-2" aria-hidden />}
+                          {r.name}</Link>{cost.missingPrices > 0 && <Badge tone="warning" className="ml-12">{cost.missingPrices} prix manquant{cost.missingPrices > 1 ? "s" : ""}</Badge>}</td>
+                        <td className="num text-right">{cost.costPerPortion ? formatEUR(cost.costPerPortion) : <span className="text-muted">Donnée manquante</span>}</td>
+                        <td className="num text-right">{r.sellingPriceTtc ? formatEUR(Money.of(r.sellingPriceTtc)) : <span className="text-muted">Non renseigné</span>}</td>
+                        <td className="num text-right">{cost.foodCostPct ? <Badge tone={cost.foodCostPct.gte(FOOD_COST_ALERT_PCT) ? "warning" : "success"}>{pct(cost.foodCostPct)}</Badge> : "—"}</td>
+                        <td className="num text-right">{cost.coefficient ? cost.coefficient.toString().replace(".", ",") : "—"}</td>
+                        <td className="num text-right">{cost.marginPerPortionHt ? formatEUR(cost.marginPerPortionHt) : "—"}</td>
+                        <td className="max-w-56 text-xs text-muted">{allergens.contains.length ? allergens.contains.map(allergenLabel).join(", ") : "—"}{allergens.traces.length > 0 && <span className="block text-xs text-muted">traces : {allergens.traces.map(allergenLabel).join(", ")}</span>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              ))}
             </table>
             <p className="mt-3 text-xs text-muted">Source : dernières factures d&apos;achat validées · statut : estimation de gestion · seuil d&apos;alerte food cost : {pct(FOOD_COST_ALERT_PCT)} du prix HT.</p>
           </div>
         )}
       </Card>
       </div>
-      {/* Téléphone et tablette : cartes (après le tableau dans la page, pour que le texte visible sur ordinateur vienne en premier). */}
+      {/* Téléphone et tablette : cartes rangées par catégorie (après le tableau dans la page, pour que le texte visible sur ordinateur vienne en premier). */}
       <div className="lg:hidden" data-recipe-cards>
         <ModuleHeader title="Recettes" addHref={canManage ? "/menus/nouvelle" : undefined} addLabel="Nouvelle fiche" />
-        <StatusTabs label="Type de fiche" active={type} items={[
-          { key: "", label: "Tout", count: recipes.length, href: typeHref("") },
-          { key: "preparations", label: "Préparations", count: recipes.filter((x) => isPrep(x.recipe.course)).length, href: typeHref("preparations") },
-          { key: "recettes", label: "Recettes", count: recipes.filter((x) => !isPrep(x.recipe.course)).length, href: typeHref("recettes") },
-        ]} />
-        {!cards.length ? <EmptyState title="Aucune fiche technique" action={canManage ? <Link href="/menus/nouvelle" className={buttonClass("secondary", "sm")}>Créer une fiche</Link> : undefined} /> : (
-          <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
-            {cards.map(({ recipe: r, cost, lines }) => {
-              const photo = photos.get(r.id);
-              const priced = lines.length ? Math.round(((lines.length - Math.min(cost.missingPrices, lines.length)) / lines.length) * 100) : 0;
-              return (
-                <li key={r.id}>
-                  <Link href={`/menus/${r.id}`} className="flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-xs touch-manipulation" data-recipe-card={r.name}>
-                    <span className="relative block aspect-square bg-surface-2">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {photo ? <img src={`/media/${photo}`} alt="" className="h-full w-full object-cover" loading="lazy" /> : <img src={productImage(r.name, null, "food")} alt="" className={productImage(r.name, null, "food").startsWith("/produits/photo/") ? "h-full w-full object-cover" : "h-full w-full object-contain p-[22%]"} loading="lazy" />}
-                      <span className={`absolute left-3 top-3 rounded-lg px-2 py-1 text-[12px] font-bold ${cost.missingPrices ? "bg-warning/15 text-warning" : "bg-success/15 text-success"}`}>{cost.missingPrices ? `${cost.missingPrices} prix manquant${cost.missingPrices > 1 ? "s" : ""}` : "Entièrement chiffrée"}</span>
-                    </span>
-                    <span className="flex flex-1 flex-col p-4">
-                      <span className="text-[12px] font-semibold uppercase tracking-wider text-muted">{courseLabel(r.course)}</span>
-                      <span className="mt-1 text-[17px] font-bold leading-snug">{r.name}</span>
-                      <span className="mt-1 text-[13px] text-muted">{lines.length} ingrédient{lines.length > 1 ? "s" : ""} · {priced} % chiffrés</span>
-                      <span className="mt-auto block border-t border-border pt-3">
-                        <span className="block text-[13px] text-muted">Coût par portion</span>
-                        <span className="num text-xl font-bold">{cost.costPerPortion ? formatEUR(cost.costPerPortion) : "Donnée manquante"}</span>{cost.costPerPortion && <span className="text-[13px] text-muted"> HT</span>}
+        {strip}
+        {!recipes.length ? <EmptyState title="Aucune fiche technique" action={canManage ? <Link href="/menus/nouvelle" className={buttonClass("secondary", "sm")}>Créer une fiche</Link> : undefined} /> : shown.map((g) => (
+          <section key={g.id}>
+            {groupTitle(g)}
+            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
+              {g.rows.map(({ recipe: r, cost, lines }) => {
+                const photo = photos.get(r.id);
+                const fallback = productImage(r.name, null, "food");
+                return (
+                  <li key={r.id}>
+                    <Link href={`/menus/${r.id}`} className="flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-xs touch-manipulation" data-recipe-card={r.name}>
+                      <span className="relative block aspect-square bg-surface-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {photo ? <img src={`/media/${photo}`} alt="" className="h-full w-full object-cover" loading="lazy" /> : <img src={fallback} alt="" className={fallback.startsWith("/produits/photo/") ? "h-full w-full object-cover" : "h-full w-full object-contain p-[22%]"} loading="lazy" />}
+                        {cost.missingPrices > 0 && <span className="absolute left-3 top-3 rounded-lg bg-warning/15 px-2 py-1 text-[12px] font-bold text-warning">{cost.missingPrices} prix manquant{cost.missingPrices > 1 ? "s" : ""}</span>}
                       </span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                      <span className="flex flex-1 flex-col p-4">
+                        <span className="text-[17px] font-bold leading-snug">{r.name}</span>
+                        <span className="mt-1 text-[13px] text-muted">{lines.length} ingrédient{lines.length > 1 ? "s" : ""}</span>
+                        <span className="mt-auto block border-t border-border pt-3">
+                          <span className="block text-[13px] text-muted">Coût par portion</span>
+                          <span className="num text-xl font-bold">{cost.costPerPortion ? formatEUR(cost.costPerPortion) : "Donnée manquante"}</span>{cost.costPerPortion && <span className="text-[13px] text-muted"> HT</span>}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
       </div>
     </>
   );

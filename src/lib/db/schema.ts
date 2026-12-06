@@ -727,12 +727,33 @@ export const inventoryLines = pgTable("inventory_lines", {
   check("inventory_lines_qty_ck", sql`${t.quantity} >= 0`),
 ]);
 
+/**
+ * Catégories des fiches techniques (v0.221) : Entrées, Pizzas, Sauces et condiments… avec une icône. Liste d'un restaurant
+ * créée d'office (`key` = catégorie par défaut, src/lib/recipes/categories.ts), modifiable ; `key` null = ajoutée par le restaurant.
+ */
+export const recipeCategories = pgTable("recipe_categories", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  key: text("key"),
+  name: text("name").notNull(),
+  icon: text("icon").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [
+  index("recipe_categories_org_idx").on(t.organizationId, t.sortOrder),
+  uniqueIndex("recipe_categories_name_uq").on(t.organizationId, sql`lower(${t.name})`),
+  uniqueIndex("recipe_categories_key_uq").on(t.organizationId, t.key).where(sql`${t.key} IS NOT NULL`),
+]);
+
 /** Fiche technique : recette d'un plat ou d'une boisson vendue. */
 export const recipes = pgTable("recipes", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   course: text("course").notNull().default("plat"),
+  /** Catégorie choisie (v0.221) ; null = rangée automatiquement d'après le nom et le type (guessRecipeCategoryKey). */
+  categoryId: uuid("category_id").references(() => recipeCategories.id, { onDelete: "set null" }),
   portions: numeric("portions", { precision: 10, scale: 2 }).notNull().default("1"),
   sellingPriceTtc: money("selling_price_ttc"),
   vatRate: numeric("vat_rate", { precision: 6, scale: 4 }).notNull().default("0.10"),
@@ -760,6 +781,7 @@ export const recipes = pgTable("recipes", {
   createdAt: createdAt(),
 }, (t) => [
   index("recipes_org_idx").on(t.organizationId),
+  index("recipes_category_idx").on(t.categoryId),
   check("recipes_shelf_life_ck", sql`${t.shelfLifeDays} IS NULL OR ${t.shelfLifeDays} BETWEEN 1 AND 90`),
   uniqueIndex("recipes_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
   check("recipes_portions_ck", sql`${t.portions} > 0`),
