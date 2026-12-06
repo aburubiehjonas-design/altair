@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.217.0] — 06/12/2026 — Supprimer la mercuriale d'un fournisseur depuis sa fiche
+
+### Ajouté (demande de Jonas du 06/12/2026)
+- **Fiche fournisseur** (`/fournisseurs/[id]`) : la carte « Offres » devient « Mercuriale (n) » et porte le bouton « Supprimer toute la mercuriale » (droit `purchases.manage`, confirmation). Il réutilise `archiveSupplierOffersAction` (v0.214) : les offres sont archivées, les commandes, réceptions et factures passées restent intactes. Jusqu'ici le bouton n'apparaissait que sur `/achats/mercuriales` après filtrage par fournisseur. Étape e2e : bouton présent après l'import CSV.
+- **Achats › Mercuriales** : choisir un fournisseur dans la liste relance aussitôt la page (avant il fallait appuyer sur Entrée, sinon le bouton « Supprimer toute la mercuriale » n'apparaissait jamais, signalé par Jonas le 06/12) ; sans fournisseur choisi, une phrase indique comment faire. Étape e2e : choix du fournisseur puis bouton visible.
+
+### Corrigé
+- **Test « Catégories Pennylane »** rouge depuis le 06/12 (aussi sur main, déploiement de v0.216.1 bloqué) : la facture simulée datée de J-5 tombe désormais dans le mois en cours, et une charge « other » est proratisée aux jours du mois ; le test lit maintenant le montant sur une période couvrant tout le mois de la facture. Aucun changement de calcul.
+
 ## [0.216.1] — 06/12/2026 — Correction : onglet Congés de la fiche salarié
 
 ### Corrigé (erreur signalée par Jonas, référence 2482472772)
