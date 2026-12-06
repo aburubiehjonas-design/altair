@@ -871,11 +871,24 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   assert.notEqual(bad.status(), 200, "date des faits obligatoire");
 });
 
+/** Cases d'accès salarié cochées exactement (une case décochée pendant l'hydratation pouvait revenir cochée sur la CI). */
+async function setAccessParts(p, wanted) {
+  const all = ["planning", "espace", "haccp", "rh"];
+  const ok = async () => { for (const v of all) if ((await p.locator(`input[name=parts][value=${v}]`).isChecked()) !== wanted.includes(v)) return false; return true; };
+  for (let i = 0; i < 5 && !(await ok()); i++) {
+    for (const v of all) { const box = p.locator(`input[name=parts][value=${v}]`); if (wanted.includes(v)) await box.check(); else await box.uncheck(); }
+    await p.waitForTimeout(200);
+  }
+  assert.equal(await ok(), true, `cases d'accès ${wanted.join("+")}`);
+}
+
 await step("espace salarié : invitation, planning publié, bulletin, demande d'absence, plus de messagerie", async () => {
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
+  // « Mon planning » est cochée par défaut (v0.233) : ici l'espace salarié complet, comme avant.
+  await setAccessParts(p, ["espace", "haccp"]);
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
   assert.match(invite, /\/bienvenue#jeton=[\w-]{40,}$/);
@@ -1548,14 +1561,7 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   // HACCP seulement : case « HACCP » seule (v0.163, accès cumulables). Vérifié avant l'envoi : une case décochée
   // pendant l'hydratation pouvait revenir cochée sur la CI.
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
-  const espace = p.locator("input[name=parts][value=espace]"), haccpBox = p.locator("input[name=parts][value=haccp]");
-  for (let i = 0; i < 5 && ((await espace.isChecked()) || !(await haccpBox.isChecked())); i++) {
-    await espace.uncheck();
-    await haccpBox.check();
-    await p.waitForTimeout(200);
-  }
-  assert.equal(await espace.isChecked(), false);
-  assert.equal(await haccpBox.isChecked(), true);
+  await setAccessParts(p, ["haccp"]);
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
