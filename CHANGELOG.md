@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.243.0] — 06/12/2026 — Modifier le planning des jours et mois passés
+
+### Modifié (Jonas, 06/12/2026 : « La possibilité dans planning de modifier les jours et mois précédents » ; choix « Directement, comme les autres »)
+- **Shifts validés modifiables directement** : sur la grille, un shift déjà validé se modifie (fenêtre du shift ou « Plus d'options »), se glisse vers un autre jour ou un autre salarié et se coche pour suppression, comme un shift planifié. Ses heures réelles sont remplacées par les nouveaux horaires et il reste validé (un « non venu » garde son statut ; passé « à pourvoir », il perd sa validation). Journal : `shift.update_validated` / `shift.delete_validated` avec l'avant/après ; suppression groupée : nombre de shifts validés supprimés. Remplace le blocage « annulez d'abord la validation » (ADR-233, révise FIN-005). La correction et l'annulation motivées restent disponibles.
+- **Choisir une date** : un clic sur la semaine affichée ouvre un calendrier pour aller directement à n'importe quel jour, passé ou à venir (`WeekPicker`).
+- Un mois clos reste verrouillé. Compteurs, bande d'heures, paie et export du mois se recalculent d'eux-mêmes (calcul à la volée).
+
 ## [0.242.0] — 06/12/2026 — Base Achats qui s'ouvre tout de suite, Achats de tous les établissements dans Admin
 
 ### Corrigé (Jonas, 06/12/2026 : « Base achat non disponible, quand je clique rien ne se passe »)

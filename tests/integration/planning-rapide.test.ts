@@ -54,7 +54,7 @@ describe("shifts prédéfinis", () => {
 });
 
 describe("glisser-déposer et suppression en masse", () => {
-  it("déplace vers un autre salarié et un autre jour, copie, refuse un shift validé", async () => {
+  it("déplace vers un autre salarié et un autre jour, copie, déplace aussi un shift validé (heures réelles suivies)", async () => {
     const s = await createShift(A.ctx, { establishmentId: est, employeeId: waiter, date: "2026-11-20", startTime: "18:00", endTime: "23:00" });
     const moved = await moveShift(A.ctx, s.id, { employeeId: waiter2, date: "2026-11-21" });
     expect(moved).toMatchObject({ id: s.id, employeeId: waiter2, date: "2026-11-21", startTime: "18:00" });
@@ -64,16 +64,19 @@ describe("glisser-déposer et suppression en masse", () => {
     expect(copy.id).not.toBe(s.id);
     expect(copy).toMatchObject({ employeeId: null, team: "Salle", date: "2026-11-22" });
     await validateShift(A.ctx, s.id, {});
-    await expect(moveShift(A.ctx, s.id, { date: "2026-11-20" })).rejects.toThrow(/validé/);
+    const vMoved = await moveShift(A.ctx, s.id, { date: "2026-11-20", startTime: "19:00", endTime: "23:00" });
+    expect(vMoved).toMatchObject({ date: "2026-11-20", actualStart: "19:00", actualEnd: "23:00" });
+    expect(vMoved.validatedAt).not.toBeNull();
+    await moveShift(A.ctx, s.id, { date: "2026-11-21", startTime: "18:30", endTime: "23:30" });
     await expect(moveShift(B.ctx, copy.id, { date: "2026-11-20" })).rejects.toThrow();
   });
 
-  it("supprime les shifts de plusieurs personnes sur plusieurs jours, garde les validés", async () => {
+  it("supprime les shifts de plusieurs personnes sur plusieurs jours, validés compris", async () => {
     const before = (await getWeek(A.ctx, est, MON)).rows.flatMap((r) => r.shifts);
     const r = await deleteShifts(A.ctx, est, { employeeIds: [waiter, waiter2], dates: ["2026-11-17", "2026-11-18", "2026-11-21"], includeUnassigned: true });
-    expect(r).toEqual({ deleted: 2, keptValidated: 1 });
+    expect(r).toEqual({ deleted: 3, deletedValidated: 1 });
     const after = await getWeek(A.ctx, est, MON);
-    expect(after.rows.flatMap((x) => x.shifts)).toHaveLength(before.length - 2);
+    expect(after.rows.flatMap((x) => x.shifts)).toHaveLength(before.length - 3);
     expect(after.unassigned).toHaveLength(1); // le 22, pas dans les jours choisis
     await expect(deleteShifts(A.ctx, est, { employeeIds: [], dates: [MON] })).rejects.toThrow(/au moins un salarié/);
     await expect(deleteShifts(A.ctx, est, { employeeIds: [waiter], dates: [] })).rejects.toThrow(/au moins un jour/);

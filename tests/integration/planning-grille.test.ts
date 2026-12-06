@@ -55,16 +55,16 @@ describe("glisser une absence sur la grille", () => {
 });
 
 describe("shifts cochés sur la grille", () => {
-  it("supprime les shifts cochés, garde ceux validés, isole les organisations", async () => {
+  it("supprime les shifts cochés, validés compris, isole les organisations", async () => {
     const a = await createShift(A.ctx, { establishmentId: est, employeeId: cook, date: "2026-11-16", startTime: "09:00", endTime: "15:00" });
     const b = await createShift(A.ctx, { establishmentId: est, employeeId: cook, date: "2026-11-17", startTime: "09:00", endTime: "15:00", meals: "1" });
     const c = await createShift(A.ctx, { establishmentId: est, employeeId: null, team: "Salle", date: "2026-11-17", startTime: "18:00", endTime: "23:00" });
     expect(b.meals).toBe(1);
     await validateShift(A.ctx, a.id, {});
     await expect(deleteShiftsById(B.ctx, [b.id])).rejects.toThrow();
-    expect(await deleteShiftsById(A.ctx, [a.id, b.id, c.id])).toEqual({ deleted: 2, keptValidated: 1 });
+    expect(await deleteShiftsById(A.ctx, [a.id, b.id, c.id])).toEqual({ deleted: 3, deletedValidated: 1 });
     const w = await getWeek(A.ctx, est, MON);
-    expect(w.rows.flatMap((r) => r.shifts).map((s) => s.id)).toEqual([a.id]);
+    expect(w.rows.flatMap((r) => r.shifts)).toHaveLength(0);
     expect(w.unassigned).toHaveLength(0);
     await expect(deleteShiftsById(A.ctx, [])).rejects.toThrow(/Cochez/);
     await expect(createShift(A.ctx, { establishmentId: est, employeeId: cook, date: "2026-11-18", startTime: "09:00", endTime: "15:00", meals: "4" })).rejects.toThrow(/Repas/);
