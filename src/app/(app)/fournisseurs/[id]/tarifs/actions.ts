@@ -1,11 +1,15 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
-import { requirePage } from "@/lib/auth/session";
+import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MAX_PRICE_LIST_BYTES, PriceListError, extractPriceRows, readTable } from "@/lib/imports/price-list";
 import { PriceImportError, applyPriceList, createItemsFromPriceList, previewPriceList, priceListThreshold, type PreviewStatus } from "@/lib/services/price-import";
 import { fmtThreshold } from "@/lib/finance";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
+import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
+import { applyCatalogPriceList, previewCatalogPriceList } from "@/lib/services/platform-price-list";
+
 
 export type PreviewRow = {
   line: number; ref: string | null; name: string | null; rawPrice: string;
@@ -21,7 +25,8 @@ export type ApplyState = { status: "idle" | "success" | "error"; message: string
 
 const fail = (e: unknown, scope: string): string => {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
-  if (e instanceof PriceListError || e instanceof PriceImportError || e instanceof PermissionDeniedError) return e.message;
+  if (e instanceof PriceListError || e instanceof PriceImportError || e instanceof PermissionDeniedError || e instanceof PlatformActionError) return e.message;
+  if (e instanceof PlatformAccessError) return "Réservé à l'administration ALTAIR.";
   console.error(`[${scope}]`, e);
   return "Erreur technique : rien n'a été enregistré.";
 };
@@ -37,7 +42,10 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
   if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) return { status: "error", message: "Date d'application invalide." };
   try {
     const list = extractPriceRows(readTable(file.name, new Uint8Array(await file.arrayBuffer())));
-    const lines = await previewPriceList(s.ctx, supplierId, list.rows, basis);
+    // Fournisseur de la Base Achats (v0.238) : l'aperçu se fait sur les prix de la base, partagés avec tous les restaurants.
+    const baseId = String(f.get("baseSupplierId") ?? "");
+    if (baseId && !isCentralPurchasing(s.user)) return { status: "error", message: "Réservé à l'administration ALTAIR." };
+    const lines = baseId ? await previewCatalogPriceList(s.user.id, baseId, list.rows, basis, await priceListThreshold(s.ctx)) : await previewPriceList(s.ctx, supplierId, list.rows, basis);
     return {
       status: "preview", fileName: file.name, effectiveDate, basis, columns: list.columns, headerLine: list.headerLine,
       rows: lines.map((l) => ({
@@ -56,6 +64,14 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
     const basis = f.get("basis") === "pack" ? "pack" : "unit";
     // Produits absents d'ALTAIR cochés à l'aperçu : créés d'abord, puis leurs prix appliqués avec les autres (v0.206).
     const toCreate = JSON.parse(String(f.get("create") ?? "[]")) as { name: string; unit: string; ref: string | null; priceHt: string }[];
+    const baseId = String(f.get("baseSupplierId") ?? "");
+    if (baseId) {
+      if (!isCentralPurchasing(s.user)) return { status: "error", message: "Réservé à l'administration ALTAIR." };
+      const r = await applyCatalogPriceList(s.user.id, baseId, { fileName: String(f.get("fileName") ?? ""), effectiveDate: String(f.get("effectiveDate") ?? ""), basis, lines, create: toCreate as never }, { ip: (await requestMeta()).ip });
+      revalidatePath("/", "layout");
+      const n = (v: number, one: string, many: string) => `${v} ${v > 1 ? many : one}`;
+      return { status: "success", message: `Base Achats à jour : ${n(r.updated, "prix modifié", "prix modifiés")}, ${n(r.unchanged, "inchangé", "inchangés")}, ${n(r.pricesCreated, "nouveau prix", "nouveaux prix")}${r.productsCreated ? `, ${n(r.productsCreated, "produit créé", "produits créés")}` : ""}. Restaurants : ${r.restaurantsUpdated} prix mis à jour, ${r.restaurantsAdded} ajout(s). Aucun doublon : même référence ou même désignation = même produit.` };
+    }
     const made = toCreate.length ? await createItemsFromPriceList(s.ctx, supplierId, toCreate) : { created: 0, lines: [] };
     const known = new Set(lines.map((l) => l.itemId));
     for (const l of made.lines) if (!known.has(l.itemId)) lines.push(l);

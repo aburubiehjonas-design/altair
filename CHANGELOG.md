@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.238.0] — 06/12/2026 — Mercuriales déposées dans la Base Achats, sans doublon
+
+### Modifié (question de Jonas du 06/12/2026 : « demain j'ai les mercuriales de chaque fournisseur à jour, je les transfère, cela se met à jour sans doublon ni bug ? »)
+- **Fournisseur relié à la Base Achats** (fiche fournisseur › mercuriale, Importer des tarifs, Mercuriales › Déposer) : pour l'administration ALTAIR, la mercuriale met à jour les prix de la Base Achats et les reporte chez tous les restaurants (sauf un prix qu'un restaurant a changé lui-même) ; nouveaux prix et nouveaux produits ajoutés aux restaurants (`src/lib/services/platform-price-list.ts`, audit `platform.catalog_price_list`). Avant : seul le compte connecté était mis à jour.
+- **Sans doublon** : rapprochement par la référence de CE fournisseur (offres), puis par la désignation exacte ; référence changée par le fournisseur = son prix unique pour ce produit est repris (référence mise à jour) au lieu d'un second prix ; produit inconnu créé une seule fois (nom + unité). Même fichier déposé deux fois : rien ne change.
+- Même correction pour un fournisseur hors Base Achats (compte seul) : la référence portée par l'offre du fournisseur sert au rapprochement, une référence changée reprend l'offre existante.
+- Tests d'intégration : ré-import sans doublon, référence changée, nouveau produit, report chez un restaurant.
+
 ## [0.237.0] — 06/12/2026 — « Mon planning » : les documents du salarié
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « voir ses documents, mettre un document (arrêt maladie etc.) et surtout télécharger son contrat et ses fiches de paie »)

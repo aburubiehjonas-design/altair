@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.238.0",
+    date: "2026-12-06",
+    title: "Mercuriales à jour pour tous les restaurants",
+    highlights: [
+      { text: "Déposez la mercuriale d'un fournisseur de la Base Achats : ses prix sont mis à jour dans la base et chez tous les restaurants, sans doublon." },
+      { text: "Un produit est reconnu par la référence du fournisseur ou sa désignation ; une référence changée reprend le même prix au lieu d'en créer un second." },
+    ],
+  },
+  {
     version: "0.237.0",
     date: "2026-12-06",
     title: "« Mon planning » : les documents du salarié",

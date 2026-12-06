@@ -60,6 +60,17 @@ export async function previewPriceList(ctx: AccessContext, supplierId: string, r
     if (it.supplierRef && (!it.defaultSupplierId || it.defaultSupplierId === supplierId)) { const k = it.supplierRef.trim().toLowerCase(); byRef.set(k, [...(byRef.get(k) ?? []), it]); }
     const n = normalizeLabel(it.name); byName.set(n, [...(byName.get(n) ?? []), it]);
   }
+  // Références de CE fournisseur sur ses offres (v0.238) : un produit acheté surtout ailleurs est reconnu par sa référence ici,
+  // au lieu de tomber sur la désignation (et de créer une seconde fiche si le libellé a changé).
+  const itemById = new Map(items.map((i) => [i.id, i]));
+  const offerRefs = await dbx.select({ itemId: schema.supplierOffers.itemId, ref: schema.supplierOffers.supplierRef }).from(schema.supplierOffers)
+    .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), eq(schema.supplierOffers.supplierId, supplierId), isNull(schema.supplierOffers.archivedAt)));
+  for (const o of offerRefs) {
+    const it = o.ref?.trim() ? itemById.get(o.itemId) : undefined;
+    if (!it) continue;
+    const k = o.ref!.trim().toLowerCase(), cur = byRef.get(k) ?? [];
+    if (!cur.some((x) => x.id === it.id)) byRef.set(k, [...cur, it]);
+  }
   const est = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
   const prices = await lastPrices(ctx, est, null, items.map((i) => i.id), dbx, { preferNewerCatalog: true, excludeTransfers: true });
   const threshold = await priceListThreshold(ctx, dbx);
@@ -122,6 +133,7 @@ export async function applyPriceList(ctx: AccessContext, supplierId: string, inp
   const threshold = await priceListThreshold(ctx, dbx);
   let up = 0, strong = 0;
   const offers: { itemId: string; offerId: string; created: boolean }[] = [];
+  const fileRefs = new Set(data.lines.map((l) => (l.ref ?? "").trim().toLowerCase()).filter(Boolean));
   await dbx.transaction(async (tx) => {
     for (const l of data.lines) {
       const it = items.get(l.itemId)!;
@@ -136,12 +148,15 @@ export async function applyPriceList(ctx: AccessContext, supplierId: string, inp
       const offer = { priceHt: pack ? new D(l.offerPriceHt!).toFixed(6) : new D(l.priceHt).toFixed(6), contentQuantity: pack ? new D(packSize!).toFixed(4) : "1.0000", contentUnit: it.unit, priceDate: data.effectiveDate,
         packLabel: pack ? (l.offerPackLabel?.trim() || it.packLabel || "Colis").slice(0, 40) : null };
       const ref = l.ref?.trim() || null;
-      const [existing] = await tx.select({ id: schema.supplierOffers.id }).from(schema.supplierOffers).where(and(
+      const mine = await tx.select({ id: schema.supplierOffers.id, ref: schema.supplierOffers.supplierRef }).from(schema.supplierOffers).where(and(
         eq(schema.supplierOffers.organizationId, ctx.organizationId), eq(schema.supplierOffers.itemId, it.id), eq(schema.supplierOffers.supplierId, supplier.id),
-        isNull(schema.supplierOffers.archivedAt), sql`lower(coalesce(${schema.supplierOffers.supplierRef}, '')) = ${(ref ?? "").toLowerCase()}`));
+        isNull(schema.supplierOffers.archivedAt)));
+      // Même référence ; sinon (référence changée par le fournisseur, v0.238) son prix unique pour ce produit est repris, pas doublé.
+      const existing = mine.find((o) => (o.ref ?? "").trim().toLowerCase() === (ref ?? "").toLowerCase())
+        ?? (mine.length === 1 && !fileRefs.has((mine[0]!.ref ?? "").trim().toLowerCase()) ? mine[0] : undefined);
       if (existing) {
         const [before] = await tx.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.id, existing.id));
-        const [o] = await tx.update(schema.supplierOffers).set({ ...offer, source: "import", updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(schema.supplierOffers.id, existing.id)).returning();
+        const [o] = await tx.update(schema.supplierOffers).set({ ...offer, supplierRef: ref && (before!.supplierRef ?? "").trim().toLowerCase() !== ref.toLowerCase() ? ref : before!.supplierRef, source: "import", updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(schema.supplierOffers.id, existing.id)).returning();
         await recordOfferPriceUnchecked(tx, ctx, o!, "import", before);
         offers.push({ itemId: it.id, offerId: existing.id, created: false });
       } else {
