@@ -1,0 +1,132 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Search } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { listCatalog, listCatalogManagers, platformPurchasingRole } from "@/lib/services/platform-catalog";
+import { PURCHASE_UNITS } from "@/lib/services/purchases";
+import { D } from "@/lib/finance";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { PlatformTabs } from "../tabs";
+import { createCatalogItemAction, deleteCatalogItemAction, importCatalogAction, setCatalogItemHiddenAction, setCatalogManagerAction, updateCatalogItemAction } from "./actions";
+
+export const metadata: Metadata = { title: "Administration ALTAIR · Base Achats" };
+export const dynamic = "force-dynamic";
+
+const CATEGORY_LABEL = { food: "Alimentaire", beverage: "Boissons", cleaning_maintenance: "Entretien", other: "Autre" } as const;
+const NO_FAMILY = "Sans famille";
+const qty = (v: string) => new D(v).toDecimalPlaces(3).toString().replace(".", ",");
+
+type Item = { id?: string; name?: string; unit?: string; category?: string; family?: string | null; packLabel?: string | null; packSize?: string | null };
+function ItemFields({ item, prefix }: { item?: Item; prefix: string }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      <div className="sm:col-span-2"><Label htmlFor={`${prefix}-name`} required>Produit</Label><Input id={`${prefix}-name`} name="name" required maxLength={120} defaultValue={item?.name ?? ""} placeholder="Ex. Tomate grappe" /></div>
+      <div><Label htmlFor={`${prefix}-unit`} required>Unité</Label><Select id={`${prefix}-unit`} name="unit" defaultValue={item?.unit ?? "kg"}>{PURCHASE_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</Select></div>
+      <div><Label htmlFor={`${prefix}-family`}>Famille</Label><Input id={`${prefix}-family`} name="family" maxLength={60} defaultValue={item?.family ?? ""} placeholder="Ex. Fruits et légumes" /></div>
+      <div><Label htmlFor={`${prefix}-cat`}>Catégorie</Label><Select id={`${prefix}-cat`} name="category" defaultValue={item?.category ?? "food"}>{Object.entries(CATEGORY_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>
+      <div className="grid grid-cols-2 gap-2">
+        <div><Label htmlFor={`${prefix}-pl`}>Colis</Label><Input id={`${prefix}-pl`} name="packLabel" maxLength={40} defaultValue={item?.packLabel ?? ""} placeholder="Colis" /></div>
+        <div><Label htmlFor={`${prefix}-ps`}>Contenu</Label><Input id={`${prefix}-ps`} name="packSize" inputMode="decimal" defaultValue={item?.packSize ? qty(item.packSize) : ""} placeholder="Ex. 5" /></div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Base Achats commune (v0.226) : produits de départ de chaque nouvel abonné Achats, rangés par famille. Super-administrateur
+ * ou responsable des achats de la plateforme (relu en base) ; « introuvable » pour tout autre compte.
+ */
+export default async function PlatformPurchasingPage({ searchParams }: { searchParams: Promise<{ q?: string; famille?: string; masques?: string }> }) {
+  const s = await requirePage();
+  const role = await platformPurchasingRole(s.user.id);
+  if (!role) notFound();
+  const sp = await searchParams;
+  const [{ items, subscribers, restaurantsPerItem }, managers] = await Promise.all([listCatalog(s.user.id), role === "admin" ? listCatalogManagers(s.user.id) : Promise.resolve([])]);
+  const q = (sp.q ?? "").trim().toLowerCase();
+  const families = [...new Set(items.map((i) => i.family ?? NO_FAMILY))].sort((a, b) => (a === NO_FAMILY ? 1 : b === NO_FAMILY ? -1 : a.localeCompare(b, "fr")));
+  const shown = items.filter((i) => (!q || `${i.name} ${i.family ?? ""}`.toLowerCase().includes(q)) && (!sp.famille || (i.family ?? NO_FAMILY) === sp.famille) && (sp.masques === "1" || !i.hiddenAt));
+  const groups = families.map((f) => ({ family: f, rows: shown.filter((i) => (i.family ?? NO_FAMILY) === f) })).filter((g) => g.rows.length);
+  const hidden = items.filter((i) => i.hiddenAt).length;
+  const stats = [{ label: "Produits", value: items.length }, { label: "Familles", value: families.length }, { label: "Masqués", value: hidden }, { label: "Abonnés Achats", value: subscribers }];
+  return (
+    <>
+      <PageHeader title="Administration ALTAIR" />
+      <PlatformTabs active="achats" purchasingOnly={role !== "admin"} />
+      <p className="mb-5 max-w-3xl text-sm text-muted">La base de départ de chaque nouvel abonné Achats. Un ajout arrive chez tous les abonnés ; une modification aussi, tant que le restaurant n&apos;a pas changé ce produit ; une suppression retire le produit chez ceux qui ne l&apos;ont jamais utilisé. Masquer : n&apos;est plus proposé aux nouveaux.</p>
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4" data-catalog-stats>
+        {stats.map((x) => (
+          <div key={x.label} className="rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-xs"><p className="text-xs text-muted">{x.label}</p><p className="num text-2xl font-semibold">{x.value}</p></div>
+        ))}
+      </div>
+      <div className="mb-6 grid gap-6 lg:grid-cols-2">
+        <Card data-catalog-import>
+          <CardTitle hint="Exports produits, références ou articles d'un logiciel d'achats (Excel ou CSV, 5 fichiers au plus)">Mettre à jour depuis un fichier</CardTitle>
+          <ActionForm action={importCatalogAction} submit="Importer dans la base" pending="Import…" reset>
+            <input type="file" name="files" multiple accept=".xlsx,.csv,.txt" aria-label="Fichiers à importer" className="block w-full text-sm file:mr-3 file:rounded-lg file:border file:border-border file:bg-surface file:px-3 file:py-2 file:text-sm" />
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="replace" value="1" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" /> <span>Remplacer l&apos;ancienne base : les produits absents de ces fichiers sont supprimés</span></label>
+          </ActionForm>
+        </Card>
+        <Card data-catalog-new>
+          <CardTitle>Ajouter un produit</CardTitle>
+          <ActionForm action={createCatalogItemAction} submit="Ajouter à la base" reset><ItemFields prefix="new" /></ActionForm>
+        </Card>
+      </div>
+      <form method="get" className="mb-4 flex flex-wrap items-center gap-3" role="search" aria-label="Rechercher dans la base">
+        <label className="relative min-w-60 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+          <span className="sr-only">Rechercher un produit</span>
+          <input name="q" defaultValue={sp.q ?? ""} placeholder="Rechercher un produit ou une famille" className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
+        </label>
+        <Select name="famille" defaultValue={sp.famille ?? ""} aria-label="Famille" className="w-56"><option value="">Toutes les familles</option>{families.map((f) => <option key={f} value={f}>{f}</option>)}</Select>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="masques" value="1" defaultChecked={sp.masques === "1"} className="h-4 w-4" /> Afficher les masqués</label>
+        <button type="submit" className="h-10 rounded-[10px] border border-border bg-surface px-4 text-sm font-medium hover:border-border-strong">Filtrer</button>
+      </form>
+      {!groups.length ? <EmptyState title={items.length ? "Aucun produit ne correspond" : "Base vide"}>{items.length ? "Changez la recherche ou la famille." : "Importez vos exports de produits ou ajoutez un premier produit."}</EmptyState> : (
+        <div className="space-y-5" data-catalog-list>
+          {groups.map((g) => (
+            <section key={g.family} data-catalog-family={g.family}>
+              <h2 className="mb-2 flex items-baseline justify-between text-sm font-semibold uppercase tracking-wider text-fg/80"><span>{g.family}</span><span className="text-xs text-muted">{g.rows.length}</span></h2>
+              <ul className="divide-y divide-border rounded-2xl border border-border bg-surface shadow-xs">
+                {g.rows.map((i) => (
+                  <li key={i.id} className="px-4 py-3" data-catalog-item={i.name}>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium">{i.name}{i.hiddenAt && <Badge tone="warning" className="ml-2">Masqué</Badge>}</p>
+                        <p className="text-xs text-muted">Par {i.unit}{i.packSize ? ` · ${i.packLabel ?? "Colis"} de ${qty(i.packSize)} ${i.unit}` : ""} · {CATEGORY_LABEL[i.category as keyof typeof CATEGORY_LABEL] ?? i.category} · chez {restaurantsPerItem.get(i.id) ?? 0} restaurant{(restaurantsPerItem.get(i.id) ?? 0) > 1 ? "s" : ""}</p>
+                      </div>
+                      <ActionForm action={setCatalogItemHiddenAction} submit={i.hiddenAt ? "Afficher" : "Masquer"} hidden={{ id: i.id, hidden: i.hiddenAt ? "0" : "1" }} buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline" className="space-y-0" />
+                      <ActionForm action={deleteCatalogItemAction} submit="Supprimer" hidden={{ id: i.id }} confirm={`Supprimer « ${i.name} » de la base ? Il est aussi retiré chez les restaurants qui ne l'ont jamais utilisé.`} buttonClass="text-xs font-medium text-danger hover:underline" className="space-y-0" />
+                    </div>
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-xs font-medium text-accent">Modifier</summary>
+                      <div className="mt-3"><ActionForm action={updateCatalogItemAction} submit="Enregistrer" hidden={{ id: i.id }}><ItemFields item={i} prefix={`e-${i.id}`} /></ActionForm></div>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+      {role === "admin" && (
+        <Card className="mt-8" data-catalog-managers>
+          <CardTitle hint="Ils gèrent cette base et rien d'autre de l'administration ALTAIR">Responsables des achats</CardTitle>
+          {managers.length ? (
+            <ul className="mb-4 divide-y divide-border">
+              {managers.map((m) => (
+                <li key={m.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span><span className="font-medium">{m.name}</span> <span className="text-muted">{m.email}</span></span>
+                  <ActionForm action={setCatalogManagerAction} submit="Retirer" hidden={{ email: m.email, on: "0" }} buttonClass="text-xs font-medium text-danger hover:underline" className="space-y-0" />
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mb-4 text-sm text-muted">Aucun pour l&apos;instant.</p>}
+          <ActionForm action={setCatalogManagerAction} submit="Donner l'accès" hidden={{ on: "1" }} reset className="max-w-md">
+            <div><Label htmlFor="cm-email" required>E-mail de son compte ALTAIR</Label><Input id="cm-email" name="email" type="email" required placeholder="achats@exemple.fr" /></div>
+          </ActionForm>
+        </Card>
+      )}
+    </>
+  );
+}

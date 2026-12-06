@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.226.0] — 06/12/2026 — Base Achats commune (centrale d'achat) dans l'Admin ALTAIR
+
+### Ajouté (demande de Jonas du 06/12/2026 : « tous les nouveaux entrants ont la même chose de base, ensuite eux modifieront »)
+- **Admin ALTAIR › Base Achats** (`/plateforme/achats`) : la liste de produits de départ de chaque nouvel abonné Achats, rangée par famille (recherche, filtre par famille). Ajouter, modifier (nom, unité, famille, catégorie, colis), masquer, supprimer ; mettre à jour depuis les exports produits / références / articles, avec « remplacer l'ancienne base ».
+- **Copie de départ** : à l'inscription avec Achats, ou quand Achats est ajouté à un compte, les produits visibles de la base sont copiés dans le restaurant (sans doublon nom + unité).
+- **Mises à jour pour tous les abonnés** : un ajout arrive chez chacun ; une modification aussi, tant que le restaurant n'a pas changé ce produit (unité seulement s'il n'a jamais servi) ; une suppression le retire chez ceux qui ne l'ont ni modifié, ni utilisé, ni relié à un prix fournisseur. Masquer : n'est plus proposé aux nouveaux.
+- **Responsable des achats de la plateforme** (`users.platform_purchasing`) : désigné par le super-administrateur depuis cette page, il ne voit que la base Achats (lien « Base Achats ALTAIR » dans le menu), rien d'autre de l'administration.
+- Table `platform_catalog_items`, colonne `purchase_items.platform_item_id`, migration `0150_base_achats_commune`, ADR-226, K-357. Produits seulement : fournisseurs et prix pourront s'ajouter. Tests d'intégration (droits, ajout, modification non écrasante, masquer, supprimer, inscription, ajout d'Achats, import) et e2e (page introuvable pour un compte ordinaire).
+
 ## [0.225.0] — 06/12/2026 — Import : bonnes unités, colis, planning fournisseurs et nouveau bon de commande
 
 ### Corrigé (signalé par Jonas le 06/12/2026 : « quand je commande c'est écrit par pièce tout »)
