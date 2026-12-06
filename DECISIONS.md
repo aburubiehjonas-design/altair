@@ -378,3 +378,13 @@
 
 **Conséquence.** Le responsable transmet lui-même le mot de passe (de vive voix) ; le lien d'invitation reste possible en laissant le champ vide.
 
+## ADR-232 — Bande d'heures : compteur calculé à la volée, réglage par établissement (v0.241, 06/12/2026)
+
+**Contexte.** Le porteur veut pouvoir activer, restaurant par restaurant, le lissage annuel (« bande d'heures ») : payé sur le contrat, écarts hebdomadaires cumulés, compteur ramené à 0 avant le 1er janvier en posant des repos.
+
+**Décision.**
+- Un booléen `establishments.hour_bank` ; aucun solde stocké : le compteur est recalculé depuis les shifts, absences et contrats de l'année (`hourBankBalances`), comme le compteur du planning (une correction de planning se répercute partout).
+- Les absences qui dispensent du contrat sont la liste unique `PAID_ABSENCE_KINDS` (déplacée dans `src/lib/team/planning.ts`) ; la récupération « RB » n'en fait pas partie, c'est ce qui la fait compter contre le solde.
+- La paie de l'établissement, bande activée, retient `splitWeek(contrat, contrat)` par semaine sous contrat : seules les heures sup structurelles du contrat restent majorées.
+
+**Conséquence.** Pas de reprise de solde d'une autre application ni de solde manuel : à ajouter si le porteur en a besoin (K-362).

@@ -9,7 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
-import { EMPTY_SPLIT, addSplits, mondaysOfMonth, splitWeekAcross, type WeekSplit } from "@/lib/team/payroll";
+import { EMPTY_SPLIT, addSplits, mondaysOfMonth, splitWeek, splitWeekAcross, type WeekSplit } from "@/lib/team/payroll";
 import { requireEstablishment } from "./scope";
 
 export class PayrollError extends Error {}
@@ -67,10 +67,11 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
 
   // FIN-012 : la durée du travail s'apprécie par salarié et par employeur. Les heures des mêmes semaines dans les autres
   // établissements de la même société comptent pour savoir où commencent les heures supplémentaires.
-  const [own0] = await dbx.select({ companyId: schema.establishments.companyId }).from(schema.establishments)
+  const [own0] = await dbx.select({ companyId: schema.establishments.companyId, hourBank: schema.establishments.hourBank }).from(schema.establishments)
     .where(and(eq(schema.establishments.organizationId, ctx.organizationId), eq(schema.establishments.id, establishmentId)));
   const siblings = own0 ? (await dbx.select({ id: schema.establishments.id }).from(schema.establishments).where(and(eq(schema.establishments.organizationId, ctx.organizationId),
     eq(schema.establishments.companyId, own0.companyId), ne(schema.establishments.id, establishmentId)))).map((x) => x.id) : [];
+  const hourBank = own0?.hourBank ?? false;
   const peopleIds = people.map((p) => p.id);
   const [otherShifts, otherEvents] = siblings.length && peopleIds.length ? await Promise.all([
     dbx.select().from(schema.shifts).where(and(org, inArray(schema.shifts.establishmentId, siblings), inArray(schema.shifts.employeeId, peopleIds), gte(schema.shifts.date, from), lte(schema.shifts.date, to))),
@@ -117,7 +118,11 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         }
       }
       row.workedMin += week;
-      row.split = addSplits(row.split, splitWeekAcross(parts, wc?.kind === "extra" ? null : contractMin).get(establishmentId) ?? EMPTY_SPLIT);
+      // Bande d'heures (v0.241) : payé sur la base du contrat ; seules les heures sup « structurelles » du contrat (39 h → 36e à
+      // 39e heure) restent majorées, l'écart de la semaine va au compteur de la bande d'heures.
+      if (hourBank && wc && wc.kind !== "extra" && contractMin !== null) {
+        row.split = addSplits(row.split, splitWeek(contractMin, contractMin));
+      } else row.split = addSplits(row.split, splitWeekAcross(parts, wc?.kind === "extra" ? null : contractMin).get(establishmentId) ?? EMPTY_SPLIT);
     }
     if (siblings.some((x) => !canAccessEstablishment(ctx, x)) && (row.elsewhereMin > 0 || row.elsewherePendingMin > 0)) {
       row.elsewhereMin = 0; row.elsewherePendingMin = 0; row.elsewhereHidden = true;
@@ -129,5 +134,5 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
   }).filter((r) => r.workedMin > 0 || r.plannedMin > 0 || Object.keys(r.absences).length > 0 || r.pendingClock > 0)
     .sort((a, b) => a.employee.team.localeCompare(b.employee.team) || a.employee.name.localeCompare(b.employee.name));
 
-  return { month, from, to, weeks: mondays.length, rows, absenceKinds: ABSENCE_KINDS.filter((k) => rows.some((r) => r.absences[k.code])) };
+  return { month, from, to, weeks: mondays.length, hourBank, rows, absenceKinds: ABSENCE_KINDS.filter((k) => rows.some((r) => r.absences[k.code])) };
 }

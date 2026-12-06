@@ -208,6 +208,8 @@ export const establishments = pgTable("establishments", {
   country: text("country").notNull().default("FR"),
   timezone: text("timezone").notNull().default("Europe/Paris"),
   currency: text("currency").notNull().default("EUR"),
+  /** Bande d'heures (lissage annuel, v0.241) : salariés payés sur leur contrat, écarts cumulés dans un compteur remis à 0 au 1er janvier. */
+  hourBank: boolean("hour_bank").notNull().default(false),
   createdAt: createdAt(),
 }, (t) => [index("establishments_org_idx").on(t.organizationId)]);
 
