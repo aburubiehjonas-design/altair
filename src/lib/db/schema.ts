@@ -6049,4 +6049,8 @@ export const productPhotos = pgTable("product_photos", {
   source: text("source"),
   credit: jsonb("credit").$type<{ author: string; license: string; licenseUrl: string | null; file: string }>(),
   fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Photo détourée (fond transparent, PNG, v0.239) ; servie à la place de l'originale, gardée pour revenir en arrière. */
+  cutout: bytea("cutout"),
+  /** Détourage tenté : avec `cutout` null, la photo s'y prêtait mal (originale gardée). */
+  cutoutAt: timestamp("cutout_at", { withTimezone: true }),
 });

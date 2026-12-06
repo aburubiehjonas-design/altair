@@ -10,7 +10,9 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { PlatformTabs } from "../tabs";
 import { SuppliersView } from "./suppliers-view";
-import { createCatalogItemAction, deleteCatalogItemAction, importCatalogAction, setCatalogItemHiddenAction, setCatalogManagerAction, updateCatalogItemAction } from "./actions";
+import { cutoutStats } from "@/lib/services/product-photo-store";
+import { cutoutAvailable } from "@/lib/images/cutout";
+import { createCatalogItemAction, cutoutPhotosAction, deleteCatalogItemAction, importCatalogAction, setCatalogItemHiddenAction, setCatalogManagerAction, updateCatalogItemAction } from "./actions";
 
 export const metadata: Metadata = { title: "Administration ALTAIR · Base Achats" };
 export const dynamic = "force-dynamic";
@@ -79,6 +81,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
           <ActionForm action={createCatalogItemAction} submit="Ajouter à la base" reset><ItemFields prefix="new" /></ActionForm>
         </Card>}
       </div>
+      {vue === "produits" && <PhotosCard />}
       <nav aria-label="Vue de la base" className="mb-4 inline-flex gap-1 rounded-xl bg-surface-2 p-1">{view("produits", "Produits")}{view("fournisseurs", "Fournisseurs et prix")}</nav>
       <form method="get" className="mb-4 flex flex-wrap items-center gap-3" role="search" aria-label="Rechercher dans la base">
         {vue === "fournisseurs" && <input type="hidden" name="vue" value="fournisseurs" />}
@@ -138,5 +141,19 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
         </Card>
       )}
     </>
+  );
+}
+
+/** Photos des produits sans fond (v0.239) : détourage sur le serveur, lancé ici par lots. */
+async function PhotosCard() {
+  const st = await cutoutStats();
+  const ready = cutoutAvailable();
+  return (
+    <Card className="mb-6" data-catalog-cutout>
+      <CardTitle hint="Calcul sur le serveur ALTAIR ; la photo originale est gardée">Photos des produits sans fond</CardTitle>
+      <p className="mb-3 text-sm text-muted">{st.total ? `${st.done} détourée${st.done > 1 ? "s" : ""} sur ${st.total}${st.kept ? `, ${st.kept} gardée${st.kept > 1 ? "s" : ""} telle${st.kept > 1 ? "s" : ""} quelle${st.kept > 1 ? "s" : ""}` : ""}${st.left ? `, ${st.left} à faire` : ""}.` : "Aucune photo encore trouvée : le bouton les cherche d'abord."}</p>
+      {ready ? <ActionForm action={cutoutPhotosAction} submit={st.left || !st.total ? "Détourer les photos" : "Chercher et détourer les nouvelles photos"} pending="Détourage en cours… (jusqu'à une minute)" />
+        : <p className="text-sm text-muted">Le détourage n&apos;est pas installé sur ce serveur.</p>}
+    </Card>
   );
 }
