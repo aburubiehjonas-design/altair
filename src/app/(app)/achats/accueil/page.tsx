@@ -1,3 +1,4 @@
+import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen, ChefHat, ChevronRight, ClipboardList, FileSpreadsheet, Package, ShoppingCart, Store, Trash2, Truck, type LucideIcon } from "lucide-react";
@@ -23,6 +24,7 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const canStock = hasPermission(s.ctx, "stock.view");
+  const central = isCentralPurchasing(s.user);
   const [counts, recent, rec, invs, refs, sups] = await Promise.all([
     orderCounts(s.ctx, scope.establishmentIds), listOrders(s.ctx, scope.establishmentIds, { byDate: true }),
     receptionsByDate(s.ctx, scope.establishmentIds), canStock ? listInventories(s.ctx, scope.establishmentIds) : Promise.resolve([]),
@@ -48,7 +50,7 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
     { href: "/achats/comparatif", title: "Meilleur prix", hint: "chez qui commander le moins cher", icon: ShoppingCart },
     { href: "/menus", title: "Fiches techniques", hint: "recettes et coût matière", icon: ChefHat },
     ...(canStock ? [{ href: "/stocks", title: "Produits et stock", hint: "stock, seuils, conditionnements", icon: Package }] : []),
-  ];
+  ].filter((t) => central || !isCentralPurchasingPath(t.href));
   return (
     <div className="space-y-6" data-purchasing-home>
       <header>

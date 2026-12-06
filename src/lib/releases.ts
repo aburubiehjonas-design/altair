@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.233.0",
+    date: "2026-12-06",
+    title: "Achats plus simple pour les restaurants",
+    highlights: [
+      { text: "Fournisseurs, mercuriales et meilleur prix sont gérés par l'équipe ALTAIR ; les restaurants commandent, reçoivent, font leurs inventaires et leurs fiches techniques." },
+    ],
+  },
+  {
     version: "0.232.0",
     date: "2026-12-06",
     title: "Site plus rapide",

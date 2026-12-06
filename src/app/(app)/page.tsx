@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getOperatingResult, getTicketMetrics } from "@/lib/services/reporting";
@@ -52,7 +53,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const view = viewFor(s0.org.modulePacks);
   // Compte « Employé » : son espace remplace le centre de commande.
   // Compte sans centre de commande : sa page d'arrivée (espace salarié, HACCP, ou premier onglet permis, MET-011).
-  if (!hasPermission(s0.ctx, "dashboard.view")) redirect(landingFor(s0.ctx, { hasEmployee: false, view }));
+  if (!hasPermission(s0.ctx, "dashboard.view")) redirect(landingFor(s0.ctx, { hasEmployee: false, view, centralPurchasing: isCentralPurchasing(s0.user) }));
   // Côté Finance et Pilotage masqué (src/lib/modules/packs.ts) : accueil des modules choisis à la place du centre de commande.
   if (!view.sides["finance-pilotage"]) {
     const sp = await searchParams;
