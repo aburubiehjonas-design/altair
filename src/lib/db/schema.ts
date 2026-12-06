@@ -82,6 +82,9 @@ export const users = pgTable("users", {
    * copiée à chaque inscription Achats, sans aucun autre accès de l'administration ALTAIR. Donné par un super-administrateur.
    */
   platformPurchasing: boolean("platform_purchasing").notNull().default(false),
+  /** Équipe Admin ALTAIR (v0.234) : pôle HACCP et pôle RH & Planning. Voient les clients de leur module et s'y connectent pour les aider. */
+  platformHaccp: boolean("platform_haccp").notNull().default(false),
+  platformRh: boolean("platform_rh").notNull().default(false),
   /** Compte créé par l'inscription publique dont l'adresse e-mail n'est pas encore confirmée : connexion refusée tant que c'est vrai. */
   emailVerificationPending: boolean("email_verification_pending").notNull().default(false),
   /**
@@ -6035,7 +6038,7 @@ export const supplierOrderReminders = pgTable("supplier_order_reminders", {
 }, (t) => [uniqueIndex("supplier_order_reminders_uq").on(t.establishmentId, t.day)]);
 
 /**
- * Photos de produits trouvées sur Wikipédia (v0.232) : gardées en base, une fois pour toutes, au lieu d'être
+ * Photos de produits trouvées sur Wikipédia (v0.234) : gardées en base, une fois pour toutes, au lieu d'être
  * retéléchargées après chaque mise en ligne. Table commune à tous les restaurants (aucune donnée de restaurant :
  * seul le mot reconnu, « tomate »). Sans photo libre trouvée : data nul, nouvel essai après un jour.
  */

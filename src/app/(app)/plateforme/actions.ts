@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { readSessionToken, requestMeta, requirePage, setAdminReturnCookie, setSessionCookie } from "@/lib/auth/session";
 import { getSession } from "@/lib/services/auth";
 import { deleteClient, renameClient, startAssistance } from "@/lib/services/platform-admin";
-import { PlatformAccessError, PlatformActionError, isPlatformAdmin, reactivateOrganization, setPlatformMailOrganization, setSignupOpen, suspendOrganization } from "@/lib/services/platform";
+import { inviteTeamMember, setTeamPoles } from "@/lib/services/platform-team";
+import { MemberError } from "@/lib/services/members";
+import { PlatformAccessError, PlatformActionError, isPlatformAdmin, platformAccess, reactivateOrganization, setPlatformMailOrganization, setSignupOpen, suspendOrganization } from "@/lib/services/platform";
 import { setOrganizationSuppliers } from "@/lib/services/platform-catalog";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -12,6 +14,13 @@ import type { FormState } from "@/components/ui/action-form";
 async function admin() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
+  return { userId: s.user.id, meta: { ip: (await requestMeta()).ip } };
+}
+
+/** Membre de l'équipe Admin ALTAIR (super-administrateur ou pôle) : relu en base. */
+async function teamMember() {
+  const s = await requirePage();
+  if (!(await platformAccess(s.user.id))) notFound();
   return { userId: s.user.id, meta: { ip: (await requestMeta()).ip } };
 }
 
@@ -65,7 +74,7 @@ export async function setPlatformMailAction(_p: FormState, f: FormData): Promise
  * la session d'assistance la remplace, puis ouverture de l'accueil du client. Bouton « Quitter » du bandeau pour revenir.
  */
 export async function startAssistanceAction(_p: FormState, f: FormData): Promise<FormState> {
-  const a = await admin();
+  const a = await teamMember();
   const own = await readSessionToken();
   const mine = own ? await getSession(own) : null;
   if (!own || !mine || mine.user.id !== a.userId) return { status: "error", message: "Session introuvable : reconnectez-vous." };
@@ -95,6 +104,29 @@ export async function renameClientAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) { return fail(e); }
   revalidatePath("/", "layout");
   return { status: "success", message: "Nom enregistré." };
+}
+
+export async function inviteTeamMemberAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  let r: Awaited<ReturnType<typeof inviteTeamMember>>;
+  try {
+    r = await inviteTeamMember(a.userId, { name: String(f.get("name") ?? ""), email: String(f.get("email") ?? ""), poles: f.getAll("poles").map(String) as never }, a.meta);
+  } catch (e) {
+    if (e instanceof Error && e.name === "ZodError") return { status: "error", message: "Nom, e-mail et au moins un pôle sont obligatoires." };
+    if (e instanceof MemberError) return { status: "error", message: e.message };
+    return fail(e);
+  }
+  revalidatePath("/plateforme/equipe");
+  return { status: "success", message: r.created ? (r.invite?.emailed ? "Invitation envoyée par e-mail." : "Compte créé ; l'e-mail n'a pas pu partir, renvoyez l'invitation depuis Administration › Membres.") : "Pôles ajoutés à son compte." };
+}
+
+export async function setTeamPolesAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  try {
+    await setTeamPoles(a.userId, String(f.get("userId") ?? ""), f.getAll("poles").map(String), a.meta);
+  } catch (e) { return fail(e); }
+  revalidatePath("/plateforme/equipe");
+  return { status: "success", message: "Enregistré." };
 }
 
 /** Fournisseurs de la base Achats attribués à un client (v0.230) : tous, ou seulement ceux cochés. */

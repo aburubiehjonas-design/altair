@@ -9,7 +9,7 @@ const ctxFor = (parts: string[]) => {
   return { userId: "u", organizationId: "o", role: a.role, establishmentIds: ["e"], permissions: effectivePermissions(a.role, a.added, a.removed) };
 };
 
-describe("Application salarié « Mon planning » (v0.234)", () => {
+describe("Application salarié « Mon planning » (v0.235)", () => {
   it("la case « Mon planning » seule ne donne que le droit de voir son planning", () => {
     const a = accessForParts(["planning"]);
     expect(a.role).toBe("staff");

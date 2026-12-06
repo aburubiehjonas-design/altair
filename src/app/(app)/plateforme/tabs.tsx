@@ -1,12 +1,24 @@
 import Link from "next/link";
 
-/** Onglets de l'espace administrateur ALTAIR : Clients · Site · Base Achats (le responsable des achats ne voit que la dernière). */
-export function PlatformTabs({ active, purchasingOnly = false }: { active: "clients" | "site" | "achats"; purchasingOnly?: boolean }) {
-  const tab = (key: "clients" | "site" | "achats", href: string, label: string) => (
+type Tab = "clients" | "inventaires" | "site" | "achats" | "equipe";
+/**
+ * Onglets de l'espace administrateur ALTAIR : Clients · Inventaires · Site · Base Achats · Équipe. Super-administrateur : tous.
+ * Membre d'un pôle : Clients (ceux de son module), plus Inventaires et Base Achats pour le pôle Achats.
+ */
+export function PlatformTabs({ active, admin = true, achats = true }: { active: Tab; admin?: boolean; achats?: boolean }) {
+  const tab = (key: Tab, href: string, label: string) => (
     <Link href={href} aria-current={active === key ? "page" : undefined}
       className={active === key ? "rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-white" : "rounded-full px-3.5 py-1.5 text-[13px] font-medium text-muted hover:bg-surface-2 hover:text-fg"}>{label}</Link>
   );
-  return <nav aria-label="Administration ALTAIR" className="mb-6 flex gap-1">{!purchasingOnly && tab("clients", "/plateforme", "Clients")}{!purchasingOnly && tab("site", "/plateforme/site", "Site")}{tab("achats", "/plateforme/achats", "Base Achats")}</nav>;
+  return (
+    <nav aria-label="Administration ALTAIR" className="mb-6 flex flex-wrap gap-1">
+      {tab("clients", "/plateforme", "Clients")}
+      {(admin || achats) && tab("inventaires", "/plateforme/inventaires", "Inventaires")}
+      {admin && tab("site", "/plateforme/site", "Site")}
+      {(admin || achats) && tab("achats", "/plateforme/achats", "Base Achats")}
+      {admin && tab("equipe", "/plateforme/equipe", "Équipe")}
+    </nav>
+  );
 }
 
 export const dateFr = (d: Date | null) => d ? d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "—";

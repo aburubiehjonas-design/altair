@@ -1,6 +1,6 @@
 /**
  * Accès salarié par cases cumulables (v0.160) : « Espace salarié », « HACCP », « RH et planning », seuls ou ensemble.
- * v0.234 : « Mon planning seulement » (application salarié) : le salarié ne voit que son propre planning publié, rien d'autre.
+ * v0.235 : « Mon planning seulement » (application salarié) : le salarié ne voit que son propre planning publié, rien d'autre.
  * Pas de nouveau modèle de droits : un rôle de base (rh, staff ou cuisine) plus des accès ajoutés ou retirés
  * sur l'adhésion (memberships.permissions_added / permissions_removed), comme dans Administration > Membres.
  */
@@ -79,7 +79,7 @@ function permsOf(ctx: AccessContext): ReadonlySet<Permission> {
 }
 
 /**
- * Compte « Mon planning seulement » (v0.234) : son seul droit est de voir son planning. Il n'ouvre que l'application
+ * Compte « Mon planning seulement » (v0.235) : son seul droit est de voir son planning. Il n'ouvre que l'application
  * /mon-planning ; toute autre page l'y ramène.
  */
 export function isPlanningOnly(ctx: AccessContext): boolean {

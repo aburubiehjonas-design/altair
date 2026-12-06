@@ -11,7 +11,7 @@ const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-
 const navBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 /**
- * Application salarié « Mon planning » (v0.234) : ses shifts et absences de la semaine publiée, semaine par semaine.
+ * Application salarié « Mon planning » (v0.235) : ses shifts et absences de la semaine publiée, semaine par semaine.
  * Ni collègues, ni documents, ni messages : le planning seulement (demande du porteur, 06/12/2026).
  */
 export default async function MyPlanningApp({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

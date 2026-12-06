@@ -5,7 +5,7 @@ import { AltairMark } from "@/components/brand/logo";
 import { logoutAction } from "../login/actions";
 
 /**
- * Application salarié « Mon planning » (v0.234) : son icône sur l'écran d'accueil, aucun menu, aucune autre page.
+ * Application salarié « Mon planning » (v0.235) : son icône sur l'écran d'accueil, aucun menu, aucune autre page.
  * Le salarié se connecte avec l'e-mail et le mot de passe créés par son responsable (Équipe › fiche › Accès).
  */
 export const metadata = { ...moduleAppMetadata("mon-planning"), title: "Mon planning" };

@@ -1,13 +1,25 @@
 # Journal des modifications
 
-## [0.234.0] — 06/12/2026 — Application « Mon planning » pour les salariés
+## [0.235.0] — 06/12/2026 — Application « Mon planning » pour les salariés
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « une application pour les salariés pour les plannings seulement et rien d'autre », accès par e-mail et mot de passe créés par le responsable)
 - **Application `/mon-planning`** hors de l'application générale (aucun menu) : en-tête logo + « Déconnexion », semaine publiée du salarié jour par jour (horaires, équipe, durée, pause, étiquette, note du jour, absences, shift validé), total de la semaine, semaines précédente/suivante. Ni collègues, ni documents, ni messages (`myPlanningWeek`, ne renvoie que ses propres shifts).
 - **Icône installable « Mon planning »** (bleu `#1d5fa6`, manifeste `/api/pwa/mon-planning`, même mécanisme que v0.224).
 - **Case d'accès « Mon planning »** (cochée par défaut, fiche salarié et ouverture groupée) : rôle Salarié réduit au seul droit `self.view`. Un tel compte est ramené sur `/mon-planning` depuis toute autre page (`isPlanningOnly`, `requirePage`) et y arrive après connexion (`landingFor`).
-- **Mot de passe choisi par le responsable** à l'ouverture de l'accès (6 caractères au moins) : connexion immédiate, pas de lien d'invitation ; laissé vide, le lien d'invitation reste proposé. **« Changer le mot de passe »** sur la fiche pour un salarié qui l'a oublié (sessions fermées, audit `employee.password_set`). Jamais sur un compte créé par une autre organisation, ayant un accès ailleurs, administrateur ALTAIR ou responsable (ADR-230).
+- **Mot de passe choisi par le responsable** à l'ouverture de l'accès (6 caractères au moins) : connexion immédiate, pas de lien d'invitation ; laissé vide, le lien d'invitation reste proposé. **« Changer le mot de passe »** sur la fiche pour un salarié qui l'a oublié (sessions fermées, audit `employee.password_set`). Jamais sur un compte créé par une autre organisation, ayant un accès ailleurs, administrateur ALTAIR ou responsable (ADR-231).
 - Guide « Installer ALTAIR » mis à jour. Tests unitaires et d'intégration (droits, connexion, planning limité à soi, garde-fous du mot de passe). Aucune migration.
+
+## [0.234.0] — 06/12/2026 — Admin ALTAIR : équipe par module et inventaires de tous les comptes
+
+### Ajouté (vision de Jonas du 06/12/2026 : « ALTAIR ADMIN comme une équipe de 3 personnes », une par module)
+- **Pôles** HACCP, RH & Planning, Achats (`users.platform_haccp`, `users.platform_rh`, et `platform_purchasing` de la v0.226 pour Achats). Migration `0154_equipe_admin`. `platformAccess()` (src/lib/services/platform.ts) relit les droits en base.
+- **Onglet Équipe** (`/plateforme/equipe`, super-administrateur seulement) : liste de l'équipe, pôles cochés par personne (aucun = retiré), invitation par nom + e-mail + pôles. Adresse inconnue : compte créé dans la société ALTAIR en « Lecture seule » et lien d'invitation habituel par e-mail ; adresse connue : pôles ajoutés à son compte. Journal `platform.team_poles`, sessions du membre fermées à chaque changement.
+- **Périmètre d'un pôle** : lien « Admin ALTAIR » dans le menu ; onglet Clients limité aux clients ayant son module (jamais la société ALTAIR ni la démonstration), fiche client, « Se connecter » (assistance tracée) ; le pôle Achats a aussi la Base Achats. Ni Site, ni Équipe, ni renommer, suspendre ou supprimer. Une assistance tombe si la personne perd ses pôles.
+- Le lien « Base Achats ALTAIR » du menu devient « Admin ALTAIR » pour le pôle Achats. Tests `tests/integration/platform-team.test.ts`, ADR-230.
+
+### Ajouté (demande de Jonas du 06/12/2026 : « dans ADMIN avoir les inventaires de tous les comptes », « ADMIN n'a pas de restaurant »)
+- **Onglet Inventaires** (`/plateforme/inventaires`, super-administrateur et pôle Achats) : inventaires de tous les comptes (date, client, établissement, libellé, nombre de produits, valeur HT, état), filtres client et état ; détail en lecture seule (`/plateforme/inventaires/[id]` : produit, famille, quantité, prix unitaire, valeur). Valeurs telles qu'enregistrées par le restaurant, aucune écriture. Pôle Achats : clients Achats seulement ; client supprimé masqué. Service `src/lib/services/platform-inventories.ts` (withoutTenant), tests `tests/integration/platform-inventories.test.ts`.
+- **Administrateur sans restaurant** : l'accueil `/` ouvre `/plateforme` pour un membre de l'équipe ALTAIR (super-administrateur ou pôle) dont le compte ouvert n'a aucun établissement.
 
 ## [0.233.0] — 06/12/2026 — Achats des clients : commander, recevoir, inventorier, sans gérer les fournisseurs
 

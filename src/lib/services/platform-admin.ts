@@ -26,7 +26,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { hashToken } from "./auth";
 import { writeAudit } from "./audit";
-import { PlatformActionError, assertPlatformAdmin } from "./platform";
+import { PlatformActionError, assertPlatformAccess, assertPlatformAdmin, clientInScope } from "./platform";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Meta = { ip: string | null; userAgent?: string | null };
@@ -55,8 +55,10 @@ async function loadOrg(dbx: DB | Tx, organizationId: string, lock = false) {
 
 /** Fiche d'un client : sociétés, établissements et comptes (informations de compte seulement). */
 async function getPlatformClientUnscoped(adminUserId: string, organizationId: string, dbx: DB = defaultDb): Promise<PlatformClient> {
-  await assertPlatformAdmin(adminUserId, dbx);
+  const access = await assertPlatformAccess(adminUserId, dbx);
   const org = await loadOrg(dbx, organizationId);
+  // Membre d'un pôle : un client hors de son module est « introuvable ».
+  if (!access.admin && (org.isTest || org.isDemo || !clientInScope(access, org.modulePacks))) throw new PlatformActionError("Client introuvable.");
   const [companies, establishments, members] = await Promise.all([
     dbx.select({ id: schema.companies.id, legalName: schema.companies.legalName, siren: schema.companies.siren }).from(schema.companies)
       .where(eq(schema.companies.organizationId, org.id)).orderBy(asc(schema.companies.legalName)),
@@ -89,10 +91,11 @@ async function assistanceTarget(dbx: DB | Tx, organizationId: string, userId?: s
  * est gardé à part par l'appelant, pour le retour). `userId` : un membre précis ; sinon le propriétaire.
  */
 async function startAssistanceUnscoped(adminUserId: string, organizationId: string, meta: Meta, userId?: string, dbx: DB = defaultDb) {
-  await assertPlatformAdmin(adminUserId, dbx);
+  const access = await assertPlatformAccess(adminUserId, dbx);
   if (userId && !idSchema.safeParse(userId).success) throw new PlatformActionError("Compte introuvable.");
   return dbx.transaction(async (tx) => {
     const org = await loadOrg(tx, organizationId);
+    if (!access.admin && (org.isTest || org.isDemo || !clientInScope(access, org.modulePacks))) throw new PlatformActionError("Client introuvable.");
     if (org.suspendedAt) throw new PlatformActionError("Client suspendu : réactivez-le d'abord.");
     const target = await assistanceTarget(tx, org.id, userId);
     if (!target) throw new PlatformActionError(userId ? "Ce compte ne peut pas être ouvert." : "Aucun propriétaire actif sur ce compte.");
@@ -122,6 +125,7 @@ async function endAssistanceUnscoped(token: string, meta: Meta = { ip: null }, d
 
 /** Ce qui sera effacé avec le client (écran de confirmation). */
 async function clientDeletionPreviewUnscoped(adminUserId: string, organizationId: string, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
   const c = await getPlatformClientUnscoped(adminUserId, organizationId, dbx);
   const blocker = c.isTest ? "Organisation de test : elle ne se supprime pas d'ici." : c.members.some((m) => m.platformAdmin) ? "Un administrateur ALTAIR en est membre." : null;
   return { client: c, blocker };

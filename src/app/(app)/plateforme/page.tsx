@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LogIn, Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { isPlatformAdmin, listPlatformOrganizations } from "@/lib/services/platform";
+import { listPlatformOrganizations, platformAccess } from "@/lib/services/platform";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { startAssistanceAction } from "./actions";
@@ -18,7 +18,8 @@ export const dynamic = "force-dynamic";
  */
 export default async function PlatformPage({ searchParams }: { searchParams: Promise<{ q?: string; supprime?: string }> }) {
   const s = await requirePage();
-  if (!(await isPlatformAdmin(s.user.id))) notFound();
+  const access = await platformAccess(s.user.id);
+  if (!access) notFound();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().toLowerCase();
   const all = await listPlatformOrganizations(s.user.id);
@@ -32,7 +33,7 @@ export default async function PlatformPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="clients" />
+      <PlatformTabs active="clients" admin={access.admin} achats={access.poles.includes("achats")} />
       {sp.supprime === "1" && <div className="mb-4"><Alert tone="success" title="Client supprimé." /></div>}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stats.map((x) => (
