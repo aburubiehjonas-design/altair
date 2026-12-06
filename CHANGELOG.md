@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.233.0] — 06/12/2026 — Application « Mon planning » pour les salariés
+## [0.234.0] — 06/12/2026 — Application « Mon planning » pour les salariés
 
 ### Ajouté (demande de Jonas du 06/12/2026 : « une application pour les salariés pour les plannings seulement et rien d'autre », accès par e-mail et mot de passe créés par le responsable)
 - **Application `/mon-planning`** hors de l'application générale (aucun menu) : en-tête logo + « Déconnexion », semaine publiée du salarié jour par jour (horaires, équipe, durée, pause, étiquette, note du jour, absences, shift validé), total de la semaine, semaines précédente/suivante. Ni collègues, ni documents, ni messages (`myPlanningWeek`, ne renvoie que ses propres shifts).
@@ -8,6 +8,13 @@
 - **Case d'accès « Mon planning »** (cochée par défaut, fiche salarié et ouverture groupée) : rôle Salarié réduit au seul droit `self.view`. Un tel compte est ramené sur `/mon-planning` depuis toute autre page (`isPlanningOnly`, `requirePage`) et y arrive après connexion (`landingFor`).
 - **Mot de passe choisi par le responsable** à l'ouverture de l'accès (6 caractères au moins) : connexion immédiate, pas de lien d'invitation ; laissé vide, le lien d'invitation reste proposé. **« Changer le mot de passe »** sur la fiche pour un salarié qui l'a oublié (sessions fermées, audit `employee.password_set`). Jamais sur un compte créé par une autre organisation, ayant un accès ailleurs, administrateur ALTAIR ou responsable (ADR-230).
 - Guide « Installer ALTAIR » mis à jour. Tests unitaires et d'intégration (droits, connexion, planning limité à soi, garde-fous du mot de passe). Aucune migration.
+
+## [0.233.0] — 06/12/2026 — Achats des clients : commander, recevoir, inventorier, sans gérer les fournisseurs
+
+### Modifié (décision de Jonas du 06/12/2026 : « pour tous les autres comptes à part ADMIN, pas besoin d'afficher Meilleur prix, Mercuriales, Fournisseurs »)
+- **Fournisseurs, Mercuriales, Historique des prix et Meilleur prix** sont réservés à l'administration ALTAIR (super-administrateur et pôle Achats), qui les gère depuis la Base Achats : retirés du menu, de l'accueil du module, des onglets et de la tablette des comptes clients ; « page introuvable » si l'adresse est tapée (`src/lib/purchasing/central.ts`, gabarits de ces pages).
+- Les clients gardent Commander, Réceptions, Commandes, Inventaires, Déclarations, Fiches techniques, Produits et stock, Factures et avoirs, Réglages et Tablettes et téléphones. Dans Commander, le nom du fournisseur n'est plus un lien vers sa fiche ; un fournisseur sans e-mail de commande indique que l'équipe ALTAIR doit le renseigner.
+- Pendant une assistance (« Se connecter » sur un compte client), l'administrateur voit le compte comme le client. Tests unitaire (menu) et e2e (tablette).
 
 ## [0.232.0] — 06/12/2026 — Site plus rapide
 

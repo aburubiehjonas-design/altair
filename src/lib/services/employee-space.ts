@@ -99,7 +99,7 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
 }
 
 /**
- * Application « Mon planning » (v0.233) : seulement les shifts, absences et notes du jour du salarié lui-même,
+ * Application « Mon planning » (v0.234) : seulement les shifts, absences et notes du jour du salarié lui-même,
  * pour la semaine publiée de `anyDate`. Aucun nom de collègue n'en sort.
  */
 export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: DB = defaultDb) {
@@ -465,7 +465,7 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
   { token: string; expiresAt: Date; emailed: boolean; reason: null; passwordSet?: false } | { token: null; expiresAt: null; emailed: false; reason: "existing" | "shared_pending" | "password"; passwordSet?: boolean }> {
   assertPermission(ctx, "team.manage");
   const parts = resolveParts(access);
-  // Mot de passe choisi par le responsable (v0.233) : le salarié se connecte tout de suite, sans lien d'invitation.
+  // Mot de passe choisi par le responsable (v0.234) : le salarié se connecte tout de suite, sans lien d'invitation.
   const pw = password?.trim() ? password : null;
   if (pw) { const policy = validatePasswordPolicy(pw); if (policy) throw new SpaceError(policy); }
   const want = accessForParts(parts);

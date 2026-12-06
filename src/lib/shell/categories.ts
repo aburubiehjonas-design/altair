@@ -8,6 +8,7 @@
  */
 import { MENU_ALSO } from "@/lib/shell/navigation";
 import { MODULES, type ModuleDef } from "@/lib/modules/registry";
+import { isCentralPurchasingPath } from "@/lib/purchasing/central";
 
 export const CATEGORY_TONES = ["espace", "pilotage", "finance", "haccp", "rh", "achats", "clients", "marketing", "reglages"] as const;
 export type CategoryTone = (typeof CATEGORY_TONES)[number];
@@ -89,7 +90,7 @@ export interface NavCategory {
  * Catégories proposées à un compte : `personal` et `modules` viennent de `navigationFor` (déjà filtrés par les droits).
  * Une catégorie sans entrée n'est pas affichée.
  */
-export function categoriesFor(personal: readonly string[], modules: readonly string[], started: (slug: string) => boolean = () => true): NavCategory[] {
+export function categoriesFor(personal: readonly string[], modules: readonly string[], started: (slug: string) => boolean = () => true, opts: { centralPurchasing?: boolean } = {}): NavCategory[] {
   const bySlug = new Map(MODULES.map((m) => [m.slug, m]));
   const out: NavCategory[] = [];
   for (const c of CATEGORIES) {
@@ -102,7 +103,7 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
         if (d && !TOOL_ENTRIES.includes(href)) entries.push({ href, label: d.label, icon: d.icon, also: [], ...(d.exact ? { exact: true } : {}) });
       }
     } else if (c.code === "achats" && modules.includes("achats")) {
-      entries.push(...purchasingEntries(modules));
+      entries.push(...purchasingEntries(modules, opts.centralPurchasing !== false));
     } else {
       const slugs = [...c.modules.filter((s) => modules.includes(s)), ...modules.filter((s) => !CATEGORIES.some((x) => x.modules.includes(s)) && categoryOfModule(s) === c.code)];
       for (const slug of slugs) {
@@ -120,7 +121,7 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
  * Pages du module Achats (v0.214, sur le modèle des écrans envoyés par le porteur) : rangées en Opérations, Achats, Recettes
  * et Paramètres au lieu d'une entrée par module. Inventaires et Déclarations suivent le droit de voir le stock, Recettes celui des fiches.
  */
-export function purchasingEntries(modules: readonly string[]): NavEntry[] {
+export function purchasingEntries(modules: readonly string[], central = true): NavEntry[] {
   const stock = modules.includes("stocks"), recipes = modules.includes("menus");
   const e = (section: string, href: string, label: string, icon: string, also: readonly string[] = [], exact = false): NavEntry => ({ href, label, icon, also, section, ...(exact ? { exact } : {}) });
   return [
@@ -137,7 +138,7 @@ export function purchasingEntries(modules: readonly string[]): NavEntry[] {
     e("Paramètres", "/achats", "Factures et avoirs", "FolderOpen", ["/achats/factures", "/achats/avoirs"], true),
     e("Paramètres", "/achats/appareils", "Tablettes et téléphones", "Smartphone"),
     e("Paramètres", "/achats/reglages", "Réglages", "Settings"),
-  ];
+  ].filter((x) => central || !isCentralPurchasingPath(x.href));
 }
 
 /** Longueur du chemin d'entrée qui correspond à la page (0 : aucune). */

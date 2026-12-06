@@ -359,7 +359,7 @@
 
 **Conséquence.** `requireEstablishment` mémorise aussi sa lecture pour l'affichage en cours (`cache` de React, seulement avec la base par défaut : une transaction relit toujours).
 
-## ADR-230 — Application salarié « Mon planning » et mot de passe choisi par le responsable (v0.233, 06/12/2026)
+## ADR-230 — Application salarié « Mon planning » et mot de passe choisi par le responsable (v0.234, 06/12/2026)
 
 **Contexte.** Le porteur veut une application pour les salariés « pour les plannings seulement et rien d'autre », avec un e-mail et un mot de passe créés par le responsable.
 

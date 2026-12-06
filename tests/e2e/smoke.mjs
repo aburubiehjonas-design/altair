@@ -95,6 +95,17 @@ await step("mot de passe erroné refusé avec message", async () => {
   await ctx.close();
 });
 
+// v0.233 : Fournisseurs, Mercuriales et Meilleur prix sont réservés à la centrale d'achat ALTAIR
+// (super-administrateur ou responsable des achats). Les comptes de démonstration qui créent
+// fournisseurs et tarifs dans ce parcours reçoivent donc le rôle « responsable des achats ».
+async function setCentralPurchasing(on) {
+  const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await sql.connect();
+  try {
+    await sql.query("UPDATE users SET platform_purchasing = $1 WHERE email IN ('demo.direction@altair.local', 'demo.gerant@altair.local')", [on]);
+  } finally { await sql.end(); }
+}
+await setCentralPurchasing(true);
 const owner = await loginAs("demo.direction@altair.local");
 await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traçables", async () => {
   await owner.page.waitForURL(BASE + "/");
@@ -1213,12 +1224,16 @@ await step("tablette : module Achats (accueil, catalogue et panier, historique, 
   await p.goto(BASE + "/achats/receptions");
   await p.locator("[data-status-tabs]").getByRole("link", { name: /À recevoir/ }).waitFor();
   await shot(p, "18e-receptions-tablette");
-  await p.goto(BASE + "/fournisseurs?vue=planning");
-  await p.locator("[data-supplier-planning]").waitFor();
-  await shot(p, "18f-planning-fournisseurs-tablette");
-  await p.goto(BASE + "/achats/mercuriales");
-  await p.getByRole("heading", { name: "Mercuriales" }).waitFor();
-  await shot(p, "18g-mercuriales-tablette");
+  // Fournisseurs, mercuriales et meilleur prix : réservés à l'administration ALTAIR (v0.233), absents pour un compte client.
+  await setCentralPurchasing(false);
+  try {
+    for (const path of ["/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/comparatif"]) {
+      await p.goto(BASE + path);
+      await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+    }
+    await p.goto(BASE + "/achats/accueil");
+    assert.equal(await p.locator('a[href="/achats/mercuriales"], a[href="/fournisseurs"], a[href="/achats/comparatif"]').count(), 0, "centrale d'achat absente pour un compte client");
+  } finally { await setCentralPurchasing(true); }
   assert.equal(await p.getByRole("link", { name: "Demandes de prix" }).count(), 0, "demandes de prix retirées");
   await p.goto(BASE + "/achats/demandes-de-prix");
   await p.waitForURL(/\/achats\/commandes$/);
@@ -2728,6 +2743,8 @@ await step("design v4 : boîte à idées, recherche, configuration guidée retir
 });
 
 await step("console de la plateforme : introuvable (404) pour un compte qui n'en est pas administrateur", async () => {
+  await setCentralPurchasing(false);
+  try {
   const ctx = await browser.newContext();
   const p = await ctx.newPage();
   await p.goto(BASE + "/login");
@@ -2740,11 +2757,17 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   // Base Achats commune (v0.226) : réservée aussi au super-administrateur et au responsable des achats.
   await p.goto(BASE + "/plateforme/achats");
   await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+  // v0.233 : un compte client n'ouvre ni Fournisseurs ni Mercuriales.
+  await p.goto(BASE + "/fournisseurs");
+  await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+  await p.goto(BASE + "/achats/mercuriales");
+  await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   await p.goto(BASE + "/");
   assert.equal(await p.locator('nav a[href="/plateforme"]').count(), 0, "aucun lien Plateforme");
   assert.equal(await p.locator('nav a[href="/plateforme/achats"]').count(), 0, "aucun lien Base Achats");
   assert.equal(await p.getByText("Société de test", { exact: true }).count(), 0, "la démonstration n'est pas la société de test");
   await ctx.close();
+  } finally { await setCentralPurchasing(true); }
 });
 
 await step("studio : charte graphique, plat à la une, export PNG au format Instagram, visuel enregistré", async () => {
