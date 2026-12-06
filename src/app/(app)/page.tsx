@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getOperatingResult, getTicketMetrics } from "@/lib/services/reporting";
@@ -51,12 +52,12 @@ const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "s
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s0 = await requirePage();
   const view = viewFor(s0.org.modulePacks);
-  // Administration ALTAIR (v0.233) : l'administrateur principal n'a pas de restaurant ; sans établissement, son accueil est
+  // Administration ALTAIR (v0.234) : l'administrateur principal n'a pas de restaurant ; sans établissement, son accueil est
   // l'espace administrateur. Un membre d'un pôle de l'équipe y arrive toujours (il n'a rien à gérer dans le compte ALTAIR).
   if (s0.user.platformTeam && !s0.tablet && (!s0.user.platformAdmin || (await listEstablishments(s0.ctx)).length === 0)) redirect("/plateforme");
   // Compte « Employé » : son espace remplace le centre de commande.
   // Compte sans centre de commande : sa page d'arrivée (espace salarié, HACCP, ou premier onglet permis, MET-011).
-  if (!hasPermission(s0.ctx, "dashboard.view")) redirect(landingFor(s0.ctx, { hasEmployee: false, view }));
+  if (!hasPermission(s0.ctx, "dashboard.view")) redirect(landingFor(s0.ctx, { hasEmployee: false, view, centralPurchasing: isCentralPurchasing(s0.user) }));
   // Côté Finance et Pilotage masqué (src/lib/modules/packs.ts) : accueil des modules choisis à la place du centre de commande.
   if (!view.sides["finance-pilotage"]) {
     const sp = await searchParams;

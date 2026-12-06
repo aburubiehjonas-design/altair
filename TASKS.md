@@ -2,8 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Équipe Admin ALTAIR par pôle (HACCP, RH & Planning, Achats) : invitation, clients du module, assistance (v0.233).
-- [x] Admin ALTAIR › Inventaires de tous les comptes (lecture) + accueil Admin pour l'administrateur sans restaurant (v0.233).
+- [x] Équipe Admin ALTAIR par pôle (HACCP, RH & Planning, Achats) : invitation, clients du module, assistance (v0.234).
+- [x] Admin ALTAIR › Inventaires de tous les comptes (lecture) + accueil Admin pour l'administrateur sans restaurant (v0.234).
 - [x] Compte administrateur « Propriétaire · ALTAIR » : renommer un client depuis l'admin, profil et menu sans mention « test » (v0.230).
 - [x] Fiches techniques rangées par catégorie avec icônes (liste d'un restaurant, modifiable, rangement automatique d'après le nom) et photo du plat dès la création (v0.221).
 - [x] Espace administrateur ALTAIR : clients, fiche client, se connecter sur le compte d'un client (assistance tracée), suspendre, supprimer (v0.219).
@@ -18,7 +18,7 @@
 - [x] Planning de la semaine simplifié d'après la capture du porteur : glisser-déposer des shifts et des absences, édition sur place, volet Nouveau shift / Nouvelle absence, sélection multiple, statistiques dans un volet (v0.215).
 - [x] Planning : choix « Déplacer » ou « Dupliquer » au glisser-déposer (v0.220).
 - [x] Planning : export PDF du mois pour la comptable (v0.222).
-- [x] Site plus rapide : photos produits en base, lectures en double supprimées, animations raccourcies (v0.233).
+- [x] Site plus rapide : photos produits en base, lectures en double supprimées, animations raccourcies (v0.234).
 - [ ] Passer le bloc Nginx d'ALTAIR en HTTP/2 sur le serveur (`http2 on;`), avec l'accord du porteur.
 - [ ] Réactiver Finance et Pilotage quand le porteur le demande (`SIDES` dans `src/lib/modules/packs.ts`).
 

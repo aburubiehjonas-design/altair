@@ -11,6 +11,7 @@ import { ActiveSidebar } from "./active-sidebar";
 import { seenRelease } from "@/lib/services/account";
 import { requestDashboardLayout, requestMyEmployee } from "./request-cache";
 import { navigationFor } from "@/lib/shell/navigation";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { categoriesFor } from "@/lib/shell/categories";
 import { MODULES, isModuleStarted } from "@/lib/modules/registry";
 import { CategoryBar } from "@/components/shell/category-bar";
@@ -48,8 +49,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     limited ? 0 : countPendingDrafts(s.ctx),
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null, limited ? null : requestDashboardLayout(s.ctx)]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
-  const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewFor(s.org.modulePacks) });
-  const categories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); });
+  const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewFor(s.org.modulePacks), centralPurchasing: isCentralPurchasing(s.user) });
+  const categories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user) });
   const tools = (
     <SideTools search={nav.search} unread={notes} version={CURRENT_RELEASE.version} seenRelease={seen} platformAdmin={s.user.platformAdmin} platformTeam={s.user.platformTeam} before={<>
       <form action={switchOrganizationAction} className="nav-extra flex min-w-0 items-center gap-1.5 pb-1">

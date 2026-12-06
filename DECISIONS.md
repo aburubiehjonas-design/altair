@@ -359,7 +359,7 @@
 
 **Conséquence.** `requireEstablishment` mémorise aussi sa lecture pour l'affichage en cours (`cache` de React, seulement avec la base par défaut : une transaction relit toujours).
 
-## ADR-230 — Équipe Admin ALTAIR par pôle de module (v0.233, 06/12/2026)
+## ADR-230 — Équipe Admin ALTAIR par pôle de module (v0.234, 06/12/2026)
 
 **Contexte.** Jonas voit l'Admin ALTAIR comme une équipe de trois personnes, une par module (HACCP, RH & Planning, Achats / centrale d'achat) ; les comptes clients ne font que le nécessaire pour leur restaurant.
 

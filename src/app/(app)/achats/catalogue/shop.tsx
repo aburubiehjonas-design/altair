@@ -38,8 +38,8 @@ const proposedFor = (it: CatalogItem, supplierId: string) => {
 };
 const packPrice = (size: string, unitPrice: string) => formatEUR(Money.of(new D(unitPrice).times(size)).round());
 
-export function CatalogShop({ establishmentId, canManage, today, time, families, items, suppliers }: {
-  establishmentId: string; canManage: boolean; today: string; time: string; families: string[]; items: CatalogItem[]; suppliers: Supplier[];
+export function CatalogShop({ establishmentId, canManage, central = true, today, time, families, items, suppliers }: {
+  establishmentId: string; canManage: boolean; central?: boolean; today: string; time: string; families: string[]; items: CatalogItem[]; suppliers: Supplier[];
 }) {
   const storeKey = `altair.panier.${establishmentId}`;
   const sup = useMemo(() => new Map(suppliers.map((s) => [s.id, s])), [suppliers]);
@@ -155,11 +155,11 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
               <section key={g.s.id} className="rounded-3xl border border-border bg-surface p-5 shadow-xs" data-cart-supplier={g.s.name}>
                 <div className="flex items-center gap-3">
                   <SupplierAvatar id={g.s.id} name={g.s.name} logo={g.s.logo} />
-                  <Link href={`/fournisseurs/${g.s.id}`} className="min-w-0 flex-1 truncate text-lg font-bold text-accent underline-offset-4 hover:underline">{g.s.name}</Link>
+                  {central ? <Link href={`/fournisseurs/${g.s.id}`} className="min-w-0 flex-1 truncate text-lg font-bold text-accent underline-offset-4 hover:underline">{g.s.name}</Link> : <span className="min-w-0 flex-1 truncate text-lg font-bold">{g.s.name}</span>}
                   <p className="num text-lg font-bold">{formatEUR(g.ht)}</p>
                 </div>
                 <p className="mt-2 flex flex-wrap items-center gap-x-2 text-[13px] text-muted"><Truck className="h-4 w-4" aria-hidden />
-                  {g.s.minOrderHt ? <>Franco {formatEUR(Money.of(g.s.minOrderHt))} HT</> : <>Franco non renseigné · <Link href={`/fournisseurs/${g.s.id}`} className="font-medium text-accent hover:underline">le renseigner</Link></>}
+                  {g.s.minOrderHt ? <>Franco {formatEUR(Money.of(g.s.minOrderHt))} HT</> : <>Franco non renseigné{central && <> · <Link href={`/fournisseurs/${g.s.id}`} className="font-medium text-accent hover:underline">le renseigner</Link></>}</>}
                   {g.s.cutoff && <span className={g.s.cutoffPassed ? "text-warning" : ""}>· commander avant {g.s.cutoff}{left !== null && left > 0 ? ` (${cutoffLabel(left)})` : g.s.cutoffPassed ? " : heure passée" : ""}</span>}
                 </p>
                 {progress && g.s.minOrderHt && <MinimumBar progress={progress} min={g.s.minOrderHt} className="mt-3" />}
@@ -219,7 +219,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
                 ) : (
                   <button type="button" onClick={() => setOpt(g.s.id, { showComment: true })} className="mt-3 inline-flex items-center gap-2 text-[13px] font-semibold"><Plus className="h-4 w-4" aria-hidden />Ajouter un commentaire pour {g.s.name}</button>
                 )}
-                {!g.s.email && <p className="mt-3 flex items-start gap-2 text-[13px] text-danger"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>Aucune adresse e-mail ne reçoit les commandes de ce fournisseur : <Link href={`/fournisseurs/${g.s.id}`} className="underline">ajoutez-en une sur sa fiche</Link> (sinon, transmettez le bon vous-même).</span></p>}
+                {!g.s.email && <p className="mt-3 flex items-start gap-2 text-[13px] text-danger"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>Aucune adresse e-mail ne reçoit les commandes de ce fournisseur : {central ? <Link href={`/fournisseurs/${g.s.id}`} className="underline">ajoutez-en une sur sa fiche</Link> : "l'équipe ALTAIR doit la renseigner"} (sinon, transmettez le bon vous-même).</span></p>}
               </section>
             );
           })}
