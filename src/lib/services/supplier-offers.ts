@@ -145,25 +145,46 @@ export interface OfferPrice {
  * l'organisation, pas à un établissement : l'appelant a déjà contrôlé l'établissement de la commande.
  */
 export async function offerPricesFor(ctx: AccessContext, supplierId: string, items: { id: string; unit: string; supplierRef: string | null }[], dbx: DB = defaultDb): Promise<Map<string, OfferPrice>> {
+  if (!isUuid(supplierId)) { assertPermission(ctx, "purchases.view"); return new Map(); }
+  return (await offerPricesForSuppliers(ctx, [supplierId], items, dbx)).get(supplierId) ?? new Map();
+}
+
+/**
+ * Prix de plusieurs fournisseurs en UNE requête (v0.257) : Commander chargeait une requête par fournisseur (47 chez le pilote,
+ * chacune avec ~900 produits) puis parcourait toutes les offres pour chaque produit. Offres groupées par fournisseur et produit.
+ */
+export async function offerPricesForSuppliers(ctx: AccessContext, supplierIds: string[], items: { id: string; unit: string; supplierRef: string | null }[], dbx: DB = defaultDb): Promise<Map<string, Map<string, OfferPrice>>> {
   assertPermission(ctx, "purchases.view");
-  const out = new Map<string, OfferPrice>();
-  if (!isUuid(supplierId) || !items.length) return out;
+  const result = new Map<string, Map<string, OfferPrice>>();
+  const ids = supplierIds.filter(isUuid);
+  if (!ids.length || !items.length) return result;
+  const wanted = new Map(items.map((i) => [i.id, i]));
   const rows = await dbx.select().from(schema.supplierOffers)
-    .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), eq(schema.supplierOffers.supplierId, supplierId), isNull(schema.supplierOffers.archivedAt),
-      inArray(schema.supplierOffers.itemId, items.map((i) => i.id))));
-  for (const item of items) {
-    const mine = rows.filter((o) => o.itemId === item.id);
-    const visible = mine.filter((o) => !o.hiddenAt);
-    const chosen = pickOffer(visible.length ? visible : mine, item.supplierRef);
-    if (!chosen) continue;
-    const price = offerUnitPrice({ priceHt: chosen.priceHt, contentQuantity: chosen.contentQuantity, contentUnit: chosen.contentUnit }, item.unit);
-    // Colis propre au fournisseur : nommé à l'import (même d'une seule unité, « Bouteille 1L »), ou ancien colis de plus d'une unité.
-    const q = new D(chosen.contentQuantity);
-    const content = chosen.contentUnit === item.unit && (chosen.packLabel ? q.gt(0) : q.gt(1)) ? q.toFixed(4) : null;
-    out.set(item.id, { price: price?.toFixed(6) ?? null, offerId: chosen.id, label: chosen.label, supplierRef: chosen.supplierRef, priceDate: chosen.priceDate, count: mine.length, hidden: !visible.length,
-      packSize: content, packLabel: content ? chosen.packLabel : null });
+    .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), inArray(schema.supplierOffers.supplierId, ids), isNull(schema.supplierOffers.archivedAt)));
+  const grouped = new Map<string, Map<string, (typeof rows)[number][]>>();
+  for (const o of rows) {
+    if (!wanted.has(o.itemId)) continue;
+    const bySup = grouped.get(o.supplierId) ?? new Map<string, (typeof rows)[number][]>();
+    grouped.set(o.supplierId, bySup);
+    const l = bySup.get(o.itemId); if (l) l.push(o); else bySup.set(o.itemId, [o]);
   }
-  return out;
+  for (const sid of ids) {
+    const out = new Map<string, OfferPrice>();
+    result.set(sid, out);
+    for (const [itemId, mine] of grouped.get(sid) ?? []) {
+      const item = wanted.get(itemId)!;
+      const visible = mine.filter((o) => !o.hiddenAt);
+      const chosen = pickOffer(visible.length ? visible : mine, item.supplierRef);
+      if (!chosen) continue;
+      const price = offerUnitPrice({ priceHt: chosen.priceHt, contentQuantity: chosen.contentQuantity, contentUnit: chosen.contentUnit }, item.unit);
+      // Colis propre au fournisseur : nommé à l'import (même d'une seule unité, « Bouteille 1L »), ou ancien colis de plus d'une unité.
+      const q = new D(chosen.contentQuantity);
+      const content = chosen.contentUnit === item.unit && (chosen.packLabel ? q.gt(0) : q.gt(1)) ? q.toFixed(4) : null;
+      out.set(item.id, { price: price?.toFixed(6) ?? null, offerId: chosen.id, label: chosen.label, supplierRef: chosen.supplierRef, priceDate: chosen.priceDate, count: mine.length, hidden: !visible.length,
+        packSize: content, packLabel: content ? chosen.packLabel : null });
+    }
+  }
+  return result;
 }
 
 /** Crée ou met à jour une offre (produit et fournisseur de l'organisation). Une seule offre active par produit, fournisseur et référence. */

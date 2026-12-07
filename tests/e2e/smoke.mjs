@@ -197,11 +197,25 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   const inv = p.locator("[data-invite]");
   await inv.locator("#inv-name").fill("Claire Comptable");
   await inv.locator("#inv-email").fill("claire.compta@demo.altair.local");
+  // Rôle complet (v0.251) : dans le volet replié sous les rôles par module.
+  await inv.getByText("Ou donner un rôle complet").click();
   await inv.locator("#inv-role").selectOption("accountant");
   await inv.getByRole("button", { name: "Inviter" }).click();
   await inv.getByLabel("Lien à copier").waitFor();
   assert.match(await inv.getByLabel("Lien à copier").inputValue(), /\/bienvenue#jeton=/);
   await p.locator('[data-member="claire.compta@demo.altair.local"]').getByText("invitation en attente").waitFor();
+  // Rôles par module (v0.251) : HACCP en modification et Achats en lecture, montrés en pastilles.
+  await p.goto(BASE + "/administration");
+  const inv2 = p.locator("[data-invite]");
+  await inv2.locator("#inv-name").fill("Karim Modules");
+  await inv2.locator("#inv-email").fill("karim.modules@demo.altair.local");
+  await inv2.locator("#inv-haccp-modification").check();
+  await inv2.locator("#inv-achats-lecture").check();
+  await inv2.getByRole("button", { name: "Inviter" }).click();
+  await inv2.getByLabel("Lien à copier").waitFor();
+  const karim = p.locator('[data-member="karim.modules@demo.altair.local"]');
+  await karim.getByText("HACCP · lecture et modification").waitFor();
+  await karim.getByText("Achats · lecture").waitFor();
   await shot(p, "07-administration");
   // Double authentification retirée partout (ADR-205) : plus de carte de réglage dans l'administration.
   assert.equal(await p.locator("[data-mfa-policy]").count(), 0, "aucune carte de double authentification");
@@ -1340,6 +1354,8 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   await p.waitForURL(/\/haccp\/receptions\/[0-9a-f-]+\?ok=1/);
   await p.getByText("Livraison refusée").waitFor();
   await shot(p, "41-haccp-reception-mobile");
+  await p.goto(BASE + "/haccp/laboratoire");
+  await p.getByText("Noter un passage").first().waitFor();
   await p.goto(BASE + "/haccp");
   await p.getByText("État des enregistrements").waitFor();
   await ctx.close();
@@ -1417,6 +1433,44 @@ await step("Achats : une page « Tablettes et téléphones », l'appareil lié s
   await m.waitForURL(/\/achats\/accueil$/);
   if (await m.locator('a[href="/achats/appareils"], a[href^="/haccp"], a[href^="/pointeuse"], a[href^="/planning"], a[href^="/equipe"]').count()) throw new Error("Tablette Achats : lien vers un autre module");
   await tab.close();
+});
+
+await step("même téléphone appairé en Achats puis en HACCP : chaque module garde son appairage (v0.253)", async () => {
+  const ctx = await browser.newContext({ locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  const newCode = async (url, name) => {
+    await p.goto(BASE + url);
+    if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
+    await p.fill('input[name="name"]', name);
+    await p.click("button:has-text(\"Créer le code d'appairage\")");
+    return p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
+  };
+  const achatsCode = await newCode("/achats/appareils", "Téléphone double Achats (e2e)");
+  const haccpCode = await newCode("/haccp/appareils", "Téléphone double HACCP (e2e)");
+  await ctx.close();
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const m = await phone.newPage();
+  await m.goto(BASE + "/tablette?code=" + achatsCode);
+  await m.click("button:has-text(\"Appairer l'appareil\")");
+  await m.waitForURL(/\/achats\/accueil$/);
+  // QR code HACCP scanné ensuite : le formulaire s'affiche (avant : retour direct sur Achats).
+  await m.goto(BASE + "/tablette?code=" + haccpCode);
+  await m.click("button:has-text(\"Appairer l'appareil\")");
+  await m.waitForURL(/\/haccp$/);
+  await m.locator("[data-tablet-home]").waitFor();
+  assert.equal(await m.locator('link[rel="manifest"]').getAttribute("href"), "/api/pwa/haccp");
+  // Les deux modules restent ouverts, chacun sur sa page ; le reste d'ALTAIR reste fermé.
+  await m.goto(BASE + "/achats/accueil");
+  await m.locator('[data-tablet="achats"]').waitFor();
+  await m.goto(BASE + "/haccp");
+  await m.locator("[data-tablet-home]").waitFor();
+  await m.goto(BASE + "/equipe");
+  await m.waitForURL(/\/(haccp|achats\/accueil)$/);
+  await phone.close();
 });
 
 await step("HACCP sur téléphone : nettoyage, liste de contrôle avec un « Non », contrôle d'huile non conforme", async () => {

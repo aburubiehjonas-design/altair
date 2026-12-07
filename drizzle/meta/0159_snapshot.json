@@ -1,5 +1,5 @@
 {
-  "id": "41c5a048-988e-45f5-a490-7d2c4bb58240",
+  "id": "a436f865-459c-4ee5-b9fa-9f1fff6ad894",
   "prevId": "d02923f8-aed2-49f4-b7e9-32cb2bcceb72",
   "version": "7",
   "dialect": "postgresql",
@@ -26760,25 +26760,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "net_quantity": {
-          "name": "net_quantity",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "net_unit": {
-          "name": "net_unit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "restricted": {
-          "name": "restricted",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "price_date": {
           "name": "price_date",
           "type": "date",
@@ -26917,10 +26898,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "platform_offers_net_ck": {
-          "name": "platform_offers_net_ck",
-          "value": "(\"platform_catalog_offers\".\"net_quantity\" IS NULL AND \"platform_catalog_offers\".\"net_unit\" IS NULL) OR (\"platform_catalog_offers\".\"net_quantity\" > 0 AND \"platform_catalog_offers\".\"net_unit\" IN ('L', 'cl', 'kg', 'g'))"
-        },
         "platform_offers_price_ck": {
           "name": "platform_offers_price_ck",
           "value": "\"platform_catalog_offers\".\"price_ht\" >= 0 AND \"platform_catalog_offers\".\"content_quantity\" > 0"
@@ -27133,108 +27110,6 @@
           "value": "\"platform_catalog_suppliers\".\"order_cutoff\" IS NULL OR \"platform_catalog_suppliers\".\"order_cutoff\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.platform_offer_assignments": {
-      "name": "platform_offer_assignments",
-      "schema": "",
-      "columns": {
-        "offer_id": {
-          "name": "offer_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "platform_offer_assignments_org_idx": {
-          "name": "platform_offer_assignments_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "platform_offer_assignments_offer_id_platform_catalog_offers_id_fk": {
-          "name": "platform_offer_assignments_offer_id_platform_catalog_offers_id_fk",
-          "tableFrom": "platform_offer_assignments",
-          "tableTo": "platform_catalog_offers",
-          "columnsFrom": [
-            "offer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "platform_offer_assignments_organization_id_organizations_id_fk": {
-          "name": "platform_offer_assignments_organization_id_organizations_id_fk",
-          "tableFrom": "platform_offer_assignments",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "platform_offer_assignments_created_by_users_id_fk": {
-          "name": "platform_offer_assignments_created_by_users_id_fk",
-          "tableFrom": "platform_offer_assignments",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "platform_offer_assignments_offer_id_organization_id_pk": {
-          "name": "platform_offer_assignments_offer_id_organization_id_pk",
-          "columns": [
-            "offer_id",
-            "organization_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.platform_settings": {
@@ -44895,7 +44770,8 @@
         "viewer",
         "rh",
         "controller",
-        "purchasing"
+        "purchasing",
+        "module"
       ]
     }
   },

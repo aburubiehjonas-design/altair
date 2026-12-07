@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Nouveautés : versions regroupées par palier de dix, 10 paliers par page, pagination « Précédent · 1 / 3 · Suivant » comme Commander (v0.254).
 - [x] Paie : export PDF et Excel au format de l'export du mois ; planning : fériés, vacances, dates importantes ; « Notes et événements » retiré (v0.247).
 - [ ] Vacances scolaires 2028-2029 et 2029-2030 : à ajouter dès la publication des arrêtés (K-289).
 - [x] Planning : modifier les jours et mois passés (shifts validés modifiables directement, calendrier pour choisir la date) (v0.243).
@@ -52,6 +53,14 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (07/12/2026, v0.256 « Un e-mail par accès salarié »)
+- [x] E-mail avec le lien de l'application du module pour chaque accès ajouté sur la fiche salarié
+- [x] Lien de l'application à côté de chaque case d'accès
+
+## Terminé (07/12/2026, v0.251 « Rôles par module pour les membres invités »)
+- [x] Invitation et modification d'un membre : Aucun / Lecture seule / Lecture et modification par module (HACCP, RH & Planning, Achats)
+- [x] Menu, téléphone et contrôles serveur limités aux modules donnés (rôle de base `module` + accès ajoutés)
 
 ## Terminé (06/12/2026, v0.224 « Une icône par module sur l'écran d'accueil »)
 - [x] Manifeste et icônes par module (HACCP, Achats, Planning, Pointeuse), installation depuis la page du module

@@ -17,16 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.258.0",
-    date: "2026-12-07",
-    title: "Réception produit par produit",
-    highlights: [
-      { text: "À la réception, touchez un produit : une fenêtre montre la quantité commandée et reçue (− et +), le prix commandé et reçu, et un commentaire. Ce qui manque ou coûte plus cher passe en rouge.", href: "/achats/receptions" },
-      { text: "Les écarts arrivent directement dans la demande d'avoir de la réception, à valider et envoyer en un clic." },
-    ],
-  },
-  {
-    version: "0.256.0",
+    version: "0.259.0",
     date: "2026-12-07",
     title: "Commander : seulement les jours où le fournisseur peut livrer",
     highlights: [
@@ -36,7 +27,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.255.0",
+    version: "0.258.0",
     date: "2026-12-07",
     title: "Base Achats : détail de chaque prix et restaurants autorisés",
     highlights: [
@@ -46,13 +37,72 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.253.0",
+    version: "0.257.0",
+    date: "2026-12-07",
+    title: "Commander sur téléphone : panier visible et pages de 50",
+    highlights: [
+      { text: "Sur téléphone, « Voir mon panier » reste au-dessus de la barre du bas.", href: "/achats/catalogue" },
+      { text: "Commander s'affiche par pages de 50 produits dans chaque catégorie (Précédent, numéro de page, Suivant) : la liste est bien plus rapide.", href: "/achats/catalogue" },
+      { text: "Mercuriales : catégories et pages de 50 dans Produits et Références fournisseurs.", href: "/achats/mercuriales" },
+    ],
+    fixes: ["Les photos des produits s'affichent sur la tablette Achats (elles apparaissaient avec un « ? »)."],
+  },
+  {
+    version: "0.256.0",
+    date: "2026-12-07",
+    title: "Un e-mail par accès salarié avec l'application à installer",
+    highlights: [
+      { text: "Fiche salarié › Accès : quand vous cochez un accès (Mon planning, Espace salarié, HACCP, RH et planning), le salarié reçoit un e-mail pour cet accès avec le lien de l'application à installer sur son téléphone et la marche à suivre (iPhone et Android).", href: "/equipe" },
+      { text: "À côté de chaque accès, le lien de l'application remplace le descriptif : vous pouvez aussi le copier et l'envoyer vous-même." },
+      { text: "Un accès déjà ouvert ne renvoie pas d'e-mail." },
+    ],
+  },
+  {
+    version: "0.255.0",
     date: "2026-12-07",
     title: "Inventaire chiffré : liquide, solide alimentaire, non alimentaire",
     highlights: [
       { text: "Chaque inventaire donne quatre totaux : complet, liquide (boissons), solide alimentaire et solide non alimentaire (produits ménagers, entretien), d'après la catégorie de la fiche produit.", href: "/stocks/inventaires" },
       { text: "Pendant le comptage, filtres par groupe et chiffrage estimé en direct." },
       { text: "Fiche produit : quatre catégories claires au lieu de la liste comptable." },
+    ],
+  },
+  {
+    version: "0.254.0",
+    date: "2026-12-07",
+    title: "Nouveautés rangées par palier et par page",
+    highlights: [
+      { text: "Les versions sont regroupées par palier de dix (0.250 à 0.259, 0.240 à 0.249…) : un bloc par palier, qui s'ouvre d'un clic.", href: "/nouveautes" },
+      { text: "10 paliers par page, avec « Précédent », le numéro de page et « Suivant », comme dans Commander." },
+    ],
+  },
+  {
+    version: "0.253.0",
+    date: "2026-12-07",
+    title: "Icônes des modules : HACCP, Achats et Planning bien séparés",
+    highlights: [
+      { text: "Un même téléphone peut être lié à la fois à HACCP et à Achats : scanner le QR code HACCP n'envoie plus sur Commandes, et chaque icône de l'écran d'accueil s'ouvre sur son module." },
+      { text: "Arrivé sur un module depuis le menu, la page se recharge une fois sur téléphone : « Sur l'écran d'accueil » crée bien l'icône de ce module, pas celle de la page précédente." },
+    ],
+    fixes: ["Le QR code d'appairage HACCP renvoyait sur Achats quand le téléphone était déjà lié à Achats."],
+  },
+  {
+    version: "0.252.0",
+    date: "2026-12-07",
+    title: "HACCP : prélèvements laboratoire",
+    highlights: [
+      { text: "Nouveau registre « Prélèvements laboratoire » dans Registres et réglages : notez chaque passage du laboratoire (date, prélèvements, résultat) et joignez le rapport ou le dossier du passage (photo ou PDF).", href: "/haccp/laboratoire" },
+      { text: "Déposez le contrat du laboratoire comme pour les nuisibles ; ALTAIR indique le prochain passage attendu." },
+    ],
+  },
+  {
+    version: "0.251.0",
+    date: "2026-12-07",
+    title: "Inviter un membre avec ses rôles par module",
+    highlights: [
+      { text: "Administration › Inviter un membre : pour chaque module (HACCP, RH & Planning, Achats), choisissez « Aucun », « Lecture seule » ou « Lecture et modification ». Une même personne peut avoir plusieurs rôles.", href: "/administration" },
+      { text: "La personne ne voit que ses modules : les autres n'apparaissent ni dans son menu ni sur son téléphone, et en lecture seule elle consulte sans rien pouvoir changer." },
+      { text: "Les rôles se changent à tout moment avec « Modifier l'accès ». Les rôles complets (directeur, comptable…) restent possibles." },
     ],
   },
   {
@@ -2520,4 +2570,49 @@ export const CURRENT_RELEASE: ReleaseNote = RELEASES[0];
 
 export function formatReleaseDate(iso: string) {
   return new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+}
+
+/** Un palier regroupe les versions d'une même dizaine (ex. 0.240 à 0.249). */
+export type ReleaseTier = {
+  /** Clé stable, ex. « 0.24 ». */
+  key: string;
+  /** Libellé affiché, ex. « Versions 0.240 à 0.249 ». */
+  label: string;
+  releases: ReleaseNote[];
+  /** Dates AAAA-MM-JJ de la plus ancienne et de la plus récente version du palier. */
+  from: string;
+  to: string;
+};
+
+/** Paliers affichés par page sur la page « Nouveautés » (demande du porteur, 07/12/2026). */
+export const RELEASE_TIERS_PER_PAGE = 10;
+
+/**
+ * Regroupe les notes (déjà triées de la plus récente à la plus ancienne) par palier
+ * de dix versions mineures : 0.250–0.259, 0.240–0.249, … L'ordre est conservé.
+ */
+export function groupReleasesByTier(releases: readonly ReleaseNote[]): ReleaseTier[] {
+  const tiers: ReleaseTier[] = [];
+  for (const r of releases) {
+    const [major = "0", minor = "0"] = r.version.split(".");
+    const start = Math.floor(Number(minor) / 10) * 10;
+    const key = `${major}.${start / 10}`;
+    let tier = tiers[tiers.length - 1];
+    if (!tier || tier.key !== key) {
+      tier = { key, label: `Versions ${major}.${start} à ${major}.${start + 9}`, releases: [], from: r.date, to: r.date };
+      tiers.push(tier);
+    }
+    tier.releases.push(r);
+    if (r.date < tier.from) tier.from = r.date;
+    if (r.date > tier.to) tier.to = r.date;
+  }
+  return tiers;
+}
+
+/** Découpe les paliers en pages ; la page demandée est ramenée entre 1 et le nombre de pages. */
+export function paginateReleaseTiers(tiers: readonly ReleaseTier[], requested: unknown, perPage = RELEASE_TIERS_PER_PAGE) {
+  const pages = Math.max(1, Math.ceil(tiers.length / perPage));
+  const n = typeof requested === "string" ? Number.parseInt(requested, 10) : NaN;
+  const page = Math.min(pages, Math.max(1, Number.isFinite(n) ? n : 1));
+  return { page, pages, tiers: tiers.slice((page - 1) * perPage, page * perPage) };
 }

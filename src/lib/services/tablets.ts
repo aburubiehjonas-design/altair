@@ -36,7 +36,7 @@ export const TABLET_PERMISSIONS: Record<TabletMode, readonly Permission[]> = {
 /** Page d'accueil de l'appareil une fois appairé. */
 export const TABLET_HOME: Record<TabletMode, string> = { pointeuse: "/tablette", haccp: "/haccp", achats: "/achats/accueil" };
 /** Pages ouvertes par module (en plus de /tablette). */
-const TABLET_PATHS: Record<TabletMode, readonly string[]> = { pointeuse: [], haccp: ["/haccp"], achats: ["/achats", "/fournisseurs", "/stocks", "/menus"] };
+const TABLET_PATHS: Record<TabletMode, readonly string[]> = { pointeuse: [], haccp: ["/haccp"], achats: ["/achats", "/fournisseurs", "/stocks", "/menus", "/produits/photo", "/media"] };
 /** Gestion des appareils : jamais depuis un appareil appairé, même dans son module (v0.213). */
 const TABLET_DENIED_PATHS: readonly string[] = ["/tablettes", "/haccp/appareils", "/pointeuse/appareils", "/achats/appareils"];
 /** Pages ouvertes sur la tablette (tout le reste renvoie vers /tablette, puis vers l'accueil de son module). */
@@ -45,6 +45,19 @@ export function tabletAllowedPath(mode: TabletMode, hasOperator: boolean, path: 
   if (under("/tablette")) return true;
   if (TABLET_DENIED_PATHS.some(under)) return false;
   return hasOperator && TABLET_PATHS[mode].some(under);
+}
+
+/** Page d'entrée commune des appareils appairés. */
+export const isTabletRoot = (path: string) => path === "/tablette";
+
+/**
+ * Ordre d'essai des témoins d'appairage d'un navigateur (v0.253) : un par module (borne de pointage d'abord, puis HACCP,
+ * puis Achats), puis l'ancien témoin unique. Sans doublon ni valeur vide. Règle pure.
+ */
+export function tabletTokenOrder(perMode: readonly { mode: TabletMode; token: string | null }[], legacy: string | null): string[] {
+  const order: TabletMode[] = ["pointeuse", "haccp", "achats"];
+  const tokens = order.map((m) => perMode.find((p) => p.mode === m)?.token ?? null);
+  return [...new Set([...tokens, legacy].filter((t): t is string => !!t))];
 }
 
 export const PAIRING_MINUTES = 15;

@@ -1,34 +1,71 @@
 # Journal des modifications
 
-## [0.258.0] — 07/12/2026 — Réception produit par produit, écarts envoyés dans la demande d'avoir
-
-### Ajouté (Jonas, 07/12/2026 : « en cliquant sur chaque produit livré reçu […] petit pop-up au centre […] quantité commandée à côté reçue […] + ou − […] prix commandé et à côté prix reçu […] commentaire facultatif […] enregistrer » ; « si moins ou pas bon mettre en rouge » ; maquette validée par carte)
-- **Fenêtre de réception** : chaque produit de la réception s'ouvre dans une fenêtre au centre (`data-reception-modal`) : quantité commandée et reçue (préremplie, boutons − et +), prix commandé et prix reçu, température, commentaire facultatif, DLC et lot repliés, « Enregistrer ». Quantité en moins ou prix différent : en rouge avec ⚠ et l'écart chiffré (« 1 kg en moins », « 4,18 € de plus par kg »). La ligne passe « Conforme » ou « Écart ».
-- **Écarts dans la demande d'avoir** : à la validation de la réception, les écarts partent dans la demande d'avoir créée automatiquement (v0.250), avec le commentaire saisi sur chaque ligne (`credit-auto.ts`) ; elle se valide et s'envoie en un clic comme avant, jamais d'e-mail automatique.
-
-## [0.256.0] — 07/12/2026 — Commander : seulement les jours où le fournisseur peut livrer
+## [0.259.0] — 07/12/2026 — Commander : seulement les jours où le fournisseur peut livrer
 
 ### Ajouté (Jonas, 07/12/2026 : « bien mettre en évidence A pour B […] quand je sélectionne le jour, j'ai bien ce jour-là c'est sûr je reçois la commande, et impossible si je clique sur un jour où ce n'est pas possible »)
 - **Panier** : pour chaque fournisseur, « Commande lun. pour mar. · jeu. pour ven. · avant 21 h » calculé depuis ses jours de livraison, son délai et son heure limite (`orderForDeliveryLabel`).
 - **Date de livraison** : un calendrier des 14 prochains jours remplace le champ date ; seuls les jours réellement livrables si l'on commande maintenant (jour de livraison, délai, heure limite passée ou non) sont cliquables, les autres sont barrés et désactivés (`deliveryCalendar`, `isDeliverable` dans `src/lib/purchasing/order-day.ts`).
 - **Contrôle à l'enregistrement** : une date impossible est refusée par le serveur avec la première livraison possible (« Primeur ne peut pas livrer le dimanche 6 décembre : première livraison possible le lundi 7 décembre »). Fournisseur sans jours, délai ni heure limite renseignés : toute date à partir de demain.
 
-## [0.255.0] — 07/12/2026 — Base Achats : détail de chaque prix, restaurants autorisés, familles sans doublon
+## [0.258.0] — 07/12/2026 — Base Achats : détail de chaque prix, restaurants autorisés, familles sans doublon
 
 ### Ajouté (Jonas, 07/12/2026 : « la possibilité de modifier chaque produit de la mercuriale du fournisseur avec des détails : prix HT, contenance, poids, unité […] et la possibilité de choisir quels restaurants peuvent utiliser tel et tel produit chez le fournisseur »)
-- **Admin ALTAIR › Base Achats** : chaque prix d'un fournisseur se modifie en détail (« Modifier ») : prix HT, conditionnement (Colis, Carton, Pack de 6, 12, 24, Pièce, Kg, Bouteille, Litre, Fût, Botte, Paquet), contenu, poids ou volume d'une unité avec son unité (L, cl, kg, g), référence et libellé fournisseur. Depuis « Fournisseurs et prix » comme depuis la fiche d'un produit (« Prix chez les fournisseurs »). « Pack de 6 » sans contenu saisi = 6 unités. Colonnes `platform_catalog_offers.net_quantity` / `net_unit` (migration `0159_offres_reservees`).
+- **Admin ALTAIR › Base Achats** : chaque prix d'un fournisseur se modifie en détail (« Modifier ») : prix HT, conditionnement (Colis, Carton, Pack de 6, 12, 24, Pièce, Kg, Bouteille, Litre, Fût, Botte, Paquet), contenu, poids ou volume d'une unité avec son unité (L, cl, kg, g), référence et libellé fournisseur. Depuis « Fournisseurs et prix » comme depuis la fiche d'un produit (« Prix chez les fournisseurs »). « Pack de 6 » sans contenu saisi = 6 unités. Colonnes `platform_catalog_offers.net_quantity` / `net_unit` (migration `0161_offres_reservees`).
 - **Restaurants autorisés, prix par prix** : « Restaurants : tous » ou « Seulement ceux cochés » (comptes abonnés Achats). Un restaurant coché reçoit aussitôt le prix (et le fournisseur, le produit s'il ne les a pas) ; un restaurant décoché le perd. Les nouveaux abonnés et l'attribution des fournisseurs par compte respectent ce choix (`platform_offer_assignments`, `platform_catalog_offers.restricted`).
 
 ### Ajouté (Jonas, 07/12/2026 : « mettre un menu avec les familles déjà proposées pour éviter d'en ajouter d'autres avec des fautes d'orthographe ou doublons »)
 - **Familles** : un menu des familles existantes à la création et à la modification d'un produit (Base Achats, fiche produit du restaurant) et d'un fournisseur de la base ; « Nouvelle famille… » reste possible, mais une saisie qui ressemble à une famille existante (majuscules, accents, pluriel, une ou deux lettres de différence) est ramenée à celle-ci (`src/lib/purchasing/families.ts`).
 
-## [0.253.0] — 07/12/2026 — Inventaire chiffré par groupe : liquide, solide alimentaire, solide non alimentaire
+## [0.257.0] — 07/12/2026 — Commander sur téléphone : panier visible, pages de 50, photos sur la tablette
+
+### Corrigé (Jonas, 07/12/2026, capture iPhone : « Voir mon panier […] il est derrière » ; « j'ai l'impression ça bug et long »)
+- **« Voir mon panier » au-dessus de la barre du bas** : sur iPhone, la zone du geste (safe area) était comptée deux fois par la barre flottante du module Achats, qui recouvrait le panier. La barre fait maintenant 4,5 rem fixes et, quand elle est affichée, `--tabbar-h` vaut son bord haut (`:root:has([data-module-tabbar])`, `globals.css`) : le panier et les barres d'action collées en bas (réception, inventaire) passent au-dessus. Vérifié au navigateur (iPhone 13 simulé, sans zone de geste) ; la zone du geste d'un vrai iPhone reste à confirmer sur l'appareil.
+- **Photos « ? » sur la tablette Achats** : une tablette appairée n'avait pas le droit d'ouvrir `/produits/photo/…` ni `/media/…` (photos des produits), d'où des images cassées. Ajoutés aux pages de la tablette Achats (`tablets.ts`, test).
+
+### Ajouté (Jonas, 07/12/2026 : « mettre sur chaque catégorie des pages […] 50 produits suffit par page avec des boutons avant et arrière et au milieu le numéro de la page » ; « dans Mercuriales aussi […] par page de 50 »)
+- **Commander par pages de 50** : la catégorie choisie (ou Tous) se lit page par page, « Précédent · n / N · Suivant », retour en haut de la liste ; la page revient à 1 quand on change de catégorie, de recherche, de fournisseur ou de favoris.
+- **Onglet Commandes lent ou qui « ne marche pas »** (Jonas, 07/12 : « quand je clique sur Commandes ça fonctionne pas […] très long à afficher ») : la barre « Voir mon panier » recouvrait le haut de la barre du bas, un appui sur Commandes ouvrait donc le panier (corrigé ci-dessus). Les prix de tous les fournisseurs se chargent en une requête au lieu d'une par fournisseur (`offerPricesForSuppliers`, 47 requêtes chez le pilote), et la page n'envoie au téléphone que les champs affichés (`ShopItem`) : environ un tiers de données en moins.
+- **Commander plus rapide** : 50 lignes dessinées au lieu de 906 ; recherche qui ne bloque plus la frappe (`useDeferredValue`) ; liste filtrée et compteurs recalculés seulement quand un filtre change, plus à chaque « + ».
+- **Mercuriales** : catégories (familles des produits, avec leur image, « Autres » pour les produits sans famille) dans Produits et dans Références fournisseurs, et pages de 50 lignes (paramètres `famille` et `page`, gardés avec le fournisseur et la recherche).
+
+## [0.256.0] — 07/12/2026 — Un e-mail par accès salarié avec l'application à installer
+
+### Ajouté (Jonas, 07/12/2026 : « quand j'ajoute un Accès salarié sur sa fiche quil recois un email pour chaque accés pour quil telecharge a chaque fois l'application pour tel et tel module » ; « a cote de chaque module mettre le lien aussi au lieu du descriptif »)
+- **Un e-mail par accès ajouté** (`kind: app_install`, boîte d'envoi de l'organisation) à l'ouverture de l'accès (`grantEmployeeAccess`, aussi en lot) et à la modification des cases (`setEmployeeAccessParts`) : lien de l'application du module (Mon planning → `/mon-planning`, Espace salarié → `/moi`, HACCP → `/haccp`, RH et planning → `/planning` et `/pointeuse`, icônes par module de la v0.224), marche à suivre iPhone et Android, et comment se connecter (mot de passe à choisir avec l'invitation, donné par le responsable, ou habituel). Un accès déjà ouvert ou retiré n'envoie rien. Règles `src/lib/team/app-install.ts` ; nombre d'e-mails inscrit à l'audit (`appMails`). Envoi immédiat après l'action.
+- **Fiche salarié › Accès donnés** : le lien complet de l'application (adresse du site) remplace le descriptif à côté de chaque case.
+
+## [0.255.0] — 07/12/2026 — Inventaire chiffré par groupe : liquide, solide alimentaire, solide non alimentaire
 
 ### Ajouté (Jonas, 07/12/2026 : « bien mettre les catégories par rapport aux fiches produit pour bien distinguer le chiffrage de l'inventaire complet, celui du liquide, celui solide alimentaire et solide non alimentaire »)
 - **Chiffrage par groupe** (`src/lib/stock/inventory-groups.ts`) tiré de la catégorie de la fiche produit : Liquide (boissons), Solide alimentaire (denrées), Solide non alimentaire (produits ménagers, entretien, emballages, tout le reste). Inventaire validé : quatre totaux (complet + trois groupes) en tête, tableau rangé par groupe avec sous-total ; liste des inventaires : les trois montants sous le total.
 - **Pendant le comptage** : filtres Tout / Liquide / Solide alimentaire / Solide non alimentaire et chiffrage estimé en direct au dernier prix connu (la valeur définitive reste calculée à la validation).
 - **Fiche produit** : le champ Catégorie ne propose plus que Boissons (liquide), Alimentaire (solide), Produits ménagers et entretien (non alimentaire), Autre non alimentaire ; une ancienne catégorie reste proposée pour ne pas la perdre.
 - **Import d'inventaire** : un produit d'entretien ou ménager (colonne catégorie ou libellé : liquide vaisselle, javel, sacs poubelle…) est créé en non alimentaire, plus en alimentaire.
+
+
+## [0.254.0] — 07/12/2026 — Nouveautés par palier et par page
+
+### Modifié (Jonas, 07/12/2026 : « /nouveautes pareille par page et 10 par page et regroupe par palier comme ça moins de page »)
+- **Page Nouveautés** (`/nouveautes`, super-administrateur) : versions regroupées par palier de dix versions mineures (`groupReleasesByTier`, `src/lib/releases.ts`), un bloc repliable par palier (le plus récent ouvert), 10 paliers par page (`paginateReleaseTiers`, `?page=N`, page hors bornes ramenée entre 1 et la dernière).
+- **Pagination « ← Précédent · 1 / 3 · Suivant → »** comme Commander : composant réutilisable `src/components/ui/pager.tsx`.
+- Bloc « Vos idées devenues réalité » retiré du code (boîte à idées supprimée le 05/12, il était toujours vide).
+## [0.253.0] — 07/12/2026 — Icônes des modules vraiment séparées
+
+### Corrigé (signalé par Jonas le 07/12/2026 : « quand je veux scanner celui HACCP il me renvoie sur le site commande »)
+- **Un appairage par module sur le même navigateur** : le témoin de tablette devient un témoin par module (`<témoin>_haccp`, `_achats`, `_pointeuse`, `tabletCookieName`), l'ancien témoin unique reste lu. `currentTablet` choisit l'appairage dont le module ouvre la page demandée (`tabletTokenOrder`, `tabletAllowedPath`). `/tablette?code=` affiche le formulaire même si l'appareil est déjà lié à un autre module ; après l'appairage, redirection directe vers l'accueil du module (`TABLET_HOME`). Le proxy reconnaît les nouveaux témoins pour la page d'accueil.
+- **Manifeste du bon module** (`ManifestSync`, mises en page HACCP, Achats, Planning, Pointeuse) : sur téléphone et tablette hors application installée, une page de module atteinte par navigation interne se recharge une fois, pour que Safari et Chrome lisent son manifeste (sinon l'icône ajoutée était celle de la page précédente).
+
+## [0.252.0] — 07/12/2026 — HACCP : prélèvements laboratoire
+
+### Ajouté (Jonas, 07/12/2026 : « rajouter Prélèvement laboratoire, et pareil dates, transmettre un dossier du passage, et aussi le contrat comme les nuisibles »)
+- **Prélèvements laboratoire** (`/haccp/laboratoire`, dans Registres et réglages, sur le modèle des Nuisibles) : registre des passages du laboratoire (date, technicien, prélèvements, résultat « En attente / Conforme / Non conforme » avec remarque, à noter plus tard quand les analyses reviennent), rapport ou dossier du passage joint (photo ou PDF, en notant le passage ou ensuite), contrat du laboratoire (prestataire, contact, dates, passages par an) avec le document du contrat. Prochain passage attendu calculé, retard et contrat échu signalés. Tables `lab_contracts`, `lab_visits`, `lab_documents` (migration `0160_prelevements_laboratoire`) : passage jamais effacé (annulation motivée, garde `altair_lab_visit_guard`), document retiré masqué et gardé. Composant de documents partagé avec les Nuisibles (`src/components/haccp/doc-strip.tsx`).
+## [0.251.0] — 07/12/2026 — Rôles par module pour les membres invités
+
+### Ajouté (Jonas, 07/12/2026 : « quand Inviter un membre […] mettre le ROLE ou plusieurs a une seule personne il aura vu et lecture et modification juste sur les modules concernés » ; maquette validée par carte)
+- **Rôles par module** à l'invitation et dans « Modifier l'accès » (Administration › Membres) : une ligne par module du compte (packs HACCP, RH & Planning, Achats), niveau « Aucun », « Lecture seule » ou « Lecture et modification », plusieurs modules possibles. Catalogue `src/lib/auth/module-roles.ts` (lecture seule = droits `.view` seulement, vérifié par un test ; aucun droit de direction, tableau de bord, finances ou membres).
+- **Pas de second système de droits** : nouveau rôle de base `module` (« Rôles par module », aucun droit propre, migration `0159_role_par_module` : valeur ajoutée à l'énumération `member_role`), les droits des modules choisis sont enregistrés dans `memberships.permissions_added` comme les accès personnalisés. Menu, onglets du téléphone, page d'arrivée et contrôles serveur suivent ces droits réels (navigation existante). Changer vers un rôle complet efface les droits de module ; l'inverse remplace les accès personnalisés.
+- Liste des membres : pastilles de couleur « HACCP · lecture et modification », « Achats · lecture » ; e-mail d'invitation : modules et niveaux. Audit `member.invite` / `member.update` avec les droits donnés.
+- Rôle complet (directeur, administrateur, comptable…) toujours disponible dans le volet replié « Ou donner un rôle complet ».
 
 ## [0.250.0] — 07/12/2026 — Réception automatique : avoir créé tout seul, écart de prix calculé, températures HACCP
 

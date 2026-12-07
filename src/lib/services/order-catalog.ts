@@ -19,7 +19,7 @@ import { rankOffers } from "@/lib/purchasing/best-supplier";
 import { productImage } from "@/lib/purchasing/product-images";
 import { requireEstablishment } from "./scope";
 import { stockLevels } from "./products";
-import { offerPricesFor } from "./supplier-offers";
+import { offerPricesForSuppliers } from "./supplier-offers";
 import { orderPlan } from "./order-planning";
 import { OrderError, createOrder, emailOrderToSupplier, feeRule, saveOrderDraft, sendOrder, type OrderEmailResult } from "./orders";
 import { writeAudit } from "./audit";
@@ -121,8 +121,7 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
   const active = levels.filter((r) => !r.item.archivedAt);
   const itemsRef = active.map((r) => ({ id: r.item.id, unit: r.item.unit, supplierRef: r.item.supplierRef }));
   const supIds = new Set(sups.map((s) => s.id));
-  const offerMaps = new Map(await Promise.all(offerSuppliers.filter((o) => supIds.has(o.id))
-    .map(async (o) => [o.id, await offerPricesFor(ctx, o.id, itemsRef, dbx)] as const)));
+  const offerMaps = await offerPricesForSuppliers(ctx, offerSuppliers.map((o) => o.id).filter((id) => supIds.has(id)), itemsRef, dbx);
   let suggested = new Map<string, string>();
   try {
     const plan = await orderPlan(ctx, establishmentId, now, dbx);
@@ -221,7 +220,7 @@ export async function submitCart(ctx: AccessContext, input: CartInput, orgName: 
       if (!s) throw new OrderError("Fournisseur introuvable ou archivé.");
       const opt = data.suppliers?.[sid];
       if (opt?.expectedDate && opt.expectedDate < today) throw new OrderError(`${s.name} : la date de livraison est passée.`);
-      // v0.256 : jamais une date que le fournisseur ne peut pas tenir (jours de livraison, délai, heure limite).
+      // v0.259 : jamais une date que le fournisseur ne peut pas tenir (jours de livraison, délai, heure limite).
       const rhythm = { deliveryDays: s.deliveryDays, cutoff: s.cutoff, leadTimeDays: s.leadTimeDays };
       if (opt?.expectedDate && !isDeliverable(opt.expectedDate, today, hhmmParis(now), rhythm)) {
         const first = earliestDelivery(today, hhmmParis(now), rhythm);

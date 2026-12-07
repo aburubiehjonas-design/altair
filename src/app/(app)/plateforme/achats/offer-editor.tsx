@@ -25,7 +25,7 @@ export function offerSummary(o: CatalogOffer) {
 }
 
 /**
- * Un prix de la mercuriale d'un fournisseur, modifiable en détail (v0.255, demande du porteur du 07/12/2026) : prix HT,
+ * Un prix de la mercuriale d'un fournisseur, modifiable en détail (v0.258, demande du porteur du 07/12/2026) : prix HT,
  * conditionnement, contenu, poids ou volume et son unité, référence ; et les restaurants qui peuvent l'utiliser.
  */
 export function OfferEditor({ o, title, clients }: { o: CatalogOffer; title: string; clients: Client[] }) {
