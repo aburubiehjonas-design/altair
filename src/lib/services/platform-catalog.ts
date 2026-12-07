@@ -116,7 +116,7 @@ async function loadItem(tx: Tx | DB, id: string) {
   return row;
 }
 
-/** Famille ramenée à une famille existante de la base si elle lui ressemble (v0.258 : pas de doublon ni de faute). */
+/** Famille ramenée à une famille existante de la base si elle lui ressemble (v0.259 : pas de doublon ni de faute). */
 async function catalogFamily(dbx: DB | Tx, family: string | null) {
   if (!family) return null;
   const rows = await dbx.selectDistinct({ f: T().family }).from(T()).where(isNull(T().archivedAt));

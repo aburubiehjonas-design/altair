@@ -3,7 +3,7 @@ import { deliveryCalendar, isDeliverable, orderForDeliveryLabel } from "@/lib/pu
 
 // 2026-12-07 est un lundi.
 const r = { deliveryDays: [2, 5], cutoff: "21:00", leadTimeDays: 1 };
-describe("dates de livraison possibles (v0.259)", () => {
+describe("dates de livraison possibles (v0.260)", () => {
   it("avant l'heure limite : mardi possible, mercredi jamais (pas un jour de livraison)", () => {
     expect(isDeliverable("2026-12-08", "2026-12-07", "18:00", r)).toBe(true);
     expect(isDeliverable("2026-12-09", "2026-12-07", "18:00", r)).toBe(false);

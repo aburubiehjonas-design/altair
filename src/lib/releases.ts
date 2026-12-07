@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.260.0",
+    version: "0.261.0",
     date: "2026-12-07",
     title: "Réception produit par produit",
     highlights: [
@@ -26,7 +26,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.259.0",
+    version: "0.260.0",
     date: "2026-12-07",
     title: "Commander : seulement les jours où le fournisseur peut livrer",
     highlights: [
@@ -36,13 +36,21 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.258.0",
+    version: "0.259.0",
     date: "2026-12-07",
     title: "Base Achats : détail de chaque prix et restaurants autorisés",
     highlights: [
       { text: "Admin ALTAIR › Base Achats : chaque prix d'un fournisseur se modifie en détail (prix HT, conditionnement, contenu, poids ou volume en L, cl, kg ou g)." },
       { text: "Pour chaque prix, choisissez les restaurants qui peuvent l'utiliser : tous, ou seulement ceux cochés." },
       { text: "Familles : un menu des familles existantes ; une famille mal écrite ou en double est ramenée à la bonne." },
+    ],
+  },
+  {
+    version: "0.258.0",
+    date: "2026-12-07",
+    title: "Plus de zoom sur téléphone et tablette",
+    highlights: [
+      { text: "Sur téléphone et tablette, ALTAIR ne se zoome plus : ni en pinçant à deux doigts, ni en touchant deux fois l'écran, ni en touchant un champ à remplir. L'écran reste fixe, comme une application." },
     ],
   },
   {

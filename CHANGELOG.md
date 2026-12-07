@@ -1,19 +1,19 @@
 # Journal des modifications
 
-## [0.260.0] — 07/12/2026 — Réception produit par produit, écarts envoyés dans la demande d'avoir
+## [0.261.0] — 07/12/2026 — Réception produit par produit, écarts envoyés dans la demande d'avoir
 
 ### Ajouté (Jonas, 07/12/2026 : « en cliquant sur chaque produit livré reçu […] petit pop-up au centre […] quantité commandée à côté reçue […] + ou − […] prix commandé et à côté prix reçu […] commentaire facultatif […] enregistrer » ; « si moins ou pas bon mettre en rouge » ; maquette validée par carte)
 - **Fenêtre de réception** : chaque produit de la réception s'ouvre dans une fenêtre au centre (`data-reception-modal`) : quantité commandée et reçue (préremplie, boutons − et +), prix commandé et prix reçu, température, commentaire facultatif, DLC et lot repliés, « Enregistrer ». Quantité en moins ou prix différent : en rouge avec ⚠ et l'écart chiffré (« 1 kg en moins », « 4,18 € de plus par kg »). La ligne passe « Conforme » ou « Écart ».
 - **Écarts dans la demande d'avoir** : à la validation de la réception, les écarts partent dans la demande d'avoir créée automatiquement (v0.250), avec le commentaire saisi sur chaque ligne (`credit-auto.ts`) ; elle se valide et s'envoie en un clic comme avant, jamais d'e-mail automatique.
 
-## [0.259.0] — 07/12/2026 — Commander : seulement les jours où le fournisseur peut livrer
+## [0.260.0] — 07/12/2026 — Commander : seulement les jours où le fournisseur peut livrer
 
 ### Ajouté (Jonas, 07/12/2026 : « bien mettre en évidence A pour B […] quand je sélectionne le jour, j'ai bien ce jour-là c'est sûr je reçois la commande, et impossible si je clique sur un jour où ce n'est pas possible »)
 - **Panier** : pour chaque fournisseur, « Commande lun. pour mar. · jeu. pour ven. · avant 21 h » calculé depuis ses jours de livraison, son délai et son heure limite (`orderForDeliveryLabel`).
 - **Date de livraison** : un calendrier des 14 prochains jours remplace le champ date ; seuls les jours réellement livrables si l'on commande maintenant (jour de livraison, délai, heure limite passée ou non) sont cliquables, les autres sont barrés et désactivés (`deliveryCalendar`, `isDeliverable` dans `src/lib/purchasing/order-day.ts`).
 - **Contrôle à l'enregistrement** : une date impossible est refusée par le serveur avec la première livraison possible (« Primeur ne peut pas livrer le dimanche 6 décembre : première livraison possible le lundi 7 décembre »). Fournisseur sans jours, délai ni heure limite renseignés : toute date à partir de demain.
 
-## [0.258.0] — 07/12/2026 — Base Achats : détail de chaque prix, restaurants autorisés, familles sans doublon
+## [0.259.0] — 07/12/2026 — Base Achats : détail de chaque prix, restaurants autorisés, familles sans doublon
 
 ### Ajouté (Jonas, 07/12/2026 : « la possibilité de modifier chaque produit de la mercuriale du fournisseur avec des détails : prix HT, contenance, poids, unité […] et la possibilité de choisir quels restaurants peuvent utiliser tel et tel produit chez le fournisseur »)
 - **Admin ALTAIR › Base Achats** : chaque prix d'un fournisseur se modifie en détail (« Modifier ») : prix HT, conditionnement (Colis, Carton, Pack de 6, 12, 24, Pièce, Kg, Bouteille, Litre, Fût, Botte, Paquet), contenu, poids ou volume d'une unité avec son unité (L, cl, kg, g), référence et libellé fournisseur. Depuis « Fournisseurs et prix » comme depuis la fiche d'un produit (« Prix chez les fournisseurs »). « Pack de 6 » sans contenu saisi = 6 unités. Colonnes `platform_catalog_offers.net_quantity` / `net_unit` (migration `0161_offres_reservees`).
@@ -21,6 +21,13 @@
 
 ### Ajouté (Jonas, 07/12/2026 : « mettre un menu avec les familles déjà proposées pour éviter d'en ajouter d'autres avec des fautes d'orthographe ou doublons »)
 - **Familles** : un menu des familles existantes à la création et à la modification d'un produit (Base Achats, fiche produit du restaurant) et d'un fournisseur de la base ; « Nouvelle famille… » reste possible, mais une saisie qui ressemble à une famille existante (majuscules, accents, pluriel, une ou deux lettres de différence) est ramenée à celle-ci (`src/lib/purchasing/families.ts`).
+
+## [0.258.0] — 07/12/2026 — Zoom impossible sur téléphone et tablette
+
+### Modifié (demande de Jonas du 07/12/2026 : « sur toutes les applications mobiles et tablettes, impossible à zoomer »)
+- **Viewport** (`src/app/layout.tsx`) : `maximum-scale=1, user-scalable=no` (bloque aussi l'agrandissement automatique de Safari quand on touche un champ).
+- **Double-tap** : `html { touch-action: manipulation; }` (globals.css).
+- **Pincement sur Safari iPhone et iPad** (qui ignore `user-scalable`) : `NoZoom` (`src/components/shell/no-zoom.tsx`, dans la mise en page racine) annule les gestes `gesture*` et les `touchmove` à deux doigts ; un seul doigt (défilement, signature, glisser-déposer) n'est pas touché.
 
 ## [0.257.0] — 07/12/2026 — Commander sur téléphone : panier visible, pages de 50, photos sur la tablette
 
