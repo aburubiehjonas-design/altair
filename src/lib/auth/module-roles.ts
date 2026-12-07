@@ -1,5 +1,5 @@
 /**
- * Rôles par module (v0.248, demande du porteur du 07/12/2026) : à l'invitation, on donne à une personne un ou
+ * Rôles par module (v0.251, demande du porteur du 07/12/2026) : à l'invitation, on donne à une personne un ou
  * plusieurs rôles, un par module (HACCP, RH & Planning, Achats), chacun en « Lecture seule » ou « Lecture et
  * modification ». La personne ne voit, ne lit et ne modifie que ces modules.
  *

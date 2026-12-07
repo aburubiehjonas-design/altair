@@ -109,3 +109,16 @@ describe("prévision corrigée du calendrier (FIN-FORECAST-005)", () => {
     expect(adj2.total.value).toBeNull();
   });
 });
+
+describe("dates importantes et vacances jusqu'en 2028", () => {
+  it("fêtes calculées pour toute année, fête des mères décalée si Pentecôte", async () => {
+    const { notableDatesOn, notableDates, schoolHolidayOn } = await import("@/lib/forecast/calendar");
+    const y2026 = Object.fromEntries(notableDates(2026).map((n) => [n.label, n.date]));
+    expect(y2026).toMatchObject({ "Fête des mères": "2026-05-31", "Fête des pères": "2026-06-21", "Beaujolais nouveau": "2026-11-19", "Passage à l'heure d'été": "2026-03-29", "Saint-Valentin": "2026-02-14" });
+    expect(notableDatesOn("2004-06-06")).toContain("Fête des mères"); // 30 mai 2004 = Pentecôte
+    expect(notableDatesOn("2030-12-31")).toEqual(["Réveillon du Nouvel An"]);
+    expect(schoolHolidayOn("2028-02-14", "C")).toBe("Vacances d'hiver");
+    expect(schoolHolidayOn("2028-02-14", "A")).toBeNull();
+    expect(schoolHolidayOn("2029-02-14", "C")).toBeUndefined(); // calendrier pas encore publié
+  });
+});

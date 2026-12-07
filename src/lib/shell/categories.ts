@@ -123,7 +123,7 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
  * Pages du module Achats (v0.244, sur le modèle des écrans envoyés par le porteur) : rangées en Opérations, Achats, Recettes
  * et Paramètres au lieu d'une entrée par module. Inventaires et Déclarations suivent le droit de voir le stock, Recettes celui des fiches.
  */
-/** `manage` : false pour un compte en lecture seule (rôle par module « Achats · lecture », v0.248) : ni Commander ni tablettes. */
+/** `manage` : false pour un compte en lecture seule (rôle par module « Achats · lecture », v0.251) : ni Commander ni tablettes. */
 export function purchasingEntries(modules: readonly string[], central = true, manage = true): NavEntry[] {
   const stock = modules.includes("stocks"), recipes = modules.includes("menus");
   const e = (section: string, href: string, label: string, icon: string, also: readonly string[] = [], exact = false): NavEntry => ({ href, label, icon, also, section, ...(exact ? { exact } : {}) });

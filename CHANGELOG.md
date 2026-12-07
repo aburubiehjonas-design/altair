@@ -1,12 +1,21 @@
 # Journal des modifications
 
-## [0.248.0] — 07/12/2026 — Rôles par module pour les membres invités
+## [0.251.0] — 07/12/2026 — Rôles par module pour les membres invités
 
 ### Ajouté (Jonas, 07/12/2026 : « quand Inviter un membre […] mettre le ROLE ou plusieurs a une seule personne il aura vu et lecture et modification juste sur les modules concernés » ; maquette validée par carte)
 - **Rôles par module** à l'invitation et dans « Modifier l'accès » (Administration › Membres) : une ligne par module du compte (packs HACCP, RH & Planning, Achats), niveau « Aucun », « Lecture seule » ou « Lecture et modification », plusieurs modules possibles. Catalogue `src/lib/auth/module-roles.ts` (lecture seule = droits `.view` seulement, vérifié par un test ; aucun droit de direction, tableau de bord, finances ou membres).
 - **Pas de second système de droits** : nouveau rôle de base `module` (« Rôles par module », aucun droit propre, migration `0160_role_par_module` : valeur ajoutée à l'énumération `member_role`), les droits des modules choisis sont enregistrés dans `memberships.permissions_added` comme les accès personnalisés. Menu, onglets du téléphone, page d'arrivée et contrôles serveur suivent ces droits réels (navigation existante). Changer vers un rôle complet efface les droits de module ; l'inverse remplace les accès personnalisés.
 - Liste des membres : pastilles de couleur « HACCP · lecture et modification », « Achats · lecture » ; e-mail d'invitation : modules et niveaux. Audit `member.invite` / `member.update` avec les droits donnés.
 - Rôle complet (directeur, administrateur, comptable…) toujours disponible dans le volet replié « Ou donner un rôle complet ».
+
+## [0.247.0] — 07/12/2026 — Export PDF et Excel dans la préparation de la paie, fériés et dates importantes au planning
+
+### Ajouté (Jonas, 07/12/2026)
+- **Préparation de la paie** (« mettre l'export PDF ou Excel même format qu'on avait créé ») : boutons « Export PDF » et « Export Excel » du mois choisi, même tableau que l'export du mois pour la comptable ; le CSV détaillé reste. Excel (`src/lib/team/planning-month-xlsx.ts`, sans dépendance de tableur) : salariés groupés par poste, heures du contrat, une colonne par jour avec les mêmes couleurs et codes, trait marqué entre les semaines, Heures / Jours trav. / Bande d'heures / jours par type, ligne TOTAL, légende, colonnes figées, impression A4 paysage sur une largeur. Demi-journée : la case prend la couleur de l'absence avec « ½ ». `/planning/export-mois?format=xlsx`, bouton « Excel » aussi dans le menu « ⋯ » du planning. Totaux et légende partagés avec le PDF (`gridSummary`).
+- **Planning, en-tête des jours** (« tous les jours fériés et vacances etc. en France et dates importantes jusqu'en 2030 ») : jour férié (rouge), vacances scolaires de la zone de l'établissement (déduite du code postal ; Paris = zone C), dates importantes pour un restaurant (Épiphanie, Chandeleur, Saint-Valentin, Mardi gras, fête des grands-mères, des mères, des pères, Pâques, Pentecôte, fête de la musique, Halloween, Beaujolais nouveau, réveillons, changements d'heure), calculées pour toute année (`notableDates`). Vacances 2027-2028 ajoutées (arrêté du 21/07/2026) ; 2028-2029 et après : pas encore publiées par le ministère, à ajouter dès leur parution (K-289).
+
+### Retiré (Jonas, 07/12/2026 : « dans plannings : enlever Notes et événements »)
+- Ligne « Notes et événements » de la grille du planning. Les notes déjà saisies restent en base (et sur l'application salarié si elles existent).
 
 ## [0.244.0] — 06/12/2026 — Températures négatives sur iPhone
 

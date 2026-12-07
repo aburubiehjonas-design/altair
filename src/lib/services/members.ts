@@ -30,7 +30,7 @@ export type GrantableRole = (typeof GRANTABLE_ROLES)[number];
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 
 /**
- * `role: "module"` (v0.248) : rôles par module, un niveau par module dans `moduleRoles` (« lecture » ou « modification ») ;
+ * `role: "module"` (v0.251) : rôles par module, un niveau par module dans `moduleRoles` (« lecture » ou « modification ») ;
  * la personne ne voit que ces modules (src/lib/auth/module-roles.ts).
  */
 export const memberSchema = z.object({
@@ -111,7 +111,7 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
       ...r, role: r.role as Role, establishments, lastLoginAt: hidden ? null : r.lastLoginAt, disabledAt: hidden ? null : r.disabledAt, mfaAt: hidden ? null : r.mfaAt,
       pendingInviteUntil: invites.find((i) => i.userId === r.userId)?.expiresAt ?? null, self: r.userId === ctx.userId, mfa: !hidden && !!r.mfaAt, hidden,
       shared: shared.has(r.userId),
-      /** Rôles par module (v0.248) : niveau de chaque module, sinon null. */
+      /** Rôles par module (v0.251) : niveau de chaque module, sinon null. */
       moduleRoles: r.role === "module" ? moduleRolesOf(r) : null,
       editable: r.userId !== ctx.userId && r.role !== "owner" && (r.role !== "admin" || ctx.role === "owner") && withinCallerScope(ctx, r.all, establishments.map((e) => e.id)),
       /** Seul le propriétaire ajoute ou retire des accès à une personne (jamais à un autre propriétaire ni à lui-même). */

@@ -15,7 +15,7 @@ const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", da
 const DOT: Record<string, string> = { success: "bg-success", info: "bg-info", warning: "bg-warning" };
 
 /**
- * Rôles par module (v0.248) : une ligne par module du compte, « Aucun », « Lecture seule » ou « Lecture et modification ».
+ * Rôles par module (v0.251) : une ligne par module du compte, « Aucun », « Lecture seule » ou « Lecture et modification ».
  * Un rôle complet (directeur, comptable…) reste possible dans le volet replié ; il remplace alors les rôles par module.
  */
 function ModuleRolesField({ prefix, packs, roles, role, isOwner }: { prefix: string; packs: readonly PackCode[]; roles: ModuleRoles; role: Role | null; isOwner: boolean }) {

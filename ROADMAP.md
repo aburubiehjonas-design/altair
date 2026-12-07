@@ -1,6 +1,6 @@
 # Feuille de route
 
-**07/12/2026 (v0.248)** : à l'invitation d'un membre, un ou plusieurs rôles par module (HACCP, RH & Planning, Achats), en lecture seule ou en lecture et modification ; la personne ne voit que ses modules.
+**07/12/2026 (v0.251)** : à l'invitation d'un membre, un ou plusieurs rôles par module (HACCP, RH & Planning, Achats), en lecture seule ou en lecture et modification ; la personne ne voit que ses modules.
 **06/12/2026 (v0.232)** : site plus rapide (photos des produits gardées en base, moins de lectures sur la page HACCP, animations raccourcies). Reste : passer le serveur en HTTP/2 (accord du porteur).
 **06/12/2026 (v0.221)** : fiches techniques rangées par catégorie avec icônes (sauces, entrées, pizzas, pâtes, crêpes, viennoiseries, desserts, boissons…), modifiables, rangement automatique d'après le nom ; photo du plat dès la création.
 **06/12/2026 (v0.219)** : espace administrateur ALTAIR (clients, assistance sur le compte d'un client, suspension, suppression).

@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.248.0",
+    version: "0.251.0",
     date: "2026-12-07",
     title: "Inviter un membre avec ses rôles par module",
     highlights: [
       { text: "Administration › Inviter un membre : pour chaque module (HACCP, RH & Planning, Achats), choisissez « Aucun », « Lecture seule » ou « Lecture et modification ». Une même personne peut avoir plusieurs rôles.", href: "/administration" },
       { text: "La personne ne voit que ses modules : les autres n'apparaissent ni dans son menu ni sur son téléphone, et en lecture seule elle consulte sans rien pouvoir changer." },
       { text: "Les rôles se changent à tout moment avec « Modifier l'accès ». Les rôles complets (directeur, comptable…) restent possibles." },
+    ],
+  },
+  {
+    version: "0.247.0",
+    date: "2026-12-07",
+    title: "Export PDF et Excel dans la paie, fériés et dates importantes au planning",
+    highlights: [
+      { text: "Préparation de la paie : « Export PDF » et « Export Excel » du mois, avec le même tableau que l'export pour la comptable (heures du contrat, codes colorés, totaux, légende).", href: "/pointeuse/paie" },
+      { text: "Planning : sous chaque jour, les jours fériés, les vacances scolaires de votre zone et les dates importantes (Saint-Valentin, fête des mères, réveillons, changements d'heure…).", href: "/planning" },
+      { text: "La ligne « Notes et événements » est retirée du planning." },
     ],
   },
   {

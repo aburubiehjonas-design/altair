@@ -161,7 +161,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   staff: ["feedback.use", "self.view", "haccp.view", "haccp.record", "tasks.view", "tasks.do", "maintenance.view", "maintenance.report", "logbook.use", "cash.count"],
   /** Compte de cuisine : l'HACCP, les tâches, les pannes et la borne de pointage de son établissement (ni planning, ni RH, ni messages). */
   cuisine: ["feedback.use", "clock.kiosk", "haccp.view", "haccp.record", "tasks.view", "tasks.do", "maintenance.view", "maintenance.report", "logbook.use"],
-  /** Rôles par module (v0.248) : aucun droit propre, les droits des modules choisis sont des accès ajoutés (src/lib/auth/module-roles.ts). */
+  /** Rôles par module (v0.251) : aucun droit propre, les droits des modules choisis sont des accès ajoutés (src/lib/auth/module-roles.ts). */
   module: [],
   viewer: ["compliance.view", "reviews.view", "feedback.use", "marketing.view", "documents.view", "quotes.view", "bank.view", "reservations.view", "floor.view", "self.view", "haccp.view", "tasks.view", "maintenance.view", "stock.view", "recipes.view", "dashboard.view", "finance.view", "sales.view", "expenses.view", "purchases.view", "structure.view"],
 };

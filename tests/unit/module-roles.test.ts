@@ -11,7 +11,7 @@ const ctxFor = (added: string[]): AccessContext => {
   return { organizationId: "o", userId: "u", role: "module", establishmentIds: null, permissions: s.permissions } as unknown as AccessContext;
 };
 
-describe("rôles par module (v0.248)", () => {
+describe("rôles par module (v0.251)", () => {
   it("un rôle par module de chaque pack, le rôle de base n'a aucun droit", () => {
     expect(MODULE_ROLES.map((d) => d.code).sort()).toEqual([...PACK_CODES].sort());
     expect(ROLE_PERMISSIONS.module).toEqual([]);

@@ -163,7 +163,7 @@ describe("membres de l'organisation", () => {
   });
 });
 
-describe("rôles par module (v0.248)", () => {
+describe("rôles par module (v0.251)", () => {
   it("invitation avec un ou plusieurs rôles : la personne n'a que les droits de ses modules", async () => {
     await expect(inviteMember(A.ctx, { name: "Sans Module", email: "sans@test.local", role: "module", moduleRoles: { haccp: "aucun" }, allEstablishments: true })).rejects.toThrow(/au moins un module/);
     const r = await inviteMember(A.ctx, { name: "Karim Modules", email: "karim@test.local", role: "module", moduleRoles: { haccp: "modification", achats: "lecture", rh: "aucun" }, allEstablishments: true });

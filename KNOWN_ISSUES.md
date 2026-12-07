@@ -350,6 +350,6 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - Android : l'icône du module s'installe depuis la page du module (menu ⋮ › Ajouter à l'écran d'accueil) ; installée depuis une autre page, c'est l'application générale ALTAIR.
 
 
-## Rôles par module (v0.248)
+## Rôles par module (v0.251)
 - Le « RH & Planning » en lecture seule montre aussi les heures pointées (droit `clock.view`) ; la pointeuse sur tablette n'est ouverte qu'en « Lecture et modification ».
 - Un module masqué pour le compte (Finance, Réservations…) n'a pas encore de rôle par module : il en aura un quand il sera réactivé. En attendant, le rôle complet ou « Ajouter ou retirer des accès » (propriétaire) reste possible.

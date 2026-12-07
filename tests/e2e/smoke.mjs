@@ -806,20 +806,12 @@ await step("équipe : masquer du planning, supprimer une fiche créée par erreu
   assert.equal(await p.getByRole("link", { name: "Doublon ERREUR" }).count() + await p.getByRole("link", { name: "Doublon Erreur" }).count(), 0);
 });
 
-await step("planning : notes du jour, publication par équipe, PDF publié archivé", async () => {
+await step("planning : sans notes du jour, publication par équipe, PDF publié archivé", async () => {
   const p = owner.page;
   await p.goto(BASE + "/planning?semaine=2026-11-23");
   await p.waitForLoadState("networkidle");
-  const note = p.locator("[data-day-note-form='2026-11-24']");
-  await note.locator("input[name=text]").fill("Livraison e2e 9h");
-  // Attendre la réponse de l'action serveur avant de recharger (CI plus lente : le rechargement partait trop tôt).
-  await Promise.all([
-    p.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/planning")),
-    note.getByRole("button", { name: "Enregistrer la note" }).click(),
-  ]);
-  await p.waitForLoadState("networkidle");
-  await p.reload();
-  assert.equal(await p.locator("[data-day-note-form='2026-11-24'] input[name=text]").inputValue(), "Livraison e2e 9h");
+  // « Notes et événements » retiré de la grille (v0.245).
+  assert.equal(await p.locator("[data-notes-row]").count(), 0);
   // La semaine est publiée : on retire la cuisine seule, puis on la republie.
   const cuisine = p.locator("[data-team-publish='Cuisine']");
   await cuisine.getByRole("button", { name: "Dépublier Cuisine" }).click();
@@ -1666,6 +1658,13 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   const csv = await p.request.get(BASE + href);
   assert.equal(csv.status(), 200);
   assert.match(await csv.text(), /^\uFEFFSalarié;Équipe;Contrat;Heures hebdo contrat;Heures travaillées/);
+  // Même tableau que l'export du mois pour la comptable, en PDF et en Excel.
+  for (const [sel, type, magic] of [["[data-payroll-month-pdf]", "application/pdf", "%PDF"], ["[data-payroll-month-xlsx]", "spreadsheetml", "PK"]]) {
+    const r = await p.request.get(BASE + await p.locator(sel).getAttribute("href"));
+    assert.equal(r.status(), 200);
+    assert.match(r.headers()["content-type"], new RegExp(type));
+    assert.equal((await r.body()).subarray(0, magic.length).toString("latin1"), magic);
+  }
   await p.goto(BASE + "/alertes");
   await p.getByText(/panne\(s\) bloquante\(s\)/).waitFor();
   // Devis du réparateur en PDF (lu automatiquement), validé par la direction ; étapes de la panne.
