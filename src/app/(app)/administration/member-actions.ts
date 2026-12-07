@@ -5,6 +5,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MemberError, inviteMember, memberResetLink, removeMember, resendInvite, resetMemberPermissions, applyJobProfile, setMemberPermissions, updateMember } from "@/lib/services/members";
+import { MODULE_ROLES } from "@/lib/auth/module-roles";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { verifyAuditChain } from "@/lib/services/audit-chain";
 import type { FormState } from "@/components/ui/action-form";
@@ -21,7 +22,12 @@ async function origin() {
   const h = await headers();
   return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
 }
-const scope = (f: FormData) => ({ role: str(f, "role") as "manager", allEstablishments: str(f, "scope") !== "restreint", establishmentIds: f.getAll("establishmentIds").map(String) });
+/** Rôle complet choisi, sinon rôles par module (une valeur par module : mr_haccp, mr_rh, mr_achats). */
+const scope = (f: FormData) => ({
+  role: (str(f, "role") || "module") as "manager",
+  moduleRoles: Object.fromEntries(MODULE_ROLES.map((d) => [d.code, str(f, `mr_${d.code}`) || "aucun"])),
+  allEstablishments: str(f, "scope") !== "restreint", establishmentIds: f.getAll("establishmentIds").map(String),
+});
 const LINK_LABEL = "Lien à transmettre (valable 7 jours, une seule utilisation) :";
 
 export async function inviteMemberAction(_p: FormState, f: FormData): Promise<FormState> {
