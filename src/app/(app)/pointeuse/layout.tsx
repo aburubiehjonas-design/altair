@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
+import { ManifestSync } from "@/components/shell/manifest-sync";
 import { SubNav } from "@/components/shell/sub-nav";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -19,6 +20,7 @@ export default async function ClockLayout({ children }: { children: ReactNode })
   return (
     <>
       {items.length > 1 && <SubNav label="Sections pointeuse" items={items} />}
+      <ManifestSync prefix="/pointeuse" />
       {children}
     </>
   );

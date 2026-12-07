@@ -168,7 +168,7 @@ export async function listInventories(ctx: AccessContext, establishmentIds: stri
   assertPermission(ctx, "stock.view");
   if (!establishmentIds.length) return [];
   return dbx.select({ inv: schema.inventories, establishmentName: schema.establishments.name, lines: sql<number>`(select count(*)::int from inventory_lines l where l.inventory_id = ${schema.inventories.id})`,
-    // Chiffrage par groupe (v0.253) : liquide = boissons, solide alimentaire = denrées, le reste = non alimentaire.
+    // Chiffrage par groupe (v0.255) : liquide = boissons, solide alimentaire = denrées, le reste = non alimentaire.
     liquide: sql<string | null>`(select sum(l.value)::text from inventory_lines l join purchase_items i on i.id = l.item_id where l.inventory_id = ${schema.inventories.id} and i.category = 'beverage')`,
     solideAlimentaire: sql<string | null>`(select sum(l.value)::text from inventory_lines l join purchase_items i on i.id = l.item_id where l.inventory_id = ${schema.inventories.id} and i.category = 'food')`,
     solideNonAlimentaire: sql<string | null>`(select sum(l.value)::text from inventory_lines l join purchase_items i on i.id = l.item_id where l.inventory_id = ${schema.inventories.id} and i.category not in ('beverage', 'food'))` })
