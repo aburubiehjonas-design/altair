@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.249.0] — 07/12/2026 — HACCP : plusieurs photos, documents nuisibles, module allégé
+
+### Ajouté (Jonas, 07/12/2026)
+- **Traçabilité : plusieurs photos par étiquette** (« je peux envoyer plusieurs photos, modifier, ajouter autant que je veux ») : nouvelle table `trace_label_photos` (migration `0157_photos_documents_haccp`, photos d'origine recopiées). Saisie : appareil photo ou galerie (plusieurs à la fois, 8 par envoi, réduites dans le navigateur) ; sur chaque étiquette, « + Photo » ajoute, « × » retire (30 au plus). Une photo retirée est masquée, jamais effacée (qui, quand ; garde `altair_removal_only_guard`). Compléter une étiquette en rafale reprend toutes ses photos. Anciens liens `/haccp/tracabilite/photo/<étiquette>` : première photo.
+- **Nuisibles : bon de passage et contrat** (« ajouter le bon du passage », « mettre mon contrat des nuisibles ») : table `pest_control_documents` (photo ou PDF, type lu dans le fichier, 5 Mo chacun, 20 par passage ou contrat). Bon joint en notant le passage ou ensuite sur le passage (droit d'enregistrer) ; contrat déposé dans « Contrat du prestataire » (droit de gérer). Retrait masqué, gardé en base. Envoi d'un fichier par requête (limite serveur 5 Mo).
+
+### Retiré (Jonas, 07/12/2026 : « ça sert à rien », « à enlever »)
+- **Actions correctives** (onglet, tuiles de l'accueil et de la tablette, bandeau, lien des paramètres et des températures, alerte), **Rappels de produits** et **Qualité des plats** (registres) : plus aucun lien. Pages et données gardées. La notification d'un relevé hors plage mène désormais à l'historique des températures.
+- **T° du camion** au contrôle à réception : champ retiré ; les contrôles passés la gardent (affichée seulement si renseignée).
 ## [0.248.0] — 07/12/2026 — Pointeuse : la caméra n'est plus redemandée à chaque photo
 
 ### Corrigé (Jonas, 07/12/2026 : « à chaque fois ça redemande d'accepter l'allumage de la caméra pour la photo »)

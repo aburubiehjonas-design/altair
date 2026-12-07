@@ -277,7 +277,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
               </tr>
             </thead>
             <tbody>
-              {/* « Notes et événements » retiré de la grille à la demande du porteur (v0.245) ; les notes déjà saisies restent en base. */}
+              {/* « Notes et événements » retiré de la grille à la demande du porteur (v0.249) ; les notes déjà saisies restent en base. */}
               {shownTeams.map((team) => (
                 <TeamRows key={team} team={team} />
               ))}

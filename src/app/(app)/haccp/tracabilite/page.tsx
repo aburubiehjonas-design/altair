@@ -13,6 +13,7 @@ import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
 import Link from "next/link";
 import { TraceForm } from "./trace-form";
+import { TracePhotos } from "./photo-picker";
 import { BurstForm } from "./burst-form";
 
 export const metadata: Metadata = { title: "Traçabilité" };
@@ -48,7 +49,7 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
             {toComplete ? (
               <>
                 <CardTitle hint={`Photographiée le ${fmtDateTime(toComplete.takenAt)} par ${toComplete.by}`} action={<Link href={`/haccp/tracabilite?e=${est.id}`} className="text-sm text-accent hover:underline">Fermer</Link>}>Compléter l&apos;étiquette</CardTitle>
-                <TraceForm key={toComplete.id} complete={{ id: toComplete.id, usage: toComplete.usage, hasPhoto: toComplete.hasPhoto }} establishmentId={est.id} usages={TRACE_USAGES} allergens={ALLERGENS} items={choices.items.map((i) => i.name)} suppliers={choices.suppliers.map((x) => x.name)} />
+                <TraceForm key={toComplete.id} complete={{ id: toComplete.id, usage: toComplete.usage, photoIds: toComplete.photoIds }} establishmentId={est.id} usages={TRACE_USAGES} allergens={ALLERGENS} items={choices.items.map((i) => i.name)} suppliers={choices.suppliers.map((x) => x.name)} />
               </>
             ) : (
               <>
@@ -69,12 +70,6 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
             {!rows.length ? <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette enregistrée"}>Donnée manquante.</EmptyState> : (
               <ul className="divide-y divide-border">{rows.map((t) => (
                 <li key={t.id} className={`flex gap-3 py-3 ${t.cancelledAt ? "opacity-50" : ""}`}>
-                  {t.hasPhoto ? (
-                    <a href={`/haccp/tracabilite/photo/${t.id}`} target="_blank" rel="noopener" className="shrink-0">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/haccp/tracabilite/photo/${t.id}`} alt={`Étiquette ${t.productLabel}`} loading="lazy" className="h-16 w-16 rounded-[10px] border border-border object-cover" />
-                    </a>
-                  ) : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[10px] border border-dashed border-border-strong text-[11px] leading-tight text-muted">sans photo</span>}
                   <div className="min-w-0 flex-1 text-sm">
                     <p className="font-medium">{t.productLabel}{t.brand && <span className="font-normal text-muted"> · {t.brand}</span>}</p>
                     <p className="text-xs text-muted">{[t.lotNumber && `Lot ${t.lotNumber}`, t.dlc && `DLC ${frDate(t.dlc)}`, t.supplierName, t.weight].filter(Boolean).join(" · ") || "Lot et DLC : donnée manquante"}</p>
@@ -82,6 +77,7 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
                       {(t.allergens ?? []).map((a) => <Badge key={a} tone="warning">{allergenLabel(a)}</Badge>)}</p>
                     <p className="mt-1 text-[11px] text-muted">{fmtDateTime(t.takenAt)} · {t.by}{t.comment && ` · ${t.comment}`}</p>
                     {t.cancelledAt && <p className="text-[11px]"><Badge>annulé</Badge> {t.cancelReason}</p>}
+                    <TracePhotos id={t.id} photoIds={t.photoIds} label={t.productLabel} canEdit={canRecord && !t.cancelledAt} />
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
                     {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && <Link href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`} className="inline-flex h-10 items-center rounded-[10px] border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent-soft">Compléter</Link>}

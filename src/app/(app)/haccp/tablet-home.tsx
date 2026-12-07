@@ -18,7 +18,6 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
   const more = [
     { href: `/haccp/receptions/nouvelle${q}`, title: "Réception", hint: "Contrôler une livraison", icon: Truck, alert: false },
     { href: `/haccp/temperatures-produit${q}`, title: "T° produit", hint: "Refroidissement, remise en T°", icon: Flame, alert: false },
-    { href: `/haccp/actions-correctives${q}`, title: "Actions correctives", hint: ca.open ? `${ca.open} écart(s) à traiter` : "Aucun écart", icon: ShieldAlert, alert: ca.open > 0 },
   ];
   return (
     <div className="space-y-5" data-tablet-home>

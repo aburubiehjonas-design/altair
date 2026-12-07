@@ -5,7 +5,7 @@
  * Rien ici n'est une obligation réglementaire chiffrée : la fréquence est celle du contrat (« à valider par un professionnel », K-060).
  */
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, gte, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -16,6 +16,7 @@ import { openCorrectiveActionTx } from "./haccp-corrective";
 import { dispatchNotification, membersWith } from "./notification-center";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { sniffMime } from "./employee-space";
 
 const C = schema.pestControlContracts, V = schema.pestControlVisits, CA = schema.haccpCorrectiveActions;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -94,6 +95,93 @@ export async function readTrapPlan(ctx: AccessContext, contractId: string, dbx: 
   await requireEstablishment(ctx, c.est, dbx);
   return { bytes: c.plan, mime: c.mime };
 }
+
+// ---------- Documents (v0.249) : contrat du prestataire et bons de passage ----------
+
+const D = schema.pestControlDocuments;
+export type PestDocKind = "contrat" | "bon_passage";
+/** Fichiers par contrat ou par passage. */
+export const MAX_PEST_DOCS = 20;
+export type PestDocFile = { bytes: Uint8Array; name?: string | null };
+
+/** Où joindre le document : contrat (droit de gérer l'HACCP) ou passage (droit d'enregistrer), non annulé. */
+async function docTarget(ctx: AccessContext, kind: PestDocKind, id: string, dbx: DB) {
+  assertPermission(ctx, kind === "contrat" ? "haccp.manage" : "haccp.record");
+  if (!isUuid(id)) throw new HaccpError(kind === "contrat" ? "Contrat introuvable." : "Passage introuvable.");
+  if (kind === "contrat") {
+    const [c] = await dbx.select({ est: C.establishmentId }).from(C).where(and(eq(C.id, id), eq(C.organizationId, ctx.organizationId)));
+    if (!c) throw new HaccpError("Contrat introuvable.");
+    await requireEstablishment(ctx, c.est, dbx);
+    return { establishmentId: c.est, contractId: id, visitId: null };
+  }
+  const [v] = await dbx.select({ est: V.establishmentId, cancelledAt: V.cancelledAt }).from(V).where(and(eq(V.id, id), eq(V.organizationId, ctx.organizationId)));
+  if (!v) throw new HaccpError("Passage introuvable.");
+  await requireEstablishment(ctx, v.est, dbx);
+  if (v.cancelledAt) throw new HaccpError("Ce passage est annulé.");
+  return { establishmentId: v.est, contractId: null, visitId: id };
+}
+
+/** Joindre un ou plusieurs fichiers (photo ou PDF, 5 Mo chacun) au contrat ou à un passage. Type lu dans le fichier, pas dans son nom. */
+export async function addPestDocuments(ctx: AccessContext, kind: PestDocKind, targetId: string, files: PestDocFile[], dbx: DB = defaultDb) {
+  const t = await docTarget(ctx, kind, targetId, dbx);
+  const list = files.filter((f) => f.bytes.length > 0);
+  if (!list.length) throw new HaccpError("Choisissez au moins un fichier.");
+  const checked = list.map((f) => {
+    if (f.bytes.length > MAX_PLAN_BYTES) throw new HaccpError("Fichier trop lourd : 5 Mo au maximum.");
+    const mime = sniffMime(f.bytes);
+    if (!mime || !PLAN_MIME.includes(mime)) throw new HaccpError("Photo (JPEG, PNG, WebP) ou PDF seulement.");
+    return { ...f, mime };
+  });
+  return dbx.transaction(async (tx) => {
+    const owner = kind === "contrat" ? eq(D.contractId, targetId) : eq(D.visitId, targetId);
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(D).where(and(eq(D.organizationId, ctx.organizationId), owner, isNull(D.removedAt))) as [{ n: number }];
+    if (n + checked.length > MAX_PEST_DOCS) throw new HaccpError(`${MAX_PEST_DOCS} fichiers au maximum (déjà ${n}).`);
+    const rows = await tx.insert(D).values(checked.map((f) => ({
+      organizationId: ctx.organizationId, establishmentId: t.establishmentId, kind, contractId: t.contractId, visitId: t.visitId,
+      fileName: f.name?.trim().slice(0, 160) || null, data: Buffer.from(f.bytes), mime: f.mime, size: f.bytes.length, addedBy: ctx.userId,
+    }))).returning({ id: D.id });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: `pest_doc.add`, entityType: kind === "contrat" ? "pest_control_contract" : "pest_control_visit", entityId: targetId, after: { kind, documents: rows.map((r) => r.id) } });
+    return rows;
+  });
+}
+
+/** Retirer un document : masqué, gardé en base (qui, quand). */
+export async function removePestDocument(ctx: AccessContext, docId: string, dbx: DB = defaultDb) {
+  if (!isUuid(docId)) throw new HaccpError("Document introuvable.");
+  const [d] = await dbx.select({ id: D.id, kind: D.kind, contractId: D.contractId, visitId: D.visitId, removedAt: D.removedAt }).from(D).where(and(eq(D.id, docId), eq(D.organizationId, ctx.organizationId)));
+  if (!d) throw new HaccpError("Document introuvable.");
+  const kind = d.kind as PestDocKind;
+  await docTarget(ctx, kind, (d.contractId ?? d.visitId)!, dbx);
+  if (d.removedAt) return;
+  await dbx.transaction(async (tx) => {
+    await tx.update(D).set({ removedAt: new Date(), removedBy: ctx.userId }).where(and(eq(D.id, d.id), isNull(D.removedAt)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pest_doc.remove", entityType: kind === "contrat" ? "pest_control_contract" : "pest_control_visit", entityId: (d.contractId ?? d.visitId)!, before: { document: d.id } });
+  });
+}
+
+export async function readPestDocument(ctx: AccessContext, docId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!isUuid(docId)) return null;
+  const [d] = await dbx.select({ est: D.establishmentId, data: D.data, mime: D.mime, name: D.fileName }).from(D).where(and(eq(D.id, docId), eq(D.organizationId, ctx.organizationId)));
+  if (!d) return null;
+  await requireEstablishment(ctx, d.est, dbx);
+  return { bytes: d.data, mime: d.mime, name: d.name };
+}
+
+/** Documents visibles, par contrat ou passage. */
+async function documentsFor(ctx: AccessContext, contractIds: string[], visitIds: string[], dbx: DB) {
+  const rows = contractIds.length || visitIds.length ? await dbx.select({ id: D.id, kind: D.kind, contractId: D.contractId, visitId: D.visitId, mime: D.mime, name: D.fileName, createdAt: D.createdAt }).from(D)
+    .where(and(eq(D.organizationId, ctx.organizationId), isNull(D.removedAt),
+      contractIds.length && visitIds.length ? sql`(${inArray(D.contractId, contractIds)} OR ${inArray(D.visitId, visitIds)})` : contractIds.length ? inArray(D.contractId, contractIds) : inArray(D.visitId, visitIds)))
+    .orderBy(asc(D.createdAt), asc(D.id)) : [];
+  const by = new Map<string, PestDoc[]>();
+  for (const r of rows) {
+    const key = (r.contractId ?? r.visitId)!;
+    by.set(key, [...(by.get(key) ?? []), { id: r.id, mime: r.mime, name: r.name }]);
+  }
+  return by;
+}
+export type PestDoc = { id: string; mime: string; name: string | null };
 
 export const visitSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -188,9 +276,10 @@ export async function pestOverview(ctx: AccessContext, establishmentId: string, 
   const c = contract?.c ?? null;
   const due = c ? nextVisitDue(lastContract, c.startsOn, c.visitsPerYear) : null;
   const today = parisDay(now);
+  const docs = await documentsFor(ctx, c ? [c.id] : [], visits.map((x) => x.v.id), dbx);
   return {
-    contract: c ? { ...c, trapPlan: undefined, hasPlan: !!contract!.hasPlan } : null,
-    visits: visits.map(({ v, by }) => ({ ...v, signature: undefined, hasSignature: !!v.signedAt, signLinkValid: !!v.signTokenHash && !!v.signTokenExpiresAt && v.signTokenExpiresAt > now && !v.signedAt, recordedByName: by })),
+    contract: c ? { ...c, trapPlan: undefined, hasPlan: !!contract!.hasPlan, documents: docs.get(c.id) ?? [] } : null,
+    visits: visits.map(({ v, by }) => ({ ...v, signature: undefined, documents: docs.get(v.id) ?? [], hasSignature: !!v.signedAt, signLinkValid: !!v.signTokenHash && !!v.signTokenExpiresAt && v.signTokenExpiresAt > now && !v.signedAt, recordedByName: by })),
     nextDue: due, late: !!due && due < today,
     contractExpired: !!c?.endsOn && c.endsOn < today,
     last12: live.filter((x) => x.v.visitOn >= addDays(today, -365)).length,

@@ -24,8 +24,6 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? "");
   const [supplierName, setSupplierName] = useState("");
   const [deliveryNote, setDeliveryNote] = useState("");
-  const [truckNeg, setTruckNeg] = useState(false);
-  const [truck, setTruck] = useState("");
   const [vehicleClean, setVehicleClean] = useState<"" | "oui" | "non">("oui");
   const [decision, setDecision] = useState("accepte");
   const [correctiveAction, setCorrectiveAction] = useState("");
@@ -46,7 +44,7 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
   const nonConform = lines.some((l) => problems(l).some((p) => p !== "température à saisir")) || vehicleClean === "non";
   const payload = JSON.stringify({
     establishmentId, supplierId: supplierId === "__autre" ? null : supplierId || null, supplierName: supplierId === "__autre" || !supplierId ? supplierName : null,
-    deliveryNote, truckTemperature: signed(truckNeg, truck), vehicleClean: vehicleClean === "" ? null : vehicleClean === "oui", decision, correctiveAction, comment,
+    deliveryNote, truckTemperature: "", vehicleClean: vehicleClean === "" ? null : vehicleClean === "oui", decision, correctiveAction, comment,
     lines: lines.map((l) => ({ itemId: l.itemId, label: l.label, category: l.category, temperature: signed(l.neg, l.temp), dlc: l.dlc, lotNumber: l.lot, quantity: l.qty, packagingOk: l.packagingOk, labelOk: l.labelOk })),
   });
   const big = "h-12 text-base";
@@ -64,16 +62,8 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
           </Select>
           {(supplierId === "__autre" || !suppliers.length) && <Input className={`mt-2 ${big}`} aria-label="Nom du fournisseur" value={supplierName} onChange={(e) => setSupplierName(e.target.value)} placeholder="Nom du fournisseur" maxLength={120} />}
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div><Label htmlFor="rc-bl">N° de bon de livraison</Label><Input id="rc-bl" className={big} value={deliveryNote} onChange={(e) => setDeliveryNote(e.target.value)} maxLength={80} /></div>
-          <div>
-            <Label htmlFor="rc-truck">T° du camion (°C)</Label>
-            <div className="flex gap-1">
-              <TemperatureInput id="rc-truck" neg={truckNeg} digits={truck} onChange={(n, d) => { setTruckNeg(n); setTruck(d); }} placeholder="—"
-                buttonClassName="h-12 w-12 shrink-0 rounded-[10px] border border-border bg-surface-2 text-xl font-semibold text-fg" inputClassName="h-12 w-full min-w-0 rounded-[10px] border bg-field px-3 text-base text-fg shadow-xs" />
-            </div>
-          </div>
-        </div>
+        {/* « T° du camion » retirée à la demande du porteur (v0.249) ; les contrôles passés la gardent. */}
+        <div><Label htmlFor="rc-bl">N° de bon de livraison</Label><Input id="rc-bl" className={big} value={deliveryNote} onChange={(e) => setDeliveryNote(e.target.value)} maxLength={80} /></div>
         <fieldset className="min-w-0">
           <legend className="mb-1.5 text-[13px] font-medium text-fg">Camion propre, produits bien rangés ?</legend>
           <div className="flex gap-2">{(["oui", "non", ""] as const).map((v) => (

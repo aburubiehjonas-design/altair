@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.249.0",
+    date: "2026-12-07",
+    title: "HACCP : plusieurs photos, documents nuisibles, module allégé",
+    highlights: [
+      { text: "Traçabilité : plusieurs photos par étiquette (appareil photo ou galerie). Sur chaque étiquette enregistrée, ajoutez-en d'autres ou retirez-en autant que vous voulez.", href: "/haccp/tracabilite" },
+      { text: "Nuisibles : joignez le bon du passage (photo ou PDF) en notant un passage ou plus tard, et déposez votre contrat de dératisation dans « Contrat du prestataire ».", href: "/haccp/nuisibles" },
+      { text: "Retirés de l'HACCP : Actions correctives, Rappels de produits, Qualité des plats et la température du camion à la livraison. Ce qui a déjà été enregistré est gardé." },
+    ],
+  },
+  {
     version: "0.248.0",
     date: "2026-12-07",
     title: "Pointeuse : la caméra autorisée une seule fois",

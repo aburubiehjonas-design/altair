@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import {
-  cancelProductTemperature, cancelTrace, finishProductTemperature, listProductTemperatures, listTraces, readTracePhoto, recordTrace, startProductTemperature, traceStats,
+  addTracePhotos, cancelProductTemperature, cancelTrace, finishProductTemperature, removeTracePhoto, listProductTemperatures, listTraces, readTracePhoto, recordTrace, startProductTemperature, traceStats,
 } from "@/lib/services/haccp-trace";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -51,6 +51,31 @@ describe("traçabilité des étiquettes", () => {
     await expect(db.execute(sql`delete from trace_labels where id = ${hit[0]!.id}`)).rejects.toThrow();
     await expect(listTraces(B.ctx, [est], all)).rejects.toThrow(PermissionDeniedError);
     await expect(readTracePhoto(B.ctx, hit[0]!.id)).rejects.toThrow();
+  });
+});
+
+describe("plusieurs photos par étiquette (v0.249)", () => {
+  it("plusieurs photos à l'enregistrement, ajout et retrait ensuite ; un retrait masque sans effacer", async () => {
+    const r = await recordTrace(cook, { establishmentId: est, productLabel: "Saumon", usage: "reception", lotNumber: "S-1" }, [jpeg, jpeg, jpeg]);
+    const row = async () => (await listTraces(A.ctx, [est], all, { search: "S-1" }))[0]!;
+    expect((await row()).photoIds).toHaveLength(3);
+    await addTracePhotos(cook, r.id, [jpeg, jpeg]);
+    const ids = (await row()).photoIds;
+    expect(ids).toHaveLength(5);
+    expect((await readTracePhoto(A.ctx, ids[4]!)).mime).toBe("image/jpeg");
+    await removeTracePhoto(cook, ids[0]!);
+    expect((await row()).photoIds).toEqual(ids.slice(1));
+    // Gardée en base : ni modifiable, ni effaçable, ni « dé-retirée ».
+    await expect(db.execute(sql`update trace_label_photos set removed_at = null, removed_by = null where id = ${ids[0]!}`)).rejects.toThrow();
+    await expect(db.execute(sql`update trace_label_photos set mime = 'image/png' where id = ${ids[1]!}`)).rejects.toThrow();
+    await expect(db.execute(sql`delete from trace_label_photos where id = ${ids[1]!}`)).rejects.toThrow();
+    await expect(addTracePhotos(B.ctx, r.id, [jpeg])).rejects.toThrow();
+    await expect(removeTracePhoto(B.ctx, ids[1]!)).rejects.toThrow();
+    await expect(addTracePhotos({ ...A.ctx, role: "viewer" }, r.id, [jpeg])).rejects.toThrow(PermissionDeniedError);
+    await expect(addTracePhotos(cook, r.id, [new TextEncoder().encode("%PDF-1.4 x")])).rejects.toThrow(/image/);
+    await expect(addTracePhotos(cook, r.id, Array.from({ length: 27 }, () => jpeg))).rejects.toThrow(/30 photos/);
+    await cancelTrace(A.ctx, r.id, "Doublon");
+    await expect(addTracePhotos(cook, r.id, [jpeg])).rejects.toThrow(/annulée/);
   });
 });
 
@@ -104,7 +129,7 @@ describe("dossier HACCP", () => {
     const d = await haccpDossier(A.ctx, est, { from: "2026-01-01", to: today > "2026-12-31" ? "2026-12-31" : today });
     expect(new TextDecoder().decode(d.bytes.slice(0, 5))).toBe("%PDF-");
     expect(d.counts.find((c) => c.label === "Températures produit")!.n).toBe(6);
-    expect(d.counts.find((c) => c.label === "Traçabilité (étiquettes)")!.n).toBe(2);
+    expect(d.counts.find((c) => c.label === "Traçabilité (étiquettes)")!.n).toBe(3);
     await expect(haccpDossier(A.ctx, est, { from: "2024-01-01", to: "2026-01-01" })).rejects.toThrow(/un an/);
     await expect(haccpDossier(B.ctx, est, { from: "2026-01-01", to: "2026-02-01" })).rejects.toThrow();
   });

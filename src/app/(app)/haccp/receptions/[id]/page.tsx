@@ -53,7 +53,7 @@ export default async function ReceptionPage({ params, searchParams }: { params: 
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between gap-3"><dt className="text-muted">Décision</dt><dd><Badge tone={c.decision === "accepte" ? "success" : c.decision === "refuse" ? "danger" : "warning"}>{decisionLabel(c.decision)}</Badge></dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted">Bon de livraison</dt><dd>{c.deliveryNote ?? "—"}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-muted">Température du camion</dt><dd className="num">{c.truckTemperature ? formatTemperature(c.truckTemperature) : "—"}</dd></div>
+            {c.truckTemperature && <div className="flex justify-between gap-3"><dt className="text-muted">Température du camion</dt><dd className="num">{formatTemperature(c.truckTemperature)}</dd></div>}
             <div className="flex justify-between gap-3"><dt className="text-muted">Camion propre</dt><dd>{c.vehicleClean === null ? "Non vérifié" : c.vehicleClean ? "Oui" : "Non"}</dd></div>
             {c.correctiveAction && <div><dt className="text-muted">Action corrective</dt><dd>{c.correctiveAction}</dd></div>}
             {c.comment && <div><dt className="text-muted">Commentaire</dt><dd>{c.comment}</dd></div>}

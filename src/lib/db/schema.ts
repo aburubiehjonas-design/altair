@@ -2204,6 +2204,37 @@ export const pestControlVisits = pgTable("pest_control_visits", {
 ]);
 
 /**
+ * Documents nuisibles (v0.249) : contrat du prestataire (contract_id) et bons de passage (visit_id), photo ou PDF, autant que voulu.
+ * Retirer un document le masque (removed_at) sans l'effacer.
+ */
+export const pestControlDocuments = pgTable("pest_control_documents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** contrat ou bon_passage. */
+  kind: text("kind").notNull(),
+  contractId: uuid("contract_id").references(() => pestControlContracts.id, { onDelete: "cascade" }),
+  visitId: uuid("visit_id").references(() => pestControlVisits.id, { onDelete: "cascade" }),
+  fileName: text("file_name"),
+  data: bytea("data").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  addedBy: uuid("added_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  removedAt: timestamp("removed_at", { withTimezone: true }),
+  removedBy: uuid("removed_by").references(() => users.id),
+}, (t) => [
+  index("pest_control_documents_contract_idx").on(t.organizationId, t.contractId),
+  index("pest_control_documents_visit_idx").on(t.organizationId, t.visitId),
+  index("pest_control_documents_contract_fk_idx").on(t.contractId),
+  index("pest_control_documents_visit_fk_idx").on(t.visitId),
+  index("pest_control_documents_est_idx").on(t.establishmentId),
+  check("pest_control_documents_kind_ck", sql`(${t.kind} = 'contrat' AND ${t.contractId} IS NOT NULL AND ${t.visitId} IS NULL) OR (${t.kind} = 'bon_passage' AND ${t.visitId} IS NOT NULL AND ${t.contractId} IS NULL)`),
+  check("pest_control_documents_size_ck", sql`${t.size} <= 5242880`),
+]);
+
+
+/**
  * Registres HACCP scellés (v0.172) : empreinte SHA-256 du PDF exporté et jeton public de vérification (QR imprimé dans le PDF).
  * Le PDF lui-même n'est pas gardé : la page /verifier/[jeton] compare l'empreinte d'un fichier présenté à celle-ci.
  */
@@ -2467,6 +2498,29 @@ export const traceLabels = pgTable("trace_labels", {
   index("trace_labels_est_idx").on(t.organizationId, t.establishmentId, t.takenAt),
   check("trace_labels_usage_ck", sql`${t.usage} IN ('reception', 'ouverture', 'production')`),
   check("trace_labels_size_ck", sql`${t.photoSize} IS NULL OR ${t.photoSize} <= 5242880`),
+]);
+
+/**
+ * Photos d'une étiquette de traçabilité (v0.249) : autant que voulu, ajoutées à tout moment. Retirer une photo la masque
+ * (removed_at) sans l'effacer : la preuve reste en base. Les photos d'origine (trace_labels.photo) y ont été recopiées.
+ */
+export const traceLabelPhotos = pgTable("trace_label_photos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  traceLabelId: uuid("trace_label_id").notNull().references(() => traceLabels.id, { onDelete: "restrict" }),
+  data: bytea("data").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  addedBy: uuid("added_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  removedAt: timestamp("removed_at", { withTimezone: true }),
+  removedBy: uuid("removed_by").references(() => users.id),
+}, (t) => [
+  index("trace_label_photos_label_idx").on(t.organizationId, t.traceLabelId),
+  index("trace_label_photos_trace_idx").on(t.traceLabelId),
+  index("trace_label_photos_est_idx").on(t.establishmentId),
+  check("trace_label_photos_size_ck", sql`${t.size} <= 5242880`),
 ]);
 
 /** Températures produit : refroidissement et remise en température (début puis fin), contrôles à cœur (une mesure). */
