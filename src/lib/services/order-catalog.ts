@@ -18,7 +18,7 @@ import { rankOffers } from "@/lib/purchasing/best-supplier";
 import { productImage } from "@/lib/purchasing/product-images";
 import { requireEstablishment } from "./scope";
 import { stockLevels } from "./products";
-import { offerPricesFor } from "./supplier-offers";
+import { offerPricesForSuppliers } from "./supplier-offers";
 import { orderPlan } from "./order-planning";
 import { OrderError, createOrder, emailOrderToSupplier, feeRule, saveOrderDraft, sendOrder, type OrderEmailResult } from "./orders";
 import { writeAudit } from "./audit";
@@ -120,8 +120,7 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
   const active = levels.filter((r) => !r.item.archivedAt);
   const itemsRef = active.map((r) => ({ id: r.item.id, unit: r.item.unit, supplierRef: r.item.supplierRef }));
   const supIds = new Set(sups.map((s) => s.id));
-  const offerMaps = new Map(await Promise.all(offerSuppliers.filter((o) => supIds.has(o.id))
-    .map(async (o) => [o.id, await offerPricesFor(ctx, o.id, itemsRef, dbx)] as const)));
+  const offerMaps = await offerPricesForSuppliers(ctx, offerSuppliers.map((o) => o.id).filter((id) => supIds.has(id)), itemsRef, dbx);
   let suggested = new Map<string, string>();
   try {
     const plan = await orderPlan(ctx, establishmentId, now, dbx);

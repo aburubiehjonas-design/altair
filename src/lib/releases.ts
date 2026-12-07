@@ -27,6 +27,17 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.257.0",
+    date: "2026-12-07",
+    title: "Commander sur téléphone : panier visible et pages de 50",
+    highlights: [
+      { text: "Sur téléphone, « Voir mon panier » reste au-dessus de la barre du bas.", href: "/achats/catalogue" },
+      { text: "Commander s'affiche par pages de 50 produits dans chaque catégorie (Précédent, numéro de page, Suivant) : la liste est bien plus rapide.", href: "/achats/catalogue" },
+      { text: "Mercuriales : catégories et pages de 50 dans Produits et Références fournisseurs.", href: "/achats/mercuriales" },
+    ],
+    fixes: ["Les photos des produits s'affichent sur la tablette Achats (elles apparaissaient avec un « ? »)."],
+  },
+  {
     version: "0.256.0",
     date: "2026-12-07",
     title: "Un e-mail par accès salarié avec l'application à installer",

@@ -9,6 +9,18 @@
 ### Ajouté (Jonas, 07/12/2026 : « mettre un menu avec les familles déjà proposées pour éviter d'en ajouter d'autres avec des fautes d'orthographe ou doublons »)
 - **Familles** : un menu des familles existantes à la création et à la modification d'un produit (Base Achats, fiche produit du restaurant) et d'un fournisseur de la base ; « Nouvelle famille… » reste possible, mais une saisie qui ressemble à une famille existante (majuscules, accents, pluriel, une ou deux lettres de différence) est ramenée à celle-ci (`src/lib/purchasing/families.ts`).
 
+## [0.257.0] — 07/12/2026 — Commander sur téléphone : panier visible, pages de 50, photos sur la tablette
+
+### Corrigé (Jonas, 07/12/2026, capture iPhone : « Voir mon panier […] il est derrière » ; « j'ai l'impression ça bug et long »)
+- **« Voir mon panier » au-dessus de la barre du bas** : sur iPhone, la zone du geste (safe area) était comptée deux fois par la barre flottante du module Achats, qui recouvrait le panier. La barre fait maintenant 4,5 rem fixes et, quand elle est affichée, `--tabbar-h` vaut son bord haut (`:root:has([data-module-tabbar])`, `globals.css`) : le panier et les barres d'action collées en bas (réception, inventaire) passent au-dessus. Vérifié au navigateur (iPhone 13 simulé, sans zone de geste) ; la zone du geste d'un vrai iPhone reste à confirmer sur l'appareil.
+- **Photos « ? » sur la tablette Achats** : une tablette appairée n'avait pas le droit d'ouvrir `/produits/photo/…` ni `/media/…` (photos des produits), d'où des images cassées. Ajoutés aux pages de la tablette Achats (`tablets.ts`, test).
+
+### Ajouté (Jonas, 07/12/2026 : « mettre sur chaque catégorie des pages […] 50 produits suffit par page avec des boutons avant et arrière et au milieu le numéro de la page » ; « dans Mercuriales aussi […] par page de 50 »)
+- **Commander par pages de 50** : la catégorie choisie (ou Tous) se lit page par page, « Précédent · n / N · Suivant », retour en haut de la liste ; la page revient à 1 quand on change de catégorie, de recherche, de fournisseur ou de favoris.
+- **Onglet Commandes lent ou qui « ne marche pas »** (Jonas, 07/12 : « quand je clique sur Commandes ça fonctionne pas […] très long à afficher ») : la barre « Voir mon panier » recouvrait le haut de la barre du bas, un appui sur Commandes ouvrait donc le panier (corrigé ci-dessus). Les prix de tous les fournisseurs se chargent en une requête au lieu d'une par fournisseur (`offerPricesForSuppliers`, 47 requêtes chez le pilote), et la page n'envoie au téléphone que les champs affichés (`ShopItem`) : environ un tiers de données en moins.
+- **Commander plus rapide** : 50 lignes dessinées au lieu de 906 ; recherche qui ne bloque plus la frappe (`useDeferredValue`) ; liste filtrée et compteurs recalculés seulement quand un filtre change, plus à chaque « + ».
+- **Mercuriales** : catégories (familles des produits, avec leur image, « Autres » pour les produits sans famille) dans Produits et dans Références fournisseurs, et pages de 50 lignes (paramètres `famille` et `page`, gardés avec le fournisseur et la recherche).
+
 ## [0.256.0] — 07/12/2026 — Un e-mail par accès salarié avec l'application à installer
 
 ### Ajouté (Jonas, 07/12/2026 : « quand j'ajoute un Accès salarié sur sa fiche quil recois un email pour chaque accés pour quil telecharge a chaque fois l'application pour tel et tel module » ; « a cote de chaque module mettre le lien aussi au lieu du descriptif »)
