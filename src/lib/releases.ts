@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.252.0",
+    date: "2026-12-07",
+    title: "Un e-mail par accès salarié avec l'application à installer",
+    highlights: [
+      { text: "Fiche salarié › Accès : quand vous cochez un accès (Mon planning, Espace salarié, HACCP, RH et planning), le salarié reçoit un e-mail pour cet accès avec le lien de l'application à installer sur son téléphone et la marche à suivre (iPhone et Android).", href: "/equipe" },
+      { text: "À côté de chaque accès, le lien de l'application remplace le descriptif : vous pouvez aussi le copier et l'envoyer vous-même." },
+      { text: "Un accès déjà ouvert ne renvoie pas d'e-mail." },
+    ],
+  },
+  {
     version: "0.251.0",
     date: "2026-12-07",
     title: "Inviter un membre avec ses rôles par module",

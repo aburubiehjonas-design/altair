@@ -20,7 +20,8 @@ import { setAbsence } from "./planning";
 import { assertAttachable, hasMembershipOutside } from "./password-reset";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { dispatchNotification, membersWith } from "./notification-center";
-import { absenceDecisionMail, absenceRequestMail, invitationMail } from "@/lib/mail/messages";
+import { absenceDecisionMail, absenceRequestMail, appInstallMail, invitationMail } from "@/lib/mail/messages";
+import { addedParts, appsForPart, partLabel } from "@/lib/team/app-install";
 import { accessForParts, describeParts, normalizeParts, partsOfKind, partsOfMembership, type AccessPart } from "@/lib/team/access-parts";
 
 const frDay = (d: string) => d.split("-").reverse().join("/");
@@ -499,6 +500,23 @@ function resolveParts(input: EmployeeAccessKind | readonly string[]): AccessPart
   return parts;
 }
 
+/**
+ * Un e-mail par accès ajouté (v0.252) : lien de l'application du module à installer sur le téléphone. Rien sans boîte
+ * d'envoi active. Renvoie le nombre d'e-mails mis en file.
+ */
+async function queueAppInstallMails(tx: DB, ctx: AccessContext, to: { email: string; firstName: string }, parts: readonly AccessPart[], password: "invitation" | "fixed" | "existing"): Promise<number> {
+  if (!parts.length) return 0;
+  const cfg = await activeMailConfig(ctx.organizationId, tx);
+  if (!cfg) return 0;
+  const [org] = await tx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  let n = 0;
+  for (const p of parts) {
+    const apps = appsForPart(p).map((a) => ({ name: a.name, link: `${cfg.appUrl}${a.path}` }));
+    if (await enqueueMail(tx, ctx.organizationId, { kind: "app_install", to: to.email, ...appInstallMail({ firstName: to.firstName, organization: org?.name ?? "", access: partLabel(p), apps, password, sender: cfg.senderName }) }, cfg)) n++;
+  }
+  return n;
+}
+
 export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb, access: EmployeeAccessKind | readonly string[] = "staff", password?: string | null): Promise<
   { token: string; expiresAt: Date; emailed: boolean; reason: null; passwordSet?: false } | { token: null; expiresAt: null; emailed: false; reason: "existing" | "shared_pending" | "password"; passwordSet?: boolean }> {
   assertPermission(ctx, "team.manage");
@@ -523,6 +541,8 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
     }
     const user = u!;
     const [m] = await tx.select().from(schema.memberships).where(and(eq(schema.memberships.userId, user.id), eq(schema.memberships.organizationId, ctx.organizationId)));
+    // Accès ajoutés (un e-mail d'installation chacun, v0.252) : tous pour un nouveau membre, les nouveaux pour un salarié déjà relié.
+    const newParts = !m ? parts : isAccessKind(m.role) ? addedParts(partsOfMembership(m) ?? [], parts) : [];
     // Pas encore membre : compte d'une autre organisation refusé ; compte jamais utilisé repris par cette organisation.
     if (!m && !created && await assertAttachable(tx as unknown as DB, user, ctx.organizationId, (msg) => new SpaceError(msg))) {
       await tx.update(schema.users).set({ createdByOrganizationId: ctx.organizationId }).where(eq(schema.users.id, user.id));
@@ -549,7 +569,8 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
       if (m && !isAccessKind(m.role)) throw new SpaceError("Ce compte a un rôle de responsable : il change son mot de passe lui-même.");
       await tx.update(schema.users).set({ passwordHash: await hashPassword(pw), passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null }).where(eq(schema.users.id, user.id));
       await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, user.id), isNull(schema.accountInvites.usedAt)));
-      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_grant", entityType: "employee", entityId: e.id, after: { userId: user.id, created, invite: false, passwordSet: true, kind, parts } });
+      const appMails = await queueAppInstallMails(tx as unknown as DB, ctx, { email, firstName: e.firstName }, newParts, "fixed");
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_grant", entityType: "employee", entityId: e.id, after: { userId: user.id, created, invite: false, passwordSet: true, kind, parts, appMails } });
       return { token: null, expiresAt: null, emailed: false as const, reason: "password" as const, passwordSet: true };
     }
     if (canInvite) {
@@ -566,7 +587,8 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
     }
     // Sans lien : compte existant (il garde son mot de passe) ou compte partagé jamais activé (« mot de passe oublié »).
     const reason = token ? null : !user.lastLoginAt && foreign ? "shared_pending" as const : "existing" as const;
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_grant", entityType: "employee", entityId: e.id, after: { userId: user.id, created, invite: canInvite, emailed, kind, parts, reason } });
+    const appMails = await queueAppInstallMails(tx as unknown as DB, ctx, { email, firstName: e.firstName }, newParts, token ? "invitation" : "existing");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_grant", entityType: "employee", entityId: e.id, after: { userId: user.id, created, invite: canInvite, emailed, kind, parts, reason, appMails } });
     return token && expiresAt ? { token, expiresAt, emailed, reason: null } : { token: null, expiresAt: null, emailed: false, reason: reason ?? "existing" };
   });
 }
@@ -619,8 +641,10 @@ export async function setEmployeeAccessParts(ctx: AccessContext, employeeId: str
   if (m.role === want.role && same(m.permissionsAdded, want.added) && same(m.permissionsRemoved, want.removed)) return parts;
   await dbx.transaction(async (tx) => {
     await tx.update(schema.memberships).set({ role: want.role, permissionsAdded: want.added, permissionsRemoved: want.removed }).where(eq(schema.memberships.id, m.id));
+    const [u] = await tx.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, e.userId!));
+    const appMails = u ? await queueAppInstallMails(tx as unknown as DB, ctx, { email: u.email, firstName: e.firstName }, addedParts(before, parts), "existing") : 0;
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_kind", entityType: "employee", entityId: e.id,
-      before: { role: m.role, parts: before }, after: { role: want.role, parts, added: want.added, removed: want.removed } });
+      before: { role: m.role, parts: before }, after: { role: want.role, parts, added: want.added, removed: want.removed, appMails } });
   });
   return parts;
 }

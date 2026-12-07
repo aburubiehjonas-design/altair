@@ -7,7 +7,7 @@ import { createEmployee } from "@/lib/services/team";
 import { createShift, setWeekPublished } from "@/lib/services/planning";
 import { updateEmployer } from "@/lib/services/hr-documents";
 import { loadAccessContext } from "@/lib/services/access";
-import { acceptInvite, decideAbsenceRequest, grantEmployeeAccess, myFiles, requestAbsence } from "@/lib/services/employee-space";
+import { acceptInvite, decideAbsenceRequest, grantEmployeeAccess, myFiles, requestAbsence, setEmployeeAccessParts } from "@/lib/services/employee-space";
 import { MailError, activeMailConfig, deliverOutbox, disconnectMail, enqueueMail, getMailSettings, saveMailSettings } from "@/lib/services/mail";
 import {
   SignatureError, cancelSignature, listSignatures, mySignatures, refuseSignature, requestSignature, resendSignature, sendSignatureCode, signDocument, signatureDocument, signaturePdfForManager, signatureView,
@@ -229,5 +229,32 @@ describe("Signature électronique", () => {
     expect(await activeMailConfig(A.org.id)).toBeNull();
     expect((await getMailSettings(A.ctx)).hasPassword).toBe(false);
     await expect(requestSignature(A.ctx, emp, "contrat", contractId)).rejects.toThrow(/Activez/);
+  });
+});
+
+describe("Un e-mail par accès salarié (v0.252)", () => {
+  it("chaque accès ajouté envoie le lien de son application ; un accès déjà ouvert n'en renvoie pas", async () => {
+    // Boîte d'envoi (re)branchée : un test précédent la débranche.
+    await saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Courrier", appPassword: "abcd efgh ijkl mnop" }, URL_);
+    const r = await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", gender: "M", firstName: "Hugo", birthName: "Fictif", email: "hugo@test.local",
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Commis", weeklyHours: "35", hourlyRateGross: "12,5" } });
+    const hugoMails = async () => (await outbox("app_install")).filter((m) => m.toEmail === "hugo@test.local");
+    await grantEmployeeAccess(A.ctx, r.id, db, ["planning"]);
+    let mails = await hugoMails();
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.subject).toContain("ALTAIR Mon planning");
+    expect(mails[0]!.text).toContain(`${URL_}/mon-planning`);
+    expect(mails[0]!.text).toContain("Sur l'écran d'accueil");
+    await setEmployeeAccessParts(A.ctx, r.id, ["planning", "haccp", "rh"]);
+    mails = await hugoMails();
+    expect(mails).toHaveLength(3);
+    expect(mails.map((m) => m.subject).join(" | ")).toContain("ALTAIR HACCP");
+    const rh = mails.find((m) => m.text.includes("« RH et planning »"))!;
+    expect(rh.text).toContain(`${URL_}/planning`);
+    expect(rh.text).toContain(`${URL_}/pointeuse`);
+    // Mêmes accès enregistrés de nouveau, ou accès retiré : aucun nouvel e-mail.
+    await setEmployeeAccessParts(A.ctx, r.id, ["planning", "haccp", "rh"]);
+    await setEmployeeAccessParts(A.ctx, r.id, ["haccp"]);
+    expect(await hugoMails()).toHaveLength(3);
   });
 });
