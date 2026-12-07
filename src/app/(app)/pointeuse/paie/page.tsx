@@ -59,7 +59,11 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
             <Card data-payroll>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-muted">Heures en décimal (7,50 = 7 h 30). Source : shift validé, sinon pointage, sinon planning.</p>
-                <a href={`/pointeuse/paie/export?e=${est.id}&m=${month}`} className={buttonClass("secondary", "sm")} data-payroll-export>Exporter pour le cabinet (CSV)</a>
+                <div className="flex flex-wrap gap-2">
+                  <a href={`/planning/export-mois?e=${est.id}&mois=${month}`} target="_blank" rel="noopener" className={buttonClass("primary", "sm")} data-payroll-month-pdf>Export PDF</a>
+                  <a href={`/planning/export-mois?e=${est.id}&mois=${month}&format=xlsx`} className={buttonClass("secondary", "sm")} data-payroll-month-xlsx>Export Excel</a>
+                  <a href={`/pointeuse/paie/export?e=${est.id}&m=${month}`} className={buttonClass("ghost", "sm")} data-payroll-export>CSV détaillé</a>
+                </div>
               </div>
               <div className="overflow-x-auto">
                 <table className={tableClass}>
