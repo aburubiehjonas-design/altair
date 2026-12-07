@@ -12,7 +12,8 @@ export function ManifestSync({ prefix }: { prefix: string }) {
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
     const touch = /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-    if (standalone || !touch) return;
+    // Navigateur piloté (tests automatiques) : rien à installer, et un rechargement couperait le parcours en cours.
+    if (standalone || !touch || navigator.webdriver) return;
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
     let first = "";
     try { first = nav ? new URL(nav.name).pathname : ""; } catch { /* adresse illisible */ }
