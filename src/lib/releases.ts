@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.248.0",
+    date: "2026-12-07",
+    title: "Pointeuse : la caméra autorisée une seule fois",
+    highlights: [
+      { text: "Sur la tablette de pointage, la caméra reste prête entre deux pointages : l'autorisation n'est plus redemandée à chaque photo.", href: "/pointeuse/borne" },
+      { text: "Si la tablette la redemande encore, réglez la caméra sur « Autoriser » pour ALTAIR dans le navigateur (Safari sur iPad, Chrome sur Android)." },
+    ],
+  },
+  {
     version: "0.247.0",
     date: "2026-12-07",
     title: "Export PDF et Excel dans la paie, fériés et dates importantes au planning",
