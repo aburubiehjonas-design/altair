@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.253.0] — 07/12/2026 — Icônes des modules vraiment séparées
+
+### Corrigé (signalé par Jonas le 07/12/2026 : « quand je veux scanner celui HACCP il me renvoie sur le site commande »)
+- **Un appairage par module sur le même navigateur** : le témoin de tablette devient un témoin par module (`<témoin>_haccp`, `_achats`, `_pointeuse`, `tabletCookieName`), l'ancien témoin unique reste lu. `currentTablet` choisit l'appairage dont le module ouvre la page demandée (`tabletTokenOrder`, `tabletAllowedPath`). `/tablette?code=` affiche le formulaire même si l'appareil est déjà lié à un autre module ; après l'appairage, redirection directe vers l'accueil du module (`TABLET_HOME`). Le proxy reconnaît les nouveaux témoins pour la page d'accueil.
+- **Manifeste du bon module** (`ManifestSync`, mises en page HACCP, Achats, Planning, Pointeuse) : sur téléphone et tablette hors application installée, une page de module atteinte par navigation interne se recharge une fois, pour que Safari et Chrome lisent son manifeste (sinon l'icône ajoutée était celle de la page précédente).
+
 ## [0.252.0] — 07/12/2026 — HACCP : prélèvements laboratoire
 
 ### Ajouté (Jonas, 07/12/2026 : « rajouter Prélèvement laboratoire, et pareil dates, transmettre un dossier du passage, et aussi le contrat comme les nuisibles »)
