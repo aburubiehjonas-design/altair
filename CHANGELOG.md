@@ -8,6 +8,14 @@
 - **Fiche produit** : le champ Catégorie ne propose plus que Boissons (liquide), Alimentaire (solide), Produits ménagers et entretien (non alimentaire), Autre non alimentaire ; une ancienne catégorie reste proposée pour ne pas la perdre.
 - **Import d'inventaire** : un produit d'entretien ou ménager (colonne catégorie ou libellé : liquide vaisselle, javel, sacs poubelle…) est créé en non alimentaire, plus en alimentaire.
 
+## [0.251.0] — 07/12/2026 — Rôles par module pour les membres invités
+
+### Ajouté (Jonas, 07/12/2026 : « quand Inviter un membre […] mettre le ROLE ou plusieurs a une seule personne il aura vu et lecture et modification juste sur les modules concernés » ; maquette validée par carte)
+- **Rôles par module** à l'invitation et dans « Modifier l'accès » (Administration › Membres) : une ligne par module du compte (packs HACCP, RH & Planning, Achats), niveau « Aucun », « Lecture seule » ou « Lecture et modification », plusieurs modules possibles. Catalogue `src/lib/auth/module-roles.ts` (lecture seule = droits `.view` seulement, vérifié par un test ; aucun droit de direction, tableau de bord, finances ou membres).
+- **Pas de second système de droits** : nouveau rôle de base `module` (« Rôles par module », aucun droit propre, migration `0159_role_par_module` : valeur ajoutée à l'énumération `member_role`), les droits des modules choisis sont enregistrés dans `memberships.permissions_added` comme les accès personnalisés. Menu, onglets du téléphone, page d'arrivée et contrôles serveur suivent ces droits réels (navigation existante). Changer vers un rôle complet efface les droits de module ; l'inverse remplace les accès personnalisés.
+- Liste des membres : pastilles de couleur « HACCP · lecture et modification », « Achats · lecture » ; e-mail d'invitation : modules et niveaux. Audit `member.invite` / `member.update` avec les droits donnés.
+- Rôle complet (directeur, administrateur, comptable…) toujours disponible dans le volet replié « Ou donner un rôle complet ».
+
 ## [0.250.0] — 07/12/2026 — Réception automatique : avoir créé tout seul, écart de prix calculé, températures HACCP
 
 ### Ajouté (Jonas, 07/12/2026 : « crée automatiquement l'avoir et envoi automatique » ; choix « Créé seul, envoyé en 1 clic »)

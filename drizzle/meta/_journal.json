@@ -1114,6 +1114,13 @@
       "when": 1796665994011,
       "tag": "0158_avoir_ecart_prix",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1796668727227,
+      "tag": "0159_role_par_module",
+      "breakpoints": true
     }
   ]
 }

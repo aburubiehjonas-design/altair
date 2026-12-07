@@ -197,11 +197,25 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   const inv = p.locator("[data-invite]");
   await inv.locator("#inv-name").fill("Claire Comptable");
   await inv.locator("#inv-email").fill("claire.compta@demo.altair.local");
+  // Rôle complet (v0.251) : dans le volet replié sous les rôles par module.
+  await inv.getByText("Ou donner un rôle complet").click();
   await inv.locator("#inv-role").selectOption("accountant");
   await inv.getByRole("button", { name: "Inviter" }).click();
   await inv.getByLabel("Lien à copier").waitFor();
   assert.match(await inv.getByLabel("Lien à copier").inputValue(), /\/bienvenue#jeton=/);
   await p.locator('[data-member="claire.compta@demo.altair.local"]').getByText("invitation en attente").waitFor();
+  // Rôles par module (v0.251) : HACCP en modification et Achats en lecture, montrés en pastilles.
+  await p.goto(BASE + "/administration");
+  const inv2 = p.locator("[data-invite]");
+  await inv2.locator("#inv-name").fill("Karim Modules");
+  await inv2.locator("#inv-email").fill("karim.modules@demo.altair.local");
+  await inv2.locator("#inv-haccp-modification").check();
+  await inv2.locator("#inv-achats-lecture").check();
+  await inv2.getByRole("button", { name: "Inviter" }).click();
+  await inv2.getByLabel("Lien à copier").waitFor();
+  const karim = p.locator('[data-member="karim.modules@demo.altair.local"]');
+  await karim.getByText("HACCP · lecture et modification").waitFor();
+  await karim.getByText("Achats · lecture").waitFor();
   await shot(p, "07-administration");
   // Double authentification retirée partout (ADR-205) : plus de carte de réglage dans l'administration.
   assert.equal(await p.locator("[data-mfa-policy]").count(), 0, "aucune carte de double authentification");

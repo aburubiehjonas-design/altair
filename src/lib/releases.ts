@@ -27,6 +27,16 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.251.0",
+    date: "2026-12-07",
+    title: "Inviter un membre avec ses rôles par module",
+    highlights: [
+      { text: "Administration › Inviter un membre : pour chaque module (HACCP, RH & Planning, Achats), choisissez « Aucun », « Lecture seule » ou « Lecture et modification ». Une même personne peut avoir plusieurs rôles.", href: "/administration" },
+      { text: "La personne ne voit que ses modules : les autres n'apparaissent ni dans son menu ni sur son téléphone, et en lecture seule elle consulte sans rien pouvoir changer." },
+      { text: "Les rôles se changent à tout moment avec « Modifier l'accès ». Les rôles complets (directeur, comptable…) restent possibles." },
+    ],
+  },
+  {
     version: "0.250.0",
     date: "2026-12-07",
     title: "Réception automatique : avoir, écart de prix et températures",

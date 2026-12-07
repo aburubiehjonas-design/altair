@@ -53,6 +53,10 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (07/12/2026, v0.251 « Rôles par module pour les membres invités »)
+- [x] Invitation et modification d'un membre : Aucun / Lecture seule / Lecture et modification par module (HACCP, RH & Planning, Achats)
+- [x] Menu, téléphone et contrôles serveur limités aux modules donnés (rôle de base `module` + accès ajoutés)
+
 ## Terminé (06/12/2026, v0.224 « Une icône par module sur l'écran d'accueil »)
 - [x] Manifeste et icônes par module (HACCP, Achats, Planning, Pointeuse), installation depuis la page du module
 - [x] Retour sur la page demandée après connexion (`/login?suite=`)
