@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.258.0] — 07/12/2026 — Zoom impossible sur téléphone et tablette
+
+### Modifié (demande de Jonas du 07/12/2026 : « sur toutes les applications mobiles et tablettes, impossible à zoomer »)
+- **Viewport** (`src/app/layout.tsx`) : `maximum-scale=1, user-scalable=no` (bloque aussi l'agrandissement automatique de Safari quand on touche un champ).
+- **Double-tap** : `html { touch-action: manipulation; }` (globals.css).
+- **Pincement sur Safari iPhone et iPad** (qui ignore `user-scalable`) : `NoZoom` (`src/components/shell/no-zoom.tsx`, dans la mise en page racine) annule les gestes `gesture*` et les `touchmove` à deux doigts ; un seul doigt (défilement, signature, glisser-déposer) n'est pas touché.
+
 ## [0.257.0] — 07/12/2026 — Commander sur téléphone : panier visible, pages de 50, photos sur la tablette
 
 ### Corrigé (Jonas, 07/12/2026, capture iPhone : « Voir mon panier […] il est derrière » ; « j'ai l'impression ça bug et long »)
