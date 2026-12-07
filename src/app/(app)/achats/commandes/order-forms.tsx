@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useActionState, useMemo, useRef, useState } from "react";
-import { Printer } from "lucide-react";
+import { AlertTriangle, Printer } from "lucide-react";
 import { cancelOrderAction, createOrderAction, receiveOrderAction, reorderAction, saveOrderAction, scanDeliveryNoteAction, type OrderState } from "./actions";
 import { Alert, Badge, Button, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
@@ -189,6 +189,8 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
   );
 }
 
+type Extra = { note?: string; kind?: string; dlc?: string; lot?: string };
+
 export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumber, haccp = false }: { orderId: string; today: string; lines: { id: string; name: string; unit: string; quantity: string; unitPriceHt: string; packs: string | null; packLabel: string | null;
     /** Contrôle HACCP (v0.250) : catégorie devinée et température maximale (°C) ; null = produit sans température. */
     temp?: { category: string; label: string; max: string } | null }[];
@@ -204,6 +206,10 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
   const missingLines = lines.filter((l) => { const v = vals[l.id]!; return okNum(v.q) && new D(norm(v.q)).lt(l.quantity); });
   const [backorder, setBackorder] = useState(false);
   const [temps, setTemps] = useState<Record<string, string>>({});
+  const [extra, setExtra] = useState<Record<string, Extra>>({});
+  const [done, setDone] = useState<Set<string>>(() => new Set());
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openLine = lines.find((l) => l.id === openId) ?? null;
   const cold = haccp ? lines.filter((l) => l.temp) : [];
   /** Surgelés et glaces : la valeur saisie est négative (clavier du téléphone sans signe moins). */
   const signedTemp = (l: (typeof lines)[number], v: string) => { const t = v.replace(",", ".").trim(); return !t ? null : /^[+-]/.test(t) || !l.temp || Number(l.temp.max) >= 0 ? t : `-${t}`; };
@@ -220,51 +226,93 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
         <div><Label htmlFor="r-comment">Commentaire</Label><Input id="r-comment" name="comment" /></div>
       </div>
       {prefill && <Alert tone="info" title="Quantités et prix préremplis depuis le bon de livraison lu.">Vérifiez d&apos;un coup d&apos;œil puis validez : un produit absent du bon est à 0.</Alert>}
-      <ul className="divide-y divide-border/60 rounded-xl border border-border">
+      {/* v0.257 (demande du porteur, maquette validée le 07/12/2026) : on touche chaque produit, une fenêtre s'ouvre au centre. */}
+      <ul className="space-y-2" data-reception-lines>
         {lines.map((l) => {
-          const v = vals[l.id]!;
+          const v = vals[l.id]!, x = extra[l.id] ?? {};
+          const less = okNum(v.q) && new D(norm(v.q)).lt(l.quantity);
           const gap = okNum(v.q) && !new D(norm(v.q)).eq(l.quantity);
           const priceGap = okNum(v.p) && !new D(norm(v.p)).eq(l.unitPriceHt);
-          const setV = (patch: Partial<{ q: string; p: string }>) => setVals((x) => ({ ...x, [l.id]: { ...x[l.id]!, ...patch } }));
+          const bad = less || (okNum(v.p) && new D(norm(v.p)).gt(l.unitPriceHt)) || tooWarm(l);
           return (
-            <li key={l.id} className={`flex flex-col gap-2 px-3 py-2.5 lg:flex-row lg:items-center lg:gap-4 ${gap || priceGap ? "bg-warning/8" : ""}`}>
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">{l.name}</p>
-                <p className="num text-[11px] text-muted">Commandé : {fmtQ(l.quantity)} {l.unit}{l.packs && ` (${fmtQ(l.packs)} ${l.packLabel})`} à {fmtQ(l.unitPriceHt)} €</p>
-              </div>
-              <div className="flex flex-wrap items-end gap-3">
-                <div><p className="mb-1 text-[11px] font-medium text-muted">Reçu</p>
-                  <Stepper label={`Quantité reçue ${l.name}`} name={`rq:${l.id}`} value={v.q} onChange={(x) => setV({ q: x })} unit={l.unit} invalid={(v.q !== "" && !okNum(v.q)) || undefined} className={gap ? "[&_input]:border-warning" : ""} /></div>
-                <div><p className="mb-1 text-[11px] font-medium text-muted">Prix HT reçu</p>
-                  <Input aria-label={`Prix reçu ${l.name}`} name={`rp:${l.id}`} value={v.p} onChange={(e) => setV({ p: e.target.value })} inputMode="decimal" className={`h-11 w-24! text-right lg:h-9 ${priceGap ? "border-warning" : ""}`} /></div>
-                <div className="w-full sm:w-auto"><p className="mb-1 text-[11px] font-medium text-muted">Remarque</p>
-                  <Input aria-label={`Remarque ${l.name}`} name={`rn:${l.id}`} className="h-11 w-full text-xs sm:w-48! lg:h-9" placeholder={gap ? "Ex. manquant, abîmé" : ""} /></div>
-                <div><p className="mb-1 text-[11px] font-medium text-muted">Date limite</p>
-                  <div className="flex gap-1">
-                    <select aria-label={`Type de date limite ${l.name}`} name={`rk:${l.id}`} defaultValue="dlc" className="h-11 rounded-[10px] border border-border px-1 text-xs text-fg lg:h-9" title="DLC : date limite de consommation · DDM : date de durabilité minimale (ex-DLUO)">
-                      <option value="dlc">DLC</option><option value="ddm">DDM</option>
-                    </select>
-                    <Input aria-label={`Date limite ${l.name}`} type="date" name={`rd:${l.id}`} min={today} className="h-11 w-36! text-xs lg:h-9" />
-                  </div></div>
-                <div><p className="mb-1 text-[11px] font-medium text-muted">N° de lot</p>
-                  <Input aria-label={`Numéro de lot ${l.name}`} name={`rl:${l.id}`} maxLength={60} className="h-11 w-28! text-xs lg:h-9" /></div>
-                {haccp && l.temp && (
-                  <div data-reception-temp={l.name}><p className="mb-1 text-[11px] font-medium text-muted" title={l.temp.label}>T° ≤ {l.temp.max.replace(".", ",")} °C</p>
-                    <input type="hidden" name={`rc:${l.id}`} value={l.temp.category} />
-                    <input type="hidden" name={`rt:${l.id}`} value={signedTemp(l, temps[l.id] ?? "") ?? ""} />
-                    <div className="flex items-center gap-1">
-                      {Number(l.temp.max) < 0 && <span className="text-sm font-semibold text-muted" aria-hidden>−</span>}
-                      <Input aria-label={`Température ${l.name}`} inputMode="decimal" value={temps[l.id] ?? ""} onChange={(e) => setTemps((x) => ({ ...x, [l.id]: e.target.value }))}
-                        className={`h-11 w-20! text-right text-xs lg:h-9 ${tooWarm(l) ? "border-danger" : ""}`} placeholder="°C" />
-                    </div>
-                    {tooWarm(l) && <p className="mt-0.5 text-[11px] font-medium text-danger">Trop chaud</p>}
-                  </div>
-                )}
-              </div>
+            <li key={l.id}>
+              <input type="hidden" name={`rq:${l.id}`} value={v.q} /><input type="hidden" name={`rp:${l.id}`} value={v.p} />
+              <input type="hidden" name={`rn:${l.id}`} value={x.note ?? ""} /><input type="hidden" name={`rk:${l.id}`} value={x.kind ?? "dlc"} />
+              <input type="hidden" name={`rd:${l.id}`} value={x.dlc ?? ""} /><input type="hidden" name={`rl:${l.id}`} value={x.lot ?? ""} />
+              {haccp && l.temp && <><input type="hidden" name={`rc:${l.id}`} value={l.temp.category} /><input type="hidden" name={`rt:${l.id}`} value={signedTemp(l, temps[l.id] ?? "") ?? ""} /></>}
+              <button type="button" onClick={() => setOpenId(l.id)} data-reception-line={l.name} data-state={bad ? "ecart" : done.has(l.id) ? "conforme" : "a_valider"}
+                className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left touch-manipulation ${bad ? "border-danger/50 bg-danger/5" : done.has(l.id) ? "border-success/40 bg-success/5" : "border-border bg-surface hover:border-accent"}`}>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{l.name}</span>
+                  <span className="num block text-[12px] text-muted">Commandé {fmtQ(l.quantity)} {l.unit}{l.packs && ` (${fmtQ(l.packs)} ${l.packLabel})`} · {fmtQ(l.unitPriceHt)} € HT
+                    {(gap || priceGap) && <> · reçu {v.q} {l.unit} à {v.p} €</>}{x.note && <> · « {x.note} »</>}</span>
+                </span>
+                {bad ? <span className="flex items-center gap-1 text-[12px] font-bold text-danger"><AlertTriangle className="h-4 w-4" aria-hidden />Écart</span>
+                  : done.has(l.id) ? <span className="text-[12px] font-bold text-success">✓ Conforme</span>
+                  : <span className="rounded-lg border border-accent px-2.5 py-1 text-[12px] font-bold text-accent">Valider</span>}
+              </button>
             </li>
           );
         })}
       </ul>
+      {openLine && (() => {
+        const l = openLine, v = vals[l.id]!, x = extra[l.id] ?? {};
+        const setV = (patch: Partial<{ q: string; p: string }>) => setVals((y) => ({ ...y, [l.id]: { ...y[l.id]!, ...patch } }));
+        const setX = (patch: Partial<Extra>) => setExtra((y) => ({ ...y, [l.id]: { ...(y[l.id] ?? {}), ...patch } }));
+        const q = okNum(v.q) ? new D(norm(v.q)) : null, pr = okNum(v.p) ? new D(norm(v.p)) : null;
+        const diffQ = q ? q.minus(l.quantity) : null, diffP = pr ? pr.minus(l.unitPriceHt) : null;
+        const step = (dir: 1 | -1) => setV({ q: fmtQ(D.max(0, (q ?? new D(0)).plus(dir)).toString()) });
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-label={l.name} data-reception-modal onClick={(e) => { if (e.target === e.currentTarget) setOpenId(null); }}>
+            <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-5 shadow-2xl">
+              <h3 className="text-lg font-bold">{l.name}</h3>
+              <p className="mb-4 text-xs text-muted">{l.packs ? `${fmtQ(l.packs)} ${l.packLabel} · ` : ""}unité : {l.unit}</p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-2xl border border-border p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-muted">Quantité commandée</p><p className="num mt-1.5 text-xl font-extrabold">{fmtQ(l.quantity)} {l.unit}</p></div>
+                <div className={`rounded-2xl border p-3 ${diffQ?.lt(0) ? "border-danger bg-danger/8" : "border-border"}`}>
+                  <p className={`text-[11px] font-bold uppercase tracking-wider ${diffQ?.lt(0) ? "text-danger" : "text-muted"}`}>Quantité reçue</p>
+                  <div className="mt-1 flex items-center justify-between gap-1">
+                    <button type="button" onClick={() => step(-1)} aria-label="Moins" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface text-lg font-bold text-accent">−</button>
+                    <input aria-label={`Quantité reçue ${l.name}`} inputMode="decimal" value={v.q} onChange={(e) => setV({ q: e.target.value })} className={`num w-16 bg-transparent text-center text-xl font-extrabold outline-none ${diffQ?.lt(0) ? "text-danger" : ""}`} />
+                    <button type="button" onClick={() => step(1)} aria-label="Plus" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface text-lg font-bold text-accent">+</button>
+                  </div>
+                </div>
+              </div>
+              {diffQ && !diffQ.isZero() && <p className={`mt-1.5 flex items-center gap-1 text-[12px] font-semibold ${diffQ.lt(0) ? "text-danger" : "text-info"}`}>{diffQ.lt(0) && <AlertTriangle className="h-4 w-4" aria-hidden />}{diffQ.lt(0) ? `${fmtQ(diffQ.abs().toString())} ${l.unit} en moins : ajouté à la demande d'avoir` : `${fmtQ(diffQ.toString())} ${l.unit} en plus`}</p>}
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                <div className="rounded-2xl border border-border p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-muted">Prix commandé HT</p><p className="num mt-1.5 text-xl font-extrabold">{fmtQ(l.unitPriceHt)} €</p></div>
+                <label className={`rounded-2xl border p-3 ${diffP?.gt(0) ? "border-danger bg-danger/8" : "border-border"}`}>
+                  <span className={`block text-[11px] font-bold uppercase tracking-wider ${diffP?.gt(0) ? "text-danger" : "text-muted"}`}>Prix reçu HT</span>
+                  <span className="mt-1 flex items-center"><input aria-label={`Prix reçu ${l.name}`} inputMode="decimal" value={v.p} onChange={(e) => setV({ p: e.target.value })} className={`num w-full bg-transparent text-xl font-extrabold outline-none ${diffP?.gt(0) ? "text-danger" : ""}`} /><span className="text-xl font-extrabold">€</span></span>
+                </label>
+              </div>
+              {diffP && !diffP.isZero() && <p className={`mt-1.5 flex items-center gap-1 text-[12px] font-semibold ${diffP.gt(0) ? "text-danger" : "text-success"}`}>{diffP.gt(0) && <AlertTriangle className="h-4 w-4" aria-hidden />}{diffP.gt(0) ? `${fmtQ(diffP.toString())} € de plus par ${l.unit} : ajouté à la demande d'avoir` : `${fmtQ(diffP.abs().toString())} € de moins par ${l.unit}`}</p>}
+              {haccp && l.temp && (
+                <div className="mt-3 flex items-center gap-2 text-sm" data-reception-temp={l.name}>
+                  <span className="text-muted" title={l.temp.label}>Température (≤ {l.temp.max.replace(".", ",")} °C)</span>
+                  {Number(l.temp.max) < 0 && <span className="font-semibold text-muted" aria-hidden>−</span>}
+                  <Input aria-label={`Température ${l.name}`} inputMode="decimal" value={temps[l.id] ?? ""} onChange={(e) => setTemps((y) => ({ ...y, [l.id]: e.target.value }))} className={`h-10 w-20! text-right ${tooWarm(l) ? "border-danger" : ""}`} placeholder="°C" />
+                  {tooWarm(l) && <span className="text-[12px] font-semibold text-danger">Trop chaud</span>}
+                </div>
+              )}
+              <textarea aria-label={`Commentaire ${l.name}`} value={x.note ?? ""} onChange={(e) => setX({ note: e.target.value.slice(0, 200) })} placeholder="Commentaire (facultatif)" rows={2}
+                className="mt-3 w-full rounded-xl border border-border px-3 py-2 text-sm placeholder:text-muted" />
+              <details className="mt-1 text-sm"><summary className="cursor-pointer text-xs font-medium text-muted">Date limite et n° de lot (facultatif)</summary>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <select aria-label={`Type de date limite ${l.name}`} value={x.kind ?? "dlc"} onChange={(e) => setX({ kind: e.target.value })} className="h-10 rounded-[10px] border border-border px-1 text-xs"><option value="dlc">DLC</option><option value="ddm">DDM</option></select>
+                  <Input aria-label={`Date limite ${l.name}`} type="date" min={today} value={x.dlc ?? ""} onChange={(e) => setX({ dlc: e.target.value })} className="h-10 w-36! text-xs" />
+                  <Input aria-label={`Numéro de lot ${l.name}`} maxLength={60} value={x.lot ?? ""} onChange={(e) => setX({ lot: e.target.value })} placeholder="N° de lot" className="h-10 w-28! text-xs" />
+                </div>
+              </details>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <Button type="button" variant="secondary" onClick={() => setOpenId(null)}>Annuler</Button>
+                <Button type="button" disabled={!okNum(v.q) || !okNum(v.p)} onClick={() => { setDone((d) => new Set(d).add(l.id)); setOpenId(null); }} data-reception-save>Enregistrer</Button>
+              </div>
+              <p className="mt-2 text-center text-[11px] text-muted">Les écarts vont dans la demande d&apos;avoir de cette réception à la validation ; vous la relisez puis l&apos;envoyez en un clic.</p>
+            </div>
+          </div>
+        );
+      })()}
       {cold.length > 0 && (
         <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-sm" data-reception-haccp>
           <p className="min-w-60 flex-1 text-muted"><span className="font-medium text-fg">Températures HACCP</span> : relevez celles des {cold.length} produit{cold.length > 1 ? "s" : ""} frais ou surgelé{cold.length > 1 ? "s" : ""}. Elles vont directement au registre des contrôles à réception.</p>

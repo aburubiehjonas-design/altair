@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.260.0",
+    date: "2026-12-07",
+    title: "Commander : seulement les jours où le fournisseur peut livrer",
+    highlights: [
+      { text: "Au panier, chaque fournisseur affiche son rythme : « commande lun. pour mar., jeu. pour ven., avant 21 h ».", href: "/achats/catalogue" },
+      { text: "Le choix de la date ne propose que les jours où la livraison est possible si vous commandez maintenant ; les autres sont barrés." },
+      { text: "Une date impossible est refusée, avec la première livraison possible." },
+    ],
+  },
+  {
     version: "0.259.0",
     date: "2026-12-07",
     title: "Base Achats : détail de chaque prix et restaurants autorisés",

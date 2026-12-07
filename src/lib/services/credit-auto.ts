@@ -43,10 +43,13 @@ export async function autoCreditFromReception(ctx: AccessContext, orderId: strin
     .where(and(eq(C.organizationId, ctx.organizationId), eq(C.purchaseOrderId, orderId), ne(C.status, "cancelled"))).limit(1);
   if (existing) return null;
   const o = s.order;
+  // v0.257 : le commentaire saisi sur le produit pendant la réception accompagne sa ligne d'avoir.
+  const notes = new Map((await dbx.select({ itemId: schema.purchaseOrderLines.itemId, note: schema.purchaseOrderLines.receptionNote }).from(schema.purchaseOrderLines)
+    .where(eq(schema.purchaseOrderLines.orderId, orderId))).filter((r) => r.note).map((r) => [r.itemId, r.note!]));
   const req = await createCreditRequest(ctx, {
     establishmentId: o.establishmentId, supplierId: o.supplierId, requestDate: (o.receivedDate ?? parisToday()) > parisToday() ? parisToday() : (o.receivedDate ?? parisToday()),
     purchaseOrderId: o.id, comment: AUTO_CREDIT_COMMENT, removeFromStock: false,
-    lines: lines.map((x) => ({ itemId: x.itemId, label: x.label, unit: x.unit, category: x.category, reason: x.reason, quantity: x.quantity, unitPriceHt: x.unitPriceHt, note: x.note || null, expectedUnitPriceHt: x.expectedUnitPriceHt ?? null, deliveredUnitPriceHt: x.deliveredUnitPriceHt ?? null })),
+    lines: lines.map((x) => ({ itemId: x.itemId, label: x.label, unit: x.unit, category: x.category, reason: x.reason, quantity: x.quantity, unitPriceHt: x.unitPriceHt, note: [x.note, x.itemId ? notes.get(x.itemId) : null].filter(Boolean).join(" · ").slice(0, 300) || null, expectedUnitPriceHt: x.expectedUnitPriceHt ?? null, deliveredUnitPriceHt: x.deliveredUnitPriceHt ?? null })),
   }, dbx);
   // Photo du bon de livraison jointe comme preuve (photo seulement ; un BL en PDF part en pièce jointe de l'e-mail).
   const note = await latestDeliveryNote(ctx.organizationId, o.id, dbx);
