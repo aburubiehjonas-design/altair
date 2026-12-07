@@ -21,3 +21,26 @@ describe("page Nouveautés", () => {
     expect(formatReleaseDate("2026-11-28")).toBe("28 novembre 2026");
   });
 });
+
+describe("Nouveautés par palier et par page", () => {
+  it("regroupe par dizaine de versions, dans l'ordre", async () => {
+    const { groupReleasesByTier } = await import("@/lib/releases");
+    const note = (version: string, date: string) => ({ version, date, title: version, highlights: [{ text: "x" }] });
+    const tiers = groupReleasesByTier([note("0.252.0", "2026-12-07"), note("0.250.0", "2026-12-06"), note("0.249.0", "2026-12-05"), note("0.240.0", "2026-12-01"), note("0.99.0", "2026-11-30"), note("0.9.0", "2026-11-28")]);
+    expect(tiers.map((t) => t.label)).toEqual(["Versions 0.250 à 0.259", "Versions 0.240 à 0.249", "Versions 0.90 à 0.99", "Versions 0.0 à 0.9"]);
+    expect(tiers[0]).toMatchObject({ from: "2026-12-06", to: "2026-12-07" });
+    expect(tiers[1]!.releases.map((r) => r.version)).toEqual(["0.249.0", "0.240.0"]);
+  });
+  it("toutes les versions sont présentes une seule fois, 10 paliers par page", async () => {
+    const { groupReleasesByTier, paginateReleaseTiers } = await import("@/lib/releases");
+    const tiers = groupReleasesByTier(RELEASES);
+    expect(tiers.flatMap((t) => t.releases).length).toBe(RELEASES.length);
+    const p1 = paginateReleaseTiers(tiers, undefined);
+    expect(p1.page).toBe(1);
+    expect(p1.tiers.length).toBe(Math.min(10, tiers.length));
+    expect(p1.pages).toBe(Math.ceil(tiers.length / 10));
+    expect(paginateReleaseTiers(tiers, "999").page).toBe(p1.pages);
+    expect(paginateReleaseTiers(tiers, "abc").page).toBe(1);
+    expect(paginateReleaseTiers(tiers, "-3").page).toBe(1);
+  });
+});

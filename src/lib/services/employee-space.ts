@@ -501,7 +501,7 @@ function resolveParts(input: EmployeeAccessKind | readonly string[]): AccessPart
 }
 
 /**
- * Un e-mail par accès ajouté (v0.254) : lien de l'application du module à installer sur le téléphone. Rien sans boîte
+ * Un e-mail par accès ajouté (v0.255) : lien de l'application du module à installer sur le téléphone. Rien sans boîte
  * d'envoi active. Renvoie le nombre d'e-mails mis en file.
  */
 async function queueAppInstallMails(tx: DB, ctx: AccessContext, to: { email: string; firstName: string }, parts: readonly AccessPart[], password: "invitation" | "fixed" | "existing"): Promise<number> {
@@ -541,7 +541,7 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
     }
     const user = u!;
     const [m] = await tx.select().from(schema.memberships).where(and(eq(schema.memberships.userId, user.id), eq(schema.memberships.organizationId, ctx.organizationId)));
-    // Accès ajoutés (un e-mail d'installation chacun, v0.254) : tous pour un nouveau membre, les nouveaux pour un salarié déjà relié.
+    // Accès ajoutés (un e-mail d'installation chacun, v0.255) : tous pour un nouveau membre, les nouveaux pour un salarié déjà relié.
     const newParts = !m ? parts : isAccessKind(m.role) ? addedParts(partsOfMembership(m) ?? [], parts) : [];
     // Pas encore membre : compte d'une autre organisation refusé ; compte jamais utilisé repris par cette organisation.
     if (!m && !created && await assertAttachable(tx as unknown as DB, user, ctx.organizationId, (msg) => new SpaceError(msg))) {

@@ -1,5 +1,5 @@
 /**
- * Un e-mail par accès salarié (v0.254, demande du porteur du 07/12/2026) : quand on ajoute un accès sur la fiche d'un
+ * Un e-mail par accès salarié (v0.255, demande du porteur du 07/12/2026) : quand on ajoute un accès sur la fiche d'un
  * salarié, il reçoit pour CHAQUE accès ajouté un e-mail avec le lien de l'application du module à installer sur son
  * téléphone (icônes par module de la v0.224, src/lib/pwa/module-apps.ts). Règles pures, sans base.
  */

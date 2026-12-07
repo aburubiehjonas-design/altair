@@ -3,7 +3,7 @@ import { appsForPart } from "@/lib/team/app-install";
 
 /**
  * Cases cumulables « Mon planning », « Espace salarié », « HACCP », « RH et planning ».
- * v0.254 (demande du porteur) : à côté de chaque accès, le lien de l'application à installer au lieu du descriptif ;
+ * v0.255 (demande du porteur) : à côté de chaque accès, le lien de l'application à installer au lieu du descriptif ;
  * `origin` (adresse du site) affiche le lien complet, à copier ou à envoyer.
  */
 export function AccessPartsFields({ defaults = ["planning"], form, legend = "Accès donnés", origin = "" }: { defaults?: readonly AccessPart[]; form?: string; legend?: string; origin?: string }) {
