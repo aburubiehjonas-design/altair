@@ -11,6 +11,8 @@ import { employeeAccess } from "@/lib/services/employee-space";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
 import { AccessPartsFields } from "@/components/team/access-parts-fields";
+import { headers } from "next/headers";
+import { publicOrigin } from "@/lib/http/public-origin";
 import { describeParts } from "@/lib/team/access-parts";
 import { accessKindAction, grantAccessAction, revokeAccessAction, setPasswordAction } from "../space-actions";
 import { DEFAULT_TEAMS, contractChains, contractKindLabel, formatIban } from "@/lib/team/hr";
@@ -68,6 +70,8 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const canSensitiveFiles = hasPermission(s.ctx, "team.sensitive");
   const canPrivacyExport = hasPermission(s.ctx, "privacy.manage") && canSensitiveFiles;
   const access = await employeeAccess(s.ctx, e.id);
+  // Adresse du site pour les liens des applications à installer (v0.256).
+  const origin = publicOrigin(await headers());
   const role = access.linked && access.active && access.role ? access.role as keyof typeof ROLE_LABEL : null;
   const hierarchy = await employeeHierarchy(s.ctx, e.id);
   const candidates = tab === "acces" && canManage ? await managerCandidates(s.ctx, e.id) : [];
@@ -221,13 +225,13 @@ export default async function EmployeePage({ params, searchParams }: { params: P
                 <div className="flex flex-wrap items-start gap-3">
                   {(!access.linked || !access.active || (!access.lastLoginAt && !access.shared)) && access.email && (
                     <ActionForm action={grantAccessAction} hidden={{ employeeId: e.id }} submit={access.linked && access.active ? "Enregistrer" : "Ouvrir l'accès"} pending="Ouverture…" className="min-w-0 flex-1">
-                      <AccessPartsFields defaults={access.linked && access.parts?.length ? access.parts : undefined} />
+                      <AccessPartsFields defaults={access.linked && access.parts?.length ? access.parts : undefined} origin={origin} />
                       <PasswordField hint="Le salarié se connecte avec son e-mail et ce mot de passe (6 caractères au moins). Laissé vide : un lien d'invitation lui permet de choisir le sien." />
                     </ActionForm>
                   )}
                   {access.linked && access.active && (!!access.lastLoginAt || access.shared) && access.parts && (
                     <ActionForm action={accessKindAction} hidden={{ employeeId: e.id }} submit="Enregistrer les accès" buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" className="min-w-0 flex-1">
-                      <AccessPartsFields defaults={access.parts} />
+                      <AccessPartsFields defaults={access.parts} origin={origin} />
                     </ActionForm>
                   )}
                   {access.linked && access.active && access.parts && !access.shared && (!!access.lastLoginAt) && (

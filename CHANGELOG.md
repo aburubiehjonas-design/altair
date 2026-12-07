@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.256.0] — 07/12/2026 — Commander sur téléphone : panier visible, pages de 50, photos sur la tablette
+## [0.257.0] — 07/12/2026 — Commander sur téléphone : panier visible, pages de 50, photos sur la tablette
 
 ### Corrigé (Jonas, 07/12/2026, capture iPhone : « Voir mon panier […] il est derrière » ; « j'ai l'impression ça bug et long »)
 - **« Voir mon panier » au-dessus de la barre du bas** : sur iPhone, la zone du geste (safe area) était comptée deux fois par la barre flottante du module Achats, qui recouvrait le panier. La barre fait maintenant 4,5 rem fixes et, quand elle est affichée, `--tabbar-h` vaut son bord haut (`:root:has([data-module-tabbar])`, `globals.css`) : le panier et les barres d'action collées en bas (réception, inventaire) passent au-dessus. Vérifié au navigateur (iPhone 13 simulé, sans zone de geste) ; la zone du geste d'un vrai iPhone reste à confirmer sur l'appareil.
@@ -11,6 +11,12 @@
 - **Onglet Commandes lent ou qui « ne marche pas »** (Jonas, 07/12 : « quand je clique sur Commandes ça fonctionne pas […] très long à afficher ») : la barre « Voir mon panier » recouvrait le haut de la barre du bas, un appui sur Commandes ouvrait donc le panier (corrigé ci-dessus). Les prix de tous les fournisseurs se chargent en une requête au lieu d'une par fournisseur (`offerPricesForSuppliers`, 47 requêtes chez le pilote), et la page n'envoie au téléphone que les champs affichés (`ShopItem`) : environ un tiers de données en moins.
 - **Commander plus rapide** : 50 lignes dessinées au lieu de 906 ; recherche qui ne bloque plus la frappe (`useDeferredValue`) ; liste filtrée et compteurs recalculés seulement quand un filtre change, plus à chaque « + ».
 - **Mercuriales** : catégories (familles des produits, avec leur image, « Autres » pour les produits sans famille) dans Produits et dans Références fournisseurs, et pages de 50 lignes (paramètres `famille` et `page`, gardés avec le fournisseur et la recherche).
+
+## [0.256.0] — 07/12/2026 — Un e-mail par accès salarié avec l'application à installer
+
+### Ajouté (Jonas, 07/12/2026 : « quand j'ajoute un Accès salarié sur sa fiche quil recois un email pour chaque accés pour quil telecharge a chaque fois l'application pour tel et tel module » ; « a cote de chaque module mettre le lien aussi au lieu du descriptif »)
+- **Un e-mail par accès ajouté** (`kind: app_install`, boîte d'envoi de l'organisation) à l'ouverture de l'accès (`grantEmployeeAccess`, aussi en lot) et à la modification des cases (`setEmployeeAccessParts`) : lien de l'application du module (Mon planning → `/mon-planning`, Espace salarié → `/moi`, HACCP → `/haccp`, RH et planning → `/planning` et `/pointeuse`, icônes par module de la v0.224), marche à suivre iPhone et Android, et comment se connecter (mot de passe à choisir avec l'invitation, donné par le responsable, ou habituel). Un accès déjà ouvert ou retiré n'envoie rien. Règles `src/lib/team/app-install.ts` ; nombre d'e-mails inscrit à l'audit (`appMails`). Envoi immédiat après l'action.
+- **Fiche salarié › Accès donnés** : le lien complet de l'application (adresse du site) remplace le descriptif à côté de chaque case.
 
 ## [0.255.0] — 07/12/2026 — Inventaire chiffré par groupe : liquide, solide alimentaire, solide non alimentaire
 

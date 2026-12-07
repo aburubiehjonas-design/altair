@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.256.0",
+    version: "0.257.0",
     date: "2026-12-07",
     title: "Commander sur téléphone : panier visible et pages de 50",
     highlights: [
@@ -26,6 +26,16 @@ export const RELEASES = [
       { text: "Mercuriales : catégories et pages de 50 dans Produits et Références fournisseurs.", href: "/achats/mercuriales" },
     ],
     fixes: ["Les photos des produits s'affichent sur la tablette Achats (elles apparaissaient avec un « ? »)."],
+  },
+  {
+    version: "0.256.0",
+    date: "2026-12-07",
+    title: "Un e-mail par accès salarié avec l'application à installer",
+    highlights: [
+      { text: "Fiche salarié › Accès : quand vous cochez un accès (Mon planning, Espace salarié, HACCP, RH et planning), le salarié reçoit un e-mail pour cet accès avec le lien de l'application à installer sur son téléphone et la marche à suivre (iPhone et Android).", href: "/equipe" },
+      { text: "À côté de chaque accès, le lien de l'application remplace le descriptif : vous pouvez aussi le copier et l'envoyer vous-même." },
+      { text: "Un accès déjà ouvert ne renvoie pas d'e-mail." },
+    ],
   },
   {
     version: "0.255.0",

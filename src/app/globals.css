@@ -234,7 +234,7 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 /* ── Menu latéral (design v4) : colonne ivoire 212 px (−20 % le 05/12/2026, demande du porteur), repliable en rail d'icônes (data-nav sur <html>) ─── */
 :root { --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1); --nav-w: 212px; --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
 .nav-rail-only { display: none; }
-/* Barre flottante du module Achats (v0.256) : posée 0,5 rem au-dessus de la zone du geste iPhone, 4,5 rem de haut.
+/* Barre flottante du module Achats (v0.257) : posée 0,5 rem au-dessus de la zone du geste iPhone, 4,5 rem de haut.
    Tout ce qui se colle en bas (« Voir mon panier », barres d'action) doit passer AU-DESSUS : --tabbar-h vaut alors son bord haut. */
 @media (max-width: 1023px) { :root:has([data-module-tabbar]) { --tabbar-h: calc(5rem + env(safe-area-inset-bottom)); } }
 @media (min-width: 1024px) {

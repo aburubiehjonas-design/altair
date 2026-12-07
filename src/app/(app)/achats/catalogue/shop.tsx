@@ -41,7 +41,7 @@ const proposedFor = (it: CatalogItem, supplierId: string) => {
   const qty = new D(it.suggested).times(it.packSize ?? "1"), size = packOf(it, supplierId).size;
   return (size ? qty.div(size).ceil().clamp(1, 9999999) : qty).toString();
 };
-/** Produits par page (v0.256, demande du porteur) : 906 lignes d'un bloc rendaient le téléphone lent à chaque ajout. */
+/** Produits par page (v0.257, demande du porteur) : 906 lignes d'un bloc rendaient le téléphone lent à chaque ajout. */
 const PAGE = 50;
 const packPrice = (size: string, unitPrice: string) => formatEUR(Money.of(new D(unitPrice).times(size)).round());
 
@@ -90,7 +90,7 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
   });
   const add = (it: CatalogItem, supplierId?: string) => { const sid = supplierId ?? it.cheapest ?? it.offers[0]!.supplierId; setLine(it.itemId, sid, proposedFor(it, sid)); };
 
-  // Rapidité (v0.256) : la recherche ne bloque plus la frappe, la liste filtrée n'est recalculée que si un filtre change
+  // Rapidité (v0.257) : la recherche ne bloque plus la frappe, la liste filtrée n'est recalculée que si un filtre change
   // (plus à chaque « + »), et seuls les premiers produits sont dessinés, la suite arrive en faisant défiler.
   const dq = useDeferredValue(q);
   const favSet = useMemo(() => new Set(favs), [favs]);
