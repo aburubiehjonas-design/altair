@@ -2226,6 +2226,9 @@ export const pestControlDocuments = pgTable("pest_control_documents", {
 }, (t) => [
   index("pest_control_documents_contract_idx").on(t.organizationId, t.contractId),
   index("pest_control_documents_visit_idx").on(t.organizationId, t.visitId),
+  index("pest_control_documents_contract_fk_idx").on(t.contractId),
+  index("pest_control_documents_visit_fk_idx").on(t.visitId),
+  index("pest_control_documents_est_idx").on(t.establishmentId),
   check("pest_control_documents_kind_ck", sql`(${t.kind} = 'contrat' AND ${t.contractId} IS NOT NULL AND ${t.visitId} IS NULL) OR (${t.kind} = 'bon_passage' AND ${t.visitId} IS NOT NULL AND ${t.contractId} IS NULL)`),
   check("pest_control_documents_size_ck", sql`${t.size} <= 5242880`),
 ]);
@@ -2515,6 +2518,8 @@ export const traceLabelPhotos = pgTable("trace_label_photos", {
   removedBy: uuid("removed_by").references(() => users.id),
 }, (t) => [
   index("trace_label_photos_label_idx").on(t.organizationId, t.traceLabelId),
+  index("trace_label_photos_trace_idx").on(t.traceLabelId),
+  index("trace_label_photos_est_idx").on(t.establishmentId),
   check("trace_label_photos_size_ck", sql`${t.size} <= 5242880`),
 ]);
 

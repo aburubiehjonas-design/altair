@@ -45,7 +45,12 @@ ALTER TABLE "trace_label_photos" ADD CONSTRAINT "trace_label_photos_added_by_use
 ALTER TABLE "trace_label_photos" ADD CONSTRAINT "trace_label_photos_removed_by_users_id_fk" FOREIGN KEY ("removed_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "pest_control_documents_contract_idx" ON "pest_control_documents" USING btree ("organization_id","contract_id");--> statement-breakpoint
 CREATE INDEX "pest_control_documents_visit_idx" ON "pest_control_documents" USING btree ("organization_id","visit_id");--> statement-breakpoint
+CREATE INDEX "pest_control_documents_contract_fk_idx" ON "pest_control_documents" USING btree ("contract_id");--> statement-breakpoint
+CREATE INDEX "pest_control_documents_visit_fk_idx" ON "pest_control_documents" USING btree ("visit_id");--> statement-breakpoint
+CREATE INDEX "pest_control_documents_est_idx" ON "pest_control_documents" USING btree ("establishment_id");--> statement-breakpoint
 CREATE INDEX "trace_label_photos_label_idx" ON "trace_label_photos" USING btree ("organization_id","trace_label_id");--> statement-breakpoint
+CREATE INDEX "trace_label_photos_trace_idx" ON "trace_label_photos" USING btree ("trace_label_id");--> statement-breakpoint
+CREATE INDEX "trace_label_photos_est_idx" ON "trace_label_photos" USING btree ("establishment_id");--> statement-breakpoint
 -- Photos de traçabilité et documents nuisibles : jamais modifiés ni effacés ; seul le retrait (removed_at, removed_by) est permis,
 -- une fois. La purge d'un établissement ou d'une organisation (altair_purge_allows) reste possible.
 CREATE OR REPLACE FUNCTION altair_removal_only_guard() RETURNS trigger AS $$

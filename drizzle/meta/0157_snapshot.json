@@ -1,5 +1,5 @@
 {
-  "id": "d71fa126-9c2f-49f1-abd1-74bb02f79575",
+  "id": "17157053-4710-440b-84f0-fc043bd84d56",
   "prevId": "c9e4e970-ff6e-4ba2-82fd-a8f1c0596575",
   "version": "7",
   "dialect": "postgresql",
@@ -25554,6 +25554,51 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "pest_control_documents_contract_fk_idx": {
+          "name": "pest_control_documents_contract_fk_idx",
+          "columns": [
+            {
+              "expression": "contract_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pest_control_documents_visit_fk_idx": {
+          "name": "pest_control_documents_visit_fk_idx",
+          "columns": [
+            {
+              "expression": "visit_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pest_control_documents_est_idx": {
+          "name": "pest_control_documents_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -43780,6 +43825,36 @@
             },
             {
               "expression": "trace_label_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "trace_label_photos_trace_idx": {
+          "name": "trace_label_photos_trace_idx",
+          "columns": [
+            {
+              "expression": "trace_label_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "trace_label_photos_est_idx": {
+          "name": "trace_label_photos_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
