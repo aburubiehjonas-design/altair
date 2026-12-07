@@ -1643,16 +1643,11 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await m.getByRole("status").filter({ hasText: /Bon service Camille : arrivée enregistrée à/ }).waitFor();
   await m.locator('[data-kiosk-card="en_cours"]', { hasText: "Camille EXEMPLE" }).waitFor();
   await shot(m, "50-pointeuse-borne-mobile");
-  // Deuxième pointage (pause) : même caméra, aucune nouvelle ouverture.
+  // Deuxième photo (pause, abandonnée à la signature pour ne rien enregistrer) : même caméra, aucune nouvelle ouverture.
   await m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" }).getByRole("button").click();
   await m.getByRole("button", { name: "Commencer ma pause" }).click();
-  const sigPad2 = m.getByRole("img", { name: "Signez dans le cadre" });
-  await sigPad2.waitFor({ timeout: 15000 });
-  const sbox2 = await sigPad2.boundingBox();
-  await m.mouse.move(sbox2.x + 30, sbox2.y + 80); await m.mouse.down();
-  await m.mouse.move(sbox2.x + 120, sbox2.y + 40, { steps: 8 }); await m.mouse.move(sbox2.x + 220, sbox2.y + 90, { steps: 8 }); await m.mouse.up();
-  await m.getByRole("button", { name: "Signer" }).click();
-  await m.getByRole("status").filter({ hasText: /pause/i }).waitFor();
+  await m.getByRole("img", { name: "Signez dans le cadre" }).waitFor({ timeout: 15000 });
+  await m.getByRole("dialog").getByRole("button", { name: "Fermer" }).click();
   assert.equal(await m.evaluate(() => window.__gum), 1);
   await ctx.close();
   await p.goto(BASE + "/pointeuse");
