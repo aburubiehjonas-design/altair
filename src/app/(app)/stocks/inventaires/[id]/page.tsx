@@ -10,13 +10,12 @@ import { lateOrders } from "@/lib/services/orders";
 import { EXPENSE_CATEGORIES, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { CountForm, type CountRow } from "./count-form";
+import { inventoryGroupLabel, inventoryGroupOf, inventoryTotals } from "@/lib/stock/inventory-groups";
 import { deleteDraftAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Inventaire" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const catLabel = (c: string) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.label ?? c;
-/** Libellés courts pour les filtres du comptage (sur le modèle Solide / Liquide / Hygiène). */
-const SHORT: Record<string, string> = { food: "Alimentaire", beverage: "Boissons", cleaning_maintenance: "Hygiène et entretien" };
 
 export default async function InventoryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ import?: string }> }) {
   const s = await requirePage("stock.view");
@@ -42,11 +41,12 @@ export default async function InventoryPage({ params, searchParams }: { params: 
     const expected = new Map(levels.map((l) => [l.item.id, l.theoretical?.covered && l.theoretical.quantity !== null ? l.theoretical.quantity : null]));
     const counted = new Map(lines.map((l) => [l.line.itemId, l.line.quantity]));
     rows = items.map((i) => ({
-      itemId: i.id, name: i.name, unit: i.unit, category: i.category, categoryLabel: SHORT[i.category] ?? catLabel(i.category),
+      itemId: i.id, name: i.name, unit: i.unit, category: inventoryGroupOf(i.category), categoryLabel: inventoryGroupLabel(inventoryGroupOf(i.category)),
       family: i.family, zone: i.storageZone, packLabel: i.packLabel, packSize: i.packSize,
       quantity: counted.get(i.id) ?? "",
       theoretical: theo.get(i.id)?.toString() ?? null,
       expected: expected.get(i.id)?.toString() ?? null,
+      unitPrice: prices.get(i.id)?.price.toString() ?? null,
       lastPrice: prices.has(i.id) ? `${formatUnitPrice(prices.get(i.id)!.price)} / ${i.unit}` : null,
       barcode: i.barcode,
     }));
@@ -78,23 +78,45 @@ export default async function InventoryPage({ params, searchParams }: { params: 
           <CardTitle hint={inv.validatedAt ? `Validé le ${inv.validatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}` : undefined}
             action={inv.totalValue ? <span className="num text-[17px] font-bold tracking-[-0.02em] text-fg">{formatEUR(Money.of(inv.totalValue))} HT</span> : undefined}>Stock compté</CardTitle>
           {draft && <div className="mb-4"><Alert tone="info" title="Inventaire en cours de saisie" /></div>}
-          {!lines.length ? <EmptyState title="Aucune ligne" /> : (
-            <div className="overflow-x-auto">
-              <table className={tableClass}>
-                <thead><tr><th>Article</th><th>Catégorie</th><th className="text-right">Quantité</th><th className="text-right">Coût unitaire HT</th><th className="text-right">Valeur HT</th></tr></thead>
-                <tbody>
-                  {lines.map((l) => (
-                    <tr key={l.line.id}>
-                      <td>{l.name}</td><td className="text-xs text-muted">{catLabel(l.category)}</td>
-                      <td className="num text-right">{formatQuantity(l.line.quantity)} {l.unit}</td>
-                      <td className="num text-right">{l.line.unitCost ? formatUnitPrice(l.line.unitCost) : "—"}</td>
-                      <td className="num text-right">{l.line.value ? formatEUR(Money.of(l.line.value)) : "—"}</td>
-                    </tr>
+          {!lines.length ? <EmptyState title="Aucune ligne" /> : (() => {
+            const t = inventoryTotals(lines.map((l) => ({ category: l.category, value: l.line.value })));
+            return (
+              <>
+                <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-inventory-totals>
+                  <div className="rounded-2xl border border-accent/30 bg-accent-soft px-4 py-3" data-total="complet">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Inventaire complet</p>
+                    <p className="num mt-1 text-lg font-bold">{formatEUR(t.total)} HT</p>
+                    <p className="text-xs text-muted">{lines.length} produit{lines.length > 1 ? "s" : ""}</p>
+                  </div>
+                  {t.groups.map((g) => (
+                    <div key={g.code} className="rounded-2xl border border-border bg-surface px-4 py-3" data-total={g.code}>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{g.label}</p>
+                      <p className="num mt-1 text-lg font-bold">{g.lines ? `${formatEUR(g.value)} HT` : "—"}</p>
+                      <p className="text-xs text-muted">{g.hint}{g.missing ? ` · ${g.missing} sans prix` : ""}</p>
+                    </div>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                </div>
+                <div className="overflow-x-auto">
+                  <table className={tableClass}>
+                    <thead><tr><th>Article</th><th>Catégorie</th><th className="text-right">Quantité</th><th className="text-right">Coût unitaire HT</th><th className="text-right">Valeur HT</th></tr></thead>
+                    {t.groups.filter((g) => g.lines).map((g) => (
+                      <tbody key={g.code}>
+                        <tr className="bg-surface-2"><th colSpan={4} className="text-left text-xs font-semibold uppercase tracking-wider text-accent">{g.label}</th><th className="num text-right text-sm">{formatEUR(g.value)}</th></tr>
+                        {lines.filter((l) => inventoryGroupOf(l.category) === g.code).map((l) => (
+                          <tr key={l.line.id}>
+                            <td>{l.name}</td><td className="text-xs text-muted">{catLabel(l.category)}</td>
+                            <td className="num text-right">{formatQuantity(l.line.quantity)} {l.unit}</td>
+                            <td className="num text-right">{l.line.unitCost ? formatUnitPrice(l.line.unitCost) : "—"}</td>
+                            <td className="num text-right">{l.line.value ? formatEUR(Money.of(l.line.value)) : "—"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    ))}
+                  </table>
+                </div>
+              </>
+            );
+          })()}
           <p className="mt-3 text-xs text-muted">Valeur = quantité × coût unitaire HT retenu à la validation selon la méthode de valorisation de l&apos;organisation (dernier prix, CUMP ou FIFO), arrondie au centime par ligne.</p>
         </Card>
       )}

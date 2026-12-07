@@ -32,12 +32,15 @@ export interface ImportPreviewRow {
   /** Quantité en unité de stock du produit, null si non calculable. */
   quantity: string | null; status: ImportStatus; note: string | null;
   /** Produit à créer : unité de stock reconnue, catégorie (food/beverage) et prix lus. */
-  create: { unit: string; category: "food" | "beverage"; priceHt: string | null } | null;
+  create: { unit: string; category: "food" | "beverage" | "cleaning_maintenance"; priceHt: string | null } | null;
 }
 
 const BEVERAGE = /\b(boisson|boissons|biere|bieres|vin|vins|alcool|alcools|spiritueux|soft|softs|cafe|the|sirop|jus|eau|eaux|cave|bar|liquide)\b/;
-/** Catégorie proposée pour un produit créé : boisson si la colonne catégorie (ou le libellé) l'indique. */
-export function guessCategory(category: string | null, name: string): "food" | "beverage" {
+const NON_FOOD = /\b(hygiene|entretien|nettoyage|menage|menager|menagers|droguerie|consommable|consommables|emballage|emballages|non alimentaire)\b/;
+const NON_FOOD_NAME = /\b(liquide vaisselle|produit vaisselle|lessive|javel|degraissant|desinfectant|detergent|eponge|eponges|sac poubelle|sacs poubelle|essuie tout|papier toilette|film etirable|papier aluminium|gant|gants|savon|serpilliere)\b/;
+/** Catégorie proposée pour un produit créé : boisson, non alimentaire (entretien, ménager, emballage) ou alimentaire, d'après la colonne catégorie ou le libellé. */
+export function guessCategory(category: string | null, name: string): "food" | "beverage" | "cleaning_maintenance" {
+  if (NON_FOOD.test(normalizeLabel(category ?? "")) || (!category && NON_FOOD_NAME.test(normalizeLabel(name)))) return "cleaning_maintenance";
   return BEVERAGE.test(normalizeLabel(category ?? "")) || (!category && /\b(biere|vin|soda|sirop|jus de|eau minerale|whisky|vodka|rhum|gin|champagne)\b/.test(normalizeLabel(name))) ? "beverage" : "food";
 }
 
@@ -112,7 +115,7 @@ export const applyImportSchema = z.object({
   fileName: z.string().trim().max(200).default(""),
   lines: z.array(z.union([
     z.object({ itemId: z.string().uuid(), quantity: qty }),
-    z.object({ create: z.object({ name: z.string().trim().min(2).max(120), unit: z.string(), category: z.enum(["food", "beverage"]), priceHt: z.string().nullable().optional() }), quantity: qty }),
+    z.object({ create: z.object({ name: z.string().trim().min(2).max(120), unit: z.string(), category: z.enum(["food", "beverage", "cleaning_maintenance"]), priceHt: z.string().nullable().optional() }), quantity: qty }),
   ])).min(1, "Aucune ligne retenue.").max(3000),
 });
 export type ApplyImportInput = z.input<typeof applyImportSchema>;

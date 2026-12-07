@@ -5,7 +5,8 @@ import { saveCountsAction, type StockState } from "../../actions";
 import { Alert, Button } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { cn } from "@/components/ui/cn";
-import { D } from "@/lib/finance";
+import { D, Money, formatEUR } from "@/lib/finance";
+import { INVENTORY_GROUPS } from "@/lib/stock/inventory-groups";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { frNum, isNum, normNum, packTotal, splitPacks } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -20,6 +21,8 @@ export type CountRow = {
   /** Attendu selon les ventes × fiches (estimation) ; null si le produit n'est couvert par aucune fiche ou sans ventes. */
   expected?: string | null;
   lastPrice: string | null;
+  /** Dernier prix HT par unité de stock (chiffrage estimé pendant le comptage), null si aucun prix. */
+  unitPrice?: string | null;
   /** Code-barres normalisé du produit (scan). */
   barcode: string | null;
 };
@@ -73,7 +76,20 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
   const counted = rows.filter((r) => totalOf(r) !== null).length;
   const invalid = rows.some(invalidOf);
 
-  const categories = useMemo(() => [...new Map(rows.map((r) => [r.category, r.categoryLabel])).entries()], [rows]);
+  const categories = useMemo(() => { const m = new Map(rows.map((r) => [r.category, r.categoryLabel])); return INVENTORY_GROUPS.filter((g) => m.has(g.code)).map((g) => [g.code, g.label] as const); }, [rows]);
+  // Chiffrage estimé pendant le comptage (dernier prix connu) ; la valeur définitive est calculée à la validation.
+  const estimate = useMemo(() => {
+    const by = new Map<string, D>(); let total = new D(0); let noPrice = 0;
+    for (const r of rows) {
+      const t = totalOf(r); if (t === null) continue;
+      if (!r.unitPrice) { noPrice += 1; continue; }
+      const v = t.times(r.unitPrice);
+      by.set(r.category, (by.get(r.category) ?? new D(0)).plus(v)); total = total.plus(v);
+    }
+    return { by, total, noPrice };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, entries]);
+  const eur = (d: D) => formatEUR(Money.of(d.toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2)));
   const needle = q.trim().toLowerCase();
   const shown = rows.filter((r) => (!cat || r.category === cat) && (!onlyTodo || totalOf(r) === null)
     && (!needle || r.name.toLowerCase().includes(needle) || (r.family ?? "").toLowerCase().includes(needle)));
@@ -145,6 +161,14 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
           );
         })}
       </div>
+
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" data-count-estimate aria-label="Chiffrage estimé">
+        <div className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2"><p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Inventaire complet</p><p className="num text-sm font-bold">{eur(estimate.total)} HT</p></div>
+        {INVENTORY_GROUPS.map((g) => (
+          <div key={g.code} className="rounded-xl border border-border bg-surface px-3 py-2" data-estimate={g.code}><p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{g.label}</p><p className="num text-sm font-bold">{eur(estimate.by.get(g.code) ?? new D(0))} HT</p></div>
+        ))}
+      </div>
+      <p className="text-xs text-muted">Chiffrage estimé au dernier prix connu{estimate.noPrice ? ` (${estimate.noPrice} produit${estimate.noPrice > 1 ? "s" : ""} compté${estimate.noPrice > 1 ? "s" : ""} sans prix)` : ""} ; la valeur définitive est calculée à la validation.</p>
 
       <p className="text-xs text-muted">Case vide = produit non compté. Saisissez 0 pour un produit absent du stock.</p>
 

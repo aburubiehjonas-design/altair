@@ -1,3 +1,4 @@
+import { productCategories } from "@/lib/stock/inventory-groups";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -104,7 +105,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 <Button type="submit" variant="secondary" size="sm">{item.archivedAt ? "Restaurer" : "Archiver"}</Button>
               </form>
             }>Modifier le produit</CardTitle>
-            <ProductForm unitLocked={p.used} units={PURCHASE_UNITS} categories={EXPENSE_CATEGORIES.map((c) => ({ code: c.code, label: c.label }))}
+            <ProductForm unitLocked={p.used} units={PURCHASE_UNITS} categories={productCategories(item.category)}
               suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))} families={vocab.families} zones={vocab.zones}
               initial={{ id, name: item.name, unit: item.unit, category: item.category, family: item.family ?? "", storageZone: item.storageZone ?? "", packLabel: item.packLabel ?? "",
                 packSize: dec(item.packSize), defaultSupplierId: item.defaultSupplierId ?? "", supplierRef: item.supplierRef ?? "", barcode: item.barcode ?? "", catalogPriceHt: item.catalogPriceHt ? formatUnitPrice(item.catalogPriceHt).replace(/\s?€$/, "").replace(/\s/g, "") : "",
