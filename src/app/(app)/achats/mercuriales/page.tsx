@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { productImage } from "@/lib/purchasing/product-images";
-import { Search, Upload } from "lucide-react";
+import { ArrowLeft, ArrowRight, Search, Upload } from "lucide-react";
+import { familyIcon } from "@/lib/purchasing/product-images";
+import { cn } from "@/components/ui/cn";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listAllOffers } from "@/lib/services/supplier-offers";
@@ -18,13 +20,15 @@ import { archiveOfferAction, archiveSupplierOffersAction, setOfferHiddenAction }
 import { MercurialeFiltersForm } from "./filters-form";
 
 export const metadata: Metadata = { title: "Mercuriales" };
+/** Lignes par page (v0.257, demande du porteur) : 50, avec Précédent · n / N · Suivant. */
+const PAGE = 50;
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date inconnue");
 
 /**
  * Mercuriales (v0.196) : les prix de chaque fournisseur. Onglet Produits = le meilleur prix de chaque produit ramené au kg, au litre
  * ou à l'unité ; onglet Références = chaque ligne de mercuriale (référence, conditionnement, prix). Dépôt d'un fichier par fournisseur.
  */
-export default async function MercurialesPage({ searchParams }: { searchParams: Promise<{ vue?: string; q?: string; fournisseur?: string }> }) {
+export default async function MercurialesPage({ searchParams }: { searchParams: Promise<{ vue?: string; q?: string; fournisseur?: string; famille?: string; page?: string }> }) {
   const s = await requirePage("purchases.view");
   const sp = await searchParams;
   const view = sp.vue === "references" ? "references" : "produits";
@@ -35,15 +39,39 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const canDelete = hasPermission(s.ctx, "purchases.manage");
   const chosen = sp.fournisseur ? suppliers.find((x) => x.id === sp.fournisseur) : undefined;
   const chosenCount = chosen ? offers.filter((o) => o.offer.supplierId === chosen.id).length : 0;
-  const rows = offers.filter((o) => (!sp.fournisseur || o.offer.supplierId === sp.fournisseur)
+  const matching = offers.filter((o) => (!sp.fournisseur || o.offer.supplierId === sp.fournisseur)
     && (!q || `${o.itemName} ${o.supplierName} ${o.offer.supplierRef ?? ""} ${o.offer.label ?? ""} ${o.family ?? ""}`.toLowerCase().includes(q)));
+  // Catégories (v0.257) : les familles des produits, comme dans Commander ; « Autres » pour ceux qui n'en ont pas.
+  const famOf = (f: string | null) => f ?? "Autres";
+  const famCount = new Map<string, Set<string>>();
+  for (const r of matching) { const k = famOf(r.family); const set = famCount.get(k) ?? new Set<string>(); set.add(view === "produits" ? r.offer.itemId : r.offer.id); famCount.set(k, set); }
+  const families = [...famCount.keys()].sort((a, b) => (a === "Autres" ? 1 : 0) - (b === "Autres" ? 1 : 0) || a.localeCompare(b, "fr"));
+  const famille = sp.famille && famCount.has(sp.famille) ? sp.famille : null;
+  const rows = famille ? matching.filter((r) => famOf(r.family) === famille) : matching;
   const byItem = new Map<string, typeof rows>();
-  for (const r of rows) byItem.set(r.offer.itemId, [...(byItem.get(r.offer.itemId) ?? []), r]);
+  for (const r of rows) { const l = byItem.get(r.offer.itemId); if (l) l.push(r); else byItem.set(r.offer.itemId, [r]); }
   const products = [...byItem.values()].map((list) => {
     const sorted = [...list].sort((a, b) => Number(!!a.offer.hiddenAt) - Number(!!b.offer.hiddenAt) || (a.normalized && b.normalized ? a.normalized.comparedTo(b.normalized) : a.normalized ? -1 : 1));
     return { best: sorted[0]!, count: list.length, hidden: list.filter((x) => x.offer.hiddenAt).length };
   });
-  const href = (v: string) => `/achats/mercuriales${v === "references" ? "?vue=references" : ""}`;
+  const total = view === "produits" ? products.length : rows.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE));
+  const current = Math.min(Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1), pages);
+  const pageProducts = products.slice((current - 1) * PAGE, current * PAGE);
+  const pageRows = rows.slice((current - 1) * PAGE, current * PAGE);
+  const link = (o: { vue?: string; famille?: string | null; page?: number }) => {
+    const u = new URLSearchParams();
+    const v = o.vue ?? view;
+    if (v === "references") u.set("vue", "references");
+    if (sp.fournisseur) u.set("fournisseur", sp.fournisseur);
+    if (sp.q) u.set("q", sp.q);
+    const f = o.famille === undefined ? famille : o.famille;
+    if (f) u.set("famille", f);
+    if (o.page && o.page > 1) u.set("page", String(o.page));
+    const qs = u.toString();
+    return `/achats/mercuriales${qs ? `?${qs}` : ""}`;
+  };
+  const href = (v: string) => link({ vue: v, famille: null });
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Mercuriales"
@@ -59,6 +87,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
       ]} />
       <MercurialeFiltersForm>
         {view === "references" && <input type="hidden" name="vue" value="references" />}
+        {famille && <input type="hidden" name="famille" value={famille} />}
         <Select name="fournisseur" defaultValue={sp.fournisseur ?? ""} className="h-11 text-[13px]" aria-label="Fournisseur"><option value="">Tous les fournisseurs</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
         <label className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -76,6 +105,18 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
             confirm={`Supprimer toute la mercuriale de ${chosen.name} (${chosenCount} ligne${chosenCount > 1 ? "s" : ""}) ? Les commandes, réceptions et factures passées restent intactes.`} className="space-y-0" />
         </div>
       )}
+      {families.length > 1 && (
+        <nav aria-label="Catégories" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1" data-mercuriale-families>
+          {[{ key: null as string | null, label: "Toutes", count: view === "produits" ? new Set(matching.map((r) => r.offer.itemId)).size : matching.length },
+            ...families.map((f) => ({ key: f as string | null, label: f, count: famCount.get(f)!.size }))].map((c) => (
+            <Link key={c.label} href={link({ famille: c.key })} aria-current={famille === c.key ? "page" : undefined}
+              className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full border pr-3.5 text-[14px] font-semibold", c.key && c.key !== "Autres" ? "pl-1.5" : "pl-4", famille === c.key ? "border-accent bg-accent text-white" : "border-border bg-surface")}>
+              {c.key && c.key !== "Autres" && <ProductThumb src={familyIcon(c.key)} size="sm" />}{c.label}
+              <span className={cn("num rounded-full px-2 py-0.5 text-[12px]", famille === c.key ? "bg-white/90 text-accent" : "bg-surface-2 text-muted")}>{c.count}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
       {!rows.length ? <EmptyState title={offers.length ? "Rien ne correspond" : "Aucune mercuriale pour l'instant"}>Déposez le fichier de prix d&apos;un fournisseur (Excel, CSV ou PDF) : ALTAIR reconnaît vos produits et compare les prix au kg, au litre ou à l&apos;unité.</EmptyState> : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs" data-mercuriale={view}>
           <table className="w-full min-w-[720px] text-sm">
@@ -85,7 +126,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
                 : <><th className="px-4 py-3 font-medium">Référence fournisseur</th><th className="px-3 py-3 font-medium">Prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 font-medium">Conditionnement</th><th className="px-3 py-3 font-medium">Mise à jour</th>{canDelete && <th className="px-3 py-3"><span className="sr-only">Masquer ou supprimer</span></th>}</>}
             </tr></thead>
             <tbody>
-              {view === "produits" ? products.map(({ best: r, count, hidden }) => (
+              {view === "produits" ? pageProducts.map(({ best: r, count, hidden }) => (
                 <tr key={r.offer.itemId} className="border-b border-border last:border-0">
                   <td className="px-4 py-3"><span className="flex items-center gap-3"><ProductThumb src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))} size="md" /><span className="min-w-0"><Link href={`/achats/prix/${r.offer.itemId}`} className="font-semibold hover:text-accent">{r.itemName}</Link>{r.family && <p className="text-xs text-muted">{r.family}</p>}</span></span></td>
                   <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}</p></td>
@@ -94,7 +135,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
                     ? <Link href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`} title="Voir les offres, masquer la plus chère dans Commandes" data-offers-link><Badge tone="info">{count} offres{hidden ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""}` : ""}</Badge></Link>
                     : <span className="text-muted">1</span>}</td>
                 </tr>
-              )) : rows.map((r) => (
+              )) : pageRows.map((r) => (
                 <tr key={r.offer.id} className="border-b border-border last:border-0">
                   <td className="px-4 py-3"><span className="flex items-center gap-3"><ProductThumb src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))} size="md" /><span className="min-w-0"><p className="font-medium">{r.offer.label ?? r.itemName}</p><p className="text-xs text-muted">{[r.offer.supplierRef, r.offer.label ? r.itemName : null].filter(Boolean).join(" · ")}</p></span></span></td>
                   <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {r.offer.contentUnit}</p></td>
@@ -110,6 +151,15 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
             </tbody>
           </table>
         </div>
+      )}
+      {pages > 1 && (
+        <nav aria-label="Pages" className="flex items-center justify-center gap-3 py-6" data-mercuriale-pages>
+          {current > 1 ? <Link href={link({ page: current - 1 })} className={buttonClass("secondary", "md") + " h-12 gap-1.5"}><ArrowLeft className="h-5 w-5" aria-hidden />Précédent</Link>
+            : <span className={buttonClass("secondary", "md") + " pointer-events-none h-12 gap-1.5 opacity-40"} aria-disabled><ArrowLeft className="h-5 w-5" aria-hidden />Précédent</span>}
+          <span className="num min-w-20 text-center text-[15px] font-semibold" aria-current="page">{current} / {pages}</span>
+          {current < pages ? <Link href={link({ page: current + 1 })} className={buttonClass("secondary", "md") + " h-12 gap-1.5"}>Suivant<ArrowRight className="h-5 w-5" aria-hidden /></Link>
+            : <span className={buttonClass("secondary", "md") + " pointer-events-none h-12 gap-1.5 opacity-40"} aria-disabled>Suivant<ArrowRight className="h-5 w-5" aria-hidden /></span>}
+        </nav>
       )}
     </>
   );

@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.257.0] — 07/12/2026 — Commander sur téléphone : panier visible, pages de 50, photos sur la tablette
+
+### Corrigé (Jonas, 07/12/2026, capture iPhone : « Voir mon panier […] il est derrière » ; « j'ai l'impression ça bug et long »)
+- **« Voir mon panier » au-dessus de la barre du bas** : sur iPhone, la zone du geste (safe area) était comptée deux fois par la barre flottante du module Achats, qui recouvrait le panier. La barre fait maintenant 4,5 rem fixes et, quand elle est affichée, `--tabbar-h` vaut son bord haut (`:root:has([data-module-tabbar])`, `globals.css`) : le panier et les barres d'action collées en bas (réception, inventaire) passent au-dessus. Vérifié au navigateur (iPhone 13 simulé, sans zone de geste) ; la zone du geste d'un vrai iPhone reste à confirmer sur l'appareil.
+- **Photos « ? » sur la tablette Achats** : une tablette appairée n'avait pas le droit d'ouvrir `/produits/photo/…` ni `/media/…` (photos des produits), d'où des images cassées. Ajoutés aux pages de la tablette Achats (`tablets.ts`, test).
+
+### Ajouté (Jonas, 07/12/2026 : « mettre sur chaque catégorie des pages […] 50 produits suffit par page avec des boutons avant et arrière et au milieu le numéro de la page » ; « dans Mercuriales aussi […] par page de 50 »)
+- **Commander par pages de 50** : la catégorie choisie (ou Tous) se lit page par page, « Précédent · n / N · Suivant », retour en haut de la liste ; la page revient à 1 quand on change de catégorie, de recherche, de fournisseur ou de favoris.
+- **Commander plus rapide** : 50 lignes dessinées au lieu de 906 ; recherche qui ne bloque plus la frappe (`useDeferredValue`) ; liste filtrée et compteurs recalculés seulement quand un filtre change, plus à chaque « + ».
+- **Mercuriales** : catégories (familles des produits, avec leur image, « Autres » pour les produits sans famille) dans Produits et dans Références fournisseurs, et pages de 50 lignes (paramètres `famille` et `page`, gardés avec le fournisseur et la recherche).
+
 ## [0.252.0] — 07/12/2026 — HACCP : prélèvements laboratoire
 
 ### Ajouté (Jonas, 07/12/2026 : « rajouter Prélèvement laboratoire, et pareil dates, transmettre un dossier du passage, et aussi le contrat comme les nuisibles »)

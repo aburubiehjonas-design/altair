@@ -36,7 +36,7 @@ export const TABLET_PERMISSIONS: Record<TabletMode, readonly Permission[]> = {
 /** Page d'accueil de l'appareil une fois appairé. */
 export const TABLET_HOME: Record<TabletMode, string> = { pointeuse: "/tablette", haccp: "/haccp", achats: "/achats/accueil" };
 /** Pages ouvertes par module (en plus de /tablette). */
-const TABLET_PATHS: Record<TabletMode, readonly string[]> = { pointeuse: [], haccp: ["/haccp"], achats: ["/achats", "/fournisseurs", "/stocks", "/menus"] };
+const TABLET_PATHS: Record<TabletMode, readonly string[]> = { pointeuse: [], haccp: ["/haccp"], achats: ["/achats", "/fournisseurs", "/stocks", "/menus", "/produits/photo", "/media"] };
 /** Gestion des appareils : jamais depuis un appareil appairé, même dans son module (v0.213). */
 const TABLET_DENIED_PATHS: readonly string[] = ["/tablettes", "/haccp/appareils", "/pointeuse/appareils", "/achats/appareils"];
 /** Pages ouvertes sur la tablette (tout le reste renvoie vers /tablette, puis vers l'accueil de son module). */
