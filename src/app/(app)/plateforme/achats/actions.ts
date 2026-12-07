@@ -107,7 +107,7 @@ export async function saveCatalogOfferAction(_p: FormState, f: FormData): Promis
     return done(`${id ? "Prix modifié" : "Prix ajouté"}.${restos(r.restaurants)}`);
   } catch (e) { return fail(e); }
 }
-/** Restaurants qui peuvent utiliser ce prix (v0.258) : tous, ou seulement ceux cochés. */
+/** Restaurants qui peuvent utiliser ce prix (v0.259) : tous, ou seulement ceux cochés. */
 export async function setCatalogOfferRestaurantsAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await manager();
   try {

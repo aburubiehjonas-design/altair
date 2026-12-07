@@ -220,7 +220,7 @@ export async function submitCart(ctx: AccessContext, input: CartInput, orgName: 
       if (!s) throw new OrderError("Fournisseur introuvable ou archivé.");
       const opt = data.suppliers?.[sid];
       if (opt?.expectedDate && opt.expectedDate < today) throw new OrderError(`${s.name} : la date de livraison est passée.`);
-      // v0.259 : jamais une date que le fournisseur ne peut pas tenir (jours de livraison, délai, heure limite).
+      // v0.260 : jamais une date que le fournisseur ne peut pas tenir (jours de livraison, délai, heure limite).
       const rhythm = { deliveryDays: s.deliveryDays, cutoff: s.cutoff, leadTimeDays: s.leadTimeDays };
       if (opt?.expectedDate && !isDeliverable(opt.expectedDate, today, hhmmParis(now), rhythm)) {
         const first = earliestDelivery(today, hhmmParis(now), rhythm);

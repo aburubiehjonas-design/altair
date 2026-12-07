@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { Inter, Outfit } from "next/font/google";
 import { themeInitScript } from "@/components/shell/theme-toggle";
+import { NoZoom } from "@/components/shell/no-zoom";
 import "./globals.css";
 
 // Typographies libres (SIL Open Font License), servies par l'application elle-même (aucun appel à un tiers à l'affichage).
@@ -23,7 +24,8 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
   robots: { index: false, follow: false },
 };
-export const viewport: Viewport = { themeColor: "#f4f0e6", width: "device-width", initialScale: 1, viewportFit: "cover" };
+// Zoom impossible sur téléphone et tablette (v0.258, demande de Jonas) : échelle fixe, complétée par <NoZoom /> pour Safari.
+export const viewport: Viewport = { themeColor: "#f4f0e6", width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Nonce CSP posé par src/proxy.ts ; sa lecture rend toutes les pages dynamiques (nonce unique par requête).
@@ -33,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className={`${inter.variable} ${outfit.variable} ${inter.className}`}>{children}</body>
+      <body className={`${inter.variable} ${outfit.variable} ${inter.className}`}><NoZoom />{children}</body>
     </html>
   );
 }

@@ -146,7 +146,7 @@ export function forecastConsumption(windowConsumption: D, windowRevenue: D, days
   return windowConsumption.div(windowRevenue).times(expected).toDecimalPlaces(4);
 }
 
-/* ───────── Dates de livraison possibles (v0.259, demande du porteur du 07/12/2026 : « jamais d'erreur lors des commandes ») ───────── */
+/* ───────── Dates de livraison possibles (v0.260, demande du porteur du 07/12/2026 : « jamais d'erreur lors des commandes ») ───────── */
 
 /** Le fournisseur a-t-il un rythme renseigné (jours, heure limite ou délai) ? Sinon toute date à venir reste permise. */
 export const hasRhythm = (r: SupplierRhythm) => normalizeDays(r.deliveryDays).length > 0 || !!r.cutoff || r.leadTimeDays !== null;

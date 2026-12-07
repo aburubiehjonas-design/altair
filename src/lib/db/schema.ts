@@ -677,10 +677,10 @@ export const platformCatalogOffers = pgTable("platform_catalog_offers", {
   contentQuantity: numeric("content_quantity", { precision: 19, scale: 4 }).notNull(),
   contentUnit: text("content_unit").notNull(),
   packLabel: text("pack_label"),
-  /** Poids ou volume d'une unité vendue (v0.258, ex. 75 cl la bouteille, 2,5 kg la barquette) : L, cl, kg ou g. */
+  /** Poids ou volume d'une unité vendue (v0.259, ex. 75 cl la bouteille, 2,5 kg la barquette) : L, cl, kg ou g. */
   netQuantity: numeric("net_quantity", { precision: 19, scale: 4 }),
   netUnit: text("net_unit"),
-  /** Réservé à certains restaurants (v0.258) : seuls les comptes de platform_offer_assignments reçoivent ce prix. */
+  /** Réservé à certains restaurants (v0.259) : seuls les comptes de platform_offer_assignments reçoivent ce prix. */
   restricted: boolean("restricted").notNull().default(false),
   priceDate: date("price_date"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
