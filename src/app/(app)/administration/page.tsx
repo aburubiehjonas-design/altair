@@ -8,6 +8,7 @@ import { CompanyForm, DeleteHoldingButton, EstablishmentForm, HoldingForm } from
 import { canDeleteHolding, canDeleteStructure } from "@/lib/services/structure-deletion-rights";
 import { getMfaPolicy, listMembers } from "@/lib/services/members";
 import { MembersCard } from "./members";
+import { normalizePacks } from "@/lib/modules/packs";
 
 export const metadata: Metadata = { title: "Administration" };
 
@@ -82,7 +83,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {members && (
           <Card className="xl:col-span-2" data-members>
             <CardTitle hint="Rôle et établissements de chacun. Les droits changent dès la prochaine connexion.">Membres ({members.length})</CardTitle>
-            <MembersCard members={members} ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))} isOwner={s.ctx.role === "owner"} restricted={s.ctx.establishmentIds !== null} />
+            <MembersCard members={members} packs={normalizePacks(s.org.modulePacks)} ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))} isOwner={s.ctx.role === "owner"} restricted={s.ctx.establishmentIds !== null} />
           </Card>
         )}
         {mfaAvailable() && members && mfa && (

@@ -1100,6 +1100,13 @@
       "when": 1796585407262,
       "tag": "0156_bande_heures",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796664906108,
+      "tag": "0160_role_par_module",
+      "breakpoints": true
     }
   ]
 }

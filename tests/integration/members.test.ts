@@ -162,3 +162,31 @@ describe("membres de l'organisation", () => {
     await expect(acceptInvite(rb.token!, "UnTresBonMotDePasse-42", META)).rejects.toThrow(/mot de passe oublié/);
   });
 });
+
+describe("rôles par module (v0.248)", () => {
+  it("invitation avec un ou plusieurs rôles : la personne n'a que les droits de ses modules", async () => {
+    await expect(inviteMember(A.ctx, { name: "Sans Module", email: "sans@test.local", role: "module", moduleRoles: { haccp: "aucun" }, allEstablishments: true })).rejects.toThrow(/au moins un module/);
+    const r = await inviteMember(A.ctx, { name: "Karim Modules", email: "karim@test.local", role: "module", moduleRoles: { haccp: "modification", achats: "lecture", rh: "aucun" }, allEstablishments: true });
+    const s = await acceptInvite(r.token!, "MotDePasse-Module-7", META);
+    const ctx = (await loadAccessContext(s.userId, A.org.id))!;
+    expect(ctx.role).toBe("module");
+    const { hasPermission } = await import("@/lib/auth/permissions");
+    expect(hasPermission(ctx, "haccp.record")).toBe(true);
+    expect(hasPermission(ctx, "haccp.manage")).toBe(true);
+    expect(hasPermission(ctx, "purchases.view")).toBe(true);
+    expect(hasPermission(ctx, "purchases.manage")).toBe(false);
+    expect(hasPermission(ctx, "team.view")).toBe(false);
+    expect(hasPermission(ctx, "dashboard.view")).toBe(false);
+    expect(hasPermission(ctx, "members.manage")).toBe(false);
+    const karim = (await listMembers(A.ctx)).find((m) => m.email === "karim@test.local")!;
+    expect(karim.moduleRoles).toEqual({ haccp: "modification", achats: "lecture" });
+
+    // Modification : RH en lecture seule ajoutée, HACCP retiré ; puis rôle complet, les droits de module ne suivent pas.
+    await updateMember(A.ctx, karim.id, { role: "module", moduleRoles: { haccp: "aucun", rh: "lecture", achats: "lecture" }, allEstablishments: true });
+    let row = (await listMembers(A.ctx)).find((m) => m.email === "karim@test.local")!;
+    expect(row.moduleRoles).toEqual({ rh: "lecture", achats: "lecture" });
+    await updateMember(A.ctx, karim.id, { role: "chef", allEstablishments: true });
+    row = (await listMembers(A.ctx)).find((m) => m.email === "karim@test.local")!;
+    expect(row).toMatchObject({ role: "chef", moduleRoles: null, permissionsAdded: [], permissionsRemoved: [] });
+  });
+});

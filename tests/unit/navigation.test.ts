@@ -52,7 +52,8 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
           const p = pagePermission(href);
           if (p) expect(hasPermission(ctx, p), `${role} ${href}`).toBe(true);
         }
-        expect(nav.tabs.length, role).toBeGreaterThanOrEqual(3);
+        // « Rôles par module » seul n'a aucun droit : il n'existe jamais sans au moins un module (tests/unit/module-roles.test.ts).
+        if (role !== "module") expect(nav.tabs.length, role).toBeGreaterThanOrEqual(3);
         expect(new Set(nav.tabs).size).toBe(nav.tabs.length);
         // Deux onglets ne portent jamais le même nom, quelle que soit la fonction choisie.
         for (const preset of [null, ...DASHBOARD_PRESETS.map((x) => x.code)]) {

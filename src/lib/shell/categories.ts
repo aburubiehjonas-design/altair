@@ -90,7 +90,7 @@ export interface NavCategory {
  * Catégories proposées à un compte : `personal` et `modules` viennent de `navigationFor` (déjà filtrés par les droits).
  * Une catégorie sans entrée n'est pas affichée.
  */
-export function categoriesFor(personal: readonly string[], modules: readonly string[], started: (slug: string) => boolean = () => true, opts: { centralPurchasing?: boolean; platformSupervision?: boolean } = {}): NavCategory[] {
+export function categoriesFor(personal: readonly string[], modules: readonly string[], started: (slug: string) => boolean = () => true, opts: { centralPurchasing?: boolean; platformSupervision?: boolean; purchasingManage?: boolean } = {}): NavCategory[] {
   const bySlug = new Map(MODULES.map((m) => [m.slug, m]));
   const out: NavCategory[] = [];
   for (const c of CATEGORIES) {
@@ -105,7 +105,7 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
     } else if (c.code === "achats" && opts.platformSupervision) {
       entries.push(...platformPurchasingEntries(modules));
     } else if (c.code === "achats" && modules.includes("achats")) {
-      entries.push(...purchasingEntries(modules, opts.centralPurchasing !== false));
+      entries.push(...purchasingEntries(modules, opts.centralPurchasing !== false, opts.purchasingManage !== false));
     } else {
       const slugs = [...c.modules.filter((s) => modules.includes(s)), ...modules.filter((s) => !CATEGORIES.some((x) => x.modules.includes(s)) && categoryOfModule(s) === c.code)];
       for (const slug of slugs) {
@@ -123,11 +123,12 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
  * Pages du module Achats (v0.244, sur le modèle des écrans envoyés par le porteur) : rangées en Opérations, Achats, Recettes
  * et Paramètres au lieu d'une entrée par module. Inventaires et Déclarations suivent le droit de voir le stock, Recettes celui des fiches.
  */
-export function purchasingEntries(modules: readonly string[], central = true): NavEntry[] {
+/** `manage` : false pour un compte en lecture seule (rôle par module « Achats · lecture », v0.248) : ni Commander ni tablettes. */
+export function purchasingEntries(modules: readonly string[], central = true, manage = true): NavEntry[] {
   const stock = modules.includes("stocks"), recipes = modules.includes("menus");
   const e = (section: string, href: string, label: string, icon: string, also: readonly string[] = [], exact = false): NavEntry => ({ href, label, icon, also, section, ...(exact ? { exact } : {}) });
   return [
-    e("Opérations", "/achats/catalogue", "Commander", "ShoppingCart"),
+    ...(manage ? [e("Opérations", "/achats/catalogue", "Commander", "ShoppingCart")] : []),
     e("Opérations", "/achats/receptions", "Réceptions", "Truck"),
     ...(stock ? [e("Opérations", "/stocks/inventaires", "Inventaires", "ClipboardCheck"), e("Opérations", "/stocks/pertes", "Déclarations", "Trash2")] : []),
     e("Achats", "/achats/commandes", "Commandes", "Receipt", ["/achats/commandes-groupees"]),
@@ -140,7 +141,7 @@ export function purchasingEntries(modules: readonly string[], central = true): N
     ...(stock ? [e("Paramètres", "/stocks", "Produits et stock", "Boxes")] : []),
     e("Paramètres", "/achats/comparatif", "Meilleur prix", "Percent"),
     e("Paramètres", "/achats", "Factures et avoirs", "FolderOpen", ["/achats/factures", "/achats/avoirs"], true),
-    e("Paramètres", "/achats/appareils", "Tablettes et téléphones", "Smartphone"),
+    ...(manage ? [e("Paramètres", "/achats/appareils", "Tablettes et téléphones", "Smartphone")] : []),
     e("Paramètres", "/achats/reglages", "Réglages", "Settings"),
   ].filter((x) => central || !isCentralPurchasingPath(x.href));
 }
