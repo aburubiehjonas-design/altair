@@ -2,7 +2,7 @@
  * Demandes d'avoir fournisseurs (lot 3 bis, étape 3).
  * Cycle : ouverte → envoyée → acceptée (avoir saisi et lié) ou refusée ; annulable tant qu'elle n'est pas soldée.
  * Une demande n'a aucun effet comptable ni sur le stock : seul l'avoir saisi dans Achats compte.
- * Aucun envoi automatique : ALTAIR prépare le document (impression, e-mail prérempli) que l'utilisateur envoie lui-même.
+ * Envoi : e-mail prérempli, ou depuis la boîte d'envoi du restaurant (v0.250, `credit-auto.ts`) ; création automatique à la réception avec écart.
  */
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -40,6 +40,24 @@ const num = (label: string, scale: number) => z.string().trim().transform((v) =>
   .refine((v) => !/^\d{1,13}(\.\d+)?$/.test(v) || new D(v).gt(0), `${label} : doit être supérieur à 0`);
 const optUuid = (msg: string) => z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), msg);
 
+const decimalText = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "").replace(/[\s €]/g, "").replace(",", ".");
+/**
+ * Erreur de prix (v0.250, demande du porteur : « prix mercuriale, prix du BL et automatiquement le calcul de la différence ») :
+ * avec les deux prix, le prix unitaire réclamé est leur différence, calculée ici (le prix saisi est ignoré). Un prix du BL
+ * qui ne dépasse pas la mercuriale est refusé ; sans les deux prix (ou pour un autre motif), la ligne garde son prix saisi.
+ */
+function priceGapLine(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const l = raw as Record<string, unknown>;
+  const e = decimalText(l.expectedUnitPriceHt), d = decimalText(l.deliveredUnitPriceHt);
+  const ok = (v: string) => /^\d{1,13}(\.\d{1,6})?$/.test(v);
+  if (l.reason !== "erreur_prix" || !e || !d) return { ...l, expectedUnitPriceHt: null, deliveredUnitPriceHt: null };
+  if (!ok(e) || !ok(d)) return { ...l, unitPriceHt: "x", expectedUnitPriceHt: null, deliveredUnitPriceHt: null };
+  const gap = new D(d).minus(e);
+  if (gap.lte(0)) return { ...l, unitPriceHt: "0", expectedUnitPriceHt: null, deliveredUnitPriceHt: null };
+  return { ...l, unitPriceHt: gap.toFixed(), expectedUnitPriceHt: new D(e).toFixed(6), deliveredUnitPriceHt: new D(d).toFixed(6) };
+}
+
 export const creditRequestSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   supplierId: z.string().uuid("Fournisseur obligatoire"),
@@ -49,7 +67,7 @@ export const creditRequestSchema = z.object({
   comment: z.string().trim().max(1000).optional().nullable().transform((v) => v || null),
   /** Retirer du stock la marchandise rendue ou inutilisable (abîmée, non conforme, date courte, autre). */
   removeFromStock: z.boolean().default(false),
-  lines: z.array(z.object({
+  lines: z.array(z.preprocess(priceGapLine, z.object({
     itemId: optUuid("Produit invalide"),
     label: z.string().trim().min(1, "Désignation obligatoire").max(200),
     unit: z.string().trim().min(1, "Unité obligatoire").max(20),
@@ -58,7 +76,9 @@ export const creditRequestSchema = z.object({
     quantity: num("Quantité", 4),
     unitPriceHt: num("Prix unitaire HT", 6),
     note: z.string().trim().max(300).optional().nullable().transform((v) => v || null),
-  })).min(1, "Ajoutez au moins une ligne").max(200, "200 lignes au maximum"),
+    expectedUnitPriceHt: z.string().nullable().default(null),
+    deliveredUnitPriceHt: z.string().nullable().default(null),
+  }))).min(1, "Ajoutez au moins une ligne").max(200, "200 lignes au maximum"),
 });
 export type CreditRequestInput = z.input<typeof creditRequestSchema>;
 
@@ -139,6 +159,7 @@ export async function createCreditRequest(ctx: AccessContext, input: CreditReque
         await tx.insert(schema.creditRequestLines).values(data.lines.map((l, i) => ({
           organizationId: ctx.organizationId, requestId: row!.id, position: i + 1, itemId: l.itemId, label: l.label, unit: l.unit, category: l.category,
           reason: l.reason, quantity: new D(l.quantity).toFixed(4), unitPriceHt: new D(l.unitPriceHt).toFixed(6), amountHt: amounts[i]!.toFixed(), note: l.note,
+          expectedUnitPriceHt: l.expectedUnitPriceHt, deliveredUnitPriceHt: l.deliveredUnitPriceHt,
         })));
         for (const { l } of removals) {
           const q = new D(l.quantity), p = prices.get(l.itemId!);
@@ -298,7 +319,9 @@ export async function readCreditPhoto(ctx: AccessContext, photoId: string, dbx: 
   return { data: p.data, mime: p.mime };
 }
 
-export type CreditSuggestion = { itemId: string | null; label: string; unit: string; category: string; reason: CreditReason; quantity: string; unitPriceHt: string; note: string };
+export type CreditSuggestion = { itemId: string | null; label: string; unit: string; category: string; reason: CreditReason; quantity: string; unitPriceHt: string; note: string;
+  /** Erreur de prix (v0.250) : prix mercuriale (commandé) et prix du BL ; `unitPriceHt` = leur différence. */
+  expectedUnitPriceHt?: string | null; deliveredUnitPriceHt?: string | null };
 
 /**
  * Lignes proposées depuis une réception (contrôle FIN-PURCH-007) : quantité facturée au-delà du reçu et de la tolérance
@@ -326,7 +349,7 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
     const sug = c?.control.creditSuggestions;
     if (sug?.erreurQuantite.gt(0)) out.push({ ...base, reason: "erreur_quantite", quantity: sug.erreurQuantite.toString(), unitPriceHt: (c!.invoicedUnitPrice ?? rprice).toString(), note: `Facturé ${fmt(c!.invoiced!)} ${unit}, reçu ${fmt(received)} ${unit}` });
     if (sug?.manquant.gt(0)) out.push({ ...base, reason: "manquant", quantity: sug.manquant.toString(), unitPriceHt: price.toString() });
-    if (received.gt(0) && rprice.gt(price)) out.push({ ...base, reason: "erreur_prix", quantity: received.toString(), unitPriceHt: rprice.minus(price).toString(), note: `Prix commandé ${price.toString().replace(".", ",")} €` });
+    if (received.gt(0) && rprice.gt(price)) out.push({ ...base, reason: "erreur_prix", quantity: received.toString(), unitPriceHt: rprice.minus(price).toString(), note: "", expectedUnitPriceHt: price.toString(), deliveredUnitPriceHt: rprice.toString() });
     if (received.gt(0)) all.push({ ...base, reason: "abime", quantity: received.toString(), unitPriceHt: rprice.toString() });
   }
   // Facture Pennylane rapprochée (v0.99) : prix facturé au-dessus du prix commandé, quantité facturée au-delà du reçu,
@@ -343,6 +366,7 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
       const ordered = new D(l.line.unitPriceHt);
       if (m.docUnitPrice !== null && m.docQuantity !== null && m.docQuantity.gt(0) && m.priceGap !== null && m.priceGap.gt(0) && !has("erreur_prix"))
         fromPennylane.push({ ...base, reason: "erreur_prix", quantity: m.docQuantity.toDecimalPlaces(4, D.ROUND_HALF_UP).toString(), unitPriceHt: m.docUnitPrice.toDecimalPlaces(2, D.ROUND_HALF_UP).minus(ordered.toDecimalPlaces(2, D.ROUND_HALF_UP)).toString(),
+          expectedUnitPriceHt: ordered.toDecimalPlaces(2, D.ROUND_HALF_UP).toString(), deliveredUnitPriceHt: m.docUnitPrice.toDecimalPlaces(2, D.ROUND_HALF_UP).toString(),
           note: `${ref} : ${m.docUnitPrice.toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")} € au lieu de ${ordered.toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")} € commandé` });
       if (m.quantityGap !== null && m.quantityGap.gt(0) && !has("erreur_quantite"))
         fromPennylane.push({ ...base, reason: "erreur_quantite", quantity: m.quantityGap.toDecimalPlaces(4, D.ROUND_HALF_UP).toString(), unitPriceHt: (m.docUnitPrice ?? ordered).toDecimalPlaces(6, D.ROUND_HALF_UP).toString(),
@@ -371,7 +395,9 @@ export function creditRequestEmailText(r: NonNullable<Awaited<ReturnType<typeof 
   const fmt = (v: string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
   const eur = (v: string) => Money.of(v).toFixed().replace(".", ",");
   const ref = [r.order?.number ? `commande ${r.order.number}` : null, r.order?.deliveryNoteNumber ? `BL ${r.order.deliveryNoteNumber}` : null, r.invoice ? `facture ${r.invoice.number}` : null].filter(Boolean).join(", ");
-  const lines = r.lines.map(({ line: l, supplierRef }) => `- ${l.label}${supplierRef ? ` (réf. ${supplierRef})` : ""} : ${creditReasonLabel(l.reason).toLowerCase()}, ${fmt(l.quantity)} ${l.unit} × ${fmt(l.unitPriceHt)} € = ${eur(l.amountHt)} € HT${l.note ? ` (${l.note})` : ""}`);
+  const lines = r.lines.map(({ line: l, supplierRef }) => l.expectedUnitPriceHt && l.deliveredUnitPriceHt
+    ? `- ${l.label}${supplierRef ? ` (réf. ${supplierRef})` : ""} : erreur de prix, prix convenu ${fmt(l.expectedUnitPriceHt)} € HT, prix facturé au BL ${fmt(l.deliveredUnitPriceHt)} € HT, différence ${fmt(l.unitPriceHt)} € × ${fmt(l.quantity)} ${l.unit} = ${eur(l.amountHt)} € HT${l.note ? ` (${l.note})` : ""}`
+    : `- ${l.label}${supplierRef ? ` (réf. ${supplierRef})` : ""} : ${creditReasonLabel(l.reason).toLowerCase()}, ${fmt(l.quantity)} ${l.unit} × ${fmt(l.unitPriceHt)} € = ${eur(l.amountHt)} € HT${l.note ? ` (${l.note})` : ""}`);
   return {
     subject: `Demande d'avoir ${r.req.number} — ${orgName}${ref ? ` — ${ref}` : ""}`,
     body: [`Bonjour,`, ``, `Nous vous remercions de bien vouloir nous adresser un avoir pour ${r.establishmentName}${ref ? ` (${ref})` : ""} :`, ``, ...lines, ``,

@@ -15,25 +15,37 @@ const fr = (v: string) => v.replace(".", ",");
 const cell = "h-10 text-[13px] lg:h-9";
 const GRID = "lg:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";
 
-export type CreditLineInit = { itemId: string | null; label: string; unit: string; category: string; reason: string; quantity: string; unitPriceHt: string; note: string };
+export type CreditLineInit = { itemId: string | null; label: string; unit: string; category: string; reason: string; quantity: string; unitPriceHt: string; note: string;
+  /** Erreur de prix (v0.250) : prix mercuriale et prix du BL ; le prix réclamé est leur différence. */
+  expectedUnitPriceHt?: string | null; deliveredUnitPriceHt?: string | null };
 type Line = CreditLineInit & { key: number };
 type Item = { id: string; name: string; unit: string; category: string };
 
 let seq = 1;
-const withKey = (l: CreditLineInit): Line => ({ ...l, key: seq++, quantity: fr(l.quantity), unitPriceHt: fr(l.unitPriceHt) });
+const withKey = (l: CreditLineInit): Line => ({ ...l, key: seq++, quantity: fr(l.quantity), unitPriceHt: fr(l.unitPriceHt), expectedUnitPriceHt: l.expectedUnitPriceHt ? fr(l.expectedUnitPriceHt) : "", deliveredUnitPriceHt: l.deliveredUnitPriceHt ? fr(l.deliveredUnitPriceHt) : "" });
+const isNum = (v: string) => /^\d+(\.\d+)?$/.test(v);
+/** Différence prix du BL − prix mercuriale (erreur de prix), ou null tant qu'un des deux manque. */
+function priceGap(l: Line): D | null {
+  if (l.reason !== "erreur_prix") return null;
+  const e = norm(l.expectedUnitPriceHt ?? ""), d = norm(l.deliveredUnitPriceHt ?? "");
+  return isNum(e) && isNum(d) ? new D(d).minus(e) : null;
+}
+const unitPrice = (l: Line) => { const g = priceGap(l); return g ? g.toFixed() : norm(l.unitPriceHt); };
 
 function amount(l: Line): Money | null {
-  const q = norm(l.quantity), p = norm(l.unitPriceHt);
+  const q = norm(l.quantity), p = unitPrice(l);
   if (!/^\d+(\.\d+)?$/.test(q) || !/^\d+(\.\d+)?$/.test(p)) return null;
   return Money.of(new D(q).times(p)).round();
 }
 
 const REMOVABLE = ["abime", "non_conforme", "dlc_courte", "autre"];
 
-export function CreditRequestForm({ establishments, suppliers, items, reasons, defaults, initialLines, receivedLines, reference, canAdjustStock }: {
+export function CreditRequestForm({ establishments, suppliers, items, reasons, defaults, initialLines, receivedLines, reference, canAdjustStock, mercuriale = {} }: {
   establishments: { id: string; name: string }[]; suppliers: { id: string; name: string }[]; items: Item[]; reasons: readonly { code: string; label: string }[];
   defaults: { establishmentId: string; supplierId: string; requestDate: string; purchaseOrderId: string | null; invoiceId: string | null };
   initialLines: CreditLineInit[]; receivedLines: CreditLineInit[]; reference: string | null; canAdjustStock: boolean;
+  /** Prix mercuriale du fournisseur par produit (prix par unité de stock), pour préremplir une erreur de prix. */
+  mercuriale?: Record<string, string>;
 }) {
   const [s, a, p] = useActionState(createCreditRequestAction, idle);
   const aSubmit = useKeptSubmit(s, a);
@@ -43,15 +55,24 @@ export function CreditRequestForm({ establishments, suppliers, items, reasons, d
   const blank = (): CreditLineInit => ({ itemId: null, label: "", unit: "kg", category: "food", reason: reasons[0]?.code ?? "manquant", quantity: "1", unitPriceHt: "", note: "" });
   const [lines, setLines] = useState<Line[]>(() => (initialLines.length ? initialLines : locked ? [] : [blank()]).map(withKey));
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  // Prix mercuriale du fournisseur choisi à l'ouverture seulement (un autre fournisseur : prix à saisir).
+  const mercu = (itemId: string | null) => (head.supplierId === defaults.supplierId && itemId && mercuriale[itemId] ? fr(new D(mercuriale[itemId]!).toDecimalPlaces(4).toString()) : "");
   const pickLabel = (key: number, label: string) => {
     const it = items.find((i) => i.name.toLowerCase() === label.trim().toLowerCase());
-    update(key, it ? { label, itemId: it.id, unit: it.unit, category: it.category } : { label, itemId: null });
+    setLines((ls) => ls.map((l) => {
+      if (l.key !== key) return l;
+      const next = it ? { ...l, label, itemId: it.id, unit: it.unit, category: it.category } : { ...l, label, itemId: null };
+      return next.reason === "erreur_prix" && !next.expectedUnitPriceHt ? { ...next, expectedUnitPriceHt: mercu(next.itemId) } : next;
+    }));
   };
+  const pickReason = (key: number, reason: string) => setLines((ls) => ls.map((l) => (l.key !== key ? l
+    : reason === "erreur_prix" ? { ...l, reason, expectedUnitPriceHt: l.expectedUnitPriceHt || mercu(l.itemId) } : { ...l, reason })));
   const amounts = lines.map(amount);
   const total = useMemo(() => (amounts.every((x) => x) ? Money.sum(amounts as Money[]) : null), [amounts]);
   const removable = lines.filter((l) => l.itemId && REMOVABLE.includes(l.reason));
   const payload = JSON.stringify({ ...head, removeFromStock: removeFromStock && removable.length > 0, purchaseOrderId: defaults.purchaseOrderId, invoiceId: defaults.invoiceId,
-    lines: lines.map(({ key: _k, ...l }) => ({ ...l, quantity: norm(l.quantity), unitPriceHt: norm(l.unitPriceHt) })) });
+    lines: lines.map(({ key: _k, ...l }) => ({ ...l, quantity: norm(l.quantity), unitPriceHt: unitPrice({ ...l, key: 0 }),
+      expectedUnitPriceHt: l.reason === "erreur_prix" ? norm(l.expectedUnitPriceHt ?? "") || null : null, deliveredUnitPriceHt: l.reason === "erreur_prix" ? norm(l.deliveredUnitPriceHt ?? "") || null : null })) });
 
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-5">
@@ -77,12 +98,21 @@ export function CreditRequestForm({ establishments, suppliers, items, reasons, d
                 <Input aria-label={`Produit ${i + 1}`} list="cr-items" value={l.label} onChange={(e) => pickLabel(l.key, e.target.value)} placeholder="Produit" className={cell} />
                 <Input aria-label={`Précision ${i + 1}`} value={l.note} onChange={(e) => update(l.key, { note: e.target.value })} placeholder="Précision (facultatif)" className="mt-1 h-8 text-xs" />
               </div>
-              <Select aria-label={`Motif ${i + 1}`} value={l.reason} onChange={(e) => update(l.key, { reason: e.target.value })} className={`${cell} col-span-2 lg:col-span-1`}>{reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select>
+              <Select aria-label={`Motif ${i + 1}`} value={l.reason} onChange={(e) => pickReason(l.key, e.target.value)} className={`${cell} col-span-2 lg:col-span-1`}>{reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select>
               <Stepper label={`Quantité ${i + 1}`} value={l.quantity} onChange={(v) => update(l.key, { quantity: v })} size="sm" />
               <Input aria-label={`Unité ${i + 1}`} value={l.unit} disabled={!!l.itemId} onChange={(e) => update(l.key, { unit: e.target.value })} className={`${cell} w-20! justify-self-end lg:justify-self-auto`} />
-              <Input aria-label={`Prix HT ${i + 1}`} inputMode="decimal" value={l.unitPriceHt} onChange={(e) => update(l.key, { unitPriceHt: e.target.value })} placeholder="Prix HT" className={`${cell} w-28! text-right lg:w-full!`} />
+              {l.reason === "erreur_prix"
+                ? <p className="num self-center text-right text-[13px] text-muted lg:h-9 lg:self-start lg:leading-9" data-credit-gap>{priceGap(l) ? `${fr(priceGap(l)!.toDecimalPlaces(4).toString())} €` : "—"}</p>
+                : <Input aria-label={`Prix HT ${i + 1}`} inputMode="decimal" value={l.unitPriceHt} onChange={(e) => update(l.key, { unitPriceHt: e.target.value })} placeholder="Prix HT" className={`${cell} w-28! text-right lg:w-full!`} />}
               <p className="num self-center text-right font-medium lg:h-9 lg:self-start lg:leading-9 lg:font-normal">{amounts[i] ? formatEUR(amounts[i]!) : "—"}</p>
               <button type="button" aria-label={`Retirer la ligne ${i + 1}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="col-span-2 flex h-9 items-center justify-center gap-1 rounded-[10px] text-xs text-muted hover:bg-surface-2 hover:text-danger lg:col-span-1 lg:w-9"><Trash2 className="h-4 w-4" aria-hidden /><span className="lg:hidden">Retirer la ligne</span></button>
+              {l.reason === "erreur_prix" && (
+                <div className="col-span-2 flex flex-wrap items-end gap-3 rounded-lg bg-surface-2/60 px-3 py-2 lg:col-span-7" data-credit-price-gap>
+                  <label className="text-xs text-muted">Prix mercuriale HT<Input aria-label={`Prix mercuriale ${i + 1}`} inputMode="decimal" value={l.expectedUnitPriceHt ?? ""} onChange={(e) => update(l.key, { expectedUnitPriceHt: e.target.value })} placeholder="Prix convenu" className="mt-1 h-9 w-28 text-right text-[13px]" /></label>
+                  <label className="text-xs text-muted">Prix du BL HT<Input aria-label={`Prix du BL ${i + 1}`} inputMode="decimal" value={l.deliveredUnitPriceHt ?? ""} onChange={(e) => update(l.key, { deliveredUnitPriceHt: e.target.value })} placeholder="Prix livré" className="mt-1 h-9 w-28 text-right text-[13px]" /></label>
+                  <p className="pb-2 text-sm">{(() => { const g = priceGap(l); return g === null ? <span className="text-muted">Différence calculée automatiquement</span> : g.lte(0) ? <span className="text-danger">Le prix du BL doit dépasser la mercuriale</span> : <>Différence <span className="num font-semibold">{fr(g.toDecimalPlaces(4).toString())} € HT</span> par {l.unit}</>; })()}</p>
+                </div>
+              )}
             </li>
           ))}
         </ul>

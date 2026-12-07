@@ -15,6 +15,7 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
   const data = await getCreditRequest(s.ctx, id);
   if (!data) notFound();
   const { req: r, supplier, lines, order, invoice } = data;
+  const priceGaps = lines.some(({ line: l }) => l.expectedUnitPriceHt && l.deliveredUnitPriceHt);
   const photos = await listCreditPhotos(s.ctx, id);
   return (
     <div className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-8 text-[13px] text-black print:max-w-none print:border-0 print:p-0">
@@ -36,13 +37,14 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
         </div>
       </section>
       <table className="mt-6 w-full border-collapse">
-        <thead><tr className="border-b border-gray-400 text-left text-[11px] uppercase tracking-wider text-gray-500"><th className="py-2">Produit</th><th>Motif</th><th className="text-right">Quantité</th><th className="text-right">Prix HT</th><th className="text-right">Montant HT</th></tr></thead>
+        <thead><tr className="border-b border-gray-400 text-left text-[11px] uppercase tracking-wider text-gray-500"><th className="py-2">Produit</th><th>Motif</th><th className="text-right">Quantité</th>{priceGaps && <><th className="text-right">Prix mercuriale</th><th className="text-right">Prix du BL</th></>}<th className="text-right">{priceGaps ? "Différence HT" : "Prix HT"}</th><th className="text-right">Montant HT</th></tr></thead>
         <tbody>
           {lines.map(({ line: l, supplierRef }) => (
             <tr key={l.id} className="border-b border-gray-200">
               <td className="py-1.5">{l.label}{supplierRef && <span className="text-gray-500"> · réf. {supplierRef}</span>}{l.note && <p className="text-[11px] text-gray-500">{l.note}</p>}</td>
               <td>{creditReasonLabel(l.reason)}</td>
               <td className="text-right">{formatQuantity(l.quantity)} {l.unit}</td>
+              {priceGaps && <><td className="text-right">{l.expectedUnitPriceHt ? formatUnitPrice(l.expectedUnitPriceHt) : "—"}</td><td className="text-right">{l.deliveredUnitPriceHt ? formatUnitPrice(l.deliveredUnitPriceHt) : "—"}</td></>}
               <td className="text-right">{formatUnitPrice(l.unitPriceHt)} / {l.unit}</td>
               <td className="text-right">{formatEUR(Money.of(l.amountHt))}</td>
             </tr>

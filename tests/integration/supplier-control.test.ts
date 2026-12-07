@@ -166,7 +166,7 @@ describe("Facture Pennylane comparée à la commande", () => {
 
   it("demande d'avoir préremplie : écart de prix repris de la facture Pennylane, jamais en double", async () => {
     const withReception = (await suggestionsFromOrder(A.ctx, po))!;
-    expect(withReception.suggestions.filter((x) => x.reason === "erreur_prix").map((x) => [x.label, x.note])).toEqual([["Tomates grappe", "Prix commandé 2,8 €"]]);
+    expect(withReception.suggestions.filter((x) => x.reason === "erreur_prix").map((x) => [x.label, x.expectedUnitPriceHt, x.deliveredUnitPriceHt, x.note])).toEqual([["Tomates grappe", "2.8", "2.9", ""]]);
     expect(withReception.pennylane).toEqual({ number: "PF-77", added: 0 });
     // Prix saisi à la réception = prix commandé : seule la facture Pennylane révèle l'écart.
     const o = (await getOrder(A.ctx, po))!;

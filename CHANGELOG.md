@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.250.0] — 07/12/2026 — Réception automatique : avoir créé tout seul, écart de prix calculé, températures HACCP
+
+### Ajouté (Jonas, 07/12/2026 : « crée automatiquement l'avoir et envoi automatique » ; choix « Créé seul, envoyé en 1 clic »)
+- **Avoir automatique** : à la validation d'une réception qui garde un écart (produit manquant, prix du BL au-dessus du prix commandé), la demande d'avoir est créée toute seule (`credit-auto.ts`, règles `suggestionsFromOrder` déjà en place), avec la photo du bon de livraison jointe, et s'ouvre pour relecture. Jamais deux demandes pour la même commande ; un manquant livré plus tard (reliquat) n'en crée pas.
+- **Envoyer au fournisseur** (un clic) : e-mail depuis la boîte d'envoi du restaurant (adresse de la fiche, sinon boîte « commandes »), BL joint (photo ou PDF), demande passée « Envoyée ». Sans boîte ou sans adresse : message clair, e-mail prérempli toujours possible.
+- **Erreur de prix** (Jonas : « prix mercuriale, prix du BL et automatiquement le calcul de la différence ») : chaque ligne porte prix mercuriale, prix du BL et différence calculée par ALTAIR (`credit_request_lines.expected_unit_price_ht` / `delivered_unit_price_ht`, migration `0158_avoir_ecart_prix`), sur l'avoir automatique comme sur l'avoir créé à la main (prix mercuriale prérempli depuis la mercuriale du fournisseur), dans l'e-mail et le document imprimable.
+- **Températures à la réception** : pour chaque produit frais ou surgelé (catégorie devinée par le nom et la famille, `reception-category.ts`), un champ température dans la réception de la commande ; les relevés partent au registre HACCP des contrôles à réception, rattachés à la commande (au-dessus du seuil : « acceptée avec réserves » et action corrective). Pas de température du camion (Jonas).
+- Pièces jointes d'e-mail : images JPEG, PNG, WebP acceptées en plus du PDF.
+
 ## [0.249.0] — 07/12/2026 — HACCP : plusieurs photos, documents nuisibles, module allégé
 
 ### Ajouté (Jonas, 07/12/2026)

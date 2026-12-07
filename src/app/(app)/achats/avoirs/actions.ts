@@ -6,6 +6,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
+import { emailCreditRequest } from "@/lib/services/credit-auto";
 import { CreditRequestError, addCreditPhoto, closeCreditRequest, removeCreditPhoto, createCreditRequest, markCreditRequestSent, type CreditRequestInput } from "@/lib/services/credit-requests";
 
 export type CreditState = { status: "idle" | "success" | "error"; message: string | null };
@@ -60,4 +61,20 @@ export async function removeCreditPhotoAction(f: FormData): Promise<void> {
     const { requestId } = await removeCreditPhoto(s.ctx, str(f, "photoId"));
     revalidatePath(`/achats/avoirs/${requestId}`);
   });
+}
+
+/** Envoi de la demande au fournisseur depuis la boîte d'envoi du restaurant (v0.250), photo du BL jointe. */
+export async function emailCreditAction(f: FormData): Promise<void> {
+  const s = await requirePage("purchases.manage");
+  const id = str(f, "id");
+  let ok: string;
+  try {
+    const r = await emailCreditRequest(s.ctx, id, s.org.name);
+    ok = r.emailed ? "envoyee" : r.reason;
+  } catch (e) {
+    if (!(e instanceof CreditRequestError)) console.error("[demandes d'avoir] envoi", e);
+    ok = "erreur";
+  }
+  revalidatePath("/achats", "layout");
+  redirect(`/achats/avoirs/${id}?ok=${ok}`);
 }
