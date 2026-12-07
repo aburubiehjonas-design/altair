@@ -20,7 +20,7 @@ import { archiveOfferAction, archiveSupplierOffersAction, setOfferHiddenAction }
 import { MercurialeFiltersForm } from "./filters-form";
 
 export const metadata: Metadata = { title: "Mercuriales" };
-/** Lignes par page (v0.257, demande du porteur) : 50, avec Précédent · n / N · Suivant. */
+/** Lignes par page (v0.256, demande du porteur) : 50, avec Précédent · n / N · Suivant. */
 const PAGE = 50;
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date inconnue");
 
@@ -41,7 +41,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const chosenCount = chosen ? offers.filter((o) => o.offer.supplierId === chosen.id).length : 0;
   const matching = offers.filter((o) => (!sp.fournisseur || o.offer.supplierId === sp.fournisseur)
     && (!q || `${o.itemName} ${o.supplierName} ${o.offer.supplierRef ?? ""} ${o.offer.label ?? ""} ${o.family ?? ""}`.toLowerCase().includes(q)));
-  // Catégories (v0.257) : les familles des produits, comme dans Commander ; « Autres » pour ceux qui n'en ont pas.
+  // Catégories (v0.256) : les familles des produits, comme dans Commander ; « Autres » pour ceux qui n'en ont pas.
   const famOf = (f: string | null) => f ?? "Autres";
   const famCount = new Map<string, Set<string>>();
   for (const r of matching) { const k = famOf(r.family); const set = famCount.get(k) ?? new Set<string>(); set.add(view === "produits" ? r.offer.itemId : r.offer.id); famCount.set(k, set); }

@@ -354,3 +354,4 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 ## Rôles par module (v0.251)
 - Le « RH & Planning » en lecture seule montre aussi les heures pointées (droit `clock.view`) ; la pointeuse sur tablette n'est ouverte qu'en « Lecture et modification ».
 - Un module masqué pour le compte (Finance, Réservations…) n'a pas encore de rôle par module : il en aura un quand il sera réactivé. En attendant, le rôle complet ou « Ajouter ou retirer des accès » (propriétaire) reste possible.
+- v0.253 : un même téléphone peut être appairé à plusieurs modules (un témoin par module). Sur Android, les icônes partagent les témoins de Chrome ; sur iPhone, chaque icône a son propre stockage (connexion ou appairage à refaire une fois dans l'icône si besoin).

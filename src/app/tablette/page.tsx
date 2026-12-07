@@ -19,8 +19,10 @@ export const metadata: Metadata = { title: "Tablette de l'établissement" };
  */
 export default async function TabletPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const t = await currentTablet();
-  if (!t) {
-    const { code } = await searchParams;
+  const { code } = await searchParams;
+  // Code d'appairage reçu (QR code scanné) : le formulaire s'affiche même si le téléphone est déjà appairé à un autre
+  // module, pour ajouter ce module à côté (v0.253) ; avant, le téléphone repartait sur son premier module.
+  if (!t || code) {
     return (
       <main className="grid min-h-dvh place-items-center px-4 py-10">
         <div className="w-full max-w-md">

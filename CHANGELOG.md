@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.257.0] — 07/12/2026 — Commander sur téléphone : panier visible, pages de 50, photos sur la tablette
+## [0.256.0] — 07/12/2026 — Commander sur téléphone : panier visible, pages de 50, photos sur la tablette
 
 ### Corrigé (Jonas, 07/12/2026, capture iPhone : « Voir mon panier […] il est derrière » ; « j'ai l'impression ça bug et long »)
 - **« Voir mon panier » au-dessus de la barre du bas** : sur iPhone, la zone du geste (safe area) était comptée deux fois par la barre flottante du module Achats, qui recouvrait le panier. La barre fait maintenant 4,5 rem fixes et, quand elle est affichée, `--tabbar-h` vaut son bord haut (`:root:has([data-module-tabbar])`, `globals.css`) : le panier et les barres d'action collées en bas (réception, inventaire) passent au-dessus. Vérifié au navigateur (iPhone 13 simulé, sans zone de geste) ; la zone du geste d'un vrai iPhone reste à confirmer sur l'appareil.
@@ -10,6 +10,18 @@
 - **Commander par pages de 50** : la catégorie choisie (ou Tous) se lit page par page, « Précédent · n / N · Suivant », retour en haut de la liste ; la page revient à 1 quand on change de catégorie, de recherche, de fournisseur ou de favoris.
 - **Commander plus rapide** : 50 lignes dessinées au lieu de 906 ; recherche qui ne bloque plus la frappe (`useDeferredValue`) ; liste filtrée et compteurs recalculés seulement quand un filtre change, plus à chaque « + ».
 - **Mercuriales** : catégories (familles des produits, avec leur image, « Autres » pour les produits sans famille) dans Produits et dans Références fournisseurs, et pages de 50 lignes (paramètres `famille` et `page`, gardés avec le fournisseur et la recherche).
+
+## [0.254.0] — 07/12/2026 — Nouveautés par palier et par page
+
+### Modifié (Jonas, 07/12/2026 : « /nouveautes pareille par page et 10 par page et regroupe par palier comme ça moins de page »)
+- **Page Nouveautés** (`/nouveautes`, super-administrateur) : versions regroupées par palier de dix versions mineures (`groupReleasesByTier`, `src/lib/releases.ts`), un bloc repliable par palier (le plus récent ouvert), 10 paliers par page (`paginateReleaseTiers`, `?page=N`, page hors bornes ramenée entre 1 et la dernière).
+- **Pagination « ← Précédent · 1 / 3 · Suivant → »** comme Commander : composant réutilisable `src/components/ui/pager.tsx`.
+- Bloc « Vos idées devenues réalité » retiré du code (boîte à idées supprimée le 05/12, il était toujours vide).
+## [0.253.0] — 07/12/2026 — Icônes des modules vraiment séparées
+
+### Corrigé (signalé par Jonas le 07/12/2026 : « quand je veux scanner celui HACCP il me renvoie sur le site commande »)
+- **Un appairage par module sur le même navigateur** : le témoin de tablette devient un témoin par module (`<témoin>_haccp`, `_achats`, `_pointeuse`, `tabletCookieName`), l'ancien témoin unique reste lu. `currentTablet` choisit l'appairage dont le module ouvre la page demandée (`tabletTokenOrder`, `tabletAllowedPath`). `/tablette?code=` affiche le formulaire même si l'appareil est déjà lié à un autre module ; après l'appairage, redirection directe vers l'accueil du module (`TABLET_HOME`). Le proxy reconnaît les nouveaux témoins pour la page d'accueil.
+- **Manifeste du bon module** (`ManifestSync`, mises en page HACCP, Achats, Planning, Pointeuse) : sur téléphone et tablette hors application installée, une page de module atteinte par navigation interne se recharge une fois, pour que Safari et Chrome lisent son manifeste (sinon l'icône ajoutée était celle de la page précédente).
 
 ## [0.252.0] — 07/12/2026 — HACCP : prélèvements laboratoire
 

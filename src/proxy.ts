@@ -41,7 +41,7 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("Content-Security-Policy", csp);
   // Visiteur sans session ni tablette appairée sur « / » : le site public (`/decouvrir`) s'affiche à la place de la redirection vers la connexion.
   // Simple présence du témoin : une session expirée suit le chemin habituel (garde de page, puis /login).
-  const anonymousHome = request.nextUrl.pathname === "/" && !SESSION_COOKIES.some((c) => request.cookies.has(c));
+  const anonymousHome = request.nextUrl.pathname === "/" && !request.cookies.getAll().some((c) => SESSION_COOKIES.some((n) => c.name === n || c.name.startsWith(`${n}_`)));
   const response = anonymousHome
     ? NextResponse.rewrite(new URL("/decouvrir", request.url), { request: { headers: requestHeaders } })
     : NextResponse.next({ request: { headers: requestHeaders } });
