@@ -1452,6 +1452,10 @@ await step("même téléphone appairé en Achats puis en HACCP : chaque module g
   await m.waitForURL(/\/haccp$/);
   await m.locator("[data-tablet-home]").waitFor();
   assert.equal(await m.locator('link[rel="manifest"]').getAttribute("href"), "/api/pwa/haccp");
+  // v0.258 : zoom impossible sur téléphone et tablette.
+  const vp = await m.locator('meta[name="viewport"]').getAttribute("content");
+  assert.match(vp, /maximum-scale=1/); assert.match(vp, /user-scalable=no/);
+  assert.equal(await m.evaluate(() => getComputedStyle(document.documentElement).touchAction), "manipulation");
   // Les deux modules restent ouverts, chacun sur sa page ; le reste d'ALTAIR reste fermé.
   await m.goto(BASE + "/achats/accueil");
   await m.locator('[data-tablet="achats"]').waitFor();

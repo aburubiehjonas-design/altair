@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.258.0] — 07/12/2026 — Zoom impossible sur téléphone et tablette
+
+### Modifié (demande de Jonas du 07/12/2026 : « sur toutes les applications mobiles et tablettes, impossible à zoomer »)
+- **Viewport** (`src/app/layout.tsx`) : `maximum-scale=1, user-scalable=no` (bloque aussi l'agrandissement automatique de Safari quand on touche un champ).
+- **Double-tap** : `html { touch-action: manipulation; }` (globals.css).
+- **Pincement sur Safari iPhone et iPad** (qui ignore `user-scalable`) : `NoZoom` (`src/components/shell/no-zoom.tsx`, dans la mise en page racine) annule les gestes `gesture*` et les `touchmove` à deux doigts ; un seul doigt (défilement, signature, glisser-déposer) n'est pas touché.
+
 ## [0.255.0] — 07/12/2026 — Inventaire chiffré par groupe : liquide, solide alimentaire, solide non alimentaire
 
 ### Ajouté (Jonas, 07/12/2026 : « bien mettre les catégories par rapport aux fiches produit pour bien distinguer le chiffrage de l'inventaire complet, celui du liquide, celui solide alimentaire et solide non alimentaire »)

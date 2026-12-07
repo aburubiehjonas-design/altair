@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.258.0",
+    date: "2026-12-07",
+    title: "Plus de zoom sur téléphone et tablette",
+    highlights: [
+      { text: "Sur téléphone et tablette, ALTAIR ne se zoome plus : ni en pinçant à deux doigts, ni en touchant deux fois l'écran, ni en touchant un champ à remplir. L'écran reste fixe, comme une application." },
+    ],
+  },
+  {
     version: "0.255.0",
     date: "2026-12-07",
     title: "Inventaire chiffré : liquide, solide alimentaire, non alimentaire",

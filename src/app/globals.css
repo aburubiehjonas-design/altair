@@ -270,3 +270,9 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 /* Tableau dans une zone de défilement focalisable (role="region" tabIndex 0) : c'est la zone qui défile au clavier,
    pas le tableau, qui sinon devient une seconde zone défilante sans focus (axe « scrollable-region-focusable »). */
 @media (max-width: 639.98px) { [role="region"][tabindex] > table { display: table; overflow: visible; max-width: none; } }
+
+/*
+ * Zoom impossible sur téléphone et tablette (v0.258) : pas de zoom au double-tap. Le pincement est bloqué par le
+ * viewport et par NoZoom ; l'échelle maximale 1 empêche aussi Safari d'agrandir la page quand on touche un champ.
+ */
+html { touch-action: manipulation; }
