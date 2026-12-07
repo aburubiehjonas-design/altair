@@ -1247,7 +1247,7 @@ export const creditRequestLines = pgTable("credit_request_lines", {
   quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
   unitPriceHt: numeric("unit_price_ht", { precision: 19, scale: 6 }).notNull(),
   /**
-   * Erreur de prix (v0.246) : prix de la mercuriale (ou prix commandé) et prix du bon de livraison ; le prix unitaire réclamé
+   * Erreur de prix (v0.250) : prix de la mercuriale (ou prix commandé) et prix du bon de livraison ; le prix unitaire réclamé
    * est alors leur différence (calculée par ALTAIR). Null pour les autres motifs ou une ligne saisie sans ces deux prix.
    */
   expectedUnitPriceHt: numeric("expected_unit_price_ht", { precision: 19, scale: 6 }),
@@ -1919,7 +1919,7 @@ export const emailAttachments = pgTable("email_attachments", {
   createdAt: createdAt(),
 }, (t) => [
   index("email_attachments_org_idx").on(t.organizationId, t.createdAt),
-  // Photo du bon de livraison jointe à une demande d'avoir (v0.246) : images aussi.
+  // Photo du bon de livraison jointe à une demande d'avoir (v0.250) : images aussi.
   check("email_attachments_mime_ck", sql`${t.mime} IN ('application/pdf', 'image/jpeg', 'image/png', 'image/webp')`),
   check("email_attachments_size_ck", sql`${t.size} >= 0 AND ${t.size} <= 5242880`),
 ]);

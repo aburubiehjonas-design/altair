@@ -190,7 +190,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
 }
 
 export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumber, haccp = false }: { orderId: string; today: string; lines: { id: string; name: string; unit: string; quantity: string; unitPriceHt: string; packs: string | null; packLabel: string | null;
-    /** Contrôle HACCP (v0.246) : catégorie devinée et température maximale (°C) ; null = produit sans température. */
+    /** Contrôle HACCP (v0.250) : catégorie devinée et température maximale (°C) ; null = produit sans température. */
     temp?: { category: string; label: string; max: string } | null }[];
   /** Relever les températures (droit d'enregistrer en HACCP) : elles partent au registre des contrôles à réception. */
   haccp?: boolean;

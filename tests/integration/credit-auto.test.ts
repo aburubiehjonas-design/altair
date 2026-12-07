@@ -39,7 +39,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("avoir automatique à la réception (v0.246)", () => {
+describe("avoir automatique à la réception (v0.250)", () => {
   let creditId: string;
   it("écart de prix et manquant : demande créée seule, prix mercuriale / prix du BL / différence, photo du BL jointe", async () => {
     const { po } = await deliver(sup, { saumon: ["10", "22.5"], beurre: ["4", "8"] });
@@ -94,7 +94,7 @@ describe("avoir automatique à la réception (v0.246)", () => {
   });
 });
 
-describe("températures relevées à la réception → registre HACCP (v0.246)", () => {
+describe("températures relevées à la réception → registre HACCP (v0.250)", () => {
   it("contrôle rattaché à la commande ; au-dessus du seuil : accepté avec réserves et action corrective", async () => {
     const { po, lines } = await deliver(sup, { saumon: ["10", "20"], beurre: ["5", "8"] });
     const c = (await recordReceptionTemperatures(A.ctx, po, [{ lineId: lines[0]!, category: "poisson", temperature: "1,5" }, { lineId: lines[1]!, category: "laitier", temperature: "9" }]))!;

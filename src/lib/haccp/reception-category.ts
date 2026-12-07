@@ -1,5 +1,5 @@
 /**
- * Catégorie de contrôle à réception (seuil de température) devinée depuis le nom et la famille d'un produit acheté (v0.246) :
+ * Catégorie de contrôle à réception (seuil de température) devinée depuis le nom et la famille d'un produit acheté (v0.250) :
  * la réception d'une commande propose alors la température à relever pour chaque produit frais ou surgelé, sans saisie de
  * catégorie. Le nom passe avant la famille ; rien de reconnu (ou produit non alimentaire) : « ambiant », sans température.
  */

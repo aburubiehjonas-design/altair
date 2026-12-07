@@ -1,5 +1,5 @@
 /**
- * Demande d'avoir automatique (v0.246, demande du porteur 07/12/2026 : « crée automatiquement l'avoir et envoi automatique ») :
+ * Demande d'avoir automatique (v0.250, demande du porteur 07/12/2026 : « crée automatiquement l'avoir et envoi automatique ») :
  * à la validation d'une réception qui garde un écart avec la commande (produit manquant, prix livré au-dessus du prix
  * commandé), ALTAIR crée la demande d'avoir avec ces lignes et y joint la photo du bon de livraison. L'envoi au fournisseur
  * part de la boîte d'envoi du restaurant, avec la photo du BL en pièce jointe.

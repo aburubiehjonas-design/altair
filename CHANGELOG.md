@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.246.0] — 07/12/2026 — Réception automatique : avoir créé tout seul, écart de prix calculé, températures HACCP
+## [0.250.0] — 07/12/2026 — Réception automatique : avoir créé tout seul, écart de prix calculé, températures HACCP
 
 ### Ajouté (Jonas, 07/12/2026 : « crée automatiquement l'avoir et envoi automatique » ; choix « Créé seul, envoyé en 1 clic »)
 - **Avoir automatique** : à la validation d'une réception qui garde un écart (produit manquant, prix du BL au-dessus du prix commandé), la demande d'avoir est créée toute seule (`credit-auto.ts`, règles `suggestionsFromOrder` déjà en place), avec la photo du bon de livraison jointe, et s'ouvre pour relecture. Jamais deux demandes pour la même commande ; un manquant livré plus tard (reliquat) n'en crée pas.
@@ -8,6 +8,15 @@
 - **Erreur de prix** (Jonas : « prix mercuriale, prix du BL et automatiquement le calcul de la différence ») : chaque ligne porte prix mercuriale, prix du BL et différence calculée par ALTAIR (`credit_request_lines.expected_unit_price_ht` / `delivered_unit_price_ht`, migration `0158_avoir_ecart_prix`), sur l'avoir automatique comme sur l'avoir créé à la main (prix mercuriale prérempli depuis la mercuriale du fournisseur), dans l'e-mail et le document imprimable.
 - **Températures à la réception** : pour chaque produit frais ou surgelé (catégorie devinée par le nom et la famille, `reception-category.ts`), un champ température dans la réception de la commande ; les relevés partent au registre HACCP des contrôles à réception, rattachés à la commande (au-dessus du seuil : « acceptée avec réserves » et action corrective). Pas de température du camion (Jonas).
 - Pièces jointes d'e-mail : images JPEG, PNG, WebP acceptées en plus du PDF.
+
+## [0.247.0] — 07/12/2026 — Export PDF et Excel dans la préparation de la paie, fériés et dates importantes au planning
+
+### Ajouté (Jonas, 07/12/2026)
+- **Préparation de la paie** (« mettre l'export PDF ou Excel même format qu'on avait créé ») : boutons « Export PDF » et « Export Excel » du mois choisi, même tableau que l'export du mois pour la comptable ; le CSV détaillé reste. Excel (`src/lib/team/planning-month-xlsx.ts`, sans dépendance de tableur) : salariés groupés par poste, heures du contrat, une colonne par jour avec les mêmes couleurs et codes, trait marqué entre les semaines, Heures / Jours trav. / Bande d'heures / jours par type, ligne TOTAL, légende, colonnes figées, impression A4 paysage sur une largeur. Demi-journée : la case prend la couleur de l'absence avec « ½ ». `/planning/export-mois?format=xlsx`, bouton « Excel » aussi dans le menu « ⋯ » du planning. Totaux et légende partagés avec le PDF (`gridSummary`).
+- **Planning, en-tête des jours** (« tous les jours fériés et vacances etc. en France et dates importantes jusqu'en 2030 ») : jour férié (rouge), vacances scolaires de la zone de l'établissement (déduite du code postal ; Paris = zone C), dates importantes pour un restaurant (Épiphanie, Chandeleur, Saint-Valentin, Mardi gras, fête des grands-mères, des mères, des pères, Pâques, Pentecôte, fête de la musique, Halloween, Beaujolais nouveau, réveillons, changements d'heure), calculées pour toute année (`notableDates`). Vacances 2027-2028 ajoutées (arrêté du 21/07/2026) ; 2028-2029 et après : pas encore publiées par le ministère, à ajouter dès leur parution (K-289).
+
+### Retiré (Jonas, 07/12/2026 : « dans plannings : enlever Notes et événements »)
+- Ligne « Notes et événements » de la grille du planning. Les notes déjà saisies restent en base (et sur l'application salarié si elles existent).
 
 ## [0.244.0] — 06/12/2026 — Températures négatives sur iPhone
 

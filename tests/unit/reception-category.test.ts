@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { guessReceptionCategory } from "@/lib/haccp/reception-category";
 
-describe("catégorie de contrôle à réception devinée (v0.246)", () => {
+describe("catégorie de contrôle à réception devinée (v0.250)", () => {
   it("par le nom, puis par la famille ; surgelé l'emporte ; ambiant sinon", () => {
     expect(guessReceptionCategory("Saumon frais", null)).toBe("poisson");
     expect(guessReceptionCategory("Steak haché 15 %", "Boucherie")).toBe("viande_hachee");

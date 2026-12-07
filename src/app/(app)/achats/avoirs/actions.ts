@@ -63,7 +63,7 @@ export async function removeCreditPhotoAction(f: FormData): Promise<void> {
   });
 }
 
-/** Envoi de la demande au fournisseur depuis la boîte d'envoi du restaurant (v0.246), photo du BL jointe. */
+/** Envoi de la demande au fournisseur depuis la boîte d'envoi du restaurant (v0.250), photo du BL jointe. */
 export async function emailCreditAction(f: FormData): Promise<void> {
   const s = await requirePage("purchases.manage");
   const id = str(f, "id");

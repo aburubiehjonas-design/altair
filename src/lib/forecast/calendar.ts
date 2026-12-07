@@ -18,8 +18,8 @@ export type SchoolZone = "A" | "B" | "C";
 export interface SchoolHoliday { label: string; from: string; to: string; zones: readonly SchoolZone[] }
 
 /** Date de vérification de la table ci-dessous (recopiée des calendriers officiels publiés). */
-export const SCHOOL_CALENDAR_CHECKED_ON = "2026-12-01";
-export const SCHOOL_CALENDAR_SOURCE = "Calendrier scolaire officiel (education.gouv.fr), arrêtés 2024-2025, 2025-2026 et 2026-2027 ; zones A, B, C.";
+export const SCHOOL_CALENDAR_CHECKED_ON = "2026-12-07";
+export const SCHOOL_CALENDAR_SOURCE = "Calendrier scolaire officiel (education.gouv.fr), arrêtés 2024-2025, 2025-2026, 2026-2027 et 2027-2028 (arrêté du 21/07/2026) ; zones A, B, C. 2028-2029 et suivants : pas encore publiés au 07/12/2026.";
 const ALL: readonly SchoolZone[] = ["A", "B", "C"];
 
 export const SCHOOL_HOLIDAYS: readonly SchoolHoliday[] = [
@@ -55,11 +55,22 @@ export const SCHOOL_HOLIDAYS: readonly SchoolHoliday[] = [
   { label: "Vacances de printemps", from: "2027-04-17", to: "2027-05-02", zones: ["B"] },
   { label: "Vacances de printemps", from: "2027-04-03", to: "2027-04-18", zones: ["C"] },
   { label: "Pont de l'Ascension", from: "2027-05-06", to: "2027-05-09", zones: ALL },
-  { label: "Vacances d'été", from: "2027-07-03", to: "2027-08-31", zones: ALL },
+  { label: "Vacances d'été", from: "2027-07-03", to: "2027-09-01", zones: ALL },
+  // 2027-2028 (arrêté du 21 juillet 2026, JO du 23 juillet 2026 ; rentrée le jeudi 2 septembre 2027)
+  { label: "Vacances de la Toussaint", from: "2027-10-23", to: "2027-11-07", zones: ALL },
+  { label: "Vacances de Noël", from: "2027-12-18", to: "2028-01-02", zones: ALL },
+  { label: "Vacances d'hiver", from: "2028-02-19", to: "2028-03-05", zones: ["A"] },
+  { label: "Vacances d'hiver", from: "2028-02-05", to: "2028-02-20", zones: ["B"] },
+  { label: "Vacances d'hiver", from: "2028-02-12", to: "2028-02-27", zones: ["C"] },
+  { label: "Vacances de printemps", from: "2028-04-22", to: "2028-05-08", zones: ["A"] },
+  { label: "Vacances de printemps", from: "2028-04-08", to: "2028-04-23", zones: ["B"] },
+  { label: "Vacances de printemps", from: "2028-04-15", to: "2028-05-01", zones: ["C"] },
+  { label: "Pont de l'Ascension", from: "2028-05-25", to: "2028-05-28", zones: ALL },
+  { label: "Vacances d'été", from: "2028-07-05", to: "2028-08-31", zones: ALL },
 ];
 
 /** Premier et dernier jour couverts par la table (au-delà : « Donnée manquante » pour les vacances). */
-export const SCHOOL_CALENDAR_RANGE = { from: "2024-09-01", to: "2027-08-31" } as const;
+export const SCHOOL_CALENDAR_RANGE = { from: "2024-09-01", to: "2028-08-31" } as const;
 
 /* Académies → zone (départements de métropole). Corse et outre-mer : pas de zone A/B/C. */
 const ZONE_A = ["25", "39", "70", "90", "24", "33", "40", "47", "64", "03", "15", "43", "63", "21", "58", "71", "89", "07", "26", "38", "73", "74", "19", "23", "87", "01", "42", "69", "16", "17", "79", "86"];
@@ -104,6 +115,57 @@ export function publicHolidays(year: number): { date: string; label: string }[] 
     { date: `${year}-11-11`, label: "Armistice 1918" },
     { date: `${year}-12-25`, label: "Noël" },
   ].sort((x, y) => x.date.localeCompare(y.date));
+}
+
+/** N-ième dimanche (n ≥ 1) ou dernier dimanche (n = -1) d'un mois ; jour de semaine `wd` (0 = dimanche). */
+function nthWeekday(year: number, month: number, wd: number, n: number): string {
+  if (n > 0) {
+    const first = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+    return iso(new Date(Date.UTC(year, month - 1, 1 + ((wd - first + 7) % 7) + (n - 1) * 7)));
+  }
+  const lastDay = new Date(Date.UTC(year, month, 0));
+  return iso(new Date(Date.UTC(year, month - 1, lastDay.getUTCDate() - ((lastDay.getUTCDay() - wd + 7) % 7))));
+}
+
+/**
+ * Dates importantes pour un restaurant (fêtes commerciales, réveillons, changements d'heure), calculées pour toute
+ * année : aucune saisie. Fête des mères : dernier dimanche de mai, ou premier dimanche de juin si c'est la Pentecôte
+ * (Code de l'action sociale, art. D215-1).
+ */
+export function notableDates(year: number): { date: string; label: string }[] {
+  const easter = easterSunday(year);
+  const pentecost = plus(easter, 49);
+  const lastMaySunday = nthWeekday(year, 5, 0, -1);
+  return [
+    { date: `${year}-01-06`, label: "Épiphanie (galette)" },
+    { date: `${year}-02-02`, label: "Chandeleur" },
+    { date: `${year}-02-14`, label: "Saint-Valentin" },
+    { date: plus(easter, -47), label: "Mardi gras" },
+    { date: nthWeekday(year, 3, 0, 1), label: "Fête des grands-mères" },
+    { date: nthWeekday(year, 3, 0, -1), label: "Passage à l'heure d'été" },
+    { date: easter, label: "Pâques" },
+    { date: pentecost, label: "Pentecôte" },
+    { date: lastMaySunday === pentecost ? plus(lastMaySunday, 7) : lastMaySunday, label: "Fête des mères" },
+    { date: nthWeekday(year, 6, 0, 3), label: "Fête des pères" },
+    { date: `${year}-06-21`, label: "Fête de la musique" },
+    { date: nthWeekday(year, 10, 0, -1), label: "Passage à l'heure d'hiver" },
+    { date: `${year}-10-31`, label: "Halloween" },
+    { date: nthWeekday(year, 11, 4, 3), label: "Beaujolais nouveau" },
+    { date: `${year}-12-24`, label: "Réveillon de Noël" },
+    { date: `${year}-12-31`, label: "Réveillon du Nouvel An" },
+  ].sort((x, y) => x.date.localeCompare(y.date));
+}
+
+const notableCache = new Map<number, Map<string, string[]>>();
+/** Dates importantes d'un jour (plusieurs possibles, ex. Pâques et heure d'été). */
+export function notableDatesOn(date: string): string[] {
+  const y = Number(date.slice(0, 4));
+  if (!notableCache.has(y)) {
+    const m = new Map<string, string[]>();
+    for (const n of notableDates(y)) m.set(n.date, [...(m.get(n.date) ?? []), n.label]);
+    notableCache.set(y, m);
+  }
+  return notableCache.get(y)!.get(date) ?? [];
 }
 
 const holidayCache = new Map<number, Map<string, string>>();

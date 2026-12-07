@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.246.0",
+    version: "0.250.0",
     date: "2026-12-07",
     title: "Réception automatique : avoir, écart de prix et températures",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "« Envoyer au fournisseur » : la demande part d'un clic depuis l'adresse du restaurant, avec le bon de livraison joint." },
       { text: "Erreur de prix : prix mercuriale, prix du BL et différence calculée automatiquement sur chaque ligne de l'avoir." },
       { text: "À la réception, la température de chaque produit frais ou surgelé se relève directement ; elle arrive dans le registre HACCP." },
+      ],
+    },
+    {
+    version: "0.247.0",
+    date: "2026-12-07",
+    title: "Export PDF et Excel dans la paie, fériés et dates importantes au planning",
+    highlights: [
+      { text: "Préparation de la paie : « Export PDF » et « Export Excel » du mois, avec le même tableau que l'export pour la comptable (heures du contrat, codes colorés, totaux, légende).", href: "/pointeuse/paie" },
+      { text: "Planning : sous chaque jour, les jours fériés, les vacances scolaires de votre zone et les dates importantes (Saint-Valentin, fête des mères, réveillons, changements d'heure…).", href: "/planning" },
+      { text: "La ligne « Notes et événements » est retirée du planning." },
     ],
   },
   {
