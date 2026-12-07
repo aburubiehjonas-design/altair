@@ -1,10 +1,19 @@
 # Journal des modifications
 
-## [0.255.0] — 07/12/2026 — Un e-mail par accès salarié avec l'application à installer
+## [0.256.0] — 07/12/2026 — Un e-mail par accès salarié avec l'application à installer
 
 ### Ajouté (Jonas, 07/12/2026 : « quand j'ajoute un Accès salarié sur sa fiche quil recois un email pour chaque accés pour quil telecharge a chaque fois l'application pour tel et tel module » ; « a cote de chaque module mettre le lien aussi au lieu du descriptif »)
 - **Un e-mail par accès ajouté** (`kind: app_install`, boîte d'envoi de l'organisation) à l'ouverture de l'accès (`grantEmployeeAccess`, aussi en lot) et à la modification des cases (`setEmployeeAccessParts`) : lien de l'application du module (Mon planning → `/mon-planning`, Espace salarié → `/moi`, HACCP → `/haccp`, RH et planning → `/planning` et `/pointeuse`, icônes par module de la v0.224), marche à suivre iPhone et Android, et comment se connecter (mot de passe à choisir avec l'invitation, donné par le responsable, ou habituel). Un accès déjà ouvert ou retiré n'envoie rien. Règles `src/lib/team/app-install.ts` ; nombre d'e-mails inscrit à l'audit (`appMails`). Envoi immédiat après l'action.
 - **Fiche salarié › Accès donnés** : le lien complet de l'application (adresse du site) remplace le descriptif à côté de chaque case.
+
+## [0.255.0] — 07/12/2026 — Inventaire chiffré par groupe : liquide, solide alimentaire, solide non alimentaire
+
+### Ajouté (Jonas, 07/12/2026 : « bien mettre les catégories par rapport aux fiches produit pour bien distinguer le chiffrage de l'inventaire complet, celui du liquide, celui solide alimentaire et solide non alimentaire »)
+- **Chiffrage par groupe** (`src/lib/stock/inventory-groups.ts`) tiré de la catégorie de la fiche produit : Liquide (boissons), Solide alimentaire (denrées), Solide non alimentaire (produits ménagers, entretien, emballages, tout le reste). Inventaire validé : quatre totaux (complet + trois groupes) en tête, tableau rangé par groupe avec sous-total ; liste des inventaires : les trois montants sous le total.
+- **Pendant le comptage** : filtres Tout / Liquide / Solide alimentaire / Solide non alimentaire et chiffrage estimé en direct au dernier prix connu (la valeur définitive reste calculée à la validation).
+- **Fiche produit** : le champ Catégorie ne propose plus que Boissons (liquide), Alimentaire (solide), Produits ménagers et entretien (non alimentaire), Autre non alimentaire ; une ancienne catégorie reste proposée pour ne pas la perdre.
+- **Import d'inventaire** : un produit d'entretien ou ménager (colonne catégorie ou libellé : liquide vaisselle, javel, sacs poubelle…) est créé en non alimentaire, plus en alimentaire.
+
 
 ## [0.254.0] — 07/12/2026 — Nouveautés par palier et par page
 

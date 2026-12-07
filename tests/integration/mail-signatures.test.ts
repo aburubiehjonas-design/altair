@@ -232,7 +232,7 @@ describe("Signature électronique", () => {
   });
 });
 
-describe("Un e-mail par accès salarié (v0.255)", () => {
+describe("Un e-mail par accès salarié (v0.256)", () => {
   it("chaque accès ajouté envoie le lien de son application ; un accès déjà ouvert n'en renvoie pas", async () => {
     // Boîte d'envoi (re)branchée : un test précédent la débranche.
     await saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Courrier", appPassword: "abcd efgh ijkl mnop" }, URL_);

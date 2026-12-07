@@ -67,7 +67,7 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
               <div key={d}>
                 <h2 className="mb-3 text-[15px] font-medium text-muted">{longDay(d)}</h2>
                 <ul className="grid gap-3">
-                  {list.map(({ inv, establishmentName, lines }) => {
+                  {list.map(({ inv, establishmentName, lines, liquide, solideAlimentaire, solideNonAlimentaire }) => {
                     const done = inv.status === "validated";
                     return (
                       <li key={inv.id}>
@@ -85,6 +85,11 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
                             <span className="block text-[13px] font-semibold">{lines} / {Math.max(lines, totalItems)} produit{lines > 1 ? "s" : ""} compté{lines > 1 ? "s" : ""}</span>
                             <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden><span className="block h-full rounded-full bg-accent" style={{ width: `${Math.min(100, Math.round((lines / Math.max(1, Math.max(lines, totalItems))) * 100))}%` }} /></span>
                             <span className="num mt-1.5 block text-[13px] text-muted">{inv.totalValue ? `${formatEUR(Money.of(inv.totalValue))} HT` : done ? "Valeur : Donnée manquante" : "Valeur calculée à la validation"}</span>
+                            {done && inv.totalValue && (
+                              <span className="num mt-1 block text-[11px] leading-relaxed text-muted" data-inventory-groups>
+                                Liquide {formatEUR(Money.of(liquide ?? "0"))} · Solide alim. {formatEUR(Money.of(solideAlimentaire ?? "0"))} · Non alim. {formatEUR(Money.of(solideNonAlimentaire ?? "0"))}
+                              </span>
+                            )}
                           </span>
                           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-[13px] font-semibold">{done ? "Voir l'inventaire" : "Consulter le brouillon"}<ArrowRight className="h-4 w-4" aria-hidden /></span>
                         </Link>

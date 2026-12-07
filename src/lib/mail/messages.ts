@@ -12,7 +12,7 @@ export function invitationMail(o: { firstName: string; organization: string; lin
 }
 
 /**
- * Un e-mail par accès ajouté (v0.255) : le lien de l'application du module et comment l'installer sur son téléphone.
+ * Un e-mail par accès ajouté (v0.256) : le lien de l'application du module et comment l'installer sur son téléphone.
  * `password` : « invitation » (mot de passe à choisir avec l'autre e-mail), « fixed » (donné par le responsable), « existing ».
  */
 export function appInstallMail(o: { firstName: string; organization: string; access: string; apps: { name: string; link: string }[]; password: "invitation" | "fixed" | "existing"; sender: string }) {
