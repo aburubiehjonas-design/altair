@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.247.0",
+    date: "2026-12-07",
+    title: "Export PDF et Excel dans la paie, fériés et dates importantes au planning",
+    highlights: [
+      { text: "Préparation de la paie : « Export PDF » et « Export Excel » du mois, avec le même tableau que l'export pour la comptable (heures du contrat, codes colorés, totaux, légende).", href: "/pointeuse/paie" },
+      { text: "Planning : sous chaque jour, les jours fériés, les vacances scolaires de votre zone et les dates importantes (Saint-Valentin, fête des mères, réveillons, changements d'heure…).", href: "/planning" },
+      { text: "La ligne « Notes et événements » est retirée du planning." },
+    ],
+  },
+  {
     version: "0.244.0",
     date: "2026-12-06",
     title: "HACCP : températures négatives sur iPhone",

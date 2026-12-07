@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.247.0] — 07/12/2026 — Export PDF et Excel dans la préparation de la paie, fériés et dates importantes au planning
+
+### Ajouté (Jonas, 07/12/2026)
+- **Préparation de la paie** (« mettre l'export PDF ou Excel même format qu'on avait créé ») : boutons « Export PDF » et « Export Excel » du mois choisi, même tableau que l'export du mois pour la comptable ; le CSV détaillé reste. Excel (`src/lib/team/planning-month-xlsx.ts`, sans dépendance de tableur) : salariés groupés par poste, heures du contrat, une colonne par jour avec les mêmes couleurs et codes, trait marqué entre les semaines, Heures / Jours trav. / Bande d'heures / jours par type, ligne TOTAL, légende, colonnes figées, impression A4 paysage sur une largeur. Demi-journée : la case prend la couleur de l'absence avec « ½ ». `/planning/export-mois?format=xlsx`, bouton « Excel » aussi dans le menu « ⋯ » du planning. Totaux et légende partagés avec le PDF (`gridSummary`).
+- **Planning, en-tête des jours** (« tous les jours fériés et vacances etc. en France et dates importantes jusqu'en 2030 ») : jour férié (rouge), vacances scolaires de la zone de l'établissement (déduite du code postal ; Paris = zone C), dates importantes pour un restaurant (Épiphanie, Chandeleur, Saint-Valentin, Mardi gras, fête des grands-mères, des mères, des pères, Pâques, Pentecôte, fête de la musique, Halloween, Beaujolais nouveau, réveillons, changements d'heure), calculées pour toute année (`notableDates`). Vacances 2027-2028 ajoutées (arrêté du 21/07/2026) ; 2028-2029 et après : pas encore publiées par le ministère, à ajouter dès leur parution (K-289).
+
+### Retiré (Jonas, 07/12/2026 : « dans plannings : enlever Notes et événements »)
+- Ligne « Notes et événements » de la grille du planning. Les notes déjà saisies restent en base (et sur l'application salarié si elles existent).
+
 ## [0.244.0] — 06/12/2026 — Températures négatives sur iPhone
 
 ### Corrigé (Jonas, 06/12/2026 : « je peut pas mettre la température en - »)

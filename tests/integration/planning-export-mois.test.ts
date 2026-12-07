@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
-import { createShift, monthPlanningData, monthPlanningPdf, setAbsence, validateShift } from "@/lib/services/planning";
+import { unzipSync, strFromU8 } from "fflate";
+import { createShift, monthPlanningData, monthPlanningPdf, monthPlanningXlsx, setAbsence, validateShift } from "@/lib/services/planning";
 import { rowCounts } from "@/lib/team/planning-month-pdf";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -62,6 +63,13 @@ describe("export du mois", () => {
     const pdf = await monthPlanningPdf(A.ctx, est, "2026-12");
     expect(Buffer.from(pdf.bytes.slice(0, 5)).toString()).toBe("%PDF-");
     expect(pdf.fileName).toBe("planning-2026-12.pdf");
+    // Excel : même tableau (contrat, jours, demi-journée, totaux, légende).
+    const x = await monthPlanningXlsx(A.ctx, est, "2026-12");
+    expect(x.fileName).toBe("planning-2026-12.xlsx");
+    const files = unzipSync(x.bytes);
+    const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
+    for (const t of ["Planning décembre 2026", "Contrat h/sem", "7h ½MA", "TOTAL", "Légende", "Arrêt maladie", "35h"]) expect(sheet).toContain(t);
+    expect(strFromU8(files["xl/styles.xml"]!)).toContain("FFF8D5D6"); // fond de l'arrêt maladie, comme sur le PDF
     await expect(monthPlanningData(A.ctx, est, "2026-13")).rejects.toThrow(/Mois invalide/);
     await expect(monthPlanningData(B.ctx, est, "2026-12")).rejects.toThrow();
   });
