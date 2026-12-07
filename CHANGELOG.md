@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.258.0] — 07/12/2026 — Base Achats : détail de chaque prix, restaurants autorisés, familles sans doublon
+## [0.259.0] — 07/12/2026 — Base Achats : détail de chaque prix, restaurants autorisés, familles sans doublon
 
 ### Ajouté (Jonas, 07/12/2026 : « la possibilité de modifier chaque produit de la mercuriale du fournisseur avec des détails : prix HT, contenance, poids, unité […] et la possibilité de choisir quels restaurants peuvent utiliser tel et tel produit chez le fournisseur »)
 - **Admin ALTAIR › Base Achats** : chaque prix d'un fournisseur se modifie en détail (« Modifier ») : prix HT, conditionnement (Colis, Carton, Pack de 6, 12, 24, Pièce, Kg, Bouteille, Litre, Fût, Botte, Paquet), contenu, poids ou volume d'une unité avec son unité (L, cl, kg, g), référence et libellé fournisseur. Depuis « Fournisseurs et prix » comme depuis la fiche d'un produit (« Prix chez les fournisseurs »). « Pack de 6 » sans contenu saisi = 6 unités. Colonnes `platform_catalog_offers.net_quantity` / `net_unit` (migration `0161_offres_reservees`).
@@ -8,6 +8,13 @@
 
 ### Ajouté (Jonas, 07/12/2026 : « mettre un menu avec les familles déjà proposées pour éviter d'en ajouter d'autres avec des fautes d'orthographe ou doublons »)
 - **Familles** : un menu des familles existantes à la création et à la modification d'un produit (Base Achats, fiche produit du restaurant) et d'un fournisseur de la base ; « Nouvelle famille… » reste possible, mais une saisie qui ressemble à une famille existante (majuscules, accents, pluriel, une ou deux lettres de différence) est ramenée à celle-ci (`src/lib/purchasing/families.ts`).
+
+## [0.258.0] — 07/12/2026 — Zoom impossible sur téléphone et tablette
+
+### Modifié (demande de Jonas du 07/12/2026 : « sur toutes les applications mobiles et tablettes, impossible à zoomer »)
+- **Viewport** (`src/app/layout.tsx`) : `maximum-scale=1, user-scalable=no` (bloque aussi l'agrandissement automatique de Safari quand on touche un champ).
+- **Double-tap** : `html { touch-action: manipulation; }` (globals.css).
+- **Pincement sur Safari iPhone et iPad** (qui ignore `user-scalable`) : `NoZoom` (`src/components/shell/no-zoom.tsx`, dans la mise en page racine) annule les gestes `gesture*` et les `touchmove` à deux doigts ; un seul doigt (défilement, signature, glisser-déposer) n'est pas touché.
 
 ## [0.257.0] — 07/12/2026 — Commander sur téléphone : panier visible, pages de 50, photos sur la tablette
 

@@ -144,7 +144,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
                       <div className="mt-3" data-catalog-edit>
                         <ActionForm action={updateCatalogItemAction} submit="Enregistrer" hidden={{ id: i.id }}><ItemFields item={i} prefix={`e-${i.id}`} families={familyNames} /></ActionForm>
                         {(() => {
-                          // Prix de ce produit chez chaque fournisseur, modifiables comme dans « Fournisseurs et prix » (v0.258).
+                          // Prix de ce produit chez chaque fournisseur, modifiables comme dans « Fournisseurs et prix » (v0.259).
                           const list = base.offers.filter((o) => o.itemId === i.id);
                           const names = new Map(base.suppliers.map((x) => [x.id, x.name]));
                           return (
