@@ -27,6 +27,25 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.253.0",
+    date: "2026-12-07",
+    title: "Icônes des modules : HACCP, Achats et Planning bien séparés",
+    highlights: [
+      { text: "Un même téléphone peut être lié à la fois à HACCP et à Achats : scanner le QR code HACCP n'envoie plus sur Commandes, et chaque icône de l'écran d'accueil s'ouvre sur son module." },
+      { text: "Arrivé sur un module depuis le menu, la page se recharge une fois sur téléphone : « Sur l'écran d'accueil » crée bien l'icône de ce module, pas celle de la page précédente." },
+    ],
+    fixes: ["Le QR code d'appairage HACCP renvoyait sur Achats quand le téléphone était déjà lié à Achats."],
+  },
+  {
+    version: "0.252.0",
+    date: "2026-12-07",
+    title: "HACCP : prélèvements laboratoire",
+    highlights: [
+      { text: "Nouveau registre « Prélèvements laboratoire » dans Registres et réglages : notez chaque passage du laboratoire (date, prélèvements, résultat) et joignez le rapport ou le dossier du passage (photo ou PDF).", href: "/haccp/laboratoire" },
+      { text: "Déposez le contrat du laboratoire comme pour les nuisibles ; ALTAIR indique le prochain passage attendu." },
+    ],
+  },
+  {
     version: "0.251.0",
     date: "2026-12-07",
     title: "Inviter un membre avec ses rôles par module",

@@ -10,7 +10,7 @@ import { loadAccessContext, listUserOrganizations } from "@/lib/services/access"
 import { getOrganization } from "@/lib/services/structure";
 import { hasPermission, mfaSetupRequired, type AccessContext, type Permission } from "./permissions";
 import { encryptionAvailable } from "./secret-box";
-import { loadTabletSession, tabletAllowedPath, type TabletSession } from "@/lib/services/tablets";
+import { TABLET_MODES, isTabletRoot, loadTabletSession, tabletAllowedPath, tabletTokenOrder, type TabletMode, type TabletSession } from "@/lib/services/tablets";
 import { bindTenant } from "@/lib/db/tenant";
 import { verifiedPath } from "./trusted-path";
 import { isSensitive, recordSensitiveView } from "@/lib/services/sensitive-views";
@@ -68,9 +68,14 @@ export async function setDeviceCookie(token: string) {
 /* Tablette appairée (borne de pointage, tablette HACCP) : jeton longue durée, et jeton court du salarié identifié par PIN. */
 export const TABLET_COOKIE = PROD ? "__Host-altair_tablet" : "altair_tablet";
 export const TABLET_OPERATOR_COOKIE = PROD ? "__Host-altair_tablet_op" : "altair_tablet_op";
-export async function setTabletCookie(token: string) {
+/**
+ * Un témoin par module (v0.253) : un même téléphone peut être appairé à la fois en HACCP, en Achats et en pointeuse,
+ * chaque icône de l'écran d'accueil s'ouvrant sur son module. Le témoin sans suffixe (appairages d'avant) reste lu.
+ */
+export const tabletCookieName = (mode: TabletMode) => `${TABLET_COOKIE}_${mode}`;
+export async function setTabletCookie(token: string, mode: TabletMode) {
   // 400 jours : durée maximale acceptée par les navigateurs ; la tablette est retirée depuis l'administration.
-  (await cookies()).set(TABLET_COOKIE, token, { httpOnly: true, secure: PROD, sameSite: "lax", path: "/", maxAge: 400 * 86400 });
+  (await cookies()).set(tabletCookieName(mode), token, { httpOnly: true, secure: PROD, sameSite: "lax", path: "/", maxAge: 400 * 86400 });
 }
 export async function setTabletOperatorCookie(token: string) {
   (await cookies()).set(TABLET_OPERATOR_COOKIE, token, { httpOnly: true, secure: PROD, sameSite: "strict", path: "/" });
@@ -81,6 +86,7 @@ export async function clearTabletOperatorCookie() {
 export async function clearTabletCookies() {
   const c = await cookies();
   c.delete(TABLET_COOKIE);
+  for (const m of TABLET_MODES) c.delete(tabletCookieName(m));
   c.delete(TABLET_OPERATOR_COOKIE);
 }
 
@@ -93,7 +99,20 @@ async function requestPath(): Promise<string> {
 /** Tablette appairée à ce navigateur (mémoïsée par requête) ; null sinon. */
 export const currentTablet = cache(async (): Promise<TabletSession | null> => {
   const c = await cookies();
-  return loadTabletSession(c.get(TABLET_COOKIE)?.value ?? null, c.get(TABLET_OPERATOR_COOKIE)?.value ?? null);
+  const tokens = tabletTokenOrder(TABLET_MODES.map((m) => ({ mode: m, token: c.get(tabletCookieName(m))?.value ?? null })), c.get(TABLET_COOKIE)?.value ?? null);
+  if (tokens.length === 0) return null;
+  const op = c.get(TABLET_OPERATOR_COOKIE)?.value ?? null;
+  const path = await requestPath();
+  // Plusieurs appairages (un par module) : celui dont le module ouvre la page demandée, sinon le premier valide
+  // (la page est alors refusée comme avant : retour à /tablette, puis à l'accueil de son module).
+  let first: TabletSession | null = null;
+  for (const token of tokens) {
+    const t = await loadTabletSession(token, op);
+    if (!t) continue;
+    if (tabletAllowedPath(t.device.mode, !!t.operator, path) && (tokens.length === 1 || !isTabletRoot(path) || t.device.mode === "pointeuse")) return t;
+    first ??= t;
+  }
+  return first;
 });
 
 /**

@@ -1,0 +1,214 @@
+/**
+ * Prélèvements laboratoire (v0.252, demande du porteur) : contrat du laboratoire, registre des passages (date, prélèvements,
+ * résultat) et documents (contrat, rapport ou dossier du passage), sur le modèle des nuisibles.
+ * Un passage n'est jamais effacé : il s'annule avec un motif ; seul le résultat se complète quand le rapport arrive.
+ */
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { HaccpError } from "@/lib/haccp/errors";
+import { sniffMime } from "./employee-space";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+const C = schema.labContracts, V = schema.labVisits, D = schema.labDocuments;
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+const optDay = z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+export const MAX_LAB_FILE_BYTES = 5 * 1024 * 1024;
+export const MAX_LAB_DOCS = 20;
+const DOC_MIME = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+
+export const LAB_RESULTS = [
+  { code: "en_attente", label: "Résultat attendu" }, { code: "conforme", label: "Conforme" }, { code: "non_conforme", label: "Non conforme" },
+] as const;
+export type LabResult = (typeof LAB_RESULTS)[number]["code"];
+export const labResultLabel = (c: string) => LAB_RESULTS.find((r) => r.code === c)?.label ?? c;
+const resultEnum = z.enum(["en_attente", "conforme", "non_conforme"], { message: "Résultat invalide" });
+
+export const labContractSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  providerName: z.string().trim().min(2, "Nom du laboratoire obligatoire").max(160),
+  contactPhone: optText(40),
+  contactEmail: z.string().trim().max(160).optional().nullable().transform((v) => v || null).refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail invalide"),
+  startsOn: optDay, endsOn: optDay,
+  visitsPerYear: z.string().optional().nullable().transform((v) => (v ? Number(v) : null)).refine((v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 52), "Nombre de passages par an : entre 1 et 52"),
+  notes: optText(1000),
+}).refine((c) => !c.startsOn || !c.endsOn || c.startsOn <= c.endsOn, { message: "La fin du contrat précède son début", path: ["endsOn"] });
+
+/** Crée ou modifie le contrat (un seul actif par établissement : le précédent est archivé). */
+export async function saveLabContract(ctx: AccessContext, id: string | null, input: z.input<typeof labContractSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const data = labContractSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    if (id) {
+      if (!isUuid(id)) throw new HaccpError("Contrat introuvable.");
+      const [before] = await tx.select().from(C).where(and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, data.establishmentId)));
+      if (!before) throw new HaccpError("Contrat introuvable.");
+      const [after] = await tx.update(C).set({ ...data, updatedAt: new Date() }).where(eq(C.id, id)).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "lab_contract.update", entityType: "lab_contract", entityId: id, before, after: after! });
+      return after!;
+    }
+    await tx.update(C).set({ archivedAt: new Date() }).where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, data.establishmentId), isNull(C.archivedAt)));
+    const [row] = await tx.insert(C).values({ ...data, organizationId: ctx.organizationId, createdBy: ctx.userId }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "lab_contract.create", entityType: "lab_contract", entityId: row!.id, after: row! });
+    return row!;
+  });
+}
+
+export const labVisitSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  visitOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date du passage obligatoire"),
+  technicianName: optText(120),
+  samples: optText(2000),
+  result: z.union([resultEnum, z.literal(""), z.null()]).optional().transform((v) => v || "en_attente"),
+  resultNote: optText(2000),
+});
+
+export async function recordLabVisit(ctx: AccessContext, input: z.input<typeof labVisitSchema>, now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const data = labVisitSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  if (data.visitOn > parisDay(now)) throw new HaccpError("Le passage ne peut pas être dans le futur.");
+  const [contract] = await dbx.select({ id: C.id }).from(C).where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, data.establishmentId), isNull(C.archivedAt)));
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(V).values({ ...data, result: data.result as LabResult, organizationId: ctx.organizationId, contractId: contract?.id ?? null, recordedBy: ctx.userId }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "lab_visit.create", entityType: "lab_visit", entityId: row!.id, after: row! });
+    return row!;
+  });
+}
+
+async function loadVisit(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new HaccpError("Passage introuvable.");
+  const [v] = await dbx.select().from(V).where(and(eq(V.id, id), eq(V.organizationId, ctx.organizationId)));
+  if (!v) throw new HaccpError("Passage introuvable.");
+  await requireEstablishment(ctx, v.establishmentId, dbx);
+  if (v.cancelledAt) throw new HaccpError("Ce passage est annulé.");
+  return v;
+}
+
+/** Résultat reçu du laboratoire (ou corrigé) : seul champ qui change après coup, tracé au journal. */
+export async function setLabResult(ctx: AccessContext, visitId: string, input: { result: string; resultNote?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const v = await loadVisit(ctx, visitId, dbx);
+  const result = resultEnum.parse(input.result);
+  const resultNote = optText(2000).parse(input.resultNote);
+  await dbx.transaction(async (tx) => {
+    await tx.update(V).set({ result, resultNote }).where(eq(V.id, v.id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "lab_visit.result", entityType: "lab_visit", entityId: v.id, before: { result: v.result, resultNote: v.resultNote }, after: { result, resultNote } });
+  });
+}
+
+export async function cancelLabVisit(ctx: AccessContext, visitId: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const why = reason.trim();
+  if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
+  const v = await loadVisit(ctx, visitId, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.update(V).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) }).where(eq(V.id, v.id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "lab_visit.cancel", entityType: "lab_visit", entityId: v.id, after: { cancelReason: why } });
+  });
+}
+
+// ---------- Documents : contrat du laboratoire, rapport ou dossier du passage ----------
+
+export type LabDocKind = "contrat" | "rapport";
+export type LabDocFile = { bytes: Uint8Array; name?: string | null };
+export type LabDoc = { id: string; mime: string; name: string | null };
+
+async function docTarget(ctx: AccessContext, kind: LabDocKind, id: string, dbx: DB) {
+  assertPermission(ctx, kind === "contrat" ? "haccp.manage" : "haccp.record");
+  if (kind === "contrat") {
+    if (!isUuid(id)) throw new HaccpError("Contrat introuvable.");
+    const [c] = await dbx.select({ est: C.establishmentId }).from(C).where(and(eq(C.id, id), eq(C.organizationId, ctx.organizationId)));
+    if (!c) throw new HaccpError("Contrat introuvable.");
+    await requireEstablishment(ctx, c.est, dbx);
+    return { establishmentId: c.est, contractId: id, visitId: null };
+  }
+  const v = await loadVisit(ctx, id, dbx);
+  return { establishmentId: v.establishmentId, contractId: null, visitId: id };
+}
+
+/** Joindre des fichiers (photo ou PDF, 5 Mo chacun ; type lu dans le fichier). */
+export async function addLabDocuments(ctx: AccessContext, kind: LabDocKind, targetId: string, files: LabDocFile[], dbx: DB = defaultDb) {
+  const t = await docTarget(ctx, kind, targetId, dbx);
+  const list = files.filter((f) => f.bytes.length > 0);
+  if (!list.length) throw new HaccpError("Choisissez au moins un fichier.");
+  const checked = list.map((f) => {
+    if (f.bytes.length > MAX_LAB_FILE_BYTES) throw new HaccpError("Fichier trop lourd : 5 Mo au maximum.");
+    const mime = sniffMime(f.bytes);
+    if (!mime || !DOC_MIME.includes(mime)) throw new HaccpError("Photo (JPEG, PNG, WebP) ou PDF seulement.");
+    return { ...f, mime };
+  });
+  return dbx.transaction(async (tx) => {
+    const owner = kind === "contrat" ? eq(D.contractId, targetId) : eq(D.visitId, targetId);
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(D).where(and(eq(D.organizationId, ctx.organizationId), owner, isNull(D.removedAt))) as [{ n: number }];
+    if (n + checked.length > MAX_LAB_DOCS) throw new HaccpError(`${MAX_LAB_DOCS} fichiers au maximum (déjà ${n}).`);
+    const rows = await tx.insert(D).values(checked.map((f) => ({
+      organizationId: ctx.organizationId, establishmentId: t.establishmentId, kind, contractId: t.contractId, visitId: t.visitId,
+      fileName: f.name?.trim().slice(0, 160) || null, data: Buffer.from(f.bytes), mime: f.mime, size: f.bytes.length, addedBy: ctx.userId,
+    }))).returning({ id: D.id });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "lab_doc.add", entityType: kind === "contrat" ? "lab_contract" : "lab_visit", entityId: targetId, after: { kind, documents: rows.map((r) => r.id) } });
+    return rows;
+  });
+}
+
+/** Retirer un document : masqué, gardé en base (qui, quand). */
+export async function removeLabDocument(ctx: AccessContext, docId: string, dbx: DB = defaultDb) {
+  if (!isUuid(docId)) throw new HaccpError("Document introuvable.");
+  const [d] = await dbx.select({ id: D.id, kind: D.kind, contractId: D.contractId, visitId: D.visitId, removedAt: D.removedAt }).from(D).where(and(eq(D.id, docId), eq(D.organizationId, ctx.organizationId)));
+  if (!d) throw new HaccpError("Document introuvable.");
+  const kind = d.kind as LabDocKind;
+  await docTarget(ctx, kind, (d.contractId ?? d.visitId)!, dbx);
+  if (d.removedAt) return;
+  await dbx.transaction(async (tx) => {
+    await tx.update(D).set({ removedAt: new Date(), removedBy: ctx.userId }).where(and(eq(D.id, d.id), isNull(D.removedAt)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "lab_doc.remove", entityType: kind === "contrat" ? "lab_contract" : "lab_visit", entityId: (d.contractId ?? d.visitId)!, before: { document: d.id } });
+  });
+}
+
+export async function readLabDocument(ctx: AccessContext, docId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!isUuid(docId)) return null;
+  const [d] = await dbx.select({ est: D.establishmentId, data: D.data, mime: D.mime, name: D.fileName }).from(D).where(and(eq(D.id, docId), eq(D.organizationId, ctx.organizationId)));
+  if (!d) return null;
+  await requireEstablishment(ctx, d.est, dbx);
+  return { bytes: d.data, mime: d.mime, name: d.name };
+}
+
+/** Prochain passage prévu : dernier passage (ou début du contrat) + 365 / passages par an. */
+export function nextLabVisitDue(lastVisitOn: string | null, startsOn: string | null, visitsPerYear: number | null): string | null {
+  if (!visitsPerYear) return null;
+  const base = lastVisitOn ?? startsOn;
+  if (!base) return null;
+  return addDays(base, Math.round(365 / visitsPerYear));
+}
+
+export async function labOverview(ctx: AccessContext, establishmentId: string, now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [c] = await dbx.select().from(C).where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), isNull(C.archivedAt))).orderBy(desc(C.createdAt)).limit(1);
+  const today = parisDay(now);
+  const visits = await dbx.select({ v: V, by: schema.users.displayName }).from(V).innerJoin(schema.users, eq(schema.users.id, V.recordedBy))
+    .where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, establishmentId), gte(V.visitOn, addDays(today, -1095)))).orderBy(desc(V.visitOn), desc(V.createdAt));
+  const ids = visits.map((x) => x.v.id);
+  const docs = c || ids.length ? await dbx.select({ id: D.id, contractId: D.contractId, visitId: D.visitId, mime: D.mime, name: D.fileName }).from(D)
+    .where(and(eq(D.organizationId, ctx.organizationId), isNull(D.removedAt), or(c ? eq(D.contractId, c.id) : sql`false`, ids.length ? inArray(D.visitId, ids) : sql`false`)))
+    .orderBy(asc(D.createdAt), asc(D.id)) : [];
+  const by = new Map<string, LabDoc[]>();
+  for (const d of docs) { const k = (d.contractId ?? d.visitId)!; by.set(k, [...(by.get(k) ?? []), { id: d.id, mime: d.mime, name: d.name }]); }
+  const live = visits.filter((x) => !x.v.cancelledAt);
+  const due = c ? nextLabVisitDue(live[0]?.v.visitOn ?? null, c.startsOn, c.visitsPerYear) : null;
+  return {
+    contract: c ? { ...c, documents: by.get(c.id) ?? [] } : null,
+    visits: visits.map(({ v, by: name }) => ({ ...v, recordedByName: name, documents: by.get(v.id) ?? [] })),
+    nextDue: due, late: !!due && due < today, contractExpired: !!c?.endsOn && c.endsOn < today,
+    last12: live.filter((x) => x.v.visitOn >= addDays(today, -365)).length,
+    nonConform: live.filter((x) => x.v.result === "non_conforme" && x.v.visitOn >= addDays(today, -365)).length,
+    pending: live.filter((x) => x.v.result === "en_attente").length,
+  };
+}

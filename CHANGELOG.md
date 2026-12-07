@@ -6,6 +6,16 @@
 - **Un e-mail par accès ajouté** (`kind: app_install`, boîte d'envoi de l'organisation) à l'ouverture de l'accès (`grantEmployeeAccess`, aussi en lot) et à la modification des cases (`setEmployeeAccessParts`) : lien de l'application du module (Mon planning → `/mon-planning`, Espace salarié → `/moi`, HACCP → `/haccp`, RH et planning → `/planning` et `/pointeuse`, icônes par module de la v0.224), marche à suivre iPhone et Android, et comment se connecter (mot de passe à choisir avec l'invitation, donné par le responsable, ou habituel). Un accès déjà ouvert ou retiré n'envoie rien. Règles `src/lib/team/app-install.ts` ; nombre d'e-mails inscrit à l'audit (`appMails`). Envoi immédiat après l'action.
 - **Fiche salarié › Accès donnés** : le lien complet de l'application (adresse du site) remplace le descriptif à côté de chaque case.
 
+## [0.253.0] — 07/12/2026 — Icônes des modules vraiment séparées
+
+### Corrigé (signalé par Jonas le 07/12/2026 : « quand je veux scanner celui HACCP il me renvoie sur le site commande »)
+- **Un appairage par module sur le même navigateur** : le témoin de tablette devient un témoin par module (`<témoin>_haccp`, `_achats`, `_pointeuse`, `tabletCookieName`), l'ancien témoin unique reste lu. `currentTablet` choisit l'appairage dont le module ouvre la page demandée (`tabletTokenOrder`, `tabletAllowedPath`). `/tablette?code=` affiche le formulaire même si l'appareil est déjà lié à un autre module ; après l'appairage, redirection directe vers l'accueil du module (`TABLET_HOME`). Le proxy reconnaît les nouveaux témoins pour la page d'accueil.
+- **Manifeste du bon module** (`ManifestSync`, mises en page HACCP, Achats, Planning, Pointeuse) : sur téléphone et tablette hors application installée, une page de module atteinte par navigation interne se recharge une fois, pour que Safari et Chrome lisent son manifeste (sinon l'icône ajoutée était celle de la page précédente).
+
+## [0.252.0] — 07/12/2026 — HACCP : prélèvements laboratoire
+
+### Ajouté (Jonas, 07/12/2026 : « rajouter Prélèvement laboratoire, et pareil dates, transmettre un dossier du passage, et aussi le contrat comme les nuisibles »)
+- **Prélèvements laboratoire** (`/haccp/laboratoire`, dans Registres et réglages, sur le modèle des Nuisibles) : registre des passages du laboratoire (date, technicien, prélèvements, résultat « En attente / Conforme / Non conforme » avec remarque, à noter plus tard quand les analyses reviennent), rapport ou dossier du passage joint (photo ou PDF, en notant le passage ou ensuite), contrat du laboratoire (prestataire, contact, dates, passages par an) avec le document du contrat. Prochain passage attendu calculé, retard et contrat échu signalés. Tables `lab_contracts`, `lab_visits`, `lab_documents` (migration `0160_prelevements_laboratoire`) : passage jamais effacé (annulation motivée, garde `altair_lab_visit_guard`), document retiré masqué et gardé. Composant de documents partagé avec les Nuisibles (`src/components/haccp/doc-strip.tsx`).
 ## [0.251.0] — 07/12/2026 — Rôles par module pour les membres invités
 
 ### Ajouté (Jonas, 07/12/2026 : « quand Inviter un membre […] mettre le ROLE ou plusieurs a une seule personne il aura vu et lecture et modification juste sur les modules concernés » ; maquette validée par carte)

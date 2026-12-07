@@ -1,0 +1,66 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { db, pool } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import {
+  addLabDocuments, cancelLabVisit, labOverview, nextLabVisitDue, readLabDocument, recordLabVisit, removeLabDocument, saveLabContract, setLabResult,
+} from "@/lib/services/lab-sampling";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, staff: AccessContext;
+const now = new Date("2026-12-07T10:00:00Z");
+const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+const pdf = new TextEncoder().encode("%PDF-1.4 rapport");
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Labo");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Labo SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie" })).id;
+  staff = { ...A.ctx, role: "staff" };
+});
+afterAll(async () => { await pool.end(); });
+
+describe("prélèvements laboratoire (v0.252)", () => {
+  it("contrat, passage, résultat complété ensuite, rapports et contrat joints, retrait masqué et gardé", async () => {
+    const c = await saveLabContract(A.ctx, null, { establishmentId: est, providerName: "Labo Analyses", visitsPerYear: "4", startsOn: "2026-01-01" });
+    await expect(saveLabContract(staff, null, { establishmentId: est, providerName: "X" })).rejects.toThrow(PermissionDeniedError);
+    await expect(saveLabContract(B.ctx, null, { establishmentId: est, providerName: "Intrus" })).rejects.toThrow();
+    await expect(recordLabVisit(staff, { establishmentId: est, visitOn: "2026-12-08" }, now)).rejects.toThrow(/futur/);
+    const v = await recordLabVisit(staff, { establishmentId: est, visitOn: "2026-12-01", technicianName: "M. Dupont", samples: "Blanquette, plan de travail" }, now);
+    expect(v.result).toBe("en_attente");
+    expect(v.contractId).toBe(c.id);
+    await setLabResult(staff, v.id, { result: "non_conforme", resultNote: "Flore totale élevée" });
+    await addLabDocuments(staff, "rapport", v.id, [{ bytes: pdf, name: "rapport.pdf" }, { bytes: jpeg }]);
+    await addLabDocuments(A.ctx, "contrat", c.id, [{ bytes: pdf, name: "contrat.pdf" }]);
+    await expect(addLabDocuments(staff, "contrat", c.id, [{ bytes: pdf }])).rejects.toThrow(PermissionDeniedError);
+    await expect(addLabDocuments(staff, "rapport", v.id, [{ bytes: new TextEncoder().encode("hello") }])).rejects.toThrow(/PDF/);
+    await expect(addLabDocuments(B.ctx, "rapport", v.id, [{ bytes: jpeg }])).rejects.toThrow();
+    let o = await labOverview(A.ctx, est, now);
+    expect(o.contract!.documents.map((d) => d.name)).toEqual(["contrat.pdf"]);
+    const row = o.visits.find((x) => x.id === v.id)!;
+    expect(row.result).toBe("non_conforme");
+    expect(row.documents.map((d) => d.mime).sort()).toEqual(["application/pdf", "image/jpeg"]);
+    expect(o.nonConform).toBe(1);
+    expect(o.nextDue).toBe(nextLabVisitDue("2026-12-01", "2026-01-01", 4));
+    const jp = row.documents.find((d) => d.mime === "image/jpeg")!;
+    expect((await readLabDocument(A.ctx, jp.id))!.mime).toBe("image/jpeg");
+    expect(await readLabDocument(B.ctx, jp.id).catch(() => null)).toBeNull();
+    await removeLabDocument(staff, jp.id);
+    o = await labOverview(A.ctx, est, now);
+    expect(o.visits.find((x) => x.id === v.id)!.documents).toHaveLength(1);
+    await expect(db.execute(sql`delete from lab_documents where id = ${jp.id}`)).rejects.toThrow();
+    await expect(db.execute(sql`update lab_documents set removed_at = null, removed_by = null where id = ${jp.id}`)).rejects.toThrow();
+    // Passage : seul le résultat change ; jamais effacé ; annulé = figé.
+    await expect(db.execute(sql`update lab_visits set samples = 'x' where id = ${v.id}`)).rejects.toThrow();
+    await expect(db.execute(sql`delete from lab_visits where id = ${v.id}`)).rejects.toThrow();
+    await expect(cancelLabVisit(staff, v.id, "erreur")).rejects.toThrow(PermissionDeniedError);
+    await cancelLabVisit(A.ctx, v.id, "Doublon");
+    await expect(setLabResult(staff, v.id, { result: "conforme" })).rejects.toThrow(/annulé/);
+    await expect(addLabDocuments(staff, "rapport", v.id, [{ bytes: jpeg }])).rejects.toThrow(/annulé/);
+    await expect(labOverview(B.ctx, est, now)).rejects.toThrow();
+  });
+});
