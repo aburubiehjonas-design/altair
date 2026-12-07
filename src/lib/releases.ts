@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.253.0",
+    date: "2026-12-07",
+    title: "Icônes des modules : HACCP, Achats et Planning bien séparés",
+    highlights: [
+      { text: "Un même téléphone peut être lié à la fois à HACCP et à Achats : scanner le QR code HACCP n'envoie plus sur Commandes, et chaque icône de l'écran d'accueil s'ouvre sur son module." },
+      { text: "Arrivé sur un module depuis le menu, la page se recharge une fois sur téléphone : « Sur l'écran d'accueil » crée bien l'icône de ce module, pas celle de la page précédente." },
+    ],
+    fixes: ["Le QR code d'appairage HACCP renvoyait sur Achats quand le téléphone était déjà lié à Achats."],
+  },
+  {
     version: "0.252.0",
     date: "2026-12-07",
     title: "HACCP : prélèvements laboratoire",
