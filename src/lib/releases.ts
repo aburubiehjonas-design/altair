@@ -25,12 +25,9 @@ export const RELEASES = [
       { text: "« Envoyer au fournisseur » : la demande part d'un clic depuis l'adresse du restaurant, avec le bon de livraison joint." },
       { text: "Erreur de prix : prix mercuriale, prix du BL et différence calculée automatiquement sur chaque ligne de l'avoir." },
       { text: "À la réception, la température de chaque produit frais ou surgelé se relève directement ; elle arrive dans le registre HACCP." },
-      ],
-    },
-    {
-      ],
-    },
-    {
+    ],
+  },
+  {
     version: "0.249.0",
     date: "2026-12-07",
     title: "HACCP : plusieurs photos, documents nuisibles, module allégé",
