@@ -8,6 +8,9 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import { SupplierControlError, acknowledgeSupplierGaps, scanDeliveryNote } from "@/lib/services/supplier-control";
 import { prepareOrderFromPlan } from "@/lib/services/order-planning";
+import { autoCreditFromReception } from "@/lib/services/credit-auto";
+import { recordReceptionTemperatures } from "@/lib/services/reception-haccp";
+import { RECEPTION_CATEGORIES, type ReceptionCategory } from "@/lib/haccp/rules";
 import { OrderError, emailOrderToSupplier, cancelOrder, confirmOrder, createOrder, deleteDraftOrder, receiveOrder, reorderOrder, saveOrderDraft, sendOrder, type OrderLinesInput, type ReceptionInput } from "@/lib/services/orders";
 
 export type OrderState = { status: "idle" | "success" | "error"; message: string | null };
@@ -93,8 +96,17 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
   };
   const id = str(f, "id");
   try { await receiveOrder(s.ctx, id, input); } catch (e) { return toError(e); }
+  // Écart avec la commande (manquant, prix du BL au-dessus de la mercuriale) : la demande d'avoir est créée toute seule
+  // (v0.243) et s'ouvre pour être relue et envoyée d'un clic. Une erreur ici n'annule jamais la réception enregistrée.
+  // Températures relevées (v0.243) : registre HACCP des contrôles à réception, rattaché à la commande.
+  const temps = ids.flatMap((lineId) => {
+    const t = str(f, `rt:${lineId}`).trim(), c = str(f, `rc:${lineId}`);
+    return t && RECEPTION_CATEGORIES.some((x) => x.code === c) ? [{ lineId, category: c as ReceptionCategory, temperature: t, dlc: str(f, `rd:${lineId}`) || null, lotNumber: str(f, `rl:${lineId}`) || null }] : [];
+  });
+  await recordReceptionTemperatures(s.ctx, id, temps).catch((e) => { console.error("[réception] températures HACCP", e); return null; });
+  const credit = await autoCreditFromReception(s.ctx, id).catch((e) => { console.error("[réception] avoir automatique", e); return null; });
   revalidatePath("/", "layout");
-  redirect(`/achats/commandes/${id}?ok=recue`);
+  redirect(credit ? `/achats/avoirs/${credit.id}?ok=auto` : `/achats/commandes/${id}?ok=recue`);
 }
 
 /** Commander à nouveau : nouveau brouillon prérempli depuis une commande précédente. */

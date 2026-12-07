@@ -9,7 +9,7 @@ import { CREDIT_STATUS_LABELS, creditReasonLabel, creditRequestEmailText, getCre
 import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { CloseCreditForm, CreditPhotoForm } from "../credit-forms";
-import { markCreditSentAction, removeCreditPhotoAction } from "../actions";
+import { emailCreditAction, markCreditSentAction, removeCreditPhotoAction } from "../actions";
 import { creditTone } from "../ui";
 
 export const metadata: Metadata = { title: "Demande d'avoir" };
@@ -28,6 +28,8 @@ export default async function CreditRequestPage({ params, searchParams }: { para
   const open = status === "open" || status === "sent";
   const photos = await listCreditPhotos(s.ctx, id);
   const mail = creditRequestEmailText(data, s.org.name);
+  const priceGaps = lines.some(({ line: l }) => l.expectedUnitPriceHt && l.deliveredUnitPriceHt);
+  const sendable = !!(supplier.email || supplier.orderEmail);
   const mailto = supplier.email ? `mailto:${supplier.email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}` : null;
   return (
     <>
@@ -39,19 +41,25 @@ export default async function CreditRequestPage({ params, searchParams }: { para
           {mailto && open && <a href={mailto} className={buttonClass("secondary", "sm")}><Mail className="h-4 w-4" /> E-mail au fournisseur</a>}
           <Link href="/achats/avoirs" className="text-sm text-muted hover:text-fg">← Demandes d&apos;avoir</Link>
         </div>} />
+      {ok === "auto" && <div className="mb-4"><Alert tone="warning" title={`Écart à la livraison : demande ${r.number} créée automatiquement (${Money.of(r.totalHt).toFixed().replace(".", ",")} € HT).`}>Vérifiez les lignes puis envoyez-la au fournisseur d&apos;un clic.</Alert></div>}
+      {ok === "envoyee" && <div className="mb-4"><Alert tone="success" title={`Demande ${r.number} envoyée au fournisseur.`}>L&apos;e-mail part de la boîte d&apos;envoi du restaurant{photos.length ? ", avec la photo du bon de livraison" : ""}.</Alert></div>}
+      {ok === "sans_boite" && <div className="mb-4"><Alert tone="danger" title="Aucune boîte d'envoi active pour le restaurant.">Connectez-la dans Réglages, ou utilisez l&apos;e-mail prérempli.</Alert></div>}
+      {(ok === "sans_adresse" || ok === "adresse_invalide") && <div className="mb-4"><Alert tone="danger" title="Pas d'adresse e-mail valide sur la fiche du fournisseur.">Ajoutez-la sur sa fiche, ou utilisez le document imprimable.</Alert></div>}
+      {ok === "erreur" && <div className="mb-4"><Alert tone="danger" title="L'envoi n'a pas pu partir : rechargez la page et réessayez." /></div>}
       {ok === "creee" && <div className="mb-4"><Alert tone="success" title={`Demande ${r.number} créée : ${Money.of(r.totalHt).toFixed().replace(".", ",")} € HT.`}>Transmettez-la au fournisseur (e-mail prérempli ou document imprimable), puis indiquez qu&apos;elle est envoyée.</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Card>
           <CardTitle hint={[order?.number ? `Commande ${order.number}` : null, order?.deliveryNoteNumber ? `BL ${order.deliveryNoteNumber}` : null, invoice ? `Facture ${invoice.number}` : null].filter(Boolean).join(" · ") || undefined}>Produits réclamés</CardTitle>
           <div className="overflow-x-auto">
             <table className={tableClass}>
-              <thead><tr><th>Produit</th><th>Motif</th><th className="text-right">Quantité</th><th className="text-right">Prix HT</th><th className="text-right">Montant HT</th></tr></thead>
+              <thead><tr><th>Produit</th><th>Motif</th><th className="text-right">Quantité</th>{priceGaps && <><th className="text-right">Prix mercuriale</th><th className="text-right">Prix du BL</th></>}<th className="text-right">{priceGaps ? "Différence HT" : "Prix HT"}</th><th className="text-right">Montant HT</th></tr></thead>
               <tbody>
                 {lines.map(({ line: l }) => (
-                  <tr key={l.id}>
+                  <tr key={l.id} data-credit-line={l.label}>
                     <td>{l.label}{l.note && <p className="text-[11px] text-muted">{l.note}</p>}</td>
                     <td>{creditReasonLabel(l.reason)}</td>
                     <td className="num text-right">{formatQuantity(l.quantity)} {l.unit}</td>
+                    {priceGaps && <><td className="num text-right" data-credit-expected>{l.expectedUnitPriceHt ? formatUnitPrice(l.expectedUnitPriceHt) : "—"}</td><td className="num text-right" data-credit-delivered>{l.deliveredUnitPriceHt ? formatUnitPrice(l.deliveredUnitPriceHt) : "—"}</td></>}
                     <td className="num text-right">{formatUnitPrice(l.unitPriceHt)}</td>
                     <td className="num text-right">{formatEUR(Money.of(l.amountHt))}</td>
                   </tr>
@@ -76,7 +84,8 @@ export default async function CreditRequestPage({ params, searchParams }: { para
             {creditNote && <p>Avoir {central ? <Link href={`/achats/factures/${creditNote.id}`} className="font-medium text-accent hover:underline">{creditNote.number}</Link> : creditNote.number} du {day(creditNote.date)} enregistré.</p>}
             {open && canManage && (
               <>
-                {status === "open" && <form action={markCreditSentAction}><input type="hidden" name="id" value={id} /><Button type="submit" variant="secondary" size="sm">Marquer comme envoyée</Button></form>}
+                {status === "open" && sendable && <form action={emailCreditAction}><input type="hidden" name="id" value={id} /><Button type="submit" size="sm" data-credit-send><Mail className="h-4 w-4" /> Envoyer au fournisseur</Button></form>}
+                {status === "open" && <form action={markCreditSentAction}><input type="hidden" name="id" value={id} /><Button type="submit" variant={sendable ? "ghost" : "secondary"} size="sm">{sendable ? "Déjà envoyée autrement" : "Marquer comme envoyée"}</Button></form>}
                 {central && (
                 <div>
                     <p className="mb-2 text-muted">Avoir reçu du fournisseur ? Saisissez-le : les lignes sont préremplies et la demande sera soldée.</p>

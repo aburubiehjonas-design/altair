@@ -189,7 +189,11 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
   );
 }
 
-export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumber }: { orderId: string; today: string; lines: { id: string; name: string; unit: string; quantity: string; unitPriceHt: string; packs: string | null; packLabel: string | null }[];
+export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumber, haccp = false }: { orderId: string; today: string; lines: { id: string; name: string; unit: string; quantity: string; unitPriceHt: string; packs: string | null; packLabel: string | null;
+    /** Contrôle HACCP (v0.243) : catégorie devinée et température maximale (°C) ; null = produit sans température. */
+    temp?: { category: string; label: string; max: string } | null }[];
+  /** Relever les températures (droit d'enregistrer en HACCP) : elles partent au registre des contrôles à réception. */
+  haccp?: boolean;
   /** Quantités et prix lus sur le bon de livraison photographié (null : valeurs de la commande). */
   prefill?: Record<string, { quantity: string; unitPriceHt: string | null }> | null; deliveryNoteNumber?: string | null }) {
   const [s, a, p] = useActionState(receiveOrderAction, idle);
@@ -199,6 +203,11 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
   const ordered = Money.sum(lines.map((l) => Money.of(new D(l.quantity).times(l.unitPriceHt)).round()));
   const missingLines = lines.filter((l) => { const v = vals[l.id]!; return okNum(v.q) && new D(norm(v.q)).lt(l.quantity); });
   const [backorder, setBackorder] = useState(false);
+  const [temps, setTemps] = useState<Record<string, string>>({});
+  const cold = haccp ? lines.filter((l) => l.temp) : [];
+  /** Surgelés et glaces : la valeur saisie est négative (clavier du téléphone sans signe moins). */
+  const signedTemp = (l: (typeof lines)[number], v: string) => { const t = v.replace(",", ".").trim(); return !t ? null : /^[+-]/.test(t) || !l.temp || Number(l.temp.max) >= 0 ? t : `-${t}`; };
+  const tooWarm = (l: (typeof lines)[number]) => { const t = signedTemp(l, temps[l.id] ?? ""); return t !== null && l.temp && /^[+-]?\d+(\.\d+)?$/.test(t) && Number(t) > Number(l.temp.max); };
   const now = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(new Date());
   const quarter = (() => { const [h, m] = now.split(":").map(Number); const mm = Math.floor((m ?? 0) / 15) * 15; return `${String(h).padStart(2, "0")}:${String(mm).padStart(2, "0")}`; })();
   return (
@@ -239,11 +248,28 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
                   </div></div>
                 <div><p className="mb-1 text-[11px] font-medium text-muted">N° de lot</p>
                   <Input aria-label={`Numéro de lot ${l.name}`} name={`rl:${l.id}`} maxLength={60} className="h-11 w-28! text-xs lg:h-9" /></div>
+                {haccp && l.temp && (
+                  <div data-reception-temp={l.name}><p className="mb-1 text-[11px] font-medium text-muted" title={l.temp.label}>T° ≤ {l.temp.max.replace(".", ",")} °C</p>
+                    <input type="hidden" name={`rc:${l.id}`} value={l.temp.category} />
+                    <input type="hidden" name={`rt:${l.id}`} value={signedTemp(l, temps[l.id] ?? "") ?? ""} />
+                    <div className="flex items-center gap-1">
+                      {Number(l.temp.max) < 0 && <span className="text-sm font-semibold text-muted" aria-hidden>−</span>}
+                      <Input aria-label={`Température ${l.name}`} inputMode="decimal" value={temps[l.id] ?? ""} onChange={(e) => setTemps((x) => ({ ...x, [l.id]: e.target.value }))}
+                        className={`h-11 w-20! text-right text-xs lg:h-9 ${tooWarm(l) ? "border-danger" : ""}`} placeholder="°C" />
+                    </div>
+                    {tooWarm(l) && <p className="mt-0.5 text-[11px] font-medium text-danger">Trop chaud</p>}
+                  </div>
+                )}
               </div>
             </li>
           );
         })}
       </ul>
+      {cold.length > 0 && (
+        <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-sm" data-reception-haccp>
+          <p className="min-w-60 flex-1 text-muted"><span className="font-medium text-fg">Températures HACCP</span> : relevez celles des {cold.length} produit{cold.length > 1 ? "s" : ""} frais ou surgelé{cold.length > 1 ? "s" : ""}. Elles vont directement au registre des contrôles à réception.</p>
+        </div>
+      )}
       {missingLines.length > 0 && (
         <div className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-3" data-backorder-choice>
           <label className="flex items-start gap-3 text-sm font-medium text-fg">

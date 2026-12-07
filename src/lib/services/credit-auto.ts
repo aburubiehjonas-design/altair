@@ -32,7 +32,12 @@ async function latestDeliveryNote(organizationId: string, orderId: string, dbx: 
 export async function autoCreditFromReception(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const s = await suggestionsFromOrder(ctx, orderId, dbx);
-  if (!s || !s.suggestions.length) return null;
+  if (!s) return null;
+  // Manquant livré plus tard (reliquat créé à la réception) : pas d'avoir pour ce manquant.
+  const [backorder] = await dbx.select({ id: schema.purchaseOrders.id }).from(schema.purchaseOrders)
+    .where(and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), eq(schema.purchaseOrders.backorderOfId, orderId))).limit(1);
+  const lines = backorder ? s.suggestions.filter((x) => x.reason !== "manquant") : s.suggestions;
+  if (!lines.length) return null;
   const C = schema.creditRequests;
   const [existing] = await dbx.select({ id: C.id }).from(C)
     .where(and(eq(C.organizationId, ctx.organizationId), eq(C.purchaseOrderId, orderId), ne(C.status, "cancelled"))).limit(1);
@@ -41,7 +46,7 @@ export async function autoCreditFromReception(ctx: AccessContext, orderId: strin
   const req = await createCreditRequest(ctx, {
     establishmentId: o.establishmentId, supplierId: o.supplierId, requestDate: (o.receivedDate ?? parisToday()) > parisToday() ? parisToday() : (o.receivedDate ?? parisToday()),
     purchaseOrderId: o.id, comment: AUTO_CREDIT_COMMENT, removeFromStock: false,
-    lines: s.suggestions.map((x) => ({ itemId: x.itemId, label: x.label, unit: x.unit, category: x.category, reason: x.reason, quantity: x.quantity, unitPriceHt: x.unitPriceHt, note: x.note || null })),
+    lines: lines.map((x) => ({ itemId: x.itemId, label: x.label, unit: x.unit, category: x.category, reason: x.reason, quantity: x.quantity, unitPriceHt: x.unitPriceHt, note: x.note || null, expectedUnitPriceHt: x.expectedUnitPriceHt ?? null, deliveredUnitPriceHt: x.deliveredUnitPriceHt ?? null })),
   }, dbx);
   // Photo du bon de livraison jointe comme preuve (photo seulement ; un BL en PDF part en pièce jointe de l'e-mail).
   const note = await latestDeliveryNote(ctx.organizationId, o.id, dbx);

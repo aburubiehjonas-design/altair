@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listSuppliers } from "@/lib/services/purchases";
 import { listItemRefs } from "@/lib/services/purchases-read";
+import { offerPricesFor } from "@/lib/services/supplier-offers";
 import { CREDIT_REASONS, suggestionsFromInvoice, suggestionsFromOrder, type CreditSuggestion } from "@/lib/services/credit-requests";
 import { todayParis } from "@/lib/web/scope";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
@@ -36,19 +37,22 @@ export default async function NewCreditRequestPage({ searchParams }: { searchPar
       reference = `Facture ${r.invoice.invoiceNumber} : ajoutez les produits concernés`;
     }
   }
+  // Prix mercuriale du fournisseur (v0.243) : préremplit « Prix mercuriale » d'une erreur de prix.
+  const offers = supplierId ? await offerPricesFor(s.ctx, supplierId, items.map((i) => ({ id: i.id, unit: i.unit, supplierRef: null }))) : new Map();
+  const mercuriale = Object.fromEntries([...offers].filter(([, o]) => o.price).map(([k, o]) => [k, o.price!]));
   // Un fournisseur archivé lié à la commande reste sélectionnable.
   const supplierOptions = suppliers.some((x) => x.id === supplierId) ? suppliers : [...suppliers, ...(await listSuppliers(s.ctx, { includeArchived: true })).filter((x) => x.id === supplierId)];
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Nouvelle demande d'avoir"
-        description="Listez ce que le fournisseur doit vous rembourser. Vous pourrez ensuite l'imprimer ou l'envoyer par e-mail depuis votre messagerie, puis rattacher l'avoir reçu."
+        description="Listez ce que le fournisseur doit vous rembourser. Erreur de prix : indiquez le prix mercuriale et le prix du BL, la différence est calculée. Vous l'enverrez ensuite au fournisseur d'un clic."
         actions={<Link href="/achats/avoirs" className="text-sm text-muted hover:text-fg">← Demandes d&apos;avoir</Link>} />
       <Card>
         {!scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : !supplierOptions.length ? (
           <EmptyState title="Aucun fournisseur" action={<Link href="/fournisseurs" className={buttonClass("primary", "sm")}>Créer un fournisseur</Link>} />
         ) : (
           <CreditRequestForm establishments={scope.establishments} suppliers={supplierOptions.map((x) => ({ id: x.id, name: x.name }))} items={items} reasons={CREDIT_REASONS}
-            defaults={{ establishmentId, supplierId, requestDate: todayParis(), purchaseOrderId, invoiceId }} initialLines={initial} receivedLines={received} reference={reference} canAdjustStock={hasPermission(s.ctx, "stock.manage")} />
+            defaults={{ establishmentId, supplierId, requestDate: todayParis(), purchaseOrderId, invoiceId }} initialLines={initial} receivedLines={received} reference={reference} canAdjustStock={hasPermission(s.ctx, "stock.manage")} mercuriale={mercuriale} />
         )}
       </Card>
     </>

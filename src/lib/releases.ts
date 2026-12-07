@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.245.0",
+    date: "2026-12-07",
+    title: "Réception automatique : avoir, écart de prix et températures",
+    highlights: [
+      { text: "Une livraison avec un écart (produit manquant, prix plus cher que prévu) crée toute seule la demande d'avoir, avec la photo du bon de livraison.", href: "/achats/avoirs" },
+      { text: "« Envoyer au fournisseur » : la demande part d'un clic depuis l'adresse du restaurant, avec le bon de livraison joint." },
+      { text: "Erreur de prix : prix mercuriale, prix du BL et différence calculée automatiquement sur chaque ligne de l'avoir." },
+      { text: "À la réception, la température de chaque produit frais ou surgelé se relève directement ; elle arrive dans le registre HACCP." },
+    ],
+  },
+  {
     version: "0.244.0",
     date: "2026-12-06",
     title: "HACCP : températures négatives sur iPhone",

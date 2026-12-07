@@ -428,9 +428,13 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   const dlc = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
   await p.fill('[aria-label="Date limite Tomates E2E"]', dlc);
   await p.fill('[aria-label="Numéro de lot Tomates E2E"]', "LOT-E2E");
-  await p.click("button:has-text('Valider la réception')");
-  await p.getByText("Réception enregistrée : 24,69 € HT livrés. Le stock est à jour.").waitFor();
   const orderUrl = p.url().split("?")[0];
+  // v0.243 : la tomate manquante crée la demande d'avoir toute seule, ouverte pour être relue et envoyée d'un clic.
+  await p.click("button:has-text('Valider la réception')");
+  await p.getByText(/Écart à la livraison : demande DA-\d{4}-\d{4} créée automatiquement \(12,35 € HT\)/).waitFor();
+  const creditUrl = p.url().split("?")[0];
+  await p.locator('[data-credit-line="Tomates E2E"]').getByText("Produit manquant").waitFor();
+  await p.goto(orderUrl);
   await p.goto(BASE + "/stocks/dates-limites");
   await p.locator('tr[data-expiry="Tomates E2E"]').getByText("LOT-E2E").waitFor();
   await p.goto(orderUrl);
@@ -441,15 +445,11 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.click("button:has-text('Enregistrer la facture')");
   await p.waitForURL(/achats\/factures\/[0-9a-f-]{36}\?cree=1/);
   await p.getByText("24,69 €").first().waitFor();
-  // Demande d'avoir pour la tomate manquante, puis avoir reçu.
-  await p.goto(orderUrl);
-  await p.click("text=Demander un avoir");
-  await p.waitForURL(/achats\/avoirs\/nouvelle\?commande=/);
+  // Demande d'avoir de la tomate manquante (créée à la réception), puis avoir reçu.
+  await p.goto(creditUrl);
   await p.getByText("12,35 €").first().waitFor(); // 1 kg manquant × 12,345 = 12,35
   await shot(p, "16-demande-avoir");
-  await p.click("button:has-text('Créer la demande')");
-  await p.getByText(/Demande DA-\d{4}-\d{4} créée : 12,35 € HT/).waitFor();
-  await p.click("button:has-text('Marquer comme envoyée')");
+  await p.getByRole("button", { name: /Marquer comme envoyée|Déjà envoyée autrement/ }).click();
   await p.getByText("Envoyée", { exact: true }).first().waitFor();
   // Photo du produit jointe à la demande, visible sur la fiche et sur le document imprimable.
   const crPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=", "base64");

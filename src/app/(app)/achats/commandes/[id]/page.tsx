@@ -11,6 +11,8 @@ import { CONTROL_ORIGIN_LABEL, fmtThreshold, type D as Dec } from "@/lib/finance
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { RECEPTION_CATEGORIES } from "@/lib/haccp/rules";
+import { guessReceptionCategory } from "@/lib/haccp/reception-category";
 import { CancelOrderForm, OrderEditor, ReceptionForm, ReorderForm, type CatalogRow } from "../order-forms";
 import { confirmOrderAction, deleteDraftOrderAction } from "../actions";
 import { deliveryNoteControl, pennylaneInvoiceControl } from "@/lib/services/supplier-control";
@@ -187,8 +189,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       {(status === "sent" || status === "confirmed") && canManage && (
         <Card className="mt-6">
           <CardTitle hint="Quantités et prix réellement livrés">Réceptionner la livraison</CardTitle>
-          <ReceptionForm key={bl?.scan?.id ?? "commande"} orderId={id} today={todayParis()} prefill={bl?.prefill ?? null} deliveryNoteNumber={bl?.number ?? null}
-            lines={lines.map((l) => ({ id: l.line.id, name: l.name, unit: l.unit, quantity: l.line.quantity, unitPriceHt: l.line.unitPriceHt, packs: l.line.packs, packLabel: l.line.packLabel }))} />
+          <ReceptionForm key={bl?.scan?.id ?? "commande"} orderId={id} today={todayParis()} prefill={bl?.prefill ?? null} deliveryNoteNumber={bl?.number ?? null} haccp={hasPermission(s.ctx, "haccp.record")}
+            lines={lines.map((l) => {
+              const cat = RECEPTION_CATEGORIES.find((c) => c.code === guessReceptionCategory(l.name, l.family, l.category));
+              return { id: l.line.id, name: l.name, unit: l.unit, quantity: l.line.quantity, unitPriceHt: l.line.unitPriceHt, packs: l.line.packs, packLabel: l.line.packLabel,
+                temp: cat?.max != null ? { category: cat.code, label: cat.label, max: cat.max } : null };
+            })} />
         </Card>
       )}
     </>
