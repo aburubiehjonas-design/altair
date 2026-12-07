@@ -1155,8 +1155,11 @@ await step("ordinateur : module Achats (menu en sections, panier à droite, date
     await p.locator("[data-add]").first().click();
     await p.locator("[data-cart-open]").click();
     await p.locator("[data-cart-summary]").getByText("Récapitulatif").waitFor();
-    const date = p.locator("[data-cart-date]").first();
-    assert.ok(await date.inputValue(), "date de livraison proposée");
+    // v0.256 : la date proposée est un jour livrable, sélectionné ; les jours impossibles sont désactivés.
+    const delivery = p.locator("[data-cart-delivery]").first();
+    await delivery.locator('[data-cart-day][aria-pressed="true"][data-ok="1"]').waitFor();
+    const off = delivery.locator('[data-cart-day][data-ok="0"]');
+    if (await off.count()) assert.ok(await off.first().isDisabled(), "jour impossible non cliquable");
     await shot(p, "18a-panier-ordinateur");
     await p.getByRole("button", { name: /Ajouter d.autres produits/ }).click();
     await p.locator("[data-catalog]").waitFor();

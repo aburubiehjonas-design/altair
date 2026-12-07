@@ -13,7 +13,8 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, comparisonBase, deliveryFee, normalizeStockPrice } from "@/lib/finance";
-import { dayAdd, deliveryFor, normalizeDays } from "@/lib/purchasing/order-day";
+import { dayAdd, deliveryFor, earliestDelivery, isDeliverable, normalizeDays } from "@/lib/purchasing/order-day";
+const frDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 import { rankOffers } from "@/lib/purchasing/best-supplier";
 import { productImage } from "@/lib/purchasing/product-images";
 import { requireEstablishment } from "./scope";
@@ -220,6 +221,12 @@ export async function submitCart(ctx: AccessContext, input: CartInput, orgName: 
       if (!s) throw new OrderError("Fournisseur introuvable ou archivé.");
       const opt = data.suppliers?.[sid];
       if (opt?.expectedDate && opt.expectedDate < today) throw new OrderError(`${s.name} : la date de livraison est passée.`);
+      // v0.256 : jamais une date que le fournisseur ne peut pas tenir (jours de livraison, délai, heure limite).
+      const rhythm = { deliveryDays: s.deliveryDays, cutoff: s.cutoff, leadTimeDays: s.leadTimeDays };
+      if (opt?.expectedDate && !isDeliverable(opt.expectedDate, today, hhmmParis(now), rhythm)) {
+        const first = earliestDelivery(today, hhmmParis(now), rhythm);
+        throw new OrderError(`${s.name} ne peut pas livrer le ${frDay(opt.expectedDate)}${first ? ` : première livraison possible le ${frDay(first)}` : ""}.`);
+      }
       const expectedDate = opt?.expectedDate || s.delivery || dayAdd(today, Math.max(1, s.leadTimeDays ?? 1));
       const o = await createOrder(ctx, { establishmentId: data.establishmentId, supplierId: sid, expectedDate }, t);
       await saveOrderDraft(ctx, o.id, { expectedDate, comment: opt?.comment || null, lines }, t);

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, Truck, X } from "lucide-react";
-import { WEEKDAYS, isoWeekdayOf } from "@/lib/purchasing/order-day";
+import { WEEKDAYS, deliveryCalendar, isDeliverable, isoWeekdayOf, orderForDeliveryLabel } from "@/lib/purchasing/order-day";
 import { familyIcon } from "@/lib/purchasing/product-images";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { minimumProgress, minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
@@ -123,7 +123,7 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
 
   const optOf = (sid: string): SupplierOpts => opts[sid] ?? { date: sup.get(sid)?.delivery ?? "", comment: "", showComment: false };
   const setOpt = (sid: string, patch: Partial<SupplierOpts>) => setOpts((o) => ({ ...o, [sid]: { ...optOf(sid), ...patch } }));
-  const badDate = groups.find((g) => { const d = optOf(g.s.id).date; return !d || d < today; });
+  const badDate = groups.find((g) => { const d = optOf(g.s.id).date; return !d || !isDeliverable(d, today, time, { deliveryDays: g.s.deliveryDays, cutoff: g.s.cutoff, leadTimeDays: g.s.leadTimeDays }); });
   const submit = (send: boolean) => {
     const fd = new FormData();
     const supplierOpts = Object.fromEntries(groups.map((g) => { const o = optOf(g.s.id); return [g.s.id, { expectedDate: o.date || null, comment: o.comment.trim() || null }]; }));
@@ -148,7 +148,9 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
             const left = minutesBeforeCutoff(time, g.s.cutoff);
             const adv = advice.find((a) => a.supplierId === g.s.id);
             const o = optOf(g.s.id);
-            const offDay = o.date && g.s.deliveryDays.length > 0 && !g.s.deliveryDays.includes(isoWeekdayOf(o.date));
+            const rhythm = { deliveryDays: g.s.deliveryDays, cutoff: g.s.cutoff, leadTimeDays: g.s.leadTimeDays };
+            const cal = deliveryCalendar(today, time, rhythm);
+            const pairs = orderForDeliveryLabel(rhythm);
             const missing = items.filter((it) => it.suggested && (it.cheapest ?? it.offers[0]?.supplierId) === g.s.id
               && !g.lines.some((x) => x.it.itemId === it.itemId && new D(x.line.amount).gte(it.suggested!)) && !cart.some((l) => l.itemId === it.itemId && l.supplierId !== g.s.id));
             return (
@@ -163,14 +165,22 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
                   {g.s.cutoff && <span className={g.s.cutoffPassed ? "text-warning" : ""}>· commander avant {g.s.cutoff}{left !== null && left > 0 ? ` (${cutoffLabel(left)})` : g.s.cutoffPassed ? " : heure passée" : ""}</span>}
                 </p>
                 {progress && g.s.minOrderHt && <MinimumBar progress={progress} min={g.s.minOrderHt} className="mt-3" />}
-                <div className="mt-4 flex flex-wrap items-end gap-3 rounded-2xl bg-surface-2/60 p-3" data-cart-delivery>
-                  <label className="text-[13px] font-medium">Livraison prévue
-                    <input type="date" value={o.date} min={today} onChange={(e) => setOpt(g.s.id, { date: e.target.value })} aria-label={`Date de livraison ${g.s.name}`}
-                      className="mt-1 block h-11 rounded-xl border border-border bg-field px-3 text-[15px] font-semibold" data-cart-date /></label>
-                  <p className="pb-2 text-[12px] text-muted">{o.date ? dayLabel(o.date) : "Choisissez une date"}
-                    {g.s.deliveryDays.length > 0 && <> · livre le {g.s.deliveryDays.map((d) => WEEKDAYS[d - 1]!.short.toLowerCase()).join(", ")}</>}
-                    {o.date && o.date !== g.s.delivery && g.s.delivery && <> · <button type="button" className="font-medium text-accent hover:underline" onClick={() => setOpt(g.s.id, { date: g.s.delivery! })}>revenir au {dayLabel(g.s.delivery)}</button></>}</p>
-                  {offDay && <p className="w-full text-[12px] text-warning">Ce fournisseur ne livre pas habituellement ce jour-là : vérifiez avec lui.</p>}
+                <div className="mt-4 rounded-2xl bg-surface-2/60 p-3" data-cart-delivery>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-[13px] font-semibold">Livraison prévue : <span className={o.date && cal.some((c) => c.date === o.date && c.ok) ? "text-fg" : "text-danger"}>{o.date ? dayLabel(o.date) : "à choisir"}</span></p>
+                    {pairs && <p className="text-[12px] font-medium text-accent" data-cart-rhythm>Commande {pairs}{g.s.cutoff ? ` · avant ${g.s.cutoff.replace(":00", " h").replace(":", " h ")}` : ""}</p>}
+                  </div>
+                  <div className="mt-2 grid grid-cols-7 gap-1.5" role="group" aria-label={`Date de livraison ${g.s.name}`}>
+                    {cal.map((c) => (
+                      <button key={c.date} type="button" disabled={!c.ok} aria-pressed={o.date === c.date} onClick={() => setOpt(g.s.id, { date: c.date })}
+                        title={c.ok ? `Livraison possible le ${dayLabel(c.date)}` : "Livraison impossible ce jour-là"} data-cart-day={c.date} data-ok={c.ok ? "1" : "0"}
+                        className={cn("flex h-12 flex-col items-center justify-center rounded-xl border text-[11px] leading-tight touch-manipulation",
+                          o.date === c.date ? "border-accent bg-accent text-white" : c.ok ? "border-success/40 bg-surface font-semibold text-fg hover:border-accent" : "cursor-not-allowed border-transparent bg-surface-2 text-muted/60 line-through")}>
+                        <span>{WEEKDAYS[isoWeekdayOf(c.date) - 1]!.short}</span><span className="num text-[13px]">{Number(c.date.slice(8, 10))}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[12px] text-muted">{cal.some((c) => c.ok) ? "Jours en clair : livraison possible si vous commandez maintenant. Jours barrés : impossible chez ce fournisseur." : "Aucune livraison possible dans les 14 prochains jours d'après les réglages de ce fournisseur."}</p>
                 </div>
                 {adv && adv.moves.length > 0 && (
                   <div className="mt-3 rounded-xl border border-warning/30 bg-warning/8 p-3 text-xs" data-minimum-advice>
@@ -234,7 +244,7 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
             {canManage && groups.length > 0 && (
               <div className="mt-4 space-y-2">
                 {s.status === "error" && s.message && <Alert tone="danger" title={s.message} />}
-                {badDate && <p className="text-[12px] text-warning">Choisissez une date de livraison à venir pour {badDate.s.name}.</p>}
+                {badDate && <p className="text-[12px] text-danger">Choisissez une date de livraison possible pour {badDate.s.name}.</p>}
                 <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} data-cart-email /> Envoyer chaque bon par e-mail au fournisseur</label>
                 <Button type="button" className="w-full" disabled={pending || !!badDate} onClick={() => submit(true)} data-cart-send>{pending ? "Envoi…" : email ? "Valider et envoyer" : "Valider les commandes"}</Button>
                 <Button type="button" variant="secondary" className="w-full" disabled={pending || !!badDate} onClick={() => submit(false)}>Enregistrer en brouillon</Button>

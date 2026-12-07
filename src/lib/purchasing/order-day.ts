@@ -145,3 +145,48 @@ export function forecastConsumption(windowConsumption: D, windowRevenue: D, days
   const expected = days.filter((d) => !closed.has(d)).reduce((s, d) => s.plus(byWeekday.get(isoWeekdayOf(d)) ?? 0), new D(0));
   return windowConsumption.div(windowRevenue).times(expected).toDecimalPlaces(4);
 }
+
+/* ───────── Dates de livraison possibles (v0.256, demande du porteur du 07/12/2026 : « jamais d'erreur lors des commandes ») ───────── */
+
+/** Le fournisseur a-t-il un rythme renseigné (jours, heure limite ou délai) ? Sinon toute date à venir reste permise. */
+export const hasRhythm = (r: SupplierRhythm) => normalizeDays(r.deliveryDays).length > 0 || !!r.cutoff || r.leadTimeDays !== null;
+
+/** Première livraison possible pour une commande passée maintenant (heure de Paris « HH:MM »), heure limite comprise. */
+export function earliestDelivery(today: string, nowHHMM: string, r: SupplierRhythm): string | null {
+  const late = !!r.cutoff && nowHHMM >= r.cutoff;
+  return deliveryFor(late ? dayAdd(today, 1) : today, r);
+}
+
+/**
+ * Une commande passée maintenant peut-elle être livrée ce jour-là ? Oui si c'est un jour de livraison du fournisseur
+ * (tous les jours si aucun n'est coché) et pas avant la première livraison possible (délai et heure limite).
+ * Fournisseur sans rythme renseigné : toute date à partir de demain.
+ */
+export function isDeliverable(date: string, today: string, nowHHMM: string, r: SupplierRhythm): boolean {
+  if (!hasRhythm(r)) return date > today;
+  const first = earliestDelivery(today, nowHHMM, r);
+  const days = normalizeDays(r.deliveryDays);
+  return !!first && date >= first && (!days.length || days.includes(isoWeekdayOf(date)));
+}
+
+/** Les `n` prochains jours, chacun marqué livrable ou non, pour le choix de la date au panier. */
+export function deliveryCalendar(today: string, nowHHMM: string, r: SupplierRhythm, n = 14): { date: string; ok: boolean }[] {
+  return Array.from({ length: n }, (_, i) => dayAdd(today, i + 1)).map((date) => ({ date, ok: isDeliverable(date, today, nowHHMM, r) }));
+}
+
+/**
+ * « A pour B » : pour chaque jour de livraison, le jour où il faut commander (délai en jours calendaires, heure limite à part).
+ * Ex. délai 2, livraisons mardi et vendredi → « dim. pour mar. », « mer. pour ven. ».
+ */
+export function orderForDeliveryPairs(r: SupplierRhythm): { order: number; delivery: number }[] {
+  const lead = Math.max(0, r.leadTimeDays ?? 1);
+  const days = normalizeDays(r.deliveryDays);
+  return (days.length ? days : [1, 2, 3, 4, 5, 6, 7]).map((d) => ({ order: ((((d - 1 - lead) % 7) + 7) % 7) + 1, delivery: d }));
+}
+export function orderForDeliveryLabel(r: SupplierRhythm): string | null {
+  if (!hasRhythm(r)) return null;
+  const days = normalizeDays(r.deliveryDays);
+  const lead = Math.max(0, r.leadTimeDays ?? 1);
+  if (!days.length) return `livre tous les jours, ${lead === 0 ? "le jour même" : lead === 1 ? "le lendemain" : `${lead} jours après`}`;
+  return orderForDeliveryPairs(r).map((p) => `${WEEKDAYS[p.order - 1]!.short.toLowerCase()}. pour ${WEEKDAYS[p.delivery - 1]!.short.toLowerCase()}.`).join(" · ");
+}

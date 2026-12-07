@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.256.0] — 07/12/2026 — Commander : seulement les jours où le fournisseur peut livrer
+
+### Ajouté (Jonas, 07/12/2026 : « bien mettre en évidence A pour B […] quand je sélectionne le jour, j'ai bien ce jour-là c'est sûr je reçois la commande, et impossible si je clique sur un jour où ce n'est pas possible »)
+- **Panier** : pour chaque fournisseur, « Commande lun. pour mar. · jeu. pour ven. · avant 21 h » calculé depuis ses jours de livraison, son délai et son heure limite (`orderForDeliveryLabel`).
+- **Date de livraison** : un calendrier des 14 prochains jours remplace le champ date ; seuls les jours réellement livrables si l'on commande maintenant (jour de livraison, délai, heure limite passée ou non) sont cliquables, les autres sont barrés et désactivés (`deliveryCalendar`, `isDeliverable` dans `src/lib/purchasing/order-day.ts`).
+- **Contrôle à l'enregistrement** : une date impossible est refusée par le serveur avec la première livraison possible (« Primeur ne peut pas livrer le dimanche 6 décembre : première livraison possible le lundi 7 décembre »). Fournisseur sans jours, délai ni heure limite renseignés : toute date à partir de demain.
+
 ## [0.255.0] — 07/12/2026 — Base Achats : détail de chaque prix, restaurants autorisés, familles sans doublon
 
 ### Ajouté (Jonas, 07/12/2026 : « la possibilité de modifier chaque produit de la mercuriale du fournisseur avec des détails : prix HT, contenance, poids, unité […] et la possibilité de choisir quels restaurants peuvent utiliser tel et tel produit chez le fournisseur »)

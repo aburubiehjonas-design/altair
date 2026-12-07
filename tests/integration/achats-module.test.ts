@@ -169,4 +169,12 @@ describe("Fiche fournisseur", () => {
     const [tm] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, tomate));
     expect(tm!.defaultSupplierId).toBe(primeur);
   });
+  it("refuse une date que le fournisseur ne peut pas livrer (jours de livraison, délai, heure limite) (v0.256)", async () => {
+    // Primeur : livre du lundi au samedi, délai 1 jour ; commande le samedi → dimanche impossible, lundi au plus tôt.
+    const line = [{ itemId: tomate, supplierId: primeur, amount: "1" }];
+    await expect(submitCart(A.ctx, { establishmentId: est, send: false, lines: line, suppliers: { [primeur]: { expectedDate: "2026-12-06", comment: null } } }, "Test", NOW))
+      .rejects.toThrow(/Primeur Test ne peut pas livrer le dimanche 6 décembre : première livraison possible le lundi 7 décembre/);
+    const ok = await submitCart(A.ctx, { establishmentId: est, send: false, lines: line, suppliers: { [primeur]: { expectedDate: "2026-12-08", comment: null } } }, "Test", NOW);
+    expect(ok[0]!.expectedDate).toBe("2026-12-08");
+  });
 });
