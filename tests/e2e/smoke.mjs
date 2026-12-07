@@ -360,7 +360,9 @@ await step("stocks : produit créé, seuils, perte déclarée, stock et export",
   await p.goto(BASE + "/stocks/produits/nouveau");
   await p.fill("#p-name", name);
   await p.selectOption("#p-unit", "L");
-  await p.fill("#p-family", "Crèmerie");
+  // Famille choisie dans la liste (v0.258) : « Nouvelle famille… » ouvre la saisie.
+  await p.selectOption("#p-family", "__new__");
+  await p.fill('[aria-label="Nom de la nouvelle famille"]', "Crèmerie");
   await p.fill("#p-zone", "Chambre froide");
   await p.fill("#p-pack", "Carton");
   await p.fill("#p-packsize", "6");
