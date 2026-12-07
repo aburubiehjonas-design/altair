@@ -1633,6 +1633,12 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   const issueUrl = m.url().replace(/\?.*$/, "");
   // Borne « shifts du jour » (v0.176, sans code) : carte, détail du shift, « Commencer mon shift », photo 3-2-1 obligatoire puis signature.
   await ctx.grantPermissions(["camera"], { origin: BASE });
+  // v0.248 : la caméra n'est ouverte qu'une fois (pas de nouvelle demande d'autorisation à chaque photo).
+  await m.addInitScript(() => {
+    const md = navigator.mediaDevices, orig = md.getUserMedia.bind(md);
+    window.__gum = 0;
+    md.getUserMedia = (c) => { window.__gum += 1; return orig(c); };
+  });
   await m.goto(BASE + "/pointeuse/borne");
   const tile = m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" });
   await tile.getByRole("button").click();
@@ -1648,6 +1654,12 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await m.getByRole("status").filter({ hasText: /Bon service Camille : arrivée enregistrée à/ }).waitFor();
   await m.locator('[data-kiosk-card="en_cours"]', { hasText: "Camille EXEMPLE" }).waitFor();
   await shot(m, "50-pointeuse-borne-mobile");
+  // Deuxième photo (pause, abandonnée à la signature pour ne rien enregistrer) : même caméra, aucune nouvelle ouverture.
+  await m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" }).getByRole("button").click();
+  await m.getByRole("button", { name: "Commencer ma pause" }).click();
+  await m.getByRole("img", { name: "Signez dans le cadre" }).waitFor({ timeout: 15000 });
+  await m.getByRole("dialog").getByRole("button", { name: "Fermer" }).click();
+  assert.equal(await m.evaluate(() => window.__gum), 1);
   await ctx.close();
   await p.goto(BASE + "/pointeuse");
   await p.locator("tr", { hasText: "Camille Exemple" }).getByText("Présent", { exact: true }).waitFor();

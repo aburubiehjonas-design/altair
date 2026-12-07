@@ -9,6 +9,11 @@
 ### Retiré (Jonas, 07/12/2026 : « ça sert à rien », « à enlever »)
 - **Actions correctives** (onglet, tuiles de l'accueil et de la tablette, bandeau, lien des paramètres et des températures, alerte), **Rappels de produits** et **Qualité des plats** (registres) : plus aucun lien. Pages et données gardées. La notification d'un relevé hors plage mène désormais à l'historique des températures.
 - **T° du camion** au contrôle à réception : champ retiré ; les contrôles passés la gardent (affichée seulement si renseignée).
+## [0.248.0] — 07/12/2026 — Pointeuse : la caméra n'est plus redemandée à chaque photo
+
+### Corrigé (Jonas, 07/12/2026 : « à chaque fois ça redemande d'accepter l'allumage de la caméra pour la photo »)
+- **Borne de pointage** : la caméra est ouverte une seule fois puis gardée en veille entre deux pointages (pistes désactivées, aucune image transmise), au lieu d'être rouverte et refermée à chaque photo, ce qui faisait redemander l'autorisation sur tablette (Safari sur iPad, application installée, navigateur réglé sur « Demander »). Elle est fermée en quittant la page et rouverte si l'appareil l'a coupée ; « Réessayer » la rouvre. Message d'aide si elle reste refusée : réglage « Autoriser » de Safari (iPad) ou de Chrome (Android).
+
 ## [0.247.0] — 07/12/2026 — Export PDF et Excel dans la préparation de la paie, fériés et dates importantes au planning
 
 ### Ajouté (Jonas, 07/12/2026)
