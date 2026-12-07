@@ -73,7 +73,8 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     expect(audit!.organizationId).toBe(A.org.id);
     expect(audit!.userId).toBe(A.userId);
     expect(audit!.after).toMatchObject({ membership: "revoked", revokedRole: "staff", pinRemoved: true });
-    expect(JSON.stringify(audit!.after)).not.toContain("4827");
+    // Les UUID (aléatoires) peuvent contenir « 4827 » : on les retire avant de vérifier que le PIN n'est pas journalisé.
+    expect(JSON.stringify(audit!.after).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "")).not.toContain("4827");
     // La borne refuse ce salarié, et aucun nouveau code ne peut lui être donné.
     await expect(punch(A.ctx, { establishmentId: est, employeeId: e.id, pin: "4827", kind: "in" })).rejects.toThrow(/ne pointe pas/);
     await expect(setPin(A.ctx, e.id, "4827")).rejects.toThrow(/sorti des effectifs/);

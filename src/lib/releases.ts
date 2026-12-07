@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.255.0",
+    date: "2026-12-07",
+    title: "Inventaire chiffré : liquide, solide alimentaire, non alimentaire",
+    highlights: [
+      { text: "Chaque inventaire donne quatre totaux : complet, liquide (boissons), solide alimentaire et solide non alimentaire (produits ménagers, entretien), d'après la catégorie de la fiche produit.", href: "/stocks/inventaires" },
+      { text: "Pendant le comptage, filtres par groupe et chiffrage estimé en direct." },
+      { text: "Fiche produit : quatre catégories claires au lieu de la liste comptable." },
+    ],
+  },
+  {
     version: "0.254.0",
     date: "2026-12-07",
     title: "Nouveautés rangées par palier et par page",
