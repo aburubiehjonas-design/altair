@@ -11,6 +11,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { MFA_REQUIRED_ROLES, PERMISSIONS, ROLE_LABEL, ROLE_PERMISSIONS, assertPermission, hasPermission, memberSubject, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
 import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { findProfile, profilePermissions } from "@/lib/auth/job-profiles";
+import { describeModuleRoles, moduleRolesOf, normalizeModuleRoles, permissionsForModuleRoles } from "@/lib/auth/module-roles";
 import { memberInvitationMail } from "@/lib/mail/messages";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -28,11 +29,20 @@ export const GRANTABLE_ROLES = ["admin", "director", "manager", "rh", "controlle
 export type GrantableRole = (typeof GRANTABLE_ROLES)[number];
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 
+/**
+ * `role: "module"` (v0.251) : rôles par module, un niveau par module dans `moduleRoles` (« lecture » ou « modification ») ;
+ * la personne ne voit que ces modules (src/lib/auth/module-roles.ts).
+ */
 export const memberSchema = z.object({
-  role: z.enum(GRANTABLE_ROLES, { message: "Rôle invalide" }),
+  role: z.enum([...GRANTABLE_ROLES, "module"], { message: "Rôle invalide" }),
+  moduleRoles: z.record(z.string(), z.string()).optional(),
   allEstablishments: z.boolean(),
   establishmentIds: z.array(z.string()).default([]),
-}).refine((d) => d.allEstablishments || d.establishmentIds.length > 0, { message: "Choisissez au moins un établissement", path: ["establishmentIds"] });
+}).refine((d) => d.allEstablishments || d.establishmentIds.length > 0, { message: "Choisissez au moins un établissement", path: ["establishmentIds"] })
+  .refine((d) => d.role !== "module" || permissionsForModuleRoles(normalizeModuleRoles(d.moduleRoles)).length > 0, { message: "Choisissez au moins un module (lecture seule ou lecture et modification)", path: ["moduleRoles"] });
+
+/** Accès ajoutés d'un membre « rôles par module » (vide pour les autres rôles). */
+const moduleGrants = (d: { role: string; moduleRoles?: Record<string, string> }) => (d.role === "module" ? permissionsForModuleRoles(normalizeModuleRoles(d.moduleRoles)) : []);
 
 export const inviteSchema = z.object({
   name: z.string().trim().min(2, "Nom obligatoire").max(120),
@@ -101,6 +111,8 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
       ...r, role: r.role as Role, establishments, lastLoginAt: hidden ? null : r.lastLoginAt, disabledAt: hidden ? null : r.disabledAt, mfaAt: hidden ? null : r.mfaAt,
       pendingInviteUntil: invites.find((i) => i.userId === r.userId)?.expiresAt ?? null, self: r.userId === ctx.userId, mfa: !hidden && !!r.mfaAt, hidden,
       shared: shared.has(r.userId),
+      /** Rôles par module (v0.251) : niveau de chaque module, sinon null. */
+      moduleRoles: r.role === "module" ? moduleRolesOf(r) : null,
       editable: r.userId !== ctx.userId && r.role !== "owner" && (r.role !== "admin" || ctx.role === "owner") && withinCallerScope(ctx, r.all, establishments.map((e) => e.id)),
       /** Seul le propriétaire ajoute ou retire des accès à une personne (jamais à un autre propriétaire ni à lui-même). */
       customizable: ctx.role === "owner" && r.userId !== ctx.userId && r.role !== "owner",
@@ -118,8 +130,10 @@ async function newInvite(tx: DB, ctx: AccessContext, user: { id: string; email: 
   const cfg = await activeMailConfig(ctx.organizationId, tx);
   if (cfg) {
     const [org] = await tx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
-    const [m] = await tx.select({ role: schema.memberships.role }).from(schema.memberships).where(and(eq(schema.memberships.userId, user.id), eq(schema.memberships.organizationId, ctx.organizationId)));
-    emailed = await enqueueMail(tx, ctx.organizationId, { kind: "invitation", to: user.email, ...memberInvitationMail({ name: user.displayName, organization: org?.name ?? "", role: ROLE_LABEL[(m?.role ?? "viewer") as Role], link: `${cfg.appUrl}/bienvenue#jeton=${token}`, expiresAt, sender: cfg.senderName }) }, cfg);
+    const [m] = await tx.select({ role: schema.memberships.role, added: schema.memberships.permissionsAdded, removed: schema.memberships.permissionsRemoved }).from(schema.memberships).where(and(eq(schema.memberships.userId, user.id), eq(schema.memberships.organizationId, ctx.organizationId)));
+    // Rôles par module : l'e-mail nomme les modules et le niveau (« HACCP · lecture, Achats · lecture et modification »).
+    const roleText = m?.role === "module" ? describeModuleRoles(moduleRolesOf({ permissionsAdded: m.added, permissionsRemoved: m.removed })).map((x) => x.label).join(", ") : ROLE_LABEL[(m?.role ?? "viewer") as Role];
+    emailed = await enqueueMail(tx, ctx.organizationId, { kind: "invitation", to: user.email, ...memberInvitationMail({ name: user.displayName, organization: org?.name ?? "", role: roleText, link: `${cfg.appUrl}/bienvenue#jeton=${token}`, expiresAt, sender: cfg.senderName }) }, cfg);
   }
   return { token, expiresAt, emailed };
 }
@@ -149,13 +163,13 @@ export async function inviteMember(ctx: AccessContext, input: z.input<typeof inv
     const created = !u;
     if (!u) [u] = await tx.insert(schema.users).values({ email: d.email, displayName: d.name, passwordHash: await hashPassword(randomBytes(32).toString("base64url")), createdByOrganizationId: ctx.organizationId }).returning();
     const user = u!;
-    const [nm] = await tx.insert(schema.memberships).values({ userId: user.id, organizationId: ctx.organizationId, role: d.role, allEstablishments: d.allEstablishments }).returning({ id: schema.memberships.id });
+    const [nm] = await tx.insert(schema.memberships).values({ userId: user.id, organizationId: ctx.organizationId, role: d.role, allEstablishments: d.allEstablishments, permissionsAdded: moduleGrants(d) }).returning({ id: schema.memberships.id });
     if (ests.length) await tx.insert(schema.membershipEstablishments).values(ests.map((id) => ({ membershipId: nm!.id, establishmentId: id })));
     const invite: InviteResult = created || !user.lastLoginAt
       ? { ...(await newInvite(tx as unknown as DB, ctx, user)), reason: null }
       : { token: null, expiresAt: null, emailed: false, reason: "existing" };
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.invite", entityType: "membership", entityId: nm!.id,
-      after: { userId: user.id, role: d.role, allEstablishments: d.allEstablishments, establishments: ests, created, invite: !!invite.token, emailed: invite.emailed, reason: invite.reason } });
+      after: { userId: user.id, role: d.role, ...(d.role === "module" ? { permissions: moduleGrants(d) } : {}), allEstablishments: d.allEstablishments, establishments: ests, created, invite: !!invite.token, emailed: invite.emailed, reason: invite.reason } });
     return invite;
   });
 }
@@ -185,14 +199,17 @@ export async function updateMember(ctx: AccessContext, membershipId: string, inp
   await dbx.transaction(async (tx) => {
     const prev = await tx.select({ id: schema.membershipEstablishments.establishmentId }).from(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.membershipId, membershipId));
     // Les accès personnalisés restent, ramenés au nouveau rôle (un ajout déjà compris dans le rôle disparaît).
-    const custom = normalizeCustom(d.role, before.m.permissionsAdded, before.m.permissionsRemoved);
+    // Rôles par module : les droits sont exactement ceux des modules choisis ; en quittant ce rôle, ils ne suivent pas.
+    const custom = d.role === "module" ? { added: moduleGrants(d), removed: [] as Permission[] }
+      : before.m.role === "module" ? { added: [] as Permission[], removed: [] as Permission[] }
+      : normalizeCustom(d.role, before.m.permissionsAdded, before.m.permissionsRemoved);
     await tx.update(schema.memberships).set({ role: d.role, allEstablishments: d.allEstablishments, permissionsAdded: custom.added, permissionsRemoved: custom.removed }).where(eq(schema.memberships.id, membershipId));
     await tx.delete(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.membershipId, membershipId));
     if (ests.length) await tx.insert(schema.membershipEstablishments).values(ests.map((id) => ({ membershipId, establishmentId: id })));
     // Les sessions ouvertes gardent l'ancien périmètre en cache : on les ferme pour appliquer les nouveaux droits.
     await tx.delete(schema.sessions).where(and(eq(schema.sessions.userId, before.m.userId), eq(schema.sessions.organizationId, ctx.organizationId)));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.update", entityType: "membership", entityId: membershipId,
-      before: { role: before.m.role, allEstablishments: before.m.allEstablishments, establishments: prev.map((p) => p.id) }, after: { role: d.role, allEstablishments: d.allEstablishments, establishments: ests } });
+      before: { role: before.m.role, permissionsAdded: before.m.permissionsAdded, allEstablishments: before.m.allEstablishments, establishments: prev.map((p) => p.id) }, after: { role: d.role, permissionsAdded: custom.added, allEstablishments: d.allEstablishments, establishments: ests } });
   });
 }
 
