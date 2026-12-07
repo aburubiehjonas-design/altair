@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.251.0] — 07/12/2026 — Inventaire chiffré par groupe : liquide, solide alimentaire, solide non alimentaire
+## [0.253.0] — 07/12/2026 — Inventaire chiffré par groupe : liquide, solide alimentaire, solide non alimentaire
 
 ### Ajouté (Jonas, 07/12/2026 : « bien mettre les catégories par rapport aux fiches produit pour bien distinguer le chiffrage de l'inventaire complet, celui du liquide, celui solide alimentaire et solide non alimentaire »)
 - **Chiffrage par groupe** (`src/lib/stock/inventory-groups.ts`) tiré de la catégorie de la fiche produit : Liquide (boissons), Solide alimentaire (denrées), Solide non alimentaire (produits ménagers, entretien, emballages, tout le reste). Inventaire validé : quatre totaux (complet + trois groupes) en tête, tableau rangé par groupe avec sous-total ; liste des inventaires : les trois montants sous le total.

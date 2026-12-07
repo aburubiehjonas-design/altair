@@ -1,5 +1,5 @@
 /**
- * Groupes de chiffrage de l'inventaire (v0.247), tirés de la catégorie de la fiche produit :
+ * Groupes de chiffrage de l'inventaire (v0.253), tirés de la catégorie de la fiche produit :
  * liquide (boissons), solide alimentaire, solide non alimentaire (entretien, ménager, emballages…).
  * L'inventaire complet = somme des trois.
  */

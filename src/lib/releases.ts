@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.251.0",
+    version: "0.253.0",
     date: "2026-12-07",
     title: "Inventaire chiffré : liquide, solide alimentaire, non alimentaire",
     highlights: [
