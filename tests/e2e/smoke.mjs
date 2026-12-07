@@ -1424,6 +1424,44 @@ await step("Achats : une page « Tablettes et téléphones », l'appareil lié s
   await tab.close();
 });
 
+await step("même téléphone appairé en Achats puis en HACCP : chaque module garde son appairage (v0.253)", async () => {
+  const ctx = await browser.newContext({ locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  const newCode = async (url, name) => {
+    await p.goto(BASE + url);
+    if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
+    await p.fill('input[name="name"]', name);
+    await p.click("button:has-text(\"Créer le code d'appairage\")");
+    return p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
+  };
+  const achatsCode = await newCode("/achats/appareils", "Téléphone double Achats (e2e)");
+  const haccpCode = await newCode("/haccp/appareils", "Téléphone double HACCP (e2e)");
+  await ctx.close();
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const m = await phone.newPage();
+  await m.goto(BASE + "/tablette?code=" + achatsCode);
+  await m.click("button:has-text(\"Appairer l'appareil\")");
+  await m.waitForURL(/\/achats\/accueil$/);
+  // QR code HACCP scanné ensuite : le formulaire s'affiche (avant : retour direct sur Achats).
+  await m.goto(BASE + "/tablette?code=" + haccpCode);
+  await m.click("button:has-text(\"Appairer l'appareil\")");
+  await m.waitForURL(/\/haccp$/);
+  await m.locator("[data-tablet-home]").waitFor();
+  assert.equal(await m.locator('link[rel="manifest"]').getAttribute("href"), "/api/pwa/haccp");
+  // Les deux modules restent ouverts, chacun sur sa page ; le reste d'ALTAIR reste fermé.
+  await m.goto(BASE + "/achats/accueil");
+  await m.locator('[data-tablet="achats"]').waitFor();
+  await m.goto(BASE + "/haccp");
+  await m.locator("[data-tablet-home]").waitFor();
+  await m.goto(BASE + "/equipe");
+  await m.waitForURL(/\/(haccp|achats\/accueil)$/);
+  await phone.close();
+});
+
 await step("HACCP sur téléphone : nettoyage, liste de contrôle avec un « Non », contrôle d'huile non conforme", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
   const p = await ctx.newPage();

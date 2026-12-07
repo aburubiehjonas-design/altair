@@ -25,7 +25,7 @@ export default async function NouveautesPage({ searchParams }: { searchParams: P
   // Réservée au super-administrateur du site (demande du porteur, 05/12/2026).
   if (!s.user.platformAdmin) redirect("/");
   await markReleaseSeen(s.ctx, CURRENT_RELEASE.version);
-  // v0.253 : versions regroupées par palier de dix (0.240 à 0.249…), 10 paliers par page (demande du porteur, 07/12/2026).
+  // v0.254 : versions regroupées par palier de dix (0.240 à 0.249…), 10 paliers par page (demande du porteur, 07/12/2026).
   const sp = await searchParams;
   const { page, pages, tiers } = paginateReleaseTiers(TIERS, sp.page, RELEASE_TIERS_PER_PAGE);
   const href = (n: number) => (n > 1 ? `/nouveautes?page=${n}` : "/nouveautes");
