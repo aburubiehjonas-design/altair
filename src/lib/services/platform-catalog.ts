@@ -24,16 +24,18 @@ import { readCatalogueFiles } from "@/lib/imports/supplier-file";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { PlatformAccessError, PlatformActionError } from "./platform";
 import { CATALOG_CATEGORIES, assertCatalogManager, platformPurchasingRole, subscriberIds, uniqueViolation, type Meta, type Tx } from "./platform-catalog-common";
-import { SHARED_SUPPLIER_FIELDS, addItemsToOrganization, addSuppliersAndOffers, listOrganizationSuppliersUnscoped, setOrganizationSuppliersUnscoped, createCatalogSupplierUnscoped, deleteCatalogOfferUnscoped, deleteCatalogSupplierUnscoped, listCatalogSuppliersUnscoped, saveCatalogOfferUnscoped, setCatalogSupplierHiddenUnscoped, updateCatalogSupplierUnscoped, archiveOffersOfItem, catalogSupplierSchema, mergeSupplier, propagateOfferDelete, propagateOfferUpdate, propagateSupplierUpdate, sameField, seedOrganizationSuppliers, supplierValuesOf, type POffer, type PSupplier, type SupplierValues } from "./platform-catalog-suppliers";
+import { SHARED_SUPPLIER_FIELDS, addItemsToOrganization, addSuppliersAndOffers, listOrganizationSuppliersUnscoped, setOrganizationSuppliersUnscoped, createCatalogSupplierUnscoped, deleteCatalogOfferUnscoped, deleteCatalogSupplierUnscoped, listCatalogSuppliersUnscoped, saveCatalogOfferUnscoped, setCatalogOfferRestaurantsUnscoped, setCatalogSupplierHiddenUnscoped, updateCatalogSupplierUnscoped, archiveOffersOfItem, catalogSupplierSchema, mergeSupplier, propagateOfferDelete, propagateOfferUpdate, propagateSupplierUpdate, sameField, seedOrganizationSuppliers, supplierValuesOf, type POffer, type PSupplier, type SupplierValues } from "./platform-catalog-suppliers";
 import { todayParis } from "./platform-catalog-common";
 import { PURCHASE_UNITS } from "./purchases";
 import { itemHasHistory } from "./price-import";
+import { resolveFamily } from "@/lib/purchasing/families";
 import { writeAudit } from "./audit";
 
 const T = () => schema.platformCatalogItems;
 const CATEGORIES = CATALOG_CATEGORIES;
 export { platformPurchasingRole };
 export type { CatalogOfferInput, CatalogSupplierInput } from "./platform-catalog-suppliers";
+export { NET_UNITS, PACK_CHOICES } from "./platform-catalog-suppliers";
 
 const packSize = z.union([z.string(), z.number()]).optional().nullable()
   .transform((v) => (v === undefined || v === null || String(v).trim() === "" ? null : String(v).replace(/\s/g, "").replace(",", ".")))
@@ -114,9 +116,17 @@ async function loadItem(tx: Tx | DB, id: string) {
   return row;
 }
 
+/** Famille ramenée à une famille existante de la base si elle lui ressemble (v0.254 : pas de doublon ni de faute). */
+async function catalogFamily(dbx: DB | Tx, family: string | null) {
+  if (!family) return null;
+  const rows = await dbx.selectDistinct({ f: T().family }).from(T()).where(isNull(T().archivedAt));
+  return resolveFamily(family, rows.map((r) => r.f));
+}
+
 export async function createCatalogItemUnscoped(userId: string, input: CatalogItemInput, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertCatalogManager(userId, dbx);
-  const v = catalogItemSchema.parse(input);
+  const parsed = catalogItemSchema.parse(input);
+  const v = { ...parsed, family: await catalogFamily(dbx, parsed.family) };
   try {
     return await dbx.transaction(async (tx) => {
       const [row] = await tx.insert(T()).values({ ...v, updatedBy: userId }).returning();
@@ -133,7 +143,8 @@ export async function createCatalogItemUnscoped(userId: string, input: CatalogIt
 
 export async function updateCatalogItemUnscoped(userId: string, id: string, input: CatalogItemInput, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertCatalogManager(userId, dbx);
-  const v = catalogItemSchema.parse(input);
+  const parsed = catalogItemSchema.parse(input);
+  const v = { ...parsed, family: await catalogFamily(dbx, parsed.family) };
   try {
     return await dbx.transaction(async (tx) => {
       const before = await loadItem(tx, id);
@@ -355,6 +366,7 @@ export const updateCatalogSupplier = (...a: Parameters<typeof updateCatalogSuppl
 export const setCatalogSupplierHidden = (...a: Parameters<typeof setCatalogSupplierHiddenUnscoped>) => withoutTenant(() => setCatalogSupplierHiddenUnscoped(...a));
 export const deleteCatalogSupplier = (...a: Parameters<typeof deleteCatalogSupplierUnscoped>) => withoutTenant(() => deleteCatalogSupplierUnscoped(...a));
 export const saveCatalogOffer = (...a: Parameters<typeof saveCatalogOfferUnscoped>) => withoutTenant(() => saveCatalogOfferUnscoped(...a));
+export const setCatalogOfferRestaurants = (...a: Parameters<typeof setCatalogOfferRestaurantsUnscoped>) => withoutTenant(() => setCatalogOfferRestaurantsUnscoped(...a));
 export const deleteCatalogOffer = (...a: Parameters<typeof deleteCatalogOfferUnscoped>) => withoutTenant(() => deleteCatalogOfferUnscoped(...a));
 export const listOrganizationSuppliers = (...a: Parameters<typeof listOrganizationSuppliersUnscoped>) => withoutTenant(() => listOrganizationSuppliersUnscoped(...a));
 export const setOrganizationSuppliers = (...a: Parameters<typeof setOrganizationSuppliersUnscoped>) => withoutTenant(() => setOrganizationSuppliersUnscoped(...a));

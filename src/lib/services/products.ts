@@ -1,3 +1,4 @@
+import { resolveFamily } from "@/lib/purchasing/families";
 /**
  * Produits (articles stockés), stock en continu et pertes (lot 3 bis, étape 1).
  * Stock en continu = dernier inventaire validé + réceptions + achats nets hors réceptions − pertes (FINANCIAL_RULES §11).
@@ -66,9 +67,17 @@ const dupBarcode = (e: unknown) => /purchase_items_org_barcode_uq/.test(errText(
 const dup = (e: unknown) => /purchase_items_org_name_unit_uq|duplicate key/.test(errText(e));
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 
+/** Famille ramenée à une famille déjà utilisée par le compte si elle lui ressemble (v0.254 : ni faute ni doublon). */
+async function orgFamily(ctx: AccessContext, family: string | null | undefined, dbx: DB): Promise<string | null> {
+  if (!family?.trim()) return null;
+  const rows = await dbx.selectDistinct({ f: schema.purchaseItems.family }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)));
+  return resolveFamily(family, rows.map((r) => r.f));
+}
+
 export async function createProduct(ctx: AccessContext, input: ProductInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
   const { allergensVerified, ...data } = productSchema.parse(input);
+  data.family = await orgFamily(ctx, data.family, dbx);
   await checkSupplier(ctx, data.defaultSupplierId, dbx);
   try {
     return await dbx.transaction(async (tx) => {
@@ -116,6 +125,7 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
   assertPermission(ctx, "stock.manage");
   if (!isUuid(id)) throw new ProductError("Produit introuvable.");
   const { allergensVerified, ...data } = productSchema.parse(input);
+  data.family = await orgFamily(ctx, data.family, dbx);
   const [before] = await dbx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!before) throw new ProductError("Produit introuvable.");
   if (data.unit !== before.unit && (await usageCount(id, dbx)) > 0) throw new ProductError(`L'unité de stock (${before.unit}) ne peut plus changer : ce produit est déjà utilisé.`);
@@ -147,7 +157,7 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
 export async function setProductFamily(ctx: AccessContext, id: string, family: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
   if (!isUuid(id)) throw new ProductError("Produit introuvable.");
-  const value = family.replace(/\s+/g, " ").trim().slice(0, 60) || null;
+  const value = await orgFamily(ctx, family, dbx);
   return dbx.transaction(async (tx) => {
     const [before] = await tx.select({ family: schema.purchaseItems.family }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
     if (!before) throw new ProductError("Produit introuvable.");

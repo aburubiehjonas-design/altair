@@ -1,4 +1,5 @@
 "use client";
+import { FamilySelect } from "@/components/ui/family-select";
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { cancelLossAction, recordLossAction, saveProductAction, saveSettingsAction, setProductFamilyAction, type ProductState } from "./product-actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
@@ -27,7 +28,6 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
   return (
     <form action={a} onSubmit={onSubmit} className="space-y-5">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
-      <datalist id="p-families">{families.map((f) => <option key={f} value={f} />)}</datalist>
       <datalist id="p-zones">{zones.map((z) => <option key={z} value={z} />)}</datalist>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2"><Label htmlFor="p-name" required>Nom</Label><Input id="p-name" name="name" defaultValue={initial.name} required placeholder="Ex. Beurre doux AOP" /></div>
@@ -38,7 +38,7 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
           <p id="p-unit-hint" className="mt-1 text-xs text-muted">{unitLocked ? "Figée : produit déjà utilisé." : "Unité de comptage et de prix."}</p>
         </div>
         <div><Label htmlFor="p-cat" required>Catégorie</Label><Select id="p-cat" name="category" defaultValue={initial.category}>{categories.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
-        <div><Label htmlFor="p-family">Famille</Label><Input id="p-family" name="family" list="p-families" defaultValue={initial.family} placeholder="Ex. Fruits, Bière" /></div>
+        <div><Label htmlFor="p-family">Famille</Label><FamilySelect id="p-family" families={families} defaultValue={initial.family} /></div>
         <div><Label htmlFor="p-zone">Zone de stockage</Label><Input id="p-zone" name="storageZone" list="p-zones" defaultValue={initial.storageZone} placeholder="Ex. Chambre froide" /></div>
         <div><Label htmlFor="p-pack">Conditionnement d&apos;achat</Label><Input id="p-pack" name="packLabel" defaultValue={initial.packLabel} placeholder="Ex. Colis, Carton" /></div>
         <div><Label htmlFor="p-packsize">Contenance ({unit})</Label><Input id="p-packsize" name="packSize" inputMode="decimal" defaultValue={initial.packSize} placeholder="Ex. 10" /></div>

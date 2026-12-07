@@ -677,12 +677,18 @@ export const platformCatalogOffers = pgTable("platform_catalog_offers", {
   contentQuantity: numeric("content_quantity", { precision: 19, scale: 4 }).notNull(),
   contentUnit: text("content_unit").notNull(),
   packLabel: text("pack_label"),
+  /** Poids ou volume d'une unité vendue (v0.254, ex. 75 cl la bouteille, 2,5 kg la barquette) : L, cl, kg ou g. */
+  netQuantity: numeric("net_quantity", { precision: 19, scale: 4 }),
+  netUnit: text("net_unit"),
+  /** Réservé à certains restaurants (v0.254) : seuls les comptes de platform_offer_assignments reçoivent ce prix. */
+  restricted: boolean("restricted").notNull().default(false),
   priceDate: date("price_date"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 }, (t) => [
+  check("platform_offers_net_ck", sql`(${t.netQuantity} IS NULL AND ${t.netUnit} IS NULL) OR (${t.netQuantity} > 0 AND ${t.netUnit} IN ('L', 'cl', 'kg', 'g'))`),
   index("platform_offers_supplier_idx").on(t.supplierId),
   index("platform_offers_item_idx").on(t.itemId),
   uniqueIndex("platform_offers_active_uq").on(t.supplierId, t.itemId, sql`lower(coalesce(${t.supplierRef}, ''))`).where(sql`${t.archivedAt} IS NULL`),
@@ -698,6 +704,17 @@ export const platformSupplierAssignments = pgTable("platform_supplier_assignment
 }, (t) => [
   primaryKey({ columns: [t.organizationId, t.supplierId] }),
   index("platform_supplier_assignments_supplier_idx").on(t.supplierId),
+]);
+
+/** Restaurants (comptes) autorisés à utiliser un prix réservé de la base Achats (v0.254, Admin ALTAIR › Fournisseurs et prix). */
+export const platformOfferAssignments = pgTable("platform_offer_assignments", {
+  offerId: uuid("offer_id").notNull().references(() => platformCatalogOffers.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  primaryKey({ columns: [t.offerId, t.organizationId] }),
+  index("platform_offer_assignments_org_idx").on(t.organizationId),
 ]);
 
 export const purchaseItems = pgTable("purchase_items", {

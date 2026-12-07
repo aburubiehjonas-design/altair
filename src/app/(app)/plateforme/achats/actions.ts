@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
-import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogManager, updateCatalogItem } from "@/lib/services/platform-catalog";
+import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogOfferRestaurants, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogManager, updateCatalogItem } from "@/lib/services/platform-catalog";
 import type { FormState } from "@/components/ui/action-form";
 
 /** Chaque action relit le droit en base (super-administrateur ou responsable des achats) ; sinon « introuvable ». */
@@ -102,8 +102,18 @@ export async function saveCatalogOfferAction(_p: FormState, f: FormData): Promis
       itemId = found.id;
     }
     const id = text(f, "id") || null;
-    const r = await saveCatalogOffer(a.userId, id, { supplierId: text(f, "supplierId"), itemId, supplierRef: text(f, "supplierRef"), priceHt: text(f, "priceHt"), contentQuantity: text(f, "contentQuantity"), packLabel: text(f, "packLabel") }, a.meta);
+    const r = await saveCatalogOffer(a.userId, id, { supplierId: text(f, "supplierId"), itemId, supplierRef: text(f, "supplierRef"), priceHt: text(f, "priceHt"), contentQuantity: text(f, "contentQuantity"), packLabel: text(f, "packLabel"),
+      label: text(f, "label"), netQuantity: text(f, "netQuantity"), netUnit: text(f, "netUnit") }, a.meta);
     return done(`${id ? "Prix modifié" : "Prix ajouté"}.${restos(r.restaurants)}`);
+  } catch (e) { return fail(e); }
+}
+/** Restaurants qui peuvent utiliser ce prix (v0.254) : tous, ou seulement ceux cochés. */
+export async function setCatalogOfferRestaurantsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  try {
+    const r = await setCatalogOfferRestaurants(a.userId, text(f, "id"), { restricted: f.get("mode") === "choisis", organizationIds: f.getAll("org").map(String) }, a.meta);
+    const changes = [r.added ? `ajouté chez ${r.added}` : "", r.removed ? `retiré chez ${r.removed}` : ""].filter(Boolean).join(", ");
+    return done(`${r.restricted ? `Réservé à ${r.restaurants} restaurant${r.restaurants > 1 ? "s" : ""}` : "Ouvert à tous les restaurants"}.${changes ? ` Prix ${changes}.` : ""}`);
   } catch (e) { return fail(e); }
 }
 export async function deleteCatalogOfferAction(_p: FormState, f: FormData): Promise<FormState> {

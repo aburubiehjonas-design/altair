@@ -10,6 +10,8 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { PlatformTabs } from "../tabs";
 import { SuppliersView } from "./suppliers-view";
+import { OfferEditor } from "./offer-editor";
+import { FamilySelect } from "@/components/ui/family-select";
 import { cutoutStats } from "@/lib/services/product-photo-store";
 import { cutoutAvailable } from "@/lib/images/cutout";
 import { createCatalogItemAction, cutoutPhotosAction, deleteCatalogItemAction, importCatalogAction, setCatalogItemHiddenAction, setCatalogManagerAction, updateCatalogItemAction } from "./actions";
@@ -23,12 +25,12 @@ const PAGE_SIZE = 20;
 const qty = (v: string) => new D(v).toDecimalPlaces(3).toString().replace(".", ",");
 
 type Item = { id?: string; name?: string; unit?: string; category?: string; family?: string | null; packLabel?: string | null; packSize?: string | null };
-function ItemFields({ item, prefix }: { item?: Item; prefix: string }) {
+function ItemFields({ item, prefix, families }: { item?: Item; prefix: string; families: string[] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="sm:col-span-2"><Label htmlFor={`${prefix}-name`} required>Produit</Label><Input id={`${prefix}-name`} name="name" required maxLength={120} defaultValue={item?.name ?? ""} placeholder="Ex. Tomate grappe" /></div>
       <div><Label htmlFor={`${prefix}-unit`} required>Unité</Label><Select id={`${prefix}-unit`} name="unit" defaultValue={item?.unit ?? "kg"}>{PURCHASE_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</Select></div>
-      <div><Label htmlFor={`${prefix}-family`}>Famille</Label><Input id={`${prefix}-family`} name="family" maxLength={60} defaultValue={item?.family ?? ""} placeholder="Ex. Fruits et légumes" /></div>
+      <div><Label htmlFor={`${prefix}-family`}>Famille</Label><FamilySelect id={`${prefix}-family`} families={families} defaultValue={item?.family ?? ""} /></div>
       <div><Label htmlFor={`${prefix}-cat`}>Catégorie</Label><Select id={`${prefix}-cat`} name="category" defaultValue={item?.category ?? "food"}>{Object.entries(CATEGORY_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>
       <div className="grid grid-cols-2 gap-2">
         <div><Label htmlFor={`${prefix}-pl`}>Colis</Label><Input id={`${prefix}-pl`} name="packLabel" maxLength={40} defaultValue={item?.packLabel ?? ""} placeholder="Colis" /></div>
@@ -49,6 +51,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
   const sp = await searchParams;
   const [{ items, subscribers, restaurantsPerItem }, managers, base] = await Promise.all([listCatalog(s.user.id), role === "admin" ? listCatalogManagers(s.user.id) : Promise.resolve([]), listCatalogSuppliers(s.user.id)]);
   const vue = sp.vue === "fournisseurs" ? "fournisseurs" : "produits";
+  const familyNames = [...new Set(items.map((i) => i.family).filter((f): f is string => !!f))];
   const q = (sp.q ?? "").trim().toLowerCase();
   const families = [...new Set(items.map((i) => i.family ?? NO_FAMILY))].sort((a, b) => (a === NO_FAMILY ? 1 : b === NO_FAMILY ? -1 : a.localeCompare(b, "fr")));
   const matching = items.filter((i) => (!q || `${i.name} ${i.family ?? ""}`.toLowerCase().includes(q)) && (sp.masques === "1" || !i.hiddenAt));
@@ -94,7 +97,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
         </Card>
         {vue === "produits" && <Card data-catalog-new>
           <CardTitle>Ajouter un produit</CardTitle>
-          <ActionForm action={createCatalogItemAction} submit="Ajouter à la base" reset><ItemFields prefix="new" /></ActionForm>
+          <ActionForm action={createCatalogItemAction} submit="Ajouter à la base" reset><ItemFields prefix="new" families={familyNames} /></ActionForm>
         </Card>}
       </div>
       {vue === "produits" && <PhotosCard />}
@@ -120,7 +123,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
           ))}
         </nav>
       )}
-      {vue === "fournisseurs" ? <SuppliersView suppliers={base.suppliers} offers={base.offers} restaurantsPerSupplier={base.restaurantsPerSupplier} items={items.map((i) => ({ name: i.name, unit: i.unit }))} q={q} showHidden={sp.masques === "1"} open={sp.ouvrir ?? null} />
+      {vue === "fournisseurs" ? <SuppliersView supplierFamilies={[...new Set(base.suppliers.map((x) => x.family).filter((f): f is string => !!f))]} clients={base.clients} suppliers={base.suppliers} offers={base.offers} restaurantsPerSupplier={base.restaurantsPerSupplier} items={items.map((i) => ({ name: i.name, unit: i.unit }))} q={q} showHidden={sp.masques === "1"} open={sp.ouvrir ?? null} />
         : !groups.length ? <EmptyState title={items.length ? "Aucun produit ne correspond" : "Base vide"}>{items.length ? "Changez la recherche ou la famille." : "Importez vos exports de produits ou ajoutez un premier produit."}</EmptyState> : (
         <div className="space-y-5" data-catalog-list>
           {groups.map((g) => (
@@ -139,7 +142,19 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
                     </div>
                     {editing?.id === i.id ? (
                       <div className="mt-3" data-catalog-edit>
-                        <ActionForm action={updateCatalogItemAction} submit="Enregistrer" hidden={{ id: i.id }}><ItemFields item={i} prefix={`e-${i.id}`} /></ActionForm>
+                        <ActionForm action={updateCatalogItemAction} submit="Enregistrer" hidden={{ id: i.id }}><ItemFields item={i} prefix={`e-${i.id}`} families={familyNames} /></ActionForm>
+                        {(() => {
+                          // Prix de ce produit chez chaque fournisseur, modifiables comme dans « Fournisseurs et prix » (v0.254).
+                          const list = base.offers.filter((o) => o.itemId === i.id);
+                          const names = new Map(base.suppliers.map((x) => [x.id, x.name]));
+                          return (
+                            <div className="mt-4" data-catalog-item-offers>
+                              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Prix chez les fournisseurs</p>
+                              {list.length ? <ul className="divide-y divide-border rounded-xl border border-border">{list.map((o) => <OfferEditor key={o.id} o={o} title={names.get(o.supplierId) ?? "Fournisseur"} clients={base.clients} />)}</ul>
+                                : <p className="text-xs text-muted">Aucun prix : ajoutez-le depuis « Fournisseurs et prix ».</p>}
+                            </div>
+                          );
+                        })()}
                         <Link href={link({ modifier: undefined })} scroll={false} className="mt-2 inline-block text-xs font-medium text-muted hover:text-fg">Fermer</Link>
                       </div>
                     ) : <Link href={`${link({ modifier: i.id })}#p-${i.id}`} className="mt-1 inline-block text-xs font-medium text-accent">Modifier</Link>}
