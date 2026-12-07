@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.254.0] — 07/12/2026 — Nouveautés par palier et par page
+
+### Modifié (Jonas, 07/12/2026 : « /nouveautes pareille par page et 10 par page et regroupe par palier comme ça moins de page »)
+- **Page Nouveautés** (`/nouveautes`, super-administrateur) : versions regroupées par palier de dix versions mineures (`groupReleasesByTier`, `src/lib/releases.ts`), un bloc repliable par palier (le plus récent ouvert), 10 paliers par page (`paginateReleaseTiers`, `?page=N`, page hors bornes ramenée entre 1 et la dernière).
+- **Pagination « ← Précédent · 1 / 3 · Suivant → »** comme Commander : composant réutilisable `src/components/ui/pager.tsx`.
+- Bloc « Vos idées devenues réalité » retiré du code (boîte à idées supprimée le 05/12, il était toujours vide).
 ## [0.253.0] — 07/12/2026 — Icônes des modules vraiment séparées
 
 ### Corrigé (signalé par Jonas le 07/12/2026 : « quand je veux scanner celui HACCP il me renvoie sur le site commande »)

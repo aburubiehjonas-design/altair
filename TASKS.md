@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Nouveautés : versions regroupées par palier de dix, 10 paliers par page, pagination « Précédent · 1 / 3 · Suivant » comme Commander (v0.254).
 - [x] Paie : export PDF et Excel au format de l'export du mois ; planning : fériés, vacances, dates importantes ; « Notes et événements » retiré (v0.247).
 - [ ] Vacances scolaires 2028-2029 et 2029-2030 : à ajouter dès la publication des arrêtés (K-289).
 - [x] Planning : modifier les jours et mois passés (shifts validés modifiables directement, calendrier pour choisir la date) (v0.243).
