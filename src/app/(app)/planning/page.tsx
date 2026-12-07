@@ -11,10 +11,11 @@ import { CostStrip } from "@/components/planning/cost-strip";
 import { D, formatEUR, Money } from "@/lib/finance";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, isoWeekNumber, mondayOf, realWorkedMinutes, shiftColor, shortDate, span, workedMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
+import { notableDatesOn, publicHolidayOn, schoolHolidayOn, schoolZoneOf } from "@/lib/forecast/calendar";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
-import { AbsenceEditor, BudgetForm, BulkDeleteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions, DayNoteForm, DuplicateWeekButton } from "./editors";
+import { AbsenceEditor, BudgetForm, BulkDeleteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions, DuplicateWeekButton } from "./editors";
 import { DraggableTemplate, TimelineBar } from "./dnd";
 import { AbsenceBar, EmployeeSearch, EstablishmentSelect, GridCell, MoreMenu, PlanningGrid, WeekPicker, PlanningToast, SelectionBar, ShiftCard, StatsDrawer } from "./grid";
 
@@ -38,6 +39,22 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const zone = est ? schoolZoneOf(est.postalCode) : null;
+  /** Jour férié, vacances scolaires (zone de l'établissement) et dates importantes, sous le jour de la grille. */
+  const DayMarks = ({ date, first }: { date: string; first: boolean }) => {
+    const ferie = publicHolidayOn(date), notable = notableDatesOn(date);
+    // Vacances : une seule mention, au premier jour de la période dans la semaine affichée.
+    const vacOn = (d: string) => (zone ? schoolHolidayOn(d, zone) ?? null : null);
+    const vac = vacOn(date) && (first || vacOn(addDays(date, -1)) !== vacOn(date)) ? vacOn(date) : null;
+    if (!ferie && !vac && !notable.length) return null;
+    return (
+      <div className="mt-1 flex flex-col items-center gap-0.5 text-[10px] font-medium leading-tight" data-day-marks={date}>
+        {ferie && <span className="rounded bg-danger/10 px-1.5 py-px text-danger" title="Jour férié">{ferie}</span>}
+        {notable.map((n) => <span key={n} className="rounded bg-accent/10 px-1.5 py-px text-accent" title="Date importante">{n}</span>)}
+        {vac && <span className="rounded bg-surface-3 px-1.5 py-px text-muted" title={`Vacances scolaires, zone ${zone}`}>{vac.replace("Vacances ", "Vac. ")} · {zone}</span>}
+      </div>
+    );
+  };
   if (!est) return <><PageHeader eyebrow="ALTAIR Équipe" title="Planning" /><EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState></>;
   const today = todayParis();
   const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : isDate(sp.jour) ? sp.jour : today);
@@ -192,6 +209,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
               <div className="flex gap-1.5">
                 <input id="export-mois" type="month" name="mois" required defaultValue={addDays(monday, 3).slice(0, 7)} className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-surface px-2 text-[13px]" />
                 <button type="submit" className={buttonClass("primary", "sm") + " h-8"}>PDF</button>
+                <button type="submit" name="format" value="xlsx" className={buttonClass("secondary", "sm") + " h-8"} data-month-export-xlsx>Excel</button>
               </div>
             </form>
             {canManage && <DuplicateWeekButton c={c} week={monday} />}
@@ -253,21 +271,13 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                       className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-0.5", d === today ? "bg-accent text-white" : "hover:bg-surface-3")}>
                       {DAY3[i]} <span className="num font-semibold">{Number(d.slice(8, 10))}</span>
                     </Link>
+                    <DayMarks date={d} first={i === 0} />
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {(canManage || Object.keys(w.notes).length > 0) && (
-                <tr className="border-b border-border/60 align-top" data-notes-row>
-                  <td className="sticky left-0 z-10 bg-surface px-3 py-1.5 text-[12px] text-muted">Notes et événements</td>
-                  {w.days.map((d) => (
-                    <td key={d} className="border-l border-border/60 px-1 py-1">
-                      {canManage ? <DayNoteForm c={c} date={d} text={w.notes[d] ?? ""} /> : <p className="text-[11px]" data-day-note>{w.notes[d]}</p>}
-                    </td>
-                  ))}
-                </tr>
-              )}
+              {/* « Notes et événements » retiré de la grille à la demande du porteur (v0.245) ; les notes déjà saisies restent en base. */}
               {shownTeams.map((team) => (
                 <TeamRows key={team} team={team} />
               ))}
