@@ -1,5 +1,5 @@
 /**
- * Familles de produits sans doublon (v0.255, demande du porteur du 07/12/2026 : « un menu avec les familles déjà proposées
+ * Familles de produits sans doublon (v0.258, demande du porteur du 07/12/2026 : « un menu avec les familles déjà proposées
  * pour éviter d'en ajouter d'autres avec des fautes d'orthographe ou doublons »). Une famille saisie qui ressemble à une
  * famille existante (casse, accents, pluriel, une ou deux lettres de différence) est ramenée à celle-ci.
  */

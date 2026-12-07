@@ -63,3 +63,14 @@ describe("Retour à la page demandée après connexion", () => {
     expect(loginUrlFor("/")).toBe("/login");
   });
 });
+
+describe("Un appairage par module sur le même téléphone (v0.253)", () => {
+  it("essaie la borne, puis HACCP, puis Achats, puis l'ancien témoin, sans doublon", async () => {
+    const { tabletTokenOrder, isTabletRoot } = await import("@/lib/services/tablets");
+    expect(tabletTokenOrder([{ mode: "achats", token: "A" }, { mode: "haccp", token: "H" }, { mode: "pointeuse", token: null }], "A")).toEqual(["H", "A"]);
+    expect(tabletTokenOrder([{ mode: "pointeuse", token: "P" }], "OLD")).toEqual(["P", "OLD"]);
+    expect(tabletTokenOrder([], null)).toEqual([]);
+    expect(isTabletRoot("/tablette")).toBe(true);
+    expect(isTabletRoot("/tablette/x")).toBe(false);
+  });
+});

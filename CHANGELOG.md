@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.255.0] — 07/12/2026 — Base Achats : détail de chaque prix, restaurants autorisés, familles sans doublon
+## [0.258.0] — 07/12/2026 — Base Achats : détail de chaque prix, restaurants autorisés, familles sans doublon
 
 ### Ajouté (Jonas, 07/12/2026 : « la possibilité de modifier chaque produit de la mercuriale du fournisseur avec des détails : prix HT, contenance, poids, unité […] et la possibilité de choisir quels restaurants peuvent utiliser tel et tel produit chez le fournisseur »)
 - **Admin ALTAIR › Base Achats** : chaque prix d'un fournisseur se modifie en détail (« Modifier ») : prix HT, conditionnement (Colis, Carton, Pack de 6, 12, 24, Pièce, Kg, Bouteille, Litre, Fût, Botte, Paquet), contenu, poids ou volume d'une unité avec son unité (L, cl, kg, g), référence et libellé fournisseur. Depuis « Fournisseurs et prix » comme depuis la fiche d'un produit (« Prix chez les fournisseurs »). « Pack de 6 » sans contenu saisi = 6 unités. Colonnes `platform_catalog_offers.net_quantity` / `net_unit` (migration `0161_offres_reservees`).
@@ -9,13 +9,32 @@
 ### Ajouté (Jonas, 07/12/2026 : « mettre un menu avec les familles déjà proposées pour éviter d'en ajouter d'autres avec des fautes d'orthographe ou doublons »)
 - **Familles** : un menu des familles existantes à la création et à la modification d'un produit (Base Achats, fiche produit du restaurant) et d'un fournisseur de la base ; « Nouvelle famille… » reste possible, mais une saisie qui ressemble à une famille existante (majuscules, accents, pluriel, une ou deux lettres de différence) est ramenée à celle-ci (`src/lib/purchasing/families.ts`).
 
-## [0.253.0] — 07/12/2026 — Inventaire chiffré par groupe : liquide, solide alimentaire, solide non alimentaire
+## [0.256.0] — 07/12/2026 — Un e-mail par accès salarié avec l'application à installer
+
+### Ajouté (Jonas, 07/12/2026 : « quand j'ajoute un Accès salarié sur sa fiche quil recois un email pour chaque accés pour quil telecharge a chaque fois l'application pour tel et tel module » ; « a cote de chaque module mettre le lien aussi au lieu du descriptif »)
+- **Un e-mail par accès ajouté** (`kind: app_install`, boîte d'envoi de l'organisation) à l'ouverture de l'accès (`grantEmployeeAccess`, aussi en lot) et à la modification des cases (`setEmployeeAccessParts`) : lien de l'application du module (Mon planning → `/mon-planning`, Espace salarié → `/moi`, HACCP → `/haccp`, RH et planning → `/planning` et `/pointeuse`, icônes par module de la v0.224), marche à suivre iPhone et Android, et comment se connecter (mot de passe à choisir avec l'invitation, donné par le responsable, ou habituel). Un accès déjà ouvert ou retiré n'envoie rien. Règles `src/lib/team/app-install.ts` ; nombre d'e-mails inscrit à l'audit (`appMails`). Envoi immédiat après l'action.
+- **Fiche salarié › Accès donnés** : le lien complet de l'application (adresse du site) remplace le descriptif à côté de chaque case.
+
+## [0.255.0] — 07/12/2026 — Inventaire chiffré par groupe : liquide, solide alimentaire, solide non alimentaire
 
 ### Ajouté (Jonas, 07/12/2026 : « bien mettre les catégories par rapport aux fiches produit pour bien distinguer le chiffrage de l'inventaire complet, celui du liquide, celui solide alimentaire et solide non alimentaire »)
 - **Chiffrage par groupe** (`src/lib/stock/inventory-groups.ts`) tiré de la catégorie de la fiche produit : Liquide (boissons), Solide alimentaire (denrées), Solide non alimentaire (produits ménagers, entretien, emballages, tout le reste). Inventaire validé : quatre totaux (complet + trois groupes) en tête, tableau rangé par groupe avec sous-total ; liste des inventaires : les trois montants sous le total.
 - **Pendant le comptage** : filtres Tout / Liquide / Solide alimentaire / Solide non alimentaire et chiffrage estimé en direct au dernier prix connu (la valeur définitive reste calculée à la validation).
 - **Fiche produit** : le champ Catégorie ne propose plus que Boissons (liquide), Alimentaire (solide), Produits ménagers et entretien (non alimentaire), Autre non alimentaire ; une ancienne catégorie reste proposée pour ne pas la perdre.
 - **Import d'inventaire** : un produit d'entretien ou ménager (colonne catégorie ou libellé : liquide vaisselle, javel, sacs poubelle…) est créé en non alimentaire, plus en alimentaire.
+
+
+## [0.254.0] — 07/12/2026 — Nouveautés par palier et par page
+
+### Modifié (Jonas, 07/12/2026 : « /nouveautes pareille par page et 10 par page et regroupe par palier comme ça moins de page »)
+- **Page Nouveautés** (`/nouveautes`, super-administrateur) : versions regroupées par palier de dix versions mineures (`groupReleasesByTier`, `src/lib/releases.ts`), un bloc repliable par palier (le plus récent ouvert), 10 paliers par page (`paginateReleaseTiers`, `?page=N`, page hors bornes ramenée entre 1 et la dernière).
+- **Pagination « ← Précédent · 1 / 3 · Suivant → »** comme Commander : composant réutilisable `src/components/ui/pager.tsx`.
+- Bloc « Vos idées devenues réalité » retiré du code (boîte à idées supprimée le 05/12, il était toujours vide).
+## [0.253.0] — 07/12/2026 — Icônes des modules vraiment séparées
+
+### Corrigé (signalé par Jonas le 07/12/2026 : « quand je veux scanner celui HACCP il me renvoie sur le site commande »)
+- **Un appairage par module sur le même navigateur** : le témoin de tablette devient un témoin par module (`<témoin>_haccp`, `_achats`, `_pointeuse`, `tabletCookieName`), l'ancien témoin unique reste lu. `currentTablet` choisit l'appairage dont le module ouvre la page demandée (`tabletTokenOrder`, `tabletAllowedPath`). `/tablette?code=` affiche le formulaire même si l'appareil est déjà lié à un autre module ; après l'appairage, redirection directe vers l'accueil du module (`TABLET_HOME`). Le proxy reconnaît les nouveaux témoins pour la page d'accueil.
+- **Manifeste du bon module** (`ManifestSync`, mises en page HACCP, Achats, Planning, Pointeuse) : sur téléphone et tablette hors application installée, une page de module atteinte par navigation interne se recharge une fois, pour que Safari et Chrome lisent son manifeste (sinon l'icône ajoutée était celle de la page précédente).
 
 ## [0.252.0] — 07/12/2026 — HACCP : prélèvements laboratoire
 

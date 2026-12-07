@@ -11,6 +11,21 @@ export function invitationMail(o: { firstName: string; organization: string; lin
   };
 }
 
+/**
+ * Un e-mail par accès ajouté (v0.256) : le lien de l'application du module et comment l'installer sur son téléphone.
+ * `password` : « invitation » (mot de passe à choisir avec l'autre e-mail), « fixed » (donné par le responsable), « existing ».
+ */
+export function appInstallMail(o: { firstName: string; organization: string; access: string; apps: { name: string; link: string }[]; password: "invitation" | "fixed" | "existing"; sender: string }) {
+  const list = o.apps.map((a) => `• ${a.name} : ${a.link}`).join("\n");
+  const login = o.password === "invitation" ? "Choisissez d'abord votre mot de passe avec le lien de l'e-mail « votre accès à l'espace salarié », puis connectez-vous dans l'application avec votre adresse e-mail."
+    : o.password === "fixed" ? "Connectez-vous avec votre adresse e-mail et le mot de passe que votre responsable vous a donné."
+    : "Connectez-vous avec votre adresse e-mail et votre mot de passe habituel.";
+  return {
+    subject: `${o.organization} : installez l'application ${o.apps.map((a) => a.name).join(" et ")}`,
+    text: `Bonjour ${o.firstName},\n\nVotre responsable vous a ouvert l'accès « ${o.access} » dans ALTAIR (${o.organization}). Installez l'application sur votre téléphone :\n\n${list}\n\nSur iPhone : ouvrez le lien dans Safari, touchez le bouton Partager (carré avec une flèche), puis « Sur l'écran d'accueil ».\nSur Android : ouvrez le lien dans Chrome, touchez le menu ⋮, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».\n\n${login}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
+  };
+}
+
 export function memberInvitationMail(o: { name: string; organization: string; role: string; link: string; expiresAt: Date; sender: string }) {
   return {
     subject: `${o.organization} : votre accès à ALTAIR`,

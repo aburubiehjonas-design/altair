@@ -47,6 +47,19 @@ export function tabletAllowedPath(mode: TabletMode, hasOperator: boolean, path: 
   return hasOperator && TABLET_PATHS[mode].some(under);
 }
 
+/** Page d'entrée commune des appareils appairés. */
+export const isTabletRoot = (path: string) => path === "/tablette";
+
+/**
+ * Ordre d'essai des témoins d'appairage d'un navigateur (v0.253) : un par module (borne de pointage d'abord, puis HACCP,
+ * puis Achats), puis l'ancien témoin unique. Sans doublon ni valeur vide. Règle pure.
+ */
+export function tabletTokenOrder(perMode: readonly { mode: TabletMode; token: string | null }[], legacy: string | null): string[] {
+  const order: TabletMode[] = ["pointeuse", "haccp", "achats"];
+  const tokens = order.map((m) => perMode.find((p) => p.mode === m)?.token ?? null);
+  return [...new Set([...tokens, legacy].filter((t): t is string => !!t))];
+}
+
 export const PAIRING_MINUTES = 15;
 export const OPERATOR_MINUTES = 10;
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
