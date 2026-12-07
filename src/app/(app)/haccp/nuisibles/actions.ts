@@ -69,7 +69,7 @@ async function docsOf(f: FormData) {
   return Promise.all(files.map(async (x) => ({ bytes: new Uint8Array(await x.arrayBuffer()), name: x.name })));
 }
 
-/** Joindre le bon de passage ou le contrat (v0.245). Le client envoie un fichier par requête (limite d'envoi 5 Mo). */
+/** Joindre le bon de passage ou le contrat (v0.249). Le client envoie un fichier par requête (limite d'envoi 5 Mo). */
 export async function addPestDocAction(_p: FormState, f: FormData): Promise<FormState> {
   const kind: PestDocKind = str(f, "kind") === "contrat" ? "contrat" : "bon_passage";
   const s = await requirePage(kind === "contrat" ? "haccp.manage" : "haccp.record");

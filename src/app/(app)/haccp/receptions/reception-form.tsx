@@ -62,7 +62,7 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
           </Select>
           {(supplierId === "__autre" || !suppliers.length) && <Input className={`mt-2 ${big}`} aria-label="Nom du fournisseur" value={supplierName} onChange={(e) => setSupplierName(e.target.value)} placeholder="Nom du fournisseur" maxLength={120} />}
         </div>
-        {/* « T° du camion » retirée à la demande du porteur (v0.245) ; les contrôles passés la gardent. */}
+        {/* « T° du camion » retirée à la demande du porteur (v0.249) ; les contrôles passés la gardent. */}
         <div><Label htmlFor="rc-bl">N° de bon de livraison</Label><Input id="rc-bl" className={big} value={deliveryNote} onChange={(e) => setDeliveryNote(e.target.value)} maxLength={80} /></div>
         <fieldset className="min-w-0">
           <legend className="mb-1.5 text-[13px] font-medium text-fg">Camion propre, produits bien rangés ?</legend>

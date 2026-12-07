@@ -98,7 +98,7 @@ describe("nuisibles", () => {
   });
 });
 
-describe("documents nuisibles (v0.245)", () => {
+describe("documents nuisibles (v0.249)", () => {
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
   const pdf = new TextEncoder().encode("%PDF-1.4 contrat");
   it("contrat et bons de passage : plusieurs fichiers, retrait masqué et gardé, droits et cloisonnement", async () => {

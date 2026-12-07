@@ -16,6 +16,7 @@ import { planningMail, planningWithdrawnMail, type PlanningLine } from "@/lib/ma
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
 import { hourBankBalances, hourBankEnabled } from "./hour-bank";
+import { renderMonthPlanningXlsx } from "@/lib/team/planning-month-xlsx";
 import { gridStyle, renderMonthPlanningPdf, type MonthGridCell, type MonthGridGroup } from "@/lib/team/planning-month-pdf";
 import { publicHolidayOn } from "@/lib/forecast/calendar";
 import { writeAudit } from "./audit";
@@ -943,6 +944,12 @@ export async function monthPlanningData(ctx: AccessContext, establishmentId: str
 export async function monthPlanningPdf(ctx: AccessContext, establishmentId: string, month: string, opts: { now?: Date } = {}, dbx: DB = defaultDb) {
   const input = await monthPlanningData(ctx, establishmentId, month, opts, dbx);
   return { bytes: await renderMonthPlanningPdf(input), fileName: `planning-${month}.pdf`, employees: input.groups.reduce((n, g) => n + g.rows.length, 0) };
+}
+
+/** Même tableau qu'en PDF, en Excel (.xlsx) : pour la comptable ou le cabinet de paie. */
+export async function monthPlanningXlsx(ctx: AccessContext, establishmentId: string, month: string, opts: { now?: Date } = {}, dbx: DB = defaultDb) {
+  const input = await monthPlanningData(ctx, establishmentId, month, opts, dbx);
+  return { bytes: renderMonthPlanningXlsx(input), fileName: `planning-${month}.xlsx`, employees: input.groups.reduce((n, g) => n + g.rows.length, 0) };
 }
 
 /* ───────────── Compteurs de la colonne salarié : cumul d'heures depuis le 1er janvier ───────────── */

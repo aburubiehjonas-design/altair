@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.245.0",
+    version: "0.249.0",
     date: "2026-12-07",
     title: "HACCP : plusieurs photos, documents nuisibles, module allégé",
     highlights: [
       { text: "Traçabilité : plusieurs photos par étiquette (appareil photo ou galerie). Sur chaque étiquette enregistrée, ajoutez-en d'autres ou retirez-en autant que vous voulez.", href: "/haccp/tracabilite" },
       { text: "Nuisibles : joignez le bon du passage (photo ou PDF) en notant un passage ou plus tard, et déposez votre contrat de dératisation dans « Contrat du prestataire ».", href: "/haccp/nuisibles" },
       { text: "Retirés de l'HACCP : Actions correctives, Rappels de produits, Qualité des plats et la température du camion à la livraison. Ce qui a déjà été enregistré est gardé." },
+    ],
+  },
+  {
+    version: "0.247.0",
+    date: "2026-12-07",
+    title: "Export PDF et Excel dans la paie, fériés et dates importantes au planning",
+    highlights: [
+      { text: "Préparation de la paie : « Export PDF » et « Export Excel » du mois, avec le même tableau que l'export pour la comptable (heures du contrat, codes colorés, totaux, légende).", href: "/pointeuse/paie" },
+      { text: "Planning : sous chaque jour, les jours fériés, les vacances scolaires de votre zone et les dates importantes (Saint-Valentin, fête des mères, réveillons, changements d'heure…).", href: "/planning" },
+      { text: "La ligne « Notes et événements » est retirée du planning." },
     ],
   },
   {

@@ -81,7 +81,25 @@ export function rowCounts(cells: MonthGridCell[]) {
   }
   return out;
 }
-const fmtCount = (n: number) => (n ? String(n).replace(".", ",") : "");
+/**
+ * Ce que le PDF et l'Excel partagent : légende (styles présents), colonnes de totaux par code (R, CP, MA toujours, puis
+ * les autres présents), totaux par ligne et pour l'équipe.
+ */
+export function gridSummary(p: MonthGridInput) {
+  const allRows = p.groups.flatMap((g) => g.rows);
+  const used = new Set<string>(["work", "rest", "conge_paye", "maladie"]);
+  for (const r of allRows) for (const c of r.cells) { used.add(c.style === "repos_hebdo" ? "rest" : c.style); if (c.half) used.add(c.half); }
+  const legend = [...used].map((s) => ({ key: s, ...gridStyle(s) })).filter((v, i, a) => a.findIndex((x) => x.code === v.code) === i);
+  const countCols = legend.filter((l) => l.key !== "work" && l.key !== "off");
+  const counts = new Map(allRows.map((r) => [r, rowCounts(r.cells)]));
+  const hasHalf = allRows.some((r) => r.cells.some((c) => c.half || c.halfDay));
+  const hasBank = allRows.some((r) => r.bank !== undefined);
+  const sum = (code: string) => allRows.reduce((n, r) => n + (counts.get(r)!.get(code) ?? 0), 0);
+  const workedAll = allRows.reduce((n, r) => n + r.workedDays, 0);
+  return { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll };
+}
+
+export const fmtCount = (n: number) => (n ? String(n).replace(".", ",") : "");
 
 export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -100,18 +118,10 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     pg.drawText(s, { x: x + dx, y, size, font, color: o.color ?? INK });
   };
 
-  // Styles présents (légende) et colonnes de totaux par code : R, CP, MA toujours, puis les autres présents.
-  const allRows = p.groups.flatMap((g) => g.rows);
-  const used = new Set<string>(["work", "rest", "conge_paye", "maladie"]);
-  for (const r of allRows) for (const c of r.cells) { used.add(c.style === "repos_hebdo" ? "rest" : c.style); if (c.half) used.add(c.half); }
-  const legend = [...used].map((s) => ({ key: s, ...gridStyle(s) })).filter((v, i, a) => a.findIndex((x) => x.code === v.code) === i);
-  const countCols = legend.filter((l) => l.key !== "work" && l.key !== "off");
-  const counts = new Map(allRows.map((r) => [r, rowCounts(r.cells)]));
-  const hasHalf = allRows.some((r) => r.cells.some((c) => c.half || c.halfDay));
+  const { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll } = gridSummary(p);
   const legendRows = Math.ceil(legend.length / 4) + (hasHalf ? 1 : 0);
   const legendH = 24 + legendRows * 13 + 22;
 
-  const hasBank = allRows.some((r) => r.bank !== undefined);
   const nameW = 128, contractW = 28, hoursW = 42, daysW = 22, cntW = 19, bankW = hasBank ? 34 : 0;
   const cellW = (W - 2 * M - nameW - hoursW - daysW - bankW - countCols.length * cntW) / p.days.length;
   const rowH = 15, headH = 24;
@@ -124,8 +134,6 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
   const chunks: Line[][] = [];
   for (let i = 0; i < lines.length; i += perPage) chunks.push(lines.slice(i, i + perPage));
 
-  const sum = (code: string) => allRows.reduce((n, r) => n + (counts.get(r)!.get(code) ?? 0), 0);
-  const workedAll = allRows.reduce((n, r) => n + r.workedDays, 0);
 
   chunks.forEach((chunk, pi) => {
     const pg = doc.addPage([W, H]);

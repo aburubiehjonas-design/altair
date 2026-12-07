@@ -54,7 +54,7 @@ describe("traçabilité des étiquettes", () => {
   });
 });
 
-describe("plusieurs photos par étiquette (v0.245)", () => {
+describe("plusieurs photos par étiquette (v0.249)", () => {
   it("plusieurs photos à l'enregistrement, ajout et retrait ensuite ; un retrait masque sans effacer", async () => {
     const r = await recordTrace(cook, { establishmentId: est, productLabel: "Saumon", usage: "reception", lotNumber: "S-1" }, [jpeg, jpeg, jpeg]);
     const row = async () => (await listTraces(A.ctx, [est], all, { search: "S-1" }))[0]!;

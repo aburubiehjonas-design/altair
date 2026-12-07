@@ -41,7 +41,7 @@ export const traceSchema = z.object({
 });
 export type TraceInput = z.input<typeof traceSchema>;
 
-/** Photos par étiquette (v0.245) : autant que voulu dans la limite du raisonnable, ajoutées à tout moment. */
+/** Photos par étiquette (v0.249) : autant que voulu dans la limite du raisonnable, ajoutées à tout moment. */
 export const MAX_TRACE_PHOTOS = 30;
 
 /** Vérifie chaque photo (5 Mo, JPEG/PNG/WebP) et renvoie son type. */
@@ -96,7 +96,7 @@ async function loadTrace(ctx: AccessContext, id: string, dbx: DB) {
   return t;
 }
 
-/** Ajouter des photos à une étiquette déjà enregistrée, autant de fois que voulu (v0.245). */
+/** Ajouter des photos à une étiquette déjà enregistrée, autant de fois que voulu (v0.249). */
 export async function addTracePhotos(ctx: AccessContext, traceId: string, photos: Uint8Array[], dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.record");
   const t = await loadTrace(ctx, traceId, dbx);

@@ -8,7 +8,7 @@ import { shrinkPhoto } from "@/lib/web/shrink-photo";
 export const MAX_PER_SEND = 8;
 type Shot = { blob: Blob; url: string };
 
-/** Photos choisies sur l'appareil, réduites avant l'envoi (v0.245 : plusieurs par étiquette). */
+/** Photos choisies sur l'appareil, réduites avant l'envoi (v0.249 : plusieurs par étiquette). */
 export function usePhotoPicker() {
   const [photos, setPhotos] = useState<Shot[]>([]);
   const add = useCallback(async (files: FileList | File[] | null) => {

@@ -2204,7 +2204,7 @@ export const pestControlVisits = pgTable("pest_control_visits", {
 ]);
 
 /**
- * Documents nuisibles (v0.245) : contrat du prestataire (contract_id) et bons de passage (visit_id), photo ou PDF, autant que voulu.
+ * Documents nuisibles (v0.249) : contrat du prestataire (contract_id) et bons de passage (visit_id), photo ou PDF, autant que voulu.
  * Retirer un document le masque (removed_at) sans l'effacer.
  */
 export const pestControlDocuments = pgTable("pest_control_documents", {
@@ -2501,7 +2501,7 @@ export const traceLabels = pgTable("trace_labels", {
 ]);
 
 /**
- * Photos d'une étiquette de traçabilité (v0.245) : autant que voulu, ajoutées à tout moment. Retirer une photo la masque
+ * Photos d'une étiquette de traçabilité (v0.249) : autant que voulu, ajoutées à tout moment. Retirer une photo la masque
  * (removed_at) sans l'effacer : la preuve reste en base. Les photos d'origine (trace_labels.photo) y ont été recopiées.
  */
 export const traceLabelPhotos = pgTable("trace_label_photos", {

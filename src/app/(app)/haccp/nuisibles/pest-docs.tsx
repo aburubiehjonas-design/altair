@@ -15,7 +15,7 @@ async function prepare(f: File): Promise<{ blob: Blob; name: string }> {
 }
 
 /**
- * Documents d'un contrat ou d'un passage nuisibles (v0.245) : voir, retirer (masqué, gardé en base), en ajouter autant que voulu.
+ * Documents d'un contrat ou d'un passage nuisibles (v0.249) : voir, retirer (masqué, gardé en base), en ajouter autant que voulu.
  * Chaque fichier part dans sa propre requête : la limite d'envoi du serveur (5 Mo) s'applique fichier par fichier.
  */
 export function PestDocs({ kind, targetId, docs, canEdit, addLabel }: { kind: "contrat" | "bon_passage"; targetId: string; docs: Doc[]; canEdit: boolean; addLabel: string }) {

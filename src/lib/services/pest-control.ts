@@ -96,7 +96,7 @@ export async function readTrapPlan(ctx: AccessContext, contractId: string, dbx: 
   return { bytes: c.plan, mime: c.mime };
 }
 
-// ---------- Documents (v0.245) : contrat du prestataire et bons de passage ----------
+// ---------- Documents (v0.249) : contrat du prestataire et bons de passage ----------
 
 const D = schema.pestControlDocuments;
 export type PestDocKind = "contrat" | "bon_passage";

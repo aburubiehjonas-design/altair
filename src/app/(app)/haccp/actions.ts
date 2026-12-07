@@ -248,12 +248,12 @@ export async function recordTraceAction(_p: FormState, f: FormData): Promise<For
     return photo.length > 1 ? `Étiquette enregistrée avec ${photo.length} photos.` : photo.length ? "Étiquette enregistrée avec sa photo." : "Étiquette enregistrée (sans photo).";
   });
 }
-/** Toutes les photos envoyées sous le nom « photo » (v0.245 : plusieurs par étiquette). */
+/** Toutes les photos envoyées sous le nom « photo » (v0.249 : plusieurs par étiquette). */
 async function photosOf(f: FormData) {
   const files = f.getAll("photo").filter((x): x is File => x instanceof File && x.size > 0);
   return Promise.all(files.map(async (x) => new Uint8Array(await x.arrayBuffer())));
 }
-/** Ajouter des photos à une étiquette déjà enregistrée (v0.245). */
+/** Ajouter des photos à une étiquette déjà enregistrée (v0.249). */
 export async function addTracePhotosAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.record", async (ctx) => {
     const rows = await addTracePhotos(ctx, str(f, "id"), await photosOf(f));
