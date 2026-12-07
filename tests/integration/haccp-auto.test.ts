@@ -127,11 +127,11 @@ describe("registre des actions correctives", () => {
     expect(again.correctiveActionId).not.toBe(a!.action.id);
     await closeCorrectiveAction(cuisine, again.correctiveActionId!, "Groupe froid redémarré, produits contrôlés");
   });
-  it("un écart signalé à la main apparaît dans les alertes HACCP", async () => {
+  it("un écart signalé reste au registre, sans alerte vers la page retirée (v0.245)", async () => {
     await reportCorrectiveAction(cuisine, { establishmentId: est, title: "Colis de viande ouvert à la réception" });
     expect((await openCorrectiveCount(A.ctx, est)).open).toBe(1);
     const alerts = await listAlerts(A.ctx, [est], "2026-11-30");
-    expect(alerts.some((x) => x.kind === "haccp" && x.href.startsWith("/haccp/actions-correctives"))).toBe(true);
+    expect(alerts.some((x) => x.href.startsWith("/haccp/actions-correctives"))).toBe(false);
   });
 });
 

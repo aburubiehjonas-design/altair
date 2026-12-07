@@ -1463,21 +1463,32 @@ await step("HACCP sur téléphone : étiquette photographiée, recherche par lot
   // Le champ photo n'a d'effet qu'une fois la page hydratée : on attend qu'elle soit au repos, et on réessaie une fois.
   await p.waitForLoadState("networkidle");
   await p.setInputFiles("#tr-photo", { name: "etiquette.png", mimeType: "image/png", buffer: png });
-  if (!(await p.getByText(/Photo prête/).waitFor({ timeout: 5000 }).then(() => true, () => false))) {
+  if (!(await p.getByText(/photo\(s\) prête/).waitFor({ timeout: 5000 }).then(() => true, () => false))) {
     await p.setInputFiles("#tr-photo", []);
     await p.setInputFiles("#tr-photo", { name: "etiquette.png", mimeType: "image/png", buffer: png });
   }
-  await p.getByText(/Photo prête/).waitFor();
+  await p.getByText(/1 photo\(s\) prête/).waitFor();
+  // Plusieurs photos par étiquette (v0.245) : une deuxième depuis la galerie.
+  await p.setInputFiles("#tr-gallery", { name: "etiquette-2.png", mimeType: "image/png", buffer: png });
+  await p.getByText(/2 photo\(s\) prête/).waitFor();
   await p.click("button:has-text('Utilisé en production')");
   await p.fill("#tr-p", "Lardons fumés (e2e)");
   await p.fill("#tr-l", "E2E-LOT-42");
   await p.fill("#tr-pr", "Quiche du jour");
   await p.click("label:has-text('Gluten')");
   await p.click("button:has-text('Enregistrer')");
-  await p.getByText("Étiquette enregistrée avec sa photo.").waitFor();
+  await p.getByText("Étiquette enregistrée avec 2 photos.").waitFor();
   await p.fill('main input[name="q"]', "e2e-lot");
   await p.click("button:has-text('Rechercher')");
   await p.waitForURL(/q=e2e-lot/);
+  // Ajouter une photo après coup, puis en retirer une : il en reste deux.
+  const photos = p.locator("[data-trace-photos]").first();
+  await photos.locator("img").nth(1).waitFor();
+  await photos.locator('input[type="file"]').setInputFiles({ name: "etiquette-3.png", mimeType: "image/png", buffer: png });
+  await photos.locator("img").nth(2).waitFor();
+  p.once("dialog", (d) => d.accept());
+  await photos.getByRole("button", { name: /Retirer la photo 1/ }).click();
+  await p.waitForFunction(() => document.querySelectorAll("[data-trace-photos] img").length === 2);
   await p.getByText("Lardons fumés (e2e)").waitFor();
   const src = await p.locator('img[alt="Étiquette Lardons fumés (e2e)"]').getAttribute("src");
   const img = await p.request.get(BASE + src);

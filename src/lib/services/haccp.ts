@@ -197,7 +197,7 @@ export async function recordTemperatures(ctx: AccessContext, input: ReadingsInpu
           detail: `Action immédiate indiquée : ${r.correctiveAction ?? "—"}. À clôturer après un relevé revenu dans la plage ; en cas de panne, déclarez-la dans Maintenance.`,
           detectedAt: r.readAt, createdBy: ctx.userId });
         await dispatchNotification(tx, ctx.organizationId, who, { category: "hygiene", kind: "temperature_hors_plage", title: `${q.name} : ${fmt(r.temperature)} °C hors plage`,
-          body: `Action indiquée : ${r.correctiveAction ?? "—"}`, href: `/haccp/actions-correctives?e=${data.establishmentId}` });
+          body: `Action indiquée : ${r.correctiveAction ?? "—"}`, href: `/haccp/temperatures?e=${data.establishmentId}` });
       }
     }
     const duplicates = rows.length - inserted.length + (refs.length - filled.filter((e) => e.clientRef).length);

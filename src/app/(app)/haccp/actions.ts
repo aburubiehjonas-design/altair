@@ -12,7 +12,7 @@ import {
   archiveChecklistTemplate, archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, createCleaningPreset, recordCleaning, recordOilCheck,
   saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist, deleteCleaning, moveCleaning,
 } from "@/lib/services/haccp-routines";
-import { UNIDENTIFIED_TRACE_LABEL, cancelProductTemperature, cancelTrace, completeTrace, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
+import { UNIDENTIFIED_TRACE_LABEL, addTracePhotos, cancelProductTemperature, cancelTrace, completeTrace, removeTracePhoto, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
 import { productTempKindLabel } from "@/lib/haccp/rules";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -239,14 +239,34 @@ export async function cancelOilAction(_p: FormState, f: FormData): Promise<FormS
 
 export async function recordTraceAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.record", async (ctx) => {
-    const file = f.get("photo");
-    const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+    const photo = await photosOf(f);
     await recordTrace(ctx, {
       establishmentId: str(f, "establishmentId"), productLabel: str(f, "productLabel"), brand: str(f, "brand"), supplierName: str(f, "supplierName"), weight: str(f, "weight"),
       dlc: str(f, "dlc"), usage: str(f, "usage") as "reception", lotNumber: str(f, "lotNumber"), allergens: f.getAll("allergen").map(String) as never[],
       productionName: str(f, "productionName"), comment: str(f, "comment"),
     }, photo);
-    return photo ? "Étiquette enregistrée avec sa photo." : "Étiquette enregistrée (sans photo).";
+    return photo.length > 1 ? `Étiquette enregistrée avec ${photo.length} photos.` : photo.length ? "Étiquette enregistrée avec sa photo." : "Étiquette enregistrée (sans photo).";
+  });
+}
+/** Toutes les photos envoyées sous le nom « photo » (v0.245 : plusieurs par étiquette). */
+async function photosOf(f: FormData) {
+  const files = f.getAll("photo").filter((x): x is File => x instanceof File && x.size > 0);
+  return Promise.all(files.map(async (x) => new Uint8Array(await x.arrayBuffer())));
+}
+/** Ajouter des photos à une étiquette déjà enregistrée (v0.245). */
+export async function addTracePhotosAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.record", async (ctx) => {
+    const rows = await addTracePhotos(ctx, str(f, "id"), await photosOf(f));
+    revalidatePath("/haccp/tracabilite");
+    return rows.length > 1 ? `${rows.length} photos ajoutées.` : "Photo ajoutée.";
+  });
+}
+/** Retirer une photo (masquée, gardée en base). */
+export async function removeTracePhotoAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.record", async (ctx) => {
+    await removeTracePhoto(ctx, str(f, "photoId"));
+    revalidatePath("/haccp/tracabilite");
+    return "Photo retirée.";
   });
 }
 /** Rafale (v0.159) : une photo d'étiquette enregistrée tout de suite, sans choisir le produit ; à compléter plus tard si besoin. */
