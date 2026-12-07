@@ -70,7 +70,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const canSensitiveFiles = hasPermission(s.ctx, "team.sensitive");
   const canPrivacyExport = hasPermission(s.ctx, "privacy.manage") && canSensitiveFiles;
   const access = await employeeAccess(s.ctx, e.id);
-  // Adresse du site pour les liens des applications à installer (v0.252).
+  // Adresse du site pour les liens des applications à installer (v0.254).
   const origin = publicOrigin(await headers());
   const role = access.linked && access.active && access.role ? access.role as keyof typeof ROLE_LABEL : null;
   const hierarchy = await employeeHierarchy(s.ctx, e.id);

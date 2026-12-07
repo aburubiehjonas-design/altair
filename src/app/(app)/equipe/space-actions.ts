@@ -32,7 +32,7 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
   try {
     const r = await grantEmployeeAccess(s.ctx, id, undefined, accessInput(f), str(f, "password"));
     revalidatePath(`/equipe/${id}`);
-    // Invitation et e-mails d'installation des applications (un par accès, v0.252) : envoyés tout de suite.
+    // Invitation et e-mails d'installation des applications (un par accès, v0.254) : envoyés tout de suite.
     deliverAfterResponse(s.ctx.organizationId);
     if (r.reason === "password") return { status: "success", message: "Accès ouvert avec le mot de passe choisi. Donnez au salarié son e-mail et ce mot de passe. Il reçoit par e-mail, pour chaque accès, le lien de l'application à installer sur son téléphone." };
     if (!r.token) return { status: "success", message: r.reason === "shared_pending"

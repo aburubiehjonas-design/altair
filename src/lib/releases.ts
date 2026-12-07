@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.252.0",
+    version: "0.254.0",
     date: "2026-12-07",
     title: "Un e-mail par accès salarié avec l'application à installer",
     highlights: [

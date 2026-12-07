@@ -53,7 +53,7 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (07/12/2026, v0.252 « Un e-mail par accès salarié »)
+## Terminé (07/12/2026, v0.254 « Un e-mail par accès salarié »)
 - [x] E-mail avec le lien de l'application du module pour chaque accès ajouté sur la fiche salarié
 - [x] Lien de l'application à côté de chaque case d'accès
 
