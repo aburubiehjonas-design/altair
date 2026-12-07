@@ -18,6 +18,7 @@ export const HACCP_REGISTER_GROUPS = [
     { href: "/haccp/temperatures-produit", label: "Températures produit", hint: "Cuisson, refroidissement, remise en température." },
     { href: "/haccp/tracabilite", label: "Traçabilité", hint: "Lots, dates limites, origine des produits." },
     { href: "/haccp/nuisibles", label: "Nuisibles", hint: "Passages du prestataire et constats." },
+    { href: "/haccp/laboratoire", label: "Prélèvements laboratoire", hint: "Passages du laboratoire, rapports et contrat." },
   ] },
   { title: "Suivi et dossier", items: [
     { href: "/haccp/suivi", label: "Suivi par jour", hint: "Ce qui a été fait ou manqué chaque jour." },

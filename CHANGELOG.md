@@ -3,7 +3,7 @@
 ## [0.255.0] — 07/12/2026 — Base Achats : détail de chaque prix, restaurants autorisés, familles sans doublon
 
 ### Ajouté (Jonas, 07/12/2026 : « la possibilité de modifier chaque produit de la mercuriale du fournisseur avec des détails : prix HT, contenance, poids, unité […] et la possibilité de choisir quels restaurants peuvent utiliser tel et tel produit chez le fournisseur »)
-- **Admin ALTAIR › Base Achats** : chaque prix d'un fournisseur se modifie en détail (« Modifier ») : prix HT, conditionnement (Colis, Carton, Pack de 6, 12, 24, Pièce, Kg, Bouteille, Litre, Fût, Botte, Paquet), contenu, poids ou volume d'une unité avec son unité (L, cl, kg, g), référence et libellé fournisseur. Depuis « Fournisseurs et prix » comme depuis la fiche d'un produit (« Prix chez les fournisseurs »). « Pack de 6 » sans contenu saisi = 6 unités. Colonnes `platform_catalog_offers.net_quantity` / `net_unit` (migration `0159_offres_reservees`).
+- **Admin ALTAIR › Base Achats** : chaque prix d'un fournisseur se modifie en détail (« Modifier ») : prix HT, conditionnement (Colis, Carton, Pack de 6, 12, 24, Pièce, Kg, Bouteille, Litre, Fût, Botte, Paquet), contenu, poids ou volume d'une unité avec son unité (L, cl, kg, g), référence et libellé fournisseur. Depuis « Fournisseurs et prix » comme depuis la fiche d'un produit (« Prix chez les fournisseurs »). « Pack de 6 » sans contenu saisi = 6 unités. Colonnes `platform_catalog_offers.net_quantity` / `net_unit` (migration `0161_offres_reservees`).
 - **Restaurants autorisés, prix par prix** : « Restaurants : tous » ou « Seulement ceux cochés » (comptes abonnés Achats). Un restaurant coché reçoit aussitôt le prix (et le fournisseur, le produit s'il ne les a pas) ; un restaurant décoché le perd. Les nouveaux abonnés et l'attribution des fournisseurs par compte respectent ce choix (`platform_offer_assignments`, `platform_catalog_offers.restricted`).
 
 ### Ajouté (Jonas, 07/12/2026 : « mettre un menu avec les familles déjà proposées pour éviter d'en ajouter d'autres avec des fautes d'orthographe ou doublons »)
@@ -16,6 +16,18 @@
 - **Pendant le comptage** : filtres Tout / Liquide / Solide alimentaire / Solide non alimentaire et chiffrage estimé en direct au dernier prix connu (la valeur définitive reste calculée à la validation).
 - **Fiche produit** : le champ Catégorie ne propose plus que Boissons (liquide), Alimentaire (solide), Produits ménagers et entretien (non alimentaire), Autre non alimentaire ; une ancienne catégorie reste proposée pour ne pas la perdre.
 - **Import d'inventaire** : un produit d'entretien ou ménager (colonne catégorie ou libellé : liquide vaisselle, javel, sacs poubelle…) est créé en non alimentaire, plus en alimentaire.
+
+## [0.252.0] — 07/12/2026 — HACCP : prélèvements laboratoire
+
+### Ajouté (Jonas, 07/12/2026 : « rajouter Prélèvement laboratoire, et pareil dates, transmettre un dossier du passage, et aussi le contrat comme les nuisibles »)
+- **Prélèvements laboratoire** (`/haccp/laboratoire`, dans Registres et réglages, sur le modèle des Nuisibles) : registre des passages du laboratoire (date, technicien, prélèvements, résultat « En attente / Conforme / Non conforme » avec remarque, à noter plus tard quand les analyses reviennent), rapport ou dossier du passage joint (photo ou PDF, en notant le passage ou ensuite), contrat du laboratoire (prestataire, contact, dates, passages par an) avec le document du contrat. Prochain passage attendu calculé, retard et contrat échu signalés. Tables `lab_contracts`, `lab_visits`, `lab_documents` (migration `0160_prelevements_laboratoire`) : passage jamais effacé (annulation motivée, garde `altair_lab_visit_guard`), document retiré masqué et gardé. Composant de documents partagé avec les Nuisibles (`src/components/haccp/doc-strip.tsx`).
+## [0.251.0] — 07/12/2026 — Rôles par module pour les membres invités
+
+### Ajouté (Jonas, 07/12/2026 : « quand Inviter un membre […] mettre le ROLE ou plusieurs a une seule personne il aura vu et lecture et modification juste sur les modules concernés » ; maquette validée par carte)
+- **Rôles par module** à l'invitation et dans « Modifier l'accès » (Administration › Membres) : une ligne par module du compte (packs HACCP, RH & Planning, Achats), niveau « Aucun », « Lecture seule » ou « Lecture et modification », plusieurs modules possibles. Catalogue `src/lib/auth/module-roles.ts` (lecture seule = droits `.view` seulement, vérifié par un test ; aucun droit de direction, tableau de bord, finances ou membres).
+- **Pas de second système de droits** : nouveau rôle de base `module` (« Rôles par module », aucun droit propre, migration `0159_role_par_module` : valeur ajoutée à l'énumération `member_role`), les droits des modules choisis sont enregistrés dans `memberships.permissions_added` comme les accès personnalisés. Menu, onglets du téléphone, page d'arrivée et contrôles serveur suivent ces droits réels (navigation existante). Changer vers un rôle complet efface les droits de module ; l'inverse remplace les accès personnalisés.
+- Liste des membres : pastilles de couleur « HACCP · lecture et modification », « Achats · lecture » ; e-mail d'invitation : modules et niveaux. Audit `member.invite` / `member.update` avec les droits donnés.
+- Rôle complet (directeur, administrateur, comptable…) toujours disponible dans le volet replié « Ou donner un rôle complet ».
 
 ## [0.250.0] — 07/12/2026 — Réception automatique : avoir créé tout seul, écart de prix calculé, températures HACCP
 

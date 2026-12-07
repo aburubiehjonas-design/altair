@@ -51,7 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
   const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewFor(s.org.modulePacks), centralPurchasing: isCentralPurchasing(s.user) });
   // Compte ALTAIR (société de test, v0.242) : le module Achats montre les établissements inscrits et la centrale, sans « Commander ».
-  const categories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformSupervision: isCentralPurchasing(s.user) && s.org.isTest });
+  const categories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformSupervision: isCentralPurchasing(s.user) && s.org.isTest, purchasingManage: hasPermission(s.ctx, "purchases.manage") });
   const tools = (
     <SideTools search={nav.search} unread={notes} version={CURRENT_RELEASE.version} seenRelease={seen} platformAdmin={s.user.platformAdmin} platformTeam={s.user.platformTeam} before={<>
       <form action={switchOrganizationAction} className="nav-extra flex min-w-0 items-center gap-1.5 pb-1">

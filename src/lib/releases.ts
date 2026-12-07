@@ -37,6 +37,25 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.252.0",
+    date: "2026-12-07",
+    title: "HACCP : prélèvements laboratoire",
+    highlights: [
+      { text: "Nouveau registre « Prélèvements laboratoire » dans Registres et réglages : notez chaque passage du laboratoire (date, prélèvements, résultat) et joignez le rapport ou le dossier du passage (photo ou PDF).", href: "/haccp/laboratoire" },
+      { text: "Déposez le contrat du laboratoire comme pour les nuisibles ; ALTAIR indique le prochain passage attendu." },
+    ],
+  },
+  {
+    version: "0.251.0",
+    date: "2026-12-07",
+    title: "Inviter un membre avec ses rôles par module",
+    highlights: [
+      { text: "Administration › Inviter un membre : pour chaque module (HACCP, RH & Planning, Achats), choisissez « Aucun », « Lecture seule » ou « Lecture et modification ». Une même personne peut avoir plusieurs rôles.", href: "/administration" },
+      { text: "La personne ne voit que ses modules : les autres n'apparaissent ni dans son menu ni sur son téléphone, et en lecture seule elle consulte sans rien pouvoir changer." },
+      { text: "Les rôles se changent à tout moment avec « Modifier l'accès ». Les rôles complets (directeur, comptable…) restent possibles." },
+    ],
+  },
+  {
     version: "0.250.0",
     date: "2026-12-07",
     title: "Réception automatique : avoir, écart de prix et températures",

@@ -1,23 +1,66 @@
 import Link from "next/link";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { GRANTABLE_ROLES } from "@/lib/services/members";
+import { MODULE_ROLES, MODULE_ROLE_LEVELS, MODULE_ROLE_LEVEL_LABEL, describeModuleRoles, type ModuleRoles } from "@/lib/auth/module-roles";
+import type { PackCode } from "@/lib/modules/packs";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { inviteMemberAction, removeMemberAction, resendInviteAction, resetLinkAction, updateMemberAction } from "./member-actions";
 
 type Est = { id: string; name: string };
-type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean; customizable: boolean; permissionsAdded: string[]; permissionsRemoved: string[]; mfa: boolean; shared: boolean; hidden: boolean };
+type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean; customizable: boolean; permissionsAdded: string[]; permissionsRemoved: string[]; mfa: boolean; shared: boolean; hidden: boolean; moduleRoles: ModuleRoles | null };
 const small = "inline-flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
+const DOT: Record<string, string> = { success: "bg-success", info: "bg-info", warning: "bg-warning" };
+
+/**
+ * Rôles par module (v0.251) : une ligne par module du compte, « Aucun », « Lecture seule » ou « Lecture et modification ».
+ * Un rôle complet (directeur, comptable…) reste possible dans le volet replié ; il remplace alors les rôles par module.
+ */
+function ModuleRolesField({ prefix, packs, roles, role, isOwner }: { prefix: string; packs: readonly PackCode[]; roles: ModuleRoles; role: Role | null; isOwner: boolean }) {
+  const defs = MODULE_ROLES.filter((d) => packs.includes(d.code));
+  const full = GRANTABLE_ROLES.filter((r) => r !== "admin" || isOwner);
+  return (
+    <div className="space-y-3" data-module-roles>
+      <fieldset>
+        <legend className="text-[13px] font-medium text-fg/90">Rôles (un ou plusieurs)</legend>
+        <p className="mb-2 text-xs text-muted">La personne ne voit que ses modules. « Aucun » : le module n&apos;apparaît pas pour elle.</p>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[460px] border-separate border-spacing-y-1.5 text-sm">
+            <thead><tr className="text-xs text-muted"><th className="text-left font-semibold">Module</th>{MODULE_ROLE_LEVELS.map((l) => <th key={l} className="px-2 text-center font-semibold">{MODULE_ROLE_LEVEL_LABEL[l]}</th>)}</tr></thead>
+            <tbody>{defs.map((d) => (
+              <tr key={d.code} className="[&>td]:border-y [&>td]:border-border [&>td]:bg-surface [&>td:first-child]:rounded-l-xl [&>td:first-child]:border-l [&>td:last-child]:rounded-r-xl [&>td:last-child]:border-r">
+                <td className="px-3 py-2.5"><span className="flex items-center gap-2 font-semibold text-fg"><span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[d.tone]}`} />{d.label}</span><span className="ml-[18px] block text-xs text-muted">{d.hint}</span></td>
+                {MODULE_ROLE_LEVELS.map((l) => (
+                  <td key={l} className="px-2 text-center">
+                    <input type="radio" name={`mr_${d.code}`} value={l} defaultChecked={(roles[d.code] ?? "aucun") === l} aria-label={`${d.label} : ${MODULE_ROLE_LEVEL_LABEL[l]}`} id={`${prefix}-${d.code}-${l}`} className="h-[18px] w-[18px] cursor-pointer accent-accent" />
+                  </td>
+                ))}
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </fieldset>
+      <details open={role !== null} className="text-sm">
+        <summary className="cursor-pointer text-xs font-medium text-muted hover:text-fg">Ou donner un rôle complet (directeur, administrateur, comptable…)</summary>
+        <div className="mt-2 max-w-sm"><Label htmlFor={`${prefix}-role`}>Rôle complet</Label>
+          <Select id={`${prefix}-role`} name="role" defaultValue={role ?? ""}>
+            <option value="">Aucun : rôles par module ci-dessus</option>
+            {full.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+          </Select>
+          <p className="mt-1 text-xs text-muted">Un rôle complet remplace les rôles par module.</p></div>
+      </details>
+    </div>
+  );
+}
+
 /** `restricted` : l'administrateur n'a lui-même accès qu'à certains établissements, il ne peut donc pas donner « tous ». */
-function RoleScope({ prefix, ests, role = "manager", all = true, selected = [], isOwner, restricted }: { prefix: string; ests: Est[]; role?: Role; all?: boolean; selected?: string[]; isOwner: boolean; restricted: boolean }) {
+function RoleScope({ prefix, ests, packs, role = null, moduleRoles = {}, all = true, selected = [], isOwner, restricted }: { prefix: string; ests: Est[]; packs: readonly PackCode[]; role?: Role | null; moduleRoles?: ModuleRoles; all?: boolean; selected?: string[]; isOwner: boolean; restricted: boolean }) {
   const allChecked = all && !restricted;
-  const roles = GRANTABLE_ROLES.filter((r) => r !== "admin" || isOwner);
   return (
     <>
-      <div><Label htmlFor={`${prefix}-role`} required>Rôle</Label>
-        <Select id={`${prefix}-role`} name="role" defaultValue={role}>{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select></div>
+      <ModuleRolesField prefix={prefix} packs={packs} roles={moduleRoles} role={role === "module" ? null : role} isOwner={isOwner} />
       <fieldset className="space-y-2 text-sm">
         <legend className="mb-1.5 text-[13px] font-medium text-fg/90">Établissements</legend>
         {restricted ? (
@@ -32,15 +75,16 @@ function RoleScope({ prefix, ests, role = "manager", all = true, selected = [], 
   );
 }
 
-export function MembersCard({ members, ests, isOwner, restricted }: { members: Member[]; ests: Est[]; isOwner: boolean; restricted: boolean }) {
+export function MembersCard({ members, ests, packs, isOwner, restricted }: { members: Member[]; ests: Est[]; packs: readonly PackCode[]; isOwner: boolean; restricted: boolean }) {
   return (
     <div className="space-y-4">
       <ul className="divide-y divide-border">{members.map((m) => (
         <li key={m.id} className="py-4 first:pt-0" data-member={m.email}>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            <span className="text-[15px] font-semibold text-fg max-sm:w-full">{m.name}</span><Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
+            <span className="text-[15px] font-semibold text-fg max-sm:w-full">{m.name}</span>{m.moduleRoles ? describeModuleRoles(m.moduleRoles).map((r) => <Badge key={r.code} tone={r.tone} className="max-sm:whitespace-normal">{r.label}</Badge>)
+              : <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>}
             {m.self && <span className="text-xs text-muted">(vous)</span>}
-            {(m.permissionsAdded.length > 0 || m.permissionsRemoved.length > 0) && <Badge tone="warning">accès personnalisés{m.permissionsAdded.length ? ` +${m.permissionsAdded.length}` : ""}{m.permissionsRemoved.length ? ` −${m.permissionsRemoved.length}` : ""}</Badge>}
+            {!m.moduleRoles && (m.permissionsAdded.length > 0 || m.permissionsRemoved.length > 0) && <Badge tone="warning">accès personnalisés{m.permissionsAdded.length ? ` +${m.permissionsAdded.length}` : ""}{m.permissionsRemoved.length ? ` −${m.permissionsRemoved.length}` : ""}</Badge>}
             {m.hidden ? <Badge tone="neutral">compte d&apos;une autre organisation</Badge>
               : null}
             {!m.hidden && !m.lastLoginAt && (m.pendingInviteUntil ? <Badge tone="warning">invitation en attente</Badge> : <Badge tone="neutral">jamais connecté</Badge>)}
@@ -52,7 +96,7 @@ export function MembersCard({ members, ests, isOwner, restricted }: { members: M
               <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 [&::-webkit-details-marker]:hidden">Modifier l&apos;accès</summary>
               <div className="mt-3 space-y-3 rounded-xl border border-border bg-surface-2/60 p-4 sm:p-5">
                 <ActionForm action={updateMemberAction} hidden={{ id: m.id }} submit="Enregistrer" buttonClass={small}>
-                  <RoleScope prefix={`m-${m.id}`} ests={ests} role={m.role} all={m.all} selected={m.establishments.map((e) => e.id)} isOwner={isOwner} restricted={restricted} />
+                  <RoleScope prefix={`m-${m.id}`} ests={ests} packs={packs} role={m.role} moduleRoles={m.moduleRoles ?? {}} all={m.all} selected={m.establishments.map((e) => e.id)} isOwner={isOwner} restricted={restricted} />
                 </ActionForm>
                 <div className="flex flex-wrap gap-3 border-t border-border pt-3">
                   {m.shared ? <p className="text-xs text-muted" data-shared>Compte partagé avec une autre organisation : la personne utilise « mot de passe oublié » sur la page de connexion.</p>
@@ -72,7 +116,7 @@ export function MembersCard({ members, ests, isOwner, restricted }: { members: M
             <div><Label htmlFor="inv-name" required>Nom</Label><Input id="inv-name" name="name" required autoComplete="off" /></div>
             <div><Label htmlFor="inv-email" required>E-mail</Label><Input id="inv-email" name="email" type="email" required autoComplete="off" /></div>
           </div>
-          <RoleScope prefix="inv" ests={ests} isOwner={isOwner} restricted={restricted} />
+          <RoleScope prefix="inv" ests={ests} packs={packs} isOwner={isOwner} restricted={restricted} />
           <p className="text-xs text-muted">Pour un salarié, ouvrez plutôt son accès depuis sa fiche dans Équipe (planning, bulletins, absences).</p>
         </ActionForm>
       </div>

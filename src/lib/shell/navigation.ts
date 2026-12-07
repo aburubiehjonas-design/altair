@@ -119,8 +119,8 @@ export function navigationFor(ctx: AccessContext, opts: { hasEmployee: boolean; 
     .filter((m) => m.menu !== false)
     .filter((m) => (MODULE_ENTRY[m.slug] ?? null)?.every(can) ?? false)
     .filter((m) => !view || moduleVisible(m.slug, view))
-    // Compte sans tableau de bord : un module déjà présent dans l'espace personnel n'est pas répété.
-    .filter((m) => !limited || !personal.includes(m.href))
+    // L'espace personnel n'est plus affiché dans le menu (05/12/2026) : un module qui y figure (HACCP d'un compte sans tableau
+    // de bord, rôles par module v0.251) reste donc dans les modules, sinon il disparaîtrait du menu.
     .map((m) => m.slug);
   const fn = kiosk ? "kiosque" : limited ? (can("team.view") ? "rh" : can("purchases.view") ? "achats" : noSelf ? "kiosque" : "salarie")
     : opts.preset && opts.preset !== "perso" ? opts.preset : (ctx.role === "purchasing" ? "achats" : suggestedPreset(ctx.role));
