@@ -1482,7 +1482,7 @@ await step("HACCP sur téléphone : étiquette photographiée, recherche par lot
   await photos.getByRole("button", { name: /Retirer la photo 1/ }).click();
   await p.waitForFunction(() => document.querySelectorAll("[data-trace-photos] img").length === 2);
   await p.getByText("Lardons fumés (e2e)").waitFor();
-  const src = await p.locator('img[alt="Étiquette Lardons fumés (e2e)"]').getAttribute("src");
+  const src = await p.locator('img[alt^="Lardons fumés (e2e) : photo"]').first().getAttribute("src");
   const img = await p.request.get(BASE + src);
   assert.equal(img.status(), 200);
   assert.match(img.headers()["content-type"], /^image\//);
