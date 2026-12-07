@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.245.0",
+    version: "0.246.0",
     date: "2026-12-07",
     title: "Réception automatique : avoir, écart de prix et températures",
     highlights: [

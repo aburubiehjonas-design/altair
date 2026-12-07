@@ -1,5 +1,5 @@
 /**
- * Températures relevées pendant la réception d'une commande (v0.243, demande du porteur 07/12/2026) : versées au registre
+ * Températures relevées pendant la réception d'une commande (v0.246, demande du porteur 07/12/2026) : versées au registre
  * HACCP des contrôles à réception, rattachées à la commande, sans seconde saisie. Seules les lignes avec une température
  * relevée y entrent. Une température au-dessus du seuil : contrôle « accepté avec réserves » et action corrective notée.
  */

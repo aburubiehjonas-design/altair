@@ -2,7 +2,7 @@
  * Demandes d'avoir fournisseurs (lot 3 bis, étape 3).
  * Cycle : ouverte → envoyée → acceptée (avoir saisi et lié) ou refusée ; annulable tant qu'elle n'est pas soldée.
  * Une demande n'a aucun effet comptable ni sur le stock : seul l'avoir saisi dans Achats compte.
- * Envoi : e-mail prérempli, ou depuis la boîte d'envoi du restaurant (v0.243, `credit-auto.ts`) ; création automatique à la réception avec écart.
+ * Envoi : e-mail prérempli, ou depuis la boîte d'envoi du restaurant (v0.246, `credit-auto.ts`) ; création automatique à la réception avec écart.
  */
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -42,7 +42,7 @@ const optUuid = (msg: string) => z.string().optional().nullable().transform((v) 
 
 const decimalText = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "").replace(/[\s €]/g, "").replace(",", ".");
 /**
- * Erreur de prix (v0.243, demande du porteur : « prix mercuriale, prix du BL et automatiquement le calcul de la différence ») :
+ * Erreur de prix (v0.246, demande du porteur : « prix mercuriale, prix du BL et automatiquement le calcul de la différence ») :
  * avec les deux prix, le prix unitaire réclamé est leur différence, calculée ici (le prix saisi est ignoré). Un prix du BL
  * qui ne dépasse pas la mercuriale est refusé ; sans les deux prix (ou pour un autre motif), la ligne garde son prix saisi.
  */
@@ -320,7 +320,7 @@ export async function readCreditPhoto(ctx: AccessContext, photoId: string, dbx: 
 }
 
 export type CreditSuggestion = { itemId: string | null; label: string; unit: string; category: string; reason: CreditReason; quantity: string; unitPriceHt: string; note: string;
-  /** Erreur de prix (v0.243) : prix mercuriale (commandé) et prix du BL ; `unitPriceHt` = leur différence. */
+  /** Erreur de prix (v0.246) : prix mercuriale (commandé) et prix du BL ; `unitPriceHt` = leur différence. */
   expectedUnitPriceHt?: string | null; deliveredUnitPriceHt?: string | null };
 
 /**

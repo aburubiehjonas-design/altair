@@ -16,7 +16,7 @@ const cell = "h-10 text-[13px] lg:h-9";
 const GRID = "lg:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";
 
 export type CreditLineInit = { itemId: string | null; label: string; unit: string; category: string; reason: string; quantity: string; unitPriceHt: string; note: string;
-  /** Erreur de prix (v0.243) : prix mercuriale et prix du BL ; le prix réclamé est leur différence. */
+  /** Erreur de prix (v0.246) : prix mercuriale et prix du BL ; le prix réclamé est leur différence. */
   expectedUnitPriceHt?: string | null; deliveredUnitPriceHt?: string | null };
 type Line = CreditLineInit & { key: number };
 type Item = { id: string; name: string; unit: string; category: string };

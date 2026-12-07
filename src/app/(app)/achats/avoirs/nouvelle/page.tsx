@@ -37,7 +37,7 @@ export default async function NewCreditRequestPage({ searchParams }: { searchPar
       reference = `Facture ${r.invoice.invoiceNumber} : ajoutez les produits concernés`;
     }
   }
-  // Prix mercuriale du fournisseur (v0.243) : préremplit « Prix mercuriale » d'une erreur de prix.
+  // Prix mercuriale du fournisseur (v0.246) : préremplit « Prix mercuriale » d'une erreur de prix.
   const offers = supplierId ? await offerPricesFor(s.ctx, supplierId, items.map((i) => ({ id: i.id, unit: i.unit, supplierRef: null }))) : new Map();
   const mercuriale = Object.fromEntries([...offers].filter(([, o]) => o.price).map(([k, o]) => [k, o.price!]));
   // Un fournisseur archivé lié à la commande reste sélectionnable.

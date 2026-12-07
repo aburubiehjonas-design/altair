@@ -429,7 +429,7 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.fill('[aria-label="Date limite Tomates E2E"]', dlc);
   await p.fill('[aria-label="Numéro de lot Tomates E2E"]', "LOT-E2E");
   const orderUrl = p.url().split("?")[0];
-  // v0.243 : la tomate manquante crée la demande d'avoir toute seule, ouverte pour être relue et envoyée d'un clic.
+  // v0.246 : la tomate manquante crée la demande d'avoir toute seule, ouverte pour être relue et envoyée d'un clic.
   await p.click("button:has-text('Valider la réception')");
   await p.getByText(/Écart à la livraison : demande DA-\d{4}-\d{4} créée automatiquement \(12,35 € HT\)/).waitFor();
   const creditUrl = p.url().split("?")[0];

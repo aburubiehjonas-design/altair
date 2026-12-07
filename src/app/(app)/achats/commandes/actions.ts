@@ -97,8 +97,8 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
   const id = str(f, "id");
   try { await receiveOrder(s.ctx, id, input); } catch (e) { return toError(e); }
   // Écart avec la commande (manquant, prix du BL au-dessus de la mercuriale) : la demande d'avoir est créée toute seule
-  // (v0.243) et s'ouvre pour être relue et envoyée d'un clic. Une erreur ici n'annule jamais la réception enregistrée.
-  // Températures relevées (v0.243) : registre HACCP des contrôles à réception, rattaché à la commande.
+  // (v0.246) et s'ouvre pour être relue et envoyée d'un clic. Une erreur ici n'annule jamais la réception enregistrée.
+  // Températures relevées (v0.246) : registre HACCP des contrôles à réception, rattaché à la commande.
   const temps = ids.flatMap((lineId) => {
     const t = str(f, `rt:${lineId}`).trim(), c = str(f, `rc:${lineId}`);
     return t && RECEPTION_CATEGORIES.some((x) => x.code === c) ? [{ lineId, category: c as ReceptionCategory, temperature: t, dlc: str(f, `rd:${lineId}`) || null, lotNumber: str(f, `rl:${lineId}`) || null }] : [];
