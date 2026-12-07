@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
-import { cancelVisit, recordVisit, renewSignLink, saveContract, setTrapPlan } from "@/lib/services/pest-control";
+import { addPestDocuments, cancelVisit, recordVisit, removePestDocument, renewSignLink, saveContract, setTrapPlan, type PestDocKind } from "@/lib/services/pest-control";
 import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-actions";
 import { publicOrigin } from "@/lib/http/public-origin";
@@ -24,6 +24,8 @@ export async function saveContractAction(_p: FormState, f: FormData): Promise<Fo
     });
     const file = f.get("trapPlan");
     if (file instanceof File && file.size > 0) await setTrapPlan(s.ctx, c.id, { bytes: new Uint8Array(await file.arrayBuffer()), mime: file.type });
+    const docs = await docsOf(f);
+    if (docs.length) await addPestDocuments(s.ctx, "contrat", c.id, docs);
   } catch (e) { return toHygieneError(e); }
   revalidatePath("/haccp/nuisibles");
   return { status: "success", message: "Contrat enregistré." };
@@ -34,10 +36,13 @@ export async function recordVisitAction(_p: FormState, f: FormData): Promise<For
   const withSignLink = f.get("signLink") === "1";
   let token: string | null;
   try {
-    ({ token } = await recordVisit(s.ctx, {
+    let visitId: string;
+    ({ token, visit: { id: visitId } } = await recordVisit(s.ctx, {
       establishmentId: str(f, "establishmentId"), visitOn: str(f, "visitOn"), kind: str(f, "kind") === "curatif" ? "curatif" : "contrat", technicianName: str(f, "technicianName"),
       activity: str(f, "activity"), pests: f.getAll("pests").map(String), findings: str(f, "findings"), actions: str(f, "actions"), recommendations: str(f, "recommendations"), products: str(f, "products"),
     }, { withSignLink }));
+    const docs = await docsOf(f);
+    if (docs.length) await addPestDocuments(s.ctx, "bon_passage", visitId, docs);
   } catch (e) { return toHygieneError(e); }
   revalidatePath("/haccp", "layout");
   return token ? { status: "success", message: "Passage enregistré.", link: await signUrl(token), linkLabel: LINK_LABEL } : { status: "success", message: "Passage enregistré." };
@@ -56,4 +61,26 @@ export async function cancelVisitAction(_p: FormState, f: FormData): Promise<For
   try { await cancelVisit(s.ctx, str(f, "id"), str(f, "reason")); } catch (e) { return toHygieneError(e); }
   revalidatePath("/haccp/nuisibles");
   return { status: "success", message: "Passage annulé (conservé au registre avec le motif)." };
+}
+
+/** Fichiers envoyés sous le nom « doc » (photo ou PDF). */
+async function docsOf(f: FormData) {
+  const files = f.getAll("doc").filter((x): x is File => x instanceof File && x.size > 0);
+  return Promise.all(files.map(async (x) => ({ bytes: new Uint8Array(await x.arrayBuffer()), name: x.name })));
+}
+
+/** Joindre le bon de passage ou le contrat (v0.249). Le client envoie un fichier par requête (limite d'envoi 5 Mo). */
+export async function addPestDocAction(_p: FormState, f: FormData): Promise<FormState> {
+  const kind: PestDocKind = str(f, "kind") === "contrat" ? "contrat" : "bon_passage";
+  const s = await requirePage(kind === "contrat" ? "haccp.manage" : "haccp.record");
+  try { await addPestDocuments(s.ctx, kind, str(f, "targetId"), await docsOf(f)); } catch (e) { return toHygieneError(e); }
+  revalidatePath("/haccp/nuisibles");
+  return { status: "success", message: "Document ajouté." };
+}
+
+export async function removePestDocAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("haccp.record");
+  try { await removePestDocument(s.ctx, str(f, "id")); } catch (e) { return toHygieneError(e); }
+  revalidatePath("/haccp/nuisibles");
+  return { status: "success", message: "Document retiré (gardé dans l'historique)." };
 }

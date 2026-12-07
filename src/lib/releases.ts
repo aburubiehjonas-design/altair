@@ -28,6 +28,28 @@ export const RELEASES = [
       ],
     },
     {
+      ],
+    },
+    {
+    version: "0.249.0",
+    date: "2026-12-07",
+    title: "HACCP : plusieurs photos, documents nuisibles, module allégé",
+    highlights: [
+      { text: "Traçabilité : plusieurs photos par étiquette (appareil photo ou galerie). Sur chaque étiquette enregistrée, ajoutez-en d'autres ou retirez-en autant que vous voulez.", href: "/haccp/tracabilite" },
+      { text: "Nuisibles : joignez le bon du passage (photo ou PDF) en notant un passage ou plus tard, et déposez votre contrat de dératisation dans « Contrat du prestataire ».", href: "/haccp/nuisibles" },
+      { text: "Retirés de l'HACCP : Actions correctives, Rappels de produits, Qualité des plats et la température du camion à la livraison. Ce qui a déjà été enregistré est gardé." },
+    ],
+  },
+  {
+    version: "0.248.0",
+    date: "2026-12-07",
+    title: "Pointeuse : la caméra autorisée une seule fois",
+    highlights: [
+      { text: "Sur la tablette de pointage, la caméra reste prête entre deux pointages : l'autorisation n'est plus redemandée à chaque photo.", href: "/pointeuse/borne" },
+      { text: "Si la tablette la redemande encore, réglez la caméra sur « Autoriser » pour ALTAIR dans le navigateur (Safari sur iPad, Chrome sur Android)." },
+    ],
+  },
+  {
     version: "0.247.0",
     date: "2026-12-07",
     title: "Export PDF et Excel dans la paie, fériés et dates importantes au planning",

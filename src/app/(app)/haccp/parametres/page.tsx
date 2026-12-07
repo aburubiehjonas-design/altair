@@ -13,7 +13,6 @@ export default async function HaccpSettingsPage() {
   const t = s.tablet;
   const links = [
     { href: "/haccp/equipements", label: "Équipements et températures attendues", hint: "Frigos, chambres froides, congélateurs suivis" },
-    { href: "/haccp/actions-correctives", label: "Actions correctives", hint: "Écarts détectés et mesures prises" },
     { href: "/haccp/temperatures-produit", label: "Températures produit", hint: "Refroidissement, remise en température, cœur" },
     { href: "/haccp/receptions", label: "Réceptions", hint: "Livraisons contrôlées" },
     ...(!t && hasPermission(s.ctx, "haccp.manage") ? [{ href: "/haccp/appareils", label: "Tablettes et téléphones HACCP", hint: "Code de l'établissement, ajouter ou retirer un appareil" }] : []),

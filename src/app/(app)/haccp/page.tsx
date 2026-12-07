@@ -57,7 +57,6 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
             {[
               ...(canRecord ? [{ href: `/haccp/receptions/nouvelle${q}`, title: "Contrôler une livraison", hint: "Température, DLC, emballage", icon: Truck, alert: false }] : []),
               { href: `/haccp/temperatures-produit${q}`, title: "Températures produit", hint: tr!.productTemps.inProgress ? `${tr!.productTemps.inProgress} en cours à terminer` : "Refroidissement, remise en T°", icon: Flame, alert: tr!.productTemps.inProgress > 0 },
-              { href: `/haccp/actions-correctives${q}`, title: "Actions correctives", hint: ca!.open ? `${ca!.open} écart(s) à traiter` : "Aucun écart à traiter", icon: ShieldAlert, alert: ca!.open > 0 },
               ...(tasksToday ? [{ href: `/taches${q}`, title: "Tâches du jour", hint: tasksToday.tasks.length ? `${tasksToday.done}/${tasksToday.tasks.length} faites${tasksToday.late ? `, ${tasksToday.late} en retard` : ""}` : "Aucune tâche prévue", icon: ClipboardCheck, alert: tasksToday.late > 0 }] : []),
               ...(canReport ? [{ href: `/maintenance/panne${q}`, title: "Signaler une panne", hint: "Équipement, gravité, photo", icon: Wrench, alert: false }] : []),
               { href: `/haccp/suivi${q}`, title: "Suivi par jour", hint: "Fait / prévu sur 7 jours", icon: CalendarCheck, alert: false },
@@ -70,11 +69,6 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               </Link>
             ))}
           </nav>
-          {ca!.open > 0 && (
-            <Alert tone="danger" title={`${ca!.open} action(s) corrective(s) à traiter`}>
-              Écarts détectés automatiquement ou signalés par l&apos;équipe. <Link href={`/haccp/actions-correctives${q}`} className="underline underline-offset-2">Noter l&apos;action menée</Link>
-            </Alert>
-          )}
           {opened.length > 0 && (
             <Card id="entames">
               <CardTitle hint="D'après les étiquettes d'ouverture et de production prises en photo : à jeter s'ils sont encore en cuisine.">{`Entamés et préparations à DLC (${opened.length})`}</CardTitle>
