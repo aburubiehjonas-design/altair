@@ -41,33 +41,100 @@ export const traceSchema = z.object({
 });
 export type TraceInput = z.input<typeof traceSchema>;
 
-export async function recordTrace(ctx: AccessContext, input: TraceInput, photo: Uint8Array | null, dbx: DB = defaultDb) {
+/** Photos par étiquette (v0.249) : autant que voulu dans la limite du raisonnable, ajoutées à tout moment. */
+export const MAX_TRACE_PHOTOS = 30;
+
+/** Vérifie chaque photo (5 Mo, JPEG/PNG/WebP) et renvoie son type. */
+function checkPhotos(photos: Uint8Array[]) {
+  return photos.map((p) => {
+    if (p.length > MAX_PHOTO_BYTES) throw new HaccpError("Photo trop lourde : 5 Mo au maximum.");
+    const mime = sniffMime(p);
+    if (!mime || !mime.startsWith("image/")) throw new HaccpError("La photo doit être une image JPEG, PNG ou WebP.");
+    return { data: p, mime };
+  });
+}
+const asList = (photos: Uint8Array[] | Uint8Array | null) => (photos instanceof Uint8Array ? [photos] : photos ?? []).filter((p) => p.length > 0);
+
+async function insertPhotos(tx: DB, ctx: AccessContext, traceLabelId: string, establishmentId: string, photos: { data: Uint8Array; mime: string }[]) {
+  if (!photos.length) return [];
+  return tx.insert(schema.traceLabelPhotos).values(photos.map((p) => ({
+    organizationId: ctx.organizationId, establishmentId, traceLabelId, data: Buffer.from(p.data), mime: p.mime, size: p.data.length, addedBy: ctx.userId,
+  }))).returning({ id: schema.traceLabelPhotos.id });
+}
+
+export async function recordTrace(ctx: AccessContext, input: TraceInput, photo: Uint8Array[] | Uint8Array | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.record");
   const data = traceSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
-  let mime: string | null = null;
-  if (photo && photo.length) {
-    if (photo.length > MAX_PHOTO_BYTES) throw new HaccpError("Photo trop lourde : 5 Mo au maximum.");
-    mime = sniffMime(photo);
-    if (!mime || !mime.startsWith("image/")) throw new HaccpError("La photo doit être une image JPEG, PNG ou WebP.");
-  } else if (!data.lotNumber && !data.dlc) throw new HaccpError("Prenez l'étiquette en photo ou saisissez au moins le lot ou la DLC.");
+  const list = asList(photo);
+  if (list.length > MAX_TRACE_PHOTOS) throw new HaccpError(`${MAX_TRACE_PHOTOS} photos au maximum par étiquette.`);
+  const photos = checkPhotos(list);
+  if (!photos.length && !data.lotNumber && !data.dlc) throw new HaccpError("Prenez l'étiquette en photo ou saisissez au moins le lot ou la DLC.");
   if (data.itemId) {
     const [it] = await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
     if (!it) throw new HaccpError("Produit introuvable.");
   }
   return dbx.transaction(async (tx) => {
     const [row] = await tx.insert(schema.traceLabels).values({
-      organizationId: ctx.organizationId, establishmentId: data.establishmentId, photo: mime ? Buffer.from(photo!) : null, photoMime: mime, photoSize: mime ? photo!.length : null,
+      organizationId: ctx.organizationId, establishmentId: data.establishmentId,
       itemId: data.itemId, productLabel: data.productLabel, brand: data.brand, supplierName: data.supplierName, weight: data.weight, dlc: data.dlc, usage: data.usage,
       lotNumber: data.lotNumber, allergens: data.allergens, productionName: data.productionName, comment: data.comment, recordedBy: ctx.userId,
     }).returning({ id: schema.traceLabels.id, takenAt: schema.traceLabels.takenAt });
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "trace.record", entityType: "trace_label", entityId: row!.id, after: { ...data, photo: !!mime } });
+    await insertPhotos(tx as unknown as DB, ctx, row!.id, data.establishmentId, photos);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "trace.record", entityType: "trace_label", entityId: row!.id, after: { ...data, photos: photos.length } });
     return row!;
   });
 }
 
+/** Étiquette de l'organisation, avec contrôle de l'établissement. */
+async function loadTrace(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new HaccpError("Étiquette introuvable.");
+  const [t] = await dbx.select({ id: schema.traceLabels.id, establishmentId: schema.traceLabels.establishmentId, cancelledAt: schema.traceLabels.cancelledAt })
+    .from(schema.traceLabels).where(and(eq(schema.traceLabels.id, id), eq(schema.traceLabels.organizationId, ctx.organizationId)));
+  if (!t) throw new HaccpError("Étiquette introuvable.");
+  await requireEstablishment(ctx, t.establishmentId, dbx);
+  return t;
+}
+
+/** Ajouter des photos à une étiquette déjà enregistrée, autant de fois que voulu (v0.249). */
+export async function addTracePhotos(ctx: AccessContext, traceId: string, photos: Uint8Array[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const t = await loadTrace(ctx, traceId, dbx);
+  if (t.cancelledAt) throw new HaccpError("Cette étiquette est annulée.");
+  const checked = checkPhotos(asList(photos));
+  if (!checked.length) throw new HaccpError("Choisissez au moins une photo.");
+  const P = schema.traceLabelPhotos;
+  return dbx.transaction(async (tx) => {
+    await tx.select({ id: schema.traceLabels.id }).from(schema.traceLabels).where(eq(schema.traceLabels.id, t.id)).for("update");
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(P).where(and(eq(P.traceLabelId, t.id), isNull(P.removedAt))) as [{ n: number }];
+    if (n + checked.length > MAX_TRACE_PHOTOS) throw new HaccpError(`${MAX_TRACE_PHOTOS} photos au maximum par étiquette (déjà ${n}).`);
+    const rows = await insertPhotos(tx as unknown as DB, ctx, t.id, t.establishmentId, checked);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "trace.photo_add", entityType: "trace_label", entityId: t.id, after: { photos: rows.map((r) => r.id) } });
+    return rows;
+  });
+}
+
+/** Retirer une photo : elle disparaît de l'écran mais reste en base avec qui l'a retirée et quand (jamais effacée). */
+export async function removeTracePhoto(ctx: AccessContext, photoId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  if (!isUuid(photoId)) throw new HaccpError("Photo introuvable.");
+  const P = schema.traceLabelPhotos;
+  const [p] = await dbx.select({ id: P.id, traceLabelId: P.traceLabelId, removedAt: P.removedAt }).from(P).where(and(eq(P.id, photoId), eq(P.organizationId, ctx.organizationId)));
+  if (!p) throw new HaccpError("Photo introuvable.");
+  const t = await loadTrace(ctx, p.traceLabelId, dbx);
+  if (t.cancelledAt) throw new HaccpError("Cette étiquette est annulée.");
+  if (p.removedAt) return;
+  await dbx.transaction(async (tx) => {
+    await tx.update(P).set({ removedAt: new Date(), removedBy: ctx.userId }).where(and(eq(P.id, p.id), isNull(P.removedAt)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "trace.photo_remove", entityType: "trace_label", entityId: t.id, before: { photo: p.id } });
+  });
+}
+
+/** Photos visibles d'une étiquette, dans l'ordre d'ajout. */
+const activePhotoIds = sql<string[]>`coalesce((select array_agg(p.id::text order by p.created_at, p.id) from trace_label_photos p where p.trace_label_id = ${schema.traceLabels.id} and p.removed_at is null), '{}')`;
+
 const traceColumns = {
-  id: schema.traceLabels.id, establishmentId: schema.traceLabels.establishmentId, takenAt: schema.traceLabels.takenAt, hasPhoto: sql<boolean>`${schema.traceLabels.photo} IS NOT NULL`,
+  id: schema.traceLabels.id, establishmentId: schema.traceLabels.establishmentId, takenAt: schema.traceLabels.takenAt, hasPhoto: sql<boolean>`exists (select 1 from trace_label_photos p where p.trace_label_id = ${schema.traceLabels.id} and p.removed_at is null)`, photoIds: activePhotoIds,
   productLabel: schema.traceLabels.productLabel, brand: schema.traceLabels.brand, supplierName: schema.traceLabels.supplierName, weight: schema.traceLabels.weight,
   dlc: schema.traceLabels.dlc, usage: schema.traceLabels.usage, lotNumber: schema.traceLabels.lotNumber, allergens: schema.traceLabels.allergens,
   productionName: schema.traceLabels.productionName, comment: schema.traceLabels.comment, cancelledAt: schema.traceLabels.cancelledAt, cancelReason: schema.traceLabels.cancelReason,
@@ -89,14 +156,17 @@ export async function listTraces(ctx: AccessContext, establishmentIds: string[],
     .orderBy(desc(t.takenAt)).limit(opts.limit ?? 2000);
 }
 
+/** Une photo par son identifiant ; un identifiant d'étiquette (anciens liens) donne sa première photo visible. */
 export async function readTracePhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
   if (!isUuid(id)) throw new HaccpError("Photo introuvable.");
-  const [r] = await dbx.select({ establishmentId: schema.traceLabels.establishmentId, photo: schema.traceLabels.photo, mime: schema.traceLabels.photoMime })
-    .from(schema.traceLabels).where(and(eq(schema.traceLabels.id, id), eq(schema.traceLabels.organizationId, ctx.organizationId)));
-  if (!r || !r.photo || !r.mime) throw new HaccpError("Photo introuvable.");
-  await requireEstablishment(ctx, r.establishmentId, dbx);
-  return { data: r.photo, mime: r.mime };
+  const P = schema.traceLabelPhotos;
+  const cols = { traceLabelId: P.traceLabelId, data: P.data, mime: P.mime };
+  let [r] = await dbx.select(cols).from(P).where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
+  if (!r) [r] = await dbx.select(cols).from(P).where(and(eq(P.traceLabelId, id), eq(P.organizationId, ctx.organizationId), isNull(P.removedAt))).orderBy(asc(P.createdAt), asc(P.id)).limit(1);
+  if (!r) throw new HaccpError("Photo introuvable.");
+  await loadTrace(ctx, r.traceLabelId, dbx);
+  return { data: r.data, mime: r.mime };
 }
 
 export async function cancelTrace(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
@@ -119,7 +189,7 @@ export async function cancelTrace(ctx: AccessContext, id: string, reason: string
 export const UNIDENTIFIED_TRACE_LABEL = "Étiquette à identifier";
 
 /**
- * Compléter une étiquette prise en rafale : un nouvel enregistrement détaillé reprend la photo d'origine, et l'étiquette
+ * Compléter une étiquette prise en rafale : un nouvel enregistrement détaillé reprend ses photos, et l'étiquette
  * en rafale est annulée avec le motif « Complétée » (jamais modifiée : les enregistrements HACCP ne s'éditent pas).
  * Ouvert à toute personne qui enregistre (haccp.record), seulement pour une étiquette « à identifier » non annulée.
  */
@@ -127,7 +197,7 @@ export async function completeTrace(ctx: AccessContext, id: string, input: Omit<
   assertPermission(ctx, "haccp.record");
   if (!isUuid(id)) throw new HaccpError("Étiquette introuvable.");
   const T = schema.traceLabels;
-  const [old] = await dbx.select({ id: T.id, establishmentId: T.establishmentId, productLabel: T.productLabel, photo: T.photo, cancelledAt: T.cancelledAt })
+  const [old] = await dbx.select({ id: T.id, establishmentId: T.establishmentId, productLabel: T.productLabel, cancelledAt: T.cancelledAt })
     .from(T).where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
   if (!old) throw new HaccpError("Étiquette introuvable.");
   await requireEstablishment(ctx, old.establishmentId, dbx);
@@ -138,15 +208,16 @@ export async function completeTrace(ctx: AccessContext, id: string, input: Omit<
   return dbx.transaction(async (tx) => {
     const [cur] = await tx.select({ cancelledAt: T.cancelledAt }).from(T).where(eq(T.id, id)).for("update");
     if (cur!.cancelledAt) throw new HaccpError("Cette étiquette vient d'être complétée par quelqu'un d'autre.");
-    const photo = old.photo ? new Uint8Array(old.photo) : null;
-    const mime = photo ? sniffMime(photo) : null;
     const [row] = await tx.insert(T).values({
-      organizationId: ctx.organizationId, establishmentId: old.establishmentId, photo: photo && mime ? Buffer.from(photo) : null, photoMime: photo && mime ? mime : null, photoSize: photo && mime ? photo.length : null,
+      organizationId: ctx.organizationId, establishmentId: old.establishmentId,
       itemId: data.itemId, productLabel: data.productLabel, brand: data.brand, supplierName: data.supplierName, weight: data.weight, dlc: data.dlc, usage: data.usage,
       lotNumber: data.lotNumber, allergens: data.allergens, productionName: data.productionName, comment: data.comment, recordedBy: ctx.userId,
     }).returning({ id: T.id });
     await tx.update(T).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: "Complétée : remplacée par l'étiquette détaillée" }).where(eq(T.id, id));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "trace.complete", entityType: "trace_label", entityId: row!.id, before: { id }, after: { ...data, photo: !!mime } });
+    // Les photos visibles de l'étiquette en rafale passent sur l'étiquette complétée (copie : l'original reste intact).
+    const copied = await tx.execute(sql`INSERT INTO trace_label_photos (organization_id, establishment_id, trace_label_id, data, mime, size, added_by, created_at)
+      SELECT organization_id, establishment_id, ${row!.id}, data, mime, size, added_by, created_at FROM trace_label_photos WHERE trace_label_id = ${id} AND removed_at IS NULL`);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "trace.complete", entityType: "trace_label", entityId: row!.id, before: { id }, after: { ...data, photos: Number((copied as { rowCount?: number }).rowCount ?? 0) } });
     return row!;
   });
 }

@@ -70,7 +70,9 @@ describe("traçabilité en rafale", () => {
     const quick = await recordTrace(cuisine, { establishmentId: est, productLabel: UNIDENTIFIED_TRACE_LABEL, usage: "ouverture" }, PNG);
     const done = await completeTrace(cuisine, quick.id, { productLabel: "Crème 35 %", usage: "ouverture", lotNumber: "C123", dlc: "2026-12-05" });
     const [neu] = await db.select().from(schema.traceLabels).where(eq(schema.traceLabels.id, done.id));
-    expect(neu).toMatchObject({ productLabel: "Crème 35 %", lotNumber: "C123", photoSize: PNG.length, cancelledAt: null });
+    expect(neu).toMatchObject({ productLabel: "Crème 35 %", lotNumber: "C123", cancelledAt: null });
+    const photos = await db.select().from(schema.traceLabelPhotos).where(eq(schema.traceLabelPhotos.traceLabelId, done.id));
+    expect(photos.map((p) => p.size)).toEqual([PNG.length]);
     const [old] = await db.select().from(schema.traceLabels).where(eq(schema.traceLabels.id, quick.id));
     expect(old!.cancelReason).toMatch(/Complétée/);
     await expect(completeTrace(cuisine, quick.id, { productLabel: "X", usage: "ouverture" })).rejects.toThrow(/annulée ou déjà complétée/);

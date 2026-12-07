@@ -1,0 +1,74 @@
+"use client";
+import { useActionState, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { addPestDocAction, removePestDocAction } from "./actions";
+import type { FormState } from "@/components/ui/action-form";
+import { shrinkPhoto } from "@/lib/web/shrink-photo";
+
+type Doc = { id: string; mime: string; name: string | null };
+const idle: FormState = { status: "idle", message: null };
+
+/** Fichiers prêts à l'envoi : photos réduites dans le navigateur, PDF tels quels. */
+async function prepare(f: File): Promise<{ blob: Blob; name: string }> {
+  if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) return { blob: f, name: f.name };
+  return { blob: await shrinkPhoto(f), name: f.name.replace(/\.\w+$/, "") + ".jpg" };
+}
+
+/**
+ * Documents d'un contrat ou d'un passage nuisibles (v0.249) : voir, retirer (masqué, gardé en base), en ajouter autant que voulu.
+ * Chaque fichier part dans sa propre requête : la limite d'envoi du serveur (5 Mo) s'applique fichier par fichier.
+ */
+export function PestDocs({ kind, targetId, docs, canEdit, addLabel }: { kind: "contrat" | "bon_passage"; targetId: string; docs: Doc[]; canEdit: boolean; addLabel: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [r, remove, removing] = useActionState(removePestDocAction, idle);
+  const input = useRef<HTMLInputElement>(null);
+  const send = async (files: FileList | null) => {
+    const list = Array.from(files ?? []);
+    if (!list.length) return;
+    setBusy(true); setError(null);
+    for (const f of list) {
+      const { blob, name } = await prepare(f);
+      const fd = new FormData();
+      fd.set("kind", kind); fd.set("targetId", targetId); fd.append("doc", blob, name);
+      const res = await addPestDocAction(idle, fd);
+      if (res.status === "error") { setError(`${f.name} : ${res.message}`); break; }
+    }
+    if (input.current) input.current.value = "";
+    setBusy(false);
+    router.refresh();
+  };
+  const label = kind === "contrat" ? "Contrat" : "Bon de passage";
+  return (
+    <div className="mt-2" data-pest-docs={kind}>
+      <ul className="flex flex-wrap items-center gap-2">
+        {docs.map((d, i) => (
+          <li key={d.id} className="relative">
+            <a href={`/haccp/nuisibles/document/${d.id}`} target="_blank" rel="noopener noreferrer" title={d.name ?? undefined}>
+              {d.mime === "application/pdf"
+                ? <span className="grid h-16 w-16 place-items-center rounded-[10px] border border-border bg-surface-2 text-xs font-semibold text-danger">PDF</span>
+                // eslint-disable-next-line @next/next/no-img-element
+                : <img src={`/haccp/nuisibles/document/${d.id}`} alt={`${label} ${i + 1}`} loading="lazy" className="h-16 w-16 rounded-[10px] border border-border object-cover" />}
+            </a>
+            {canEdit && (
+              <form action={remove} onSubmit={(e) => { if (!confirm("Retirer ce document ? Il ne s'affichera plus mais reste gardé dans l'historique.")) e.preventDefault(); }}>
+                <input type="hidden" name="id" value={d.id} />
+                <button type="submit" disabled={removing} aria-label={`Retirer ${label.toLowerCase()} ${i + 1}`} className="absolute -right-1.5 -top-1.5 grid h-7 w-7 place-items-center rounded-full border border-border bg-surface text-base leading-none text-danger shadow-xs disabled:opacity-50">×</button>
+              </form>
+            )}
+          </li>
+        ))}
+        {canEdit && (
+          <li>
+            <input ref={input} id={`doc-${kind}-${targetId}`} type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={(e) => void send(e.target.files)} />
+            <label htmlFor={`doc-${kind}-${targetId}`} className="inline-flex h-16 cursor-pointer items-center gap-2 rounded-[10px] border-2 border-dashed border-accent/50 bg-accent-soft px-3 text-sm font-semibold text-accent touch-manipulation">
+              <span className="text-xl leading-none" aria-hidden>＋</span>{busy ? "Envoi…" : addLabel}
+            </label>
+          </li>
+        )}
+      </ul>
+      {(error || r.status === "error") && <p role="alert" className="mt-1 text-xs text-danger">{error ?? r.message}</p>}
+    </div>
+  );
+}

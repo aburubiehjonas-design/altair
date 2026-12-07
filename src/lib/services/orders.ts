@@ -362,7 +362,7 @@ export async function getOrder(ctx: AccessContext, id: string, dbx: DB = default
   if (!o) return null;
   const [sup] = await dbx.select().from(schema.suppliers).where(eq(schema.suppliers.id, o.supplierId));
   const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, o.establishmentId));
-  const lines = await dbx.select({ line: schema.purchaseOrderLines, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category, supplierRef: schema.purchaseItems.supplierRef })
+  const lines = await dbx.select({ line: schema.purchaseOrderLines, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category, family: schema.purchaseItems.family, supplierRef: schema.purchaseItems.supplierRef })
     .from(schema.purchaseOrderLines).innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
     .where(eq(schema.purchaseOrderLines.orderId, id)).orderBy(asc(schema.purchaseOrderLines.position));
   const [invoice] = await dbx.select({ id: schema.purchaseInvoices.id, number: schema.purchaseInvoices.invoiceNumber }).from(schema.purchaseInvoices)

@@ -4,9 +4,32 @@
 
 ### Ajouté (Jonas, 07/12/2026 : « quand Inviter un membre […] mettre le ROLE ou plusieurs a une seule personne il aura vu et lecture et modification juste sur les modules concernés » ; maquette validée par carte)
 - **Rôles par module** à l'invitation et dans « Modifier l'accès » (Administration › Membres) : une ligne par module du compte (packs HACCP, RH & Planning, Achats), niveau « Aucun », « Lecture seule » ou « Lecture et modification », plusieurs modules possibles. Catalogue `src/lib/auth/module-roles.ts` (lecture seule = droits `.view` seulement, vérifié par un test ; aucun droit de direction, tableau de bord, finances ou membres).
-- **Pas de second système de droits** : nouveau rôle de base `module` (« Rôles par module », aucun droit propre, migration `0160_role_par_module` : valeur ajoutée à l'énumération `member_role`), les droits des modules choisis sont enregistrés dans `memberships.permissions_added` comme les accès personnalisés. Menu, onglets du téléphone, page d'arrivée et contrôles serveur suivent ces droits réels (navigation existante). Changer vers un rôle complet efface les droits de module ; l'inverse remplace les accès personnalisés.
+- **Pas de second système de droits** : nouveau rôle de base `module` (« Rôles par module », aucun droit propre, migration `0159_role_par_module` : valeur ajoutée à l'énumération `member_role`), les droits des modules choisis sont enregistrés dans `memberships.permissions_added` comme les accès personnalisés. Menu, onglets du téléphone, page d'arrivée et contrôles serveur suivent ces droits réels (navigation existante). Changer vers un rôle complet efface les droits de module ; l'inverse remplace les accès personnalisés.
 - Liste des membres : pastilles de couleur « HACCP · lecture et modification », « Achats · lecture » ; e-mail d'invitation : modules et niveaux. Audit `member.invite` / `member.update` avec les droits donnés.
 - Rôle complet (directeur, administrateur, comptable…) toujours disponible dans le volet replié « Ou donner un rôle complet ».
+
+## [0.250.0] — 07/12/2026 — Réception automatique : avoir créé tout seul, écart de prix calculé, températures HACCP
+
+### Ajouté (Jonas, 07/12/2026 : « crée automatiquement l'avoir et envoi automatique » ; choix « Créé seul, envoyé en 1 clic »)
+- **Avoir automatique** : à la validation d'une réception qui garde un écart (produit manquant, prix du BL au-dessus du prix commandé), la demande d'avoir est créée toute seule (`credit-auto.ts`, règles `suggestionsFromOrder` déjà en place), avec la photo du bon de livraison jointe, et s'ouvre pour relecture. Jamais deux demandes pour la même commande ; un manquant livré plus tard (reliquat) n'en crée pas.
+- **Envoyer au fournisseur** (un clic) : e-mail depuis la boîte d'envoi du restaurant (adresse de la fiche, sinon boîte « commandes »), BL joint (photo ou PDF), demande passée « Envoyée ». Sans boîte ou sans adresse : message clair, e-mail prérempli toujours possible.
+- **Erreur de prix** (Jonas : « prix mercuriale, prix du BL et automatiquement le calcul de la différence ») : chaque ligne porte prix mercuriale, prix du BL et différence calculée par ALTAIR (`credit_request_lines.expected_unit_price_ht` / `delivered_unit_price_ht`, migration `0158_avoir_ecart_prix`), sur l'avoir automatique comme sur l'avoir créé à la main (prix mercuriale prérempli depuis la mercuriale du fournisseur), dans l'e-mail et le document imprimable.
+- **Températures à la réception** : pour chaque produit frais ou surgelé (catégorie devinée par le nom et la famille, `reception-category.ts`), un champ température dans la réception de la commande ; les relevés partent au registre HACCP des contrôles à réception, rattachés à la commande (au-dessus du seuil : « acceptée avec réserves » et action corrective). Pas de température du camion (Jonas).
+- Pièces jointes d'e-mail : images JPEG, PNG, WebP acceptées en plus du PDF.
+
+## [0.249.0] — 07/12/2026 — HACCP : plusieurs photos, documents nuisibles, module allégé
+
+### Ajouté (Jonas, 07/12/2026)
+- **Traçabilité : plusieurs photos par étiquette** (« je peux envoyer plusieurs photos, modifier, ajouter autant que je veux ») : nouvelle table `trace_label_photos` (migration `0157_photos_documents_haccp`, photos d'origine recopiées). Saisie : appareil photo ou galerie (plusieurs à la fois, 8 par envoi, réduites dans le navigateur) ; sur chaque étiquette, « + Photo » ajoute, « × » retire (30 au plus). Une photo retirée est masquée, jamais effacée (qui, quand ; garde `altair_removal_only_guard`). Compléter une étiquette en rafale reprend toutes ses photos. Anciens liens `/haccp/tracabilite/photo/<étiquette>` : première photo.
+- **Nuisibles : bon de passage et contrat** (« ajouter le bon du passage », « mettre mon contrat des nuisibles ») : table `pest_control_documents` (photo ou PDF, type lu dans le fichier, 5 Mo chacun, 20 par passage ou contrat). Bon joint en notant le passage ou ensuite sur le passage (droit d'enregistrer) ; contrat déposé dans « Contrat du prestataire » (droit de gérer). Retrait masqué, gardé en base. Envoi d'un fichier par requête (limite serveur 5 Mo).
+
+### Retiré (Jonas, 07/12/2026 : « ça sert à rien », « à enlever »)
+- **Actions correctives** (onglet, tuiles de l'accueil et de la tablette, bandeau, lien des paramètres et des températures, alerte), **Rappels de produits** et **Qualité des plats** (registres) : plus aucun lien. Pages et données gardées. La notification d'un relevé hors plage mène désormais à l'historique des températures.
+- **T° du camion** au contrôle à réception : champ retiré ; les contrôles passés la gardent (affichée seulement si renseignée).
+## [0.248.0] — 07/12/2026 — Pointeuse : la caméra n'est plus redemandée à chaque photo
+
+### Corrigé (Jonas, 07/12/2026 : « à chaque fois ça redemande d'accepter l'allumage de la caméra pour la photo »)
+- **Borne de pointage** : la caméra est ouverte une seule fois puis gardée en veille entre deux pointages (pistes désactivées, aucune image transmise), au lieu d'être rouverte et refermée à chaque photo, ce qui faisait redemander l'autorisation sur tablette (Safari sur iPad, application installée, navigateur réglé sur « Demander »). Elle est fermée en quittant la page et rouverte si l'appareil l'a coupée ; « Réessayer » la rouvre. Message d'aide si elle reste refusée : réglage « Autoriser » de Safari (iPad) ou de Chrome (Android).
 
 ## [0.247.0] — 07/12/2026 — Export PDF et Excel dans la préparation de la paie, fériés et dates importantes au planning
 

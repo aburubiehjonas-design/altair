@@ -9,6 +9,7 @@ import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
 import { cancelVisitAction, recordVisitAction, renewSignLinkAction, saveContractAction } from "./actions";
+import { PestDocs } from "./pest-docs";
 
 export const metadata: Metadata = { title: "Nuisibles" };
 const fr = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -25,7 +26,7 @@ export default async function PestPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Nuisibles"
-        description="Le contrat du prestataire (n° Certibiocide, passages prévus, plan des pièges) et chaque passage, signé par le technicien sur un lien. Une activité constatée, un passage en retard ou un contrat échu ouvre une action corrective et prévient les responsables. Tout est repris dans le dossier HACCP."
+        description="Le contrat du prestataire (document, n° Certibiocide, passages prévus, plan des pièges) et chaque passage avec son bon, signé par le technicien sur un lien. Une activité constatée prévient les responsables. Tout est repris dans le dossier HACCP."
         actions={<EstablishmentPicker action="/haccp/nuisibles" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est || !o ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
@@ -63,6 +64,12 @@ export default async function PestPage({ searchParams }: { searchParams: Promise
                     <p className="text-[11px] text-muted">Signé par {v.signerName} le {fmtDateTime(new Date(v.signedAt!))}</p>
                   </div>
                 )}
+                {(v.documents.length > 0 || (canRecord && !v.cancelledAt)) && (
+                  <div className="mt-3">
+                    <p className="text-[13px] font-medium text-fg">Bon de passage</p>
+                    <PestDocs kind="bon_passage" targetId={v.id} docs={v.documents} canEdit={canRecord && !v.cancelledAt} addLabel={v.documents.length ? "Ajouter" : "Joindre le bon"} />
+                  </div>
+                )}
                 {v.cancelledAt && <p className="mt-2 text-[11px] text-muted">Annulé : {v.cancelReason}</p>}
                 {!v.cancelledAt && (
                   <div className="mt-3 flex flex-wrap items-start gap-3">
@@ -83,6 +90,7 @@ export default async function PestPage({ searchParams }: { searchParams: Promise
                     <div><Label htmlFor="pv-kind">Type</Label><Select id="pv-kind" name="kind"><option value="contrat">Passage du contrat</option><option value="curatif">Intervention ponctuelle</option></Select></div>
                   </div>
                   <div><Label htmlFor="pv-tech">Technicien</Label><Input id="pv-tech" name="technicianName" maxLength={120} /></div>
+                  <div><Label htmlFor="pv-doc">Bon de passage (photo ou PDF)</Label><Input id="pv-doc" name="doc" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="h-auto py-2" /><p className="mt-1 text-[11px] text-muted">Facultatif, 5 Mo en tout ; vous pourrez en ajouter d&apos;autres sur le passage.</p></div>
                   <label className="flex items-start gap-2 rounded-xl border border-border bg-surface-2/60 p-3 text-sm text-fg"><input type="checkbox" name="signLink" value="1" defaultChecked className="mt-1" /> <span>Le technicien complète son constat et signe sur un lien (téléphone ou tablette). Sinon, remplissez ci-dessous.</span></label>
                   <details>
                     <summary className="cursor-pointer text-[13px] font-medium text-muted hover:text-fg">Constat (si vous le saisissez vous-même)</summary>
@@ -106,6 +114,9 @@ export default async function PestPage({ searchParams }: { searchParams: Promise
                   <li className="text-muted">{c.visitsPerYear ? `${c.visitsPerYear} passage(s) par an` : "Fréquence : Donnée manquante"}{c.startsOn ? ` · du ${fr(c.startsOn)}` : ""}{c.endsOn ? ` au ${fr(c.endsOn)}` : ""}</li>
                   {(c.contactPhone || c.contactEmail) && <li className="text-muted">{[c.contactPhone, c.contactEmail].filter(Boolean).join(" · ")}</li>}
                   <li>{c.hasPlan ? <a href={`/haccp/nuisibles/plan/${c.id}`} target="_blank" rel="noopener noreferrer" className="font-medium text-accent hover:underline">Voir le plan des pièges</a> : <span className="text-muted">Plan des pièges : Donnée manquante</span>}</li>
+                  <li className="pt-1"><span className="text-[13px] font-medium text-fg">Contrat signé</span>
+                    {!c.documents.length && !canManage ? <span className="text-muted"> : Donnée manquante</span> : <PestDocs kind="contrat" targetId={c.id} docs={c.documents} canEdit={canManage} addLabel={c.documents.length ? "Ajouter" : "Déposer le contrat"} />}
+                  </li>
                 </ul>
               )}
               {canManage ? (
@@ -121,6 +132,7 @@ export default async function PestPage({ searchParams }: { searchParams: Promise
                       <div><Label htmlFor="pc-to">Fin</Label><Input id="pc-to" name="endsOn" type="date" defaultValue={c?.endsOn ?? ""} /></div>
                     </div>
                     <div><Label htmlFor="pc-n">Passages par an</Label><Input id="pc-n" name="visitsPerYear" type="number" min={1} max={52} defaultValue={c?.visitsPerYear ?? ""} /></div>
+                    {!c && <div><Label htmlFor="pc-doc">Contrat (photo ou PDF)</Label><Input id="pc-doc" name="doc" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="h-auto py-2" /></div>}
                     <div><Label htmlFor="pc-plan">Plan des pièges (photo ou PDF, 5 Mo)</Label><Input id="pc-plan" name="trapPlan" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" /></div>
                     <div><Label htmlFor="pc-notes">Notes</Label><textarea id="pc-notes" name="notes" maxLength={1000} rows={2} className={area} defaultValue={c?.notes ?? ""} /></div>
                   </ActionForm>

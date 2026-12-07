@@ -442,9 +442,13 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   const dlc = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
   await p.fill('[aria-label="Date limite Tomates E2E"]', dlc);
   await p.fill('[aria-label="Numéro de lot Tomates E2E"]', "LOT-E2E");
-  await p.click("button:has-text('Valider la réception')");
-  await p.getByText("Réception enregistrée : 24,69 € HT livrés. Le stock est à jour.").waitFor();
   const orderUrl = p.url().split("?")[0];
+  // v0.250 : la tomate manquante crée la demande d'avoir toute seule, ouverte pour être relue et envoyée d'un clic.
+  await p.click("button:has-text('Valider la réception')");
+  await p.getByText(/Écart à la livraison : demande DA-\d{4}-\d{4} créée automatiquement \(12,35 € HT\)/).waitFor();
+  const creditUrl = p.url().split("?")[0];
+  await p.locator('[data-credit-line="Tomates E2E"]').getByText("Produit manquant").waitFor();
+  await p.goto(orderUrl);
   await p.goto(BASE + "/stocks/dates-limites");
   await p.locator('tr[data-expiry="Tomates E2E"]').getByText("LOT-E2E").waitFor();
   await p.goto(orderUrl);
@@ -455,15 +459,11 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.click("button:has-text('Enregistrer la facture')");
   await p.waitForURL(/achats\/factures\/[0-9a-f-]{36}\?cree=1/);
   await p.getByText("24,69 €").first().waitFor();
-  // Demande d'avoir pour la tomate manquante, puis avoir reçu.
-  await p.goto(orderUrl);
-  await p.click("text=Demander un avoir");
-  await p.waitForURL(/achats\/avoirs\/nouvelle\?commande=/);
+  // Demande d'avoir de la tomate manquante (créée à la réception), puis avoir reçu.
+  await p.goto(creditUrl);
   await p.getByText("12,35 €").first().waitFor(); // 1 kg manquant × 12,345 = 12,35
   await shot(p, "16-demande-avoir");
-  await p.click("button:has-text('Créer la demande')");
-  await p.getByText(/Demande DA-\d{4}-\d{4} créée : 12,35 € HT/).waitFor();
-  await p.click("button:has-text('Marquer comme envoyée')");
+  await p.getByRole("button", { name: /Marquer comme envoyée|Déjà envoyée autrement/ }).click();
   await p.getByText("Envoyée", { exact: true }).first().waitFor();
   // Photo du produit jointe à la demande, visible sur la fiche et sur le document imprimable.
   const crPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=", "base64");
@@ -824,7 +824,7 @@ await step("planning : sans notes du jour, publication par équipe, PDF publié 
   const p = owner.page;
   await p.goto(BASE + "/planning?semaine=2026-11-23");
   await p.waitForLoadState("networkidle");
-  // « Notes et événements » retiré de la grille (v0.245).
+  // « Notes et événements » retiré de la grille (v0.249).
   assert.equal(await p.locator("[data-notes-row]").count(), 0);
   // La semaine est publiée : on retire la cuisine seule, puis on la republie.
   const cuisine = p.locator("[data-team-publish='Cuisine']");
@@ -1469,23 +1469,34 @@ await step("HACCP sur téléphone : étiquette photographiée, recherche par lot
   // Le champ photo n'a d'effet qu'une fois la page hydratée : on attend qu'elle soit au repos, et on réessaie une fois.
   await p.waitForLoadState("networkidle");
   await p.setInputFiles("#tr-photo", { name: "etiquette.png", mimeType: "image/png", buffer: png });
-  if (!(await p.getByText(/Photo prête/).waitFor({ timeout: 5000 }).then(() => true, () => false))) {
+  if (!(await p.getByText(/photo\(s\) prête/).waitFor({ timeout: 5000 }).then(() => true, () => false))) {
     await p.setInputFiles("#tr-photo", []);
     await p.setInputFiles("#tr-photo", { name: "etiquette.png", mimeType: "image/png", buffer: png });
   }
-  await p.getByText(/Photo prête/).waitFor();
+  await p.getByText(/1 photo\(s\) prête/).waitFor();
+  // Plusieurs photos par étiquette (v0.249) : une deuxième depuis la galerie.
+  await p.setInputFiles("#tr-gallery", { name: "etiquette-2.png", mimeType: "image/png", buffer: png });
+  await p.getByText(/2 photo\(s\) prête/).waitFor();
   await p.click("button:has-text('Utilisé en production')");
   await p.fill("#tr-p", "Lardons fumés (e2e)");
   await p.fill("#tr-l", "E2E-LOT-42");
   await p.fill("#tr-pr", "Quiche du jour");
   await p.click("label:has-text('Gluten')");
   await p.click("button:has-text('Enregistrer')");
-  await p.getByText("Étiquette enregistrée avec sa photo.").waitFor();
+  await p.getByText("Étiquette enregistrée avec 2 photos.").waitFor();
   await p.fill('main input[name="q"]', "e2e-lot");
   await p.click("button:has-text('Rechercher')");
   await p.waitForURL(/q=e2e-lot/);
+  // Ajouter une photo après coup, puis en retirer une : il en reste deux.
+  const photos = p.locator("[data-trace-photos]").first();
+  await photos.locator("img").nth(1).waitFor();
+  await photos.locator('input[type="file"]').setInputFiles({ name: "etiquette-3.png", mimeType: "image/png", buffer: png });
+  await photos.locator("img").nth(2).waitFor();
+  p.once("dialog", (d) => d.accept());
+  await photos.getByRole("button", { name: /Retirer la photo 1/ }).click();
+  await p.waitForFunction(() => document.querySelectorAll("[data-trace-photos] img").length === 2);
   await p.getByText("Lardons fumés (e2e)").waitFor();
-  const src = await p.locator('img[alt="Étiquette Lardons fumés (e2e)"]').getAttribute("src");
+  const src = await p.locator('img[alt^="Lardons fumés (e2e) : photo"]').first().getAttribute("src");
   const img = await p.request.get(BASE + src);
   assert.equal(img.status(), 200);
   assert.match(img.headers()["content-type"], /^image\//);
@@ -1636,6 +1647,12 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   const issueUrl = m.url().replace(/\?.*$/, "");
   // Borne « shifts du jour » (v0.176, sans code) : carte, détail du shift, « Commencer mon shift », photo 3-2-1 obligatoire puis signature.
   await ctx.grantPermissions(["camera"], { origin: BASE });
+  // v0.248 : la caméra n'est ouverte qu'une fois (pas de nouvelle demande d'autorisation à chaque photo).
+  await m.addInitScript(() => {
+    const md = navigator.mediaDevices, orig = md.getUserMedia.bind(md);
+    window.__gum = 0;
+    md.getUserMedia = (c) => { window.__gum += 1; return orig(c); };
+  });
   await m.goto(BASE + "/pointeuse/borne");
   const tile = m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" });
   await tile.getByRole("button").click();
@@ -1651,6 +1668,12 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await m.getByRole("status").filter({ hasText: /Bon service Camille : arrivée enregistrée à/ }).waitFor();
   await m.locator('[data-kiosk-card="en_cours"]', { hasText: "Camille EXEMPLE" }).waitFor();
   await shot(m, "50-pointeuse-borne-mobile");
+  // Deuxième photo (pause, abandonnée à la signature pour ne rien enregistrer) : même caméra, aucune nouvelle ouverture.
+  await m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" }).getByRole("button").click();
+  await m.getByRole("button", { name: "Commencer ma pause" }).click();
+  await m.getByRole("img", { name: "Signez dans le cadre" }).waitFor({ timeout: 15000 });
+  await m.getByRole("dialog").getByRole("button", { name: "Fermer" }).click();
+  assert.equal(await m.evaluate(() => window.__gum), 1);
   await ctx.close();
   await p.goto(BASE + "/pointeuse");
   await p.locator("tr", { hasText: "Camille Exemple" }).getByText("Présent", { exact: true }).waitFor();

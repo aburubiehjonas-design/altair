@@ -1,6 +1,6 @@
 {
-  "id": "f083b503-0765-472c-8073-97eb43bcc5ce",
-  "prevId": "c9e4e970-ff6e-4ba2-82fd-a8f1c0596575",
+  "id": "d02923f8-aed2-49f4-b7e9-32cb2bcceb72",
+  "prevId": "17157053-4710-440b-84f0-fc043bd84d56",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7355,6 +7355,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "expected_unit_price_ht": {
+          "name": "expected_unit_price_ht",
+          "type": "numeric(19, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delivered_unit_price_ht": {
+          "name": "delivered_unit_price_ht",
+          "type": "numeric(19, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "amount_ht": {
           "name": "amount_ht",
           "type": "numeric(19, 4)",
@@ -7437,6 +7449,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "credit_request_lines_price_gap_ck": {
+          "name": "credit_request_lines_price_gap_ck",
+          "value": "(\"credit_request_lines\".\"expected_unit_price_ht\" IS NULL AND \"credit_request_lines\".\"delivered_unit_price_ht\" IS NULL) OR (\"credit_request_lines\".\"expected_unit_price_ht\" >= 0 AND \"credit_request_lines\".\"delivered_unit_price_ht\" > \"credit_request_lines\".\"expected_unit_price_ht\")"
+        },
         "credit_request_lines_amount_ck": {
           "name": "credit_request_lines_amount_ck",
           "value": "\"credit_request_lines\".\"quantity\" > 0 AND \"credit_request_lines\".\"unit_price_ht\" > 0 AND \"credit_request_lines\".\"amount_ht\" > 0"
@@ -9157,7 +9173,7 @@
       "checkConstraints": {
         "email_attachments_mime_ck": {
           "name": "email_attachments_mime_ck",
-          "value": "\"email_attachments\".\"mime\" = 'application/pdf'"
+          "value": "\"email_attachments\".\"mime\" IN ('application/pdf', 'image/jpeg', 'image/png', 'image/webp')"
         },
         "email_attachments_size_ck": {
           "name": "email_attachments_size_ck",
@@ -25417,6 +25433,281 @@
         "pest_control_contracts_plan_ck": {
           "name": "pest_control_contracts_plan_ck",
           "value": "\"pest_control_contracts\".\"trap_plan_size\" IS NULL OR \"pest_control_contracts\".\"trap_plan_size\" <= 5242880"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.pest_control_documents": {
+      "name": "pest_control_documents",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contract_id": {
+          "name": "contract_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "visit_id": {
+          "name": "visit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "data": {
+          "name": "data",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime": {
+          "name": "mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "added_by": {
+          "name": "added_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removed_by": {
+          "name": "removed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "pest_control_documents_contract_idx": {
+          "name": "pest_control_documents_contract_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "contract_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pest_control_documents_visit_idx": {
+          "name": "pest_control_documents_visit_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "visit_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pest_control_documents_contract_fk_idx": {
+          "name": "pest_control_documents_contract_fk_idx",
+          "columns": [
+            {
+              "expression": "contract_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pest_control_documents_visit_fk_idx": {
+          "name": "pest_control_documents_visit_fk_idx",
+          "columns": [
+            {
+              "expression": "visit_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pest_control_documents_est_idx": {
+          "name": "pest_control_documents_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pest_control_documents_organization_id_organizations_id_fk": {
+          "name": "pest_control_documents_organization_id_organizations_id_fk",
+          "tableFrom": "pest_control_documents",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pest_control_documents_establishment_id_establishments_id_fk": {
+          "name": "pest_control_documents_establishment_id_establishments_id_fk",
+          "tableFrom": "pest_control_documents",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pest_control_documents_contract_id_pest_control_contracts_id_fk": {
+          "name": "pest_control_documents_contract_id_pest_control_contracts_id_fk",
+          "tableFrom": "pest_control_documents",
+          "tableTo": "pest_control_contracts",
+          "columnsFrom": [
+            "contract_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pest_control_documents_visit_id_pest_control_visits_id_fk": {
+          "name": "pest_control_documents_visit_id_pest_control_visits_id_fk",
+          "tableFrom": "pest_control_documents",
+          "tableTo": "pest_control_visits",
+          "columnsFrom": [
+            "visit_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pest_control_documents_added_by_users_id_fk": {
+          "name": "pest_control_documents_added_by_users_id_fk",
+          "tableFrom": "pest_control_documents",
+          "tableTo": "users",
+          "columnsFrom": [
+            "added_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "pest_control_documents_removed_by_users_id_fk": {
+          "name": "pest_control_documents_removed_by_users_id_fk",
+          "tableFrom": "pest_control_documents",
+          "tableTo": "users",
+          "columnsFrom": [
+            "removed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "pest_control_documents_kind_ck": {
+          "name": "pest_control_documents_kind_ck",
+          "value": "(\"pest_control_documents\".\"kind\" = 'contrat' AND \"pest_control_documents\".\"contract_id\" IS NOT NULL AND \"pest_control_documents\".\"visit_id\" IS NULL) OR (\"pest_control_documents\".\"kind\" = 'bon_passage' AND \"pest_control_documents\".\"visit_id\" IS NOT NULL AND \"pest_control_documents\".\"contract_id\" IS NULL)"
+        },
+        "pest_control_documents_size_ck": {
+          "name": "pest_control_documents_size_ck",
+          "value": "\"pest_control_documents\".\"size\" <= 5242880"
         }
       },
       "isRLSEnabled": false
@@ -43465,6 +43756,210 @@
       },
       "isRLSEnabled": false
     },
+    "public.trace_label_photos": {
+      "name": "trace_label_photos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trace_label_id": {
+          "name": "trace_label_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime": {
+          "name": "mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "added_by": {
+          "name": "added_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removed_by": {
+          "name": "removed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "trace_label_photos_label_idx": {
+          "name": "trace_label_photos_label_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "trace_label_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "trace_label_photos_trace_idx": {
+          "name": "trace_label_photos_trace_idx",
+          "columns": [
+            {
+              "expression": "trace_label_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "trace_label_photos_est_idx": {
+          "name": "trace_label_photos_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "trace_label_photos_organization_id_organizations_id_fk": {
+          "name": "trace_label_photos_organization_id_organizations_id_fk",
+          "tableFrom": "trace_label_photos",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "trace_label_photos_establishment_id_establishments_id_fk": {
+          "name": "trace_label_photos_establishment_id_establishments_id_fk",
+          "tableFrom": "trace_label_photos",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "trace_label_photos_trace_label_id_trace_labels_id_fk": {
+          "name": "trace_label_photos_trace_label_id_trace_labels_id_fk",
+          "tableFrom": "trace_label_photos",
+          "tableTo": "trace_labels",
+          "columnsFrom": [
+            "trace_label_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "trace_label_photos_added_by_users_id_fk": {
+          "name": "trace_label_photos_added_by_users_id_fk",
+          "tableFrom": "trace_label_photos",
+          "tableTo": "users",
+          "columnsFrom": [
+            "added_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "trace_label_photos_removed_by_users_id_fk": {
+          "name": "trace_label_photos_removed_by_users_id_fk",
+          "tableFrom": "trace_label_photos",
+          "tableTo": "users",
+          "columnsFrom": [
+            "removed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "trace_label_photos_size_ck": {
+          "name": "trace_label_photos_size_ck",
+          "value": "\"trace_label_photos\".\"size\" <= 5242880"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.trace_labels": {
       "name": "trace_labels",
       "schema": "",
@@ -44275,8 +44770,7 @@
         "viewer",
         "rh",
         "controller",
-        "purchasing",
-        "module"
+        "purchasing"
       ]
     }
   },

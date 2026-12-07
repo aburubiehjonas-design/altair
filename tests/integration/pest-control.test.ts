@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { cancelVisit, pestOverview, publicVisitForSigning, readVisitSignature, recordVisit, renewSignLink, runPestReminders, saveContract, setTrapPlan, signVisit, nextVisitDue } from "@/lib/services/pest-control";
+import { addPestDocuments, cancelVisit, pestOverview, readPestDocument, removePestDocument, publicVisitForSigning, readVisitSignature, recordVisit, renewSignLink, runPestReminders, saveContract, setTrapPlan, signVisit, nextVisitDue } from "@/lib/services/pest-control";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -95,5 +95,34 @@ describe("nuisibles", () => {
     expect((await runPestReminders(new Date(now.getTime() + 86_400_000))).opened).toBe(0);
     const acts = await db.select().from(schema.haccpCorrectiveActions).where(and(eq(schema.haccpCorrectiveActions.source, "nuisibles"), eq(schema.haccpCorrectiveActions.organizationId, B.ctx.organizationId)));
     expect(acts).toHaveLength(2);
+  });
+});
+
+describe("documents nuisibles (v0.249)", () => {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+  const pdf = new TextEncoder().encode("%PDF-1.4 contrat");
+  it("contrat et bons de passage : plusieurs fichiers, retrait masqué et gardé, droits et cloisonnement", async () => {
+    const { visit } = await recordVisit(A.ctx, { establishmentId: est, visitOn: "2026-11-29", kind: "curatif" }, { now });
+    const staff = { ...A.ctx, role: "staff" as const };
+    await addPestDocuments(staff, "bon_passage", visit.id, [{ bytes: jpeg, name: "bon.jpg" }, { bytes: pdf, name: "bon.pdf" }]);
+    await expect(addPestDocuments(staff, "contrat", contractId, [{ bytes: pdf }])).rejects.toThrow();
+    await addPestDocuments(A.ctx, "contrat", contractId, [{ bytes: pdf, name: "contrat.pdf" }]);
+    await expect(addPestDocuments(A.ctx, "bon_passage", visit.id, [{ bytes: new TextEncoder().encode("hello") }])).rejects.toThrow(/PDF/);
+    await expect(addPestDocuments(B.ctx, "bon_passage", visit.id, [{ bytes: jpeg }])).rejects.toThrow();
+    let o = await pestOverview(A.ctx, est, now);
+    const v = o.visits.find((x) => x.id === visit.id)!;
+    expect(v.documents.map((d) => d.mime).sort()).toEqual(["application/pdf", "image/jpeg"]);
+    expect(o.contract!.documents.map((d) => d.name)).toEqual(["contrat.pdf"]);
+    const pdfDoc = v.documents.find((d) => d.mime === "application/pdf")!;
+    expect((await readPestDocument(A.ctx, pdfDoc.id))!.mime).toBe("application/pdf");
+    expect(await readPestDocument(B.ctx, pdfDoc.id).catch(() => null)).toBeNull();
+    const jpegDoc = v.documents.find((d) => d.mime === "image/jpeg")!;
+    await removePestDocument(staff, jpegDoc.id);
+    o = await pestOverview(A.ctx, est, now);
+    expect(o.visits.find((x) => x.id === visit.id)!.documents).toHaveLength(1);
+    await expect(db.execute(sql`delete from pest_control_documents where id = ${jpegDoc.id}`)).rejects.toThrow();
+    await expect(db.execute(sql`update pest_control_documents set removed_at = null, removed_by = null where id = ${jpegDoc.id}`)).rejects.toThrow();
+    await cancelVisit(A.ctx, visit.id, "Erreur de saisie");
+    await expect(addPestDocuments(A.ctx, "bon_passage", visit.id, [{ bytes: jpeg }])).rejects.toThrow(/annulé/);
   });
 });

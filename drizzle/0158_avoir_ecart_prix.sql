@@ -1,0 +1,5 @@
+ALTER TABLE "email_attachments" DROP CONSTRAINT "email_attachments_mime_ck";--> statement-breakpoint
+ALTER TABLE "credit_request_lines" ADD COLUMN "expected_unit_price_ht" numeric(19, 6);--> statement-breakpoint
+ALTER TABLE "credit_request_lines" ADD COLUMN "delivered_unit_price_ht" numeric(19, 6);--> statement-breakpoint
+ALTER TABLE "credit_request_lines" ADD CONSTRAINT "credit_request_lines_price_gap_ck" CHECK (("credit_request_lines"."expected_unit_price_ht" IS NULL AND "credit_request_lines"."delivered_unit_price_ht" IS NULL) OR ("credit_request_lines"."expected_unit_price_ht" >= 0 AND "credit_request_lines"."delivered_unit_price_ht" > "credit_request_lines"."expected_unit_price_ht"));--> statement-breakpoint
+ALTER TABLE "email_attachments" ADD CONSTRAINT "email_attachments_mime_ck" CHECK ("email_attachments"."mime" IN ('application/pdf', 'image/jpeg', 'image/png', 'image/webp'));
