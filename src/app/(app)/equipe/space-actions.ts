@@ -32,11 +32,12 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
   try {
     const r = await grantEmployeeAccess(s.ctx, id, undefined, accessInput(f), str(f, "password"));
     revalidatePath(`/equipe/${id}`);
-    if (r.reason === "password") return { status: "success", message: "Accès ouvert avec le mot de passe choisi. Donnez au salarié son e-mail et ce mot de passe : il ajoute l'application « Mon planning » sur son téléphone et se connecte." };
+    // Invitation et e-mails d'installation des applications (un par accès, v0.256) : envoyés tout de suite.
+    deliverAfterResponse(s.ctx.organizationId);
+    if (r.reason === "password") return { status: "success", message: "Accès ouvert avec le mot de passe choisi. Donnez au salarié son e-mail et ce mot de passe. Il reçoit par e-mail, pour chaque accès, le lien de l'application à installer sur son téléphone." };
     if (!r.token) return { status: "success", message: r.reason === "shared_pending"
       ? "Accès ouvert. Ce compte n'est pas encore activé et a accès à une autre organisation : la personne choisit son mot de passe via « mot de passe oublié » sur la page de connexion."
       : "Accès ouvert. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel." };
-    if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
     return { status: "success", message: r.emailed ? "Accès ouvert. Le lien a été envoyé au salarié par e-mail ; vous pouvez aussi le lui transmettre vous-même :" : "Accès ouvert. Transmettez ce lien au salarié (SMS, messagerie) : il y choisit son mot de passe.", link: `${await origin()}/bienvenue#jeton=${r.token}` };
   } catch (e) { return fail(e); }
 }
@@ -56,7 +57,8 @@ export async function accessKindAction(_p: FormState, f: FormData): Promise<Form
   let parts;
   try { parts = await setEmployeeAccessParts(s.ctx, id, accessInput(f)); } catch (e) { return fail(e); }
   revalidatePath(`/equipe/${id}`);
-  return { status: "success", message: `Accès enregistrés : ${describeParts(parts)}.` };
+  deliverAfterResponse(s.ctx.organizationId);
+  return { status: "success", message: `Accès enregistrés : ${describeParts(parts)}. Chaque accès ajouté envoie au salarié le lien de son application par e-mail.` };
 }
 
 export type BulkAccessState = { status: "idle" | "success" | "error"; message: string | null; rows: { name: string; ok: boolean; link: string | null; note: string }[] };
@@ -68,7 +70,7 @@ export async function bulkGrantAccessAction(_p: BulkAccessState, f: FormData): P
     const r = await grantEmployeeAccessBulk(s.ctx, f.getAll("employeeIds").map(String), f.getAll("parts").map(String));
     revalidatePath("/equipe");
     const ok = r.results.filter((x) => x.ok);
-    if (ok.some((x) => x.emailed)) deliverAfterResponse(s.ctx.organizationId);
+    if (ok.length) deliverAfterResponse(s.ctx.organizationId);
     const base = await origin();
     return {
       status: ok.length ? "success" : "error",
