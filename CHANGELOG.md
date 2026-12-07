@@ -8,6 +8,7 @@
 
 ### Ajouté (Jonas, 07/12/2026 : « mettre sur chaque catégorie des pages […] 50 produits suffit par page avec des boutons avant et arrière et au milieu le numéro de la page » ; « dans Mercuriales aussi […] par page de 50 »)
 - **Commander par pages de 50** : la catégorie choisie (ou Tous) se lit page par page, « Précédent · n / N · Suivant », retour en haut de la liste ; la page revient à 1 quand on change de catégorie, de recherche, de fournisseur ou de favoris.
+- **Onglet Commandes lent ou qui « ne marche pas »** (Jonas, 07/12 : « quand je clique sur Commandes ça fonctionne pas […] très long à afficher ») : la barre « Voir mon panier » recouvrait le haut de la barre du bas, un appui sur Commandes ouvrait donc le panier (corrigé ci-dessus). Les prix de tous les fournisseurs se chargent en une requête au lieu d'une par fournisseur (`offerPricesForSuppliers`, 47 requêtes chez le pilote), et la page n'envoie au téléphone que les champs affichés (`ShopItem`) : environ un tiers de données en moins.
 - **Commander plus rapide** : 50 lignes dessinées au lieu de 906 ; recherche qui ne bloque plus la frappe (`useDeferredValue`) ; liste filtrée et compteurs recalculés seulement quand un filtre change, plus à chaque « + ».
 - **Mercuriales** : catégories (familles des produits, avec leur image, « Autres » pour les produits sans famille) dans Produits et dans Références fournisseurs, et pages de 50 lignes (paramètres `famille` et `page`, gardés avec le fournisseur et la recherche).
 

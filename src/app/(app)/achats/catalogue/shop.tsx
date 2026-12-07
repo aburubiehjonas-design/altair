@@ -7,7 +7,12 @@ import { familyIcon } from "@/lib/purchasing/product-images";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { minimumProgress, minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
 import { minimumAdvice } from "@/lib/purchasing/best-supplier";
-import type { CatalogItem, CatalogSupplier } from "@/lib/services/order-catalog";
+import type { CatalogItem as FullItem, CatalogOffer, CatalogSupplier } from "@/lib/services/order-catalog";
+
+/** Ce que la page envoie au téléphone (v0.257) : seulement les champs affichés, pour alléger la page de ~900 produits. */
+export type ShopOffer = Pick<CatalogOffer, "supplierId" | "unitPriceHt" | "normalized" | "packSize" | "packLabel">;
+export type ShopItem = Pick<FullItem, "itemId" | "name" | "family" | "unit" | "image" | "packLabel" | "packSize" | "suggested" | "dishes" | "baseLabel" | "cheapest"> & { offers: ShopOffer[] };
+type CatalogItem = ShopItem;
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { ProductThumb } from "@/components/purchasing/module-header";
