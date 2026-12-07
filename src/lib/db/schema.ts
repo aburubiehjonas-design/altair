@@ -2241,6 +2241,81 @@ export const pestControlDocuments = pgTable("pest_control_documents", {
   check("pest_control_documents_size_ck", sql`${t.size} <= 5242880`),
 ]);
 
+/**
+ * Prélèvements laboratoire (v0.252) : contrat du laboratoire, passages (date, prélèvements, résultat) et documents
+ * (contrat, rapport ou dossier du passage), sur le modèle des nuisibles. Passage : jamais effacé, annulé avec un motif ;
+ * seul le résultat (et son commentaire) se complète ensuite, quand le rapport arrive.
+ */
+export const labContracts = pgTable("lab_contracts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  providerName: text("provider_name").notNull(),
+  contactPhone: text("contact_phone"),
+  contactEmail: text("contact_email"),
+  startsOn: date("starts_on", { mode: "string" }),
+  endsOn: date("ends_on", { mode: "string" }),
+  visitsPerYear: integer("visits_per_year"),
+  notes: text("notes"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("lab_contracts_est_idx").on(t.establishmentId),
+  index("lab_contracts_org_idx").on(t.organizationId, t.establishmentId),
+  check("lab_contracts_visits_ck", sql`${t.visitsPerYear} IS NULL OR (${t.visitsPerYear} BETWEEN 1 AND 52)`),
+]);
+
+export const labVisits = pgTable("lab_visits", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  contractId: uuid("contract_id").references(() => labContracts.id, { onDelete: "set null" }),
+  visitOn: date("visit_on", { mode: "string" }).notNull(),
+  technicianName: text("technician_name"),
+  /** Ce qui a été prélevé (plats, surfaces, eau…). */
+  samples: text("samples"),
+  /** en_attente, conforme, non_conforme. */
+  result: text("result").notNull().default("en_attente"),
+  resultNote: text("result_note"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("lab_visits_est_idx").on(t.establishmentId),
+  index("lab_visits_org_idx").on(t.organizationId, t.establishmentId, t.visitOn),
+  index("lab_visits_contract_idx").on(t.contractId),
+  check("lab_visits_result_ck", sql`${t.result} IN ('en_attente', 'conforme', 'non_conforme')`),
+]);
+
+export const labDocuments = pgTable("lab_documents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** contrat ou rapport. */
+  kind: text("kind").notNull(),
+  contractId: uuid("contract_id").references(() => labContracts.id, { onDelete: "cascade" }),
+  visitId: uuid("visit_id").references(() => labVisits.id, { onDelete: "cascade" }),
+  fileName: text("file_name"),
+  data: bytea("data").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  addedBy: uuid("added_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  removedAt: timestamp("removed_at", { withTimezone: true }),
+  removedBy: uuid("removed_by").references(() => users.id),
+}, (t) => [
+  index("lab_documents_org_idx").on(t.organizationId),
+  index("lab_documents_est_idx").on(t.establishmentId),
+  index("lab_documents_contract_idx").on(t.contractId),
+  index("lab_documents_visit_idx").on(t.visitId),
+  check("lab_documents_kind_ck", sql`(${t.kind} = 'contrat' AND ${t.contractId} IS NOT NULL AND ${t.visitId} IS NULL) OR (${t.kind} = 'rapport' AND ${t.visitId} IS NOT NULL AND ${t.contractId} IS NULL)`),
+  check("lab_documents_size_ck", sql`${t.size} <= 5242880`),
+]);
+
 
 /**
  * Registres HACCP scellés (v0.172) : empreinte SHA-256 du PDF exporté et jeton public de vérification (QR imprimé dans le PDF).

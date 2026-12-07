@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## [0.252.0] — 07/12/2026 — HACCP : prélèvements laboratoire
+
+### Ajouté (Jonas, 07/12/2026 : « rajouter Prélèvement laboratoire, et pareil dates, transmettre un dossier du passage, et aussi le contrat comme les nuisibles »)
+- **Prélèvements laboratoire** (`/haccp/laboratoire`, dans Registres et réglages, sur le modèle des Nuisibles) : registre des passages du laboratoire (date, technicien, prélèvements, résultat « En attente / Conforme / Non conforme » avec remarque, à noter plus tard quand les analyses reviennent), rapport ou dossier du passage joint (photo ou PDF, en notant le passage ou ensuite), contrat du laboratoire (prestataire, contact, dates, passages par an) avec le document du contrat. Prochain passage attendu calculé, retard et contrat échu signalés. Tables `lab_contracts`, `lab_visits`, `lab_documents` (migration `0160_prelevements_laboratoire`) : passage jamais effacé (annulation motivée, garde `altair_lab_visit_guard`), document retiré masqué et gardé. Composant de documents partagé avec les Nuisibles (`src/components/haccp/doc-strip.tsx`).
 ## [0.251.0] — 07/12/2026 — Rôles par module pour les membres invités
 
 ### Ajouté (Jonas, 07/12/2026 : « quand Inviter un membre […] mettre le ROLE ou plusieurs a une seule personne il aura vu et lecture et modification juste sur les modules concernés » ; maquette validée par carte)
