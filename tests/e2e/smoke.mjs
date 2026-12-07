@@ -1630,6 +1630,12 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   const issueUrl = m.url().replace(/\?.*$/, "");
   // Borne « shifts du jour » (v0.176, sans code) : carte, détail du shift, « Commencer mon shift », photo 3-2-1 obligatoire puis signature.
   await ctx.grantPermissions(["camera"], { origin: BASE });
+  // v0.248 : la caméra n'est ouverte qu'une fois (pas de nouvelle demande d'autorisation à chaque photo).
+  await m.addInitScript(() => {
+    const md = navigator.mediaDevices, orig = md.getUserMedia.bind(md);
+    window.__gum = 0;
+    md.getUserMedia = (c) => { window.__gum += 1; return orig(c); };
+  });
   await m.goto(BASE + "/pointeuse/borne");
   const tile = m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" });
   await tile.getByRole("button").click();
@@ -1645,6 +1651,17 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await m.getByRole("status").filter({ hasText: /Bon service Camille : arrivée enregistrée à/ }).waitFor();
   await m.locator('[data-kiosk-card="en_cours"]', { hasText: "Camille EXEMPLE" }).waitFor();
   await shot(m, "50-pointeuse-borne-mobile");
+  // Deuxième pointage (pause) : même caméra, aucune nouvelle ouverture.
+  await m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" }).getByRole("button").click();
+  await m.getByRole("button", { name: "Commencer ma pause" }).click();
+  const sigPad2 = m.getByRole("img", { name: "Signez dans le cadre" });
+  await sigPad2.waitFor({ timeout: 15000 });
+  const sbox2 = await sigPad2.boundingBox();
+  await m.mouse.move(sbox2.x + 30, sbox2.y + 80); await m.mouse.down();
+  await m.mouse.move(sbox2.x + 120, sbox2.y + 40, { steps: 8 }); await m.mouse.move(sbox2.x + 220, sbox2.y + 90, { steps: 8 }); await m.mouse.up();
+  await m.getByRole("button", { name: "Signer" }).click();
+  await m.getByRole("status").filter({ hasText: /pause/i }).waitFor();
+  assert.equal(await m.evaluate(() => window.__gum), 1);
   await ctx.close();
   await p.goto(BASE + "/pointeuse");
   await p.locator("tr", { hasText: "Camille Exemple" }).getByText("Présent", { exact: true }).waitFor();

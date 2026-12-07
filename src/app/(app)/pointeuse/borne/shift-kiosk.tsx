@@ -311,6 +311,28 @@ function Detail({ flow, now, onMeal, onChoose }: { flow: Flow; now: Date | null;
   );
 }
 
+/**
+ * Caméra de la borne, ouverte une seule fois puis gardée (v0.248) : chaque nouvel appel à `getUserMedia` peut faire
+ * redemander l'autorisation (Safari sur iPad, application installée, ou « Demander » dans les réglages du navigateur).
+ * Entre deux pointages, les pistes sont désactivées (aucune image transmise) sans être arrêtées ; elles sont arrêtées
+ * quand on quitte la page, ou si l'appareil les a coupées (elles sont alors redemandées).
+ */
+let sharedCamera: MediaStream | null = null;
+let pendingCamera: Promise<MediaStream> | null = null;
+function kioskCamera(): Promise<MediaStream> {
+  if (sharedCamera && sharedCamera.getVideoTracks().some((t) => t.readyState === "live")) {
+    sharedCamera.getTracks().forEach((t) => { t.enabled = true; });
+    return Promise.resolve(sharedCamera);
+  }
+  pendingCamera ??= navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
+    .then((m) => { sharedCamera = m; return m; })
+    .finally(() => { pendingCamera = null; });
+  return pendingCamera;
+}
+function pauseKioskCamera() { sharedCamera?.getTracks().forEach((t) => { t.enabled = false; }); }
+function closeKioskCamera() { sharedCamera?.getTracks().forEach((t) => t.stop()); sharedCamera = null; }
+if (typeof window !== "undefined") window.addEventListener("pagehide", closeKioskCamera);
+
 /** Photo automatique : compte à rebours 3, 2, 1 puis prise de vue (caméra frontale, JPEG 320 px). Obligatoire : sans caméra, pas de pointage. */
 function PhotoStep({ onDone }: { onDone: (jpegBase64: string) => void }) {
   const video = useRef<HTMLVideoElement | null>(null);
@@ -324,17 +346,18 @@ function PhotoStep({ onDone }: { onDone: (jpegBase64: string) => void }) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    let stream: MediaStream | null = null, alive = true;
-    navigator.mediaDevices?.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
+    let alive = true;
+    const el = video.current;
+    if (!navigator.mediaDevices) { setFailed(true); return; }
+    kioskCamera()
       .then((m) => {
-        if (!alive) { m.getTracks().forEach((t) => t.stop()); return; }
-        stream = m;
-        if (video.current) { video.current.srcObject = m; void video.current.play().catch(() => undefined); }
+        if (!alive) return;
+        if (el) { el.srcObject = m; void el.play().catch(() => undefined); }
         setCount(3);
       })
-      .catch(() => setFailed(true));
-    if (!navigator.mediaDevices) setFailed(true);
-    return () => { alive = false; stream?.getTracks().forEach((t) => t.stop()); };
+      .catch(() => { if (alive) setFailed(true); });
+    // La caméra n'est pas fermée : elle est mise en veille pour la photo suivante (pas de nouvelle autorisation).
+    return () => { alive = false; if (el) el.srcObject = null; pauseKioskCamera(); };
   }, [attempt]);
 
   useEffect(() => {
@@ -360,8 +383,8 @@ function PhotoStep({ onDone }: { onDone: (jpegBase64: string) => void }) {
         {failed && (
           <div className="grid aspect-[4/3] place-items-center p-6 text-center text-sm text-white/80">
             <div><Camera className="mx-auto mb-2 h-8 w-8" aria-hidden />La photo est obligatoire pour pointer et la caméra ne répond pas.
-              <button type="button" onClick={() => { setFailed(false); setCount(null); setAttempt((n) => n + 1); }} className="mt-3 block w-full rounded-xl bg-white/15 px-4 py-3 font-semibold text-white touch-manipulation">Réessayer</button>
-              <span className="mt-2 block text-xs text-white/60">Toujours rien ? Prévenez votre responsable.</span></div>
+              <button type="button" onClick={() => { closeKioskCamera(); setFailed(false); setCount(null); setAttempt((n) => n + 1); }} className="mt-3 block w-full rounded-xl bg-white/15 px-4 py-3 font-semibold text-white touch-manipulation">Réessayer</button>
+              <span className="mt-2 block text-xs text-white/60">Pour ne plus avoir à autoriser la caméra : sur iPad, Réglages › Safari › Caméra › Autoriser ; sur Android (Chrome), cadenas de la barre d&apos;adresse › Caméra › Autoriser. Toujours rien ? Prévenez votre responsable.</span></div>
           </div>
         )}
       </div>
