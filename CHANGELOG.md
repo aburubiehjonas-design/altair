@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.258.0] — 07/12/2026 — Réception produit par produit, écarts envoyés dans la demande d'avoir
+
+### Ajouté (Jonas, 07/12/2026 : « en cliquant sur chaque produit livré reçu […] petit pop-up au centre […] quantité commandée à côté reçue […] + ou − […] prix commandé et à côté prix reçu […] commentaire facultatif […] enregistrer » ; « si moins ou pas bon mettre en rouge » ; maquette validée par carte)
+- **Fenêtre de réception** : chaque produit de la réception s'ouvre dans une fenêtre au centre (`data-reception-modal`) : quantité commandée et reçue (préremplie, boutons − et +), prix commandé et prix reçu, température, commentaire facultatif, DLC et lot repliés, « Enregistrer ». Quantité en moins ou prix différent : en rouge avec ⚠ et l'écart chiffré (« 1 kg en moins », « 4,18 € de plus par kg »). La ligne passe « Conforme » ou « Écart ».
+- **Écarts dans la demande d'avoir** : à la validation de la réception, les écarts partent dans la demande d'avoir créée automatiquement (v0.250), avec le commentaire saisi sur chaque ligne (`credit-auto.ts`) ; elle se valide et s'envoie en un clic comme avant, jamais d'e-mail automatique.
+
 ## [0.256.0] — 07/12/2026 — Commander : seulement les jours où le fournisseur peut livrer
 
 ### Ajouté (Jonas, 07/12/2026 : « bien mettre en évidence A pour B […] quand je sélectionne le jour, j'ai bien ce jour-là c'est sûr je reçois la commande, et impossible si je clique sur un jour où ce n'est pas possible »)

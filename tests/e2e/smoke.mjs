@@ -423,11 +423,19 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.setInputFiles('[aria-label="Photo ou PDF du bon de livraison"]', { name: "bl.png", mimeType: "image/png", buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("ALTAIR-OCR:BON DE LIVRAISON N° BL-E2E\nTomates E2E 2 kg 12,345 24,69\nTotal HT 24,69", "utf8")]) });
   await p.getByText(/Bon de livraison lu/).first().waitFor();
   await p.locator("[data-supplier-control]").getByText(/lu sur le serveur ALTAIR/).waitFor();
-  await p.fill('[aria-label="Quantité reçue Tomates E2E"]', "2");
-  await p.fill("#r-bl", "BL-E2E");
+  // v0.257 : on touche le produit, la fenêtre s'ouvre au centre (quantité, prix, commentaire, date limite, lot).
+  await p.locator('[data-reception-line="Tomates E2E"]').click();
+  const modal = p.locator("[data-reception-modal]");
+  await modal.waitFor();
+  await modal.locator('[aria-label="Quantité reçue Tomates E2E"]').fill("2");
+  await modal.getByText(/en moins : ajouté à la demande d'avoir/).waitFor();
+  await modal.locator("summary").click();
   const dlc = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
-  await p.fill('[aria-label="Date limite Tomates E2E"]', dlc);
-  await p.fill('[aria-label="Numéro de lot Tomates E2E"]', "LOT-E2E");
+  await modal.locator('[aria-label="Date limite Tomates E2E"]').fill(dlc);
+  await modal.locator('[aria-label="Numéro de lot Tomates E2E"]').fill("LOT-E2E");
+  await modal.locator("[data-reception-save]").click();
+  await p.locator('[data-reception-line="Tomates E2E"][data-state="ecart"]').waitFor();
+  await p.fill("#r-bl", "BL-E2E");
   const orderUrl = p.url().split("?")[0];
   // v0.250 : la tomate manquante crée la demande d'avoir toute seule, ouverte pour être relue et envoyée d'un clic.
   await p.click("button:has-text('Valider la réception')");

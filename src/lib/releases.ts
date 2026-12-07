@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.258.0",
+    date: "2026-12-07",
+    title: "Réception produit par produit",
+    highlights: [
+      { text: "À la réception, touchez un produit : une fenêtre montre la quantité commandée et reçue (− et +), le prix commandé et reçu, et un commentaire. Ce qui manque ou coûte plus cher passe en rouge.", href: "/achats/receptions" },
+      { text: "Les écarts arrivent directement dans la demande d'avoir de la réception, à valider et envoyer en un clic." },
+    ],
+  },
+  {
     version: "0.256.0",
     date: "2026-12-07",
     title: "Commander : seulement les jours où le fournisseur peut livrer",
