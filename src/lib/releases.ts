@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.254.0",
+    version: "0.255.0",
     date: "2026-12-07",
     title: "Base Achats : détail de chaque prix et restaurants autorisés",
     highlights: [

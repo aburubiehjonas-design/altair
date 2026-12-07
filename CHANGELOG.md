@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.254.0] — 07/12/2026 — Base Achats : détail de chaque prix, restaurants autorisés, familles sans doublon
+## [0.255.0] — 07/12/2026 — Base Achats : détail de chaque prix, restaurants autorisés, familles sans doublon
 
 ### Ajouté (Jonas, 07/12/2026 : « la possibilité de modifier chaque produit de la mercuriale du fournisseur avec des détails : prix HT, contenance, poids, unité […] et la possibilité de choisir quels restaurants peuvent utiliser tel et tel produit chez le fournisseur »)
 - **Admin ALTAIR › Base Achats** : chaque prix d'un fournisseur se modifie en détail (« Modifier ») : prix HT, conditionnement (Colis, Carton, Pack de 6, 12, 24, Pièce, Kg, Bouteille, Litre, Fût, Botte, Paquet), contenu, poids ou volume d'une unité avec son unité (L, cl, kg, g), référence et libellé fournisseur. Depuis « Fournisseurs et prix » comme depuis la fiche d'un produit (« Prix chez les fournisseurs »). « Pack de 6 » sans contenu saisi = 6 unités. Colonnes `platform_catalog_offers.net_quantity` / `net_unit` (migration `0159_offres_reservees`).

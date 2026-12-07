@@ -101,7 +101,7 @@ export const catalogOfferSchema = z.object({
 }).superRefine((v, ctx) => {
   if ((v.netQuantity === null) !== (v.netUnit === null)) ctx.addIssue({ code: "custom", path: ["netUnit"], message: "Indiquez le poids ou volume avec son unité (L, cl, kg ou g)." });
 }).transform((v) => {
-  // « Pack de 6 » sans contenu saisi : 6 unités (v0.254).
+  // « Pack de 6 » sans contenu saisi : 6 unités (v0.255).
   const fromPack = v.packLabel?.match(/pack de (\d{1,3})/i)?.[1];
   const qty = new D(v.contentQuantity === "1" && fromPack ? fromPack : v.contentQuantity);
   return { ...v, priceHt: new D(v.priceHt).toFixed(6), contentQuantity: qty.toFixed(4), packLabel: qty.eq(1) && !v.packLabel ? null : (v.packLabel ?? "Colis"),
@@ -171,7 +171,7 @@ export async function addSuppliersAndOffers(tx: Tx, organizationId: string, supp
   const allowed = await allowedSuppliers(tx, organizationId);
   const suppliers = allowed ? suppliersIn.filter((s) => allowed.has(s.id)) : suppliersIn;
   let offers = allowed ? offersIn.filter((o) => allowed.has(o.supplierId)) : offersIn;
-  // Prix réservés à certains restaurants (v0.254) : seulement si ce compte est coché.
+  // Prix réservés à certains restaurants (v0.255) : seulement si ce compte est coché.
   const reserved = offers.filter((o) => o.restricted);
   if (reserved.length) {
     const A = schema.platformOfferAssignments;
@@ -482,7 +482,7 @@ export async function deleteCatalogOfferUnscoped(userId: string, id: string, met
 }
 
 /**
- * Restaurants qui peuvent utiliser un prix de la base (v0.254, demande du porteur du 07/12/2026) : « tous » (par défaut) ou
+ * Restaurants qui peuvent utiliser un prix de la base (v0.255, demande du porteur du 07/12/2026) : « tous » (par défaut) ou
  * « seulement ceux cochés ». Un restaurant coché reçoit aussitôt le prix (et le fournisseur, le produit s'il ne les a pas) ;
  * un restaurant décoché le perd (prix relié archivé, même s'il l'avait modifié : c'est le choix de l'administration).
  */

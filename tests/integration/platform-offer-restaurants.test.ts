@@ -21,7 +21,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("base Achats : détail des prix et restaurants autorisés (v0.254)", () => {
+describe("base Achats : détail des prix et restaurants autorisés (v0.255)", () => {
   let offerId = "";
   it("un prix porte conditionnement, contenu, poids ou volume et son unité", async () => {
     const { supplier } = await createCatalogSupplier(ADMIN.userId, { name: "Cave Exemple", family: "Boissons" });

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Input, Select } from "./primitives";
 
 /**
- * Choix d'une famille dans la liste existante (v0.254) ; « Nouvelle famille… » ouvre une saisie, que le serveur ramène à une
+ * Choix d'une famille dans la liste existante (v0.255) ; « Nouvelle famille… » ouvre une saisie, que le serveur ramène à une
  * famille existante si elle lui ressemble (fautes, pluriel, accents).
  */
 export function FamilySelect({ id, name = "family", families, defaultValue, emptyLabel = "Sans famille" }: { id: string; name?: string; families: string[]; defaultValue?: string | null; emptyLabel?: string }) {

@@ -677,10 +677,10 @@ export const platformCatalogOffers = pgTable("platform_catalog_offers", {
   contentQuantity: numeric("content_quantity", { precision: 19, scale: 4 }).notNull(),
   contentUnit: text("content_unit").notNull(),
   packLabel: text("pack_label"),
-  /** Poids ou volume d'une unité vendue (v0.254, ex. 75 cl la bouteille, 2,5 kg la barquette) : L, cl, kg ou g. */
+  /** Poids ou volume d'une unité vendue (v0.255, ex. 75 cl la bouteille, 2,5 kg la barquette) : L, cl, kg ou g. */
   netQuantity: numeric("net_quantity", { precision: 19, scale: 4 }),
   netUnit: text("net_unit"),
-  /** Réservé à certains restaurants (v0.254) : seuls les comptes de platform_offer_assignments reçoivent ce prix. */
+  /** Réservé à certains restaurants (v0.255) : seuls les comptes de platform_offer_assignments reçoivent ce prix. */
   restricted: boolean("restricted").notNull().default(false),
   priceDate: date("price_date"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -706,7 +706,7 @@ export const platformSupplierAssignments = pgTable("platform_supplier_assignment
   index("platform_supplier_assignments_supplier_idx").on(t.supplierId),
 ]);
 
-/** Restaurants (comptes) autorisés à utiliser un prix réservé de la base Achats (v0.254, Admin ALTAIR › Fournisseurs et prix). */
+/** Restaurants (comptes) autorisés à utiliser un prix réservé de la base Achats (v0.255, Admin ALTAIR › Fournisseurs et prix). */
 export const platformOfferAssignments = pgTable("platform_offer_assignments", {
   offerId: uuid("offer_id").notNull().references(() => platformCatalogOffers.id, { onDelete: "cascade" }),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
