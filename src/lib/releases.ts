@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.252.0",
+    date: "2026-12-07",
+    title: "HACCP : prélèvements laboratoire",
+    highlights: [
+      { text: "Nouveau registre « Prélèvements laboratoire » dans Registres et réglages : notez chaque passage du laboratoire (date, prélèvements, résultat) et joignez le rapport ou le dossier du passage (photo ou PDF).", href: "/haccp/laboratoire" },
+      { text: "Déposez le contrat du laboratoire comme pour les nuisibles ; ALTAIR indique le prochain passage attendu." },
+    ],
+  },
+  {
     version: "0.250.0",
     date: "2026-12-07",
     title: "Réception automatique : avoir, écart de prix et températures",

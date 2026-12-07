@@ -1329,6 +1329,8 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   await p.waitForURL(/\/haccp\/receptions\/[0-9a-f-]+\?ok=1/);
   await p.getByText("Livraison refusée").waitFor();
   await shot(p, "41-haccp-reception-mobile");
+  await p.goto(BASE + "/haccp/laboratoire");
+  await p.getByText("Noter un passage").first().waitFor();
   await p.goto(BASE + "/haccp");
   await p.getByText("État des enregistrements").waitFor();
   await ctx.close();

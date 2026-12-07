@@ -1,0 +1,130 @@
+import type { Metadata } from "next";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { LAB_RESULTS, labOverview, labResultLabel } from "@/lib/services/lab-sampling";
+import { todayParis } from "@/lib/web/scope";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { CancelForm } from "../cancel-form";
+import { EstablishmentPicker } from "../ui";
+import { cancelLabVisitAction, recordLabVisitAction, saveLabContractAction, setLabResultAction } from "./actions";
+import { LabDocs } from "./lab-docs";
+
+export const metadata: Metadata = { title: "Prélèvements laboratoire" };
+const fr = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
+const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
+const tone = (r: string) => (r === "conforme" ? "success" : r === "non_conforme" ? "danger" : "warning") as "success" | "danger" | "warning";
+
+/** Prélèvements laboratoire (v0.252) : passages, rapports et contrat, sur le modèle des nuisibles. */
+export default async function LabPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("haccp.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const canRecord = hasPermission(s.ctx, "haccp.record"), canManage = hasPermission(s.ctx, "haccp.manage");
+  const o = est ? await labOverview(s.ctx, est.id) : null;
+  const c = o?.contract ?? null;
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR HACCP" title="Prélèvements laboratoire"
+        description="Le contrat du laboratoire et chaque passage : date, ce qui a été prélevé, le rapport (photo ou PDF) et le résultat. Tout reste au registre."
+        actions={<EstablishmentPicker action="/haccp/laboratoire" establishments={scope.establishments} selected={est?.id ?? ""} />} />
+      {!est || !o ? <EmptyState title="Aucun établissement accessible" /> : (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
+          <div className="space-y-4">
+            {!c && <Alert tone="warning" title="Aucun contrat enregistré">Ajoutez le contrat de votre laboratoire pour suivre les passages prévus.</Alert>}
+            {o.late && <Alert tone="danger" title={`Passage prévu vers le ${fr(o.nextDue)} : en retard`}>Appelez le laboratoire, puis notez le passage.</Alert>}
+            {o.contractExpired && <Alert tone="danger" title={`Contrat échu le ${fr(c?.endsOn ?? null)}`}>Renouvelez-le ou enregistrez le nouveau contrat.</Alert>}
+            <div className="grid grid-cols-3 gap-3">
+              <Card><p className="text-xs font-medium text-muted">Passages sur 12 mois</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-tight text-fg">{o.last12}{c?.visitsPerYear ? <span className="text-sm font-medium tracking-normal text-muted"> / {c.visitsPerYear} prévus</span> : null}</p></Card>
+              <Card><p className="text-xs font-medium text-muted">Non conformes</p><p className={`num mt-2 text-[26px] font-bold leading-none tracking-tight ${o.nonConform ? "text-danger" : "text-fg"}`}>{o.nonConform}</p></Card>
+              <Card><p className="text-xs font-medium text-muted">Prochain passage</p><p className="num mt-2 text-lg font-bold tracking-tight text-fg">{o.nextDue ? fr(o.nextDue) : "Donnée manquante"}</p></Card>
+            </div>
+            <h2 className="pt-2 text-[15px] font-semibold text-fg">Registre des passages (3 ans)</h2>
+            {!o.visits.length ? <EmptyState title="Aucun passage enregistré">Notez le prochain passage du laboratoire avec le formulaire.</EmptyState> : o.visits.map((v) => (
+              <Card key={v.id} className={v.cancelledAt ? "opacity-60" : ""}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-fg">{fr(v.visitOn)}{v.technicianName ? ` · ${v.technicianName}` : ""}</p>
+                    <p className="text-[11px] text-muted">noté par {v.recordedByName}</p>
+                  </div>
+                  {v.cancelledAt ? <Badge>annulé</Badge> : <Badge tone={tone(v.result)}>{labResultLabel(v.result)}</Badge>}
+                </div>
+                {v.samples && <p className="mt-2 text-sm text-fg"><span className="font-medium">Prélèvements :</span> {v.samples}</p>}
+                {v.resultNote && <p className="mt-1 text-sm text-muted"><span className="font-medium text-fg">Résultat :</span> {v.resultNote}</p>}
+                {(v.documents.length > 0 || (canRecord && !v.cancelledAt)) && (
+                  <div className="mt-3">
+                    <p className="text-[13px] font-medium text-fg">Rapport du passage</p>
+                    <LabDocs kind="rapport" targetId={v.id} docs={v.documents} canEdit={canRecord && !v.cancelledAt} addLabel={v.documents.length ? "Ajouter" : "Joindre le rapport"} />
+                  </div>
+                )}
+                {v.cancelledAt && <p className="mt-2 text-[11px] text-muted">Annulé : {v.cancelReason}</p>}
+                {!v.cancelledAt && (canRecord || canManage) && (
+                  <div className="mt-3 flex flex-wrap items-start gap-3">
+                    {canRecord && (
+                      <details>
+                        <summary className="cursor-pointer text-[13px] font-medium text-accent">{v.result === "en_attente" ? "Noter le résultat" : "Modifier le résultat"}</summary>
+                        <ActionForm action={setLabResultAction} hidden={{ id: v.id }} submit="Enregistrer le résultat" className="mt-2 space-y-2">
+                          <Select name="result" defaultValue={v.result} aria-label="Résultat">{LAB_RESULTS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select>
+                          <textarea name="resultNote" maxLength={2000} rows={2} className={area} defaultValue={v.resultNote ?? ""} aria-label="Commentaire du résultat" placeholder="Ex. listeria absente, flore totale conforme" />
+                        </ActionForm>
+                      </details>
+                    )}
+                    {canManage && <CancelForm id={v.id} action={cancelLabVisitAction} />}
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+          <div className="space-y-4 xl:self-start">
+            {canRecord && (
+              <Card>
+                <CardTitle>Noter un passage</CardTitle>
+                <ActionForm action={recordLabVisitAction} hidden={{ establishmentId: est.id }} submit="Enregistrer le passage" reset>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div><Label htmlFor="lv-day" required>Date</Label><Input id="lv-day" name="visitOn" type="date" required defaultValue={todayParis()} max={todayParis()} /></div>
+                    <div><Label htmlFor="lv-res">Résultat</Label><Select id="lv-res" name="result" defaultValue="en_attente">{LAB_RESULTS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select></div>
+                  </div>
+                  <div><Label htmlFor="lv-tech">Technicien</Label><Input id="lv-tech" name="technicianName" maxLength={120} /></div>
+                  <div><Label htmlFor="lv-s">Prélèvements</Label><textarea id="lv-s" name="samples" maxLength={2000} rows={2} className={area} placeholder="Ex. blanquette, surface plan de travail, eau" /></div>
+                  <div><Label htmlFor="lv-doc">Rapport ou dossier du passage (photo ou PDF)</Label><Input id="lv-doc" name="doc" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="h-auto py-2" /><p className="mt-1 text-[11px] text-muted">Facultatif, 5 Mo en tout ; vous pourrez l&apos;ajouter quand le rapport arrive.</p></div>
+                </ActionForm>
+              </Card>
+            )}
+            <Card>
+              <CardTitle>Contrat du laboratoire</CardTitle>
+              {c && (
+                <ul className="mb-3 space-y-1 text-sm">
+                  <li className="font-semibold">{c.providerName}</li>
+                  <li className="text-muted">{c.visitsPerYear ? `${c.visitsPerYear} passage(s) par an` : "Fréquence : Donnée manquante"}{c.startsOn ? ` · du ${fr(c.startsOn)}` : ""}{c.endsOn ? ` au ${fr(c.endsOn)}` : ""}</li>
+                  {(c.contactPhone || c.contactEmail) && <li className="text-muted">{[c.contactPhone, c.contactEmail].filter(Boolean).join(" · ")}</li>}
+                  <li className="pt-1"><span className="text-[13px] font-medium text-fg">Contrat signé</span>
+                    {!c.documents.length && !canManage ? <span className="text-muted"> : Donnée manquante</span> : <LabDocs kind="contrat" targetId={c.id} docs={c.documents} canEdit={canManage} addLabel={c.documents.length ? "Ajouter" : "Déposer le contrat"} />}
+                  </li>
+                </ul>
+              )}
+              {canManage ? (
+                <details open={!c}>
+                  <summary className="cursor-pointer text-[13px] font-medium text-muted hover:text-fg">{c ? "Modifier le contrat" : "Ajouter le contrat"}</summary>
+                  <ActionForm action={saveLabContractAction} hidden={{ establishmentId: est.id, id: c?.id ?? "" }} submit="Enregistrer le contrat" className="mt-2">
+                    <div><Label htmlFor="lc-name" required>Laboratoire</Label><Input id="lc-name" name="providerName" required maxLength={160} defaultValue={c?.providerName ?? ""} /></div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div><Label htmlFor="lc-tel">Téléphone</Label><Input id="lc-tel" name="contactPhone" maxLength={40} defaultValue={c?.contactPhone ?? ""} /></div>
+                      <div><Label htmlFor="lc-mail">E-mail</Label><Input id="lc-mail" name="contactEmail" type="email" maxLength={160} defaultValue={c?.contactEmail ?? ""} /></div>
+                      <div><Label htmlFor="lc-from">Début</Label><Input id="lc-from" name="startsOn" type="date" defaultValue={c?.startsOn ?? ""} /></div>
+                      <div><Label htmlFor="lc-to">Fin</Label><Input id="lc-to" name="endsOn" type="date" defaultValue={c?.endsOn ?? ""} /></div>
+                    </div>
+                    <div><Label htmlFor="lc-n">Passages par an</Label><Input id="lc-n" name="visitsPerYear" type="number" min={1} max={52} defaultValue={c?.visitsPerYear ?? ""} /></div>
+                    {!c && <div><Label htmlFor="lc-doc">Contrat (photo ou PDF)</Label><Input id="lc-doc" name="doc" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="h-auto py-2" /></div>}
+                    <div><Label htmlFor="lc-notes">Notes</Label><textarea id="lc-notes" name="notes" maxLength={1000} rows={2} className={area} defaultValue={c?.notes ?? ""} /></div>
+                  </ActionForm>
+                </details>
+              ) : !c && <p className="text-sm text-muted">Donnée manquante.</p>}
+            </Card>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
