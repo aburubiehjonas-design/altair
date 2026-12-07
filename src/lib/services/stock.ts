@@ -167,7 +167,11 @@ export async function listItems(ctx: AccessContext, dbx: DB = defaultDb) {
 export async function listInventories(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.view");
   if (!establishmentIds.length) return [];
-  return dbx.select({ inv: schema.inventories, establishmentName: schema.establishments.name, lines: sql<number>`(select count(*)::int from inventory_lines l where l.inventory_id = ${schema.inventories.id})` })
+  return dbx.select({ inv: schema.inventories, establishmentName: schema.establishments.name, lines: sql<number>`(select count(*)::int from inventory_lines l where l.inventory_id = ${schema.inventories.id})`,
+    // Chiffrage par groupe (v0.247) : liquide = boissons, solide alimentaire = denrées, le reste = non alimentaire.
+    liquide: sql<string | null>`(select sum(l.value)::text from inventory_lines l join purchase_items i on i.id = l.item_id where l.inventory_id = ${schema.inventories.id} and i.category = 'beverage')`,
+    solideAlimentaire: sql<string | null>`(select sum(l.value)::text from inventory_lines l join purchase_items i on i.id = l.item_id where l.inventory_id = ${schema.inventories.id} and i.category = 'food')`,
+    solideNonAlimentaire: sql<string | null>`(select sum(l.value)::text from inventory_lines l join purchase_items i on i.id = l.item_id where l.inventory_id = ${schema.inventories.id} and i.category not in ('beverage', 'food'))` })
     .from(schema.inventories)
     .innerJoin(schema.establishments, eq(schema.establishments.id, schema.inventories.establishmentId))
     .where(and(eq(schema.inventories.organizationId, ctx.organizationId), inArray(schema.inventories.establishmentId, establishmentIds)))
