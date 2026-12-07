@@ -90,7 +90,7 @@ function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
   const current = activeTab(path, hrefs) ?? (path.startsWith("/achats/commandes") ? "/achats/catalogue" : path.startsWith("/fournisseurs") || path.startsWith("/achats") ? "/achats/accueil" : null);
   const label = (h: string) => (h === "/stocks/inventaires" ? "Inventaires" : TAB_DEFS[h]!.label);
   return (
-    <nav aria-label="Module Achats" data-module-tabbar className="print:hidden fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 mx-auto flex h-[calc(var(--tabbar-h)+0.75rem)] max-w-2xl items-stretch gap-1 rounded-[32px] border border-border bg-surface/95 p-1.5 shadow-float backdrop-blur-xl lg:hidden">
+    <nav aria-label="Module Achats" data-module-tabbar className="print:hidden fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 mx-auto flex h-[4.5rem] max-w-2xl items-stretch gap-1 rounded-[32px] border border-border bg-surface/95 p-1.5 shadow-float backdrop-blur-xl lg:hidden">
       {hrefs.map((href) => {
         const active = href === current;
         const Icon = TAB_DEFS[href]!.icon;
