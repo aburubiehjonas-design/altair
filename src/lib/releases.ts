@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.259.0",
+    date: "2026-12-07",
+    title: "Base Achats : détail de chaque prix et restaurants autorisés",
+    highlights: [
+      { text: "Admin ALTAIR › Base Achats : chaque prix d'un fournisseur se modifie en détail (prix HT, conditionnement, contenu, poids ou volume en L, cl, kg ou g)." },
+      { text: "Pour chaque prix, choisissez les restaurants qui peuvent l'utiliser : tous, ou seulement ceux cochés." },
+      { text: "Familles : un menu des familles existantes ; une famille mal écrite ou en double est ramenée à la bonne." },
+    ],
+  },
+  {
     version: "0.258.0",
     date: "2026-12-07",
     title: "Plus de zoom sur téléphone et tablette",

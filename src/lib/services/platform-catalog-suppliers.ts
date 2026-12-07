@@ -25,6 +25,7 @@ import type { SupplierCandidate } from "@/lib/imports/supplier-file";
 import { PlatformActionError } from "./platform";
 import { CATALOG_CATEGORIES, assertCatalogManager, subscriberIds, todayParis, uniqueViolation, type Meta, type Tx } from "./platform-catalog-common";
 import { writeAudit } from "./audit";
+import { resolveFamily } from "@/lib/purchasing/families";
 
 const S = () => schema.platformCatalogSuppliers;
 const O = () => schema.platformCatalogOffers;
@@ -93,13 +94,25 @@ export const catalogOfferSchema = z.object({
   contentQuantity: z.union([z.string(), z.number()]).optional().nullable().transform((v) => (v === undefined || v === null || v === "" ? "1" : String(v).replace(/\s/g, "").replace(",", ".")))
     .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Contenu invalide (ex. 5)"),
   packLabel: optText(40),
+  netQuantity: z.union([z.string(), z.number()]).optional().nullable().transform((v) => (v === undefined || v === null || String(v).trim() === "" ? null : String(v).replace(/\s/g, "").replace(",", ".")))
+    .refine((v) => v === null || (/^\d{1,9}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)), "Poids ou volume invalide (ex. 0,75)"),
+  netUnit: z.string().optional().nullable().transform((v) => (v ? v.trim() : null)).refine((v) => v === null || (NET_UNITS as readonly string[]).includes(v), "Unité invalide (L, cl, kg ou g)"),
   priceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().transform((v) => v || null),
+}).superRefine((v, ctx) => {
+  if ((v.netQuantity === null) !== (v.netUnit === null)) ctx.addIssue({ code: "custom", path: ["netUnit"], message: "Indiquez le poids ou volume avec son unité (L, cl, kg ou g)." });
 }).transform((v) => {
-  const qty = new D(v.contentQuantity);
-  return { ...v, priceHt: new D(v.priceHt).toFixed(6), contentQuantity: qty.toFixed(4), packLabel: qty.eq(1) && !v.packLabel ? null : (v.packLabel ?? "Colis") };
+  // « Pack de 6 » sans contenu saisi : 6 unités (v0.259).
+  const fromPack = v.packLabel?.match(/pack de (\d{1,3})/i)?.[1];
+  const qty = new D(v.contentQuantity === "1" && fromPack ? fromPack : v.contentQuantity);
+  return { ...v, priceHt: new D(v.priceHt).toFixed(6), contentQuantity: qty.toFixed(4), packLabel: qty.eq(1) && !v.packLabel ? null : (v.packLabel ?? "Colis"),
+    netQuantity: v.netQuantity === null ? null : new D(v.netQuantity).toFixed(4) };
 });
+/** Conditionnements proposés pour un prix de la base (demande du porteur, 07/12/2026). */
+export const PACK_CHOICES = ["Colis", "Carton", "Pack de 6", "Pack de 12", "Pack de 24", "Pièce", "Kg", "Bouteille", "Litre", "Fût", "Botte", "Paquet"] as const;
+/** Unités du poids ou volume d'une unité vendue. */
+export const NET_UNITS = ["L", "cl", "kg", "g"] as const;
 export type CatalogOfferInput = z.input<typeof catalogOfferSchema>;
-type OfferValues = Pick<POffer, "supplierRef" | "label" | "priceHt" | "contentQuantity" | "contentUnit" | "packLabel" | "priceDate">;
+type OfferValues = Pick<POffer, "supplierRef" | "label" | "priceHt" | "contentQuantity" | "contentUnit" | "packLabel" | "priceDate"> & Partial<Pick<POffer, "netQuantity" | "netUnit">>;
 const refKey = (r: string | null | undefined) => (r ?? "").trim().toLowerCase();
 const sameOffer = (a: Pick<OfferValues, "priceHt" | "contentQuantity" | "packLabel" | "supplierRef">, b: Pick<OfferValues, "priceHt" | "contentQuantity" | "packLabel" | "supplierRef">) =>
   new D(a.priceHt).eq(b.priceHt) && new D(a.contentQuantity).eq(b.contentQuantity) && (a.packLabel ?? null) === (b.packLabel ?? null) && refKey(a.supplierRef) === refKey(b.supplierRef);
@@ -157,7 +170,14 @@ async function authorFor(tx: Tx, organizationId: string, userId: string | null):
 export async function addSuppliersAndOffers(tx: Tx, organizationId: string, suppliersIn: PSupplier[], offersIn: POffer[], userId: string | null) {
   const allowed = await allowedSuppliers(tx, organizationId);
   const suppliers = allowed ? suppliersIn.filter((s) => allowed.has(s.id)) : suppliersIn;
-  const offers = allowed ? offersIn.filter((o) => allowed.has(o.supplierId)) : offersIn;
+  let offers = allowed ? offersIn.filter((o) => allowed.has(o.supplierId)) : offersIn;
+  // Prix réservés à certains restaurants (v0.259) : seulement si ce compte est coché.
+  const reserved = offers.filter((o) => o.restricted);
+  if (reserved.length) {
+    const A = schema.platformOfferAssignments;
+    const ok = new Set((await tx.select({ id: A.offerId }).from(A).where(and(eq(A.organizationId, organizationId), inArray(A.offerId, reserved.map((o) => o.id))))).map((r) => r.id));
+    offers = offers.filter((o) => !o.restricted || ok.has(o.id));
+  }
   if (!suppliers.length && !offers.length) return { suppliers: 0, offers: 0 };
   // Compte limité : les produits de ses fournisseurs arrivent avec eux.
   if (allowed && offers.length) {
@@ -326,7 +346,12 @@ export async function listCatalogSuppliersUnscoped(userId: string, dbx: DB = def
     .where(and(isNull(O().archivedAt), isNull(schema.platformCatalogItems.archivedAt))).orderBy(asc(sql`lower(${schema.platformCatalogItems.name})`));
   const linked = await dbx.select({ id: schema.suppliers.platformSupplierId, n: sql<number>`count(*)::int` }).from(schema.suppliers)
     .where(and(isNull(schema.suppliers.archivedAt), sql`${schema.suppliers.platformSupplierId} IS NOT NULL`)).groupBy(schema.suppliers.platformSupplierId);
-  return { suppliers, offers: offers.map((r) => ({ ...r.o, itemName: r.item, itemUnit: r.unit })), restaurantsPerSupplier: new Map(linked.map((r) => [r.id!, r.n])) };
+  const assignments = await dbx.select({ offerId: schema.platformOfferAssignments.offerId, orgId: schema.platformOfferAssignments.organizationId }).from(schema.platformOfferAssignments);
+  const byOffer = new Map<string, string[]>();
+  for (const a of assignments) byOffer.set(a.offerId, [...(byOffer.get(a.offerId) ?? []), a.orgId]);
+  const clients = await dbx.select({ id: schema.organizations.id, name: schema.organizations.name }).from(schema.organizations)
+    .where(and(isNull(schema.organizations.deletedAt), eq(schema.organizations.isDemo, false), sql`${schema.organizations.modulePacks} ? 'achats'`)).orderBy(asc(sql`lower(${schema.organizations.name})`));
+  return { suppliers, offers: offers.map((r) => ({ ...r.o, itemName: r.item, itemUnit: r.unit, restaurantIds: byOffer.get(r.o.id) ?? [] })), restaurantsPerSupplier: new Map(linked.map((r) => [r.id!, r.n])), clients };
 }
 
 async function loadSupplier(tx: Tx | DB, id: string) {
@@ -344,7 +369,8 @@ async function loadOffer(tx: Tx | DB, id: string) {
 
 export async function createCatalogSupplierUnscoped(userId: string, input: CatalogSupplierInput, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertCatalogManager(userId, dbx);
-  const v = catalogSupplierSchema.parse(input);
+  const parsed = catalogSupplierSchema.parse(input);
+  const v = { ...parsed, family: parsed.family ? resolveFamily(parsed.family, (await dbx.selectDistinct({ f: S().family }).from(S()).where(isNull(S().archivedAt))).map((r) => r.f)) : null };
   try {
     return await dbx.transaction(async (tx) => {
       const [row] = await tx.insert(S()).values({ ...v, updatedBy: userId }).returning();
@@ -361,7 +387,8 @@ export async function createCatalogSupplierUnscoped(userId: string, input: Catal
 
 export async function updateCatalogSupplierUnscoped(userId: string, id: string, input: CatalogSupplierInput, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertCatalogManager(userId, dbx);
-  const v = catalogSupplierSchema.parse(input);
+  const parsed = catalogSupplierSchema.parse(input);
+  const v = { ...parsed, family: parsed.family ? resolveFamily(parsed.family, (await dbx.selectDistinct({ f: S().family }).from(S()).where(isNull(S().archivedAt))).map((r) => r.f)) : null };
   try {
     return await dbx.transaction(async (tx) => {
       const before = await loadSupplier(tx, id);
@@ -423,7 +450,7 @@ export async function saveCatalogOfferUnscoped(userId: string, id: string | null
       await loadSupplier(tx, v.supplierId);
       const [item] = await tx.select().from(schema.platformCatalogItems).where(and(eq(schema.platformCatalogItems.id, v.itemId), isNull(schema.platformCatalogItems.archivedAt)));
       if (!item) throw new PlatformActionError("Produit introuvable dans la base.");
-      const values = { supplierRef: v.supplierRef, label: v.label, priceHt: v.priceHt, contentQuantity: v.contentQuantity, contentUnit: item.unit, packLabel: v.packLabel, priceDate: v.priceDate ?? todayParis() };
+      const values = { supplierRef: v.supplierRef, label: v.label, priceHt: v.priceHt, contentQuantity: v.contentQuantity, contentUnit: item.unit, packLabel: v.packLabel, netQuantity: v.netQuantity, netUnit: v.netUnit, priceDate: v.priceDate ?? todayParis() };
       let restaurants = 0, row: POffer;
       if (id) {
         const before = await loadOffer(tx, id);
@@ -451,6 +478,45 @@ export async function deleteCatalogOfferUnscoped(userId: string, id: string, met
     const restaurants = await propagateOfferDelete(tx, o, userId);
     await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_offer_delete", entityType: "platform_catalog_offer", entityId: id, ip: meta.ip, before: o, after: { restaurants } });
     return { restaurants };
+  });
+}
+
+/**
+ * Restaurants qui peuvent utiliser un prix de la base (v0.259, demande du porteur du 07/12/2026) : « tous » (par défaut) ou
+ * « seulement ceux cochés ». Un restaurant coché reçoit aussitôt le prix (et le fournisseur, le produit s'il ne les a pas) ;
+ * un restaurant décoché le perd (prix relié archivé, même s'il l'avait modifié : c'est le choix de l'administration).
+ */
+export async function setCatalogOfferRestaurantsUnscoped(userId: string, offerId: string, input: { restricted: boolean; organizationIds: string[] }, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertCatalogManager(userId, dbx);
+  const ids = [...new Set(input.organizationIds.filter((x) => z.string().uuid().safeParse(x).success))];
+  return dbx.transaction(async (tx) => {
+    const offer = await loadOffer(tx, offerId);
+    const subscribers = new Set(await subscriberIds(tx));
+    const chosen = ids.filter((x) => subscribers.has(x));
+    if (input.restricted && !chosen.length) throw new PlatformActionError("Cochez au moins un restaurant, ou choisissez « Tous les restaurants ».");
+    const A = schema.platformOfferAssignments, RO = schema.supplierOffers;
+    const before = offer.restricted ? new Set((await tx.select({ id: A.organizationId }).from(A).where(eq(A.offerId, offerId))).map((r) => r.id)) : subscribers;
+    await tx.update(O()).set({ restricted: input.restricted, updatedBy: userId, updatedAt: new Date() }).where(eq(O().id, offerId));
+    await tx.delete(A).where(eq(A.offerId, offerId));
+    if (input.restricted) await tx.insert(A).values(chosen.map((organizationId) => ({ offerId, organizationId, createdBy: userId })));
+    const after = input.restricted ? new Set(chosen) : subscribers;
+    // Retraits : le prix relié est archivé chez les restaurants décochés.
+    let removed = 0;
+    const linked = await tx.select().from(RO).where(and(eq(RO.platformOfferId, offerId), isNull(RO.archivedAt)));
+    for (const r of linked) {
+      if (after.has(r.organizationId)) continue;
+      await tx.update(RO).set({ archivedAt: new Date(), updatedBy: userId, updatedAt: new Date() }).where(eq(RO.id, r.id));
+      await writeAudit(tx, { organizationId: r.organizationId, userId, action: "supplier_offer.archive", entityType: "supplier_offer", entityId: r.id, after: { source: "base_achats_altair", reason: "restaurant_non_autorise" } });
+      removed++;
+    }
+    // Ajouts : restaurants nouvellement autorisés.
+    let added = 0;
+    const [supplier] = await tx.select().from(S()).where(eq(S().id, offer.supplierId));
+    const fresh = { ...offer, restricted: input.restricted };
+    for (const org of after) if (!before.has(org) || !linked.some((r) => r.organizationId === org)) added += (await addSuppliersAndOffers(tx, org, supplier ? [supplier] : [], [fresh], userId)).offers;
+    const out = { restricted: input.restricted, restaurants: input.restricted ? chosen.length : subscribers.size, added, removed };
+    await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_offer_restaurants", entityType: "platform_catalog_offer", entityId: offerId, ip: meta.ip, after: { ...out, organizationIds: chosen } });
+    return out;
   });
 }
 
