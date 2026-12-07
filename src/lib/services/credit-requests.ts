@@ -2,7 +2,7 @@
  * Demandes d'avoir fournisseurs (lot 3 bis, étape 3).
  * Cycle : ouverte → envoyée → acceptée (avoir saisi et lié) ou refusée ; annulable tant qu'elle n'est pas soldée.
  * Une demande n'a aucun effet comptable ni sur le stock : seul l'avoir saisi dans Achats compte.
- * Aucun envoi automatique : ALTAIR prépare le document (impression, e-mail prérempli) que l'utilisateur envoie lui-même.
+ * Envoi : e-mail prérempli, ou depuis la boîte d'envoi du restaurant (v0.243, `credit-auto.ts`) ; création automatique à la réception avec écart.
  */
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
