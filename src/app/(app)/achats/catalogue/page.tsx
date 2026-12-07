@@ -8,7 +8,15 @@ import { suppliersWithLogo } from "@/lib/services/supplier-directory";
 import { EmptyState, Select, buttonClass } from "@/components/ui/primitives";
 import { ModuleHeader } from "@/components/purchasing/module-header";
 import { loadScope } from "../../scope-data";
-import { CatalogShop } from "./shop";
+import { CatalogShop, type ShopItem } from "./shop";
+import type { CatalogItem } from "@/lib/services/order-catalog";
+
+/** Seuls les champs affichés partent vers le téléphone (v0.257) : page bien plus légère avec ~900 produits. */
+function toShopItem(it: CatalogItem): ShopItem {
+  return { itemId: it.itemId, name: it.name, family: it.family, unit: it.unit, image: it.image, packLabel: it.packLabel, packSize: it.packSize, suggested: it.suggested,
+    dishes: it.dishes, baseLabel: it.baseLabel, cheapest: it.cheapest,
+    offers: it.offers.map((o) => ({ supplierId: o.supplierId, unitPriceHt: o.unitPriceHt, normalized: o.normalized, packSize: o.packSize, packLabel: o.packLabel })) };
+}
 
 export const metadata: Metadata = { title: "Commander" };
 
@@ -35,7 +43,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           Un produit apparaît ici dès qu&apos;un fournisseur a un prix pour lui : mercuriale importée, offre saisie ou dernier prix payé chez son fournisseur habituel.
         </EmptyState>
       ) : (
-        <CatalogShop establishmentId={est} canManage={canManage} central={central} today={cat.today} time={cat.time} families={cat.families} items={cat.items}
+        <CatalogShop establishmentId={est} canManage={canManage} central={central} today={cat.today} time={cat.time} families={cat.families} items={cat.items.map(toShopItem)}
           suppliers={cat.suppliers.map((x) => ({ ...x, logo: logos.get(x.id) ?? null }))} />
       )}
     </>

@@ -1,13 +1,18 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, Truck, X } from "lucide-react";
 import { WEEKDAYS, isoWeekdayOf } from "@/lib/purchasing/order-day";
 import { familyIcon } from "@/lib/purchasing/product-images";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { minimumProgress, minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
 import { minimumAdvice } from "@/lib/purchasing/best-supplier";
-import type { CatalogItem, CatalogSupplier } from "@/lib/services/order-catalog";
+import type { CatalogItem as FullItem, CatalogOffer, CatalogSupplier } from "@/lib/services/order-catalog";
+
+/** Ce que la page envoie au téléphone (v0.257) : seulement les champs affichés, pour alléger la page de ~900 produits. */
+export type ShopOffer = Pick<CatalogOffer, "supplierId" | "unitPriceHt" | "normalized" | "packSize" | "packLabel">;
+export type ShopItem = Pick<FullItem, "itemId" | "name" | "family" | "unit" | "image" | "packLabel" | "packSize" | "suggested" | "dishes" | "baseLabel" | "cheapest"> & { offers: ShopOffer[] };
+type CatalogItem = ShopItem;
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { ProductThumb } from "@/components/purchasing/module-header";
@@ -36,6 +41,8 @@ const proposedFor = (it: CatalogItem, supplierId: string) => {
   const qty = new D(it.suggested).times(it.packSize ?? "1"), size = packOf(it, supplierId).size;
   return (size ? qty.div(size).ceil().clamp(1, 9999999) : qty).toString();
 };
+/** Produits par page (v0.257, demande du porteur) : 906 lignes d'un bloc rendaient le téléphone lent à chaque ajout. */
+const PAGE = 50;
 const packPrice = (size: string, unitPrice: string) => formatEUR(Money.of(new D(unitPrice).times(size)).round());
 
 export function CatalogShop({ establishmentId, canManage, central = true, today, time, families, items, suppliers }: {
@@ -75,34 +82,63 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
   const toggleFav = (id: string) => setFavs((f) => { const n = f.includes(id) ? f.filter((x) => x !== id) : [...f, id]; localStorage.setItem(favKey, JSON.stringify(n)); return n; });
   useEffect(() => { if (s.status === "success") { setCart([]); localStorage.removeItem(storeKey); } }, [s, storeKey]);
 
-  const inCart = (itemId: string) => cart.find((l) => l.itemId === itemId);
+  const cartById = useMemo(() => new Map(cart.map((l) => [l.itemId, l])), [cart]);
+  const inCart = (itemId: string) => cartById.get(itemId);
   const setLine = (itemId: string, supplierId: string, amount: string) => setCart((c) => {
     const rest = c.filter((l) => l.itemId !== itemId);
     return new D(amount || "0").gt(0) ? [...rest, { itemId, supplierId, amount }] : rest;
   });
   const add = (it: CatalogItem, supplierId?: string) => { const sid = supplierId ?? it.cheapest ?? it.offers[0]!.supplierId; setLine(it.itemId, sid, proposedFor(it, sid)); };
 
-  const bySupplier = (it: CatalogItem) => !onlySup.length || it.offers.some((o) => onlySup.includes(o.supplierId));
-  const matchText = (it: CatalogItem) => !q.trim() || `${it.name} ${it.family ?? ""}`.toLowerCase().includes(q.trim().toLowerCase());
-  const base = items.filter((it) => bySupplier(it) && matchText(it) && (!favOnly || favs.includes(it.itemId)));
-  const shown = base.filter((it) => {
+  // Rapidité (v0.257) : la recherche ne bloque plus la frappe, la liste filtrée n'est recalculée que si un filtre change
+  // (plus à chaque « + »), et seuls les premiers produits sont dessinés, la suite arrive en faisant défiler.
+  const dq = useDeferredValue(q);
+  const favSet = useMemo(() => new Set(favs), [favs]);
+  const nameKey = useMemo(() => new Map(items.map((it) => [it.itemId, `${it.name} ${it.family ?? ""}`.toLowerCase()])), [items]);
+  const base = useMemo(() => {
+    const t = dq.trim().toLowerCase();
+    return items.filter((it) => (!onlySup.length || it.offers.some((o) => onlySup.includes(o.supplierId)))
+      && (!t || nameKey.get(it.itemId)!.includes(t)) && (!favOnly || favSet.has(it.itemId)));
+  }, [items, onlySup, dq, nameKey, favOnly, favSet]);
+  const shown = useMemo(() => base.filter((it) => {
     if (filter === "proposes") return !!it.suggested;
     if (filter === "carte") return it.dishes.length > 0;
     if (filter !== "tout") return it.family === filter;
     return true;
-  });
+  }), [base, filter]);
 
-  const chips: { key: string; label: string; count?: number; image?: string }[] = [
-    { key: "tout", label: "Tous", count: base.length },
-    ...(items.some((i) => i.suggested) ? [{ key: "proposes", label: "Proposés", count: base.filter((i) => i.suggested).length }] : []),
-    ...(items.some((i) => i.dishes.length) ? [{ key: "carte", label: "Sur la carte", count: base.filter((i) => i.dishes.length).length }] : []),
-    ...families.map((f) => ({ key: f, label: f, image: familyIcon(f), count: base.filter((i) => i.family === f).length })),
-  ];
+  const chips = useMemo<{ key: string; label: string; count?: number; image?: string }[]>(() => {
+    const perFamily = new Map<string, number>();
+    for (const i of base) if (i.family) perFamily.set(i.family, (perFamily.get(i.family) ?? 0) + 1);
+    return [
+      { key: "tout", label: "Tous", count: base.length },
+      ...(items.some((i) => i.suggested) ? [{ key: "proposes", label: "Proposés", count: base.filter((i) => i.suggested).length }] : []),
+      ...(items.some((i) => i.dishes.length) ? [{ key: "carte", label: "Sur la carte", count: base.filter((i) => i.dishes.length).length }] : []),
+      ...families.map((f) => ({ key: f, label: f, image: familyIcon(f), count: perFamily.get(f) ?? 0 })),
+    ];
+  }, [base, items, families]);
+  // Pages de 50 produits (demande du porteur, 07/12) : catégorie choisie, puis Précédent · n / N · Suivant.
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [dq, filter, onlySup, favOnly]);
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE));
+  const current = Math.min(page, pages);
+  const top = useRef<HTMLParagraphElement>(null);
+  const goPage = (n: number) => { setPage(n); requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start" })); };
   const sections = useMemo(() => {
     const m = new Map<string, CatalogItem[]>();
-    for (const it of shown) { const k = it.family ?? "Autres produits"; m.set(k, [...(m.get(k) ?? []), it]); }
-    return [...m].map(([family, list]) => ({ family, items: list })).sort((a, b) => (a.family === "Autres produits" ? 1 : 0) - (b.family === "Autres produits" ? 1 : 0) || a.family.localeCompare(b.family, "fr"));
-  }, [shown]);
+    for (const it of shown) { const k = it.family ?? "Autres produits"; const l = m.get(k); if (l) l.push(it); else m.set(k, [it]); }
+    const all = [...m].map(([family, list]) => ({ family, items: list, total: list.length })).sort((a, b) => (a.family === "Autres produits" ? 1 : 0) - (b.family === "Autres produits" ? 1 : 0) || a.family.localeCompare(b.family, "fr"));
+    let skip = (current - 1) * PAGE, left = PAGE;
+    const out: typeof all = [];
+    for (const sec of all) {
+      if (left <= 0) break;
+      if (skip >= sec.items.length) { skip -= sec.items.length; continue; }
+      const part = sec.items.slice(skip, skip + left);
+      skip = 0; left -= part.length;
+      out.push({ ...sec, items: part });
+    }
+    return out;
+  }, [shown, current]);
 
   const groups = useMemo(() => {
     const m = new Map<string, { line: CartLine; it: CatalogItem; ht: Money }[]>();
@@ -289,13 +325,13 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
             </div>
           </div>
 
-          <p className="mb-3 text-[13px] text-accent">{shown.length} produit{shown.length > 1 ? "s" : ""}</p>
+          <p ref={top} className="mb-3 scroll-mt-48 text-[13px] text-accent">{shown.length} produit{shown.length > 1 ? "s" : ""}{pages > 1 ? ` · page ${current} sur ${pages}` : ""}</p>
           {!shown.length && <p className="py-10 text-center text-sm text-muted">{favOnly ? "Aucun favori : touchez le cœur d'un produit pour le retrouver ici." : "Aucun produit ne correspond."}</p>}
           {sections.map((sec) => (
             <section key={sec.family} className="mb-8" data-catalog-family={sec.family}>
               <div className="mb-1 flex items-baseline justify-between gap-3 border-b border-border pb-3">
                 <h2 className="text-xl font-bold tracking-tight">{sec.family}</h2>
-                <span className="text-sm text-muted">{sec.items.length} produit{sec.items.length > 1 ? "s" : ""}</span>
+                <span className="text-sm text-muted">{sec.total} produit{sec.total > 1 ? "s" : ""}</span>
               </div>
               <ul className={view === "grille" ? "grid grid-cols-2 gap-3 pt-3 md:grid-cols-3 2xl:grid-cols-4" : "divide-y divide-border"}>
                 {sec.items.map((it) => {
@@ -303,7 +339,7 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
                   const chosen = line?.supplierId ?? (onlySup.length ? it.offers.find((o) => onlySup.includes(o.supplierId))?.supplierId : undefined) ?? it.cheapest ?? it.offers[0]!.supplierId;
                   const offer = it.offers.find((o) => o.supplierId === chosen)!;
                   const cs = sup.get(chosen);
-                  const fav = favs.includes(it.itemId);
+                  const fav = favSet.has(it.itemId);
                   const supplierLine = (
                     <span className="relative flex min-w-0 items-center gap-2 text-[13px] text-muted">
                       {cs && <SupplierAvatar id={cs.id} name={cs.name} logo={cs.logo} size="sm" />}
@@ -375,6 +411,15 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
             </section>
           ))}
 
+          {pages > 1 && (
+            <nav aria-label="Pages" className="flex items-center justify-center gap-3 py-6" data-catalog-pages>
+              <button type="button" disabled={current <= 1} onClick={() => goPage(current - 1)} aria-label="Page précédente"
+                className="inline-flex h-12 items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 text-[15px] font-semibold shadow-xs touch-manipulation disabled:opacity-40"><ArrowLeft className="h-5 w-5" aria-hidden />Précédent</button>
+              <span className="num min-w-20 text-center text-[15px] font-semibold" aria-current="page" data-catalog-page>{current} / {pages}</span>
+              <button type="button" disabled={current >= pages} onClick={() => goPage(current + 1)} aria-label="Page suivante"
+                className="inline-flex h-12 items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 text-[15px] font-semibold shadow-xs touch-manipulation disabled:opacity-40">Suivant<ArrowRight className="h-5 w-5" aria-hidden /></button>
+            </nav>
+          )}
           {shown.length > 0 && <p className="mt-2 text-[11px] text-muted"><Link href="/produits/credits" className="hover:underline">Photos des produits : Wikimedia Commons, auteurs et licences</Link></p>}
         </div>
 
@@ -399,7 +444,7 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
 
       {cart.length > 0 && (
         <button type="button" onClick={() => setOpen(true)} data-cart-banner
-          className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+1.75rem)] z-30 mx-auto flex max-w-3xl items-center gap-4 rounded-2xl bg-accent px-5 py-4 text-left text-white shadow-float touch-manipulation lg:hidden">
+          className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.5rem)] z-30 mx-auto flex max-w-3xl items-center gap-4 rounded-2xl bg-accent px-5 py-4 text-left text-white shadow-float touch-manipulation lg:hidden">
           <span className="relative shrink-0"><ShoppingCart className="h-7 w-7" aria-hidden />
             <span className="num absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-md bg-white px-1 text-[11px] font-bold text-accent">{cart.length}</span></span>
           <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">Voir mon panier</span>
