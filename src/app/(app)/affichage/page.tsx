@@ -2,17 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { POSTER_FORMATS, POSTER_TEMPLATES, SOCIAL_FORMATS, eventLabel, formatLabel, posterTemplate } from "@/lib/affichage/rules";
+import { POSTER_FORMATS, POSTER_TEMPLATES, initialPoster, SOCIAL_FORMATS, eventLabel, formatLabel, posterTemplate } from "@/lib/affichage/rules";
 import { listPosters } from "@/lib/services/posters";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { PosterThumb } from "@/components/affichage/poster-thumb";
 import { loadScope } from "../scope-data";
 import { createPosterAction } from "./actions";
 
 export const metadata: Metadata = { title: "Affichage" };
 const frDate = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
-const tile = "block min-h-24 w-full overflow-hidden rounded-[var(--radius-card)] border border-border text-left text-sm font-semibold shadow-xs transition hover:-translate-y-0.5 hover:shadow-md disabled:opacity-60";
+const tile = "block w-full overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface text-left text-sm font-semibold shadow-xs transition hover:-translate-y-0.5 hover:shadow-md disabled:opacity-60";
 
 export default async function AffichagePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("marketing.view");
@@ -54,10 +55,13 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
             </ActionForm>
           </Card>
           <h2 className="mb-3 text-sm font-semibold text-muted">Modèles</h2>
-          <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+          <div className="mb-6 grid grid-cols-3 gap-3 sm:grid-cols-4 xl:grid-cols-7">
             {POSTER_TEMPLATES.map((t) => (
               <ActionForm key={t.code} action={createPosterAction} hidden={{ establishmentId: est.id, template: t.code, format: "a4" }} className="space-y-0"
-                submit={<span className="flex min-h-24 w-full flex-col justify-between gap-3 p-4" style={{ background: t.colors.fond }}><span className="h-1.5 w-10 rounded-full" style={{ background: t.colors.accent }} /><span className="text-[15px] font-semibold" style={{ color: t.colors.texte }}>{t.label}</span></span>}
+                submit={<span className="flex w-full flex-col" data-template-thumb={t.code}>
+                  <PosterThumb fields={initialPoster(t).fields} style={initialPoster(t).style} photo={t.photo !== "aucune"} className="block aspect-[210/297] w-full" />
+                  <span className="truncate border-t border-border px-3 py-2 text-[13px] font-semibold text-fg">{t.label}</span>
+                </span>}
                 pending="Création…" buttonClass={tile} />
             ))}
           </div>
@@ -72,7 +76,7 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
               <div className="px-4 pt-4"><CardTitle>{g.title}</CardTitle></div>
               <ul className="divide-y divide-border">{g.list.map((r) => (
                 <li key={r.id}><Link href={`/affichage/${r.id}`} className="flex flex-wrap items-center gap-2 px-4 py-3 hover:bg-surface-2" data-poster={r.title}>
-                  <span className="h-8 w-6 shrink-0 rounded-sm border border-border" style={{ background: r.style.colors.fond }} aria-hidden />
+                  <PosterThumb fields={r.fields} style={r.style} format={r.format} orientation={r.orientation} custom={r.customSize} photo={!!r.photoMediaId} className="h-12 w-9 shrink-0 rounded-sm border border-border" />
                   <Badge tone="info">{posterTemplate(r.template)?.label ?? "Affiche"}</Badge>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.title}</span>
                   <span className="text-xs text-muted">{r.eventDate ? `${eventLabel(r.eventDate)} · ` : ""}{formatLabel(r.format, r.customSize)}{scope.selection === "all" ? ` · ${r.establishmentName}` : ""} · modifiée le {frDate(r.updatedAt)}</span>

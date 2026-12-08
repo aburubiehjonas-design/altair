@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.277.0] — 08/12/2026 — Affichage : vignettes des modèles
+
+### Modifié (Jonas, 08/12/2026 : « dans Affichage puis Modèles, dans les cases avec les thèmes, faire les petits visuels pour avoir déjà le thème avec le texte au lieu des couleurs »)
+- Les tuiles **Modèles** montrent une vraie vignette de l'affiche (fond, titre, textes d'exemple, offre, cadre de la photo) au lieu d'une pastille de couleur ; la liste des affiches enregistrées montre aussi une petite vignette.
+- Composant `src/components/affichage/poster-thumb.tsx` : la mise en page de l'éditeur (`layoutPoster`) dessinée en SVG côté serveur, sans image ni JavaScript. Aucune migration.
+
 ## [0.276.0] — 08/12/2026 — « Mon espace » : l'espace salarié et Mon planning réunis, adaptés au téléphone et à la tablette
 
 ### Modifié (Jonas, 08/12/2026 : « Espace salarié + Mon planning à relier et adapter sur mobile et tablette » ; maquette validée par carte)
@@ -9,6 +15,7 @@
 - **Documents** : documents à signer en tête (pastille rouge sur l'onglet, signature dans `/mon-planning/documents/signer/[id]`), attestation employeur et certificat de travail à générer.
 - **Moi** (`/mon-planning/moi`) : contrat, identité, coordonnées modifiables, visite médicale, mot de passe, lien « Mes autres outils » (accueil, HACCP ou pointage selon les droits). `/moi/profil` renvoie vers `/mon-planning/moi`.
 - La case d'accès « Mon planning » s'appelle « Mon espace ». Pas de migration.
+
 ## [0.275.0] — 08/12/2026 — Affichage : formats Instagram, Facebook et Google ; polices au choix
 
 ### Ajouté (Jonas, 08/12/2026 : « dans affichage Format mettre ceux de Instagram, Facebook et actualité Google dans la liste » ; « avoir plusieurs polices d'écriture à choisir et changer en temps réel pour voir le style »)
