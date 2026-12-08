@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.263.0",
+    version: "0.264.0",
     date: "2026-12-08",
     title: "Postes HCR sans faute, règles de paie et bande d'heures au jour près",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "Export du mois pour la comptable : tous les codes d'absence (AM arrêt maladie, AT, MP, grève, mise à pied, enfant malade…) et une dernière page « Règles de paie » qui dit, pour chaque absence du mois, comment la traiter (carence, maintien de salaire, déclaration sous 48 h…).", href: "/planning/export-mois" },
       { text: "Bande d'heures : le détail jour par jour de chaque semaine, et les soldes convertis en journées de 8 h (+9h = 1 j 1h).", href: "/planning/bande-heures" },
       { text: "Fiche salarié : le bloc « Notes internes » en bas a été retiré." },
+    ],
+  },
+  {
+    version: "0.263.0",
+    date: "2026-12-08",
+    title: "HACCP : réceptions sur l'accueil, photo au nettoyage, accès contrôleur",
+    highlights: [
+      { text: "Une grande tuile « Contrôle à réception » sur l'accueil HACCP : elle compte les livraisons attendues aujourd'hui d'après vos commandes et celles déjà contrôlées.", href: "/haccp" },
+      { text: "Plan de nettoyage : vous pouvez ajouter une photo (facultative) à chaque poste coché. Elle est gardée avec le nettoyage et ne se modifie plus.", href: "/haccp/nettoyage" },
+      { text: "Contrôle d'hygiène : créez un lien avec QR code pour le contrôleur. Il voit seulement le HACCP de la période choisie, en lecture seule, et télécharge le PDF scellé. Vous coupez l'accès quand vous voulez.", href: "/haccp/controleur" },
     ],
   },
   {

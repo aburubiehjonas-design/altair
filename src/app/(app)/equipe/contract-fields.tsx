@@ -6,7 +6,7 @@ import { minimumHourlyOn } from "@/lib/team/minimum-wage";
 import { CATEGORIES, CDD_REASONS, CONTRACT_KINDS, FIXED_TERM, HCR_LEVELS, HCR_POLES, HCR_POSITIONS, HCR_STEPS, MEAL_BENEFITS, hcrPosition, type ContractKind } from "@/lib/team/hr";
 
 /**
- * Liste déroulante des postes (v0.262), groupés par pôle. Un poste hors liste déjà enregistré (contrat ancien) reste
+ * Liste déroulante des postes (v0.264), groupés par pôle. Un poste hors liste déjà enregistré (contrat ancien) reste
  * proposé tel quel pour ne pas le perdre lors d'un avenant ou d'une rectification.
  */
 export function PositionSelect({ id, name, value, onChange, invalid }: { id: string; name: string; value: string; onChange: (v: string) => void; invalid?: boolean }) {
@@ -101,7 +101,7 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
       {f("trialEndDate", "Fin de la période d'essai", { type: "date" })}
       {locked ? (
         <>
-          {/* v0.262 : poste de la liste → classification HCR imposée (zéro faute), envoyée en champs cachés. */}
+          {/* v0.264 : poste de la liste → classification HCR imposée (zéro faute), envoyée en champs cachés. */}
           <input type="hidden" id={`${prefix}k-level`} name={prefix + "level"} value={cls.level} />
           <input type="hidden" id={`${prefix}k-step`} name={prefix + "step"} value={cls.step} />
           <input type="hidden" name={prefix + "category"} value={cls.category} />
@@ -165,7 +165,7 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
   );
 }
 
-/** Rectification d'un contrat (v0.262) : poste en liste déroulante ; un poste de la liste impose sa classification HCR. */
+/** Rectification d'un contrat (v0.264) : poste en liste déroulante ; un poste de la liste impose sa classification HCR. */
 export function RectifyPositionFields({ initial }: { initial: { position: string; level: string | null; step: string | null; category: string } }) {
   const [cls, setCls] = useState({ position: initial.position, level: initial.level ?? "", step: initial.step ?? "", category: initial.category });
   const locked = hcrPosition(cls.position);

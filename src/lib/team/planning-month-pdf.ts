@@ -117,7 +117,7 @@ export function gridSummary(p: MonthGridInput) {
   const hasBank = allRows.some((r) => r.bank !== undefined);
   const sum = (code: string) => allRows.reduce((n, r) => n + (counts.get(r)!.get(code) ?? 0), 0);
   const workedAll = allRows.reduce((n, r) => n + r.workedDays, 0);
-  // v0.262 : règle de paie de chaque code présent dans le mois (absences et repos), pour la ou le comptable.
+  // v0.264 : règle de paie de chaque code présent dans le mois (absences et repos), pour la ou le comptable.
   const rules = legend.filter((l) => l.key !== "work" && l.key !== "off").map((l) => ({ ...l, rule: payRule(l.key), days: sum(l.code) }));
   return { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules };
 }
@@ -264,7 +264,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     put(pg, `ALTAIR · ${p.generatedAt} · ${pi + 1}/${chunks.length + 1}`, W - M - 150, M, { size: 6.5, color: MUTED, width: 150, align: "right" });
   });
 
-  // Dernière page : règles de paie des codes présents dans le mois (v0.262).
+  // Dernière page : règles de paie des codes présents dans le mois (v0.264).
   let pg = doc.addPage([W, H]);
   const ruleHeader = (title: string) => {
     pg.drawRectangle({ x: M, y: H - M - 4, width: 22, height: 4, color: NAVY });

@@ -1,5 +1,5 @@
 /**
- * Règles de paie par code d'absence (v0.262), imprimées dans l'export mensuel pour la ou le comptable (PDF et Excel).
+ * Règles de paie par code d'absence (v0.264), imprimées dans l'export mensuel pour la ou le comptable (PDF et Excel).
  * Repères du droit commun et de la CCN HCR (IDCC 1979), vérifiés le 2026-12-08 (service-public.gouv.fr,
  * code.travail.gouv.fr) : le gestionnaire de paie reste juge du traitement exact (ancienneté, prévoyance, accord).
  * ALTAIR ne calcule ni indemnité ni retenue : il signale la règle qui s'applique à chaque code présent dans le mois.

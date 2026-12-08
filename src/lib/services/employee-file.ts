@@ -190,7 +190,7 @@ export const rectifySchema = z.object({
   replacedPerson: z.string().trim().max(120).optional().nullable().transform((v) => v || null),
   reason: z.string().trim().min(5, "Indiquez le motif de la rectification").max(500),
 }).transform((c) => {
-  // v0.262 : un poste de la liste impose sa classification HCR.
+  // v0.264 : un poste de la liste impose sa classification HCR.
   const p = hcrPosition(c.position);
   return p ? { ...c, level: p.level, step: p.step, category: p.category } : c;
 });

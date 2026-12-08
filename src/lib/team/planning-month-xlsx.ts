@@ -139,7 +139,7 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
   };
   for (const l of legend) legendLine(l.code, st.id({ bg: l.bg, fg: l.fg, bold: l.key !== "work", border: true, align: "center" }), l.label);
   if (hasHalf) legendLine(`4h ½${GRID_CODES.maladie!.code}`, st.id({ bg: GRID_CODES.maladie!.bg, border: true, align: "center", size: 9 }), "Demi-journée d'absence (comptée 0,5 jour dans les totaux), avec les heures travaillées ce jour-là");
-  // Règles de paie des codes présents dans le mois (v0.262) : code, jours du mois, règle.
+  // Règles de paie des codes présents dans le mois (v0.264) : code, jours du mois, règle.
   r += 1; rows.push(`<row r="${r}"/>`);
   row([{ c: 0, v: "Règles de paie des absences du mois", s: st.id({ bold: true, fg: NAVY, size: 11 }) }]);
   for (const l of rules) {

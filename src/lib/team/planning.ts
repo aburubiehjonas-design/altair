@@ -89,7 +89,7 @@ export const ABSENCE_KINDS = [
   { code: "visite_medicale", label: "Visite médicale", short: "Visite méd." },
   // v0.241 : repos posé pour ramener le compteur de la bande d'heures vers 0 (ne dispense pas des heures du contrat).
   { code: "recup_bande", label: "Récupération bande d'heures", short: "RB" },
-  // v0.262 : codes complémentaires pour l'export comptable (règles de paie par code dans `absence-rules.ts`).
+  // v0.264 : codes complémentaires pour l'export comptable (règles de paie par code dans `absence-rules.ts`).
   { code: "maladie_pro", label: "Maladie professionnelle", short: "Mal. pro" },
   { code: "temps_partiel_therapeutique", label: "Temps partiel thérapeutique", short: "Mi-temps th." },
   { code: "conge_naissance_supp", label: "Congé supplémentaire de naissance", short: "Naiss. supp." },

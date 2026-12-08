@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] RH : postes HCR en liste avec classification verrouillée, codes d'absence et règles de paie dans l'export du mois, bande d'heures jour par jour (journée de 8 h), notes internes retirées de la fiche salarié (v0.263).
+- [x] RH : postes HCR en liste avec classification verrouillée, codes d'absence et règles de paie dans l'export du mois, bande d'heures jour par jour (journée de 8 h), notes internes retirées de la fiche salarié (v0.264).
 - [ ] Export du mois : acompte, saisie sur salaire, avantage en nature par jour + nombre par mois, emoji sur le shift (demande du 08/12).
 - [ ] Demande d'acompte par le salarié, visible dans Admin ; signature hebdomadaire du planning par le salarié avec alerte ; ligne notes/événements sous les dates du planning (demande du 08/12).
 - [ ] Modèles de contrats, avenants et attestations de l'avocat et du comptable : import avec champs remplis depuis la fiche salarié (en attente des fichiers).
@@ -58,6 +58,11 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (08/12/2026, v0.263 « HACCP : réceptions sur l'accueil, photo au nettoyage, accès contrôleur »)
+- [x] Tuile « Contrôle à réception » sur l'accueil HACCP (livraisons attendues d'après les commandes)
+- [x] Photo facultative sur chaque poste de nettoyage coché
+- [x] Accès contrôleur HACCP : lien et QR code, période, durée, lecture seule, PDF scellé, coupure
 
 ## Terminé (07/12/2026, v0.256 « Un e-mail par accès salarié »)
 - [x] E-mail avec le lien de l'application du module pour chaque accès ajouté sur la fiche salarié

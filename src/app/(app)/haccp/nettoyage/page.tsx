@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Camera } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { cleaningPlan, listCleaningRecords } from "@/lib/services/haccp-routines";
@@ -26,7 +27,7 @@ export default async function CleaningPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Plan de nettoyage"
-        description="Les postes à nettoyer aujourd'hui selon leur fréquence. Cochez ce qui est fait : l'heure et votre nom sont enregistrés."
+        description="Les postes à nettoyer aujourd'hui selon leur fréquence. Cochez ce qui est fait, ajoutez une photo si vous le souhaitez : l'heure et votre nom sont enregistrés."
         actions={<>
           <EstablishmentPicker action="/haccp/nettoyage" establishments={scope.establishments} selected={est?.id ?? ""} />
           {canManage && est && <Link href={`/haccp/nettoyage/plan?e=${est.id}`} className={`${buttonClass("secondary")} self-end`}>Modifier le plan</Link>}
@@ -51,10 +52,10 @@ export default async function CleaningPage({ searchParams }: { searchParams: Pro
               <div className="overflow-x-auto">
                 <table className={tableClass}>
                   <thead><tr><th>Date et heure</th><th>Poste</th><th>Fait par</th><th></th></tr></thead>
-                  <tbody>{history.map(({ record: r, task, zone, by }) => (
+                  <tbody>{history.map(({ record: r, task, zone, by, hasPhoto }) => (
                     <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
                       <td className="num whitespace-nowrap">{fmtDateTime(r.doneAt)}</td>
-                      <td>{task}<p className="text-[11px] text-muted">{zone}{r.comment ? ` · ${r.comment}` : ""}</p>{r.cancelledAt && <p className="text-[11px]"><Badge>annulé</Badge> {r.cancelReason}</p>}</td>
+                      <td>{task}{hasPhoto && <a href={`/haccp/nettoyage/photo/${r.id}`} target="_blank" rel="noopener" className="ml-2 inline-flex items-center gap-1 text-[11px] font-semibold text-accent underline underline-offset-2" data-cleaning-photo-link><Camera className="h-3.5 w-3.5" aria-hidden />photo</a>}<p className="text-[11px] text-muted">{zone}{r.comment ? ` · ${r.comment}` : ""}</p>{r.cancelledAt && <p className="text-[11px]"><Badge>annulé</Badge> {r.cancelReason}</p>}</td>
                       <td className="text-xs">{by}</td>
                       <td className="text-right">{canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelCleaningAction} />}</td>
                     </tr>

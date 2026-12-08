@@ -1,4 +1,4 @@
-/** v0.262 : règles de paie de chaque code d'absence (export comptable) et postes HCR imposant leur classification. */
+/** v0.264 : règles de paie de chaque code d'absence (export comptable) et postes HCR imposant leur classification. */
 import { describe, expect, it } from "vitest";
 import { ABSENCE_KINDS, PAID_ABSENCE_KINDS } from "@/lib/team/planning";
 import { GRID_CODES, gridSummary } from "@/lib/team/planning-month-pdf";

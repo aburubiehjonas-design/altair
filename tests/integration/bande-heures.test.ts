@@ -59,7 +59,7 @@ describe("bande d'heures", () => {
     expect(mid!.daysToPost).toBe(1);
   });
 
-  it("v0.262 : journée de 8 h pour les jours à poser, détail jour par jour à la minute", async () => {
+  it("v0.264 : journée de 8 h pour les jours à poser, détail jour par jour à la minute", async () => {
     // Fin S3 : +9 h = 1 journée de 8 h et 1 h → 1,5 jour de RB (arrondi à la demi-journée supérieure).
     const [k] = await hourBankBalances(A.ctx, est, "2026-01-17");
     expect(k!.balance).toBe(9 * 60);

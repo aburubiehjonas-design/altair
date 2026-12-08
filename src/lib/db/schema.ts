@@ -2492,6 +2492,19 @@ export const cleaningRecords = pgTable("cleaning_records", {
   createdAt: createdAt(),
 }, (t) => [index("cleaning_records_est_idx").on(t.organizationId, t.establishmentId, t.doneAt), index("cleaning_records_task_idx").on(t.taskId, t.doneAt)]);
 
+/** Photo facultative d'un poste nettoyé (v0.263, demande du porteur) : une par enregistrement, 5 Mo, JPEG/PNG/WebP, jamais modifiée. */
+export const cleaningRecordPhotos = pgTable("cleaning_record_photos", {
+  recordId: uuid("record_id").primaryKey().references(() => cleaningRecords.id, { onDelete: "restrict" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  data: bytea("data").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  index("cleaning_record_photos_org_idx").on(t.organizationId),
+  check("cleaning_record_photos_size_ck", sql`${t.size} <= 5242880`),
+]);
+
 /** Modèles de listes de contrôle (ouverture, fermeture…) et leurs points de contrôle. */
 export const checklistTemplates = pgTable("checklist_templates", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -4783,10 +4796,15 @@ export const inspectionShares = pgTable("inspection_shares", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   accessCount: integer("access_count").notNull().default(0),
   lastAccessAt: timestamp("last_access_at", { withTimezone: true }),
+  /** v0.263 : « conformite » (dossier de l'organisme, module Conformité) ou « haccp » (accès contrôleur limité au HACCP, sur une période). */
+  scope: text("scope").notNull().default("conformite"),
+  periodFrom: date("period_from"),
+  periodTo: date("period_to"),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("inspection_shares_token_uq").on(t.tokenHash),
   index("inspection_shares_est_idx").on(t.organizationId, t.establishmentId),
+  check("inspection_shares_scope_ck", sql`${t.scope} IN ('conformite', 'haccp') AND (${t.scope} = 'conformite' OR (${t.periodFrom} IS NOT NULL AND ${t.periodTo} IS NOT NULL AND ${t.periodFrom} <= ${t.periodTo}))`),
 ]);
 
 /** Version publiée du DUERP : instantané figé (ajout seul, trigger altair_forbid_mutation), numérotée par établissement. */

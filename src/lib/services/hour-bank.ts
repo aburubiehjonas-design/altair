@@ -45,7 +45,7 @@ export interface HourBankWeek {
   balance: number;
   /** Jours de récupération bande d'heures posés dans la semaine (demi-journée = 0,5). */
   rbDays: number;
-  /** Détail jour par jour, du lundi au dimanche (v0.262). */
+  /** Détail jour par jour, du lundi au dimanche (v0.264). */
   days: HourBankDay[];
 }
 export interface HourBankEmployee {
