@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.284.0] — 08/12/2026 — Avis Google : réponses automatiques riches en mots-clés
+
+### Modifié (Jonas, 08/12/2026 : « Importer des avis pas besoin, Ajouter un avis pas besoin, Règles de réponse aux avis je souhaite des avis remplis de mots-clés et des réponses générées automatiquement sans voir les exemples »)
+- **Deux mots-clés par réponse positive** (`keywordsFor`, rotation stable par avis) : « Au plaisir de vous retrouver pour …, et à très vite pour … ! ». Jamais sur un avis négatif.
+- **Mots-clés par défaut** (`src/lib/services/reply-keywords.ts`) : règle de la note vide → mots-clés de la fiche Référencement de l'établissement, sinon « restaurant + ville » et « cuisine + ville » ; mots interdits écartés. Utilisés par la fiche de l'avis et par la publication automatique.
+- **Règles de réponse** : aperçus d'exemples retirés (par note et publication automatique) ; le badge « Bloquée » (mot interdit, trop longue) reste.
+- **Avis** : cartes « Ajouter un avis » et « Importer des avis » retirées de la page (les actions serveur restent, sans bouton). Test e2e adapté. Aucune migration.
+
 ## [0.283.0] — 08/12/2026 — Connexion Google : attente de l'accès Google expliquée
 
 ### Modifié (Jonas, 08/12/2026 : « Accès API non accordé par Google (quota 0…) » et « Le Soleil d'Or : aucune fiche Google » alors qu'il gère bien la fiche)

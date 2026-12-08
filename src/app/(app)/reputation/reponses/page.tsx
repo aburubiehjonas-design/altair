@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { LANGUAGES, LEVELS, REPLY_ACTIONS, TEMPLATE_PLACEHOLDERS, TONES, buildReplyDraft, languageLabel, replyActionLabel, toneLabel, type EffectivePolicy, type PolicyOrigin } from "@/lib/reputation/rules";
+import { LANGUAGES, LEVELS, REPLY_ACTIONS, TEMPLATE_PLACEHOLDERS, TONES, languageLabel, replyActionLabel, toneLabel, type PolicyOrigin } from "@/lib/reputation/rules";
 import { getReputationPolicy, reviewAssignees } from "@/lib/services/reputation-policy";
 import { AUTOPUBLISH_CONFIRMATION, LEVEL_KEYS, autopublishOverview, getAutopublish } from "@/lib/services/review-autopublish";
 import { saveAutopublishAction } from "../google-actions";
@@ -20,7 +20,6 @@ const NOTICE_NOT_CONNECTED = "Les réponses sont préparées à partir de modèl
 const NOTICE_AUTO_ORG = "Publication automatique active sur Google pour au moins un établissement (réglage par établissement, onglets ci-dessus). Les réponses sont générées par modèles (sans IA) ; un mot interdit bloque toujours la publication. Rien n'est publié sur Meta ni Tripadvisor.";
 const NOTICE_PENDING = "Les réponses sont préparées à partir de modèles (sans IA : l'assistant IA n'est pas activé). ALTAIR ne publie rien sur Google, Meta ni Tripadvisor : l'accès à l'API Google n'est pas encore accordé (Réputation › Google).";
 const NOTICE_AUTO = "Publication automatique active sur Google pour certaines notes (voir plus bas). Les réponses sont générées par modèles (sans IA) ; un mot interdit bloque toujours la publication. Rien n'est publié sur Meta ni Tripadvisor.";
-const SAMPLE = { 5: "Excellent dîner, merci !", 4: "Très bon repas, service agréable", 3: "Correct mais un peu d'attente", 2: "Service lent et plats froids", 1: "Très déçu : attente interminable et addition trop chère" } as const;
 
 export default async function ReplyRulesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("reviews.view");
@@ -47,9 +46,6 @@ export default async function ReplyRulesPage({ searchParams }: { searchParams: P
   const estName = est?.name ?? "votre établissement";
   const signature = p.signature || `L'équipe de ${estName}`;
   const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
-  const preview = (n: 1 | 2 | 3 | 4 | 5, pol: EffectivePolicy) => buildReplyDraft({ rating: n, author: "Marie Dupont", text: SAMPLE[n] }, {
-    establishment: estName, signature, action: pol.levels[n].action, template: pol.levels[n].template, keywords: pol.levels[n].keywords, tone: pol.tone, language: pol.language, forbiddenWords: pol.forbiddenWords,
-  });
   const mailState = s.org?.isDemo ? "Organisation de démonstration : aucun e-mail n'est envoyé, l'alerte reste dans ALTAIR (cloche)."
     : mail.active ? `Boîte d'envoi active (${mail.address}) : l'alerte 1 ★ part aussi par e-mail si l'option est cochée.`
       : "Boîte d'envoi non configurée : alerte dans ALTAIR seulement (cloche et centre d'alertes).";
@@ -83,12 +79,9 @@ export default async function ReplyRulesPage({ searchParams }: { searchParams: P
                   <Label htmlFor={`keywords_${n}`}>Mots-clés pour Google (facultatif, séparés par des virgules)</Label>
                   <Input id={`keywords_${n}`} name={`keywords_${n}`} maxLength={230} defaultValue={(own?.levels?.[String(n) as "1"]?.keywords ?? []).join(", ")}
                     placeholder={n >= 4 ? "Ex. : brunch à Paris, terrasse, cocktails maison" : "Ex. : service, accueil"} />
-                  <p className="text-xs text-muted">Un mot-clé par réponse, en alternance (5 au plus). Placé avec {"{motcle}"} dans le modèle ; sans modèle, une phrase « Au plaisir de vous retrouver pour … » est ajoutée aux avis positifs.</p>
+                  <p className="text-xs text-muted">5 au plus, en alternance. Laissé vide : ALTAIR prend les mots-clés de votre fiche Référencement (ou « restaurant + ville », « cuisine + ville »). Les réponses aux avis positifs en reprennent deux ; {"{motcle}"} place le premier dans un modèle.</p>
                 </div>
-                <div className="min-w-0">
-                  <p className="mb-1 text-xs text-muted">Aperçu enregistré ({replyActionLabel(eff.levels[n].action).toLowerCase()}) sur un avis fictif :</p>
-                  <PreviewText {...preview(n, eff)} />
-                </div>
+                <p className="min-w-0 self-start rounded-[10px] bg-surface-2 px-3 py-2 text-xs text-muted">Réponse écrite automatiquement pour chaque avis ({replyActionLabel(eff.levels[n].action).toLowerCase()}), avec le prénom du client{n >= 4 ? " et deux mots-clés" : ""}.</p>
               </li>
             ))}</ul>
           </Card>
@@ -162,13 +155,12 @@ function AutopublishSection({ estId, auto, manage, isDemo }: { estId: string; au
                         <div><Label htmlFor={`delay_${k}`}>Délai avant publication (heures)</Label><Input id={`delay_${k}`} name={`delay_${k}`} type="number" min={0} max={168} step={1} defaultValue={auto.levels[k].delayHours} /></div>
                       </div>
                       <div className="min-w-0">
-                        <PreviewText text={auto.previews[k].text} blocked={auto.previews[k].blocked} />
                         {(auto.previews[k].blocked.length > 0 || auto.previews[k].tooLong) && <Badge tone="danger">Bloquée : {auto.previews[k].tooLong ? "trop longue" : "mot interdit"}</Badge>}
                       </div>
                     </li>
                   ))}</ul>
                   <div><Label htmlFor="confirmation">Pour activer un niveau, tapez {AUTOPUBLISH_CONFIRMATION}</Label><Input id="confirmation" name="confirmation" autoComplete="off" placeholder={AUTOPUBLISH_CONFIRMATION} />
-                    <p className="mt-1 text-xs text-muted">Inutile pour désactiver. Aperçu sur un avis sans texte ni prénom : la vraie réponse reprend le prénom et les thèmes de l&apos;avis.</p></div>
+                    <p className="mt-1 text-xs text-muted">Inutile pour désactiver. Chaque réponse reprend le prénom, les thèmes de l&apos;avis et vos mots-clés.</p></div>
                 </ActionForm>
               ) : (
                 <ul className="space-y-1 text-sm">{LEVEL_KEYS.map((k) => <li key={k} data-auto-level={k}>{k} ★ : {auto.levels[k].enabled ? `publiée automatiquement après ${auto.levels[k].delayHours} h` : "non publiée"}</li>)}</ul>
@@ -180,11 +172,3 @@ function AutopublishSection({ estId, auto, manage, isDemo }: { estId: string; au
   );
 }
 
-function PreviewText({ text, blocked }: { text: string; blocked: string[] }) {
-  return (
-    <div>
-      <p className="whitespace-pre-line rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-xs leading-relaxed">{text}</p>
-      {blocked.length > 0 && <p className="mt-1 text-xs text-danger">Mot interdit dans ce brouillon : « {blocked.join(" », « ")} ».</p>}
-    </div>
-  );
-}

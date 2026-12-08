@@ -1,5 +1,6 @@
 # Feuille de route
 
+**08/12/2026 (v0.284)** : Avis Google, deux mots-clés par réponse positive (par défaut ceux du Référencement), sans exemples ni saisie manuelle d'avis.
 **08/12/2026 (v0.283)** : Connexion Google, attente de l'accès aux API Business Profile expliquée (et marche à suivre pour l'administration ALTAIR).
 **08/12/2026 (v0.281)** : Ma carte, hausse ou baisse de tous les prix en euros (en plus du %).
 **08/12/2026 (v0.280)** : Marketing › Google, sous-menu, tutoriel de connexion de la fiche, mots-clés par note dans les réponses, actualités avec mes photos sans doublon, 51 sites de référencement.
