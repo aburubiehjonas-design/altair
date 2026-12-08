@@ -2572,6 +2572,15 @@ await step("réputation sur téléphone : note moyenne, avis négatif en alerte,
   await p.getByText("Réponse enregistrée comme publiée.").waitFor();
   await p.goto(BASE + "/reputation/lien");
   await p.getByRole("img", { name: "QR code vers la page d'avis" }).waitFor();
+  // v0.292 : carte d'avis à imprimer, modifiée par message, puis PDF.
+  await p.getByRole("img", { name: "Recto de la carte d'avis" }).waitFor();
+  await p.fill("#card-msg", "fond noir et téléphone : 01 23 45 67 89");
+  await p.locator("[data-card-chat]").getByRole("button", { name: "Envoyer" }).click();
+  await p.locator("[data-card-chat]").getByText(/Fond : noir\. Téléphone : 01 23 45 67 89\./).waitFor();
+  await p.locator("[data-card-chat]").getByText("Chaque changement est enregistré.").waitFor();
+  const pdf = await p.request.get(BASE + await p.locator("[data-card-pdf]").getAttribute("href"));
+  assert.equal(pdf.status(), 200);
+  assert.equal(pdf.headers()["content-type"], "application/pdf");
   await ctx.close();
   const ro = await loginAs("demo.lecture@altair.local");
   await ro.page.waitForURL(BASE + "/");

@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.292.0] — 08/12/2026 — Carte d'avis à imprimer, modifiable par message
+
+### Ajouté (Jonas, 08/12/2026 : « Lien et QR code d'avis crée une belle carte de visite imprimable avec le logo du restaurant et infos etc […] modifiable via un chat en temps réel » ; « possible aussi de le télécharger pour imprimer »)
+- **Marketing › Google › Lien et QR code** : section « Carte d'avis à imprimer ». Recto : logo, nom, phrase, étoiles et QR code vers « Laisser un avis » (vectoriel, `qrPath`) ; verso : adresse, téléphone, horaires, site, Instagram (vides : non imprimés ; verso seulement s'il a une info). Formats carte de visite 85 × 55, chevalet A6, autocollant 10 × 10 cm, taille libre (40 à 300 mm).
+- **Chat** (`applyCardMessage`, `src/lib/reputation/review-card.ts`) : messages compris par des règles, sans IA payante (couleurs nommées ou #hex, « écris : … », « téléphone : … », ajouter/retirer étoiles, logo, verso et infos, QR plus grand/petit ou en mm avec conseil 20 mm, police, format, « couleurs de ma charte », remise à zéro) ; plusieurs consignes d'un coup ; chaque réponse a « Annuler » ; enregistrement à chaque changement.
+- **PDF** (`/reputation/lien/carte-pdf`, `review-card-pdf.ts`) : même mise en page que l'aperçu, fond perdu 3 mm, traits de coupe, TrimBox/BleedBox, ou planche A4 (10 cartes de visite, verso en miroir pour l'impression recto verso bord long).
+- Valeurs de départ : nom et adresse de l'établissement, téléphone, site et Instagram de la fiche Référencement, couleurs de la charte Studio si elle existe ; logo propre à la carte (PNG/JPEG/WebP, 2 Mo) ou celui de la charte Studio.
+- Migration 0174 : colonnes `review_card`, `card_logo`, `card_logo_mime` sur `reputation_settings`. Tests `review-card` (unitaire et intégration) et parcours e2e (message puis PDF).
+
 ## [0.291.0] — 08/12/2026 — L'équipe suit le poste du contrat
 
 ### Corrigé (Jonas, 08/12/2026 : « j'étais salarié premier contrat en équipe Cuisine, j'ai fait un nouveau contrat Serveur : du coup faut que ça change automatiquement en Salle »)

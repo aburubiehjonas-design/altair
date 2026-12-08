@@ -3,10 +3,13 @@ import QRCode from "qrcode";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getSettings } from "@/lib/services/reputation";
+import { getReviewCard } from "@/lib/services/review-card";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { settingsAction } from "../actions";
+import { cardLogoAction } from "./actions";
+import { CardEditor } from "./card-editor";
 
 export const metadata: Metadata = { title: "Lien et QR code d'avis" };
 
@@ -17,6 +20,8 @@ export default async function ReviewLinkPage({ searchParams }: { searchParams: P
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const cfg = await getSettings(s.ctx, est.id);
   const manage = hasPermission(s.ctx, "reviews.manage");
+  const rc = await getReviewCard(s.ctx, est.id);
+  const logoUrl = rc.logo ? `/reputation/lien/logo?establishmentId=${est.id}&v=${rc.logo}` : null;
   const qr = cfg.reviewUrl ? await QRCode.toString(cfg.reviewUrl, { type: "svg", margin: 1 }) : null;
   return (
     <>
@@ -43,6 +48,28 @@ export default async function ReviewLinkPage({ searchParams }: { searchParams: P
           ) : <p className="text-sm text-muted">Renseignez le lien pour obtenir le QR code.</p>}
         </Card>
       </div>
+      <section className="mt-8 space-y-4" aria-labelledby="carte-avis">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="carte-avis" className="font-display text-2xl font-semibold">Carte d&apos;avis à imprimer</h2>
+            <p className="text-sm text-muted">Carte de visite, chevalet de table ou autocollant avec votre logo, vos infos et le QR code. Modifiez-la par message, puis téléchargez le PDF.</p>
+          </div>
+          {manage && (
+            <div className="flex flex-wrap items-center gap-2" data-card-logo>
+              <ActionForm action={cardLogoAction} hidden={{ establishmentId: est.id }} submit={rc.logo === "carte" ? "Remplacer le logo" : "Ajouter le logo"} className="flex flex-wrap items-center gap-2"
+                buttonClass="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-2">
+                <label htmlFor="card-logo" className="sr-only">Logo (PNG, JPEG ou WebP, 2 Mo au plus)</label>
+                <Input id="card-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="max-w-[240px]" />
+              </ActionForm>
+              {rc.logo === "carte" && (
+                <ActionForm action={cardLogoAction} hidden={{ establishmentId: est.id, remove: "1" }} submit="Retirer le logo"
+                  buttonClass="inline-flex h-10 items-center rounded-[10px] px-3 text-sm text-muted hover:text-fg">{null}</ActionForm>
+              )}
+            </div>
+          )}
+        </div>
+        <CardEditor establishmentId={est.id} initial={rc.card} defaults={rc.defaults} qrUrl={rc.reviewUrl} logoUrl={logoUrl} canManage={manage} />
+      </section>
     </>
   );
 }
