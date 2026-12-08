@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Structure et administration : société et établissement remplis au SIRET (raison sociale, forme, SIREN, TVA, représentant, siège, adresse, APE, IDCC), « Modifier la société », mentions employeur avec URSSAF déduite (v0.282).
+- [ ] Capital social et ville du RCS : absents de l'annuaire public ; possible via l'API RNE de l'INPI (compte gratuit à créer par le porteur).
 - [x] Marketing › Ma carte : changer tous les prix en euros (v0.281).
 - [x] Marketing › Google (lot M2, v0.280) : sous-menu, tutoriel de connexion, mots-clés par note, actualités avec mes photos, 51 sites. Reste : accès Google Business Profile (porteur, fin de projet), puis lot M3 Instagram.
 - [x] Marketing › Canva dans Ma carte et Affichage (v0.279) ; reste : créer l'application Canva d'ALTAIR et la faire valider (porteur, guide DEPLOYMENT.md).

@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
-import { createCompanyAction, createEstablishmentAction, createHoldingAction, deleteHoldingAction, updateEstablishmentAction, type AdminState } from "./actions";
+import { createCompanyAction, createEstablishmentAction, createHoldingAction, deleteHoldingAction, updateCompanyAction, updateEstablishmentAction, type AdminState } from "./actions";
+import { SiretAutofill } from "@/components/structure/siret-autofill";
 import { COMMON_APE, IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/identifiers";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -10,18 +11,55 @@ function Result({ s }: { s: AdminState }) {
   return <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
 }
 
+type CompanyValues = { legalName?: string; legalForm?: string | null; siren?: string | null; vatNumber?: string | null; representativeName?: string | null; representativeTitle?: string | null; registeredAddress?: string | null };
+
+/** Fiche société : un SIRET (ou SIREN) tapé remplit raison sociale, forme, SIREN, TVA, représentant et siège (v0.282). */
+function CompanyFields({ prefix, values = {} }: { prefix: string; values?: CompanyValues }) {
+  return (
+    <>
+      <div className="rounded-xl border border-accent/25 bg-accent-soft/30 p-3">
+        <Label htmlFor={`${prefix}-lookup`}>SIRET ou SIREN</Label>
+        <Input id={`${prefix}-lookup`} inputMode="numeric" autoComplete="off" placeholder="Ex. 552 032 534 00646" data-siret-lookup />
+        <SiretAutofill inputId={`${prefix}-lookup`} allowSiren fill={{ legalName: `${prefix}-name`, legalForm: `${prefix}-form`, siren: `${prefix}-siren`, vatNumber: `${prefix}-vat`,
+          representativeName: `${prefix}-rep`, representativeTitle: `${prefix}-rep-title`, registeredAddress: `${prefix}-seat` }} />
+      </div>
+      <div><Label htmlFor={`${prefix}-name`} required>Raison sociale</Label><Input id={`${prefix}-name`} name="legalName" required defaultValue={values.legalName ?? ""} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label htmlFor={`${prefix}-form`}>Forme juridique</Label><Input id={`${prefix}-form`} name="legalForm" placeholder="SAS, SARL…" defaultValue={values.legalForm ?? ""} /></div>
+        <div><Label htmlFor={`${prefix}-siren`}>SIREN</Label><Input id={`${prefix}-siren`} name="siren" inputMode="numeric" placeholder="9 chiffres" defaultValue={values.siren ?? ""} /></div>
+      </div>
+      <div><Label htmlFor={`${prefix}-vat`}>TVA intracommunautaire</Label><Input id={`${prefix}-vat`} name="vatNumber" placeholder="Ex. FR12345678901" defaultValue={values.vatNumber ?? ""} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label htmlFor={`${prefix}-rep`}>Représentant légal</Label><Input id={`${prefix}-rep`} name="representativeName" placeholder="Prénom NOM" defaultValue={values.representativeName ?? ""} /></div>
+        <div><Label htmlFor={`${prefix}-rep-title`}>Qualité</Label><Input id={`${prefix}-rep-title`} name="representativeTitle" placeholder="Gérant, Président…" defaultValue={values.representativeTitle ?? ""} /></div>
+      </div>
+      <div><Label htmlFor={`${prefix}-seat`}>Siège social</Label><Input id={`${prefix}-seat`} name="registeredAddress" placeholder="Adresse, code postal et ville" defaultValue={values.registeredAddress ?? ""} /></div>
+    </>
+  );
+}
+
 export function CompanyForm() {
   const [s, a, p] = useActionState(createCompanyAction, init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
-      <div><Label htmlFor="c-name" required>Raison sociale</Label><Input id="c-name" name="legalName" required /></div>
-      <div className="grid grid-cols-2 gap-3">
-        <div><Label htmlFor="c-form">Forme juridique</Label><Input id="c-form" name="legalForm" placeholder="SAS, SARL…" /></div>
-        <div><Label htmlFor="c-siren">SIREN</Label><Input id="c-siren" name="siren" inputMode="numeric" placeholder="9 chiffres" /></div>
-      </div>
+      <CompanyFields prefix="c" />
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="isHolding" className="h-4 w-4 shrink-0" /> Société holding</label>
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>Créer la société</Button>
+      <Result s={s} />
+    </form>
+  );
+}
+
+/** Modifier une société existante (v0.282), dépliée sous sa ligne dans « Sociétés et participations ». */
+export function CompanyEditForm({ company }: { company: CompanyValues & { id: string } }) {
+  const [s, a, p] = useActionState(updateCompanyAction, init);
+  const aSubmit = useKeptSubmit(s, a);
+  return (
+    <form action={a} onSubmit={aSubmit} className="space-y-4" data-company-edit>
+      <input type="hidden" name="companyId" value={company.id} />
+      <CompanyFields prefix={`ce-${company.id.slice(0, 8)}`} values={company} />
+      <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>{p ? "Enregistrement…" : "Enregistrer la société"}</Button>
       <Result s={s} />
     </form>
   );
@@ -34,6 +72,7 @@ export function EstablishmentForm({ companies }: { companies: { id: string; lega
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <div><Label htmlFor="e-co" required>Société exploitante</Label><Select id="e-co" name="companyId">{companies.map((c) => <option key={c.id} value={c.id}>{c.legalName}</option>)}</Select></div>
+      <IdentityFields prefix="e" />
       <div className="grid grid-cols-2 gap-3">
         <div><Label htmlFor="e-name" required>Nom</Label><Input id="e-name" name="name" required /></div>
         <div><Label htmlFor="e-kind">Type</Label><Select id="e-kind" name="kind"><option value="restaurant">Restaurant</option><option value="brasserie">Brasserie</option><option value="cafe">Café</option><option value="bar">Bar</option><option value="autre">Autre</option></Select></div>
@@ -43,7 +82,6 @@ export function EstablishmentForm({ companies }: { companies: { id: string; lega
         <div><Label htmlFor="e-cp">Code postal</Label><Input id="e-cp" name="postalCode" /></div>
         <div><Label htmlFor="e-city">Ville</Label><Input id="e-city" name="city" /></div>
       </div>
-      <IdentityFields prefix="e" />
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>Créer l&apos;établissement</Button>
       <Result s={s} />
     </form>
@@ -87,6 +125,7 @@ type Identity = { siret?: string | null; apeCode?: string | null; idcc?: string 
 export function IdentityFields({ prefix, values = {} }: { prefix: string; values?: Identity }) {
   const known = IDCC_OPTIONS.some((o) => o.code === values.idcc);
   const [choice, setChoice] = useState(values.idcc ? (known ? values.idcc : "autre") : "");
+  const [other, setOther] = useState(known ? "" : values.idcc ?? "");
   return (
     <fieldset className="space-y-3 rounded-xl border border-border bg-surface-2/60 p-4" data-identity-fields>
       <legend className="float-left w-full p-0 text-sm font-semibold text-fg">Identité de l&apos;établissement</legend>
@@ -94,7 +133,6 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
         <div>
           <Label htmlFor={`${prefix}-siret`}>SIRET</Label>
           <Input id={`${prefix}-siret`} name="siret" inputMode="numeric" placeholder="14 chiffres" defaultValue={values.siret ?? ""} />
-          <p className="mt-1 text-[11px] text-muted">Clé de contrôle vérifiée. Figure sur l&apos;avis de situation Sirene ou le Kbis.</p>
         </div>
         <div>
           <Label htmlFor={`${prefix}-ape`}>Code APE</Label>
@@ -102,6 +140,11 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
           <datalist id={`${prefix}-ape-list`}>{COMMON_APE.map((a) => <option key={a.code} value={a.code}>{a.label}</option>)}</datalist>
           <p className="mt-1 text-[11px] text-muted">Format NN.NNL (ex. 56.10A, restauration traditionnelle).</p>
         </div>
+      </div>
+      <div className="-mt-2">
+        <SiretAutofill inputId={`${prefix}-siret`} onlyIfEmpty={["tradeName"]}
+          fill={{ tradeName: `${prefix}-name`, addressLine: `${prefix}-addr`, postalCode: `${prefix}-cp`, city: `${prefix}-city`, apeCode: `${prefix}-ape` }}
+          onFacts={(f) => { if (!f.idcc) return []; const k = IDCC_OPTIONS.some((o) => o.code === f.idcc); setChoice(k ? f.idcc : "autre"); if (!k) setOther(f.idcc); return ["convention collective"]; }} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
@@ -115,7 +158,7 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
         {choice === "autre" && (
           <div>
             <Label htmlFor={`${prefix}-idcc-other`} required>Numéro IDCC</Label>
-            <Input id={`${prefix}-idcc-other`} name="idccOther" inputMode="numeric" maxLength={4} placeholder="4 chiffres" defaultValue={known ? "" : values.idcc ?? ""} />
+            <Input id={`${prefix}-idcc-other`} name="idccOther" inputMode="numeric" maxLength={4} placeholder="4 chiffres" value={other} onChange={(ev) => setOther(ev.target.value)} />
           </div>
         )}
       </div>

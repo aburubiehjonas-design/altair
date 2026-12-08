@@ -31,19 +31,47 @@ export async function listCompanies(ctx: AccessContext, dbx: DB = defaultDb) {
   return { companies, holdings };
 }
 
+const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
 export const companySchema = z.object({
   legalName: z.string().trim().min(2, "Raison sociale obligatoire").max(160),
   legalForm: z.string().trim().max(40).optional().transform((v) => v || null),
   siren: z.string().optional().transform((v) => (v ?? "").replace(/\s/g, "") || null)
     .refine((v) => v === null || /^\d{9}$/.test(v), "Le SIREN doit comporter 9 chiffres"),
+  /** TVA intracommunautaire (v0.282, remplie depuis le SIRET). */
+  vatNumber: z.string().optional().nullable().transform((v) => (v ?? "").replace(/\s/g, "").toUpperCase() || null)
+    .refine((v) => v === null || /^[A-Z]{2}[0-9A-Z]{2,13}$/.test(v), "Numéro de TVA intracommunautaire invalide (ex. FR12345678901)"),
+  /** Représentant légal et siège : rangés dans les mentions employeur de la société (hrSettings). */
+  representativeName: optText(120), representativeTitle: optText(80), registeredAddress: optText(200),
   isHolding: z.boolean().default(false),
 });
 
+/** Fusionne représentant et siège dans les mentions employeur existantes (un champ vidé est retiré). */
+function mergeHr(prev: typeof schema.companies.$inferSelect["hrSettings"], v: { representativeName: string | null; representativeTitle: string | null; registeredAddress: string | null }) {
+  const hr = { ...(prev ?? {}) } as Record<string, string | undefined>;
+  for (const [k, x] of Object.entries(v)) { if (x === null) delete hr[k]; else hr[k] = x; }
+  return hr as NonNullable<typeof prev>;
+}
+
 export async function createCompany(ctx: AccessContext, input: z.input<typeof companySchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "structure.manage");
-  const data = companySchema.parse(input);
-  const [c] = await dbx.insert(schema.companies).values({ ...data, organizationId: ctx.organizationId }).returning();
+  const { representativeName, representativeTitle, registeredAddress, ...data } = companySchema.parse(input);
+  const hrSettings = mergeHr(null, { representativeName, representativeTitle, registeredAddress });
+  const [c] = await dbx.insert(schema.companies).values({ ...data, hrSettings: Object.keys(hrSettings).length ? hrSettings : null, organizationId: ctx.organizationId }).returning();
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "company.create", entityType: "company", entityId: c!.id, after: c });
+  return c!;
+}
+
+/** Modifier la fiche d'une société (v0.282) : raison sociale, forme, SIREN, TVA, représentant, siège. Holding inchangé. */
+export async function updateCompany(ctx: AccessContext, companyId: string, input: Omit<z.input<typeof companySchema>, "isHolding">, dbx: DB = defaultDb) {
+  assertPermission(ctx, "structure.manage");
+  const C = schema.companies;
+  const [prev] = await dbx.select().from(C).where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId)));
+  if (!prev) throw new Error("Société introuvable.");
+  const { representativeName, representativeTitle, registeredAddress, isHolding: _h, ...data } = companySchema.parse({ ...input, isHolding: prev.isHolding });
+  const hrSettings = mergeHr(prev.hrSettings, { representativeName, representativeTitle, registeredAddress });
+  const [c] = await dbx.update(C).set({ ...data, hrSettings }).where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId))).returning();
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "company.update", entityType: "company", entityId: companyId,
+    before: { legalName: prev.legalName, legalForm: prev.legalForm, siren: prev.siren, vatNumber: prev.vatNumber, hrSettings: prev.hrSettings }, after: c });
   return c!;
 }
 
