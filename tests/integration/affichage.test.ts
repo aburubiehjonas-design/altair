@@ -46,6 +46,14 @@ describe("affichage : affiches", () => {
     await expect(createPoster(A.ctx, { establishmentId: est, template: "brunch", time: "25:00" })).rejects.toThrow(/Heure invalide/);
   });
 
+  it("format de réseau à la création : taille libre en pixels (Google, Instagram)", async () => {
+    const g = await getPoster(A.ctx, await createPoster(A.ctx, { establishmentId: est, template: "brunch", format: "google" }));
+    expect(g).toMatchObject({ format: "libre", customSize: { w: 1200, h: 900, unit: "px" } });
+    const s = await getPoster(A.ctx, await createPoster(A.ctx, { establishmentId: est, template: "brunch", format: "story" }));
+    expect(s.customSize).toEqual({ w: 1080, h: 1920, unit: "px" });
+    await archivePoster(A.ctx, g.id); await archivePoster(A.ctx, s.id);
+  });
+
   it("modification : textes, couleurs, tailles, format ; saisie contrôlée", async () => {
     const p = await getPoster(A.ctx, id);
     await savePoster(A.ctx, id, { fields: { ...p.fields, sous_titre: "Paris – Lyon", titre: "GRAND MATCH" }, style: { ...p.style, colors: { fond: "#000000", texte: "#ffffff", accent: "#ff0000" }, sizes: { ...p.style.sizes, titre: 1.4 } }, format: "a2", orientation: "paysage" });

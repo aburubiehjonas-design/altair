@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { POSTER_FORMATS, POSTER_TEMPLATES, eventLabel, formatLabel, posterTemplate } from "@/lib/affichage/rules";
+import { POSTER_FORMATS, POSTER_TEMPLATES, SOCIAL_FORMATS, eventLabel, formatLabel, posterTemplate } from "@/lib/affichage/rules";
 import { listPosters } from "@/lib/services/posters";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -47,7 +47,10 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
               <div><Label htmlFor="aff-date">Date</Label><Input id="aff-date" name="date" type="date" min={today} /></div>
               <div><Label htmlFor="aff-time">Heure</Label><Input id="aff-time" name="time" type="time" /></div>
               <div><Label htmlFor="aff-format">Format</Label>
-                <Select id="aff-format" name="format" defaultValue="a3">{POSTER_FORMATS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}</Select></div>
+                <Select id="aff-format" name="format" defaultValue="a3">
+                  <optgroup label="À imprimer">{POSTER_FORMATS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}</optgroup>
+                  <optgroup label="Réseaux sociaux et Google">{SOCIAL_FORMATS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}</optgroup>
+                </Select></div>
             </ActionForm>
           </Card>
           <h2 className="mb-3 text-sm font-semibold text-muted">Modèles</h2>

@@ -400,6 +400,11 @@
 
 **Conséquence.** La paie et le coût du personnel suivent immédiatement la modification ; le motif n'est plus demandé pour une modification directe, la trace d'audit en tient lieu.
 
+## ADR-239 — Polices d'affiche gratuites : chasses générées, intégrées au PDF (v0.275, 08/12/2026)
+- Contexte : Jonas veut plusieurs polices au choix, visibles en direct (08/12/2026) ; la mise en page doit être la même dans l'aperçu et le PDF.
+- Décision : 10 polices SIL OFL 1.1 (Google Fonts), graisses fixées et réduites aux caractères latins imprimables, sauf celles à nom réservé (fichier d'origine) ; chasses en millièmes de cadratin générées dans `fonts.ts` pour `textWidth` ; PDF par `@pdf-lib/fontkit` en sous-ensemble, crénage et ligatures coupés ; aperçu par @font-face chargé à la demande puis redessiné. Une police sans gras reste à 400 (pas de faux gras). Formats des réseaux = tailles libres en pixels nommées, sans migration.
+- Conséquences : +1,2 Mo de polices servies seulement à l'usage ; le texte reste limité au jeu WinAnsi.
+
 ## ADR-238 — Ma carte : le PDF d'origine reste la référence, seuls les textes modifiés sont réécrits (v0.274, 08/12/2026)
 - Contexte : chaque établissement dépose sa carte en PDF et veut la modifier dans ALTAIR en gardant sa mise en page (Jonas, 08/12/2026).
 - Décision : pas de reconstruction de la carte. On garde le PDF d'origine, une image par page pour l'éditeur et la liste des textes lus (position, taille, police déduite du nom, couleurs lues sur le rendu) ; une version ne stocke que les textes modifiés par identifiant. L'aperçu et l'export masquent l'ancien texte par une pastille de la couleur du fond et réécrivent le nouveau avec la police standard du PDF la plus proche (Times ou Helvetica, gras, italique), mêmes métriques pour l'aperçu et l'export. Lecture serveur avec pdf.js (unpdf) et @napi-rs/canvas, déjà présents ; aucune IA ni envoi.

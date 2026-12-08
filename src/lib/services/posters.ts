@@ -7,7 +7,7 @@ import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  initialPoster, isPosterFormat, isPosterTemplate, parseCustomSize, parseFields, parseStyle, posterTemplate, sheetLayout,
+  initialPoster, isPosterFormat, isPosterTemplate, socialByCode, parseCustomSize, parseFields, parseStyle, posterTemplate, sheetLayout,
   type Bleed, type CustomSize, type Orientation, type PosterFields, type PosterFormat, type PosterStyle,
 } from "@/lib/affichage/rules";
 import { applyPrompt, readPrompt } from "@/lib/affichage/prompt";
@@ -94,9 +94,12 @@ export async function createPoster(ctx: AccessContext, input: { establishmentId:
   const brand = await getBrand(ctx, e.id, dbx);
   const footer = [brand.name, brand.contact].filter(Boolean).join(" · ");
   const start = initialPoster(t, { date, time, footer });
-  const startFormat = input.format && isPosterFormat(input.format) && input.format !== "libre" ? input.format : "a4";
+  // Format de réseau (Instagram, Facebook, Google) : taille libre en pixels.
+  const social = input.format ? socialByCode(input.format) : undefined;
+  const startFormat = social ? "libre" : input.format && isPosterFormat(input.format) && input.format !== "libre" ? input.format : "a4";
+  const startCustom = social ? { w: social.w, h: social.h, unit: "px" as const } : null;
   // Avec une phrase : l'affiche de départ du modèle, réglée par la phrase (même lecture que dans l'éditeur).
-  const doc = applyPrompt({ template: t.code, ...start, format: startFormat, orientation: "portrait", custom: null, eventDate: date }, reading ?? { template: null, fields: {}, colors: {}, understood: [] });
+  const doc = applyPrompt({ template: t.code, ...start, format: startFormat, orientation: "portrait", custom: startCustom, eventDate: date }, reading ?? { template: null, fields: {}, colors: {}, understood: [] });
   let fields: PosterFields, style: PosterStyle, customSize: CustomSize | null;
   try { fields = parseFields(doc.fields); style = parseStyle(doc.style); customSize = parseCustomSize(doc.custom); } catch (err) {
     throw new PosterError((err as { issues?: { message: string }[] }).issues?.[0]?.message ?? "Phrase non comprise.");

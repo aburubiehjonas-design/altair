@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { Encodings, Font, FontNames } from "@pdf-lib/standard-fonts";
+import { CUSTOM_FONTS, FONT_CHARS, type CustomFontCode } from "./fonts";
 
 /* ──────────────── Formats d'impression ──────────────── */
 
@@ -25,7 +26,28 @@ export const POSTER_FORMATS = [
 export type PosterFormat = (typeof POSTER_FORMATS)[number]["code"] | "libre";
 export const isPosterFormat = (v: unknown): v is PosterFormat => v === "libre" || POSTER_FORMATS.some((f) => f.code === v);
 export const posterFormat = (code: string) => POSTER_FORMATS.find((f) => f.code === code) ?? POSTER_FORMATS[2];
-export const formatLabel = (code: string, custom?: CustomSize | null) => (code === "libre" && custom ? `${fmtNum(custom.w)} × ${fmtNum(custom.h)} ${custom.unit}` : posterFormat(code).label);
+export const formatLabel = (code: string, custom?: CustomSize | null) => {
+  if (code !== "libre" || !custom) return posterFormat(code).label;
+  const social = socialFormat(custom);
+  return social ? social.label : `${fmtNum(custom.w)} × ${fmtNum(custom.h)} ${custom.unit}`;
+};
+
+/**
+ * Formats des réseaux (v0.275, demande du porteur) : tailles en pixels recommandées par Instagram, Facebook et Google
+ * (fiche d'établissement, actualités). Enregistrés comme taille libre en pixels : l'image PNG sort au pixel près.
+ */
+export const SOCIAL_FORMATS = [
+  { code: "insta_carre", label: "Instagram · publication carrée (1080 × 1080 px)", w: 1080, h: 1080 },
+  { code: "insta_portrait", label: "Instagram · publication portrait (1080 × 1350 px)", w: 1080, h: 1350 },
+  { code: "story", label: "Instagram et Facebook · story (1080 × 1920 px)", w: 1080, h: 1920 },
+  { code: "facebook", label: "Facebook · publication (1200 × 630 px)", w: 1200, h: 630 },
+  { code: "facebook_evenement", label: "Facebook · couverture d'événement (1920 × 1005 px)", w: 1920, h: 1005 },
+  { code: "google", label: "Google · actualité de la fiche (1200 × 900 px)", w: 1200, h: 900 },
+] as const;
+export type SocialFormatCode = (typeof SOCIAL_FORMATS)[number]["code"];
+export const socialByCode = (code: string) => SOCIAL_FORMATS.find((s) => s.code === code);
+/** Format de réseau correspondant à une taille libre en pixels, s'il y en a un. */
+export const socialFormat = (c: CustomSize | null | undefined) => (c && c.unit === "px" ? SOCIAL_FORMATS.find((s) => s.w === c.w && s.h === c.h) : undefined);
 
 /* ──────────────── Taille libre ──────────────── */
 
@@ -86,17 +108,40 @@ export function sheetLayout(format: PosterFormat, orientation: Orientation, cust
 
 /* ──────────────── Polices (métriques PDF standard) ──────────────── */
 
-export const POSTER_FONTS = {
+const STANDARD_FONTS = {
   moderne: { label: "Moderne", regular: FontNames.Helvetica, bold: FontNames.HelveticaBold, css: "Helvetica, Arial, 'Liberation Sans', sans-serif" },
   classique: { label: "Classique", regular: FontNames.TimesRoman, bold: FontNames.TimesRomanBold, css: "'Times New Roman', Times, 'Liberation Serif', serif" },
 } as const;
-export type PosterFont = keyof typeof POSTER_FONTS;
+export type PosterFont = keyof typeof STANDARD_FONTS | CustomFontCode;
+/**
+ * Polices proposées : les deux polices standard du PDF, puis les polices gratuites (v0.275) intégrées au PDF et chargées
+ * dans le navigateur pour l'aperçu (`altair-<code>`).
+ */
+export const POSTER_FONTS: Record<PosterFont, { label: string; css: string }> = {
+  moderne: { label: STANDARD_FONTS.moderne.label, css: STANDARD_FONTS.moderne.css },
+  classique: { label: STANDARD_FONTS.classique.label, css: STANDARD_FONTS.classique.css },
+  ...(Object.fromEntries(Object.entries(CUSTOM_FONTS).map(([code, f]) => [code, { label: f.label, css: `'altair-${code}', ${f.fallback}` }])) as Record<CustomFontCode, { label: string; css: string }>),
+};
 export const isPosterFont = (v: unknown): v is PosterFont => typeof v === "string" && v in POSTER_FONTS;
 export type FontFace = { family: PosterFont; bold: boolean };
+const isCustom = (f: PosterFont): f is CustomFontCode => f in CUSTOM_FONTS;
+/** Fichier de la police gratuite (servi depuis `public/`), ou null pour une police standard du PDF. */
+export function fontFile(face: FontFace): string | null {
+  if (!isCustom(face.family)) return null;
+  const f = CUSTOM_FONTS[face.family];
+  return `/fonts/affichage/${(face.bold ? f.bold : f.regular).file}`;
+}
+/** Déclarations @font-face des polices gratuites (chargées par le navigateur seulement quand elles s'affichent). */
+export const FONT_FACE_CSS = Object.entries(CUSTOM_FONTS).map(([code, f]) =>
+  [`@font-face{font-family:'altair-${code}';src:url(/fonts/affichage/${f.regular.file}) format('truetype');font-weight:400;font-display:swap}`,
+    f.realBold ? `@font-face{font-family:'altair-${code}';src:url(/fonts/affichage/${f.bold.file}) format('truetype');font-weight:700;font-display:swap}` : ""].join("")).join("");
+/** Graisse CSS de l'aperçu : une police sans gras dessiné reste à 400 (pas de faux gras du navigateur, comme au PDF). */
+export const cssWeight = (face: FontFace) => (face.bold && (!isCustom(face.family) || CUSTOM_FONTS[face.family].realBold) ? 700 : 400);
 
+const CHAR_INDEX = new Map([...FONT_CHARS].map((c, i) => [c, i]));
 const loaded = new Map<string, Font>();
-function fontOf(f: FontFace): Font {
-  const name = f.bold ? POSTER_FONTS[f.family].bold : POSTER_FONTS[f.family].regular;
+function fontOf(f: { family: keyof typeof STANDARD_FONTS; bold: boolean }): Font {
+  const name = f.bold ? STANDARD_FONTS[f.family].bold : STANDARD_FONTS[f.family].regular;
   let font = loaded.get(name);
   if (!font) { font = Font.load(name); loaded.set(name, font); }
   return font;
@@ -117,7 +162,13 @@ export function printable(s: string): string {
 
 /** Largeur d'un texte en mm pour une taille de police en mm. */
 export function textWidth(text: string, size: number, face: FontFace): number {
-  const font = fontOf(face);
+  if (isCustom(face.family)) {
+    const widths = (face.bold ? CUSTOM_FONTS[face.family].bold : CUSTOM_FONTS[face.family].regular).widths;
+    let cw = 0;
+    for (const ch of text) { const i = CHAR_INDEX.get(ch); if (i !== undefined) cw += widths[i] ?? 500; }
+    return (cw / 1000) * size;
+  }
+  const font = fontOf(face as { family: keyof typeof STANDARD_FONTS; bold: boolean });
   let w = 0;
   for (const ch of text) {
     const cp = ch.codePointAt(0)!;
@@ -241,6 +292,8 @@ export const posterFieldsSchema = z.object(Object.fromEntries(POSTER_FIELDS.map(
 export const posterStyleSchema = z.object({
   colors: z.object({ fond: hex, texte: hex, accent: hex }),
   font: z.string().refine(isPosterFont, "Police invalide"),
+  /** Police du titre, si elle diffère de celle des autres textes (v0.275). */
+  fontTitre: z.string().refine(isPosterFont, "Police invalide").optional(),
   photo: z.enum(PHOTO_MODES),
   /** Taille relative de chaque texte (1 = taille du modèle), réglée par l'utilisateur. */
   sizes: z.object(Object.fromEntries(POSTER_FIELDS.map((f) => [f, scale.default(1)])) as Record<PosterField, z.ZodDefault<typeof scale>>).default({} as never),
@@ -252,7 +305,7 @@ export const posterStyleSchema = z.object({
 });
 export type PosterFields = Record<PosterField, string>;
 export type PosterStyle = {
-  colors: PosterColors; font: PosterFont; photo: PhotoMode; sizes: Record<PosterField, number>; align: Align;
+  colors: PosterColors; font: PosterFont; fontTitre?: PosterFont; photo: PhotoMode; sizes: Record<PosterField, number>; align: Align;
   positions?: Partial<Record<Movable, { x: number; y: number }>>; voile?: number;
 };
 
@@ -263,8 +316,10 @@ export function parseFields(raw: unknown): PosterFields {
 export function parseStyle(raw: unknown): PosterStyle {
   const v = posterStyleSchema.parse(raw);
   const positions = Object.fromEntries(Object.entries(v.positions).filter(([, p]) => p && (p.x || p.y))) as PosterStyle["positions"];
-  return { ...v, font: v.font as PosterFont, sizes: { ...defaultSizes(), ...v.sizes }, positions };
+  return { ...v, font: v.font as PosterFont, fontTitre: v.fontTitre && v.fontTitre !== v.font ? (v.fontTitre as PosterFont) : undefined, sizes: { ...defaultSizes(), ...v.sizes }, positions };
 }
+/** Police d'un texte : celle du titre pour le titre (si choisie), sinon celle de l'affiche. */
+export const familyOf = (style: Pick<PosterStyle, "font" | "fontTitre">, field: PosterField): PosterFont => (field === "titre" && style.fontTitre ? style.fontTitre : style.font);
 export const defaultSizes = (): Record<PosterField, number> => Object.fromEntries(POSTER_FIELDS.map((f) => [f, 1])) as Record<PosterField, number>;
 
 const WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
@@ -382,7 +437,7 @@ export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w
     const text = fields[blk.field];
     if (!text) continue;
     const boxH = usable * (blk.share / total);
-    const face = { family: style.font, bold: blk.bold };
+    const face = { family: familyOf(style, blk.field), bold: blk.bold };
     const max = blk.max * 210 * ref * style.sizes[blk.field];
     const boxW = blk.field === "offre" ? body.w * 0.8 : body.w;
     const t = blk.field === "lignes" ? { ...fitLines(text, face, { w: boxW, h: boxH }, max), ends: [] as boolean[] } : fitText(text, face, { w: boxW, h: boxH }, max, blk.lines);
@@ -423,7 +478,7 @@ export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w
       y += p.h + gap;
       continue;
     }
-    const face = { family: style.font, bold: p.bold };
+    const face = { family: familyOf(style, p.field), bold: p.bold };
     const lh = p.size * LINE_HEIGHT;
     if (p.field === "offre") {
       const tw = Math.max(...p.lines.map((l) => textWidth(l, p.size, face)));

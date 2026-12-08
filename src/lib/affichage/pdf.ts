@@ -1,5 +1,7 @@
 /**
- * PDF d'une affiche (serveur) : même mise en page que l'aperçu (`layoutPoster`), polices standard du PDF.
+ * PDF d'une affiche (serveur) : même mise en page que l'aperçu (`layoutPoster`), polices standard du PDF ou polices
+ * gratuites intégrées (v0.275, sous-ensemble des caractères utilisés ; crénage et ligatures coupés pour garder les chasses
+ * de l'aperçu).
  *
  * - « Imprimeur » : zone finie + fond perdu (0, 3 ou 5 mm) + traits de coupe facultatifs ; TrimBox et BleedBox
  *   renseignées, comme l'attendent les imprimeurs en ligne. Couleurs en RVB (les imprimeurs convertissent).
@@ -9,8 +11,11 @@ import {
   PDFDocument, StandardFonts, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb,
   type PDFFont, type PDFImage, type PDFPage,
 } from "pdf-lib";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import fontkit from "@pdf-lib/fontkit";
 import {
-  MARK_LENGTH, MARK_OFFSET, SLUG, layoutPoster, sheetLayout, trimSize,
+  MARK_LENGTH, MARK_OFFSET, SLUG, fontFile, layoutPoster, sheetLayout, trimSize,
   type Bleed, type CustomSize, type FontFace, type Orientation, type PosterFields, type PosterFormat, type PosterStyle,
 } from "./rules";
 
@@ -40,7 +45,18 @@ export async function posterPdf(fields: PosterFields, style: PosterStyle, photo:
   doc.setCreator("ALTAIR");
   doc.setProducer("ALTAIR");
   const fonts = new Map<string, PDFFont>();
+  doc.registerFontkit(fontkit);
   const fontFor = async (f: FontFace) => {
+    const file = fontFile(f);
+    if (file) {
+      let pf = fonts.get(file);
+      if (!pf) {
+        const bytes = await readFile(path.join(process.cwd(), "public", file));
+        pf = await doc.embedFont(bytes, { subset: true, features: { kern: false, liga: false } });
+        fonts.set(file, pf);
+      }
+      return pf;
+    }
     const name = f.family === "classique" ? (f.bold ? StandardFonts.TimesRomanBold : StandardFonts.TimesRoman) : (f.bold ? StandardFonts.HelveticaBold : StandardFonts.Helvetica);
     let pf = fonts.get(name);
     if (!pf) { pf = await doc.embedFont(name); fonts.set(name, pf); }

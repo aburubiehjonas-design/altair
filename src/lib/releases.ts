@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.275.0",
+    date: "2026-12-08",
+    title: "Affichage : formats des réseaux et polices au choix",
+    highlights: [
+      { text: "Dans Format, choisissez directement Instagram (carré, portrait, story), Facebook (publication, couverture d'événement) ou Google (actualité de votre fiche) : l'image PNG sort à la bonne taille.", href: "/affichage" },
+      { text: "12 polices au choix (élégante, condensée, manuscrite, ardoise, rétro…), visibles dès le clic sur l'affiche, et une police différente pour le titre si vous voulez." },
+    ],
+  },
+  {
     version: "0.274.0",
     date: "2026-12-08",
     title: "Marketing : Ma carte",

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { PDFDocument } from "pdf-lib";
+import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
 import {
   ALIGNS, POSTER_TEMPLATES, blockBoxes, customSizeSchema, initialPoster, layoutPoster, parseCustomSize, parseStyle, posterFileName, sheetLayout, textWidth, trimSize, type PosterOp,
+  SOCIAL_FORMATS, socialFormat, formatLabel, FONT_FACE_CSS, POSTER_FONTS, cssWeight, familyOf, fontFile,
 } from "@/lib/affichage/rules";
 import { applyPrompt, readPrompt, type PosterDoc } from "@/lib/affichage/prompt";
 import { posterPdf } from "@/lib/affichage/pdf";
@@ -151,5 +152,69 @@ describe("Affichage v0.270 : fond d'affiche et textes déplacés", () => {
     }
     expect(parseStyle({ ...p.style, positions: { titre: { x: 0, y: 0 }, offre: { x: 0.2, y: 0 } } }).positions).toEqual({ offre: { x: 0.2, y: 0 } });
     expect(() => parseStyle({ ...p.style, positions: { titre: { x: 3, y: 0 } } })).toThrow();
+  });
+});
+
+describe("Affichage v0.275 : formats Instagram, Facebook et Google", () => {
+  it("chaque format de réseau est une taille libre en pixels, reconnue et nommée", () => {
+    for (const s of SOCIAL_FORMATS) {
+      const c = { w: s.w, h: s.h, unit: "px" as const };
+      expect(customSizeSchema.safeParse(c).success, s.code).toBe(true);
+      expect(socialFormat(c)?.code).toBe(s.code);
+      expect(formatLabel("libre", c)).toBe(s.label);
+    }
+    expect(new Set(SOCIAL_FORMATS.map((s) => `${s.w}x${s.h}`)).size).toBe(SOCIAL_FORMATS.length);
+    expect(socialFormat({ w: 1080, h: 1080, unit: "mm" })).toBeUndefined();
+    expect(formatLabel("libre", { w: 30, h: 80, unit: "cm" })).toBe("30 × 80 cm");
+  });
+  it("la phrase choisit le format du réseau", () => {
+    expect(readPrompt("brunch dimanche pour instagram en carré", TODAY).custom).toEqual({ w: 1080, h: 1080, unit: "px" });
+    expect(readPrompt("soirée match samedi pour facebook", TODAY).custom).toEqual({ w: 1200, h: 630, unit: "px" });
+    expect(readPrompt("couverture d'événement facebook pour le réveillon", TODAY).custom).toEqual({ w: 1920, h: 1005, unit: "px" });
+    expect(readPrompt("happy hour en actualité Google", TODAY).custom).toEqual({ w: 1200, h: 900, unit: "px" });
+  });
+});
+
+describe("Affichage v0.275 : polices gratuites", () => {
+  it("chaque police a des chasses pour tout le jeu de caractères, un fichier et une déclaration pour l'aperçu", async () => {
+    const { CUSTOM_FONTS, FONT_CHARS } = await import("@/lib/affichage/fonts");
+    const { existsSync } = await import("node:fs");
+    for (const [code, f] of Object.entries(CUSTOM_FONTS)) {
+      expect(f.regular.widths.length, code).toBe([...FONT_CHARS].length);
+      expect(f.bold.widths.length, code).toBe([...FONT_CHARS].length);
+      expect(f.regular.widths.filter((w) => w > 0).length, code).toBeGreaterThan(200);
+      expect(existsSync(`public/fonts/affichage/${f.regular.file}`), code).toBe(true);
+      expect(existsSync(`public/fonts/affichage/${f.bold.file}`), code).toBe(true);
+      expect(FONT_FACE_CSS).toContain(`'altair-${code}'`);
+      expect(POSTER_FONTS[code as keyof typeof POSTER_FONTS].css).toContain(`altair-${code}`);
+    }
+    // Bebas Neue (affiche) est plus étroite que Helvetica pour le même texte.
+    expect(textWidth("SOIRÉE MATCH", 10, { family: "affiche", bold: true })).toBeLessThan(textWidth("SOIRÉE MATCH", 10, { family: "moderne", bold: true }));
+    expect(fontFile({ family: "moderne", bold: false })).toBeNull();
+    expect(fontFile({ family: "elegante", bold: true })).toBe("/fonts/affichage/elegante-bold.ttf");
+    expect(cssWeight({ family: "affiche", bold: true })).toBe(400);
+    expect(cssWeight({ family: "elegante", bold: true })).toBe(700);
+  });
+  it("police du titre à part ; la phrase choisit une police par son nom", () => {
+    const st = parseStyle({ ...initialPoster(POSTER_TEMPLATES[0]!).style, font: "moderne", fontTitre: "retro" });
+    expect(st.fontTitre).toBe("retro");
+    expect(familyOf(st, "titre")).toBe("retro");
+    expect(familyOf(st, "lignes")).toBe("moderne");
+    expect(parseStyle({ ...st, fontTitre: "moderne" }).fontTitre).toBeUndefined();
+    expect(() => parseStyle({ ...st, fontTitre: "comic" })).toThrow(/Police invalide/);
+    expect(readPrompt("brunch dimanche, police manuscrite", TODAY).font).toBe("manuscrite");
+    expect(readPrompt("plat du jour écriture ardoise", TODAY).font).toBe("ardoise");
+    expect(readPrompt("happy hour style rétro", TODAY).font).toBe("classique");
+  });
+  it("PDF : la police gratuite est intégrée", async () => {
+    const t = POSTER_TEMPLATES[0]!;
+    const start = initialPoster(t);
+    const bytes = await posterPdf(start.fields, { ...start.style, font: "geometrique", fontTitre: "affiche" }, null, { format: "a5", orientation: "portrait", bleed: 0, marks: false, title: "t" });
+    const d = await PDFDocument.load(bytes);
+    const embedded = d.context.enumerateIndirectObjects().map(([, o]) => o)
+      .filter((o): o is PDFDict => o instanceof PDFDict && !!o.get(PDFName.of("FontFile2")))
+      .map((o) => String(o.get(PDFName.of("FontName"))));
+    expect(embedded.some((n) => /BebasNeue/.test(n))).toBe(true);
+    expect(embedded.some((n) => /Montserrat/.test(n))).toBe(true);
   });
 });
