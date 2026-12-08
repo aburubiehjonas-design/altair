@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthShell } from "../inscription/shell";
-import { currentSession, currentTablet } from "@/lib/auth/session";
+import { currentSession } from "@/lib/auth/session";
 import { signupAvailability } from "@/lib/services/signup";
 import { LoginForm } from "./login-form";
 import { safeReturnPath } from "@/lib/auth/return-path";
@@ -15,8 +15,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const suite = safeReturnPath(rawSuite);
   const existing = await currentSession();
   if (existing && !existing.tablet) redirect(suite ?? "/");
-  // Tablette appairée : verrouillée sur son usage (pointage ou HACCP), aucun compte ne s'y ouvre (v0.160).
-  if (await currentTablet()) redirect("/tablette");
   // Lien « Créer un compte » montré seulement quand l'inscription est vraiment possible (jamais un lien vers « indisponible »).
   const signupOpen = (await signupAvailability()).open;
   return (

@@ -5,12 +5,12 @@ import { getSession, login, logout } from "@/lib/services/auth";
 import { endAssistance } from "@/lib/services/platform-admin";
 import { completeMfaLogin } from "@/lib/services/account";
 import { SUSPENDED_MESSAGE } from "@/lib/services/platform";
-import { clearAdminReturnCookie, readAdminReturnToken, clearMfaCookie, clearSessionCookie, currentTablet, readDeviceToken, readMfaToken, readSessionToken, requestMeta, setDeviceCookie, setMfaCookie, setSessionCookie } from "@/lib/auth/session";
+import { clearAdminReturnCookie, readAdminReturnToken, clearMfaCookie, clearSessionCookie, readDeviceToken, readMfaToken, readSessionToken, requestMeta, requestPath, setDeviceCookie, setMfaCookie, setSessionCookie } from "@/lib/auth/session";
 import { noteLoginDevice } from "@/lib/services/login-devices";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
-import { safeReturnPath } from "@/lib/auth/return-path";
+import { loginUrlFor, safeReturnPath } from "@/lib/auth/return-path";
+import { moduleAppForPath } from "@/lib/pwa/module-apps";
 
-const TABLET_LOCKED = "Cette tablette est verrouillée sur le pointage ou l'HACCP. Pour l'utiliser autrement, retirez-la depuis le menu Tablettes de votre compte, sur un autre appareil.";
 
 /** Connexion réussie : appareil reconnu ou appris, alerte si l'appareil est nouveau (jamais bloquant pour la connexion). */
 async function checkDevice(userId: string) {
@@ -31,8 +31,8 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
   const parsed = schema.safeParse({ email: form.get("email"), password: form.get("password") });
   const email = String(form.get("email") ?? "");
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Saisie invalide", email };
-  // Tablette appairée (borne ou HACCP) : verrouillée sur son usage, aucun compte ne s'y ouvre (v0.160).
-  if (await currentTablet()) return { error: TABLET_LOCKED, email };
+  // Appareil appairé (v0.267) : un compte peut s'y connecter pour une autre application (Mon planning, Commandes…) ;
+  // les pages du module de l'appareil restent celles de l'appareil.
   let result;
   try {
     result = await login(parsed.data.email, parsed.data.password, await requestMeta());
@@ -112,5 +112,7 @@ export async function logoutAction() {
   }
   await clearAdminReturnCookie();
   await clearSessionCookie();
-  redirect("/login");
+  // Déconnexion depuis une application de module (icône HACCP, Mon planning…) : la connexion suivante y ramène.
+  const app = moduleAppForPath(await requestPath());
+  redirect(app ? loginUrlFor(app.startUrl) : "/login");
 }

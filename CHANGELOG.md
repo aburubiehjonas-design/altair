@@ -9,6 +9,13 @@
 - **Alignement** : à droite et justifié en plus de centré et à gauche (justifié : lignes pleines étirées d'un bord à l'autre, dernière ligne d'un paragraphe à gauche ; pastille d'offre, colonne de prix et photo suivent l'alignement).
 - Colonnes `marketing_posters.custom_size` et `prompt`, format `libre` autorisé (contrôle : taille libre obligatoire) ; migration `0165_affichage_taille_libre`.
 
+## [0.267.0] — 08/12/2026 — Une connexion par application sur le même téléphone
+
+### Corrigé (Jonas, 08/12/2026 : « /mon-planning ça se connecte sur HACCP […] la possibilité de se connecter ou déconnecter sur chaque app »)
+- **Appareil appairé et autres applications** : `currentSession` ne renvoie la session de l'appareil que sur les pages de son module ; ailleurs, le compte connecté prend le relais. Sans compte, une page d'une autre application de module (`moduleAppForPath`) mène à `/login?suite=<page>` au lieu de `/tablette` ; les autres pages et les pages du module de l'appareil (`tabletOwnsPath`) gardent le retour à `/tablette`.
+- **Connexion sur un appareil appairé** : n'est plus refusée (« tablette verrouillée ») ; la page de connexion ne renvoie plus vers `/tablette`.
+- **Déconnexion** depuis une application de module : retour à `/login?suite=<page de départ de l'application>`.
+
 ## [0.266.0] — 08/12/2026 — Marketing : Affichage, affiches à imprimer
 
 ### Ajouté (Jonas, 08/12/2026 : « Affichage : toutes les affichages du restaurant comme les petit déjeuner, tea times, happy hour, Soirée match, soirée karaoké, brunch, formule du jour, menu du jour, plat du jour, st valentin […] modifier ce que je veux sur l'image et le générer pour imprimer et l'ajout d'option repère et fond perdu […] j'ai un match dans 2 jours que je crée mon affiche automatiquement avec mes texte avec mes tailles et cela ajusté au taille près à imprimer » ; plan validé par carte « Affichage + Ma carte »)

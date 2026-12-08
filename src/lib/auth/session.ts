@@ -1,6 +1,7 @@
 import "server-only";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { loginUrlFor } from "./return-path";
+import { moduleAppForPath } from "@/lib/pwa/module-apps";
 import { pathHidden, viewFor } from "@/lib/modules/packs";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -10,7 +11,7 @@ import { loadAccessContext, listUserOrganizations } from "@/lib/services/access"
 import { getOrganization } from "@/lib/services/structure";
 import { hasPermission, mfaSetupRequired, type AccessContext, type Permission } from "./permissions";
 import { encryptionAvailable } from "./secret-box";
-import { TABLET_MODES, isTabletRoot, loadTabletSession, tabletAllowedPath, tabletTokenOrder, type TabletMode, type TabletSession } from "@/lib/services/tablets";
+import { TABLET_MODES, isTabletRoot, tabletOwnsPath, loadTabletSession, tabletAllowedPath, tabletTokenOrder, type TabletMode, type TabletSession } from "@/lib/services/tablets";
 import { bindTenant } from "@/lib/db/tenant";
 import { verifiedPath } from "./trusted-path";
 import { isSensitive, recordSensitiveView } from "@/lib/services/sensitive-views";
@@ -91,7 +92,7 @@ export async function clearTabletCookies() {
 }
 
 /** Chemin de la requête, seulement s'il a été signé par le proxy (sinon "" : aucune page autorisée). */
-async function requestPath(): Promise<string> {
+export async function requestPath(): Promise<string> {
   const h = await headers();
   return verifiedPath((n) => h.get(n));
 }
@@ -120,7 +121,12 @@ export const currentTablet = cache(async (): Promise<TabletSession | null> => {
  * et l'emporte sur un compte ouvert sur le même navigateur : elle reste verrouillée sur son usage (v0.160).
  */
 export const currentSession = cache(async () => {
-  if (await currentTablet()) return tabletAsSession();
+  // Appareil appairé : il ouvre les pages de son module. Ailleurs (une autre application installée sur le même
+  // téléphone, v0.267), le compte connecté sur ce navigateur prend le relais, sinon la connexion est demandée.
+  if (await currentTablet()) {
+    const ts = await tabletAsSession();
+    if (ts) return ts;
+  }
   const token = await readSessionToken();
   const s = token ? await getSession(token) : null;
   if (!s) return null;
@@ -175,7 +181,13 @@ export const PLANNING_APP = "/mon-planning";
 export async function requirePage(permission?: Permission) {
   const s = await currentSession();
   // Tablette appairée hors de ses pages : retour à son écran plutôt qu'à la connexion.
-  if (!s) redirect((await currentTablet()) ? "/tablette" : loginUrlFor(await requestPath()));
+  if (!s) {
+    // Appareil appairé hors de ses pages : retour à son écran, sauf pour l'application d'un autre module (icône
+    // HACCP, Commandes, Mon planning sur le même téléphone) qui demande sa propre connexion et y revient ensuite.
+    const t = await currentTablet();
+    const path = await requestPath();
+    redirect(t && (tabletOwnsPath(t.device.mode, path) || !moduleAppForPath(path)) ? "/tablette" : loginUrlFor(path));
+  }
   if (!s.ctx || !s.org) redirect("/sans-organisation");
   // Compte « Mon planning seulement » (v0.235) : l'application salarié et rien d'autre.
   if (!s.tablet && isPlanningOnly(s.ctx)) {

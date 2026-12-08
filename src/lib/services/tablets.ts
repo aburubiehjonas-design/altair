@@ -60,6 +60,12 @@ export function tabletTokenOrder(perMode: readonly { mode: TabletMode; token: st
   return [...new Set([...tokens, legacy].filter((t): t is string => !!t))];
 }
 
+/** Page du module de l'appareil (ouverte ou refusée sur l'appareil), par opposition aux pages d'un autre module. */
+export function tabletOwnsPath(mode: TabletMode, path: string): boolean {
+  const under = (p: string) => path === p || path.startsWith(`${p}/`);
+  return under("/tablette") || TABLET_PATHS[mode].some(under) || (mode === "pointeuse" && under("/pointeuse"));
+}
+
 export const PAIRING_MINUTES = 15;
 export const OPERATOR_MINUTES = 10;
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
