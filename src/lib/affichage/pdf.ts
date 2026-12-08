@@ -24,6 +24,8 @@ export interface PosterPdfOptions {
   custom?: CustomSize | null;
   bleed: Bleed;
   marks: boolean;
+  /** Fond d'affiche de la bibliothèque ALTAIR (v0.270). */
+  background?: PdfPhoto;
   /** Planche A4 à découper (petits formats) au lieu du PDF imprimeur. */
   sheet?: boolean;
   title: string;
@@ -44,15 +46,17 @@ export async function posterPdf(fields: PosterFields, style: PosterStyle, photo:
     if (!pf) { pf = await doc.embedFont(name); fonts.set(name, pf); }
     return pf;
   };
-  const image = photo ? (photo.kind === "png" ? await doc.embedPng(photo.bytes) : await doc.embedJpg(photo.bytes)) : null;
+  const embed = (x: PdfPhoto) => (x ? (x.kind === "png" ? doc.embedPng(x.bytes) : doc.embedJpg(x.bytes)) : null);
+  const image = await embed(photo);
+  const bg = await embed(o.background ?? null);
   const trim = trimSize(o.format, o.orientation, o.custom);
   const sheet = o.sheet ? sheetLayout(o.format, o.orientation, o.custom) : null;
 
   if (sheet) {
     const page = doc.addPage([sheet.sheet.w * PT, sheet.sheet.h * PT]);
     const ox = (sheet.sheet.w - sheet.cols * trim.w) / 2, oy = (sheet.sheet.h - sheet.rows * trim.h) / 2;
-    const ops = layoutPoster(fields, style, trim, { bleed: 0, hasPhoto: !!image });
-    for (let r = 0; r < sheet.rows; r++) for (let c = 0; c < sheet.cols; c++) await draw(page, sheet.sheet.h, ops, { x: ox + c * trim.w, y: oy + r * trim.h }, fontFor, image);
+    const ops = layoutPoster(fields, style, trim, { bleed: 0, hasPhoto: !!image, hasBackground: !!bg });
+    for (let r = 0; r < sheet.rows; r++) for (let c = 0; c < sheet.cols; c++) await draw(page, sheet.sheet.h, ops, { x: ox + c * trim.w, y: oy + r * trim.h }, fontFor, image, bg);
     // Repères de coupe sur chaque ligne de découpe (pointillés gris fins sur les bords de la feuille).
     const guide = { thickness: 0.3, color: rgb(0.55, 0.55, 0.55), dashArray: [3, 3] };
     for (let c = 0; c <= sheet.cols; c++) { const x = (ox + c * trim.w) * PT; page.drawLine({ start: { x, y: 0 }, end: { x, y: sheet.sheet.h * PT }, ...guide }); }
@@ -64,7 +68,7 @@ export async function posterPdf(fields: PosterFields, style: PosterStyle, photo:
   const pw = trim.w + 2 * (o.bleed + slug), ph = trim.h + 2 * (o.bleed + slug);
   const page = doc.addPage([pw * PT, ph * PT]);
   const origin = { x: o.bleed + slug, y: o.bleed + slug };
-  await draw(page, ph, layoutPoster(fields, style, trim, { bleed: o.bleed, hasPhoto: !!image }), origin, fontFor, image);
+  await draw(page, ph, layoutPoster(fields, style, trim, { bleed: o.bleed, hasPhoto: !!image, hasBackground: !!bg }), origin, fontFor, image, bg);
   page.setBleedBox(slug * PT, slug * PT, (trim.w + 2 * o.bleed) * PT, (trim.h + 2 * o.bleed) * PT);
   page.setTrimBox(origin.x * PT, origin.y * PT, trim.w * PT, trim.h * PT);
   if (o.marks) cropMarks(page, ph, origin, trim, o.bleed);
@@ -82,7 +86,7 @@ function cropMarks(page: PDFPage, ph: number, o: { x: number; y: number }, t: { 
   }
 }
 
-async function draw(page: PDFPage, ph: number, ops: ReturnType<typeof layoutPoster>, o: { x: number; y: number }, fontFor: (f: FontFace) => Promise<PDFFont>, image: PDFImage | null) {
+async function draw(page: PDFPage, ph: number, ops: ReturnType<typeof layoutPoster>, o: { x: number; y: number }, fontFor: (f: FontFace) => Promise<PDFFont>, photoImage: PDFImage | null, bg: PDFImage | null = null) {
   const X = (x: number) => (o.x + x) * PT;
   const Y = (y: number) => (ph - o.y - y) * PT;
   for (const op of ops) {
@@ -97,7 +101,9 @@ async function draw(page: PDFPage, ph: number, ops: ReturnType<typeof layoutPost
         }
         break;
       }
+      case "background":
       case "photo": {
+        const image = op.k === "background" ? bg : photoImage;
         if (!image) break;
         const bw = op.w * PT, bh = op.h * PT;
         const k = Math.max(bw / image.width, bh / image.height);

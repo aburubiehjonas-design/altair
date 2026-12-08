@@ -21,7 +21,7 @@ export const workedMinutes = (s: { startTime: string; endTime: string; breakMinu
   const { start, end } = span(s);
   return Math.max(0, end - start - s.breakMinutes);
 };
-/** Shift prédéfini avec ou sans coupure (v0.272) : heures travaillées des deux services, libellé « 10:00–14:30 / 18:30–23:00 ». */
+/** Shift prédéfini avec ou sans coupure (v0.273) : heures travaillées des deux services, libellé « 10:00–14:30 / 18:30–23:00 ». */
 export const templateMinutes = (t: { startTime: string; endTime: string; breakMinutes: number; resumeStart?: string | null; resumeEnd?: string | null }) =>
   workedMinutes(t) + (t.resumeStart && t.resumeEnd ? workedMinutes({ startTime: t.resumeStart, endTime: t.resumeEnd, breakMinutes: 0 }) : 0);
 export const templateHours = (t: { startTime: string; endTime: string; resumeStart?: string | null; resumeEnd?: string | null }) =>

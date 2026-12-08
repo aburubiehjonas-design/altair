@@ -40,6 +40,8 @@ ALTER TABLE "planning_signatures" ADD COLUMN "period" text DEFAULT 'semaine' NOT
 ALTER TABLE "planning_signatures" ADD COLUMN "period_end" date;--> statement-breakpoint
 ALTER TABLE "planning_signatures" ADD COLUMN "ip" text;--> statement-breakpoint
 ALTER TABLE "planning_signatures" ADD COLUMN "user_agent" text;--> statement-breakpoint
+ALTER TABLE "shift_templates" ADD COLUMN "resume_start" text;--> statement-breakpoint
+ALTER TABLE "shift_templates" ADD COLUMN "resume_end" text;--> statement-breakpoint
 ALTER TABLE "employee_signatures" ADD CONSTRAINT "employee_signatures_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "employee_signatures" ADD CONSTRAINT "employee_signatures_employee_id_employees_id_fk" FOREIGN KEY ("employee_id") REFERENCES "public"."employees"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "employee_signatures" ADD CONSTRAINT "employee_signatures_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -56,6 +58,7 @@ CREATE INDEX "planning_signature_requests_est_idx" ON "planning_signature_reques
 CREATE UNIQUE INDEX "platform_contract_trames_position_uq" ON "platform_contract_trames" USING btree ("position");--> statement-breakpoint
 CREATE UNIQUE INDEX "planning_signatures_period_uq" ON "planning_signatures" USING btree ("employee_id","period","week_start");--> statement-breakpoint
 ALTER TABLE "planning_signatures" ADD CONSTRAINT "planning_signatures_period_ck" CHECK ("planning_signatures"."period" IN ('semaine', 'mois'));--> statement-breakpoint
+ALTER TABLE "shift_templates" ADD CONSTRAINT "shift_templates_resume_ck" CHECK (("shift_templates"."resume_start" IS NULL) = ("shift_templates"."resume_end" IS NULL));--> statement-breakpoint
 UPDATE "planning_signatures" SET "period_end" = "week_start" + 6 WHERE "period_end" IS NULL;--> statement-breakpoint
 INSERT INTO "employee_signatures" ("organization_id", "employee_id", "png", "user_id", "created_at")
 SELECT DISTINCT ON ("employee_id") "organization_id", "employee_id", "signature_png", "user_id", "signed_at" FROM "planning_signatures" ORDER BY "employee_id", "signed_at" DESC;--> statement-breakpoint

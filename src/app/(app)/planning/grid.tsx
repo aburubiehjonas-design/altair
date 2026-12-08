@@ -333,7 +333,7 @@ function NewShiftForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }) 
   const [tag, setTag] = useState("");
   const [startTime, setStart] = useState("");
   const [endTime, setEnd] = useState("");
-  // v0.272 : coupure (second service du même jour), remplie par l'horaire type ou à la main.
+  // v0.273 : coupure (second service du même jour), remplie par l'horaire type ou à la main.
   const [split, setSplit] = useState<{ start: string; end: string } | null>(null);
   const [breaks, setBreaks] = useState<{ minutes: string; paid: boolean }[]>([]);
   const [meals, setMeals] = useState(0);

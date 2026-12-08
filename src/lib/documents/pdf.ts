@@ -13,7 +13,7 @@ export type Block =
   | { kind: "list"; items: string[] }
   | { kind: "space"; size?: number }
   /** Image PNG facultative sous chaque colonne (signature tracée à l'écran, v0.101). */
-  | { kind: "signatures"; left: string[]; right: string[]; leftImage?: Uint8Array | null; rightImage?: Uint8Array | null; /** v0.271 : date et heure sous la signature apposée. */ leftCaption?: string; rightCaption?: string }
+  | { kind: "signatures"; left: string[]; right: string[]; leftImage?: Uint8Array | null; rightImage?: Uint8Array | null; /** v0.272 : date et heure sous la signature apposée. */ leftCaption?: string; rightCaption?: string }
   /** Cachet de vérification (v0.172) : QR code PNG à gauche, lignes de texte à droite, dans un cadre. */
   | { kind: "seal"; qr: Uint8Array; lines: string[] }
   /** Tableau : largeurs relatives, cellules sur plusieurs lignes, en-tête répété après un saut de page. */

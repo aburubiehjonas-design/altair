@@ -63,7 +63,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const jour = isDate(sp.jour) && mondayOf(sp.jour) === monday ? sp.jour : monday <= today && today <= addDays(monday, 6) ? today : monday;
   const [perf, templates, clocked, balances, strip] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday)]);
   const [hourBank, sigs] = await Promise.all([hourBankEnabled(s.ctx, est.id), weekSignatures(s.ctx, est.id, monday)]);
-  // v0.271 : envoyés à signer mais pas (ou plus) signés → alerte au responsable avec « Relancer ».
+  // v0.272 : envoyés à signer mais pas (ou plus) signés → alerte au responsable avec « Relancer ».
   const unsigned = [...sigs.entries()].filter(([, v]) => v.status === "envoye" || v.status === "a_resigner").map(([id]) => id);
   const w = perf.week;
   const leave = await leaveBalancesFor(s.ctx, w.rows.map((r) => r.employee.id));

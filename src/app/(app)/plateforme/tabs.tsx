@@ -1,9 +1,9 @@
 import Link from "next/link";
 
-type Tab = "clients" | "commandes" | "avoirs" | "fiches" | "inventaires" | "site" | "achats" | "contrats" | "equipe";
+type Tab = "clients" | "commandes" | "avoirs" | "fiches" | "inventaires" | "site" | "achats" | "affichage" | "contrats" | "equipe";
 /**
- * Onglets de l'espace administrateur ALTAIR : Clients · Commandes · Avoirs · Fiches techniques · Inventaires · Site · Base Achats · Contrats · Équipe.
- * Contrats (v0.268) : trames de l'avocat, super-administrateur et pôle RH & Planning.
+ * Onglets de l'espace administrateur ALTAIR : Clients · Commandes · Avoirs · Fiches techniques · Inventaires · Site · Base Achats · Fonds d'affiche · Contrats · Équipe.
+ * Contrats (v0.271) : trames de l'avocat, super-administrateur et pôle RH & Planning.
  * Super-administrateur : tous. Membre d'un pôle : Clients (ceux de son module), plus la supervision Achats (v0.242 : commandes,
  * avoirs, fiches techniques et inventaires de tous les établissements) et la Base Achats pour le pôle Achats.
  */
@@ -21,6 +21,7 @@ export function PlatformTabs({ active, admin = true, achats = true, rh = false }
       {(admin || achats) && tab("inventaires", "/plateforme/inventaires", "Inventaires")}
       {admin && tab("site", "/plateforme/site", "Site")}
       {(admin || achats) && tab("achats", "/plateforme/achats", "Base Achats")}
+      {admin && tab("affichage", "/plateforme/affichage", "Fonds d'affiche")}
       {(admin || rh) && tab("contrats", "/plateforme/contrats", "Contrats")}
       {admin && tab("equipe", "/plateforme/equipe", "Équipe")}
     </nav>

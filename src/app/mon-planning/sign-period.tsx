@@ -6,7 +6,7 @@ import { signMyPeriodAction } from "./actions";
 const btn = "inline-flex h-11 w-full items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
 
 /**
- * Signature d'une période (v0.271). Première fois : le salarié trace sa signature, gardée ensuite.
+ * Signature d'une période (v0.272). Première fois : le salarié trace sa signature, gardée ensuite.
  * Les fois suivantes : sa signature gardée est affichée et il signe d'un bouton.
  */
 export function SignPeriodForm({ period, start, onFile }: { period: string; start: string; onFile: string | null }) {

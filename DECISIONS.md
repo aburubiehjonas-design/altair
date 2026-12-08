@@ -400,6 +400,11 @@
 
 **Conséquence.** La paie et le coût du personnel suivent immédiatement la modification ; le motif n'est plus demandé pour une modification directe, la trace d'audit en tient lieu.
 
+## ADR-236 — Fonds d'affiche : table de la plateforme, destinataires appliqués à la lecture (v0.270, 08/12/2026)
+- Contexte : Jonas dépose des fonds d'affiche communs et choisit qui les reçoit (tous, types de restaurant, restaurants).
+- Décision : table `poster_backgrounds` sans organization_id (comme la Base Achats), écrite par le seul super-administrateur ; les restaurants la lisent uniquement par `poster-backgrounds.ts`, qui applique les destinataires à l'établissement demandé (vérifié dans le périmètre de l'utilisateur). Type de restaurant porté par l'établissement. Déplacements des textes en fractions de l'affiche (`style.positions`), bornés à la zone finie.
+- Conséquences : un fond retiré reste lisible par les affiches qui l'utilisent ; les images sont en base (5 Mo au plus).
+
 ## ADR-235 — Affichage : phrase lue par règles, appliquée sur une affiche de départ (v0.269, 08/12/2026)
 - Contexte : Jonas veut décrire son affiche (« prompt ») et la modifier en direct, sans abonnement d'IA (règle du 30/11/2026).
 - Décision : `readPrompt` (règles, dans le navigateur et sur le serveur, rien n'est envoyé) rend une lecture ; `applyPrompt(base, lecture)` repart toujours de l'affiche de départ (l'état d'avant la phrase plus les retouches manuelles), donc modifier la phrase ne cumule pas les versions précédentes. Les pixels deviennent des millimètres à 300 points par pouce ; la taille saisie (valeurs et unité) est gardée telle quelle (`custom_size`).
@@ -410,7 +415,7 @@
 **Décision** : `layoutPoster` (règle pure) produit des opérations en millimètres ; le navigateur les peint sur un canvas pour l'aperçu et le PNG, le serveur les écrit avec pdf-lib. Les textes sont mesurés avec les métriques AFM des polices standard (Helvetica, Times) des deux côtés, donc l'ajustement automatique est identique à l'écran et au PDF. Couleurs en RVB (les imprimeurs en ligne convertissent) ; TrimBox/BleedBox renseignées.
 **Conséquences** : deux familles de polices seulement (Moderne, Classique) et le jeu de caractères WinAnsi (français complet, €, œ ; émojis retirés). Polices de marque et CMJN : plus tard si un imprimeur l'exige (K-369).
 
-## ADR-236 — Trames de contrats de l'avocat intégrées, remplaçables depuis l'administration (v0.270, 08/12/2026)
+## ADR-237 — Trames de contrats de l'avocat intégrées, remplaçables depuis l'administration (v0.271, 08/12/2026)
 
 - **Contexte** : le porteur fournit 21 trames Word de CDI rédigées par son avocat, zones à compléter en rouge, pour tous les restaurants. Le dépôt est public ; le porteur a demandé de les intégrer directement (« pas besoin d'être privées », 08/12).
 - **Décision** : les trames sont dans `trames/cdi` (copiées dans l'image Docker) et lues une fois au démarrage ; une trame déposée dans l'administration ALTAIR (super-administrateur ou pôle RH & Planning, table de plateforme `platform_contract_trames`) remplace celle du poste. ALTAIR remplit les runs rouges (`src/lib/team/contract-trames.ts`, lecture XML du .docx sans dépendance) et refuse toute zone qu'il ne connaît pas ; il produit des blocs PDF (signature électronique existante) et le Word d'origine rempli.

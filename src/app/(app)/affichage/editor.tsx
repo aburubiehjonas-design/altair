@@ -3,11 +3,12 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Download, FileDown, ImagePlus, Save, Sparkles } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import {
-  ALIGNS, ALIGN_LABELS, BLEEDS, FIELD_LABELS, FIELD_MAX, MIN_PRINT_DPI, POSTER_FIELDS, POSTER_FONTS, POSTER_FORMATS, PX_DPI, SIZE_UNITS, customSizeSchema, layoutPoster,
+  ALIGNS, ALIGN_LABELS, BLEEDS, blockBoxes, FIELD_LABELS, FIELD_MAX, MIN_PRINT_DPI, POSTER_FIELDS, POSTER_FONTS, POSTER_FORMATS, PX_DPI, SIZE_UNITS, customSizeSchema, layoutPoster,
   parseFields, photoDpi, placeholdersLeft, posterFileName, printable, sheetLayout, textWidth, toMm, trimSize,
-  type Bleed, type CustomSize, type Orientation, type PhotoMode, type PosterColors, type PosterField, type PosterFields, type PosterFont, type PosterFormat, type PosterOp, type PosterStyle, type SizeUnit,
+  type Bleed, type CustomSize, type Orientation, type PhotoMode, type PosterColors, type PosterField, type PosterFields, type PosterFont, type PosterFormat, type PosterOp, type PosterStyle, type SizeUnit, type Movable,
 } from "@/lib/affichage/rules";
 import { applyPrompt, readPrompt, type PosterDoc } from "@/lib/affichage/prompt";
+import type { BackgroundChoice } from "@/lib/services/poster-backgrounds";
 import { savePosterAction, uploadPosterPhotoAction } from "./actions";
 
 type Photo = { id: string; title: string; url: string };
@@ -15,6 +16,8 @@ export type PosterEditorProps = {
   id: string; establishmentId: string; template: string; fields: PosterFields; style: PosterStyle; photoMediaId: string | null; format: PosterFormat; orientation: Orientation;
   customSize: CustomSize | null; prompt: string; eventDate: string | null; today: string;
   photos: Photo[]; brand: PosterColors; canManage: boolean;
+  /** Fonds d'affiche proposés par ALTAIR à cet établissement (tous événements), et celui posé sur l'affiche. */
+  backgrounds: BackgroundChoice[]; backgroundId: string | null;
 };
 
 const num = (n: number) => String(n).replace(".", ",");
@@ -32,7 +35,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /** Peint la mise en page (mm) sur un canvas, `k` pixels par millimètre, avec `pad` mm de fond perdu visibles autour. */
-function paintPoster(ctx: CanvasRenderingContext2D, ops: PosterOp[], k: number, pad: number, photo: HTMLImageElement | null) {
+function paintPoster(ctx: CanvasRenderingContext2D, ops: PosterOp[], k: number, pad: number, photoImg: HTMLImageElement | null, bgImg: HTMLImageElement | null = null) {
   const X = (v: number) => (v + pad) * k;
   for (const op of ops) {
     ctx.save();
@@ -44,7 +47,9 @@ function paintPoster(ctx: CanvasRenderingContext2D, ops: PosterOp[], k: number, 
         if (op.r) ctx.roundRect(X(op.x), X(op.y), op.w * k, op.h * k, op.r * k); else ctx.rect(X(op.x), X(op.y), op.w * k, op.h * k);
         ctx.fill();
         break;
+      case "background":
       case "photo": {
+        const photo = op.k === "background" ? bgImg : photoImg;
         if (!photo) break;
         const bw = op.w * k, bh = op.h * k, s = Math.max(bw / photo.naturalWidth, bh / photo.naturalHeight);
         const iw = photo.naturalWidth * s, ih = photo.naturalHeight * s;
@@ -108,7 +113,12 @@ export function PosterEditor(p: PosterEditorProps) {
 
   const size = trimSize(format, orientation, doc.custom);
   const photoUrl = photos.find((x) => x.id === photoId)?.url ?? null;
-  const ops = useMemo(() => layoutPoster(fields, style, size, { bleed, hasPhoto: !!photo }), [fields, style, size.w, size.h, bleed, photo]);
+  const [backgroundId, setBackgroundId] = useState<string | null>(p.backgroundId);
+  const [bgImg, setBgImg] = useState<HTMLImageElement | null>(null);
+  const [dragTick, setDragTick] = useState(0);
+  const bgUrl = p.backgrounds.find((x) => x.id === backgroundId)?.url ?? (backgroundId ? `/affichage/fond/${backgroundId}?e=${p.establishmentId}` : null);
+  const themeBackgrounds = p.backgrounds.filter((b) => b.theme === doc.template || b.theme === "tous");
+  const ops = useMemo(() => layoutPoster(fields, style, size, { bleed, hasPhoto: !!photo, hasBackground: !!bgImg }), [fields, style, size.w, size.h, bleed, photo, bgImg]);
   const left = placeholdersLeft(fields);
   const canSheet = !!sheetLayout(format, orientation, doc.custom);
   const photoBox = ops.find((o): o is Extract<PosterOp, { k: "photo" }> => o.k === "photo");
@@ -120,6 +130,13 @@ export function PosterEditor(p: PosterEditorProps) {
     loadImage(photoUrl).then((img) => { if (live) setPhoto(img); }).catch(() => { if (live) { setPhoto(null); setMessage({ tone: "danger", text: "La photo n'a pas pu être chargée." }); } });
     return () => { live = false; };
   }, [photoUrl]);
+
+  useEffect(() => {
+    let live = true;
+    if (!bgUrl) { setBgImg(null); return; }
+    loadImage(bgUrl).then((img) => { if (live) setBgImg(img); }).catch(() => { if (live) { setBgImg(null); setMessage({ tone: "danger", text: "Le fond d'affiche n'a pas pu être chargé." }); } });
+    return () => { live = false; };
+  }, [bgUrl]);
 
   useEffect(() => {
     const el = box.current;
@@ -143,7 +160,11 @@ export function PosterEditor(p: PosterEditorProps) {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
-    paintPoster(ctx, ops, k, pad, photo);
+    paintPoster(ctx, ops, k, pad, photo, bgImg);
+    if (dragging.current) {
+      const r = blockBoxes(ops).get(dragging.current.block);
+      if (r) { ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = "#0c3974"; ctx.lineWidth = 1.5; ctx.strokeRect((r.x + pad) * k - 3, (r.y + pad) * k - 3, r.w * k + 6, r.h * k + 6); ctx.restore(); }
+    }
     if (guides) {
       ctx.save();
       ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
@@ -152,7 +173,40 @@ export function PosterEditor(p: PosterEditorProps) {
       ctx.strokeStyle = "#3a8ee6"; ctx.strokeRect((pad + safe) * k, (pad + safe) * k, (size.w - 2 * safe) * k, (size.h - 2 * safe) * k);
       ctx.restore();
     }
-  }, [ops, photo, boxW, bleed, guides, size.w, size.h]);
+  }, [ops, photo, bgImg, boxW, bleed, guides, size.w, size.h, dragTick]);
+
+  /** Déplacer un texte (ou la photo) en le faisant glisser sur l'aperçu ; il reste toujours dans l'affiche. */
+  const dragging = useRef<{ block: Movable; startX: number; startY: number; from: { x: number; y: number } } | null>(null);
+  const [hover, setHover] = useState(false);
+  const pointMm = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const k = rect.width / (size.w + 2 * bleed);
+    return { x: (e.clientX - rect.left) / k - bleed, y: (e.clientY - rect.top) / k - bleed };
+  };
+  const hit = (pt: { x: number; y: number }): Movable | null => {
+    let best: { b: Movable; area: number } | null = null;
+    for (const [b, r] of blockBoxes(ops)) {
+      if (pt.x >= r.x - 2 && pt.x <= r.x + r.w + 2 && pt.y >= r.y - 2 && pt.y <= r.y + r.h + 2 && (!best || r.w * r.h < best.area)) best = { b, area: r.w * r.h };
+    }
+    return best?.b ?? null;
+  };
+  function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (ro) return;
+    const pt = pointMm(e);
+    const b = hit(pt);
+    if (!b) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragging.current = { block: b, startX: pt.x, startY: pt.y, from: style.positions?.[b] ?? { x: 0, y: 0 } };
+  }
+  function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    const pt = pointMm(e);
+    const d = dragging.current;
+    if (!d) { setHover(!ro && !!hit(pt)); return; }
+    const clamp = (v: number) => Math.max(-1, Math.min(1, Math.round(v * 1000) / 1000));
+    const pos = { x: clamp(d.from.x + (pt.x - d.startX) / size.w), y: clamp(d.from.y + (pt.y - d.startY) / size.h) };
+    edit((x) => ({ ...x, style: { ...x.style, positions: { ...x.style.positions, [d.block]: pos } } }));
+  }
+  function onPointerUp() { if (!dragging.current) return; dragging.current = null; setDragTick((t) => t + 1); }
 
   /** Retouche à la main : elle devient aussi le départ de la phrase (une phrase modifiée ensuite ne l'efface pas). */
   const edit = (fn: (d: PosterDoc) => PosterDoc) => { const next = fn(doc); base.current = fn(base.current); setDoc(next); setDirty(true); };
@@ -242,7 +296,7 @@ export function PosterEditor(p: PosterEditorProps) {
   async function save(): Promise<boolean> {
     let clean: PosterFields;
     try { clean = parseFields(fields); } catch (e) { setMessage({ tone: "danger", text: (e as { issues?: { message: string }[] }).issues?.[0]?.message ?? "Saisie invalide." }); return false; }
-    const r = await savePosterAction(p.id, { template: doc.template, fields: clean, style, photoMediaId: photoId, format, orientation, customSize: format === "libre" ? doc.custom : null, prompt, eventDate: eventDate || null });
+    const r = await savePosterAction(p.id, { template: doc.template, fields: clean, style, photoMediaId: photoId, backgroundId, format, orientation, customSize: format === "libre" ? doc.custom : null, prompt, eventDate: eventDate || null });
     if (r.status === "error") { setMessage({ tone: "danger", text: r.message ?? "Rien n'a été enregistré." }); return false; }
     setDirty(false);
     setMessage({ tone: "success", text: "Affiche enregistrée." });
@@ -264,7 +318,7 @@ export function PosterEditor(p: PosterEditorProps) {
     c.width = pxExact ? Math.round(pxExact.w) : Math.round(size.w * k); c.height = pxExact ? Math.round(pxExact.h) : Math.round(size.h * k);
     const ctx = c.getContext("2d");
     if (!ctx) return;
-    paintPoster(ctx, layoutPoster(fields, style, size, { bleed: 0, hasPhoto: !!photo }), k, 0, photo);
+    paintPoster(ctx, layoutPoster(fields, style, size, { bleed: 0, hasPhoto: !!photo, hasBackground: !!bgImg }), k, 0, photo, bgImg);
     c.toBlob((b) => {
       if (!b) return;
       const a = document.createElement("a");
@@ -316,8 +370,15 @@ export function PosterEditor(p: PosterEditorProps) {
 
       <section className="space-y-3">
         <div ref={box} className="flex justify-center rounded-[var(--radius-card)] bg-surface-3 p-4">
-          <canvas ref={canvas} className="max-w-full shadow-lg" role="img" aria-label={`Aperçu de l'affiche ${fields.titre}`} />
+          <canvas ref={canvas} className={`max-w-full touch-none shadow-lg ${hover ? "cursor-move" : ""}`} role="img" aria-label={`Aperçu de l'affiche ${fields.titre}`}
+            onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => setHover(false)} data-poster-canvas />
         </div>
+        {!ro && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+            <span>Glissez un texte ou la photo sur l&apos;aperçu pour le déplacer.</span>
+            {Object.keys(style.positions ?? {}).length > 0 && <button type="button" className={small} onClick={() => patchStyle({ positions: {} })}>Replacer les textes</button>}
+          </div>
+        )}
         <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} /> Repères : <span className="text-[#c42f33]">ligne de coupe</span> et <span className="text-info">marge de sécurité</span> (non imprimés)</label>
         {left.length > 0 && <Alert tone="warning" title="Textes à remplacer">Il reste {left.slice(0, 6).join(", ")}{left.length > 6 ? "…" : ""} sur l&apos;affiche.</Alert>}
         {dpi !== null && dpi < MIN_PRINT_DPI && <Alert tone="warning" title={`Photo un peu petite pour ce format (${dpi} points par pouce)`}>Elle risque d&apos;être floue à l&apos;impression : choisissez une photo plus grande ou un format plus petit (150 points par pouce au minimum, 300 idéalement).</Alert>}
@@ -343,6 +404,29 @@ export function PosterEditor(p: PosterEditorProps) {
             <div className="flex flex-wrap gap-2" role="group" aria-label="Alignement des textes">
               {ALIGNS.map((a) => <button key={a} type="button" className={pill(style.align === a)} aria-pressed={style.align === a} onClick={() => patchStyle({ align: a })}>{ALIGN_LABELS[a]}</button>)}
             </div>
+            {(themeBackgrounds.length > 0 || backgroundId) && (
+              <div className="space-y-2" data-poster-backgrounds>
+                <p className="text-sm font-medium">Fond d&apos;affiche</p>
+                <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto">
+                  <button type="button" onClick={() => { setBackgroundId(null); setDirty(true); }} aria-pressed={!backgroundId}
+                    className={`grid aspect-[3/4] place-items-center rounded-[8px] border text-xs ${!backgroundId ? "border-accent ring-2 ring-accent" : "border-border"}`} style={{ background: style.colors.fond, color: style.colors.texte }}>Couleur seule</button>
+                  {themeBackgrounds.map((b) => (
+                    <button key={b.id} type="button" title={b.title} aria-label={`Fond : ${b.title}`} aria-pressed={backgroundId === b.id} onClick={() => { setBackgroundId(b.id); setDirty(true); }}
+                      className={`overflow-hidden rounded-[8px] border ${backgroundId === b.id ? "border-accent ring-2 ring-accent" : "border-border"}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={b.thumbUrl} alt="" loading="lazy" className="aspect-[3/4] w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+                {backgroundId && (
+                  <label className="flex items-center gap-2 text-xs text-muted">
+                    <span className="shrink-0">Voile de couleur</span>
+                    <input type="range" min={0} max={0.8} step={0.05} value={style.voile ?? 0.25} onChange={(e) => patchStyle({ voile: Number(e.target.value) })} className="flex-1 accent-[var(--accent)]" aria-label="Voile de couleur sur le fond" />
+                    <span className="w-10 text-right tabular-nums">{Math.round((style.voile ?? 0.25) * 100)} %</span>
+                  </label>
+                )}
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="aff-photo">Photo (médiathèque)</Label>
               <Select id="aff-photo" value={photoId ?? ""} onChange={(e) => { const v = e.target.value || null; setPhotoId(v); if (v && style.photo === "aucune") patchStyle({ photo: "cadre" }); setDirty(true); }}>

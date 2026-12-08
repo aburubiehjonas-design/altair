@@ -195,7 +195,7 @@ export async function quickSaveShift(input: QuickShift): Promise<DndResult> {
  */
 export async function quickCreateShifts(input: {
   establishmentId: string; employeeIds: string[]; team: string | null; dates: string[]; startTime: string; endTime: string;
-  /** v0.272 : coupure, second shift du même jour. */ resumeStart?: string; resumeEnd?: string;
+  /** v0.273 : coupure, second shift du même jour. */ resumeStart?: string; resumeEnd?: string;
   breaks: { minutes: string; paid: boolean }[]; meals: string; tag: string; note: string;
 }): Promise<DndResult> {
   const s = await requirePage("team.manage");

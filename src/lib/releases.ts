@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.272.0",
+    version: "0.273.0",
     date: "2026-12-08",
     title: "Shifts en coupure",
     highlights: [
@@ -27,7 +27,7 @@ export const RELEASES = [
     fixes: ["Ajouter un repas à un shift ne change plus sa couleur et ne supprime plus sa note."],
   },
   {
-    version: "0.271.0",
+    version: "0.272.0",
     date: "2026-12-08",
     title: "Plannings à signer par semaine ou par mois",
     highlights: [
@@ -39,7 +39,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.270.0",
+    version: "0.271.0",
     date: "2026-12-08",
     title: "Vos contrats CDI remplis tout seuls",
     highlights: [
@@ -47,6 +47,16 @@ export const RELEASES = [
       { text: "Sur la fiche d'un salarié en CDI (35, 39 ou 42 h), le contrat sort rempli : société, salarié, date d'entrée, poste, niveau-échelon, salaire et durée du travail. En PDF à faire signer en ligne, ou en Word." },
       { text: "S'il manque une information (numéro URSSAF, lieu de naissance…), ALTAIR la nomme et ne génère pas le contrat : aucun contrat avec un trou." },
       { text: "Chef de rang passe en Niveau II Échelon 1, comme dans la trame de l'avocat." },
+    ],
+  },
+  {
+    version: "0.270.0",
+    date: "2026-12-08",
+    title: "Affichage : les fonds d'affiche ALTAIR",
+    highlights: [
+      { text: "Dans l'éditeur d'affiche, choisissez un fond préparé par ALTAIR pour votre événement (plusieurs au choix), puis posez vos textes dessus.", href: "/affichage" },
+      { text: "Glissez un texte ou la photo sur l'aperçu pour le placer où vous voulez ; un voile de couleur réglable garde les textes lisibles." },
+      { text: "Admin ALTAIR : déposez des fonds par événement et choisissez qui les reçoit (tous, certains types de restaurant ou certains restaurants) ; le type de chaque restaurant se règle sur sa fiche client." },
     ],
   },
   {

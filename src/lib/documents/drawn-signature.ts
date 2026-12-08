@@ -33,7 +33,7 @@ export function parseDrawnSignature(raw: string | null | undefined): Uint8Array 
 /** Appose la signature de l'employeur dans la colonne de l'employeur (« Pour la Société », « L'Employeur », « Signature et cachet ») de chaque bloc de signatures. */
 export function withEmployerSignature(blocks: Block[], png: Uint8Array | null, at: Date = new Date()): Block[] {
   if (!png) return blocks;
-  // v0.271 : date et heure de la signature sous la signature (demande du porteur, 08/12).
+  // v0.272 : date et heure de la signature sous la signature (demande du porteur, 08/12).
   const caption = signedAtCaption(at);
   const isEmployer = (col: string[]) => /^(Pour la Société|L'Employeur)/.test(col[0] ?? "") || /Signature et cachet/.test(col[col.length - 1] ?? "");
   return blocks.map((b) => b.kind !== "signatures" ? b

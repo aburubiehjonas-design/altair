@@ -45,7 +45,7 @@ describe("shifts prédéfinis", () => {
     expect(await listShiftTemplates(A.ctx, est)).toHaveLength(0);
   });
 
-  it("coupure (v0.272) : reprise et fin, posée en deux shifts le même jour ; un repas ajouté garde la couleur du shift", async () => {
+  it("coupure (v0.273) : reprise et fin, posée en deux shifts le même jour ; un repas ajouté garde la couleur du shift", async () => {
     await expect(saveShiftTemplate(A.ctx, null, { establishmentId: est, name: "Coupure", startTime: "10:00", endTime: "14:30", resumeStart: "18:30" })).rejects.toThrow(/reprise et la fin/);
     await expect(saveShiftTemplate(A.ctx, null, { establishmentId: est, name: "Coupure", startTime: "10:00", endTime: "14:30", resumeStart: "14:00", resumeEnd: "23:00" })).rejects.toThrow(/après la fin/);
     const t = await saveShiftTemplate(A.ctx, null, { establishmentId: est, name: "Coupure", team: "Salle", startTime: "10:00", endTime: "14:30", resumeStart: "18:30", resumeEnd: "23:00", color: "violet" });

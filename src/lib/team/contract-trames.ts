@@ -1,5 +1,5 @@
 /**
- * Trames de contrats de l'avocat (v0.270) : CDI Word dont les zones à compléter sont écrites en rouge.
+ * Trames de contrats de l'avocat (v0.271) : CDI Word dont les zones à compléter sont écrites en rouge.
  * Les 21 trames du porteur sont intégrées (dossier `trames/cdi`) ; une trame déposée dans l'administration ALTAIR les remplace.
  * Ce module lit une trame (.docx), repère les zones rouges et les remplit avec la société (Mentions employeur),
  * le salarié (fiche) et son contrat. Il produit soit des blocs PDF (signature électronique), soit le Word rempli.

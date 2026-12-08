@@ -721,7 +721,7 @@ export const templateSchema = z.object({
   name: z.string().trim().min(1, "Nom obligatoire").max(40),
   team: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
   startTime: time, endTime: time,
-  /** Coupure (v0.272) : reprise et fin, toutes deux ou aucune. */
+  /** Coupure (v0.273) : reprise et fin, toutes deux ou aucune. */
   resumeStart: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || TIME_RE.test(v), "Heure au format HH:MM"),
   resumeEnd: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || TIME_RE.test(v), "Heure au format HH:MM"),
   breakMinutes: z.union([z.number(), z.string()]).optional().transform((v) => (v === undefined || v === "" ? 0 : Number(v))).refine((v) => Number.isInteger(v) && v >= 0 && v <= 240, "Pause entre 0 et 240 minutes"),
@@ -795,7 +795,7 @@ export async function addShiftFromTemplate(ctx: AccessContext, templateId: strin
 }
 
 /**
- * Shift en coupure (v0.272) : premier service puis reprise le même jour, posés comme deux shifts, créés ensemble ou pas
+ * Shift en coupure (v0.273) : premier service puis reprise le même jour, posés comme deux shifts, créés ensemble ou pas
  * du tout. La pause et les repas restent sur le premier service.
  */
 export async function createSplitShift(ctx: AccessContext, first: ShiftInput, resume: { startTime: string; endTime: string }, dbx: DB = defaultDb) {

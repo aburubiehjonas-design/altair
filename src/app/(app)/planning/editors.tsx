@@ -315,7 +315,7 @@ export function TemplateForm({ c, teams, template }: { c: Ctx; teams: string[]; 
         <div><Label htmlFor={`${pre}-break`}>Pause (minutes)</Label><Input id={`${pre}-break`} name="breakMinutes" inputMode="numeric" defaultValue={String(template?.breakMinutes || "")} placeholder="0" /></div>
         <ColorPicker name="color" value={template?.color ?? null} />
       </div>
-      {/* v0.272 : coupure, second service du même jour (laisser vide sans coupure). */}
+      {/* v0.273 : coupure, second service du même jour (laisser vide sans coupure). */}
       <fieldset className="grid gap-3 rounded-xl border border-dashed border-border p-3 sm:grid-cols-3" data-template-coupure>
         <legend className="px-1 text-[12px] font-semibold text-muted">Coupure (facultatif)</legend>
         <div><Label htmlFor={`${pre}-rstart`}>Reprise</Label><Input id={`${pre}-rstart`} name="resumeStart" type="time" defaultValue={template?.resumeStart ?? ""} /></div>

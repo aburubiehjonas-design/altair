@@ -114,7 +114,7 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
         {canManage && !mail && <p className="mt-3 text-xs text-muted">Pour faire signer par e-mail, <Link href="/equipe/emails" className="text-accent hover:underline">activez l&apos;envoi d&apos;e-mails</Link>.</p>}
       </Section>
 
-      {/* v0.271 : journal de preuve des signatures de planning (une signature gardée, apposée à chaque clic). */}
+      {/* v0.272 : journal de preuve des signatures de planning (une signature gardée, apposée à chaque clic). */}
       {planningLog.length > 0 && (
         <Section icon={<FileText />} title="Signatures de planning">
           <p className="mb-3 text-xs text-muted">Preuve de chaque signature : compte connecté, date et heure, adresse IP, appareil et empreinte des horaires signés.</p>

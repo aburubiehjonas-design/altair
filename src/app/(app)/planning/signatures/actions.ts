@@ -5,7 +5,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import { PlanningSignatureError, sendForSignature } from "@/lib/services/planning-signatures";
 
-/** Envoie (ou renvoie) une semaine ou un mois à signer aux salariés cochés (v0.271). */
+/** Envoie (ou renvoie) une semaine ou un mois à signer aux salariés cochés (v0.272). */
 export async function sendForSignatureAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   try {

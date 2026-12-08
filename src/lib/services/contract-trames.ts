@@ -1,5 +1,5 @@
 /**
- * Trames de contrats de l'avocat (v0.270) : les 21 CDI du porteur sont intégrées à ALTAIR (dossier `trames/cdi`, ADR-236) ;
+ * Trames de contrats de l'avocat (v0.271) : les 21 CDI du porteur sont intégrées à ALTAIR (dossier `trames/cdi`, ADR-237) ;
  * une trame déposée dans l'administration ALTAIR (super-administrateur ou pôle RH & Planning) remplace celle du poste.
  * Remplissage automatique des CDI depuis la fiche salarié.
  */

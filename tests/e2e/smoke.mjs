@@ -616,7 +616,7 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   await p.fill("#e-birthName", "Testeur");
   await p.fill("#e-ss", "2 90 02 2A 004 011 19");
   await p.fill("#e-birthDate", "1990-02-15");
-  // v0.270 : le CDI rempli depuis la trame de l'avocat exige lieu, pays de naissance et nationalité.
+  // v0.271 : le CDI rempli depuis la trame de l'avocat exige lieu, pays de naissance et nationalité.
   await p.fill("#e-birthPlace", "Ajaccio");
   await p.fill("#e-birthCountry", "France");
   await p.fill("#e-nationality", "Française");
@@ -843,7 +843,7 @@ await step("planning : notes du jour, signatures, publication par équipe, PDF p
   // « Notes et événements » de retour sous les dates (v0.267) ; état des signatures de la semaine publiée.
   await p.locator("[data-notes-row]").waitFor();
   await p.locator("[data-signatures-summary]").waitFor();
-  // v0.271 : envoi à signer par semaine ou par mois.
+  // v0.272 : envoi à signer par semaine ou par mois.
   await p.locator("[data-send-signature]").click();
   await p.locator("[data-period-toggle]").waitFor();
   await p.goto(BASE + "/planning?semaine=2026-11-23");

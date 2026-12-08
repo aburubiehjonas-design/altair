@@ -1,6 +1,6 @@
 {
-  "id": "9e23ddff-25d6-4856-af77-d29285a5e36b",
-  "prevId": "2d4b837c-06c1-4162-8d2d-48be00b24e1a",
+  "id": "9b68dcc5-118a-4342-82c0-6b8a9b95159a",
+  "prevId": "27af211a-cd2a-432a-9db4-e9e49c220235",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12359,6 +12359,12 @@
           "notNull": true,
           "default": "'restaurant'"
         },
+        "restaurant_style": {
+          "name": "restaurant_style",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "address_line": {
           "name": "address_line",
           "type": "text",
@@ -22427,6 +22433,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "background_id": {
+          "name": "background_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "format": {
           "name": "format",
           "type": "text",
@@ -22543,6 +22555,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "marketing_posters_background_idx": {
+          "name": "marketing_posters_background_idx",
+          "columns": [
+            {
+              "expression": "background_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -22578,6 +22605,19 @@
           "tableTo": "media_assets",
           "columnsFrom": [
             "photo_media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "marketing_posters_background_id_poster_backgrounds_id_fk": {
+          "name": "marketing_posters_background_id_poster_backgrounds_id_fk",
+          "tableFrom": "marketing_posters",
+          "tableTo": "poster_backgrounds",
+          "columnsFrom": [
+            "background_id"
           ],
           "columnsTo": [
             "id"
@@ -29462,6 +29502,160 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.poster_backgrounds": {
+      "name": "poster_backgrounds",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "theme": {
+          "name": "theme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime": {
+          "name": "mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thumb": {
+          "name": "thumb",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "width": {
+          "name": "width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "height": {
+          "name": "height",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "audience": {
+          "name": "audience",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'tous'"
+        },
+        "styles": {
+          "name": "styles",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "establishment_ids": {
+          "name": "establishment_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "poster_backgrounds_theme_idx": {
+          "name": "poster_backgrounds_theme_idx",
+          "columns": [
+            {
+              "expression": "theme",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "poster_backgrounds_audience_ck": {
+          "name": "poster_backgrounds_audience_ck",
+          "value": "\"poster_backgrounds\".\"audience\" IN ('tous', 'types', 'restaurants')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.posting_records": {

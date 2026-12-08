@@ -197,6 +197,8 @@ export const establishments = pgTable("establishments", {
   companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "restrict" }),
   name: text("name").notNull(),
   kind: text("kind").notNull().default("restaurant"),
+  /** Type de restaurant (v0.270 : gastronomique, brasserie, fast-food…), réglé par Admin ALTAIR : choisit les fonds d'affiche reçus. */
+  restaurantStyle: text("restaurant_style"),
   addressLine: text("address_line"),
   postalCode: text("postal_code"),
   city: text("city"),
@@ -1543,7 +1545,7 @@ export const shiftTemplates = pgTable("shift_templates", {
   startTime: text("start_time").notNull(),
   endTime: text("end_time").notNull(),
   breakMinutes: integer("break_minutes").notNull().default(0),
-  /** Coupure (v0.272) : reprise et fin du second service ; posé sur le planning en deux shifts le même jour. */
+  /** Coupure (v0.273) : reprise et fin du second service ; posé sur le planning en deux shifts le même jour. */
   resumeStart: text("resume_start"),
   resumeEnd: text("resume_end"),
   tag: text("tag"),
@@ -4367,7 +4369,7 @@ export const clockQrSettings = pgTable("clock_qr_settings", {
 /* ── Inscription publique des restaurants ───────────────────────────────── */
 
 /**
- * Trames de contrats de l'avocat (v0.270) : un Word par poste de la liste HCR, zones à compléter en rouge.
+ * Trames de contrats de l'avocat (v0.271) : un Word par poste de la liste HCR, zones à compléter en rouge.
  * Table de la plateforme (pas d'organisation) : déposées dans l'administration ALTAIR, utilisées par tous les
  * restaurants pour générer les CDI ; une trame déposée remplace la trame intégrée du poste (dossier `trames/cdi`).
  */
@@ -4458,6 +4460,36 @@ export const studioVisuals = pgTable("studio_visuals", {
  * Affiches à imprimer du module Marketing (Affichage, v0.266) : modèle, textes, couleurs et tailles réglés par l'utilisateur,
  * photo prise dans la médiathèque, format d'impression préféré. Le PDF est fabriqué à la demande (src/lib/affichage/pdf.ts).
  */
+/**
+ * Fonds d'affiche partagés par Admin ALTAIR (v0.270) : plusieurs fonds par événement (thème = code du modèle, ou « tous »).
+ * Destinataires : tous les restaurants, certains types de restaurant, ou certains établissements. Table de la plateforme
+ * (sans organization_id) : lue par les restaurants seulement à travers `poster-backgrounds.ts`, qui applique les destinataires.
+ */
+export const posterBackgrounds = pgTable("poster_backgrounds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  theme: text("theme").notNull(),
+  title: text("title").notNull(),
+  mime: text("mime").notNull(),
+  data: bytea("data").notNull(),
+  /** Vignette JPEG (480 px) pour les listes. */
+  thumb: bytea("thumb").notNull(),
+  size: integer("size").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  sha256: text("sha256").notNull(),
+  audience: text("audience").notNull().default("tous"),
+  styles: text("styles").array().notNull().default(sql`'{}'::text[]`),
+  establishmentIds: uuid("establishment_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("poster_backgrounds_theme_idx").on(t.theme, t.createdAt),
+  check("poster_backgrounds_audience_ck", sql`${t.audience} IN ('tous', 'types', 'restaurants')`),
+]);
+
 export const marketingPosters = pgTable("marketing_posters", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -4467,6 +4499,8 @@ export const marketingPosters = pgTable("marketing_posters", {
   fields: jsonb("fields").$type<Record<string, string>>().notNull(),
   style: jsonb("style").$type<Record<string, unknown>>().notNull(),
   photoMediaId: uuid("photo_media_id").references(() => mediaAssets.id, { onDelete: "set null" }),
+  /** Fond d'affiche de la bibliothèque ALTAIR (v0.270). */
+  backgroundId: uuid("background_id").references(() => posterBackgrounds.id, { onDelete: "set null" }),
   format: text("format").notNull().default("a4"),
   orientation: text("orientation").notNull().default("portrait"),
   /** Taille libre (v0.268) : largeur, hauteur et unité saisies (« 1080 × 1350 px », « 30 × 80 cm ») quand format = 'libre'. */
@@ -4484,6 +4518,7 @@ export const marketingPosters = pgTable("marketing_posters", {
   index("marketing_posters_est_idx").on(t.establishmentId, t.updatedAt),
   index("marketing_posters_org_idx").on(t.organizationId),
   index("marketing_posters_photo_idx").on(t.photoMediaId),
+  index("marketing_posters_background_idx").on(t.backgroundId),
   check("marketing_posters_format_ck", sql`${t.format} IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70', 'libre')`),
   check("marketing_posters_libre_ck", sql`${t.format} <> 'libre' OR ${t.customSize} IS NOT NULL`),
   check("marketing_posters_orientation_ck", sql`${t.orientation} IN ('portrait', 'paysage')`),
@@ -4582,7 +4617,7 @@ export const planningSignatures = pgTable("planning_signatures", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
   employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
-  /** v0.271 : période signée, une semaine (lundi → dimanche) ou un mois (1er → dernier jour). */
+  /** v0.272 : période signée, une semaine (lundi → dimanche) ou un mois (1er → dernier jour). */
   period: text("period").notNull().default("semaine"),
   /** Début de la période (lundi de la semaine ou 1er du mois). Nom de colonne d'origine gardé. */
   weekStart: date("week_start", { mode: "string" }).notNull(),
@@ -4592,7 +4627,7 @@ export const planningSignatures = pgTable("planning_signatures", {
   signaturePng: bytea("signature_png").notNull(),
   signedAt: timestamp("signed_at", { withTimezone: true }).notNull().defaultNow(),
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
-  /** Journal de preuve (v0.271) : adresse IP et appareil du clic « Je signe ». */
+  /** Journal de preuve (v0.272) : adresse IP et appareil du clic « Je signe ». */
   ip: text("ip"),
   userAgent: text("user_agent"),
 }, (t) => [
@@ -4603,7 +4638,7 @@ export const planningSignatures = pgTable("planning_signatures", {
 ]);
 
 /**
- * Signature du salarié (v0.271) : tracée une seule fois dans « Mon planning », puis apposée à chaque clic « Je signe »
+ * Signature du salarié (v0.272) : tracée une seule fois dans « Mon planning », puis apposée à chaque clic « Je signe »
  * (demande du porteur : une seule signature, la même partout). La preuve de chaque signature est son journal
  * (compte connecté, date, IP, appareil, empreinte des horaires) dans `planning_signatures`.
  */
@@ -4622,7 +4657,7 @@ export const employeeSignatures = pgTable("employee_signatures", {
 ]);
 
 /**
- * Envois à signer (v0.271) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un
+ * Envois à signer (v0.272) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un
  * e-mail et signe la période en une fois dans « Mon planning ». Un nouvel envoi (relance) met à jour la date d'envoi.
  */
 export const planningSignatureRequests = pgTable("planning_signature_requests", {

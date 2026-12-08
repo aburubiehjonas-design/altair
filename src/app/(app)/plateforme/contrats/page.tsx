@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Administration ALTAIR · Contrats" }
 export const dynamic = "force-dynamic";
 
 /**
- * Trames de contrats de l'avocat (v0.270) : un CDI Word par poste de la liste, zones à compléter en rouge.
+ * Trames de contrats de l'avocat (v0.271) : un CDI Word par poste de la liste, zones à compléter en rouge.
  * Les 21 trames sont intégrées (dossier `trames/cdi`) ; une nouvelle version déposée ici (zip ou .docx) remplace celle du poste, pour tous les restaurants.
  */
 export default async function PlatformContractsPage() {
