@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.262.0] — 08/12/2026 — Postes HCR verrouillés, règles de paie par absence, bande d'heures jour par jour
+## [0.263.0] — 08/12/2026 — Postes HCR verrouillés, règles de paie par absence, bande d'heures jour par jour
 
 ### Ajouté (Jonas, 08/12/2026 : liste des postes avec pôle, statut et niveau-échelon ; « que tout se pré-remplisse et impossible à changer quand je crée un contrat pour avoir 0 faute »)
 - **Poste en liste déroulante** (`PositionSelect`, `src/app/(app)/equipe/contract-fields.tsx`) à la création d'un salarié, d'un contrat, d'un avenant et à la rectification : 21 postes groupés par pôle (`HCR_POSITIONS`, `src/lib/team/hr.ts`), sans les postes cadres barrés par le porteur. Le poste choisi affiche pôle, statut et niveau-échelon en lecture seule et propose le taux minimum (SMIC ou minimum HCR) si le taux est vide.
@@ -15,6 +15,13 @@
 
 ### Retiré (Jonas, 08/12/2026 : « enlever en bas note »)
 - **Notes internes** : bloc retiré de la fiche salarié et champ retiré du formulaire ; une note existante est conservée en base.
+
+## [0.262.0] — 08/12/2026 — Masquer une référence fournisseur restaurant par restaurant
+
+### Ajouté (Jonas, 08/12/2026 : « Référence fournisseur quand je masque je souhaite mettre pour quel restaurant et sélectionner ceux à qui c'est masqué et ceux à qui c'est pas masqué »)
+- **Mercuriales › Références fournisseurs** : pour un prix venu de la Base Achats, « Masquer… » ouvre la liste des restaurants abonnés à Achats, chacun « Masqué » ou « Visible » (cases à cocher, « Tous » / « Aucun »), puis « Enregistrer ». Le bouton indique ensuite « Masqué pour n/N ». Le prix reste dans la mercuriale du restaurant (« Masqué dans Commandes ») ; seul Commander ne le propose plus.
+- Le choix est gardé dans la base (`platform_offer_hidden`, migration `0162_offres_masquees_restaurants`) : un restaurant qui reçoit le prix plus tard (nouvel abonné, prix rendu après une restriction) le reçoit déjà masqué s'il est coché. Mise à jour d'un prix de la base : l'état masqué de chaque restaurant ne change pas.
+- Réservé à l'administration ALTAIR (super-administrateur ou responsable des achats, `setOfferHiddenRestaurants`), audit dans le journal de chaque restaurant et dans celui de la plateforme. Un prix propre au compte (non relié à la base) garde le simple « Masquer / Afficher ».
 
 ## [0.261.0] — 07/12/2026 — Réception produit par produit, écarts envoyés dans la demande d'avoir
 

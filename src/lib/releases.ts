@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.262.0",
+    version: "0.263.0",
     date: "2026-12-08",
     title: "Postes HCR sans faute, règles de paie et bande d'heures au jour près",
     highlights: [
@@ -25,6 +25,15 @@ export const RELEASES = [
       { text: "Export du mois pour la comptable : tous les codes d'absence (AM arrêt maladie, AT, MP, grève, mise à pied, enfant malade…) et une dernière page « Règles de paie » qui dit, pour chaque absence du mois, comment la traiter (carence, maintien de salaire, déclaration sous 48 h…).", href: "/planning/export-mois" },
       { text: "Bande d'heures : le détail jour par jour de chaque semaine, et les soldes convertis en journées de 8 h (+9h = 1 j 1h).", href: "/planning/bande-heures" },
       { text: "Fiche salarié : le bloc « Notes internes » en bas a été retiré." },
+    ],
+  },
+  {
+    version: "0.262.0",
+    date: "2026-12-08",
+    title: "Masquer une référence fournisseur restaurant par restaurant",
+    highlights: [
+      { text: "Mercuriales › Références fournisseurs : « Masquer… » permet de choisir les restaurants pour lesquels ce prix est masqué dans Commander ; les autres continuent de le voir.", href: "/achats/mercuriales?vue=references" },
+      { text: "Un restaurant qui reçoit ce prix plus tard le reçoit déjà masqué s'il est coché." },
     ],
   },
   {

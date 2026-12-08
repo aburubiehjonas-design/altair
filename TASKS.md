@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] RH : postes HCR en liste avec classification verrouillée, codes d'absence et règles de paie dans l'export du mois, bande d'heures jour par jour (journée de 8 h), notes internes retirées de la fiche salarié (v0.262).
+- [x] RH : postes HCR en liste avec classification verrouillée, codes d'absence et règles de paie dans l'export du mois, bande d'heures jour par jour (journée de 8 h), notes internes retirées de la fiche salarié (v0.263).
 - [ ] Export du mois : acompte, saisie sur salaire, avantage en nature par jour + nombre par mois, emoji sur le shift (demande du 08/12).
 - [ ] Demande d'acompte par le salarié, visible dans Admin ; signature hebdomadaire du planning par le salarié avec alerte ; ligne notes/événements sous les dates du planning (demande du 08/12).
 - [ ] Modèles de contrats, avenants et attestations de l'avocat et du comptable : import avec champs remplis depuis la fiche salarié (en attente des fichiers).

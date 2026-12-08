@@ -1135,6 +1135,13 @@
       "when": 1796673775628,
       "tag": "0161_offres_reservees",
       "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1796725113293,
+      "tag": "0162_offres_masquees_restaurants",
+      "breakpoints": true
     }
   ]
 }
