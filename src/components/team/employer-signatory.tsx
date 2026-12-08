@@ -9,7 +9,7 @@ import { StampInput } from "./stamp-input";
 const small = "rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger";
 
 /**
- * Signataire de l'établissement (v0.284, maquette validée le 08/12) : président ou gérant qui signe, signature tracée une fois,
+ * Signataire de l'établissement (v0.285, maquette validée le 08/12) : président ou gérant qui signe, signature tracée une fois,
  * paraphe (initiales) et tampon de la société, apposés sur tous les documents RH générés.
  */
 export function EmployerSignatory({ establishmentId, info }: { establishmentId: string; info: Awaited<ReturnType<typeof employerSignatureInfo>> }) {

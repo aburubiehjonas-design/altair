@@ -363,7 +363,7 @@ async function finalizeSignature(r: Row, loc: Locator, e: Awaited<ReturnType<typ
 }
 
 /**
- * v0.284 (maquette validée le 08/12) : le salarié connecté à Mon espace signe avec la signature qu'il a tracée une fois
+ * v0.285 (maquette validée le 08/12) : le salarié connecté à Mon espace signe avec la signature qu'il a tracée une fois
  * (Mon planning › Ma signature). Preuve : son compte, date et heure, IP, appareil et empreinte du document ; le code par
  * e-mail reste exigé pour un document ouvert depuis le lien reçu par e-mail.
  */

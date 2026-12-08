@@ -50,7 +50,7 @@ export async function deleteEmployerSignatureAction(_p: FormState, f: FormData):
   return runSig(() => deleteEmployerSignature(s.ctx, String(f.get("establishmentId") ?? "")), "Signature supprimée.");
 }
 
-/* v0.284 : paraphe et tampon de la société (Administration › établissement). */
+/* v0.285 : paraphe et tampon de la société (Administration › établissement). */
 export async function saveEmployerInitialsAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   return runSig(() => saveEmployerInitials(s.ctx, String(f.get("establishmentId") ?? ""), String(f.get("initials") ?? "")), "Paraphe enregistré : il figurera en bas de chaque page des contrats et avenants.");

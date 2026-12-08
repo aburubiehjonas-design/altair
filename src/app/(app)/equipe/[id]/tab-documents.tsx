@@ -30,7 +30,7 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
     availableDocuments(ctx, e.id), employeeDossier(ctx, e.id), listEmployeeFilesDetailed(ctx, e.id), listSignatures(ctx, e.id),
     canManage ? activeMailConfig(ctx.organizationId) : Promise.resolve(null), signatureLog(ctx, e.id),
   ]);
-  // v0.284 : signature, tampon et paraphe de l'employeur, à placer sur le document avant « Signer et tamponner ».
+  // v0.285 : signature, tampon et paraphe de l'employeur, à placer sur le document avant « Signer et tamponner ».
   const employerMarks = canManage && sp.fenetre === "generer" ? await employerSignatureInfo(ctx, e.establishmentId).catch(() => null) : null;
   const marks = employerMarks ? { signature: employerMarks.dataUrl, stamp: employerMarks.stampDataUrl, initials: employerMarks.initials, employeeInitials: initialsOf(e.firstName, e.lastName) } : null;
   const canSign = (kind: string) => !!mail && !!e.email && !e.archivedAt && SIGNABLE_KINDS.includes(kind as never);

@@ -867,7 +867,7 @@ await step("planning : notes du jour, signatures, publication par équipe, PDF p
 
 await step("documents RH : mentions employeur, contrat et avenant en PDF", async () => {
   const p = owner.page;
-  // v0.284 : les mentions employeur sont sur la fiche de l'établissement (Administration) ; l'ancienne adresse y renvoie.
+  // v0.285 : les mentions employeur sont sur la fiche de l'établissement (Administration) ; l'ancienne adresse y renvoie.
   await p.goto(BASE + "/equipe/employeur");
   await p.waitForURL(/\/administration\/etablissements\//);
   const estForm = p.locator("[data-establishment-edit]");
@@ -919,7 +919,7 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   }
   for (const k of ["releve_heures", "avertissement", "acompte"]) assert.ok(models.some((v) => v.startsWith(`${k}~`)), k);
   await p.locator("label", { hasText: "Attestation employeur" }).click();
-  // v0.284 : signature enregistrée → glisser la signature, puis « Signer et tamponner ».
+  // v0.285 : signature enregistrée → glisser la signature, puis « Signer et tamponner ».
   await p.locator("[data-sign-placement]").waitFor();
   const drag = p.locator("[data-drag=signature]");
   const db = await drag.boundingBox();

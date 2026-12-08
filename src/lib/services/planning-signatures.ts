@@ -82,7 +82,7 @@ export async function myAutoInitials(ctx: AccessContext, dbx: DB = defaultDb) {
 }
 
 /**
- * Mon planning › Ma signature (v0.284) : le salarié trace ou refait sa signature et règle son paraphe. La même signature sert
+ * Mon planning › Ma signature (v0.285) : le salarié trace ou refait sa signature et règle son paraphe. La même signature sert
  * au planning et à tous ses documents (contrats, avenants…) ; le paraphe figure en bas de chaque page des contrats.
  */
 export async function saveMySignature(ctx: AccessContext, input: { drawing?: string | null; initials?: string | null }, meta: Meta = {}, dbx: DB = defaultDb) {

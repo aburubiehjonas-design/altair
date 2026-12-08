@@ -16,7 +16,7 @@ export default async function EmployerPage({ searchParams }: { searchParams: Pro
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <PageHeader eyebrow="ALTAIR Équipe" title="Mentions employeur" description="Créez d'abord un établissement dans Administration." />;
-  // v0.284 (demande du porteur, 08/12) : les mentions employeur sont celles de l'établissement → Administration › établissement.
+  // v0.285 (demande du porteur, 08/12) : les mentions employeur sont celles de l'établissement → Administration › établissement.
   if (hasPermission(s.ctx, "structure.manage")) redirect(`/administration/etablissements/${est.id}#mentions-employeur`);
   const { employer, establishment } = await getEmployer(s.ctx, est.id);
   const sig = await employerSignatureInfo(s.ctx, est.id);

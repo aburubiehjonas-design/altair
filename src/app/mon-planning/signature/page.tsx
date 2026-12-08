@@ -14,7 +14,7 @@ const card = "rounded-[16px] border border-border bg-surface px-4 py-4 shadow-xs
 const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
 /**
- * Mon planning › Ma signature (v0.284, maquette validée le 08/12) : le salarié trace sa signature une fois ; elle sert au
+ * Mon planning › Ma signature (v0.285, maquette validée le 08/12) : le salarié trace sa signature une fois ; elle sert au
  * planning ET à tous ses documents (contrats, avenants…), avec son paraphe. Un clic « Je signe avec ma signature ».
  */
 export default async function MySignaturePage() {

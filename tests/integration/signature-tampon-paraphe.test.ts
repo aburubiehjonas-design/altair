@@ -15,7 +15,7 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { testPngDataUrl } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-// Signataire, paraphe et tampon (v0.284). Données fictives ; ALTAIR_MAIL_TRANSPORT=log : aucun envoi réseau.
+// Signataire, paraphe et tampon (v0.285). Données fictives ; ALTAIR_MAIL_TRANSPORT=log : aucun envoi réseau.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, emp: string, contractId: string, empCtx: AccessContext;
 const META = { ip: "203.0.113.5", userAgent: "Test/1.0 (iPhone)" };
@@ -42,7 +42,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("Signataire de l'établissement (v0.284)", () => {
+describe("Signataire de l'établissement (v0.285)", () => {
   it("paraphe automatique (« DUPONT Jean » → J.D.) puis modifiable, tampon PNG ou JPEG vérifié, réservé à team.manage, isolé", async () => {
     let info = await employerSignatureInfo(A.ctx, est);
     expect(info).toMatchObject({ dataUrl: null, stampDataUrl: null, initials: "J.D.", initialsCustom: false, representativeName: "Jean DUPONT" });
@@ -91,7 +91,7 @@ describe("Signataire de l'établissement (v0.284)", () => {
   });
 });
 
-describe("Mentions employeur dans Administration › établissement (v0.284)", () => {
+describe("Mentions employeur dans Administration › établissement (v0.285)", () => {
   it("le formulaire compact garde SIRET, APE et adresse de la fiche de l'établissement", async () => {
     await updateEmployer(A.ctx, est, { representativeName: "Jean DUPONT", representativeTitle: "Président", urssaf: "URSSAF Île-de-France" }, undefined, { keepEstablishment: true });
     const [e] = await db.select().from(schema.establishments).where(eq(schema.establishments.id, est));
@@ -99,7 +99,7 @@ describe("Mentions employeur dans Administration › établissement (v0.284)", (
   });
 });
 
-describe("Mon planning › Ma signature (v0.284)", () => {
+describe("Mon planning › Ma signature (v0.285)", () => {
   it("tracée une fois, paraphe automatique modifiable, refaite ; signe un document en un clic depuis son compte", async () => {
     expect(await mySignatureOnFile(empCtx)).toBeNull();
     await expect(saveMySignature(empCtx, { drawing: null, initials: "L.M." }, META)).rejects.toThrow(PlanningSignatureError);

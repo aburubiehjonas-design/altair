@@ -60,7 +60,7 @@ export const employerSchema = z.object({
 export async function updateEmployer(ctx: AccessContext, establishmentId: string, input: z.input<typeof employerSchema>, dbx: DB = defaultDb, opts: { keepEstablishment?: boolean } = {}) {
   assertPermission(ctx, "team.manage");
   const { establishment, company } = await getEmployer(ctx, establishmentId, dbx);
-  // v0.284 : depuis Administration › établissement, SIRET, APE et adresse se saisissent dans la fiche de l'établissement : on les garde.
+  // v0.285 : depuis Administration › établissement, SIRET, APE et adresse se saisissent dans la fiche de l'établissement : on les garde.
   const v = employerSchema.parse(opts.keepEstablishment
     ? { ...input, siret: establishment.siret ?? "", apeCode: establishment.apeCode ?? "", addressLine: establishment.addressLine ?? "", postalCode: establishment.postalCode ?? "", city: establishment.city ?? "" }
     : input);
@@ -79,7 +79,7 @@ export async function updateEmployer(ctx: AccessContext, establishmentId: string
 /* ── Signature de l'employeur (v0.101) ──────────────────────────────────── */
 
 /** Signature tracée une fois par le représentant : apposée automatiquement sur tous les documents RH générés de la société.
- *  v0.284 : paraphe (initiales) et tampon de la société en plus, réglés dans Administration › établissement. */
+ *  v0.285 : paraphe (initiales) et tampon de la société en plus, réglés dans Administration › établissement. */
 export async function employerSignatureInfo(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   const { company, employer } = await getEmployer(ctx, establishmentId, dbx);
   const T = schema.employerSignatures;
@@ -222,7 +222,7 @@ export interface DocOptions {
   warningKind?: string; rank?: string; date?: string; detail?: string; endDate?: string; amount?: string; month?: string; vacationHours?: string;
   /** Reçu pour solde de tout compte : montants bruts repris du dernier bulletin (facultatifs : sans montant, le reçu reste un projet). */
   stc_salaire?: string; stc_conges?: string; stc_fin_contrat?: string; stc_rupture?: string; stc_autres?: string;
-  /** v0.284 : emplacement de la signature et du tampon glissés à l'écran (décalages en points PDF), tampon retiré (« 1 »). */
+  /** v0.285 : emplacement de la signature et du tampon glissés à l'écran (décalages en points PDF), tampon retiré (« 1 »). */
   sigDx?: string; sigDy?: string; stampDx?: string; stampDy?: string; noStamp?: string;
 }
 /** Clés des saisies acceptées par les formulaires et la route de génération. */
@@ -363,13 +363,13 @@ async function generate(ctx: AccessContext, employeeId: string, kind: HrDocKind,
   const ES = schema.employerSignatures;
   const [sig] = await dbx.select({ png: ES.png, stamp: ES.stamp, stampMime: ES.stampMime, initials: ES.initials, signerName: ES.signerName }).from(ES)
     .where(and(eq(ES.companyId, loaded.companyId), eq(ES.organizationId, ctx.organizationId)));
-  // v0.284 : tampon de la société et emplacements glissés à l'écran avant « Signer et tamponner ».
+  // v0.285 : tampon de la société et emplacements glissés à l'écran avant « Signer et tamponner ».
   const num = (v: string | undefined) => { const n = Number(v); return v && Number.isFinite(n) ? n : 0; };
   blocks = withEmployerSignature(blocks, sig?.png ? new Uint8Array(sig.png) : null, new Date(), {
     stamp: sig?.stamp && sig.stampMime && options.noStamp !== "1" ? { bytes: new Uint8Array(sig.stamp), mime: sig.stampMime } : null,
     signatureOffset: { dx: num(options.sigDx), dy: num(options.sigDy) }, stampOffset: { dx: num(options.stampDx), dy: num(options.stampDy) },
   });
-  // v0.284 : paraphes de l'employeur et du salarié en bas de chaque page des contrats et avenants.
+  // v0.285 : paraphes de l'employeur et du salarié en bas de chaque page des contrats et avenants.
   let initials: string | undefined;
   if (kind === "contrat" || kind === "avenant") {
     const [mine] = await dbx.select({ initials: schema.employeeSignatures.initials }).from(schema.employeeSignatures)

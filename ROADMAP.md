@@ -1,7 +1,8 @@
 # Feuille de route
 
-**08/12/2026 (v0.284)** : signature, paraphe et tampon de l'établissement placés sur les documents, paraphes sur les contrats, « Ma signature » du salarié ; mentions employeur dans la fiche de l'établissement.
+**08/12/2026 (v0.285)** : signature, paraphe et tampon de l'établissement placés sur les documents, paraphes sur les contrats, « Ma signature » du salarié ; mentions employeur dans la fiche de l'établissement.
 **08/12/2026 (v0.283)** : réembauche d'un salarié sorti, nationalité en liste, fin de contrat au planning.
+**08/12/2026 (v0.284)** : Connexion Google, attente de l'accès aux API Business Profile expliquée (et marche à suivre pour l'administration ALTAIR).
 **08/12/2026 (v0.281)** : Ma carte, hausse ou baisse de tous les prix en euros (en plus du %).
 **08/12/2026 (v0.280)** : Marketing › Google, sous-menu, tutoriel de connexion de la fiche, mots-clés par note dans les réponses, actualités avec mes photos sans doublon, 51 sites de référencement.
 **08/12/2026 (v0.279)** : Canva relié par établissement dans Ma carte et Affichage (ouvrir, créer, rapporter).

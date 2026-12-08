@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.284.0] — 08/12/2026 — Signature, paraphe et tampon ; mentions employeur dans la fiche de l'établissement
+## [0.285.0] — 08/12/2026 — Signature, paraphe et tampon ; mentions employeur dans la fiche de l'établissement
 
 ### Ajouté (Jonas, 08/12/2026 : « la signature la première qui s'enregistre pour toutes les autres démarches c'est où ? je souhaite aussi les paraphes […] le nom du président qui signe […] son tampon de société […] et pouvoir déplacer le tampon et la signature sur les documents » ; maquette validée « Oui, code comme ça »)
 - **Administration › établissement › Signataire** : président ou gérant qui signe, signature tracée une fois, paraphe automatique (initiales, « DUPONT Jean » → J.D.) modifiable, tampon de la société (image PNG ou JPEG, 300 Ko au plus, vérifiée par ses octets). Migration 0172 : `employer_signatures.png` facultatif, colonnes `initials`, `stamp`, `stamp_mime` ; `employee_signatures.initials`.
@@ -10,6 +10,12 @@
 
 ### Modifié (Jonas, 08/12/2026 : « normalement toutes les infos de la société qui emploie c'est celles de l'établissement »)
 - Les **mentions employeur** (représentant, organismes, URSSAF…) sont sur la fiche de l'établissement (Administration › établissement), sous son identité ; SIRET, APE et adresse ne se saisissent plus qu'une fois (`updateEmployer(…, { keepEstablishment: true })`). L'ancienne page Équipe › Employeur y renvoie ; les messages « à compléter » des contrats et de la DPAE disent « (Administration › établissement) ».
+
+## [0.284.0] — 08/12/2026 — Connexion Google : attente de l'accès Google expliquée
+
+### Modifié (Jonas, 08/12/2026 : « Accès API non accordé par Google (quota 0…) » et « Le Soleil d'Or : aucune fiche Google » alors qu'il gère bien la fiche)
+- Compte Google relié mais API Business Profile pas encore ouvertes par Google (quota 0 ou API non activées) : la page Connexion Google affiche « Compte Google relié · Accès Google en attente » avec une explication simple (rien à faire pour le restaurant), au lieu de l'erreur brute ; les établissements montrent « Fiche à choisir dès que Google ouvre l'accès » et le tutoriel « choisir la fiche » est masqué.
+- Pour l'administration ALTAIR seulement : marche à suivre de la demande d'accès (numéro de projet Google Cloud, formulaire « Application for Basic API Access », conditions de Google, contrôle du quota 0 → 300 requêtes par minute, API à activer ensuite). Aucune migration.
 
 ## [0.283.0] — 08/12/2026 — Réembaucher un salarié sorti, nouveau contrat après un contrat terminé
 

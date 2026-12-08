@@ -58,7 +58,7 @@ export async function signMyPeriodAction(_p: FormState, f: FormData): Promise<Fo
   return { status: "success", message: "Horaires signés. Merci !" };
 }
 
-/** Mon planning › Ma signature (v0.284) : tracer ou refaire sa signature, régler son paraphe. */
+/** Mon planning › Ma signature (v0.285) : tracer ou refaire sa signature, régler son paraphe. */
 export async function saveMySignatureAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("self.view");
   try {
@@ -72,7 +72,7 @@ export async function saveMySignatureAction(_p: FormState, f: FormData): Promise
   return { status: "success", message: "Signature et paraphe enregistrés." };
 }
 
-/** Signer un document de l'employeur avec sa signature enregistrée, depuis son compte (v0.284). */
+/** Signer un document de l'employeur avec sa signature enregistrée, depuis son compte (v0.285). */
 export async function signWithMySignatureAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("self.view");
   try {

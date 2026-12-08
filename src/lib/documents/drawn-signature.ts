@@ -37,7 +37,7 @@ export function withEmployerSignature(blocks: Block[], png: Uint8Array | null, a
   // v0.272 : date et heure de la signature sous la signature (demande du porteur, 08/12).
   const caption = png ? signedAtCaption(at) : undefined;
   const isEmployer = (col: string[]) => /^(Pour la Société|L'Employeur)/.test(col[0] ?? "") || /Signature et cachet/.test(col[col.length - 1] ?? "");
-  // v0.284 : tampon de la société et emplacements choisis à l'écran (glisser-déposer avant « Signer et tamponner »).
+  // v0.285 : tampon de la société et emplacements choisis à l'écran (glisser-déposer avant « Signer et tamponner »).
   return blocks.map((b) => b.kind !== "signatures" ? b
     : isEmployer(b.left) ? { ...b, leftImage: png, leftCaption: caption, leftStamp: stamp, leftOffset: extra.signatureOffset, leftStampOffset: extra.stampOffset }
     : isEmployer(b.right) ? { ...b, rightImage: png, rightCaption: caption, rightStamp: stamp, rightOffset: extra.signatureOffset, rightStampOffset: extra.stampOffset } : b);
@@ -69,7 +69,7 @@ export function signedAtCaption(at: Date) {
 
 export const MAX_STAMP_BYTES = 300 * 1024;
 
-/** Tampon de la société (v0.284) : data URL PNG ou JPEG, 300 Ko au plus, vérifié par ses premiers octets. */
+/** Tampon de la société (v0.285) : data URL PNG ou JPEG, 300 Ko au plus, vérifié par ses premiers octets. */
 export function parseStampImage(raw: string | null | undefined): { bytes: Uint8Array; mime: "image/png" | "image/jpeg" } | null {
   const v = (raw ?? "").trim();
   if (!v) return null;

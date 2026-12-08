@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.284.0",
+    version: "0.285.0",
     date: "2026-12-08",
     title: "Signature, paraphe et tampon sur les documents",
     highlights: [
@@ -26,6 +26,14 @@ export const RELEASES = [
       { text: "Contrats et avenants : les paraphes de l'employeur et du salarié en bas de chaque page." },
       { text: "Le salarié trace sa signature une fois dans Mon espace › Moi › Ma signature, puis signe ses documents et son planning en un clic." },
       { text: "Les mentions employeur sont maintenant dans la fiche de l'établissement (Administration), plus dans une page à part de l'Équipe.", href: "/administration" },
+    ],
+  },
+  {
+    version: "0.284.0",
+    date: "2026-12-08",
+    title: "Connexion Google : attente de l'accès Google expliquée",
+    highlights: [
+      { text: "Quand votre compte Google est relié mais que Google n'a pas encore ouvert l'accès à ALTAIR, la page Connexion Google le dit clairement (rien à faire de votre côté) au lieu d'un message d'erreur.", href: "/reputation/google" },
     ],
   },
   {
