@@ -5679,7 +5679,7 @@ export const googlePosts = pgTable("google_posts", {
   index("google_posts_cal_idx").on(t.organizationId, t.establishmentId, t.scheduledFor),
   uniqueIndex("google_posts_source_uq").on(t.establishmentId, t.source, t.sourceKey).where(sql`${t.sourceKey} IS NOT NULL`),
   uniqueIndex("google_posts_token_uq").on(t.publicToken),
-  index("google_posts_photo_idx").on(t.establishmentId, t.photoMediaId),
+  index("google_posts_photo_idx").on(t.photoMediaId, t.establishmentId),
   check("google_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'horaires', 'meilleures_ventes', 'saison', 'avis', 'photo')`),
   check("google_posts_generator_ck", sql`${t.generator} IN ('ia', 'modele', 'humain')`),
   check("google_posts_topic_ck", sql`${t.topicType} IN ('STANDARD', 'EVENT', 'OFFER')`),

@@ -15365,13 +15365,13 @@
           "name": "google_posts_photo_idx",
           "columns": [
             {
-              "expression": "establishment_id",
+              "expression": "photo_media_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "photo_media_id",
+              "expression": "establishment_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
