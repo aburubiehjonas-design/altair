@@ -10,6 +10,7 @@ import { ORDER_STATUS_LABELS, backorderLinks, feeRule, getOrder, orderCatalog, o
 import { CONTROL_ORIGIN_LABEL, fmtThreshold, type D as Dec } from "@/lib/finance";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
+import { orderVat } from "@/lib/purchasing/product-vat";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { RECEPTION_CATEGORIES } from "@/lib/haccp/rules";
 import { guessReceptionCategory } from "@/lib/haccp/reception-category";
@@ -30,6 +31,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const data = await getOrder(s.ctx, id);
   if (!data) notFound();
   const { order: o, supplier, lines, invoice } = data;
+  // TVA par taux d'après le taux de chaque produit (v0.290) ; un produit sans taux rend la TVA incomplète.
+  const vat = orderVat(lines.map((l) => ({ lineHt: l.line.lineHt, vatRate: l.vatRate })));
   const status = o.status as OrderStatus;
   const canManage = hasPermission(s.ctx, "purchases.manage");
   let catalog: CatalogRow[] = [], others: CatalogRow[] = [];
@@ -112,6 +115,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <dt className="text-muted">Produits</dt><dd className="num text-right">{formatEUR(Money.of(o.linesHt))}</dd>
               <dt className="text-muted">Frais de livraison</dt><dd className="num text-right">{formatEUR(Money.of(o.deliveryFeeHt))}</dd>
               <dt className="font-semibold">Total commandé HT</dt><dd className="num text-right font-semibold">{formatEUR(Money.of(o.totalHt))}</dd>
+              {vat.rates.map((r) => <span key={r.rate} className="contents" data-order-vat={r.label}><dt className="text-muted">TVA {r.label} sur {formatEUR(r.ht)}</dt><dd className="num text-right">{formatEUR(r.vat)}</dd></span>)}
+              {vat.missing > 0
+                ? <><dt className="text-warning" data-order-vat-missing>TVA et total TTC</dt><dd className="text-right text-warning">Donnée manquante : {vat.missing} produit{vat.missing > 1 ? "s" : ""} sans taux de TVA</dd></>
+                : lines.length > 0 && <><dt className="font-semibold">Total commandé TTC{Money.of(o.deliveryFeeHt).isZero() ? "" : " (hors TVA des frais de livraison)"}</dt><dd className="num text-right font-semibold" data-order-ttc>{formatEUR(Money.of(o.totalHt).add(vat.vat))}</dd></>}
               {o.receivedHt && <><dt className="font-semibold">Livré HT (hors frais)</dt><dd className="num text-right font-semibold">{formatEUR(Money.of(o.receivedHt))}</dd></>}
             </dl>
             {o.comment && <p className="mt-3 text-sm text-muted">Commentaire : {o.comment}</p>}

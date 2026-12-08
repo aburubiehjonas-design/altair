@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
-import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogOfferRestaurants, setOfferHiddenRestaurants, setSupplierHiddenRestaurants, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogManager, updateCatalogItem } from "@/lib/services/platform-catalog";
+import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogOfferRestaurants, setOfferHiddenRestaurants, setSupplierHiddenRestaurants, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogManager, fillCatalogVat, updateCatalogItem } from "@/lib/services/platform-catalog";
 import type { FormState } from "@/components/ui/action-form";
 
 /** Chaque action relit le droit en base (super-administrateur ou responsable des achats) ; sinon « introuvable ». */
@@ -21,7 +21,7 @@ function fail(e: unknown): FormState {
   return { status: "error", message: "Erreur technique : rien n'a été modifié." };
 }
 const done = (message: string): FormState => { revalidatePath("/plateforme/achats"); return { status: "success", message }; };
-const values = (f: FormData): CatalogItemInput => ({ name: String(f.get("name") ?? ""), unit: String(f.get("unit") ?? "") as CatalogItemInput["unit"], category: String(f.get("category") ?? "food") as CatalogItemInput["category"], family: String(f.get("family") ?? ""), packLabel: String(f.get("packLabel") ?? ""), packSize: String(f.get("packSize") ?? "") });
+const values = (f: FormData): CatalogItemInput => ({ name: String(f.get("name") ?? ""), unit: String(f.get("unit") ?? "") as CatalogItemInput["unit"], category: String(f.get("category") ?? "food") as CatalogItemInput["category"], family: String(f.get("family") ?? ""), packLabel: String(f.get("packLabel") ?? ""), packSize: String(f.get("packSize") ?? ""), vatRate: f.has("vatRate") ? String(f.get("vatRate") ?? "") : undefined });
 const restos = (n: number) => (n ? ` ${n} restaurant${n > 1 ? "s" : ""} mis à jour.` : "");
 
 export async function createCatalogItemAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -123,6 +123,18 @@ export async function setOfferHiddenRestaurantsAction(_p: FormState, f: FormData
     const r = await setOfferHiddenRestaurants(a.userId, text(f, "id"), f.getAll("org").map(String), a.meta);
     revalidatePath("/achats", "layout");
     return done(r.hidden ? `Masqué pour ${r.hidden} restaurant${r.hidden > 1 ? "s" : ""} sur ${r.total}, proposé aux autres.` : "Proposé à tous les restaurants.");
+  } catch (e) { return fail(e); }
+}
+/** Propose un taux de TVA aux produits de la base qui n'en ont pas (v0.290). */
+export async function fillCatalogVatAction(_p: FormState): Promise<FormState> {
+  const a = await manager();
+  try {
+    const r = await fillCatalogVat(a.userId, a.meta);
+    revalidatePath("/plateforme/achats");
+    revalidatePath("/stocks", "layout");
+    revalidatePath("/achats", "layout");
+    const parts = Object.entries(r.byRate).map(([rate, n]) => `${n} à ${rate === "0.0550" ? "5,5" : rate === "0.2000" ? "20" : rate} %`);
+    return done(r.filled ? `TVA proposée pour ${r.filled} produit${r.filled > 1 ? "s" : ""} (${parts.join(", ")}), reportée chez ${r.restaurants} produit${r.restaurants > 1 ? "s" : ""} des restaurants.` : "Tous les produits ont déjà un taux.");
   } catch (e) { return fail(e); }
 }
 /** Restaurants pour lesquels ce fournisseur de la base est masqué (v0.288), depuis Fournisseurs. */

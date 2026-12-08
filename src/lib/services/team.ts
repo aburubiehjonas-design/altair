@@ -251,7 +251,7 @@ export async function addContract(ctx: AccessContext, employeeId: string, input:
   });
 }
 
-/* ── Corriger ou supprimer un contrat saisi par erreur (v0.289, demande du porteur du 08/12 : « je me suis trompé sur la date […] impossible de changer ? ») ── */
+/* ── Corriger ou supprimer un contrat saisi par erreur (v0.290, demande du porteur du 08/12 : « je me suis trompé sur la date […] impossible de changer ? ») ── */
 
 /** Un contrat ou un avenant signé (signature électronique) ne se corrige plus : on le termine ou on fait un avenant. */
 async function assertNotSigned(dbx: DB, organizationId: string, contractId: string) {

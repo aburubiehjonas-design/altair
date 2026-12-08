@@ -18,6 +18,7 @@
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { productVatField, suggestProductVat } from "@/lib/purchasing/product-vat";
 import { withoutTenant } from "@/lib/db/tenant";
 import { D } from "@/lib/finance";
 import { readCatalogueFiles } from "@/lib/imports/supplier-file";
@@ -47,6 +48,8 @@ export const catalogItemSchema = z.object({
   family: z.string().trim().max(60).optional().nullable().transform((v) => v || null),
   packLabel: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
   packSize,
+  /** Taux de TVA (v0.290) : absent = inchangé, vide = à choisir. */
+  vatRate: productVatField,
 }).transform((v) => ({ ...v, packLabel: v.packSize ? v.packLabel ?? "Colis" : null, packSize: v.packSize ? new D(v.packSize).toFixed(4) : null }));
 export type CatalogItemInput = z.input<typeof catalogItemSchema>;
 type CatalogRow = typeof schema.platformCatalogItems.$inferSelect;
@@ -90,6 +93,44 @@ async function propagateUpdate(tx: Tx, before: CatalogRow, after: Values, userId
     n++;
   }
   return n;
+}
+
+const sameRate = (a: string | null, b: string | null) => (a === null ? b === null : b !== null && new D(a).eq(b));
+/** Reporte le taux de TVA d'un produit de la base chez les restaurants qui ont encore l'ancien taux ou aucun (v0.290). */
+async function propagateVat(tx: Tx, before: CatalogRow, rate: string | null, userId: string): Promise<number> {
+  if (sameRate(before.vatRate, rate)) return 0;
+  const I = schema.purchaseItems;
+  const linked = await tx.select({ id: I.id, org: I.organizationId, vat: I.vatRate }).from(I).where(and(eq(I.platformItemId, before.id), isNull(I.archivedAt)));
+  let n = 0;
+  for (const it of linked) {
+    if (it.vat !== null && !sameRate(it.vat, before.vatRate)) continue;
+    await tx.update(I).set({ vatRate: rate, updatedAt: new Date() }).where(eq(I.id, it.id));
+    await writeAudit(tx, { organizationId: it.org, userId, action: "product.vat", entityType: "purchase_item", entityId: it.id, before: { vatRate: it.vat }, after: { vatRate: rate, source: "base_achats_altair" } });
+    n++;
+  }
+  return n;
+}
+
+/**
+ * Propose un taux aux produits de la base qui n'en ont pas (v0.290) : alimentaire 5,5 %, boisson alcoolisée 20 %, autre
+ * boisson 5,5 %, entretien et autres 20 %. Chaque taux reste modifiable ; reporté chez les restaurants sans taux.
+ */
+export async function fillCatalogVatUnscoped(userId: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertCatalogManager(userId, dbx);
+  return dbx.transaction(async (tx) => {
+    const rows = await tx.select().from(T()).where(and(isNull(T().archivedAt), isNull(T().vatRate)));
+    let restaurants = 0;
+    const byRate = new Map<string, number>();
+    for (const r of rows) {
+      const rate = suggestProductVat(r.category, r.name, r.family);
+      await tx.update(T()).set({ vatRate: rate, updatedBy: userId, updatedAt: new Date() }).where(eq(T().id, r.id));
+      restaurants += await propagateVat(tx, r, rate, userId);
+      byRate.set(rate, (byRate.get(rate) ?? 0) + 1);
+    }
+    const out = { filled: rows.length, restaurants, byRate: Object.fromEntries(byRate) };
+    await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_vat_fill", entityType: "platform_catalog", entityId: null, ip: meta.ip, after: out });
+    return out;
+  });
 }
 
 /** Retire un produit supprimé de la base chez les abonnés qui ne l'ont ni modifié, ni utilisé, ni relié à un prix fournisseur. */
@@ -149,7 +190,7 @@ export async function updateCatalogItemUnscoped(userId: string, id: string, inpu
     return await dbx.transaction(async (tx) => {
       const before = await loadItem(tx, id);
       const [row] = await tx.update(T()).set({ ...v, updatedBy: userId, updatedAt: new Date() }).where(eq(T().id, id)).returning();
-      const restaurants = await propagateUpdate(tx, before, v, userId);
+      const restaurants = await propagateUpdate(tx, before, v, userId) + (v.vatRate !== undefined ? await propagateVat(tx, before, v.vatRate, userId) : 0);
       await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_update", entityType: "platform_catalog_item", entityId: id, ip: meta.ip, before, after: { ...v, restaurants } });
       return { item: row!, restaurants };
     });
@@ -367,6 +408,7 @@ export const setCatalogSupplierHidden = (...a: Parameters<typeof setCatalogSuppl
 export const deleteCatalogSupplier = (...a: Parameters<typeof deleteCatalogSupplierUnscoped>) => withoutTenant(() => deleteCatalogSupplierUnscoped(...a));
 export const saveCatalogOffer = (...a: Parameters<typeof saveCatalogOfferUnscoped>) => withoutTenant(() => saveCatalogOfferUnscoped(...a));
 export const setCatalogOfferRestaurants = (...a: Parameters<typeof setCatalogOfferRestaurantsUnscoped>) => withoutTenant(() => setCatalogOfferRestaurantsUnscoped(...a));
+export const fillCatalogVat = (...a: Parameters<typeof fillCatalogVatUnscoped>) => withoutTenant(() => fillCatalogVatUnscoped(...a));
 export const offerHiddenRestaurants = (...a: Parameters<typeof offerHiddenRestaurantsUnscoped>) => withoutTenant(() => offerHiddenRestaurantsUnscoped(...a));
 export const setOfferHiddenRestaurants = (...a: Parameters<typeof setOfferHiddenRestaurantsUnscoped>) => withoutTenant(() => setOfferHiddenRestaurantsUnscoped(...a));
 export const supplierHiddenRestaurants = (...a: Parameters<typeof supplierHiddenRestaurantsUnscoped>) => withoutTenant(() => supplierHiddenRestaurantsUnscoped(...a));

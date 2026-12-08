@@ -623,6 +623,8 @@ export const platformCatalogItems = pgTable("platform_catalog_items", {
   family: text("family"),
   packLabel: text("pack_label"),
   packSize: numeric("pack_size", { precision: 19, scale: 4 }),
+  /** Taux de TVA d'achat (v0.290) : 0, 0,055, 0,10 ou 0,20 ; null = à choisir. */
+  vatRate: numeric("vat_rate", { precision: 6, scale: 4 }),
   /** Masqué : n'est plus proposé aux nouveaux abonnés ; les restaurants qui l'ont déjà le gardent. */
   hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   /** Supprimé : retiré aussi des restaurants qui ne l'ont ni modifié ni utilisé. */
@@ -633,6 +635,7 @@ export const platformCatalogItems = pgTable("platform_catalog_items", {
 }, (t) => [
   uniqueIndex("platform_catalog_name_unit_uq").on(sql`lower(${t.name})`, t.unit).where(sql`${t.archivedAt} IS NULL`),
   check("platform_catalog_pack_ck", sql`${t.packSize} IS NULL OR ${t.packSize} > 0`),
+  check("platform_catalog_vat_ck", sql`${t.vatRate} IS NULL OR ${t.vatRate} IN (0, 0.055, 0.10, 0.20)`),
 ]);
 
 /** Fournisseurs de la base Achats commune (v0.227, « partage tout ») : fiche, conditions et planning de commande. */
@@ -756,6 +759,8 @@ export const purchaseItems = pgTable("purchase_items", {
   /** Conditionnement d'achat : libellé (Colis, Carton…) et nombre d'unités de stock qu'il contient. */
   packLabel: text("pack_label"),
   packSize: numeric("pack_size", { precision: 19, scale: 4 }),
+  /** Taux de TVA d'achat (v0.290) : 0, 0,055, 0,10 ou 0,20 ; null = à choisir (Donnée manquante). */
+  vatRate: numeric("vat_rate", { precision: 6, scale: 4 }),
   defaultSupplierId: uuid("default_supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
   supplierRef: text("supplier_ref"),
   /** Code-barres (EAN/UPC/GTIN, clé vérifiée) : retrouver le produit en le scannant à l'inventaire ou à la réception. */
@@ -784,6 +789,7 @@ export const purchaseItems = pgTable("purchase_items", {
   index("purchase_items_platform_idx").on(t.platformItemId),
   check("purchase_items_opened_life_ck", sql`${t.openedShelfLifeDays} IS NULL OR ${t.openedShelfLifeDays} BETWEEN 1 AND 60`),
   check("purchase_items_pack_ck", sql`${t.packSize} IS NULL OR ${t.packSize} > 0`),
+  check("purchase_items_vat_ck", sql`${t.vatRate} IS NULL OR ${t.vatRate} IN (0, 0.055, 0.10, 0.20)`),
   check("purchase_items_catalog_ck", sql`${t.catalogPriceHt} IS NULL OR ${t.catalogPriceHt} >= 0`),
   uniqueIndex("purchase_items_org_name_unit_uq").on(t.organizationId, sql`lower(${t.name})`, t.unit),
   uniqueIndex("purchase_items_org_barcode_uq").on(t.organizationId, t.barcode).where(sql`${t.barcode} IS NOT NULL`),
