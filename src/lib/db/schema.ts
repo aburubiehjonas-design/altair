@@ -4442,7 +4442,9 @@ export const marketingPosters = pgTable("marketing_posters", {
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
-  index("marketing_posters_est_idx").on(t.organizationId, t.establishmentId, t.updatedAt),
+  index("marketing_posters_est_idx").on(t.establishmentId, t.updatedAt),
+  index("marketing_posters_org_idx").on(t.organizationId),
+  index("marketing_posters_photo_idx").on(t.photoMediaId),
   check("marketing_posters_format_ck", sql`${t.format} IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70')`),
   check("marketing_posters_orientation_ck", sql`${t.orientation} IN ('portrait', 'paysage')`),
 ]);

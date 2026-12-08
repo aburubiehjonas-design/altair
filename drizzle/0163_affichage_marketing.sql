@@ -24,5 +24,7 @@ ALTER TABLE "marketing_posters" ADD CONSTRAINT "marketing_posters_establishment_
 ALTER TABLE "marketing_posters" ADD CONSTRAINT "marketing_posters_photo_media_id_media_assets_id_fk" FOREIGN KEY ("photo_media_id") REFERENCES "public"."media_assets"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "marketing_posters" ADD CONSTRAINT "marketing_posters_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "marketing_posters" ADD CONSTRAINT "marketing_posters_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "marketing_posters_est_idx" ON "marketing_posters" USING btree ("organization_id","establishment_id","updated_at");--> statement-breakpoint
+CREATE INDEX "marketing_posters_est_idx" ON "marketing_posters" USING btree ("establishment_id","updated_at");--> statement-breakpoint
+CREATE INDEX "marketing_posters_org_idx" ON "marketing_posters" USING btree ("organization_id");--> statement-breakpoint
+CREATE INDEX "marketing_posters_photo_idx" ON "marketing_posters" USING btree ("photo_media_id");--> statement-breakpoint
 SELECT altair_enable_tenant_rls();

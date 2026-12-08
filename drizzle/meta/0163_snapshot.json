@@ -1,5 +1,5 @@
 {
-  "id": "15d6a7fa-09c7-4e9f-8d24-3c1fa583fee5",
+  "id": "b7a7b022-f756-43bf-96ab-6c7c547a433c",
   "prevId": "524f0432-68e2-4429-9a5a-d58e0af45e26",
   "version": "7",
   "dialect": "postgresql",
@@ -22229,12 +22229,6 @@
           "name": "marketing_posters_est_idx",
           "columns": [
             {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
               "expression": "establishment_id",
               "isExpression": false,
               "asc": true,
@@ -22242,6 +22236,36 @@
             },
             {
               "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "marketing_posters_org_idx": {
+          "name": "marketing_posters_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "marketing_posters_photo_idx": {
+          "name": "marketing_posters_photo_idx",
+          "columns": [
+            {
+              "expression": "photo_media_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
