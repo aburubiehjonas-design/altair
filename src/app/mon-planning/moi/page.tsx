@@ -1,0 +1,102 @@
+import Link from "next/link";
+import { ChevronRight, LayoutGrid } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { myProfile } from "@/lib/services/employee-space";
+import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
+import { otherToolsHref } from "@/lib/team/my-space";
+import { ActionForm } from "@/components/ui/action-form";
+import { EmptyState, Input, Label } from "@/components/ui/primitives";
+import { PasswordForm } from "@/app/(app)/profil/forms";
+import { updateMyContactAction } from "../espace-actions";
+
+export const metadata = { title: "Moi" };
+const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : null);
+const GENDER: Record<string, string> = { F: "Femme", M: "Homme", X: "Autre" };
+const card = "rounded-[16px] border border-border bg-surface px-4 py-4 shadow-xs";
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div className="flex justify-between gap-3 py-1.5 text-sm"><dt className="text-muted">{label}</dt><dd className="text-right">{children ?? <span className="text-muted">Non renseigné</span>}</dd></div>;
+}
+
+/** « Mon espace », onglet Moi (v0.276) : contrat, identité, coordonnées, santé au travail, mot de passe. */
+export default async function MyProfilePage() {
+  const s = await requirePage("self.view");
+  const p = await myProfile(s.ctx);
+  const other = otherToolsHref(s.ctx);
+  const password = (
+    <section className={card}>
+      <h2 className="mb-3 text-[15px] font-bold text-fg">Mot de passe</h2>
+      <PasswordForm />
+    </section>
+  );
+  if (!p) return <><EmptyState title="Votre compte n'est relié à aucune fiche salarié">Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.</EmptyState><div className="mt-4">{password}</div></>;
+  const e = p.employee, c = p.current;
+  return (
+    <>
+      <h1 className="text-[22px] font-bold tracking-[-0.02em] text-fg">{e.firstName} {e.lastName}</h1>
+      <p className="mb-4 text-sm text-muted">{e.team} · {p.establishmentName}{c ? ` · ${c.position}` : ""}</p>
+      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+        <section className={card}>
+          <h2 className="mb-1 text-[15px] font-bold text-fg">Contrat en cours</h2>
+          {c ? (
+            <dl className="divide-y divide-border">
+              <Row label="Contrat">{contractKindLabel(c.kind)}</Row>
+              <Row label="Poste">{c.position}</Row>
+              <Row label="Classification">{c.level ? `Niveau ${c.level}${c.step ? `, échelon ${c.step}` : ""} · ${categoryLabel(c.category)}` : categoryLabel(c.category)}</Row>
+              <Row label="Depuis le">{day(c.startDate)}</Row>
+              {c.endDate && <Row label="Jusqu'au">{day(c.endDate)}</Row>}
+              {c.trialEndDate && <Row label="Fin d'essai">{day(c.trialEndDate)}</Row>}
+              <Row label="Durée">{c.weeklyHours ? `${String(Number(c.weeklyHours)).replace(".", ",")} h par semaine` : null}</Row>
+            </dl>
+          ) : <p className="text-sm text-muted">Aucun contrat en cours.</p>}
+        </section>
+
+        <section className={card}>
+          <h2 className="mb-1 text-[15px] font-bold text-fg">Identité</h2>
+          <dl className="divide-y divide-border">
+            <Row label="Civilité">{e.gender ? GENDER[e.gender] : null}</Row>
+            <Row label="Né(e) le">{day(e.birthDate)}{e.birthPlace ? ` à ${e.birthPlace}` : ""}</Row>
+            <Row label="Nationalité">{e.nationality}</Row>
+            <Row label="Sécurité sociale">{p.socialSecurity}</Row>
+            <Row label="IBAN">{p.iban}</Row>
+            <Row label="Matricule">{String(e.registryNumber)}</Row>
+          </dl>
+          <p className="mt-2 text-[11px] text-muted">Une erreur ? Signalez-la à votre responsable, qui corrige votre fiche.</p>
+        </section>
+
+        <section className={card}>
+          <h2 className="mb-1 text-[15px] font-bold text-fg">Coordonnées</h2>
+          <p className="mb-3 text-xs text-muted">E-mail : {e.email ?? "non renseigné"}. Vous pouvez mettre à jour le reste vous-même.</p>
+          <ActionForm action={updateMyContactAction} submit="Enregistrer" className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2"><Label htmlFor="me-phone">Téléphone</Label><Input id="me-phone" name="phone" type="tel" defaultValue={e.phone ?? ""} autoComplete="tel" /></div>
+              <div className="col-span-2"><Label htmlFor="me-address">Adresse</Label><Input id="me-address" name="addressLine" defaultValue={e.addressLine ?? ""} autoComplete="street-address" /></div>
+              <div><Label htmlFor="me-pc">Code postal</Label><Input id="me-pc" name="postalCode" defaultValue={e.postalCode ?? ""} autoComplete="postal-code" /></div>
+              <div><Label htmlFor="me-city">Ville</Label><Input id="me-city" name="city" defaultValue={e.city ?? ""} autoComplete="address-level2" /></div>
+              <div><Label htmlFor="me-ec">Contact d&apos;urgence</Label><Input id="me-ec" name="emergencyContact" defaultValue={e.emergencyContact ?? ""} /></div>
+              <div><Label htmlFor="me-ep">Son téléphone</Label><Input id="me-ep" name="emergencyPhone" type="tel" defaultValue={e.emergencyPhone ?? ""} /></div>
+            </div>
+          </ActionForm>
+        </section>
+
+        <div className="space-y-4">
+          <section className={card}>
+            <h2 className="mb-1 text-[15px] font-bold text-fg">Santé au travail</h2>
+            <dl className="divide-y divide-border">
+              <Row label="Dernière visite">{day(e.medicalVisitDate)}</Row>
+              <Row label="Suivi renforcé">{e.reinforcedMedical ? "Oui" : "Non"}</Row>
+            </dl>
+          </section>
+          {password}
+          {other && (
+            <Link href={other} className={`${card} flex items-center gap-3 hover:border-border-strong md:hidden`}>
+              <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><LayoutGrid className="h-4 w-4" /></span>
+              <span className="flex-1 text-sm font-semibold text-fg">Mes autres outils</span>
+              <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
+            </Link>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

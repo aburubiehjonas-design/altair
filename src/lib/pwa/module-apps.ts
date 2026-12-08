@@ -33,8 +33,8 @@ export const MODULE_APPS: readonly ModuleAppDef[] = [
   { code: "achats", name: "ALTAIR Achats", shortName: "Achats", description: "Commandes fournisseurs, réceptions, stocks et inventaires.", startUrl: "/achats", color: "#a24a07", soft: "#fbe8d4" },
   { code: "planning", name: "ALTAIR Planning", shortName: "Planning", description: "Planning de l'équipe, semaine par semaine.", startUrl: "/planning", color: "#6438b5", soft: "#ece5f8" },
   { code: "pointeuse", name: "ALTAIR Pointeuse", shortName: "Pointeuse", description: "Pointage avec photo et signature, émargement.", startUrl: "/pointeuse", color: "#0b6b63", soft: "#dcf1ec" },
-  // Application des salariés (v0.235) : leur propre planning, rien d'autre. Hors du menu (src/app/mon-planning).
-  { code: "mon-planning", name: "ALTAIR Mon planning", shortName: "Mon planning", description: "Votre planning de la semaine, publié par votre responsable.", startUrl: "/mon-planning", color: "#1d5fa6", soft: "#dfeaf7" },
+  // Application des salariés « Mon espace » (v0.235, v0.271 : Espace salarié réuni) : planning, absences, documents. Hors du menu (src/app/mon-planning).
+  { code: "mon-planning", name: "ALTAIR Mon espace", shortName: "Mon espace", description: "Votre planning, vos absences et vos documents (contrat, fiches de paie).", startUrl: "/mon-planning", color: "#1d5fa6", soft: "#dfeaf7" },
 ];
 
 /** Application de module à laquelle appartient une page (« /haccp/releves » → HACCP), sinon null. */

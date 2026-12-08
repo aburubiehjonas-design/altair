@@ -1,4 +1,8 @@
-import { Download, Eye, FileText } from "lucide-react";
+import Link from "next/link";
+import { Download, Eye, FileText, PenLine } from "lucide-react";
+import { mySignatures } from "@/lib/services/signatures";
+import { myProfile } from "@/lib/services/employee-space";
+import { todayParis } from "@/lib/web/scope";
 import { requirePage } from "@/lib/auth/session";
 import { SELF_UPLOAD_CATEGORIES, fileCategoryLabel, myEmployee, myFiles } from "@/lib/services/employee-space";
 import { ActionForm } from "@/components/ui/action-form";
@@ -47,16 +51,42 @@ export default async function MyDocuments() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
   if (!me) return <EmptyState title="Votre compte n'est relié à aucune fiche salarié">Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.</EmptyState>;
-  const files = await myFiles(s.ctx);
+  const [files, signatures, profile] = await Promise.all([myFiles(s.ctx), mySignatures(s.ctx), myProfile(s.ctx)]);
+  // v0.276 (Mon espace) : documents à signer et attestations à générer, repris de l'Espace salarié.
+  const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date());
+  const lastContract = profile?.contracts[0];
+  const left = !profile?.current && !!lastContract?.endDate && lastContract.endDate <= todayParis();
+  const gen = "inline-flex h-9 shrink-0 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
   const contracts = files.filter((f) => f.category === "contrat");
   const payslips = files.filter((f) => f.category === "bulletin");
   const others = files.filter((f) => f.category !== "contrat" && f.category !== "bulletin");
   return (
     <>
       <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Mes documents</h1>
+      {toSign.length > 0 && (
+        <section className="mb-5 rounded-[16px] border border-[#f0d58a] bg-[#fff6e0] px-4 py-3 shadow-xs" data-to-sign>
+          <h2 className="text-[15px] font-bold text-fg">{toSign.length} document{toSign.length > 1 ? "s" : ""} à signer</h2>
+          <ul className="divide-y divide-[#f0d58a]">
+            {toSign.map((x) => (
+              <li key={x.id} className="flex items-center gap-3 py-2.5">
+                <span className="min-w-0 flex-1 text-sm"><span className="block font-semibold text-fg">{x.title}</span><span className="block text-xs text-muted">À signer avant le {day(x.expiresAt)}</span></span>
+                <Link href={`/mon-planning/documents/signer/${x.id}`} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] bg-accent px-3 text-[13px] font-semibold text-white shadow-accent hover:bg-accent-strong"><PenLine className="h-4 w-4" aria-hidden />Lire et signer</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <Section title="Mon contrat" empty="Aucun contrat déposé pour l'instant. Votre responsable l'ajoute sur votre fiche." files={contracts} label={(f) => f.title} />
       <Section title="Mes fiches de paie" empty="Aucune fiche de paie pour l'instant." files={payslips} label={(f) => f.period ? `Fiche de paie de ${monthLabel(f.period)}` : f.title} />
       <Section title="Autres documents" empty="Aucun autre document." files={others} label={(f) => f.title || fileCategoryLabel(f.category)} />
+
+      <section className="mb-6" data-generate>
+        <h2 className="mb-1 text-[15px] font-bold text-fg">À générer</h2>
+        <ul className="divide-y divide-border rounded-[16px] border border-border bg-surface px-4 shadow-xs">
+          <li className="flex items-center gap-3 py-3"><span className="flex-1 text-sm font-semibold text-fg">Attestation employeur <span className="block text-xs font-normal text-muted">Datée du jour</span></span><a href="/moi/document?type=attestation" target="_blank" rel="noopener" className={gen}>Générer</a></li>
+          {left && <li className="flex items-center gap-3 py-3"><span className="flex-1 text-sm font-semibold text-fg">Certificat de travail</span><a href="/moi/document?type=certificat" target="_blank" rel="noopener" className={gen}>Générer</a></li>}
+        </ul>
+      </section>
 
       <section className="rounded-[16px] border border-border bg-surface px-4 py-4 shadow-xs" data-depot>
         <h2 className="mb-1 text-[15px] font-bold text-fg">Envoyer un document</h2>
