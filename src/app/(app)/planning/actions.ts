@@ -148,7 +148,8 @@ export async function moveShiftDnd(input: { id: string; employeeId?: string | nu
     });
   } catch (e) { return dndError(e); }
   revalidatePath("/planning");
-  return { ok: true, message: input.copy ? "Shift copié." : "Shift déplacé." };
+  const timesOnly = !input.copy && input.date === undefined && input.employeeId === undefined && (input.startTime !== undefined || input.endTime !== undefined);
+  return { ok: true, message: input.copy ? "Shift copié." : timesOnly ? "Horaires modifiés." : "Shift déplacé." };
 }
 
 /** Dépôt d'un shift prédéfini sur une case du planning. */
