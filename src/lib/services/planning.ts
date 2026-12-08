@@ -928,7 +928,7 @@ export async function monthPlanningData(ctx: AccessContext, establishmentId: str
     const bank = new Map((await hourBankBalances(ctx, establishmentId, last, {}, dbx)).map((b) => [b.id, b.balance]));
     for (const x of rows) { const m = bank.get(x.id) ?? 0; x.row.bank = m === 0 ? "0h" : `${m > 0 ? "+" : "-"}${fmtHours(Math.abs(m))}`; }
   }
-  // Acomptes et saisies sur salaire du mois (v0.265) : montants individuels, seulement pour la direction et la comptable.
+  // Acomptes et saisies sur salaire du mois (v0.267) : montants individuels, seulement pour la direction et la comptable.
   if (hasPermission(ctx, "team.sensitive")) {
     const ded = await monthDeductions(ctx, [establishmentId], month, dbx);
     for (const x of rows) { const d = ded.get(x.id); x.row.acompte = d?.acompte ? fmtCents(d.acompte) : ""; x.row.saisie = d?.saisie ? fmtCents(d.saisie) : ""; }

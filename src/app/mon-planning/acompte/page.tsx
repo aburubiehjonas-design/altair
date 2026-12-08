@@ -14,7 +14,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   refuse: { label: "Refusé", cls: "bg-[#F8D5D6] text-[#A3242A]" },
 };
 
-/** Application salarié « Mon planning », onglet Acompte (v0.265) : demander un acompte sur le salaire du mois et suivre la réponse. */
+/** Application salarié « Mon planning », onglet Acompte (v0.267) : demander un acompte sur le salaire du mois et suivre la réponse. */
 export default async function MyAdvance() {
   const s = await requirePage("self.view");
   const list = await myAdvances(s.ctx);

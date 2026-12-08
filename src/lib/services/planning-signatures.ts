@@ -1,5 +1,5 @@
 /**
- * Signature du planning de la semaine par le salarié (v0.265) : dans l'application « Mon planning », le salarié signe au
+ * Signature du planning de la semaine par le salarié (v0.267) : dans l'application « Mon planning », le salarié signe au
  * doigt le planning publié de sa semaine. La signature garde une empreinte de ses horaires : si le planning change
  * ensuite, elle n'est plus à jour et le salarié doit signer à nouveau. Le responsable voit qui a signé et reçoit une
  * alerte pour les plannings non signés d'une semaine commencée.

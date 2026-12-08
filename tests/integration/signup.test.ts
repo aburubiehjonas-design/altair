@@ -58,7 +58,7 @@ describe("inscription : création et activation immédiate", () => {
     expect(r).toMatchObject({ ok: true, outcome: "created", email: "camille@test.local" });
     orgId = (r as { organizationId: string }).organizationId;
     const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, orgId));
-    expect(org).toMatchObject({ name: "SAS Le Petit Zinc", isDemo: false, createdVia: "inscription", modulePacks: ["haccp", "rh", "achats"], requireMfa: false });
+    expect(org).toMatchObject({ name: "SAS Le Petit Zinc", isDemo: false, createdVia: "inscription", modulePacks: ["haccp", "rh", "achats", "marketing"], requireMfa: false });
     expect(org!.slug).toMatch(/^sas-le-petit-zinc-[0-9a-f]{6}$/);
     const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "camille@test.local"));
     expect(u).toMatchObject({ displayName: "Camille Durand", emailVerificationPending: false, createdByOrganizationId: orgId });

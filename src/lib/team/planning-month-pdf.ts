@@ -16,12 +16,12 @@ export interface MonthGridCell {
   half?: CellStyle;
   /** Demi-journée d'absence sans travail : compte 0,5 jour dans les totaux (une journée entière compte 1). */
   halfDay?: boolean;
-  /** Repas pris sur place ce jour-là (avantage en nature, v0.265) : point orange dans la case. */
+  /** Repas pris sur place ce jour-là (avantage en nature, v0.267) : point orange dans la case. */
   meals?: number;
 }
 export interface MonthGridRow {
   /** Solde de la bande d'heures en fin de mois (« +6h »), si elle est activée. */ bank?: string;
-  /** Repas pris sur place dans le mois (avantage en nature, v0.265). */ meals?: number;
+  /** Repas pris sur place dans le mois (avantage en nature, v0.267). */ meals?: number;
   /** Acompte et saisie sur salaire du mois (« 300,00 € »), vides si aucun ; absents sans droit aux montants. */ acompte?: string; saisie?: string; name: string; /** Heures hebdomadaires du contrat (« 35h »), vide si inconnues. */ contract: string; cells: MonthGridCell[]; hours: string; workedDays: number }
 export interface MonthGridGroup { name: string; rows: MonthGridRow[] }
 export interface MonthGridDay { day: number; weekday: string; weekend: boolean; holiday: string | null }
@@ -122,13 +122,13 @@ export function gridSummary(p: MonthGridInput) {
   const hasBank = allRows.some((r) => r.bank !== undefined);
   const sum = (code: string) => allRows.reduce((n, r) => n + (counts.get(r)!.get(code) ?? 0), 0);
   const workedAll = allRows.reduce((n, r) => n + r.workedDays, 0);
-  // v0.265 : colonnes Repas AN (si au moins un repas), Acompte et Saisie (si au moins un montant dans le mois).
+  // v0.267 : colonnes Repas AN (si au moins un repas), Acompte et Saisie (si au moins un montant dans le mois).
   const hasMeals = allRows.some((r) => (r.meals ?? 0) > 0);
   const mealsAll = allRows.reduce((n, r) => n + (r.meals ?? 0), 0);
   const hasAdvance = allRows.some((r) => !!r.acompte), hasSeizure = allRows.some((r) => !!r.saisie);
   // v0.264 : règle de paie de chaque code présent dans le mois (absences et repos), pour la ou le comptable.
   const rules = legend.filter((l) => l.key !== "work" && l.key !== "off").map((l) => ({ ...l, rule: payRule(l.key), days: sum(l.code) }));
-  // Lignes « paie » des règles (v0.265) : repas, acompte, saisie ; la colonne Jours donne le nombre de repas ou rien.
+  // Lignes « paie » des règles (v0.267) : repas, acompte, saisie ; la colonne Jours donne le nombre de repas ou rien.
   const PAY = { bg: "#FFF6E8", fg: "#7A4B00" };
   if (hasMeals) rules.push({ key: "repas_an", code: "AN", label: "Repas pris sur place", ...PAY, rule: payRule("repas_an"), days: mealsAll });
   if (hasAdvance) rules.push({ key: "acompte", code: "ACP", label: "Acompte", ...PAY, rule: payRule("acompte"), days: 0 });

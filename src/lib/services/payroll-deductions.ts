@@ -1,5 +1,5 @@
 /**
- * Acomptes et saisies sur salaire (v0.265), repris dans l'export du mois pour la ou le comptable.
+ * Acomptes et saisies sur salaire (v0.267), repris dans l'export du mois pour la ou le comptable.
  * - Acompte : demandé par le salarié depuis son app (« demande ») ou saisi par la direction (accepté d'office) ; la
  *   direction l'accepte ou le refuse. Un acompte porte sur un mois.
  * - Saisie sur salaire : montant retenu chaque mois sur une période (créancier, référence), saisi par la direction.

@@ -4433,6 +4433,36 @@ export const studioVisuals = pgTable("studio_visuals", {
 ]);
 
 /**
+ * Affiches à imprimer du module Marketing (Affichage, v0.266) : modèle, textes, couleurs et tailles réglés par l'utilisateur,
+ * photo prise dans la médiathèque, format d'impression préféré. Le PDF est fabriqué à la demande (src/lib/affichage/pdf.ts).
+ */
+export const marketingPosters = pgTable("marketing_posters", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  template: text("template").notNull(),
+  title: text("title").notNull(),
+  fields: jsonb("fields").$type<Record<string, string>>().notNull(),
+  style: jsonb("style").$type<Record<string, unknown>>().notNull(),
+  photoMediaId: uuid("photo_media_id").references(() => mediaAssets.id, { onDelete: "set null" }),
+  format: text("format").notNull().default("a4"),
+  orientation: text("orientation").notNull().default("portrait"),
+  /** Date de l'événement annoncé (soirée match, brunch…), pour ranger et retrouver les affiches. */
+  eventDate: date("event_date"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("marketing_posters_est_idx").on(t.establishmentId, t.updatedAt),
+  index("marketing_posters_org_idx").on(t.organizationId),
+  index("marketing_posters_photo_idx").on(t.photoMediaId),
+  check("marketing_posters_format_ck", sql`${t.format} IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70')`),
+  check("marketing_posters_orientation_ck", sql`${t.orientation} IN ('portrait', 'paysage')`),
+]);
+
+/**
  * Paramètres de masse salariale chargée estimée (v0.82, FIN-PAYROLL-002 et 004), versionnés par établissement :
  * le tableau de bord et les rapports recalculent N-1 et N-2, une valeur unique appliquerait le taux d'aujourd'hui à l'an dernier.
  * Aucun coefficient par défaut : sans version en vigueur, la masse salariale chargée est « Donnée manquante ».
@@ -4484,7 +4514,7 @@ export const payrollBonuses = pgTable("payroll_bonuses", {
 ]);
 
 /**
- * Acomptes et saisies sur salaire (v0.265), repris dans l'export du mois pour la ou le comptable.
+ * Acomptes et saisies sur salaire (v0.267), repris dans l'export du mois pour la ou le comptable.
  * Acompte : un mois, demandé par le salarié (app « Mon planning ») ou saisi par le responsable, puis accepté ou refusé.
  * Saisie sur salaire : montant mensuel retenu sur une période (créancier, référence), saisie par le responsable.
  */
@@ -4518,7 +4548,7 @@ export const payrollDeductions = pgTable("payroll_deductions", {
   check("payroll_deductions_month_ck", sql`${t.monthFrom} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND (${t.monthTo} IS NULL OR (${t.monthTo} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND ${t.monthTo} >= ${t.monthFrom}))`),
 ]);
 
-/** Signature du planning de la semaine par le salarié (v0.265) : une par salarié et par semaine publiée. */
+/** Signature du planning de la semaine par le salarié (v0.267) : une par salarié et par semaine publiée. */
 export const planningSignatures = pgTable("planning_signatures", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),

@@ -79,7 +79,7 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
             })}
           </ul>
           <p className="mt-4 text-center text-sm text-muted">Total de la semaine : <strong className="text-fg">{fmtHours(w.minutes)}</strong></p>
-          {/* v0.265 : signature du planning de la semaine. */}
+          {/* v0.267 : signature du planning de la semaine. */}
           {sig.hasShifts && (sig.upToDate && sig.signedAt
             ? <p className="mt-4 flex items-center justify-center gap-1.5 rounded-[12px] bg-[#D9EEDD] px-3 py-2 text-sm font-semibold text-[#1F6B3A]" data-week-signed><CheckCircle2 className="h-4 w-4" aria-hidden />Planning signé le {sig.signedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</p>
             : <SignWeekForm date={monday} again={!!sig.signedAt} />)}

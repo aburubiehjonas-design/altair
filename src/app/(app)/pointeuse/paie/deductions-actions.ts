@@ -20,7 +20,7 @@ async function run(fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => 
   return { status: "success", message };
 }
 
-/** Acompte accordé ou saisie sur salaire saisis par la direction (v0.265). */
+/** Acompte accordé ou saisie sur salaire saisis par la direction (v0.267). */
 export async function createDeductionAction(_p: FormState, f: FormData): Promise<FormState> {
   return run(async (ctx) => {
     const kind = str(f, "kind") === "saisie" ? "saisie" : "acompte";

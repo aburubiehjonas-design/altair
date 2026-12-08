@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.265.0",
+  "version": "0.267.0",
   "private": true,
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
   "engines": {
@@ -29,6 +29,7 @@
     "@anthropic-ai/sdk": "^1.14.0",
     "@napi-rs/canvas": "0.1.80",
     "@node-rs/argon2": "2.2.2",
+    "@pdf-lib/standard-fonts": "1.0.0",
     "decimal.js": "10.6.0",
     "drizzle-orm": "0.45.4",
     "fflate": "0.8.3",

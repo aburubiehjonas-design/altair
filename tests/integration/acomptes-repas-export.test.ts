@@ -1,4 +1,4 @@
-/** v0.265 : acomptes (demande du salarié, décision), saisies sur salaire, repas AN par jour dans l'export du mois. Données fictives. */
+/** v0.267 : acomptes (demande du salarié, décision), saisies sur salaire, repas AN par jour dans l'export du mois. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { and, eq } from "drizzle-orm";

@@ -56,7 +56,7 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
   const { legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules, hasMeals, mealsAll, hasAdvance, hasSeizure } = gridSummary(p);
   const nd = p.days.length;
   // Colonnes : A salarié, B contrat, puis les jours, Heures, Jours trav., [Bande], un total par code.
-  // v0.265 : puis [Repas AN], [Acompte], [Saisie sur salaire] avant les totaux par code.
+  // v0.267 : puis [Repas AN], [Acompte], [Saisie sur salaire] avant les totaux par code.
   const cDay = (i: number) => 2 + i, cHours = 2 + nd, cDays = cHours + 1, cBank = cDays + 1;
   const cMeal = cBank + (hasBank ? 1 : 0), cAdv = cMeal + (hasMeals ? 1 : 0), cSeiz = cAdv + (hasAdvance ? 1 : 0);
   const cCnt = (k: number) => cSeiz + (hasSeizure ? 1 : 0) + k;

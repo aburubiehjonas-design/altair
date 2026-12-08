@@ -25,7 +25,7 @@ export interface ModuleRoleDef {
   label: string;
   hint: string;
   /** Pastille de couleur du module (même teinte que dans le menu). */
-  tone: "success" | "info" | "warning";
+  tone: "success" | "info" | "warning" | "danger";
   read: readonly Permission[];
   edit: readonly Permission[];
 }
@@ -45,6 +45,11 @@ export const MODULE_ROLES: readonly ModuleRoleDef[] = [
     code: "achats", label: "Achats", hint: "commandes, stocks, fiches techniques", tone: "warning",
     read: ["purchases.view", "stock.view", "recipes.view"],
     edit: ["purchases.view", "purchases.manage", "purchases.cancel", "stock.view", "stock.manage", "recipes.view", "recipes.manage"],
+  },
+  {
+    code: "marketing", label: "Marketing", hint: "affiches à imprimer", tone: "danger",
+    read: ["marketing.view"],
+    edit: ["marketing.view", "marketing.manage"],
   },
 ];
 

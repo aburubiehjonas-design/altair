@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.265.0",
+    version: "0.267.0",
     date: "2026-12-08",
     title: "Acomptes, repas et signature du planning",
     highlights: [
@@ -26,6 +26,18 @@ export const RELEASES = [
       { text: "Export du mois pour la comptable : un point orange les jours où le salarié a pris son repas sur place, le nombre de repas du mois, l'acompte et la saisie sur salaire.", href: "/planning/export-mois" },
       { text: "Planning : 🍽️ sur les shifts avec repas, réglable dans la fenêtre du shift ; la ligne « Notes et événements » revient sous les dates." },
       { text: "Chaque salarié signe son planning de la semaine dans son application ; le planning montre qui a signé et alerte pour les plannings non signés." },
+    ],
+  },
+  {
+    version: "0.266.0",
+    date: "2026-12-08",
+    title: "Marketing : vos affiches à imprimer",
+    highlights: [
+      { text: "Le module Marketing revient, en commençant par l'Affichage : 13 modèles d'affiches (soirée match, petit déjeuner, tea time, happy hour, karaoké, brunch, formule, menu et plat du jour, Saint-Valentin, réveillon, fermeture, événement libre).", href: "/affichage" },
+      { text: "Un match dans deux jours ? Choisissez l'événement, la date et l'heure : l'affiche est prête, il ne reste qu'à changer les équipes et l'offre." },
+      { text: "Textes, couleurs, tailles et photo se modifient ; les textes s'ajustent seuls à la place, du chevalet de table A6 à l'affiche 50 × 70 cm, en portrait ou en paysage." },
+      { text: "PDF prêt pour l'imprimeur avec fond perdu (3 ou 5 mm) et traits de coupe, ou planche A4 à découper pour l'imprimante du bureau ; image PNG aussi." },
+      { text: "Pour le voir : cochez « Marketing » dans « Modules de votre compte » sur la page d'accueil." },
     ],
   },
   {

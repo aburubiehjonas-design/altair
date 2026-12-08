@@ -836,7 +836,7 @@ await step("planning : notes du jour, signatures, publication par équipe, PDF p
   const p = owner.page;
   await p.goto(BASE + "/planning?semaine=2026-11-23");
   await p.waitForLoadState("networkidle");
-  // « Notes et événements » de retour sous les dates (v0.265) ; état des signatures de la semaine publiée.
+  // « Notes et événements » de retour sous les dates (v0.267) ; état des signatures de la semaine publiée.
   await p.locator("[data-notes-row]").waitFor();
   await p.locator("[data-signatures-summary]").waitFor();
   // La semaine est publiée : on retire la cuisine seule, puis on la republie.
@@ -1075,8 +1075,8 @@ await step("inscription publique d'un restaurant : compte créé et activé tout
     await p.goto(BASE + "/login");
     await p.getByRole("link", { name: "Créer un compte pour mon restaurant" }).click();
     await p.waitForURL(BASE + "/inscription");
-    // Les trois modules proposés, cochés par défaut.
-    assert.equal(await p.locator('[data-signup-packs] input[name="packs"]:checked').count(), 3);
+    // Les quatre modules proposés (HACCP, RH & Planning, Achats, Marketing), cochés par défaut.
+    assert.equal(await p.locator('[data-signup-packs] input[name="packs"]:checked').count(), 4);
     await p.fill("#companyName", "SAS Essai E2E");
     await p.fill("#establishmentName", "Bistrot E2E");
     await p.fill("#city", "Nantes");

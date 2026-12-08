@@ -108,7 +108,7 @@ export const PAID_ABSENCE_KINDS = new Set(["conge_paye", "maladie", "evenement_f
 /** Absences les plus utilisées, en haut de la liste de choix. */
 export const FREQUENT_ABSENCE_KINDS = ["maladie", "conge_paye", "recuperation", "repos_hebdo"] as const;
 export type AbsenceKind = (typeof ABSENCE_KINDS)[number]["code"];
-/** Repas pris sur place un jour travaillé (avantage en nature, v0.265) : repas du shift (saisis à la création ou à la validation), 0 si non venu. */
+/** Repas pris sur place un jour travaillé (avantage en nature, v0.267) : repas du shift (saisis à la création ou à la validation), 0 si non venu. */
 export function shiftMeals(shifts: { meals: number; noShow?: boolean | null }[]) {
   return shifts.reduce((n, s) => n + (s.noShow ? 0 : s.meals), 0);
 }

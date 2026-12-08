@@ -1,0 +1,75 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { POSTER_FORMATS, POSTER_TEMPLATES, eventLabel, posterFormat, posterTemplate } from "@/lib/affichage/rules";
+import { listPosters } from "@/lib/services/posters";
+import { todayParis } from "@/lib/web/scope";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { loadScope } from "../scope-data";
+import { createPosterAction } from "./actions";
+
+export const metadata: Metadata = { title: "Affichage" };
+const frDate = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
+const tile = "block min-h-24 w-full overflow-hidden rounded-[var(--radius-card)] border border-border text-left text-sm font-semibold shadow-xs transition hover:-translate-y-0.5 hover:shadow-md disabled:opacity-60";
+
+export default async function AffichagePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("marketing.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: true });
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const rows = await listPosters(s.ctx, scope.establishmentIds);
+  const today = todayParis();
+  const upcoming = rows.filter((r) => r.eventDate && r.eventDate >= today);
+  const others = rows.filter((r) => !(r.eventDate && r.eventDate >= today));
+  return (
+    <>
+      <PageHeader eyebrow="Marketing" title="Affichage"
+        description="Affiches prêtes à imprimer pour la vitrine, les tables et l'ardoise. Choisissez un modèle, changez les textes, les couleurs et les tailles : tout s'ajuste seul au format choisi, du chevalet A6 à l'affiche 50 × 70 cm, avec fond perdu et traits de coupe pour l'imprimeur." />
+      {manage && est && (
+        <>
+          <Card className="mb-5">
+            <CardTitle hint="Un match, un brunch, une soirée dans quelques jours : la date et l'heure sont posées sur l'affiche.">Créer depuis un événement</CardTitle>
+            <ActionForm action={createPosterAction} hidden={{ establishmentId: est.id }} submit="Créer l'affiche" pending="Création…" className="grid grid-cols-1 items-end gap-3 space-y-0 sm:grid-cols-5">
+              <div className="sm:col-span-2"><Label htmlFor="aff-template">Événement</Label>
+                <Select id="aff-template" name="template" defaultValue="soiree_match">{POSTER_TEMPLATES.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}</Select></div>
+              <div><Label htmlFor="aff-date">Date</Label><Input id="aff-date" name="date" type="date" min={today} /></div>
+              <div><Label htmlFor="aff-time">Heure</Label><Input id="aff-time" name="time" type="time" /></div>
+              <div><Label htmlFor="aff-format">Format</Label>
+                <Select id="aff-format" name="format" defaultValue="a3">{POSTER_FORMATS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}</Select></div>
+            </ActionForm>
+          </Card>
+          <h2 className="mb-3 text-sm font-semibold text-muted">Modèles</h2>
+          <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            {POSTER_TEMPLATES.map((t) => (
+              <ActionForm key={t.code} action={createPosterAction} hidden={{ establishmentId: est.id, template: t.code, format: "a4" }} className="space-y-0"
+                submit={<span className="flex min-h-24 w-full flex-col justify-between gap-3 p-4" style={{ background: t.colors.fond }}><span className="h-1.5 w-10 rounded-full" style={{ background: t.colors.accent }} /><span className="text-[15px] font-semibold" style={{ color: t.colors.texte }}>{t.label}</span></span>}
+                pending="Création…" buttonClass={tile} />
+            ))}
+          </div>
+        </>
+      )}
+      {rows.length === 0 ? (
+        <EmptyState title="Aucune affiche pour l'instant">Choisissez un modèle ci-dessus ou créez l&apos;affiche d&apos;un événement daté.</EmptyState>
+      ) : (
+        <div className="space-y-5">
+          {[{ title: "Événements à venir", list: upcoming }, { title: upcoming.length ? "Autres affiches" : "Affiches", list: others }].filter((g) => g.list.length).map((g) => (
+            <Card key={g.title} className="p-0">
+              <div className="px-4 pt-4"><CardTitle>{g.title}</CardTitle></div>
+              <ul className="divide-y divide-border">{g.list.map((r) => (
+                <li key={r.id}><Link href={`/affichage/${r.id}`} className="flex flex-wrap items-center gap-2 px-4 py-3 hover:bg-surface-2" data-poster={r.title}>
+                  <span className="h-8 w-6 shrink-0 rounded-sm border border-border" style={{ background: r.style.colors.fond }} aria-hidden />
+                  <Badge tone="info">{posterTemplate(r.template)?.label ?? "Affiche"}</Badge>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.title}</span>
+                  <span className="text-xs text-muted">{r.eventDate ? `${eventLabel(r.eventDate)} · ` : ""}{posterFormat(r.format).label}{scope.selection === "all" ? ` · ${r.establishmentName}` : ""} · modifiée le {frDate(r.updatedAt)}</span>
+                </Link></li>
+              ))}</ul>
+            </Card>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}

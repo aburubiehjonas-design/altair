@@ -1,0 +1,35 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { posterTemplate } from "@/lib/affichage/rules";
+import { PosterError, getPoster, posterPhotos } from "@/lib/services/posters";
+import { getBrand } from "@/lib/services/studio";
+import { ActionForm } from "@/components/ui/action-form";
+import { PageHeader } from "@/components/ui/primitives";
+import { PosterEditor } from "../editor";
+import { archivePosterAction, duplicatePosterAction } from "../actions";
+
+export const metadata: Metadata = { title: "Affiche" };
+const small = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+
+export default async function PosterPage({ params }: { params: Promise<{ id: string }> }) {
+  const s = await requirePage("marketing.view");
+  const { id } = await params;
+  const p = await getPoster(s.ctx, id).catch((e) => { if (e instanceof PosterError) notFound(); throw e; });
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  const [brand, photos] = await Promise.all([getBrand(s.ctx, p.establishmentId), posterPhotos(s.ctx, p.establishmentId)]);
+  return (
+    <>
+      <PageHeader eyebrow={`Affichage · ${posterTemplate(p.template)?.label ?? "Affiche"}`} title={p.title}
+        actions={manage ? (
+          <div className="flex gap-2">
+            <ActionForm action={duplicatePosterAction} hidden={{ id: p.id }} submit="Dupliquer" pending="Copie…" buttonClass={small} className="space-y-0" />
+            <ActionForm action={archivePosterAction} hidden={{ id: p.id }} submit="Supprimer" pending="Suppression…" confirm="Retirer cette affiche de la liste ? Les fichiers déjà téléchargés ne sont pas concernés." buttonClass={`${small} text-danger`} className="space-y-0" />
+          </div>
+        ) : undefined} />
+      <PosterEditor id={p.id} establishmentId={p.establishmentId} fields={p.fields} style={p.style} photoMediaId={p.photoMediaId} format={p.format} orientation={p.orientation} eventDate={p.eventDate}
+        photos={photos} brand={{ fond: brand.background, texte: brand.text, accent: brand.primary }} canManage={manage} />
+    </>
+  );
+}

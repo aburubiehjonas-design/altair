@@ -7,11 +7,11 @@ import { cn } from "@/components/ui/cn";
 const TABS = [
   { href: "/mon-planning", label: "Planning", icon: CalendarDays },
   { href: "/mon-planning/documents", label: "Documents", icon: FileText },
-  // v0.265 : demande d'acompte sur salaire.
+  // v0.267 : demande d'acompte sur salaire.
   { href: "/mon-planning/acompte", label: "Acompte", icon: Wallet },
 ] as const;
 
-/** Barre du bas de l'application salarié : Planning, Documents et Acompte (v0.236, v0.265). */
+/** Barre du bas de l'application salarié : Planning, Documents et Acompte (v0.236, v0.267). */
 export function MyAppTabs() {
   const path = usePathname();
   return (
