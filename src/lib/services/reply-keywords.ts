@@ -1,5 +1,5 @@
 /**
- * Mots-clés des réponses aux avis (v0.286) : ceux de la règle de la note s'ils sont renseignés, sinon ceux de la fiche
+ * Mots-clés des réponses aux avis (v0.287) : ceux de la règle de la note s'ils sont renseignés, sinon ceux de la fiche
  * Référencement de l'établissement, sinon des mots-clés locaux proposés à partir de la ville et de la cuisine
  * (« restaurant Paris », « brasserie Paris »). Les réponses positives en reprennent deux, sans intervention.
  * Lecture seule, filtrée par organisation : l'appelant a déjà vérifié les droits.

@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { employerSignatureInfo, getEmployer } from "@/lib/services/hr-documents";
+import { EmployerForm } from "@/app/(app)/equipe/employeur/employer-form";
+import { EmployerSignatory } from "@/components/team/employer-signatory";
 import { requireEstablishment } from "@/lib/services/scope";
 import { establishmentIdentityMissing, idccLabel, isValidSiret } from "@/lib/structure/identifiers";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
@@ -19,6 +22,11 @@ export default async function EstablishmentPage({ params }: { params: Promise<{ 
   let e: Awaited<ReturnType<typeof requireEstablishment>>;
   try { e = await requireEstablishment(s.ctx, id); } catch (err) { if (err instanceof PermissionDeniedError) notFound(); throw err; }
   const missing = establishmentIdentityMissing(e);
+  // v0.286 : signataire des documents (président ou gérant), signature, paraphe et tampon de la société.
+  // Mentions employeur (avant : page cachée Équipe › Employeur) : l'employeur, c'est la société de l'établissement.
+  const canTeam = hasPermission(s.ctx, "team.manage");
+  const [signatory, employer] = canTeam
+    ? await Promise.all([employerSignatureInfo(s.ctx, e.id).catch(() => null), getEmployer(s.ctx, e.id).then((x) => x.employer).catch(() => null)]) : [null, null];
   return (
     <>
       <PageHeader eyebrow="Administration" title={`Fiche de « ${e.name} »`}
@@ -36,10 +44,22 @@ export default async function EstablishmentPage({ params }: { params: Promise<{ 
             <dt className="text-muted">Code APE</dt><dd className="num">{e.apeCode ?? "Donnée manquante"}</dd>
             <dt className="text-muted">Convention</dt><dd>{idccLabel(e.idcc) ?? "Donnée manquante"}{e.idcc && <span className="block text-[11px] text-muted">À confirmer avec votre expert-comptable.</span>}</dd>
           </dl>
-          <p className="mt-4 text-xs text-muted">Représentant légal et organismes sociaux : <Link href="/equipe/employeur" className="underline">Mentions employeur</Link>.</p>
+          {employer && <p className="mt-4 text-xs text-muted">Représentant légal, organismes sociaux, signature et tampon : <a href="#mentions-employeur" className="underline">plus bas sur cette page</a>.</p>}
           <p className="mt-2 text-xs"><Link href="/administration" className="underline">Retour à l&apos;administration</Link></p>
         </Card>
       </div>
+      {employer && (
+        <Card className="mt-6 max-w-3xl" id="mentions-employeur">
+          <CardTitle hint={`Société ${employer.companyName} : reprises dans les contrats, avenants, attestations et certificats`}>Mentions employeur</CardTitle>
+          <EmployerForm key={e.id} establishmentId={e.id} compact values={employer} />
+        </Card>
+      )}
+      {signatory && (
+        <Card className="mt-6 max-w-3xl" id="signataire">
+          <CardTitle hint="Sert à contresigner tous les documents RH de l'établissement">Signataire</CardTitle>
+          <EmployerSignatory establishmentId={e.id} info={signatory} />
+        </Card>
+      )}
     </>
   );
 }

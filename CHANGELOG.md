@@ -1,12 +1,23 @@
 # Journal des modifications
 
-## [0.286.0] — 08/12/2026 — Avis Google : réponses automatiques riches en mots-clés
+## [0.287.0] — 08/12/2026 — Avis Google : réponses automatiques riches en mots-clés
 
 ### Modifié (Jonas, 08/12/2026 : « Importer des avis pas besoin, Ajouter un avis pas besoin, Règles de réponse aux avis je souhaite des avis remplis de mots-clés et des réponses générées automatiquement sans voir les exemples »)
 - **Deux mots-clés par réponse positive** (`keywordsFor`, rotation stable par avis) : « Au plaisir de vous retrouver pour …, et à très vite pour … ! ». Jamais sur un avis négatif.
 - **Mots-clés par défaut** (`src/lib/services/reply-keywords.ts`) : règle de la note vide → mots-clés de la fiche Référencement de l'établissement, sinon « restaurant + ville » et « cuisine + ville » ; mots interdits écartés. Utilisés par la fiche de l'avis et par la publication automatique.
 - **Règles de réponse** : aperçus d'exemples retirés (par note et publication automatique) ; le badge « Bloquée » (mot interdit, trop longue) reste.
 - **Avis** : cartes « Ajouter un avis » et « Importer des avis » retirées de la page (les actions serveur restent, sans bouton). Test e2e adapté. Aucune migration.
+
+## [0.286.0] — 08/12/2026 — Signature, paraphe et tampon ; mentions employeur dans la fiche de l'établissement
+
+### Ajouté (Jonas, 08/12/2026 : « la signature la première qui s'enregistre pour toutes les autres démarches c'est où ? je souhaite aussi les paraphes […] le nom du président qui signe […] son tampon de société […] et pouvoir déplacer le tampon et la signature sur les documents » ; maquette validée « Oui, code comme ça »)
+- **Administration › établissement › Signataire** : président ou gérant qui signe, signature tracée une fois, paraphe automatique (initiales, « DUPONT Jean » → J.D.) modifiable, tampon de la société (image PNG ou JPEG, 300 Ko au plus, vérifiée par ses octets). Migration 0172 : `employer_signatures.png` facultatif, colonnes `initials`, `stamp`, `stamp_mime` ; `employee_signatures.initials`.
+- **Générer un document** : la signature et le tampon se glissent dans la zone « Pour la Société » (souris, doigt ou flèches du clavier), puis « ✍️ Signer et tamponner » ; case « Apposer le tampon ». Décalages envoyés en points PDF (`sigDx`, `sigDy`, `stampDx`, `stampDy`, `noStamp`), bornés côté PDF (±120 × ±40). « Envoyer au salarié pour signature » reprend le même emplacement.
+- **Paraphes** en bas de chaque page des contrats et avenants : « Paraphes : J.D. · L.M. » (employeur puis salarié).
+- **Mon espace › Moi › Ma signature** (`/mon-planning/signature`) : le salarié trace sa signature une fois (ou la refait) et règle son paraphe ; elle sert au planning et à tous ses documents. « Je signe avec ma signature » signe un document depuis son compte, sans code (`signWithMySignature`, audit `proof: "compte"`) ; un document ouvert depuis le lien reçu par e-mail se signe toujours avec le code.
+
+### Modifié (Jonas, 08/12/2026 : « normalement toutes les infos de la société qui emploie c'est celles de l'établissement »)
+- Les **mentions employeur** (représentant, organismes, URSSAF…) sont sur la fiche de l'établissement (Administration › établissement), sous son identité ; SIRET, APE et adresse ne se saisissent plus qu'une fois (`updateEmployer(…, { keepEstablishment: true })`). L'ancienne page Équipe › Employeur y renvoie ; les messages « à compléter » des contrats et de la DPAE disent « (Administration › établissement) ».
 
 ## [0.285.0] — 08/12/2026 — Planning : modifier les shifts en glissant
 

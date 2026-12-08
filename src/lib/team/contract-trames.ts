@@ -137,13 +137,13 @@ function bracket(key: string, ctx: FillContext, paraText: string): string | null
   const { em, p, c } = ctx;
   const need = (v: string | null | undefined, what: string) => { if (v && v.trim()) return v.trim(); ctx.missing.add(what); return null; };
   switch (norm(key)) {
-    case "ville": return need(em.city, "Ville de l'établissement (Équipe › Employeur)");
+    case "ville": return need(em.city, "Ville de l'établissement (Administration › établissement)");
     case "date": return frDate(ctx.today);
     case "raison sociale": return need(em.companyName, "Raison sociale de la société");
     case "enseigne": return need(em.establishmentName, "Nom de l'établissement");
     case "n° rcs / siren": return need(rcsNumber(em), "SIREN de la société ou SIRET de l'établissement");
-    case "nom prenom du gerant": return need(em.representativeName, "Nom du représentant de l'employeur (Équipe › Employeur)");
-    case "n° d'immatriculation urssaf": return need(em.urssafNumber, "Numéro de cotisant URSSAF (Équipe › Employeur)");
+    case "nom prenom du gerant": return need(em.representativeName, "Nom du représentant de l'employeur (Administration › établissement)");
+    case "n° d'immatriculation urssaf": return need(em.urssafNumber, "Numéro de cotisant URSSAF (Administration › établissement)");
     case "date de naissance": return need(p.birthDate ? frDate(p.birthDate) : null, "Date de naissance du salarié");
     case "lieu de naissance": return need(p.birthPlace, "Lieu de naissance du salarié");
     case "pays": return need(p.birthCountry, "Pays de naissance du salarié");
@@ -173,7 +173,7 @@ function fillRed(text: string, ctx: FillContext, paraText: string): string {
   if (t === "à définir") { if (!ctx.gross) ctx.missing.add("Rémunération du contrat"); return out(ctx.gross); }
   if (/^URSSAF \[[^\]]*\]$/.test(t)) {
     const u = ctx.em.urssaf?.trim();
-    if (!u) { ctx.missing.add("URSSAF de rattachement (Équipe › Employeur)"); return out(null); }
+    if (!u) { ctx.missing.add("URSSAF de rattachement (Administration › établissement)"); return out(null); }
     return out(/^urssaf/i.test(u) ? u : `URSSAF ${u}`);
   }
   if (CLASSIF.test(t)) {

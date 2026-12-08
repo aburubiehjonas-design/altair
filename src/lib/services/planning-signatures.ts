@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
+import { DrawnSignatureError, cleanInitials, initialsOf, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import { absenceLabel, addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { frDate } from "@/lib/team/documents";
 import { writeAudit } from "./audit";
@@ -69,9 +69,37 @@ async function me(ctx: AccessContext, dbx: DB) {
 /** Signature gardée du salarié connecté (null : il la tracera à sa première signature). */
 export async function mySignatureOnFile(ctx: AccessContext, dbx: DB = defaultDb) {
   const e = await me(ctx, dbx);
-  const [r] = await dbx.select({ png: schema.employeeSignatures.png, createdAt: schema.employeeSignatures.createdAt }).from(schema.employeeSignatures)
+  const [r] = await dbx.select({ png: schema.employeeSignatures.png, initials: schema.employeeSignatures.initials, createdAt: schema.employeeSignatures.createdAt }).from(schema.employeeSignatures)
     .where(and(eq(schema.employeeSignatures.organizationId, ctx.organizationId), eq(schema.employeeSignatures.employeeId, e.id)));
-  return r ? { dataUrl: `data:image/png;base64,${Buffer.from(r.png).toString("base64")}`, createdAt: r.createdAt } : null;
+  const auto = initialsOf(e.firstName, e.lastName);
+  return r ? { dataUrl: `data:image/png;base64,${Buffer.from(r.png).toString("base64")}`, createdAt: r.createdAt, initials: r.initials ?? auto, initialsCustom: !!r.initials, autoInitials: auto } : null;
+}
+
+/** Paraphe automatique du salarié connecté (initiales), avant même d'avoir tracé sa signature. */
+export async function myAutoInitials(ctx: AccessContext, dbx: DB = defaultDb) {
+  const e = await me(ctx, dbx);
+  return initialsOf(e.firstName, e.lastName);
+}
+
+/**
+ * Mon planning › Ma signature (v0.286) : le salarié trace ou refait sa signature et règle son paraphe. La même signature sert
+ * au planning et à tous ses documents (contrats, avenants…) ; le paraphe figure en bas de chaque page des contrats.
+ */
+export async function saveMySignature(ctx: AccessContext, input: { drawing?: string | null; initials?: string | null }, meta: Meta = {}, dbx: DB = defaultDb) {
+  const e = await me(ctx, dbx);
+  let png: Uint8Array | null, initials: string | null;
+  try { png = parseDrawnSignature(input.drawing ?? ""); initials = cleanInitials(input.initials); }
+  catch (err) { if (err instanceof DrawnSignatureError) throw new PlanningSignatureError(err.message); throw err; }
+  const ES = schema.employeeSignatures;
+  const [onFile] = await dbx.select({ id: ES.id }).from(ES).where(and(eq(ES.organizationId, ctx.organizationId), eq(ES.employeeId, e.id)));
+  if (!onFile && !png) throw new PlanningSignatureError("Tracez votre signature dans le cadre.");
+  const ip = meta.ip?.slice(0, 64) ?? null, userAgent = meta.userAgent?.slice(0, 300) ?? null;
+  await dbx.transaction(async (tx) => {
+    if (onFile) await tx.update(ES).set({ ...(png ? { png: Buffer.from(png), userId: ctx.userId, ip, userAgent, createdAt: new Date() } : {}), initials }).where(eq(ES.id, onFile.id));
+    else await tx.insert(ES).values({ organizationId: ctx.organizationId, employeeId: e.id, png: Buffer.from(png!), initials, userId: ctx.userId, ip, userAgent });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: png ? "planning.signature_saved" : "employee.initials_set", entityType: "employee", entityId: e.id, establishmentId: e.establishmentId, ip,
+      after: { redrawn: !!png, initials, userAgent } });
+  });
 }
 
 export interface PendingSignature {

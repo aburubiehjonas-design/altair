@@ -54,7 +54,7 @@ describe("Signature de l'employeur", () => {
     const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "employer.signature_set"));
     expect(logs).toHaveLength(2);
     await deleteEmployerSignature(A.ctx, est);
-    expect(await employerSignatureInfo(A.ctx, est)).toBeNull();
+    expect((await employerSignatureInfo(A.ctx, est)).dataUrl).toBeNull();
     await saveEmployerSignature(A.ctx, est, testPngDataUrl());
   });
 });

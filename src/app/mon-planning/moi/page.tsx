@@ -35,6 +35,11 @@ export default async function MyProfilePage() {
     <>
       <h1 className="text-[22px] font-bold tracking-[-0.02em] text-fg">{e.firstName} {e.lastName}</h1>
       <p className="mb-4 text-sm text-muted">{e.team} · {p.establishmentName}{c ? ` · ${c.position}` : ""}</p>
+      {/* v0.286 : signature tracée une fois, pour le planning et tous les documents. */}
+      <Link href="/mon-planning/signature" className="mb-4 flex items-center gap-3 rounded-[16px] border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong" data-ma-signature-link>
+        <span className="flex-1 text-sm"><span className="block font-semibold text-fg">✍️ Ma signature et mon paraphe</span><span className="block text-xs text-muted">Pour le planning et tous vos documents</span></span>
+        <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
+      </Link>
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
         <section className={card}>
           <h2 className="mb-1 text-[15px] font-bold text-fg">Contrat en cours</h2>
