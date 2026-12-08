@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.282.0] — 08/12/2026 — Société et établissement remplis depuis le SIRET
+
+### Ajouté (Jonas, 08/12/2026 : « dans Structure et administration quand je mets le SIRET il me met toutes les infos automatiquement sur la société »)
+- **Remplissage au SIRET** (`SiretAutofill`, `src/components/structure/siret-autofill.tsx`) : dès qu'un SIRET valide (ou un SIREN pour une société) est tapé, l'annuaire public des entreprises (recherche-entreprises.api.gouv.fr, gratuit, sans clé) renvoie la fiche et le navigateur remplit les champs ; tout reste modifiable, rien n'est enregistré avant le bouton du formulaire. Un encadré résume la fiche : SIREN, SIRET, TVA, date de création, tranche d'effectif, APE, IDCC, représentant, siège, URSSAF, et signale un établissement fermé ou une société cessée.
+- **Société** (Nouvelle société et nouveau « Modifier la société ») : raison sociale, forme juridique (codes INSEE → SAS, SARL, EURL…), SIREN, TVA intracommunautaire (publiée par l'annuaire, sinon calculée depuis le SIREN), représentant légal (jamais le commissaire aux comptes ; une holding présidente est reprise par sa dénomination), siège social. Service `updateCompany` (droits, organisation, audit `company.update`).
+- **Établissement** (création et modification) : nom (seulement s'il est vide, d'après l'enseigne), adresse, code postal, ville, code APE, convention collective. Le bloc SIRET passe en tête du formulaire de création.
+- **Mentions employeur** : représentant et qualité, code APE, adresse, code postal, ville, URSSAF de rattachement déduite du département (22 URSSAF régionales, CCSS de la Lozère, caisses d'outre-mer ; liste vérifiée le 08/12/2026).
+- Non publiés par l'annuaire, donc jamais inventés : capital social, ville du RCS, civilité du représentant.
+
+### Corrigé
+- `updateEmployer` remplaçait tout `hr_settings` : l'adresse du siège (utilisée sur les bons de commande) disparaissait. Les clés hors du formulaire sont maintenant conservées.
+- Aucune migration (la colonne `companies.vat_number` existait déjà).
+
 ## [0.279.0] — 08/12/2026 — Canva dans Ma carte et Affichage
 
 ### Ajouté (Jonas, 08/12/2026 : « lier Canva à cette section […] chacun a sa partie » ; « l'intégrer directement au module Ma carte pour modifier sa carte, et au module Affichage quand je crée mes affichages avec mes modèles » ; « ou même en créer d'autres »)

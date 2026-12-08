@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { mfaAvailable, hasPermission, ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { listCompanies, listEstablishments } from "@/lib/services/structure";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
-import { CompanyForm, DeleteHoldingButton, EstablishmentForm, HoldingForm } from "./forms";
+import { CompanyEditForm, CompanyForm, DeleteHoldingButton, EstablishmentForm, HoldingForm } from "./forms";
 import { canDeleteHolding, canDeleteStructure } from "@/lib/services/structure-deletion-rights";
 import { getMfaPolicy, listMembers } from "@/lib/services/members";
 import { MembersCard } from "./members";
@@ -43,7 +43,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               {companies.map((c) => (
                 <li key={c.id} className="rounded-xl border border-border bg-surface-2/60 p-4">
                   <div className="flex items-center gap-2"><span className="font-semibold text-fg">{c.legalName}</span>{c.legalForm && <span className="text-xs text-muted">{c.legalForm}</span>}{c.isHolding && <Badge tone="accent">Holding</Badge>}</div>
-                  <p className="text-xs text-muted">SIREN {c.siren ?? "non renseigné"}</p>
+                  <p className="text-xs text-muted">SIREN {c.siren ?? "non renseigné"} · TVA {c.vatNumber ?? "non renseignée"}{c.hrSettings?.representativeName ? ` · ${c.hrSettings.representativeName}${c.hrSettings.representativeTitle ? `, ${c.hrSettings.representativeTitle}` : ""}` : ""}</p>
+                  {c.hrSettings?.registeredAddress && <p className="text-xs text-muted">Siège : {c.hrSettings.registeredAddress}</p>}
                   {holdings.filter((h) => h.parentCompanyId === c.id).map((h) => {
                     const pct = h.ownershipPct.replace(/\.?0+$/, "").replace(".", ",");
                     return (
@@ -51,6 +52,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                         {mayDeleteHolding && <DeleteHoldingButton id={h.id} label={`${c.legalName} détient ${pct} % de ${name.get(h.childCompanyId) ?? "—"}`} />}</div>
                     );
                   })}
+                  {canManage && (
+                    <details className="mt-3" data-company-edit-toggle={c.legalName}>
+                      <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Modifier la société</summary>
+                      <div className="mt-3"><CompanyEditForm company={{ id: c.id, legalName: c.legalName, legalForm: c.legalForm, siren: c.siren, vatNumber: c.vatNumber, representativeName: c.hrSettings?.representativeName ?? null, representativeTitle: c.hrSettings?.representativeTitle ?? null, registeredAddress: c.hrSettings?.registeredAddress ?? null }} /></div>
+                    </details>
+                  )}
                   {mayDelete && <Link href={`/administration/societes/${c.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-[13px] font-semibold text-danger hover:bg-danger/8" data-delete-company={c.legalName}>Supprimer cette société…</Link>}
                 </li>
               ))}

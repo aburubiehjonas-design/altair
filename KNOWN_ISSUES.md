@@ -372,3 +372,8 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - v0.253 : un même téléphone peut être appairé à plusieurs modules (un témoin par module). Sur Android, les icônes partagent les témoins de Chrome ; sur iPhone, chaque icône a son propre stockage (connexion ou appairage à refaire une fois dans l'icône si besoin).
 - v0.258 : zoom bloqué partout sur téléphone et tablette (choix de Jonas) ; une personne malvoyante ne peut plus agrandir la page, seulement la taille du texte du téléphone (réglages d'accessibilité).
 - v0.267 : sur un appareil appairé, un compte peut maintenant se connecter (pour une autre application). Sur une tablette partagée, penser à se déconnecter après usage.
+
+## Société remplie au SIRET (v0.282)
+- L'annuaire public (recherche-entreprises.api.gouv.fr) n'a jamais été appelé depuis l'environnement de développement (accès réseau refusé) : structure relue le 08/12/2026 par une lecture web, tests sur réponse fictive. À vérifier au premier SIRET tapé en production.
+- Capital social, ville du RCS et civilité du représentant ne sont pas publiés par cette API : restent à saisir.
+- URSSAF de rattachement : seulement déduite du département de l'établissement (anciennes régions) ; à confirmer sur un bordereau. Les grandes entreprises (versement en lieu unique) peuvent dépendre d'une autre URSSAF.

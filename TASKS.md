@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Structure et administration : société et établissement remplis au SIRET (raison sociale, forme, SIREN, TVA, représentant, siège, adresse, APE, IDCC), « Modifier la société », mentions employeur avec URSSAF déduite (v0.282).
+- [ ] Capital social et ville du RCS : absents de l'annuaire public ; possible via l'API RNE de l'INPI (compte gratuit à créer par le porteur).
 - [x] Marketing › Canva dans Ma carte et Affichage (v0.279) ; reste : créer l'application Canva d'ALTAIR et la faire valider (porteur, guide DEPLOYMENT.md).
 - [x] Marketing › Ma carte : dépôt des cartes de plus de 5 Mo et des cartes avec fondus (v0.278).
 - [x] Marketing › Affichage : vignettes des modèles (v0.277).

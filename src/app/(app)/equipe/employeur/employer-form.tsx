@@ -3,6 +3,7 @@ import { useActionState } from "react";
 import { updateEmployerAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { SiretAutofill } from "@/components/structure/siret-autofill";
 
 type V = Partial<Record<"representativeCivility" | "rcsCity" | "urssafNumber" | "mobilityArea" | "representativeName" | "representativeTitle" | "siret" | "apeCode" | "addressLine" | "postalCode" | "city" | "urssaf" | "pensionFund" | "welfareFund" | "healthInsurer" | "occupationalHealth", string | null>>;
 
@@ -32,7 +33,11 @@ export function EmployerForm({ establishmentId, values }: { establishmentId: str
       </fieldset>
       <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
         <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Établissement</legend>
-        {f("siret", "SIRET", { inputMode: "numeric", placeholder: "14 chiffres" }, true)}
+        <div className="sm:col-span-2">
+          {f("siret", "SIRET", { inputMode: "numeric", placeholder: "14 chiffres" }, true)}
+          <SiretAutofill inputId="em-siret" fill={{ representativeName: "em-representativeName", representativeTitle: "em-representativeTitle", apeCode: "em-apeCode",
+            addressLine: "em-addressLine", postalCode: "em-postalCode", city: "em-city", urssaf: "em-urssaf" }} />
+        </div>
         {f("apeCode", "Code APE", { placeholder: "Ex. 56.10A" })}
         {f("rcsCity", "Ville du RCS", { placeholder: "Ex. Paris" })}
         <div className="sm:col-span-2">{f("addressLine", "Adresse", {}, true)}</div>
