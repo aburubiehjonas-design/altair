@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.291.0] — 08/12/2026 — L'équipe suit le poste du contrat
+
+### Corrigé (Jonas, 08/12/2026 : « j'étais salarié premier contrat en équipe Cuisine, j'ai fait un nouveau contrat Serveur : du coup faut que ça change automatiquement en Salle »)
+- L'équipe du salarié (Salle, Bar, Accueil, Cuisine) suit le poste du contrat en cours : nouveau contrat, avenant, correction ou rectification d'un poste de la liste HCR (`syncTeamsFromContracts`, audit `employee.team_from_contract`). Un contrat ou un avenant qui commence plus tard change l'équipe le jour venu (passage quotidien du planificateur). Une équipe hors de ces pôles (Plonge, Direction…) n'est changée que par un contrat qui commence ; un poste hors liste laisse l'équipe choisie. Les fiches existantes sont remises en ordre au premier passage après la mise en ligne.
+
 ## [0.290.0] — 08/12/2026 — Achats : TVA par produit (0 / 5,5 / 10 / 20 %)
 
 ### Ajouté (Jonas, 08/12/2026 : « pour les produits dans achat mettre les TVA en % car certains produits à 0, 5,5, 10, 20 »)

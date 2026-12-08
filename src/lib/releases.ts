@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.291.0",
+    date: "2026-12-08",
+    title: "L'équipe suit le poste du contrat",
+    highlights: [
+      { text: "Un salarié passé d'un contrat en cuisine à un contrat de serveur passe tout seul dans l'équipe Salle (et Bar, Accueil, Cuisine selon le poste), le jour où le contrat commence." },
+    ],
+  },
+  {
     version: "0.290.0",
     date: "2026-12-08",
     title: "Achats : la TVA de chaque produit",

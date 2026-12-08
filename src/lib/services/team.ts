@@ -9,7 +9,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
-import { CDD_REASONS, CONTRACT_KINDS, contractChains, FIXED_TERM, HCR_LEVELS, HCR_STEPS, hcrPosition, isActiveOn, mask, normalizeIban, normalizeNir, type ContractKind } from "@/lib/team/hr";
+import { CDD_REASONS, CONTRACT_KINDS, contractChains, FIXED_TERM, HCR_LEVELS, HCR_POLES, HCR_POSITIONS, HCR_STEPS, hcrPosition, isActiveOn, mask, normalizeIban, normalizeNir, type ContractKind } from "@/lib/team/hr";
 import { writeAudit } from "./audit";
 import { belowSmic } from "@/lib/team/minimum-wage";
 import { requireEstablishment } from "./scope";
@@ -158,7 +158,7 @@ export async function createEmployee(ctx: AccessContext, input: EmployeeInput & 
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.create", entityType: "employee", entityId: row!.id,
       after: { ...row, socialSecurityEnc: row!.socialSecurityEnc ? "[chiffré]" : null, ibanEnc: row!.ibanEnc ? "[chiffré]" : null, contract } });
     return row!;
-  });
+  }).then(async (r) => { await syncTeamsFromContracts(today(), { organizationId: ctx.organizationId, employeeId: r.id, userId: ctx.userId }, dbx); return r; });
 }
 
 export async function updateEmployee(ctx: AccessContext, id: string, input: EmployeeInput, dbx: DB = defaultDb) {
@@ -248,10 +248,10 @@ export async function addContract(ctx: AccessContext, employeeId: string, input:
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: amended ? "contract.amend" : "contract.create", entityType: "employee_contract", entityId: row!.id,
       establishmentId: emp.establishmentId, before: amended ?? null, after: retroImpact ? { ...row, reason: retroReason, retroImpact } : row });
     return { ...row!, retroImpact };
-  });
+  }).then(async (r) => { await syncTeamsFromContracts(today(), { organizationId: ctx.organizationId, employeeId, userId: ctx.userId }, dbx); return r; });
 }
 
-/* ── Corriger ou supprimer un contrat saisi par erreur (v0.290, demande du porteur du 08/12 : « je me suis trompé sur la date […] impossible de changer ? ») ── */
+/* ── Corriger ou supprimer un contrat saisi par erreur (v0.289, demande du porteur du 08/12 : « je me suis trompé sur la date […] impossible de changer ? ») ── */
 
 /** Un contrat ou un avenant signé (signature électronique) ne se corrige plus : on le termine ou on fait un avenant. */
 async function assertNotSigned(dbx: DB, organizationId: string, contractId: string) {
@@ -306,7 +306,7 @@ export async function correctContract(ctx: AccessContext, contractId: string, in
     await cancelPendingSignatures(tx as unknown as DB, ctx.organizationId, c.id);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "contract.correct", entityType: "employee_contract", entityId: c.id, establishmentId: emp.establishmentId, before: c, after: row, reason });
     return row!;
-  });
+  }).then(async (r) => { await syncTeamsFromContracts(today(), { organizationId: ctx.organizationId, employeeId: emp.id, userId: ctx.userId }, dbx); return r; });
 }
 
 /**
@@ -334,6 +334,41 @@ export async function deleteContract(ctx: AccessContext, contractId: string, rea
     await tx.delete(C).where(eq(C.id, c.id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "contract.delete", entityType: "employee_contract", entityId: c.id, establishmentId: emp.establishmentId, before: c, reason });
   });
+  await syncTeamsFromContracts(today(), { organizationId: ctx.organizationId, employeeId: emp.id, userId: ctx.userId }, dbx);
+}
+
+/**
+ * L'équipe suit le poste du contrat en cours (v0.291, demande du porteur du 08/12 : « premier contrat en Cuisine, nouveau
+ * contrat Serveur : ça doit changer automatiquement en Salle »). Postes de la liste HCR seulement (pôle Salle, Bar, Accueil,
+ * Cuisine) ; un poste hors liste laisse l'équipe choisie à la main. Appelé à chaque écriture de contrat et chaque jour (contrat
+ * ou avenant qui prend effet plus tard).
+ */
+export async function syncTeamsFromContracts(today: string, scope: { organizationId?: string; employeeId?: string; userId?: string | null; /** Passage quotidien : une équipe hors pôles HCR (Plonge, Direction…) n'est changée que par un contrat qui commence ce jour. */ daily?: boolean } = {}, dbx: DB = defaultDb): Promise<number> {
+  const C = schema.employeeContracts, E = schema.employees;
+  const rows = await dbx.select({ id: E.id, organizationId: E.organizationId, establishmentId: E.establishmentId, team: E.team, position: C.position, startDate: C.startDate })
+    .from(C).innerJoin(E, eq(E.id, C.employeeId))
+    .where(and(
+      lte(C.startDate, today), or(isNull(C.endDate), gte(C.endDate, today)),
+      inArray(C.position, HCR_POSITIONS.map((p) => p.label)),
+      ...(scope.organizationId ? [eq(E.organizationId, scope.organizationId)] : []),
+      ...(scope.employeeId ? [eq(E.id, scope.employeeId)] : []),
+    ));
+  // Plusieurs contrats actifs le même jour (cas anormal) : le plus récent l'emporte.
+  const latest = new Map<string, (typeof rows)[number]>();
+  for (const r of rows) { const b = latest.get(r.id); if (!b || r.startDate > b.startDate) latest.set(r.id, r); }
+  let changed = 0;
+  for (const r of latest.values()) {
+    const pole = hcrPosition(r.position)?.pole;
+    if (!pole || pole === r.team) continue;
+    if (scope.daily && !(HCR_POLES as readonly string[]).includes(r.team) && r.startDate !== today) continue;
+    await dbx.transaction(async (tx) => {
+      await tx.update(E).set({ team: pole, updatedAt: new Date() }).where(eq(E.id, r.id));
+      await writeAudit(tx, { organizationId: r.organizationId, userId: scope.userId ?? null, action: "employee.team_from_contract", entityType: "employee", entityId: r.id, establishmentId: r.establishmentId,
+        before: { team: r.team }, after: { team: pole, position: r.position } });
+    });
+    changed++;
+  }
+  return changed;
 }
 
 export const DPAE_STATUSES = ["enregistree", "non_concernee_declaree"] as const;

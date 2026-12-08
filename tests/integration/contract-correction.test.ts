@@ -77,3 +77,30 @@ describe("corriger la saisie d'un contrat (v0.289)", () => {
     expect(await contractsOf(emp)).toHaveLength(0);
   });
 });
+
+describe("l'équipe suit le poste du contrat en cours (v0.291)", () => {
+  it("nouveau contrat Serveur après un contrat en Cuisine : l'équipe passe en Salle ; avenant futur appliqué le jour venu ; poste hors liste : équipe gardée", async () => {
+    const { endContract, syncTeamsFromContracts } = await import("@/lib/services/team");
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    const id = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Sam", birthName: "Exemple", contract: { ...base, position: "Chef de partie", startDate: "2025-01-06" } })).id;
+    const team = async () => (await db.select({ t: schema.employees.team }).from(schema.employees).where(eq(schema.employees.id, id)))[0]!.t;
+    expect(await team()).toBe("Cuisine");
+    const [first] = await contractsOf(id);
+    await endContract(A.ctx, first!.id, { endDate: "2025-12-31", endReason: "demission" });
+    await addContract(A.ctx, id, { ...base, position: "Serveur", startDate: today });
+    expect(await team()).toBe("Salle");
+    const [, cur] = await contractsOf(id);
+    await addContract(A.ctx, id, { ...base, position: "Barman", startDate: "2099-01-01", amendsId: cur!.id });
+    expect(await team()).toBe("Salle");
+    expect(await syncTeamsFromContracts("2099-01-01", { organizationId: A.org.id })).toBeGreaterThanOrEqual(1);
+    expect(await team()).toBe("Bar");
+    const logs = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, id), eq(schema.auditLog.action, "employee.team_from_contract")));
+    expect(logs.length).toBe(2);
+    // Passage quotidien : une équipe hors pôles (Plonge) n'est pas écrasée, sauf par un contrat qui commence ce jour.
+    await db.update(schema.employees).set({ team: "Plonge" }).where(eq(schema.employees.id, id));
+    expect(await syncTeamsFromContracts("2099-01-02", { organizationId: A.org.id, daily: true })).toBe(0);
+    expect(await team()).toBe("Plonge");
+    await syncTeamsFromContracts("2099-01-01", { organizationId: A.org.id, daily: true });
+    expect(await team()).toBe("Bar");
+  });
+});

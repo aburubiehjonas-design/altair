@@ -16,6 +16,7 @@ import { CATEGORIES, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, CDD_REASONS, hcrPosit
 import { generateHrDocument, type DocOptions } from "./hr-documents";
 import { uploadEmployeeFile } from "./employee-space";
 import { signatureFileCategory } from "./signatures";
+import { syncTeamsFromContracts } from "./team";
 
 export class EmployeeFileError extends Error {}
 
@@ -213,7 +214,7 @@ export async function rectifyContract(ctx: AccessContext, contractId: string, in
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "contract.rectify", entityType: "employee_contract", entityId: c.id, establishmentId: e.establishmentId,
       before: c, after: row, reason });
     return row!;
-  });
+  }).then(async (r) => { await syncTeamsFromContracts(todayParis(), { organizationId: ctx.organizationId, employeeId: e.id, userId: ctx.userId }, dbx); return r; });
 }
 
 /* ------------------------------------------------------------------ Mutuelle */
