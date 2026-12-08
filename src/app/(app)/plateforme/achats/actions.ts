@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
-import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogOfferRestaurants, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogManager, updateCatalogItem } from "@/lib/services/platform-catalog";
+import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogOfferRestaurants, setOfferHiddenRestaurants, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogManager, updateCatalogItem } from "@/lib/services/platform-catalog";
 import type { FormState } from "@/components/ui/action-form";
 
 /** Chaque action relit le droit en base (super-administrateur ou responsable des achats) ; sinon « introuvable ». */
@@ -114,6 +114,15 @@ export async function setCatalogOfferRestaurantsAction(_p: FormState, f: FormDat
     const r = await setCatalogOfferRestaurants(a.userId, text(f, "id"), { restricted: f.get("mode") === "choisis", organizationIds: f.getAll("org").map(String) }, a.meta);
     const changes = [r.added ? `ajouté chez ${r.added}` : "", r.removed ? `retiré chez ${r.removed}` : ""].filter(Boolean).join(", ");
     return done(`${r.restricted ? `Réservé à ${r.restaurants} restaurant${r.restaurants > 1 ? "s" : ""}` : "Ouvert à tous les restaurants"}.${changes ? ` Prix ${changes}.` : ""}`);
+  } catch (e) { return fail(e); }
+}
+/** Restaurants pour lesquels ce prix est masqué dans Commander (v0.262), depuis Mercuriales › Références fournisseurs. */
+export async function setOfferHiddenRestaurantsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  try {
+    const r = await setOfferHiddenRestaurants(a.userId, text(f, "id"), f.getAll("org").map(String), a.meta);
+    revalidatePath("/achats", "layout");
+    return done(r.hidden ? `Masqué pour ${r.hidden} restaurant${r.hidden > 1 ? "s" : ""} sur ${r.total}, proposé aux autres.` : "Proposé à tous les restaurants.");
   } catch (e) { return fail(e); }
 }
 export async function deleteCatalogOfferAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.262.0] — 08/12/2026 — Masquer une référence fournisseur restaurant par restaurant
+
+### Ajouté (Jonas, 08/12/2026 : « Référence fournisseur quand je masque je souhaite mettre pour quel restaurant et sélectionner ceux à qui c'est masqué et ceux à qui c'est pas masqué »)
+- **Mercuriales › Références fournisseurs** : pour un prix venu de la Base Achats, « Masquer… » ouvre la liste des restaurants abonnés à Achats, chacun « Masqué » ou « Visible » (cases à cocher, « Tous » / « Aucun »), puis « Enregistrer ». Le bouton indique ensuite « Masqué pour n/N ». Le prix reste dans la mercuriale du restaurant (« Masqué dans Commandes ») ; seul Commander ne le propose plus.
+- Le choix est gardé dans la base (`platform_offer_hidden`, migration `0162_offres_masquees_restaurants`) : un restaurant qui reçoit le prix plus tard (nouvel abonné, prix rendu après une restriction) le reçoit déjà masqué s'il est coché. Mise à jour d'un prix de la base : l'état masqué de chaque restaurant ne change pas.
+- Réservé à l'administration ALTAIR (super-administrateur ou responsable des achats, `setOfferHiddenRestaurants`), audit dans le journal de chaque restaurant et dans celui de la plateforme. Un prix propre au compte (non relié à la base) garde le simple « Masquer / Afficher ».
+
 ## [0.261.0] — 07/12/2026 — Réception produit par produit, écarts envoyés dans la demande d'avoir
 
 ### Ajouté (Jonas, 07/12/2026 : « en cliquant sur chaque produit livré reçu […] petit pop-up au centre […] quantité commandée à côté reçue […] + ou − […] prix commandé et à côté prix reçu […] commentaire facultatif […] enregistrer » ; « si moins ou pas bon mettre en rouge » ; maquette validée par carte)
