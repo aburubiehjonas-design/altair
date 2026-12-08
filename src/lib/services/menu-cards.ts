@@ -9,7 +9,7 @@ import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  MAX_CARD_BYTES, SEASONS, cardEditsSchema, cleanEdits, isSeason, parseItems,
+  MAX_CARD_BYTES, SEASONS, frMegabytes, cardEditsSchema, cleanEdits, isSeason, parseItems,
   type CardEdits, type CardItem, type Season,
 } from "@/lib/carte/rules";
 import { CardReadError, readCardPdf } from "@/lib/carte/pdf-read";
@@ -59,7 +59,7 @@ export async function uploadMenuCard(ctx: AccessContext, input: { establishmentI
   assertPermission(ctx, "marketing.manage");
   const e = await requireEstablishment(ctx, input.establishmentId, dbx);
   if (!input.bytes.length) throw new MenuCardError("Choisissez le PDF de votre carte.");
-  if (input.bytes.length > MAX_CARD_BYTES) throw new MenuCardError("Le PDF dépasse 4,5 Mo : enregistrez-le en « taille réduite » ou « qualité impression standard ».");
+  if (input.bytes.length > MAX_CARD_BYTES) throw new MenuCardError(`Le PDF fait ${frMegabytes(input.bytes.length)} : ${frMegabytes(MAX_CARD_BYTES)} au plus. Enregistrez-le en « taille réduite » ou « qualité impression standard ».`);
   if (Buffer.from(input.bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") throw new MenuCardError("Ce fichier n'est pas un PDF : exportez votre carte en PDF.");
   if (input.season && !isSeason(input.season)) throw new MenuCardError("Saison inconnue.");
   let read;

@@ -2,12 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { MAX_CARD_PAGES, SEASONS } from "@/lib/carte/rules";
+import { MAX_CARD_BYTES, MAX_CARD_PAGES, SEASONS, frMegabytes } from "@/lib/carte/rules";
 import { listMenuCards } from "@/lib/services/menu-cards";
-import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { uploadMenuCardAction } from "./actions";
+import { CardUploadForm } from "./upload-form";
 
 export const metadata: Metadata = { title: "Ma carte" };
 const frDate = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
@@ -25,17 +24,10 @@ export default async function MaCartePage({ searchParams }: { searchParams: Prom
         description="Déposez votre carte en PDF : la mise en page reste la vôtre, et chaque texte devient modifiable à sa place (plats, descriptions, prix). Faites vos versions d'hiver et d'été, augmentez tous les prix en un geste, puis téléchargez le PDF prêt à imprimer." />
       {manage && est && (
         <Card className="mb-5" data-card-upload>
-          <CardTitle hint={`PDF exporté depuis votre logiciel (Canva, Word, InDesign…), ${MAX_CARD_PAGES} pages et 4,5 Mo au plus. Une carte scannée ou photographiée n'a pas de texte lisible : elle n'est pas encore prise en charge.`}>
+          <CardTitle hint={`PDF exporté depuis votre logiciel (Canva, Word, InDesign…), ${MAX_CARD_PAGES} pages et ${frMegabytes(MAX_CARD_BYTES)} au plus. Une carte scannée ou photographiée n'a pas de texte lisible : elle n'est pas encore prise en charge.`}>
             Déposer ma carte{scope.establishments.length > 1 ? ` · ${est.name}` : ""}
           </CardTitle>
-          <ActionForm action={uploadMenuCardAction} hidden={{ establishmentId: est.id }} submit="Déposer et modifier" pending="Lecture de la carte…" className="grid grid-cols-1 items-end gap-3 space-y-0 sm:grid-cols-4">
-            <div className="sm:col-span-2"><Label htmlFor="carte-pdf">Fichier PDF</Label>
-              <input id="carte-pdf" name="pdf" type="file" accept="application/pdf,.pdf" required
-                className="block w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-sm file:font-semibold" /></div>
-            <div><Label htmlFor="carte-title">Nom (facultatif)</Label><Input id="carte-title" name="title" maxLength={120} placeholder="Ma carte" /></div>
-            <div><Label htmlFor="carte-season">Saison</Label>
-              <Select id="carte-season" name="season" defaultValue=""><option value="">Toute l&apos;année</option>{Object.entries(SEASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></div>
-          </ActionForm>
+          <CardUploadForm establishmentId={est.id} />
         </Card>
       )}
       {rows.length === 0 ? (

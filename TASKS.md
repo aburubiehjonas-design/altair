@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing › Ma carte : dépôt des cartes de plus de 5 Mo et des cartes avec fondus (v0.278).
 - [x] Marketing › Affichage : vignettes des modèles (v0.277).
 - [x] Marketing › Affichage : formats Instagram, Facebook, Google actualité ; polices gratuites au choix et police du titre (v0.275).
 - [x] Marketing › Ma carte : carte PDF déposée par l'établissement, textes modifiables à leur place, prix en %, versions par saison, PDF à imprimer (v0.274).

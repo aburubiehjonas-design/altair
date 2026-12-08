@@ -400,6 +400,11 @@
 
 **Conséquence.** La paie et le coût du personnel suivent immédiatement la modification ; le motif n'est plus demandé pour une modification directe, la trace d'audit en tient lieu.
 
+## ADR-240 — Ma carte : dépôt en morceaux plutôt qu'une limite d'envoi relevée (v0.278, 08/12/2026)
+- Contexte : la carte de Jonas (6,8 Mo) dépassait la limite des actions serveur (5 Mo) et du proxy Nginx (6 Mo, réglé une seule fois à l'installation du serveur) ; le dépôt finissait sur la page d'erreur générale.
+- Décision : le navigateur découpe le PDF en morceaux de 3 Mo, chacun envoyé par une action serveur ; les morceaux sont rangés dans le dossier temporaire du conteneur (tmpfs) au nom de l'utilisateur et de l'organisation, réassemblés une seule fois puis effacés (1 h au plus). Carte limitée à 25 Mo.
+- Conséquences : aucune modification du serveur ni de la configuration Nginx ; la mémoire reste bornée (morceaux de 3 Mo, une carte de 25 Mo au plus) ; une seule instance de l'application suppose que les morceaux arrivent au même conteneur (K-379).
+
 ## ADR-239 — Polices d'affiche gratuites : chasses générées, intégrées au PDF (v0.275, 08/12/2026)
 - Contexte : Jonas veut plusieurs polices au choix, visibles en direct (08/12/2026) ; la mise en page doit être la même dans l'aperçu et le PDF.
 - Décision : 10 polices SIL OFL 1.1 (Google Fonts), graisses fixées et réduites aux caractères latins imprimables, sauf celles à nom réservé (fichier d'origine) ; chasses en millièmes de cadratin générées dans `fonts.ts` pour `textWidth` ; PDF par `@pdf-lib/fontkit` en sous-ensemble, crénage et ligatures coupés ; aperçu par @font-face chargé à la demande puis redessiné. Une police sans gras reste à 400 (pas de faux gras). Formats des réseaux = tailles libres en pixels nommées, sans migration.

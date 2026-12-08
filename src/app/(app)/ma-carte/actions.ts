@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { CardUploadError, putCardChunk, startCardUpload, takeCardUpload } from "@/lib/carte/upload-staging";
 import { MenuCardError, archiveMenuCard, duplicateMenuCard, saveMenuCard, uploadMenuCard } from "@/lib/services/menu-cards";
 import type { CardEdits } from "@/lib/carte/rules";
 import type { FormState } from "@/components/ui/action-form";
@@ -14,17 +15,43 @@ function fail(e: unknown): FormState {
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
 
-/** Dépôt du PDF de la carte : lecture page par page, puis ouverture de l'éditeur. */
-export async function uploadMenuCardAction(_p: FormState, f: FormData): Promise<FormState> {
+type UploadResult<T> = ({ ok: true } & T) | { ok: false; message: string };
+function uploadFail(e: unknown): { ok: false; message: string } {
+  if (e instanceof CardUploadError || e instanceof MenuCardError || e instanceof PermissionDeniedError) return { ok: false, message: e.message };
+  console.error("[ma-carte] dépôt", e);
+  return { ok: false, message: "Erreur technique : la carte n'a pas été enregistrée. Réessayez dans un instant." };
+}
+
+/**
+ * Dépôt du PDF de la carte (v0.278), en trois temps pour accepter les cartes lourdes :
+ * ouverture du dépôt, envoi des morceaux de 3 Mo, puis lecture page par page et création de la carte.
+ */
+export async function startMenuCardUploadAction(input: { size: number; fileName: string }): Promise<UploadResult<{ uploadId: string; chunks: number; chunkBytes: number }>> {
   const s = await requirePage("marketing.manage");
-  const file = f.get("pdf");
-  if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez le PDF de votre carte." };
-  let id: string;
   try {
-    id = await uploadMenuCard(s.ctx, { establishmentId: str(f, "establishmentId"), fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()), title: str(f, "title"), season: str(f, "season") });
-  } catch (e) { return fail(e); }
+    return { ok: true, ...(await startCardUpload({ organizationId: s.ctx.organizationId, userId: s.ctx.userId }, input)) };
+  } catch (e) { return uploadFail(e); }
+}
+
+export async function putMenuCardChunkAction(f: FormData): Promise<UploadResult<object>> {
+  const s = await requirePage("marketing.manage");
+  try {
+    const chunk = f.get("chunk");
+    if (!(chunk instanceof Blob)) return { ok: false, message: "Envoi incomplet : redéposez la carte." };
+    await putCardChunk({ organizationId: s.ctx.organizationId, userId: s.ctx.userId }, str(f, "uploadId"), Number(str(f, "index")), new Uint8Array(await chunk.arrayBuffer()));
+    return { ok: true };
+  } catch (e) { return uploadFail(e); }
+}
+
+export async function finishMenuCardUploadAction(input: { uploadId: string; establishmentId: string; title: string; season: string }): Promise<UploadResult<{ id: string }>> {
+  let id: string;
+  const s = await requirePage("marketing.manage");
+  try {
+    const { bytes, fileName } = await takeCardUpload({ organizationId: s.ctx.organizationId, userId: s.ctx.userId }, input.uploadId);
+    id = await uploadMenuCard(s.ctx, { establishmentId: input.establishmentId, fileName, bytes, title: input.title, season: input.season });
+  } catch (e) { return uploadFail(e); }
   revalidatePath("/ma-carte");
-  redirect(`/ma-carte/${id}`);
+  return { ok: true, id };
 }
 
 /** Appelée par l'éditeur : textes modifiés, titre et saison. */

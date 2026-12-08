@@ -62,8 +62,15 @@ export async function readCardPdf(bytes: Uint8Array): Promise<ReadCard> {
   gt.Path2D ??= napi.Path2D;
   gt.ImageData ??= napi.ImageData;
   gt.DOMMatrix ??= napi.DOMMatrix;
+  // Les groupes de transparence (ombres, fondus) demandent des toiles intermédiaires : on fournit la fabrique,
+  // sinon la copie de pdf.js embarquée par unpdf ne trouve pas @napi-rs/canvas et le rendu échoue (v0.278).
+  class NapiCanvasFactory {
+    create(w: number, h: number) { const canvas = createCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))); return { canvas, context: canvas.getContext("2d") }; }
+    reset(cc: { canvas: { width: number; height: number } }, w: number, h: number) { cc.canvas.width = Math.max(1, Math.ceil(w)); cc.canvas.height = Math.max(1, Math.ceil(h)); }
+    destroy(cc: { canvas: { width: number; height: number } | null; context: unknown }) { if (cc.canvas) { cc.canvas.width = 0; cc.canvas.height = 0; } cc.canvas = null; cc.context = null; }
+  }
   let doc;
-  try { doc = await getDocumentProxy(bytes.slice()); } catch (e) {
+  try { doc = await getDocumentProxy(bytes.slice(), { CanvasFactory: NapiCanvasFactory } as never); } catch (e) {
     throw new CardReadError(/password/i.test(String(e)) ? "Ce PDF est protégé par un mot de passe : enregistrez-le sans protection." : "Ce fichier n'est pas un PDF lisible.");
   }
   if (doc.numPages > MAX_CARD_PAGES) throw new CardReadError(`La carte fait ${doc.numPages} pages : ${MAX_CARD_PAGES} au plus.`);
@@ -73,12 +80,20 @@ export async function readCardPdf(bytes: Uint8Array): Promise<ReadCard> {
   for (let n = 1; n <= doc.numPages; n++) {
     const page = await doc.getPage(n);
     const vp = page.getViewport({ scale: 1 });
-    const scale = Math.min(3, 2000 / Math.max(vp.width, vp.height));
-    const rv = page.getViewport({ scale });
-    const canvas = createCanvas(Math.round(rv.width), Math.round(rv.height));
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvasContext: ctx as never, viewport: rv, canvas: canvas as never } as never).promise;
+    // Une page qui ne se dessine pas est retentée plus petite avant d'abandonner avec un message clair.
+    let scale = Math.min(3, 2000 / Math.max(vp.width, vp.height));
+    let canvas = createCanvas(1, 1);
+    for (let attempt = 0; ; attempt++) {
+      const rv = page.getViewport({ scale });
+      canvas = createCanvas(Math.round(rv.width), Math.round(rv.height));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      try { await page.render({ canvasContext: ctx as never, viewport: rv, canvas: canvas as never } as never).promise; break; } catch (err) {
+        console.error(`[ma-carte] rendu de la page ${n} (essai ${attempt + 1})`, err);
+        if (attempt >= 1) throw new CardReadError(`La page ${n} de ce PDF n'a pas pu être affichée. Réenregistrez la carte depuis votre logiciel (Fichier › Exporter en PDF, qualité standard) et réessayez.`);
+        scale = Math.min(scale, 1200 / Math.max(vp.width, vp.height));
+      }
+    }
     const png = Buffer.from(await canvas.encode("png"));
     const view = page.view as number[];
     pages.push({ n, w: vp.width, h: vp.height, ox: view[0]!, top: view[3]!, rotate: page.rotate ?? 0, png, pxW: canvas.width, pxH: canvas.height });

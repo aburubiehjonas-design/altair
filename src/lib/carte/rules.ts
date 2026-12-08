@@ -36,8 +36,13 @@ export type CardPage = { n: number; w: number; h: number };
 /** Modifications d'une version de la carte : nouveau texte par élément (chaîne vide = texte effacé). */
 export type CardEdits = Record<string, string>;
 
-/** Sous la limite des envois du site (5 Mo, formulaire compris). */
-export const MAX_CARD_BYTES = 4.5 * 1024 * 1024;
+/** Taille maximale d'une carte (v0.278 : 25 Mo, envoyée en morceaux ; 4,5 Mo avant). */
+export const MAX_CARD_BYTES = 25 * 1024 * 1024;
+/** Envoi en morceaux (v0.278) : chaque morceau reste sous la limite d'une action serveur (5 Mo) et du proxy (6 Mo). */
+export const CARD_CHUNK_BYTES = 3 * 1024 * 1024;
+export const cardChunkCount = (size: number) => Math.max(1, Math.ceil(size / CARD_CHUNK_BYTES));
+/** « 6,8 Mo » */
+export const frMegabytes = (bytes: number) => `${(Math.round((bytes / (1024 * 1024)) * 10) / 10).toLocaleString("fr-FR")} Mo`;
 export const MAX_CARD_PAGES = 8;
 export const MAX_ITEM_TEXT = 300;
 

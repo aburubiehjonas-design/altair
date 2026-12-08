@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, PDFName, PDFOperator, PDFOperatorNames, StandardFonts, popGraphicsState, pushGraphicsState, rgb } from "pdf-lib";
 import { extractText, getDocumentProxy } from "unpdf";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import {
@@ -27,6 +27,23 @@ async function sampleCard(): Promise<Uint8Array> {
     p.drawText(pr!, { x: 520 - bold.widthOfTextAtSize(pr!, 13), y: 655 - i * 28, size: 13, font: bold, color: rgb(0.15, 0.1, 0.1) });
   });
   p.drawText("Prix nets, service compris", { x: 210, y: 60, size: 10, font: it, color: rgb(0.4, 0.4, 0.4) });
+  return d.save();
+}
+
+/** Carte avec un fondu (groupe de transparence), comme les ombres et calques exportés par Canva : son rendu
+ * demande des toiles intermédiaires, que pdf.js ne trouvait pas avant la v0.278 (dépôt en erreur). */
+async function fadedCard(): Promise<Uint8Array> {
+  const d = await PDFDocument.create();
+  const p = d.addPage([400, 300]);
+  const font = await d.embedFont(StandardFonts.Helvetica);
+  const gs = d.context.obj({ Type: "ExtGState", ca: 0.5, CA: 0.5 });
+  const form = d.context.stream("/GS1 gs 0.2 0.5 0.3 rg 20 20 200 100 re f", {
+    Type: "XObject", Subtype: "Form", BBox: [0, 0, 400, 300], Group: { S: "Transparency", I: true, K: false }, Resources: { ExtGState: { GS1: gs } },
+  });
+  p.node.setXObject(PDFName.of("Fondu"), d.context.register(form));
+  p.pushOperators(pushGraphicsState(), PDFOperator.of(PDFOperatorNames.DrawObject, [PDFName.of("Fondu")]), popGraphicsState());
+  p.drawText("Cocktail maison", { x: 40, y: 200, size: 18, font, color: rgb(0.1, 0.1, 0.1) });
+  p.drawText("12 €", { x: 300, y: 200, size: 18, font, color: rgb(0.1, 0.1, 0.1) });
   return d.save();
 }
 
@@ -116,5 +133,12 @@ describe("ma carte", () => {
     await expect(listMenuCards(B.ctx, [est])).rejects.toThrow();
     const audits = await db.select({ action: schema.auditLog.action }).from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.ctx.organizationId));
     expect(audits.map((a) => a.action)).toEqual(expect.arrayContaining(["menu_card.upload", "menu_card.update", "menu_card.duplicate", "menu_card.archive"]));
+  });
+
+  it("carte avec fondus et ombres (groupe de transparence) : lue sans erreur", async () => {
+    const fid = await uploadMenuCard(A.ctx, { establishmentId: est, fileName: "fondu.pdf", bytes: await fadedCard() });
+    const c = await getMenuCard(A.ctx, fid);
+    expect(c.items.map((i) => i.text)).toEqual(expect.arrayContaining(["Cocktail maison", "12 €"]));
+    expect((await menuCardPageImage(A.ctx, fid, 1))?.length).toBeGreaterThan(1000);
   });
 });
