@@ -361,3 +361,4 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - Un module masqué pour le compte (Finance, Réservations…) n'a pas encore de rôle par module : il en aura un quand il sera réactivé. En attendant, le rôle complet ou « Ajouter ou retirer des accès » (propriétaire) reste possible.
 - v0.253 : un même téléphone peut être appairé à plusieurs modules (un témoin par module). Sur Android, les icônes partagent les témoins de Chrome ; sur iPhone, chaque icône a son propre stockage (connexion ou appairage à refaire une fois dans l'icône si besoin).
 - v0.258 : zoom bloqué partout sur téléphone et tablette (choix de Jonas) ; une personne malvoyante ne peut plus agrandir la page, seulement la taille du texte du téléphone (réglages d'accessibilité).
+- v0.267 : sur un appareil appairé, un compte peut maintenant se connecter (pour une autre application). Sur une tablette partagée, penser à se déconnecter après usage.
