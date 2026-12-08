@@ -145,16 +145,32 @@ export type Rounding = keyof typeof ROUNDINGS;
  * (virgule, « € » collé ou non). Calcul en centimes entiers, jamais en flottant.
  */
 export function bumpPrice(text: string, percentTenths: number, rounding: Rounding): string | null {
+  return adjustPrice(text, { percentTenths }, rounding);
+}
+
+/** Changement de prix : en pour cent (dixièmes de %, 35 = +3,5 %) ou en euros (centimes, 100 = +1 €, -50 = -0,50 €). */
+export type PriceChange = { percentTenths: number } | { euroCents: number };
+
+/** Nouveau prix après un changement en % ou en € ; jamais sous 0 €. */
+export function adjustPrice(text: string, change: PriceChange, rounding: Rounding): string | null {
   const t = text.trim();
   if (!PRICE_RE.test(t)) return null;
   const m = /(\d{1,4})(?:([.,])(\d{1,2}))?/.exec(t)!;
   const cents = Number(m[1]) * 100 + (m[3] ? Number(m[3].padEnd(2, "0")) : 0);
   const step = rounding === "0.5" ? 50 : rounding === "0.1" ? 10 : 1;
-  const raw = Math.ceil((cents * (1000 + percentTenths)) / 1000);
+  const raw = "euroCents" in change ? cents + change.euroCents : Math.ceil((cents * (1000 + change.percentTenths)) / 1000);
   const next = Math.max(0, Math.ceil(raw / step) * step);
   const euros = Math.floor(next / 100), c = next % 100;
   const num = m[3] || c !== 0 ? `${euros}${m[2] ?? ","}${String(c).padStart(2, "0")}` : String(euros);
   return t.slice(0, m.index) + num + t.slice(m.index + m[0].length);
+}
+
+/** Montant saisi en euros (« 1 », « +2 », « -0,50 », « 1,5 € ») en centimes ; null si illisible, nul ou au-delà de 100 €. */
+export function parseEuroChange(raw: string): number | null {
+  const m = /^([+-]?)(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(raw.replace(/−/g, "-").replace(/\s|€|eur(os?)?/gi, ""));
+  if (!m) return null;
+  const cents = (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 100 + Number((m[3] ?? "0").padEnd(2, "0")));
+  return cents === 0 || Math.abs(cents) > 10_000 ? null : cents;
 }
 
 /** Nom de fichier d'export : « carte-hiver-2026.pdf ». */
@@ -189,12 +205,13 @@ export function cleanEdits(items: CardItem[], edits: CardEdits): CardEdits {
   return out;
 }
 
-/** Hausse de tous les prix de la carte (en dixièmes de %, ex. 35 = +3,5 %), sur le texte affiché aujourd'hui. */
-export function bumpAllPrices(items: CardItem[], edits: CardEdits, percentTenths: number, rounding: Rounding): { edits: CardEdits; changed: number } {
+/** Hausse de tous les prix de la carte (en dixièmes de %, ex. 35 = +3,5 %, ou en euros), sur le texte affiché aujourd'hui. */
+export function bumpAllPrices(items: CardItem[], edits: CardEdits, change: number | PriceChange, rounding: Rounding): { edits: CardEdits; changed: number } {
+  const c: PriceChange = typeof change === "number" ? { percentTenths: change } : change;
   const out: CardEdits = { ...edits };
   let changed = 0;
   for (const it of items) {
-    const next = bumpPrice(itemText(it, edits), percentTenths, rounding);
+    const next = adjustPrice(itemText(it, edits), c, rounding);
     if (next !== null && next !== itemText(it, edits)) { out[it.id] = next; changed += 1; }
   }
   return { edits: cleanEdits(items, out), changed };
