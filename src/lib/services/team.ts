@@ -251,6 +251,91 @@ export async function addContract(ctx: AccessContext, employeeId: string, input:
   });
 }
 
+/* ── Corriger ou supprimer un contrat saisi par erreur (v0.289, demande du porteur du 08/12 : « je me suis trompé sur la date […] impossible de changer ? ») ── */
+
+/** Un contrat ou un avenant signé (signature électronique) ne se corrige plus : on le termine ou on fait un avenant. */
+async function assertNotSigned(dbx: DB, organizationId: string, contractId: string) {
+  const SR = schema.signatureRequests;
+  const [signed] = await dbx.select({ id: SR.id }).from(SR)
+    .where(and(eq(SR.organizationId, organizationId), eq(SR.contractId, contractId), inArray(SR.kind, ["contrat", "avenant"]), eq(SR.status, "signe"))).limit(1);
+  if (signed) throw new TeamError("Ce contrat a été signé par le salarié : il ne se corrige plus. Terminez-le ou créez un avenant.");
+}
+
+/** Annule les demandes de signature encore en attente : le document envoyé ne correspond plus au contrat. */
+async function cancelPendingSignatures(tx: DB, organizationId: string, contractId: string) {
+  const SR = schema.signatureRequests;
+  await tx.update(SR).set({ status: "annule", codeHash: null })
+    .where(and(eq(SR.organizationId, organizationId), eq(SR.contractId, contractId), eq(SR.status, "en_attente")));
+}
+
+const dayBeforeIso = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Corrige un contrat ou un avenant saisi par erreur (dates comprises), tant qu'il n'est pas signé. La correction remplace
+ * la saisie (pas d'avenant) ; l'avant, l'après et le motif sont au journal. Un mois clôturé reste refusé.
+ */
+export async function correctContract(ctx: AccessContext, contractId: string, input: ContractInput & { reason?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  const C = schema.employeeContracts;
+  const [c] = await dbx.select().from(C).where(and(eq(C.id, contractId), eq(C.organizationId, ctx.organizationId)));
+  const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
+  if (!c || !emp) throw new TeamError("Contrat introuvable.");
+  const reason = (input.reason ?? "").trim();
+  if (reason.length < 3) throw new TeamError("Indiquez le motif de la correction (ex. « mauvaise date de début »).");
+  if (reason.length > 500) throw new TeamError("Motif : 500 caractères au plus.");
+  const data = contractSchema.parse(input);
+  await assertNotSigned(dbx, ctx.organizationId, c.id);
+  const contracts = await dbx.select().from(C).where(eq(C.employeeId, c.employeeId));
+  const prev = c.amendsId ? contracts.find((x) => x.id === c.amendsId) : undefined;
+  const next = contracts.find((x) => x.amendsId === c.id);
+  // Une version suivante (avenant) garde sa date : la fin de cette version reste la veille de l'avenant.
+  const endDate = next ? c.endDate : data.endDate;
+  if (prev && data.startDate <= prev.startDate) throw new TeamError(`L'avenant doit prendre effet après le ${prev.startDate.split("-").reverse().join("/")} (début de la version précédente).`);
+  if (next && data.startDate >= next.startDate) throw new TeamError(`Le contrat doit commencer avant son avenant du ${next.startDate.split("-").reverse().join("/")}.`);
+  if (endDate && endDate < data.startDate) throw new TeamError("La date de fin est avant la date de début.");
+  const chainIds = new Set([c.id, prev?.id, next?.id].filter(Boolean) as string[]);
+  const overlap = contracts.filter((x) => !chainIds.has(x.id)).find((x) => x.startDate <= (endDate ?? "9999-12-31") && (x.endDate ?? "9999-12-31") >= data.startDate);
+  if (overlap) throw new TeamError(`Un autre contrat couvre déjà cette période (depuis le ${overlap.startDate.split("-").reverse().join("/")}).`);
+  const from = [c.startDate, data.startDate].sort()[0]!;
+  const to = [c.endDate ?? "9999-12-31", endDate ?? "9999-12-31"].sort().at(-1)!;
+  await assertEmployeePeriodOpen(dbx, ctx.organizationId, emp.id, { from, to }, [emp.establishmentId], (m) => new TeamError(m));
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.update(C).set({ ...data, endDate, endReason: next ? c.endReason : (endDate ? c.endReason : null), updatedAt: new Date() }).where(eq(C.id, c.id)).returning();
+    if (prev && data.startDate !== c.startDate) await tx.update(C).set({ endDate: dayBeforeIso(data.startDate), updatedAt: new Date() }).where(eq(C.id, prev.id));
+    await cancelPendingSignatures(tx as unknown as DB, ctx.organizationId, c.id);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "contract.correct", entityType: "employee_contract", entityId: c.id, establishmentId: emp.establishmentId, before: c, after: row, reason });
+    return row!;
+  });
+}
+
+/**
+ * Supprime un contrat ou un avenant saisi par erreur : seulement la dernière version, jamais signée, sans DPAE enregistrée.
+ * Un avenant supprimé rend à la version précédente sa date de fin d'origine.
+ */
+export async function deleteContract(ctx: AccessContext, contractId: string, reasonIn: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  const C = schema.employeeContracts;
+  const [c] = await dbx.select().from(C).where(and(eq(C.id, contractId), eq(C.organizationId, ctx.organizationId)));
+  const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
+  if (!c || !emp) throw new TeamError("Contrat introuvable.");
+  const reason = reasonIn.trim();
+  if (reason.length < 3) throw new TeamError("Indiquez pourquoi ce contrat est supprimé (ex. « saisi en double »).");
+  await assertNotSigned(dbx, ctx.organizationId, c.id);
+  const contracts = await dbx.select().from(C).where(eq(C.employeeId, c.employeeId));
+  if (contracts.some((x) => x.amendsId === c.id)) throw new TeamError("Supprimez d'abord l'avenant qui suit ce contrat.");
+  if (!c.amendsId && c.dpaeStatus) throw new TeamError("Une DPAE est enregistrée sur ce contrat : effacez-la d'abord (bloc DPAE), puis supprimez le contrat.");
+  await assertEmployeePeriodOpen(dbx, ctx.organizationId, emp.id, { from: c.startDate, to: c.endDate ?? "9999-12-31" }, [emp.establishmentId], (m) => new TeamError(m));
+  const prev = c.amendsId ? contracts.find((x) => x.id === c.amendsId) : undefined;
+  await dbx.transaction(async (tx) => {
+    if (prev) await tx.update(C).set({ endDate: c.endDate, endReason: c.endDate ? c.endReason : null, updatedAt: new Date() }).where(eq(C.id, prev.id));
+    await cancelPendingSignatures(tx as unknown as DB, ctx.organizationId, c.id);
+    await tx.delete(C).where(eq(C.id, c.id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "contract.delete", entityType: "employee_contract", entityId: c.id, establishmentId: emp.establishmentId, before: c, reason });
+  });
+}
+
 export const DPAE_STATUSES = ["enregistree", "non_concernee_declaree"] as const;
 export type DpaeInput = { status: string | null; declaredOn?: string | null; reference?: string | null; note?: string | null };
 

@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.289.0] — 08/12/2026 — Corriger ou supprimer un contrat saisi par erreur
+
+### Corrigé (Jonas, 08/12/2026 : « j'ai créé un contrat mais je me suis trompé sur la date, j'ai mis demain et c'était aujourd'hui : impossible de changer ? »)
+- Fiche salarié › Contrats : **« Corriger la saisie »** sur chaque contrat et avenant (menu Actions et liste « Tous les contrats et avenants ») : tous les champs, dates comprises, avec un motif. La correction remplace la saisie (pas d'avenant) ; l'avant, l'après et le motif sont au journal (`correctContract`, audit `contract.correct`). Un avenant corrigé déplace la fin de la version précédente à la veille. Refusé si le contrat est signé par le salarié (le terminer ou faire un avenant), ou sur un mois clôturé ; une demande de signature en attente est annulée.
+- **« Supprimer (saisi par erreur) »** : la dernière version seulement, jamais signée, sans DPAE enregistrée ; un avenant supprimé rend à la version précédente sa date de fin (`deleteContract`, audit `contract.delete`).
+- Un contrat qui commence plus tard (ex. demain) s'affiche « Contrat à venir » avec ses actions, au lieu de « Aucun contrat en cours » sans moyen d'agir.
+
 ## [0.288.0] — 08/12/2026 — Fournisseurs : masquer par restaurant ; « Trouver les logos » retiré
 
 ### Ajouté (Jonas, 08/12/2026 : « avoir option sur chaque fournisseur si masquée pour un restaurant ou non ou plusieurs »)

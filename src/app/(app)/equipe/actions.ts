@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { TeamError, addContract, createEmployee, deleteEmployee, endContract, recordDpae, setEmployeeArchived, setEmployeePlanningHidden, updateEmployee } from "@/lib/services/team";
+import { TeamError, addContract, correctContract, deleteContract, createEmployee, deleteEmployee, endContract, recordDpae, setEmployeeArchived, setEmployeePlanningHidden, updateEmployee } from "@/lib/services/team";
 import type { FormState } from "@/components/ui/action-form";
 import type { ExitOutcome } from "@/lib/services/employee-exit";
 import { AddressDirectoryError, searchAddresses, type AddressKind, type AddressSuggestion } from "@/lib/structure/address-directory";
@@ -82,6 +82,27 @@ export async function addContractAction(_p: ActionState, f: FormData): Promise<A
   } catch (e) { return toError(e); }
   revalidatePath("/equipe", "layout");
   redirect(`/equipe/${employeeId}?onglet=contrats${impact}`);
+}
+
+/** Corriger un contrat ou un avenant saisi par erreur (v0.289) : dates comprises, tant qu'il n'est pas signé. */
+export async function correctContractAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("team.manage");
+  const employeeId = str(f, "employeeId");
+  try {
+    await correctContract(s.ctx, str(f, "correctId"), { ...contractValues(f), reason: str(f, "correctReason") || null } as never);
+  } catch (e) { return toError(e); }
+  revalidatePath("/equipe", "layout");
+  redirect(`/equipe/${employeeId}?onglet=contrats&ok=corrige`);
+}
+
+/** Supprimer un contrat ou un avenant saisi par erreur (v0.289). */
+export async function deleteContractAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  const employeeId = str(f, "employeeId");
+  try { await deleteContract(s.ctx, str(f, "contractId"), str(f, "reason")); }
+  catch (e) { const r = toError(e); return { status: "error", message: r.message ?? "Erreur." }; }
+  revalidatePath("/equipe", "layout");
+  redirect(`/equipe/${employeeId}?onglet=contrats&ok=supprime`);
 }
 
 /** Ce que la sortie a retiré (accès ALTAIR, code PIN), en français simple. */

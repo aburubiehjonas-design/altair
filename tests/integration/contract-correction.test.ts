@@ -1,0 +1,79 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { TeamError, addContract, correctContract, createEmployee, deleteContract, recordDpae } from "@/lib/services/team";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Contrat saisi par erreur (v0.289) : corriger la date (ou tout champ) tant qu'il n'est pas signé, ou le supprimer. Données fictives.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, emp: string;
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+const base = { kind: "cdi", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" } as const;
+const C = schema.employeeContracts;
+const contractsOf = async (id: string) => db.select().from(C).where(eq(C.employeeId, id)).orderBy(C.startDate);
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Correction");
+  B = await makeTenant("Ailleurs");
+  const co = await createCompany(A.ctx, { legalName: "Correction SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Correction Paris" })).id;
+  emp = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Lina", birthName: "Exemple", contract: { ...base, startDate: "2027-03-02" } })).id;
+});
+afterAll(async () => { await pool.end(); });
+
+describe("corriger la saisie d'un contrat (v0.289)", () => {
+  it("date de début corrigée (demain → aujourd'hui), motif obligatoire, journal, droits et isolation", async () => {
+    const [c] = await contractsOf(emp);
+    await expect(correctContract(as("chef"), c!.id, { ...base, startDate: "2027-03-01", reason: "mauvaise date" })).rejects.toThrow(PermissionDeniedError);
+    await expect(correctContract(B.ctx, c!.id, { ...base, startDate: "2027-03-01", reason: "mauvaise date" })).rejects.toThrow(TeamError);
+    await expect(correctContract(A.ctx, c!.id, { ...base, startDate: "2027-03-01", reason: "" })).rejects.toThrow(/motif/);
+    await correctContract(A.ctx, c!.id, { ...base, startDate: "2027-03-01", reason: "mauvaise date de début" });
+    const [after] = await contractsOf(emp);
+    expect(after).toMatchObject({ id: c!.id, startDate: "2027-03-01" });
+    const [log] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "contract.correct")));
+    expect(log!.reason).toBe("mauvaise date de début");
+  });
+
+  it("avenant : la version précédente se termine la veille de la date corrigée ; l'avenant reste après le contrat", async () => {
+    const [root] = await contractsOf(emp);
+    const av = await addContract(A.ctx, emp, { ...base, weeklyHours: "39", startDate: "2027-04-01", amendsId: root!.id });
+    await expect(correctContract(A.ctx, av.id, { ...base, weeklyHours: "39", startDate: "2027-02-01", reason: "erreur" })).rejects.toThrow(/après le/);
+    await correctContract(A.ctx, av.id, { ...base, weeklyHours: "39", startDate: "2027-04-15", reason: "date d'effet" });
+    const [r, a] = await contractsOf(emp);
+    expect(r!.endDate).toBe("2027-04-14");
+    expect(a!.startDate).toBe("2027-04-15");
+    // Le contrat d'origine ne peut pas commencer après son avenant.
+    await expect(correctContract(A.ctx, r!.id, { ...base, startDate: "2027-05-01", reason: "erreur" })).rejects.toThrow(/avant son avenant/);
+  });
+
+  it("un contrat signé ne se corrige plus ; une demande en attente est annulée par la correction", async () => {
+    const [, av] = await contractsOf(emp);
+    const row = { organizationId: A.org.id, establishmentId: est, employeeId: emp, kind: "avenant", contractId: av!.id, title: "Avenant", fileName: "a.pdf", documentPdf: Buffer.from("%PDF"), documentSha256: "x".repeat(64),
+      tokenHash: "t1", signerEmail: "lina@exemple.test", employerName: "Correction SAS", expiresAt: new Date(Date.now() + 86_400_000), createdBy: A.ctx.userId };
+    const [pending] = await db.insert(schema.signatureRequests).values({ ...row, status: "en_attente" } as never).returning();
+    await correctContract(A.ctx, av!.id, { ...base, weeklyHours: "39", startDate: "2027-04-16", reason: "date" });
+    const [p] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, pending!.id));
+    expect(p!.status).toBe("annule");
+    await db.insert(schema.signatureRequests).values({ ...row, tokenHash: "t2", status: "signe" } as never);
+    await expect(correctContract(A.ctx, av!.id, { ...base, weeklyHours: "39", startDate: "2027-04-17", reason: "date" })).rejects.toThrow(/signé/);
+    await expect(deleteContract(A.ctx, av!.id, "erreur")).rejects.toThrow(/signé/);
+    await db.delete(schema.signatureRequests).where(eq(schema.signatureRequests.contractId, av!.id));
+  });
+
+  it("supprimer : la dernière version seulement ; l'avenant supprimé rend sa fin à la version précédente ; pas avec une DPAE", async () => {
+    const [root, av] = await contractsOf(emp);
+    await expect(deleteContract(A.ctx, root!.id, "erreur")).rejects.toThrow(/avenant qui suit/);
+    await deleteContract(A.ctx, av!.id, "avenant en double");
+    const list = await contractsOf(emp);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.endDate).toBeNull();
+    await recordDpae(A.ctx, root!.id, { status: "non_concernee_declaree", note: "test" });
+    await expect(deleteContract(A.ctx, root!.id, "erreur")).rejects.toThrow(/DPAE/);
+    await recordDpae(A.ctx, root!.id, { status: null });
+    await deleteContract(A.ctx, root!.id, "saisi par erreur");
+    expect(await contractsOf(emp)).toHaveLength(0);
+  });
+});
