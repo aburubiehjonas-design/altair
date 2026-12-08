@@ -1063,7 +1063,7 @@ await step("e-mails Gmail et signature électronique d'un contrat", async () => 
     await p.locator("[data-menu=ajouter-document] summary").click();
     await p.getByRole("menuitem", { name: "Générer un document" }).click();
     await p.locator("label", { hasText: "Contrat de travail" }).first().click();
-    await p.getByRole("button", { name: "Envoyer pour signature" }).click();
+    await p.getByRole("button", { name: "Envoyer au salarié pour signature" }).click();
     await p.getByText("Document envoyé pour signature : le salarié a reçu le lien par e-mail.").waitFor();
     const to = `${first.toLowerCase()}@exemple.test`;
     const link = /#jeton=([\w-]+)/.exec((await mail("signature_demande", to)).text)[1];
