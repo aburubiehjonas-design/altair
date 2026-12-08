@@ -25,7 +25,7 @@ export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
   achats: ["purchases.view"], fournisseurs: ["purchases.view"], stocks: ["stock.view"], menus: ["recipes.view"],
   rh: ["team.view"], planning: ["team.view"], pointeuse: ["clock.view"],
   haccp: ["haccp.view"], service: ["tasks.view"], taches: ["tasks.view"], maintenance: ["maintenance.view"],
-  marketing: ["marketing.view"], studio: ["marketing.view"], "reseaux-sociaux": ["marketing.view"], referencement: ["marketing.view"],
+  marketing: ["marketing.view"], affichage: ["marketing.view"], studio: ["marketing.view"], "reseaux-sociaux": ["marketing.view"], referencement: ["marketing.view"],
   reputation: ["reviews.view"], reservations: ["reservations.view"], "plan-de-salle": ["floor.view"], clientele: ["customers.view"],
   gmail: ["mail.view"], commercial: ["quotes.view"], devis: ["quotes.view"],
   documents: ["documents.view"], conformite: ["compliance.view"], automatisations: ["automations.manage"],

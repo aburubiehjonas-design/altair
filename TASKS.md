@@ -2,6 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing › Affichage : affiches à imprimer par événement, PDF imprimeur avec fond perdu et traits de coupe (v0.266).
+- [ ] Marketing › Ma carte : carte du porteur en base verrouillée, versions de saison modifiables (attend le PDF de sa carte).
+- [ ] Marketing › Google (réponses aux avis automatiques, actualités, référencement 50+ sites) puis Instagram (banque de photos, publication sans doublon, retouche naturelle).
 - [x] RH : postes HCR en liste avec classification verrouillée, codes d'absence et règles de paie dans l'export du mois, bande d'heures jour par jour (journée de 8 h), notes internes retirées de la fiche salarié (v0.264).
 - [ ] Export du mois : acompte, saisie sur salaire, avantage en nature par jour + nombre par mois, emoji sur le shift (demande du 08/12).
 - [ ] Demande d'acompte par le salarié, visible dans Admin ; signature hebdomadaire du planning par le salarié avec alerte ; ligne notes/événements sous les dates du planning (demande du 08/12).

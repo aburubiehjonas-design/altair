@@ -399,3 +399,9 @@
 - Inchangé : un mois clos (`openPeriod`) bloque toute écriture ; correction motivée et annulation motivée restent possibles.
 
 **Conséquence.** La paie et le coût du personnel suivent immédiatement la modification ; le motif n'est plus demandé pour une modification directe, la trace d'audit en tient lieu.
+
+## ADR-234 — Affichage : une seule mise en page en millimètres, polices standard du PDF (v0.266, 08/12/2026)
+**Contexte** : Jonas veut des affiches modifiables « ajustées au taille près à imprimer », avec fond perdu et repères, sans service payant.
+**Décision** : `layoutPoster` (règle pure) produit des opérations en millimètres ; le navigateur les peint sur un canvas pour l'aperçu et le PNG, le serveur les écrit avec pdf-lib. Les textes sont mesurés avec les métriques AFM des polices standard (Helvetica, Times) des deux côtés, donc l'ajustement automatique est identique à l'écran et au PDF. Couleurs en RVB (les imprimeurs en ligne convertissent) ; TrimBox/BleedBox renseignées.
+**Conséquences** : deux familles de polices seulement (Moderne, Classique) et le jeu de caractères WinAnsi (français complet, €, œ ; émojis retirés). Polices de marque et CMJN : plus tard si un imprimeur l'exige (K-369).
+

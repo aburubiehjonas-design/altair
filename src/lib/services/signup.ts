@@ -71,7 +71,7 @@ export const signupSchema = z.object({
   password: z.string({ error: "Mot de passe obligatoire" }).max(256, "Mot de passe trop long."),
   acceptTerms: z.literal(true, { error: "Acceptez les conditions d'utilisation et la politique de confidentialité pour continuer." }),
   /** Packs choisis (v0.194) : au moins un ; absent = les trois (anciens formulaires, scripts). */
-  modulePacks: z.array(z.enum(PACK_CODES, { error: "Module inconnu." })).min(1, "Choisissez au moins un module : HACCP, RH & Planning ou Achats.").max(PACK_CODES.length)
+  modulePacks: z.array(z.enum(PACK_CODES, { error: "Module inconnu." })).min(1, "Choisissez au moins un module : HACCP, RH & Planning, Achats ou Marketing.").max(PACK_CODES.length)
     .transform((l) => PACK_CODES.filter((c) => l.includes(c))).default([...PACK_CODES]),
 });
 export type SignupInput = z.input<typeof signupSchema>;
