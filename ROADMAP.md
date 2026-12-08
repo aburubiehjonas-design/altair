@@ -1,5 +1,6 @@
 # Feuille de route
 
+**08/12/2026 (v0.279)** : Canva relié par établissement dans Ma carte et Affichage (ouvrir, créer, rapporter).
 **08/12/2026 (v0.278)** : Ma carte, dépôt des cartes lourdes (25 Mo, envoi en morceaux) et des cartes Canva avec fondus.
 **08/12/2026 (v0.277)** : Affichage, vignettes réelles des modèles et des affiches enregistrées.
 

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing › Canva dans Ma carte et Affichage (v0.279) ; reste : créer l'application Canva d'ALTAIR et la faire valider (porteur, guide DEPLOYMENT.md).
 - [x] Marketing › Ma carte : dépôt des cartes de plus de 5 Mo et des cartes avec fondus (v0.278).
 - [x] Marketing › Affichage : vignettes des modèles (v0.277).
 - [x] Marketing › Affichage : formats Instagram, Facebook, Google actualité ; polices gratuites au choix et police du titre (v0.275).

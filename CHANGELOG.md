@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.279.0] — 08/12/2026 — Canva dans Ma carte et Affichage
+
+### Ajouté (Jonas, 08/12/2026 : « lier Canva à cette section […] chacun a sa partie » ; « l'intégrer directement au module Ma carte pour modifier sa carte, et au module Affichage quand je crée mes affichages avec mes modèles » ; « ou même en créer d'autres »)
+- **Compte Canva par établissement** (gratuit possible, jamais de compte partagé) : « Relier mon compte Canva » dans Ma carte et Affichage (OAuth 2.0 code + PKCE, `src/lib/services/canva.ts`), tutoriel en 4 étapes affiché tant que le compte n'est pas relié, puis nom du compte et « Délier ». Jetons chiffrés dans `integration_connections` (fournisseur `canva`, une ligne par établissement), rafraîchis au besoin (un jeton de rafraîchissement Canva ne sert qu'une fois) ; accès retiré = message « reliez de nouveau ».
+- **Ma carte › Modifier dans Canva** : le PDF de la version (textes modifiés compris) est importé chez Canva comme design modifiable (`POST /imports`), puis rouvert les fois suivantes. Le bouton **Retour** de l'éditeur Canva (jeton RS256 vérifié avec les clés publiques de Canva, `src/lib/canva/rules.ts`) ramène sur ALTAIR, qui exporte le design en PDF et en fait la nouvelle base de la carte : chaque texte et chaque prix redevient modifiable dans ALTAIR. « Récupérer depuis Canva » fait la même chose à la demande.
+- **Affichage › Modifier dans Canva** sur une affiche (PDF de l'affiche importé), et **Créer dans Canva** : design vierge au format choisi (A4, A3, carte DL, Instagram carré et portrait, story, Facebook, actualité Google). Au retour, le PDF et l'image PNG sont gardés (« Version Canva » avec aperçu et téléchargements ; liste « Créations Canva »). Une carte créée dans Canva devient une nouvelle carte de Ma carte.
+- Table `canva_designs` (migration 0170, cloisonnée par organisation). Identifiants de l'application Canva d'ALTAIR par secrets GitHub `CANVA_CLIENT_ID` / `CANVA_CLIENT_SECRET`, écrits dans `.env` au déploiement ; guide pas à pas dans DEPLOYMENT.md. Sans eux : « La liaison avec Canva arrive bientôt ».
+
 ## [0.278.0] — 08/12/2026 — Ma carte : dépôt des cartes lourdes et des cartes Canva
 
 ### Corrigé (Jonas, 08/12/2026 : « erreur à l'ajout de ma carte dans Ma carte », message « Une erreur est survenue »)

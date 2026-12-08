@@ -4,6 +4,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { MAX_CARD_BYTES, MAX_CARD_PAGES, SEASONS, frMegabytes } from "@/lib/carte/rules";
 import { listMenuCards } from "@/lib/services/menu-cards";
+import { canvaStatus, listCanvaDesigns } from "@/lib/services/canva";
+import { CanvaPanel } from "@/components/canva/canva-panel";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { CardUploadForm } from "./upload-form";
@@ -18,6 +20,9 @@ export default async function MaCartePage({ searchParams }: { searchParams: Prom
   const manage = hasPermission(s.ctx, "marketing.manage");
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const rows = await listMenuCards(s.ctx, scope.establishmentIds);
+  const canva = est ? await canvaStatus(s.ctx, est.id) : null;
+  const canvaDrafts = (await listCanvaDesigns(s.ctx, scope.establishmentIds, "carte")).filter((d) => !d.menuCardId);
+  const one = (k: string) => { const v = sp[k]; return typeof v === "string" ? v.slice(0, 300) : null; };
   return (
     <>
       <PageHeader eyebrow="Marketing" title="Ma carte"
@@ -28,6 +33,20 @@ export default async function MaCartePage({ searchParams }: { searchParams: Prom
             Déposer ma carte{scope.establishments.length > 1 ? ` · ${est.name}` : ""}
           </CardTitle>
           <CardUploadForm establishmentId={est.id} />
+        </Card>
+      )}
+      {est && canva && (
+        <CanvaPanel status={canva} establishmentId={est.id} establishmentName={scope.establishments.length > 1 ? est.name : undefined} back="/ma-carte" kind="carte"
+          manage={manage} notice={one("canva_relie")} error={one("canva_erreur")} />
+      )}
+      {canvaDrafts.length > 0 && (
+        <Card className="mb-5 p-0">
+          <div className="px-4 pt-4"><CardTitle hint="Cartes créées dans Canva, pas encore rapportées dans ALTAIR.">Créations Canva</CardTitle></div>
+          <ul className="divide-y divide-border">{canvaDrafts.map((d) => (
+            <li key={d.id}><Link href={`/ma-carte/canva/${d.id}`} className="flex items-center gap-2 px-4 py-3 text-sm hover:bg-surface-2" data-canva-draft={d.title}>
+              <span className="min-w-0 flex-1 truncate font-medium">{d.title}</span><span className="text-xs text-muted">créée le {frDate(d.updatedAt)}</span>
+            </Link></li>
+          ))}</ul>
         </Card>
       )}
       {rows.length === 0 ? (

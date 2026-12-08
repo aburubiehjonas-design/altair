@@ -153,6 +153,7 @@ export const teamDevelopmentVisible = (): boolean => SIDES["outils-secondaires"]
  * Le plus long préfixe trouvé l'emporte sur les chemins des modules.
  */
 const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
+  { prefix: "/canva", owner: "marketing" },
   { prefix: "/moi/pointer", owner: "rh" }, { prefix: "/moi/equipe", owner: "rh" },
   { prefix: "/ventes/challenges", owner: "autres-modules" },
   { prefix: "/finance", owner: "finance-pilotage" }, { prefix: "/tableau-de-bord", owner: "finance-pilotage" },

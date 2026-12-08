@@ -236,8 +236,10 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          CANVA_CLIENT_ID: ${{ secrets.CANVA_CLIENT_ID }}
+          CANVA_CLIENT_SECRET: ${{ secrets.CANVA_CLIENT_SECRET }}
         run: |
-          # Les secrets passent par l'entrée standard (une valeur par ligne : jeton GHCR, puis application Google facultative) :
+          # Les secrets passent par l'entrée standard (une valeur par ligne : jeton GHCR, puis applications Google et Canva facultatives) :
           # ils n'apparaissent ni dans la ligne de commande ni dans les journaux.
-          printf '%s\n%s\n%s' "$GHCR_TOKEN" "$GOOGLE_OAUTH_CLIENT_ID" "$GOOGLE_OAUTH_CLIENT_SECRET" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
+          printf '%s\n%s\n%s\n%s\n%s' "$GHCR_TOKEN" "$GOOGLE_OAUTH_CLIENT_ID" "$GOOGLE_OAUTH_CLIENT_SECRET" "$CANVA_CLIENT_ID" "$CANVA_CLIENT_SECRET" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
             "chmod +x /opt/altair/*.sh && GHCR_USER='${{ github.actor }}' /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'"

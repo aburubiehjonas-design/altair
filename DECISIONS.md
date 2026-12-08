@@ -400,6 +400,11 @@
 
 **Conséquence.** La paie et le coût du personnel suivent immédiatement la modification ; le motif n'est plus demandé pour une modification directe, la trace d'audit en tient lieu.
 
+## ADR-241 — Canva : un compte par établissement, PDF comme format d'échange (v0.279, 08/12/2026)
+- Contexte : Jonas veut modifier ses cartes et affiches dans Canva depuis ALTAIR, chaque restaurant avec « sa partie », sans rien payer.
+- Décision : application Canva publique unique d'ALTAIR (Connect API, OAuth code + PKCE) ; chaque établissement relie son propre compte (ligne `canva` dans integration_connections). Échange par PDF : import (`/imports`) pour ouvrir dans Canva, export PDF (+ PNG pour les affiches) au retour (return navigation, jeton RS256 vérifié avec les clés publiques de Canva). Pas d'Autofill (compte payant requis), pas de dossier ni de marque Canva.
+- Conséquences : fonctionne avec des comptes Canva gratuits ; une carte rapportée redevient modifiable dans ALTAIR (le PDF de Canva est relu) ; tout dépend de la validation de l'application par Canva (K-380).
+
 ## ADR-240 — Ma carte : dépôt en morceaux plutôt qu'une limite d'envoi relevée (v0.278, 08/12/2026)
 - Contexte : la carte de Jonas (6,8 Mo) dépassait la limite des actions serveur (5 Mo) et du proxy Nginx (6 Mo, réglé une seule fois à l'installation du serveur) ; le dépôt finissait sur la page d'erreur générale.
 - Décision : le navigateur découpe le PDF en morceaux de 3 Mo, chacun envoyé par une action serveur ; les morceaux sont rangés dans le dossier temporaire du conteneur (tmpfs) au nom de l'utilisateur et de l'organisation, réassemblés une seule fois puis effacés (1 h au plus). Carte limitée à 25 Mo.
