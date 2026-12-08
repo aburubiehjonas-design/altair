@@ -17,13 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.262.0",
+    version: "0.263.0",
     date: "2026-12-08",
     title: "HACCP : réceptions sur l'accueil, photo au nettoyage, accès contrôleur",
     highlights: [
       { text: "Une grande tuile « Contrôle à réception » sur l'accueil HACCP : elle compte les livraisons attendues aujourd'hui d'après vos commandes et celles déjà contrôlées.", href: "/haccp" },
       { text: "Plan de nettoyage : vous pouvez ajouter une photo (facultative) à chaque poste coché. Elle est gardée avec le nettoyage et ne se modifie plus.", href: "/haccp/nettoyage" },
       { text: "Contrôle d'hygiène : créez un lien avec QR code pour le contrôleur. Il voit seulement le HACCP de la période choisie, en lecture seule, et télécharge le PDF scellé. Vous coupez l'accès quand vous voulez.", href: "/haccp/controleur" },
+    ],
+  },
+  {
+    version: "0.262.0",
+    date: "2026-12-08",
+    title: "Masquer une référence fournisseur restaurant par restaurant",
+    highlights: [
+      { text: "Mercuriales › Références fournisseurs : « Masquer… » permet de choisir les restaurants pour lesquels ce prix est masqué dans Commander ; les autres continuent de le voir.", href: "/achats/mercuriales?vue=references" },
+      { text: "Un restaurant qui reçoit ce prix plus tard le reçoit déjà masqué s'il est coché." },
     ],
   },
   {

@@ -54,7 +54,7 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (08/12/2026, v0.262 « HACCP : réceptions sur l'accueil, photo au nettoyage, accès contrôleur »)
+## Terminé (08/12/2026, v0.263 « HACCP : réceptions sur l'accueil, photo au nettoyage, accès contrôleur »)
 - [x] Tuile « Contrôle à réception » sur l'accueil HACCP (livraisons attendues d'après les commandes)
 - [x] Photo facultative sur chaque poste de nettoyage coché
 - [x] Accès contrôleur HACCP : lien et QR code, période, durée, lecture seule, PDF scellé, coupure

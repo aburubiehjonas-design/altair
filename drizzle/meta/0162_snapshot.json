@@ -1,5 +1,5 @@
 {
-  "id": "49203c2c-52b4-4cab-91ea-48c139f6b66c",
+  "id": "524f0432-68e2-4429-9a5a-d58e0af45e26",
   "prevId": "7b39c080-ecba-4d93-98da-a90f20cc3ab4",
   "version": "7",
   "dialect": "postgresql",
@@ -5571,104 +5571,6 @@
         "checklist_templates_moment_ck": {
           "name": "checklist_templates_moment_ck",
           "value": "\"checklist_templates\".\"moment\" IS NULL OR \"checklist_templates\".\"moment\" IN ('ouverture', 'service', 'fermeture')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.cleaning_record_photos": {
-      "name": "cleaning_record_photos",
-      "schema": "",
-      "columns": {
-        "record_id": {
-          "name": "record_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "data": {
-          "name": "data",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mime": {
-          "name": "mime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "cleaning_record_photos_org_idx": {
-          "name": "cleaning_record_photos_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "cleaning_record_photos_record_id_cleaning_records_id_fk": {
-          "name": "cleaning_record_photos_record_id_cleaning_records_id_fk",
-          "tableFrom": "cleaning_record_photos",
-          "tableTo": "cleaning_records",
-          "columnsFrom": [
-            "record_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "cleaning_record_photos_organization_id_organizations_id_fk": {
-          "name": "cleaning_record_photos_organization_id_organizations_id_fk",
-          "tableFrom": "cleaning_record_photos",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "cleaning_record_photos_size_ck": {
-          "name": "cleaning_record_photos_size_ck",
-          "value": "\"cleaning_record_photos\".\"size\" <= 5242880"
         }
       },
       "isRLSEnabled": false
@@ -15820,25 +15722,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "scope": {
-          "name": "scope",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'conformite'"
-        },
-        "period_from": {
-          "name": "period_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "period_to": {
-          "name": "period_to",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -15929,12 +15812,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "inspection_shares_scope_ck": {
-          "name": "inspection_shares_scope_ck",
-          "value": "\"inspection_shares\".\"scope\" IN ('conformite', 'haccp') AND (\"inspection_shares\".\"scope\" = 'conformite' OR (\"inspection_shares\".\"period_from\" IS NOT NULL AND \"inspection_shares\".\"period_to\" IS NOT NULL AND \"inspection_shares\".\"period_from\" <= \"inspection_shares\".\"period_to\"))"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.integration_connections": {
@@ -28006,6 +27884,108 @@
       "compositePrimaryKeys": {
         "platform_offer_assignments_offer_id_organization_id_pk": {
           "name": "platform_offer_assignments_offer_id_organization_id_pk",
+          "columns": [
+            "offer_id",
+            "organization_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.platform_offer_hidden": {
+      "name": "platform_offer_hidden",
+      "schema": "",
+      "columns": {
+        "offer_id": {
+          "name": "offer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "platform_offer_hidden_org_idx": {
+          "name": "platform_offer_hidden_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "platform_offer_hidden_offer_id_platform_catalog_offers_id_fk": {
+          "name": "platform_offer_hidden_offer_id_platform_catalog_offers_id_fk",
+          "tableFrom": "platform_offer_hidden",
+          "tableTo": "platform_catalog_offers",
+          "columnsFrom": [
+            "offer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "platform_offer_hidden_organization_id_organizations_id_fk": {
+          "name": "platform_offer_hidden_organization_id_organizations_id_fk",
+          "tableFrom": "platform_offer_hidden",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "platform_offer_hidden_created_by_users_id_fk": {
+          "name": "platform_offer_hidden_created_by_users_id_fk",
+          "tableFrom": "platform_offer_hidden",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "platform_offer_hidden_offer_id_organization_id_pk": {
+          "name": "platform_offer_hidden_offer_id_organization_id_pk",
           "columns": [
             "offer_id",
             "organization_id"

@@ -11,7 +11,7 @@ export type CleaningZoneView = { id: string; name: string; tasks: { id: string; 
 
 type Shot = { blob: Blob; url: string };
 
-/** Postes à nettoyer, cochés au doigt, validés en une fois. v0.262 : une photo facultative par poste coché, réduite avant l'envoi. */
+/** Postes à nettoyer, cochés au doigt, validés en une fois. v0.263 : une photo facultative par poste coché, réduite avant l'envoi. */
 export function CleaningForm({ establishmentId, zones }: { establishmentId: string; zones: CleaningZoneView[] }) {
   const [s, action, pending] = useActionState(recordCleaningAction, idle);
   const [checked, setChecked] = useState<Set<string>>(new Set());

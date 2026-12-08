@@ -14,7 +14,8 @@ ALTER TABLE "inspection_shares" ADD COLUMN "period_to" date;--> statement-breakp
 ALTER TABLE "cleaning_record_photos" ADD CONSTRAINT "cleaning_record_photos_record_id_cleaning_records_id_fk" FOREIGN KEY ("record_id") REFERENCES "public"."cleaning_records"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cleaning_record_photos" ADD CONSTRAINT "cleaning_record_photos_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "cleaning_record_photos_org_idx" ON "cleaning_record_photos" USING btree ("organization_id");--> statement-breakpoint
-ALTER TABLE "inspection_shares" ADD CONSTRAINT "inspection_shares_scope_ck" CHECK ("inspection_shares"."scope" IN ('conformite', 'haccp') AND ("inspection_shares"."scope" = 'conformite' OR ("inspection_shares"."period_from" IS NOT NULL AND "inspection_shares"."period_to" IS NOT NULL AND "inspection_shares"."period_from" <= "inspection_shares"."period_to")));--> statement-breakpoint
+ALTER TABLE "inspection_shares" ADD CONSTRAINT "inspection_shares_scope_ck" CHECK ("inspection_shares"."scope" IN ('conformite', 'haccp') AND ("inspection_shares"."scope" = 'conformite' OR ("inspection_shares"."period_from" IS NOT NULL AND "inspection_shares"."period_to" IS NOT NULL AND "inspection_shares"."period_from" <= "inspection_shares"."period_to")));
+--> statement-breakpoint
 CREATE TRIGGER cleaning_record_photos_immutable BEFORE UPDATE OR DELETE ON cleaning_record_photos
   FOR EACH ROW EXECUTE FUNCTION altair_forbid_mutation();
 --> statement-breakpoint

@@ -17,7 +17,7 @@ export async function shareInfoAction(token: string): Promise<ShareInfo | null> 
   const { ip } = await requestMeta();
   if ((await countRecent(ip, "share", 15)) >= MAX_BAD_TOKENS) return null;
   try {
-    // Accès contrôleur HACCP (v0.262) : synthèse HACCP seulement ; sinon dossier de l'organisme (module Conformité).
+    // Accès contrôleur HACCP (v0.263) : synthèse HACCP seulement ; sinon dossier de l'organisme (module Conformité).
     if ((await shareScopeOf(String(token))) === "haccp") {
       const h = await publicHaccpShareView(String(token), ip);
       return { kind: "haccp", ...h, expiresAt: h.expiresAt.toISOString() };

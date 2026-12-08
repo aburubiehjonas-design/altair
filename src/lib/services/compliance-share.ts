@@ -98,7 +98,7 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 async function resolveShare(token: string, now: Date, dbx: DB) {
   if (!TOKEN_RE.test(token)) throw new ShareUnavailableError();
   const [share] = await dbx.select().from(S).where(eq(S.tokenHash, hashToken(token)));
-  // Un accès contrôleur HACCP (scope « haccp », v0.262) n'ouvre jamais le dossier complet de l'organisme.
+  // Un accès contrôleur HACCP (scope « haccp », v0.263) n'ouvre jamais le dossier complet de l'organisme.
   if (!share || share.scope !== "conformite" || shareState(share, now) !== "actif" || !share.createdBy) throw new ShareUnavailableError();
   const ctx = await loadAccessContext(share.createdBy, share.organizationId, dbx);
   if (!ctx || !hasPermission(ctx, "compliance.view") || !hasPermission(ctx, "documents.view")) throw new ShareUnavailableError();

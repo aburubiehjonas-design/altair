@@ -30,7 +30,7 @@ export type TaskCounter = { done: number; expected: number };
 
 /**
  * Compteurs « Aujourd'hui / Semaine / Mois » de l'accueil de la tablette HACCP (v0.160) : somme du fait sur l'attendu
- * (v0.262 : les livraisons attendues d'après les commandes y entrent),
+ * (v0.263 : les livraisons attendues d'après les commandes y entrent),
  * jours ouverts seulement, modules avec un objectif paramétré (la traçabilité, sans objectif, n'y entre pas).
  * La semaine commence le lundi ; la grille doit couvrir le mois en cours (31 jours jusqu'à aujourd'hui).
  */
@@ -90,7 +90,7 @@ export async function haccpDailyGrid(ctx: AccessContext, establishmentId: string
       .where(and(eq(L.organizationId, org), eq(L.establishmentId, establishmentId), isNull(L.cancelledAt), sql`${dayOf(L.takenAt)} BETWEEN ${from}::date AND ${to}::date`)).groupBy(sql`1`),
     dbx.select({ day: sql<string>`${dayOf(RC.receivedAt)}::text`, n: sql<number>`count(*)::int` }).from(RC)
       .where(and(eq(RC.organizationId, org), eq(RC.establishmentId, establishmentId), isNull(RC.cancelledAt), sql`${dayOf(RC.receivedAt)} BETWEEN ${from}::date AND ${to}::date`)).groupBy(sql`1`),
-    // Livraisons attendues (v0.262) : bons envoyés ou confirmés au jour prévu, bons reçus au jour de réception (module Achats).
+    // Livraisons attendues (v0.263) : bons envoyés ou confirmés au jour prévu, bons reçus au jour de réception (module Achats).
     dbx.select({ day: sql<string>`(CASE WHEN ${PO.status} = 'received' THEN ${PO.receivedDate} ELSE ${PO.expectedDate} END)::text`, n: sql<number>`count(*)::int` }).from(PO)
       .where(and(eq(PO.organizationId, org), eq(PO.establishmentId, establishmentId), isNull(PO.cancelledAt), sql`${PO.status} IN ('sent', 'confirmed', 'received')`,
         sql`(CASE WHEN ${PO.status} = 'received' THEN ${PO.receivedDate} ELSE ${PO.expectedDate} END) BETWEEN ${from}::date AND ${to}::date`)).groupBy(sql`1`),

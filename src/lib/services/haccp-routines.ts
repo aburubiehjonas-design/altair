@@ -280,7 +280,7 @@ export async function cleaningDueOn(ctx: AccessContext, establishmentId: string,
 }
 
 /**
- * Postes nettoyés, validés en une fois. v0.262 : une photo facultative par poste (photos[taskId]), enregistrée avec le nettoyage
+ * Postes nettoyés, validés en une fois. v0.263 : une photo facultative par poste (photos[taskId]), enregistrée avec le nettoyage
  * et jamais modifiée ensuite (déclencheur « ajout seul »).
  */
 export async function recordCleaning(ctx: AccessContext, input: { establishmentId: string; taskIds: string[]; comment?: string | null }, dbx: DB = defaultDb, photos: Record<string, Uint8Array> = {}) {

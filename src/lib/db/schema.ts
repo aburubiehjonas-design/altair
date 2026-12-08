@@ -717,6 +717,17 @@ export const platformOfferAssignments = pgTable("platform_offer_assignments", {
   index("platform_offer_assignments_org_idx").on(t.organizationId),
 ]);
 
+/** Prix de la base masqué dans Commander pour certains restaurants (v0.262) : appliqué aussi aux restaurants qui reçoivent le prix plus tard. */
+export const platformOfferHidden = pgTable("platform_offer_hidden", {
+  offerId: uuid("offer_id").notNull().references(() => platformCatalogOffers.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  primaryKey({ columns: [t.offerId, t.organizationId] }),
+  index("platform_offer_hidden_org_idx").on(t.organizationId),
+]);
+
 export const purchaseItems = pgTable("purchase_items", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2481,7 +2492,7 @@ export const cleaningRecords = pgTable("cleaning_records", {
   createdAt: createdAt(),
 }, (t) => [index("cleaning_records_est_idx").on(t.organizationId, t.establishmentId, t.doneAt), index("cleaning_records_task_idx").on(t.taskId, t.doneAt)]);
 
-/** Photo facultative d'un poste nettoyé (v0.262, demande du porteur) : une par enregistrement, 5 Mo, JPEG/PNG/WebP, jamais modifiée. */
+/** Photo facultative d'un poste nettoyé (v0.263, demande du porteur) : une par enregistrement, 5 Mo, JPEG/PNG/WebP, jamais modifiée. */
 export const cleaningRecordPhotos = pgTable("cleaning_record_photos", {
   recordId: uuid("record_id").primaryKey().references(() => cleaningRecords.id, { onDelete: "restrict" }),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -4785,7 +4796,7 @@ export const inspectionShares = pgTable("inspection_shares", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   accessCount: integer("access_count").notNull().default(0),
   lastAccessAt: timestamp("last_access_at", { withTimezone: true }),
-  /** v0.262 : « conformite » (dossier de l'organisme, module Conformité) ou « haccp » (accès contrôleur limité au HACCP, sur une période). */
+  /** v0.263 : « conformite » (dossier de l'organisme, module Conformité) ou « haccp » (accès contrôleur limité au HACCP, sur une période). */
   scope: text("scope").notNull().default("conformite"),
   periodFrom: date("period_from"),
   periodTo: date("period_to"),

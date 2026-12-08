@@ -28,7 +28,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("photo facultative du nettoyage (v0.262)", () => {
+describe("photo facultative du nettoyage (v0.263)", () => {
   it("enregistre une photo sur un poste, aucune sur l'autre, et la sert à l'établissement seulement", async () => {
     const tasks = (await cleaningPlan(A.ctx, est))[0]!.tasks;
     const [t1, t2] = [tasks[0]!.id, tasks[1]!.id];
@@ -54,7 +54,7 @@ describe("photo facultative du nettoyage (v0.262)", () => {
   });
 });
 
-describe("tuile « Contrôle à réception » (v0.262)", () => {
+describe("tuile « Contrôle à réception » (v0.263)", () => {
   it("sans commande attendue : nombre de contrôles sans objectif ; avec commande : fait sur attendu", async () => {
     const row = async () => (await haccpDailyGrid(A.ctx, est, { days: 1 })).rows.find((r) => r.module === "receptions")!.cells[0]!;
     expect(await row()).toEqual({ done: 0, expected: null });
@@ -71,7 +71,7 @@ describe("tuile « Contrôle à réception » (v0.262)", () => {
   });
 });
 
-describe("accès contrôleur HACCP (v0.262)", () => {
+describe("accès contrôleur HACCP (v0.263)", () => {
   const input = (over: Partial<Parameters<typeof createHaccpShare>[1]> = {}) => ({ establishmentId: est, from: minus(30), to: T, hours: 4, label: "DDPP (fictif)", authorName: "Dirigeant", ...over });
 
   it("refuse rôle sans droit, autre organisation, période invalide ou future, durée hors liste", async () => {
