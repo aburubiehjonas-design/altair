@@ -2,6 +2,11 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] RH : postes HCR en liste avec classification verrouillée, codes d'absence et règles de paie dans l'export du mois, bande d'heures jour par jour (journée de 8 h), notes internes retirées de la fiche salarié (v0.262).
+- [ ] Export du mois : acompte, saisie sur salaire, avantage en nature par jour + nombre par mois, emoji sur le shift (demande du 08/12).
+- [ ] Demande d'acompte par le salarié, visible dans Admin ; signature hebdomadaire du planning par le salarié avec alerte ; ligne notes/événements sous les dates du planning (demande du 08/12).
+- [ ] Modèles de contrats, avenants et attestations de l'avocat et du comptable : import avec champs remplis depuis la fiche salarié (en attente des fichiers).
+
 - [x] Nouveautés : versions regroupées par palier de dix, 10 paliers par page, pagination « Précédent · 1 / 3 · Suivant » comme Commander (v0.254).
 - [x] Paie : export PDF et Excel au format de l'export du mois ; planning : fériés, vacances, dates importantes ; « Notes et événements » retiré (v0.247).
 - [ ] Vacances scolaires 2028-2029 et 2029-2030 : à ajouter dès la publication des arrêtés (K-289).

@@ -12,7 +12,7 @@ import { requireEstablishment } from "./scope";
 import { assertEmployeePeriodOpen } from "./period-guard";
 import { timesheetDays, timesheetTotals, monthDays } from "@/lib/team/timesheet";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
-import { CATEGORIES, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, CDD_REASONS } from "@/lib/team/hr";
+import { CATEGORIES, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, CDD_REASONS, hcrPosition } from "@/lib/team/hr";
 import { generateHrDocument, type DocOptions } from "./hr-documents";
 import { uploadEmployeeFile } from "./employee-space";
 import { signatureFileCategory } from "./signatures";
@@ -189,6 +189,10 @@ export const rectifySchema = z.object({
   cddReason: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || CDD_REASONS.some((m) => m.code === v), "Motif de CDD invalide"),
   replacedPerson: z.string().trim().max(120).optional().nullable().transform((v) => v || null),
   reason: z.string().trim().min(5, "Indiquez le motif de la rectification").max(500),
+}).transform((c) => {
+  // v0.262 : un poste de la liste impose sa classification HCR.
+  const p = hcrPosition(c.position);
+  return p ? { ...c, level: p.level, step: p.step, category: p.category } : c;
 });
 
 export async function rectifyContract(ctx: AccessContext, contractId: string, input: z.input<typeof rectifySchema>, dbx: DB = defaultDb) {

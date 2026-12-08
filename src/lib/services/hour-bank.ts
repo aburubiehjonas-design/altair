@@ -15,9 +15,25 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
 import { PAID_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, realWorkedMinutes, weekDates, workedMinutes } from "@/lib/team/planning";
+import { gridStyle } from "@/lib/team/planning-month-pdf";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
+/** Valeur d'une journée pour convertir le compteur en jours (porteur, 2026-12-08) : 1 jour = 8 h. */
+export const HOUR_BANK_DAY_MINUTES = 480;
+/** Solde exprimé en jours de 8 h et heures restantes, à la minute : 9h30 → { days: 1, minutes: 90 }. */
+export const asBankDays = (minutes: number) => {
+  const m = Math.abs(minutes);
+  return { days: Math.floor(m / HOUR_BANK_DAY_MINUTES), minutes: m % HOUR_BANK_DAY_MINUTES };
+};
+
+export interface HourBankDay {
+  date: string;
+  /** Minutes réalisées ce jour-là (shifts + absence qui dispense du contrat). */
+  done: number;
+  /** Code court de l'absence du jour (« CP », « RB »…), s'il y en a une. */
+  absence: string | null;
+}
 export interface HourBankWeek {
   monday: string; label: string;
   /** Base du contrat sur la semaine (minutes), au prorata des jours sous contrat dans l'année. */
@@ -29,6 +45,8 @@ export interface HourBankWeek {
   balance: number;
   /** Jours de récupération bande d'heures posés dans la semaine (demi-journée = 0,5). */
   rbDays: number;
+  /** Détail jour par jour, du lundi au dimanche (v0.262). */
+  days: HourBankDay[];
 }
 export interface HourBankEmployee {
   id: string; name: string; team: string;
@@ -37,9 +55,11 @@ export interface HourBankEmployee {
   weeks: HourBankWeek[];
   /** Solde à la fin de la semaine de référence (minutes). */
   balance: number;
-  /** Jours de RB à poser pour revenir à 0 (solde positif), arrondi à la demi-journée supérieure. */
+  /** Jours de RB (journée de 8 h) à poser pour revenir à 0 (solde positif), arrondi à la demi-journée supérieure. */
   daysToPost: number;
 }
+
+const absenceShortCode = (kind: string) => gridStyle(kind).code;
 
 export async function hourBankEnabled(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   const [e] = await dbx.select({ on: schema.establishments.hourBank }).from(schema.establishments)
@@ -105,10 +125,16 @@ export async function hourBankBalances(ctx: AccessContext, establishmentId: stri
       const rbDays = abs.filter((a) => inWeek(a.date) && a.kind === "recup_bande").reduce((n, a) => n + (a.part === "journee" ? 1 : 0.5), 0);
       balance += done - base;
       if (m <= refMonday) refBalance = balance;
-      weeks.push({ monday: m, label: `S${isoWeekNumber(m)}`, base, done, diff: done - base, balance, rbDays });
+      const dayList: HourBankDay[] = weekDates(m).map((d) => {
+        const w = mine.filter((s) => s.date === d).reduce((n, s) => n + (s.validatedAt ? realWorkedMinutes(s) ?? 0 : workedMinutes(s)), 0);
+        const a = abs.find((x) => x.date === d);
+        const credit = a && PAID_ABSENCE_KINDS.has(a.kind) && inWeek(d) ? Math.round((weekly * (a.part === "journee" ? 2 : 1)) / 10) : 0;
+        return { date: d, done: inWeek(d) ? w + credit : 0, absence: a ? absenceShortCode(a.kind) : null };
+      });
+      weeks.push({ monday: m, label: `S${isoWeekNumber(m)}`, base, done, diff: done - base, balance, rbDays, days: dayList });
     }
-    const perDay = contractMinutes ? contractMinutes / 5 : null;
-    const daysToPost = refBalance > 0 && perDay ? Math.ceil((refBalance / perDay) * 2) / 2 : 0;
+    // Une journée de récupération vaut 8 h (porteur, 2026-12-08), quelle que soit la durée du contrat.
+    const daysToPost = refBalance > 0 ? Math.ceil((refBalance / HOUR_BANK_DAY_MINUTES) * 2) / 2 : 0;
     out.push({ id: e.id, name: `${e.firstName} ${e.lastName}`, team: e.team, contractMinutes, weeks, balance: refBalance, daysToPost });
   }
   return out.sort((a, b) => a.team.localeCompare(b.team, "fr") || a.name.localeCompare(b.name, "fr"));

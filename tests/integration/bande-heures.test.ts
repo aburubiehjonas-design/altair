@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
 import { createShift, monthPlanningData, setAbsence } from "@/lib/services/planning";
-import { hourBankBalances, hourBankEnabled, hourBankYearEndAlert, setHourBank } from "@/lib/services/hour-bank";
+import { asBankDays, hourBankBalances, hourBankEnabled, hourBankYearEndAlert, setHourBank } from "@/lib/services/hour-bank";
 import { payrollMonth } from "@/lib/services/payroll";
 import { addDays } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -57,6 +57,21 @@ describe("bande d'heures", () => {
     const [mid] = await hourBankBalances(A.ctx, est, "2026-01-24");
     expect(mid!.balance).toBe(5 * 60);
     expect(mid!.daysToPost).toBe(1);
+  });
+
+  it("v0.262 : journée de 8 h pour les jours à poser, détail jour par jour à la minute", async () => {
+    // Fin S3 : +9 h = 1 journée de 8 h et 1 h → 1,5 jour de RB (arrondi à la demi-journée supérieure).
+    const [k] = await hourBankBalances(A.ctx, est, "2026-01-17");
+    expect(k!.balance).toBe(9 * 60);
+    expect(k!.daysToPost).toBe(1.5);
+    expect(asBankDays(9 * 60)).toEqual({ days: 1, minutes: 60 });
+    expect(asBankDays(-(17 * 60 + 30))).toEqual({ days: 2, minutes: 90 });
+    // S8 : 4 jours de 7 h 48 puis un congé payé crédité 1/5 de 39 h ; le week-end à 0.
+    const [all] = await hourBankBalances(A.ctx, est, "2026-03-01");
+    const s8 = all!.weeks.find((w) => w.label === "S9")!;
+    expect(s8.days.map((d) => [d.done, d.absence])).toEqual([[468, null], [468, null], [468, null], [468, null], [468, "CP"], [0, null], [0, null]]);
+    expect(s8.days.reduce((n, d) => n + d.done, 0)).toBe(s8.done);
+    expect(all!.weeks[6]!.days[6]!.absence).toBe("RB");
   });
 
   it("réglage par restaurant audité, paie sur la base du contrat, colonne de l'export, isolation", async () => {

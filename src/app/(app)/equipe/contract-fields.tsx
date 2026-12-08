@@ -3,7 +3,26 @@ import { useState } from "react";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { hourlyFromMonthly, monthlyFromHourly } from "@/lib/team/salary";
 import { minimumHourlyOn } from "@/lib/team/minimum-wage";
-import { CATEGORIES, CDD_REASONS, CONTRACT_KINDS, FIXED_TERM, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, type ContractKind } from "@/lib/team/hr";
+import { CATEGORIES, CDD_REASONS, CONTRACT_KINDS, FIXED_TERM, HCR_LEVELS, HCR_POLES, HCR_POSITIONS, HCR_STEPS, MEAL_BENEFITS, hcrPosition, type ContractKind } from "@/lib/team/hr";
+
+/**
+ * Liste déroulante des postes (v0.262), groupés par pôle. Un poste hors liste déjà enregistré (contrat ancien) reste
+ * proposé tel quel pour ne pas le perdre lors d'un avenant ou d'une rectification.
+ */
+export function PositionSelect({ id, name, value, onChange, invalid }: { id: string; name: string; value: string; onChange: (v: string) => void; invalid?: boolean }) {
+  const legacy = value && !hcrPosition(value) ? value : null;
+  return (
+    <Select id={id} name={name} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={invalid} data-position-select>
+      <option value="">Choisir un poste…</option>
+      {legacy && <option value={legacy}>{legacy} (poste actuel)</option>}
+      {HCR_POLES.map((pole) => (
+        <optgroup key={pole} label={pole}>
+          {HCR_POSITIONS.filter((p) => p.pole === pole).map((p) => <option key={p.label} value={p.label}>{p.label}</option>)}
+        </optgroup>
+      ))}
+    </Select>
+  );
+}
 
 export type ContractValues = Partial<Record<"kind" | "startDate" | "endDate" | "trialEndDate" | "position" | "level" | "step" | "category" | "weeklyHours" | "hourlyRateGross" | "monthlyGross" | "cddReason" | "replacedPerson" | "mealBenefit" | "hireTime", string | null>>;
 const dec = (v: string | null | undefined) => (v ? String(Number(v)).replace(".", ",") : "");
@@ -13,6 +32,19 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
   const [kind, setKind] = useState<string>(initial?.kind ?? "cdi");
   const [reason, setReason] = useState<string>(initial?.cddReason ?? "");
   const fixed = FIXED_TERM.includes(kind as ContractKind);
+  // Poste choisi dans la liste : niveau, échelon et statut HCR préremplis (modifiables).
+  const [cls, setCls] = useState({ position: initial?.position ?? "", level: initial?.level ?? "", step: initial?.step ?? "", category: initial?.category ?? "employe" });
+  const locked = hcrPosition(cls.position);
+  const pickPosition = (v: string) => {
+    const p = hcrPosition(v);
+    setCls(p ? { position: v, level: p.level, step: p.step, category: p.category } : { ...cls, position: v });
+    // Taux horaire prérempli au minimum (SMIC ou minimum HCR du niveau-échelon) s'il est vide ; il reste modifiable.
+    if (p && !pay.hourlyRateGross.trim()) {
+      const start = (document.getElementById(`${prefix}k-startDate`) as HTMLInputElement | null)?.value ?? "";
+      const m = minimumHourlyOn(p.level, p.step, /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : today());
+      if (m) onPay("hourlyRateGross", fr(m.hourlyGross));
+    }
+  };
   // Salaire mensuel brut ⇄ taux horaire brut (FIN-PAYROLL-012) : remplir l'un calcule l'autre selon la durée hebdomadaire.
   const [pay, setPay] = useState({ weeklyHours: dec(initial?.weeklyHours), hourlyRateGross: dec(initial?.hourlyRateGross), monthlyGross: dec(initial?.monthlyGross) });
   const raw = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
@@ -58,23 +90,44 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
         <Label htmlFor={`${prefix}k-kind`} required>Type de contrat</Label>
         <Select id={`${prefix}k-kind`} name={prefix + "kind"} value={kind} onChange={(e) => setKind(e.target.value)}>{CONTRACT_KINDS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select>
       </div>
-      {f("position", "Poste", { placeholder: "Ex. Commis de cuisine, Serveur" }, true)}
+      <div>
+        <Label htmlFor={`${prefix}k-position`} required>Poste</Label>
+        <PositionSelect id={`${prefix}k-position`} name={prefix + "position"} value={cls.position} onChange={pickPosition} invalid={!!err("position")} />
+        {err("position") && <p className="mt-1 text-xs text-danger">{err("position")}</p>}
+      </div>
       {f("startDate", "Date de début", { type: "date" }, true)}
       {f("hireTime", "Heure d'embauche (DPAE)", { type: "time" })}
       {fixed ? f("endDate", "Date de fin", { type: "date" }, true) : <div className="hidden" />}
       {f("trialEndDate", "Fin de la période d'essai", { type: "date" })}
+      {locked ? (
+        <>
+          {/* v0.262 : poste de la liste → classification HCR imposée (zéro faute), envoyée en champs cachés. */}
+          <input type="hidden" id={`${prefix}k-level`} name={prefix + "level"} value={cls.level} />
+          <input type="hidden" id={`${prefix}k-step`} name={prefix + "step"} value={cls.step} />
+          <input type="hidden" name={prefix + "category"} value={cls.category} />
+          <div className="sm:col-span-2 grid gap-3 rounded-[12px] border border-border bg-surface-2/60 p-3 sm:grid-cols-4" data-position-locked>
+            {[["Pôle", locked.pole], ["Statut", CATEGORIES.find((c) => c.code === locked.category)?.label ?? ""], ["Niveau-échelon", `${locked.level}-${locked.step}`], ["Convention", "HCR (IDCC 1979)"]].map(([l, v]) => (
+              <div key={l}><p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{l}</p><p className="text-sm font-semibold">{v}</p></div>
+            ))}
+            <p className="text-xs text-muted sm:col-span-4">Rempli automatiquement d&apos;après le poste, non modifiable.</p>
+          </div>
+        </>
+      ) : (
+        <>
       <div>
         <Label htmlFor={`${prefix}k-level`}>Niveau HCR</Label>
-        <Select id={`${prefix}k-level`} name={prefix + "level"} defaultValue={initial?.level ?? ""}><option value="">—</option>{HCR_LEVELS.map((l) => <option key={l}>{l}</option>)}</Select>
+        <Select id={`${prefix}k-level`} name={prefix + "level"} value={cls.level} onChange={(e) => setCls({ ...cls, level: e.target.value })}><option value="">—</option>{HCR_LEVELS.map((l) => <option key={l}>{l}</option>)}</Select>
       </div>
       <div>
         <Label htmlFor={`${prefix}k-step`}>Échelon</Label>
-        <Select id={`${prefix}k-step`} name={prefix + "step"} defaultValue={initial?.step ?? ""}><option value="">—</option>{HCR_STEPS.map((l) => <option key={l}>{l}</option>)}</Select>
+        <Select id={`${prefix}k-step`} name={prefix + "step"} value={cls.step} onChange={(e) => setCls({ ...cls, step: e.target.value })}><option value="">—</option>{HCR_STEPS.map((l) => <option key={l}>{l}</option>)}</Select>
       </div>
       <div>
         <Label htmlFor={`${prefix}k-category`}>Statut</Label>
-        <Select id={`${prefix}k-category`} name={prefix + "category"} defaultValue={initial?.category ?? "employe"}>{CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select>
+        <Select id={`${prefix}k-category`} name={prefix + "category"} value={cls.category} onChange={(e) => setCls({ ...cls, category: e.target.value })}>{CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select>
       </div>
+        </>
+      )}
       <div>
         <Label htmlFor={`${prefix}k-meal`}>Repas</Label>
         <Select id={`${prefix}k-meal`} name={prefix + "mealBenefit"} defaultValue={initial?.mealBenefit ?? "nature"}>{MEAL_BENEFITS.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}</Select>
@@ -109,5 +162,29 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
       ) : null}
       {reason === "remplacement" && (kind === "cdd" || kind === "extra" || kind === "saisonnier") && f("replacedPerson", "Personne remplacée (nom, poste)", {}, true)}
     </div>
+  );
+}
+
+/** Rectification d'un contrat (v0.262) : poste en liste déroulante ; un poste de la liste impose sa classification HCR. */
+export function RectifyPositionFields({ initial }: { initial: { position: string; level: string | null; step: string | null; category: string } }) {
+  const [cls, setCls] = useState({ position: initial.position, level: initial.level ?? "", step: initial.step ?? "", category: initial.category });
+  const locked = hcrPosition(cls.position);
+  const pick = (v: string) => { const p = hcrPosition(v); setCls(p ? { position: v, level: p.level, step: p.step, category: p.category } : { ...cls, position: v }); };
+  return (
+    <>
+      <div className="sm:col-span-2"><Label htmlFor="r-position" required>Intitulé du poste</Label><PositionSelect id="r-position" name="position" value={cls.position} onChange={pick} /></div>
+      {locked ? (
+        <>
+          <input type="hidden" name="level" value={cls.level} /><input type="hidden" name="step" value={cls.step} /><input type="hidden" name="category" value={cls.category} />
+          <p className="text-sm sm:col-span-2" data-position-locked>{locked.pole} · {CATEGORIES.find((c) => c.code === locked.category)?.label} · niveau-échelon {locked.level}-{locked.step} <span className="text-xs text-muted">(d&apos;après le poste, non modifiable)</span></p>
+        </>
+      ) : (
+        <>
+          <div><Label htmlFor="r-level">Niveau HCR</Label><Select id="r-level" name="level" value={cls.level} onChange={(e) => setCls({ ...cls, level: e.target.value })}><option value="">—</option>{HCR_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</Select></div>
+          <div><Label htmlFor="r-step">Échelon</Label><Select id="r-step" name="step" value={cls.step} onChange={(e) => setCls({ ...cls, step: e.target.value })}><option value="">—</option>{HCR_STEPS.map((l) => <option key={l} value={l}>{l}</option>)}</Select></div>
+          <div><Label htmlFor="r-category" required>Catégorie</Label><Select id="r-category" name="category" value={cls.category} onChange={(e) => setCls({ ...cls, category: e.target.value })}>{CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
+        </>
+      )}
+    </>
   );
 }

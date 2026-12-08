@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## [0.262.0] — 08/12/2026 — Postes HCR verrouillés, règles de paie par absence, bande d'heures jour par jour
+
+### Ajouté (Jonas, 08/12/2026 : liste des postes avec pôle, statut et niveau-échelon ; « que tout se pré-remplisse et impossible à changer quand je crée un contrat pour avoir 0 faute »)
+- **Poste en liste déroulante** (`PositionSelect`, `src/app/(app)/equipe/contract-fields.tsx`) à la création d'un salarié, d'un contrat, d'un avenant et à la rectification : 21 postes groupés par pôle (`HCR_POSITIONS`, `src/lib/team/hr.ts`), sans les postes cadres barrés par le porteur. Le poste choisi affiche pôle, statut et niveau-échelon en lecture seule et propose le taux minimum (SMIC ou minimum HCR) si le taux est vide.
+- **Contrôle serveur** : `contractSchema` (`services/team.ts`) et `rectifySchema` (`services/employee-file.ts`) imposent la classification du poste de la liste, quoi qu'envoie le formulaire. Un poste hors liste déjà enregistré reste affiché (« poste actuel ») et garde sa saisie.
+
+### Ajouté (Jonas, 08/12/2026 : « export comptable : rajouter toutes les règles AT, AM etc. dans l'export »)
+- **Codes d'absence** : AM (arrêt maladie, anciennement MA), MP maladie professionnelle, TPT temps partiel thérapeutique, CSN congé supplémentaire de naissance (depuis le 01/07/2026), ADO adoption, CEM enfant malade, CPP présence parentale, CPAI proche aidant, MAP mise à pied, GR grève (`ABSENCE_KINDS`, `GRID_CODES`).
+- **Règles de paie** (`src/lib/team/absence-rules.ts`) : une règle par code (carence, maintien de salaire, déclaration AT sous 48 h, CP acquis…), vérifiée le 08/12/2026 sur service-public.gouv.fr et code.travail.gouv.fr. Dernière page du PDF « Règles de paie des absences du mois » (code, jours du mois, règle) et même bloc dans l'Excel. Repères, le gestionnaire de paie confirme.
+
+### Modifié (Jonas, 08/12/2026 : « bande d'heures : plus précis sur les heures, une journée c'est 8 h »)
+- **Bande d'heures** : détail jour par jour de chaque semaine (heures à la minute, code d'absence), solde converti en journées de 8 h (« soit 1 j 1h »), jours de RB à poser calculés sur 8 h par journée (`HOUR_BANK_DAY_MINUTES`, `asBankDays`, `HourBankWeek.days`). Le crédit d'une absence payée reste 1/5 de la base hebdomadaire du contrat.
+
+### Retiré (Jonas, 08/12/2026 : « enlever en bas note »)
+- **Notes internes** : bloc retiré de la fiche salarié et champ retiré du formulaire ; une note existante est conservée en base.
+
 ## [0.261.0] — 07/12/2026 — Réception produit par produit, écarts envoyés dans la demande d'avoir
 
 ### Ajouté (Jonas, 07/12/2026 : « en cliquant sur chaque produit livré reçu […] petit pop-up au centre […] quantité commandée à côté reçue […] + ou − […] prix commandé et à côté prix reçu […] commentaire facultatif […] enregistrer » ; « si moins ou pas bon mettre en rouge » ; maquette validée par carte)

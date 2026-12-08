@@ -8,7 +8,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
-import { CDD_REASONS, CONTRACT_KINDS, contractChains, FIXED_TERM, HCR_LEVELS, HCR_STEPS, isActiveOn, mask, normalizeIban, normalizeNir, type ContractKind } from "@/lib/team/hr";
+import { CDD_REASONS, CONTRACT_KINDS, contractChains, FIXED_TERM, HCR_LEVELS, HCR_STEPS, hcrPosition, isActiveOn, mask, normalizeIban, normalizeNir, type ContractKind } from "@/lib/team/hr";
 import { writeAudit } from "./audit";
 import { belowSmic } from "@/lib/team/minimum-wage";
 import { requireEstablishment } from "./scope";
@@ -106,6 +106,10 @@ export const contractSchema = z.object({
   if (c.cddReason === "remplacement" && !c.replacedPerson) ctx.addIssue({ code: "custom", path: ["replacedPerson"], message: "Nom de la personne remplacée obligatoire" });
   if (c.weeklyHours && Number(c.weeklyHours) > 48) ctx.addIssue({ code: "custom", path: ["weeklyHours"], message: "48 h par semaine au maximum" });
   if (c.kind !== "dirigeant" && c.kind !== "stage" && !c.hourlyRateGross && !c.monthlyGross) ctx.addIssue({ code: "custom", path: ["hourlyRateGross"], message: "Taux horaire ou salaire mensuel brut obligatoire" });
+}).transform((c) => {
+  // v0.262 : un poste de la liste impose sa classification HCR (niveau, échelon, statut), quoi qu'envoie le formulaire.
+  const p = hcrPosition(c.position);
+  return p ? { ...c, level: p.level, step: p.step, category: p.category } : c;
 });
 export type ContractInput = z.input<typeof contractSchema>;
 
