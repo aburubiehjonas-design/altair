@@ -1,6 +1,6 @@
 "use client";
 /**
- * Carte d'avis à imprimer (v0.291) : aperçu recto/verso, chat de modifications (règles, aucune IA payante),
+ * Carte d'avis à imprimer (v0.292) : aperçu recto/verso, chat de modifications (règles, aucune IA payante),
  * formats, logo et PDF à imprimer. Chaque changement s'affiche tout de suite puis s'enregistre.
  */
 import { useMemo, useRef, useState, useTransition } from "react";

@@ -1,5 +1,5 @@
 /**
- * PDF de la carte d'avis (v0.291) : même mise en page que l'aperçu (`layoutCard`).
+ * PDF de la carte d'avis (v0.292) : même mise en page que l'aperçu (`layoutCard`).
  *
  * - « Imprimeur » : une page par face (recto, puis verso s'il y en a un), zone finie + fond perdu (0, 3 ou 5 mm) +
  *   traits de coupe facultatifs ; TrimBox et BleedBox renseignées.

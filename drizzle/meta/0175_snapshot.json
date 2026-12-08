@@ -1,6 +1,6 @@
 {
   "id": "191830fa-a0b3-4270-9ca5-0f9fc3019af0",
-  "prevId": "c892d98b-c871-4d81-83b5-4cdbe6121585",
+  "prevId": "c20a805d-68dc-4f52-a16f-4f1824d3fe64",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -29388,6 +29388,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "vat_rate": {
+          "name": "vat_rate",
+          "type": "numeric(6, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "hidden_at": {
           "name": "hidden_at",
           "type": "timestamp with time zone",
@@ -29467,6 +29473,10 @@
         "platform_catalog_pack_ck": {
           "name": "platform_catalog_pack_ck",
           "value": "\"platform_catalog_items\".\"pack_size\" IS NULL OR \"platform_catalog_items\".\"pack_size\" > 0"
+        },
+        "platform_catalog_vat_ck": {
+          "name": "platform_catalog_vat_ck",
+          "value": "\"platform_catalog_items\".\"vat_rate\" IS NULL OR \"platform_catalog_items\".\"vat_rate\" IN (0, 0.055, 0.10, 0.20)"
         }
       },
       "isRLSEnabled": false
@@ -32943,6 +32953,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "vat_rate": {
+          "name": "vat_rate",
+          "type": "numeric(6, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "default_supplier_id": {
           "name": "default_supplier_id",
           "type": "uuid",
@@ -33177,6 +33193,10 @@
         "purchase_items_pack_ck": {
           "name": "purchase_items_pack_ck",
           "value": "\"purchase_items\".\"pack_size\" IS NULL OR \"purchase_items\".\"pack_size\" > 0"
+        },
+        "purchase_items_vat_ck": {
+          "name": "purchase_items_vat_ck",
+          "value": "\"purchase_items\".\"vat_rate\" IS NULL OR \"purchase_items\".\"vat_rate\" IN (0, 0.055, 0.10, 0.20)"
         },
         "purchase_items_catalog_ck": {
           "name": "purchase_items_catalog_ck",
@@ -41282,7 +41302,7 @@
       "checkConstraints": {
         "seo_profiles_price_ck": {
           "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
+          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('\u20ac', '\u20ac\u20ac', '\u20ac\u20ac\u20ac', '\u20ac\u20ac\u20ac\u20ac')"
         }
       },
       "isRLSEnabled": false
@@ -45533,7 +45553,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'colis', 'bouteille', 'f\u00fbt', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",

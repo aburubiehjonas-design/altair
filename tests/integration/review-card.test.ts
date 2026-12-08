@@ -1,4 +1,4 @@
-/** Carte d'avis à imprimer v0.291 : réglages enregistrés par établissement, droits, logo, PDF. */
+/** Carte d'avis à imprimer v0.292 : réglages enregistrés par établissement, droits, logo, PDF. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import { pool } from "@/lib/db/pool";

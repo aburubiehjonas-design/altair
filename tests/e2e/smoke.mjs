@@ -2572,7 +2572,7 @@ await step("réputation sur téléphone : note moyenne, avis négatif en alerte,
   await p.getByText("Réponse enregistrée comme publiée.").waitFor();
   await p.goto(BASE + "/reputation/lien");
   await p.getByRole("img", { name: "QR code vers la page d'avis" }).waitFor();
-  // v0.291 : carte d'avis à imprimer, modifiée par message, puis PDF.
+  // v0.292 : carte d'avis à imprimer, modifiée par message, puis PDF.
   await p.getByRole("img", { name: "Recto de la carte d'avis" }).waitFor();
   await p.fill("#card-msg", "fond noir et téléphone : 01 23 45 67 89");
   await p.locator("[data-card-chat]").getByRole("button", { name: "Envoyer" }).click();

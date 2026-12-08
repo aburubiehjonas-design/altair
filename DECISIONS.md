@@ -453,7 +453,7 @@
 
 **Conséquence.** Migration 0171 ; un réglage par établissement (« Mes photos ») ; les tests préparent les actualités sans jamais appeler Google.
 
-## ADR-244 — Carte d'avis : mise en page en mm partagée aperçu/PDF, QR vectoriel, chat par règles (v0.291)
+## ADR-244 — Carte d'avis : mise en page en mm partagée aperçu/PDF, QR vectoriel, chat par règles (v0.292)
 
 - Une seule mise en page (`layoutCard`, millimètres) dessinée en SVG dans le navigateur et par pdf-lib : ce qui est vu est imprimé.
 - QR code dessiné en chemins (une suite de modules par rectangle, bibliothèque `qrcode` déjà présente), net à toute taille, aucune image.

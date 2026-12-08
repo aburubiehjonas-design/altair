@@ -1,5 +1,5 @@
 /**
- * Carte d'avis à imprimer (v0.291) : réglages par établissement, logo, PDF.
+ * Carte d'avis à imprimer (v0.292) : réglages par établissement, logo, PDF.
  * Droits : `reviews.view` (voir, télécharger), `reviews.manage` (modifier, logo).
  * Rien n'est envoyé : le PDF est seulement téléchargé ; le chat est compris par des règles (`applyCardMessage`).
  */

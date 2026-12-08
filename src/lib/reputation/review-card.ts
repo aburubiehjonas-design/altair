@@ -1,5 +1,5 @@
 /**
- * Carte d'avis à imprimer (v0.291, page « Lien et QR code d'avis ») : carte de visite, chevalet de table, autocollant ou
+ * Carte d'avis à imprimer (v0.292, page « Lien et QR code d'avis ») : carte de visite, chevalet de table, autocollant ou
  * taille libre, avec le logo, le nom, une phrase, des étoiles et le QR code vers « Laisser un avis », et au verso les
  * infos de l'établissement.
  *
