@@ -197,6 +197,8 @@ export const establishments = pgTable("establishments", {
   companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "restrict" }),
   name: text("name").notNull(),
   kind: text("kind").notNull().default("restaurant"),
+  /** Type de restaurant (v0.270 : gastronomique, brasserie, fast-food…), réglé par Admin ALTAIR : choisit les fonds d'affiche reçus. */
+  restaurantStyle: text("restaurant_style"),
   addressLine: text("address_line"),
   postalCode: text("postal_code"),
   city: text("city"),
@@ -4436,6 +4438,36 @@ export const studioVisuals = pgTable("studio_visuals", {
  * Affiches à imprimer du module Marketing (Affichage, v0.266) : modèle, textes, couleurs et tailles réglés par l'utilisateur,
  * photo prise dans la médiathèque, format d'impression préféré. Le PDF est fabriqué à la demande (src/lib/affichage/pdf.ts).
  */
+/**
+ * Fonds d'affiche partagés par Admin ALTAIR (v0.270) : plusieurs fonds par événement (thème = code du modèle, ou « tous »).
+ * Destinataires : tous les restaurants, certains types de restaurant, ou certains établissements. Table de la plateforme
+ * (sans organization_id) : lue par les restaurants seulement à travers `poster-backgrounds.ts`, qui applique les destinataires.
+ */
+export const posterBackgrounds = pgTable("poster_backgrounds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  theme: text("theme").notNull(),
+  title: text("title").notNull(),
+  mime: text("mime").notNull(),
+  data: bytea("data").notNull(),
+  /** Vignette JPEG (480 px) pour les listes. */
+  thumb: bytea("thumb").notNull(),
+  size: integer("size").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  sha256: text("sha256").notNull(),
+  audience: text("audience").notNull().default("tous"),
+  styles: text("styles").array().notNull().default(sql`'{}'::text[]`),
+  establishmentIds: uuid("establishment_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("poster_backgrounds_theme_idx").on(t.theme, t.createdAt),
+  check("poster_backgrounds_audience_ck", sql`${t.audience} IN ('tous', 'types', 'restaurants')`),
+]);
+
 export const marketingPosters = pgTable("marketing_posters", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -4445,6 +4477,8 @@ export const marketingPosters = pgTable("marketing_posters", {
   fields: jsonb("fields").$type<Record<string, string>>().notNull(),
   style: jsonb("style").$type<Record<string, unknown>>().notNull(),
   photoMediaId: uuid("photo_media_id").references(() => mediaAssets.id, { onDelete: "set null" }),
+  /** Fond d'affiche de la bibliothèque ALTAIR (v0.270). */
+  backgroundId: uuid("background_id").references(() => posterBackgrounds.id, { onDelete: "set null" }),
   format: text("format").notNull().default("a4"),
   orientation: text("orientation").notNull().default("portrait"),
   /** Taille libre (v0.268) : largeur, hauteur et unité saisies (« 1080 × 1350 px », « 30 × 80 cm ») quand format = 'libre'. */
@@ -4462,6 +4496,7 @@ export const marketingPosters = pgTable("marketing_posters", {
   index("marketing_posters_est_idx").on(t.establishmentId, t.updatedAt),
   index("marketing_posters_org_idx").on(t.organizationId),
   index("marketing_posters_photo_idx").on(t.photoMediaId),
+  index("marketing_posters_background_idx").on(t.backgroundId),
   check("marketing_posters_format_ck", sql`${t.format} IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70', 'libre')`),
   check("marketing_posters_libre_ck", sql`${t.format} <> 'libre' OR ${t.customSize} IS NOT NULL`),
   check("marketing_posters_orientation_ck", sql`${t.orientation} IN ('portrait', 'paysage')`),

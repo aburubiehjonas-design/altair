@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.270.0] — 08/12/2026 — Affichage : fonds d'affiche partagés par ALTAIR, textes déplaçables
+
+### Ajouté (Jonas, 08/12/2026 : « je vais créer des photos d'affiche sur l'administrateur Altaïr pour que tout le monde les utilise comme fond et eux rajouteront leurs textes où ils le souhaitent […] choisir pour quel restaurant ou pour tout le monde […] gastronomiques, fast-food, brasseries » ; « plusieurs fonds, par exemple pour la Saint-Valentin il y aura 10 modèles »)
+- **Admin ALTAIR › Fonds d'affiche** (`/plateforme/affichage`, super-administrateur) : dépôt de plusieurs images d'un coup par événement (ou « tous les événements »), destinataires « tous les restaurants », « certains types de restaurant » ou « certains restaurants » (recherche), modification et retrait. Vignette 480 px calculée au dépôt ; images au-delà de 4,8 Mo réduites dans le navigateur (5 000 px). Table de la plateforme `poster_backgrounds` (`src/lib/services/poster-backgrounds.ts`), journal d'audit.
+- **Type de restaurant** par établissement (`establishments.restaurant_style` : gastronomique, bistronomique, brasserie, bistrot, café-bar, pizzeria, fast-food, salon de thé, autre), réglé sur la fiche client d'Admin ALTAIR.
+- **Éditeur d'affiche** : choix du fond parmi ceux destinés à l'établissement pour l'événement de l'affiche, voile de couleur réglable (0 à 80 %) pour lire les textes, et **textes déplaçables** en les faisant glisser sur l'aperçu (photo comprise), toujours gardés dans l'affiche ; « Replacer les textes ». Le PDF imprimeur et l'image PNG reprennent le fond.
+- Un fond retiré par l'admin n'est plus proposé ; les affiches déjà faites le gardent.
+- Migration `0167_fonds_affiche`.
+
 ## [0.269.0] — 08/12/2026 — Affichage : décrire l'affiche en une phrase, taille libre, texte justifié
 
 ### Ajouté (Jonas, 08/12/2026 : « possible de mettre mes textes justement, et la taille choisie en pixel ou en centimètres pour les largeurs et longueur et surtout possible de mettre un prompt et que ça génère par rapport à mon prompt et que je peux modifier en instantané mon prompt »)

@@ -8,6 +8,7 @@ import { inviteTeamMember, setTeamPoles } from "@/lib/services/platform-team";
 import { MemberError } from "@/lib/services/members";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin, platformAccess, reactivateOrganization, setPlatformMailOrganization, setSignupOpen, suspendOrganization } from "@/lib/services/platform";
 import { setOrganizationSuppliers } from "@/lib/services/platform-catalog";
+import { addBackground, archiveBackground, setEstablishmentStyle, updateBackground } from "@/lib/services/poster-backgrounds";
 import type { FormState } from "@/components/ui/action-form";
 
 /** Chaque action relit le droit en base ; un compte qui n'est pas administrateur de la plateforme reçoit « introuvable ». */
@@ -142,4 +143,46 @@ export async function setOrganizationSuppliersAction(_p: FormState, f: FormData)
     if (r.suppliersRemoved) parts.push(`Retirés : ${r.suppliersRemoved} fournisseur${r.suppliersRemoved > 1 ? "s" : ""} (sauf ce qu'il a déjà utilisé ou modifié).`);
     return { status: "success", message: parts.join(" ") };
   } catch (e) { return fail(e); }
+}
+
+/* ── Fonds d'affiche (v0.270) : super-administrateur ── */
+
+const target = (f: FormData) => ({ audience: String(f.get("audience") ?? "tous"), styles: f.getAll("styles").map(String), establishmentIds: f.getAll("establishmentIds").map(String) });
+
+/** Un fond par appel (l'écran envoie les images choisies une à une). */
+export async function addBackgroundAction(f: FormData): Promise<{ ok: true } | { ok: false; message: string }> {
+  const a = await admin();
+  const file = f.get("image");
+  if (!(file instanceof File) || !file.size) return { ok: false, message: "Choisissez une image." };
+  try {
+    await addBackground(a.userId, { bytes: new Uint8Array(await file.arrayBuffer()), title: String(f.get("title") ?? "") || file.name.replace(/\.[a-z0-9]+$/i, ""), theme: String(f.get("theme") ?? ""), ...target(f) }, a.meta);
+  } catch (e) {
+    const r = fail(e);
+    return { ok: false, message: r.message ?? "Erreur technique." };
+  }
+  revalidatePath("/plateforme/affichage");
+  return { ok: true };
+}
+
+export async function updateBackgroundAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  try {
+    await updateBackground(a.userId, { id: String(f.get("id") ?? ""), title: String(f.get("title") ?? ""), theme: String(f.get("theme") ?? ""), ...target(f) }, a.meta);
+  } catch (e) { return fail(e); }
+  revalidatePath("/plateforme/affichage");
+  return { status: "success", message: "Fond enregistré." };
+}
+
+export async function archiveBackgroundAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  try { await archiveBackground(a.userId, String(f.get("id") ?? ""), a.meta); } catch (e) { return fail(e); }
+  revalidatePath("/plateforme/affichage");
+  return { status: "success", message: "Fond retiré." };
+}
+
+export async function setEstablishmentStyleAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  try { await setEstablishmentStyle(a.userId, { establishmentId: String(f.get("establishmentId") ?? ""), style: String(f.get("style") ?? "") }, a.meta); } catch (e) { return fail(e); }
+  revalidatePath("/plateforme", "layout");
+  return { status: "success", message: "Type enregistré." };
 }

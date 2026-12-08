@@ -1,5 +1,7 @@
 # Feuille de route
 
+**08/12/2026 (v0.270)** : Affichage, fonds d'affiche partagés par Admin ALTAIR (par événement, par type de restaurant ou par restaurant), textes déplaçables.
+
 **08/12/2026 (v0.269)** : Affichage, affiche décrite en une phrase (aperçu en direct), taille libre en cm/mm/pixels, texte justifié.
 
 **08/12/2026 (v0.266)** : le module Marketing revient par lots ; d'abord l'Affichage (affiches à imprimer par événement, PDF imprimeur). Suivent Ma carte, Google et Instagram.

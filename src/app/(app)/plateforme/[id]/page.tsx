@@ -10,8 +10,9 @@ import { getPlatformClient } from "@/lib/services/platform-admin";
 import { listOrganizationSuppliers } from "@/lib/services/platform-catalog";
 import { SuppliersCard } from "./suppliers-card";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle, Input, tableClass } from "@/components/ui/primitives";
-import { reactivateOrganizationAction, renameClientAction, startAssistanceAction, suspendOrganizationAction } from "../actions";
+import { Badge, Card, CardTitle, Input, Select, tableClass } from "@/components/ui/primitives";
+import { RESTAURANT_STYLES } from "@/lib/affichage/rules";
+import { reactivateOrganizationAction, renameClientAction, setEstablishmentStyleAction, startAssistanceAction, suspendOrganizationAction } from "../actions";
 import { dateFr, dateTimeFr, iconButton } from "../tabs";
 
 export const metadata: Metadata = { title: "Client · Administration ALTAIR" };
@@ -76,13 +77,22 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardTitle hint={`${c.companies.length} société(s)`}>Établissements</CardTitle>
+          <CardTitle hint={`${c.companies.length} société(s)${admin ? " · le type de restaurant choisit les fonds d'affiche reçus" : ""}`}>Établissements</CardTitle>
           {c.establishments.length === 0 ? <p className="text-sm text-muted">Aucun établissement.</p> : (
             <ul className="divide-y divide-border text-sm" data-etablissements>
               {c.establishments.map((e) => (
-                <li key={e.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="font-medium">{e.name}</span>
-                  <span className="truncate text-muted">{[e.city, companyName.get(e.companyId)].filter(Boolean).join(" · ")}</span>
+                <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0"><span className="font-medium">{e.name}</span>
+                    <span className="block truncate text-xs text-muted">{[e.city, companyName.get(e.companyId)].filter(Boolean).join(" · ")}</span></span>
+                  {admin ? (
+                    <ActionForm action={setEstablishmentStyleAction} hidden={{ establishmentId: e.id }} submit="OK" pending="…" buttonClass={iconButton} className="flex items-center gap-2 space-y-0">
+                      <label htmlFor={`style-${e.id}`} className="sr-only">Type de restaurant de {e.name}</label>
+                      <Select id={`style-${e.id}`} name="style" defaultValue={e.restaurantStyle ?? ""} className="h-8 w-48 text-xs" data-restaurant-style>
+                        <option value="">Type de restaurant : non précisé</option>
+                        {Object.entries(RESTAURANT_STYLES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                      </Select>
+                    </ActionForm>
+                  ) : e.restaurantStyle ? <Badge tone="neutral">{RESTAURANT_STYLES[e.restaurantStyle as keyof typeof RESTAURANT_STYLES] ?? e.restaurantStyle}</Badge> : null}
                 </li>
               ))}
             </ul>

@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.270.0",
+    date: "2026-12-08",
+    title: "Affichage : les fonds d'affiche ALTAIR",
+    highlights: [
+      { text: "Dans l'éditeur d'affiche, choisissez un fond préparé par ALTAIR pour votre événement (plusieurs au choix), puis posez vos textes dessus.", href: "/affichage" },
+      { text: "Glissez un texte ou la photo sur l'aperçu pour le placer où vous voulez ; un voile de couleur réglable garde les textes lisibles." },
+      { text: "Admin ALTAIR : déposez des fonds par événement et choisissez qui les reçoit (tous, certains types de restaurant ou certains restaurants) ; le type de chaque restaurant se règle sur sa fiche client." },
+    ],
+  },
+  {
     version: "0.269.0",
     date: "2026-12-08",
     title: "Affichage : décrivez votre affiche en une phrase",

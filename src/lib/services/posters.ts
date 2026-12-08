@@ -15,6 +15,7 @@ import { posterPdf, type PdfPhoto } from "@/lib/affichage/pdf";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { getBrand } from "./studio";
+import { BackgroundError, backgroundBytesUnchecked, requireBackground } from "./poster-backgrounds";
 import { markMediaUsedUnchecked } from "./media";
 
 export class PosterError extends Error {}
@@ -24,12 +25,12 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 
 const cols = {
-  id: P.id, establishmentId: P.establishmentId, template: P.template, title: P.title, fields: P.fields, style: P.style, photoMediaId: P.photoMediaId,
+  id: P.id, establishmentId: P.establishmentId, template: P.template, title: P.title, fields: P.fields, style: P.style, photoMediaId: P.photoMediaId, backgroundId: P.backgroundId,
   format: P.format, orientation: P.orientation, customSize: P.customSize, prompt: P.prompt, eventDate: P.eventDate, createdAt: P.createdAt, updatedAt: P.updatedAt,
 };
 
 export type PosterRow = {
-  id: string; establishmentId: string; template: string; title: string; fields: PosterFields; style: PosterStyle; photoMediaId: string | null;
+  id: string; establishmentId: string; template: string; title: string; fields: PosterFields; style: PosterStyle; photoMediaId: string | null; backgroundId: string | null;
   format: PosterFormat; orientation: Orientation; customSize: CustomSize | null; prompt: string; eventDate: string | null; createdAt: Date; updatedAt: Date;
 };
 
@@ -40,7 +41,7 @@ function hydrate(r: { [K in keyof typeof cols]: unknown }): PosterRow {
   try { style = parseStyle(r.style); } catch { style = fallback!.style; }
   return {
     id: String(r.id), establishmentId: String(r.establishmentId), template: String(r.template), title: String(r.title),
-    fields: parseFields(r.fields), style, photoMediaId: (r.photoMediaId as string | null) ?? null,
+    fields: parseFields(r.fields), style, photoMediaId: (r.photoMediaId as string | null) ?? null, backgroundId: (r.backgroundId as string | null) ?? null,
     ...sizeOf(r.format, r.customSize), orientation: r.orientation === "paysage" ? "paysage" : "portrait", prompt: String(r.prompt ?? ""),
     eventDate: (r.eventDate as string | null) ?? null, createdAt: r.createdAt as Date, updatedAt: r.updatedAt as Date,
   };
@@ -116,6 +117,8 @@ export type PosterInput = {
   fields: unknown; style: unknown; photoMediaId?: string | null; format: string; orientation: string; eventDate?: string | null;
   /** Taille libre (format « libre »), phrase de description et modèle changé par la phrase (v0.269). Absents : gardés. */
   customSize?: unknown; prompt?: string | null; template?: string;
+  /** Fond d'affiche de la bibliothèque ALTAIR (v0.270) ; absent : gardé, null : retiré. */
+  backgroundId?: string | null;
 };
 
 /** Enregistre textes, couleurs, tailles, photo et format. La photo doit venir de la médiathèque accessible. */
@@ -141,14 +144,18 @@ export async function savePoster(ctx: AccessContext, id: string, input: PosterIn
   if (eventDate && !isDate(eventDate)) throw new PosterError("Date invalide.");
   const photoMediaId = input.photoMediaId?.trim() || null;
   if (photoMediaId) await requirePhoto(ctx, before.establishmentId, photoMediaId, dbx);
+  const backgroundId = input.backgroundId === undefined ? before.backgroundId : input.backgroundId?.trim() || null;
+  if (backgroundId && backgroundId !== before.backgroundId) {
+    try { await requireBackground(ctx, before.establishmentId, backgroundId, {}, dbx); } catch (e) { if (e instanceof BackgroundError) throw new PosterError(e.message); throw e; }
+  }
   const title = titleOf(fields, template);
   await dbx.transaction(async (tx) => {
-    await tx.update(P).set({ template, fields, style: style as unknown as Record<string, unknown>, photoMediaId, format: input.format, orientation: input.orientation,
+    await tx.update(P).set({ template, fields, style: style as unknown as Record<string, unknown>, photoMediaId, backgroundId, format: input.format, orientation: input.orientation,
       customSize: input.format === "libre" ? customSize : null, prompt, eventDate, title, updatedBy: ctx.userId, updatedAt: new Date() })
       .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId)));
     if (photoMediaId && photoMediaId !== before.photoMediaId) await markMediaUsedUnchecked(tx, ctx, photoMediaId);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "poster.update", entityType: "marketing_poster", entityId: before.id,
-      before: { title: before.title, template: before.template, format: before.format, photo: before.photoMediaId }, after: { title, template, format: input.format, orientation: input.orientation, customSize: input.format === "libre" ? customSize : null, photo: photoMediaId } });
+      before: { title: before.title, template: before.template, format: before.format, photo: before.photoMediaId, background: before.backgroundId }, after: { title, template, background: backgroundId, format: input.format, orientation: input.orientation, customSize: input.format === "libre" ? customSize : null, photo: photoMediaId } });
   });
 }
 
@@ -166,7 +173,7 @@ export async function duplicatePoster(ctx: AccessContext, id: string, dbx: DB = 
   return dbx.transaction(async (tx) => {
     const [r] = await tx.insert(P).values({
       organizationId: ctx.organizationId, establishmentId: src.establishmentId, template: src.template, title: src.title, fields: src.fields,
-      style: src.style as unknown as Record<string, unknown>, photoMediaId: src.photoMediaId, format: src.format, orientation: src.orientation, customSize: src.customSize, prompt: src.prompt || null, createdBy: ctx.userId, updatedBy: ctx.userId,
+      style: src.style as unknown as Record<string, unknown>, photoMediaId: src.photoMediaId, backgroundId: src.backgroundId, format: src.format, orientation: src.orientation, customSize: src.customSize, prompt: src.prompt || null, createdBy: ctx.userId, updatedBy: ctx.userId,
     }).returning({ id: P.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "poster.duplicate", entityType: "marketing_poster", entityId: r!.id, after: { from: src.id } });
     return r!.id;
@@ -197,6 +204,10 @@ export async function posterPhotos(ctx: AccessContext, establishmentId: string, 
 async function pdfPhoto(ctx: AccessContext, mediaId: string | null, dbx: DB): Promise<PdfPhoto> {
   if (!mediaId) return null;
   const [m] = await dbx.select({ data: M.data, mime: M.mime }).from(M).where(and(eq(M.id, mediaId), eq(M.organizationId, ctx.organizationId)));
+  return toPdfImage(m ?? null);
+}
+
+async function toPdfImage(m: { data: Buffer; mime: string } | null): Promise<PdfPhoto> {
   if (!m) return null;
   const bytes = new Uint8Array(m.data);
   if (m.mime === "image/jpeg") return { bytes, kind: "jpg" };
@@ -215,9 +226,10 @@ export type PosterExport = { format: PosterFormat; orientation: Orientation; ble
 export async function exportPosterPdf(ctx: AccessContext, id: string, o: PosterExport, dbx: DB = defaultDb): Promise<{ bytes: Uint8Array; poster: PosterRow; sheet: boolean }> {
   const p = await getPoster(ctx, id, dbx);
   const photo = await pdfPhoto(ctx, p.photoMediaId, dbx);
+  const background = p.backgroundId ? await toPdfImage(await backgroundBytesUnchecked(p.backgroundId, dbx)) : null;
   if (o.format === "libre" && !p.customSize) throw new PosterError("Taille libre non enregistrée.");
   const custom = o.format === "libre" ? p.customSize : null;
   const sheet = o.sheet && !!sheetLayout(o.format, o.orientation, custom);
-  const bytes = await posterPdf(p.fields, p.style, photo, { ...o, sheet, custom, title: p.title });
+  const bytes = await posterPdf(p.fields, p.style, photo, { ...o, sheet, custom, background, title: p.title });
   return { bytes, poster: p, sheet };
 }

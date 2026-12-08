@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { posterTemplate } from "@/lib/affichage/rules";
 import { PosterError, getPoster, posterPhotos } from "@/lib/services/posters";
+import { backgroundsFor } from "@/lib/services/poster-backgrounds";
 import { getBrand } from "@/lib/services/studio";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -19,7 +20,7 @@ export default async function PosterPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const p = await getPoster(s.ctx, id).catch((e) => { if (e instanceof PosterError) notFound(); throw e; });
   const manage = hasPermission(s.ctx, "marketing.manage");
-  const [brand, photos] = await Promise.all([getBrand(s.ctx, p.establishmentId), posterPhotos(s.ctx, p.establishmentId)]);
+  const [brand, photos, backgrounds] = await Promise.all([getBrand(s.ctx, p.establishmentId), posterPhotos(s.ctx, p.establishmentId), backgroundsFor(s.ctx, p.establishmentId)]);
   return (
     <>
       <PageHeader eyebrow={`Affichage · ${posterTemplate(p.template)?.label ?? "Affiche"}`} title={p.title}
@@ -30,7 +31,7 @@ export default async function PosterPage({ params }: { params: Promise<{ id: str
           </div>
         ) : undefined} />
       <PosterEditor id={p.id} establishmentId={p.establishmentId} template={p.template} fields={p.fields} style={p.style} photoMediaId={p.photoMediaId} format={p.format} orientation={p.orientation}
-        customSize={p.customSize} prompt={p.prompt} eventDate={p.eventDate} today={todayParis()}
+        customSize={p.customSize} prompt={p.prompt} backgrounds={backgrounds} backgroundId={p.backgroundId} eventDate={p.eventDate} today={todayParis()}
         photos={photos} brand={{ fond: brand.background, texte: brand.text, accent: brand.primary }} canManage={manage} />
     </>
   );

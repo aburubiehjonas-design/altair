@@ -40,7 +40,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type PlatformClient = {
   id: string; name: string; isTest: boolean; isDemo: boolean; createdAt: Date; suspendedAt: Date | null; modulePacks: string[];
   companies: { id: string; legalName: string; siren: string | null }[];
-  establishments: { id: string; name: string; city: string | null; companyId: string }[];
+  establishments: { id: string; name: string; city: string | null; companyId: string; restaurantStyle: string | null }[];
   members: { userId: string; displayName: string; email: string; role: string; lastLoginAt: Date | null; disabled: boolean; platformAdmin: boolean }[];
 };
 
@@ -62,7 +62,7 @@ async function getPlatformClientUnscoped(adminUserId: string, organizationId: st
   const [companies, establishments, members] = await Promise.all([
     dbx.select({ id: schema.companies.id, legalName: schema.companies.legalName, siren: schema.companies.siren }).from(schema.companies)
       .where(eq(schema.companies.organizationId, org.id)).orderBy(asc(schema.companies.legalName)),
-    dbx.select({ id: schema.establishments.id, name: schema.establishments.name, city: schema.establishments.city, companyId: schema.establishments.companyId })
+    dbx.select({ id: schema.establishments.id, name: schema.establishments.name, city: schema.establishments.city, companyId: schema.establishments.companyId, restaurantStyle: schema.establishments.restaurantStyle })
       .from(schema.establishments).where(eq(schema.establishments.organizationId, org.id)).orderBy(asc(schema.establishments.name)),
     dbx.select({ userId: schema.users.id, displayName: schema.users.displayName, email: schema.users.email, role: schema.memberships.role,
       lastLoginAt: schema.users.lastLoginAt, disabledAt: schema.users.disabledAt, platformAdmin: schema.users.platformAdmin })
