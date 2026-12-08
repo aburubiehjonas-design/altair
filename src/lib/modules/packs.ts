@@ -11,7 +11,7 @@
 import type { Permission } from "@/lib/auth/permissions";
 import { MODULES, type ModuleDef } from "./registry";
 
-export const PACK_CODES = ["haccp", "rh", "achats"] as const;
+export const PACK_CODES = ["haccp", "rh", "achats", "marketing"] as const;
 export type PackCode = (typeof PACK_CODES)[number];
 
 export interface PackDef {
@@ -58,6 +58,16 @@ export const PACKS: readonly PackDef[] = [
     shortcuts: [
       { href: "/achats", label: "Tableau de bord Achats", permission: "purchases.view" }, { href: "/achats/commandes", label: "Commandes", permission: "purchases.view" },
       { href: "/stocks", label: "Stocks", permission: "stock.view" }, { href: "/stocks/inventaires", label: "Inventaires", permission: "stock.view" }, { href: "/menus", label: "Fiches techniques", permission: "recipes.view" },
+    ],
+  },
+  {
+    // Marketing (v0.262, demande du porteur du 08/12/2026) : revient module par module ; Affichage d'abord, puis Ma carte, Google et Instagram.
+    code: "marketing", label: "Marketing", dashboard: "/affichage",
+    pitch: "Affiches à imprimer pour vos événements (match, brunch, happy hour…), aux bons formats pour l'imprimeur.",
+    replaces: "Logiciel de création graphique, imprimeur en ligne",
+    modules: ["affichage"],
+    shortcuts: [
+      { href: "/affichage", label: "Affichage", permission: "marketing.view" },
     ],
   },
 ];

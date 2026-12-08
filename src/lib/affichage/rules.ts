@@ -1,0 +1,408 @@
+/**
+ * Affichage (module Marketing, v0.262) : affiches à imprimer pour la vitrine, les tables et l'ardoise
+ * (petit déjeuner, tea time, happy hour, soirée match, karaoké, brunch, formule, menu et plat du jour, Saint-Valentin…).
+ *
+ * Règles pures, sans base ni navigateur : modèles, formats d'impression, champs, et la mise en page en millimètres.
+ * La même mise en page sert à l'aperçu (canvas du navigateur) et au PDF imprimeur (pdf-lib) : les largeurs de texte
+ * sont mesurées avec les métriques des polices standard du PDF (Helvetica, Times), identiques des deux côtés, donc
+ * ce que l'on voit à l'écran est ce qui sort à l'impression. Les textes s'ajustent seuls à la place disponible.
+ */
+import { z } from "zod";
+import { Encodings, Font, FontNames } from "@pdf-lib/standard-fonts";
+
+/* ──────────────── Formats d'impression ──────────────── */
+
+export const POSTER_FORMATS = [
+  { code: "a6", label: "A6 (chevalet de table)", w: 105, h: 148 },
+  { code: "a5", label: "A5 (flyer, présentoir)", w: 148, h: 210 },
+  { code: "a4", label: "A4", w: 210, h: 297 },
+  { code: "a3", label: "A3 (vitrine)", w: 297, h: 420 },
+  { code: "a2", label: "A2", w: 420, h: 594 },
+  { code: "40x60", label: "40 × 60 cm (affiche)", w: 400, h: 600 },
+  { code: "50x70", label: "50 × 70 cm (affiche)", w: 500, h: 700 },
+] as const;
+export type PosterFormat = (typeof POSTER_FORMATS)[number]["code"];
+export const isPosterFormat = (v: unknown): v is PosterFormat => POSTER_FORMATS.some((f) => f.code === v);
+export const posterFormat = (code: string) => POSTER_FORMATS.find((f) => f.code === code) ?? POSTER_FORMATS[2];
+
+export const ORIENTATIONS = ["portrait", "paysage"] as const;
+export type Orientation = (typeof ORIENTATIONS)[number];
+
+/** Taille finie (après coupe) en millimètres. */
+export function trimSize(format: PosterFormat, orientation: Orientation): { w: number; h: number } {
+  const f = posterFormat(format);
+  return orientation === "paysage" ? { w: f.h, h: f.w } : { w: f.w, h: f.h };
+}
+
+/** Fond perdu proposé (mm) : 3 mm est la norme des imprimeurs, 5 mm pour les grands formats. */
+export const BLEEDS = [0, 3, 5] as const;
+export type Bleed = (typeof BLEEDS)[number];
+export const isBleed = (v: unknown): v is Bleed => (BLEEDS as readonly number[]).includes(Number(v));
+/** Distance entre le bord du fond perdu et le début des traits de coupe, longueur des traits (mm). */
+export const MARK_OFFSET = 3;
+export const MARK_LENGTH = 6;
+/** Marge tournante autour du fond perdu quand les traits de coupe sont demandés (mm). */
+export const SLUG = MARK_OFFSET + MARK_LENGTH + 1;
+
+/** Planche à découper au bureau : petits formats posés plusieurs fois sur une feuille A4, sans fond perdu. */
+export function sheetLayout(format: PosterFormat, orientation: Orientation): { cols: number; rows: number; sheet: { w: number; h: number } } | null {
+  const t = trimSize(format, orientation);
+  for (const sheet of [{ w: 210, h: 297 }, { w: 297, h: 210 }]) {
+    const cols = Math.floor((sheet.w + 0.01) / t.w), rows = Math.floor((sheet.h + 0.01) / t.h);
+    if (cols * rows >= 2) return { cols, rows, sheet };
+  }
+  return null;
+}
+
+/* ──────────────── Polices (métriques PDF standard) ──────────────── */
+
+export const POSTER_FONTS = {
+  moderne: { label: "Moderne", regular: FontNames.Helvetica, bold: FontNames.HelveticaBold, css: "Helvetica, Arial, 'Liberation Sans', sans-serif" },
+  classique: { label: "Classique", regular: FontNames.TimesRoman, bold: FontNames.TimesRomanBold, css: "'Times New Roman', Times, 'Liberation Serif', serif" },
+} as const;
+export type PosterFont = keyof typeof POSTER_FONTS;
+export const isPosterFont = (v: unknown): v is PosterFont => typeof v === "string" && v in POSTER_FONTS;
+export type FontFace = { family: PosterFont; bold: boolean };
+
+const loaded = new Map<string, Font>();
+function fontOf(f: FontFace): Font {
+  const name = f.bold ? POSTER_FONTS[f.family].bold : POSTER_FONTS[f.family].regular;
+  let font = loaded.get(name);
+  if (!font) { font = Font.load(name); loaded.set(name, font); }
+  return font;
+}
+
+/**
+ * Texte imprimable avec les polices standard du PDF (jeu WinAnsi : tout le français, €, œ, guillemets…).
+ * Les caractères hors de ce jeu (émojis, étoiles) sont remplacés ou retirés, à l'aperçu comme au PDF.
+ */
+export function printable(s: string): string {
+  let out = "";
+  for (const ch of s.replace(/[★☆]/g, "*").replace(/[  ]/g, " ")) {
+    const cp = ch.codePointAt(0)!;
+    if (ch === "\n" || Encodings.WinAnsi.canEncodeUnicodeCodePoint(cp)) out += ch;
+  }
+  return out.replace(/[ \t]{2,}/g, " ");
+}
+
+/** Largeur d'un texte en mm pour une taille de police en mm. */
+export function textWidth(text: string, size: number, face: FontFace): number {
+  const font = fontOf(face);
+  let w = 0;
+  for (const ch of text) {
+    const cp = ch.codePointAt(0)!;
+    if (!Encodings.WinAnsi.canEncodeUnicodeCodePoint(cp)) continue;
+    w += Number(font.getWidthOfGlyph(Encodings.WinAnsi.encodeUnicodeCodePoint(cp).name) ?? 500);
+  }
+  return (w / 1000) * size;
+}
+
+/** Coupe un texte en lignes d'au plus `maxW` mm (retours à la ligne saisis respectés). Un mot trop long reste seul sur sa ligne. */
+export function wrap(text: string, size: number, face: FontFace, maxW: number): string[] {
+  const lines: string[] = [];
+  for (const para of text.split("\n")) {
+    const words = para.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) { lines.push(""); continue; }
+    let cur = words[0]!;
+    for (const w of words.slice(1)) {
+      const next = `${cur} ${w}`;
+      if (textWidth(next, size, face) <= maxW) cur = next; else { lines.push(cur); cur = w; }
+    }
+    lines.push(cur);
+  }
+  return lines;
+}
+
+export const LINE_HEIGHT = 1.18;
+
+/**
+ * Plus grande taille (≤ `max`) pour que le texte tienne dans la boîte : largeur sans dépasser, hauteur, `maxLines`.
+ * Recherche par dichotomie, au dixième de millimètre. Rend aussi les lignes coupées.
+ */
+export function fitText(text: string, face: FontFace, box: { w: number; h: number }, max: number, maxLines = 99): { size: number; lines: string[] } {
+  const min = Math.min(max, 1.2);
+  const ok = (s: number) => {
+    const lines = wrap(text, s, face, box.w);
+    return lines.length <= maxLines && lines.length * s * LINE_HEIGHT <= box.h + 1e-6 && lines.every((l) => textWidth(l, s, face) <= box.w + 1e-6) ? lines : null;
+  };
+  if (ok(max)) return { size: max, lines: ok(max)! };
+  let lo = min, hi = max;
+  for (let i = 0; i < 18 && hi - lo > 0.05; i++) {
+    const mid = (lo + hi) / 2;
+    if (ok(mid)) lo = mid; else hi = mid;
+  }
+  const size = Math.floor(lo * 10) / 10;
+  return { size, lines: wrap(text, size, face, box.w) };
+}
+
+/* ──────────────── Modèles ──────────────── */
+
+export const POSTER_FIELDS = ["quand", "titre", "sous_titre", "lignes", "offre", "pied"] as const;
+export type PosterField = (typeof POSTER_FIELDS)[number];
+export const FIELD_LABELS: Record<PosterField, string> = {
+  quand: "Date et heure", titre: "Titre", sous_titre: "Sous-titre", lignes: "Détail (une ligne par élément, « Nom | prix »)", offre: "Offre ou prix mis en avant", pied: "Bas de l'affiche",
+};
+export const FIELD_MAX: Record<PosterField, number> = { quand: 80, titre: 60, sous_titre: 120, lignes: 600, offre: 60, pied: 120 };
+
+export type PosterColors = { fond: string; texte: string; accent: string };
+export const PHOTO_MODES = ["cadre", "fond", "aucune"] as const;
+export type PhotoMode = (typeof PHOTO_MODES)[number];
+
+export interface PosterTemplate {
+  code: string;
+  label: string;
+  /** Textes de départ ; [ENTRE CROCHETS] = à remplacer (jamais de prix ni de fait inventé). */
+  defaults: Partial<Record<PosterField, string>>;
+  colors: PosterColors;
+  font: PosterFont;
+  photo: PhotoMode;
+  /** Heure proposée pour un événement daté. */
+  hour?: string;
+}
+
+const T = (code: string, label: string, defaults: PosterTemplate["defaults"], colors: PosterColors, font: PosterFont, photo: PhotoMode, hour?: string): PosterTemplate => ({ code, label, defaults, colors, font, photo, ...(hour ? { hour } : {}) });
+
+export const POSTER_TEMPLATES: readonly PosterTemplate[] = [
+  T("soiree_match", "Soirée match", { titre: "SOIRÉE MATCH", sous_titre: "[Équipe A] – [Équipe B]", lignes: "Diffusion sur écran géant\nRéservation conseillée", offre: "[Votre offre, ex. pinte + planche]" }, { fond: "#0b2147", texte: "#ffffff", accent: "#c42f33" }, "moderne", "cadre", "21:00"),
+  T("petit_dejeuner", "Petit déjeuner", { titre: "Petit déjeuner", sous_titre: "Servi tous les matins", lignes: "[Boisson chaude] | [prix]\n[Viennoiserie] | [prix]\n[Jus de fruits pressé] | [prix]", offre: "Formule [prix]" }, { fond: "#f6efe3", texte: "#2b2118", accent: "#c0583a" }, "classique", "cadre"),
+  T("tea_time", "Tea time", { titre: "Tea time", sous_titre: "Chaque après-midi", lignes: "[Thé ou café] | [prix]\n[Pâtisserie du jour] | [prix]", offre: "[Formule et prix]" }, { fond: "#eef2ec", texte: "#22352a", accent: "#7a5c2e" }, "classique", "cadre"),
+  T("happy_hour", "Happy hour", { titre: "HAPPY HOUR", sous_titre: "[Jours], de [heure] à [heure]", lignes: "[Boisson] | [prix]\n[Boisson] | [prix]\n[Planche à partager] | [prix]", offre: "[Votre offre]" }, { fond: "#2a1440", texte: "#ffffff", accent: "#f2c94c" }, "moderne", "aucune"),
+  T("soiree_karaoke", "Soirée karaoké", { titre: "SOIRÉE KARAOKÉ", sous_titre: "Micro ouvert à tous", lignes: "Entrée libre\nRéservation conseillée", offre: "[Votre offre]" }, { fond: "#14213d", texte: "#ffffff", accent: "#ff5c8a" }, "moderne", "aucune", "21:00"),
+  T("brunch", "Brunch", { titre: "Brunch", sous_titre: "Le [jour], de [heure] à [heure]", lignes: "[Salé]\n[Sucré]\n[Boisson chaude et jus]", offre: "[Prix] par personne" }, { fond: "#fbf4e6", texte: "#3b2a20", accent: "#c0583a" }, "classique", "cadre", "11:30"),
+  T("formule_du_jour", "Formule du jour", { titre: "Formule du jour", lignes: "Entrée + plat ou plat + dessert | [prix]\nEntrée + plat + dessert | [prix]", pied: "Du lundi au vendredi, le midi" }, { fond: "#1f2a24", texte: "#fbf7ee", accent: "#d9a441" }, "classique", "aucune"),
+  T("menu_du_jour", "Menu du jour", { titre: "Menu du jour", lignes: "Entrée : [nom]\nPlat : [nom]\nDessert : [nom]", offre: "[Prix de la formule]" }, { fond: "#f6efe3", texte: "#2b2118", accent: "#9c2f2f" }, "classique", "aucune"),
+  T("plat_du_jour", "Plat du jour", { titre: "Plat du jour", sous_titre: "[Nom du plat]", lignes: "[Description courte]", offre: "[Prix]" }, { fond: "#111111", texte: "#f5f5f5", accent: "#c9a227" }, "classique", "cadre"),
+  T("saint_valentin", "Saint-Valentin", { titre: "Saint-Valentin", sous_titre: "Dîner en amoureux", lignes: "[Entrée]\n[Plat]\n[Dessert]", offre: "[Prix] pour deux" }, { fond: "#5a0f1f", texte: "#fff4f2", accent: "#f2b8c6" }, "classique", "cadre", "19:30"),
+  T("nouvel_an", "Réveillon", { titre: "Réveillon", sous_titre: "Menu de fête", lignes: "[Entrée]\n[Plat]\n[Dessert]", offre: "[Prix] par personne" }, { fond: "#0d0d0d", texte: "#f5efe0", accent: "#c9a227" }, "classique", "cadre", "20:00"),
+  T("fermeture", "Fermeture exceptionnelle", { titre: "Fermeture exceptionnelle", sous_titre: "[Du … au …]", lignes: "Réouverture le [date]\nMerci de votre compréhension" }, { fond: "#ffffff", texte: "#13213f", accent: "#0c3974" }, "moderne", "aucune"),
+  T("evenement", "Événement libre", { titre: "[Titre de l'événement]", sous_titre: "[Sous-titre]", lignes: "[Détail]" }, { fond: "#0b2147", texte: "#ffffff", accent: "#c42f33" }, "moderne", "cadre", "20:00"),
+];
+export const posterTemplate = (code: string) => POSTER_TEMPLATES.find((t) => t.code === code) ?? null;
+export const isPosterTemplate = (v: unknown): v is string => typeof v === "string" && POSTER_TEMPLATES.some((t) => t.code === v);
+
+/* ──────────────── Contenu enregistré ──────────────── */
+
+const hex = z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, "Couleur invalide (ex. #0c3974)");
+const scale = z.coerce.number().min(0.5, "Taille trop petite").max(1.6, "Taille trop grande");
+export const posterFieldsSchema = z.object(Object.fromEntries(POSTER_FIELDS.map((f) => [f, z.string().max(FIELD_MAX[f], `${FIELD_LABELS[f]} : ${FIELD_MAX[f]} caractères au plus`).default("")])) as Record<PosterField, z.ZodDefault<z.ZodString>>);
+export const posterStyleSchema = z.object({
+  colors: z.object({ fond: hex, texte: hex, accent: hex }),
+  font: z.string().refine(isPosterFont, "Police invalide"),
+  photo: z.enum(PHOTO_MODES),
+  /** Taille relative de chaque texte (1 = taille du modèle), réglée par l'utilisateur. */
+  sizes: z.object(Object.fromEntries(POSTER_FIELDS.map((f) => [f, scale.default(1)])) as Record<PosterField, z.ZodDefault<typeof scale>>).default({} as never),
+  align: z.enum(["centre", "gauche"]).default("centre"),
+});
+export type PosterFields = Record<PosterField, string>;
+export type PosterStyle = { colors: PosterColors; font: PosterFont; photo: PhotoMode; sizes: Record<PosterField, number>; align: "centre" | "gauche" };
+
+export function parseFields(raw: unknown): PosterFields {
+  const v = posterFieldsSchema.parse(raw ?? {});
+  return Object.fromEntries(POSTER_FIELDS.map((f) => [f, printable(String(v[f] ?? "")).replace(/\r/g, "").trim()])) as PosterFields;
+}
+export function parseStyle(raw: unknown): PosterStyle {
+  const v = posterStyleSchema.parse(raw);
+  return { ...v, font: v.font as PosterFont, sizes: { ...defaultSizes(), ...v.sizes } };
+}
+export const defaultSizes = (): Record<PosterField, number> => Object.fromEntries(POSTER_FIELDS.map((f) => [f, 1])) as Record<PosterField, number>;
+
+const WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+/** « Jeudi 10 décembre · 21 h » (date AAAA-MM-JJ, heure HH:MM facultative), sans fuseau : la date du calendrier. */
+export function eventLabel(date: string, time?: string | null): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) return "";
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  const day = WEEKDAYS[d.getUTCDay()]!;
+  const base = `${day[0]!.toUpperCase()}${day.slice(1)} ${d.getUTCDate() === 1 ? "1er" : d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  const t = time && /^(\d{2}):(\d{2})$/.exec(time);
+  if (!t) return base;
+  const hh = Number(t[1]), mm = t[2];
+  return `${base} · ${hh} h${mm === "00" ? "" : ` ${mm}`}`;
+}
+
+/** Affiche de départ d'un modèle : textes du modèle, date de l'événement si donnée. */
+export function initialPoster(template: PosterTemplate, opts: { date?: string | null; time?: string | null; footer?: string | null } = {}): { fields: PosterFields; style: PosterStyle } {
+  const fields = Object.fromEntries(POSTER_FIELDS.map((f) => [f, template.defaults[f] ?? ""])) as PosterFields;
+  if (opts.date) fields.quand = eventLabel(opts.date, opts.time ?? template.hour ?? null);
+  if (!fields.pied && opts.footer) fields.pied = opts.footer;
+  return { fields: parseFields(fields), style: { colors: { ...template.colors }, font: template.font, photo: template.photo, sizes: defaultSizes(), align: "centre" } };
+}
+
+/** Repères « [à remplacer] » encore présents : l'affiche s'exporte quand même, mais on le signale. */
+export function placeholdersLeft(fields: PosterFields): string[] {
+  const out: string[] = [];
+  for (const f of POSTER_FIELDS) for (const m of fields[f].matchAll(/\[[^\]]{1,60}\]/g)) out.push(m[0]);
+  return [...new Set(out)];
+}
+
+/* ──────────────── Mise en page (mm, origine en haut à gauche de la zone finie) ──────────────── */
+
+export type PosterOp =
+  | { k: "rect"; x: number; y: number; w: number; h: number; fill: string; r?: number; opacity?: number }
+  | { k: "photo"; x: number; y: number; w: number; h: number; r?: number }
+  | { k: "line"; x1: number; y1: number; x2: number; y2: number; color: string; width: number; dash?: boolean }
+  | { k: "text"; x: number; y: number; text: string; size: number; face: FontFace; color: string; align: "left" | "center" | "right" };
+
+/** Blocs de texte et leur part de la hauteur utile (avant redistribution des blocs vides). */
+const BLOCKS: { field: PosterField; share: number; max: number; bold: boolean; lines: number }[] = [
+  { field: "quand", share: 0.07, max: 0.05, bold: true, lines: 2 },
+  { field: "titre", share: 0.24, max: 0.16, bold: true, lines: 3 },
+  { field: "sous_titre", share: 0.1, max: 0.055, bold: false, lines: 3 },
+  { field: "lignes", share: 0.24, max: 0.042, bold: false, lines: 12 },
+  { field: "offre", share: 0.09, max: 0.05, bold: true, lines: 2 },
+];
+
+const mix = (a: string, b: string, t: number) => {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [p(a), p(b)];
+  return `#${x.map((v, i) => Math.round(v + (y[i]! - v) * t).toString(16).padStart(2, "0")).join("")}`;
+};
+const lum = (h: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+/** Couleur du texte posé sur la pastille d'offre. */
+export const inkOn = (bg: string) => (lum(bg) > 0.5 ? "#111111" : "#ffffff");
+
+/**
+ * Mise en page complète. `bleed` : le fond déborde de cette marge autour de la zone finie (coordonnées négatives).
+ * `hasPhoto` : une photo est choisie (sinon le cadre photo est retiré, jamais de vide).
+ */
+export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w: number; h: number }, opts: { bleed: number; hasPhoto: boolean }): PosterOp[] {
+  const { w: W, h: H } = size;
+  const ops: PosterOp[] = [];
+  const b = opts.bleed;
+  const c = style.colors;
+  const landscape = W > H * 1.05;
+  const photoMode: PhotoMode = opts.hasPhoto ? style.photo : "aucune";
+  const ref = Math.min(W, H * (landscape ? 1.25 : 1)) / 210; // échelle : tailles du modèle pensées pour un A4 portrait
+  const m = Math.max(6, Math.min(W, H) * 0.075);
+
+  ops.push({ k: "rect", x: -b, y: -b, w: W + 2 * b, h: H + 2 * b, fill: c.fond });
+  if (photoMode === "fond") {
+    ops.push({ k: "photo", x: -b, y: -b, w: W + 2 * b, h: H + 2 * b });
+    ops.push({ k: "rect", x: -b, y: -b, w: W + 2 * b, h: H + 2 * b, fill: c.fond, opacity: 0.55 });
+  }
+  // Filet intérieur discret aux couleurs de l'accent.
+  const inset = m * 0.45;
+  ops.push({ k: "line", x1: inset, y1: inset, x2: W - inset, y2: inset, color: c.accent, width: 0.5 * ref });
+  ops.push({ k: "line", x1: inset, y1: H - inset, x2: W - inset, y2: H - inset, color: c.accent, width: 0.5 * ref });
+
+  // Zone du texte et, en paysage, colonne photo à droite.
+  let area = { x: m, y: m, w: W - 2 * m, h: H - 2 * m };
+  if (photoMode === "cadre" && landscape) {
+    const pw = (W - 2 * m) * 0.42;
+    ops.push({ k: "photo", x: W - m - pw, y: m, w: pw, h: H - 2 * m, r: 2 * ref });
+    area = { x: m, y: m, w: W - 3 * m - pw + m * 0.4, h: H - 2 * m };
+  }
+
+  // Pied de page réservé en bas.
+  const footSize = Math.min(5.2 * ref * style.sizes.pied, area.h * 0.05);
+  const foot = fields.pied ? fitText(fields.pied, { family: style.font, bold: false }, { w: area.w, h: footSize * LINE_HEIGHT * 2 }, footSize, 2) : null;
+  const footH = foot ? foot.lines.length * foot.size * LINE_HEIGHT : 0;
+  const body = { ...area, h: area.h - (foot ? footH + m * 0.35 : 0) };
+
+  const photoInColumn = photoMode === "cadre" && !landscape;
+  const present = BLOCKS.filter((x) => fields[x.field]);
+  const photoShare = photoInColumn ? 0.3 : 0;
+  const total = present.reduce((s, x) => s + x.share, 0) + photoShare;
+  const gapCount = present.length + (photoInColumn ? 1 : 0) + 1;
+  const usable = body.h * 0.86;
+
+  type Placed = { kind: "text"; field: PosterField; lines: string[]; size: number; bold: boolean; h: number } | { kind: "photo"; h: number };
+  const placed: Placed[] = [];
+  for (const blk of BLOCKS) {
+    if (blk.field === "lignes" && photoInColumn) placed.push({ kind: "photo", h: usable * (photoShare / total) });
+    const text = fields[blk.field];
+    if (!text) continue;
+    const boxH = usable * (blk.share / total);
+    const face = { family: style.font, bold: blk.bold };
+    const max = blk.max * 210 * ref * style.sizes[blk.field];
+    const boxW = blk.field === "offre" ? body.w * 0.8 : body.w;
+    const t = blk.field === "lignes" ? fitLines(text, face, { w: boxW, h: boxH }, max) : fitText(text, face, { w: boxW, h: boxH }, max, blk.lines);
+    const h = t.lines.length * t.size * LINE_HEIGHT * (blk.field === "lignes" ? 1.25 : 1) + (blk.field === "offre" ? t.size * 0.9 : 0);
+    placed.push({ kind: "text", field: blk.field, lines: t.lines, size: t.size, bold: blk.bold, h });
+  }
+  if (photoInColumn && !placed.some((p) => p.kind === "photo")) placed.push({ kind: "photo", h: usable * (photoShare / total) });
+
+  const used = placed.reduce((s, p) => s + p.h, 0);
+  const gap = Math.max(0, (body.h - used) / gapCount);
+  let y = body.y + gap;
+  const left = style.align === "gauche";
+  const cx = left ? body.x : body.x + body.w / 2;
+  const align = left ? "left" : "center";
+  for (const p of placed) {
+    if (p.kind === "photo") {
+      const pw = Math.min(body.w, p.h * 1.45);
+      ops.push({ k: "photo", x: left ? body.x : body.x + (body.w - pw) / 2, y, w: pw, h: p.h, r: 2 * ref });
+      y += p.h + gap;
+      continue;
+    }
+    const face = { family: style.font, bold: p.bold };
+    const lh = p.size * LINE_HEIGHT;
+    if (p.field === "offre") {
+      const tw = Math.max(...p.lines.map((l) => textWidth(l, p.size, face)));
+      const pad = p.size * 0.9;
+      const bw = tw + 2 * pad, bh = p.h;
+      ops.push({ k: "rect", x: left ? body.x : cx - bw / 2, y, w: bw, h: bh, fill: c.accent, r: bh * 0.18 });
+      p.lines.forEach((l, i) => ops.push({ k: "text", x: left ? body.x + pad : cx, y: y + pad * 0.5 + i * lh + p.size * 0.86, text: l, size: p.size, face, color: inkOn(c.accent), align }));
+    } else if (p.field === "lignes") {
+      const step = lh * 1.25;
+      // Une seule largeur pour toutes les lignes à prix : les prix s'alignent en colonne.
+      const priced = p.lines.map(splitPrice).filter(([, pr]) => pr);
+      const need = Math.max(0, ...priced.map(([n, pr]) => textWidth(n, p.size, face) + textWidth(pr!, p.size, { ...face, bold: true }) + p.size * 4));
+      const span = Math.min(body.w, Math.max(need, body.w * 0.8));
+      p.lines.forEach((l, i) => {
+        const base = y + i * step + p.size * 0.86;
+        const [name, price] = splitPrice(l);
+        if (price) {
+          const pw = textWidth(price, p.size, { ...face, bold: true });
+          const nameW = textWidth(name, p.size, face);
+          // Nom à gauche, prix à droite, pointillés entre les deux (carte de bistrot).
+          const x0 = left ? body.x : cx - span / 2;
+          ops.push({ k: "text", x: x0, y: base, text: name, size: p.size, face, color: c.texte, align: "left" });
+          ops.push({ k: "text", x: x0 + span, y: base, text: price, size: p.size, face: { ...face, bold: true }, color: c.texte, align: "right" });
+          if (span - nameW - pw > p.size * 2) ops.push({ k: "line", x1: x0 + nameW + p.size * 0.6, y1: base, x2: x0 + span - pw - p.size * 0.6, y2: base, color: mix(c.texte, c.fond, 0.55), width: Math.max(0.2, p.size * 0.05), dash: true });
+        } else {
+          ops.push({ k: "text", x: cx, y: base, text: l, size: p.size, face, color: c.texte, align });
+        }
+      });
+    } else {
+      const color = p.field === "quand" ? c.accent : c.texte;
+      p.lines.forEach((l, i) => ops.push({ k: "text", x: cx, y: y + i * lh + p.size * 0.86, text: l, size: p.size, face, color, align }));
+    }
+    y += p.h + gap;
+  }
+  if (foot) foot.lines.forEach((l, i) => ops.push({ k: "text", x: cx, y: area.y + area.h - footH + i * foot.size * LINE_HEIGHT + foot.size * 0.86, text: l, size: foot.size, face: { family: style.font, bold: false }, color: mix(c.texte, c.fond, 0.25), align }));
+  return ops;
+}
+
+/** « Croissant | 2,50 € » → [« Croissant », « 2,50 € »] ; sans barre verticale, pas de prix. */
+export function splitPrice(line: string): [string, string | null] {
+  const i = line.lastIndexOf("|");
+  if (i < 0) return [line.trim(), null];
+  const price = line.slice(i + 1).trim();
+  return [line.slice(0, i).trim(), price || null];
+}
+
+/** Liste « une ligne par élément » : une seule taille pour toutes les lignes, chaque élément sur une ligne. */
+function fitLines(text: string, face: FontFace, box: { w: number; h: number }, max: number): { size: number; lines: string[] } {
+  const items = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const widthAt = (l: string, s: number) => { const [n, p] = splitPrice(l); return p ? textWidth(n, s, face) + textWidth(p, s, { ...face, bold: true }) + s * 2.5 : textWidth(l, s, face); };
+  const fits = (s: number) => items.length * s * LINE_HEIGHT * 1.25 <= box.h + 1e-6 && items.every((l) => widthAt(l, s) <= box.w + 1e-6);
+  let lo = Math.min(1.2, max), hi = max;
+  if (fits(hi)) return { size: hi, lines: items };
+  for (let i = 0; i < 18 && hi - lo > 0.05; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  return { size: Math.floor(lo * 10) / 10, lines: items };
+}
+
+/** Résolution réelle d'une photo dans son cadre (points par pouce) : sous 150, l'impression sera floue. */
+export function photoDpi(px: { w: number; h: number }, boxMm: { w: number; h: number }): number {
+  const k = Math.max(boxMm.w / px.w, boxMm.h / px.h); // recadrage « couvrir »
+  return Math.round(25.4 / k);
+}
+export const MIN_PRINT_DPI = 150;
+
+/** Nom de fichier d'export : « affiche-soiree-match-a3.pdf ». */
+export function posterFileName(title: string, format: PosterFormat, ext: "pdf" | "png"): string {
+  const slug = title.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "affiche";
+  return `affiche-${slug}-${format}.${ext}`;
+}

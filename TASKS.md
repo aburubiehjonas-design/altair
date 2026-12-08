@@ -2,6 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing › Affichage : affiches à imprimer par événement, PDF imprimeur avec fond perdu et traits de coupe (v0.264).
+- [ ] Marketing › Ma carte : carte du porteur en base verrouillée, versions de saison modifiables (attend le PDF de sa carte).
+- [ ] Marketing › Google (réponses aux avis automatiques, actualités, référencement 50+ sites) puis Instagram (banque de photos, publication sans doublon, retouche naturelle).
 - [x] Nouveautés : versions regroupées par palier de dix, 10 paliers par page, pagination « Précédent · 1 / 3 · Suivant » comme Commander (v0.254).
 - [x] Paie : export PDF et Excel au format de l'export du mois ; planning : fériés, vacances, dates importantes ; « Notes et événements » retiré (v0.247).
 - [ ] Vacances scolaires 2028-2029 et 2029-2030 : à ajouter dès la publication des arrêtés (K-289).

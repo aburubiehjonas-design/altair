@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.264.0] — 08/12/2026 — Marketing : Affichage, affiches à imprimer
+
+### Ajouté (Jonas, 08/12/2026 : « Affichage : toutes les affichages du restaurant comme les petit déjeuner, tea times, happy hour, Soirée match, soirée karaoké, brunch, formule du jour, menu du jour, plat du jour, st valentin […] modifier ce que je veux sur l'image et le générer pour imprimer et l'ajout d'option repère et fond perdu […] j'ai un match dans 2 jours que je crée mon affiche automatiquement avec mes texte avec mes tailles et cela ajusté au taille près à imprimer » ; plan validé par carte « Affichage + Ma carte »)
+- **Module Marketing en offre à part** (`PACK_CODES` + `marketing`, `src/lib/modules/packs.ts`) : coché dans « Modules de votre compte » ou à l'inscription ; rôle par module « Marketing » (lecture / modification) à l'invitation. Les anciens écrans marketing (campagnes, Studio, Réseaux sociaux, Réputation, Référencement) restent masqués et reviendront lot par lot (Ma carte, Google, Instagram).
+- **Affichage** (`/affichage`) : 13 modèles (`src/lib/affichage/rules.ts`), création depuis un événement daté (« Jeudi 10 décembre · 21 h » posé sur l'affiche, bas repris de la charte du Studio), textes, couleurs (ou couleurs de la charte), police, alignement, taille de chaque texte (50 à 160 %), photo de la médiathèque ou envoyée depuis l'éditeur (en cadre ou en fond), repères « [à remplacer] » signalés, alerte sous 150 points par pouce.
+- **Mise en page unique** (`layoutPoster`) : millimètres, polices standard du PDF mesurées avec les mêmes métriques à l'écran et au PDF (`@pdf-lib/standard-fonts`), textes ajustés par dichotomie, prix alignés en colonne avec pointillés (« Nom | prix »).
+- **PDF imprimeur** (`src/lib/affichage/pdf.ts`, `/affichage/[id]/pdf`) : A6, A5, A4, A3, A2, 40 × 60, 50 × 70 cm, portrait ou paysage, fond perdu 0/3/5 mm, traits de coupe, TrimBox et BleedBox ; planche A4 à découper (4 × A6, 2 × A5) ; WebP converti en JPEG ; image PNG à 150 points par pouce. Rien n'est envoyé.
+- Table `marketing_posters` (migration `0162_affichage_marketing`, RLS).
+
 ## [0.261.0] — 07/12/2026 — Réception produit par produit, écarts envoyés dans la demande d'avoir
 
 ### Ajouté (Jonas, 07/12/2026 : « en cliquant sur chaque produit livré reçu […] petit pop-up au centre […] quantité commandée à côté reçue […] + ou − […] prix commandé et à côté prix reçu […] commentaire facultatif […] enregistrer » ; « si moins ou pas bon mettre en rouge » ; maquette validée par carte)

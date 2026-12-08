@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.264.0",
+    date: "2026-12-08",
+    title: "Marketing : vos affiches à imprimer",
+    highlights: [
+      { text: "Le module Marketing revient, en commençant par l'Affichage : 13 modèles d'affiches (soirée match, petit déjeuner, tea time, happy hour, karaoké, brunch, formule, menu et plat du jour, Saint-Valentin, réveillon, fermeture, événement libre).", href: "/affichage" },
+      { text: "Un match dans deux jours ? Choisissez l'événement, la date et l'heure : l'affiche est prête, il ne reste qu'à changer les équipes et l'offre." },
+      { text: "Textes, couleurs, tailles et photo se modifient ; les textes s'ajustent seuls à la place, du chevalet de table A6 à l'affiche 50 × 70 cm, en portrait ou en paysage." },
+      { text: "PDF prêt pour l'imprimeur avec fond perdu (3 ou 5 mm) et traits de coupe, ou planche A4 à découper pour l'imprimante du bureau ; image PNG aussi." },
+      { text: "Pour le voir : cochez « Marketing » dans « Modules de votre compte » sur la page d'accueil." },
+    ],
+  },
+  {
     version: "0.261.0",
     date: "2026-12-07",
     title: "Réception produit par produit",

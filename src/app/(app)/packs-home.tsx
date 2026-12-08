@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Boxes, CalendarRange, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Boxes, CalendarRange, Megaphone, ShieldCheck, type LucideIcon } from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
@@ -8,7 +8,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { saveModulePacksAction } from "./actions";
 import type { ReactNode } from "react";
 
-const PACK_ICON: Record<PackCode, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes };
+const PACK_ICON: Record<PackCode, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone };
 
 /**
  * Accueil quand le côté Finance et Pilotage est masqué (v0.194) : un bloc par pack choisi, avec son tableau de bord
