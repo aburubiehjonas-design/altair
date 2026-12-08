@@ -7,6 +7,7 @@
 - **Vue Jour** : une ligne par salarié de l'équipe (même sans shift ce jour-là, repos/absence affiché en clair), une ligne par shift à pourvoir et une ligne « + Shift à pourvoir » ; repères toutes les 2 h. Glisser sur une zone vide dessine un shift (pas de 15 min, `quickSaveShift`), un simple clic ouvre le volet « Nouveau shift » (`DayTrack`). Les barres gagnent une poignée de début (en plus de la fin) et affichent les heures au format 9h30.
 - Les shifts validés se modifient en glissant dans la vue Jour comme ailleurs depuis v0.243 (ils étaient figés dans la frise).
 - Message « Horaires modifiés. » quand seul l'horaire change. Parcours e2e : dessiner un shift, tirer son bord droit (vue Jour), tirer le bord droit d'un shift de la semaine.
+
 ## [0.283.0] — 08/12/2026 — Réembaucher un salarié sorti, nouveau contrat après un contrat terminé
 
 ### Corrigé (Jonas, 08/12/2026 : « j'ai terminé un contrat, mais je peux plus en refaire un autre » ; « même s'il est sorti je décide de le remettre, j'ai pour créer un contrat »)
