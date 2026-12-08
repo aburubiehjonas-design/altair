@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.281.0",
+    date: "2026-12-08",
+    title: "Ma carte : changer les prix en euros",
+    highlights: [
+      { text: "Dans « Changer tous les prix », choisissez « En € » pour ajouter ou retirer un montant à tous les prix (par exemple +1 €, +2 € ou -0,50 €), en plus du choix en %.", href: "/ma-carte" },
+    ],
+  },
+  {
     version: "0.280.0",
     date: "2026-12-08",
     title: "Marketing › Google : avis, actualités avec vos photos, référencement",

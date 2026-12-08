@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.281.0] — 08/12/2026 — Ma carte : changer les prix en euros
+
+### Ajouté (Jonas, 08/12/2026 : « ajouter aussi la possibilité de mettre en € l'ajout, genre une case hausse en euros 1, 2, 3 € partout en + ou − »)
+- **Changer tous les prix › En €** : un montant ajouté ou retiré à chaque prix reconnu de la carte (de −100 à +100 €, ex. 1, +2, −0,50), dans le même format que l'original, arrondi comme pour le %, jamais sous 0 €. Le choix « En % » reste. `adjustPrice` / `parseEuroChange` dans `src/lib/carte/rules.ts`, calcul en centimes entiers. Aucune migration.
+
 ## [0.280.0] — 08/12/2026 — Marketing › Google (lot M2)
 
 ### Ajouté (Jonas, 08/12/2026 : Google = réponses 100 % automatiques aux avis avec mots-clés par étoile et prénom, actualités automatiques à la fréquence choisie avec ses photos, score de référencement + à faire sur 50 sites et plus ; tutoriel pour que chaque client relie lui-même sa fiche Google, masqué une fois relié)
