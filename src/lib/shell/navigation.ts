@@ -23,7 +23,7 @@ export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
   charges: ["expenses.view"], comptabilite: ["bank.view"], banque: ["bank.view"], investissements: ["investments.view"],
   ventes: ["sales.view"], challenges: ["sales.view", "team.view"],
   achats: ["purchases.view"], fournisseurs: ["purchases.view"], stocks: ["stock.view"], menus: ["recipes.view"],
-  rh: ["team.view"], planning: ["team.view"], pointeuse: ["clock.view"],
+  rh: ["team.view"], "rh-suivi": ["team.view"], planning: ["team.view"], pointeuse: ["clock.view"],
   haccp: ["haccp.view"], service: ["tasks.view"], taches: ["tasks.view"], maintenance: ["maintenance.view"],
   marketing: ["marketing.view"], affichage: ["marketing.view"], "ma-carte": ["marketing.view"], studio: ["marketing.view"], "reseaux-sociaux": ["marketing.view"], referencement: ["marketing.view"],
   reputation: ["reviews.view"], reservations: ["reservations.view"], "plan-de-salle": ["floor.view"], clientele: ["customers.view"],

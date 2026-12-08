@@ -78,7 +78,7 @@ export async function requestAdvance(ctx: AccessContext, input: z.input<typeof a
       establishmentId: me.establishmentId, after: { id: row!.id, month: v.month, amount: v.amount } });
     const managers = await membersWith(tx, ctx.organizationId, "team.sensitive", me.establishmentId, ctx.userId);
     await dispatchNotification(tx, ctx.organizationId, managers, { category: "absences", kind: "acompte_demande", title: `Demande d'acompte : ${me.firstName} ${me.lastName}`,
-      body: `${fmtAmount(v.amount)} sur ${v.month.slice(5)}/${v.month.slice(0, 4)}`, href: "/pointeuse/paie#acomptes", email: false });
+      body: `${fmtAmount(v.amount)} sur ${v.month.slice(5)}/${v.month.slice(0, 4)}`, href: "/rh/acomptes", email: false });
     return row!;
   });
 }
@@ -91,7 +91,7 @@ export async function myAdvances(ctx: AccessContext, dbx: DB = defaultDb) {
     .orderBy(desc(schema.payrollDeductions.createdAt)).limit(24);
 }
 
-export async function decideAdvance(ctx: AccessContext, id: string, accept: boolean, dbx: DB = defaultDb) {
+export async function decideAdvance(ctx: AccessContext, id: string, accept: boolean, dbx: DB = defaultDb, note?: string | null) {
   assertPermission(ctx, "team.sensitive");
   if (!isUuid(id)) throw new PayrollDeductionError("Demande introuvable.");
   const T = schema.payrollDeductions;
@@ -99,14 +99,15 @@ export async function decideAdvance(ctx: AccessContext, id: string, accept: bool
   if (!r) throw new PayrollDeductionError("Demande introuvable.");
   await requireEstablishment(ctx, r.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
-    const [done] = await tx.update(T).set({ status: accept ? "accepte" : "refuse", decidedBy: ctx.userId, decidedAt: new Date() })
+    const decisionNote = note?.trim().slice(0, 200) || null;
+    const [done] = await tx.update(T).set({ status: accept ? "accepte" : "refuse", decidedBy: ctx.userId, decidedAt: new Date(), decisionNote })
       .where(and(eq(T.id, id), eq(T.status, "demande"))).returning({ id: T.id });
     if (!done) throw new PayrollDeductionError("Cette demande a déjà été traitée.");
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: accept ? "payroll.acompte.accept" : "payroll.acompte.refuse", entityType: "employee",
-      entityId: r.employeeId, establishmentId: r.establishmentId, after: { id } });
+      entityId: r.employeeId, establishmentId: r.establishmentId, after: { id, decisionNote } });
     const [e] = await tx.select({ userId: schema.employees.userId }).from(schema.employees).where(eq(schema.employees.id, r.employeeId));
     if (e?.userId) await dispatchNotification(tx, ctx.organizationId, [e.userId], { category: "absences", kind: "acompte_reponse",
-      title: `Demande d'acompte ${accept ? "acceptée" : "refusée"}`, body: `${fmtAmount(r.amount)} sur ${r.monthFrom.slice(5)}/${r.monthFrom.slice(0, 4)}`, href: "/mon-planning/acompte", email: false });
+      title: `Demande d'acompte ${accept ? "acceptée" : "refusée"}`, body: `${fmtAmount(r.amount)} sur ${r.monthFrom.slice(5)}/${r.monthFrom.slice(0, 4)}${decisionNote ? ` · ${decisionNote}` : ""}`, href: "/mon-planning/acompte", email: false });
   });
 }
 
@@ -121,6 +122,47 @@ export async function deleteDeduction(ctx: AccessContext, id: string, dbx: DB = 
     await tx.delete(T).where(eq(T.id, id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: `payroll.${r.kind}.delete`, entityType: "employee", entityId: r.employeeId, establishmentId: r.establishmentId, before: r });
   });
+}
+
+/** Marque un acompte accepté comme versé (date du versement), ou annule ce marquage (`paidOn` null). */
+export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: string | null, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.sensitive");
+  if (!isUuid(id)) throw new PayrollDeductionError("Acompte introuvable.");
+  if (paidOn !== null && !/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) throw new PayrollDeductionError("Date de versement invalide.");
+  const T = schema.payrollDeductions;
+  const [r] = await dbx.select().from(T).where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
+  if (!r || r.kind !== "acompte") throw new PayrollDeductionError("Acompte introuvable.");
+  if (r.status !== "accepte") throw new PayrollDeductionError("Seul un acompte accepté peut être marqué versé.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.update(T).set({ paidOn, paidBy: paidOn ? ctx.userId : null }).where(eq(T.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: paidOn ? "payroll.acompte.paid" : "payroll.acompte.unpaid", entityType: "employee",
+      entityId: r.employeeId, establishmentId: r.establishmentId, before: { paidOn: r.paidOn }, after: { id, paidOn } });
+  });
+}
+
+export type AdvanceFilter = "a_traiter" | "acceptes" | "verses" | "refuses" | "tous";
+/** Acomptes d'un établissement (onglet RH › Acomptes) : demandes, accordés, versés, refusés ; `month` filtre le mois concerné. */
+export async function listAdvances(ctx: AccessContext, establishmentId: string, opts: { filter?: AdvanceFilter; month?: string | null } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.sensitive");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const T = schema.payrollDeductions, E = schema.employees;
+  const rows = await dbx.select({ d: T, firstName: E.firstName, lastName: E.lastName }).from(T).innerJoin(E, eq(E.id, T.employeeId))
+    .where(and(eq(T.organizationId, ctx.organizationId), eq(T.establishmentId, establishmentId), eq(T.kind, "acompte"), ...(opts.month ? [eq(T.monthFrom, opts.month)] : [])))
+    .orderBy(desc(T.createdAt)).limit(300);
+  const f = opts.filter ?? "tous";
+  const keep = (r: (typeof rows)[number]) => f === "tous" || (f === "a_traiter" ? r.d.status === "demande" : f === "refuses" ? r.d.status === "refuse"
+    : f === "verses" ? r.d.status === "accepte" && !!r.d.paidOn : r.d.status === "accepte" && !r.d.paidOn);
+  const rank = (r: (typeof rows)[number]) => (r.d.status === "demande" ? 0 : r.d.status === "accepte" && !r.d.paidOn ? 1 : 2);
+  return { rows: rows.filter(keep).sort((a, b) => rank(a) - rank(b)), pending: rows.filter((r) => r.d.status === "demande").length };
+}
+
+/** Nombre de demandes d'acompte en attente (pastille de l'onglet). */
+export async function pendingAdvanceCount(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  if (!canAccessEstablishment(ctx, establishmentId)) return 0;
+  const T = schema.payrollDeductions;
+  const rows = await dbx.select({ id: T.id }).from(T).where(and(eq(T.organizationId, ctx.organizationId), eq(T.establishmentId, establishmentId), eq(T.kind, "acompte"), eq(T.status, "demande")));
+  return rows.length;
 }
 
 /** Acomptes et saisies d'un établissement : demandes en attente, puis lignes actives sur `monthIso` ou à venir. */

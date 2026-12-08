@@ -1,5 +1,6 @@
 # Feuille de route
 
+**08/12/2026 (v0.294)** : sous-menu RH (à surveiller, congés payés mois par mois, bande d'heures corrigée ou reportée, acomptes suivis jusqu'au versement, absences).
 **08/12/2026 (v0.293)** : Google › Ma fiche (chiffres de la fiche, avis du mois face au mois dernier, avis 5 ★ pour la note suivante).
 **08/12/2026 (v0.292)** : carte d'avis à imprimer (logo, QR code, infos), modifiable par message, PDF avec fond perdu, traits de coupe ou planche A4.
 **08/12/2026 (v0.291)** : l'équipe suit le poste du contrat en cours.

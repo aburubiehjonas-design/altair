@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.294.0] — 08/12/2026 — RH & Planning : sous-menu RH (5 onglets)
+
+### Ajouté (Jonas, 08/12/2026 : « une catégorie RH & Planning avec sous-menu RH et dessus onglet CP voir en temps réel, données sur les mois précédents, en cours etc., plusieurs infos importantes pour un RH, lissage voir leur bande d'heures en cours, possible aussi de modifier ou reporter après l'année décembre » ; « les demandes d'acompte aussi à traiter etc. et suivi » ; maquette validée « Oui, code comme ça »)
+- Nouvelle entrée **RH** dans RH & Planning (`/rh`, module `rh-suivi` du pack RH, droit team.view) avec 5 onglets en pastilles : À surveiller, Congés payés, Bande d'heures, Acomptes (team.sensitive), Absences. Pastilles rouges : nombre d'alertes et de demandes d'acompte à traiter.
+- **À surveiller** : chiffres clés (salariés en contrat, entrées / sorties du mois, absentéisme du mois AM/AT, heures planifiées de la semaine) et alertes rangées par urgence : fin de période d'essai (15 j), titre de séjour (60 j, données sensibles), fin de CDD (30 j), DPAE non enregistrée (contrat récent ou à venir), visite médicale à convoquer (sensible), CP N-1 à solder avant le 31/05, bande d'heures ≠ 0 au 31/12 (à partir du 1er novembre), entretien professionnel tous les 2 ans, documents non signés (`src/lib/team/rh.ts` `watchItems`, service `src/lib/services/rh-overview.ts`). Une alerte n'empêche rien.
+- **Congés payés en temps réel** : mois par mois (3 mois passés, mois en cours, jusqu'au 31/05) : solde N-1, acquis N à la fin du mois, pris dans le mois, posés à venir, solde total, projeté au 31/05. Mois passé = réel à la fin du mois ; mois en cours et à venir = projection avec les CP déjà posés (`cpMonthRow`).
+- **Bande d'heures** : solde au jour et « avec le planning jusqu'au 31/12 », en heures et en journées de 8 h ; **Corriger** (heures + / −, date, motif obligatoire) et **Reporter sur l'année suivante** (le solde quitte l'année au 31/12 et ouvre le compteur au 1er janvier) ; lignes annulables. Migration 0176 : table `hour_bank_adjustments` (RLS), prise en compte dans `hourBankBalances` (planning, export comptable).
+- **Acomptes** : toutes les demandes et acomptes (filtres à traiter, acceptés, versés, refusés, par mois) ; Accepter, Refuser avec motif (montré au salarié), **Marquer versé** (date), **Attestation** PDF de versement à remettre au salarié. Colonnes `decision_note`, `paid_on`, `paid_by` sur `payroll_deductions`. La demande d'un salarié mène maintenant à RH › Acomptes ; le salarié voit « Versé le … » et le motif dans Mon planning › Acompte.
+- **Absences** : demandes d'absence en attente (vers Équipe › Demandes) et absences du mois par salarié et par code (hors repos hebdomadaire), mois précédent / suivant.
+- Tests : `tests/unit/rh-suivi.test.ts`, `tests/integration/rh-suivi.test.ts`.
+
 ## [0.293.0] — 08/12/2026 — Google : onglet « Ma fiche »
 
 ### Ajouté (Jonas, 08/12/2026 : onglet Google « clair et minimaliste » validé sur maquette ; « une case avec le nombre d'avis pris sur le dernier mois vs mois en cours » ; « une case avec nombre d'avis pour augmenter à la note suivante, une estimation avec compteur qui baisse ou non »)

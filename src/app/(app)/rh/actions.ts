@@ -1,0 +1,68 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
+import { HourBankError, addHourBankCorrection, deleteHourBankAdjustment, reportHourBank } from "@/lib/services/hour-bank";
+import { PayrollDeductionError, decideAdvance, markAdvancePaid } from "@/lib/services/payroll-deductions";
+import { parseSignedHours } from "@/lib/team/rh";
+import { todayParis } from "@/lib/web/scope";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+async function run(permission: Permission, fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>, paths: string[]): Promise<FormState> {
+  const s = await requirePage(permission);
+  let message: string;
+  try { message = await fn(s.ctx); } catch (e) {
+    if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+    if (e instanceof HourBankError || e instanceof PayrollDeductionError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    console.error("[rh]", e);
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  }
+  for (const p of paths) revalidatePath(p);
+  return { status: "success", message };
+}
+const hours = (raw: string) => {
+  const m = parseSignedHours(raw);
+  if (m === null) throw new HourBankError("Heures illisibles : écrivez par exemple +3, -6 ou 1h30.");
+  return m;
+};
+const BANK = ["/rh", "/rh/bande-heures", "/planning", "/planning/bande-heures"];
+
+/** Corriger la bande d'heures : ajouter (+) ou retirer (−) des heures, motif obligatoire. */
+export async function correctBankAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("team.manage", async (ctx) => {
+    const minutes = hours(str(f, "hours"));
+    await addHourBankCorrection(ctx, { establishmentId: str(f, "establishmentId"), employeeId: str(f, "employeeId"), minutes, date: str(f, "date") || todayParis(), reason: str(f, "reason") });
+    return "Correction enregistrée.";
+  }, BANK);
+}
+
+/** Reporter le solde sur l'année suivante. */
+export async function reportBankAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("team.manage", async (ctx) => {
+    const minutes = hours(str(f, "hours")), year = Number(str(f, "year"));
+    await reportHourBank(ctx, { establishmentId: str(f, "establishmentId"), employeeId: str(f, "employeeId"), year, minutes, reason: str(f, "reason") });
+    return `Report enregistré : le compteur ${year + 1} démarre avec ce solde.`;
+  }, BANK);
+}
+
+export async function deleteBankAdjustmentAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("team.manage", async (ctx) => { await deleteHourBankAdjustment(ctx, str(f, "id")); return "Ligne annulée."; }, BANK);
+}
+
+const ADV = ["/rh", "/rh/acomptes", "/pointeuse/paie"];
+export async function decideAdvanceRhAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("team.sensitive", async (ctx) => {
+    const ok = str(f, "accept") === "1";
+    await decideAdvance(ctx, str(f, "id"), ok, undefined, str(f, "note"));
+    return ok ? "Acompte accepté." : "Demande refusée.";
+  }, ADV);
+}
+export async function markAdvancePaidAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("team.sensitive", async (ctx) => {
+    const undo = str(f, "undo") === "1";
+    await markAdvancePaid(ctx, str(f, "id"), undo ? null : str(f, "paidOn") || todayParis());
+    return undo ? "Versement annulé." : "Acompte marqué versé.";
+  }, ADV);
+}

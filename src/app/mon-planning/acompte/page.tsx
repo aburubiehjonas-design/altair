@@ -38,8 +38,8 @@ export default async function MyAdvance() {
         {list.length ? (
           <ul className="divide-y divide-border">{list.map((a) => (
             <li key={a.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-              <span><span className="font-semibold">{fmtAmount(a.amount)}</span> · {monthLabel(a.monthFrom)}</span>
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS[a.status]?.cls ?? ""}`}>{STATUS[a.status]?.label ?? a.status}</span>
+              <span><span className="font-semibold">{fmtAmount(a.amount)}</span> · {monthLabel(a.monthFrom)}{a.decisionNote && <span className="block text-xs text-muted">{a.decisionNote}</span>}</span>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS[a.status]?.cls ?? ""}`}>{a.status === "accepte" && a.paidOn ? `Versé le ${a.paidOn.slice(8, 10)}/${a.paidOn.slice(5, 7)}` : STATUS[a.status]?.label ?? a.status}</span>
             </li>
           ))}</ul>
         ) : <p className="py-2 text-sm text-muted">Aucune demande pour l&apos;instant.</p>}

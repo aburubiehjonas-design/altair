@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] RH & Planning › RH : À surveiller, congés payés mois par mois, bande d'heures (corriger, reporter), acomptes jusqu'au versement, absences du mois (v0.294).
 - [x] Marketing › Google › Ma fiche : chiffres de la fiche, avis du mois face au mois dernier, compteur vers la note suivante (v0.293) ; chiffres réels dès que Google accorde l'accès.
 - [ ] Marketing › Ma carte : chat pour modifier la carte (validé sur maquette, à construire).
 - [x] Marketing › Google › Lien et QR code : carte d'avis à imprimer modifiable par message, PDF (v0.292).

@@ -484,3 +484,9 @@
 
 **Conséquence.** Aucune migration ; la page est en lecture seule (`reviews.view`).
 - **Réversible** : oui.
+
+## ADR-246 — Sous-menu RH : lectures calculées, corrections de bande d'heures séparées du planning (v0.294, 08/12/2026)
+
+- Contexte : le porteur veut un espace RH (CP en temps réel mois par mois, bande d'heures corrigeable et reportable, acomptes suivis, infos importantes).
+- Décision : `/rh` est un module du registre (`rh-suivi`, pack RH) ; tout est calculé à la lecture (`rh-overview.ts`, `src/lib/team/rh.ts`), rien n'est recopié. Les corrections et reports de la bande d'heures vivent dans `hour_bank_adjustments` (un report par salarié et par année, retiré au 31/12, ouvert au 1er janvier) et sont lus par `hourBankBalances`, donc par le planning et l'export. Le versement d'un acompte est une date (`paid_on`) sur la ligne existante.
+- Conséquences : aucune donnée en double ; les alertes ne bloquent rien (principe « il planifie librement ») ; les données sensibles (titre de séjour, visite médicale, acomptes) restent derrière team.sensitive.
