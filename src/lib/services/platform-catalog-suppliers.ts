@@ -129,7 +129,7 @@ export async function allowedSuppliers(tx: Tx | DB, organizationId: string): Pro
   return new Set(rows.map((r) => r.id));
 }
 
-/** Fournisseurs de la base masqués pour un restaurant (v0.287, Admin ALTAIR › Fournisseurs › Masquer…). */
+/** Fournisseurs de la base masqués pour un restaurant (v0.288, Admin ALTAIR › Fournisseurs › Masquer…). */
 export async function hiddenSuppliers(tx: Tx | DB, organizationId: string): Promise<Set<string>> {
   const H = schema.platformSupplierHidden;
   return new Set((await tx.select({ id: H.supplierId }).from(H).where(eq(H.organizationId, organizationId))).map((r) => r.id));
@@ -175,7 +175,7 @@ async function authorFor(tx: Tx, organizationId: string, userId: string | null):
  */
 export async function addSuppliersAndOffers(tx: Tx, organizationId: string, suppliersIn: PSupplier[], offersIn: POffer[], userId: string | null) {
   const allowed = await allowedSuppliers(tx, organizationId);
-  // Fournisseurs masqués pour ce restaurant (v0.287) : ni fiche ni prix tant qu'ils restent cochés.
+  // Fournisseurs masqués pour ce restaurant (v0.288) : ni fiche ni prix tant qu'ils restent cochés.
   const masked = await hiddenSuppliers(tx, organizationId);
   const ok = (id: string) => (!allowed || allowed.has(id)) && !masked.has(id);
   const suppliers = suppliersIn.filter((s) => ok(s.id));
@@ -578,7 +578,7 @@ export async function setOfferHiddenRestaurantsUnscoped(userId: string, offerId:
 }
 
 /**
- * Restaurants pour lesquels un fournisseur de la base est masqué (v0.287, demande du porteur du 08/12/2026 : « sur chaque
+ * Restaurants pour lesquels un fournisseur de la base est masqué (v0.288, demande du porteur du 08/12/2026 : « sur chaque
  * fournisseur, masqué pour un restaurant ou non, ou plusieurs »).
  */
 export async function supplierHiddenRestaurantsUnscoped(userId: string, supplierIds: string[], dbx: DB = defaultDb) {
@@ -594,7 +594,7 @@ export async function supplierHiddenRestaurantsUnscoped(userId: string, supplier
 }
 
 /**
- * Masque un fournisseur de la base pour les restaurants cochés et le montre aux autres (v0.287). Masqué : sa fiche est
+ * Masque un fournisseur de la base pour les restaurants cochés et le montre aux autres (v0.288). Masqué : sa fiche est
  * archivée chez eux (commandes et factures gardées, plus proposé dans Commander) et ne leur revient pas. Démasqué : sa fiche
  * revient (désarchivée ou ajoutée avec ses prix), sauf pour un compte limité à des fournisseurs qui ne l'a pas coché.
  */

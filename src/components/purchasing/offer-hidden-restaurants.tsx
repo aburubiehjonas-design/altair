@@ -6,7 +6,7 @@ import { setOfferHiddenRestaurantsAction, setSupplierHiddenRestaurantsAction } f
 /**
  * « Masquer » d'une référence de la Base Achats (v0.262, demande du porteur du 08/12/2026) : cocher les restaurants pour
  * lesquels ce prix est masqué dans Commander ; les autres continuent de le voir. Même choix pour un fournisseur de la base
- * entier (kind « supplier », v0.287) : masqué, il disparaît de chez ces restaurants.
+ * entier (kind « supplier », v0.288) : masqué, il disparaît de chez ces restaurants.
  */
 export function OfferHiddenRestaurants({ offerId, clients, hidden, label, kind = "offer" }: { offerId: string; clients: { id: string; name: string }[]; hidden: string[]; label: string; kind?: "offer" | "supplier" }) {
   const [checked, setChecked] = useState(() => new Set(hidden));

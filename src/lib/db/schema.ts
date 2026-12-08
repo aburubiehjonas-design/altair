@@ -720,7 +720,7 @@ export const platformOfferAssignments = pgTable("platform_offer_assignments", {
 ]);
 
 /**
- * Fournisseur de la base masqué pour certains restaurants (v0.287, demande du porteur du 08/12/2026) : sa fiche est archivée
+ * Fournisseur de la base masqué pour certains restaurants (v0.288, demande du porteur du 08/12/2026) : sa fiche est archivée
  * chez eux (historique gardé, plus proposé dans Commander) et ne leur revient pas tant qu'il reste coché.
  */
 export const platformSupplierHidden = pgTable("platform_supplier_hidden", {

@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.287.0",
+    version: "0.288.0",
     date: "2026-12-08",
     title: "Fournisseurs : masquer un fournisseur pour certains restaurants",
     highlights: [
       { text: "Fournisseurs : sur chaque fournisseur de la Base Achats, « Masquer… » permet de choisir les restaurants qui ne le voient plus (un, plusieurs ou aucun). Les autres continuent de le voir.", href: "/fournisseurs" },
       { text: "Un fournisseur masqué disparaît de chez ces restaurants (leurs commandes passées restent) et ne leur revient pas. Décochez-le pour le leur rendre, avec ses prix." },
       { text: "Le bouton « Trouver les logos » est retiré. Le logo d'un fournisseur se dépose sur sa fiche." },
+    ],
+  },
+  {
+    version: "0.287.0",
+    date: "2026-12-08",
+    title: "Avis Google : réponses automatiques riches en mots-clés",
+    highlights: [
+      { text: "Chaque réponse à un avis positif reprend maintenant deux mots-clés (ceux de la note, sinon ceux de votre fiche Référencement, sinon « restaurant + ville »), avec le prénom du client.", href: "/reputation/reponses" },
+      { text: "Règles de réponse : plus d'exemples affichés, la réponse est écrite automatiquement pour chaque avis.", href: "/reputation/reponses" },
+      { text: "« Ajouter un avis » et « Importer des avis » sont retirés : les avis arrivent de Google.", href: "/reputation" },
     ],
   },
   {

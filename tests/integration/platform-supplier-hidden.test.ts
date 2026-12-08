@@ -23,7 +23,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("masquer un fournisseur de la base pour certains restaurants (v0.287)", () => {
+describe("masquer un fournisseur de la base pour certains restaurants (v0.288)", () => {
   it("retiré chez les restaurants cochés seulement, revient quand il est décoché, et ne revient pas tant qu'il reste coché", async () => {
     const { supplier } = await createCatalogSupplier(ADMIN.userId, { name: "Crèmerie exemple", family: "BOF" });
     const { item } = await createCatalogItem(ADMIN.userId, { name: "Beurre exemple", unit: "kg", category: "food", family: "BOF" });

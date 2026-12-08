@@ -16,6 +16,7 @@ import {
 } from "@/lib/reputation/rules";
 import { averageDaysFigure, countFigure, isIsoDay, percentFigure, ratingFigure, type FigureOpts } from "@/lib/reports/closing";
 import { writeAudit } from "./audit";
+import { replyKeywords } from "./reply-keywords";
 import { notify } from "./feedback";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { isValidAssignee, reputationPolicyFor, reviewAssignees, reviewRecipients } from "./reputation-policy";
@@ -255,7 +256,7 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
   const name = est?.name ?? "notre établissement";
   const policy = (await reputationPolicyFor(ctx, [r.establishmentId], dbx)).get(r.establishmentId)!;
   const level = policy.levels[Number(levelOf(r.rating)) as Level];
-  const built = buildReplyDraft(r, { establishment: name, signature: settings.signature || `L'équipe de ${name}`, action: level.action, template: level.template, keywords: level.keywords, tone: policy.tone, language: policy.language, forbiddenWords: policy.forbiddenWords });
+  const built = buildReplyDraft(r, { establishment: name, signature: settings.signature || `L'équipe de ${name}`, action: level.action, template: level.template, keywords: await replyKeywords(ctx.organizationId, r.establishmentId, level.keywords, policy.forbiddenWords, dbx), tone: policy.tone, language: policy.language, forbiddenWords: policy.forbiddenWords });
   const [assignee] = r.assignedTo ? await dbx.select({ id: schema.users.id, name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, r.assignedTo)) : [];
   return {
     review: r, establishmentName: name,

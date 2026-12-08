@@ -125,7 +125,7 @@ export async function setOfferHiddenRestaurantsAction(_p: FormState, f: FormData
     return done(r.hidden ? `Masqué pour ${r.hidden} restaurant${r.hidden > 1 ? "s" : ""} sur ${r.total}, proposé aux autres.` : "Proposé à tous les restaurants.");
   } catch (e) { return fail(e); }
 }
-/** Restaurants pour lesquels ce fournisseur de la base est masqué (v0.287), depuis Fournisseurs. */
+/** Restaurants pour lesquels ce fournisseur de la base est masqué (v0.288), depuis Fournisseurs. */
 export async function setSupplierHiddenRestaurantsAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await manager();
   try {

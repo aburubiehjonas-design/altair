@@ -108,10 +108,16 @@ export function parseKeywords(v: unknown): string[] {
 }
 /** Mot-clé de cet avis : toujours le même pour un même avis, et les avis suivants passent au mot-clé suivant. */
 export function keywordFor(r: { author: string | null; text: string | null; rating: number }, keywords: readonly string[]): string | null {
-  if (!keywords.length) return null;
+  return keywordsFor(r, keywords, 1)[0] ?? null;
+}
+/** Jusqu'à `n` mots-clés différents pour cet avis (rotation stable : le même avis reçoit toujours les mêmes). */
+export function keywordsFor(r: { author: string | null; text: string | null; rating: number }, keywords: readonly string[], n = 2): string[] {
+  if (!keywords.length) return [];
   let h = 0;
   for (const c of `${r.author ?? ""}|${r.text ?? ""}|${r.rating}`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return keywords[h % keywords.length]!;
+  const out: string[] = [];
+  for (let i = 0; i < Math.min(n, keywords.length); i++) out.push(keywords[(h + i) % keywords.length]!);
+  return out;
 }
 export const TEMPLATE_MAX = 1000;
 export const FORBIDDEN_MAX = 50;
@@ -339,7 +345,8 @@ export function buildReplyDraft(r: { rating: number; author: string | null; text
   const about = lang === "en"
     ? (en.length ? `We have shared your comments about ${joinEn(en)} with the team.` : "We have shared your comments with the team.")
     : (fr.length ? `Nous avons partagé vos remarques sur ${joinFr(fr)} avec l'équipe.` : "Nous avons partagé vos remarques avec l'équipe.");
-  const kw = keywordFor(r, o.keywords ?? []);
+  const kws = keywordsFor(r, o.keywords ?? [], 2);
+  const kw = kws[0] ?? null;
   let body: string;
   if (o.template) {
     const themePhrase = lang === "en" ? (en.length ? joinEn(en) : "your visit") : (fr.length ? joinFr(fr) : "votre visite");
@@ -350,7 +357,13 @@ export function buildReplyDraft(r: { rating: number; author: string | null; text
     const key = o.action === "alerte" || o.action === "transmettre" ? "negatif" : o.action === "demander_retour" ? "retour" : o.action === "remercier_inviter" ? "inviter" : "remercier";
     body = b[key]({ est: o.establishment, about });
     // Mot-clé de la note (v0.280) : une phrase naturelle sur les avis positifs, jamais sur un avis négatif.
-    if (kw && (key === "remercier" || key === "inviter")) body += lang === "en" ? ` We look forward to welcoming you back for ${kw}!` : ` Au plaisir de vous retrouver pour ${kw} !`;
+    // v0.287 : deux mots-clés quand il y en a deux (réponses riches en mots-clés, demande du porteur).
+    if (kw && (key === "remercier" || key === "inviter")) {
+      const [a, b] = kws;
+      body += lang === "en"
+        ? (b ? ` We look forward to welcoming you back for ${a}, and see you soon for ${b}!` : ` We look forward to welcoming you back for ${a}!`)
+        : (b ? ` Au plaisir de vous retrouver pour ${a}, et à très vite pour ${b} !` : ` Au plaisir de vous retrouver pour ${a} !`);
+    }
   }
   const closing = CLOSING[lang][tone];
   const text = `${greeting(first, tone, lang)}\n\n${body}${closing ? `\n\n${closing}` : ""}\n\n${o.signature}`.trim();

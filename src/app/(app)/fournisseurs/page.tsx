@@ -53,7 +53,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   ]);
   const suppliers = q ? all.filter((x) => `${x.name} ${x.city ?? ""} ${x.siret ?? ""}`.toLowerCase().includes(q)) : all;
   const canManage = hasPermission(s.ctx, "purchases.manage");
-  // Masquer par restaurant (v0.287) : pour un fournisseur venu de la Base Achats, l'administration choisit les restaurants concernés.
+  // Masquer par restaurant (v0.288) : pour un fournisseur venu de la Base Achats, l'administration choisit les restaurants concernés.
   const baseIds = view === "panel" && canManage ? suppliers.map((x) => x.platformSupplierId).filter((x): x is string => !!x) : [];
   const perRestaurant = baseIds.length && (await platformPurchasingRole(s.user.id)) ? await supplierHiddenRestaurants(s.user.id, baseIds) : null;
   const todayW = (() => { const d = new Date(`${todayParis()}T12:00:00Z`).getUTCDay(); return d === 0 ? 7 : d; })();

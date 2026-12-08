@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.287.0] — 08/12/2026 — Fournisseurs : masquer par restaurant ; « Trouver les logos » retiré
+## [0.288.0] — 08/12/2026 — Fournisseurs : masquer par restaurant ; « Trouver les logos » retiré
 
 ### Ajouté (Jonas, 08/12/2026 : « avoir option sur chaque fournisseur si masquée pour un restaurant ou non ou plusieurs »)
 - **Fournisseurs** (administration ALTAIR) : sur la carte de chaque fournisseur relié à la Base Achats, « Masquer… » / « Masqué pour n/N » ouvre la liste des restaurants abonnés à Achats (Tous / Aucun). Même composant que « Masquer… » des références (`OfferHiddenRestaurants`, `kind="supplier"`).
@@ -10,6 +10,14 @@
 
 ### Retiré (Jonas, 08/12/2026 : « Fournisseurs enlever l'option trouver logo »)
 - Bouton **« Trouver les logos »** de la page Fournisseurs et son action `fetchLogosAction`. La recherche automatique du logo à l'import des fournisseurs est gardée ; le logo se dépose toujours sur la fiche.
+
+## [0.287.0] — 08/12/2026 — Avis Google : réponses automatiques riches en mots-clés
+
+### Modifié (Jonas, 08/12/2026 : « Importer des avis pas besoin, Ajouter un avis pas besoin, Règles de réponse aux avis je souhaite des avis remplis de mots-clés et des réponses générées automatiquement sans voir les exemples »)
+- **Deux mots-clés par réponse positive** (`keywordsFor`, rotation stable par avis) : « Au plaisir de vous retrouver pour …, et à très vite pour … ! ». Jamais sur un avis négatif.
+- **Mots-clés par défaut** (`src/lib/services/reply-keywords.ts`) : règle de la note vide → mots-clés de la fiche Référencement de l'établissement, sinon « restaurant + ville » et « cuisine + ville » ; mots interdits écartés. Utilisés par la fiche de l'avis et par la publication automatique.
+- **Règles de réponse** : aperçus d'exemples retirés (par note et publication automatique) ; le badge « Bloquée » (mot interdit, trop longue) reste.
+- **Avis** : cartes « Ajouter un avis » et « Importer des avis » retirées de la page (les actions serveur restent, sans bouton). Test e2e adapté. Aucune migration.
 
 ## [0.286.0] — 08/12/2026 — Signature, paraphe et tampon ; mentions employeur dans la fiche de l'établissement
 
