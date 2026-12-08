@@ -1,0 +1,1 @@
+ALTER TABLE "menu_cards" ADD COLUMN "layout" jsonb DEFAULT '{"moves":{},"added":[]}'::jsonb NOT NULL;

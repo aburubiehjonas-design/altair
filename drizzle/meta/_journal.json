@@ -1233,6 +1233,13 @@
       "when": 1796759952298,
       "tag": "0175_carte_avis",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1796765034308,
+      "tag": "0176_carte_mise_en_page",
+      "breakpoints": true
     }
   ]
 }

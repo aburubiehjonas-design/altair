@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.294.0] — 08/12/2026 — Ma carte : modifier la carte par message
+
+### Ajouté (Jonas, 08/12/2026 : « Ma carte je souhaite que je peux modifier ma carte que j'ai mis enlevant un plat ou ajouter etc tout les modifs via un chat et ia fait automatiquement » ; maquette validée)
+- **Ma carte › Modifier par message** : « Enlève le tartare » (nom, prix et description retirés, les plats du dessous remontent), « Ajoute burger du chef 18 € dans les plats, bœuf, cheddar » (en fin de rubrique, dans la police, la taille et la couleur des autres plats, prix écrit comme les autres ; refusé s'il n'y a plus de place), « Renomme X en Y », « croque à 13,50 », « +1 € sur les desserts » ou « +3 % sur tous les prix », « Déplace X après Y », « en premier », « dans les desserts », « Description de X : … ». Plusieurs consignes dans un message ; choix proposés quand un nom correspond à plusieurs plats ; bouton Annuler.
+- Lecture de la carte en lignes, rubriques (titres en capitales ou mots connus : Entrées, Plats…) et plats (ligne avec prix, puis description plus petite ou en italique) : `src/lib/carte/chat.ts`, par règles, sans IA payante.
+- Mise en page de la version (`menu_cards.layout`, migration 0176_carte_mise_en_page) : textes déplacés et textes ajoutés (`src/lib/carte/layout.ts`). Aperçu et PDF dessinent la même chose (`drawOps`) : pastilles de fond sur les anciens textes, puis textes modifiés, déplacés et ajoutés. Surlignage bleu (modifié) et vert (ajouté) à l'écran seulement, jamais dans le PDF. La version copiée (été/hiver) garde la mise en page ; une carte reprise de Canva repart à zéro.
+- Tests `carte-chat` (unitaire) et `ma-carte` (intégration : retrait, ajout, enregistrement, export PDF, contrôles).
+
 ## [0.293.0] — 08/12/2026 — Google : onglet « Ma fiche »
 
 ### Ajouté (Jonas, 08/12/2026 : onglet Google « clair et minimaliste » validé sur maquette ; « une case avec le nombre d'avis pris sur le dernier mois vs mois en cours » ; « une case avec nombre d'avis pour augmenter à la note suivante, une estimation avec compteur qui baisse ou non »)
