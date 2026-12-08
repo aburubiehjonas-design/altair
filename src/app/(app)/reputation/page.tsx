@@ -9,7 +9,6 @@ import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { addReviewAction, importReviewsAction } from "./actions";
 import { GoogleReplyBadge, Stars, fr1, frDay } from "./ui";
 
 export const metadata: Metadata = { title: "Réputation" };
@@ -52,7 +51,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
           {theme && <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" data-theme-filter={theme}>Avis qui parlent de : <Badge tone="info">{themeLabel(theme)}</Badge><Link href={link(filter)} className="text-accent underline">Retirer ce thème</Link></p>}
           {rows.length === 0 ? (
             <EmptyState title={filter === "tous" ? "Aucun avis enregistré" : "Rien à traiter"}>
-              Ajoutez les avis reçus, ou importez-les en une fois depuis un fichier (date, note, auteur, texte). Les réponses se préparent ici puis se copient sur la plateforme.
+              Les avis Google arrivent ici automatiquement une fois votre fiche reliée (Connexion Google), avec une réponse écrite pour chacun.
             </EmptyState>
           ) : (
             <Card className="p-0">
@@ -94,33 +93,6 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
             )}
             {themes.analysed > 0 && <p className="mt-2 text-xs text-muted">{themes.analysed} avis avec texte analysés. Les thèmes les plus critiqués sont en haut.</p>}
           </Card>
-          {manage && est && (
-            <>
-              <Card>
-                <CardTitle>Ajouter un avis</CardTitle>
-                <ActionForm action={addReviewAction} reset submit="Ajouter" buttonClass={small}>
-                  {scope.establishments.length > 1 ? <div><Label htmlFor="rv-est">Établissement</Label><Select id="rv-est" name="establishmentId" defaultValue={est.id}>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div> : <input type="hidden" name="establishmentId" value={est.id} />}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div><Label htmlFor="rv-src">Plateforme</Label><Select id="rv-src" name="source" defaultValue="google">{REVIEW_SOURCES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
-                    <div><Label htmlFor="rv-rating" required>Note</Label><Select id="rv-rating" name="rating" defaultValue="5">{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ★</option>)}</Select></div>
-                    <div><Label htmlFor="rv-date" required>Date</Label><Input id="rv-date" name="reviewedOn" type="date" required defaultValue={today} max={today} /></div>
-                    <div><Label htmlFor="rv-author">Auteur</Label><Input id="rv-author" name="author" /></div>
-                  </div>
-                  <div><Label htmlFor="rv-text">Texte de l&apos;avis</Label><textarea id="rv-text" name="text" className={area} /></div>
-                  <div><Label htmlFor="rv-url">Lien vers l&apos;avis</Label><Input id="rv-url" name="url" type="url" placeholder="https://…" /></div>
-                </ActionForm>
-              </Card>
-              <Card>
-                <CardTitle hint="Fichier CSV avec les colonnes date, note, auteur, texte (et plateforme si besoin).">Importer des avis</CardTitle>
-                <ActionForm action={importReviewsAction} reset submit="Importer" pending="Import…" buttonClass={small}>
-                  <input type="hidden" name="establishmentId" value={est.id} />
-                  <div><Label htmlFor="imp-src">Plateforme par défaut</Label><Select id="imp-src" name="source" defaultValue="google">{REVIEW_SOURCES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
-                  <div><Label htmlFor="imp-file" required>Fichier</Label><input id="imp-file" name="file" type="file" accept=".csv,text/csv" required className="block w-full cursor-pointer overflow-hidden rounded-[10px] border border-border bg-field text-sm text-muted shadow-xs file:mr-3 file:h-10 file:cursor-pointer file:border-0 file:border-r file:border-solid file:border-border file:bg-surface-2 file:px-3 file:text-[13px] file:font-semibold file:text-fg hover:border-border-strong" /></div>
-                  <p className="text-xs text-muted">Les avis déjà présents ne sont pas ajoutés deux fois.{scope.establishments.length > 1 ? ` Import dans : ${est.name}.` : ""}</p>
-                </ActionForm>
-              </Card>
-            </>
-          )}
         </div>
       </div>
     </>

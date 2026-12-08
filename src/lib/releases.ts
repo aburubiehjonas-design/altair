@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.287.0",
+    date: "2026-12-08",
+    title: "Avis Google : réponses automatiques riches en mots-clés",
+    highlights: [
+      { text: "Chaque réponse à un avis positif reprend maintenant deux mots-clés (ceux de la note, sinon ceux de votre fiche Référencement, sinon « restaurant + ville »), avec le prénom du client.", href: "/reputation/reponses" },
+      { text: "Règles de réponse : plus d'exemples affichés, la réponse est écrite automatiquement pour chaque avis.", href: "/reputation/reponses" },
+      { text: "« Ajouter un avis » et « Importer des avis » sont retirés : les avis arrivent de Google.", href: "/reputation" },
+    ],
+  },
+  {
     version: "0.286.0",
     date: "2026-12-08",
     title: "Signature, paraphe et tampon sur les documents",

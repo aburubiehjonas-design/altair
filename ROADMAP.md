@@ -1,5 +1,6 @@
 # Feuille de route
 
+**08/12/2026 (v0.287)** : Avis Google, deux mots-clés par réponse positive (par défaut ceux du Référencement), sans exemples ni saisie manuelle d'avis.
 **08/12/2026 (v0.286)** : signature, paraphe et tampon de l'établissement placés sur les documents, paraphes sur les contrats, « Ma signature » du salarié ; mentions employeur dans la fiche de l'établissement.
 **08/12/2026 (v0.283)** : réembauche d'un salarié sorti, nationalité en liste, fin de contrat au planning.
 **08/12/2026 (v0.284)** : Connexion Google, attente de l'accès aux API Business Profile expliquée (et marche à suivre pour l'administration ALTAIR).

@@ -21,6 +21,7 @@ import { buildReplyDraft, findForbiddenWords, levelOf, type EffectivePolicy, typ
 import type { AutopublishLevels } from "@/lib/db/schema";
 import { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, PUBLISH_HOURS, RETRY_DELAYS_MIN, parisHourOf } from "@/lib/google/publishing";
 import { writeAudit } from "./audit";
+import { replyKeywords } from "./reply-keywords";
 import { notify } from "./feedback";
 import { loadAccessContext } from "./access";
 import { automationState } from "./automations";
@@ -64,7 +65,7 @@ async function draftFor(organizationId: string, establishmentId: string, review:
   const [s] = await dbx.select({ signature: schema.reputationSettings.signature }).from(schema.reputationSettings).where(eq(schema.reputationSettings.establishmentId, establishmentId));
   const name = est?.name ?? "notre établissement";
   const level = pol.levels[Number(levelOf(review.rating)) as Level];
-  const d = buildReplyDraft(review, { establishment: name, signature: s?.signature || `L'équipe de ${name}`, action: level.action, template: level.template, keywords: level.keywords, tone: pol.tone, language: pol.language, forbiddenWords: pol.forbiddenWords });
+  const d = buildReplyDraft(review, { establishment: name, signature: s?.signature || `L'équipe de ${name}`, action: level.action, template: level.template, keywords: await replyKeywords(organizationId, establishmentId, level.keywords, pol.forbiddenWords, dbx), tone: pol.tone, language: pol.language, forbiddenWords: pol.forbiddenWords });
   return { text: d.text, blocked: d.blocked, tooLong: bytes(d.text) > REPLY_MAX_BYTES, establishmentName: name };
 }
 

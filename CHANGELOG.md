@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.287.0] — 08/12/2026 — Avis Google : réponses automatiques riches en mots-clés
+
+### Modifié (Jonas, 08/12/2026 : « Importer des avis pas besoin, Ajouter un avis pas besoin, Règles de réponse aux avis je souhaite des avis remplis de mots-clés et des réponses générées automatiquement sans voir les exemples »)
+- **Deux mots-clés par réponse positive** (`keywordsFor`, rotation stable par avis) : « Au plaisir de vous retrouver pour …, et à très vite pour … ! ». Jamais sur un avis négatif.
+- **Mots-clés par défaut** (`src/lib/services/reply-keywords.ts`) : règle de la note vide → mots-clés de la fiche Référencement de l'établissement, sinon « restaurant + ville » et « cuisine + ville » ; mots interdits écartés. Utilisés par la fiche de l'avis et par la publication automatique.
+- **Règles de réponse** : aperçus d'exemples retirés (par note et publication automatique) ; le badge « Bloquée » (mot interdit, trop longue) reste.
+- **Avis** : cartes « Ajouter un avis » et « Importer des avis » retirées de la page (les actions serveur restent, sans bouton). Test e2e adapté. Aucune migration.
+
 ## [0.286.0] — 08/12/2026 — Signature, paraphe et tampon ; mentions employeur dans la fiche de l'établissement
 
 ### Ajouté (Jonas, 08/12/2026 : « la signature la première qui s'enregistre pour toutes les autres démarches c'est où ? je souhaite aussi les paraphes […] le nom du président qui signe […] son tampon de société […] et pouvoir déplacer le tampon et la signature sur les documents » ; maquette validée « Oui, code comme ça »)

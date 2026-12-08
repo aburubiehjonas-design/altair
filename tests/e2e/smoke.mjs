@@ -2554,16 +2554,13 @@ await step("réputation sur téléphone : note moyenne, avis négatif en alerte,
   await p.goto(BASE + "/reputation");
   // (5 + 4 + 2 + 5 + 3) / 5 = 3,8
   await p.locator("[data-figure='reviews.average']", { hasText: "3,8 / 5" }).waitFor();
-  await p.fill("#rv-author", "Avis E2E");
-  await p.selectOption("#rv-rating", "1");
-  await p.fill("#rv-text", "Attente trop longue (e2e).");
-  await p.getByRole("button", { name: "Ajouter", exact: true }).click();
-  await p.getByText("Avis enregistré.").waitFor();
+  // v0.287 : plus de saisie ni d'import manuel d'avis (demande du porteur), les avis viennent de Google.
+  assert.equal(await p.locator("#rv-author").count(), 0, "pas de saisie manuelle d'avis");
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
   await shot(p, "57-reputation");
-  // Thèmes : l'avis e2e (attente, 1 ★) et celui de Nadia (service, plats) remontent en négatif.
-  await p.locator("[data-themes] [data-theme='attente']", { hasText: "1 négatif" }).waitFor();
+  // Thèmes : l'avis de Nadia (service, plats) remonte en négatif.
+  await p.locator("[data-themes] [data-theme='service']", { hasText: "négatif" }).waitFor();
   await p.locator("[data-themes] [data-theme='service']").click();
   await p.locator("[data-theme-filter='service']").waitFor();
   await p.locator("[data-review='Claire M. (démo)']").waitFor();
@@ -2579,8 +2576,7 @@ await step("réputation sur téléphone : note moyenne, avis négatif en alerte,
   const ro = await loginAs("demo.lecture@altair.local");
   await ro.page.waitForURL(BASE + "/");
   await ro.page.goto(BASE + "/reputation");
-  await ro.page.getByText("Avis E2E").first().waitFor();
-  assert.equal(await ro.page.getByRole("button", { name: "Ajouter", exact: true }).count(), 0, "lecture seule : pas de saisie");
+  await ro.page.locator("[data-review='Nadia B. (démo)']").first().waitFor();
   await ro.ctx.close();
 });
 
