@@ -21,7 +21,9 @@ ALTER TABLE "hour_bank_adjustments" ADD CONSTRAINT "hour_bank_adjustments_organi
 ALTER TABLE "hour_bank_adjustments" ADD CONSTRAINT "hour_bank_adjustments_establishment_id_establishments_id_fk" FOREIGN KEY ("establishment_id") REFERENCES "public"."establishments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "hour_bank_adjustments" ADD CONSTRAINT "hour_bank_adjustments_employee_id_employees_id_fk" FOREIGN KEY ("employee_id") REFERENCES "public"."employees"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "hour_bank_adjustments" ADD CONSTRAINT "hour_bank_adjustments_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "hour_bank_adjustments_emp_idx" ON "hour_bank_adjustments" USING btree ("organization_id","employee_id","year");--> statement-breakpoint
+CREATE INDEX "hour_bank_adjustments_emp_idx" ON "hour_bank_adjustments" USING btree ("employee_id","year");--> statement-breakpoint
+CREATE INDEX "hour_bank_adjustments_est_idx" ON "hour_bank_adjustments" USING btree ("establishment_id");--> statement-breakpoint
+CREATE INDEX "hour_bank_adjustments_org_idx" ON "hour_bank_adjustments" USING btree ("organization_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "hour_bank_adjustments_report_uq" ON "hour_bank_adjustments" USING btree ("employee_id","year") WHERE "hour_bank_adjustments"."kind" = 'report';--> statement-breakpoint
 ALTER TABLE "payroll_deductions" ADD CONSTRAINT "payroll_deductions_paid_by_users_id_fk" FOREIGN KEY ("paid_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 SELECT altair_enable_tenant_rls();

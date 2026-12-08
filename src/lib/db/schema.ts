@@ -4764,7 +4764,9 @@ export const hourBankAdjustments = pgTable("hour_bank_adjustments", {
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
 }, (t) => [
-  index("hour_bank_adjustments_emp_idx").on(t.organizationId, t.employeeId, t.year),
+  index("hour_bank_adjustments_emp_idx").on(t.employeeId, t.year),
+  index("hour_bank_adjustments_est_idx").on(t.establishmentId),
+  index("hour_bank_adjustments_org_idx").on(t.organizationId),
   check("hour_bank_adjustments_kind_ck", sql`${t.kind} IN ('correction', 'report')`),
   check("hour_bank_adjustments_minutes_ck", sql`${t.minutes} <> 0 AND abs(${t.minutes}) <= 60000`),
   uniqueIndex("hour_bank_adjustments_report_uq").on(t.employeeId, t.year).where(sql`${t.kind} = 'report'`),

@@ -1,5 +1,5 @@
 {
-  "id": "20e287af-17e1-40e8-971e-5542763be137",
+  "id": "1abec6ba-58f1-4b57-97d0-6dc1fb241fdb",
   "prevId": "191830fa-a0b3-4270-9ca5-0f9fc3019af0",
   "version": "7",
   "dialect": "postgresql",
@@ -16104,12 +16104,6 @@
           "name": "hour_bank_adjustments_emp_idx",
           "columns": [
             {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
               "expression": "employee_id",
               "isExpression": false,
               "asc": true,
@@ -16117,6 +16111,36 @@
             },
             {
               "expression": "year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "hour_bank_adjustments_est_idx": {
+          "name": "hour_bank_adjustments_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "hour_bank_adjustments_org_idx": {
+          "name": "hour_bank_adjustments_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
