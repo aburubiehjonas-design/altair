@@ -1,5 +1,7 @@
 # Feuille de route
 
+**08/12/2026 (v0.271)** : Marketing › Ma carte, la carte déposée en PDF par l'établissement puis modifiée à sa place (textes, prix +x %, versions par saison, PDF à imprimer).
+
 **08/12/2026 (v0.270)** : Affichage, fonds d'affiche partagés par Admin ALTAIR (par événement, par type de restaurant ou par restaurant), textes déplaçables.
 
 **08/12/2026 (v0.269)** : Affichage, affiche décrite en une phrase (aperçu en direct), taille libre en cm/mm/pixels, texte justifié.
