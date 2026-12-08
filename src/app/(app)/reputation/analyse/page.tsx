@@ -37,7 +37,7 @@ export default async function ReputationAnalysisPage({ searchParams }: { searchP
   const scopeName = scope.selection === "all" ? "tous les établissements" : scope.establishments.find((e) => e.id === scope.selection)?.name ?? "";
   return (
     <>
-      <PageHeader eyebrow={`ALTAIR Réputation · ${scopeName}`} title="Analyse des avis" description="Évolution de la note moyenne mois par mois, et comparatif entre établissements : note, nombre d'avis, taux et délai de réponse." />
+      <PageHeader eyebrow={`Marketing · Google · ${scopeName}`} title="Analyse des avis" description="Évolution de la note moyenne mois par mois, et comparatif entre établissements : note, nombre d'avis, taux et délai de réponse." />
       <div className="mb-4"><Alert tone="warning" title={WARNING} /></div>
       <Card className="mb-6">
         <CardTitle hint="12 derniers mois. Un mois sans avis est marqué « — » (Donnée manquante), jamais 0.">Note moyenne par mois</CardTitle>

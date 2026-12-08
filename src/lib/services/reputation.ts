@@ -255,7 +255,7 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
   const name = est?.name ?? "notre établissement";
   const policy = (await reputationPolicyFor(ctx, [r.establishmentId], dbx)).get(r.establishmentId)!;
   const level = policy.levels[Number(levelOf(r.rating)) as Level];
-  const built = buildReplyDraft(r, { establishment: name, signature: settings.signature || `L'équipe de ${name}`, action: level.action, template: level.template, tone: policy.tone, language: policy.language, forbiddenWords: policy.forbiddenWords });
+  const built = buildReplyDraft(r, { establishment: name, signature: settings.signature || `L'équipe de ${name}`, action: level.action, template: level.template, keywords: level.keywords, tone: policy.tone, language: policy.language, forbiddenWords: policy.forbiddenWords });
   const [assignee] = r.assignedTo ? await dbx.select({ id: schema.users.id, name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, r.assignedTo)) : [];
   return {
     review: r, establishmentName: name,

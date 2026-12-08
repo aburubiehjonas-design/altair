@@ -45,7 +45,7 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection);
-  if (!est) return (<><PageHeader eyebrow="ALTAIR Croissance" title="Référencement" /><EmptyState title="Aucun établissement accessible" /></>);
+  if (!est) return (<><PageHeader eyebrow="Marketing · Google" title="Référencement" /><EmptyState title="Aucun établissement accessible" /></>);
   const h = await headers();
   const origin = publicOrigin(h);
   const g = await getSeo(s.ctx, est.id, todayParis(), origin);
@@ -69,7 +69,7 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
   const count = (k: string) => g.directories.filter((x) => (k === "inscrit" ? x.state === "inscrit" || x.state === "a_jour_detecte" : x.state === k)).length;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Croissance" title="Référencement"
+      <PageHeader eyebrow="Marketing · Google" title="Référencement"
         description={`${est.name} · une seule fiche, reprise automatiquement de vos données (établissement, horaires de réservation, réservation en ligne, avis), à l'identique sur Google, les annuaires, votre site et pour les assistants IA. ALTAIR ne publie rien et n'invente aucun avis ni aucune position.`} />
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">{scope.establishments.map((e) => (

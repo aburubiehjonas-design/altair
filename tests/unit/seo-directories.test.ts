@@ -4,7 +4,7 @@ import { DIRECTORIES, LINK_KEYS, isDirectory } from "@/lib/seo/rules";
 
 describe("référencement : catalogue des sites", () => {
   it("catalogue complet, codes uniques, liens officiels en https, contenu vérifié et daté", () => {
-    expect(DIRECTORY_CATALOG.length).toBeGreaterThanOrEqual(30);
+    expect(DIRECTORY_CATALOG.length).toBeGreaterThanOrEqual(50);
     expect(new Set(DIRECTORY_CATALOG.map((d) => d.code)).size).toBe(DIRECTORY_CATALOG.length);
     for (const d of DIRECTORY_CATALOG) {
       expect(d.url).toMatch(/^https:\/\//);

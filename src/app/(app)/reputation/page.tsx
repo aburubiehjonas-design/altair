@@ -34,7 +34,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
   const max = Math.max(1, ...stats.distribution.map((d) => d.count));
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Croissance" title="Réputation" description="Vos avis Google, Tripadvisor, TheFork et autres au même endroit : note moyenne, avis à traiter, réponses préparées à copier sur la plateforme. Sur Google (une fois connecté), avis lus automatiquement et réponses publiées seulement si vous l'avez activé, note par note." />
+      <PageHeader eyebrow="Marketing · Google" title="Réputation" description="Vos avis Google, Tripadvisor, TheFork et autres au même endroit : note moyenne, avis à traiter, réponses préparées à copier sur la plateforme. Sur Google (une fois connecté), avis lus automatiquement et réponses publiées seulement si vous l'avez activé, note par note." />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card><p className="text-xs font-medium text-muted">Note moyenne</p><p className="num mt-2 text-[22px] font-bold leading-tight tracking-[-0.03em] text-fg" data-figure="reviews.average">{stats.average ? `${fr1(stats.average)} / 5` : "Donnée manquante"}</p><p className="mt-1.5 text-xs text-muted">{stats.count} avis enregistré(s)</p></Card>
         <Card><p className="text-xs font-medium text-muted">90 derniers jours</p><p className="num mt-2 text-[22px] font-bold leading-tight tracking-[-0.03em] text-fg">{stats.average90 ? `${fr1(stats.average90)} / 5` : "Donnée manquante"}</p>

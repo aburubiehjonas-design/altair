@@ -13,7 +13,7 @@ function Result({ s }: { s: AdminState }) {
 
 type CompanyValues = { legalName?: string; legalForm?: string | null; siren?: string | null; vatNumber?: string | null; representativeName?: string | null; representativeTitle?: string | null; registeredAddress?: string | null };
 
-/** Fiche société : un SIRET (ou SIREN) tapé remplit raison sociale, forme, SIREN, TVA, représentant et siège (v0.282). */
+/** Fiche société : un SIRET (ou SIREN) tapé remplit raison sociale, forme, SIREN, TVA, représentant et siège (v0.281). */
 function CompanyFields({ prefix, values = {} }: { prefix: string; values?: CompanyValues }) {
   return (
     <>
@@ -51,7 +51,7 @@ export function CompanyForm() {
   );
 }
 
-/** Modifier une société existante (v0.282), dépliée sous sa ligne dans « Sociétés et participations ». */
+/** Modifier une société existante (v0.281), dépliée sous sa ligne dans « Sociétés et participations ». */
 export function CompanyEditForm({ company }: { company: CompanyValues & { id: string } }) {
   const [s, a, p] = useActionState(updateCompanyAction, init);
   const aSubmit = useKeptSubmit(s, a);

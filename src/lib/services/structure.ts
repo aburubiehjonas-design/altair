@@ -37,7 +37,7 @@ export const companySchema = z.object({
   legalForm: z.string().trim().max(40).optional().transform((v) => v || null),
   siren: z.string().optional().transform((v) => (v ?? "").replace(/\s/g, "") || null)
     .refine((v) => v === null || /^\d{9}$/.test(v), "Le SIREN doit comporter 9 chiffres"),
-  /** TVA intracommunautaire (v0.282, remplie depuis le SIRET). */
+  /** TVA intracommunautaire (v0.281, remplie depuis le SIRET). */
   vatNumber: z.string().optional().nullable().transform((v) => (v ?? "").replace(/\s/g, "").toUpperCase() || null)
     .refine((v) => v === null || /^[A-Z]{2}[0-9A-Z]{2,13}$/.test(v), "Numéro de TVA intracommunautaire invalide (ex. FR12345678901)"),
   /** Représentant légal et siège : rangés dans les mentions employeur de la société (hrSettings). */
@@ -61,7 +61,7 @@ export async function createCompany(ctx: AccessContext, input: z.input<typeof co
   return c!;
 }
 
-/** Modifier la fiche d'une société (v0.282) : raison sociale, forme, SIREN, TVA, représentant, siège. Holding inchangé. */
+/** Modifier la fiche d'une société (v0.281) : raison sociale, forme, SIREN, TVA, représentant, siège. Holding inchangé. */
 export async function updateCompany(ctx: AccessContext, companyId: string, input: Omit<z.input<typeof companySchema>, "isHolding">, dbx: DB = defaultDb) {
   assertPermission(ctx, "structure.manage");
   const C = schema.companies;

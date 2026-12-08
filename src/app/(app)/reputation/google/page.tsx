@@ -7,6 +7,7 @@ import { getGoogleStatus, listGoogleLocations } from "@/lib/services/google-busi
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader, Select } from "@/components/ui/primitives";
 import { setLocationAction, syncNowAction } from "../google-actions";
+import { GoogleConnectTutorial } from "@/components/google/google-connect-tutorial";
 
 export const metadata: Metadata = { title: "Connexion Google" };
 export const dynamic = "force-dynamic";
@@ -14,9 +15,13 @@ const btn = "inline-flex h-11 items-center justify-center rounded-[10px] border 
 const primary = "inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
 const stamp = (d: Date | string) => new Date(d).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-export default async function GooglePage() {
+export default async function GooglePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
+  const flash = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).slice(0, 300) : null);
   const s = await requirePage("reviews.view");
   const st = await getGoogleStatus(s.ctx);
+  // Connexion directe (v0.280) : retour sur cette page, sans passer par la page « Comptes à relier » (masquée).
+  const connectHref = "/connect/oauth/google?retour=/reputation/google";
   // Relier le compte Google : bouton unique « Se connecter avec Google » (Comptes à relier, ADR-142). Ici : fiche par établissement.
   const canConnect = hasPermission(s.ctx.role, "connect.manage");
   const canSync = hasPermission(s.ctx.role, "reviews.manage");
@@ -29,13 +34,17 @@ export default async function GooglePage() {
   const redirectUri = gcfg.ok ? gcfg.redirectUri : `${process.env.APP_URL?.replace(/\/$/, "") ?? "https://<votre-domaine>"}/connect/oauth/google/retour`;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Réputation" title="Connexion Google"
+      <PageHeader eyebrow="Marketing · Google" title="Connexion Google"
         description="Avis Google lus automatiquement (environ toutes les 30 minutes) et, si vous l'activez, réponses publiées automatiquement selon la note." />
+      {flash("relie") && <div className="mb-4"><Alert tone="success" title={flash("relie")!} /></div>}
+      {flash("erreur") && <div className="mb-4"><Alert tone="danger" title={flash("erreur")!} /></div>}
 
       {st.isDemo ? (
         <Card><Alert tone="demo" title="Organisation de démonstration : aucune connexion à Google." >Rien n&apos;est lu ni publié sur Google depuis une organisation de démonstration.</Alert></Card>
       ) : !st.configured ? (
-        <Card data-google-state="pending">
+        <div className="space-y-6">
+        <GoogleConnectTutorial available={false} canConnect={canConnect} connectHref={connectHref} step="account" />
+        {s.user.platformAdmin && <Card data-google-state="pending">
           <div className="mb-3 flex items-center gap-2"><Badge tone="warning">En attente d&apos;accès Google</Badge></div>
           <p className="mb-3 text-sm">ALTAIR est prêt à lire vos avis Google et à publier les réponses, mais Google doit d&apos;abord ouvrir l&apos;accès. Trois étapes, à faire par le porteur du projet :</p>
           <ol className="list-decimal space-y-2 pl-5 text-sm">
@@ -43,17 +52,16 @@ export default async function GooglePage() {
             <li>Demander l&apos;accès aux API Business Profile avec le formulaire « Application for Basic API Access » (fiche Google vérifiée et active depuis plus de 60 jours, site web renseigné sur la fiche). Tant que Google n&apos;a pas répondu, le quota est de 0 ; il passe à 300 requêtes par minute une fois l&apos;accès accordé.</li>
             <li>Activer les API (My Business Account Management, Business Information, Google My Business) dans l&apos;application Google d&apos;ALTAIR (la même que pour « Se connecter avec Google », URI de redirection <code className="break-all rounded-md bg-surface-2 px-1.5 py-0.5 text-[13px]">{redirectUri}</code>) et renseigner ses identifiants sur le serveur (DEPLOYMENT.md : GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET).</li>
           </ol>
-          <p className="mt-3 text-xs text-muted">En attendant : saisissez ou importez vos avis dans <Link href="/reputation" className="text-accent underline">Réputation</Link>, les réponses se préparent selon vos <Link href="/reputation/reponses" className="text-accent underline">règles</Link> et se copient sur Google.</p>
-        </Card>
+          <p className="mt-3 text-xs text-muted">Visible par l&apos;administration ALTAIR seulement. En attendant : saisissez ou importez vos avis dans <Link href="/reputation" className="text-accent underline">Avis</Link>, les réponses se préparent selon vos <Link href="/reputation/reponses" className="text-accent underline">règles</Link> et se copient sur Google.</p>
+        </Card>}
+        </div>
       ) : !st.hasToken ? (
-        <Card data-google-state="ready">
-          <CardTitle>Relier votre compte Google</CardTitle>
-          <p className="mb-3 text-sm">Le compte Google se relie une seule fois pour tout ALTAIR, avec le bouton « Se connecter avec Google » des comptes à relier : acceptez la gestion de vos fiches d&apos;établissement sur l&apos;écran de Google. Revenez ensuite ici pour choisir la fiche de chaque établissement. Rien n&apos;est publié tant que vous n&apos;avez pas activé la publication automatique, note par note.</p>
-          {canConnect ? <Link href={st.connectHref} className={primary}>Aller à « Se connecter avec Google »</Link>
-            : <p className="text-sm text-muted">Un propriétaire ou un administrateur peut relier le compte Google.</p>}
-        </Card>
+        <div data-google-state="ready"><GoogleConnectTutorial available canConnect={canConnect} connectHref={connectHref} step="account" /></div>
       ) : (
         <div className="space-y-6" data-google-state={st.connected ? "connected" : "error"}>
+          {st.connected && st.establishments.some((e) => !e.location) && (
+            <GoogleConnectTutorial available canConnect={canConnect} connectHref={connectHref} step="location" />
+          )}
           <Card>
             <div className="mb-2 flex flex-wrap items-center gap-2">
               {st.connected ? <Badge tone="success">Connecté</Badge> : <Badge tone="danger">En erreur</Badge>}
@@ -63,7 +71,7 @@ export default async function GooglePage() {
             {st.lastError && <Alert tone="danger" title={st.lastError} />}
             {!st.businessScope && <Alert tone="warning" title="Le compte Google relié n'a pas accordé la gestion des fiches d'établissement : reliez-le à nouveau en acceptant ce droit sur l'écran de Google." />}
             {st.emergencyStop && <div className="mt-3"><Alert tone="warning" title="Arrêt d'urgence des automatisations actif : aucune réponse n'est publiée.">Reprise depuis <Link href="/automatisations" className="underline">Automatisations</Link>.</Alert></div>}
-            {canConnect && <p className="mt-3 text-sm">{!st.connected && <><Link href={st.connectHref} className="text-accent underline">Relier à nouveau le compte Google</Link> · </>}<Link href={st.manageHref} className="text-accent underline">Gérer ou déconnecter le compte Google</Link></p>}
+            {canConnect && <p className="mt-3 text-sm">{!st.connected && <><a href={connectHref} className="text-accent underline">Relier à nouveau le compte Google</a> · </>}<Link href={st.manageHref} className="text-accent underline">Gérer ou déconnecter le compte Google</Link></p>}
             <p className="mt-2 text-xs text-muted">Déconnecter le compte Google (réservé à une personne ayant accès à tous les établissements) annule les réponses prévues, désactive la publication automatique et retire d&apos;ALTAIR les avis lus chez Google ; les avis saisis ou importés à la main restent. Rien n&apos;est supprimé sur Google.</p>
           </Card>
           <Card>

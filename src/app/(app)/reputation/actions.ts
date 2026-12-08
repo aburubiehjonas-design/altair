@@ -71,8 +71,8 @@ export async function settingsAction(_p: FormState, f: FormData): Promise<FormSt
 export async function saveReputationPolicyAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
   const establishmentId = str(f, "establishmentId") || null;
-  const levels: Record<string, { action: string; template: string }> = {};
-  for (const n of ["1", "2", "3", "4", "5"]) levels[n] = { action: str(f, `action_${n}`), template: str(f, `template_${n}`) };
+  const levels: Record<string, { action: string; template: string; keywords: string }> = {};
+  for (const n of ["1", "2", "3", "4", "5"]) levels[n] = { action: str(f, `action_${n}`), template: str(f, `template_${n}`), keywords: str(f, `keywords_${n}`) };
   const em = str(f, "emailAlerts");
   try {
     await saveReputationPolicy(s.ctx, {

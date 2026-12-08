@@ -91,7 +91,28 @@ export const languageLabel = (c: string) => LANGUAGES.find((l) => l.code === c)?
 
 /** Une alerte immédiate ou une transmission ne vaut que pour un avis récent (un import d'historique ne réveille personne). */
 export const IMMEDIATE_WINDOW_DAYS = 7;
-export const TEMPLATE_PLACEHOLDERS = ["{prenom}", "{etablissement}", "{themes}"] as const;
+export const TEMPLATE_PLACEHOLDERS = ["{prenom}", "{etablissement}", "{themes}", "{motcle}"] as const;
+/** Mots-clés par note (v0.280) : 5 au plus, 40 caractères chacun ; un seul par réponse, choisi en alternance selon l'avis. */
+export const KEYWORDS_MAX = 5;
+export const KEYWORD_MAX_LEN = 40;
+export function parseKeywords(v: unknown): string[] {
+  const list = (Array.isArray(v) ? v.map(String) : String(v ?? "").split(/[,;\n]/)).map((k) => k.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const out: string[] = [];
+  for (const k of list) {
+    if (k.length > KEYWORD_MAX_LEN) throw new ReputationPolicyError(`Mot-clé trop long (${KEYWORD_MAX_LEN} caractères au plus) : « ${k.slice(0, 20)}… ».`);
+    if (/[{}<>]/.test(k)) throw new ReputationPolicyError(`Mot-clé invalide : « ${k} ».`);
+    if (!out.some((o) => o.toLowerCase() === k.toLowerCase())) out.push(k);
+  }
+  if (out.length > KEYWORDS_MAX) throw new ReputationPolicyError(`${KEYWORDS_MAX} mots-clés au plus par note.`);
+  return out;
+}
+/** Mot-clé de cet avis : toujours le même pour un même avis, et les avis suivants passent au mot-clé suivant. */
+export function keywordFor(r: { author: string | null; text: string | null; rating: number }, keywords: readonly string[]): string | null {
+  if (!keywords.length) return null;
+  let h = 0;
+  for (const c of `${r.author ?? ""}|${r.text ?? ""}|${r.rating}`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return keywords[h % keywords.length]!;
+}
 export const TEMPLATE_MAX = 1000;
 export const FORBIDDEN_MAX = 50;
 
@@ -99,7 +120,7 @@ export class ReputationPolicyError extends Error {}
 
 /** Ligne de réglage (organisation ou établissement) : un champ null = hériter. */
 export interface PolicyRow {
-  levels: Partial<Record<LevelKey, { action: string; template?: string | null }>>;
+  levels: Partial<Record<LevelKey, { action: string; template?: string | null; keywords?: string[] }>>;
   tone: string | null;
   language: string | null;
   forbiddenWords: string[] | null;
@@ -108,7 +129,7 @@ export interface PolicyRow {
 }
 export type PolicyOrigin = "etablissement" | "organisation" | "defaut";
 export interface EffectivePolicy {
-  levels: Record<Level, { action: ReplyAction; template: string | null; origin: PolicyOrigin }>;
+  levels: Record<Level, { action: ReplyAction; template: string | null; keywords: string[]; origin: PolicyOrigin }>;
   tone: Tone;
   language: Lang;
   forbiddenWords: string[];
@@ -133,9 +154,10 @@ export function resolvePolicy(org: PolicyRow | null, est: PolicyRow | null): Eff
   for (const n of [1, 2, 3, 4, 5] as Level[]) {
     const k = String(n) as LevelKey;
     const e = est?.levels?.[k], o = org?.levels?.[k];
-    if (e && isReplyAction(e.action)) levels[n] = { action: e.action, template: e.template?.trim() || null, origin: "etablissement" };
-    else if (o && isReplyAction(o.action)) levels[n] = { action: o.action, template: o.template?.trim() || null, origin: "organisation" };
-    else levels[n] = { action: DEFAULT_LEVELS[n], template: null, origin: "defaut" };
+    const kw = (l: { keywords?: unknown } | undefined) => (Array.isArray(l?.keywords) ? (l!.keywords as unknown[]).filter((k): k is string => typeof k === "string" && !!k.trim()).slice(0, KEYWORDS_MAX) : []);
+    if (e && isReplyAction(e.action)) levels[n] = { action: e.action, template: e.template?.trim() || null, keywords: kw(e), origin: "etablissement" };
+    else if (o && isReplyAction(o.action)) levels[n] = { action: o.action, template: o.template?.trim() || null, keywords: kw(o), origin: "organisation" };
+    else levels[n] = { action: DEFAULT_LEVELS[n], template: null, keywords: [], origin: "defaut" };
   }
   const [tone, toneO] = pick<string>((r) => r.tone, isTone, "chaleureux");
   const [language, langO] = pick<string>((r) => r.language, isLang, "fr");
@@ -186,7 +208,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const emptyToNull = (v: unknown) => (v === undefined || v === null || (typeof v === "string" && v.trim() === "") ? null : v);
 const rawSchema = z.object({
   establishmentId: z.preprocess(emptyToNull, z.string().regex(UUID, "Établissement invalide").nullable()),
-  levels: z.record(z.string(), z.object({ action: z.preprocess(emptyToNull, z.string().nullable()).optional(), template: z.preprocess(emptyToNull, z.string().nullable()).optional() })).optional().default({}),
+  levels: z.record(z.string(), z.object({ action: z.preprocess(emptyToNull, z.string().nullable()).optional(), template: z.preprocess(emptyToNull, z.string().nullable()).optional(), keywords: z.union([z.string(), z.array(z.string()), z.null()]).optional() })).optional().default({}),
   tone: z.preprocess(emptyToNull, z.string().nullable()).optional(),
   language: z.preprocess(emptyToNull, z.string().nullable()).optional(),
   forbiddenWords: z.union([z.string(), z.array(z.string()), z.null()]).optional(),
@@ -206,17 +228,21 @@ export function parsePolicyInput(raw: unknown): PolicyInput {
     if (!/^[1-5]$/.test(k)) throw new ReputationPolicyError("Niveau invalide (1 à 5 étoiles).");
     const action = (l.action as string | null | undefined) ?? null;
     const template = ((l.template as string | null | undefined) ?? null)?.replace(/\r\n/g, "\n").trim() || null;
+    const keywords = parseKeywords(l.keywords ?? []);
     if (action === null) {
       if (template) throw new ReputationPolicyError(`Niveau ${k} ★ : choisissez une action pour utiliser un modèle.`);
+      if (keywords.length) throw new ReputationPolicyError(`Niveau ${k} ★ : choisissez une action pour utiliser des mots-clés.`);
       continue;
     }
+    const badKw = findForbiddenWords(keywords.join(" "), forbiddenWords ?? []);
+    if (badKw.length) throw new ReputationPolicyError(`Les mots-clés ${k} ★ contiennent un mot interdit : « ${badKw[0]} ».`);
     if (!isReplyAction(action)) throw new ReputationPolicyError(`Niveau ${k} ★ : action invalide.`);
     if (template) {
       checkTemplate(template, Number(k));
       const bad = findForbiddenWords(template, forbiddenWords ?? []);
       if (bad.length) throw new ReputationPolicyError(`Le modèle ${k} ★ contient un mot interdit : « ${bad[0]} ».`);
     }
-    levels[k as LevelKey] = { action, template };
+    levels[k as LevelKey] = keywords.length ? { action, template, keywords } : { action, template };
   }
   const tone = (v.tone as string | null | undefined) ?? null, language = (v.language as string | null | undefined) ?? null;
   if (tone !== null && !isTone(tone)) throw new ReputationPolicyError("Ton invalide.");
@@ -296,7 +322,7 @@ function greeting(first: string | null, tone: Tone, lang: Lang) {
   return first ? `Bonjour ${first},` : "Bonjour,";
 }
 
-export interface DraftOptions { establishment: string; signature: string; action: ReplyAction; template: string | null; tone: Tone; language: Lang; forbiddenWords: readonly string[] }
+export interface DraftOptions { establishment: string; signature: string; action: ReplyAction; template: string | null; tone: Tone; language: Lang; forbiddenWords: readonly string[]; keywords?: readonly string[] }
 export interface ReplyDraft { text: string; blocked: string[]; method: "modele" }
 
 /**
@@ -313,15 +339,18 @@ export function buildReplyDraft(r: { rating: number; author: string | null; text
   const about = lang === "en"
     ? (en.length ? `We have shared your comments about ${joinEn(en)} with the team.` : "We have shared your comments with the team.")
     : (fr.length ? `Nous avons partagé vos remarques sur ${joinFr(fr)} avec l'équipe.` : "Nous avons partagé vos remarques avec l'équipe.");
+  const kw = keywordFor(r, o.keywords ?? []);
   let body: string;
   if (o.template) {
     const themePhrase = lang === "en" ? (en.length ? joinEn(en) : "your visit") : (fr.length ? joinFr(fr) : "votre visite");
-    body = o.template.split("{prenom}").join(first ?? "").split("{etablissement}").join(o.establishment).split("{themes}").join(themePhrase)
+    body = o.template.split("{prenom}").join(first ?? "").split("{etablissement}").join(o.establishment).split("{themes}").join(themePhrase).split("{motcle}").join(kw ?? "")
       .replace(/[ \t]+([,.])/g, "$1").replace(/[ \t]{2,}/g, " ").trim();
   } else {
     const b = BODIES[lang][tone];
     const key = o.action === "alerte" || o.action === "transmettre" ? "negatif" : o.action === "demander_retour" ? "retour" : o.action === "remercier_inviter" ? "inviter" : "remercier";
     body = b[key]({ est: o.establishment, about });
+    // Mot-clé de la note (v0.280) : une phrase naturelle sur les avis positifs, jamais sur un avis négatif.
+    if (kw && (key === "remercier" || key === "inviter")) body += lang === "en" ? ` We look forward to welcoming you back for ${kw}!` : ` Au plaisir de vous retrouver pour ${kw} !`;
   }
   const closing = CLOSING[lang][tone];
   const text = `${greeting(first, tone, lang)}\n\n${body}${closing ? `\n\n${closing}` : ""}\n\n${o.signature}`.trim();

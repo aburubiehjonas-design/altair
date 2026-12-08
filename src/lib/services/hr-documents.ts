@@ -62,7 +62,7 @@ export async function updateEmployer(ctx: AccessContext, establishmentId: string
   const { establishment, company } = await getEmployer(ctx, establishmentId, dbx);
   const v = employerSchema.parse(input);
   const { siret, apeCode, addressLine, postalCode, city, ...hr } = v;
-  // Les clés hors de ce formulaire (adresse du siège remplie depuis le SIRET, v0.282) sont conservées ; un champ vidé est retiré.
+  // Les clés hors de ce formulaire (adresse du siège remplie depuis le SIRET, v0.281) sont conservées ; un champ vidé est retiré.
   const hrSettings = { ...(company.hrSettings ?? {}) } as Record<string, string | undefined>;
   for (const [k, x] of Object.entries(hr)) { if (x === null) delete hrSettings[k]; else hrSettings[k] = x; }
   await dbx.transaction(async (tx) => {

@@ -63,11 +63,14 @@ export const PACKS: readonly PackDef[] = [
   {
     // Marketing (v0.266, demande du porteur du 08/12/2026) : revient module par module ; Affichage d'abord, puis Ma carte, Google et Instagram.
     code: "marketing", label: "Marketing", dashboard: "/affichage",
-    pitch: "Affiches à imprimer pour vos événements (match, brunch, happy hour…), aux bons formats pour l'imprimeur, et votre carte modifiable en ligne.",
-    replaces: "Logiciel de création graphique, imprimeur en ligne",
-    modules: ["affichage", "ma-carte"],
+    pitch: "Affiches à imprimer pour vos événements (match, brunch, happy hour…), votre carte modifiable en ligne, vos avis Google avec réponses automatiques, vos actualités Google et votre référencement.",
+    replaces: "Logiciel de création graphique, imprimeur en ligne, outil d'avis et de référencement",
+    // Google (v0.280) : avis, réponses, actualités et connexion (module « reputation », libellé « Google ») ; le référencement
+    // s'ouvre depuis le sous-menu Google (pas d'entrée à part dans le menu).
+    modules: ["affichage", "ma-carte", "reputation", "referencement"],
     shortcuts: [
       { href: "/affichage", label: "Affichage", permission: "marketing.view" }, { href: "/ma-carte", label: "Ma carte", permission: "marketing.view" },
+      { href: "/reputation", label: "Avis Google", permission: "reviews.view" },
     ],
   },
 ];
@@ -154,6 +157,8 @@ export const teamDevelopmentVisible = (): boolean => SIDES["outils-secondaires"]
  */
 const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/canva", owner: "marketing" },
+  // Compte Google relié (gérer, déconnecter) : ouvert avec le sous-menu Google du module Marketing (v0.280).
+  { prefix: "/connect/google_account", owner: "marketing" },
   { prefix: "/moi/pointer", owner: "rh" }, { prefix: "/moi/equipe", owner: "rh" },
   { prefix: "/ventes/challenges", owner: "autres-modules" },
   { prefix: "/finance", owner: "finance-pilotage" }, { prefix: "/tableau-de-bord", owner: "finance-pilotage" },

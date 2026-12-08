@@ -16,7 +16,7 @@ const SAMPLE = {
   }],
 };
 
-describe("fiche société depuis le SIRET (v0.282)", () => {
+describe("fiche société depuis le SIRET (v0.281)", () => {
   it("SIRET d'un établissement : société, TVA publiée, établissement, enseigne, convention, représentant (hors commissaire aux comptes), URSSAF", () => {
     const f = parseCompanyFacts(SAMPLE, "55203253400646")!;
     expect(f).toMatchObject({

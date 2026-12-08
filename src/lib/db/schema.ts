@@ -4147,7 +4147,7 @@ export const reputationPolicies = pgTable("reputation_policies", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
   /** { "1": { action, template? }, … "5": {…} } ; niveau absent = hériter. */
-  levels: jsonb("levels").$type<Partial<Record<"1" | "2" | "3" | "4" | "5", { action: string; template?: string | null }>>>().notNull().default({}),
+  levels: jsonb("levels").$type<Partial<Record<"1" | "2" | "3" | "4" | "5", { action: string; template?: string | null; keywords?: string[] }>>>().notNull().default({}),
   tone: text("tone"),
   language: text("language"),
   /** null = hériter ; [] = aucun mot interdit. */
@@ -5599,6 +5599,8 @@ export const googlePostSettings = pgTable("google_post_settings", {
   srcBestSellers: boolean("src_best_sellers").notNull().default(true),
   srcSeasonal: boolean("src_seasonal").notNull().default(true),
   srcReviews: boolean("src_reviews").notNull().default(true),
+  /** v0.280 : photos de la photothèque jointes aux actualités (et actualité « photo » quand la photo porte un vrai titre), jamais deux fois la même avant d'avoir tout utilisé. */
+  srcPhotos: boolean("src_photos").notNull().default(true),
   reviewMinRating: integer("review_min_rating").notNull().default(5),
   defaultCtaType: text("default_cta_type"),
   defaultCtaUrl: text("default_cta_url"),
@@ -5651,6 +5653,8 @@ export const googlePosts = pgTable("google_posts", {
   offerUrl: text("offer_url"),
   offerTerms: text("offer_terms"),
   visualId: uuid("visual_id").references(() => studioVisuals.id, { onDelete: "set null" }),
+  /** v0.280 : photo de la photothèque utilisée comme image (rotation sans doublon). */
+  photoMediaId: uuid("photo_media_id").references(() => mediaAssets.id, { onDelete: "set null" }),
   image: bytea("image"),
   imageMime: text("image_mime"),
   publicToken: text("public_token").notNull(),
@@ -5675,7 +5679,8 @@ export const googlePosts = pgTable("google_posts", {
   index("google_posts_cal_idx").on(t.organizationId, t.establishmentId, t.scheduledFor),
   uniqueIndex("google_posts_source_uq").on(t.establishmentId, t.source, t.sourceKey).where(sql`${t.sourceKey} IS NOT NULL`),
   uniqueIndex("google_posts_token_uq").on(t.publicToken),
-  check("google_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'horaires', 'meilleures_ventes', 'saison', 'avis')`),
+  index("google_posts_photo_idx").on(t.photoMediaId, t.establishmentId),
+  check("google_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'horaires', 'meilleures_ventes', 'saison', 'avis', 'photo')`),
   check("google_posts_generator_ck", sql`${t.generator} IN ('ia', 'modele', 'humain')`),
   check("google_posts_topic_ck", sql`${t.topicType} IN ('STANDARD', 'EVENT', 'OFFER')`),
   check("google_posts_status_ck", sql`${t.status} IN ('brouillon', 'planifie', 'publishing', 'publie', 'echec', 'bloque', 'annule', 'expire', 'retire')`),

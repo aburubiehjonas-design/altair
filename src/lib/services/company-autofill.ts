@@ -53,7 +53,7 @@ export async function prefillEstablishmentFromSiret(ctx: AccessContext, establis
 }
 
 /**
- * Formulaires « Structure et administration » et « Mentions employeur » (v0.282) : dès qu'un SIRET (ou un SIREN) valide est tapé,
+ * Formulaires « Structure et administration » et « Mentions employeur » (v0.281) : dès qu'un SIRET (ou un SIREN) valide est tapé,
  * l'annuaire public renvoie la fiche complète ; le navigateur remplit les champs, qui restent modifiables. Rien n'est enregistré
  * ici (lecture d'une donnée publique) : l'enregistrement passe par le bouton du formulaire, audité.
  */

@@ -33,13 +33,16 @@ export async function GET(req: Request) {
   if (!hasPermission(s.ctx, "connect.manage")) return new Response("Accès refusé", { status: 403 });
   const flow = jar.get(FLOW_COOKIE)?.value ?? null;
   jar.delete({ name: FLOW_COOKIE, path: "/connect/oauth" });
+  // Connexion lancée depuis Marketing › Google (v0.280) : retour sur cette page.
+  const back = jar.get("altair_google_back")?.value === "/reputation/google" ? "/reputation/google" : "/connect/comptes";
+  jar.delete({ name: "altair_google_back", path: "/connect/oauth" });
   let target: string;
   try {
     const r = await finishGoogleConnect(s.ctx, { code: u.searchParams.get("code"), state: u.searchParams.get("state"), error: u.searchParams.get("error") }, flow);
-    target = `/connect/comptes?relie=${encodeURIComponent(`Compte Google ${r.email} relié.`)}`;
+    target = `${back}?relie=${encodeURIComponent(`Compte Google ${r.email} relié.`)}`;
   } catch (e) {
     const msg = e instanceof GoogleAccountError ? e.message : "Connexion Google impossible pour le moment.";
-    target = `/connect/comptes?erreur=${encodeURIComponent(msg)}`;
+    target = `${back}?erreur=${encodeURIComponent(msg)}`;
   }
   return new Response(null, { status: 302, headers: { Location: target, "Cache-Control": "no-store" } });
 }
