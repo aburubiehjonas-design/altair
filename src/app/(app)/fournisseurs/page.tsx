@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Image as ImageIcon, Plus, Search, Truck, Upload } from "lucide-react";
-import { fetchLogosAction } from "./actions";
-import { ActionForm } from "@/components/ui/action-form";
+import { ArrowUpRight, Plus, Search, Truck, Upload } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listSuppliers } from "@/lib/services/purchases";
@@ -18,6 +16,8 @@ import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { todayParis } from "@/lib/web/scope";
 import { cn } from "@/components/ui/cn";
+import { platformPurchasingRole, supplierHiddenRestaurants } from "@/lib/services/platform-catalog";
+import { OfferHiddenRestaurants } from "@/components/purchasing/offer-hidden-restaurants";
 
 export const metadata: Metadata = { title: "Fournisseurs" };
 
@@ -53,13 +53,15 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   ]);
   const suppliers = q ? all.filter((x) => `${x.name} ${x.city ?? ""} ${x.siret ?? ""}`.toLowerCase().includes(q)) : all;
   const canManage = hasPermission(s.ctx, "purchases.manage");
+  // Masquer par restaurant (v0.288) : pour un fournisseur venu de la Base Achats, l'administration choisit les restaurants concernés.
+  const baseIds = view === "panel" && canManage ? suppliers.map((x) => x.platformSupplierId).filter((x): x is string => !!x) : [];
+  const perRestaurant = baseIds.length && (await platformPurchasingRole(s.user.id)) ? await supplierHiddenRestaurants(s.user.id, baseIds) : null;
   const todayW = (() => { const d = new Date(`${todayParis()}T12:00:00Z`).getUTCDay(); return d === 0 ? 7 : d; })();
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Fournisseurs"
         actions={canManage ? (
           <div className="flex flex-wrap items-center gap-2">
-            <ActionForm action={fetchLogosAction} pending="Recherche des logos…" className="max-w-md space-y-2" buttonClass={buttonClass("ghost", "sm") + " h-10"} submit={<span data-fetch-logos className="inline-flex items-center gap-1.5"><ImageIcon className="h-4 w-4" /> Trouver les logos</span>} />
             <Link href="/fournisseurs/importer" data-suppliers-import className={buttonClass("secondary", "sm") + " h-10"}><Upload className="h-4 w-4" /> Importer</Link>
             <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("primary", "sm") + " h-10"}><Plus className="h-4 w-4" /> Nouveau fournisseur</Link>
           </div>
@@ -90,8 +92,8 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
             {suppliers.map((x) => {
               const r = refs.get(x.id);
               return (
-                <li key={x.id}>
-                  <Link href={`/fournisseurs/${x.id}`} className="flex h-full items-start gap-3 rounded-2xl border border-border bg-surface p-4 shadow-xs hover:border-border-strong touch-manipulation" data-supplier-card={x.name}>
+                <li key={x.id} className="relative">
+                  <Link href={`/fournisseurs/${x.id}`} className={cn("flex h-full items-start gap-3 rounded-2xl border border-border bg-surface p-4 shadow-xs hover:border-border-strong touch-manipulation", perRestaurant && x.platformSupplierId && "pb-9")} data-supplier-card={x.name}>
                     <SupplierAvatar id={x.id} name={x.name} logo={logos.get(x.id) ?? null} size="lg" />
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold leading-snug">{x.name}{x.archivedAt && <Badge className="ml-2">Archivé</Badge>}</p>
@@ -101,6 +103,11 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                     </div>
                     <ArrowUpRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
                   </Link>
+                  {perRestaurant && x.platformSupplierId && (
+                    <div className="absolute bottom-3 right-4">
+                      <OfferHiddenRestaurants kind="supplier" offerId={x.platformSupplierId} clients={perRestaurant.clients} hidden={perRestaurant.hiddenBySupplier.get(x.platformSupplierId) ?? []} label={x.name} />
+                    </div>
+                  )}
                 </li>
               );
             })}

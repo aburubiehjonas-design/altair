@@ -129,6 +129,12 @@ export async function allowedSuppliers(tx: Tx | DB, organizationId: string): Pro
   return new Set(rows.map((r) => r.id));
 }
 
+/** Fournisseurs de la base masqués pour un restaurant (v0.288, Admin ALTAIR › Fournisseurs › Masquer…). */
+export async function hiddenSuppliers(tx: Tx | DB, organizationId: string): Promise<Set<string>> {
+  const H = schema.platformSupplierHidden;
+  return new Set((await tx.select({ id: H.supplierId }).from(H).where(eq(H.organizationId, organizationId))).map((r) => r.id));
+}
+
 /**
  * Ajoute des produits de la base dans une organisation (sans doublon nom + unité ; un produit identique non relié est relié).
  * Compte limité à certains fournisseurs (v0.230) : seulement les produits qu'un de ses fournisseurs vend dans la base.
@@ -169,8 +175,11 @@ async function authorFor(tx: Tx, organizationId: string, userId: string | null):
  */
 export async function addSuppliersAndOffers(tx: Tx, organizationId: string, suppliersIn: PSupplier[], offersIn: POffer[], userId: string | null) {
   const allowed = await allowedSuppliers(tx, organizationId);
-  const suppliers = allowed ? suppliersIn.filter((s) => allowed.has(s.id)) : suppliersIn;
-  let offers = allowed ? offersIn.filter((o) => allowed.has(o.supplierId)) : offersIn;
+  // Fournisseurs masqués pour ce restaurant (v0.288) : ni fiche ni prix tant qu'ils restent cochés.
+  const masked = await hiddenSuppliers(tx, organizationId);
+  const ok = (id: string) => (!allowed || allowed.has(id)) && !masked.has(id);
+  const suppliers = suppliersIn.filter((s) => ok(s.id));
+  let offers = offersIn.filter((o) => ok(o.supplierId));
   // Prix réservés à certains restaurants (v0.259) : seulement si ce compte est coché.
   const reserved = offers.filter((o) => o.restricted);
   if (reserved.length) {
@@ -564,6 +573,73 @@ export async function setOfferHiddenRestaurantsUnscoped(userId: string, offerId:
     }
     const out = { hidden: chosen.size, total: subscribers.size, changed };
     await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_offer_hidden", entityType: "platform_catalog_offer", entityId: offerId, ip: meta.ip, after: { ...out, organizationIds: [...chosen] } });
+    return out;
+  });
+}
+
+/**
+ * Restaurants pour lesquels un fournisseur de la base est masqué (v0.288, demande du porteur du 08/12/2026 : « sur chaque
+ * fournisseur, masqué pour un restaurant ou non, ou plusieurs »).
+ */
+export async function supplierHiddenRestaurantsUnscoped(userId: string, supplierIds: string[], dbx: DB = defaultDb) {
+  await assertCatalogManager(userId, dbx);
+  const ids = [...new Set(supplierIds.filter((x) => z.string().uuid().safeParse(x).success))];
+  const H = schema.platformSupplierHidden;
+  const rows = ids.length ? await dbx.select({ supplierId: H.supplierId, orgId: H.organizationId }).from(H).where(inArray(H.supplierId, ids)) : [];
+  const hiddenBySupplier = new Map<string, string[]>();
+  for (const r of rows) hiddenBySupplier.set(r.supplierId, [...(hiddenBySupplier.get(r.supplierId) ?? []), r.orgId]);
+  const clients = await dbx.select({ id: schema.organizations.id, name: schema.organizations.name }).from(schema.organizations)
+    .where(and(isNull(schema.organizations.deletedAt), eq(schema.organizations.isDemo, false), sql`${schema.organizations.modulePacks} ? 'achats'`)).orderBy(asc(sql`lower(${schema.organizations.name})`));
+  return { clients, hiddenBySupplier };
+}
+
+/**
+ * Masque un fournisseur de la base pour les restaurants cochés et le montre aux autres (v0.288). Masqué : sa fiche est
+ * archivée chez eux (commandes et factures gardées, plus proposé dans Commander) et ne leur revient pas. Démasqué : sa fiche
+ * revient (désarchivée ou ajoutée avec ses prix), sauf pour un compte limité à des fournisseurs qui ne l'a pas coché.
+ */
+export async function setSupplierHiddenRestaurantsUnscoped(userId: string, supplierId: string, organizationIds: string[], meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertCatalogManager(userId, dbx);
+  if (!z.string().uuid().safeParse(supplierId).success) throw new PlatformActionError("Fournisseur introuvable.");
+  const ids = [...new Set(organizationIds.filter((x) => z.string().uuid().safeParse(x).success))];
+  return dbx.transaction(async (tx) => {
+    const [base] = await tx.select().from(S()).where(and(eq(S().id, supplierId), isNull(S().archivedAt)));
+    if (!base) throw new PlatformActionError("Fournisseur introuvable.");
+    const subscribers = await subscriberIds(tx);
+    const chosen = new Set(ids.filter((x) => subscribers.includes(x)));
+    const H = schema.platformSupplierHidden, RS = schema.suppliers;
+    const before = new Set((await tx.select({ id: H.organizationId }).from(H).where(eq(H.supplierId, supplierId))).map((r) => r.id));
+    await tx.delete(H).where(eq(H.supplierId, supplierId));
+    if (chosen.size) await tx.insert(H).values([...chosen].map((organizationId) => ({ supplierId, organizationId, createdBy: userId })));
+    let changed = 0;
+    for (const organizationId of subscribers) {
+      const want = chosen.has(organizationId);
+      if (want === before.has(organizationId)) continue;
+      const linked = await tx.select().from(RS).where(and(eq(RS.organizationId, organizationId), eq(RS.platformSupplierId, supplierId)));
+      if (want) {
+        for (const r of linked.filter((x) => !x.archivedAt)) {
+          await tx.update(RS).set({ archivedAt: new Date() }).where(eq(RS.id, r.id));
+          await writeAudit(tx, { organizationId, userId, action: "supplier.platform_hide", entityType: "supplier", entityId: r.id, after: { source: "base_achats_altair", hidden: true } });
+          changed++;
+        }
+        continue;
+      }
+      const allowed = await allowedSuppliers(tx, organizationId);
+      if (allowed && !allowed.has(supplierId)) continue;
+      const archived = linked.filter((x) => x.archivedAt);
+      if (archived.length && !linked.some((x) => !x.archivedAt)) {
+        const r = archived.sort((a, b) => b.archivedAt!.getTime() - a.archivedAt!.getTime())[0]!;
+        await tx.update(RS).set({ archivedAt: null }).where(eq(RS.id, r.id));
+        await writeAudit(tx, { organizationId, userId, action: "supplier.platform_show", entityType: "supplier", entityId: r.id, after: { source: "base_achats_altair", hidden: false } });
+        changed++;
+      }
+      const offers = await tx.select({ o: O() }).from(O()).innerJoin(schema.platformCatalogItems, eq(schema.platformCatalogItems.id, O().itemId))
+        .where(and(isNull(O().archivedAt), isNull(schema.platformCatalogItems.archivedAt), eq(O().supplierId, supplierId)));
+      const added = await addSuppliersAndOffers(tx, organizationId, [base], offers.map((r) => r.o), userId);
+      if (added.suppliers) changed++;
+    }
+    const out = { hidden: chosen.size, total: subscribers.length, changed };
+    await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_supplier_hidden", entityType: "platform_catalog_supplier", entityId: supplierId, ip: meta.ip, after: { ...out, organizationIds: [...chosen] } });
     return out;
   });
 }

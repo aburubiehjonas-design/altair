@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Fournisseurs : masquer un fournisseur de la Base Achats pour un, plusieurs ou aucun restaurant ; bouton « Trouver les logos » retiré (v0.288).
 - [x] Signataire de l'établissement (signature, paraphe, tampon), signature et tampon glissés sur le document, paraphes sur les contrats, « Ma signature » du salarié ; mentions employeur dans Administration › établissement (v0.286).
 - [ ] Trames de l'avocat pour les avenants et attestations (à envoyer par le porteur).
 - [x] Structure et administration : société et établissement remplis au SIRET (raison sociale, forme, SIREN, TVA, représentant, siège, adresse, APE, IDCC), « Modifier la société », mentions employeur avec URSSAF déduite (v0.282).
