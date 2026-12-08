@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.271.0",
+    date: "2026-12-08",
+    title: "Mon espace : l'application salarié complète",
+    highlights: [
+      { text: "L'application « Mon planning » devient « Mon espace » : planning, absences, documents et profil au même endroit, avec des onglets en bas sur téléphone et un menu à gauche sur tablette.", href: "/mon-planning" },
+      { text: "Le salarié demande ses congés et ses acomptes, voit son solde, signe ses documents (pastille rouge quand il y en a un à signer) et génère son attestation employeur." },
+      { text: "Sur tablette, la semaine s'affiche en sept colonnes. Les salariés qui ont l'espace complet gardent un lien vers le planning de l'équipe." },
+    ],
+  },
+  {
     version: "0.270.0",
     date: "2026-12-08",
     title: "Affichage : les fonds d'affiche ALTAIR",

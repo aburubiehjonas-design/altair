@@ -1,0 +1,83 @@
+import Link from "next/link";
+import { ChevronRight, Wallet } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { REQUESTABLE_KINDS, REQUEST_STATUS_LABEL, myAbsenceRequests, myEmployee } from "@/lib/services/employee-space";
+import { myLeaveBalance } from "@/lib/services/leave";
+import { ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
+import { LEAVE_UNITS, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
+import { todayParis } from "@/lib/web/scope";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { cancelMyRequestAction, requestMyAbsenceAction } from "../espace-actions";
+
+export const metadata = { title: "Absences" };
+const day = (d: string) => d.split("-").reverse().join("/");
+const STATUS_TONE: Record<string, "warning" | "success" | "danger" | "neutral"> = { en_attente: "warning", acceptee: "success", refusee: "danger", annulee: "neutral" };
+const card = "rounded-[16px] border border-border bg-surface px-4 py-4 shadow-xs";
+
+/** « Mon espace », onglet Absences (v0.271) : solde de congés, demande d'absence et ses réponses, acompte. */
+export default async function MyAbsences() {
+  const s = await requirePage("self.view");
+  const me = await myEmployee(s.ctx);
+  if (!me) return <EmptyState title="Votre compte n'est relié à aucune fiche salarié">Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.</EmptyState>;
+  const [requests, leave] = await Promise.all([myAbsenceRequests(s.ctx), myLeaveBalance(s.ctx)]);
+  const showLeave = !!leave && (leave.cp.eligible || leave.rc.enabled || leave.rc.adjustmentsMin !== 0);
+  return (
+    <>
+      <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Absences</h1>
+      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+        <div className="space-y-4">
+          {showLeave && leave && (
+            <section className={card} data-my-leave>
+              {leave.cp.eligible && (
+                <>
+                  <p className="text-xs font-medium text-muted">Congés disponibles</p>
+                  <p className={`num mt-1 text-[28px] font-bold leading-none tracking-[-0.03em] ${isNegative(leave.cp.total) ? "text-danger" : "text-accent"}`}>{fmtDays(leave.cp.total)}</p>
+                  <dl className="mt-3 divide-y divide-border text-sm">
+                    <div className="flex justify-between py-1.5"><dt>Solde N-1</dt><dd className="num font-semibold">{fmtDays(leave.cp.balancePrev)}</dd></div>
+                    <div className="flex justify-between py-1.5"><dt>Solde N (en cours)</dt><dd className="num font-semibold">{fmtDays(leave.cp.balanceCur)}</dd></div>
+                    <div className="flex justify-between py-1.5"><dt>Après les congés déjà posés</dt><dd className="num font-semibold">{fmtDays(leave.cp.projected)}</dd></div>
+                  </dl>
+                </>
+              )}
+              {(leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && <p className="mt-2 flex justify-between text-sm"><span>Repos compensateur</span><strong className={leave.rc.balanceMin < 0 ? "text-danger" : ""}>{fmtRestHours(leave.rc.balanceMin)}</strong></p>}
+              <p className="mt-2 text-[11px] text-muted">En {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()}, à titre indicatif : votre bulletin de paie fait foi.</p>
+            </section>
+          )}
+          <Link href="/mon-planning/acompte" className={`${card} flex items-center gap-3 hover:border-border-strong`}>
+            <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><Wallet className="h-4 w-4" /></span>
+            <span className="flex-1"><span className="block text-sm font-semibold text-fg">Demander un acompte</span><span className="block text-xs text-muted">Une avance sur votre salaire du mois</span></span>
+            <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
+          </Link>
+        </div>
+
+        <section className={card}>
+          <h2 className="mb-3 text-[15px] font-bold text-fg">Demander une absence</h2>
+          <ActionForm action={requestMyAbsenceAction} submit="Envoyer la demande" pending="Envoi…" reset className="space-y-3"
+            buttonClass="inline-flex h-11 w-full items-center justify-center rounded-[12px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label htmlFor="ab-kind" required>Type</Label><Select id="ab-kind" name="kind" defaultValue="conge_paye">{REQUESTABLE_KINDS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select></div>
+              <div><Label htmlFor="ab-part">Durée</Label><Select id="ab-part" name="part" defaultValue="journee">{ABSENCE_PARTS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select></div>
+              <div><Label htmlFor="ab-start" required>Du</Label><Input id="ab-start" name="startDate" type="date" min={todayParis()} required /></div>
+              <div><Label htmlFor="ab-end">Au (inclus)</Label><Input id="ab-end" name="endDate" type="date" min={todayParis()} /></div>
+            </div>
+            <div><Label htmlFor="ab-comment">Message</Label><Input id="ab-comment" name="comment" maxLength={500} placeholder="Facultatif" /></div>
+          </ActionForm>
+          <h3 className="mb-1 mt-5 text-sm font-bold text-fg">Mes demandes</h3>
+          {requests.length ? (
+            <ul className="divide-y divide-border" data-my-requests>
+              {requests.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                  <span className="min-w-0">{absenceLabel(r.kind)} · {r.startDate === r.endDate ? day(r.startDate) : `du ${day(r.startDate)} au ${day(r.endDate)}`}{r.part !== "journee" ? ` (${r.part === "matin" ? "matin" : "après-midi"})` : ""}
+                    {r.decisionNote && <span className="block text-xs text-muted">Réponse : {r.decisionNote}</span>}</span>
+                  <span className="flex items-center gap-2"><Badge tone={STATUS_TONE[r.status]}>{REQUEST_STATUS_LABEL[r.status]}</Badge>
+                    {r.status === "en_attente" && <ActionForm action={cancelMyRequestAction} hidden={{ id: r.id }} submit="Annuler" className="space-y-0" buttonClass="rounded-lg border border-border bg-surface px-2 py-0.5 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg" />}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted">Aucune demande pour l&apos;instant.</p>}
+        </section>
+      </div>
+    </>
+  );
+}

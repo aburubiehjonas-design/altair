@@ -952,17 +952,25 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await m.fill("#password", "MotDePasseSalarie-2026");
   await m.fill("#confirm", "MotDePasseSalarie-2026");
   await m.click("button:has-text('Créer mon accès')");
-  await m.waitForURL(/\/moi$/);
+  // v0.271 : Espace salarié et Mon planning réunis dans l'application « Mon espace ».
+  await m.waitForURL(/\/mon-planning$/);
   await m.goto(BASE + "/moi?date=2026-11-23");
+  await m.waitForURL(/\/mon-planning\?date=2026-11-23$/);
   await m.getByText("10:00 – 23:30").waitFor();
-  await m.getByText(/Shift validé/).waitFor();
+  await m.getByText(/Validé/).first().waitFor();
   await shot(m, "27-salarie-mes-shifts");
+  // Compte « Espace salarié » : le planning de l'équipe reste consultable.
+  await m.getByRole("link", { name: "Voir le planning de l'équipe" }).waitFor();
   await m.goto(BASE + "/");
-  await m.waitForURL(/\/moi$/);
+  await m.waitForURL(/\/mon-planning$/);
   await m.goto(BASE + "/equipe");
   await m.waitForURL(/acces-refuse/);
   await m.goto(BASE + "/moi/profil");
-  await m.getByText("Bulletin de paie 10/2026").waitFor();
+  await m.waitForURL(/\/mon-planning\/moi$/);
+  await m.goto(BASE + "/mon-planning/documents");
+  await m.getByText("Fiche de paie de octobre 2026").waitFor();
+  await m.locator("[data-generate]").getByText("Attestation employeur").waitFor();
+  await m.goto(BASE + "/mon-planning/absences");
   const d = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 10);
   await m.fill("#ab-start", d);
   // En CI (polices Linux, Chromium mobile), le formulaire peut recouvrir son propre bouton au moment du clic :
@@ -1490,7 +1498,7 @@ await step("même téléphone appairé en Achats puis en HACCP : chaque module g
   await m.goto(BASE + "/haccp");
   await m.locator("[data-tablet-home]").waitFor();
   await m.goto(BASE + "/mon-planning");
-  await m.click('button[aria-label="Se déconnecter"]');
+  await m.click('button[aria-label="Se déconnecter"]:visible');
   await m.waitForURL(/\/login\?suite=%2Fmon-planning$/);
   await phone.close();
 });
@@ -3386,7 +3394,11 @@ await step("application salarié : onglets, pointage par téléphone avec zone G
   await m.fill("#email", `${first.toLowerCase()}@exemple.test`);
   await m.fill("#password", "MotDePasseSalarie-2026");
   await m.click("button[type=submit]");
-  await m.waitForURL(/\/moi$/);
+  await m.waitForURL(/\/mon-planning$/);
+  // v0.271 : « Mes autres outils » ramène dans ALTAIR (pointage, service…) avec sa barre d'onglets.
+  await m.goto(BASE + "/mon-planning/moi");
+  await m.getByRole("link", { name: "Mes autres outils" }).waitFor();
+  await m.goto(BASE + "/moi/pointer");
   const tabs = m.getByRole("navigation", { name: "Raccourcis" });
   for (const t of ["Planning", "Pointer", "Service", "Profil"]) await tabs.getByRole("link", { name: t, exact: true }).waitFor();
   assert.equal(await tabs.getByRole("link", { name: "Messages" }).count(), 0, "plus d'onglet Messages");

@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.271.0] — 08/12/2026 — « Mon espace » : l'espace salarié et Mon planning réunis, adaptés au téléphone et à la tablette
+
+### Modifié (Jonas, 08/12/2026 : « Espace salarié + Mon planning à relier et adapter sur mobile et tablette » ; maquette validée par carte)
+- **Une seule application salarié, « Mon espace »** (`/mon-planning`, icône « Mon espace ») avec quatre onglets : Planning, Absences, Documents, Moi. Barre d'onglets en bas sur téléphone, menu à gauche sur tablette (`MyAppTabs`, variantes `bar` et `rail`), déconnexion dans l'en-tête ou en bas du menu.
+- **Planning** : semaine en sept colonnes sur tablette ; lien « Voir le planning de l'équipe » pour les comptes « Espace salarié ». `/moi` (vue « Mes shifts ») renvoie vers `/mon-planning` en gardant la date ; les vues Jour et Semaine de l'équipe restent.
+- **Absences** (`/mon-planning/absences`) : solde de congés, demande d'acompte, demande d'absence et suivi des demandes (annulation).
+- **Documents** : documents à signer en tête (pastille rouge sur l'onglet, signature dans `/mon-planning/documents/signer/[id]`), attestation employeur et certificat de travail à générer.
+- **Moi** (`/mon-planning/moi`) : contrat, identité, coordonnées modifiables, visite médicale, mot de passe, lien « Mes autres outils » (accueil, HACCP ou pointage selon les droits). `/moi/profil` renvoie vers `/mon-planning/moi`.
+- La case d'accès « Mon planning » s'appelle « Mon espace ». Pas de migration.
+
 ## [0.270.0] — 08/12/2026 — Affichage : fonds d'affiche partagés par ALTAIR, textes déplaçables
 
 ### Ajouté (Jonas, 08/12/2026 : « je vais créer des photos d'affiche sur l'administrateur Altaïr pour que tout le monde les utilise comme fond et eux rajouteront leurs textes où ils le souhaitent […] choisir pour quel restaurant ou pour tout le monde […] gastronomiques, fast-food, brasseries » ; « plusieurs fonds, par exemple pour la Saint-Valentin il y aura 10 modèles »)

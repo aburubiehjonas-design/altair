@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-374 | Faible | « Mon espace » v0.271 : un téléphone où l'icône « Mon planning » est déjà installée peut garder l'ancien nom sous l'icône ; la vue « Mes shifts » de `/moi` renvoie vers Mon espace. | Supprimer l'icône et la réinstaller depuis `/mon-planning` pour voir « Mon espace ». |
 | K-373 | Faible | Fonds d'affiche v0.270 : 5 Mo par image (au-delà, réduite à 5 000 px dans le navigateur), un établissement sans type de restaurant ne reçoit que les fonds « tous » et ceux qui le visent nommément. | Régler le type sur la fiche client d'Admin ALTAIR. |
 | K-372 | Faible | Affichage v0.269 : la phrase est lue par règles (français courant : événements, dates, heures, prix, couleurs, tailles) ; une tournure inhabituelle peut ne pas être comprise, elle est alors ignorée (étiquettes « compris » sous la phrase). Pas de dessin d'image. | Retoucher le champ concerné à la main ; enrichir les règles au fil des phrases de Jonas. |
 | K-371 | Faible | v0.268 : la saisie sur salaire reprend le montant de l'acte (ALTAIR ne calcule pas la quotité saisissable) ; le repas d'un shift prévu n'est compté que s'il a été saisi sur le shift ; l'alerte « non signé » s'affiche sur le planning (pas encore d'e-mail ni de notification au responsable). | Saisir le montant indiqué par le greffe ou le Trésor public ; régler les repas dans la fenêtre du shift. |

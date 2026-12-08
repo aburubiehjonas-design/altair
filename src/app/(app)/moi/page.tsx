@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { publishedWeek } from "@/lib/services/employee-space";
@@ -20,7 +21,9 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const today = todayParis();
   const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : today;
-  const view: View = sp.vue === "jour" || sp.vue === "semaine" ? sp.vue : "shifts";
+  const view: View = sp.vue === "jour" || sp.vue === "semaine" ? sp.vue : "shifts" as View;
+  // v0.271 : « Mes shifts » est dans l'application « Mon espace » ; ici ne restent que les vues de l'équipe (Jour, Semaine).
+  if (view === "shifts") redirect(`/mon-planning${sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? `?date=${sp.date}` : ""}`);
   const me = await requestMyEmployee(s.ctx);
   if (!me) {
     return (
@@ -62,34 +65,6 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
       ) : (
         <>
           {w.changedAt && <div className="mb-4"><Alert tone="warning" title="Ce planning a été modifié depuis sa publication.">Vérifiez vos horaires.</Alert></div>}
-          {view === "shifts" && (
-            <Card className="p-0">
-              <ul className="divide-y divide-border">
-                {w.days.map((d, i) => {
-                  const shifts = mine?.shifts.filter((x) => x.date === d) ?? [];
-                  const abs = mine?.absences.filter((a) => a.date === d) ?? [];
-                  return (
-                    <li key={d} className={cn("flex gap-4 px-4 py-3", d === today && "bg-accent-soft/40")}>
-                      <div className="w-14 shrink-0 text-center"><p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{DAY_LABELS[i]!.slice(0, 3)}</p><p className="num text-lg font-bold tracking-[-0.02em] text-fg">{d.slice(8, 10)}</p></div>
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        {w.notes[d] && <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-fg" data-day-note>📌 {w.notes[d]}</p>}
-                        {abs.map((a) => <p key={a.kind + a.part} className="text-sm text-muted">{absenceLabel(a.kind)}{PART[a.part]}</p>)}
-                        {shifts.map((x) => (
-                          <div key={x.id} className="rounded-xl border border-border bg-surface-2/60 px-3 py-2.5">
-                            <p className="num flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">{x.startTime} – {x.endTime}{x.tag && <Badge tone="accent">{x.tag}</Badge>}<span className="text-xs font-normal text-muted">{x.team} · {fmtHours(x.minutes)}{x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}</span></p>
-                            {x.note && <p className="text-xs text-muted">{x.note}</p>}
-                            {x.validated && <p className="mt-1 flex items-center gap-1 text-xs text-success"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden />{x.noShow ? "Absence constatée" : `Shift validé${x.actualStart ? ` : ${x.actualStart} – ${x.actualEnd}` : ""}${x.realMinutes !== null ? ` (${fmtHours(x.realMinutes)})` : ""}`}</p>}
-                          </div>
-                        ))}
-                        {!shifts.length && !abs.length && <p className="text-sm text-muted">Rien de prévu</p>}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="border-t border-border px-4 py-3 text-sm">Total de la semaine : <strong>{fmtHours(mine?.minutes ?? 0)}</strong></p>
-            </Card>
-          )}
           {view === "jour" && (
             <Card>
               {(() => {

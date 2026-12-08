@@ -1,35 +1,64 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, FileText, Wallet } from "lucide-react";
+import { CalendarDays, FileText, LayoutGrid, Sun, UserRound } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
+/** Onglets de « Mon espace » (v0.271) : Espace salarié et Mon planning réunis en une seule application. */
 const TABS = [
-  { href: "/mon-planning", label: "Planning", icon: CalendarDays },
-  { href: "/mon-planning/documents", label: "Documents", icon: FileText },
-  // v0.268 : demande d'acompte sur salaire.
-  { href: "/mon-planning/acompte", label: "Acompte", icon: Wallet },
+  { href: "/mon-planning", label: "Planning", icon: CalendarDays, match: ["/mon-planning"] },
+  { href: "/mon-planning/absences", label: "Absences", icon: Sun, match: ["/mon-planning/absences", "/mon-planning/acompte"] },
+  { href: "/mon-planning/documents", label: "Documents", icon: FileText, match: ["/mon-planning/documents"] },
+  { href: "/mon-planning/moi", label: "Moi", icon: UserRound, match: ["/mon-planning/moi"] },
 ] as const;
 
-/** Barre du bas de l'application salarié : Planning, Documents et Acompte (v0.236, v0.267). */
-export function MyAppTabs() {
+function isActive(path: string, t: (typeof TABS)[number]) {
+  return t.href === "/mon-planning" ? path === t.href || path.startsWith("/mon-planning/signer") : t.match.some((m) => path === m || path.startsWith(`${m}/`));
+}
+
+/** Barre du bas sur téléphone (v0.236), menu à gauche sur tablette et ordinateur (v0.271). */
+export function MyAppTabs({ variant, toSign, otherTools }: { variant: "bar" | "rail"; toSign: number; otherTools: string | null }) {
   const path = usePathname();
+  const badge = (t: (typeof TABS)[number], cls: string) => t.href === "/mon-planning/documents" && toSign > 0
+    ? <span className={cn("rounded-full bg-[#de3a3a] px-1.5 text-[10px] font-bold leading-4 text-white", cls)} aria-label={`${toSign} à signer`}>{toSign}</span> : null;
+  if (variant === "bar") return (
+      <nav aria-label="Application salarié" className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <ul className="mx-auto flex max-w-xl">
+          {TABS.map((t) => {
+            const active = isActive(path, t);
+            const I = t.icon;
+            return (
+              <li key={t.href} className="flex-1">
+                <Link href={t.href} aria-current={active ? "page" : undefined}
+                  className={cn("relative flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold", active ? "text-accent" : "text-muted hover:text-fg")}>
+                  <I className="h-5 w-5" aria-hidden />{t.label}{badge(t, "absolute right-[calc(50%-1.4rem)] top-1.5")}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+  );
   return (
-    <nav aria-label="Application salarié" className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-      <ul className="mx-auto flex max-w-xl">
-        {TABS.map((t) => {
-          const active = t.href === "/mon-planning" ? path === t.href : path.startsWith(t.href);
-          const I = t.icon;
-          return (
-            <li key={t.href} className="flex-1">
-              <Link href={t.href} aria-current={active ? "page" : undefined}
-                className={cn("flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold", active ? "text-accent" : "text-muted hover:text-fg")}>
-                <I className="h-5 w-5" aria-hidden />{t.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+      <nav aria-label="Mon espace">
+        <ul className="space-y-1">
+          {TABS.map((t) => {
+            const active = isActive(path, t);
+            const I = t.icon;
+            return (
+              <li key={t.href}>
+                <Link href={t.href} aria-current={active ? "page" : undefined}
+                  className={cn("flex h-11 items-center gap-3 rounded-[12px] px-3 text-sm font-semibold", active ? "bg-accent-soft text-fg" : "text-muted hover:bg-surface hover:text-fg")}>
+                  <I className="h-[18px] w-[18px]" aria-hidden /><span className="flex-1">{t.label}</span>{badge(t, "")}
+                </Link>
+              </li>
+            );
+          })}
+          {otherTools && (
+            <li className="pt-3"><Link href={otherTools} className="flex h-11 items-center gap-3 rounded-[12px] px-3 text-sm font-semibold text-muted hover:bg-surface hover:text-fg">
+              <LayoutGrid className="h-[18px] w-[18px]" aria-hidden />Mes autres outils</Link></li>
+          )}
+        </ul>
+      </nav>
   );
 }

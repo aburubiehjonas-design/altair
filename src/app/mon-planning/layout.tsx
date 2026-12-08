@@ -2,29 +2,53 @@ import type { ReactNode } from "react";
 import { LogOut } from "lucide-react";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { AltairMark } from "@/components/brand/logo";
+import { ManifestSync } from "@/components/shell/manifest-sync";
+import { currentSession } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { otherToolsHref } from "@/lib/team/my-space";
+import { mySignatures } from "@/lib/services/signatures";
 import { logoutAction } from "../login/actions";
 import { MyAppTabs } from "./tabs";
 
 /**
- * Application salarié « Mon planning » (v0.235) : son icône sur l'écran d'accueil, aucun menu ; son planning et ses documents (v0.236), rien d'autre.
+ * Application salarié « Mon espace » (v0.271) : Espace salarié et Mon planning réunis (demande du porteur, 08/12/2026).
+ * Planning, Absences, Documents, Moi ; barre du bas sur téléphone, menu à gauche sur tablette. Aucun menu d'ALTAIR.
  * Le salarié se connecte avec l'e-mail et le mot de passe créés par son responsable (Équipe › fiche › Accès).
  */
-export const metadata = { ...moduleAppMetadata("mon-planning"), title: "Mon planning" };
+export const metadata = { ...moduleAppMetadata("mon-planning"), title: { default: "Mon espace", template: "%s · Mon espace" } };
 
-export default function MyPlanningAppLayout({ children }: { children: ReactNode }) {
+export default async function MyPlanningAppLayout({ children }: { children: ReactNode }) {
+  const s = await currentSession();
+  const ctx = s?.ctx && !s.tablet ? s.ctx : null;
+  const toSign = ctx && hasPermission(ctx, "self.view")
+    ? (await mySignatures(ctx).catch(() => [])).filter((x) => x.status === "en_attente" && x.expiresAt > new Date()).length : 0;
+  const other = ctx ? otherToolsHref(ctx) : null;
+  const logout = (
+    <form action={logoutAction}>
+      <button type="submit" className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-2.5 text-xs font-medium text-muted hover:bg-surface hover:text-fg" aria-label="Se déconnecter">
+        <LogOut className="h-4 w-4" aria-hidden /><span>Déconnexion</span>
+      </button>
+    </form>
+  );
   return (
-    <div className="min-h-dvh bg-canvas">
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <AltairMark className="h-7 w-7" title="ALTAIR" />
-        <span className="font-display text-[15px] font-bold tracking-[-0.01em] text-fg">Mon planning</span>
-        <form action={logoutAction} className="ml-auto">
-          <button type="submit" className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-2.5 text-xs font-medium text-muted hover:bg-surface hover:text-fg" aria-label="Se déconnecter">
-            <LogOut className="h-4 w-4" aria-hidden /><span>Déconnexion</span>
-          </button>
-        </form>
-      </header>
-      <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5">{children}</main>
-      <MyAppTabs />
+    <div className="min-h-dvh bg-canvas md:flex">
+      <ManifestSync prefix="/mon-planning" />
+      {/* Tablette et ordinateur : menu à gauche. */}
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-bg md:px-3 md:py-5 lg:w-60">
+        <div className="mb-6 flex items-center gap-2.5 px-2"><AltairMark className="h-8 w-8" title="ALTAIR" /><span className="font-display text-base font-bold tracking-[-0.01em] text-fg">Mon espace</span></div>
+        <MyAppTabs variant="rail" toSign={toSign} otherTools={other} />
+        <div className="mt-auto">{logout}</div>
+      </aside>
+      <div className="min-w-0 flex-1">
+        {/* Téléphone : bandeau en haut, onglets en bas. */}
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+          <AltairMark className="h-7 w-7" title="ALTAIR" />
+          <span className="font-display text-[15px] font-bold tracking-[-0.01em] text-fg">Mon espace</span>
+          <div className="ml-auto">{logout}</div>
+        </header>
+        <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:max-w-5xl md:px-8 md:pb-10 md:pt-8">{children}</main>
+      </div>
+      <MyAppTabs variant="bar" toSign={toSign} otherTools={other} />
     </div>
   );
 }
