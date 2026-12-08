@@ -5,7 +5,7 @@ import { advanceAttestationPdf } from "@/lib/services/advance-attestation";
 import { PayrollDeductionError } from "@/lib/services/payroll-deductions";
 import { requestIp } from "@/lib/web/request-ip";
 
-/** Attestation de versement d'un acompte (PDF, v0.294). */
+/** Attestation de versement d'un acompte (PDF, v0.295). */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });

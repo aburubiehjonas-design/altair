@@ -55,7 +55,7 @@ export default async function MenuCardPage({ params }: { params: Promise<{ id: s
           ))}
         </nav>
       )}
-      <CardEditor id={c.id} title={c.title} season={c.season ?? ""} edits={c.edits} items={c.items} pages={c.pages.map(({ n, w, h, rotate }) => ({ n, w, h, rotate }))} canManage={manage} />
+      <CardEditor id={c.id} title={c.title} season={c.season ?? ""} edits={c.edits} layout={c.layout} items={c.items} pages={c.pages.map(({ n, w, h, rotate }) => ({ n, w, h, rotate }))} canManage={manage} />
     </>
   );
 }

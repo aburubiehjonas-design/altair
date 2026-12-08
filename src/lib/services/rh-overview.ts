@@ -1,5 +1,5 @@
 /**
- * Sous-menu RH (v0.294) : lectures calculées seules depuis les fiches, contrats, planning, demandes et compteurs.
+ * Sous-menu RH (v0.295) : lectures calculées seules depuis les fiches, contrats, planning, demandes et compteurs.
  * Aucune saisie : « À surveiller », congés payés mois par mois, absences du mois. Droit team.view ; les données
  * réservées (titre de séjour, visite médicale) seulement avec team.sensitive.
  */

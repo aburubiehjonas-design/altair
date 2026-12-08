@@ -1,5 +1,5 @@
 /**
- * Sous-menu RH (v0.294, demande du porteur du 08/12/2026) : règles pures, sans base.
+ * Sous-menu RH (v0.295, demande du porteur du 08/12/2026) : règles pures, sans base.
  * - `parseSignedHours` : « +3 », « -1h30 », « 1,5 » → minutes signées.
  * - `cpMonthRow` : congés payés d'un salarié vus mois par mois (passé, en cours, à venir : projection).
  * - `watchItems` : ce qui demande une action (fin d'essai, titre de séjour, fin de CDD, visite médicale, CP N-1,

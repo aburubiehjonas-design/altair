@@ -15,7 +15,7 @@ const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean }[] =
 ];
 
 /**
- * En-tête du sous-menu RH (v0.294, maquette validée le 08/12/2026) : titre « RH · onglet », phrase d'explication,
+ * En-tête du sous-menu RH (v0.295, maquette validée le 08/12/2026) : titre « RH · onglet », phrase d'explication,
  * onglets en pastilles avec le nombre d'alertes et de demandes d'acompte à traiter. Le restaurant choisi suit d'un onglet à l'autre.
  */
 export async function RhShell({ ctx, est, ests, active, title, description, watchCount, children }: {

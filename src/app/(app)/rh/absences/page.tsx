@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "RH · Absences" };
 /** Demi-journées → « 2 », « 0,5 ». */
 const d = (half: number) => String(half / 2).replace(".", ",");
 
-/** RH › Absences (v0.294) : demandes en attente et absences du mois par salarié et par type (repris du planning). */
+/** RH › Absences (v0.295) : demandes en attente et absences du mois par salarié et par type (repris du planning). */
 export default async function RhAbsencesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("team.view");
   const sp = await searchParams;

@@ -57,15 +57,15 @@ export interface HourBankEmployee {
   balance: number;
   /** Jours de RB (journée de 8 h) à poser pour revenir à 0 (solde positif), arrondi à la demi-journée supérieure. */
   daysToPost: number;
-  /** v0.294 : solde reporté de l'année précédente (minutes), compté dès le 1er janvier. */
+  /** v0.295 : solde reporté de l'année précédente (minutes), compté dès le 1er janvier. */
   opening: number;
-  /** v0.294 : corrections de l'année (minutes signées, toutes dates). */
+  /** v0.295 : corrections de l'année (minutes signées, toutes dates). */
   corrections: number;
-  /** v0.294 : solde emporté sur l'année suivante (report), null s'il n'y en a pas. */
+  /** v0.295 : solde emporté sur l'année suivante (report), null s'il n'y en a pas. */
   reportedOut: number | null;
-  /** v0.294 : solde à la dernière semaine planifiée de l'année (avec le planning à venir), avant report. */
+  /** v0.295 : solde à la dernière semaine planifiée de l'année (avec le planning à venir), avant report. */
   projected: number;
-  /** v0.294 : corrections et report de l'année, pour les afficher et les annuler. */
+  /** v0.295 : corrections et report de l'année, pour les afficher et les annuler. */
   adjustments: { id: string; kind: "correction" | "report"; effectiveDate: string; minutes: number; reason: string }[];
 }
 
@@ -116,7 +116,7 @@ export async function hourBankBalances(ctx: AccessContext, establishmentId: stri
     const dates = [...mine.map((s) => s.date), ...abs.map((a) => a.date)].sort();
     const current = own.filter((c) => isActiveOn(c, asOf) || c.startDate <= asOf).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0];
     const contractMinutes = current?.weeklyHours ? Math.round(Number(current.weeklyHours) * 60) : null;
-    // Corrections et reports (v0.294) : le report de l'année précédente ouvre le compteur au 1er janvier.
+    // Corrections et reports (v0.295) : le report de l'année précédente ouvre le compteur au 1er janvier.
     const adj = adjustments.filter((a) => a.employeeId === e.id);
     const opening = adj.filter((a) => a.kind === "report" && a.year === Number(year) - 1).reduce((n, a) => n + a.minutes, 0);
     const corr = adj.filter((a) => a.kind === "correction" && a.year === Number(year)).sort((a, b) => (a.effectiveDate < b.effectiveDate ? -1 : 1));
@@ -179,7 +179,7 @@ export async function hourBankBalances(ctx: AccessContext, establishmentId: stri
 /** Fin d'année : à partir du 1er novembre, un solde non nul est à ramener à 0 avant le 1er janvier. */
 export const hourBankYearEndAlert = (asOf: string) => asOf.slice(5) >= "11-01";
 
-/* ── Corrections et reports (v0.294, sous-menu RH) ─────────────────────── */
+/* ── Corrections et reports (v0.295, sous-menu RH) ─────────────────────── */
 
 export class HourBankError extends Error {}
 

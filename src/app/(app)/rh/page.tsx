@@ -18,7 +18,7 @@ const TONE = {
   bleu: { row: "bg-[#EAF0FA]", dot: "bg-[#0C2D5E]" },
 } as const;
 
-/** RH › À surveiller (v0.294) : tout ce qui demande une action, calculé seul depuis les fiches, contrats et planning. */
+/** RH › À surveiller (v0.295) : tout ce qui demande une action, calculé seul depuis les fiches, contrats et planning. */
 export default async function RhWatchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("team.view");
   const sp = await searchParams;

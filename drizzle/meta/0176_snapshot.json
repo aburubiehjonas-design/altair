@@ -1,5 +1,5 @@
 {
-  "id": "1abec6ba-58f1-4b57-97d0-6dc1fb241fdb",
+  "id": "ecd94fb1-3a1d-4c41-8277-5cd8c5c3a1ea",
   "prevId": "191830fa-a0b3-4270-9ca5-0f9fc3019af0",
   "version": "7",
   "dialect": "postgresql",
@@ -16026,223 +16026,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.hour_bank_adjustments": {
-      "name": "hour_bank_adjustments",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "employee_id": {
-          "name": "employee_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "year": {
-          "name": "year",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "effective_date": {
-          "name": "effective_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "minutes": {
-          "name": "minutes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "hour_bank_adjustments_emp_idx": {
-          "name": "hour_bank_adjustments_emp_idx",
-          "columns": [
-            {
-              "expression": "employee_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "year",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "hour_bank_adjustments_est_idx": {
-          "name": "hour_bank_adjustments_est_idx",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "hour_bank_adjustments_org_idx": {
-          "name": "hour_bank_adjustments_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "hour_bank_adjustments_report_uq": {
-          "name": "hour_bank_adjustments_report_uq",
-          "columns": [
-            {
-              "expression": "employee_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "year",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"hour_bank_adjustments\".\"kind\" = 'report'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "hour_bank_adjustments_organization_id_organizations_id_fk": {
-          "name": "hour_bank_adjustments_organization_id_organizations_id_fk",
-          "tableFrom": "hour_bank_adjustments",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "hour_bank_adjustments_establishment_id_establishments_id_fk": {
-          "name": "hour_bank_adjustments_establishment_id_establishments_id_fk",
-          "tableFrom": "hour_bank_adjustments",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "hour_bank_adjustments_employee_id_employees_id_fk": {
-          "name": "hour_bank_adjustments_employee_id_employees_id_fk",
-          "tableFrom": "hour_bank_adjustments",
-          "tableTo": "employees",
-          "columnsFrom": [
-            "employee_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "hour_bank_adjustments_created_by_users_id_fk": {
-          "name": "hour_bank_adjustments_created_by_users_id_fk",
-          "tableFrom": "hour_bank_adjustments",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "hour_bank_adjustments_kind_ck": {
-          "name": "hour_bank_adjustments_kind_ck",
-          "value": "\"hour_bank_adjustments\".\"kind\" IN ('correction', 'report')"
-        },
-        "hour_bank_adjustments_minutes_ck": {
-          "name": "hour_bank_adjustments_minutes_ck",
-          "value": "\"hour_bank_adjustments\".\"minutes\" <> 0 AND abs(\"hour_bank_adjustments\".\"minutes\") <= 60000"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.incidents": {
       "name": "incidents",
       "schema": "",
@@ -24036,6 +23819,13 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
+        "layout": {
+          "name": "layout",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"moves\":{},\"added\":[]}'::jsonb"
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -26538,24 +26328,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "decision_note": {
-          "name": "decision_note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "paid_on": {
-          "name": "paid_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "paid_by": {
-          "name": "paid_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -26676,19 +26448,6 @@
           "tableTo": "users",
           "columnsFrom": [
             "decided_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "payroll_deductions_paid_by_users_id_fk": {
-          "name": "payroll_deductions_paid_by_users_id_fk",
-          "tableFrom": "payroll_deductions",
-          "tableTo": "users",
-          "columnsFrom": [
-            "paid_by"
           ],
           "columnsTo": [
             "id"

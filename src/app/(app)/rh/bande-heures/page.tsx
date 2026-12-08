@@ -25,7 +25,7 @@ const inDays = (m: number) => {
 const asInput = (m: number) => `${m < 0 ? "-" : ""}${Math.floor(Math.abs(m) / 60)}${Math.abs(m) % 60 ? `h${String(Math.abs(m) % 60).padStart(2, "0")}` : ""}`;
 const btn = "inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold";
 
-/** RH › Bande d'heures (v0.294) : solde de chacun, en heures et en journées de 8 h ; corriger ou reporter sur l'année suivante. */
+/** RH › Bande d'heures (v0.295) : solde de chacun, en heures et en journées de 8 h ; corriger ou reporter sur l'année suivante. */
 export default async function RhHourBankPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("team.view");
   const sp = await searchParams;

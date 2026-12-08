@@ -4601,6 +4601,8 @@ export const menuCards = pgTable("menu_cards", {
   /** Saison : hiver, printemps, ete, automne, ou null (toute l'année). */
   season: text("season"),
   edits: jsonb("edits").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
+  /** Mise en page modifiée par le chat (v0.294) : textes déplacés (points) et plats ajoutés (`src/lib/carte/layout.ts`). */
+  layout: jsonb("layout").$type<{ moves: Record<string, number>; added: unknown[] }>().notNull().default(sql`'{"moves":{},"added":[]}'::jsonb`),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -4727,9 +4729,9 @@ export const payrollDeductions = pgTable("payroll_deductions", {
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
-  /** Motif de la réponse (ex. « plafond »), montré au salarié (v0.294). */
+  /** Motif de la réponse (ex. « plafond »), montré au salarié (v0.295). */
   decisionNote: text("decision_note"),
-  /** Acompte versé au salarié (date du virement ou de la remise), v0.294. */
+  /** Acompte versé au salarié (date du virement ou de la remise), v0.295. */
   paidOn: date("paid_on"),
   paidBy: uuid("paid_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
@@ -4744,7 +4746,7 @@ export const payrollDeductions = pgTable("payroll_deductions", {
 ]);
 
 /**
- * Bande d'heures : corrections et reports d'une année sur la suivante (v0.294, sous-menu RH). Une correction ajoute ou
+ * Bande d'heures : corrections et reports d'une année sur la suivante (v0.295, sous-menu RH). Une correction ajoute ou
  * retire des minutes au compteur à sa date ; un report retire le solde de l'année `year` au 31/12 et le fait repartir au
  * 1er janvier suivant. Motif obligatoire, journal d'audit.
  */

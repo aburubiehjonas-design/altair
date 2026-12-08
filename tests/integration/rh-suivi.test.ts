@@ -11,7 +11,7 @@ import { absencesOfMonth, cpMonthly, rhWatch } from "@/lib/services/rh-overview"
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-// Sous-menu RH (v0.294) : bande d'heures corrigée et reportée, acomptes suivis jusqu'au versement, alertes. Données fictives.
+// Sous-menu RH (v0.295) : bande d'heures corrigée et reportée, acomptes suivis jusqu'au versement, alertes. Données fictives.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, lea: string, tom: string;
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
@@ -34,7 +34,7 @@ afterAll(async () => { await pool.end(); });
 
 const leaOf = async (asOf = "2026-12-06") => (await hourBankBalances(A.ctx, est, asOf, { includePlanned: true })).find((e) => e.id === lea)!;
 
-describe("bande d'heures : corriger et reporter (v0.294)", () => {
+describe("bande d'heures : corriger et reporter (v0.295)", () => {
   it("une correction s'ajoute au solde à sa date ; motif obligatoire ; droits et isolation", async () => {
     const before = await leaOf();
     expect(before.balance).toBe(420);
@@ -64,7 +64,7 @@ describe("bande d'heures : corriger et reporter (v0.294)", () => {
   });
 });
 
-describe("acomptes : traiter et suivre jusqu'au versement (v0.294)", () => {
+describe("acomptes : traiter et suivre jusqu'au versement (v0.295)", () => {
   it("refus avec motif ; acceptation puis versé ; attestation PDF ; isolation", async () => {
     const a = await createDeduction(A.ctx, { establishmentId: est, employeeId: tom, kind: "acompte", monthFrom: "2026-12", amount: "200", creditor: null, note: null });
     await db.update(schema.payrollDeductions).set({ status: "demande", decidedAt: null, decidedBy: null }).where(eq(schema.payrollDeductions.id, a.id));
@@ -87,7 +87,7 @@ describe("acomptes : traiter et suivre jusqu'au versement (v0.294)", () => {
   });
 });
 
-describe("à surveiller, congés et absences (v0.294)", () => {
+describe("à surveiller, congés et absences (v0.295)", () => {
   it("fin d'essai et fin de CDD signalées ; chiffres clés ; DPAE manquante", async () => {
     const w = await rhWatch(A.ctx, est, "2026-12-08");
     const keys = w.items.map((i) => i.key);

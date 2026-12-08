@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "RH · Congés payés" };
 
 const days = (v: string) => <span className={cn(isNegative(v) && "font-semibold text-[#A3242A]")}>{fmtDays(v)}</span>;
 
-/** RH › Congés payés (v0.294) : acquis, pris, posés à venir et solde, mois par mois (période du 1er juin au 31 mai). */
+/** RH › Congés payés (v0.295) : acquis, pris, posés à venir et solde, mois par mois (période du 1er juin au 31 mai). */
 export default async function RhLeavePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("team.view");
   const sp = await searchParams;

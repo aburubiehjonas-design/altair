@@ -20,7 +20,7 @@ const FILTERS: { key: AdvanceFilter; label: string }[] = [
 ];
 const btn = "inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold";
 
-/** RH › Acomptes (v0.294) : demandes des salariés et acomptes saisis par la direction, suivis jusqu'au versement. */
+/** RH › Acomptes (v0.295) : demandes des salariés et acomptes saisis par la direction, suivis jusqu'au versement. */
 export default async function RhAdvancesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("team.sensitive");
   const sp = await searchParams;

@@ -485,7 +485,18 @@
 **Conséquence.** Aucune migration ; la page est en lecture seule (`reviews.view`).
 - **Réversible** : oui.
 
-## ADR-246 — Sous-menu RH : lectures calculées, corrections de bande d'heures séparées du planning (v0.294, 08/12/2026)
+## ADR-246 — Ma carte : chat par règles sur une mise en page « déplacements + ajouts » (v0.294, 08/12/2026)
+
+**Contexte.** Jonas veut modifier sa carte par message (retirer, ajouter, renommer, prix, déplacer). Jusque-là une version ne gardait que des textes modifiés, à leur place.
+
+**Décision.**
+- Une version garde en plus `layout` = `{ moves: id → décalage vertical en points, added: textes ajoutés }`. Les textes ajoutés ont un numéro ≥ 100000 (`p1-100000`) : jamais confondus avec ceux du PDF.
+- Le chat lit la carte en lignes, rubriques et plats, puis traduit chaque consigne en changements de textes et de mise en page (retrait = textes effacés + plats suivants de la rubrique remontés ; ajout = copie du style d'un plat de la rubrique, refus sans place ; déplacement = nouvel ordre avec les mêmes écarts).
+- Une seule fonction de dessin (`drawOps`) sert l'aperçu et le PDF : pastilles d'abord, textes ensuite.
+
+**Conséquence.** Migration (colonne `layout`, défaut vide) ; l'enregistrement contrôle la mise en page (zod, pages connues). Réversible : oui (colonne ignorée = carte d'avant).
+
+## ADR-247 — Sous-menu RH : lectures calculées, corrections de bande d'heures séparées du planning (v0.295, 08/12/2026)
 
 - Contexte : le porteur veut un espace RH (CP en temps réel mois par mois, bande d'heures corrigeable et reportable, acomptes suivis, infos importantes).
 - Décision : `/rh` est un module du registre (`rh-suivi`, pack RH) ; tout est calculé à la lecture (`rh-overview.ts`, `src/lib/team/rh.ts`), rien n'est recopié. Les corrections et reports de la bande d'heures vivent dans `hour_bank_adjustments` (un report par salarié et par année, retiré au 31/12, ouvert au 1er janvier) et sont lus par `hourBankBalances`, donc par le planning et l'export. Le versement d'un acompte est une date (`paid_on`) sur la ligne existante.

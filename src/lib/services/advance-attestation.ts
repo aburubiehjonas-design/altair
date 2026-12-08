@@ -1,5 +1,5 @@
 /**
- * Attestation de versement d'un acompte (v0.294, RH › Acomptes) : reçu PDF à remettre au salarié, avec la mention que
+ * Attestation de versement d'un acompte (v0.295, RH › Acomptes) : reçu PDF à remettre au salarié, avec la mention que
  * l'acompte sera déduit du salaire du mois concerné. Montants en chaîne décimale exacte (aucun flottant).
  */
 import { and, eq } from "drizzle-orm";

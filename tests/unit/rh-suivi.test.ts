@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { absenteeismRate, cpMonthChoices, cpMonthRow, parseSignedHours, watchItems, type WatchEmployee } from "@/lib/team/rh";
 
-// Sous-menu RH (v0.294) : règles pures. Données fictives.
+// Sous-menu RH (v0.295) : règles pures. Données fictives.
 describe("heures saisies (corriger / reporter la bande d'heures)", () => {
   it("lit +17, -6, 1h30, -0,5, 2:15 ; refuse le vide, 0 et l'illisible", () => {
     expect(parseSignedHours("+17")).toBe(1020);
