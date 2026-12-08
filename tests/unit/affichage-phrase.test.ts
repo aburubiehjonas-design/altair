@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import {
-  ALIGNS, POSTER_TEMPLATES, customSizeSchema, initialPoster, layoutPoster, parseCustomSize, parseStyle, posterFileName, sheetLayout, textWidth, trimSize, type PosterOp,
+  ALIGNS, POSTER_TEMPLATES, blockBoxes, customSizeSchema, initialPoster, layoutPoster, parseCustomSize, parseStyle, posterFileName, sheetLayout, textWidth, trimSize, type PosterOp,
 } from "@/lib/affichage/rules";
 import { applyPrompt, readPrompt, type PosterDoc } from "@/lib/affichage/prompt";
 import { posterPdf } from "@/lib/affichage/pdf";
@@ -123,5 +123,33 @@ describe("Affichage v0.268 : décrire l'affiche en une phrase", () => {
     expect(b.fields.sous_titre).not.toContain("Lyon");
     // Sans rien de reconnu : l'affiche de départ, inchangée.
     expect(applyPrompt(base, readPrompt("bonjour", TODAY))).toEqual(base);
+  });
+});
+
+describe("Affichage v0.270 : fond d'affiche et textes déplacés", () => {
+  it("fond sur toute l'affiche (fond perdu compris) puis voile ; la photo de la médiathèque passe en cadre", () => {
+    const p = initialPoster(POSTER_TEMPLATES[0]!);
+    const ops = layoutPoster(p.fields, { ...p.style, photo: "fond", voile: 0.3 }, { w: 210, h: 297 }, { bleed: 3, hasPhoto: true, hasBackground: true });
+    expect(ops[1]).toMatchObject({ k: "background", x: -3, y: -3, w: 216, h: 303 });
+    expect(ops[2]).toMatchObject({ k: "rect", opacity: 0.3 });
+    expect(ops.filter((o) => o.k === "photo").every((o) => o.k === "photo" && o.w < 210)).toBe(true);
+    expect(layoutPoster(p.fields, { ...p.style, voile: 0 }, { w: 210, h: 297 }, { bleed: 0, hasPhoto: false, hasBackground: true }).some((o) => o.k === "rect" && o.opacity !== undefined)).toBe(false);
+  });
+
+  it("un bloc déplacé bouge de la fraction demandée et ne sort jamais de l'affiche", () => {
+    const p = initialPoster(POSTER_TEMPLATES[0]!, { footer: "Bas" });
+    const size = { w: 210, h: 297 };
+    const before = blockBoxes(layoutPoster(p.fields, p.style, size, { bleed: 0, hasPhoto: false })).get("titre")!;
+    const moved = blockBoxes(layoutPoster(p.fields, { ...p.style, positions: { titre: { x: 0, y: 0.1 } } }, size, { bleed: 0, hasPhoto: false })).get("titre")!;
+    expect(moved.y - before.y).toBeCloseTo(29.7, 1);
+    for (const pos of [{ x: 1, y: 1 }, { x: -1, y: -1 }]) {
+      const ops = layoutPoster(p.fields, { ...p.style, positions: { titre: pos, pied: pos, offre: pos } }, size, { bleed: 0, hasPhoto: false });
+      for (const [, r] of blockBoxes(ops)) {
+        expect(r.x).toBeGreaterThanOrEqual(-0.01); expect(r.y).toBeGreaterThanOrEqual(-0.01);
+        expect(r.x + r.w).toBeLessThanOrEqual(210.01); expect(r.y + r.h).toBeLessThanOrEqual(297.01);
+      }
+    }
+    expect(parseStyle({ ...p.style, positions: { titre: { x: 0, y: 0 }, offre: { x: 0.2, y: 0 } } }).positions).toEqual({ offre: { x: 0.2, y: 0 } });
+    expect(() => parseStyle({ ...p.style, positions: { titre: { x: 3, y: 0 } } })).toThrow();
   });
 });

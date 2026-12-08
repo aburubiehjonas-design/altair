@@ -222,6 +222,19 @@ export const ALIGNS = ["centre", "gauche", "droite", "justifie"] as const;
 export type Align = (typeof ALIGNS)[number];
 export const ALIGN_LABELS: Record<Align, string> = { centre: "Centré", gauche: "À gauche", droite: "À droite", justifie: "Justifié" };
 
+/** Type de restaurant (v0.270), réglé par Admin ALTAIR pour chaque établissement : il choisit quels fonds d'affiche chacun reçoit. */
+export const RESTAURANT_STYLES = {
+  gastronomique: "Gastronomique", bistronomique: "Bistronomique", brasserie: "Brasserie", bistrot: "Bistrot", cafe_bar: "Café, bar",
+  pizzeria: "Pizzeria", fast_food: "Fast-food", salon_de_the: "Salon de thé, boulangerie", autre: "Autre",
+} as const;
+export type RestaurantStyle = keyof typeof RESTAURANT_STYLES;
+export const isRestaurantStyle = (v: unknown): v is RestaurantStyle => typeof v === "string" && v in RESTAURANT_STYLES;
+
+/** Blocs déplaçables à la main sur l'aperçu (v0.270) : chaque texte et la photo. */
+export const MOVABLE = ["quand", "titre", "sous_titre", "lignes", "offre", "pied", "photo"] as const;
+export type Movable = (typeof MOVABLE)[number];
+const shift = z.object({ x: z.coerce.number().min(-1).max(1), y: z.coerce.number().min(-1).max(1) });
+
 const hex = z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, "Couleur invalide (ex. #0c3974)");
 const scale = z.coerce.number().min(0.5, "Taille trop petite").max(1.6, "Taille trop grande");
 export const posterFieldsSchema = z.object(Object.fromEntries(POSTER_FIELDS.map((f) => [f, z.string().max(FIELD_MAX[f], `${FIELD_LABELS[f]} : ${FIELD_MAX[f]} caractères au plus`).default("")])) as Record<PosterField, z.ZodDefault<z.ZodString>>);
@@ -232,9 +245,16 @@ export const posterStyleSchema = z.object({
   /** Taille relative de chaque texte (1 = taille du modèle), réglée par l'utilisateur. */
   sizes: z.object(Object.fromEntries(POSTER_FIELDS.map((f) => [f, scale.default(1)])) as Record<PosterField, z.ZodDefault<typeof scale>>).default({} as never),
   align: z.enum(ALIGNS).default("centre"),
+  /** Déplacement de chaque bloc, en fraction de la largeur et de la hauteur de l'affiche (suit les changements de format). */
+  positions: z.object(Object.fromEntries(MOVABLE.map((m) => [m, shift.optional()])) as Record<Movable, z.ZodOptional<typeof shift>>).default({}),
+  /** Voile de la couleur de fond posé sur un fond d'affiche, pour lire les textes (0 à 0,8). */
+  voile: z.coerce.number().min(0).max(0.8).default(0.25),
 });
 export type PosterFields = Record<PosterField, string>;
-export type PosterStyle = { colors: PosterColors; font: PosterFont; photo: PhotoMode; sizes: Record<PosterField, number>; align: Align };
+export type PosterStyle = {
+  colors: PosterColors; font: PosterFont; photo: PhotoMode; sizes: Record<PosterField, number>; align: Align;
+  positions?: Partial<Record<Movable, { x: number; y: number }>>; voile?: number;
+};
 
 export function parseFields(raw: unknown): PosterFields {
   const v = posterFieldsSchema.parse(raw ?? {});
@@ -242,7 +262,8 @@ export function parseFields(raw: unknown): PosterFields {
 }
 export function parseStyle(raw: unknown): PosterStyle {
   const v = posterStyleSchema.parse(raw);
-  return { ...v, font: v.font as PosterFont, sizes: { ...defaultSizes(), ...v.sizes } };
+  const positions = Object.fromEntries(Object.entries(v.positions).filter(([, p]) => p && (p.x || p.y))) as PosterStyle["positions"];
+  return { ...v, font: v.font as PosterFont, sizes: { ...defaultSizes(), ...v.sizes }, positions };
 }
 export const defaultSizes = (): Record<PosterField, number> => Object.fromEntries(POSTER_FIELDS.map((f) => [f, 1])) as Record<PosterField, number>;
 
@@ -279,10 +300,12 @@ export function placeholdersLeft(fields: PosterFields): string[] {
 /* ──────────────── Mise en page (mm, origine en haut à gauche de la zone finie) ──────────────── */
 
 export type PosterOp =
-  | { k: "rect"; x: number; y: number; w: number; h: number; fill: string; r?: number; opacity?: number }
-  | { k: "photo"; x: number; y: number; w: number; h: number; r?: number }
-  | { k: "line"; x1: number; y1: number; x2: number; y2: number; color: string; width: number; dash?: boolean }
-  | { k: "text"; x: number; y: number; text: string; size: number; face: FontFace; color: string; align: "left" | "center" | "right" };
+  | { k: "rect"; x: number; y: number; w: number; h: number; fill: string; r?: number; opacity?: number; block?: Movable }
+  | { k: "photo"; x: number; y: number; w: number; h: number; r?: number; block?: Movable }
+  /** Fond d'affiche de la bibliothèque ALTAIR (v0.270), recadré pour couvrir toute la zone, fond perdu compris. */
+  | { k: "background"; x: number; y: number; w: number; h: number }
+  | { k: "line"; x1: number; y1: number; x2: number; y2: number; color: string; width: number; dash?: boolean; block?: Movable }
+  | { k: "text"; x: number; y: number; text: string; size: number; face: FontFace; color: string; align: "left" | "center" | "right"; block?: Movable };
 
 /** Blocs de texte et leur part de la hauteur utile (avant redistribution des blocs vides). */
 const BLOCKS: { field: PosterField; share: number; max: number; bold: boolean; lines: number }[] = [
@@ -306,18 +329,23 @@ export const inkOn = (bg: string) => (lum(bg) > 0.5 ? "#111111" : "#ffffff");
  * Mise en page complète. `bleed` : le fond déborde de cette marge autour de la zone finie (coordonnées négatives).
  * `hasPhoto` : une photo est choisie (sinon le cadre photo est retiré, jamais de vide).
  */
-export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w: number; h: number }, opts: { bleed: number; hasPhoto: boolean }): PosterOp[] {
+export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w: number; h: number }, opts: { bleed: number; hasPhoto: boolean; hasBackground?: boolean }): PosterOp[] {
   const { w: W, h: H } = size;
   const ops: PosterOp[] = [];
   const b = opts.bleed;
   const c = style.colors;
   const landscape = W > H * 1.05;
-  const photoMode: PhotoMode = opts.hasPhoto ? style.photo : "aucune";
+  // Avec un fond d'affiche, la photo de la médiathèque ne va qu'en cadre (le fond occupe déjà toute l'affiche).
+  const photoMode: PhotoMode = !opts.hasPhoto ? "aucune" : opts.hasBackground && style.photo === "fond" ? "cadre" : style.photo;
   const ref = Math.min(W, H * (landscape ? 1.25 : 1)) / 210; // échelle : tailles du modèle pensées pour un A4 portrait
   const m = Math.max(6, Math.min(W, H) * 0.075);
 
   ops.push({ k: "rect", x: -b, y: -b, w: W + 2 * b, h: H + 2 * b, fill: c.fond });
-  if (photoMode === "fond") {
+  if (opts.hasBackground) {
+    ops.push({ k: "background", x: -b, y: -b, w: W + 2 * b, h: H + 2 * b });
+    const v = style.voile ?? 0.25;
+    if (v > 0) ops.push({ k: "rect", x: -b, y: -b, w: W + 2 * b, h: H + 2 * b, fill: c.fond, opacity: v });
+  } else if (photoMode === "fond") {
     ops.push({ k: "photo", x: -b, y: -b, w: W + 2 * b, h: H + 2 * b });
     ops.push({ k: "rect", x: -b, y: -b, w: W + 2 * b, h: H + 2 * b, fill: c.fond, opacity: 0.55 });
   }
@@ -330,7 +358,7 @@ export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w
   let area = { x: m, y: m, w: W - 2 * m, h: H - 2 * m };
   if (photoMode === "cadre" && landscape) {
     const pw = (W - 2 * m) * 0.42;
-    ops.push({ k: "photo", x: W - m - pw, y: m, w: pw, h: H - 2 * m, r: 2 * ref });
+    ops.push({ k: "photo", x: W - m - pw, y: m, w: pw, h: H - 2 * m, r: 2 * ref, block: "photo" });
     area = { x: m, y: m, w: W - 3 * m - pw + m * 0.4, h: H - 2 * m };
   }
 
@@ -386,9 +414,12 @@ export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w
     ops.push({ k: "text", x: cx, y: yy, text, size, face, color, align });
   };
   for (const p of placed) {
+    const first = ops.length;
+    const tag = () => { for (let i = first; i < ops.length; i++) (ops[i] as { block?: Movable }).block = p.kind === "photo" ? "photo" : p.field; };
     if (p.kind === "photo") {
       const pw = Math.min(body.w, p.h * 1.45);
       ops.push({ k: "photo", x: blockX(pw), y, w: pw, h: p.h, r: 2 * ref });
+      tag();
       y += p.h + gap;
       continue;
     }
@@ -426,10 +457,55 @@ export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w
       const color = p.field === "quand" ? c.accent : c.texte;
       p.lines.forEach((l, i) => line(l, y + i * lh + p.size * 0.86, p.size, face, color, p.ends[i] ?? true));
     }
+    tag();
     y += p.h + gap;
   }
-  if (foot) foot.lines.forEach((l, i) => line(l, area.y + area.h - footH + i * foot.size * LINE_HEIGHT + foot.size * 0.86, foot.size, { family: style.font, bold: false }, mix(c.texte, c.fond, 0.25), foot.ends[i] ?? true));
-  return ops;
+  if (foot) {
+    const first = ops.length;
+    foot.lines.forEach((l, i) => line(l, area.y + area.h - footH + i * foot.size * LINE_HEIGHT + foot.size * 0.86, foot.size, { family: style.font, bold: false }, mix(c.texte, c.fond, 0.25), foot.ends[i] ?? true));
+    for (let i = first; i < ops.length; i++) (ops[i] as { block?: Movable }).block = "pied";
+  }
+  return moveBlocks(ops, style.positions ?? {}, { w: W, h: H });
+}
+
+/** Cadre (mm) de chaque bloc déplaçable, pour le déplacer à la souris et le garder dans l'affiche. */
+export function blockBoxes(ops: PosterOp[]): Map<Movable, { x: number; y: number; w: number; h: number }> {
+  const out = new Map<Movable, { x0: number; y0: number; x1: number; y1: number }>();
+  const grow = (b: Movable, x0: number, y0: number, x1: number, y1: number) => {
+    const r = out.get(b);
+    out.set(b, r ? { x0: Math.min(r.x0, x0), y0: Math.min(r.y0, y0), x1: Math.max(r.x1, x1), y1: Math.max(r.y1, y1) } : { x0, y0, x1, y1 });
+  };
+  for (const o of ops) {
+    if (o.k === "background" || !o.block) continue;
+    if (o.k === "text") {
+      const w = textWidth(o.text, o.size, o.face);
+      const x0 = o.align === "center" ? o.x - w / 2 : o.align === "right" ? o.x - w : o.x;
+      grow(o.block, x0, o.y - o.size * 0.86, x0 + w, o.y + o.size * 0.25);
+    } else if (o.k === "line") grow(o.block, Math.min(o.x1, o.x2), Math.min(o.y1, o.y2), Math.max(o.x1, o.x2), Math.max(o.y1, o.y2));
+    else grow(o.block, o.x, o.y, o.x + o.w, o.y + o.h);
+  }
+  return new Map([...out].map(([k, r]) => [k, { x: r.x0, y: r.y0, w: r.x1 - r.x0, h: r.y1 - r.y0 }]));
+}
+
+/** Applique les déplacements faits à la main (fractions de l'affiche), sans jamais sortir un bloc de la zone finie. */
+function moveBlocks(ops: PosterOp[], positions: Partial<Record<Movable, { x: number; y: number }>>, size: { w: number; h: number }): PosterOp[] {
+  const moves = Object.entries(positions).filter(([, p]) => p && (p.x || p.y)) as [Movable, { x: number; y: number }][];
+  if (!moves.length) return ops;
+  const boxes = blockBoxes(ops);
+  const d = new Map<Movable, { dx: number; dy: number }>();
+  for (const [b, p] of moves) {
+    const box = boxes.get(b);
+    if (!box) continue;
+    const dx = Math.min(Math.max(p.x * size.w, -box.x), size.w - box.x - box.w);
+    const dy = Math.min(Math.max(p.y * size.h, -box.y), size.h - box.y - box.h);
+    d.set(b, { dx, dy });
+  }
+  return ops.map((o) => {
+    const m = o.k !== "background" && o.block ? d.get(o.block) : undefined;
+    if (!m) return o;
+    if (o.k === "line") return { ...o, x1: o.x1 + m.dx, x2: o.x2 + m.dx, y1: o.y1 + m.dy, y2: o.y2 + m.dy };
+    return { ...o, x: o.x + m.dx, y: o.y + m.dy };
+  });
 }
 
 /** « Croissant | 2,50 € » → [« Croissant », « 2,50 € »] ; sans barre verticale, pas de prix. */
