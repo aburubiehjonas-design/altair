@@ -472,3 +472,15 @@
 
 **Conséquence.** Migration 0172 ; `/equipe/employeur` renvoie vers la fiche de l'établissement pour qui a `structure.manage`.
 - **Réversible** : oui.
+
+## ADR-245 — Google › Ma fiche : instantané Performance dans la connexion, compteur de note par calcul exact (v0.293, 08/12/2026)
+
+**Contexte.** Jonas veut un onglet Google clair avec les chiffres de sa fiche, les avis du mois face au mois dernier et le nombre d'avis 5 ★ pour passer à la note suivante. L'accès aux API Business Profile est demandé, pas encore accordé.
+
+**Décision.**
+- Les chiffres Google (API Performance, recherches du mois, infos de la fiche) sont relevés par la synchronisation des avis, au plus toutes les 12 h, et gardés en instantané dans `integration_connections.public_config.insights` de l'établissement : pas de table ni de migration, la page ne fait aucun appel à Google.
+- Avis du mois, répartition et taux de réponse : avis Google enregistrés dans ALTAIR. Compteur : plus petit n tel que (somme + 5n) / (total + n) ≥ palier − 0,05 (la note affichée par Google est arrondie au dixième) ; la somme des avis lus quand ALTAIR les a tous, sinon la note et le total relevés chez Google. Le compteur au 1er du mois retire les avis du mois pour montrer s'il baisse ou remonte.
+- Sans accès : Figures « Donnée manquante » avec le motif (compte non relié, établissement non choisi, erreur Google, ou accès en attente).
+
+**Conséquence.** Aucune migration ; la page est en lecture seule (`reviews.view`).
+- **Réversible** : oui.

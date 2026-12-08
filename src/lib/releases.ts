@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.293.0",
+    date: "2026-12-08",
+    title: "Google : l'onglet « Ma fiche »",
+    highlights: [
+      { text: "Marketing › Google › Ma fiche : votre note, les vues de votre fiche, les appels, les itinéraires et les recherches qui vous ont trouvé, en un écran.", href: "/reputation/fiche" },
+      { text: "« Avis reçus ce mois-ci » face au mois dernier, et à la même date le mois dernier.", href: "/reputation/fiche" },
+      { text: "« Vers la note suivante » : le nombre d'avis 5 ★ qu'il vous faut encore. Il baisse avec chaque 5 ★ et remonte après un avis faible." },
+      { text: "Les vues, appels et recherches arrivent dès que Google accorde l'accès à ALTAIR (demande en cours). Les avis sont déjà comptés." },
+    ],
+  },
+  {
     version: "0.292.0",
     date: "2026-12-08",
     title: "Carte d'avis à imprimer, modifiable par message",

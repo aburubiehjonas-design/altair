@@ -2581,6 +2581,15 @@ await step("réputation sur téléphone : note moyenne, avis négatif en alerte,
   const pdf = await p.request.get(BASE + await p.locator("[data-card-pdf]").getAttribute("href"));
   assert.equal(pdf.status(), 200);
   assert.equal(pdf.headers()["content-type"], "application/pdf");
+  // v0.293 : Ma fiche Google, chiffres de la fiche « Donnée manquante » sans accès Google, avis du mois et compteur affichés.
+  await p.goto(BASE + "/reputation/fiche");
+  await p.locator("[data-fiche-waiting]").waitFor();
+  await p.locator("[data-figure='google.fiche.views']", { hasText: "Donnée manquante" }).waitFor();
+  await p.locator("[data-fiche-month] [data-value]").waitFor();
+  await p.locator("[data-fiche-counter]").waitFor();
+  const ficheOverflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(ficheOverflow <= 1, `Ma fiche : pas de défilement horizontal (${ficheOverflow} px)`);
+  await shot(p, "57a-ma-fiche-google");
   await ctx.close();
   const ro = await loginAs("demo.lecture@altair.local");
   await ro.page.waitForURL(BASE + "/");

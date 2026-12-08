@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.293.0] — 08/12/2026 — Google : onglet « Ma fiche »
+
+### Ajouté (Jonas, 08/12/2026 : onglet Google « clair et minimaliste » validé sur maquette ; « une case avec le nombre d'avis pris sur le dernier mois vs mois en cours » ; « une case avec nombre d'avis pour augmenter à la note suivante, une estimation avec compteur qui baisse ou non »)
+- **Marketing › Google › Ma fiche** (`/reputation/fiche`, premier onglet du sous-menu Google) : note Google, vues de la fiche, interactions, appels, itinéraires, clics vers le site, réservations (28 derniers jours, évolution face aux 28 jours d'avant) ; vues par mois (Maps / Recherche) ; recherches qui ont affiché la fiche ; infos de la fiche ; liste « fiche complète ».
+- **Avis reçus ce mois-ci** face au mois dernier (entier, et à la même date) ; **Vers la note suivante** : avis 5 ★ encore nécessaires pour que la note affichée passe au dixième suivant, et l'écart depuis le 1er du mois (baisse avec des 5 ★, remonte avec un avis faible), durée estimée au rythme des 30 derniers jours.
+- Synchronisation Google : relève au plus toutes les 12 h l'API Performance (vues, appels, itinéraires…), les recherches du mois et les infos de la fiche (`src/lib/google/insights.ts`), plus la note exacte et le total d'avis (`listReviews`). Une erreur est gardée et affichée sans bloquer les avis.
+- Calculs purs `src/lib/reputation/fiche.ts`, service en lecture seule `src/lib/services/google-fiche.ts` (Figures, « Donnée manquante » sans accès Google). Tests `google-fiche` (unitaire et intégration). Aucune migration.
 ## [0.292.0] — 08/12/2026 — Carte d'avis à imprimer, modifiable par message
 
 ### Ajouté (Jonas, 08/12/2026 : « Lien et QR code d'avis crée une belle carte de visite imprimable avec le logo du restaurant et infos etc […] modifiable via un chat en temps réel » ; « possible aussi de le télécharger pour imprimer »)
