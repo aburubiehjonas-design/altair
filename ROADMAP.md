@@ -1,5 +1,7 @@
 # Feuille de route
 
+**08/12/2026 (v0.268)** : Affichage, affiche décrite en une phrase (aperçu en direct), taille libre en cm/mm/pixels, texte justifié.
+
 **08/12/2026 (v0.266)** : le module Marketing revient par lots ; d'abord l'Affichage (affiches à imprimer par événement, PDF imprimeur). Suivent Ma carte, Google et Instagram.
 **08/12/2026 (v0.263)** : HACCP : grande tuile « Contrôle à réception » sur l'accueil, photo facultative au nettoyage, accès contrôleur d'hygiène en lecture seule (lien et QR code, limité au HACCP, à une période et à une durée).
 **07/12/2026 (v0.256)** : chaque accès ouvert sur la fiche d'un salarié lui envoie un e-mail avec le lien de l'application du module à installer sur son téléphone.

@@ -21,15 +21,45 @@ export const POSTER_FORMATS = [
   { code: "40x60", label: "40 × 60 cm (affiche)", w: 400, h: 600 },
   { code: "50x70", label: "50 × 70 cm (affiche)", w: 500, h: 700 },
 ] as const;
-export type PosterFormat = (typeof POSTER_FORMATS)[number]["code"];
-export const isPosterFormat = (v: unknown): v is PosterFormat => POSTER_FORMATS.some((f) => f.code === v);
+/** « libre » : largeur × hauteur saisies (cm, mm ou pixels), voir `CustomSize` (v0.268). */
+export type PosterFormat = (typeof POSTER_FORMATS)[number]["code"] | "libre";
+export const isPosterFormat = (v: unknown): v is PosterFormat => v === "libre" || POSTER_FORMATS.some((f) => f.code === v);
 export const posterFormat = (code: string) => POSTER_FORMATS.find((f) => f.code === code) ?? POSTER_FORMATS[2];
+export const formatLabel = (code: string, custom?: CustomSize | null) => (code === "libre" && custom ? `${fmtNum(custom.w)} × ${fmtNum(custom.h)} ${custom.unit}` : posterFormat(code).label);
+
+/* ──────────────── Taille libre ──────────────── */
+
+export const SIZE_UNITS = ["cm", "mm", "px"] as const;
+export type SizeUnit = (typeof SIZE_UNITS)[number];
+/** Taille saisie telle quelle : « 1080 × 1350 px », « 30 × 80 cm ». */
+export type CustomSize = { w: number; h: number; unit: SizeUnit };
+/** Les pixels deviennent des millimètres à 300 points par pouce (qualité d'impression) ; l'image PNG sort au pixel près. */
+export const PX_DPI = 300;
+export const MIN_MM = 20;
+export const MAX_MM = 2000;
+const fmtNum = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
+export const toMm = (v: number, unit: SizeUnit) => (unit === "cm" ? v * 10 : unit === "px" ? (v / PX_DPI) * 25.4 : v);
+export const customSizeSchema = z.object({
+  w: z.coerce.number().positive("Largeur invalide"),
+  h: z.coerce.number().positive("Hauteur invalide"),
+  unit: z.enum(SIZE_UNITS),
+}).refine((c) => [c.w, c.h].every((v) => { const mm = toMm(v, c.unit); return mm >= MIN_MM - 1e-9 && mm <= MAX_MM + 1e-9; }),
+  { message: `Taille libre : entre ${MIN_MM / 10} cm et ${MAX_MM / 1000} m de côté (entre 237 et 23 622 pixels)` });
+export function parseCustomSize(raw: unknown): CustomSize | null {
+  if (raw === null || raw === undefined) return null;
+  const v = customSizeSchema.parse(raw);
+  return { w: Math.round(v.w * 10) / 10, h: Math.round(v.h * 10) / 10, unit: v.unit };
+}
 
 export const ORIENTATIONS = ["portrait", "paysage"] as const;
 export type Orientation = (typeof ORIENTATIONS)[number];
 
-/** Taille finie (après coupe) en millimètres. */
-export function trimSize(format: PosterFormat, orientation: Orientation): { w: number; h: number } {
+/** Taille finie (après coupe) en millimètres. En taille libre, la largeur et la hauteur saisies (l'orientation n'intervient pas). */
+export function trimSize(format: PosterFormat, orientation: Orientation, custom?: CustomSize | null): { w: number; h: number } {
+  if (format === "libre") {
+    if (!custom) return { w: 210, h: 297 };
+    return { w: Math.round(toMm(custom.w, custom.unit) * 100) / 100, h: Math.round(toMm(custom.h, custom.unit) * 100) / 100 };
+  }
   const f = posterFormat(format);
   return orientation === "paysage" ? { w: f.h, h: f.w } : { w: f.w, h: f.h };
 }
@@ -45,8 +75,8 @@ export const MARK_LENGTH = 6;
 export const SLUG = MARK_OFFSET + MARK_LENGTH + 1;
 
 /** Planche à découper au bureau : petits formats posés plusieurs fois sur une feuille A4, sans fond perdu. */
-export function sheetLayout(format: PosterFormat, orientation: Orientation): { cols: number; rows: number; sheet: { w: number; h: number } } | null {
-  const t = trimSize(format, orientation);
+export function sheetLayout(format: PosterFormat, orientation: Orientation, custom?: CustomSize | null): { cols: number; rows: number; sheet: { w: number; h: number } } | null {
+  const t = trimSize(format, orientation, custom);
   for (const sheet of [{ w: 210, h: 297 }, { w: 297, h: 210 }]) {
     const cols = Math.floor((sheet.w + 0.01) / t.w), rows = Math.floor((sheet.h + 0.01) / t.h);
     if (cols * rows >= 2) return { cols, rows, sheet };
@@ -99,18 +129,23 @@ export function textWidth(text: string, size: number, face: FontFace): number {
 
 /** Coupe un texte en lignes d'au plus `maxW` mm (retours à la ligne saisis respectés). Un mot trop long reste seul sur sa ligne. */
 export function wrap(text: string, size: number, face: FontFace, maxW: number): string[] {
-  const lines: string[] = [];
+  return wrapMeta(text, size, face, maxW).lines;
+}
+
+/** Comme `wrap`, avec pour chaque ligne `true` si elle termine un paragraphe (pour la justification : la dernière ligne ne s'étire pas). */
+export function wrapMeta(text: string, size: number, face: FontFace, maxW: number): { lines: string[]; ends: boolean[] } {
+  const lines: string[] = [], ends: boolean[] = [];
   for (const para of text.split("\n")) {
     const words = para.trim().split(/\s+/).filter(Boolean);
-    if (!words.length) { lines.push(""); continue; }
+    if (!words.length) { lines.push(""); ends.push(true); continue; }
     let cur = words[0]!;
     for (const w of words.slice(1)) {
       const next = `${cur} ${w}`;
-      if (textWidth(next, size, face) <= maxW) cur = next; else { lines.push(cur); cur = w; }
+      if (textWidth(next, size, face) <= maxW) cur = next; else { lines.push(cur); ends.push(false); cur = w; }
     }
-    lines.push(cur);
+    lines.push(cur); ends.push(true);
   }
-  return lines;
+  return { lines, ends };
 }
 
 export const LINE_HEIGHT = 1.18;
@@ -119,20 +154,20 @@ export const LINE_HEIGHT = 1.18;
  * Plus grande taille (≤ `max`) pour que le texte tienne dans la boîte : largeur sans dépasser, hauteur, `maxLines`.
  * Recherche par dichotomie, au dixième de millimètre. Rend aussi les lignes coupées.
  */
-export function fitText(text: string, face: FontFace, box: { w: number; h: number }, max: number, maxLines = 99): { size: number; lines: string[] } {
+export function fitText(text: string, face: FontFace, box: { w: number; h: number }, max: number, maxLines = 99): { size: number; lines: string[]; ends: boolean[] } {
   const min = Math.min(max, 1.2);
   const ok = (s: number) => {
     const lines = wrap(text, s, face, box.w);
     return lines.length <= maxLines && lines.length * s * LINE_HEIGHT <= box.h + 1e-6 && lines.every((l) => textWidth(l, s, face) <= box.w + 1e-6) ? lines : null;
   };
-  if (ok(max)) return { size: max, lines: ok(max)! };
+  if (ok(max)) return { size: max, ...wrapMeta(text, max, face, box.w) };
   let lo = min, hi = max;
   for (let i = 0; i < 18 && hi - lo > 0.05; i++) {
     const mid = (lo + hi) / 2;
     if (ok(mid)) lo = mid; else hi = mid;
   }
   const size = Math.floor(lo * 10) / 10;
-  return { size, lines: wrap(text, size, face, box.w) };
+  return { size, ...wrapMeta(text, size, face, box.w) };
 }
 
 /* ──────────────── Modèles ──────────────── */
@@ -182,6 +217,11 @@ export const isPosterTemplate = (v: unknown): v is string => typeof v === "strin
 
 /* ──────────────── Contenu enregistré ──────────────── */
 
+/** Alignement des textes (v0.268 : à droite et justifié en plus). */
+export const ALIGNS = ["centre", "gauche", "droite", "justifie"] as const;
+export type Align = (typeof ALIGNS)[number];
+export const ALIGN_LABELS: Record<Align, string> = { centre: "Centré", gauche: "À gauche", droite: "À droite", justifie: "Justifié" };
+
 const hex = z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, "Couleur invalide (ex. #0c3974)");
 const scale = z.coerce.number().min(0.5, "Taille trop petite").max(1.6, "Taille trop grande");
 export const posterFieldsSchema = z.object(Object.fromEntries(POSTER_FIELDS.map((f) => [f, z.string().max(FIELD_MAX[f], `${FIELD_LABELS[f]} : ${FIELD_MAX[f]} caractères au plus`).default("")])) as Record<PosterField, z.ZodDefault<z.ZodString>>);
@@ -191,10 +231,10 @@ export const posterStyleSchema = z.object({
   photo: z.enum(PHOTO_MODES),
   /** Taille relative de chaque texte (1 = taille du modèle), réglée par l'utilisateur. */
   sizes: z.object(Object.fromEntries(POSTER_FIELDS.map((f) => [f, scale.default(1)])) as Record<PosterField, z.ZodDefault<typeof scale>>).default({} as never),
-  align: z.enum(["centre", "gauche"]).default("centre"),
+  align: z.enum(ALIGNS).default("centre"),
 });
 export type PosterFields = Record<PosterField, string>;
-export type PosterStyle = { colors: PosterColors; font: PosterFont; photo: PhotoMode; sizes: Record<PosterField, number>; align: "centre" | "gauche" };
+export type PosterStyle = { colors: PosterColors; font: PosterFont; photo: PhotoMode; sizes: Record<PosterField, number>; align: Align };
 
 export function parseFields(raw: unknown): PosterFields {
   const v = posterFieldsSchema.parse(raw ?? {});
@@ -307,7 +347,7 @@ export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w
   const gapCount = present.length + (photoInColumn ? 1 : 0) + 1;
   const usable = body.h * 0.86;
 
-  type Placed = { kind: "text"; field: PosterField; lines: string[]; size: number; bold: boolean; h: number } | { kind: "photo"; h: number };
+  type Placed = { kind: "text"; field: PosterField; lines: string[]; ends: boolean[]; size: number; bold: boolean; h: number } | { kind: "photo"; h: number };
   const placed: Placed[] = [];
   for (const blk of BLOCKS) {
     if (blk.field === "lignes" && photoInColumn) placed.push({ kind: "photo", h: usable * (photoShare / total) });
@@ -317,22 +357,38 @@ export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w
     const face = { family: style.font, bold: blk.bold };
     const max = blk.max * 210 * ref * style.sizes[blk.field];
     const boxW = blk.field === "offre" ? body.w * 0.8 : body.w;
-    const t = blk.field === "lignes" ? fitLines(text, face, { w: boxW, h: boxH }, max) : fitText(text, face, { w: boxW, h: boxH }, max, blk.lines);
+    const t = blk.field === "lignes" ? { ...fitLines(text, face, { w: boxW, h: boxH }, max), ends: [] as boolean[] } : fitText(text, face, { w: boxW, h: boxH }, max, blk.lines);
     const h = t.lines.length * t.size * LINE_HEIGHT * (blk.field === "lignes" ? 1.25 : 1) + (blk.field === "offre" ? t.size * 0.9 : 0);
-    placed.push({ kind: "text", field: blk.field, lines: t.lines, size: t.size, bold: blk.bold, h });
+    placed.push({ kind: "text", field: blk.field, lines: t.lines, ends: t.ends.length ? t.ends : t.lines.map(() => true), size: t.size, bold: blk.bold, h });
   }
   if (photoInColumn && !placed.some((p) => p.kind === "photo")) placed.push({ kind: "photo", h: usable * (photoShare / total) });
 
   const used = placed.reduce((s, p) => s + p.h, 0);
   const gap = Math.max(0, (body.h - used) / gapCount);
   let y = body.y + gap;
-  const left = style.align === "gauche";
-  const cx = left ? body.x : body.x + body.w / 2;
-  const align = left ? "left" : "center";
+  const a = style.align;
+  const align: "left" | "center" | "right" = a === "centre" ? "center" : a === "droite" ? "right" : "left";
+  const cx = align === "center" ? body.x + body.w / 2 : align === "right" ? body.x + body.w : body.x;
+  /** Abscisse d'un bloc de largeur `w` selon l'alignement. */
+  const blockX = (w: number) => (align === "center" ? body.x + (body.w - w) / 2 : align === "right" ? body.x + body.w - w : body.x);
+  /** Une ligne de texte ; justifiée, elle s'étire sur toute la largeur (sauf la dernière d'un paragraphe ou un mot seul). */
+  const line = (text: string, yy: number, size: number, face: FontFace, color: string, end: boolean) => {
+    const words = text.split(" ").filter(Boolean);
+    if (a === "justifie" && !end && words.length > 1) {
+      const sum = words.reduce((s2, w) => s2 + textWidth(w, size, face), 0);
+      const gapW = (body.w - sum) / (words.length - 1);
+      if (gapW <= size * 2.2) {
+        let x = body.x;
+        for (const w of words) { ops.push({ k: "text", x, y: yy, text: w, size, face, color, align: "left" }); x += textWidth(w, size, face) + gapW; }
+        return;
+      }
+    }
+    ops.push({ k: "text", x: cx, y: yy, text, size, face, color, align });
+  };
   for (const p of placed) {
     if (p.kind === "photo") {
       const pw = Math.min(body.w, p.h * 1.45);
-      ops.push({ k: "photo", x: left ? body.x : body.x + (body.w - pw) / 2, y, w: pw, h: p.h, r: 2 * ref });
+      ops.push({ k: "photo", x: blockX(pw), y, w: pw, h: p.h, r: 2 * ref });
       y += p.h + gap;
       continue;
     }
@@ -342,8 +398,9 @@ export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w
       const tw = Math.max(...p.lines.map((l) => textWidth(l, p.size, face)));
       const pad = p.size * 0.9;
       const bw = tw + 2 * pad, bh = p.h;
-      ops.push({ k: "rect", x: left ? body.x : cx - bw / 2, y, w: bw, h: bh, fill: c.accent, r: bh * 0.18 });
-      p.lines.forEach((l, i) => ops.push({ k: "text", x: left ? body.x + pad : cx, y: y + pad * 0.5 + i * lh + p.size * 0.86, text: l, size: p.size, face, color: inkOn(c.accent), align }));
+      const bx = blockX(bw);
+      ops.push({ k: "rect", x: bx, y, w: bw, h: bh, fill: c.accent, r: bh * 0.18 });
+      p.lines.forEach((l, i) => ops.push({ k: "text", x: bx + bw / 2, y: y + pad * 0.5 + i * lh + p.size * 0.86, text: l, size: p.size, face, color: inkOn(c.accent), align: "center" }));
     } else if (p.field === "lignes") {
       const step = lh * 1.25;
       // Une seule largeur pour toutes les lignes à prix : les prix s'alignent en colonne.
@@ -357,7 +414,7 @@ export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w
           const pw = textWidth(price, p.size, { ...face, bold: true });
           const nameW = textWidth(name, p.size, face);
           // Nom à gauche, prix à droite, pointillés entre les deux (carte de bistrot).
-          const x0 = left ? body.x : cx - span / 2;
+          const x0 = blockX(span);
           ops.push({ k: "text", x: x0, y: base, text: name, size: p.size, face, color: c.texte, align: "left" });
           ops.push({ k: "text", x: x0 + span, y: base, text: price, size: p.size, face: { ...face, bold: true }, color: c.texte, align: "right" });
           if (span - nameW - pw > p.size * 2) ops.push({ k: "line", x1: x0 + nameW + p.size * 0.6, y1: base, x2: x0 + span - pw - p.size * 0.6, y2: base, color: mix(c.texte, c.fond, 0.55), width: Math.max(0.2, p.size * 0.05), dash: true });
@@ -367,11 +424,11 @@ export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w
       });
     } else {
       const color = p.field === "quand" ? c.accent : c.texte;
-      p.lines.forEach((l, i) => ops.push({ k: "text", x: cx, y: y + i * lh + p.size * 0.86, text: l, size: p.size, face, color, align }));
+      p.lines.forEach((l, i) => line(l, y + i * lh + p.size * 0.86, p.size, face, color, p.ends[i] ?? true));
     }
     y += p.h + gap;
   }
-  if (foot) foot.lines.forEach((l, i) => ops.push({ k: "text", x: cx, y: area.y + area.h - footH + i * foot.size * LINE_HEIGHT + foot.size * 0.86, text: l, size: foot.size, face: { family: style.font, bold: false }, color: mix(c.texte, c.fond, 0.25), align }));
+  if (foot) foot.lines.forEach((l, i) => line(l, area.y + area.h - footH + i * foot.size * LINE_HEIGHT + foot.size * 0.86, foot.size, { family: style.font, bold: false }, mix(c.texte, c.fond, 0.25), foot.ends[i] ?? true));
   return ops;
 }
 
@@ -402,7 +459,8 @@ export function photoDpi(px: { w: number; h: number }, boxMm: { w: number; h: nu
 export const MIN_PRINT_DPI = 150;
 
 /** Nom de fichier d'export : « affiche-soiree-match-a3.pdf ». */
-export function posterFileName(title: string, format: PosterFormat, ext: "pdf" | "png"): string {
+export function posterFileName(title: string, format: PosterFormat, ext: "pdf" | "png", custom?: CustomSize | null): string {
   const slug = title.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "affiche";
-  return `affiche-${slug}-${format}.${ext}`;
+  const size = format === "libre" && custom ? `${String(custom.w).replace(".", "-")}x${String(custom.h).replace(".", "-")}${custom.unit}` : format;
+  return `affiche-${slug}-${size}.${ext}`;
 }

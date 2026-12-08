@@ -92,3 +92,33 @@ describe("affichage : affiches", () => {
     expect(actions).toEqual(expect.arrayContaining(["poster.create", "poster.update", "poster.duplicate", "poster.archive"]));
   });
 });
+
+describe("affichage v0.268 : phrase, taille libre, alignement", () => {
+  it("création depuis une phrase : modèle, équipes, date, offre, taille libre et phrase gardée", async () => {
+    const id = await createPoster(A.ctx, { establishmentId: est, template: "", prompt: "Soirée match Paris contre Lyon demain 21h, pinte à 5 €, fond noir, 30 x 40 cm, justifié", today: "2026-12-08" });
+    const p = await getPoster(A.ctx, id);
+    expect(p).toMatchObject({ template: "soiree_match", format: "libre", customSize: { w: 30, h: 40, unit: "cm" }, eventDate: "2026-12-09" });
+    expect(p.prompt).toContain("Paris contre Lyon");
+    expect(p.fields).toMatchObject({ quand: "Mercredi 9 décembre · 21 h", sous_titre: "Paris – Lyon", offre: "Pinte à 5 €", pied: "Le Bistrot Test · 12 rue Exemple, Paris" });
+    expect(p.style).toMatchObject({ align: "justifie", colors: { fond: "#111111" } });
+    const { bytes } = await exportPosterPdf(A.ctx, id, { format: "libre", orientation: "portrait", bleed: 0, marks: false, sheet: false });
+    const page = (await PDFDocument.load(bytes)).getPage(0);
+    expect([Math.round((page.getWidth() * 25.4) / 72), Math.round((page.getHeight() * 25.4) / 72)]).toEqual([300, 400]);
+  });
+
+  it("enregistrement : taille en pixels, modèle changé par la phrase, contrôles", async () => {
+    const id = await createPoster(A.ctx, { establishmentId: est, template: "brunch" });
+    const p = await getPoster(A.ctx, id);
+    await savePoster(A.ctx, id, { template: "happy_hour", fields: p.fields, style: { ...p.style, align: "droite" }, format: "libre", orientation: "portrait", customSize: { w: 1080, h: 1350, unit: "px" }, prompt: "happy hour pour instagram" });
+    const q = await getPoster(A.ctx, id);
+    expect(q).toMatchObject({ template: "happy_hour", format: "libre", customSize: { w: 1080, h: 1350, unit: "px" }, prompt: "happy hour pour instagram", style: { align: "droite" } });
+    await expect(savePoster(A.ctx, id, { fields: q.fields, style: q.style, format: "libre", orientation: "portrait", customSize: null })).rejects.toThrow(/Taille libre/);
+    await expect(savePoster(A.ctx, id, { fields: q.fields, style: q.style, format: "libre", orientation: "portrait", customSize: { w: 5, h: 5, unit: "m" } })).rejects.toThrow(PosterError);
+    await expect(savePoster(A.ctx, id, { fields: q.fields, style: q.style, format: "libre", orientation: "portrait", customSize: { w: 1, h: 1, unit: "cm" } })).rejects.toThrow(/Taille libre/);
+    await expect(savePoster(A.ctx, id, { template: "inconnu", fields: q.fields, style: q.style, format: "a4", orientation: "portrait" })).rejects.toThrow(/Modèle/);
+    // Retour à un format standard : la taille libre est effacée ; absente de la saisie, la phrase est gardée.
+    await savePoster(A.ctx, id, { fields: q.fields, style: q.style, format: "a4", orientation: "portrait" });
+    expect(await getPoster(A.ctx, id)).toMatchObject({ format: "a4", customSize: null, prompt: "happy hour pour instagram" });
+    await expect(db.update(schema.marketingPosters).set({ format: "libre", customSize: null }).where(eq(schema.marketingPosters.id, id))).rejects.toThrow();
+  });
+});

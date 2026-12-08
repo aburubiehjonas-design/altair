@@ -7,9 +7,10 @@ import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  initialPoster, isPosterFormat, parseFields, parseStyle, posterTemplate,
-  type Bleed, type Orientation, type PosterFields, type PosterFormat, type PosterStyle,
+  initialPoster, isPosterFormat, isPosterTemplate, parseCustomSize, parseFields, parseStyle, posterTemplate, sheetLayout,
+  type Bleed, type CustomSize, type Orientation, type PosterFields, type PosterFormat, type PosterStyle,
 } from "@/lib/affichage/rules";
+import { applyPrompt, readPrompt } from "@/lib/affichage/prompt";
 import { posterPdf, type PdfPhoto } from "@/lib/affichage/pdf";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -24,12 +25,12 @@ const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Dat
 
 const cols = {
   id: P.id, establishmentId: P.establishmentId, template: P.template, title: P.title, fields: P.fields, style: P.style, photoMediaId: P.photoMediaId,
-  format: P.format, orientation: P.orientation, eventDate: P.eventDate, createdAt: P.createdAt, updatedAt: P.updatedAt,
+  format: P.format, orientation: P.orientation, customSize: P.customSize, prompt: P.prompt, eventDate: P.eventDate, createdAt: P.createdAt, updatedAt: P.updatedAt,
 };
 
 export type PosterRow = {
   id: string; establishmentId: string; template: string; title: string; fields: PosterFields; style: PosterStyle; photoMediaId: string | null;
-  format: PosterFormat; orientation: Orientation; eventDate: string | null; createdAt: Date; updatedAt: Date;
+  format: PosterFormat; orientation: Orientation; customSize: CustomSize | null; prompt: string; eventDate: string | null; createdAt: Date; updatedAt: Date;
 };
 
 function hydrate(r: { [K in keyof typeof cols]: unknown }): PosterRow {
@@ -40,9 +41,16 @@ function hydrate(r: { [K in keyof typeof cols]: unknown }): PosterRow {
   return {
     id: String(r.id), establishmentId: String(r.establishmentId), template: String(r.template), title: String(r.title),
     fields: parseFields(r.fields), style, photoMediaId: (r.photoMediaId as string | null) ?? null,
-    format: isPosterFormat(r.format) ? r.format : "a4", orientation: r.orientation === "paysage" ? "paysage" : "portrait",
+    ...sizeOf(r.format, r.customSize), orientation: r.orientation === "paysage" ? "paysage" : "portrait", prompt: String(r.prompt ?? ""),
     eventDate: (r.eventDate as string | null) ?? null, createdAt: r.createdAt as Date, updatedAt: r.updatedAt as Date,
   };
+}
+
+function sizeOf(format: unknown, custom: unknown): { format: PosterFormat; customSize: CustomSize | null } {
+  let c: CustomSize | null = null;
+  try { c = parseCustomSize(custom); } catch { c = null; }
+  if (format === "libre") return c ? { format: "libre", customSize: c } : { format: "a4", customSize: null };
+  return { format: isPosterFormat(format) ? format : "a4", customSize: c };
 }
 
 /** Titre de la liste : le titre de l'affiche, sinon le nom du modèle. */
@@ -72,9 +80,11 @@ export async function getPoster(ctx: AccessContext, id: string, dbx: DB = defaul
  * Nouvelle affiche depuis un modèle. Avec une date (et une heure), le haut de l'affiche est rempli (« Jeudi 10 décembre · 21 h ») :
  * « j'ai un match dans 2 jours » donne l'affiche en un geste. Le bas reprend le nom et l'adresse de la charte du Studio.
  */
-export async function createPoster(ctx: AccessContext, input: { establishmentId: string; template: string; date?: string | null; time?: string | null; format?: string | null }, dbx: DB = defaultDb): Promise<string> {
+export async function createPoster(ctx: AccessContext, input: { establishmentId: string; template: string; date?: string | null; time?: string | null; format?: string | null; prompt?: string | null; today?: string }, dbx: DB = defaultDb): Promise<string> {
   assertPermission(ctx, "marketing.manage");
-  const t = posterTemplate(input.template);
+  const prompt = input.prompt?.trim().slice(0, PROMPT_MAX) || null;
+  const reading = prompt ? readPrompt(prompt, input.today ?? new Date().toISOString().slice(0, 10)) : null;
+  const t = posterTemplate(reading?.template ?? input.template) ?? (prompt ? posterTemplate("evenement") : null);
   if (!t) throw new PosterError("Modèle d'affiche inconnu.");
   const date = input.date?.trim() || null, time = input.time?.trim() || null;
   if (date && !isDate(date)) throw new PosterError("Date invalide.");
@@ -82,19 +92,31 @@ export async function createPoster(ctx: AccessContext, input: { establishmentId:
   const e = await requireEstablishment(ctx, input.establishmentId, dbx);
   const brand = await getBrand(ctx, e.id, dbx);
   const footer = [brand.name, brand.contact].filter(Boolean).join(" · ");
-  const { fields, style } = initialPoster(t, { date, time, footer });
-  const format = input.format && isPosterFormat(input.format) ? input.format : "a4";
+  const start = initialPoster(t, { date, time, footer });
+  const startFormat = input.format && isPosterFormat(input.format) && input.format !== "libre" ? input.format : "a4";
+  // Avec une phrase : l'affiche de départ du modèle, réglée par la phrase (même lecture que dans l'éditeur).
+  const doc = applyPrompt({ template: t.code, ...start, format: startFormat, orientation: "portrait", custom: null, eventDate: date }, reading ?? { template: null, fields: {}, colors: {}, understood: [] });
+  let fields: PosterFields, style: PosterStyle, customSize: CustomSize | null;
+  try { fields = parseFields(doc.fields); style = parseStyle(doc.style); customSize = parseCustomSize(doc.custom); } catch (err) {
+    throw new PosterError((err as { issues?: { message: string }[] }).issues?.[0]?.message ?? "Phrase non comprise.");
+  }
+  const format = doc.format === "libre" && !customSize ? "a4" : doc.format;
   return dbx.transaction(async (tx) => {
     const [r] = await tx.insert(P).values({
-      organizationId: ctx.organizationId, establishmentId: e.id, template: t.code, title: titleOf(fields, t.code), fields, style: style as unknown as Record<string, unknown>,
-      format, orientation: "portrait", eventDate: date, createdBy: ctx.userId, updatedBy: ctx.userId,
+      organizationId: ctx.organizationId, establishmentId: e.id, template: doc.template, title: titleOf(fields, doc.template), fields, style: style as unknown as Record<string, unknown>,
+      format, orientation: doc.orientation, customSize: format === "libre" ? customSize : null, prompt, eventDate: doc.eventDate, createdBy: ctx.userId, updatedBy: ctx.userId,
     }).returning({ id: P.id });
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "poster.create", entityType: "marketing_poster", entityId: r!.id, after: { template: t.code, date, format } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "poster.create", entityType: "marketing_poster", entityId: r!.id, after: { template: doc.template, date: doc.eventDate, format, prompt: !!prompt } });
     return r!.id;
   });
 }
 
-export type PosterInput = { fields: unknown; style: unknown; photoMediaId?: string | null; format: string; orientation: string; eventDate?: string | null };
+export const PROMPT_MAX = 600;
+export type PosterInput = {
+  fields: unknown; style: unknown; photoMediaId?: string | null; format: string; orientation: string; eventDate?: string | null;
+  /** Taille libre (format « libre »), phrase de description et modèle changé par la phrase (v0.268). Absents : gardés. */
+  customSize?: unknown; prompt?: string | null; template?: string;
+};
 
 /** Enregistre textes, couleurs, tailles, photo et format. La photo doit venir de la médiathèque accessible. */
 export async function savePoster(ctx: AccessContext, id: string, input: PosterInput, dbx: DB = defaultDb): Promise<void> {
@@ -105,19 +127,28 @@ export async function savePoster(ctx: AccessContext, id: string, input: PosterIn
     throw new PosterError((e as { issues?: { message: string }[] }).issues?.[0]?.message ?? "Saisie invalide.");
   }
   if (!isPosterFormat(input.format)) throw new PosterError("Format invalide.");
+  let customSize: CustomSize | null;
+  try { customSize = input.customSize === undefined ? before.customSize : parseCustomSize(input.customSize); } catch (e) {
+    throw new PosterError((e as { issues?: { message: string }[] }).issues?.[0]?.message ?? "Taille libre invalide.");
+  }
+  if (input.format === "libre" && !customSize) throw new PosterError("Taille libre : indiquez la largeur et la hauteur.");
+  if (input.template !== undefined && !isPosterTemplate(input.template)) throw new PosterError("Modèle d'affiche inconnu.");
+  const template = input.template ?? before.template;
+  const prompt = input.prompt === undefined ? before.prompt || null : input.prompt?.trim().slice(0, PROMPT_MAX) || null;
   if (input.orientation !== "portrait" && input.orientation !== "paysage") throw new PosterError("Orientation invalide.");
   // Absente : date gardée ; chaîne vide : date retirée.
   const eventDate = input.eventDate === undefined ? before.eventDate : input.eventDate?.trim() || null;
   if (eventDate && !isDate(eventDate)) throw new PosterError("Date invalide.");
   const photoMediaId = input.photoMediaId?.trim() || null;
   if (photoMediaId) await requirePhoto(ctx, before.establishmentId, photoMediaId, dbx);
-  const title = titleOf(fields, before.template);
+  const title = titleOf(fields, template);
   await dbx.transaction(async (tx) => {
-    await tx.update(P).set({ fields, style: style as unknown as Record<string, unknown>, photoMediaId, format: input.format, orientation: input.orientation, eventDate, title, updatedBy: ctx.userId, updatedAt: new Date() })
+    await tx.update(P).set({ template, fields, style: style as unknown as Record<string, unknown>, photoMediaId, format: input.format, orientation: input.orientation,
+      customSize: input.format === "libre" ? customSize : null, prompt, eventDate, title, updatedBy: ctx.userId, updatedAt: new Date() })
       .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId)));
     if (photoMediaId && photoMediaId !== before.photoMediaId) await markMediaUsedUnchecked(tx, ctx, photoMediaId);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "poster.update", entityType: "marketing_poster", entityId: before.id,
-      before: { title: before.title, format: before.format, photo: before.photoMediaId }, after: { title, format: input.format, orientation: input.orientation, photo: photoMediaId } });
+      before: { title: before.title, template: before.template, format: before.format, photo: before.photoMediaId }, after: { title, template, format: input.format, orientation: input.orientation, customSize: input.format === "libre" ? customSize : null, photo: photoMediaId } });
   });
 }
 
@@ -135,7 +166,7 @@ export async function duplicatePoster(ctx: AccessContext, id: string, dbx: DB = 
   return dbx.transaction(async (tx) => {
     const [r] = await tx.insert(P).values({
       organizationId: ctx.organizationId, establishmentId: src.establishmentId, template: src.template, title: src.title, fields: src.fields,
-      style: src.style as unknown as Record<string, unknown>, photoMediaId: src.photoMediaId, format: src.format, orientation: src.orientation, createdBy: ctx.userId, updatedBy: ctx.userId,
+      style: src.style as unknown as Record<string, unknown>, photoMediaId: src.photoMediaId, format: src.format, orientation: src.orientation, customSize: src.customSize, prompt: src.prompt || null, createdBy: ctx.userId, updatedBy: ctx.userId,
     }).returning({ id: P.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "poster.duplicate", entityType: "marketing_poster", entityId: r!.id, after: { from: src.id } });
     return r!.id;
@@ -177,12 +208,16 @@ async function pdfPhoto(ctx: AccessContext, mediaId: string | null, dbx: DB): Pr
   return { bytes: new Uint8Array(await c.encode("jpeg", 92)), kind: "jpg" };
 }
 
+/** `format` « libre » : la taille libre enregistrée sur l'affiche. */
 export type PosterExport = { format: PosterFormat; orientation: Orientation; bleed: Bleed; marks: boolean; sheet: boolean };
 
 /** PDF de l'affiche enregistrée, au format demandé (téléchargement ; rien n'est envoyé). */
-export async function exportPosterPdf(ctx: AccessContext, id: string, o: PosterExport, dbx: DB = defaultDb): Promise<{ bytes: Uint8Array; poster: PosterRow }> {
+export async function exportPosterPdf(ctx: AccessContext, id: string, o: PosterExport, dbx: DB = defaultDb): Promise<{ bytes: Uint8Array; poster: PosterRow; sheet: boolean }> {
   const p = await getPoster(ctx, id, dbx);
   const photo = await pdfPhoto(ctx, p.photoMediaId, dbx);
-  const bytes = await posterPdf(p.fields, p.style, photo, { ...o, title: p.title });
-  return { bytes, poster: p };
+  if (o.format === "libre" && !p.customSize) throw new PosterError("Taille libre non enregistrée.");
+  const custom = o.format === "libre" ? p.customSize : null;
+  const sheet = o.sheet && !!sheetLayout(o.format, o.orientation, custom);
+  const bytes = await posterPdf(p.fields, p.style, photo, { ...o, sheet, custom, title: p.title });
+  return { bytes, poster: p, sheet };
 }

@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-372 | Faible | Affichage v0.268 : la phrase est lue par règles (français courant : événements, dates, heures, prix, couleurs, tailles) ; une tournure inhabituelle peut ne pas être comprise, elle est alors ignorée (étiquettes « compris » sous la phrase). Pas de dessin d'image. | Retoucher le champ concerné à la main ; enrichir les règles au fil des phrases de Jonas. |
 | K-370 | Faible | Marketing v0.266 : les comptes créés avant la v0.266 ont enregistré leurs modules (HACCP, RH & Planning, Achats) ; Marketing n'apparaît qu'une fois coché. | Cocher « Marketing » dans « Modules de votre compte » sur l'accueil. |
 | K-369 | Faible | Affichage v0.266 : deux polices (Helvetica, Times) et couleurs RVB dans le PDF ; émojis retirés des affiches (jeu de caractères des polices standard). Un imprimeur qui exige du CMJN ou la police de la marque demandera une conversion. | Les imprimeurs en ligne convertissent le RVB ; à traiter si un imprimeur le refuse. |
 | K-368 | Moyen | Export du mois v0.264 : les règles de paie par code d'absence sont des repères du droit commun et de la CCN HCR (vérifiés le 08/12/2026) ; ALTAIR ne calcule ni carence, ni maintien de salaire, ni retenue. Les postes de la liste imposent leur classification HCR ; un poste hors liste (contrats anciens) garde la saisie libre. | Le gestionnaire de paie confirme le traitement ; relire les règles à chaque réforme (LFSS). |

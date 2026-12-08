@@ -400,6 +400,11 @@
 
 **Conséquence.** La paie et le coût du personnel suivent immédiatement la modification ; le motif n'est plus demandé pour une modification directe, la trace d'audit en tient lieu.
 
+## ADR-235 — Affichage : phrase lue par règles, appliquée sur une affiche de départ (v0.268, 08/12/2026)
+- Contexte : Jonas veut décrire son affiche (« prompt ») et la modifier en direct, sans abonnement d'IA (règle du 30/11/2026).
+- Décision : `readPrompt` (règles, dans le navigateur et sur le serveur, rien n'est envoyé) rend une lecture ; `applyPrompt(base, lecture)` repart toujours de l'affiche de départ (l'état d'avant la phrase plus les retouches manuelles), donc modifier la phrase ne cumule pas les versions précédentes. Les pixels deviennent des millimètres à 300 points par pouce ; la taille saisie (valeurs et unité) est gardée telle quelle (`custom_size`).
+- Conséquences : pas de génération d'image ni de reformulation libre ; une clé d'IA facultative pourra s'ajouter plus tard sur la même lecture.
+
 ## ADR-234 — Affichage : une seule mise en page en millimètres, polices standard du PDF (v0.266, 08/12/2026)
 **Contexte** : Jonas veut des affiches modifiables « ajustées au taille près à imprimer », avec fond perdu et repères, sans service payant.
 **Décision** : `layoutPoster` (règle pure) produit des opérations en millimètres ; le navigateur les peint sur un canvas pour l'aperçu et le PNG, le serveur les écrit avec pdf-lib. Les textes sont mesurés avec les métriques AFM des polices standard (Helvetica, Times) des deux côtés, donc l'ajustement automatique est identique à l'écran et au PDF. Couleurs en RVB (les imprimeurs en ligne convertissent) ; TrimBox/BleedBox renseignées.
