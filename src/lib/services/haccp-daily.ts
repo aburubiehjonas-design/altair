@@ -13,7 +13,7 @@ const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Euro
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
 
-export type DailyModule = "temperatures" | "nettoyage" | "checklists" | "huiles" | "tracabilite";
+export type DailyModule = "temperatures" | "receptions" | "nettoyage" | "checklists" | "huiles" | "tracabilite";
 /** expected null : pas d'objectif paramétré, seul le nombre fait est affiché. */
 export type DailyCell = { done: number; expected: number | null };
 export type DailyGrid = { days: { day: string; open: boolean; today: boolean }[]; rows: { module: DailyModule; label: string; href: string; cells: DailyCell[] }[] };
@@ -29,7 +29,8 @@ export function dailyStatus(c: DailyCell, open: boolean): "complet" | "partiel" 
 export type TaskCounter = { done: number; expected: number };
 
 /**
- * Compteurs « Aujourd'hui / Semaine / Mois » de l'accueil de la tablette HACCP (v0.160) : somme du fait sur l'attendu,
+ * Compteurs « Aujourd'hui / Semaine / Mois » de l'accueil de la tablette HACCP (v0.160) : somme du fait sur l'attendu
+ * (v0.263 : les livraisons attendues d'après les commandes y entrent),
  * jours ouverts seulement, modules avec un objectif paramétré (la traçabilité, sans objectif, n'y entre pas).
  * La semaine commence le lundi ; la grille doit couvrir le mois en cours (31 jours jusqu'à aujourd'hui).
  */
@@ -63,10 +64,10 @@ export async function haccpDailyGrid(ctx: AccessContext, establishmentId: string
   const from = days[0]!, to = days[n - 1]!;
   const org = ctx.organizationId;
   const E = schema.equipment, R = schema.temperatureReadings, T = schema.cleaningTasks, Z = schema.cleaningZones, C = schema.cleaningRecords;
-  const CT = schema.checklistTemplates, CR = schema.checklistRuns, O = schema.oilChecks, L = schema.traceLabels;
+  const CT = schema.checklistTemplates, CR = schema.checklistRuns, O = schema.oilChecks, L = schema.traceLabels, RC = schema.receptionControls, PO = schema.purchaseOrders;
   const byDay = <K extends string>(rows: { day: string; k?: K; n: number }[]) => rows.reduce((m, r) => m.set(r.day, (m.get(r.day) ?? 0) + Number(r.n)), new Map<string, number>());
 
-  const [equip, readings, tasks, cleaned, templates, runs, oils, labels] = await Promise.all([
+  const [equip, readings, tasks, cleaned, templates, runs, oils, labels, controls, deliveries] = await Promise.all([
     dbx.select({ id: E.id, perDay: E.readingsPerDay, created: sql<string>`${dayOf(E.createdAt)}::text` }).from(E)
       .where(and(eq(E.organizationId, org), eq(E.establishmentId, establishmentId), eq(E.tempTracked, true), isNull(E.archivedAt))),
     // Relevés comptés par équipement et par jour, plafonnés au nombre attendu (un relevé de trop ne compense pas un oubli).
@@ -87,6 +88,12 @@ export async function haccpDailyGrid(ctx: AccessContext, establishmentId: string
       .where(and(eq(O.organizationId, org), eq(O.establishmentId, establishmentId), isNull(O.cancelledAt), sql`${dayOf(O.checkedAt)} BETWEEN ${from}::date AND ${to}::date`)).groupBy(sql`1`),
     dbx.select({ day: sql<string>`${dayOf(L.takenAt)}::text`, n: sql<number>`count(*)::int` }).from(L)
       .where(and(eq(L.organizationId, org), eq(L.establishmentId, establishmentId), isNull(L.cancelledAt), sql`${dayOf(L.takenAt)} BETWEEN ${from}::date AND ${to}::date`)).groupBy(sql`1`),
+    dbx.select({ day: sql<string>`${dayOf(RC.receivedAt)}::text`, n: sql<number>`count(*)::int` }).from(RC)
+      .where(and(eq(RC.organizationId, org), eq(RC.establishmentId, establishmentId), isNull(RC.cancelledAt), sql`${dayOf(RC.receivedAt)} BETWEEN ${from}::date AND ${to}::date`)).groupBy(sql`1`),
+    // Livraisons attendues (v0.263) : bons envoyés ou confirmés au jour prévu, bons reçus au jour de réception (module Achats).
+    dbx.select({ day: sql<string>`(CASE WHEN ${PO.status} = 'received' THEN ${PO.receivedDate} ELSE ${PO.expectedDate} END)::text`, n: sql<number>`count(*)::int` }).from(PO)
+      .where(and(eq(PO.organizationId, org), eq(PO.establishmentId, establishmentId), isNull(PO.cancelledAt), sql`${PO.status} IN ('sent', 'confirmed', 'received')`,
+        sql`(CASE WHEN ${PO.status} = 'received' THEN ${PO.receivedDate} ELSE ${PO.expectedDate} END) BETWEEN ${from}::date AND ${to}::date`)).groupBy(sql`1`),
   ]);
   const perDay = new Map(equip.map((e) => [e.id, e]));
   const readDone = new Map<string, number>();
@@ -95,7 +102,7 @@ export async function haccpDailyGrid(ctx: AccessContext, establishmentId: string
   const taskIds = new Set(tasks.map((t) => t.id)), tplIds = new Set(templates.map((t) => t.id));
   const cleanDone = count(cleaned.filter((c) => taskIds.has(c.task)));
   const runDone = count(runs.filter((r) => r.t && tplIds.has(r.t)));
-  const oilDone = byDay(oils), labelDone = byDay(labels);
+  const oilDone = byDay(oils), labelDone = byDay(labels), controlDone = byDay(controls), expectedDeliveries = byDay(deliveries);
   const open = await Promise.all(days.map((d) => openOnDay(dbx, establishmentId, d)));
   const exp = (list: { created: string; perDay?: number }[], d: string) => list.filter((x) => x.created <= d).reduce((s, x) => s + (x.perDay ?? 1), 0);
   const q = `?e=${establishmentId}`;
@@ -103,6 +110,8 @@ export async function haccpDailyGrid(ctx: AccessContext, establishmentId: string
     days: days.map((d, i) => ({ day: d, open: open[i]!, today: d === today })),
     rows: [
       { module: "temperatures", label: "Relevés de température", href: `/haccp/releves${q}`, cells: days.map((d) => ({ done: readDone.get(d) ?? 0, expected: exp(equip, d) })) },
+      // Sans livraison attendue d'après les commandes, pas d'objectif : seul le nombre de contrôles faits est affiché.
+      { module: "receptions", label: "Contrôles à réception", href: `/haccp/receptions/nouvelle${q}`, cells: days.map((d) => ({ done: controlDone.get(d) ?? 0, expected: expectedDeliveries.get(d) || null })) },
       { module: "nettoyage", label: "Nettoyage quotidien", href: `/haccp/nettoyage${q}`, cells: days.map((d) => ({ done: cleanDone.get(d) ?? 0, expected: exp(tasks, d) })) },
       { module: "checklists", label: "Listes de contrôle", href: `/haccp/checklists${q}`, cells: days.map((d) => ({ done: runDone.get(d) ?? 0, expected: exp(templates, d) })) },
       { module: "huiles", label: "Contrôles d'huile", href: `/haccp/huiles${q}`, cells: days.map((d) => ({ done: oilDone.get(d) ?? 0, expected: null })) },

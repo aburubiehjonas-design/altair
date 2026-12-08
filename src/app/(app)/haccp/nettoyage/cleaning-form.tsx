@@ -1,25 +1,48 @@
 "use client";
-import { useActionState, useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { startTransition, useActionState, useEffect, useState, type FormEvent } from "react";
+import { Camera, Check } from "lucide-react";
 import { recordCleaningAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
-import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { shrinkPhoto } from "@/lib/web/shrink-photo";
 
 const idle: FormState = { status: "idle", message: null };
 export type CleaningZoneView = { id: string; name: string; tasks: { id: string; name: string; method: string | null; frequency: string; due: boolean; late?: boolean; dueBy?: string | null; last: string | null }[] };
 
-/** Postes à nettoyer, cochés au doigt, validés en une fois. */
+type Shot = { blob: Blob; url: string };
+
+/** Postes à nettoyer, cochés au doigt, validés en une fois. v0.263 : une photo facultative par poste coché, réduite avant l'envoi. */
 export function CleaningForm({ establishmentId, zones }: { establishmentId: string; zones: CleaningZoneView[] }) {
   const [s, action, pending] = useActionState(recordCleaningAction, idle);
-  const actionSubmit = useKeptSubmit(s, action);
   const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [shots, setShots] = useState<Map<string, Shot>>(new Map());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [comment, setComment] = useState("");
   const [showAll, setShowAll] = useState(false);
-  useEffect(() => { if (s.status === "success") setChecked(new Set()); }, [s]);
-  const toggle = (id: string) => setChecked((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  useEffect(() => {
+    if (s.status !== "success") return;
+    setChecked(new Set()); setComment("");
+    setShots((m) => { for (const x of m.values()) URL.revokeObjectURL(x.url); return new Map(); });
+  }, [s]);
+  const dropShot = (id: string) => setShots((m) => { const x = m.get(id); if (!x) return m; URL.revokeObjectURL(x.url); const n = new Map(m); n.delete(id); return n; });
+  const toggle = (id: string) => setChecked((c) => { const n = new Set(c); if (n.has(id)) { n.delete(id); dropShot(id); } else n.add(id); return n; });
+  const pick = async (id: string, files: FileList | null) => {
+    const f = files?.[0];
+    if (!f) return;
+    setBusy(id);
+    const blob = await shrinkPhoto(f);
+    setBusy(null);
+    setShots((m) => { const old = m.get(id); if (old) URL.revokeObjectURL(old.url); return new Map(m).set(id, { blob, url: URL.createObjectURL(blob) }); });
+  };
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    for (const [id, x] of shots) if (checked.has(id)) fd.append(`p:${id}`, new File([x.blob], `nettoyage-${id}.jpg`, { type: x.blob.type || "image/jpeg" }));
+    startTransition(() => action(fd));
+  };
   const due = zones.reduce((n, z) => n + z.tasks.filter((t) => t.due).length, 0);
   return (
-    <form action={action} onSubmit={actionSubmit} className="space-y-4">
+    <form action={action} onSubmit={submit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       {[...checked].map((id) => <input key={id} type="hidden" name="taskId" value={id} />)}
       <div className="flex items-center justify-between gap-2">
@@ -35,10 +58,11 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
             <ul className="space-y-2">
               {tasks.map((t) => {
                 const on = checked.has(t.id);
+                const shot = shots.get(t.id);
                 return (
-                  <li key={t.id}>
+                  <li key={t.id} className={`flex items-stretch gap-2 rounded-2xl border ${on ? "border-success bg-success/10" : "border-border bg-surface"}`}>
                     <button type="button" onClick={() => toggle(t.id)} aria-pressed={on}
-                      className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left touch-manipulation ${on ? "border-success bg-success/10" : "border-border bg-surface"}`}>
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-4 text-left touch-manipulation">
                       <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 ${on ? "border-success bg-success text-white" : "border-border-strong"}`}>{on && <Check className="h-5 w-5" aria-hidden />}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium text-fg">{t.name}{t.late && <span className="ml-2 rounded-full bg-danger/12 px-2 py-0.5 text-[11px] font-semibold text-danger">En retard</span>}</span>
@@ -46,6 +70,19 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                         <span className={`block text-[11px] ${t.due ? "text-warning" : "text-muted"}`}>{t.last ? `Dernier : ${t.last}` : "Jamais fait : donnée manquante"}</span>
                       </span>
                     </button>
+                    {on && (shot ? (
+                      <span className="relative my-3 mr-4 shrink-0 self-center">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={shot.url} alt={`Photo : ${t.name}`} className="h-16 w-16 rounded-xl border border-border object-cover" data-cleaning-photo={t.id} />
+                        <button type="button" onClick={() => dropShot(t.id)} aria-label={`Retirer la photo de ${t.name}`} className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full border border-border bg-surface text-base leading-none text-danger shadow-xs">×</button>
+                      </span>
+                    ) : (
+                      <label className="my-3 mr-3 flex shrink-0 cursor-pointer items-center gap-1.5 self-center rounded-xl border-2 border-dashed border-accent/50 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent touch-manipulation">
+                        <Camera className="h-4 w-4" aria-hidden />{busy === t.id ? "Préparation…" : "Photo (facultatif)"}
+                        <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label={`Photo (facultatif) : ${t.name}`} data-cleaning-photo-input={t.id}
+                          onChange={(e) => { void pick(t.id, e.target.files); e.target.value = ""; }} />
+                      </label>
+                    ))}
                   </li>
                 );
               })}
@@ -53,7 +90,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
           </section>
         );
       })}
-      <input name="comment" maxLength={500} placeholder="Commentaire (facultatif)" aria-label="Commentaire" className="h-12 w-full rounded-xl border border-border px-3 text-sm text-fg" />
+      <input name="comment" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} placeholder="Commentaire (facultatif)" aria-label="Commentaire" className="h-12 w-full rounded-xl border border-border px-3 text-sm text-fg" />
       <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
         <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
         <button type="submit" disabled={pending || !checked.size} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:border disabled:border-border-strong disabled:bg-surface-3 disabled:text-muted disabled:shadow-card">

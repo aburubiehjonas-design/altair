@@ -71,7 +71,7 @@ export async function listInspectionShares(ctx: AccessContext, establishmentId: 
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const rows = await dbx.select({ id: S.id, inspectorCode: S.inspectorCode, label: S.label, createdByName: S.createdByName, createdAt: S.createdAt, expiresAt: S.expiresAt,
     revokedAt: S.revokedAt, accessCount: S.accessCount, lastAccessAt: S.lastAccessAt })
-    .from(S).where(and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, est.id))).orderBy(desc(S.createdAt)).limit(50);
+    .from(S).where(and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, est.id), eq(S.scope, "conformite"))).orderBy(desc(S.createdAt)).limit(50);
   return rows.map((r) => ({ ...r, state: shareState(r, now), inspectorLabel: inspectorByCode(r.inspectorCode)?.label ?? r.inspectorCode }));
 }
 
@@ -80,7 +80,7 @@ export async function revokeInspectionShare(ctx: AccessContext, establishmentId:
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     const [row] = await tx.update(S).set({ revokedAt: new Date() })
-      .where(and(eq(S.id, shareId), eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, est.id), isNull(S.revokedAt))).returning({ id: S.id, inspectorCode: S.inspectorCode });
+      .where(and(eq(S.id, shareId), eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, est.id), eq(S.scope, "conformite"), isNull(S.revokedAt))).returning({ id: S.id, inspectorCode: S.inspectorCode });
     if (!row) throw new ComplianceError("Lien introuvable ou déjà révoqué.");
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "compliance.share_revoke", entityType: "inspection_share", entityId: row.id,
       after: { establishmentId: est.id, inspector: row.inspectorCode } });
@@ -98,7 +98,8 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 async function resolveShare(token: string, now: Date, dbx: DB) {
   if (!TOKEN_RE.test(token)) throw new ShareUnavailableError();
   const [share] = await dbx.select().from(S).where(eq(S.tokenHash, hashToken(token)));
-  if (!share || shareState(share, now) !== "actif" || !share.createdBy) throw new ShareUnavailableError();
+  // Un accès contrôleur HACCP (scope « haccp », v0.263) n'ouvre jamais le dossier complet de l'organisme.
+  if (!share || share.scope !== "conformite" || shareState(share, now) !== "actif" || !share.createdBy) throw new ShareUnavailableError();
   const ctx = await loadAccessContext(share.createdBy, share.organizationId, dbx);
   if (!ctx || !hasPermission(ctx, "compliance.view") || !hasPermission(ctx, "documents.view")) throw new ShareUnavailableError();
   if (ctx.establishmentIds && !ctx.establishmentIds.includes(share.establishmentId)) throw new ShareUnavailableError();

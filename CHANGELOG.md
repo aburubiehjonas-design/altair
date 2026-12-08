@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.263.0] — 08/12/2026 — HACCP : contrôle à réception sur l'accueil, photo au nettoyage, accès contrôleur
+
+### Ajouté (Jonas, 08/12/2026 : « Dans partie nettoyage : mettre la possibilité facultative photo » ; « mettre contrôle à réception aussi en gros sur l'accueil comme les cases température, plan de nettoyage » ; question sur le contrôleur d'hygiène)
+- **Tuile « Contrôle à réception »** sur l'accueil HACCP (ordinateur, tablette, téléphone), au même format que Températures et Plan de nettoyage. Le suivi jour par jour (`haccp-daily.ts`, module `receptions`) compte les contrôles faits et, comme objectif, les livraisons attendues ce jour-là d'après les bons de commande Achats (envoyés ou confirmés à la date prévue, reçus à la date de réception). Sans commande attendue : pas d'objectif, seul le nombre de contrôles s'affiche. Les petits liens « Contrôler une livraison » / « Réception » de l'accueil sont retirés (doublon).
+- **Photo facultative au nettoyage** : sur chaque poste coché, un bouton « Photo (facultatif) » (appareil photo du téléphone ou de la tablette), photo réduite avant l'envoi. Table `cleaning_record_photos` (une photo par enregistrement, 5 Mo, JPEG/PNG/WebP reconnus par leur signature, ajout seul), servie par `/haccp/nettoyage/photo/[id]` ; lien « photo » dans l'historique et mention dans le dossier HACCP PDF.
+- **Accès contrôleur HACCP** (`/haccp/controleur`, droit `haccp.manage`, rubrique « Suivi et dossier ») : période des relevés, durée (1 h, 4 h, 24 h, 3 jours), destinataire facultatif ; lien et QR code montrés une seule fois. Le contrôleur, sans compte, voit sur `/controle` la synthèse HACCP de la période (enregistrements, non-conformités, actions correctives) et télécharge le dossier HACCP scellé (POST `/controle/haccp`). Rien d'autre : ni planning, ni paie, ni fiche salarié, ni photo ou signature du personnel. Chaque consultation est tracée ; l'accès se coupe à tout moment. Même table que le lien Conformité (`inspection_shares.scope = 'haccp'`, `period_from`, `period_to`) : un lien HACCP n'ouvre jamais le dossier Conformité, et inversement (`haccp-inspector-share.ts`).
+- Migration `0163_haccp_controleur_photos_nettoyage`.
+
+### Vérifié
+- Relevés infalsifiables : heure du serveur et auteur sur chaque enregistrement, annulation seulement (avec motif, reste visible), aucune suppression (déclencheurs), action corrective obligatoire sur tout écart (températures, réceptions, huiles, températures produit ; commentaire obligatoire sur un « Non » de liste de contrôle). Rien à changer.
+
 ## [0.262.0] — 08/12/2026 — Masquer une référence fournisseur restaurant par restaurant
 
 ### Ajouté (Jonas, 08/12/2026 : « Référence fournisseur quand je masque je souhaite mettre pour quel restaurant et sélectionner ceux à qui c'est masqué et ceux à qui c'est pas masqué »)

@@ -2,20 +2,28 @@
 import { requestMeta } from "@/lib/auth/session";
 import { countRecent, recordFailure } from "@/lib/services/auth";
 import { ShareUnavailableError, publicShareView } from "@/lib/services/compliance-share";
+import { publicHaccpShareView, shareScopeOf, type HaccpShareCount } from "@/lib/services/haccp-inspector-share";
 import { todayParis } from "@/lib/web/scope";
 
 /** Jetons invalides tolérés par adresse IP sur 15 minutes avant blocage (choix ALTAIR). */
 const MAX_BAD_TOKENS = 10;
 
-export type ShareInfo = { establishment: string; inspector: string; label: string | null; createdByName: string; expiresAt: string;
-  documents: { title: string; category: string; expiresOn: string | null }[]; generated: string[] };
+export type ShareInfo = { kind: "conformite"; establishment: string; inspector: string; label: string | null; createdByName: string; expiresAt: string;
+  documents: { title: string; category: string; expiresOn: string | null }[]; generated: string[] }
+  | { kind: "haccp"; establishment: string; label: string | null; createdByName: string; expiresAt: string; from: string; to: string;
+    counts: HaccpShareCount[]; corrective: { total: number; open: number } };
 
 export async function shareInfoAction(token: string): Promise<ShareInfo | null> {
   const { ip } = await requestMeta();
   if ((await countRecent(ip, "share", 15)) >= MAX_BAD_TOKENS) return null;
   try {
+    // Accès contrôleur HACCP (v0.263) : synthèse HACCP seulement ; sinon dossier de l'organisme (module Conformité).
+    if ((await shareScopeOf(String(token))) === "haccp") {
+      const h = await publicHaccpShareView(String(token), ip);
+      return { kind: "haccp", ...h, expiresAt: h.expiresAt.toISOString() };
+    }
     const v = await publicShareView(String(token), todayParis(), ip);
-    return { ...v, expiresAt: v.expiresAt.toISOString() };
+    return { kind: "conformite", ...v, expiresAt: v.expiresAt.toISOString() };
   } catch (e) {
     if (e instanceof ShareUnavailableError) { await recordFailure(ip, "share"); return null; }
     console.error("[controle]", e);
