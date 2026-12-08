@@ -1545,6 +1545,9 @@ export const shiftTemplates = pgTable("shift_templates", {
   startTime: text("start_time").notNull(),
   endTime: text("end_time").notNull(),
   breakMinutes: integer("break_minutes").notNull().default(0),
+  /** Coupure (v0.273) : reprise et fin du second service ; posé sur le planning en deux shifts le même jour. */
+  resumeStart: text("resume_start"),
+  resumeEnd: text("resume_end"),
   tag: text("tag"),
   color: text("color"),
   position: integer("position").notNull().default(0),
@@ -1554,6 +1557,7 @@ export const shiftTemplates = pgTable("shift_templates", {
   index("shift_templates_est_idx").on(t.establishmentId),
   check("shift_templates_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
   check("shift_templates_break_ck", sql`${t.breakMinutes} >= 0 AND ${t.breakMinutes} <= 240`),
+  check("shift_templates_resume_ck", sql`(${t.resumeStart} IS NULL) = (${t.resumeEnd} IS NULL)`),
 ]);
 
 /** Journée non travaillée au planning : repos, congé, absence (une ligne par jour, demi-journée possible). */
@@ -4365,6 +4369,24 @@ export const clockQrSettings = pgTable("clock_qr_settings", {
 /* ── Inscription publique des restaurants ───────────────────────────────── */
 
 /**
+ * Trames de contrats de l'avocat (v0.271) : un Word par poste de la liste HCR, zones à compléter en rouge.
+ * Table de la plateforme (pas d'organisation) : déposées dans l'administration ALTAIR, utilisées par tous les
+ * restaurants pour générer les CDI ; une trame déposée remplace la trame intégrée du poste (dossier `trames/cdi`).
+ */
+export const platformContractTrames = pgTable("platform_contract_trames", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** Poste de la liste ALTAIR (HCR_POSITIONS). */
+  position: text("position").notNull(),
+  /** Poste tel qu'écrit dans la trame (peut différer : « Chef hôtesse »). */
+  trameTitle: text("trame_title").notNull(),
+  classification: text("classification"),
+  fileName: text("file_name").notNull(),
+  docx: bytea("docx").notNull(),
+  uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+  uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("platform_contract_trames_position_uq").on(t.position)]);
+
+/**
  * Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations.
  * Sans ligne : inscriptions ouvertes, aucune boîte d'envoi de la plateforme choisie (repli sur ALTAIR_PLATFORM_MAIL_ORG).
  */
@@ -4503,7 +4525,7 @@ export const marketingPosters = pgTable("marketing_posters", {
 ]);
 
 /**
- * Ma carte (module Marketing, v0.271) : carte PDF déposée par un établissement. Le PDF d'origine est gardé tel quel
+ * Ma carte (module Marketing, v0.274) : carte PDF déposée par un établissement. Le PDF d'origine est gardé tel quel
  * (l'export réécrit seulement les textes modifiés par-dessus) ; `items` = textes lus avec position, taille, police et couleurs ;
  * `pages` = taille et origine de chaque page (points PDF) pour replacer les textes à l'export.
  */
@@ -4654,16 +4676,66 @@ export const planningSignatures = pgTable("planning_signatures", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
   employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  /** v0.272 : période signée, une semaine (lundi → dimanche) ou un mois (1er → dernier jour). */
+  period: text("period").notNull().default("semaine"),
+  /** Début de la période (lundi de la semaine ou 1er du mois). Nom de colonne d'origine gardé. */
   weekStart: date("week_start", { mode: "string" }).notNull(),
-  /** Empreinte des shifts signés (horaires de la semaine) : une modification après signature demande de signer à nouveau. */
+  periodEnd: date("period_end", { mode: "string" }),
+  /** Empreinte des shifts et absences signés : une modification après signature demande de signer à nouveau. */
   contentHash: text("content_hash").notNull(),
   signaturePng: bytea("signature_png").notNull(),
   signedAt: timestamp("signed_at", { withTimezone: true }).notNull().defaultNow(),
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  /** Journal de preuve (v0.272) : adresse IP et appareil du clic « Je signe ». */
+  ip: text("ip"),
+  userAgent: text("user_agent"),
 }, (t) => [
-  uniqueIndex("planning_signatures_uq").on(t.employeeId, t.weekStart),
+  uniqueIndex("planning_signatures_period_uq").on(t.employeeId, t.period, t.weekStart),
   index("planning_signatures_org_idx").on(t.organizationId),
   index("planning_signatures_est_idx").on(t.establishmentId, t.weekStart),
+  check("planning_signatures_period_ck", sql`${t.period} IN ('semaine', 'mois')`),
+]);
+
+/**
+ * Signature du salarié (v0.272) : tracée une seule fois dans « Mon planning », puis apposée à chaque clic « Je signe »
+ * (demande du porteur : une seule signature, la même partout). La preuve de chaque signature est son journal
+ * (compte connecté, date, IP, appareil, empreinte des horaires) dans `planning_signatures`.
+ */
+export const employeeSignatures = pgTable("employee_signatures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  png: bytea("png").notNull(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("employee_signatures_employee_uq").on(t.employeeId),
+  index("employee_signatures_org_idx").on(t.organizationId),
+]);
+
+/**
+ * Envois à signer (v0.272) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un
+ * e-mail et signe la période en une fois dans « Mon planning ». Un nouvel envoi (relance) met à jour la date d'envoi.
+ */
+export const planningSignatureRequests = pgTable("planning_signature_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  period: text("period").notNull(),
+  periodStart: date("period_start", { mode: "string" }).notNull(),
+  periodEnd: date("period_end", { mode: "string" }).notNull(),
+  firstSentAt: timestamp("first_sent_at", { withTimezone: true }).notNull().defaultNow(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  sends: integer("sends").notNull().default(1),
+  sentBy: uuid("sent_by").references(() => users.id, { onDelete: "set null" }),
+}, (t) => [
+  uniqueIndex("planning_signature_requests_uq").on(t.employeeId, t.period, t.periodStart),
+  index("planning_signature_requests_org_idx").on(t.organizationId),
+  index("planning_signature_requests_est_idx").on(t.establishmentId, t.periodStart),
+  check("planning_signature_requests_period_ck", sql`${t.period} IN ('semaine', 'mois')`),
 ]);
 
 /** Ventes budgétées HT d'un jour (bandeau du planning, v0.134) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. */

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.271.0] — 08/12/2026 — Marketing › Ma carte : la carte du restaurant déposée en PDF, modifiée dans ALTAIR
+## [0.274.0] — 08/12/2026 — Marketing › Ma carte : la carte du restaurant déposée en PDF, modifiée dans ALTAIR
 
 ### Ajouté (Jonas, 08/12/2026 : « il mettront leur carte de base en PDF, les établissements, et ensuite ils auront accès à la modification directement sur ALTAIR » ; demande du matin : « garder le format de base, modifier les textes et les prix, des versions hiver/été »)
 - **Ma carte** (`/ma-carte`, pack Marketing) : dépôt du PDF de la carte par établissement (8 pages, 4,5 Mo au plus). Lecture page par page (`src/lib/carte/pdf-read.ts`, pdf.js via unpdf, rendu @napi-rs/canvas) : image de chaque page (fond verrouillé) et chaque texte avec sa position, sa taille, sa police (avec ou sans empattement, gras, italique, d'après le nom de la police) et ses couleurs (texte et fond lus sur le rendu). Les morceaux d'une même ligne sont regroupés ; colonnes de prix calées à droite et titres centrés reconnus ; place libre de chaque texte jusqu'au voisin de la ligne ou la marge.
@@ -9,8 +9,39 @@
 - **Versions** : « Créer une version » (été, hiver, printemps, automne ou copie) sur le même PDF d'origine, onglets pour passer d'une version à l'autre, suppression (archivage).
 - **PDF à imprimer** (`/ma-carte/[id]/pdf`) : le PDF d'origine (vectoriel, polices et images intactes) avec seulement les textes modifiés réécrits par-dessus (`src/lib/carte/pdf-write.ts`).
 - Un PDF scanné ou photographié (sans texte) est refusé avec une explication (lecture des cartes scannées prévue plus tard).
-- Tables `menu_card_sources` (PDF d'origine, pages, textes lus), `menu_card_pages` (image des pages) et `menu_cards` (versions : textes modifiés, saison) avec isolation par organisation ; service `src/lib/services/menu-cards.ts` (droits `marketing.view` / `marketing.manage`, établissement vérifié, audit). Migration `0168_ma_carte`.
+- Tables `menu_card_sources` (PDF d'origine, pages, textes lus), `menu_card_pages` (image des pages) et `menu_cards` (versions : textes modifiés, saison) avec isolation par organisation ; service `src/lib/services/menu-cards.ts` (droits `marketing.view` / `marketing.manage`, établissement vérifié, audit). Migration `0169_ma_carte`.
 
+## [0.273.0] — 08/12/2026 — Coupure dans les shifts prédéfinis, couleur gardée en ajoutant un repas
+
+### Ajouté (Jonas, 08/12/2026 : « Nouveau shift prédéfini : coupure mettre heure commencer fin et reprise et fin »)
+- **Shift prédéfini avec coupure** (Planning › Horaires types) : bloc « Coupure (facultatif) » avec reprise et fin ; affiché « 10:00–14:30 / 18:30–23:00 » avec le total des deux services. Glissé ou choisi sur le planning, il pose deux shifts le même jour, créés ensemble ou pas du tout (`createSplitShift`) ; pause et repas restent sur le premier service. Colonnes `resume_start`, `resume_end` (migration `0168_trames_signature_coupure`).
+- **Nouveau shift** (volet « + ») : bouton « Ajouter une coupure » (reprise, fin), rempli par l'horaire type choisi.
+
+### Corrigé (Jonas, 08/12/2026 : « quand j'ajoute un repas pas modifier la couleur du shift »)
+- La fenêtre d'un shift sur la grille (repas, horaires) remettait la couleur de l'équipe et effaçait la note : couleur et note non transmises sont désormais gardées.
+
+## [0.272.0] — 08/12/2026 — Signature du planning par semaine ou par mois, signature gardée
+
+### Ajouté (Jonas, 08/12/2026 : « je pourrais envoyer à signer la semaine le lundi d'après […] ils recevront un e-mail pour signer directement la semaine et l'option aussi par mois […] en une seule fois » ; « il signe qu'une fois on garde leur signature et à chaque signature il y aura juste le bouton cliqué » ; « dans les documents signés en bas de la signature mettre la date et heure automatique » ; maquette validée par carte)
+- **Envoyer à signer** (`/planning/signatures`, bouton « ✍️ Envoyer à signer » du planning) : période « Une semaine » (lundi → dimanche) ou « Un mois » (1er → fin du mois), liste des salariés qui ont travaillé avec leur état (nouveau, à signer · envoyé, à re-signer, déjà signé, pas d'e-mail) ; chaque salarié coché reçoit une notification et un e-mail avec le lien direct (`planning_signature_requests`, `sendForSignature`). Renvoyer = relancer.
+- **Mon planning › Signer mes horaires** (`/mon-planning/signer`) : horaires jour par jour et total de la période ; première signature tracée au doigt puis gardée (`employee_signatures`) ; ensuite un seul bouton « Je signe mes horaires » appose la même signature.
+- **Preuve** : chaque signature garde le compte, la date et l'heure, l'adresse IP, l'appareil et l'empreinte des horaires signés ; journal visible sur la fiche salarié (onglet Documents › Signatures de planning) et dans l'export RGPD du salarié.
+- **Documents signés** : « Signé le jj/mm/aaaa à hh:mm:ss (heure de Paris) » sous chaque signature (employeur et salarié).
+
+### Modifié
+- `planning_signatures` : colonnes `period` (semaine | mois), `period_end`, `ip`, `user_agent` ; une semaine est couverte par sa signature ou par celle du mois (des deux mois) qui la contient ; un changement d'horaires repasse en « À re-signer ». Migration `0168_trames_signature_coupure` (signatures v0.268 reprises comme semaines, dernière signature tracée gardée).
+- Le planning montre par salarié : ✓ Signé, ✓ Signé (mois), ⏳ Envoyé · à signer, ⚠ À re-signer ou Pas encore envoyé, et une alerte « N salariés n'ont pas encore signé… Relancer ».
+- La signature de la semaine en cours depuis « Mon planning » sans envoi (v0.268) est remplacée par l'envoi du responsable.
+
+## [0.271.0] — 08/12/2026 — Contrats CDI remplis depuis les trames de l'avocat
+
+### Ajouté (Jonas, 08/12/2026 : « les trames de contrats CDI pour l'ensemble des 21 postes du groupe (hors cadres) basées sur 42 heures, adaptables à 35 ou 39 heures […] les informations en rouge sont à compléter pour chaque embauche »)
+- **Administration ALTAIR › Contrats** (`/plateforme/contrats`, super-administrateur et pôle RH & Planning) : dépôt du zip de l'avocat ou de fichiers .docx ; chaque trame est reconnue par le poste écrit à l'article 2, reliée à la liste des 21 postes (« Chef hôtesse » → « Responsable hôtesse ») et refusée si une zone rouge est inconnue. Les 21 trames de l'avocat sont **intégrées** à ALTAIR (dossier `trames/cdi`, copié dans l'image ; Jonas, 08/12 : « pose directement les trames, pas besoin d'être privées ») ; une trame déposée (table de plateforme `platform_contract_trames`, migration `0168_trames_signature_coupure`) remplace celle du poste (ADR-237).
+- **Contrat CDI** (fiche salarié › Documents) : pour un poste de la liste à 35, 39 ou 42 h, ALTAIR remplit la trame (`src/lib/team/contract-trames.ts`) : société, enseigne, adresse, RCS/SIREN, représentant et sa civilité, URSSAF et numéro de cotisant, salarié (nom, adresse, naissance, nationalité, NIR), date d'entrée, poste, niveau-échelon, salaire brut mensuel ; 42 h → 39 h (169 h) ou 35 h (151,67 h, sans la clause d'heures supplémentaires incluses) ; « Combo » → « ALTAIR » ; « JBG » → enseigne de l'établissement ; signatures en deux colonnes avec la signature de l'employeur. PDF pour la signature électronique et bouton « Word (.docx) » avec la trame d'origine remplie, zones repassées en noir.
+- Une information absente bloque la génération et est listée (« 0 faute ») ; sans trame (ou hors 35/39/42 h), le modèle ALTAIR reste utilisé.
+
+### Modifié
+- Chef de rang : Niveau II, Échelon 1 (comme la trame ; choix du porteur du 08/12).
 ## [0.270.0] — 08/12/2026 — Affichage : fonds d'affiche partagés par ALTAIR, textes déplaçables
 
 ### Ajouté (Jonas, 08/12/2026 : « je vais créer des photos d'affiche sur l'administrateur Altaïr pour que tout le monde les utilise comme fond et eux rajouteront leurs textes où ils le souhaitent […] choisir pour quel restaurant ou pour tout le monde […] gastronomiques, fast-food, brasseries » ; « plusieurs fonds, par exemple pour la Saint-Valentin il y aura 10 modèles »)

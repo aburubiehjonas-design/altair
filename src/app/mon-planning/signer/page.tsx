@@ -1,0 +1,56 @@
+import Link from "next/link";
+import { CheckCircle2, ChevronLeft } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { mySignatureOnFile, myPendingSignatures } from "@/lib/services/planning-signatures";
+import { myEmployee } from "@/lib/services/employee-space";
+import { DAY_LABELS, shortDate } from "@/lib/team/planning";
+import { EmptyState } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+import { SignPeriodForm } from "../sign-period";
+
+const dayName = (d: string) => DAY_LABELS[(new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7]!.slice(0, 3);
+const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+
+/**
+ * « Signer mes horaires » (v0.272) : les semaines ou mois que le responsable a envoyés à signer, avec les horaires
+ * jour par jour et le total. Le lien de l'e-mail ouvre directement la période demandée.
+ */
+export default async function SignPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const s = await requirePage("self.view");
+  const sp = await searchParams;
+  if (!(await myEmployee(s.ctx))) return <EmptyState title="Votre compte n'est relié à aucune fiche salarié">Demandez à votre responsable d&apos;ouvrir votre accès.</EmptyState>;
+  const [all, onFile] = await Promise.all([myPendingSignatures(s.ctx), mySignatureOnFile(s.ctx)]);
+  const focus = all.find((p) => p.period === sp.periode && p.start === sp.debut);
+  const list = focus ? [focus, ...all.filter((p) => p !== focus)] : all;
+  return (
+    <>
+      <Link href="/mon-planning" className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-accent"><ChevronLeft className="h-4 w-4" />Mon planning</Link>
+      <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Signer mes horaires</h1>
+      {!list.length ? <EmptyState title="Rien à signer">Votre responsable ne vous a encore envoyé aucun planning à signer.</EmptyState> : (
+        <div className="space-y-4" data-sign-periods>
+          {list.map((p) => {
+            const done = p.upToDate && p.signedAt;
+            return (
+              <section key={p.period + p.start} className={cn("rounded-[16px] border bg-surface px-4 py-4 shadow-xs", done ? "border-border" : "border-accent/40")} data-sign-period={`${p.period}:${p.start}`}>
+                <h2 className="text-[15px] font-bold text-fg first-letter:uppercase">{p.label}</h2>
+                <p className="mb-3 text-xs text-muted">Envoyé le {at(p.sentAt)}{p.signedAt && !p.upToDate ? " · modifié depuis votre signature : à signer à nouveau" : ""}</p>
+                <ul className="mb-3 divide-y divide-border rounded-[12px] border border-border text-sm">
+                  {p.days.map((d) => (
+                    <li key={d.date} className="flex gap-3 px-3 py-1.5">
+                      <span className="w-20 shrink-0 text-muted">{dayName(d.date)} {shortDate(d.date)}</span>
+                      <span className={cn("num", d.text === "Repos" ? "text-muted" : "text-fg")}>{d.text}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mb-3 text-sm text-muted">Total : <strong className="text-fg">{p.total}</strong></p>
+                {done
+                  ? <p className="flex items-center justify-center gap-1.5 rounded-[12px] bg-[#D9EEDD] px-3 py-2 text-sm font-semibold text-[#1F6B3A]" data-period-signed><CheckCircle2 className="h-4 w-4" aria-hidden />Signé le {at(p.signedAt!)}</p>
+                  : <SignPeriodForm period={p.period} start={p.start} onFile={onFile?.dataUrl ?? null} />}
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}

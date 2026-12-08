@@ -10,7 +10,7 @@ import { leaveBalancesFor } from "@/lib/services/leave";
 import { planningCostStrip } from "@/lib/services/planning-strip";
 import { CostStrip } from "@/components/planning/cost-strip";
 import { D, formatEUR, Money } from "@/lib/finance";
-import { DAY_LABELS, absenceLabel, addDays, fmtHours, isoWeekNumber, mondayOf, realWorkedMinutes, shiftColor, shortDate, span, workedMinutes } from "@/lib/team/planning";
+import { DAY_LABELS, absenceLabel, addDays, fmtHours, isoWeekNumber, mondayOf, realWorkedMinutes, shiftColor, shortDate, span, templateHours, workedMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { notableDatesOn, publicHolidayOn, schoolHolidayOn, schoolZoneOf } from "@/lib/forecast/calendar";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
@@ -63,8 +63,8 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const jour = isDate(sp.jour) && mondayOf(sp.jour) === monday ? sp.jour : monday <= today && today <= addDays(monday, 6) ? today : monday;
   const [perf, templates, clocked, balances, strip] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday)]);
   const [hourBank, sigs] = await Promise.all([hourBankEnabled(s.ctx, est.id), weekSignatures(s.ctx, est.id, monday)]);
-  // v0.268 : plannings non signés d'une semaine publiée déjà commencée → alerte au responsable.
-  const unsigned = monday <= today ? [...sigs.entries()].filter(([, v]) => v.status !== "signe").map(([id]) => id) : [];
+  // v0.272 : envoyés à signer mais pas (ou plus) signés → alerte au responsable avec « Relancer ».
+  const unsigned = [...sigs.entries()].filter(([, v]) => v.status === "envoye" || v.status === "a_resigner").map(([id]) => id);
   const w = perf.week;
   const leave = await leaveBalancesFor(s.ctx, w.rows.map((r) => r.employee.id));
   const canManage = hasPermission(s.ctx, "team.manage");
@@ -168,7 +168,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
 
   const weekLabel = `${fmtDay(monday)} - ${fmtDay(addDays(monday, 6), true)}`;
   const seg = (on: boolean) => cn("rounded-lg px-3 py-1", on ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg");
-  const tplView = templates.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, breakMinutes: t.breakMinutes, team: t.team, cls: shiftColor({ color: t.color, team: t.team ?? "" }).cls }));
+  const tplView = templates.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, resumeStart: t.resumeStart, resumeEnd: t.resumeEnd, breakMinutes: t.breakMinutes, team: t.team, cls: shiftColor({ color: t.color, team: t.team ?? "" }).cls }));
 
   return (
     <PlanningGrid establishmentId={est.id} canManage={canManage} templates={tplView} employees={employees} days={w.days.map((d, i) => ({ date: d, label: `${DAY_LABELS[i]} ${shortDate(d)}` }))}
@@ -232,6 +232,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
               ))}
             </div>
           </MoreMenu>
+          {canManage && <Link href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:bg-surface-2 print:hidden" data-send-signature>✍️ Envoyer à signer</Link>}
           {canManage && <WeekActions c={c} week={monday} published={w.status !== "brouillon"} />}
         </div>
       </div>
@@ -240,14 +241,24 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           {statusBadge}
           {w.unassigned.length > 0 && <span className="text-warning">{w.unassigned.length} shift(s) non assigné(s)</span>}
           {w.alerts.length > 0 && <a href="#alertes" className="text-danger hover:underline">{w.alerts.length} alerte(s) HCR</a>}
-          {sigs.size > 0 && <span className={unsigned.length ? "font-semibold text-danger" : "text-success"} data-signatures-summary>{unsigned.length ? `⚠ ${unsigned.length} planning(s) non signé(s)` : "✓ Tous les plannings sont signés"}</span>}
+          {sigs.size > 0 && (() => {
+            const signed = [...sigs.values()].filter((v) => v.status === "signe").length;
+            return <span className={signed === sigs.size ? "text-success" : "text-muted"} data-signatures-summary>{signed === sigs.size ? "✓ Tous les horaires de la semaine sont signés" : `✍️ ${signed}/${sigs.size} signé(s)`}</span>;
+          })()}
         </p>
       }
+      {canManage && unsigned.length > 0 && (
+        <div className="mb-2 rounded-[12px] border border-[#F0D39A] bg-[#FDF3E1] px-3 py-2 text-[13px] text-[#8A5A00] print:hidden" data-signatures-alert>
+          {unsigned.length === 1 ? "1 salarié n'a pas encore signé" : `${unsigned.length} salariés n'ont pas encore signé`} ses horaires de la semaine :{" "}
+          {w.rows.filter((r) => unsigned.includes(r.employee.id)).map((r) => `${r.employee.firstName} ${r.employee.lastName.slice(0, 1)}.`).join(", ")}{" "}
+          <Link href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`} className="font-bold underline">Relancer</Link>
+        </div>
+      )}
       {canManage && vue === "semaine" && templates.length > 0 && (
         <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] print:hidden" data-template-palette>
           <span className="text-muted">Glisser sur la grille :</span>
           {templates.map((t) => (
-            <DraggableTemplate key={t.id} id={t.id} title={`${t.startTime}–${t.endTime}${t.breakMinutes ? `, pause ${t.breakMinutes} min` : ""}`} className={cn("rounded-md border px-2 py-0.5", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>
+            <DraggableTemplate key={t.id} id={t.id} title={`${templateHours(t)}${t.breakMinutes ? `, pause ${t.breakMinutes} min` : ""}`} className={cn("rounded-md border px-2 py-0.5", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>
               {t.name} <span className="num text-muted">{hm(t.startTime)}–{hm(t.endTime)}</span>
             </DraggableTemplate>
           ))}
@@ -374,9 +385,11 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                       const sg = sigs.get(r.employee.id);
                       if (!sg) return null;
                       const when = sg.signedAt?.toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", hour: "2-digit", minute: "2-digit" });
-                      return sg.status === "signe"
-                        ? <p className="mt-0.5 inline-block rounded-full bg-[#D9EEDD] px-1.5 text-[10px] font-semibold text-[#1F6B3A]" data-signature="signe" title="Planning de la semaine signé">✓ Signé {when}</p>
-                        : <p className="mt-0.5 inline-block rounded-full bg-[#F8D5D6] px-1.5 text-[10px] font-semibold text-[#A3242A]" data-signature={sg.status} title={sg.status === "a_resigner" ? "Planning modifié après la signature" : "Planning pas encore signé"}>⚠ {sg.status === "a_resigner" ? "À signer à nouveau" : "Non signé"}</p>;
+                      const badge = "mt-0.5 inline-block rounded-full px-1.5 text-[10px] font-semibold";
+                      if (sg.status === "signe") return <p className={cn(badge, "bg-[#D9EEDD] text-[#1F6B3A]")} data-signature="signe" title="Horaires de la semaine signés">✓ {sg.via === "mois" ? "Signé (mois)" : `Signé ${when}`}</p>;
+                      if (sg.status === "a_resigner") return <p className={cn(badge, "bg-[#F8D5D6] text-[#A3242A]")} data-signature="a_resigner" title="Planning modifié après la signature">⚠ À re-signer</p>;
+                      if (sg.status === "envoye") return <p className={cn(badge, "bg-[#FBE7C6] text-[#8A5A00]")} data-signature="envoye" title="Envoyé à signer, pas encore signé">⏳ Envoyé · à signer</p>;
+                      return <p className={cn(badge, "bg-surface-3 text-muted")} data-signature="non_envoye">Pas encore envoyé</p>;
                     })()}
                   </div>
                 </div>

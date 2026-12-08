@@ -1,5 +1,5 @@
 /**
- * Ma carte (module Marketing, v0.271) : la carte du restaurant déposée en PDF, puis modifiée dans ALTAIR.
+ * Ma carte (module Marketing, v0.274) : la carte du restaurant déposée en PDF, puis modifiée dans ALTAIR.
  *
  * Principe : la page d'origine reste telle quelle (fond, images, cadres, polices) ; chaque texte lu dans le PDF devient
  * une zone modifiable à sa place. Un texte modifié est masqué par une pastille de la couleur du fond lue sous le texte,

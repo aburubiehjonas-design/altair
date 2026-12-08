@@ -16,8 +16,10 @@ import { monthDays, timesheetDays } from "@/lib/team/timesheet";
 import { HR_DOC_INPUTS, HR_DOC_LABELS, NOT_GENERATED, amendmentDoc, attestationDoc, certificateDoc, contractDoc, missingFor, type ContractData, type Employer, type HrDocKind, type Person } from "@/lib/team/documents";
 import { apeField, siretField } from "@/lib/structure/identifiers";
 import { DrawnSignatureError, parseDrawnSignature, withEmployerSignature } from "@/lib/documents/drawn-signature";
+import { TRAME_WEEKLY_HOURS, TrameError, trameBlocks, trameDocx, trameMissing } from "@/lib/team/contract-trames";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { trameForPosition } from "./contract-trames";
 
 export class HrDocumentError extends Error {}
 const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -123,16 +125,29 @@ function withNir(person: Person, enc: string | null): Person {
   try { return { ...person, socialSecurity: openSecret(enc).replace(/^(\d)(\d{2})(\d{2})(\w{2})(\d{3})(\d{3})(\d{2})$/, "$1 $2 $3 $4 $5 $6 $7") }; } catch { return person; }
 }
 
-export interface AvailableDoc { kind: HrDocKind; contractId: string | null; label: string; detail: string; missing: string[]; blocked: string | null; needsInput?: boolean }
+export interface AvailableDoc { kind: HrDocKind; contractId: string | null; label: string; detail: string; missing: string[]; blocked: string | null; needsInput?: boolean; /** CDI rempli depuis la trame de l'avocat : Word disponible aussi. */ docx?: boolean }
+
+/** Trame de l'avocat applicable à un contrat : CDI d'un poste de la liste, à 35, 39 ou 42 h. */
+async function trameFor(c: ContractData, dbx: DB) {
+  if (c.kind !== "cdi" || !c.weeklyHours || !TRAME_WEEKLY_HOURS.some((h) => new D(h).eq(new D(c.weeklyHours!)))) return null;
+  return trameForPosition(c.position, dbx);
+}
 
 /** Documents proposés sur la fiche : un contrat par embauche, un avenant par version modifiée, attestation, certificat si sorti. */
 export async function availableDocuments(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb): Promise<AvailableDoc[]> {
   assertPermission(ctx, "team.view");
-  const { employer, person, chains } = await load(ctx, employeeId, dbx);
+  const { e, employer, person, chains } = await load(ctx, employeeId, dbx);
   const out: AvailableDoc[] = [];
   const t = todayParis();
   for (const { root, versions } of chains) {
-    out.push({ kind: "contrat", contractId: root.id, label: HR_DOC_LABELS.contrat, detail: `${root.kind.toUpperCase()} du ${root.startDate.split("-").reverse().join("/")}`, missing: missingFor("contrat", employer, person, root), blocked: NOT_GENERATED[root.kind] ?? null });
+    const trame = await trameFor(root, dbx);
+    const detail = `${root.kind.toUpperCase()} du ${root.startDate.split("-").reverse().join("/")}`;
+    if (trame) {
+      // Le NIR n'est vérifié que présent : il n'est déchiffré qu'à la génération.
+      const missing = trameMissing(trame.bytes, { employer, person: { ...person, socialSecurity: e.socialSecurityEnc ? "•" : null }, contract: toData(root), today: t, trameTitle: trame.trameTitle });
+      out.push({ kind: "contrat", contractId: root.id, label: HR_DOC_LABELS.contrat, detail: `${detail} · trame de l'avocat`, missing, blocked: null, docx: true });
+    } else
+    out.push({ kind: "contrat", contractId: root.id, label: HR_DOC_LABELS.contrat, detail, missing: missingFor("contrat", employer, person, root), blocked: NOT_GENERATED[root.kind] ?? null });
     versions.slice(1).forEach((v, i) => out.push({ kind: "avenant", contractId: v.id, label: `${HR_DOC_LABELS.avenant} n° ${i + 1}`, detail: `effet au ${v.startDate.split("-").reverse().join("/")}`, missing: missingFor("avenant", employer, person, v), blocked: NOT_GENERATED[root.kind] ?? null }));
   }
   if (chains.length) {
@@ -268,6 +283,11 @@ async function generate(ctx: AccessContext, employeeId: string, kind: HrDocKind,
     const missing = missingFor(kind, employer, person, target);
     if (missing.length) throw new HrDocumentError(`Informations manquantes : ${missing.join(" ; ")}.`);
     const extras = { team: e.team, mobilityArea: employer.mobilityArea };
+    const trame = kind === "contrat" ? await trameFor(toData(chain.root), dbx) : null;
+    if (trame) {
+      try { blocks = trameBlocks(trame.bytes, { employer, person, contract: toData(chain.root), today: t, trameTitle: trame.trameTitle }); }
+      catch (err) { if (err instanceof TrameError) throw new HrDocumentError(err.message); throw err; }
+    } else
     if (kind === "contrat") blocks = chain.root.kind === "cdi" ? cdiDoc(employer, person, toData(chain.root), extras, now)
       : chain.root.kind === "extra" ? extraDoc(employer, person, toData(chain.root), { ...extras, vacationHours: options.vacationHours }, now)
       : contractDoc(employer, person, toData(chain.root));
@@ -301,6 +321,26 @@ async function generate(ctx: AccessContext, employeeId: string, kind: HrDocKind,
   const bytes = await renderPdf(blocks, { title: `${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}`, author: employer.companyName, footer: `${employer.companyName} · ${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}` });
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "document.generate", entityType: "employee", entityId: e.id, after: { kind, contractId, fileName, ...(kind === "avertissement" ? { warningKind: options.warningKind, rank: options.rank, date: options.date } : {}) } });
   return { bytes, fileName, info: { title: `${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}${titleSuffix}`, companyName: employer.companyName, representative: employer.representativeName || employer.companyName, establishmentId: e.establishmentId, email: e.email, firstName: e.firstName, lastName: e.lastName } };
+}
+
+/** CDI rempli au format Word, depuis la trame de l'avocat (mêmes contrôles que le PDF). */
+export async function generateContractDocx(ctx: AccessContext, employeeId: string, contractId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const loaded = await load(ctx, employeeId, dbx);
+  const { e, employer, chains } = loaded;
+  const chain = chains.find((ch) => ch.root.id === contractId);
+  if (!chain) throw new HrDocumentError("Contrat introuvable.");
+  const trame = await trameFor(toData(chain.root), dbx);
+  if (!trame) throw new HrDocumentError("Pas de trame de l'avocat pour ce contrat (CDI d'un poste de la liste, 35, 39 ou 42 h).");
+  const person = hasPermission(ctx, "team.sensitive") ? withNir(loaded.person, e.socialSecurityEnc) : loaded.person;
+  const t = todayParis();
+  let bytes: Uint8Array;
+  try { bytes = trameDocx(trame.bytes, { employer, person, contract: toData(chain.root), today: t, trameTitle: trame.trameTitle }); }
+  catch (err) { if (err instanceof TrameError) throw new HrDocumentError(err.message); throw err; }
+  const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const fileName = `contrat-${slug(`${e.firstName}-${e.lastName}`)}-${t}.docx`;
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "document.generate", entityType: "employee", entityId: e.id, after: { kind: "contrat", contractId, fileName, format: "docx" } });
+  return { bytes, fileName };
 }
 
 /* ── Dossier salarié numérique (v0.101) ─────────────────────────────────── */

@@ -1,5 +1,5 @@
 /**
- * Ma carte (module Marketing, v0.271) : chaque établissement dépose sa carte en PDF, puis la modifie dans ALTAIR.
+ * Ma carte (module Marketing, v0.274) : chaque établissement dépose sa carte en PDF, puis la modifie dans ALTAIR.
  * Une carte déposée (source) garde le PDF d'origine, l'image de chaque page et les textes lus ; chaque version
  * (« Carte d'hiver », « Carte d'été ») garde seulement les textes modifiés. Le PDF exporté repart de l'original.
  * Droits : `marketing.view` (voir, télécharger), `marketing.manage` (déposer, modifier, dupliquer, retirer). Rien n'est envoyé.

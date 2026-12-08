@@ -31,9 +31,18 @@ export function parseDrawnSignature(raw: string | null | undefined): Uint8Array 
 }
 
 /** Appose la signature de l'employeur dans la colonne de l'employeur (« Pour la Société », « L'Employeur », « Signature et cachet ») de chaque bloc de signatures. */
-export function withEmployerSignature(blocks: Block[], png: Uint8Array | null): Block[] {
+export function withEmployerSignature(blocks: Block[], png: Uint8Array | null, at: Date = new Date()): Block[] {
   if (!png) return blocks;
+  // v0.272 : date et heure de la signature sous la signature (demande du porteur, 08/12).
+  const caption = signedAtCaption(at);
   const isEmployer = (col: string[]) => /^(Pour la Société|L'Employeur)/.test(col[0] ?? "") || /Signature et cachet/.test(col[col.length - 1] ?? "");
   return blocks.map((b) => b.kind !== "signatures" ? b
-    : isEmployer(b.left) ? { ...b, leftImage: png } : isEmployer(b.right) ? { ...b, rightImage: png } : b);
+    : isEmployer(b.left) ? { ...b, leftImage: png, leftCaption: caption } : isEmployer(b.right) ? { ...b, rightImage: png, rightCaption: caption } : b);
+}
+
+/** « Signé le 08/12/2026 à 13:25:04 (heure de Paris) ». */
+export function signedAtCaption(at: Date) {
+  const d = at.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric" });
+  const t = at.toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return `Signé le ${d} à ${t} (heure de Paris)`;
 }

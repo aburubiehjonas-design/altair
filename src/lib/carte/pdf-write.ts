@@ -1,5 +1,5 @@
 /**
- * Ma carte (v0.271) : export PDF d'une version de la carte. On repart du PDF d'origine (vectoriel, polices et images
+ * Ma carte (v0.274) : export PDF d'une version de la carte. On repart du PDF d'origine (vectoriel, polices et images
  * intactes, qualité d'impression) et on réécrit par-dessus uniquement les textes modifiés : pastille de la couleur du
  * fond lue sous le texte, puis le nouveau texte avec la police standard la plus proche, même taille (réduite s'il est
  * plus long) et même couleur. Rien n'est envoyé : le fichier est téléchargé.

@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { DOC_OPTION_KEYS, HrDocumentError, generateHrDocument } from "@/lib/services/hr-documents";
+import { DOC_OPTION_KEYS, HrDocumentError, generateContractDocx, generateHrDocument } from "@/lib/services/hr-documents";
 import type { HrDocKind } from "@/lib/team/documents";
 import { logGeneratedDownload } from "@/lib/services/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
@@ -18,6 +18,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const kind = url.searchParams.get("type") as HrDocKind;
   if (!KINDS.includes(kind)) return new Response("Type de document inconnu", { status: 400 });
   try {
+    // CDI rempli depuis la trame de l'avocat, au format Word (v0.271).
+    if (kind === "contrat" && url.searchParams.get("format") === "docx") {
+      const { bytes, fileName } = await generateContractDocx(s.ctx, id, url.searchParams.get("c") ?? "");
+      await logGeneratedDownload(s.ctx, { permission: "team.manage", source: "generated_hr_document", entityId: id, fileName, disposition: "attachment", bytes, ip: requestIp(req) });
+      return new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Content-Disposition": `attachment; filename="${fileName}"`, "Cache-Control": "no-store" } });
+    }
     const options = Object.fromEntries(OPTION_KEYS.map((k) => [k, url.searchParams.get(k) ?? undefined]));
     const { bytes, fileName } = await generateHrDocument(s.ctx, id, kind, url.searchParams.get("c"), undefined, options);
     const dl = url.searchParams.get("dl") === "1";

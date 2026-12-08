@@ -1,5 +1,5 @@
 /**
- * Ma carte (v0.271) : lecture d'une carte PDF déposée par l'établissement (pdf.js via unpdf, rendu @napi-rs/canvas).
+ * Ma carte (v0.274) : lecture d'une carte PDF déposée par l'établissement (pdf.js via unpdf, rendu @napi-rs/canvas).
  * Rend chaque page en image (aperçu de la mise en page d'origine) et relève chaque texte : position, taille,
  * police (avec ou sans empattement, gras, italique), couleur du texte et couleur du fond sous le texte.
  * Serveur seulement. Les pages tournées gardent leurs textes verrouillés (non modifiables), comme une carte scannée.
