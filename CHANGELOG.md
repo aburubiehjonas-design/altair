@@ -1,12 +1,20 @@
 # Journal des modifications
 
-## [0.285.0] — 08/12/2026 — Avis Google : réponses automatiques riches en mots-clés
+## [0.286.0] — 08/12/2026 — Avis Google : réponses automatiques riches en mots-clés
 
 ### Modifié (Jonas, 08/12/2026 : « Importer des avis pas besoin, Ajouter un avis pas besoin, Règles de réponse aux avis je souhaite des avis remplis de mots-clés et des réponses générées automatiquement sans voir les exemples »)
 - **Deux mots-clés par réponse positive** (`keywordsFor`, rotation stable par avis) : « Au plaisir de vous retrouver pour …, et à très vite pour … ! ». Jamais sur un avis négatif.
 - **Mots-clés par défaut** (`src/lib/services/reply-keywords.ts`) : règle de la note vide → mots-clés de la fiche Référencement de l'établissement, sinon « restaurant + ville » et « cuisine + ville » ; mots interdits écartés. Utilisés par la fiche de l'avis et par la publication automatique.
 - **Règles de réponse** : aperçus d'exemples retirés (par note et publication automatique) ; le badge « Bloquée » (mot interdit, trop longue) reste.
 - **Avis** : cartes « Ajouter un avis » et « Importer des avis » retirées de la page (les actions serveur restent, sans bouton). Test e2e adapté. Aucune migration.
+
+## [0.285.0] — 08/12/2026 — Planning : modifier les shifts en glissant
+
+### Ajouté (Jonas, 08/12/2026 : « dans planning : glisser sur la grille possible de les modifier directement »)
+- **Grille de la semaine** : poignées sur les bords gauche et droit de chaque shift (visibles au survol, toujours sur écran tactile). Tirer = changer le début ou la fin par pas de 15 min (10 px par pas), bulle « 9h30 - 15h15 · 5h45 » pendant le geste (durée hors pause), enregistrement au lâcher par `moveShiftDnd` (mêmes contrôles serveur qu'un déplacement : droits, établissement, mois clos, alertes HCR non bloquantes). Le glisser-déposer vers un autre jour ou salarié et le clic (petite fenêtre) restent inchangés (`useEdgeResize`, `src/app/(app)/planning/grid.tsx`).
+- **Vue Jour** : une ligne par salarié de l'équipe (même sans shift ce jour-là, repos/absence affiché en clair), une ligne par shift à pourvoir et une ligne « + Shift à pourvoir » ; repères toutes les 2 h. Glisser sur une zone vide dessine un shift (pas de 15 min, `quickSaveShift`), un simple clic ouvre le volet « Nouveau shift » (`DayTrack`). Les barres gagnent une poignée de début (en plus de la fin) et affichent les heures au format 9h30.
+- Les shifts validés se modifient en glissant dans la vue Jour comme ailleurs depuis v0.243 (ils étaient figés dans la frise).
+- Message « Horaires modifiés. » quand seul l'horaire change. Parcours e2e : dessiner un shift, tirer son bord droit (vue Jour), tirer le bord droit d'un shift de la semaine.
 
 ## [0.284.0] — 08/12/2026 — Connexion Google : attente de l'accès Google expliquée
 

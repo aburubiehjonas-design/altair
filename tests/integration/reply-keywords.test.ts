@@ -1,4 +1,4 @@
-/** Réponses aux avis v0.285 : sans mots-clés dans la règle, ALTAIR prend ceux de la fiche Référencement, sinon ville + cuisine. */
+/** Réponses aux avis v0.286 : sans mots-clés dans la règle, ALTAIR prend ceux de la fiche Référencement, sinon ville + cuisine. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";

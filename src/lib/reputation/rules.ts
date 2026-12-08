@@ -357,7 +357,7 @@ export function buildReplyDraft(r: { rating: number; author: string | null; text
     const key = o.action === "alerte" || o.action === "transmettre" ? "negatif" : o.action === "demander_retour" ? "retour" : o.action === "remercier_inviter" ? "inviter" : "remercier";
     body = b[key]({ est: o.establishment, about });
     // Mot-clé de la note (v0.280) : une phrase naturelle sur les avis positifs, jamais sur un avis négatif.
-    // v0.285 : deux mots-clés quand il y en a deux (réponses riches en mots-clés, demande du porteur).
+    // v0.286 : deux mots-clés quand il y en a deux (réponses riches en mots-clés, demande du porteur).
     if (kw && (key === "remercier" || key === "inviter")) {
       const [a, b] = kws;
       body += lang === "en"

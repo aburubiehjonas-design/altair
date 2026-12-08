@@ -476,6 +476,7 @@ export function ShiftCard({ shift, className, children }: { shift: ShiftView; cl
   const g = useGrid();
   const [open, setOpen] = useState<HTMLElement | null>(null);
   const draggable = g.canManage && !g.selecting;
+  const edge = useEdgeResize(shift);
   const checked = g.selected.has(shift.id);
   if (g.selecting && g.canManage) return (
     <label data-shift-id={shift.id} title={shift.title}
@@ -486,16 +487,84 @@ export function ShiftCard({ shift, className, children }: { shift: ShiftView; cl
   );
   return (
     <>
-      <div role={g.canManage ? "button" : undefined} tabIndex={g.canManage ? 0 : undefined} draggable={draggable} data-shift-id={shift.id} title={shift.title}
-        onClick={(e) => { if (g.canManage) setOpen(e.currentTarget); }}
+      <div role={g.canManage ? "button" : undefined} tabIndex={g.canManage ? 0 : undefined} draggable={draggable && !edge.active} data-shift-id={shift.id} title={shift.title}
+        onClick={(e) => { if (edge.consumeClick()) return; if (g.canManage) setOpen(e.currentTarget); }}
         onKeyDown={(e) => { if (g.canManage && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpen(e.currentTarget); } }}
-        onDragStart={(e) => { e.dataTransfer.setData(SHIFT_MIME, shift.id); e.dataTransfer.setData(ORIGIN_MIME, `${shift.employeeId ?? `equipe:${shift.team}`}|${shift.date}`); e.dataTransfer.setData("text/plain", shift.id); e.dataTransfer.effectAllowed = "copyMove"; }}
-        className={cn(className, draggable && "cursor-grab active:cursor-grabbing", g.canManage && "hover:ring-1 hover:ring-accent/60")}>
+        onDragStart={(e) => { if (edge.active) { e.preventDefault(); return; } e.dataTransfer.setData(SHIFT_MIME, shift.id); e.dataTransfer.setData(ORIGIN_MIME, `${shift.employeeId ?? `equipe:${shift.team}`}|${shift.date}`); e.dataTransfer.setData("text/plain", shift.id); e.dataTransfer.effectAllowed = "copyMove"; }}
+        className={cn(className, "group/shift relative", draggable && "cursor-grab active:cursor-grabbing", g.canManage && "hover:ring-1 hover:ring-accent/60", edge.preview && "ring-2 ring-accent", edge.pending && "opacity-60")}>
         {children}
+        {draggable && <>
+          <span aria-hidden data-shift-edge="start" title="Glisser pour changer le début" {...edge.handle("start")}
+            className="absolute inset-y-0 left-0 w-2 cursor-ew-resize touch-none rounded-l-md opacity-0 transition-opacity group-hover/shift:opacity-100 hover:bg-fg/20 [@media(pointer:coarse)]:opacity-100"><span className="absolute inset-y-1.5 left-0.5 w-0.5 rounded bg-fg/40" /></span>
+          <span aria-hidden data-shift-edge="end" title="Glisser pour changer la fin" {...edge.handle("end")}
+            className="absolute inset-y-0 right-0 w-2 cursor-ew-resize touch-none rounded-r-md opacity-0 transition-opacity group-hover/shift:opacity-100 hover:bg-fg/20 [@media(pointer:coarse)]:opacity-100"><span className="absolute inset-y-1.5 right-0.5 w-0.5 rounded bg-fg/40" /></span>
+        </>}
+        {edge.preview && (
+          <span role="status" data-shift-resize-preview className="num pointer-events-none absolute -top-7 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-fg px-2 py-0.5 text-[11px] font-semibold text-bg shadow-pop">
+            {hmLabel(edge.preview.startTime)} - {hmLabel(edge.preview.endTime)} · {durLabel(edge.preview.minutes - shift.breakMinutes)}
+          </span>
+        )}
       </div>
       {open && <ShiftPopover shift={shift} anchor={open} onClose={() => setOpen(null)} />}
     </>
   );
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const toHHMM = (m: number) => { const x = ((m % 1440) + 1440) % 1440; return `${pad2(Math.floor(x / 60))}:${pad2(x % 60)}`; };
+const hmLabel = (t: string) => `${Number(t.slice(0, 2))}h${t.slice(3, 5)}`;
+const durLabel = (m: number) => `${Math.floor(Math.max(0, m) / 60)}h${pad2(Math.max(0, m) % 60)}`;
+/** Pixels de souris pour un pas de 15 minutes quand on étire un shift sur la grille de la semaine. */
+const PX_PER_STEP = 10;
+
+/**
+ * Étirer un shift par ses bords sur la grille de la semaine (v0.285) : bord gauche = début, bord droit = fin,
+ * par pas de 15 minutes, horaires affichés pendant le geste, enregistrés au lâcher (mêmes contrôles serveur qu'un déplacement).
+ */
+function useEdgeResize(shift: ShiftView) {
+  const { pending, run } = useRun();
+  const [preview, setPreview] = useState<{ startTime: string; endTime: string; minutes: number } | null>(null);
+  const drag = useRef<{ x: number; side: "start" | "end"; s: number; e: number; moved: boolean } | null>(null);
+  const [active, setActive] = useState(false);
+  const swallow = useRef(false);
+  const compute = (d: NonNullable<typeof drag.current>, clientX: number) => {
+    const steps = Math.round((clientX - d.x) / PX_PER_STEP), delta = steps * 15;
+    let s = d.s, e = d.e;
+    if (d.side === "start") s = Math.max(Math.min(d.s + delta, d.e - 15), d.e - 1440 + 15, 0);
+    else e = Math.min(Math.max(d.e + delta, d.s + 15), d.s + 1440 - 15);
+    return { s, e };
+  };
+  const handle = (side: "start" | "end") => ({
+    onMouseDown: (ev: React.MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); },
+    onClick: (ev: React.MouseEvent) => { ev.stopPropagation(); },
+    onPointerDown: (ev: React.PointerEvent) => {
+      ev.stopPropagation(); ev.preventDefault();
+      (ev.currentTarget as Element).setPointerCapture(ev.pointerId);
+      const s = toMin(shift.startTime); let e = toMin(shift.endTime); if (e <= s) e += 1440;
+      drag.current = { x: ev.clientX, side, s, e, moved: false };
+      setActive(true);
+    },
+    onPointerMove: (ev: React.PointerEvent) => {
+      const d = drag.current;
+      if (!d) return;
+      const r = compute(d, ev.clientX);
+      if (r.s !== d.s || r.e !== d.e) d.moved = true;
+      if (d.moved) setPreview({ startTime: toHHMM(r.s), endTime: toHHMM(r.e), minutes: r.e - r.s });
+    },
+    onPointerUp: (ev: React.PointerEvent) => {
+      const d = drag.current;
+      drag.current = null; setActive(false);
+      if (!d) return;
+      ev.stopPropagation();
+      swallow.current = true; window.setTimeout(() => { swallow.current = false; }, 0);
+      const r = compute(d, ev.clientX);
+      if (r.s === d.s && r.e === d.e) { setPreview(null); return; }
+      run(moveShiftDnd({ id: shift.id, startTime: toHHMM(r.s), endTime: toHHMM(r.e) }), () => setPreview(null));
+    },
+    onPointerCancel: () => { drag.current = null; setActive(false); setPreview(null); },
+  });
+  return { handle, preview, active, pending, consumeClick: () => { const v = swallow.current; swallow.current = false; return v; } };
 }
 
 function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HTMLElement; onClose: () => void }) {
@@ -524,6 +593,70 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
           <p className="text-[11px] text-muted">Pour changer de jour ou de salarié : glissez le shift sur la grille.</p>
         </form>
     </Popover>
+  );
+}
+
+/**
+ * Ligne d'un salarié dans la frise du jour (v0.285) : glisser sur une zone vide dessine un nouveau shift
+ * (pas de 15 min, enregistré au lâcher) ; un simple clic ouvre le volet « Nouveau shift ».
+ * Les barres des shifts (enfants) se déplacent et s'étirent elles-mêmes.
+ */
+export function DayTrack({ cell, from, to, note, children }: { cell: CellInfo; from: number; to: number; note?: string | null; children?: ReactNode }) {
+  const g = useGrid();
+  const { pending, run } = useRun();
+  const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x0: number; left: number; width: number; moved: boolean } | null>(null);
+  const [draw, setDraw] = useState<{ s: number; e: number } | null>(null);
+  const canEdit = g.canManage;
+  const at = (clientX: number, d: NonNullable<typeof drag.current>) => {
+    const m = from + ((clientX - d.left) / d.width) * (to - from);
+    return Math.min(Math.max(Math.round(m / 15) * 15, from), to);
+  };
+  const range = (clientX: number, d: NonNullable<typeof drag.current>) => {
+    const a = at(d.x0, d), b = at(clientX, d);
+    return { s: Math.min(a, b), e: Math.max(a, b) };
+  };
+  const pct = (m: number) => `${((m - from) / (to - from)) * 100}%`;
+  const hours: number[] = [];
+  for (let h = Math.ceil(from / 120) * 120; h < to; h += 120) if (h > from) hours.push(h);
+  return (
+    <div ref={ref} data-day-track={`${cell.employeeId ?? `equipe:${cell.team}`}|${cell.date}`}
+      title={canEdit ? "Glisser sur une zone vide pour dessiner un shift, clic pour en ajouter un" : undefined}
+      className={cn("relative h-8 touch-none rounded-md bg-surface-2", canEdit && "cursor-crosshair", pending && "opacity-60")}
+      onPointerDown={(ev) => {
+        if (!canEdit || ev.button !== 0) return;
+        const t = ev.target as HTMLElement;
+        if (t !== ev.currentTarget && t.dataset.trackBg === undefined) return;
+        const r = ev.currentTarget.getBoundingClientRect();
+        ev.currentTarget.setPointerCapture(ev.pointerId);
+        drag.current = { x0: ev.clientX, left: r.left, width: r.width, moved: false };
+      }}
+      onPointerMove={(ev) => {
+        const d = drag.current;
+        if (!d) return;
+        const r = range(ev.clientX, d);
+        if (r.e - r.s >= 15) { d.moved = true; setDraw(r); }
+      }}
+      onPointerUp={(ev) => {
+        const d = drag.current;
+        drag.current = null;
+        if (!d) return;
+        const r = range(ev.clientX, d);
+        if (!d.moved || r.e - r.s < 15) { setDraw(null); g.openCreate(cell); return; }
+        const hh = (m: number) => { const x = ((m % 1440) + 1440) % 1440; return `${pad2(Math.floor(x / 60))}:${pad2(x % 60)}`; };
+        run(quickSaveShift({ establishmentId: g.establishmentId, employeeId: cell.employeeId, team: cell.employeeId ? null : cell.team, date: cell.date, startTime: hh(r.s), endTime: hh(r.e), breakMinutes: "", tag: "" }), () => setDraw(null));
+      }}
+      onPointerCancel={() => { drag.current = null; setDraw(null); }}>
+      {hours.map((h) => <span key={h} aria-hidden data-track-bg className="absolute inset-y-0 w-px bg-border/70" style={{ left: pct(h) }} />)}
+      {note && <span data-track-bg className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-[11px] italic text-muted">{note}</span>}
+      {children}
+      {draw && (
+        <div data-track-draw className="num pointer-events-none absolute inset-y-0 z-[2] flex items-center justify-center overflow-hidden whitespace-nowrap rounded-md border-2 border-dashed border-accent bg-accent/15 text-[11px] font-semibold text-accent"
+          style={{ left: pct(draw.s), width: pct(from + draw.e - draw.s) }}>
+          {hmLabel(toHHMM(draw.s))} - {hmLabel(toHHMM(draw.e))} · {durLabel(draw.e - draw.s)}
+        </div>
+      )}
+    </div>
   );
 }
 
