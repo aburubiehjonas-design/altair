@@ -67,6 +67,9 @@ Registres et administration (v0.162, 01/12/2026) : registres EPI, incendie, cont
 Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-dessert à choix et suppléments, commandes du jour (qui commander, combien, au colis, rappel du matin), annulation de réservation par le client depuis un lien. Suite possible : prévision des commandes par les réservations.
 
 ## Prochaines étapes recommandées (ordre)
+- ✓ 08/12/2026 (v0.271) : contrats CDI remplis depuis les trames de l'avocat (Administration ALTAIR › Contrats), PDF à signer et Word. Reste : trames d'avenants et d'attestations.
+- ✓ 08/12/2026 (v0.272) : plannings envoyés à signer par semaine ou par mois, signature gardée (un clic), preuve de chaque signature, date et heure sous les signatures des documents.
+- ✓ 08/12/2026 (v0.273) : shifts prédéfinis en coupure, couleur du shift gardée en ajoutant un repas.
 - ✓ 06/12/2026 (v0.237) : « Mon planning », documents du salarié (contrat, fiches de paie, envoi d'un arrêt maladie).
 - ✓ 06/12/2026 (v0.235) : application salarié « Mon planning » (son planning seulement, mot de passe choisi par le responsable, icône installable).
 - ✓ 06/12/2026 (v0.224) : une icône par module sur l'écran d'accueil (HACCP, Achats, Planning, Pointeuse), retour sur le module après connexion.

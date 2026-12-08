@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PlanningError, addShiftFromTemplate, createShift, deleteShiftsById, moveAbsences, deleteShift, deleteShiftTemplate, deleteShifts, duplicateWeek, moveShift, removeAbsence, saveDayNote, saveShiftTemplate, setAbsence, setWeekBudget, setWeekPublished, unvalidateShift, updateShift, validateDay, validateShift } from "@/lib/services/planning";
+import { PlanningError, addShiftFromTemplate, createShift, createSplitShift, deleteShiftsById, moveAbsences, deleteShift, deleteShiftTemplate, deleteShifts, duplicateWeek, moveShift, removeAbsence, saveDayNote, saveShiftTemplate, setAbsence, setWeekBudget, setWeekPublished, unvalidateShift, updateShift, validateDay, validateShift } from "@/lib/services/planning";
 import { addDays, mondayOf } from "@/lib/team/planning";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
@@ -180,7 +180,8 @@ export async function quickSaveShift(input: QuickShift): Promise<DndResult> {
   const data = {
     establishmentId: String(input.establishmentId), employeeId: input.employeeId ? String(input.employeeId) : null, team: input.team ? String(input.team) : null,
     date: String(input.date), startTime: String(input.startTime), endTime: String(input.endTime), breakMinutes: String(input.breakMinutes ?? ""), tag: String(input.tag ?? ""),
-    note: input.note == null ? "" : String(input.note), color: input.color == null ? "" : String(input.color),
+    // Non transmises (fenêtre du shift sur la grille) : gardées telles quelles à la modification.
+    note: input.note === undefined ? (input.id ? undefined : "") : String(input.note ?? ""), color: input.color === undefined ? (input.id ? undefined : "") : String(input.color ?? ""),
     ...(input.meals != null ? { meals: String(input.meals) } : {}),
   };
   try { if (input.id) await updateShift(s.ctx, String(input.id), data); else await createShift(s.ctx, data); } catch (e) { return dndError(e); }
@@ -194,6 +195,7 @@ export async function quickSaveShift(input: QuickShift): Promise<DndResult> {
  */
 export async function quickCreateShifts(input: {
   establishmentId: string; employeeIds: string[]; team: string | null; dates: string[]; startTime: string; endTime: string;
+  /** v0.273 : coupure, second shift du même jour. */ resumeStart?: string; resumeEnd?: string;
   breaks: { minutes: string; paid: boolean }[]; meals: string; tag: string; note: string;
 }): Promise<DndResult> {
   const s = await requirePage("team.manage");
@@ -207,12 +209,17 @@ export async function quickCreateShifts(input: {
   const paid = breaks.filter((b) => b.paid).map((b) => `${b.minutes} min`);
   const note = [String(input.note ?? "").trim(), paid.length ? `Pause rémunérée : ${paid.join(" + ")}` : ""].filter(Boolean).join(" · ");
   const base = { establishmentId: String(input.establishmentId), startTime: String(input.startTime), endTime: String(input.endTime), breakMinutes: unpaid, tag: String(input.tag ?? ""), note, meals: String(input.meals ?? "") };
+  const rs = String(input.resumeStart ?? ""), re = String(input.resumeEnd ?? "");
+  if (!!rs !== !!re) return { ok: false, message: "Coupure : indiquez la reprise et la fin." };
   const targets = ids.length ? ids.map((id) => ({ employeeId: id, team: null })) : [{ employeeId: null, team: input.team ? String(input.team) : null }];
   let created = 0;
   const errors: string[] = [];
   for (const t of targets) for (const date of dates) {
-    try { await createShift(s.ctx, { ...base, ...t, date }); created++; }
-    catch (e) { const m = dndError(e).message; if (!errors.includes(m)) errors.push(m); }
+    try {
+      if (!rs) { await createShift(s.ctx, { ...base, ...t, date }); created++; continue; }
+      await createSplitShift(s.ctx, { ...base, ...t, date }, { startTime: rs, endTime: re });
+      created += 2;
+    } catch (e) { const m = dndError(e).message; if (!errors.includes(m)) errors.push(m); }
   }
   if (created) revalidatePath("/planning");
   if (!created) return { ok: false, message: errors[0] ?? "Aucun shift créé." };
@@ -265,7 +272,7 @@ export async function addFromTemplateAction(_p: ActionState, f: FormData): Promi
 export async function saveTemplateAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    await saveShiftTemplate(s.ctx, str(f, "id") || null, { establishmentId: str(f, "establishmentId"), name: str(f, "name"), team: str(f, "team"), startTime: str(f, "startTime"), endTime: str(f, "endTime"), breakMinutes: str(f, "breakMinutes"), tag: str(f, "tag"), color: str(f, "color") });
+    await saveShiftTemplate(s.ctx, str(f, "id") || null, { establishmentId: str(f, "establishmentId"), name: str(f, "name"), team: str(f, "team"), startTime: str(f, "startTime"), endTime: str(f, "endTime"), resumeStart: str(f, "resumeStart"), resumeEnd: str(f, "resumeEnd"), breakMinutes: str(f, "breakMinutes"), tag: str(f, "tag"), color: str(f, "color") });
   } catch (e) { return toError(e); }
   revalidatePath("/planning");
   revalidatePath("/planning/modeles");

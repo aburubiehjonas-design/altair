@@ -1,12 +1,13 @@
 import Link from "next/link";
 
-type Tab = "clients" | "commandes" | "avoirs" | "fiches" | "inventaires" | "site" | "achats" | "affichage" | "equipe";
+type Tab = "clients" | "commandes" | "avoirs" | "fiches" | "inventaires" | "site" | "achats" | "affichage" | "contrats" | "equipe";
 /**
- * Onglets de l'espace administrateur ALTAIR : Clients · Commandes · Avoirs · Fiches techniques · Inventaires · Site · Base Achats · Fonds d'affiche · Équipe.
+ * Onglets de l'espace administrateur ALTAIR : Clients · Commandes · Avoirs · Fiches techniques · Inventaires · Site · Base Achats · Fonds d'affiche · Contrats · Équipe.
+ * Contrats (v0.271) : trames de l'avocat, super-administrateur et pôle RH & Planning.
  * Super-administrateur : tous. Membre d'un pôle : Clients (ceux de son module), plus la supervision Achats (v0.242 : commandes,
  * avoirs, fiches techniques et inventaires de tous les établissements) et la Base Achats pour le pôle Achats.
  */
-export function PlatformTabs({ active, admin = true, achats = true }: { active: Tab; admin?: boolean; achats?: boolean }) {
+export function PlatformTabs({ active, admin = true, achats = true, rh = false }: { active: Tab; admin?: boolean; achats?: boolean; rh?: boolean }) {
   const tab = (key: Tab, href: string, label: string) => (
     <Link href={href} aria-current={active === key ? "page" : undefined}
       className={active === key ? "rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-white" : "rounded-full px-3.5 py-1.5 text-[13px] font-medium text-muted hover:bg-surface-2 hover:text-fg"}>{label}</Link>
@@ -21,6 +22,7 @@ export function PlatformTabs({ active, admin = true, achats = true }: { active: 
       {admin && tab("site", "/plateforme/site", "Site")}
       {(admin || achats) && tab("achats", "/plateforme/achats", "Base Achats")}
       {admin && tab("affichage", "/plateforme/affichage", "Fonds d'affiche")}
+      {(admin || rh) && tab("contrats", "/plateforme/contrats", "Contrats")}
       {admin && tab("equipe", "/plateforme/equipe", "Équipe")}
     </nav>
   );

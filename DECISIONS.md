@@ -415,3 +415,9 @@
 **Décision** : `layoutPoster` (règle pure) produit des opérations en millimètres ; le navigateur les peint sur un canvas pour l'aperçu et le PNG, le serveur les écrit avec pdf-lib. Les textes sont mesurés avec les métriques AFM des polices standard (Helvetica, Times) des deux côtés, donc l'ajustement automatique est identique à l'écran et au PDF. Couleurs en RVB (les imprimeurs en ligne convertissent) ; TrimBox/BleedBox renseignées.
 **Conséquences** : deux familles de polices seulement (Moderne, Classique) et le jeu de caractères WinAnsi (français complet, €, œ ; émojis retirés). Polices de marque et CMJN : plus tard si un imprimeur l'exige (K-369).
 
+## ADR-237 — Trames de contrats de l'avocat intégrées, remplaçables depuis l'administration (v0.271, 08/12/2026)
+
+- **Contexte** : le porteur fournit 21 trames Word de CDI rédigées par son avocat, zones à compléter en rouge, pour tous les restaurants. Le dépôt est public ; le porteur a demandé de les intégrer directement (« pas besoin d'être privées », 08/12).
+- **Décision** : les trames sont dans `trames/cdi` (copiées dans l'image Docker) et lues une fois au démarrage ; une trame déposée dans l'administration ALTAIR (super-administrateur ou pôle RH & Planning, table de plateforme `platform_contract_trames`) remplace celle du poste. ALTAIR remplit les runs rouges (`src/lib/team/contract-trames.ts`, lecture XML du .docx sans dépendance) et refuse toute zone qu'il ne connaît pas ; il produit des blocs PDF (signature électronique existante) et le Word d'origine rempli.
+- **Conséquences** : un nouveau texte de l'avocat se redépose sans nouvelle version ; un nouveau type de zone rouge demande une évolution du code (la trame est refusée au dépôt en attendant).
+- **Réversible** : oui.

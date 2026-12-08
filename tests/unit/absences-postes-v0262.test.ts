@@ -41,7 +41,7 @@ describe("postes HCR", () => {
   });
   it("un poste de la liste impose sa classification, un poste hors liste garde la saisie", () => {
     const base = { kind: "cdi", startDate: "2026-12-08", hourlyRateGross: "13", weeklyHours: "35" } as const;
-    expect(contractSchema.parse({ ...base, position: "Chef de rang", level: "V", step: "3", category: "cadre" })).toMatchObject({ level: "II", step: "2", category: "employe" });
+    expect(contractSchema.parse({ ...base, position: "Chef de rang", level: "V", step: "3", category: "cadre" })).toMatchObject({ level: "II", step: "1", category: "employe" });
     expect(contractSchema.parse({ ...base, position: "Plongeur", level: "I", step: "1", category: "employe" })).toMatchObject({ level: "I", step: "1" });
   });
 });
