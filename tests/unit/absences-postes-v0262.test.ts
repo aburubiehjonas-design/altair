@@ -35,7 +35,7 @@ describe("codes d'absence de l'export comptable", () => {
 describe("postes HCR", () => {
   it("liste du porteur sans poste cadre", () => {
     expect(HCR_POSITIONS).toHaveLength(21);
-    expect(HCR_POSITIONS.some((p) => p.category === "cadre")).toBe(false);
+    expect(HCR_POSITIONS.some((p) => (p.category as string) === "cadre")).toBe(false);
     expect(hcrPosition("Serveur")).toMatchObject({ pole: "Salle", level: "I", step: "2", category: "employe" });
     expect(hcrPosition("Sous-chef")).toMatchObject({ level: "IV", step: "1", category: "agent_maitrise" });
   });
