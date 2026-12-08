@@ -1,10 +1,11 @@
 /**
  * Planning du mois en PDF (A4 paysage), pour la ou le comptable : un tableau unique, salariés groupés par poste à
  * gauche, une colonne par jour du 1er à la fin du mois. Chaque case : heures du jour (jour travaillé), « R » (repos),
- * code coloré pour une absence (« MA » arrêt maladie, « CP » congé payé…), « - » hors contrat. Légende en bas de page.
+ * code coloré pour une absence (« AM » arrêt maladie, « CP » congé payé…), « - » hors contrat. Légende en bas de page.
  * Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import { payRule } from "./absence-rules";
 
 /** Style d'une case : travail, repos, hors contrat, ou un type d'absence (code de `ABSENCE_KINDS`). */
 export type CellStyle = "work" | "rest" | "off" | string;
@@ -34,7 +35,7 @@ export const GRID_CODES: Record<string, { code: string; label: string; bg: strin
   off: { code: "-", label: "Hors contrat (avant l'embauche ou après la sortie)", bg: "#FFFFFF", fg: "#B4B4B8" },
   repos_hebdo: { code: "R", label: "Repos hebdomadaire", bg: "#ECEAE4", fg: "#6B6B70" },
   conge_paye: { code: "CP", label: "Congé payé", bg: "#D9EEDD", fg: "#1F6B3A" },
-  maladie: { code: "MA", label: "Arrêt maladie", bg: "#F8D5D6", fg: "#A3242A" },
+  maladie: { code: "AM", label: "Arrêt maladie", bg: "#F8D5D6", fg: "#A3242A" },
   accident_travail: { code: "AT", label: "Accident du travail", bg: "#F6D9C4", fg: "#9A4A12" },
   accident_trajet: { code: "ATJ", label: "Accident de trajet", bg: "#F6D9C4", fg: "#9A4A12" },
   recuperation: { code: "RC", label: "Repos compensateur", bg: "#DCE6F5", fg: "#0C3974" },
@@ -55,6 +56,15 @@ export const GRID_CODES: Record<string, { code: string; label: string; bg: strin
   conge_maternite: { code: "MAT", label: "Congé maternité", bg: "#E6E0F3", fg: "#4B3A7A" },
   conge_paternite: { code: "PAT", label: "Congé paternité", bg: "#E6E0F3", fg: "#4B3A7A" },
   conge_naissance: { code: "NAI", label: "Congé de naissance", bg: "#E6E0F3", fg: "#4B3A7A" },
+  maladie_pro: { code: "MP", label: "Maladie professionnelle", bg: "#F6D9C4", fg: "#9A4A12" },
+  temps_partiel_therapeutique: { code: "TPT", label: "Temps partiel thérapeutique", bg: "#F8D5D6", fg: "#A3242A" },
+  conge_naissance_supp: { code: "CSN", label: "Congé supplémentaire de naissance", bg: "#E6E0F3", fg: "#4B3A7A" },
+  conge_adoption: { code: "ADO", label: "Congé d'adoption", bg: "#E6E0F3", fg: "#4B3A7A" },
+  enfant_malade: { code: "CEM", label: "Congé enfant malade", bg: "#E6E0F3", fg: "#4B3A7A" },
+  presence_parentale: { code: "CPP", label: "Congé de présence parentale", bg: "#E6E0F3", fg: "#4B3A7A" },
+  proche_aidant: { code: "CPAI", label: "Congé de proche aidant", bg: "#E6E0F3", fg: "#4B3A7A" },
+  mise_a_pied: { code: "MAP", label: "Mise à pied", bg: "#FBE3C8", fg: "#8A3B00" },
+  greve: { code: "GR", label: "Grève", bg: "#FBE3C8", fg: "#8A3B00" },
   noshow: { code: "NV", label: "Non venu (shift prévu, absence constatée)", bg: "#FBE3C8", fg: "#8A3B00" },
 };
 export const gridStyle = (s: CellStyle) => GRID_CODES[s] ?? { code: "AU", label: "Autre absence", bg: "#E6E0F3", fg: "#4B3A7A" };
@@ -64,6 +74,17 @@ function cleaner(font: PDFFont) {
   return (t: string) => [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"').replace(/[–—−]/g, "-")]
     .map((c) => (charset.has(c.codePointAt(0)!) ? c : "?")).join("");
 }
+/** Découpe un texte en lignes d'au plus `width` points. */
+function wrap(text: string, font: PDFFont, size: number, width: number) {
+  const out: string[] = [];
+  let cur = "";
+  for (const w of text.split(/\s+/)) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (cur && font.widthOfTextAtSize(next, size) > width) { out.push(cur); cur = w; } else cur = next;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
 function fit(text: string, font: PDFFont, size: number, width: number) {
   if (font.widthOfTextAtSize(text, size) <= width) return text;
   let t = text;
@@ -71,7 +92,7 @@ function fit(text: string, font: PDFFont, size: number, width: number) {
   return `${t}...`;
 }
 
-/** Totaux en jours par code (« R », « CP », « MA »…) d'une ligne ; une demi-journée compte 0,5. */
+/** Totaux en jours par code (« R », « CP », « AM »…) d'une ligne ; une demi-journée compte 0,5. */
 export function rowCounts(cells: MonthGridCell[]) {
   const out = new Map<string, number>();
   const add = (style: CellStyle, n: number) => { const c = gridStyle(style === "repos_hebdo" ? "rest" : style).code; out.set(c, (out.get(c) ?? 0) + n); };
@@ -82,7 +103,7 @@ export function rowCounts(cells: MonthGridCell[]) {
   return out;
 }
 /**
- * Ce que le PDF et l'Excel partagent : légende (styles présents), colonnes de totaux par code (R, CP, MA toujours, puis
+ * Ce que le PDF et l'Excel partagent : légende (styles présents), colonnes de totaux par code (R, CP, AM toujours, puis
  * les autres présents), totaux par ligne et pour l'équipe.
  */
 export function gridSummary(p: MonthGridInput) {
@@ -96,7 +117,9 @@ export function gridSummary(p: MonthGridInput) {
   const hasBank = allRows.some((r) => r.bank !== undefined);
   const sum = (code: string) => allRows.reduce((n, r) => n + (counts.get(r)!.get(code) ?? 0), 0);
   const workedAll = allRows.reduce((n, r) => n + r.workedDays, 0);
-  return { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll };
+  // v0.264 : règle de paie de chaque code présent dans le mois (absences et repos), pour la ou le comptable.
+  const rules = legend.filter((l) => l.key !== "work" && l.key !== "off").map((l) => ({ ...l, rule: payRule(l.key), days: sum(l.code) }));
+  return { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules };
 }
 
 export const fmtCount = (n: number) => (n ? String(n).replace(".", ",") : "");
@@ -118,7 +141,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     pg.drawText(s, { x: x + dx, y, size, font, color: o.color ?? INK });
   };
 
-  const { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll } = gridSummary(p);
+  const { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules } = gridSummary(p);
   const legendRows = Math.ceil(legend.length / 4) + (hasHalf ? 1 : 0);
   const legendH = 24 + legendRows * 13 + 22;
 
@@ -238,7 +261,40 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     }
     put(pg, `Heures : planifiées, pauses déduites ; réelles pour un shift validé. Colonnes de droite : nombre de jours par type dans le mois${hasBank ? " ; Bande d'heures : solde du compteur en fin de mois" : ""}. Document de gestion établi à partir du planning, pour préparer la paie.`,
       M, M, { size: 6.5, color: MUTED, width: W - 2 * M - 150 });
-    put(pg, `ALTAIR · ${p.generatedAt} · ${pi + 1}/${chunks.length}`, W - M - 150, M, { size: 6.5, color: MUTED, width: 150, align: "right" });
+    put(pg, `ALTAIR · ${p.generatedAt} · ${pi + 1}/${chunks.length + 1}`, W - M - 150, M, { size: 6.5, color: MUTED, width: 150, align: "right" });
   });
+
+  // Dernière page : règles de paie des codes présents dans le mois (v0.264).
+  let pg = doc.addPage([W, H]);
+  const ruleHeader = (title: string) => {
+    pg.drawRectangle({ x: M, y: H - M - 4, width: 22, height: 4, color: NAVY });
+    pg.drawRectangle({ x: M + 22, y: H - M - 4, width: 8, height: 4, color: RED });
+    put(pg, title, M, H - M - 24, { size: 16, font: bold });
+    put(pg, `${p.establishment} · ${p.monthLabel}`, M, H - M - 39, { size: 9, color: MUTED, width: 400 });
+  };
+  ruleHeader("Règles de paie des absences du mois");
+  const codeW = 34, labelW = 150, daysColW = 40, textX = M + codeW + labelW + daysColW + 12, textW = W - M - textX;
+  let ry = H - M - 62;
+  put(pg, "Code", M, ry, { size: 7.5, font: bold, color: MUTED });
+  put(pg, "Type", M + codeW + 6, ry, { size: 7.5, font: bold, color: MUTED });
+  put(pg, "Jours", M + codeW + labelW, ry, { size: 7.5, font: bold, color: MUTED, width: daysColW, align: "center" });
+  put(pg, "Règle à appliquer en paie", textX, ry, { size: 7.5, font: bold, color: MUTED });
+  ry -= 6;
+  pg.drawLine({ start: { x: M, y: ry }, end: { x: W - M, y: ry }, thickness: 1, color: NAVY });
+  for (const l of rules) {
+    const lines = wrap(clean(l.rule), reg, 8, textW);
+    const h = Math.max(16, lines.length * 10.5 + 6);
+    if (ry - h < M + 30) { pg = doc.addPage([W, H]); ruleHeader("Règles de paie (suite)"); ry = H - M - 62; }
+    pg.drawRectangle({ x: M, y: ry - 14, width: codeW - 6, height: 11, color: hex(l.bg), borderColor: GRID, borderWidth: 0.4 });
+    put(pg, l.code, M, ry - 11, { size: l.code.length > 3 ? 6 : 7, font: bold, color: hex(l.fg), width: codeW - 6, align: "center" });
+    put(pg, l.label, M + codeW + 6, ry - 11, { size: 8, font: bold, width: labelW - 12 });
+    put(pg, fmtCount(l.days) || "0", M + codeW + labelW, ry - 11, { size: 8, width: daysColW, align: "center" });
+    lines.forEach((t, i) => put(pg, t, textX, ry - 11 - i * 10.5, { size: 8 }));
+    ry -= h;
+    pg.drawLine({ start: { x: M, y: ry }, end: { x: W - M, y: ry }, thickness: 0.4, color: GRID });
+  }
+  put(pg, "Repères du droit du travail et de la CCN HCR (vérifiés le 08/12/2026) : le gestionnaire de paie confirme le traitement exact selon l'ancienneté, la prévoyance et les accords de l'entreprise.",
+    M, M, { size: 6.5, color: MUTED, width: W - 2 * M - 150 });
+  put(pg, `ALTAIR · ${p.generatedAt}`, W - M - 150, M, { size: 6.5, color: MUTED, width: 150, align: "right" });
   return doc.save();
 }

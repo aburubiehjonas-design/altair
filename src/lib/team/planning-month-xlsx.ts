@@ -53,7 +53,7 @@ const NAVY = "#0C3974", RED = "#C42F33", MUTED = "#73737A", BAND = "#F4F0E6", WE
 
 export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
   const st = styles();
-  const { legend, countCols, counts, hasHalf, hasBank, sum, workedAll } = gridSummary(p);
+  const { legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules } = gridSummary(p);
   const nd = p.days.length;
   // Colonnes : A salarié, B contrat, puis les jours, Heures, Jours trav., [Bande], un total par code.
   const cDay = (i: number) => 2 + i, cHours = 2 + nd, cDays = cHours + 1, cBank = cDays + 1, cCnt = (k: number) => cDays + 1 + (hasBank ? 1 : 0) + k;
@@ -139,6 +139,17 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
   };
   for (const l of legend) legendLine(l.code, st.id({ bg: l.bg, fg: l.fg, bold: l.key !== "work", border: true, align: "center" }), l.label);
   if (hasHalf) legendLine(`4h ½${GRID_CODES.maladie!.code}`, st.id({ bg: GRID_CODES.maladie!.bg, border: true, align: "center", size: 9 }), "Demi-journée d'absence (comptée 0,5 jour dans les totaux), avec les heures travaillées ce jour-là");
+  // Règles de paie des codes présents dans le mois (v0.264) : code, jours du mois, règle.
+  r += 1; rows.push(`<row r="${r}"/>`);
+  row([{ c: 0, v: "Règles de paie des absences du mois", s: st.id({ bold: true, fg: NAVY, size: 11 }) }]);
+  for (const l of rules) {
+    row([{ c: 0, v: l.code, s: st.id({ bg: l.bg, fg: l.fg, bold: true, border: true, align: "center" }) },
+      { c: 1, v: fmtCount(l.days) || "0", s: st.id({ align: "center" }) },
+      { c: 2, v: `${l.label} : ${l.rule}`, s: st.id({ wrap: true }) }]);
+    merges.push(`C${r}:${col(Math.min(last, 30))}${r}`);
+  }
+  r += 1; rows.push(`<row r="${r}"/>`);
+  row([{ c: 0, v: "Repères du droit du travail et de la CCN HCR (vérifiés le 08/12/2026) : le gestionnaire de paie confirme le traitement exact.", s: st.id({ fg: MUTED, size: 9 }) }]);
   r += 1; rows.push(`<row r="${r}"/>`);
   row([{ c: 0, v: `Heures : planifiées, pauses déduites ; réelles pour un shift validé. Colonnes de droite : nombre de jours par type dans le mois${hasBank ? " ; Bande d'heures : solde du compteur en fin de mois" : ""}. Document de gestion établi à partir du planning, pour préparer la paie. ALTAIR · ${p.generatedAt}`, s: st.id({ fg: MUTED, size: 9 }) }]);
 

@@ -46,11 +46,11 @@ describe("export du mois", () => {
     expect(cells[4]).toEqual({ text: "R", style: "rest" });
     expect(cells[6]).toEqual({ text: "CP", style: "conge_paye" });
     expect(cells[8]).toEqual({ text: "R", style: "rest" });
-    expect(cells[9]).toEqual({ text: "MA", style: "maladie", halfDay: true });
+    expect(cells[9]).toEqual({ text: "AM", style: "maladie", halfDay: true });
     expect(cells[28]).toEqual({ text: "4h", style: "work" });
     expect(d.groups[0]!.rows[0]).toMatchObject({ contract: "35h", hours: "14h30", workedDays: 2 });
-    // Totaux par type : 3 → 31 déc. sous contrat = 29 jours ; 2 travaillés, 2 CP, 0,5 MA → 24 repos (dont le repos hebdo).
-    expect(Object.fromEntries(rowCounts(cells))).toEqual({ R: 24, CP: 2, MA: 0.5 });
+    // Totaux par type : 3 → 31 déc. sous contrat = 29 jours ; 2 travaillés, 2 CP, 0,5 AM → 24 repos (dont le repos hebdo).
+    expect(Object.fromEntries(rowCounts(cells))).toEqual({ R: 24, CP: 2, AM: 0.5 });
     expect(d.totalHours).toBe("14h30");
   });
 
@@ -68,7 +68,7 @@ describe("export du mois", () => {
     expect(x.fileName).toBe("planning-2026-12.xlsx");
     const files = unzipSync(x.bytes);
     const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
-    for (const t of ["Planning décembre 2026", "Contrat h/sem", "7h ½MA", "TOTAL", "Légende", "Arrêt maladie", "35h"]) expect(sheet).toContain(t);
+    for (const t of ["Planning décembre 2026", "Contrat h/sem", "7h ½AM", "TOTAL", "Légende", "Arrêt maladie", "35h"]) expect(sheet).toContain(t);
     expect(strFromU8(files["xl/styles.xml"]!)).toContain("FFF8D5D6"); // fond de l'arrêt maladie, comme sur le PDF
     await expect(monthPlanningData(A.ctx, est, "2026-13")).rejects.toThrow(/Mois invalide/);
     await expect(monthPlanningData(B.ctx, est, "2026-12")).rejects.toThrow();

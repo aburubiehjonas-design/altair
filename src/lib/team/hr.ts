@@ -29,6 +29,37 @@ export const categoryLabel = (c: string) => CATEGORIES.find((x) => x.code === c)
 export const HCR_LEVELS = ["I", "II", "III", "IV", "V"] as const;
 export const HCR_STEPS = ["1", "2", "3"] as const;
 
+/**
+ * Postes proposés à la création d'un contrat (liste du porteur, 2026-12-08) : pôle, statut et classification HCR
+ * (niveau-échelon à mettre au contrat). Choisir un poste préremplit niveau, échelon et statut, qui restent modifiables.
+ * Les postes cadres sont volontairement absents de la liste.
+ */
+export const HCR_POSITIONS = [
+  { pole: "Salle", label: "Serveur", category: "employe", level: "I", step: "2" },
+  { pole: "Salle", label: "Chef de rang", category: "employe", level: "II", step: "2" },
+  { pole: "Salle", label: "1er chef de rang", category: "employe", level: "III", step: "1" },
+  { pole: "Salle", label: "Assistant manager", category: "employe", level: "III", step: "2" },
+  { pole: "Salle", label: "Manager junior", category: "agent_maitrise", level: "IV", step: "1" },
+  { pole: "Salle", label: "Manager de restaurant", category: "agent_maitrise", level: "IV", step: "2" },
+  { pole: "Salle", label: "Directeur adjoint", category: "agent_maitrise", level: "IV", step: "3" },
+  { pole: "Salle", label: "Directeur de salle", category: "agent_maitrise", level: "IV", step: "3" },
+  { pole: "Salle", label: "Directeur de restaurant", category: "agent_maitrise", level: "IV", step: "3" },
+  { pole: "Bar", label: "Barman", category: "employe", level: "II", step: "1" },
+  { pole: "Bar", label: "1er barman", category: "employe", level: "II", step: "2" },
+  { pole: "Bar", label: "Chef barman", category: "employe", level: "III", step: "1" },
+  { pole: "Accueil", label: "Hôtesse d'accueil", category: "employe", level: "I", step: "2" },
+  { pole: "Accueil", label: "Responsable hôtesse", category: "employe", level: "II", step: "2" },
+  { pole: "Cuisine", label: "Employé polyvalent", category: "employe", level: "I", step: "2" },
+  { pole: "Cuisine", label: "Demi-chef de partie", category: "employe", level: "II", step: "2" },
+  { pole: "Cuisine", label: "Chef de partie", category: "employe", level: "III", step: "1" },
+  { pole: "Cuisine", label: "Sous-chef junior", category: "employe", level: "III", step: "3" },
+  { pole: "Cuisine", label: "Sous-chef", category: "agent_maitrise", level: "IV", step: "1" },
+  { pole: "Cuisine", label: "Chef adjoint", category: "agent_maitrise", level: "IV", step: "3" },
+  { pole: "Cuisine", label: "Chef de cuisine", category: "agent_maitrise", level: "IV", step: "3" },
+] as const;
+export const HCR_POLES = ["Salle", "Bar", "Accueil", "Cuisine"] as const;
+export const hcrPosition = (label: string | null | undefined) => HCR_POSITIONS.find((p) => p.label === label) ?? null;
+
 export const CDD_REASONS = [
   { code: "remplacement", label: "Remplacement d'un salarié absent" },
   { code: "accroissement", label: "Accroissement temporaire d'activité" },
