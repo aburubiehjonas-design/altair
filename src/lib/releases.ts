@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.295.0",
+    date: "2026-12-08",
+    title: "RH & Planning : le sous-menu RH",
+    highlights: [
+      { text: "Nouvelle page RH dans RH & Planning, avec 5 onglets : À surveiller, Congés payés, Bande d'heures, Acomptes et Absences.", href: "/rh" },
+      { text: "À surveiller : fins de période d'essai et de CDD, titres de séjour, visites médicales, entretiens professionnels, DPAE, congés N-1 à solder, chiffres clés du mois.", href: "/rh" },
+      { text: "Congés payés mois par mois : ce qui était acquis et pris les mois passés, et la projection des mois à venir avec les congés déjà posés.", href: "/rh/conges" },
+      { text: "Bande d'heures : corrigez un compteur ou reportez le solde sur l'année suivante, avec un motif.", href: "/rh/bande-heures" },
+      { text: "Acomptes : acceptez ou refusez les demandes, marquez-les versés et téléchargez l'attestation de versement.", href: "/rh/acomptes" },
+    ],
+  },
+  {
     version: "0.294.0",
     date: "2026-12-08",
     title: "Ma carte : modifier la carte par message",

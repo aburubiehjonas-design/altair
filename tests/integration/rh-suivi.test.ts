@@ -1,0 +1,109 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createEmployee } from "@/lib/services/team";
+import { createShift } from "@/lib/services/planning";
+import { HourBankError, addHourBankCorrection, deleteHourBankAdjustment, hourBankBalances, reportHourBank, setHourBank } from "@/lib/services/hour-bank";
+import { PayrollDeductionError, createDeduction, decideAdvance, listAdvances, markAdvancePaid, pendingAdvanceCount } from "@/lib/services/payroll-deductions";
+import { advanceAttestationPdf } from "@/lib/services/advance-attestation";
+import { absencesOfMonth, cpMonthly, rhWatch } from "@/lib/services/rh-overview";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Sous-menu RH (v0.295) : bande d'heures corrigée et reportée, acomptes suivis jusqu'au versement, alertes. Données fictives.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, lea: string, tom: string;
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Suivi");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Suivi SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Suivi Paris" })).id;
+  lea = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Léa", birthName: "Martin",
+    contract: { kind: "cdi", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13", startDate: "2026-11-02", trialEndDate: "2026-12-12" } })).id;
+  tom = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Tom", birthName: "Fictif",
+    contract: { kind: "cdd", position: "Commis de cuisine", weeklyHours: "35", hourlyRateGross: "13", startDate: "2026-11-02", endDate: "2026-12-31", cddReason: "accroissement" } })).id;
+  await setHourBank(A.ctx, est, true);
+  // Léa : 42 h la semaine du 30/11 (5 × 8h24 = 42 h) → +7 h.
+  for (const d of ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]) await createShift(A.ctx, { establishmentId: est, employeeId: lea, date: d, startTime: "09:00", endTime: "17:24" });
+});
+afterAll(async () => { await pool.end(); });
+
+const leaOf = async (asOf = "2026-12-06") => (await hourBankBalances(A.ctx, est, asOf, { includePlanned: true })).find((e) => e.id === lea)!;
+
+describe("bande d'heures : corriger et reporter (v0.295)", () => {
+  it("une correction s'ajoute au solde à sa date ; motif obligatoire ; droits et isolation", async () => {
+    const before = await leaOf();
+    expect(before.balance).toBe(420);
+    await expect(addHourBankCorrection(A.ctx, { establishmentId: est, employeeId: lea, minutes: 120, date: "2026-12-02", reason: "" })).rejects.toThrow(HourBankError);
+    await expect(addHourBankCorrection(as("chef"), { establishmentId: est, employeeId: lea, minutes: 120, date: "2026-12-02", reason: "bulletin" })).rejects.toThrow(PermissionDeniedError);
+    await expect(addHourBankCorrection(B.ctx, { establishmentId: est, employeeId: lea, minutes: 120, date: "2026-12-02", reason: "bulletin" })).rejects.toThrow();
+    await addHourBankCorrection(A.ctx, { establishmentId: est, employeeId: lea, minutes: -120, date: "2026-12-02", reason: "heures payées en novembre" });
+    const after = await leaOf();
+    expect(after.balance).toBe(300);
+    expect(after.corrections).toBe(-120);
+    const [log] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "hour_bank.correct")));
+    expect(log).toBeTruthy();
+  });
+
+  it("le report retire le solde au 31/12 et ouvre l'année suivante avec ; un nouveau report remplace l'ancien ; annulable", async () => {
+    await reportHourBank(A.ctx, { establishmentId: est, employeeId: lea, year: 2026, minutes: 240, reason: "rush des fêtes" });
+    await reportHourBank(A.ctx, { establishmentId: est, employeeId: lea, year: 2026, minutes: 300, reason: "rush des fêtes" });
+    const y = await leaOf();
+    expect(y.reportedOut).toBe(300);
+    expect(y.projected - y.reportedOut!).toBe(0);
+    const next = await leaOf("2027-01-05");
+    expect(next.opening).toBe(300);
+    expect(next.balance).toBe(300);
+    const id = y.adjustments.find((a) => a.kind === "report")!.id;
+    await deleteHourBankAdjustment(A.ctx, id);
+    expect((await leaOf()).reportedOut).toBeNull();
+  });
+});
+
+describe("acomptes : traiter et suivre jusqu'au versement (v0.295)", () => {
+  it("refus avec motif ; acceptation puis versé ; attestation PDF ; isolation", async () => {
+    const a = await createDeduction(A.ctx, { establishmentId: est, employeeId: tom, kind: "acompte", monthFrom: "2026-12", amount: "200", creditor: null, note: null });
+    await db.update(schema.payrollDeductions).set({ status: "demande", decidedAt: null, decidedBy: null }).where(eq(schema.payrollDeductions.id, a.id));
+    const b = await createDeduction(A.ctx, { establishmentId: est, employeeId: lea, kind: "acompte", monthFrom: "2026-12", amount: "500", creditor: null, note: null });
+    await db.update(schema.payrollDeductions).set({ status: "demande", decidedAt: null, decidedBy: null }).where(eq(schema.payrollDeductions.id, b.id));
+    expect(await pendingAdvanceCount(A.ctx, est)).toBe(2);
+    expect((await listAdvances(A.ctx, est, { filter: "a_traiter" })).rows).toHaveLength(2);
+    await decideAdvance(A.ctx, b.id, false, undefined, "plafond");
+    await decideAdvance(A.ctx, a.id, true);
+    await expect(advanceAttestationPdf(A.ctx, a.id)).rejects.toThrow(PayrollDeductionError);
+    await expect(markAdvancePaid(B.ctx, a.id, "2026-12-15")).rejects.toThrow(PayrollDeductionError);
+    await expect(markAdvancePaid(A.ctx, b.id, "2026-12-15")).rejects.toThrow(/accepté/);
+    await markAdvancePaid(A.ctx, a.id, "2026-12-15");
+    const verses = (await listAdvances(A.ctx, est, { filter: "verses" })).rows;
+    expect(verses.map((r) => r.d.paidOn)).toEqual(["2026-12-15"]);
+    expect((await listAdvances(A.ctx, est, { filter: "refuses" })).rows[0]!.d.decisionNote).toBe("plafond");
+    const pdf = await advanceAttestationPdf(A.ctx, a.id);
+    expect(Buffer.from(pdf.bytes).subarray(0, 4).toString()).toBe("%PDF");
+    await expect(listAdvances(as("chef"), est)).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("à surveiller, congés et absences (v0.295)", () => {
+  it("fin d'essai et fin de CDD signalées ; chiffres clés ; DPAE manquante", async () => {
+    const w = await rhWatch(A.ctx, est, "2026-12-08");
+    const keys = w.items.map((i) => i.key);
+    expect(keys).toContain(`essai-${lea}`);
+    expect(keys).toContain(`cdd-${tom}`);
+    expect(w.kpis.inContract).toBe(2);
+    expect(w.kpis.plannedWeekMinutes).toBe(0);
+    expect(w.kpis.absenteeism).toBe("0,0 %");
+  });
+
+  it("congés payés du mois en cours : une ligne par salarié ; absences du mois par type", async () => {
+    const cp = await cpMonthly(A.ctx, est, "2026-12", "2026-12-08");
+    expect(cp.lines.map((l) => l.name).sort()).toEqual(["Léa Martin", "Tom Fictif"]);
+    expect(cp.lines[0]!.row.when).toBe("current");
+    await db.insert(schema.planningAbsences).values({ organizationId: A.org.id, employeeId: tom, date: "2026-12-03", kind: "maladie", part: "journee", createdBy: A.ctx.userId });
+    const abs = await absencesOfMonth(A.ctx, est, "2026-12");
+    expect(abs.lines).toEqual([expect.objectContaining({ id: tom, total: 2, byKind: { maladie: 2 } })]);
+  });
+});

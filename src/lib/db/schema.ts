@@ -4729,6 +4729,11 @@ export const payrollDeductions = pgTable("payroll_deductions", {
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
+  /** Motif de la réponse (ex. « plafond »), montré au salarié (v0.295). */
+  decisionNote: text("decision_note"),
+  /** Acompte versé au salarié (date du virement ou de la remise), v0.295. */
+  paidOn: date("paid_on"),
+  paidBy: uuid("paid_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
 }, (t) => [
   index("payroll_deductions_org_idx").on(t.organizationId),
@@ -4738,6 +4743,35 @@ export const payrollDeductions = pgTable("payroll_deductions", {
   check("payroll_deductions_status_ck", sql`${t.status} IN ('demande', 'accepte', 'refuse')`),
   check("payroll_deductions_amount_ck", sql`${t.amount} > 0`),
   check("payroll_deductions_month_ck", sql`${t.monthFrom} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND (${t.monthTo} IS NULL OR (${t.monthTo} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND ${t.monthTo} >= ${t.monthFrom}))`),
+]);
+
+/**
+ * Bande d'heures : corrections et reports d'une année sur la suivante (v0.295, sous-menu RH). Une correction ajoute ou
+ * retire des minutes au compteur à sa date ; un report retire le solde de l'année `year` au 31/12 et le fait repartir au
+ * 1er janvier suivant. Motif obligatoire, journal d'audit.
+ */
+export const hourBankAdjustments = pgTable("hour_bank_adjustments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  /** Année du compteur concerné (report : année quittée). */
+  year: integer("year").notNull(),
+  /** Date d'effet d'une correction (dans `year`) ; 31/12 pour un report. */
+  effectiveDate: date("effective_date").notNull(),
+  /** Minutes signées : + ajoute au compteur, − en retire. Report : solde emporté sur l'année suivante. */
+  minutes: integer("minutes").notNull(),
+  reason: text("reason").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("hour_bank_adjustments_emp_idx").on(t.employeeId, t.year),
+  index("hour_bank_adjustments_est_idx").on(t.establishmentId),
+  index("hour_bank_adjustments_org_idx").on(t.organizationId),
+  check("hour_bank_adjustments_kind_ck", sql`${t.kind} IN ('correction', 'report')`),
+  check("hour_bank_adjustments_minutes_ck", sql`${t.minutes} <> 0 AND abs(${t.minutes}) <= 60000`),
+  uniqueIndex("hour_bank_adjustments_report_uq").on(t.employeeId, t.year).where(sql`${t.kind} = 'report'`),
 ]);
 
 /** Signature du planning de la semaine par le salarié (v0.267) : une par salarié et par semaine publiée. */

@@ -2,8 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] RH & Planning › RH : À surveiller, congés payés mois par mois, bande d'heures (corriger, reporter), acomptes jusqu'au versement, absences du mois (v0.295).
 - [x] Marketing › Google › Ma fiche : chiffres de la fiche, avis du mois face au mois dernier, compteur vers la note suivante (v0.293) ; chiffres réels dès que Google accorde l'accès.
-- [x] Marketing › Ma carte : modifier la carte par message (retirer, ajouter, renommer, prix, déplacer), Annuler (v0.294).
+- [x] Marketing › Ma carte : modifier la carte par message (retirer, ajouter, renommer, prix, déplacer), Annuler (v0.295).
 - [x] Marketing › Google › Lien et QR code : carte d'avis à imprimer modifiable par message, PDF (v0.292).
 - [x] L'équipe suit le poste du contrat en cours (Salle, Bar, Accueil, Cuisine), le jour où il commence (v0.291).
 - [x] Achats : TVA par produit (0 / 5,5 / 10 / 20 %), proposition automatique pour la Base Achats, TVA et TTC sur les commandes et le PDF (v0.290).

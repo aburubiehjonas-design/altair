@@ -1,0 +1,181 @@
+/**
+ * Sous-menu RH (v0.295) : lectures calculées seules depuis les fiches, contrats, planning, demandes et compteurs.
+ * Aucune saisie : « À surveiller », congés payés mois par mois, absences du mois. Droit team.view ; les données
+ * réservées (titre de séjour, visite médicale) seulement avec team.sensitive.
+ */
+import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { allFor } from "@/lib/db/concurrency";
+import { isActiveOn } from "@/lib/team/hr";
+import { addDays, mondayOf, workedMinutes } from "@/lib/team/planning";
+import { computeCp, type LeaveUnit } from "@/lib/team/leave";
+import { SICKNESS_KINDS, absenteeismRate, cpMonthRow, monthEndOf, watchItems, type CpMonthRow, type WatchEmployee, type WatchItem } from "@/lib/team/rh";
+import { hourBankBalances, hourBankEnabled, hourBankYearEndAlert } from "./hour-bank";
+import { requireEstablishment } from "./scope";
+
+type Contract = typeof schema.employeeContracts.$inferSelect;
+type Employee = typeof schema.employees.$inferSelect;
+
+const fullName = (e: Employee) => `${e.firstName} ${e.lastName || e.birthName}`.trim();
+
+/** Contrat (ou avenant) en vigueur à `day` : le plus récent qui le couvre. */
+const currentOf = (own: Contract[], day: string) => own.filter((c) => isActiveOn(c, day)).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ?? null;
+/** Contrat d'origine (racine des avenants). */
+function rootOf(own: Contract[], c: Contract) {
+  let cur = c;
+  for (let i = 0; i < 50 && cur.amendsId; i++) {
+    const p = own.find((x) => x.id === cur.amendsId);
+    if (!p) break;
+    cur = p;
+  }
+  return cur;
+}
+
+async function baseData(ctx: AccessContext, establishmentId: string, dbx: DB) {
+  const emps = (await dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId))))
+    .filter((e) => !e.archivedAt);
+  const ids = emps.map((e) => e.id);
+  const contracts = ids.length ? await dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, ctx.organizationId), inArray(schema.employeeContracts.employeeId, ids))) : [];
+  return { emps, ids, contracts };
+}
+
+async function leaveUnit(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<LeaveUnit> {
+  const [r] = await dbx.select({ u: schema.leaveSettings.cpUnit }).from(schema.leaveSettings)
+    .where(and(eq(schema.leaveSettings.organizationId, ctx.organizationId), eq(schema.leaveSettings.establishmentId, establishmentId)));
+  return (r?.u as LeaveUnit | undefined) ?? "ouvrables";
+}
+
+export interface RhKpis { inContract: number; entries: number; exits: number; absenteeism: string | null; plannedWeekMinutes: number }
+
+/** Onglet « À surveiller » : alertes du jour et chiffres clés du mois. */
+export async function rhWatch(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb): Promise<{ items: WatchItem[]; kpis: RhKpis; hourBank: boolean }> {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const sensitive = hasPermission(ctx, "team.sensitive");
+  const { emps, ids, contracts } = await baseData(ctx, establishmentId, dbx);
+  const monthStart = `${today.slice(0, 7)}-01`, monthEnd = monthEndOf(today.slice(0, 7)), monday = mondayOf(today);
+  const [absences, adjustments, reviews, pendingSigs, weekShifts, unit, bankOn] = ids.length ? await allFor(dbx, [
+    () => dbx.select({ employeeId: schema.planningAbsences.employeeId, date: schema.planningAbsences.date, kind: schema.planningAbsences.kind, part: schema.planningAbsences.part })
+      .from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, ctx.organizationId), inArray(schema.planningAbsences.employeeId, ids))),
+    () => dbx.select().from(schema.leaveAdjustments).where(and(eq(schema.leaveAdjustments.organizationId, ctx.organizationId), inArray(schema.leaveAdjustments.employeeId, ids))),
+    () => dbx.select({ employeeId: schema.employeeReviews.employeeId, doneOn: schema.employeeReviews.doneOn }).from(schema.employeeReviews)
+      .where(and(eq(schema.employeeReviews.organizationId, ctx.organizationId), inArray(schema.employeeReviews.employeeId, ids), eq(schema.employeeReviews.kind, "professionnel"), eq(schema.employeeReviews.status, "realise"))),
+    () => dbx.select({ employeeId: schema.signatureRequests.employeeId }).from(schema.signatureRequests)
+      .where(and(eq(schema.signatureRequests.organizationId, ctx.organizationId), inArray(schema.signatureRequests.employeeId, ids), eq(schema.signatureRequests.status, "en_attente"))),
+    () => dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.employeeId, ids), gte(schema.shifts.date, monday), lte(schema.shifts.date, addDays(monday, 6)))),
+    () => leaveUnit(ctx, establishmentId, dbx),
+    () => hourBankEnabled(ctx, establishmentId, dbx),
+  ] as const) : [[], [], [], [], [], "ouvrables" as LeaveUnit, false];
+  const bank = bankOn ? await hourBankBalances(ctx, establishmentId, today, { includePlanned: true }, dbx) : [];
+
+  const list: WatchEmployee[] = [];
+  let entries = 0, exits = 0, contractDays = 0, absentHalf = 0;
+  for (const e of emps) {
+    const own = contracts.filter((c) => c.employeeId === e.id);
+    const cur = currentOf(own, today);
+    const roots = own.filter((c) => !c.amendsId);
+    entries += roots.filter((c) => c.startDate >= monthStart && c.startDate <= monthEnd).length;
+    const lastEnd = own.map((c) => c.endDate).filter((d): d is string => !!d).sort().at(-1);
+    if (lastEnd && lastEnd >= monthStart && lastEnd <= monthEnd && !own.some((c) => !c.endDate || c.endDate > lastEnd)) exits++;
+    // Absentéisme : jours sous contrat du 1er du mois à aujourd'hui, demi-journées d'arrêt (maladie, AT, trajet, maladie pro).
+    for (let d = monthStart; d <= today; d = addDays(d, 1)) if (own.some((c) => isActiveOn(c, d))) contractDays++;
+    absentHalf += absences.filter((a) => a.employeeId === e.id && a.date >= monthStart && a.date <= today && SICKNESS_KINDS.has(a.kind)).reduce((n, a) => n + (a.part === "journee" ? 2 : 1), 0);
+    if (!cur) continue;
+    const root = rootOf(own, cur);
+    const ownAbs = absences.filter((a) => a.employeeId === e.id).map((a) => ({ date: a.date, kind: a.kind, part: a.part }));
+    const adj = adjustments.filter((a) => a.employeeId === e.id).map((a) => ({ id: a.id, date: a.effectiveDate, counter: a.counter, amount: a.amount, reason: a.reason }));
+    const cp = computeCp({ contracts: own.map((c) => ({ kind: c.kind, startDate: c.startDate, endDate: c.endDate, weeklyHours: c.weeklyHours })), absences: ownAbs, adjustments: adj, unit, today });
+    const b = bank.find((x) => x.id === e.id);
+    list.push({
+      id: e.id, name: fullName(e), position: cur.position || null,
+      contract: { kind: cur.kind, startDate: cur.startDate, endDate: cur.endDate, trialEndDate: root.trialEndDate ?? cur.trialEndDate },
+      hiredOn: root.startDate,
+      dpaeMissing: !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind) && root.startDate >= addDays(today, -30),
+      workPermitExpiry: sensitive ? e.workPermitExpiry : null,
+      medicalVisitDate: sensitive ? e.medicalVisitDate : null,
+      medicalVisitNextDue: sensitive ? e.medicalVisitNextDue : null,
+      lastProfessionalReview: reviews.filter((r) => r.employeeId === e.id && r.doneOn).map((r) => r.doneOn!).sort().at(-1) ?? null,
+      pendingSignatures: pendingSigs.filter((s) => s.employeeId === e.id).length,
+      cpPrevBalance: cp.eligible ? cp.balancePrev : null,
+      bankYearEnd: b ? b.projected - (b.reportedOut ?? 0) : null,
+    });
+  }
+  // Upcoming contracts (embauche à venir) : DPAE à faire avant le premier jour.
+  for (const e of emps) {
+    const own = contracts.filter((c) => c.employeeId === e.id);
+    if (currentOf(own, today)) continue;
+    const next = own.filter((c) => !c.amendsId && c.startDate > today && c.startDate <= addDays(today, 30)).sort((a, b) => (a.startDate < b.startDate ? -1 : 1))[0];
+    if (next && !next.dpaeStatus && !["stage", "dirigeant"].includes(next.kind)) list.push({ id: e.id, name: fullName(e), position: next.position || null, contract: null, hiredOn: null, dpaeMissing: true,
+      workPermitExpiry: null, medicalVisitDate: null, medicalVisitNextDue: null, lastProfessionalReview: null, pendingSignatures: 0, cpPrevBalance: null, bankYearEnd: null });
+  }
+  const items = watchItems(list, today, { sensitive, yearEndBank: bankOn && hourBankYearEndAlert(today) });
+  return {
+    items, hourBank: bankOn,
+    kpis: { inContract: list.filter((x) => x.contract).length, entries, exits, absenteeism: absenteeismRate(absentHalf, contractDays), plannedWeekMinutes: weekShifts.reduce((n, s) => n + workedMinutes(s), 0) },
+  };
+}
+
+export interface CpMonthLine { id: string; name: string; subtitle: string; row: CpMonthRow }
+
+/** Onglet « Congés payés » : chaque salarié vu à la fin du mois choisi (passé : réel ; en cours et à venir : projection). */
+export async function cpMonthly(ctx: AccessContext, establishmentId: string, month: string, today: string, dbx: DB = defaultDb): Promise<{ unit: LeaveUnit; lines: CpMonthLine[] }> {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) month = today.slice(0, 7);
+  const { emps, ids, contracts } = await baseData(ctx, establishmentId, dbx);
+  const unit = await leaveUnit(ctx, establishmentId, dbx);
+  if (!ids.length) return { unit, lines: [] };
+  const [absences, adjustments] = await allFor(dbx, [
+    () => dbx.select().from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, ctx.organizationId), inArray(schema.planningAbsences.employeeId, ids))),
+    () => dbx.select().from(schema.leaveAdjustments).where(and(eq(schema.leaveAdjustments.organizationId, ctx.organizationId), inArray(schema.leaveAdjustments.employeeId, ids))),
+  ] as const);
+  const last = monthEndOf(month), first = `${month}-01`;
+  const lines: CpMonthLine[] = [];
+  for (const e of emps) {
+    const own = contracts.filter((c) => c.employeeId === e.id);
+    // Salariés sous contrat pendant le mois choisi (ou aujourd'hui pour un mois à venir).
+    const ref = own.filter((c) => c.startDate <= last && (!c.endDate || c.endDate >= first)).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0];
+    if (!ref || ["extra", "stage", "dirigeant"].includes(ref.kind)) continue;
+    const row = cpMonthRow({
+      contracts: own.map((c) => ({ kind: c.kind, startDate: c.startDate, endDate: c.endDate, weeklyHours: c.weeklyHours })),
+      absences: absences.filter((a) => a.employeeId === e.id).map((a) => ({ date: a.date, kind: a.kind, part: a.part })),
+      adjustments: adjustments.filter((a) => a.employeeId === e.id).map((a) => ({ id: a.id, date: a.effectiveDate, counter: a.counter, amount: a.amount, reason: a.reason })),
+      unit, today, month,
+    });
+    const h = ref.weeklyHours ? `${String(Number(ref.weeklyHours)).replace(".", ",")} h` : "";
+    lines.push({ id: e.id, name: fullName(e), subtitle: [ref.position, h].filter(Boolean).join(" · "), row });
+  }
+  return { unit, lines: lines.sort((a, b) => a.name.localeCompare(b.name, "fr")) };
+}
+
+export interface AbsenceMonthLine { id: string; name: string; byKind: Record<string, number>; total: number }
+
+/** Onglet « Absences » : jours d'absence du mois par salarié et par type (demi-journée = 0,5), et demandes en attente. */
+export async function absencesOfMonth(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const { emps, ids } = await baseData(ctx, establishmentId, dbx);
+  if (!ids.length) return { lines: [] as AbsenceMonthLine[], kinds: [] as string[], pending: [] as { id: string; employeeId: string; name: string; kind: string; startDate: string; endDate: string; createdAt: Date }[] };
+  const first = `${month}-01`, last = monthEndOf(month);
+  const [absences, requests] = await allFor(dbx, [
+    () => dbx.select().from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, ctx.organizationId), inArray(schema.planningAbsences.employeeId, ids),
+      gte(schema.planningAbsences.date, first), lte(schema.planningAbsences.date, last))),
+    () => dbx.select().from(schema.absenceRequests).where(and(eq(schema.absenceRequests.organizationId, ctx.organizationId), inArray(schema.absenceRequests.employeeId, ids), eq(schema.absenceRequests.status, "en_attente")))
+      .orderBy(desc(schema.absenceRequests.createdAt)),
+  ] as const);
+  const lines: AbsenceMonthLine[] = [];
+  const kinds = new Set<string>();
+  for (const e of emps) {
+    const mine = absences.filter((a) => a.employeeId === e.id && a.kind !== "repos_hebdo");
+    if (!mine.length) continue;
+    const byKind: Record<string, number> = {};
+    for (const a of mine) { byKind[a.kind] = (byKind[a.kind] ?? 0) + (a.part === "journee" ? 2 : 1); kinds.add(a.kind); }
+    lines.push({ id: e.id, name: fullName(e), byKind, total: Object.values(byKind).reduce((n, v) => n + v, 0) });
+  }
+  const byId = new Map(emps.map((e) => [e.id, fullName(e)]));
+  return {
+    lines: lines.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "fr")), kinds: [...kinds].sort(),
+    pending: requests.map((r) => ({ id: r.id, employeeId: r.employeeId, name: byId.get(r.employeeId) ?? "", kind: r.kind, startDate: r.startDate, endDate: r.endDate, createdAt: r.createdAt })),
+  };
+}

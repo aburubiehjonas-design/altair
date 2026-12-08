@@ -164,6 +164,7 @@ export const EMPLOYEE_EXPORT_TABLES: Record<string, { included: true; file: stri
   sales_server_links: { included: true, file: "noms_de_caisse.csv (associations choisies ; les associations automatiques ne sont pas stockées)" },
   payroll_bonuses: { included: true, file: "primes.csv" },
   payroll_deductions: { included: true, file: "acomptes_saisies.csv" },
+  hour_bank_adjustments: { included: true, file: "bande_heures_corrections.csv (corrections et reports ; le compteur lui-même est recalculé)" },
   planning_signatures: { included: true, file: "signatures_planning.csv (semaines et mois signés, IP, appareil ; le tracé de signature reste chez l'employeur)" },
   employee_signatures: { included: true, file: "signatures_planning.csv (date d'enregistrement de la signature gardée ; le tracé reste chez l'employeur)" },
   planning_signature_requests: { included: true, file: "signatures_planning_envois.csv" },
@@ -281,8 +282,11 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
 
   const PD = schema.payrollDeductions;
   const deds = await dbx.select().from(PD).where(mine(PD)).orderBy(asc(PD.monthFrom));
-  entries.push(csvEntry("acomptes_saisies.csv", ["Type", "Mois", "Jusqu'au mois", "Montant", "Statut", "Créancier", "Note", "Demandé par le salarié", "Créé le", "Décidé le"],
-    deds.map((d) => [d.kind, d.monthFrom, d.monthTo, d.amount, d.status, d.creditor, d.note, d.requestedByEmployee ? "oui" : "non", iso(d.createdAt), iso(d.decidedAt)])));
+  entries.push(csvEntry("acomptes_saisies.csv", ["Type", "Mois", "Jusqu'au mois", "Montant", "Statut", "Créancier", "Note", "Demandé par le salarié", "Créé le", "Décidé le", "Motif de la réponse", "Versé le"],
+    deds.map((d) => [d.kind, d.monthFrom, d.monthTo, d.amount, d.status, d.creditor, d.note, d.requestedByEmployee ? "oui" : "non", iso(d.createdAt), iso(d.decidedAt), d.decisionNote, d.paidOn])));
+  const HB = schema.hourBankAdjustments;
+  const bank = await dbx.select().from(HB).where(mine(HB)).orderBy(asc(HB.effectiveDate));
+  entries.push(csvEntry("bande_heures_corrections.csv", ["Type", "Année", "Date", "Minutes", "Motif", "Créée le"], bank.map((b) => [b.kind, String(b.year), b.effectiveDate, String(b.minutes), b.reason, iso(b.createdAt)])));
   const PS = schema.planningSignatures;
   const weekSigs = await dbx.select().from(PS).where(mine(PS)).orderBy(asc(PS.weekStart));
   const SG = schema.employeeSignatures;

@@ -44,10 +44,11 @@ export const PACKS: readonly PackDef[] = [
     code: "rh", label: "RH & Planning", dashboard: "/planning",
     pitch: "Planning de l'équipe, pointeuse avec photo et signature, émargement, contrats, congés et documents RH.",
     replaces: "Logiciel de planning et de pointage",
-    modules: ["rh", "planning", "pointeuse"],
+    modules: ["rh", "rh-suivi", "planning", "pointeuse"],
     shortcuts: [
       { href: "/planning", label: "Planning", permission: "team.view" }, { href: "/pointeuse", label: "Pointeuse", permission: "clock.view" },
       { href: "/equipe", label: "Équipe", permission: "team.view" }, { href: "/equipe/conges", label: "Congés", permission: "team.view" },
+      { href: "/rh", label: "RH", permission: "team.view" },
     ],
   },
   {

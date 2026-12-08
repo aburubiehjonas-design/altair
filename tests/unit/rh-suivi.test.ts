@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { absenteeismRate, cpMonthChoices, cpMonthRow, parseSignedHours, watchItems, type WatchEmployee } from "@/lib/team/rh";
+
+// Sous-menu RH (v0.295) : règles pures. Données fictives.
+describe("heures saisies (corriger / reporter la bande d'heures)", () => {
+  it("lit +17, -6, 1h30, -0,5, 2:15 ; refuse le vide, 0 et l'illisible", () => {
+    expect(parseSignedHours("+17")).toBe(1020);
+    expect(parseSignedHours("-6")).toBe(-360);
+    expect(parseSignedHours("1h30")).toBe(90);
+    expect(parseSignedHours("−1h30")).toBe(-90);
+    expect(parseSignedHours("-0,5")).toBe(-30);
+    expect(parseSignedHours("2:15")).toBe(135);
+    expect(parseSignedHours("17 h")).toBe(1020);
+    for (const bad of ["", "0", "abc", "1h75", "+-3"]) expect(parseSignedHours(bad), bad).toBeNull();
+  });
+});
+
+const cdi = [{ kind: "cdi", startDate: "2025-06-01", endDate: null, weeklyHours: "39" }];
+describe("congés payés mois par mois", () => {
+  it("mois en cours : acquis projeté à la fin du mois, CP posés à venir retirés du solde", () => {
+    const r = cpMonthRow({ contracts: cdi, absences: [{ date: "2027-01-12", kind: "conge_paye", part: "journee" }, { date: "2027-01-13", kind: "conge_paye", part: "journee" }], adjustments: [], unit: "ouvrables", today: "2026-12-08", month: "2026-12" });
+    expect(r.when).toBe("current");
+    // Juin → novembre crédités (6 × 2,5 = 15) + décembre projeté = 17,5.
+    expect(r.acquired).toBe("17.50");
+    expect(r.upcoming).toBe("0.00");
+    const jan = cpMonthRow({ contracts: cdi, absences: [{ date: "2027-01-12", kind: "conge_paye", part: "journee" }, { date: "2027-01-13", kind: "conge_paye", part: "journee" }], adjustments: [], unit: "ouvrables", today: "2026-12-08", month: "2027-01" });
+    expect(jan.when).toBe("future");
+    expect(jan.acquired).toBe("20.00");
+    expect(jan.upcoming).toBe("2.00");
+    expect(jan.upcomingMonths).toEqual(["janv."]);
+    expect(jan.takenInMonth).toBe("2.00");
+    // Solde au 31/01 = N-1 (30 de la période close, arrondie) + 20 − 2.
+    expect(jan.total).toBe("48.00");
+    // Projeté au 31/05 : 30 acquis sur la période, − 2 posés.
+    expect(jan.projectedPeriodEnd).toBe("58.00");
+  });
+
+  it("mois passé : solde à la fin du mois, CP pris dans le mois", () => {
+    const r = cpMonthRow({ contracts: cdi, absences: [{ date: "2026-10-05", kind: "conge_paye", part: "journee" }, { date: "2026-10-06", kind: "conge_paye", part: "apres_midi" }], adjustments: [], unit: "ouvrables", today: "2026-12-08", month: "2026-10" });
+    expect(r.when).toBe("past");
+    expect(r.acquired).toBe("12.50");
+    expect(r.takenInMonth).toBe("1.50");
+    expect(r.upcoming).toBeNull();
+  });
+
+  it("propose 3 mois passés, le mois en cours et les mois jusqu'au 31/05", () => {
+    const m = cpMonthChoices("2026-12-08");
+    expect(m[0]).toBe("2026-09");
+    expect(m).toContain("2026-12");
+    expect(m.at(-1)).toBe("2027-05");
+  });
+});
+
+const emp = (o: Partial<WatchEmployee>): WatchEmployee => ({ id: "e1", name: "Léa Martin", position: "Serveuse", contract: { kind: "cdi", startDate: "2026-10-12", endDate: null, trialEndDate: null }, hiredOn: "2026-10-12",
+  dpaeMissing: false, workPermitExpiry: null, medicalVisitDate: "2026-10-20", medicalVisitNextDue: null, lastProfessionalReview: null, pendingSignatures: 0, cpPrevBalance: "0.00", bankYearEnd: null, ...o });
+
+describe("À surveiller", () => {
+  it("fin d'essai, titre de séjour, fin de CDD, entretien, CP N-1, bande ≠ 0, rangés par urgence", () => {
+    const items = watchItems([
+      emp({ contract: { kind: "cdi", startDate: "2026-10-12", endDate: null, trialEndDate: "2026-12-12" } }),
+      emp({ id: "e2", name: "Karim B.", workPermitExpiry: "2027-01-02", cpPrevBalance: "8.00", bankYearEnd: -360 }),
+      emp({ id: "e3", name: "Tom Fictif", contract: { kind: "cdd", startDate: "2026-11-01", endDate: "2026-12-31", trialEndDate: null }, cpPrevBalance: "13.00", bankYearEnd: 1020 }),
+      emp({ id: "e4", name: "Inès R.", hiredOn: "2025-01-03" }),
+    ], "2026-12-08", { sensitive: true, yearEndBank: true });
+    const keys = items.map((i) => i.key);
+    expect(keys.slice(0, 2)).toEqual(["essai-e1", "sejour-e2"]);
+    expect(keys).toContain("cdd-e3");
+    expect(keys).toContain("entretien-e4");
+    expect(items.find((i) => i.key === "essai-e1")!.detail).toContain("dans 4 j");
+    expect(items.find((i) => i.key === "cp-n1")!.detail).toBe("2 salariés · 21 j au total");
+    expect(items.find((i) => i.key === "bande")!.detail).toContain("2 salariés");
+  });
+
+  it("sans accès sensible : ni titre de séjour ni visite médicale ; bande seulement en fin d'année", () => {
+    const list = [emp({ workPermitExpiry: "2026-12-20", medicalVisitDate: null, medicalVisitNextDue: "2026-12-15", bankYearEnd: 600 })];
+    const keys = watchItems(list, "2026-06-08", { sensitive: false, yearEndBank: false }).map((i) => i.key);
+    expect(keys).not.toContain("sejour-e1");
+    expect(keys).not.toContain("visites");
+    expect(keys).not.toContain("bande");
+    expect(watchItems(list, "2026-12-08", { sensitive: true, yearEndBank: true }).map((i) => i.key)).toEqual(expect.arrayContaining(["sejour-e1", "visites", "bande"]));
+  });
+});
+
+describe("absentéisme", () => {
+  it("demi-journées d'arrêt / jours sous contrat, en % à une décimale ; donnée manquante sans base", () => {
+    expect(absenteeismRate(5, 80)).toBe("3,1 %");
+    expect(absenteeismRate(0, 30)).toBe("0,0 %");
+    expect(absenteeismRate(3, 0)).toBeNull();
+  });
+});
