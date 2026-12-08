@@ -4,7 +4,7 @@ import { FileDown, RotateCcw, Save, TrendingUp } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { printable, textWidth } from "@/lib/affichage/rules";
 import {
-  ROUNDINGS, SEASONS, bumpAllPrices, cleanEdits, cssFont, fittedSize, isEdited, isPrice, itemText, placement, standardFace,
+  ROUNDINGS, SEASONS, bumpAllPrices, parseEuroChange, cleanEdits, cssFont, fittedSize, isEdited, isPrice, itemText, placement, standardFace,
   type CardEdits, type CardItem, type Rounding,
 } from "@/lib/carte/rules";
 import { saveMenuCardAction } from "./actions";
@@ -32,6 +32,7 @@ export function CardEditor(p: CardEditorProps) {
   const [active, setActive] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [percent, setPercent] = useState("3");
+  const [unit, setUnit] = useState<"pct" | "eur">("pct");
   const [rounding, setRounding] = useState<Rounding>("0.1");
   const [msg, setMsg] = useState<{ tone: "success" | "danger" | "info"; text: string } | null>(null);
   const [saving, start] = useTransition();
@@ -69,10 +70,17 @@ export function CardEditor(p: CardEditorProps) {
     setMsg({ tone: r.status === "success" ? "success" : "danger", text: r.message ?? "" });
   });
   const bump = () => {
-    const m = /^([+-]?)(\d{1,2})(?:[.,](\d))?$/.exec(percent.replace(/\s|%/g, ""));
-    const tenths = m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 10 + Number(m[3] ?? 0)) : 0;
-    if (!m || tenths === 0 || Math.abs(tenths) > 500) { setMsg({ tone: "danger", text: "Indiquez un pourcentage entre -50 et +50, par exemple 3 ou 2,5." }); return; }
-    const r = bumpAllPrices(p.items, edits, tenths, rounding);
+    let r: ReturnType<typeof bumpAllPrices>;
+    if (unit === "eur") {
+      const cents = parseEuroChange(percent);
+      if (cents === null) { setMsg({ tone: "danger", text: "Indiquez un montant en euros entre -100 et +100, par exemple 1, 2 ou -0,50." }); return; }
+      r = bumpAllPrices(p.items, edits, { euroCents: cents }, rounding);
+    } else {
+      const m = /^([+-]?)(\d{1,2})(?:[.,](\d))?$/.exec(percent.replace(/−/g, "-").replace(/\s|%/g, ""));
+      const tenths = m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 10 + Number(m[3] ?? 0)) : 0;
+      if (!m || tenths === 0 || Math.abs(tenths) > 500) { setMsg({ tone: "danger", text: "Indiquez un pourcentage entre -50 et +50, par exemple 3 ou 2,5." }); return; }
+      r = bumpAllPrices(p.items, edits, tenths, rounding);
+    }
     if (!r.changed) { setMsg({ tone: "danger", text: "Aucun prix reconnu sur cette carte (un prix est un texte seul comme « 12 € » ou « 9,50 »)." }); return; }
     setEdits(r.edits);
     setMsg({ tone: "info", text: `${r.changed} prix modifié${r.changed > 1 ? "s" : ""}. Vérifiez puis enregistrez.` });
@@ -149,8 +157,14 @@ export function CardEditor(p: CardEditorProps) {
           <div className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs" data-card-prices>
             <p className="flex items-center gap-1.5 text-sm font-semibold"><TrendingUp className="size-4" aria-hidden />Changer tous les prix</p>
             <p className="text-xs text-muted">{priceCount} prix reconnu{priceCount > 1 ? "s" : ""} sur la carte. Le nouveau prix est arrondi au-dessus.</p>
+            <div role="radiogroup" aria-label="Changer les prix" className="flex gap-1.5">
+              {([["pct", "En %"], ["eur", "En €"]] as const).map(([k, l]) => (
+                <button key={k} type="button" role="radio" aria-checked={unit === k} onClick={() => { setUnit(k); setPercent(k === "eur" ? "1" : "3"); }}
+                  className={`h-9 flex-1 rounded-[10px] border text-xs font-semibold ${unit === k ? "border-accent bg-accent-soft" : "border-border bg-surface hover:bg-surface-2"}`}>{l}</button>
+              ))}
+            </div>
             <div className="grid grid-cols-2 gap-2">
-              <div><Label htmlFor="carte-pct">Hausse en %</Label><Input id="carte-pct" inputMode="decimal" value={percent} onChange={(e) => setPercent(e.target.value)} /></div>
+              <div><Label htmlFor="carte-pct">{unit === "eur" ? "Hausse en € (−1 pour baisser)" : "Hausse en % (−3 pour baisser)"}</Label><Input id="carte-pct" inputMode="decimal" value={percent} onChange={(e) => setPercent(e.target.value)} /></div>
               <div><Label htmlFor="carte-arrondi">Arrondi</Label>
                 <Select id="carte-arrondi" value={rounding} onChange={(e) => setRounding(e.target.value as Rounding)}>
                   {Object.entries(ROUNDINGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

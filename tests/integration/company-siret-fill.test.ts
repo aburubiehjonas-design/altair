@@ -19,7 +19,7 @@ const fetcher: DirectoryFetcher = async () => ({ ok: true, status: 200, json: as
 beforeAll(async () => { await resetTestDatabase(); A = await makeTenant("Siret"); B = await makeTenant("Autre"); });
 afterAll(async () => { await pool.end(); });
 
-describe("Société remplie depuis le SIRET (v0.281)", () => {
+describe("Société remplie depuis le SIRET (v0.282)", () => {
   it("lecture de l'annuaire réservée à la direction (structure ou équipe) ; numéro inconnu : message clair", async () => {
     expect((await lookupCompanyForForm(A.ctx, "552032534", fetcher)).legalForm).toBe("SAS");
     await expect(lookupCompanyForForm(as("staff"), "552032534", fetcher)).rejects.toBeInstanceOf(PermissionDeniedError);

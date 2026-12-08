@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.281.0] — 08/12/2026 — Société et établissement remplis depuis le SIRET
+## [0.282.0] — 08/12/2026 — Société et établissement remplis depuis le SIRET
 
 ### Ajouté (Jonas, 08/12/2026 : « dans Structure et administration quand je mets le SIRET il me met toutes les infos automatiquement sur la société »)
 - **Remplissage au SIRET** (`SiretAutofill`, `src/components/structure/siret-autofill.tsx`) : dès qu'un SIRET valide (ou un SIREN pour une société) est tapé, l'annuaire public des entreprises (recherche-entreprises.api.gouv.fr, gratuit, sans clé) renvoie la fiche et le navigateur remplit les champs ; tout reste modifiable, rien n'est enregistré avant le bouton du formulaire. Un encadré résume la fiche : SIREN, SIRET, TVA, date de création, tranche d'effectif, APE, IDCC, représentant, siège, URSSAF, et signale un établissement fermé ou une société cessée.
@@ -12,6 +12,11 @@
 ### Corrigé
 - `updateEmployer` remplaçait tout `hr_settings` : l'adresse du siège (utilisée sur les bons de commande) disparaissait. Les clés hors du formulaire sont maintenant conservées.
 - Aucune migration (la colonne `companies.vat_number` existait déjà).
+
+## [0.281.0] — 08/12/2026 — Ma carte : changer les prix en euros
+
+### Ajouté (Jonas, 08/12/2026 : « ajouter aussi la possibilité de mettre en € l'ajout, genre une case hausse en euros 1, 2, 3 € partout en + ou − »)
+- **Changer tous les prix › En €** : un montant ajouté ou retiré à chaque prix reconnu de la carte (de −100 à +100 €, ex. 1, +2, −0,50), dans le même format que l'original, arrondi comme pour le %, jamais sous 0 €. Le choix « En % » reste. `adjustPrice` / `parseEuroChange` dans `src/lib/carte/rules.ts`, calcul en centimes entiers. Aucune migration.
 
 ## [0.280.0] — 08/12/2026 — Marketing › Google (lot M2)
 
