@@ -279,7 +279,11 @@ export async function cleaningDueOn(ctx: AccessContext, establishmentId: string,
   return tasks.map((t) => ({ task: t, zone: zoneName.get(t.zoneId) ?? "", due: cleaningDue(t.frequency, last.get(t.id) ?? null, day), doneOn: n.get(t.id) ?? 0 }));
 }
 
-export async function recordCleaning(ctx: AccessContext, input: { establishmentId: string; taskIds: string[]; comment?: string | null }, dbx: DB = defaultDb) {
+/**
+ * Postes nettoyés, validés en une fois. v0.262 : une photo facultative par poste (photos[taskId]), enregistrée avec le nettoyage
+ * et jamais modifiée ensuite (déclencheur « ajout seul »).
+ */
+export async function recordCleaning(ctx: AccessContext, input: { establishmentId: string; taskIds: string[]; comment?: string | null }, dbx: DB = defaultDb, photos: Record<string, Uint8Array> = {}) {
   assertPermission(ctx, "haccp.record");
   const data = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), taskIds: z.array(z.string().uuid("Poste invalide")).max(200), comment: optText(500) }).parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
@@ -289,9 +293,18 @@ export async function recordCleaning(ctx: AccessContext, input: { establishmentI
     .innerJoin(schema.cleaningZones, eq(schema.cleaningZones.id, schema.cleaningTasks.zoneId))
     .where(and(eq(schema.cleaningTasks.organizationId, ctx.organizationId), inArray(schema.cleaningTasks.id, ids)));
   if (rows.length !== ids.length || rows.some((r) => r.zone.establishmentId !== data.establishmentId || r.task.archivedAt || r.zone.archivedAt)) throw new HaccpError("Un poste est introuvable ou archivé : rechargez la page.");
+  const names = new Map(rows.map((r) => [r.task.id, r.task.name]));
+  const proofs = new Map<string, { data: Buffer; mime: string }>();
+  for (const [taskId, bytes] of Object.entries(photos)) {
+    if (!names.has(taskId)) continue; // photo d'un poste décoché : ignorée
+    const p = proofPhoto(bytes, `La photo de « ${names.get(taskId)} »`);
+    if (p) proofs.set(taskId, p);
+  }
   return dbx.transaction(async (tx) => {
     const inserted = await tx.insert(schema.cleaningRecords).values(ids.map((taskId) => ({ organizationId: ctx.organizationId, establishmentId: data.establishmentId, taskId, comment: data.comment, recordedBy: ctx.userId }))).returning();
-    for (const r of inserted) await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cleaning.record", entityType: "cleaning_record", entityId: r.id, after: r });
+    const withPhoto = inserted.filter((r) => proofs.has(r.taskId));
+    if (withPhoto.length) await tx.insert(schema.cleaningRecordPhotos).values(withPhoto.map((r) => { const p = proofs.get(r.taskId)!; return { recordId: r.id, organizationId: ctx.organizationId, data: p.data, mime: p.mime, size: p.data.length }; }));
+    for (const r of inserted) await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cleaning.record", entityType: "cleaning_record", entityId: r.id, after: { ...r, photo: proofs.has(r.taskId) } });
     return inserted.length;
   });
 }
@@ -301,7 +314,8 @@ export async function listCleaningRecords(ctx: AccessContext, establishmentIds: 
   if (!establishmentIds.length) return [];
   await scopeAll(ctx, establishmentIds, dbx);
   const r = schema.cleaningRecords;
-  return dbx.select({ record: r, task: schema.cleaningTasks.name, frequency: schema.cleaningTasks.frequency, zone: schema.cleaningZones.name, establishmentName: schema.establishments.name, by: schema.users.displayName })
+  return dbx.select({ record: r, task: schema.cleaningTasks.name, frequency: schema.cleaningTasks.frequency, zone: schema.cleaningZones.name, establishmentName: schema.establishments.name, by: schema.users.displayName,
+    hasPhoto: sql<boolean>`EXISTS (SELECT 1 FROM cleaning_record_photos p WHERE p.record_id = ${r.id})` })
     .from(r)
     .innerJoin(schema.cleaningTasks, eq(schema.cleaningTasks.id, r.taskId))
     .innerJoin(schema.cleaningZones, eq(schema.cleaningZones.id, schema.cleaningTasks.zoneId))
@@ -309,6 +323,18 @@ export async function listCleaningRecords(ctx: AccessContext, establishmentIds: 
     .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
     .where(and(eq(r.organizationId, ctx.organizationId), inArray(r.establishmentId, establishmentIds), sql`${dayOf(r.doneAt)} BETWEEN ${period.from}::date AND ${period.to}::date`))
     .orderBy(desc(r.doneAt)).limit(limit);
+}
+
+/** Photo d'un poste nettoyé : servie seulement si l'établissement du nettoyage est accessible. */
+export async function readCleaningPhoto(ctx: AccessContext, recordId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!isUuid(recordId)) throw new HaccpError("Photo introuvable.");
+  const P = schema.cleaningRecordPhotos, r = schema.cleaningRecords;
+  const [row] = await dbx.select({ data: P.data, mime: P.mime, est: r.establishmentId }).from(P).innerJoin(r, eq(r.id, P.recordId))
+    .where(and(eq(P.recordId, recordId), eq(P.organizationId, ctx.organizationId), eq(r.organizationId, ctx.organizationId)));
+  if (!row) throw new HaccpError("Photo introuvable.");
+  await requireEstablishment(ctx, row.est, dbx);
+  return { data: row.data, mime: row.mime };
 }
 
 export const cancelCleaningRecord = (ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) => cancelRow(ctx, schema.cleaningRecords, "cleaning_record", id, reason, dbx);

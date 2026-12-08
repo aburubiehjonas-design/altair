@@ -19,6 +19,7 @@ export function InspectionShareView() {
 
   if (info === undefined) return <p role="status" className="text-sm text-muted">Chargement du dossier…</p>;
   if (!info || !token) return <p role="alert" className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted shadow-xs">Ce lien n&apos;est plus valable. Demandez un nouveau lien à l&apos;établissement.</p>;
+  if (info.kind === "haccp") return <HaccpShareView info={info} token={token} />;
   return (
     <div className="space-y-5" data-testid="share-view">
       <header className="text-center">
@@ -37,6 +38,40 @@ export function InspectionShareView() {
           <input type="hidden" name="token" value={token} />
           <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white hover:opacity-90">Télécharger le dossier (ZIP)</button>
         </form>
+      </section>
+      <p className="text-center text-[11px] text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
+    </div>
+  );
+}
+
+const n = (v: number) => v.toLocaleString("fr-FR");
+
+/** Accès contrôleur HACCP : synthèse de la période en lecture seule et dossier HACCP scellé (PDF, demandé en POST). */
+function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "haccp" }>; token: string }) {
+  return (
+    <div className="space-y-5" data-testid="haccp-share-view">
+      <header className="text-center">
+        <p className="text-xs uppercase tracking-[0.25em] text-muted">Contrôle d&apos;hygiène · lecture seule</p>
+        <h1 className="mt-2 text-2xl font-semibold">Dossier HACCP · {info.establishment}</h1>
+        <p className="mt-1 text-sm text-muted">Relevés du {day(info.from)} au {day(info.to)} · transmis par {info.createdByName}{info.label ? ` pour ${info.label}` : ""} · lien valable jusqu&apos;au {when(info.expiresAt)}</p>
+      </header>
+      <section className="rounded-2xl border border-border bg-surface p-5 text-sm shadow-xs">
+        <h2 className="font-semibold">Synthèse de la période</h2>
+        <table className="mt-2 w-full text-sm">
+          <thead><tr className="text-left text-xs text-muted"><th className="py-1.5 font-medium">Enregistrements</th><th className="py-1.5 text-right font-medium">Nombre</th><th className="py-1.5 text-right font-medium">Non conformes</th></tr></thead>
+          <tbody className="divide-y divide-border">
+            {info.counts.map((c) => (
+              <tr key={c.label}><td className="py-2">{c.label}</td><td className="num py-2 text-right">{c.total ? n(c.total) : "Donnée manquante"}</td><td className="num py-2 text-right">{c.nonConform === null || !c.total ? "-" : n(c.nonConform)}</td></tr>
+            ))}
+            <tr><td className="py-2">Actions correctives</td><td className="num py-2 text-right">{n(info.corrective.total)}</td>
+              <td className="py-2 text-right">{info.corrective.open ? <span className="font-semibold text-danger">{n(info.corrective.open)} à traiter</span> : info.corrective.total ? "toutes traitées" : "-"}</td></tr>
+          </tbody>
+        </table>
+        <form method="post" action="/controle/haccp" className="mt-4">
+          <input type="hidden" name="token" value={token} />
+          <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong">Télécharger le dossier HACCP (PDF scellé)</button>
+        </form>
+        <p className="mt-3 text-xs leading-relaxed text-muted">Le PDF détaille chaque enregistrement : heure enregistrée par le serveur, auteur, résultat et action corrective. Aucun enregistrement ne peut être modifié ou supprimé ; une erreur est annulée avec un motif et reste visible. Un QR code permet de vérifier que le fichier n&apos;a pas été retouché.</p>
       </section>
       <p className="text-center text-[11px] text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
     </div>

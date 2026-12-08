@@ -120,7 +120,7 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
 
     { kind: "heading", text: "Plan de nettoyage : postes réalisés" },
     ...(cleaning.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Zone", width: 2 }, { label: "Poste", width: 3.4 }, { label: "Fréquence", width: 1.4 }, { label: "Commentaire", width: 2.2 }, { label: "Par", width: 1.4 }],
-      rows: asc(cleaning).map(({ record: r, zone, task, frequency, by }) => [fmtDateTime(r.doneAt), zone, task, cleaningFrequencyLabel(frequency), (r.comment ?? "") + cancelled(r), by]) }] : [none("nettoyage")]),
+      rows: asc(cleaning).map(({ record: r, zone, task, frequency, by, hasPhoto }) => [fmtDateTime(r.doneAt), zone, task, cleaningFrequencyLabel(frequency), join(r.comment, hasPhoto ? "photo" : null) + cancelled(r), by]) }] : [none("nettoyage")]),
 
     { kind: "heading", text: "Listes de contrôle" },
     ...(checklists.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Liste de contrôle", width: 2 }, { label: "Oui / Non / N.É.", width: 1.6 }, { label: "Points « Non »", width: 4.4 }, { label: "Par", width: 1.4 }],
