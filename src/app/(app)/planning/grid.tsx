@@ -519,7 +519,7 @@ const durLabel = (m: number) => `${Math.floor(Math.max(0, m) / 60)}h${pad2(Math.
 const PX_PER_STEP = 10;
 
 /**
- * Étirer un shift par ses bords sur la grille de la semaine (v0.284) : bord gauche = début, bord droit = fin,
+ * Étirer un shift par ses bords sur la grille de la semaine (v0.285) : bord gauche = début, bord droit = fin,
  * par pas de 15 minutes, horaires affichés pendant le geste, enregistrés au lâcher (mêmes contrôles serveur qu'un déplacement).
  */
 function useEdgeResize(shift: ShiftView) {
@@ -597,7 +597,7 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
 }
 
 /**
- * Ligne d'un salarié dans la frise du jour (v0.284) : glisser sur une zone vide dessine un nouveau shift
+ * Ligne d'un salarié dans la frise du jour (v0.285) : glisser sur une zone vide dessine un nouveau shift
  * (pas de 15 min, enregistré au lâcher) ; un simple clic ouvre le volet « Nouveau shift ».
  * Les barres des shifts (enfants) se déplacent et s'étirent elles-mêmes.
  */

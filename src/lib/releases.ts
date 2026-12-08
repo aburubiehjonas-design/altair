@@ -17,13 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.284.0",
+    version: "0.285.0",
     date: "2026-12-08",
     title: "Planning : modifier les shifts en glissant sur la grille",
     highlights: [
       { text: "Semaine : tirez le bord gauche ou droit d'un shift pour changer son début ou sa fin, par quarts d'heure. Les nouveaux horaires s'affichent pendant le geste et s'enregistrent au lâcher.", href: "/planning" },
       { text: "Jour : chaque salarié a sa ligne, même sans shift. Glissez sur une zone vide pour dessiner un shift, glissez une barre pour la décaler, tirez ses bords pour changer le début ou la fin.", href: "/planning?vue=jour" },
       { text: "Les shifts déjà validés se modifient aussi en glissant, comme dans la fenêtre du shift (chaque changement est noté au journal)." },
+    ],
+  },
+  {
+    version: "0.284.0",
+    date: "2026-12-08",
+    title: "Connexion Google : attente de l'accès Google expliquée",
+    highlights: [
+      { text: "Quand votre compte Google est relié mais que Google n'a pas encore ouvert l'accès à ALTAIR, la page Connexion Google le dit clairement (rien à faire de votre côté) au lieu d'un message d'erreur.", href: "/reputation/google" },
     ],
   },
   {

@@ -439,7 +439,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   }
 
   function DayView() {
-    // Frise de 6 h à 2 h du matin, une ligne par salarié (v0.284) : glisser sur une zone vide dessine un shift,
+    // Frise de 6 h à 2 h du matin, une ligne par salarié (v0.285) : glisser sur une zone vide dessine un shift,
     // glisser une barre la décale, ses bords changent le début ou la fin. Enregistré au lâcher.
     const from = 6 * 60, to = 26 * 60;
     const dayShifts = allShifts.filter((x) => x.date === jour);

@@ -699,7 +699,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.getByRole("link", { name: "Jour", exact: true }).click();
   await p.getByRole("link", { name: "Lun 23/11" }).click();
   await p.getByText("Qui travaille le lundi 23/11").waitFor();
-  // v0.284 : dessiner un shift en glissant sur une ligne vide de la frise, puis tirer son bord droit.
+  // v0.285 : dessiner un shift en glissant sur une ligne vide de la frise, puis tirer son bord droit.
   const track = p.locator("[data-day-track^='equipe:']").first();
   const tb = await track.boundingBox();
   const xAt = (min) => tb.x + ((min - 360) / 1200) * tb.width;
@@ -715,7 +715,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.mouse.move(eb.x + eb.width / 2 + (tb.width / 1200) * 60, eb.y + eb.height / 2, { steps: 8 }); await p.mouse.up();
   await p.locator("[data-timeline-shift]", { hasText: "9h00 - 13h00" }).waitFor();
   await shot(p, "24-planning-jour");
-  // v0.284 : sur la grille de la semaine, tirer le bord droit d'un shift change sa fin (pas de 15 min tous les 10 px).
+  // v0.285 : sur la grille de la semaine, tirer le bord droit d'un shift change sa fin (pas de 15 min tous les 10 px).
   await p.getByRole("link", { name: "Semaine", exact: true }).click();
   await p.waitForLoadState("networkidle");
   const sh = row.locator("td[data-drop$='|2026-11-24'] [data-shift-id]", { hasText: "8h00 - 12h00" });

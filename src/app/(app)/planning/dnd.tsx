@@ -42,7 +42,7 @@ const hmOf = (m: number) => { const t = toHHMM(m); return `${Number(t.slice(0, 2
 
 /**
  * Barre d'un shift dans la frise du jour : glisser pour décaler (pas de 15 min), glisser le bord gauche pour changer le début,
- * le bord droit pour changer la fin (v0.284). Un simple clic ouvre le shift.
+ * le bord droit pour changer la fin (v0.285). Un simple clic ouvre le shift.
  */
 export function TimelineBar({ id, href, start, end, from, to, label, className, canEdit }: { id: string; href: string; start: number; end: number; from: number; to: number; label: string; className?: string; canEdit: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
