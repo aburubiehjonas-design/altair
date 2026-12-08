@@ -1963,12 +1963,19 @@ export const employerSignatures = pgTable("employer_signatures", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
-  png: bytea("png").notNull(),
+  /** Signature tracée ; vide tant que seul le tampon est déposé (v0.286). */
+  png: bytea("png"),
   /** Nom du signataire au moment du tracé (représentant de l'employeur). */
   signerName: text("signer_name").notNull(),
+  /** Paraphe du signataire (v0.286) : initiales, « J.D. » par défaut. */
+  initials: text("initials"),
+  /** Tampon de la société (v0.286) : image PNG ou JPEG, 300 Ko au plus. */
+  stamp: bytea("stamp"),
+  stampMime: text("stamp_mime"),
   updatedBy: uuid("updated_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex("employer_signatures_company_uq").on(t.companyId), check("employer_signatures_size_ck", sql`octet_length(${t.png}) <= 102400`)]);
+}, (t) => [uniqueIndex("employer_signatures_company_uq").on(t.companyId), check("employer_signatures_size_ck", sql`octet_length(${t.png}) <= 102400`),
+  check("employer_signatures_stamp_ck", sql`${t.stamp} IS NULL OR (octet_length(${t.stamp}) <= 307200 AND ${t.stampMime} IN ('image/png', 'image/jpeg'))`)]);
 
 /**
  * Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base),
@@ -4742,6 +4749,8 @@ export const employeeSignatures = pgTable("employee_signatures", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
   png: bytea("png").notNull(),
+  /** Paraphe du salarié (v0.286) : initiales, « L.M. » par défaut, repris en bas de chaque page des contrats et avenants. */
+  initials: text("initials"),
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
   ip: text("ip"),
   userAgent: text("user_agent"),

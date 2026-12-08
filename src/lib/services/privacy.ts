@@ -286,9 +286,9 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
   const PS = schema.planningSignatures;
   const weekSigs = await dbx.select().from(PS).where(mine(PS)).orderBy(asc(PS.weekStart));
   const SG = schema.employeeSignatures;
-  const kept = await dbx.select({ createdAt: SG.createdAt, ip: SG.ip }).from(SG).where(mine(SG));
+  const kept = await dbx.select({ createdAt: SG.createdAt, ip: SG.ip, initials: SG.initials }).from(SG).where(mine(SG));
   entries.push(csvEntry("signatures_planning.csv", ["Période", "Du", "Au", "Empreinte du planning signé", "Signée le", "Adresse IP", "Appareil"],
-    [...kept.map((k) => ["signature enregistrée", "", "", "", iso(k.createdAt), k.ip, ""]), ...weekSigs.map((x) => [x.period, x.weekStart, x.periodEnd, x.contentHash, iso(x.signedAt), x.ip, x.userAgent])]));
+    [...kept.map((k) => [`signature enregistrée${k.initials ? ` (paraphe ${k.initials})` : ""}`, "", "", "", iso(k.createdAt), k.ip, ""]), ...weekSigs.map((x) => [x.period, x.weekStart, x.periodEnd, x.contentHash, iso(x.signedAt), x.ip, x.userAgent])]));
   const PR = schema.planningSignatureRequests;
   const sent = await dbx.select().from(PR).where(mine(PR)).orderBy(asc(PR.periodStart));
   entries.push(csvEntry("signatures_planning_envois.csv", ["Période", "Du", "Au", "Premier envoi", "Dernier envoi", "Envois"], sent.map((x) => [x.period, x.periodStart, x.periodEnd, iso(x.firstSentAt), iso(x.sentAt), x.sends])));

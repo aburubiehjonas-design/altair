@@ -321,23 +321,28 @@ export async function signDocument(loc: Locator, input: z.input<typeof signInput
     await dbx.update(sr).set({ events: appendEvent(event("code_errone", meta)) }).where(eq(sr.id, r.id));
     throw new SignatureError(slot.attempts >= MAX_ATTEMPTS ? "Code erroné. Trop d'essais : demandez un nouveau code." : "Code erroné.");
   }
-  const { e, organization } = await employeeOf(r, dbx);
+  const { e } = await employeeOf(r, dbx);
   const typed = norm(v.typedName), last = norm(e.lastName), first = norm(e.firstName);
   if (!typed.includes(last) || !typed.includes(first)) {
     // Bon code mais nom mal saisi : l'essai n'est pas compté comme une erreur de code.
     await dbx.update(sr).set({ codeAttempts: sql`greatest(${sr.codeAttempts} - 1, 0)` }).where(sameCode);
     throw new SignatureError(`Saisissez vos nom et prénom tels qu'ils figurent sur le document (${e.firstName} ${e.lastName}).`);
   }
+  return finalizeSignature(r, loc, e, v.typedName, drawing, meta, dbx, "code");
+}
+
+/** Scelle le PDF, le range sur la fiche et envoie l'exemplaire signé aux deux parties (code vérifié, ou compte connecté + signature enregistrée). */
+async function finalizeSignature(r: Row, loc: Locator, e: Awaited<ReturnType<typeof employeeOf>>["e"], typedName: string, drawing: Uint8Array | null, meta: Meta, dbx: DB, proof: "code" | "compte") {
   const signedAt = new Date();
   const events = [...r.events, event("signature", meta)];
   const sealed = await sealSignedPdf(new Uint8Array(r.documentPdf), {
     requestId: r.id, title: r.title, originalSha256: r.documentSha256, issuer: r.employerName, sentAt: r.createdAt,
-    signer: { name: `${e.firstName} ${e.lastName}`, typedName: v.typedName, email: r.signerEmail }, signedAt, ip: meta.ip, userAgent: meta.userAgent, events, drawing,
+    signer: { name: `${e.firstName} ${e.lastName}`, typedName, email: r.signerEmail }, signedAt, ip: meta.ip, userAgent: meta.userAgent, events, drawing,
   });
   const signedSha = sha256(sealed);
   const cfg = await activeMailConfig(r.organizationId, dbx);
   await dbx.transaction(async (tx) => {
-    const [done] = await tx.update(schema.signatureRequests).set({ status: "signe", signedAt, signedName: v.typedName, signedPdf: Buffer.from(sealed), signedSha256: signedSha, codeHash: null, events, drawnSignature: drawing ? Buffer.from(drawing) : null })
+    const [done] = await tx.update(schema.signatureRequests).set({ status: "signe", signedAt, signedName: typedName, signedPdf: Buffer.from(sealed), signedSha256: signedSha, codeHash: null, events, drawnSignature: drawing ? Buffer.from(drawing) : null })
       .where(and(eq(schema.signatureRequests.id, r.id), eq(schema.signatureRequests.status, "en_attente"))).returning({ id: schema.signatureRequests.id });
     if (!done) throw new SignatureError("Ce document est déjà signé.");
     const [f] = await tx.insert(schema.employeeFiles).values({
@@ -352,9 +357,25 @@ export async function signDocument(loc: Locator, input: z.input<typeof signInput
       await enqueueMail(tx, r.organizationId, { kind: "signature_faite", to: cfg.address, ...signatureDoneMail({ ...base, forEmployer: true }), signatureRequestId: r.id }, cfg);
     }
     await writeAudit(tx, { organizationId: r.organizationId, userId: "ctx" in loc ? loc.ctx.userId : e.userId, action: "signature.sign", entityType: "employee", entityId: r.employeeId, ip: meta.ip,
-      after: { id: r.id, kind: r.kind, originalSha256: r.documentSha256, signedSha256: signedSha, via: "ctx" in loc ? "espace" : "lien", drawn: !!drawing } });
+      after: { id: r.id, kind: r.kind, originalSha256: r.documentSha256, signedSha256: signedSha, via: "ctx" in loc ? "espace" : "lien", drawn: !!drawing, proof } });
   });
   return { organizationId: r.organizationId };
+}
+
+/**
+ * v0.286 (maquette validée le 08/12) : le salarié connecté à Mon espace signe avec la signature qu'il a tracée une fois
+ * (Mon planning › Ma signature). Preuve : son compte, date et heure, IP, appareil et empreinte du document ; le code par
+ * e-mail reste exigé pour un document ouvert depuis le lien reçu par e-mail.
+ */
+export async function signWithMySignature(ctx: AccessContext, id: string, meta: Meta, dbx: DB = defaultDb) {
+  const loc: Locator = { ctx, id };
+  const r = await resolve(loc, dbx);
+  assertOpen(r);
+  const [mine] = await dbx.select({ png: schema.employeeSignatures.png }).from(schema.employeeSignatures)
+    .where(and(eq(schema.employeeSignatures.organizationId, ctx.organizationId), eq(schema.employeeSignatures.employeeId, r.employeeId)));
+  if (!mine) throw new SignatureError("Tracez d'abord votre signature (Mon planning › Ma signature).");
+  const { e } = await employeeOf(r, dbx);
+  return finalizeSignature(r, loc, e, `${e.firstName} ${e.lastName}`, new Uint8Array(mine.png), meta, dbx, "compte");
 }
 
 export async function refuseSignature(loc: Locator, note: string | null, meta: Meta, dbx: DB = defaultDb) {

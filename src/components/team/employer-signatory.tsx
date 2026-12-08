@@ -1,0 +1,48 @@
+import Link from "next/link";
+import { ActionForm } from "@/components/ui/action-form";
+import { SignaturePad } from "@/components/ui/signature-pad";
+import { Input, Label } from "@/components/ui/primitives";
+import type { employerSignatureInfo } from "@/lib/services/hr-documents";
+import { deleteEmployerSignatureAction, deleteEmployerStampAction, saveEmployerInitialsAction, saveEmployerSignatureAction, saveEmployerStampAction } from "@/app/(app)/equipe/employeur/actions";
+import { StampInput } from "./stamp-input";
+
+const small = "rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger";
+
+/**
+ * Signataire de l'établissement (v0.286, maquette validée le 08/12) : président ou gérant qui signe, signature tracée une fois,
+ * paraphe (initiales) et tampon de la société, apposés sur tous les documents RH générés.
+ */
+export function EmployerSignatory({ establishmentId, info }: { establishmentId: string; info: Awaited<ReturnType<typeof employerSignatureInfo>> }) {
+  const who = info.representativeName ?? info.signerName;
+  return (
+    <div className="space-y-5" data-employer-signatory>
+      <div>
+        <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted">Président / gérant qui signe</p>
+        {who ? <p className="text-sm font-semibold text-fg">{who}{info.representativeTitle ? ` · ${info.representativeTitle}` : ""}</p>
+          : <p className="text-sm text-danger">Renseignez d&apos;abord le représentant légal dans les <Link href="/equipe/employeur" className="underline">mentions employeur</Link>.</p>}
+      </div>
+      <div>
+        <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted">Signature (tracée une fois)</p>
+        <ActionForm key={`sig-${establishmentId}`} action={saveEmployerSignatureAction} hidden={{ establishmentId }} submit={info.dataUrl ? "Remplacer la signature" : "Enregistrer la signature"}>
+          <SignaturePad name="drawing" label={`Signature de ${who ?? "votre représentant"}`} initial={info.dataUrl} />
+        </ActionForm>
+        {info.dataUrl && <div className="mt-2"><ActionForm action={deleteEmployerSignatureAction} hidden={{ establishmentId }} submit="Supprimer la signature" confirm="Supprimer la signature de l'employeur ? Les prochains documents sortiront sans signature." className="space-y-1" buttonClass={small} /></div>}
+      </div>
+      <ActionForm action={saveEmployerInitialsAction} hidden={{ establishmentId }} submit="Enregistrer le paraphe" className="space-y-2">
+        <Label htmlFor={`ini-${establishmentId}`}>Paraphe (automatique : initiales)</Label>
+        <div className="flex items-center gap-3">
+          <Input id={`ini-${establishmentId}`} name="initials" defaultValue={info.initialsCustom ? info.initials : ""} placeholder={info.initials || "J.D."} maxLength={12} className="w-28 font-semibold" data-employer-initials />
+          <span className="text-xs text-muted">modifiable · laissé vide : {info.initials || "initiales du nom"}</span>
+        </div>
+      </ActionForm>
+      <div>
+        <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted">Tampon de la société (image PNG ou JPEG)</p>
+        <ActionForm key={`stamp-${establishmentId}`} action={saveEmployerStampAction} hidden={{ establishmentId }} submit="Enregistrer le tampon" className="space-y-2">
+          <StampInput name="stamp" initial={info.stampDataUrl} />
+        </ActionForm>
+        {info.stampDataUrl && <div className="mt-2"><ActionForm action={deleteEmployerStampAction} hidden={{ establishmentId }} submit="Retirer le tampon" confirm="Retirer le tampon ? Les prochains documents sortiront sans tampon." className="space-y-1" buttonClass={small} /></div>}
+      </div>
+      <p className="text-[11px] text-muted">La signature et le tampon se placent sur chaque document avant de cliquer « Signer et tamponner ». Le paraphe figure en bas de chaque page des contrats et avenants, à côté de celui du salarié.</p>
+    </div>
+  );
+}

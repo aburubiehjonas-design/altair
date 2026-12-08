@@ -66,6 +66,7 @@ export default async function MyDocuments() {
       {toSign.length > 0 && (
         <section className="mb-5 rounded-[16px] border border-[#f0d58a] bg-[#fff6e0] px-4 py-3 shadow-xs" data-to-sign>
           <h2 className="text-[15px] font-bold text-fg">{toSign.length} document{toSign.length > 1 ? "s" : ""} à signer</h2>
+          <p className="text-xs text-muted">Signez en un clic avec votre signature enregistrée : <Link href="/mon-planning/signature" className="font-semibold underline" data-ma-signature-link>Ma signature</Link>.</p>
           <ul className="divide-y divide-[#f0d58a]">
             {toSign.map((x) => (
               <li key={x.id} className="flex items-center gap-3 py-2.5">

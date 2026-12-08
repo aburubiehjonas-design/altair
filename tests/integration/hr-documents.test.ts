@@ -30,7 +30,7 @@ describe("Documents RH", () => {
   it("bloque tant que les mentions employeur manquent", async () => {
     const docs = await availableDocuments(A.ctx, emp);
     expect(docs.map((d) => d.kind)).toEqual(["contrat", "avenant", "releve_heures", "attestation", "avertissement", "acompte"]);
-    expect(docs[0]!.missing).toContain("Nom du représentant de l'employeur (Équipe › Employeur)");
+    expect(docs[0]!.missing).toContain("Nom du représentant de l'employeur (Administration › établissement)");
     await expect(generateHrDocument(A.ctx, emp, "contrat", c0!)).rejects.toThrow(HrDocumentError);
   });
 

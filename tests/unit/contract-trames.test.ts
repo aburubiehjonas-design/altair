@@ -62,7 +62,7 @@ describe("trames de contrats de l'avocat (v0.268)", () => {
   it("bloque s'il manque une information, et hors 35, 39 ou 42 h", () => {
     const sans = { ...person, birthPlace: null, socialSecurity: null };
     expect(() => trameBlocks(trame(), input("42", { person: sans }))).toThrow(/Lieu de naissance du salarié.*Numéro de sécurité sociale/);
-    expect(trameMissing(trame(), input("42", { employer: { ...em, urssafNumber: null } }))).toEqual(["Numéro de cotisant URSSAF (Équipe › Employeur)"]);
+    expect(trameMissing(trame(), input("42", { employer: { ...em, urssafNumber: null } }))).toEqual(["Numéro de cotisant URSSAF (Administration › établissement)"]);
     expect(() => trameBlocks(trame(), input("24"))).toThrow(TrameError);
   });
 
