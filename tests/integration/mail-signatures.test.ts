@@ -242,7 +242,7 @@ describe("Un e-mail par accès salarié (v0.256)", () => {
     await grantEmployeeAccess(A.ctx, r.id, db, ["planning"]);
     let mails = await hugoMails();
     expect(mails).toHaveLength(1);
-    expect(mails[0]!.subject).toContain("ALTAIR Mon planning");
+    expect(mails[0]!.subject).toContain("ALTAIR Mon espace");
     expect(mails[0]!.text).toContain(`${URL_}/mon-planning`);
     expect(mails[0]!.text).toContain("Sur l'écran d'accueil");
     await setEmployeeAccessParts(A.ctx, r.id, ["planning", "haccp", "rh"]);

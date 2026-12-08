@@ -7,6 +7,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { myPendingSignatures } from "@/lib/services/planning-signatures";
+import { isPlanningOnly } from "@/lib/team/access-parts";
 
 const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
 const navBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
@@ -56,24 +57,24 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
       ) : (
         <>
           {w.changedAt && <div className="mb-4"><Alert tone="warning" title="Planning modifié depuis sa publication">Vérifiez vos horaires.</Alert></div>}
-          <ul className="space-y-2" data-my-planning>
+          <ul className="space-y-2 md:grid md:grid-cols-7 md:gap-2 md:space-y-0" data-my-planning>
             {w.days.map((d, i) => {
               const shifts = w.shifts.filter((x) => x.date === d);
               const abs = w.absences.filter((a) => a.date === d);
               const isToday = d === today;
               const off = !shifts.length && !abs.length;
               return (
-                <li key={d} className={cn("flex gap-3 rounded-[16px] border bg-surface px-3.5 py-3 shadow-xs", isToday ? "border-accent ring-1 ring-accent/30" : "border-border")} aria-current={isToday ? "date" : undefined}>
-                  <div className="w-12 shrink-0 text-center">
+                <li key={d} className={cn("flex gap-3 rounded-[16px] border bg-surface px-3.5 py-3 shadow-xs md:min-h-52 md:flex-col md:gap-2 md:px-2.5", isToday ? "border-accent ring-1 ring-accent/30" : "border-border")} aria-current={isToday ? "date" : undefined}>
+                  <div className="w-12 shrink-0 text-center md:w-auto md:text-left">
                     <p className={cn("text-[11px] font-semibold uppercase tracking-[0.08em]", isToday ? "text-accent" : "text-muted")}>{DAY_LABELS[i]!.slice(0, 3)}</p>
                     <p className="num text-xl font-bold tracking-[-0.02em] text-fg">{d.slice(8, 10)}</p>
                   </div>
-                  <div className="min-w-0 flex-1 space-y-1.5 self-center">
+                  <div className="min-w-0 flex-1 space-y-1.5 self-center md:self-stretch">
                     {w.notes[d] && <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-fg">📌 {w.notes[d]}</p>}
-                    {abs.map((a) => <p key={a.kind + a.part} className="text-sm font-medium text-fg">{absenceLabel(a.kind)}{PART[a.part]}</p>)}
+                    {abs.map((a) => <p key={a.kind + a.part} className="text-sm font-medium text-fg md:break-words md:text-xs md:hyphens-auto">{absenceLabel(a.kind)}{PART[a.part]}</p>)}
                     {shifts.map((x) => (
                       <div key={x.id}>
-                        <p className="num flex flex-wrap items-center gap-2 text-[17px] font-bold text-fg">{x.startTime} – {x.endTime}{x.tag && <Badge tone="accent">{x.tag}</Badge>}</p>
+                        <p className="num flex flex-wrap items-center gap-2 text-[17px] font-bold text-fg md:text-sm">{x.startTime} – {x.endTime}{x.tag && <Badge tone="accent">{x.tag}</Badge>}</p>
                         <p className="text-xs text-muted">{x.team} · {fmtHours(x.minutes)}{x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}</p>
                         {x.note && <p className="text-xs text-muted">{x.note}</p>}
                         {x.validated && <p className="mt-0.5 flex items-center gap-1 text-xs text-success"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden />{x.noShow ? "Absence constatée" : `Validé${x.actualStart ? ` : ${x.actualStart} – ${x.actualEnd}` : ""}`}</p>}
@@ -85,6 +86,8 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
               );
             })}
           </ul>
+          {/* v0.276 : compte « Espace salarié » (pas « Mon espace » seul) : le planning de l'équipe reste consultable. */}
+          {!isPlanningOnly(s.ctx) && <p className="mt-3 text-center text-sm"><Link href={`/moi?vue=semaine&date=${monday}`} className="font-medium text-accent">Voir le planning de l&apos;équipe</Link></p>}
           <p className="mt-4 text-center text-sm text-muted">Total de la semaine : <strong className="text-fg">{fmtHours(w.minutes)}</strong></p>
         </>
       )}
