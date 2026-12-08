@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] L'équipe suit le poste du contrat en cours (Salle, Bar, Accueil, Cuisine), le jour où il commence (v0.290).
 - [x] Corriger ou supprimer un contrat ou un avenant saisi par erreur (dates comprises), tant qu'il n'est pas signé ; « Contrat à venir » affiché (v0.289).
 - [x] Fournisseurs : masquer un fournisseur de la Base Achats pour un, plusieurs ou aucun restaurant ; bouton « Trouver les logos » retiré (v0.288).
 - [x] Signataire de l'établissement (signature, paraphe, tampon), signature et tampon glissés sur le document, paraphes sur les contrats, « Ma signature » du salarié ; mentions employeur dans Administration › établissement (v0.286).

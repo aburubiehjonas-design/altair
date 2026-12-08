@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.290.0] — 08/12/2026 — L'équipe suit le poste du contrat
+
+### Corrigé (Jonas, 08/12/2026 : « j'étais salarié premier contrat en équipe Cuisine, j'ai fait un nouveau contrat Serveur : du coup faut que ça change automatiquement en Salle »)
+- L'équipe du salarié (Salle, Bar, Accueil, Cuisine) suit le poste du contrat en cours : nouveau contrat, avenant, correction ou rectification d'un poste de la liste HCR (`syncTeamsFromContracts`, audit `employee.team_from_contract`). Un contrat ou un avenant qui commence plus tard change l'équipe le jour venu (passage quotidien du planificateur). Une équipe hors de ces pôles (Plonge, Direction…) n'est changée que par un contrat qui commence ; un poste hors liste laisse l'équipe choisie. Les fiches existantes sont remises en ordre au premier passage après la mise en ligne.
+
 ## [0.289.0] — 08/12/2026 — Corriger ou supprimer un contrat saisi par erreur
 
 ### Corrigé (Jonas, 08/12/2026 : « j'ai créé un contrat mais je me suis trompé sur la date, j'ai mis demain et c'était aujourd'hui : impossible de changer ? »)

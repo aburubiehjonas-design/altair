@@ -17,6 +17,7 @@ import { runContextSync } from "@/lib/services/context-data";
 import { runRecallWatch } from "@/lib/services/product-recalls";
 import { runPestReminders } from "@/lib/services/pest-control";
 import { runSignatureReminders } from "@/lib/services/signatures";
+import { syncTeamsFromContracts } from "@/lib/services/team";
 import { runGoogleReviews } from "@/lib/services/google-business";
 import { runGooglePosts } from "@/lib/services/google-posts";
 import { runMailboxSyncs } from "@/lib/services/mailbox";
@@ -144,6 +145,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       if (sg || sp.published || sp.failed || ss) info(`réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`);
     } },
     // Documents RH pas encore signés : relance 3 puis 7 jours après l'envoi (9 h – 20 h).
+    // v0.290 : l'équipe suit le poste du contrat en cours (contrat ou avenant qui prend effet ce jour).
+    { name: "équipe selon le contrat", run: async () => { const n = await syncTeamsFromContracts(todayParis(now), { daily: true }); if (n) info(`équipe mise à jour selon le contrat : ${n}`); } },
     { name: "relances de signature", run: async () => { const sig = await runSignatureReminders(now, parisHour(now)); if (sig.sent) info(`relances de signature : ${sig.sent}`); } },
     { name: "file d'e-mails", run: async () => { const m = await deliverAllPending(); if (m.sent || m.failed) info(`e-mails envoyés : ${m.sent}, en échec : ${m.failed}`); } },
     { name: "notifications push", run: async () => { const pp = await deliverPendingPush(undefined, now); if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`); } },
