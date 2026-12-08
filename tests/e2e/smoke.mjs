@@ -839,6 +839,11 @@ await step("planning : notes du jour, signatures, publication par équipe, PDF p
   // « Notes et événements » de retour sous les dates (v0.267) ; état des signatures de la semaine publiée.
   await p.locator("[data-notes-row]").waitFor();
   await p.locator("[data-signatures-summary]").waitFor();
+  // v0.270 : envoi à signer par semaine ou par mois.
+  await p.locator("[data-send-signature]").click();
+  await p.locator("[data-period-toggle]").waitFor();
+  await p.goto(BASE + "/planning?semaine=2026-11-23");
+  await p.waitForLoadState("networkidle");
   // La semaine est publiée : on retire la cuisine seule, puis on la republie.
   const cuisine = p.locator("[data-team-publish='Cuisine']");
   await cuisine.getByRole("button", { name: "Dépublier Cuisine" }).click();

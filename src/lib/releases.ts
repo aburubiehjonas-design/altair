@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.270.0",
+    date: "2026-12-08",
+    title: "Plannings à signer par semaine ou par mois",
+    highlights: [
+      { text: "Planning › « ✍️ Envoyer à signer » : choisissez une semaine terminée ou un mois entier, cochez les salariés ; chacun reçoit un e-mail pour signer ses horaires en une fois.", href: "/planning/signatures" },
+      { text: "Le salarié trace sa signature une seule fois : ensuite il signe d'un bouton, toujours avec la même signature." },
+      { text: "Chaque signature garde sa preuve (compte, date et heure, adresse IP, appareil, horaires signés), visible sur la fiche du salarié." },
+      { text: "Le planning montre qui a signé, qui doit re-signer après un changement d'horaires, et propose de relancer." },
+      { text: "Documents signés : la date et l'heure de la signature s'affichent sous chaque signature." },
+    ],
+  },
+  {
     version: "0.269.0",
     date: "2026-12-08",
     title: "Vos contrats CDI remplis tout seuls",

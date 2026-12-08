@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.270.0] — 08/12/2026 — Signature du planning par semaine ou par mois, signature gardée
+
+### Ajouté (Jonas, 08/12/2026 : « je pourrais envoyer à signer la semaine le lundi d'après […] ils recevront un e-mail pour signer directement la semaine et l'option aussi par mois […] en une seule fois » ; « il signe qu'une fois on garde leur signature et à chaque signature il y aura juste le bouton cliqué » ; « dans les documents signés en bas de la signature mettre la date et heure automatique » ; maquette validée par carte)
+- **Envoyer à signer** (`/planning/signatures`, bouton « ✍️ Envoyer à signer » du planning) : période « Une semaine » (lundi → dimanche) ou « Un mois » (1er → fin du mois), liste des salariés qui ont travaillé avec leur état (nouveau, à signer · envoyé, à re-signer, déjà signé, pas d'e-mail) ; chaque salarié coché reçoit une notification et un e-mail avec le lien direct (`planning_signature_requests`, `sendForSignature`). Renvoyer = relancer.
+- **Mon planning › Signer mes horaires** (`/mon-planning/signer`) : horaires jour par jour et total de la période ; première signature tracée au doigt puis gardée (`employee_signatures`) ; ensuite un seul bouton « Je signe mes horaires » appose la même signature.
+- **Preuve** : chaque signature garde le compte, la date et l'heure, l'adresse IP, l'appareil et l'empreinte des horaires signés ; journal visible sur la fiche salarié (onglet Documents › Signatures de planning) et dans l'export RGPD du salarié.
+- **Documents signés** : « Signé le jj/mm/aaaa à hh:mm:ss (heure de Paris) » sous chaque signature (employeur et salarié).
+
+### Modifié
+- `planning_signatures` : colonnes `period` (semaine | mois), `period_end`, `ip`, `user_agent` ; une semaine est couverte par sa signature ou par celle du mois (des deux mois) qui la contient ; un changement d'horaires repasse en « À re-signer ». Migration `0167_signature_par_periode` (signatures v0.268 reprises comme semaines, dernière signature tracée gardée).
+- Le planning montre par salarié : ✓ Signé, ✓ Signé (mois), ⏳ Envoyé · à signer, ⚠ À re-signer ou Pas encore envoyé, et une alerte « N salariés n'ont pas encore signé… Relancer ».
+- La signature de la semaine en cours depuis « Mon planning » sans envoi (v0.268) est remplacée par l'envoi du responsable.
+
 ## [0.269.0] — 08/12/2026 — Contrats CDI remplis depuis les trames de l'avocat
 
 ### Ajouté (Jonas, 08/12/2026 : « les trames de contrats CDI pour l'ensemble des 21 postes du groupe (hors cadres) basées sur 42 heures, adaptables à 35 ou 39 heures […] les informations en rouge sont à compléter pour chaque embauche »)

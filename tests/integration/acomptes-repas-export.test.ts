@@ -87,32 +87,65 @@ describe("acomptes et saisies sur salaire", () => {
   });
 });
 
-describe("signature du planning de la semaine", () => {
-  it("le salarié signe le planning publié ; une modification demande de signer à nouveau ; le responsable voit l'état", async () => {
-    const { setWeekPublished } = await import("@/lib/services/planning");
-    const { PlanningSignatureError, myWeekSignature, signMyWeek, weekSignatures, weekContentHash } = await import("@/lib/services/planning-signatures");
+describe("signature du planning par semaine ou par mois (v0.270)", () => {
+  it("envoi par le responsable, signature tracée une fois puis d'un clic, mois qui couvre la semaine, re-signature, journal de preuve", async () => {
+    const S = await import("@/lib/services/planning-signatures");
     const b = Buffer.alloc(33);
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
     b.writeUInt32BE(13, 8); b.write("IHDR", 12, "ascii"); b.writeUInt32BE(200, 16); b.writeUInt32BE(80, 20);
     const PNG = `data:image/png;base64,${b.toString("base64")}`;
+    const meta = { ip: "203.0.113.7", userAgent: "Test/1.0 (iPhone)" };
     const monday = "2027-01-04";
     const sh = await createShift(A.ctx, { establishmentId: est, employeeId: lina, date: "2027-01-05", startTime: "11:00", endTime: "15:00" });
     await createShift(A.ctx, { establishmentId: est, employeeId: tom, date: "2027-01-06", startTime: "18:00", endTime: "23:00" });
-    expect((await weekSignatures(A.ctx, est, monday)).size).toBe(0); // pas publiée
-    await expect(signMyWeek(linaCtx, monday, PNG)).rejects.toThrow(PlanningSignatureError);
-    await setWeekPublished(A.ctx, est, monday, true);
-    await expect(signMyWeek(linaCtx, monday, "")).rejects.toThrow(/Tracez/);
-    await signMyWeek(linaCtx, "2027-01-07", PNG);
-    let st = await weekSignatures(A.ctx, est, monday);
+    expect(S.periodBounds("mois", "2027-02-14")).toEqual({ start: "2027-02-01", end: "2027-02-28" });
+    expect(S.periodBounds("semaine", "2027-01-07")).toEqual({ start: monday, end: "2027-01-10" });
+
+    let st = await S.weekSignatures(A.ctx, est, monday);
+    expect(st.get(lina)!.status).toBe("non_envoye");
+    // Pas encore envoyée : impossible de signer.
+    await expect(S.signMyPeriod(linaCtx, "semaine", monday, PNG, meta)).rejects.toThrow(S.PlanningSignatureError);
+    const c = await S.signatureCandidates(A.ctx, est, "semaine", "2027-01-08");
+    expect(c.candidates.find((x) => x.id === tom)!.canSign).toBe(false); // pas d'accès Mon planning
+    await expect(S.sendForSignature(A.ctx, est, "semaine", monday, [tom])).rejects.toThrow(/Aucun salarié/);
+    expect((await S.sendForSignature(A.ctx, est, "semaine", monday, [lina, tom])).sent).toBe(1);
+    expect((await S.weekSignatures(A.ctx, est, monday)).get(lina)!.status).toBe("envoye");
+    const pending = await S.myPendingSignatures(linaCtx);
+    expect(pending[0]!.days).toHaveLength(7);
+    expect(pending[0]!.days[1]!.text).toBe("11:00 – 15:00");
+    expect(pending[0]!.total).toBe("4h");
+
+    // Première signature : tracé obligatoire, puis gardé.
+    expect(await S.mySignatureOnFile(linaCtx)).toBeNull();
+    await expect(S.signMyPeriod(linaCtx, "semaine", monday, null, meta)).rejects.toThrow(/Tracez/);
+    await S.signMyPeriod(linaCtx, "semaine", monday, PNG, meta);
+    expect(await S.mySignatureOnFile(linaCtx)).not.toBeNull();
+    st = await S.weekSignatures(A.ctx, est, monday);
     expect(st.get(lina)!.status).toBe("signe");
-    expect(st.get(tom)!.status).toBe("non_signe");
-    expect((await myWeekSignature(linaCtx, monday)).upToDate).toBe(true);
+
+    // Modification : à re-signer, puis un clic suffit (signature gardée).
     await updateShift(A.ctx, sh.id, { establishmentId: est, employeeId: lina, date: "2027-01-05", startTime: "11:30", endTime: "15:00" });
-    st = await weekSignatures(A.ctx, est, monday);
-    expect(st.get(lina)!.status).toBe("a_resigner");
-    await signMyWeek(linaCtx, monday, PNG);
-    expect((await weekSignatures(A.ctx, est, monday)).get(lina)!.status).toBe("signe");
-    await expect(weekSignatures(B.ctx, est, monday)).rejects.toThrow();
-    expect(weekContentHash([{ date: "a", startTime: "1", endTime: "2", breakMinutes: 0 }], [])).toBe(weekContentHash([{ date: "a", startTime: "1", endTime: "2", breakMinutes: 0 }], []));
+    expect((await S.weekSignatures(A.ctx, est, monday)).get(lina)!.status).toBe("a_resigner");
+    await S.sendForSignature(A.ctx, est, "semaine", monday, [lina]);
+    await S.signMyPeriod(linaCtx, "semaine", monday, null, meta);
+    expect((await S.weekSignatures(A.ctx, est, monday)).get(lina)!.status).toBe("signe");
+
+    // Mois : la semaine du 11 au 17 janvier est couverte par la signature de janvier.
+    await createShift(A.ctx, { establishmentId: est, employeeId: lina, date: "2027-01-12", startTime: "10:00", endTime: "15:00" });
+    expect((await S.weekSignatures(A.ctx, est, "2027-01-11")).get(lina)!.status).toBe("non_envoye");
+    await S.sendForSignature(A.ctx, est, "mois", "2027-01-20", [lina]);
+    await S.signMyPeriod(linaCtx, "mois", "2027-01-01", null, meta);
+    const viaMonth = (await S.weekSignatures(A.ctx, est, "2027-01-11")).get(lina)!;
+    expect(viaMonth.status).toBe("signe");
+    expect(viaMonth.via).toBe("mois");
+
+    // Journal de preuve.
+    const log = await S.signatureLog(A.ctx, lina);
+    expect(log).toHaveLength(2);
+    expect(log[0]!.ip).toBe("203.0.113.7");
+    expect(log[0]!.userAgent).toContain("iPhone");
+    expect(log[0]!.hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(log.map((l) => l.label)).toContain("mois de janvier 2027");
+    await expect(S.weekSignatures(B.ctx, est, monday)).rejects.toThrow();
   });
 });

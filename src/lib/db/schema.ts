@@ -4573,16 +4573,66 @@ export const planningSignatures = pgTable("planning_signatures", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
   employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  /** v0.270 : période signée, une semaine (lundi → dimanche) ou un mois (1er → dernier jour). */
+  period: text("period").notNull().default("semaine"),
+  /** Début de la période (lundi de la semaine ou 1er du mois). Nom de colonne d'origine gardé. */
   weekStart: date("week_start", { mode: "string" }).notNull(),
-  /** Empreinte des shifts signés (horaires de la semaine) : une modification après signature demande de signer à nouveau. */
+  periodEnd: date("period_end", { mode: "string" }),
+  /** Empreinte des shifts et absences signés : une modification après signature demande de signer à nouveau. */
   contentHash: text("content_hash").notNull(),
   signaturePng: bytea("signature_png").notNull(),
   signedAt: timestamp("signed_at", { withTimezone: true }).notNull().defaultNow(),
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  /** Journal de preuve (v0.270) : adresse IP et appareil du clic « Je signe ». */
+  ip: text("ip"),
+  userAgent: text("user_agent"),
 }, (t) => [
-  uniqueIndex("planning_signatures_uq").on(t.employeeId, t.weekStart),
+  uniqueIndex("planning_signatures_period_uq").on(t.employeeId, t.period, t.weekStart),
   index("planning_signatures_org_idx").on(t.organizationId),
   index("planning_signatures_est_idx").on(t.establishmentId, t.weekStart),
+  check("planning_signatures_period_ck", sql`${t.period} IN ('semaine', 'mois')`),
+]);
+
+/**
+ * Signature du salarié (v0.270) : tracée une seule fois dans « Mon planning », puis apposée à chaque clic « Je signe »
+ * (demande du porteur : une seule signature, la même partout). La preuve de chaque signature est son journal
+ * (compte connecté, date, IP, appareil, empreinte des horaires) dans `planning_signatures`.
+ */
+export const employeeSignatures = pgTable("employee_signatures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  png: bytea("png").notNull(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("employee_signatures_employee_uq").on(t.employeeId),
+  index("employee_signatures_org_idx").on(t.organizationId),
+]);
+
+/**
+ * Envois à signer (v0.270) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un
+ * e-mail et signe la période en une fois dans « Mon planning ». Un nouvel envoi (relance) met à jour la date d'envoi.
+ */
+export const planningSignatureRequests = pgTable("planning_signature_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  period: text("period").notNull(),
+  periodStart: date("period_start", { mode: "string" }).notNull(),
+  periodEnd: date("period_end", { mode: "string" }).notNull(),
+  firstSentAt: timestamp("first_sent_at", { withTimezone: true }).notNull().defaultNow(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  sends: integer("sends").notNull().default(1),
+  sentBy: uuid("sent_by").references(() => users.id, { onDelete: "set null" }),
+}, (t) => [
+  uniqueIndex("planning_signature_requests_uq").on(t.employeeId, t.period, t.periodStart),
+  index("planning_signature_requests_org_idx").on(t.organizationId),
+  index("planning_signature_requests_est_idx").on(t.establishmentId, t.periodStart),
+  check("planning_signature_requests_period_ck", sql`${t.period} IN ('semaine', 'mois')`),
 ]);
 
 /** Ventes budgétées HT d'un jour (bandeau du planning, v0.134) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. */

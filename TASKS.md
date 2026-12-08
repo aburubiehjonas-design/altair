@@ -8,6 +8,7 @@
 - [x] RH : postes HCR en liste avec classification verrouillée, codes d'absence et règles de paie dans l'export du mois, bande d'heures jour par jour (journée de 8 h), notes internes retirées de la fiche salarié (v0.264).
 - [x] Export du mois : acompte, saisie sur salaire, repas AN par jour + nombre par mois, 🍽️ sur le shift ; demande d'acompte par le salarié ; signature hebdomadaire du planning avec alerte ; notes/événements sous les dates (v0.268).
 - [x] Trames CDI de l'avocat (21 postes, 35/39/42 h) déposées dans Administration ALTAIR › Contrats et remplies depuis la fiche salarié, PDF et Word (v0.269).
+- [x] Signature du planning envoyée par le responsable, par semaine ou par mois, e-mail au salarié, signature tracée une fois puis un clic, journal de preuve (IP, appareil, empreinte) ; date et heure sous les signatures des documents (v0.270).
 - [ ] Modèles d'avenants et d'attestations de l'avocat et du comptable : import avec champs remplis depuis la fiche salarié (en attente des fichiers).
 
 - [x] Nouveautés : versions regroupées par palier de dix, 10 paliers par page, pagination « Précédent · 1 / 3 · Suivant » comme Commander (v0.254).

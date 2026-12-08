@@ -5,6 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { signedAtCaption } from "./drawn-signature";
 
 export const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
@@ -52,7 +53,10 @@ export async function sealSignedPdf(original: Uint8Array, s: SealInput): Promise
     // Dernière page du document : la signature tracée, en bas à droite (zone libre sous la marge basse).
     const last = doc.getPages()[doc.getPageCount() - 1]!;
     const k = Math.min(110 / img.width, 28 / img.height, 1);
-    last.drawImage(img, { x: last.getWidth() - 56 - img.width * k, y: 36, width: img.width * k, height: img.height * k });
+    last.drawImage(img, { x: last.getWidth() - 56 - img.width * k, y: 40, width: img.width * k, height: img.height * k });
+    // v0.270 : date et heure de la signature sous la signature tracée.
+    const cap = clean(signedAtCaption(s.signedAt));
+    last.drawText(cap, { x: last.getWidth() - 56 - reg.widthOfTextAtSize(cap, 7), y: 31, size: 7, font: reg, color: rgb(0.35, 0.35, 0.4) });
   }
 
   const page = doc.addPage([595.28, 841.89]);

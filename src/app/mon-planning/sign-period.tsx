@@ -1,0 +1,29 @@
+"use client";
+import { ActionForm } from "@/components/ui/action-form";
+import { SignaturePad } from "@/components/ui/signature-pad";
+import { signMyPeriodAction } from "./actions";
+
+const btn = "inline-flex h-11 w-full items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
+
+/**
+ * Signature d'une période (v0.270). Première fois : le salarié trace sa signature, gardée ensuite.
+ * Les fois suivantes : sa signature gardée est affichée et il signe d'un bouton.
+ */
+export function SignPeriodForm({ period, start, onFile }: { period: string; start: string; onFile: string | null }) {
+  return (
+    <ActionForm action={signMyPeriodAction} hidden={{ periode: period, debut: start }} submit="Je signe mes horaires" pending="Signature…" className="space-y-3" buttonClass={btn}>
+      {onFile ? (
+        <div className="rounded-[12px] border border-border bg-surface-2 px-3 py-2" data-signature-on-file>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Votre signature</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={onFile} alt="Votre signature enregistrée" className="mx-auto h-16 object-contain" />
+        </div>
+      ) : (
+        <>
+          <p className="text-xs text-muted">Première signature : tracez-la une fois, elle sera gardée et réutilisée à chaque signature.</p>
+          <SignaturePad name="drawing" label="Votre signature" />
+        </>
+      )}
+    </ActionForm>
+  );
+}
