@@ -5,7 +5,8 @@
  */
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { lookupCompanyFacts, type CompanyFacts } from "@/lib/structure/company-facts";
 import { lookupSiret, DirectoryError, type DirectoryFetcher, type DirectoryRecord } from "@/lib/structure/company-directory";
 import { compactDigits } from "@/lib/structure/identifiers";
 import { requireEstablishment } from "./scope";
@@ -49,4 +50,16 @@ export async function prefillEstablishmentFromSiret(ctx: AccessContext, establis
       after: { source: "recherche-entreprises.api.gouv.fr", filled, closed: record.closed } });
   });
   return { filled, record };
+}
+
+/**
+ * Formulaires « Structure et administration » et « Mentions employeur » (v0.282) : dès qu'un SIRET (ou un SIREN) valide est tapé,
+ * l'annuaire public renvoie la fiche complète ; le navigateur remplit les champs, qui restent modifiables. Rien n'est enregistré
+ * ici (lecture d'une donnée publique) : l'enregistrement passe par le bouton du formulaire, audité.
+ */
+export async function lookupCompanyForForm(ctx: AccessContext, raw: string, fetcher?: DirectoryFetcher): Promise<CompanyFacts> {
+  if (!hasPermission(ctx, "structure.manage")) assertPermission(ctx, "team.manage");
+  const facts = await lookupCompanyFacts(raw, fetcher);
+  if (!facts) throw new DirectoryError("Aucune entreprise ne porte ce numéro dans l'annuaire public des entreprises : vérifiez-le.");
+  return facts;
 }
