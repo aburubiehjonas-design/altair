@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { CalendarDays, FileText, LayoutGrid, Sun, UserRound } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
-/** Onglets de « Mon espace » (v0.275) : Espace salarié et Mon planning réunis en une seule application. */
+/** Onglets de « Mon espace » (v0.276) : Espace salarié et Mon planning réunis en une seule application. */
 const TABS = [
   { href: "/mon-planning", label: "Planning", icon: CalendarDays, match: ["/mon-planning"] },
   { href: "/mon-planning/absences", label: "Absences", icon: Sun, match: ["/mon-planning/absences", "/mon-planning/acompte"] },
@@ -16,7 +16,7 @@ function isActive(path: string, t: (typeof TABS)[number]) {
   return t.href === "/mon-planning" ? path === t.href || path.startsWith("/mon-planning/signer") : t.match.some((m) => path === m || path.startsWith(`${m}/`));
 }
 
-/** Barre du bas sur téléphone (v0.236), menu à gauche sur tablette et ordinateur (v0.275). */
+/** Barre du bas sur téléphone (v0.236), menu à gauche sur tablette et ordinateur (v0.276). */
 export function MyAppTabs({ variant, toSign, otherTools }: { variant: "bar" | "rail"; toSign: number; otherTools: string | null }) {
   const path = usePathname();
   const badge = (t: (typeof TABS)[number], cls: string) => t.href === "/mon-planning/documents" && toSign > 0

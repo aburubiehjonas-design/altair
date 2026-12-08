@@ -963,7 +963,7 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await m.fill("#password", "MotDePasseSalarie-2026");
   await m.fill("#confirm", "MotDePasseSalarie-2026");
   await m.click("button:has-text('Créer mon accès')");
-  // v0.275 : Espace salarié et Mon planning réunis dans l'application « Mon espace ».
+  // v0.276 : Espace salarié et Mon planning réunis dans l'application « Mon espace ».
   await m.waitForURL(/\/mon-planning$/);
   await m.goto(BASE + "/moi?date=2026-11-23");
   await m.waitForURL(/\/mon-planning\?date=2026-11-23$/);

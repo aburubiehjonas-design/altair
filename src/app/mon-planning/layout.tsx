@@ -11,7 +11,7 @@ import { logoutAction } from "../login/actions";
 import { MyAppTabs } from "./tabs";
 
 /**
- * Application salarié « Mon espace » (v0.275) : Espace salarié et Mon planning réunis (demande du porteur, 08/12/2026).
+ * Application salarié « Mon espace » (v0.276) : Espace salarié et Mon planning réunis (demande du porteur, 08/12/2026).
  * Planning, Absences, Documents, Moi ; barre du bas sur téléphone, menu à gauche sur tablette. Aucun menu d'ALTAIR.
  * Le salarié se connecte avec l'e-mail et le mot de passe créés par son responsable (Équipe › fiche › Accès).
  */

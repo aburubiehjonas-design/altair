@@ -18,7 +18,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return <div className="flex justify-between gap-3 py-1.5 text-sm"><dt className="text-muted">{label}</dt><dd className="text-right">{children ?? <span className="text-muted">Non renseigné</span>}</dd></div>;
 }
 
-/** « Mon espace », onglet Moi (v0.275) : contrat, identité, coordonnées, santé au travail, mot de passe. */
+/** « Mon espace », onglet Moi (v0.276) : contrat, identité, coordonnées, santé au travail, mot de passe. */
 export default async function MyProfilePage() {
   const s = await requirePage("self.view");
   const p = await myProfile(s.ctx);

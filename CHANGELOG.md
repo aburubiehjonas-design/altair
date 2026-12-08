@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.275.0] — 08/12/2026 — « Mon espace » : l'espace salarié et Mon planning réunis, adaptés au téléphone et à la tablette
+## [0.276.0] — 08/12/2026 — « Mon espace » : l'espace salarié et Mon planning réunis, adaptés au téléphone et à la tablette
 
 ### Modifié (Jonas, 08/12/2026 : « Espace salarié + Mon planning à relier et adapter sur mobile et tablette » ; maquette validée par carte)
 - **Une seule application salarié, « Mon espace »** (`/mon-planning`, icône « Mon espace ») avec quatre onglets : Planning, Absences, Documents, Moi. Barre d'onglets en bas sur téléphone, menu à gauche sur tablette (`MyAppTabs`, variantes `bar` et `rail`), déconnexion dans l'en-tête ou en bas du menu.
@@ -9,6 +9,13 @@
 - **Documents** : documents à signer en tête (pastille rouge sur l'onglet, signature dans `/mon-planning/documents/signer/[id]`), attestation employeur et certificat de travail à générer.
 - **Moi** (`/mon-planning/moi`) : contrat, identité, coordonnées modifiables, visite médicale, mot de passe, lien « Mes autres outils » (accueil, HACCP ou pointage selon les droits). `/moi/profil` renvoie vers `/mon-planning/moi`.
 - La case d'accès « Mon planning » s'appelle « Mon espace ». Pas de migration.
+## [0.275.0] — 08/12/2026 — Affichage : formats Instagram, Facebook et Google ; polices au choix
+
+### Ajouté (Jonas, 08/12/2026 : « dans affichage Format mettre ceux de Instagram, Facebook et actualité Google dans la liste » ; « avoir plusieurs polices d'écriture à choisir et changer en temps réel pour voir le style »)
+- **Formats des réseaux** dans la liste Format (éditeur et création) : Instagram publication carrée (1080 × 1080 px) et portrait (1080 × 1350 px), story Instagram et Facebook (1080 × 1920 px), Facebook publication (1200 × 630 px) et couverture d'événement (1920 × 1005 px), Google actualité de la fiche (1200 × 900 px), d'après les guides publics des tailles consultés le 08/12/2026. Enregistrés comme taille libre en pixels (`SOCIAL_FORMATS`), image PNG au pixel près ; la phrase comprend « instagram en carré », « facebook », « couverture d'événement facebook », « actualité Google ».
+- **Polices au choix** : 10 polices gratuites en plus de Moderne et Classique (Élégante Cormorant, Géométrique Montserrat, Condensée Oswald, Affiche Bebas Neue, Impact Anton, Chic Abril Fatface, Rétro Lobster, Manuscrite Dancing Script, Décontractée Pacifico, Ardoise Amatic SC), licence SIL OFL 1.1 (`public/fonts/affichage/`, LICENCES.txt). Boutons écrits dans leur police ; l'aperçu change dès le clic. **Police du titre** à part (`style.fontTitre`, « Comme les textes » par défaut). La phrase comprend « police manuscrite », « écriture ardoise »…
+- Mise en page identique à l'aperçu et au PDF : chasses des caractères tirées des fichiers (`src/lib/affichage/fonts.ts`), polices intégrées au PDF en sous-ensemble (`@pdf-lib/fontkit`, crénage et ligatures coupés), chargées par le navigateur pour l'aperçu et l'image PNG. Aucune migration.
+
 ## [0.274.0] — 08/12/2026 — Marketing › Ma carte : la carte du restaurant déposée en PDF, modifiée dans ALTAIR
 
 ### Ajouté (Jonas, 08/12/2026 : « il mettront leur carte de base en PDF, les établissements, et ensuite ils auront accès à la modification directement sur ALTAIR » ; demande du matin : « garder le format de base, modifier les textes et les prix, des versions hiver/été »)
