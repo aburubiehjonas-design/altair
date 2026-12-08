@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.276.0] — 08/12/2026 — Affichage : vignettes des modèles
+
+### Modifié (Jonas, 08/12/2026 : « dans Affichage puis Modèles, dans les cases avec les thèmes, faire les petits visuels pour avoir déjà le thème avec le texte au lieu des couleurs »)
+- Les tuiles **Modèles** montrent une vraie vignette de l'affiche (fond, titre, textes d'exemple, offre, cadre de la photo) au lieu d'une pastille de couleur ; la liste des affiches enregistrées montre aussi une petite vignette.
+- Composant `src/components/affichage/poster-thumb.tsx` : la mise en page de l'éditeur (`layoutPoster`) dessinée en SVG côté serveur, sans image ni JavaScript. Aucune migration.
+
 ## [0.275.0] — 08/12/2026 — Affichage : formats Instagram, Facebook et Google ; polices au choix
 
 ### Ajouté (Jonas, 08/12/2026 : « dans affichage Format mettre ceux de Instagram, Facebook et actualité Google dans la liste » ; « avoir plusieurs polices d'écriture à choisir et changer en temps réel pour voir le style »)

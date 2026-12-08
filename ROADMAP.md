@@ -1,5 +1,7 @@
 # Feuille de route
 
+**08/12/2026 (v0.276)** : Affichage, vignettes réelles des modèles et des affiches enregistrées.
+
 **08/12/2026 (v0.275)** : Affichage, formats Instagram, Facebook et Google actualité ; 10 polices gratuites en plus et police du titre à part, intégrées au PDF.
 
 **08/12/2026 (v0.274)** : Marketing › Ma carte, la carte déposée en PDF par l'établissement puis modifiée à sa place (textes, prix +x %, versions par saison, PDF à imprimer).
