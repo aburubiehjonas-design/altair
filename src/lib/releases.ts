@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.280.0",
+    date: "2026-12-08",
+    title: "Réembaucher un salarié",
+    highlights: [
+      { text: "Un salarié sorti des effectifs se réembauche depuis sa fiche : onglet Contrats › nouveau contrat. Il redevient actif et ses anciens contrats restent dans l'historique." },
+      { text: "Contrat terminé à une date à venir : Actions › « Nouveau contrat après celui-ci »." },
+    ],
+  },
+  {
     version: "0.279.0",
     date: "2026-12-08",
     title: "Canva dans Ma carte et Affichage",

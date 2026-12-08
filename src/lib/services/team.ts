@@ -198,7 +198,8 @@ export async function addContract(ctx: AccessContext, employeeId: string, input:
   assertPermission(ctx, "team.manage");
   const emp = await loadEmployee(ctx, employeeId, dbx);
   if (!emp) throw new TeamError("Salarié introuvable.");
-  if (emp.archivedAt) throw new TeamError("Ce salarié est sorti des effectifs.");
+  // Réembauche (v0.280) : un nouveau contrat (pas un avenant) réintègre un salarié sorti des effectifs.
+  if (emp.archivedAt && input.amendsId) throw new TeamError("Ce salarié est sorti des effectifs : saisissez un nouveau contrat.");
   const data = contractSchema.parse(input);
   const contracts = await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, employeeId));
   let amended: (typeof contracts)[number] | undefined;
@@ -226,6 +227,10 @@ export async function addContract(ctx: AccessContext, employeeId: string, input:
       await tx.update(schema.employeeContracts).set({ endDate: dayBefore, endReason: "avenant", updatedAt: new Date() }).where(eq(schema.employeeContracts.id, amended.id));
     }
     const [row] = await tx.insert(schema.employeeContracts).values({ ...data, amendsId: amended?.id ?? null, organizationId: ctx.organizationId, employeeId, createdBy: ctx.userId }).returning();
+    if (emp.archivedAt && (!data.endDate || data.endDate >= now)) {
+      await tx.update(schema.employees).set({ archivedAt: null, updatedAt: new Date() }).where(eq(schema.employees.id, employeeId));
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.rehire", entityType: "employee", entityId: employeeId, establishmentId: emp.establishmentId, after: { contractId: row!.id, startDate: data.startDate } });
+    }
     let retroImpact: RetroImpact | null = null;
     if (retro && before) {
       const after = await payrollTotals(ctx, emp.establishmentId, retro, tx as unknown as DB);

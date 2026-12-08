@@ -119,9 +119,11 @@ describe("Fiches salariés", () => {
       expect((await getEmployee(A.ctx, id))!.employee.archivedAt).not.toBeNull();
       expect((await listEmployees(A.ctx, [est])).map((r) => r.employee.firstName)).toEqual(["Hugo"]);
       expect((await listEmployees(A.ctx, [est], { status: "sortis" })).map((r) => r.employee.firstName)).toEqual(["Lucie"]);
-      await expect(addContract(A.ctx, id, { ...cdi, startDate: "2027-01-01" })).rejects.toThrow(/sorti des effectifs/);
-      await setEmployeeArchived(A.ctx, id, false);
+      // Réembauche (v0.280, demande du porteur du 08/12) : un avenant reste refusé, un nouveau contrat réintègre le salarié.
+      await expect(addContract(A.ctx, id, { ...cdi, startDate: "2027-01-01", amendsId: cur.id })).rejects.toThrow(/sorti des effectifs/);
       await addContract(A.ctx, id, { ...cdi, kind: "extra", startDate: "2027-01-01", endDate: "2027-01-01", cddReason: "usage" });
+      expect((await getEmployee(A.ctx, id))!.employee.archivedAt).toBeNull();
+      expect((await getEmployee(A.ctx, id))!.contracts.some((c) => c.id === cur.id && c.endDate === "2026-10-31")).toBe(true); // historique gardé
       expect(await personnelRegister(A.ctx, [est])).toHaveLength(2);
     });
   });

@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.280.0] — 08/12/2026 — Réembaucher un salarié sorti, nouveau contrat après un contrat terminé
+
+### Corrigé (Jonas, 08/12/2026 : « j'ai terminé un contrat, mais je peux plus en refaire un autre » ; « même s'il est sorti je décide de le remettre, j'ai pour créer un contrat »)
+- Fiche d'un salarié sorti des effectifs : l'onglet Contrats propose à nouveau « Nouveau contrat ». Le nouveau contrat (pas un avenant) réintègre le salarié (`addContract`, audit `employee.rehire`) ; les anciens contrats restent dans l'historique et le registre du personnel ajoute une ligne. Les accès (Mon planning, pointeuse) se rouvrent depuis la fiche, comme pour une embauche.
+- Contrat terminé à une date à venir : menu Actions › « Nouveau contrat après celui-ci ».
+
 ## [0.279.0] — 08/12/2026 — Canva dans Ma carte et Affichage
 
 ### Ajouté (Jonas, 08/12/2026 : « lier Canva à cette section […] chacun a sa partie » ; « l'intégrer directement au module Ma carte pour modifier sa carte, et au module Affichage quand je crée mes affichages avec mes modèles » ; « ou même en créer d'autres »)
