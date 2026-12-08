@@ -6,6 +6,8 @@ import { DAY_LABELS, absenceLabel, addDays, fmtHours, mondayOf, shortDate } from
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { myWeekSignature } from "@/lib/services/planning-signatures";
+import { SignWeekForm } from "./sign-week";
 
 const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
 const navBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
@@ -27,7 +29,7 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
       </EmptyState>
     );
   }
-  const w = await myPlanningWeek(s.ctx, date);
+  const [w, sig] = await Promise.all([myPlanningWeek(s.ctx, date), myWeekSignature(s.ctx, date)]);
   const monday = mondayOf(date);
   const thisWeek = monday === mondayOf(today);
   return (
@@ -77,6 +79,10 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
             })}
           </ul>
           <p className="mt-4 text-center text-sm text-muted">Total de la semaine : <strong className="text-fg">{fmtHours(w.minutes)}</strong></p>
+          {/* v0.267 : signature du planning de la semaine. */}
+          {sig.hasShifts && (sig.upToDate && sig.signedAt
+            ? <p className="mt-4 flex items-center justify-center gap-1.5 rounded-[12px] bg-[#D9EEDD] px-3 py-2 text-sm font-semibold text-[#1F6B3A]" data-week-signed><CheckCircle2 className="h-4 w-4" aria-hidden />Planning signé le {sig.signedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</p>
+            : <SignWeekForm date={monday} again={!!sig.signedAt} />)}
         </>
       )}
     </>

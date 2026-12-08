@@ -460,7 +460,7 @@ function NewAbsenceForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }
 
 /* ───────── Shift ───────── */
 
-export type ShiftView = { id: string; date: string; startTime: string; endTime: string; breakMinutes: number; tag: string | null; employeeId: string | null; team: string; validated: boolean; title: string };
+export type ShiftView = { id: string; date: string; startTime: string; endTime: string; breakMinutes: number; tag: string | null; employeeId: string | null; team: string; validated: boolean; title: string; meals?: number };
 
 export function ShiftCard({ shift, className, children }: { shift: ShiftView; className?: string; children: ReactNode }) {
   const g = useGrid();
@@ -492,11 +492,19 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
   const g = useGrid();
   const { pending, run } = useRun();
   const [v, setV] = useState({ startTime: shift.startTime, endTime: shift.endTime, breakMinutes: String(shift.breakMinutes || ""), tag: shift.tag ?? "" });
+  const [meals, setMeals] = useState(shift.meals ?? 0);
   const done = (r: DndResult) => { if (r.ok) onClose(); };
   return (
     <Popover anchor={anchor} onClose={onClose} label={shift.tag ? `Shift ${shift.tag}` : "Shift"}>
-      <form onSubmit={(e) => { e.preventDefault(); run(quickSaveShift({ id: shift.id, establishmentId: g.establishmentId, employeeId: shift.employeeId, team: shift.team, date: shift.date, ...v }), done); }} className="space-y-2" data-shift-popover>
+      <form onSubmit={(e) => { e.preventDefault(); run(quickSaveShift({ id: shift.id, establishmentId: g.establishmentId, employeeId: shift.employeeId, team: shift.team, date: shift.date, ...v, meals: String(meals) }), done); }} className="space-y-2" data-shift-popover>
           <ShiftFields v={v} set={(k, x) => setV((o) => ({ ...o, [k]: x }))} idp={`sp-${shift.id.slice(0, 8)}`} />
+          {/* v0.268 : repas pris sur place (avantage en nature), affiché 🍽️ sur le shift et compté dans l'export du mois. */}
+          <div className="flex items-center gap-2 text-[12px]" data-shift-meals>
+            <span className="text-muted">🍽️ Repas sur place</span>
+            <button type="button" aria-label="Un repas de moins" disabled={meals <= 0} onClick={() => setMeals((m) => Math.max(0, m - 1))} className="h-7 w-7 rounded-full border border-border disabled:opacity-40">−</button>
+            <span className="num w-4 text-center font-semibold">{meals}</span>
+            <button type="button" aria-label="Un repas de plus" disabled={meals >= 3} onClick={() => setMeals((m) => Math.min(3, m + 1))} className="h-7 w-7 rounded-full border border-border disabled:opacity-40">+</button>
+          </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button type="submit" disabled={pending} className={btnPrimary}>Enregistrer</button>
             <button type="button" disabled={pending} onClick={() => run(quickDeleteShift(shift.id), done)} className={cn(btnGhost, "text-danger")}>Supprimer</button>

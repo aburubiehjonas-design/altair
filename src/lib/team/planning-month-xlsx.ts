@@ -53,10 +53,14 @@ const NAVY = "#0C3974", RED = "#C42F33", MUTED = "#73737A", BAND = "#F4F0E6", WE
 
 export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
   const st = styles();
-  const { legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules } = gridSummary(p);
+  const { legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules, hasMeals, mealsAll, hasAdvance, hasSeizure } = gridSummary(p);
   const nd = p.days.length;
   // Colonnes : A salarié, B contrat, puis les jours, Heures, Jours trav., [Bande], un total par code.
-  const cDay = (i: number) => 2 + i, cHours = 2 + nd, cDays = cHours + 1, cBank = cDays + 1, cCnt = (k: number) => cDays + 1 + (hasBank ? 1 : 0) + k;
+  // v0.267 : puis [Repas AN], [Acompte], [Saisie sur salaire] avant les totaux par code.
+  const cDay = (i: number) => 2 + i, cHours = 2 + nd, cDays = cHours + 1, cBank = cDays + 1;
+  const cMeal = cBank + (hasBank ? 1 : 0), cAdv = cMeal + (hasMeals ? 1 : 0), cSeiz = cAdv + (hasAdvance ? 1 : 0);
+  const cCnt = (k: number) => cSeiz + (hasSeizure ? 1 : 0) + k;
+  const PAYBG = "#FFF6E8", PAYFG = "#7A4B00";
   const last = cCnt(countCols.length) - 1;
   const monday = (i: number) => i > 0 && p.days[i - 1]!.weekday === "D";
 
@@ -91,6 +95,9 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
     { c: cHours, v: "Heures", s: head({ fg: NAVY, bg: BAND }) },
     { c: cDays, v: "Jours trav.", s: head({ fg: NAVY, bg: BAND, size: 8 }) },
     ...(hasBank ? [{ c: cBank, v: "Bande d'heures", s: head({ fg: NAVY, bg: BAND, size: 8 }) }] : []),
+    ...(hasMeals ? [{ c: cMeal, v: "Repas AN (nb)", s: head({ fg: PAYFG, bg: PAYBG, size: 8 }) }] : []),
+    ...(hasAdvance ? [{ c: cAdv, v: "Acompte", s: head({ fg: PAYFG, bg: PAYBG, size: 8 }) }] : []),
+    ...(hasSeizure ? [{ c: cSeiz, v: "Saisie sur salaire", s: head({ fg: PAYFG, bg: PAYBG, size: 8 }) }] : []),
     ...countCols.map((c, k) => ({ c: cCnt(k), v: c.code, s: head({ fg: c.fg, bg: c.bg }) })),
   ], 30);
 
@@ -107,13 +114,17 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
           const half = c.half ? gridStyle(c.half) : null;
           const s = half ?? gridStyle(c.style);
           const plain = !half && (c.style === "work" || c.style === "off");
-          const text = half ? `${c.text} ½${half.code}` : c.halfDay ? `½${c.text}` : c.text;
+          const text0 = half ? `${c.text} ½${half.code}` : c.halfDay ? `½${c.text}` : c.text;
+          const text = c.meals ? `${text0} 🍽` : text0;
           return { c: cDay(i), v: text, s: st.id({ border: true, align: "center", weekLeft: monday(i), bold: !plain && c.style !== "work", size: 9,
             bg: plain ? (d.weekend || d.holiday ? WEEKEND : undefined) : s.bg, fg: half ? "#1C1C21" : s.fg }) };
         }),
         { c: cHours, v: x.hours, s: st.id({ border: true, bold: true, align: "right" }) },
         { c: cDays, v: x.workedDays, s: st.id({ border: true, align: "center" }) },
         ...(hasBank ? [{ c: cBank, v: x.bank ?? "", s: st.id({ border: true, bold: true, align: "center", fg: x.bank?.startsWith("+") ? "#9A4A12" : x.bank?.startsWith("-") ? "#A3242A" : "#1F6B3A" }) }] : []),
+        ...(hasMeals ? [{ c: cMeal, v: num(x.meals ?? 0), s: st.id({ border: true, bold: true, align: "center", fg: PAYFG }) }] : []),
+        ...(hasAdvance ? [{ c: cAdv, v: x.acompte ?? "", s: st.id({ border: true, bold: true, align: "right", fg: PAYFG }) }] : []),
+        ...(hasSeizure ? [{ c: cSeiz, v: x.saisie ?? "", s: st.id({ border: true, bold: true, align: "right", fg: PAYFG }) }] : []),
         ...countCols.map((c, k) => ({ c: cCnt(k), v: num(rc.get(c.code) ?? 0), s: st.id({ border: true, bold: true, align: "center", fg: c.fg }) })),
       ]);
     }
@@ -125,6 +136,9 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
     { c: cHours, v: p.totalHours, s: st.id({ bold: true, fg: NAVY, bg: BAND, border: true, align: "right" }) },
     { c: cDays, v: workedAll, s: tot },
     ...(hasBank ? [{ c: cBank, v: null, s: tot }] : []),
+    ...(hasMeals ? [{ c: cMeal, v: num(mealsAll), s: tot }] : []),
+    ...(hasAdvance ? [{ c: cAdv, v: null, s: tot }] : []),
+    ...(hasSeizure ? [{ c: cSeiz, v: null, s: tot }] : []),
     ...countCols.map((c, k) => ({ c: cCnt(k), v: num(sum(c.code)), s: tot })),
   ]);
   const lastTableRow = r;
@@ -144,7 +158,7 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
   row([{ c: 0, v: "Règles de paie des absences du mois", s: st.id({ bold: true, fg: NAVY, size: 11 }) }]);
   for (const l of rules) {
     row([{ c: 0, v: l.code, s: st.id({ bg: l.bg, fg: l.fg, bold: true, border: true, align: "center" }) },
-      { c: 1, v: fmtCount(l.days) || "0", s: st.id({ align: "center" }) },
+      { c: 1, v: fmtCount(l.days) || "-", s: st.id({ align: "center" }) },
       { c: 2, v: `${l.label} : ${l.rule}`, s: st.id({ wrap: true }) }]);
     merges.push(`C${r}:${col(Math.min(last, 30))}${r}`);
   }
@@ -153,7 +167,7 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
   r += 1; rows.push(`<row r="${r}"/>`);
   row([{ c: 0, v: `Heures : planifiées, pauses déduites ; réelles pour un shift validé. Colonnes de droite : nombre de jours par type dans le mois${hasBank ? " ; Bande d'heures : solde du compteur en fin de mois" : ""}. Document de gestion établi à partir du planning, pour préparer la paie. ALTAIR · ${p.generatedAt}`, s: st.id({ fg: MUTED, size: 9 }) }]);
 
-  const widths = [26, 8, ...p.days.map(() => 5.6), 9, 7, ...(hasBank ? [9] : []), ...countCols.map(() => 5)];
+  const widths = [26, 8, ...p.days.map(() => 5.6), 9, 7, ...(hasBank ? [9] : []), ...(hasMeals ? [8] : []), ...(hasAdvance ? [11] : []), ...(hasSeizure ? [11] : []), ...countCols.map(() => 5)];
   const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${col(last)}${r}"/><sheetViews><sheetView workbookViewId="0" zoomScale="90"><pane xSplit="2" ySplit="${headRow}" topLeftCell="C${headRow + 1}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/><cols>${widths.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.join("")}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : ""}<pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
   void lastTableRow;

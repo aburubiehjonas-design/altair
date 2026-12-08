@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.268.0",
+    date: "2026-12-08",
+    title: "Acomptes, repas et signature du planning",
+    highlights: [
+      { text: "Application « Mon planning » : un onglet Acompte pour demander un acompte sur le salaire du mois ; la direction l'accepte ou le refuse dans Préparation de la paie.", href: "/pointeuse/paie#acomptes" },
+      { text: "Préparation de la paie : acomptes versés et saisies sur salaire (montant, créancier, période) se notent au même endroit." },
+      { text: "Export du mois pour la comptable : un point orange les jours où le salarié a pris son repas sur place, le nombre de repas du mois, l'acompte et la saisie sur salaire.", href: "/planning/export-mois" },
+      { text: "Planning : 🍽️ sur les shifts avec repas, réglable dans la fenêtre du shift ; la ligne « Notes et événements » revient sous les dates." },
+      { text: "Chaque salarié signe son planning de la semaine dans son application ; le planning montre qui a signé et alerte pour les plannings non signés." },
+    ],
+  },
+  {
     version: "0.267.0",
     date: "2026-12-08",
     title: "HACCP, Commandes et Mon planning : chaque appli avec sa connexion",
