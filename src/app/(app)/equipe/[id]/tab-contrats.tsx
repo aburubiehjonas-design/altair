@@ -76,10 +76,12 @@ export async function ContratsTab({ ctx, employee: e, contracts, current, chains
             { href: `${base}&fenetre=changement`, label: "Déclarer un changement", icon: <Pencil /> },
             { href: `${base}&fenetre=terminer`, label: "Terminer le contrat", icon: <MinusCircle />, danger: true },
           ] : []),
+          // v0.283 : contrat déjà terminé à une date à venir → le suivant se saisit dès maintenant.
+          ...(canManage && current.endDate ? [{ href: `${base}&fenetre=nouveau`, label: "Nouveau contrat après celui-ci", icon: <Pencil /> }] : []),
         ]} />
       ) : undefined}>
         {current ? <KeyValues rows={contractRows(current, rootOf(current).startDate)} /> : (
-          editable ? <div className="max-w-3xl"><p className="mb-4 text-sm text-muted">{contracts.length ? "Le dernier contrat est terminé. Saisissez un nouveau contrat pour une réembauche." : "Saisissez le premier contrat : il sert au planning, à la paie, à la DPAE et aux documents."}</p><AddContractForm employeeId={e.id} /></div>
+          canManage ? <div className="max-w-3xl" data-new-contract><p className="mb-4 text-sm text-muted">{contracts.length ? (e.archivedAt ? "Le dernier contrat est terminé et le salarié est sorti des effectifs. Un nouveau contrat le réintègre (réembauche)." : "Le dernier contrat est terminé. Saisissez un nouveau contrat pour une réembauche.") : "Saisissez le premier contrat : il sert au planning, à la paie, à la DPAE et aux documents."}</p><AddContractForm employeeId={e.id} /></div>
             : <p className="text-sm text-muted">Aucun contrat en cours.</p>
         )}
       </Section>
@@ -224,6 +226,12 @@ export async function ContratsTab({ ctx, employee: e, contracts, current, chains
         </Modal>
       ))}
 
+      {win === "nouveau" && current?.endDate && canManage && (
+        <Modal title="Nouveau contrat" closeHref={base}>
+          <p className="mb-4 text-sm text-muted">Le contrat en cours se termine le {day(current.endDate)}. Le nouveau contrat commence après cette date.</p>
+          <AddContractForm employeeId={e.id} />
+        </Modal>
+      )}
       {win === "terminer" && current && editable && (
         <Modal title="Terminer le contrat" closeHref={base}>
           <div className="mb-4 space-y-2">

@@ -71,6 +71,20 @@ describe("shifts prédéfinis", () => {
   });
 });
 
+describe("fin de contrat (v0.283)", () => {
+  it("plus de shift après la fin du contrat ; un nouveau contrat les rouvre", async () => {
+    const { addContract, endContract, getEmployee } = await import("@/lib/services/team");
+    const id = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Noé", birthName: "Sortant", contract: { kind: "cdi", startDate: "2026-11-02", position: "Équipier", weeklyHours: "35", hourlyRateGross: "13" } })).id;
+    const c = (await getEmployee(A.ctx, id))!.contracts[0]!;
+    await endContract(A.ctx, c.id, { endDate: "2027-02-10", endReason: "demission" });
+    await createShift(A.ctx, { establishmentId: est, employeeId: id, date: "2027-02-10", startTime: "10:00", endTime: "15:00" });
+    await expect(createShift(A.ctx, { establishmentId: est, employeeId: id, date: "2027-02-11", startTime: "10:00", endTime: "15:00" })).rejects.toThrow(/Contrat terminé le 10\/02\/2027/);
+    await addContract(A.ctx, id, { kind: "cdi", startDate: "2027-03-01", position: "Équipier", weeklyHours: "35", hourlyRateGross: "13" });
+    await expect(createShift(A.ctx, { establishmentId: est, employeeId: id, date: "2027-02-20", startTime: "10:00", endTime: "15:00" })).rejects.toThrow(/Contrat terminé/);
+    await createShift(A.ctx, { establishmentId: est, employeeId: id, date: "2027-03-02", startTime: "10:00", endTime: "15:00" });
+  });
+});
+
 describe("glisser-déposer et suppression en masse", () => {
   it("déplace vers un autre salarié et un autre jour, copie, déplace aussi un shift validé (heures réelles suivies)", async () => {
     const s = await createShift(A.ctx, { establishmentId: est, employeeId: waiter, date: "2026-11-20", startTime: "18:00", endTime: "23:00" });

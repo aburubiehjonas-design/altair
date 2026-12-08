@@ -2,6 +2,7 @@
 import { useActionState, useState, type ReactNode } from "react";
 import { createEmployeeAction, updateEmployeeAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { NATIONALITIES, canonicalNationality } from "@/lib/team/nationalities";
 import { ContractFields } from "./contract-fields";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { AddressField } from "./address-field";
@@ -73,7 +74,16 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
         </div>
         {field("birthDepartment", "Département de naissance (DPAE)", { maxLength: 3, placeholder: "75, 2A, 971 ; 99 si né à l'étranger" })}
         {field("birthCountry", "Pays de naissance")}
-        {field("nationality", "Nationalité")}
+        {/* v0.283 : nationalité choisie dans la liste des pays (plus de saisie libre). */}
+        <div>
+          <Label htmlFor="e-nationality">Nationalité</Label>
+          <Select id="e-nationality" name="nationality" defaultValue={canonicalNationality(v("nationality")) ?? v("nationality")} aria-invalid={!!fe.nationality}>
+            <option value="">Choisir le pays</option>
+            {v("nationality") && !canonicalNationality(v("nationality")) && <option value={v("nationality")}>{v("nationality")} (à corriger)</option>}
+            {NATIONALITIES.map(([country, nat]) => <option key={country} value={nat}>{country} ({nat})</option>)}
+          </Select>
+          {fe.nationality && <p className="mt-1 text-xs text-danger">{fe.nationality}</p>}
+        </div>
         <div>
           <Label htmlFor="e-familySituation">Situation familiale</Label>
           <Select id="e-familySituation" name="familySituation" defaultValue={v("familySituation")}><option value="">Non renseignée</option>{FAMILY.map((x) => <option key={x}>{x}</option>)}</Select>

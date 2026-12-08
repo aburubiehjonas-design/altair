@@ -24,6 +24,14 @@ export const RELEASES = [
       { text: "Semaine : tirez le bord gauche ou droit d'un shift pour changer son début ou sa fin, par quarts d'heure. Les nouveaux horaires s'affichent pendant le geste et s'enregistrent au lâcher.", href: "/planning" },
       { text: "Jour : chaque salarié a sa ligne, même sans shift. Glissez sur une zone vide pour dessiner un shift, glissez une barre pour la décaler, tirez ses bords pour changer le début ou la fin.", href: "/planning?vue=jour" },
       { text: "Les shifts déjà validés se modifient aussi en glissant, comme dans la fenêtre du shift (chaque changement est noté au journal)." },
+    version: "0.283.0",
+    date: "2026-12-08",
+    title: "Réembaucher un salarié, nationalité en liste",
+    highlights: [
+      { text: "Un salarié sorti des effectifs se réembauche depuis sa fiche : onglet Contrats › nouveau contrat. Il redevient actif et ses anciens contrats restent dans l'historique." },
+      { text: "Contrat terminé à une date à venir : Actions › « Nouveau contrat après celui-ci »." },
+      { text: "Fiche salarié : la nationalité se choisit dans la liste des pays, plus d'erreur de frappe dans les contrats." },
+      { text: "Planning : « Fin de contrat » s'affiche le dernier jour du contrat, et plus aucun shift ne peut être posé après, jusqu'à un nouveau contrat." },
     ],
   },
   {

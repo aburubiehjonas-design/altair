@@ -7,6 +7,18 @@
 - **Vue Jour** : une ligne par salarié de l'équipe (même sans shift ce jour-là, repos/absence affiché en clair), une ligne par shift à pourvoir et une ligne « + Shift à pourvoir » ; repères toutes les 2 h. Glisser sur une zone vide dessine un shift (pas de 15 min, `quickSaveShift`), un simple clic ouvre le volet « Nouveau shift » (`DayTrack`). Les barres gagnent une poignée de début (en plus de la fin) et affichent les heures au format 9h30.
 - Les shifts validés se modifient en glissant dans la vue Jour comme ailleurs depuis v0.243 (ils étaient figés dans la frise).
 - Message « Horaires modifiés. » quand seul l'horaire change. Parcours e2e : dessiner un shift, tirer son bord droit (vue Jour), tirer le bord droit d'un shift de la semaine.
+## [0.283.0] — 08/12/2026 — Réembaucher un salarié sorti, nouveau contrat après un contrat terminé
+
+### Corrigé (Jonas, 08/12/2026 : « j'ai terminé un contrat, mais je peux plus en refaire un autre » ; « même s'il est sorti je décide de le remettre, j'ai pour créer un contrat »)
+- Fiche d'un salarié sorti des effectifs : l'onglet Contrats propose à nouveau « Nouveau contrat ». Le nouveau contrat (pas un avenant) réintègre le salarié (`addContract`, audit `employee.rehire`) ; les anciens contrats restent dans l'historique et le registre du personnel ajoute une ligne. Les accès (Mon planning, pointeuse) se rouvrent depuis la fiche, comme pour une embauche.
+- Contrat terminé à une date à venir : menu Actions › « Nouveau contrat après celui-ci ».
+
+### Ajouté (Jonas, 08/12/2026 : « quand je termine un contrat faut que sur le planning aussi y ait écrit le jour terminé et impossible de mettre un shift le jour d'après »)
+- Planning : « Fin de contrat » sur le dernier jour du contrat (hors avenant) ; un shift après cette date est refusé (création, déplacement, copie) tant qu'aucun nouveau contrat ne couvre le jour (`resolveShift`). Exception voulue au principe « planning libre ».
+- Fiche salarié : l'aide du responsable hiérarchique dit où voir « Supervise N personnes » (sous le nom du responsable, cliquable).
+
+### Modifié (Jonas, 08/12/2026 : « Nationalité : mettre directement les pays et à sélectionner pour pas d'erreur »)
+- Fiche salarié : la nationalité se choisit dans la liste des pays (France en premier) ; elle est gardée au féminin, comme dans les contrats (« de nationalité française »). Une saisie libre hors liste est refusée ; une ancienne valeur s'affiche « (à corriger) » (`src/lib/team/nationalities.ts`).
 
 ## [0.282.0] — 08/12/2026 — Société et établissement remplis depuis le SIRET
 
