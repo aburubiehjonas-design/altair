@@ -15,7 +15,7 @@ import { categoryLabel, contractChains, contractKindLabel } from "@/lib/team/hr"
 import { monthDays, timesheetDays } from "@/lib/team/timesheet";
 import { HR_DOC_INPUTS, HR_DOC_LABELS, NOT_GENERATED, amendmentDoc, attestationDoc, certificateDoc, contractDoc, missingFor, type ContractData, type Employer, type HrDocKind, type Person } from "@/lib/team/documents";
 import { apeField, siretField } from "@/lib/structure/identifiers";
-import { DrawnSignatureError, parseDrawnSignature, withEmployerSignature } from "@/lib/documents/drawn-signature";
+import { DrawnSignatureError, cleanInitials, initialsOf, parseDrawnSignature, parseStampImage, withEmployerSignature } from "@/lib/documents/drawn-signature";
 import { TRAME_WEEKLY_HOURS, TrameError, trameBlocks, trameDocx, trameMissing } from "@/lib/team/contract-trames";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -57,10 +57,13 @@ export const employerSchema = z.object({
 });
 
 /** Mentions employeur : représentant et caisses (société), SIRET, APE et adresse (établissement). */
-export async function updateEmployer(ctx: AccessContext, establishmentId: string, input: z.input<typeof employerSchema>, dbx: DB = defaultDb) {
+export async function updateEmployer(ctx: AccessContext, establishmentId: string, input: z.input<typeof employerSchema>, dbx: DB = defaultDb, opts: { keepEstablishment?: boolean } = {}) {
   assertPermission(ctx, "team.manage");
   const { establishment, company } = await getEmployer(ctx, establishmentId, dbx);
-  const v = employerSchema.parse(input);
+  // v0.284 : depuis Administration › établissement, SIRET, APE et adresse se saisissent dans la fiche de l'établissement : on les garde.
+  const v = employerSchema.parse(opts.keepEstablishment
+    ? { ...input, siret: establishment.siret ?? "", apeCode: establishment.apeCode ?? "", addressLine: establishment.addressLine ?? "", postalCode: establishment.postalCode ?? "", city: establishment.city ?? "" }
+    : input);
   const { siret, apeCode, addressLine, postalCode, city, ...hr } = v;
   // Les clés hors de ce formulaire (adresse du siège remplie depuis le SIRET, v0.282) sont conservées ; un champ vidé est retiré.
   const hrSettings = { ...(company.hrSettings ?? {}) } as Record<string, string | undefined>;
@@ -75,37 +78,74 @@ export async function updateEmployer(ctx: AccessContext, establishmentId: string
 
 /* ── Signature de l'employeur (v0.101) ──────────────────────────────────── */
 
-/** Signature tracée une fois par le représentant : apposée automatiquement sur tous les documents RH générés de la société. */
+/** Signature tracée une fois par le représentant : apposée automatiquement sur tous les documents RH générés de la société.
+ *  v0.284 : paraphe (initiales) et tampon de la société en plus, réglés dans Administration › établissement. */
 export async function employerSignatureInfo(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  const { company } = await getEmployer(ctx, establishmentId, dbx);
-  const [r] = await dbx.select({ png: schema.employerSignatures.png, signerName: schema.employerSignatures.signerName, updatedAt: schema.employerSignatures.updatedAt })
-    .from(schema.employerSignatures).where(and(eq(schema.employerSignatures.companyId, company.id), eq(schema.employerSignatures.organizationId, ctx.organizationId)));
-  return r ? { dataUrl: `data:image/png;base64,${Buffer.from(r.png).toString("base64")}`, signerName: r.signerName, updatedAt: r.updatedAt } : null;
+  const { company, employer } = await getEmployer(ctx, establishmentId, dbx);
+  const T = schema.employerSignatures;
+  const [r] = await dbx.select({ png: T.png, signerName: T.signerName, initials: T.initials, stamp: T.stamp, stampMime: T.stampMime, updatedAt: T.updatedAt })
+    .from(T).where(and(eq(T.companyId, company.id), eq(T.organizationId, ctx.organizationId)));
+  const signerName = r?.signerName ?? employer.representativeName ?? null;
+  return {
+    dataUrl: r?.png ? `data:image/png;base64,${Buffer.from(r.png).toString("base64")}` : null,
+    signerName, representativeName: employer.representativeName ?? null, representativeTitle: employer.representativeTitle ?? null,
+    initials: r?.initials ?? initialsOf(signerName), initialsCustom: !!r?.initials,
+    stampDataUrl: r?.stamp && r.stampMime ? `data:${r.stampMime};base64,${Buffer.from(r.stamp).toString("base64")}` : null,
+    updatedAt: r?.updatedAt ?? null,
+  };
+}
+
+/** Ligne de la société créée au besoin (le tampon ou le paraphe peuvent précéder la signature). */
+async function upsertEmployerMarks(ctx: AccessContext, establishmentId: string, set: Partial<typeof schema.employerSignatures.$inferInsert>, audit: { action: string; after: Record<string, unknown> }, dbx: DB) {
+  assertPermission(ctx, "team.manage");
+  const { company, employer } = await getEmployer(ctx, establishmentId, dbx);
+  if (!employer.representativeName) throw new HrDocumentError("Renseignez d'abord le nom du président ou du gérant qui signe.");
+  const T = schema.employerSignatures;
+  await dbx.transaction(async (tx) => {
+    await tx.insert(T).values({ organizationId: ctx.organizationId, companyId: company.id, signerName: employer.representativeName!, updatedBy: ctx.userId, ...set })
+      .onConflictDoUpdate({ target: T.companyId, set: { ...set, updatedBy: ctx.userId, updatedAt: new Date() } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: audit.action, entityType: "company", entityId: company.id, after: audit.after });
+  });
 }
 
 export async function saveEmployerSignature(ctx: AccessContext, establishmentId: string, drawing: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  const { company, employer } = await getEmployer(ctx, establishmentId, dbx);
+  const { employer } = await getEmployer(ctx, establishmentId, dbx);
   let png: Uint8Array | null;
   try { png = parseDrawnSignature(drawing); } catch (e) { throw new HrDocumentError(e instanceof DrawnSignatureError ? e.message : "Signature illisible."); }
   if (!png) throw new HrDocumentError("Tracez la signature dans le cadre.");
-  if (!employer.representativeName) throw new HrDocumentError("Renseignez d'abord le nom du représentant de l'employeur.");
+  await upsertEmployerMarks(ctx, establishmentId, { png: Buffer.from(png), signerName: employer.representativeName ?? "" }, { action: "employer.signature_set", after: { signerName: employer.representativeName, bytes: png.length } }, dbx);
+}
+
+/** Paraphe du signataire (vide : initiales automatiques du nom). */
+export async function saveEmployerInitials(ctx: AccessContext, establishmentId: string, raw: string, dbx: DB = defaultDb) {
+  let initials: string | null;
+  try { initials = cleanInitials(raw); } catch (e) { throw new HrDocumentError(e instanceof DrawnSignatureError ? e.message : "Paraphe invalide."); }
+  await upsertEmployerMarks(ctx, establishmentId, { initials }, { action: "employer.initials_set", after: { initials } }, dbx);
+}
+
+/** Tampon de la société : image PNG ou JPEG (300 Ko au plus), apposé à côté de la signature. */
+export async function saveEmployerStamp(ctx: AccessContext, establishmentId: string, dataUrl: string, dbx: DB = defaultDb) {
+  let img: ReturnType<typeof parseStampImage>;
+  try { img = parseStampImage(dataUrl); } catch (e) { throw new HrDocumentError(e instanceof DrawnSignatureError ? e.message : "Tampon illisible."); }
+  if (!img) throw new HrDocumentError("Choisissez l'image du tampon.");
+  await upsertEmployerMarks(ctx, establishmentId, { stamp: Buffer.from(img.bytes), stampMime: img.mime }, { action: "employer.stamp_set", after: { bytes: img.bytes.length, mime: img.mime } }, dbx);
+}
+
+async function clearEmployerMark(ctx: AccessContext, establishmentId: string, what: "signature" | "stamp", dbx: DB) {
+  assertPermission(ctx, "team.manage");
+  const { company } = await getEmployer(ctx, establishmentId, dbx);
   const T = schema.employerSignatures;
+  const mine = and(eq(T.companyId, company.id), eq(T.organizationId, ctx.organizationId));
   await dbx.transaction(async (tx) => {
-    await tx.insert(T).values({ organizationId: ctx.organizationId, companyId: company.id, png: Buffer.from(png), signerName: employer.representativeName!, updatedBy: ctx.userId })
-      .onConflictDoUpdate({ target: T.companyId, set: { png: Buffer.from(png), signerName: employer.representativeName!, updatedBy: ctx.userId, updatedAt: new Date() } });
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employer.signature_set", entityType: "company", entityId: company.id, after: { signerName: employer.representativeName, bytes: png.length } });
+    const done = await tx.update(T).set(what === "signature" ? { png: null, updatedBy: ctx.userId, updatedAt: new Date() } : { stamp: null, stampMime: null, updatedBy: ctx.userId, updatedAt: new Date() })
+      .where(mine).returning({ id: T.id });
+    if (done.length) await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: what === "signature" ? "employer.signature_delete" : "employer.stamp_delete", entityType: "company", entityId: company.id });
   });
 }
 
-export async function deleteEmployerSignature(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "team.manage");
-  const { company } = await getEmployer(ctx, establishmentId, dbx);
-  await dbx.transaction(async (tx) => {
-    const del = await tx.delete(schema.employerSignatures).where(and(eq(schema.employerSignatures.companyId, company.id), eq(schema.employerSignatures.organizationId, ctx.organizationId))).returning({ id: schema.employerSignatures.id });
-    if (del.length) await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employer.signature_delete", entityType: "company", entityId: company.id });
-  });
-}
+export const deleteEmployerSignature = (ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) => clearEmployerMark(ctx, establishmentId, "signature", dbx);
+export const deleteEmployerStamp = (ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) => clearEmployerMark(ctx, establishmentId, "stamp", dbx);
 
 async function load(ctx: AccessContext, employeeId: string, dbx: DB) {
   if (!isUuid(employeeId)) throw new HrDocumentError("Salarié introuvable.");
@@ -182,9 +222,11 @@ export interface DocOptions {
   warningKind?: string; rank?: string; date?: string; detail?: string; endDate?: string; amount?: string; month?: string; vacationHours?: string;
   /** Reçu pour solde de tout compte : montants bruts repris du dernier bulletin (facultatifs : sans montant, le reçu reste un projet). */
   stc_salaire?: string; stc_conges?: string; stc_fin_contrat?: string; stc_rupture?: string; stc_autres?: string;
+  /** v0.284 : emplacement de la signature et du tampon glissés à l'écran (décalages en points PDF), tampon retiré (« 1 »). */
+  sigDx?: string; sigDy?: string; stampDx?: string; stampDy?: string; noStamp?: string;
 }
 /** Clés des saisies acceptées par les formulaires et la route de génération. */
-export const DOC_OPTION_KEYS = ["warningKind", "rank", "date", "detail", "endDate", "amount", "month", "vacationHours", "stc_salaire", "stc_conges", "stc_fin_contrat", "stc_rupture", "stc_autres"] as const;
+export const DOC_OPTION_KEYS = ["warningKind", "rank", "date", "detail", "endDate", "amount", "month", "vacationHours", "stc_salaire", "stc_conges", "stc_fin_contrat", "stc_rupture", "stc_autres", "sigDx", "sigDy", "stampDx", "stampDy", "noStamp"] as const;
 const parseAmount = (raw: string | undefined, label: string): D | null => {
   const v = (raw ?? "").replace(/[\s\u00a0\u202f€]/g, "").replace(",", ".");
   if (!v) return null;
@@ -318,9 +360,24 @@ async function generate(ctx: AccessContext, employeeId: string, kind: HrDocKind,
   }
   const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const fileName = `${slug(HR_DOC_LABELS[kind])}-${slug(`${e.firstName}-${e.lastName}`)}-${titleSuffix ? slug(titleSuffix) : t}.pdf`;
-  const [sig] = await dbx.select({ png: schema.employerSignatures.png }).from(schema.employerSignatures).where(and(eq(schema.employerSignatures.companyId, loaded.companyId), eq(schema.employerSignatures.organizationId, ctx.organizationId)));
-  blocks = withEmployerSignature(blocks, sig ? new Uint8Array(sig.png) : null);
-  const bytes = await renderPdf(blocks, { title: `${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}`, author: employer.companyName, footer: `${employer.companyName} · ${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}` });
+  const ES = schema.employerSignatures;
+  const [sig] = await dbx.select({ png: ES.png, stamp: ES.stamp, stampMime: ES.stampMime, initials: ES.initials, signerName: ES.signerName }).from(ES)
+    .where(and(eq(ES.companyId, loaded.companyId), eq(ES.organizationId, ctx.organizationId)));
+  // v0.284 : tampon de la société et emplacements glissés à l'écran avant « Signer et tamponner ».
+  const num = (v: string | undefined) => { const n = Number(v); return v && Number.isFinite(n) ? n : 0; };
+  blocks = withEmployerSignature(blocks, sig?.png ? new Uint8Array(sig.png) : null, new Date(), {
+    stamp: sig?.stamp && sig.stampMime && options.noStamp !== "1" ? { bytes: new Uint8Array(sig.stamp), mime: sig.stampMime } : null,
+    signatureOffset: { dx: num(options.sigDx), dy: num(options.sigDy) }, stampOffset: { dx: num(options.stampDx), dy: num(options.stampDy) },
+  });
+  // v0.284 : paraphes de l'employeur et du salarié en bas de chaque page des contrats et avenants.
+  let initials: string | undefined;
+  if (kind === "contrat" || kind === "avenant") {
+    const [mine] = await dbx.select({ initials: schema.employeeSignatures.initials }).from(schema.employeeSignatures)
+      .where(and(eq(schema.employeeSignatures.organizationId, ctx.organizationId), eq(schema.employeeSignatures.employeeId, e.id)));
+    const boss = sig?.initials ?? initialsOf(sig?.signerName ?? employer.representativeName);
+    initials = [boss, mine?.initials ?? initialsOf(e.firstName, e.lastName)].filter(Boolean).join(" · ") || undefined;
+  }
+  const bytes = await renderPdf(blocks, { title: `${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}`, author: employer.companyName, footer: `${employer.companyName} · ${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}`, initials });
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "document.generate", entityType: "employee", entityId: e.id, after: { kind, contractId, fileName, ...(kind === "avertissement" ? { warningKind: options.warningKind, rank: options.rank, date: options.date } : {}) } });
   return { bytes, fileName, info: { title: `${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}${titleSuffix}`, companyName: employer.companyName, representative: employer.representativeName || employer.companyName, establishmentId: e.establishmentId, email: e.email, firstName: e.firstName, lastName: e.lastName } };
 }

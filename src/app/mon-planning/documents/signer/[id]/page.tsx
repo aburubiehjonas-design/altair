@@ -2,17 +2,31 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { SignerFlow } from "@/app/signer/signer-flow";
+import { mySignatureOnFile } from "@/lib/services/planning-signatures";
+import { ActionForm } from "@/components/ui/action-form";
+import { signWithMySignatureAction } from "../../../actions";
 
 export const metadata = { title: "Document à signer" };
 
 /** « Mon espace » (v0.271) : lire et signer un document envoyé par l'employeur (avant : /moi/signer/[id]). */
 export default async function SignInMySpace({ params }: { params: Promise<{ id: string }> }) {
-  await requirePage("self.view");
+  const s = await requirePage("self.view");
   const { id } = await params;
+  const onFile = await mySignatureOnFile(s.ctx).catch(() => null);
   return (
     <>
       <Link href="/mon-planning/documents" className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-fg"><ChevronLeft className="h-4 w-4" aria-hidden />Documents</Link>
       <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Document à signer</h1>
+      {/* v0.284 : signature enregistrée (Ma signature) → un clic, depuis son compte. */}
+      {onFile && (
+        <section className="mb-4 max-w-lg rounded-[16px] border border-accent/40 bg-accent-soft px-4 py-4 shadow-xs" data-quick-sign>
+          <p className="mb-2 text-sm text-fg">Lisez le document ci-dessous, puis signez en un clic avec votre signature enregistrée.</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={onFile.dataUrl} alt="Ma signature" className="mb-3 h-14 rounded-lg bg-white object-contain px-2" />
+          <ActionForm action={signWithMySignatureAction} hidden={{ id }} submit="Je signe avec ma signature" pending="Signature…" confirm="Signer ce document avec votre signature enregistrée ?"
+            buttonClass="inline-flex h-11 w-full items-center justify-center rounded-[12px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50" />
+        </section>
+      )}
       <section className="max-w-lg rounded-[16px] border border-border bg-surface px-4 py-4 shadow-xs"><SignerFlow id={id} /></section>
     </>
   );

@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.284.0",
+    date: "2026-12-08",
+    title: "Signature, paraphe et tampon sur les documents",
+    highlights: [
+      { text: "Administration › votre établissement : le président ou le gérant qui signe, sa signature tracée une fois, son paraphe (ses initiales) et le tampon de la société.", href: "/administration" },
+      { text: "En générant un document, glissez la signature et le tampon où vous voulez, puis « Signer et tamponner »." },
+      { text: "Contrats et avenants : les paraphes de l'employeur et du salarié en bas de chaque page." },
+      { text: "Le salarié trace sa signature une fois dans Mon espace › Moi › Ma signature, puis signe ses documents et son planning en un clic." },
+      { text: "Les mentions employeur sont maintenant dans la fiche de l'établissement (Administration), plus dans une page à part de l'Équipe.", href: "/administration" },
+    ],
+  },
+  {
     version: "0.283.0",
     date: "2026-12-08",
     title: "Réembaucher un salarié, nationalité en liste",

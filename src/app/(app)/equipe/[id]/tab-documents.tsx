@@ -5,7 +5,8 @@
 import Link from "next/link";
 import { FileText, FolderCheck, Plus, Receipt } from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { availableDocuments, employeeDossier } from "@/lib/services/hr-documents";
+import { availableDocuments, employeeDossier, employerSignatureInfo } from "@/lib/services/hr-documents";
+import { initialsOf } from "@/lib/documents/drawn-signature";
 import { FILE_CATEGORIES, fileCategoryLabel, listEmployeeFilesDetailed } from "@/lib/services/employee-space";
 import { SIGNABLE_KINDS, SIGNATURE_STATUS_LABEL, listSignatures, signatureFileCategory } from "@/lib/services/signatures";
 import { activeMailConfig } from "@/lib/services/mail";
@@ -23,12 +24,15 @@ const small = "inline-flex h-8 items-center rounded-full border border-border bg
 const fr = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
 export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
-  ctx: AccessContext; employee: { id: string; firstName: string; email: string | null; archivedAt: Date | null }; canManage: boolean; sp: Record<string, string | undefined>; today: string;
+  ctx: AccessContext; employee: { id: string; firstName: string; lastName: string; establishmentId: string; email: string | null; archivedAt: Date | null }; canManage: boolean; sp: Record<string, string | undefined>; today: string;
 }) {
   const [docs, dossier, fileList, signatures, mail, planningLog] = await Promise.all([
     availableDocuments(ctx, e.id), employeeDossier(ctx, e.id), listEmployeeFilesDetailed(ctx, e.id), listSignatures(ctx, e.id),
     canManage ? activeMailConfig(ctx.organizationId) : Promise.resolve(null), signatureLog(ctx, e.id),
   ]);
+  // v0.284 : signature, tampon et paraphe de l'employeur, à placer sur le document avant « Signer et tamponner ».
+  const employerMarks = canManage && sp.fenetre === "generer" ? await employerSignatureInfo(ctx, e.establishmentId).catch(() => null) : null;
+  const marks = employerMarks ? { signature: employerMarks.dataUrl, stamp: employerMarks.stampDataUrl, initials: employerMarks.initials, employeeInitials: initialsOf(e.firstName, e.lastName) } : null;
   const canSign = (kind: string) => !!mail && !!e.email && !e.archivedAt && SIGNABLE_KINDS.includes(kind as never);
   const canSensitive = hasPermission(ctx, "team.sensitive");
   const base = `/equipe/${e.id}?onglet=documents`;
@@ -177,7 +181,7 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
 
       {sp.fenetre === "generer" && canManage && (
         <Modal title="Générer un document" closeHref={base} wide>
-          {models.length ? <GenerateDocumentForm employeeId={e.id} models={models} categories={FILE_CATEGORIES} warningKinds={WARNING_KINDS} settlementLines={SETTLEMENT_LINES} today={today} />
+          {models.length ? <GenerateDocumentForm employeeId={e.id} models={models} categories={FILE_CATEGORIES} warningKinds={WARNING_KINDS} settlementLines={SETTLEMENT_LINES} today={today} marks={marks} />
             : <p className="text-sm text-muted">Saisissez d&apos;abord un contrat (onglet Contrats) : les modèles se remplissent avec la fiche et le contrat.</p>}
           {missingAny && <p className="mt-3 text-xs text-muted">Un modèle grisé attend une information : complétez la fiche ou les <Link href="/equipe/employeur" className="text-accent hover:underline">mentions employeur</Link>.</p>}
           <p className="mt-3 text-xs text-muted">Modèles repris de vos contrats et courriers, remplis avec la fiche et les mentions employeur : faites-les relire une fois par votre expert-comptable.</p>

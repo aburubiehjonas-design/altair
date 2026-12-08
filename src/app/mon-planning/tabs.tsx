@@ -9,7 +9,7 @@ const TABS = [
   { href: "/mon-planning", label: "Planning", icon: CalendarDays, match: ["/mon-planning"] },
   { href: "/mon-planning/absences", label: "Absences", icon: Sun, match: ["/mon-planning/absences", "/mon-planning/acompte"] },
   { href: "/mon-planning/documents", label: "Documents", icon: FileText, match: ["/mon-planning/documents"] },
-  { href: "/mon-planning/moi", label: "Moi", icon: UserRound, match: ["/mon-planning/moi"] },
+  { href: "/mon-planning/moi", label: "Moi", icon: UserRound, match: ["/mon-planning/moi", "/mon-planning/signature"] },
 ] as const;
 
 function isActive(path: string, t: (typeof TABS)[number]) {

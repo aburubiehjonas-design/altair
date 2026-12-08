@@ -61,7 +61,7 @@ describe("documents RH", () => {
     expect(c).toContain("du 5 janvier 2026 au 31 octobre 2026");
     expect(c).toContain("portabilité");
     expect(missingFor("contrat", { ...em, representativeName: null, siret: null, siren: null }, { ...p, birthDate: null }, cdi)).toEqual([
-      "Nom du représentant de l'employeur (Équipe › Employeur)", "SIRET de l'établissement ou SIREN de la société", "Date de naissance du salarié"]);
+      "Nom du représentant de l'employeur (Administration › établissement)", "SIRET de l'établissement ou SIREN de la société", "Date de naissance du salarié"]);
   });
 
   it("rend un PDF valide, accents et caractères hors police remplacés", async () => {

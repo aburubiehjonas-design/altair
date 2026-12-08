@@ -867,16 +867,23 @@ await step("planning : notes du jour, signatures, publication par équipe, PDF p
 
 await step("documents RH : mentions employeur, contrat et avenant en PDF", async () => {
   const p = owner.page;
+  // v0.284 : les mentions employeur sont sur la fiche de l'établissement (Administration) ; l'ancienne adresse y renvoie.
   await p.goto(BASE + "/equipe/employeur");
-  await p.fill("#em-representativeName", "Direction Démo");
-  await p.fill("#em-representativeTitle", "Gérant");
-  await p.fill("#em-siret", "123 456 789 00007");
-  await p.fill("#em-addressLine", "1 rue de l'Exemple");
-  await p.fill("#em-postalCode", "75000");
-  await p.fill("#em-city", "Paris");
-  await p.fill("#em-urssaf", "URSSAF Île-de-France");
-  await p.fill("#em-urssafNumber", "117000000123");
-  await p.click("button:has-text('Enregistrer')");
+  await p.waitForURL(/\/administration\/etablissements\//);
+  const estForm = p.locator("[data-establishment-edit]");
+  await estForm.locator("#ee-siret").fill("123 456 789 00007");
+  await estForm.locator("#ee-addr").fill("1 rue de l'Exemple");
+  await estForm.locator("#ee-cp").fill("75000");
+  await estForm.locator("#ee-city").fill("Paris");
+  await estForm.getByRole("button", { name: "Enregistrer" }).click();
+  await p.getByText("Fiche de l'établissement enregistrée.").waitFor();
+  await p.waitForLoadState("networkidle");
+  const emForm = p.locator("#mentions-employeur");
+  await emForm.locator("#em-representativeName").fill("Direction Démo");
+  await emForm.locator("#em-representativeTitle").fill("Gérant");
+  await emForm.locator("#em-urssaf").fill("URSSAF Île-de-France");
+  await emForm.locator("#em-urssafNumber").fill("117000000123");
+  await emForm.getByRole("button", { name: "Enregistrer" }).click();
   await p.getByText("Mentions employeur enregistrées.").waitFor();
   // Signature de l'employeur tracée à la souris (v0.102), apposée ensuite sur les documents générés.
   // La page se réaffiche après l'enregistrement des mentions (nouveau nom du représentant) : un tracé fait pendant ce
@@ -912,7 +919,13 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   }
   for (const k of ["releve_heures", "avertissement", "acompte"]) assert.ok(models.some((v) => v.startsWith(`${k}~`)), k);
   await p.locator("label", { hasText: "Attestation employeur" }).click();
-  await p.getByRole("button", { name: "Générer le document" }).click();
+  // v0.284 : signature enregistrée → glisser la signature, puis « Signer et tamponner ».
+  await p.locator("[data-sign-placement]").waitFor();
+  const drag = p.locator("[data-drag=signature]");
+  const db = await drag.boundingBox();
+  await p.mouse.move(db.x + 20, db.y + 20); await p.mouse.down(); await p.mouse.move(db.x + 60, db.y + 30, { steps: 6 }); await p.mouse.up();
+  assert.notEqual(await p.locator("input[name=sigDx]").inputValue(), "0", "signature déplacée");
+  await p.getByRole("button", { name: /Signer et tamponner/ }).click();
   await p.getByText("Document généré et rangé dans les documents du salarié.").waitFor();
   await p.locator("td", { hasText: /^Attestation employeur/ }).first().waitFor();
   await p.getByText("Dossier salarié numérique").waitFor();

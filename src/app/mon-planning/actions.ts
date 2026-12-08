@@ -6,7 +6,8 @@ import { SpaceError, uploadMyFile } from "@/lib/services/employee-space";
 import type { FormState } from "@/components/ui/action-form";
 import { ZodError } from "zod";
 import { PayrollDeductionError, requestAdvance } from "@/lib/services/payroll-deductions";
-import { PlanningSignatureError, signMyPeriod } from "@/lib/services/planning-signatures";
+import { PlanningSignatureError, saveMySignature, signMyPeriod } from "@/lib/services/planning-signatures";
+import { SignatureError, signWithMySignature } from "@/lib/services/signatures";
 
 /** Le salarié dépose un document sur sa fiche (arrêt maladie, pièce d'identité…). */
 export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -55,4 +56,32 @@ export async function signMyPeriodAction(_p: FormState, f: FormData): Promise<Fo
   revalidatePath("/mon-planning");
   revalidatePath("/mon-planning/signer");
   return { status: "success", message: "Horaires signés. Merci !" };
+}
+
+/** Mon planning › Ma signature (v0.284) : tracer ou refaire sa signature, régler son paraphe. */
+export async function saveMySignatureAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("self.view");
+  try {
+    await saveMySignature(s.ctx, { drawing: f.get("drawing") ? String(f.get("drawing")) : null, initials: String(f.get("initials") ?? "") }, await requestMeta());
+  } catch (e) {
+    if (e instanceof PlanningSignatureError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    console.error("[mon planning, ma signature]", e);
+    return { status: "error", message: "Erreur technique : la signature n'a pas été enregistrée." };
+  }
+  revalidatePath("/mon-planning", "layout");
+  return { status: "success", message: "Signature et paraphe enregistrés." };
+}
+
+/** Signer un document de l'employeur avec sa signature enregistrée, depuis son compte (v0.284). */
+export async function signWithMySignatureAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("self.view");
+  try {
+    await signWithMySignature(s.ctx, String(f.get("id") ?? ""), await requestMeta());
+  } catch (e) {
+    if (e instanceof SignatureError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    console.error("[mon planning, signer un document]", e);
+    return { status: "error", message: "Erreur technique : le document n'a pas été signé." };
+  }
+  revalidatePath("/mon-planning", "layout");
+  return { status: "success", message: "Document signé. L'exemplaire signé est dans vos documents et vous a été envoyé par e-mail." };
 }

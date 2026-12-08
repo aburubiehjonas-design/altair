@@ -7,7 +7,8 @@ import { SiretAutofill } from "@/components/structure/siret-autofill";
 
 type V = Partial<Record<"representativeCivility" | "rcsCity" | "urssafNumber" | "mobilityArea" | "representativeName" | "representativeTitle" | "siret" | "apeCode" | "addressLine" | "postalCode" | "city" | "urssaf" | "pensionFund" | "welfareFund" | "healthInsurer" | "occupationalHealth", string | null>>;
 
-export function EmployerForm({ establishmentId, values }: { establishmentId: string; values: V }) {
+/** `compact` (v0.284, Administration › établissement) : SIRET, APE et adresse sont dans la fiche de l'établissement juste au-dessus. */
+export function EmployerForm({ establishmentId, values, compact = false }: { establishmentId: string; values: V; compact?: boolean }) {
   const [s, a, p] = useActionState<ActionState, FormData>(updateEmployerAction, { status: "idle", message: null, fieldErrors: {} });
   const aSubmit = useKeptSubmit(s, a);
   const f = (k: keyof V, label: string, props: Record<string, unknown> = {}, required = false) => (
@@ -20,6 +21,7 @@ export function EmployerForm({ establishmentId, values }: { establishmentId: str
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-8">
       <input type="hidden" name="establishmentId" value={establishmentId} />
+      {compact && <input type="hidden" name="keepEstablishment" value="1" />}
       <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
         <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Signataire des documents</legend>
         <div>
@@ -30,8 +32,9 @@ export function EmployerForm({ establishmentId, values }: { establishmentId: str
         </div>
         {f("representativeName", "Nom et prénom", { placeholder: "Ex. NOM Prénom" }, true)}
         {f("representativeTitle", "Qualité", { placeholder: "Ex. Gérant, Président" })}
+        {compact && f("rcsCity", "Ville du RCS", { placeholder: "Ex. Paris" })}
       </fieldset>
-      <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
+      {!compact && <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
         <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Établissement</legend>
         <div className="sm:col-span-2">
           {f("siret", "SIRET", { inputMode: "numeric", placeholder: "14 chiffres" }, true)}
@@ -43,7 +46,7 @@ export function EmployerForm({ establishmentId, values }: { establishmentId: str
         <div className="sm:col-span-2">{f("addressLine", "Adresse", {}, true)}</div>
         {f("postalCode", "Code postal", { inputMode: "numeric" })}
         {f("city", "Ville")}
-      </fieldset>
+      </fieldset>}
       <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
         <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Organismes (facultatif, repris dans les contrats)</legend>
         {f("urssaf", "URSSAF de rattachement", { placeholder: "Ex. URSSAF Île-de-France" })}

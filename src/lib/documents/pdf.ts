@@ -13,15 +13,22 @@ export type Block =
   | { kind: "list"; items: string[] }
   | { kind: "space"; size?: number }
   /** Image PNG facultative sous chaque colonne (signature tracée à l'écran, v0.101). */
-  | { kind: "signatures"; left: string[]; right: string[]; leftImage?: Uint8Array | null; rightImage?: Uint8Array | null; /** v0.272 : date et heure sous la signature apposée. */ leftCaption?: string; rightCaption?: string }
+  | { kind: "signatures"; left: string[]; right: string[]; leftImage?: Uint8Array | null; rightImage?: Uint8Array | null; /** v0.272 : date et heure sous la signature apposée. */ leftCaption?: string; rightCaption?: string;
+      /** v0.284 : tampon de la société à côté de la signature de l'employeur, et décalages choisis à l'écran (points). */
+      leftStamp?: { bytes: Uint8Array; mime: string } | null; rightStamp?: { bytes: Uint8Array; mime: string } | null;
+      leftOffset?: Offset; rightOffset?: Offset; leftStampOffset?: Offset; rightStampOffset?: Offset }
   /** Cachet de vérification (v0.172) : QR code PNG à gauche, lignes de texte à droite, dans un cadre. */
   | { kind: "seal"; qr: Uint8Array; lines: string[] }
   /** Tableau : largeurs relatives, cellules sur plusieurs lignes, en-tête répété après un saut de page. */
   | { kind: "table"; columns: { label: string; width: number; align?: "left" | "right" }[]; rows: string[][]; size?: number };
 
-export interface PdfMeta { title: string; author: string; subject?: string; footer?: string }
+export type Offset = { dx: number; dy: number };
+export interface PdfMeta { title: string; author: string; subject?: string; footer?: string;
+  /** v0.284 : paraphes en bas à droite de chaque page (contrats et avenants), ex. « J.D. · L.M. ». */
+  initials?: string }
 
 const A4 = { w: 595.28, h: 841.89 };
+const clampOff = (v: number | undefined, max: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(-max, Math.min(max, Math.round(v))) : 0);
 const M = { top: 64, bottom: 64, left: 64, right: 64 };
 
 export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Array> {
@@ -115,16 +122,28 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
           return cy;
         };
         const lb = column(b.left, M.left), rb = column(b.right, M.left + width / 2 + 10);
-        const stamp = async (png: Uint8Array | null | undefined, x: number, bottom: number, caption?: string) => {
+        const off = (o?: Offset) => ({ dx: clampOff(o?.dx, 120), dy: clampOff(o?.dy, 40) });
+        const stamp = async (png: Uint8Array | null | undefined, x: number, bottom: number, caption?: string, o?: Offset) => {
           if (!png) return;
           const img = await doc.embedPng(png);
           const scale = Math.min(150 / img.width, 50 / img.height, 1);
-          page.drawImage(img, { x, y: bottom - 52 + (50 - img.height * scale) / 2, width: img.width * scale, height: img.height * scale });
+          const { dx, dy } = off(o);
+          page.drawImage(img, { x: x + dx, y: bottom - 52 + (50 - img.height * scale) / 2 + dy, width: img.width * scale, height: img.height * scale });
           if (caption) page.drawText(clean(caption), { x, y: bottom - 62, size: 8, font: reg, color: rgb(0.35, 0.35, 0.4) });
         };
-        await stamp(b.leftImage, M.left, lb + 6, b.leftCaption);
-        await stamp(b.rightImage, M.left + width / 2 + 10, rb + 6, b.rightCaption);
-        y = Math.min(lb, rb) - ((b.leftImage && b.leftCaption) || (b.rightImage && b.rightCaption) ? 72 : 60);
+        // Tampon de la société : à droite de la signature par défaut, déplaçable.
+        const seal = async (s: { bytes: Uint8Array; mime: string } | null | undefined, x: number, bottom: number, o?: Offset) => {
+          if (!s) return;
+          const img = s.mime === "image/jpeg" ? await doc.embedJpg(s.bytes) : await doc.embedPng(s.bytes);
+          const scale = Math.min(110 / img.width, 60 / img.height, 1);
+          const { dx, dy } = off(o);
+          page.drawImage(img, { x: x + 120 + dx, y: bottom - 62 + dy, width: img.width * scale, height: img.height * scale, opacity: 0.9 });
+        };
+        await stamp(b.leftImage, M.left, lb + 6, b.leftCaption, b.leftOffset);
+        await stamp(b.rightImage, M.left + width / 2 + 10, rb + 6, b.rightCaption, b.rightOffset);
+        await seal(b.leftStamp, M.left, lb + 6, b.leftStampOffset);
+        await seal(b.rightStamp, M.left + width / 2 + 10 - 120 + (colW - 110), rb + 6, b.rightStampOffset);
+        y = Math.min(lb, rb) - ((b.leftImage && b.leftCaption) || (b.rightImage && b.rightCaption) || b.leftStamp || b.rightStamp ? 72 : 60);
         break;
       }
     }
@@ -133,6 +152,10 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
   pages.forEach((p, i) => {
     const t = clean(`${meta.footer ? `${meta.footer} · ` : ""}Page ${i + 1} / ${pages.length}`);
     p.drawText(t, { x: M.left, y: 32, size: 8, font: reg, color: rgb(0.45, 0.45, 0.5) });
+    if (meta.initials) {
+      const ini = clean(`Paraphes : ${meta.initials}`);
+      p.drawText(ini, { x: A4.w - M.right - bold.widthOfTextAtSize(ini, 8), y: 20, size: 8, font: bold, color: rgb(0.08, 0.08, 0.1) });
+    }
   });
   return doc.save();
 }

@@ -77,7 +77,7 @@ const classification = (c: ContractData) => `${c.level ? `niveau ${c.level}${c.s
 /** Informations manquantes empêchant un document correct (affichées à l'utilisateur, jamais inventées). */
 export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: ContractData | null): string[] {
   const m: string[] = [];
-  if (!em.representativeName) m.push("Nom du représentant de l'employeur (Équipe › Employeur)");
+  if (!em.representativeName) m.push("Nom du représentant de l'employeur (Administration › établissement)");
   if (!em.siret && !em.siren) m.push("SIRET de l'établissement ou SIREN de la société");
   if (!em.address) m.push("Adresse de l'établissement");
   if (kind === "contrat" || kind === "avenant") {

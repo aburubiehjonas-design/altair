@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.284.0] — 08/12/2026 — Signature, paraphe et tampon ; mentions employeur dans la fiche de l'établissement
+
+### Ajouté (Jonas, 08/12/2026 : « la signature la première qui s'enregistre pour toutes les autres démarches c'est où ? je souhaite aussi les paraphes […] le nom du président qui signe […] son tampon de société […] et pouvoir déplacer le tampon et la signature sur les documents » ; maquette validée « Oui, code comme ça »)
+- **Administration › établissement › Signataire** : président ou gérant qui signe, signature tracée une fois, paraphe automatique (initiales, « DUPONT Jean » → J.D.) modifiable, tampon de la société (image PNG ou JPEG, 300 Ko au plus, vérifiée par ses octets). Migration 0172 : `employer_signatures.png` facultatif, colonnes `initials`, `stamp`, `stamp_mime` ; `employee_signatures.initials`.
+- **Générer un document** : la signature et le tampon se glissent dans la zone « Pour la Société » (souris, doigt ou flèches du clavier), puis « ✍️ Signer et tamponner » ; case « Apposer le tampon ». Décalages envoyés en points PDF (`sigDx`, `sigDy`, `stampDx`, `stampDy`, `noStamp`), bornés côté PDF (±120 × ±40). « Envoyer au salarié pour signature » reprend le même emplacement.
+- **Paraphes** en bas de chaque page des contrats et avenants : « Paraphes : J.D. · L.M. » (employeur puis salarié).
+- **Mon espace › Moi › Ma signature** (`/mon-planning/signature`) : le salarié trace sa signature une fois (ou la refait) et règle son paraphe ; elle sert au planning et à tous ses documents. « Je signe avec ma signature » signe un document depuis son compte, sans code (`signWithMySignature`, audit `proof: "compte"`) ; un document ouvert depuis le lien reçu par e-mail se signe toujours avec le code.
+
+### Modifié (Jonas, 08/12/2026 : « normalement toutes les infos de la société qui emploie c'est celles de l'établissement »)
+- Les **mentions employeur** (représentant, organismes, URSSAF…) sont sur la fiche de l'établissement (Administration › établissement), sous son identité ; SIRET, APE et adresse ne se saisissent plus qu'une fois (`updateEmployer(…, { keepEstablishment: true })`). L'ancienne page Équipe › Employeur y renvoie ; les messages « à compléter » des contrats et de la DPAE disent « (Administration › établissement) ».
+
 ## [0.283.0] — 08/12/2026 — Réembaucher un salarié sorti, nouveau contrat après un contrat terminé
 
 ### Corrigé (Jonas, 08/12/2026 : « j'ai terminé un contrat, mais je peux plus en refaire un autre » ; « même s'il est sorti je décide de le remettre, j'ai pour créer un contrat »)
