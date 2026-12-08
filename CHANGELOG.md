@@ -5,6 +5,9 @@
 ### Corrigé (Jonas, 08/12/2026 : « j'ai terminé un contrat, mais je peux plus en refaire un autre » ; « même s'il est sorti je décide de le remettre, j'ai pour créer un contrat »)
 - Fiche d'un salarié sorti des effectifs : l'onglet Contrats propose à nouveau « Nouveau contrat ». Le nouveau contrat (pas un avenant) réintègre le salarié (`addContract`, audit `employee.rehire`) ; les anciens contrats restent dans l'historique et le registre du personnel ajoute une ligne. Les accès (Mon planning, pointeuse) se rouvrent depuis la fiche, comme pour une embauche.
 - Contrat terminé à une date à venir : menu Actions › « Nouveau contrat après celui-ci ».
+
+### Modifié (Jonas, 08/12/2026 : « Nationalité : mettre directement les pays et à sélectionner pour pas d'erreur »)
+- Fiche salarié : la nationalité se choisit dans la liste des pays (France en premier) ; elle est gardée au féminin, comme dans les contrats (« de nationalité française »). Une saisie libre hors liste est refusée ; une ancienne valeur s'affiche « (à corriger) » (`src/lib/team/nationalities.ts`).
 ## [0.280.0] — 08/12/2026 — Marketing › Google (lot M2)
 
 ### Ajouté (Jonas, 08/12/2026 : Google = réponses 100 % automatiques aux avis avec mots-clés par étoile et prénom, actualités automatiques à la fréquence choisie avec ses photos, score de référencement + à faire sur 50 sites et plus ; tutoriel pour que chaque client relie lui-même sa fiche Google, masqué une fois relié)

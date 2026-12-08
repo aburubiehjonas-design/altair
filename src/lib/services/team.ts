@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * NIR et IBAN sont chiffrés au repos (AES-256-GCM) et ne sont lisibles qu'avec la permission team.sensitive.
  */
+import { canonicalNationality } from "@/lib/team/nationalities";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -49,7 +50,13 @@ export const employeeSchema = z.object({
   lastName: z.string().trim().max(80).optional().nullable().transform((v) => v || null),
   birthDate: optDate,
   birthPlace: optText(120),
-  nationality: optText(60),
+  /** v0.281 : choisie dans la liste des pays (`NATIONALITIES`), gardée au féminin (« française »). */
+  nationality: optText(60).transform((v, c) => {
+    if (v === null) return null;
+    const n = canonicalNationality(v);
+    if (!n) { c.addIssue({ code: "custom", message: "Choisissez la nationalité dans la liste des pays" }); return z.NEVER; }
+    return n;
+  }),
   birthCountry: optText(60),
   /** Département de naissance (DPAE) : 2 chiffres, 2A/2B, 3 chiffres outre-mer, 99 = né à l'étranger. */
   birthDepartment: z.string().trim().toUpperCase().optional().nullable().transform((v) => (v ? v.replace(/^(\d)$/, "0$1") : null))

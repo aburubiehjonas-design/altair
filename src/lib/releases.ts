@@ -19,10 +19,11 @@ export const RELEASES = [
   {
     version: "0.281.0",
     date: "2026-12-08",
-    title: "Réembaucher un salarié",
+    title: "Réembaucher un salarié, nationalité en liste",
     highlights: [
       { text: "Un salarié sorti des effectifs se réembauche depuis sa fiche : onglet Contrats › nouveau contrat. Il redevient actif et ses anciens contrats restent dans l'historique." },
       { text: "Contrat terminé à une date à venir : Actions › « Nouveau contrat après celui-ci »." },
+      { text: "Fiche salarié : la nationalité se choisit dans la liste des pays, plus d'erreur de frappe dans les contrats." },
     ],
   },
   {
