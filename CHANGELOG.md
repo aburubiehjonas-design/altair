@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.289.0] — 08/12/2026 — Achats : TVA par produit (0 / 5,5 / 10 / 20 %)
+
+### Ajouté (Jonas, 08/12/2026 : « pour les produits dans achat mettre les TVA en % car certains produits à 0, 5,5, 10, 20 »)
+- Migration 0174 : `vat_rate` (fraction, null = à choisir) sur `platform_catalog_items` et `purchase_items`, contrainte 0 / 0,055 / 0,10 / 0,20. Aucune valeur inventée : un produit sans taux reste « TVA à choisir ».
+- `src/lib/purchasing/product-vat.ts` : liste des 4 taux, `normalizeProductVat` (« 5,5 », « 5,5 % », « 0.055 »), `suggestProductVat` (alimentaire 5,5 %, boisson alcoolisée 20 %, autre boisson 5,5 %, autres 20 %), `orderVat` (TVA par taux au centime via `fromHT`, lignes sans taux comptées).
+- Menu **TVA** sur le produit de la Base Achats et sur la fiche produit du restaurant ; « TVA x % » / « TVA à choisir » dans la liste de la base. Le taux de la base est reporté chez les restaurants qui ont encore l'ancien taux ou aucun (`propagateVat`), jamais sur un taux choisi par le restaurant ; un produit ajouté chez un abonné reçoit le taux de la base.
+- **Base Achats › TVA des produits** : « Proposer la TVA des produits sans taux » (`fillCatalogVat`, audit `platform.catalog_vat_fill`).
+- **Bon de commande** (écran et PDF) : TVA par taux et total TTC sous le total HT, calculés d'après le taux actuel de chaque produit. TTC affiché « hors TVA des frais de livraison » quand il y a des frais (non imprimé sur le PDF dans ce cas) ; « Donnée manquante » si un produit n'a pas de taux.
+- Tests : `tests/unit/product-vat.test.ts`, `tests/integration/platform-vat.test.ts`.
+
 ## [0.288.0] — 08/12/2026 — Fournisseurs : masquer par restaurant ; « Trouver les logos » retiré
 
 ### Ajouté (Jonas, 08/12/2026 : « avoir option sur chaque fournisseur si masquée pour un restaurant ou non ou plusieurs »)

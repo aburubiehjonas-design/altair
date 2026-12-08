@@ -20,7 +20,7 @@ function toError(e: unknown, scope: string): ProductState {
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const productInput = (f: FormData): ProductInput => ({
   name: str(f, "name"), unit: str(f, "unit") as ProductInput["unit"], category: str(f, "category"), family: str(f, "family"), storageZone: str(f, "storageZone"),
-  packLabel: str(f, "packLabel"), packSize: str(f, "packSize"), defaultSupplierId: str(f, "defaultSupplierId"), supplierRef: str(f, "supplierRef"), barcode: str(f, "barcode"), catalogPriceHt: str(f, "catalogPriceHt"),
+  packLabel: str(f, "packLabel"), packSize: str(f, "packSize"), defaultSupplierId: str(f, "defaultSupplierId"), supplierRef: str(f, "supplierRef"), barcode: str(f, "barcode"), catalogPriceHt: str(f, "catalogPriceHt"), vatRate: f.has("vatRate") ? str(f, "vatRate") : undefined,
   allergens: f.getAll("allergens").map(String), allergenTraces: f.getAll("allergenTraces").map(String),
   allergensVerified: f.has("allergensVerifiedShown") ? f.get("allergensVerified") === "1" : undefined,
 });

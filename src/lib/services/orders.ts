@@ -4,6 +4,7 @@
  * Envoi au fournisseur : seulement quand la personne valide la commande (v0.196), par la boîte d'envoi de l'organisation
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
+import { orderVat } from "@/lib/purchasing/product-vat";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -362,7 +363,7 @@ export async function getOrder(ctx: AccessContext, id: string, dbx: DB = default
   if (!o) return null;
   const [sup] = await dbx.select().from(schema.suppliers).where(eq(schema.suppliers.id, o.supplierId));
   const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, o.establishmentId));
-  const lines = await dbx.select({ line: schema.purchaseOrderLines, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category, family: schema.purchaseItems.family, supplierRef: schema.purchaseItems.supplierRef })
+  const lines = await dbx.select({ line: schema.purchaseOrderLines, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category, family: schema.purchaseItems.family, supplierRef: schema.purchaseItems.supplierRef, vatRate: schema.purchaseItems.vatRate })
     .from(schema.purchaseOrderLines).innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
     .where(eq(schema.purchaseOrderLines.orderId, id)).orderBy(asc(schema.purchaseOrderLines.position));
   const [invoice] = await dbx.select({ id: schema.purchaseInvoices.id, number: schema.purchaseInvoices.invoiceNumber }).from(schema.purchaseInvoices)
@@ -560,6 +561,7 @@ async function orderPdfBytes(ctx: AccessContext, data: LoadedOrder, orgName: str
       };
     }),
     linesHt: o.linesHt, deliveryFeeHt: fee.gt(0) ? fee.toFixed(2) : null, totalHt: o.totalHt, comment: o.comment, issuer: orgName,
+    vat: (() => { const v = orderVat(data.lines.map((l) => ({ lineHt: l.line.lineHt, vatRate: l.vatRate }))); return { missing: v.missing, rates: v.rates.map((r) => ({ label: r.label, vat: r.vat.toFixed() })) }; })(),
   };
   return renderOrderPdf(pdf);
 }

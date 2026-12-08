@@ -7,6 +7,7 @@ import { listCatalog, listCatalogManagers, listCatalogSuppliers, platformPurchas
 import { PURCHASE_UNITS } from "@/lib/services/purchases";
 import { D } from "@/lib/finance";
 import { ActionForm } from "@/components/ui/action-form";
+import { PRODUCT_VAT_OPTIONS, vatLabel, vatOptionValue } from "@/lib/purchasing/product-vat";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { PlatformTabs } from "../tabs";
 import { SuppliersView } from "./suppliers-view";
@@ -14,7 +15,7 @@ import { OfferEditor } from "./offer-editor";
 import { FamilySelect } from "@/components/ui/family-select";
 import { cutoutStats } from "@/lib/services/product-photo-store";
 import { cutoutAvailable } from "@/lib/images/cutout";
-import { createCatalogItemAction, cutoutPhotosAction, deleteCatalogItemAction, importCatalogAction, setCatalogItemHiddenAction, setCatalogManagerAction, updateCatalogItemAction } from "./actions";
+import { createCatalogItemAction, cutoutPhotosAction, fillCatalogVatAction, deleteCatalogItemAction, importCatalogAction, setCatalogItemHiddenAction, setCatalogManagerAction, updateCatalogItemAction } from "./actions";
 
 export const metadata: Metadata = { title: "Administration ALTAIR · Base Achats" };
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ const NO_FAMILY = "Sans famille";
 const PAGE_SIZE = 20;
 const qty = (v: string) => new D(v).toDecimalPlaces(3).toString().replace(".", ",");
 
-type Item = { id?: string; name?: string; unit?: string; category?: string; family?: string | null; packLabel?: string | null; packSize?: string | null };
+type Item = { id?: string; name?: string; unit?: string; category?: string; family?: string | null; packLabel?: string | null; packSize?: string | null; vatRate?: string | null };
 function ItemFields({ item, prefix, families }: { item?: Item; prefix: string; families: string[] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-3">
@@ -36,6 +37,7 @@ function ItemFields({ item, prefix, families }: { item?: Item; prefix: string; f
         <div><Label htmlFor={`${prefix}-pl`}>Colis</Label><Input id={`${prefix}-pl`} name="packLabel" maxLength={40} defaultValue={item?.packLabel ?? ""} placeholder="Colis" /></div>
         <div><Label htmlFor={`${prefix}-ps`}>Contenu</Label><Input id={`${prefix}-ps`} name="packSize" inputMode="decimal" defaultValue={item?.packSize ? qty(item.packSize) : ""} placeholder="Ex. 5" /></div>
       </div>
+      <div><Label htmlFor={`${prefix}-vat`}>TVA</Label><Select id={`${prefix}-vat`} name="vatRate" defaultValue={vatOptionValue(item?.vatRate)} data-vat-select><option value="">À choisir</option>{PRODUCT_VAT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></div>
     </div>
   );
 }
@@ -72,6 +74,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
     return `/plateforme/achats${qs ? `?${qs}` : ""}`;
   };
   const hidden = items.filter((i) => i.hiddenAt).length;
+  const noVat = items.filter((i) => i.vatRate === null).length;
   const stats = [{ label: "Produits", value: items.length }, { label: "Fournisseurs", value: base.suppliers.length }, { label: "Prix", value: base.offers.length }, { label: "Masqués", value: hidden + base.suppliers.filter((x) => x.hiddenAt).length }, { label: "Abonnés Achats", value: subscribers }];
   const view = (key: "produits" | "fournisseurs", label: string) => (
     <Link href={key === "produits" ? "/plateforme/achats" : "/plateforme/achats?vue=fournisseurs"} aria-current={vue === key ? "page" : undefined}
@@ -100,6 +103,13 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
           <ActionForm action={createCatalogItemAction} submit="Ajouter à la base" reset><ItemFields prefix="new" families={familyNames} /></ActionForm>
         </Card>}
       </div>
+      {vue === "produits" && noVat > 0 && (
+        <Card className="mb-6" data-catalog-vat>
+          <CardTitle hint="Alimentaire 5,5 %, boisson alcoolisée 20 %, autre boisson 5,5 %, entretien et autres 20 %. Chaque taux reste modifiable sur le produit.">TVA des produits</CardTitle>
+          <p className="mb-3 text-sm"><span className="font-semibold text-warning">{noVat} produit{noVat > 1 ? "s" : ""} sans taux de TVA.</span> ALTAIR peut proposer un taux d&apos;après la catégorie et le nom ; vérifiez-le sur la facture du fournisseur.</p>
+          <ActionForm action={fillCatalogVatAction} submit="Proposer la TVA des produits sans taux" pending="Calcul…" />
+        </Card>
+      )}
       {vue === "produits" && <PhotosCard />}
       <nav aria-label="Vue de la base" className="mb-4 inline-flex gap-1 rounded-xl bg-surface-2 p-1">{view("produits", "Produits")}{view("fournisseurs", "Fournisseurs et prix")}</nav>
       <form method="get" className="mb-4 flex flex-wrap items-center gap-3" role="search" aria-label="Rechercher dans la base">
@@ -135,7 +145,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="font-medium">{i.name}{i.hiddenAt && <Badge tone="warning" className="ml-2">Masqué</Badge>}</p>
-                        <p className="text-xs text-muted">Par {i.unit}{i.packSize ? ` · ${i.packLabel ?? "Colis"} de ${qty(i.packSize)} ${i.unit}` : ""} · {CATEGORY_LABEL[i.category as keyof typeof CATEGORY_LABEL] ?? i.category} · chez {restaurantsPerItem.get(i.id) ?? 0} restaurant{(restaurantsPerItem.get(i.id) ?? 0) > 1 ? "s" : ""}</p>
+                        <p className="text-xs text-muted">Par {i.unit}{i.packSize ? ` · ${i.packLabel ?? "Colis"} de ${qty(i.packSize)} ${i.unit}` : ""} · {CATEGORY_LABEL[i.category as keyof typeof CATEGORY_LABEL] ?? i.category} · <span className={i.vatRate === null ? "text-warning" : undefined} data-item-vat>{i.vatRate === null ? "TVA à choisir" : `TVA ${vatLabel(i.vatRate)}`}</span> · chez {restaurantsPerItem.get(i.id) ?? 0} restaurant{(restaurantsPerItem.get(i.id) ?? 0) > 1 ? "s" : ""}</p>
                       </div>
                       <ActionForm action={setCatalogItemHiddenAction} submit={i.hiddenAt ? "Afficher" : "Masquer"} hidden={{ id: i.id, hidden: i.hiddenAt ? "0" : "1" }} buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline" className="space-y-0" />
                       <ActionForm action={deleteCatalogItemAction} submit="Supprimer" hidden={{ id: i.id }} confirm={`Supprimer « ${i.name} » de la base ? Il est aussi retiré chez les restaurants qui ne l'ont jamais utilisé.`} buttonClass="text-xs font-medium text-danger hover:underline" className="space-y-0" />
