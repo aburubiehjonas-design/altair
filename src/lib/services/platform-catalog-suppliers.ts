@@ -213,6 +213,9 @@ export async function addSuppliersAndOffers(tx: Tx, organizationId: string, supp
     const key = (itemId: string, supplierId: string, ref: string | null) => `${itemId}|${supplierId}|${refKey(ref)}`;
     const byKey = new Map(current.map((o) => [key(o.itemId, o.supplierId, o.ref), o]));
     const linkedOffers = new Set(current.map((o) => o.link).filter(Boolean));
+    // Prix masqués pour ce restaurant (v0.262) : il les reçoit déjà masqués dans Commander.
+    const H = schema.platformOfferHidden;
+    const masked = new Set((await tx.select({ id: H.offerId }).from(H).where(and(eq(H.organizationId, organizationId), inArray(H.offerId, offers.map((o) => o.id))))).map((r) => r.id));
     const fresh: (typeof RO.$inferInsert)[] = [];
     for (const o of offers) {
       if (linkedOffers.has(o.id)) continue;
@@ -223,7 +226,7 @@ export async function addSuppliersAndOffers(tx: Tx, organizationId: string, supp
       if (same) { if (!same.link) await tx.update(RO).set({ platformOfferId: o.id }).where(eq(RO.id, same.id)); continue; }
       byKey.set(k, { id: "", itemId: it.id, supplierId, ref: o.supplierRef, link: o.id });
       fresh.push({ organizationId, itemId: it.id, supplierId, supplierRef: o.supplierRef, label: o.label, priceHt: o.priceHt, contentQuantity: o.contentQuantity, contentUnit: o.contentUnit,
-        packLabel: o.packLabel, priceDate: o.priceDate ?? todayParis(), source: "import", platformOfferId: o.id, createdBy: author });
+        packLabel: o.packLabel, priceDate: o.priceDate ?? todayParis(), source: "import", platformOfferId: o.id, createdBy: author, hiddenAt: masked.has(o.id) ? new Date() : null });
     }
     for (let i = 0; i < fresh.length; i += 500) {
       const rows = await tx.insert(RO).values(fresh.slice(i, i + 500)).returning();
@@ -516,6 +519,51 @@ export async function setCatalogOfferRestaurantsUnscoped(userId: string, offerId
     for (const org of after) if (!before.has(org) || !linked.some((r) => r.organizationId === org)) added += (await addSuppliersAndOffers(tx, org, supplier ? [supplier] : [], [fresh], userId)).offers;
     const out = { restricted: input.restricted, restaurants: input.restricted ? chosen.length : subscribers.size, added, removed };
     await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_offer_restaurants", entityType: "platform_catalog_offer", entityId: offerId, ip: meta.ip, after: { ...out, organizationIds: chosen } });
+    return out;
+  });
+}
+
+/**
+ * Restaurants pour lesquels un prix de la base est masqué dans Commander (v0.262, demande du porteur du 08/12/2026 :
+ * « quand je masque […] sélectionner ceux à qui c'est masqué et ceux à qui c'est pas masqué »).
+ */
+export async function offerHiddenRestaurantsUnscoped(userId: string, offerIds: string[], dbx: DB = defaultDb) {
+  await assertCatalogManager(userId, dbx);
+  const ids = [...new Set(offerIds.filter((x) => z.string().uuid().safeParse(x).success))];
+  const H = schema.platformOfferHidden;
+  const rows = ids.length ? await dbx.select({ offerId: H.offerId, orgId: H.organizationId }).from(H).where(inArray(H.offerId, ids)) : [];
+  const hiddenByOffer = new Map<string, string[]>();
+  for (const r of rows) hiddenByOffer.set(r.offerId, [...(hiddenByOffer.get(r.offerId) ?? []), r.orgId]);
+  const clients = await dbx.select({ id: schema.organizations.id, name: schema.organizations.name }).from(schema.organizations)
+    .where(and(isNull(schema.organizations.deletedAt), eq(schema.organizations.isDemo, false), sql`${schema.organizations.modulePacks} ? 'achats'`)).orderBy(asc(sql`lower(${schema.organizations.name})`));
+  return { clients, hiddenByOffer };
+}
+
+/**
+ * Masque un prix de la base dans Commander pour les restaurants cochés, et le montre aux autres (v0.262). Le prix reste dans
+ * leur mercuriale (« Masqué dans Commandes ») ; un restaurant qui le reçoit plus tard le reçoit masqué s'il est coché.
+ */
+export async function setOfferHiddenRestaurantsUnscoped(userId: string, offerId: string, organizationIds: string[], meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertCatalogManager(userId, dbx);
+  const ids = [...new Set(organizationIds.filter((x) => z.string().uuid().safeParse(x).success))];
+  return dbx.transaction(async (tx) => {
+    await loadOffer(tx, offerId);
+    const subscribers = new Set(await subscriberIds(tx));
+    const chosen = new Set(ids.filter((x) => subscribers.has(x)));
+    const H = schema.platformOfferHidden, RO = schema.supplierOffers;
+    await tx.delete(H).where(eq(H.offerId, offerId));
+    if (chosen.size) await tx.insert(H).values([...chosen].map((organizationId) => ({ offerId, organizationId, createdBy: userId })));
+    let changed = 0;
+    const linked = await tx.select().from(RO).where(and(eq(RO.platformOfferId, offerId), isNull(RO.archivedAt)));
+    for (const r of linked) {
+      const want = chosen.has(r.organizationId);
+      if (!!r.hiddenAt === want) continue;
+      await tx.update(RO).set({ hiddenAt: want ? new Date() : null, updatedBy: userId, updatedAt: new Date() }).where(eq(RO.id, r.id));
+      await writeAudit(tx, { organizationId: r.organizationId, userId, action: want ? "supplier_offer.hide" : "supplier_offer.show", entityType: "supplier_offer", entityId: r.id, after: { source: "base_achats_altair", hidden: want } });
+      changed++;
+    }
+    const out = { hidden: chosen.size, total: subscribers.size, changed };
+    await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_offer_hidden", entityType: "platform_catalog_offer", entityId: offerId, ip: meta.ip, after: { ...out, organizationIds: [...chosen] } });
     return out;
   });
 }

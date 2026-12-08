@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.262.0",
+    date: "2026-12-08",
+    title: "Masquer une référence fournisseur restaurant par restaurant",
+    highlights: [
+      { text: "Mercuriales › Références fournisseurs : « Masquer… » permet de choisir les restaurants pour lesquels ce prix est masqué dans Commander ; les autres continuent de le voir.", href: "/achats/mercuriales?vue=references" },
+      { text: "Un restaurant qui reçoit ce prix plus tard le reçoit déjà masqué s'il est coché." },
+    ],
+  },
+  {
     version: "0.261.0",
     date: "2026-12-07",
     title: "Réception produit par produit",
