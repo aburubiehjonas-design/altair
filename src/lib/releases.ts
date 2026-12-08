@@ -24,6 +24,7 @@ export const RELEASES = [
       { text: "Un salarié sorti des effectifs se réembauche depuis sa fiche : onglet Contrats › nouveau contrat. Il redevient actif et ses anciens contrats restent dans l'historique." },
       { text: "Contrat terminé à une date à venir : Actions › « Nouveau contrat après celui-ci »." },
       { text: "Fiche salarié : la nationalité se choisit dans la liste des pays, plus d'erreur de frappe dans les contrats." },
+      { text: "Planning : « Fin de contrat » s'affiche le dernier jour du contrat, et plus aucun shift ne peut être posé après, jusqu'à un nouveau contrat." },
     ],
   },
   {

@@ -6,6 +6,10 @@
 - Fiche d'un salarié sorti des effectifs : l'onglet Contrats propose à nouveau « Nouveau contrat ». Le nouveau contrat (pas un avenant) réintègre le salarié (`addContract`, audit `employee.rehire`) ; les anciens contrats restent dans l'historique et le registre du personnel ajoute une ligne. Les accès (Mon planning, pointeuse) se rouvrent depuis la fiche, comme pour une embauche.
 - Contrat terminé à une date à venir : menu Actions › « Nouveau contrat après celui-ci ».
 
+### Ajouté (Jonas, 08/12/2026 : « quand je termine un contrat faut que sur le planning aussi y ait écrit le jour terminé et impossible de mettre un shift le jour d'après »)
+- Planning : « Fin de contrat » sur le dernier jour du contrat (hors avenant) ; un shift après cette date est refusé (création, déplacement, copie) tant qu'aucun nouveau contrat ne couvre le jour (`resolveShift`). Exception voulue au principe « planning libre ».
+- Fiche salarié : l'aide du responsable hiérarchique dit où voir « Supervise N personnes » (sous le nom du responsable, cliquable).
+
 ### Modifié (Jonas, 08/12/2026 : « Nationalité : mettre directement les pays et à sélectionner pour pas d'erreur »)
 - Fiche salarié : la nationalité se choisit dans la liste des pays (France en premier) ; elle est gardée au féminin, comme dans les contrats (« de nationalité française »). Une saisie libre hors liste est refusée ; une ancienne valeur s'affiche « (à corriger) » (`src/lib/team/nationalities.ts`).
 ## [0.280.0] — 08/12/2026 — Marketing › Google (lot M2)

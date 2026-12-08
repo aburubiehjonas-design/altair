@@ -416,6 +416,10 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                       );
                     })}
                     {sh.map(card)}
+                    {/* v0.281 : jour de fin du contrat (hors avenant) affiché sur la ligne du salarié. */}
+                    {r.contractByDay[d]?.endDate === d && r.contractByDay[d]?.endReason !== "avenant" && !r.contractByDay[addDays(d, 1)] && (
+                      <p className="mt-0.5 rounded bg-danger/10 px-1 text-[10px] font-semibold text-danger" data-contract-end title="Dernier jour du contrat : plus de shift après cette date">Fin de contrat</p>
+                    )}
                   </GridCell>
                 );
               })}
