@@ -74,3 +74,21 @@ describe("Un appairage par module sur le même téléphone (v0.253)", () => {
     expect(isTabletRoot("/tablette/x")).toBe(false);
   });
 });
+
+describe("Applis séparées sur un téléphone appairé (v0.267)", () => {
+  it("rattache une page à son application de module", async () => {
+    const { moduleAppForPath } = await import("@/lib/pwa/module-apps");
+    expect(moduleAppForPath("/haccp/releves")?.code).toBe("haccp");
+    expect(moduleAppForPath("/mon-planning")?.code).toBe("mon-planning");
+    expect(moduleAppForPath("/planning")?.code).toBe("planning");
+    expect(moduleAppForPath("/equipe")).toBeNull();
+  });
+  it("distingue les pages du module de l'appareil de celles d'un autre module", async () => {
+    const { tabletOwnsPath } = await import("@/lib/services/tablets");
+    expect(tabletOwnsPath("haccp", "/haccp/appareils")).toBe(true);
+    expect(tabletOwnsPath("haccp", "/mon-planning")).toBe(false);
+    expect(tabletOwnsPath("achats", "/stocks")).toBe(true);
+    expect(tabletOwnsPath("achats", "/haccp")).toBe(false);
+    expect(tabletOwnsPath("pointeuse", "/pointeuse")).toBe(true);
+  });
+});
