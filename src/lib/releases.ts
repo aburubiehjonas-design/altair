@@ -17,11 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.283.0",
+    version: "0.284.0",
     date: "2026-12-08",
     title: "Connexion Google : attente de l'accès Google expliquée",
     highlights: [
       { text: "Quand votre compte Google est relié mais que Google n'a pas encore ouvert l'accès à ALTAIR, la page Connexion Google le dit clairement (rien à faire de votre côté) au lieu d'un message d'erreur.", href: "/reputation/google" },
+    ],
+  },
+  {
+    version: "0.283.0",
+    date: "2026-12-08",
+    title: "Réembaucher un salarié, nationalité en liste",
+    highlights: [
+      { text: "Un salarié sorti des effectifs se réembauche depuis sa fiche : onglet Contrats › nouveau contrat. Il redevient actif et ses anciens contrats restent dans l'historique." },
+      { text: "Contrat terminé à une date à venir : Actions › « Nouveau contrat après celui-ci »." },
+      { text: "Fiche salarié : la nationalité se choisit dans la liste des pays, plus d'erreur de frappe dans les contrats." },
+      { text: "Planning : « Fin de contrat » s'affiche le dernier jour du contrat, et plus aucun shift ne peut être posé après, jusqu'à un nouveau contrat." },
     ],
   },
   {

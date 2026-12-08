@@ -1,10 +1,24 @@
 # Journal des modifications
 
-## [0.283.0] — 08/12/2026 — Connexion Google : attente de l'accès Google expliquée
+## [0.284.0] — 08/12/2026 — Connexion Google : attente de l'accès Google expliquée
 
 ### Modifié (Jonas, 08/12/2026 : « Accès API non accordé par Google (quota 0…) » et « Le Soleil d'Or : aucune fiche Google » alors qu'il gère bien la fiche)
 - Compte Google relié mais API Business Profile pas encore ouvertes par Google (quota 0 ou API non activées) : la page Connexion Google affiche « Compte Google relié · Accès Google en attente » avec une explication simple (rien à faire pour le restaurant), au lieu de l'erreur brute ; les établissements montrent « Fiche à choisir dès que Google ouvre l'accès » et le tutoriel « choisir la fiche » est masqué.
 - Pour l'administration ALTAIR seulement : marche à suivre de la demande d'accès (numéro de projet Google Cloud, formulaire « Application for Basic API Access », conditions de Google, contrôle du quota 0 → 300 requêtes par minute, API à activer ensuite). Aucune migration.
+
+## [0.283.0] — 08/12/2026 — Réembaucher un salarié sorti, nouveau contrat après un contrat terminé
+
+### Corrigé (Jonas, 08/12/2026 : « j'ai terminé un contrat, mais je peux plus en refaire un autre » ; « même s'il est sorti je décide de le remettre, j'ai pour créer un contrat »)
+- Fiche d'un salarié sorti des effectifs : l'onglet Contrats propose à nouveau « Nouveau contrat ». Le nouveau contrat (pas un avenant) réintègre le salarié (`addContract`, audit `employee.rehire`) ; les anciens contrats restent dans l'historique et le registre du personnel ajoute une ligne. Les accès (Mon planning, pointeuse) se rouvrent depuis la fiche, comme pour une embauche.
+- Contrat terminé à une date à venir : menu Actions › « Nouveau contrat après celui-ci ».
+
+### Ajouté (Jonas, 08/12/2026 : « quand je termine un contrat faut que sur le planning aussi y ait écrit le jour terminé et impossible de mettre un shift le jour d'après »)
+- Planning : « Fin de contrat » sur le dernier jour du contrat (hors avenant) ; un shift après cette date est refusé (création, déplacement, copie) tant qu'aucun nouveau contrat ne couvre le jour (`resolveShift`). Exception voulue au principe « planning libre ».
+- Fiche salarié : l'aide du responsable hiérarchique dit où voir « Supervise N personnes » (sous le nom du responsable, cliquable).
+
+### Modifié (Jonas, 08/12/2026 : « Nationalité : mettre directement les pays et à sélectionner pour pas d'erreur »)
+- Fiche salarié : la nationalité se choisit dans la liste des pays (France en premier) ; elle est gardée au féminin, comme dans les contrats (« de nationalité française »). Une saisie libre hors liste est refusée ; une ancienne valeur s'affiche « (à corriger) » (`src/lib/team/nationalities.ts`).
+
 ## [0.282.0] — 08/12/2026 — Société et établissement remplis depuis le SIRET
 
 ### Ajouté (Jonas, 08/12/2026 : « dans Structure et administration quand je mets le SIRET il me met toutes les infos automatiquement sur la société »)
