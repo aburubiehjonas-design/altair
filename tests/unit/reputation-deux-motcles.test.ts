@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildReplyDraft, keywordsFor } from "@/lib/reputation/rules";
 
-describe("Réponses aux avis v0.284 : deux mots-clés par réponse positive", () => {
+describe("Réponses aux avis v0.285 : deux mots-clés par réponse positive", () => {
   const base = { establishment: "Le Soleil", signature: "L'équipe", tone: "chaleureux" as const, language: "fr" as const, forbiddenWords: [] as string[] };
   it("deux mots-clés différents, stables pour un même avis", () => {
     const kws = ["brasserie Paris", "terrasse Île de la Cité", "restaurant Paris 4e"];

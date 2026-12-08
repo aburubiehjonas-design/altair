@@ -75,7 +75,15 @@ async function resolveShift(ctx: AccessContext, input: ShiftInput, dbx: DB) {
   await requireEstablishment(ctx, data.establishmentId, dbx);
   await openPeriod(dbx, ctx, data.establishmentId, data.date);
   let team = data.team;
-  if (data.employeeId) team = (await loadEmployeeIn(ctx, data.employeeId, data.establishmentId, dbx)).team;
+  if (data.employeeId) {
+    team = (await loadEmployeeIn(ctx, data.employeeId, data.establishmentId, dbx)).team;
+    // v0.283 (demande du porteur du 08/12) : après la fin d'un contrat, plus de shift tant qu'aucun nouveau contrat ne commence.
+    const own = await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, data.employeeId));
+    const ended = own.filter((c) => c.endDate && c.endDate < data.date && c.endReason !== "avenant").map((c) => c.endDate!).sort().pop();
+    if (ended && !own.some((c) => isActiveOn(c, data.date))) {
+      throw new PlanningError(`Contrat terminé le ${ended.split("-").reverse().join("/")} : pas de shift après cette date. Saisissez d'abord un nouveau contrat sur la fiche.`);
+    }
+  }
   if (!team) throw new PlanningError("Équipe obligatoire pour un shift à pourvoir.");
   return { ...data, team };
 }

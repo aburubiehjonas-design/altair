@@ -22,6 +22,7 @@
 - [x] Trames CDI de l'avocat (21 postes, 35/39/42 h) déposées dans Administration ALTAIR › Contrats et remplies depuis la fiche salarié, PDF et Word (v0.271).
 - [x] Signature du planning envoyée par le responsable, par semaine ou par mois, e-mail au salarié, signature tracée une fois puis un clic, journal de preuve (IP, appareil, empreinte) ; date et heure sous les signatures des documents (v0.272).
 - [x] Coupure dans les shifts prédéfinis (reprise et fin, deux shifts le même jour) ; repas ajouté sans perdre la couleur du shift (v0.273).
+- [x] Réembauche d'un salarié sorti par un nouveau contrat, nouveau contrat après un contrat terminé (v0.283).
 - [ ] Modèles d'avenants et d'attestations de l'avocat et du comptable : import avec champs remplis depuis la fiche salarié (en attente des fichiers).
 
 - [x] Nouveautés : versions regroupées par palier de dix, 10 paliers par page, pagination « Précédent · 1 / 3 · Suivant » comme Commander (v0.254).

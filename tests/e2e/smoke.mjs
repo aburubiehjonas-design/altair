@@ -619,7 +619,7 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   // v0.271 : le CDI rempli depuis la trame de l'avocat exige lieu, pays de naissance et nationalité.
   await p.fill("#e-birthPlace", "Ajaccio");
   await p.fill("#e-birthCountry", "France");
-  await p.fill("#e-nationality", "Française");
+  await p.selectOption("#e-nationality", "française");
   await p.fill("#e-addressLine", "2 avenue Fictive");
   await p.fill("#e-postalCode", "75000");
   await p.fill("#e-city", "Paris");
@@ -2514,7 +2514,7 @@ await step("réputation sur téléphone : note moyenne, avis négatif en alerte,
   await p.goto(BASE + "/reputation");
   // (5 + 4 + 2 + 5 + 3) / 5 = 3,8
   await p.locator("[data-figure='reviews.average']", { hasText: "3,8 / 5" }).waitFor();
-  // v0.284 : plus de saisie ni d'import manuel d'avis (demande du porteur), les avis viennent de Google.
+  // v0.285 : plus de saisie ni d'import manuel d'avis (demande du porteur), les avis viennent de Google.
   assert.equal(await p.locator("#rv-author").count(), 0, "pas de saisie manuelle d'avis");
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);

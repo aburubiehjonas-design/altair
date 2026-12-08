@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * NIR et IBAN sont chiffrés au repos (AES-256-GCM) et ne sont lisibles qu'avec la permission team.sensitive.
  */
+import { canonicalNationality } from "@/lib/team/nationalities";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -49,7 +50,13 @@ export const employeeSchema = z.object({
   lastName: z.string().trim().max(80).optional().nullable().transform((v) => v || null),
   birthDate: optDate,
   birthPlace: optText(120),
-  nationality: optText(60),
+  /** v0.283 : choisie dans la liste des pays (`NATIONALITIES`), gardée au féminin (« française »). */
+  nationality: optText(60).transform((v, c) => {
+    if (v === null) return null;
+    const n = canonicalNationality(v);
+    if (!n) { c.addIssue({ code: "custom", message: "Choisissez la nationalité dans la liste des pays" }); return z.NEVER; }
+    return n;
+  }),
   birthCountry: optText(60),
   /** Département de naissance (DPAE) : 2 chiffres, 2A/2B, 3 chiffres outre-mer, 99 = né à l'étranger. */
   birthDepartment: z.string().trim().toUpperCase().optional().nullable().transform((v) => (v ? v.replace(/^(\d)$/, "0$1") : null))
@@ -198,7 +205,8 @@ export async function addContract(ctx: AccessContext, employeeId: string, input:
   assertPermission(ctx, "team.manage");
   const emp = await loadEmployee(ctx, employeeId, dbx);
   if (!emp) throw new TeamError("Salarié introuvable.");
-  if (emp.archivedAt) throw new TeamError("Ce salarié est sorti des effectifs.");
+  // Réembauche (v0.283) : un nouveau contrat (pas un avenant) réintègre un salarié sorti des effectifs.
+  if (emp.archivedAt && input.amendsId) throw new TeamError("Ce salarié est sorti des effectifs : saisissez un nouveau contrat.");
   const data = contractSchema.parse(input);
   const contracts = await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, employeeId));
   let amended: (typeof contracts)[number] | undefined;
@@ -226,6 +234,10 @@ export async function addContract(ctx: AccessContext, employeeId: string, input:
       await tx.update(schema.employeeContracts).set({ endDate: dayBefore, endReason: "avenant", updatedAt: new Date() }).where(eq(schema.employeeContracts.id, amended.id));
     }
     const [row] = await tx.insert(schema.employeeContracts).values({ ...data, amendsId: amended?.id ?? null, organizationId: ctx.organizationId, employeeId, createdBy: ctx.userId }).returning();
+    if (emp.archivedAt && (!data.endDate || data.endDate >= now)) {
+      await tx.update(schema.employees).set({ archivedAt: null, updatedAt: new Date() }).where(eq(schema.employees.id, employeeId));
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.rehire", entityType: "employee", entityId: employeeId, establishmentId: emp.establishmentId, after: { contractId: row!.id, startDate: data.startDate } });
+    }
     let retroImpact: RetroImpact | null = null;
     if (retro && before) {
       const after = await payrollTotals(ctx, emp.establishmentId, retro, tx as unknown as DB);
