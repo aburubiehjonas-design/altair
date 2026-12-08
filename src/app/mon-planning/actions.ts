@@ -24,7 +24,7 @@ export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<Fo
   return { status: "success", message: "Document envoyé à votre responsable." };
 }
 
-/** Demande d'acompte sur salaire (v0.267), envoyée à la direction de l'établissement. */
+/** Demande d'acompte sur salaire (v0.268), envoyée à la direction de l'établissement. */
 export async function requestAdvanceAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("self.view");
   try {
@@ -39,7 +39,7 @@ export async function requestAdvanceAction(_p: FormState, f: FormData): Promise<
   return { status: "success", message: "Demande envoyée à votre responsable." };
 }
 
-/** Le salarié signe son planning publié de la semaine (v0.267). */
+/** Le salarié signe son planning publié de la semaine (v0.268). */
 export async function signMyWeekAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("self.view");
   try { await signMyWeek(s.ctx, String(f.get("date") ?? ""), String(f.get("drawing") ?? "")); } catch (e) {

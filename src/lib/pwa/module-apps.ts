@@ -37,6 +37,11 @@ export const MODULE_APPS: readonly ModuleAppDef[] = [
   { code: "mon-planning", name: "ALTAIR Mon planning", shortName: "Mon planning", description: "Votre planning de la semaine, publié par votre responsable.", startUrl: "/mon-planning", color: "#1d5fa6", soft: "#dfeaf7" },
 ];
 
+/** Application de module à laquelle appartient une page (« /haccp/releves » → HACCP), sinon null. */
+export function moduleAppForPath(path: string): ModuleAppDef | null {
+  return MODULE_APPS.find((a) => path === a.startUrl || path.startsWith(`${a.startUrl}/`)) ?? null;
+}
+
 export function moduleApp(code: string): ModuleAppDef | null {
   return MODULE_APPS.find((a) => a.code === code) ?? null;
 }

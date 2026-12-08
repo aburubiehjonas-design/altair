@@ -9,7 +9,7 @@ const ml = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 const small = "inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold disabled:opacity-50";
 
 /**
- * Acomptes et saisies sur salaire (v0.267) : demandes des salariés à accepter ou refuser, lignes actives du mois et
+ * Acomptes et saisies sur salaire (v0.268) : demandes des salariés à accepter ou refuser, lignes actives du mois et
  * saisie directe. Repris dans l'export du mois (colonnes Acompte et Saisie sur salaire).
  */
 export async function DeductionsCard({ ctx, establishmentId, month, employees }: { ctx: AccessContext; establishmentId: string; month: string; employees: { id: string; name: string }[] }) {

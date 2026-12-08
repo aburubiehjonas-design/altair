@@ -1400,7 +1400,9 @@ await step("HACCP : téléphone appairé qui ouvre directement l'HACCP de l'éta
   await m.waitForURL(/\/haccp$/);
   await m.goto(BASE + "/tablette");
   await m.waitForURL(/\/haccp$/);
-  for (const other of ["/achats/accueil", "/pointeuse", "/haccp/appareils"]) { await m.goto(BASE + other); await m.waitForURL(/\/haccp$/); }
+  await m.goto(BASE + "/haccp/appareils"); await m.waitForURL(/\/haccp$/);
+  // v0.267 : l'application d'un autre module demande sa propre connexion (icône séparée sur le même téléphone).
+  for (const other of ["/achats/accueil", "/pointeuse"]) { await m.goto(BASE + other); await m.waitForURL(new RegExp(`/login\\?suite=${encodeURIComponent(other)}$`)); }
   if (await m.locator('a[href^="/achats"], a[href^="/pointeuse"], a[href^="/taches"], a[href^="/maintenance"], a[href="/haccp/appareils"]').count()) throw new Error("Tablette HACCP : lien vers un autre module");
   await phone.close();
 });
@@ -1430,12 +1432,13 @@ await step("Achats : une page « Tablettes et téléphones », l'appareil lié s
   await m.goto(BASE + "/equipe");
   await m.waitForURL(/\/achats\/accueil$/);
   await m.goto(BASE + "/haccp");
-  await m.waitForURL(/\/achats\/accueil$/);
+  await m.waitForURL(/\/login\?suite=%2Fhaccp$/);
   // Son module seul : pas de gestion des appareils depuis l'appareil, ni de lien vers un autre module (v0.213).
   await m.goto(BASE + "/achats/appareils");
   await m.waitForURL(/\/achats\/accueil$/);
   await m.goto(BASE + "/pointeuse");
-  await m.waitForURL(/\/achats\/accueil$/);
+  await m.waitForURL(/\/login\?suite=%2Fpointeuse$/);
+  await m.goto(BASE + "/achats/accueil");
   if (await m.locator('a[href="/achats/appareils"], a[href^="/haccp"], a[href^="/pointeuse"], a[href^="/planning"], a[href^="/equipe"]').count()) throw new Error("Tablette Achats : lien vers un autre module");
   await tab.close();
 });
@@ -1479,6 +1482,16 @@ await step("même téléphone appairé en Achats puis en HACCP : chaque module g
   await m.locator("[data-tablet-home]").waitFor();
   await m.goto(BASE + "/equipe");
   await m.waitForURL(/\/(haccp|achats\/accueil)$/);
+  // v0.267 : sur ce même téléphone appairé, l'application Mon planning a sa propre connexion et y revient.
+  await m.goto(BASE + "/mon-planning");
+  await m.waitForURL(/\/login\?suite=%2Fmon-planning$/);
+  await m.fill("#email", "demo.direction@altair.local"); await m.fill("#password", PW); await m.click("button[type=submit]");
+  await m.waitForURL(/\/mon-planning$/);
+  await m.goto(BASE + "/haccp");
+  await m.locator("[data-tablet-home]").waitFor();
+  await m.goto(BASE + "/mon-planning");
+  await m.click('button[aria-label="Se déconnecter"]');
+  await m.waitForURL(/\/login\?suite=%2Fmon-planning$/);
   await phone.close();
 });
 

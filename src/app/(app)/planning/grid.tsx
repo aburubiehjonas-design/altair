@@ -498,7 +498,7 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
     <Popover anchor={anchor} onClose={onClose} label={shift.tag ? `Shift ${shift.tag}` : "Shift"}>
       <form onSubmit={(e) => { e.preventDefault(); run(quickSaveShift({ id: shift.id, establishmentId: g.establishmentId, employeeId: shift.employeeId, team: shift.team, date: shift.date, ...v, meals: String(meals) }), done); }} className="space-y-2" data-shift-popover>
           <ShiftFields v={v} set={(k, x) => setV((o) => ({ ...o, [k]: x }))} idp={`sp-${shift.id.slice(0, 8)}`} />
-          {/* v0.267 : repas pris sur place (avantage en nature), affiché 🍽️ sur le shift et compté dans l'export du mois. */}
+          {/* v0.268 : repas pris sur place (avantage en nature), affiché 🍽️ sur le shift et compté dans l'export du mois. */}
           <div className="flex items-center gap-2 text-[12px]" data-shift-meals>
             <span className="text-muted">🍽️ Repas sur place</span>
             <button type="button" aria-label="Un repas de moins" disabled={meals <= 0} onClick={() => setMeals((m) => Math.max(0, m - 1))} className="h-7 w-7 rounded-full border border-border disabled:opacity-40">−</button>

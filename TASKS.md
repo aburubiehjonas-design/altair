@@ -6,7 +6,7 @@
 - [ ] Marketing › Ma carte : carte du porteur en base verrouillée, versions de saison modifiables (attend le PDF de sa carte).
 - [ ] Marketing › Google (réponses aux avis automatiques, actualités, référencement 50+ sites) puis Instagram (banque de photos, publication sans doublon, retouche naturelle).
 - [x] RH : postes HCR en liste avec classification verrouillée, codes d'absence et règles de paie dans l'export du mois, bande d'heures jour par jour (journée de 8 h), notes internes retirées de la fiche salarié (v0.264).
-- [x] Export du mois : acompte, saisie sur salaire, repas AN par jour + nombre par mois, 🍽️ sur le shift ; demande d'acompte par le salarié ; signature hebdomadaire du planning avec alerte ; notes/événements sous les dates (v0.267).
+- [x] Export du mois : acompte, saisie sur salaire, repas AN par jour + nombre par mois, 🍽️ sur le shift ; demande d'acompte par le salarié ; signature hebdomadaire du planning avec alerte ; notes/événements sous les dates (v0.268).
 - [ ] Modèles de contrats, avenants et attestations de l'avocat et du comptable : import avec champs remplis depuis la fiche salarié (en attente des fichiers).
 
 - [x] Nouveautés : versions regroupées par palier de dix, 10 paliers par page, pagination « Précédent · 1 / 3 · Suivant » comme Commander (v0.254).

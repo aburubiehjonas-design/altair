@@ -63,7 +63,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const jour = isDate(sp.jour) && mondayOf(sp.jour) === monday ? sp.jour : monday <= today && today <= addDays(monday, 6) ? today : monday;
   const [perf, templates, clocked, balances, strip] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday)]);
   const [hourBank, sigs] = await Promise.all([hourBankEnabled(s.ctx, est.id), weekSignatures(s.ctx, est.id, monday)]);
-  // v0.267 : plannings non signés d'une semaine publiée déjà commencée → alerte au responsable.
+  // v0.268 : plannings non signés d'une semaine publiée déjà commencée → alerte au responsable.
   const unsigned = monday <= today ? [...sigs.entries()].filter(([, v]) => v.status !== "signe").map(([id]) => id) : [];
   const w = perf.week;
   const leave = await leaveBalancesFor(s.ctx, w.rows.map((r) => r.employee.id));
@@ -281,7 +281,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
               </tr>
             </thead>
             <tbody>
-              {/* v0.267 : « Notes et événements » de retour sous les dates (demande du porteur du 08/12) ; les notes déjà saisies réapparaissent. */}
+              {/* v0.268 : « Notes et événements » de retour sous les dates (demande du porteur du 08/12) ; les notes déjà saisies réapparaissent. */}
               {(canManage || Object.keys(w.notes).length > 0) && (
                 <tr className="border-b border-border/60 align-top" data-notes-row>
                   <td className="sticky left-0 z-10 bg-surface px-3 py-1.5 text-[12px] text-muted">Notes et événements</td>

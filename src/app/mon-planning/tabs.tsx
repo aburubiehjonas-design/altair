@@ -7,7 +7,7 @@ import { cn } from "@/components/ui/cn";
 const TABS = [
   { href: "/mon-planning", label: "Planning", icon: CalendarDays },
   { href: "/mon-planning/documents", label: "Documents", icon: FileText },
-  // v0.267 : demande d'acompte sur salaire.
+  // v0.268 : demande d'acompte sur salaire.
   { href: "/mon-planning/acompte", label: "Acompte", icon: Wallet },
 ] as const;
 

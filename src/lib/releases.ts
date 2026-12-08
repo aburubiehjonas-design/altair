@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.267.0",
+    version: "0.268.0",
     date: "2026-12-08",
     title: "Acomptes, repas et signature du planning",
     highlights: [
@@ -27,6 +27,16 @@ export const RELEASES = [
       { text: "Planning : 🍽️ sur les shifts avec repas, réglable dans la fenêtre du shift ; la ligne « Notes et événements » revient sous les dates." },
       { text: "Chaque salarié signe son planning de la semaine dans son application ; le planning montre qui a signé et alerte pour les plannings non signés." },
     ],
+  },
+  {
+    version: "0.267.0",
+    date: "2026-12-08",
+    title: "HACCP, Commandes et Mon planning : chaque appli avec sa connexion",
+    highlights: [
+      { text: "Sur un téléphone lié à l'HACCP, l'icône Mon planning (ou Commandes) n'ouvre plus l'HACCP : elle demande sa propre connexion, puis s'ouvre sur son application." },
+      { text: "« Déconnexion » dans une appli (par exemple Mon planning) vous ramène à sa page de connexion ; en vous reconnectant, vous revenez dans cette même appli." },
+    ],
+    fixes: ["L'icône Mon planning ouvrait l'HACCP sur un téléphone déjà lié à l'HACCP."],
   },
   {
     version: "0.266.0",
