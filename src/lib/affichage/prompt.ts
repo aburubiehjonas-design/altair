@@ -272,7 +272,11 @@ export function readPrompt(prompt: string, today: string): PromptReading {
   if (named.length) r.understood.push(`Couleurs : ${[...new Set(named.map((n) => n.label))].join(", ")}`);
 
   // Police, alignement, photo.
-  if (/\b(classique|elegant\w*|chic|raffine\w*|serif|bistrot|vintage|retro)\b/.test(f)) r.font = "classique";
+  // « police manuscrite », « écriture ardoise »… : une des polices gratuites (v0.275), avant les mots d'ambiance.
+  const namedFont = /\b(?:police|ecriture|typo\w*) (manuscrite|ardoise|craie|retro|condensee|affiche|impact|chic|elegante|geometrique|decontractee)\b/.exec(f)?.[1];
+  const NAMED: Record<string, PosterFont> = { manuscrite: "manuscrite", ardoise: "ardoise", craie: "ardoise", retro: "retro", condensee: "condensee", affiche: "affiche", impact: "impact", chic: "chic", elegante: "elegante", geometrique: "geometrique", decontractee: "plage" };
+  if (namedFont) r.font = NAMED[namedFont];
+  else if (/\b(classique|elegant\w*|chic|raffine\w*|serif|bistrot|vintage|retro)\b/.test(f)) r.font = "classique";
   else if (/\b(moderne|sport\w*|simple|epure\w*|minimalis\w*)\b/.test(f)) r.font = "moderne";
   if (r.font) r.understood.push(`Police : ${POSTER_FONTS[r.font].label}`);
   if (/\bjustifi/.test(f)) r.align = "justifie";
@@ -289,7 +293,11 @@ export function readPrompt(prompt: string, today: string): PromptReading {
   const size = /\b(\d+(?:[.,]\d+)?)\s?(?:x|×|\*|par)\s?(\d+(?:[.,]\d+)?)\s?(cm|mm|px|pixels?)?\b/.exec(f);
   const std = /\b(a[2-6])\b/.exec(f);
   if (/\bstor(y|ies)\b/.test(f)) r.custom = { w: 1080, h: 1920, unit: "px" };
+  else if (/\binsta(gram)?\b/.test(f) && /\bcarree?s?\b/.test(f)) r.custom = { w: 1080, h: 1080, unit: "px" };
   else if (/\binsta(gram)?\b/.test(f)) r.custom = { w: 1080, h: 1350, unit: "px" };
+  else if (/\bfacebook\b/.test(f) && /\b(couverture|evenement facebook)\b/.test(f)) r.custom = { w: 1920, h: 1005, unit: "px" };
+  else if (/\bfacebook\b/.test(f)) r.custom = { w: 1200, h: 630, unit: "px" };
+  else if (/\b(actualite|post|publication|fiche) google\b|\bgoogle (actualite|post|business)\b|\bpour google\b/.test(f)) r.custom = { w: 1200, h: 900, unit: "px" };
   else if (size) {
     const w = Number(size[1]!.replace(",", ".")), h = Number(size[2]!.replace(",", "."));
     const unit = size[3] ? (size[3].startsWith("p") ? "px" : (size[3] as "cm" | "mm")) : null;

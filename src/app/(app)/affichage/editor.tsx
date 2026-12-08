@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Download, FileDown, ImagePlus, Save, Sparkles } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import {
-  ALIGNS, ALIGN_LABELS, BLEEDS, blockBoxes, FIELD_LABELS, FIELD_MAX, MIN_PRINT_DPI, POSTER_FIELDS, POSTER_FONTS, POSTER_FORMATS, PX_DPI, SIZE_UNITS, customSizeSchema, layoutPoster,
+  ALIGNS, ALIGN_LABELS, BLEEDS, blockBoxes, FIELD_LABELS, FIELD_MAX, MIN_PRINT_DPI, FONT_FACE_CSS, POSTER_FIELDS, POSTER_FONTS, POSTER_FORMATS, cssWeight, fontFile, PX_DPI, SIZE_UNITS, SOCIAL_FORMATS, socialByCode, socialFormat, customSizeSchema, layoutPoster,
   parseFields, photoDpi, placeholdersLeft, posterFileName, printable, sheetLayout, textWidth, toMm, trimSize,
   type Bleed, type CustomSize, type Orientation, type PhotoMode, type PosterColors, type PosterField, type PosterFields, type PosterFont, type PosterFormat, type PosterOp, type PosterStyle, type SizeUnit, type Movable,
 } from "@/lib/affichage/rules";
@@ -66,7 +66,7 @@ function paintPoster(ctx: CanvasRenderingContext2D, ops: PosterOp[], k: number, 
         const w = textWidth(op.text, op.size, op.face);
         const x0 = op.align === "center" ? op.x - w / 2 : op.align === "right" ? op.x - w : op.x;
         ctx.fillStyle = op.color;
-        ctx.font = `${op.face.bold ? "700" : "400"} ${op.size * k}px ${POSTER_FONTS[op.face.family].css}`;
+        ctx.font = `${cssWeight(op.face)} ${op.size * k}px ${POSTER_FONTS[op.face.family].css}`;
         ctx.textBaseline = "alphabetic";
         ctx.fillText(op.text, X(x0), X(op.y), w * k * 1.02);
         break;
@@ -103,6 +103,8 @@ export function PosterEditor(p: PosterEditorProps) {
   const [sheet, setSheet] = useState(false);
   const [guides, setGuides] = useState(true);
   const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
+  /** Polices gratuites chargées : l'aperçu est redessiné une fois la police arrivée (changement de police en direct). */
+  const [fontTick, setFontTick] = useState(0);
   const [photos, setPhotos] = useState<Photo[]>(p.photos);
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -139,6 +141,17 @@ export function PosterEditor(p: PosterEditorProps) {
   }, [bgUrl]);
 
   useEffect(() => {
+    let live = true;
+    const families = [...new Set([style.font, style.fontTitre].filter(Boolean))] as PosterFont[];
+    const wanted = families.flatMap((family) => [false, true].map((bold) => ({ family, bold }))).filter((f) => fontFile(f));
+    if (!wanted.length || typeof document === "undefined" || !document.fonts) return;
+    Promise.all(wanted.map((f) => document.fonts.load(`${cssWeight(f)} 40px ${POSTER_FONTS[f.family].css}`)))
+      .then(() => { if (live) setFontTick((t) => t + 1); })
+      .catch(() => { if (live) setMessage({ tone: "danger", text: "La police n'a pas pu être chargée : l'aperçu utilise une police proche, le PDF reste juste." }); });
+    return () => { live = false; };
+  }, [style.font, style.fontTitre]);
+
+  useEffect(() => {
     const el = box.current;
     if (!el) return;
     const ro = new ResizeObserver(() => setBoxW(Math.min(560, el.clientWidth)));
@@ -173,7 +186,7 @@ export function PosterEditor(p: PosterEditorProps) {
       ctx.strokeStyle = "#3a8ee6"; ctx.strokeRect((pad + safe) * k, (pad + safe) * k, (size.w - 2 * safe) * k, (size.h - 2 * safe) * k);
       ctx.restore();
     }
-  }, [ops, photo, bgImg, boxW, bleed, guides, size.w, size.h, dragTick]);
+  }, [ops, photo, bgImg, boxW, bleed, guides, size.w, size.h, dragTick, fontTick]);
 
   /** Déplacer un texte (ou la photo) en le faisant glisser sur l'aperçu ; il reste toujours dans l'affiche. */
   const dragging = useRef<{ block: Movable; startX: number; startY: number; from: { x: number; y: number } } | null>(null);
@@ -264,6 +277,8 @@ export function PosterEditor(p: PosterEditorProps) {
     edit((x) => ({ ...x, format: "libre", custom: { w: r.data.w, h: r.data.h, unit: r.data.unit } }));
   }
   function chooseFormat(v: string) {
+    const social = v.startsWith("social:") ? socialByCode(v.slice(7)) : undefined;
+    if (social) { onSizeDraft({ w: String(social.w), h: String(social.h), unit: "px" }); return; }
     if (v !== "libre") { setFormat(v as PosterFormat); return; }
     const t = trimSize(format, orientation, doc.custom);
     const unit = sizeDraft.unit;
@@ -330,6 +345,7 @@ export function PosterEditor(p: PosterEditorProps) {
   const ro = !p.canManage;
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,320px)_minmax(0,1fr)_minmax(0,300px)]" data-poster-editor>
+      <style>{FONT_FACE_CSS}</style>
       <section className="space-y-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
         {!ro && (
           <div className="space-y-2 rounded-[10px] border border-accent/30 bg-accent/5 p-3" data-poster-prompt>
@@ -398,9 +414,25 @@ export function PosterEditor(p: PosterEditorProps) {
               ))}
             </div>
             <button type="button" className={small} onClick={() => patchStyle({ colors: { ...p.brand } })}>Couleurs de ma charte</button>
-            <div className="flex flex-wrap gap-2">
-              {(Object.keys(POSTER_FONTS) as PosterFont[]).map((f) => <button key={f} type="button" className={pill(style.font === f)} onClick={() => patchStyle({ font: f })}>{POSTER_FONTS[f].label}</button>)}
-            </div>
+            <fieldset className="space-y-1.5" data-poster-fonts>
+              <legend className="text-sm font-medium">Police des textes</legend>
+              <div className="flex flex-wrap gap-1.5">
+                {(Object.keys(POSTER_FONTS) as PosterFont[]).map((f) => (
+                  <button key={f} type="button" className={pill(style.font === f)} aria-pressed={style.font === f} onClick={() => patchStyle({ font: f })}
+                    style={{ fontFamily: POSTER_FONTS[f].css }} data-font={f}>{POSTER_FONTS[f].label}</button>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset className="space-y-1.5" data-poster-title-font>
+              <legend className="text-sm font-medium">Police du titre</legend>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" className={pill(!style.fontTitre)} aria-pressed={!style.fontTitre} onClick={() => patchStyle({ fontTitre: undefined })}>Comme les textes</button>
+                {(Object.keys(POSTER_FONTS) as PosterFont[]).filter((f) => f !== style.font).map((f) => (
+                  <button key={f} type="button" className={pill(style.fontTitre === f)} aria-pressed={style.fontTitre === f} onClick={() => patchStyle({ fontTitre: f })}
+                    style={{ fontFamily: POSTER_FONTS[f].css }} data-title-font={f}>{POSTER_FONTS[f].label}</button>
+                ))}
+              </div>
+            </fieldset>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Alignement des textes">
               {ALIGNS.map((a) => <button key={a} type="button" className={pill(style.align === a)} aria-pressed={style.align === a} onClick={() => patchStyle({ align: a })}>{ALIGN_LABELS[a]}</button>)}
             </div>
@@ -446,8 +478,9 @@ export function PosterEditor(p: PosterEditorProps) {
         <h2 className="pt-2 text-[15px] font-semibold">Imprimer</h2>
         <div className="space-y-1.5">
           <Label htmlFor="aff-format">Format</Label>
-          <Select id="aff-format" value={format} onChange={(e) => chooseFormat(e.target.value)}>
-            {POSTER_FORMATS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}
+          <Select id="aff-format" value={format === "libre" && socialFormat(doc.custom) ? `social:${socialFormat(doc.custom)!.code}` : format} onChange={(e) => chooseFormat(e.target.value)}>
+            <optgroup label="À imprimer">{POSTER_FORMATS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}</optgroup>
+            <optgroup label="Réseaux sociaux et Google">{SOCIAL_FORMATS.map((f) => <option key={f.code} value={`social:${f.code}`}>{f.label}</option>)}</optgroup>
             <option value="libre">Taille libre (largeur × hauteur)</option>
           </Select>
         </div>

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing › Affichage : formats Instagram, Facebook, Google actualité ; polices gratuites au choix et police du titre (v0.275).
 - [x] Marketing › Ma carte : carte PDF déposée par l'établissement, textes modifiables à leur place, prix en %, versions par saison, PDF à imprimer (v0.274).
 - [ ] Marketing › Ma carte : lecture des cartes scannées (OCR gratuit), police exacte quand elle est intégrée au PDF.
 - [x] Marketing › Affichage : fonds d'affiche partagés par Admin ALTAIR, type de restaurant, textes déplaçables (v0.270).
