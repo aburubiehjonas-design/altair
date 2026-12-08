@@ -619,7 +619,7 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   // v0.271 : le CDI rempli depuis la trame de l'avocat exige lieu, pays de naissance et nationalité.
   await p.fill("#e-birthPlace", "Ajaccio");
   await p.fill("#e-birthCountry", "France");
-  await p.fill("#e-nationality", "Française");
+  await p.selectOption("#e-nationality", "française");
   await p.fill("#e-addressLine", "2 avenue Fictive");
   await p.fill("#e-postalCode", "75000");
   await p.fill("#e-city", "Paris");

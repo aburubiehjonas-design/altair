@@ -203,7 +203,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       {tab === "acces" && (
         <div className="grid gap-6 xl:grid-cols-2">
           <Card className="xl:col-span-2" data-manager-card>
-            <CardTitle hint="Sert à « Supervise N personnes » sur la fiche du responsable">Responsable hiérarchique</CardTitle>
+            <CardTitle hint="Sur la fiche de la personne choisie, « Supervise N personnes » apparaît sous son nom (cliquable : la liste)">Responsable hiérarchique</CardTitle>
             {canManage && !e.archivedAt ? (
               <ActionForm action={setManagerAction} hidden={{ employeeId: e.id }} submit="Enregistrer" className="flex flex-wrap items-end gap-2 space-y-0"
                 buttonClass="inline-flex h-10 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
