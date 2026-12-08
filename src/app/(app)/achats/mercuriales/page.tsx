@@ -18,6 +18,8 @@ import { Badge, EmptyState, PageHeader, Select, buttonClass } from "@/components
 import { ActionForm } from "@/components/ui/action-form";
 import { archiveOfferAction, archiveSupplierOffersAction, setOfferHiddenAction } from "../actions";
 import { MercurialeFiltersForm } from "./filters-form";
+import { offerHiddenRestaurants, platformPurchasingRole } from "@/lib/services/platform-catalog";
+import { OfferHiddenRestaurants } from "@/components/purchasing/offer-hidden-restaurants";
 
 export const metadata: Metadata = { title: "Mercuriales" };
 /** Lignes par page (v0.257, demande du porteur) : 50, avec Précédent · n / N · Suivant. */
@@ -59,6 +61,9 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const current = Math.min(Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1), pages);
   const pageProducts = products.slice((current - 1) * PAGE, current * PAGE);
   const pageRows = rows.slice((current - 1) * PAGE, current * PAGE);
+  // Masquer par restaurant (v0.262) : pour un prix venu de la Base Achats, l'administration choisit les restaurants concernés.
+  const baseIds = view === "references" && canDelete ? pageRows.map((r) => r.offer.platformOfferId).filter((x): x is string => !!x) : [];
+  const perRestaurant = baseIds.length && (await platformPurchasingRole(s.user.id)) ? await offerHiddenRestaurants(s.user.id, baseIds) : null;
   const link = (o: { vue?: string; famille?: string | null; page?: number }) => {
     const u = new URLSearchParams();
     const v = o.vue ?? view;
@@ -143,7 +148,9 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
                   <td className="num px-3 py-3 text-xs">1 conditionnement = {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}</td>
                   <td className="px-3 py-3 text-xs text-muted">{day(r.offer.priceDate)}{r.offer.hiddenAt && <p data-offer-hidden><Badge tone="warning">Masqué dans Commandes</Badge></p>}</td>
                   {canDelete && <td className="px-3 py-3 text-right"><div className="flex items-center justify-end gap-3">
-                    <ActionForm action={setOfferHiddenAction} submit={r.offer.hiddenAt ? "Afficher" : "Masquer"} hidden={{ id: r.offer.id, hidden: r.offer.hiddenAt ? "0" : "1" }} buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline" className="space-y-0" />
+                    {perRestaurant && r.offer.platformOfferId
+                      ? <OfferHiddenRestaurants offerId={r.offer.platformOfferId} clients={perRestaurant.clients} hidden={perRestaurant.hiddenByOffer.get(r.offer.platformOfferId) ?? []} label={r.offer.label ?? r.itemName} />
+                      : <ActionForm action={setOfferHiddenAction} submit={r.offer.hiddenAt ? "Afficher" : "Masquer"} hidden={{ id: r.offer.id, hidden: r.offer.hiddenAt ? "0" : "1" }} buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline" className="space-y-0" />}
                     <ActionForm action={archiveOfferAction} submit="Supprimer" hidden={{ id: r.offer.id }} buttonClass="text-xs font-medium text-danger hover:underline" confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`} className="space-y-0" />
                   </div></td>}
                 </tr>

@@ -7,7 +7,14 @@
 - **Affichage** (`/affichage`) : 13 modèles (`src/lib/affichage/rules.ts`), création depuis un événement daté (« Jeudi 10 décembre · 21 h » posé sur l'affiche, bas repris de la charte du Studio), textes, couleurs (ou couleurs de la charte), police, alignement, taille de chaque texte (50 à 160 %), photo de la médiathèque ou envoyée depuis l'éditeur (en cadre ou en fond), repères « [à remplacer] » signalés, alerte sous 150 points par pouce.
 - **Mise en page unique** (`layoutPoster`) : millimètres, polices standard du PDF mesurées avec les mêmes métriques à l'écran et au PDF (`@pdf-lib/standard-fonts`), textes ajustés par dichotomie, prix alignés en colonne avec pointillés (« Nom | prix »).
 - **PDF imprimeur** (`src/lib/affichage/pdf.ts`, `/affichage/[id]/pdf`) : A6, A5, A4, A3, A2, 40 × 60, 50 × 70 cm, portrait ou paysage, fond perdu 0/3/5 mm, traits de coupe, TrimBox et BleedBox ; planche A4 à découper (4 × A6, 2 × A5) ; WebP converti en JPEG ; image PNG à 150 points par pouce. Rien n'est envoyé.
-- Table `marketing_posters` (migration `0162_affichage_marketing`, RLS).
+- Table `marketing_posters` (migration `0163_affichage_marketing`, RLS).
+
+## [0.262.0] — 08/12/2026 — Masquer une référence fournisseur restaurant par restaurant
+
+### Ajouté (Jonas, 08/12/2026 : « Référence fournisseur quand je masque je souhaite mettre pour quel restaurant et sélectionner ceux à qui c'est masqué et ceux à qui c'est pas masqué »)
+- **Mercuriales › Références fournisseurs** : pour un prix venu de la Base Achats, « Masquer… » ouvre la liste des restaurants abonnés à Achats, chacun « Masqué » ou « Visible » (cases à cocher, « Tous » / « Aucun »), puis « Enregistrer ». Le bouton indique ensuite « Masqué pour n/N ». Le prix reste dans la mercuriale du restaurant (« Masqué dans Commandes ») ; seul Commander ne le propose plus.
+- Le choix est gardé dans la base (`platform_offer_hidden`, migration `0162_offres_masquees_restaurants`) : un restaurant qui reçoit le prix plus tard (nouvel abonné, prix rendu après une restriction) le reçoit déjà masqué s'il est coché. Mise à jour d'un prix de la base : l'état masqué de chaque restaurant ne change pas.
+- Réservé à l'administration ALTAIR (super-administrateur ou responsable des achats, `setOfferHiddenRestaurants`), audit dans le journal de chaque restaurant et dans celui de la plateforme. Un prix propre au compte (non relié à la base) garde le simple « Masquer / Afficher ».
 
 ## [0.261.0] — 07/12/2026 — Réception produit par produit, écarts envoyés dans la demande d'avoir
 

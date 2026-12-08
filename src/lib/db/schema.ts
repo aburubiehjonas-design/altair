@@ -717,6 +717,17 @@ export const platformOfferAssignments = pgTable("platform_offer_assignments", {
   index("platform_offer_assignments_org_idx").on(t.organizationId),
 ]);
 
+/** Prix de la base masqué dans Commander pour certains restaurants (v0.262) : appliqué aussi aux restaurants qui reçoivent le prix plus tard. */
+export const platformOfferHidden = pgTable("platform_offer_hidden", {
+  offerId: uuid("offer_id").notNull().references(() => platformCatalogOffers.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  primaryKey({ columns: [t.offerId, t.organizationId] }),
+  index("platform_offer_hidden_org_idx").on(t.organizationId),
+]);
+
 export const purchaseItems = pgTable("purchase_items", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
