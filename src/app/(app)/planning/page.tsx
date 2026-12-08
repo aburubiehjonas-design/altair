@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight, Printer, X } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { weekSignatures } from "@/lib/services/planning-signatures";
 import { hourBankEnabled } from "@/lib/services/hour-bank";
 import { clockedTimesForWeek, cumulativeBalances, listShiftTemplates, weekPerformance } from "@/lib/services/planning";
 import { leaveBalancesFor } from "@/lib/services/leave";
@@ -15,7 +16,7 @@ import { notableDatesOn, publicHolidayOn, schoolHolidayOn, schoolZoneOf } from "
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
-import { AbsenceEditor, BudgetForm, BulkDeleteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions, DuplicateWeekButton } from "./editors";
+import { AbsenceEditor, BudgetForm, BulkDeleteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions, DuplicateWeekButton, DayNoteForm } from "./editors";
 import { DraggableTemplate, TimelineBar } from "./dnd";
 import { AbsenceBar, EmployeeSearch, EstablishmentSelect, GridCell, MoreMenu, PlanningGrid, WeekPicker, PlanningToast, SelectionBar, ShiftCard, StatsDrawer } from "./grid";
 
@@ -61,7 +62,9 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const vue = sp.vue === "jour" ? "jour" : sp.vue === "heures" ? "heures" : "semaine";
   const jour = isDate(sp.jour) && mondayOf(sp.jour) === monday ? sp.jour : monday <= today && today <= addDays(monday, 6) ? today : monday;
   const [perf, templates, clocked, balances, strip] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday)]);
-  const hourBank = await hourBankEnabled(s.ctx, est.id);
+  const [hourBank, sigs] = await Promise.all([hourBankEnabled(s.ctx, est.id), weekSignatures(s.ctx, est.id, monday)]);
+  // v0.268 : plannings non signés d'une semaine publiée déjà commencée → alerte au responsable.
+  const unsigned = monday <= today ? [...sigs.entries()].filter(([, v]) => v.status !== "signe").map(([id]) => id) : [];
   const w = perf.week;
   const leave = await leaveBalancesFor(s.ctx, w.rows.map((r) => r.employee.id));
   const canManage = hasPermission(s.ctx, "team.manage");
@@ -137,12 +140,12 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
 
   const card = (x: Shift) => {
     const real = realOf(x), planned = workedMinutes(x), col = shiftColor(x);
-    const title = `${x.tag ? `${x.tag} · ` : ""}${hm(x.startTime)} - ${hm(x.endTime)}${x.breakMinutes ? `, pause ${x.breakMinutes} min` : ""}${x.note ? ` · ${x.note}` : ""}`;
+    const title = `${x.tag ? `${x.tag} · ` : ""}${hm(x.startTime)} - ${hm(x.endTime)}${x.breakMinutes ? `, pause ${x.breakMinutes} min` : ""}${x.meals ? ` · ${x.meals} repas` : ""}${x.note ? ` · ${x.note}` : ""}`;
     return (
-      <ShiftCard key={x.id} shift={{ id: x.id, date: x.date, startTime: x.startTime, endTime: x.endTime, breakMinutes: x.breakMinutes, tag: x.tag, employeeId: x.employeeId, team: x.team, validated: !!x.validatedAt, title }}
+      <ShiftCard key={x.id} shift={{ id: x.id, date: x.date, startTime: x.startTime, endTime: x.endTime, breakMinutes: x.breakMinutes, tag: x.tag, employeeId: x.employeeId, team: x.team, validated: !!x.validatedAt, title, meals: x.meals }}
         className={cn("block rounded-md border border-l-[3px] px-1.5 py-1 text-[11px] leading-tight", col.cls)}>
         <span className="flex items-center justify-between gap-1">
-          <span className="truncate font-semibold">{x.tag ?? "Shift"}</span>
+          <span className="truncate font-semibold">{x.tag ?? "Shift"}{x.meals > 0 && !x.noShow && <span className="ml-1" role="img" aria-label={`${x.meals} repas sur place (avantage en nature)`} title={`${x.meals} repas sur place (avantage en nature)`} data-shift-meal>🍽️{x.meals > 1 ? `×${x.meals}` : ""}</span>}</span>
           {x.validatedAt && <span className={x.noShow ? "text-danger" : "text-success"} title={x.noShow ? "Absent" : "Heures validées"}>{x.noShow ? "absent" : "✓"}</span>}
         </span>
         <span className="num block">{hm(x.startTime)} - {hm(x.endTime)}{x.breakMinutes ? ` (${x.breakMinutes}mn)` : ""}</span>
@@ -237,6 +240,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           {statusBadge}
           {w.unassigned.length > 0 && <span className="text-warning">{w.unassigned.length} shift(s) non assigné(s)</span>}
           {w.alerts.length > 0 && <a href="#alertes" className="text-danger hover:underline">{w.alerts.length} alerte(s) HCR</a>}
+          {sigs.size > 0 && <span className={unsigned.length ? "font-semibold text-danger" : "text-success"} data-signatures-summary>{unsigned.length ? `⚠ ${unsigned.length} planning(s) non signé(s)` : "✓ Tous les plannings sont signés"}</span>}
         </p>
       }
       {canManage && vue === "semaine" && templates.length > 0 && (
@@ -277,7 +281,17 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
               </tr>
             </thead>
             <tbody>
-              {/* « Notes et événements » retiré de la grille à la demande du porteur (v0.249) ; les notes déjà saisies restent en base. */}
+              {/* v0.268 : « Notes et événements » de retour sous les dates (demande du porteur du 08/12) ; les notes déjà saisies réapparaissent. */}
+              {(canManage || Object.keys(w.notes).length > 0) && (
+                <tr className="border-b border-border/60 align-top" data-notes-row>
+                  <td className="sticky left-0 z-10 bg-surface px-3 py-1.5 text-[12px] text-muted">Notes et événements</td>
+                  {w.days.map((d) => (
+                    <td key={d} className={cn("border-l border-border/60 px-1 py-1", w.notes[d] && "bg-[#FFF6E8]")}>
+                      {canManage ? <DayNoteForm c={c} date={d} text={w.notes[d] ?? ""} /> : <p className="text-[11px]" data-day-note>{w.notes[d]}</p>}
+                    </td>
+                  ))}
+                </tr>
+              )}
               {shownTeams.map((team) => (
                 <TeamRows key={team} team={team} />
               ))}
@@ -356,6 +370,14 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                       {rc?.enabled && <><span aria-hidden>|</span><span title="Solde de repos compensateur" data-rc>RC {signed(rc.balanceMin)}</span></>}
                     </p>
                     {al.length > 0 && <p className="text-[11px] text-danger" title={al.map((a) => a.message).join("\n")}>{al.length} alerte(s)</p>}
+                    {(() => {
+                      const sg = sigs.get(r.employee.id);
+                      if (!sg) return null;
+                      const when = sg.signedAt?.toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", hour: "2-digit", minute: "2-digit" });
+                      return sg.status === "signe"
+                        ? <p className="mt-0.5 inline-block rounded-full bg-[#D9EEDD] px-1.5 text-[10px] font-semibold text-[#1F6B3A]" data-signature="signe" title="Planning de la semaine signé">✓ Signé {when}</p>
+                        : <p className="mt-0.5 inline-block rounded-full bg-[#F8D5D6] px-1.5 text-[10px] font-semibold text-[#A3242A]" data-signature={sg.status} title={sg.status === "a_resigner" ? "Planning modifié après la signature" : "Planning pas encore signé"}>⚠ {sg.status === "a_resigner" ? "À signer à nouveau" : "Non signé"}</p>;
+                    })()}
                   </div>
                 </div>
               </td>

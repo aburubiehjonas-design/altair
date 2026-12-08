@@ -108,6 +108,10 @@ export const PAID_ABSENCE_KINDS = new Set(["conge_paye", "maladie", "evenement_f
 /** Absences les plus utilisées, en haut de la liste de choix. */
 export const FREQUENT_ABSENCE_KINDS = ["maladie", "conge_paye", "recuperation", "repos_hebdo"] as const;
 export type AbsenceKind = (typeof ABSENCE_KINDS)[number]["code"];
+/** Repas pris sur place un jour travaillé (avantage en nature, v0.267) : repas du shift (saisis à la création ou à la validation), 0 si non venu. */
+export function shiftMeals(shifts: { meals: number; noShow?: boolean | null }[]) {
+  return shifts.reduce((n, s) => n + (s.noShow ? 0 : s.meals), 0);
+}
 export const absenceLabel = (k: string) => ABSENCE_KINDS.find((a) => a.code === k)?.label ?? k;
 export const absenceShort = (k: string) => ABSENCE_KINDS.find((a) => a.code === k)?.short ?? k;
 export const ABSENCE_PARTS = [{ code: "journee", label: "Toute la journée" }, { code: "matin", label: "Matin" }, { code: "apres_midi", label: "Après-midi" }] as const;

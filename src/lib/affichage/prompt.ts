@@ -1,5 +1,5 @@
 /**
- * Affichage, v0.268 : « décrivez votre affiche en une phrase ».
+ * Affichage, v0.269 : « décrivez votre affiche en une phrase ».
  *
  * Lecture par règles (aucune IA payante, rien n'est envoyé) : la phrase est lue à chaque frappe et l'affiche
  * se règle aussitôt (modèle, textes, date et heure, équipes, prix, couleurs, police, alignement, taille).

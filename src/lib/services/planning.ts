@@ -10,14 +10,15 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
 import {
-  ABSENCE_KINDS, PAID_ABSENCE_KINDS, TIME_RE, absenceLabel, isShiftColor, shiftColor, shortDate, addDays, fmtHours, checkEmployeeWeek, costPct, grossCost, hourlyRate, mondayOf, productivity, realWorkedMinutes, span, weekDates, workedMinutes, type ComplianceAlert,
+  ABSENCE_KINDS, PAID_ABSENCE_KINDS, TIME_RE, absenceLabel, isShiftColor, shiftColor, shortDate, addDays, fmtHours, checkEmployeeWeek, costPct, grossCost, hourlyRate, mondayOf, productivity, realWorkedMinutes, shiftMeals, span, weekDates, workedMinutes, type ComplianceAlert,
 } from "@/lib/team/planning";
 import { planningMail, planningWithdrawnMail, type PlanningLine } from "@/lib/mail/messages";
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
 import { hourBankBalances, hourBankEnabled } from "./hour-bank";
 import { renderMonthPlanningXlsx } from "@/lib/team/planning-month-xlsx";
-import { gridStyle, renderMonthPlanningPdf, type MonthGridCell, type MonthGridGroup } from "@/lib/team/planning-month-pdf";
+import { gridStyle, renderMonthPlanningPdf, type MonthGridCell, type MonthGridGroup, type MonthGridRow } from "@/lib/team/planning-month-pdf";
+import { fmtCents, monthDeductions } from "./payroll-deductions";
 import { publicHolidayOn } from "@/lib/forecast/calendar";
 import { writeAudit } from "./audit";
 import { dispatchNotification } from "./notification-center";
@@ -898,7 +899,7 @@ export async function monthPlanningData(ctx: AccessContext, establishmentId: str
       const covering = own.filter((c) => c.startDate <= last && (c.endDate === null || c.endDate >= first)).sort((a, b) => (a.startDate < b.startDate ? 1 : -1));
       if (!mine.length && !abs.length && (e.archivedAt || !covering.length)) return null;
       const inContract = (d: string) => !own.length || own.some((c) => isActiveOn(c, d));
-      let minutes = 0, worked = 0;
+      let minutes = 0, worked = 0, meals = 0;
       const cells: MonthGridCell[] = days.map((d) => {
         const ds = mine.filter((s) => s.date === d), da = abs.filter((a) => a.date === d && a.kind !== "repos_hebdo");
         const present = ds.filter((s) => !(s.validatedAt && s.noShow));
@@ -906,7 +907,12 @@ export async function monthPlanningData(ctx: AccessContext, establishmentId: str
         minutes += m;
         // Absence de la journée (la journée entière d'abord) : son code, ou la moitié de la case si le salarié a aussi travaillé.
         const main = da.find((a) => a.part === "journee") ?? da[0];
-        if (present.length) { worked += 1; return { text: fmtHours(m), style: "work", ...(main ? { half: main.kind } : {}) }; }
+        if (present.length) {
+          worked += 1;
+          const dayMeals = shiftMeals(present);
+          meals += dayMeals;
+          return { text: fmtHours(m), style: "work", ...(main ? { half: main.kind } : {}), ...(dayMeals ? { meals: dayMeals } : {}) };
+        }
         if (main) return { text: gridStyle(main.kind).code, style: main.kind, ...(main.part !== "journee" && !da.some((a) => a.part === "journee") ? { halfDay: true } : {}) };
         if (ds.length) return { text: "NV", style: "noshow" };
         if (!inContract(d)) return { text: "-", style: "off" };
@@ -914,13 +920,18 @@ export async function monthPlanningData(ctx: AccessContext, establishmentId: str
       });
       total += minutes;
       const position = covering[0]?.position?.trim() || e.team;
-      return { id: e.id, position, team: e.team, sort: `${e.lastName.toLowerCase()} ${e.firstName.toLowerCase()}`, row: { bank: undefined as string | undefined, name: `${e.firstName} ${e.lastName}`, contract: covering[0]?.weeklyHours ? `${String(Number(covering[0].weeklyHours)).replace(".", ",")}h` : "", cells, hours: fmtHours(minutes), workedDays: worked } };
+      return { id: e.id, position, team: e.team, sort: `${e.lastName.toLowerCase()} ${e.firstName.toLowerCase()}`, row: { bank: undefined as string | undefined, name: `${e.firstName} ${e.lastName}`, contract: covering[0]?.weeklyHours ? `${String(Number(covering[0].weeklyHours)).replace(".", ",")}h` : "", cells, hours: fmtHours(minutes), workedDays: worked, meals } as MonthGridRow };
     })
     .filter((x): x is NonNullable<typeof x> => !!x);
   // Bande d'heures activée : solde du compteur à la fin de la semaine du dernier jour du mois.
   if (await hourBankEnabled(ctx, establishmentId, dbx)) {
     const bank = new Map((await hourBankBalances(ctx, establishmentId, last, {}, dbx)).map((b) => [b.id, b.balance]));
     for (const x of rows) { const m = bank.get(x.id) ?? 0; x.row.bank = m === 0 ? "0h" : `${m > 0 ? "+" : "-"}${fmtHours(Math.abs(m))}`; }
+  }
+  // Acomptes et saisies sur salaire du mois (v0.267) : montants individuels, seulement pour la direction et la comptable.
+  if (hasPermission(ctx, "team.sensitive")) {
+    const ded = await monthDeductions(ctx, [establishmentId], month, dbx);
+    for (const x of rows) { const d = ded.get(x.id); x.row.acompte = d?.acompte ? fmtCents(d.acompte) : ""; x.row.saisie = d?.saisie ? fmtCents(d.saisie) : ""; }
   }
   // Groupes par poste (intitulé du contrat, sinon l'équipe), rangés par équipe puis par poste.
   const groups: MonthGridGroup[] = [];

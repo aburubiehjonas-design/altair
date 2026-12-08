@@ -163,6 +163,8 @@ export const EMPLOYEE_EXPORT_TABLES: Record<string, { included: true; file: stri
   clock_events: { included: true, file: "pointages.csv" },
   sales_server_links: { included: true, file: "noms_de_caisse.csv (associations choisies ; les associations automatiques ne sont pas stockées)" },
   payroll_bonuses: { included: true, file: "primes.csv" },
+  payroll_deductions: { included: true, file: "acomptes_saisies.csv" },
+  planning_signatures: { included: true, file: "signatures_planning.csv (semaines signées ; le tracé de signature reste chez l'employeur)" },
   register_entries: { included: true, file: "registres.csv (EPI remis et autres lignes de registre au nom du salarié)" },
   clock_pins: { included: true, file: "code_pin.json (existence et date seulement, jamais l'empreinte du code)" },
   employee_files: { included: true, file: "fichiers/ et fichiers.csv" },
@@ -274,6 +276,14 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
   const PB = schema.payrollBonuses;
   const bonuses = await dbx.select().from(PB).where(mine(PB)).orderBy(asc(PB.date));
   entries.push(csvEntry("primes.csv", ["Date", "Libellé", "Montant brut", "Saisie le"], bonuses.map((x) => [x.date, x.label, x.amountGross, iso(x.createdAt)])));
+
+  const PD = schema.payrollDeductions;
+  const deds = await dbx.select().from(PD).where(mine(PD)).orderBy(asc(PD.monthFrom));
+  entries.push(csvEntry("acomptes_saisies.csv", ["Type", "Mois", "Jusqu'au mois", "Montant", "Statut", "Créancier", "Note", "Demandé par le salarié", "Créé le", "Décidé le"],
+    deds.map((d) => [d.kind, d.monthFrom, d.monthTo, d.amount, d.status, d.creditor, d.note, d.requestedByEmployee ? "oui" : "non", iso(d.createdAt), iso(d.decidedAt)])));
+  const PS = schema.planningSignatures;
+  const weekSigs = await dbx.select({ weekStart: PS.weekStart, contentHash: PS.contentHash, signedAt: PS.signedAt }).from(PS).where(mine(PS)).orderBy(asc(PS.weekStart));
+  entries.push(csvEntry("signatures_planning.csv", ["Semaine du", "Empreinte du planning signé", "Signée le"], weekSigs.map((x) => [x.weekStart, x.contentHash, iso(x.signedAt)])));
 
   const RE = schema.registerEntries;
   const regs = await dbx.select().from(RE).where(mine(RE)).orderBy(asc(RE.performedOn));

@@ -1,5 +1,5 @@
 {
-  "id": "c4c38a7e-285e-47a9-98e1-86ca81579cca",
+  "id": "662b70c5-e298-4867-be23-146729728daa",
   "prevId": "f2ceb381-9b32-4a73-a806-16395900a2da",
   "version": "7",
   "dialect": "postgresql",
@@ -22307,18 +22307,6 @@
           "notNull": true,
           "default": "'portrait'"
         },
-        "custom_size": {
-          "name": "custom_size",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "prompt": {
-          "name": "prompt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "event_date": {
           "name": "event_date",
           "type": "date",
@@ -22484,11 +22472,7 @@
       "checkConstraints": {
         "marketing_posters_format_ck": {
           "name": "marketing_posters_format_ck",
-          "value": "\"marketing_posters\".\"format\" IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70', 'libre')"
-        },
-        "marketing_posters_libre_ck": {
-          "name": "marketing_posters_libre_ck",
-          "value": "\"marketing_posters\".\"format\" <> 'libre' OR \"marketing_posters\".\"custom_size\" IS NOT NULL"
+          "value": "\"marketing_posters\".\"format\" IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70')"
         },
         "marketing_posters_orientation_ck": {
           "name": "marketing_posters_orientation_ck",
@@ -25160,6 +25144,254 @@
       },
       "isRLSEnabled": false
     },
+    "public.payroll_deductions": {
+      "name": "payroll_deductions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month_from": {
+          "name": "month_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month_to": {
+          "name": "month_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'demande'"
+        },
+        "creditor": {
+          "name": "creditor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_by_employee": {
+          "name": "requested_by_employee",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "payroll_deductions_org_idx": {
+          "name": "payroll_deductions_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payroll_deductions_est_idx": {
+          "name": "payroll_deductions_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "month_from",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payroll_deductions_emp_idx": {
+          "name": "payroll_deductions_emp_idx",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "payroll_deductions_organization_id_organizations_id_fk": {
+          "name": "payroll_deductions_organization_id_organizations_id_fk",
+          "tableFrom": "payroll_deductions",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payroll_deductions_establishment_id_establishments_id_fk": {
+          "name": "payroll_deductions_establishment_id_establishments_id_fk",
+          "tableFrom": "payroll_deductions",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payroll_deductions_employee_id_employees_id_fk": {
+          "name": "payroll_deductions_employee_id_employees_id_fk",
+          "tableFrom": "payroll_deductions",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payroll_deductions_created_by_users_id_fk": {
+          "name": "payroll_deductions_created_by_users_id_fk",
+          "tableFrom": "payroll_deductions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "payroll_deductions_decided_by_users_id_fk": {
+          "name": "payroll_deductions_decided_by_users_id_fk",
+          "tableFrom": "payroll_deductions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "decided_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "payroll_deductions_kind_ck": {
+          "name": "payroll_deductions_kind_ck",
+          "value": "\"payroll_deductions\".\"kind\" IN ('acompte', 'saisie')"
+        },
+        "payroll_deductions_status_ck": {
+          "name": "payroll_deductions_status_ck",
+          "value": "\"payroll_deductions\".\"status\" IN ('demande', 'accepte', 'refuse')"
+        },
+        "payroll_deductions_amount_ck": {
+          "name": "payroll_deductions_amount_ck",
+          "value": "\"payroll_deductions\".\"amount\" > 0"
+        },
+        "payroll_deductions_month_ck": {
+          "name": "payroll_deductions_month_ck",
+          "value": "\"payroll_deductions\".\"month_from\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND (\"payroll_deductions\".\"month_to\" IS NULL OR (\"payroll_deductions\".\"month_to\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND \"payroll_deductions\".\"month_to\" >= \"payroll_deductions\".\"month_from\"))"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.payroll_parameters": {
       "name": "payroll_parameters",
       "schema": "",
@@ -27456,6 +27688,186 @@
           "value": "char_length(\"planning_day_notes\".\"text\") BETWEEN 1 AND 500"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.planning_signatures": {
+      "name": "planning_signatures",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "week_start": {
+          "name": "week_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signature_png": {
+          "name": "signature_png",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signed_at": {
+          "name": "signed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "planning_signatures_uq": {
+          "name": "planning_signatures_uq",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "week_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "planning_signatures_org_idx": {
+          "name": "planning_signatures_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "planning_signatures_est_idx": {
+          "name": "planning_signatures_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "week_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "planning_signatures_organization_id_organizations_id_fk": {
+          "name": "planning_signatures_organization_id_organizations_id_fk",
+          "tableFrom": "planning_signatures",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "planning_signatures_establishment_id_establishments_id_fk": {
+          "name": "planning_signatures_establishment_id_establishments_id_fk",
+          "tableFrom": "planning_signatures",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "planning_signatures_employee_id_employees_id_fk": {
+          "name": "planning_signatures_employee_id_employees_id_fk",
+          "tableFrom": "planning_signatures",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "planning_signatures_user_id_users_id_fk": {
+          "name": "planning_signatures_user_id_users_id_fk",
+          "tableFrom": "planning_signatures",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.planning_weeks": {

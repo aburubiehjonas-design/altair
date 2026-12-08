@@ -832,12 +832,13 @@ await step("équipe : masquer du planning, supprimer une fiche créée par erreu
   assert.equal(await p.getByRole("link", { name: "Doublon ERREUR" }).count() + await p.getByRole("link", { name: "Doublon Erreur" }).count(), 0);
 });
 
-await step("planning : sans notes du jour, publication par équipe, PDF publié archivé", async () => {
+await step("planning : notes du jour, signatures, publication par équipe, PDF publié archivé", async () => {
   const p = owner.page;
   await p.goto(BASE + "/planning?semaine=2026-11-23");
   await p.waitForLoadState("networkidle");
-  // « Notes et événements » retiré de la grille (v0.249).
-  assert.equal(await p.locator("[data-notes-row]").count(), 0);
+  // « Notes et événements » de retour sous les dates (v0.267) ; état des signatures de la semaine publiée.
+  await p.locator("[data-notes-row]").waitFor();
+  await p.locator("[data-signatures-summary]").waitFor();
   // La semaine est publiée : on retire la cuisine seule, puis on la republie.
   const cuisine = p.locator("[data-team-publish='Cuisine']");
   await cuisine.getByRole("button", { name: "Dépublier Cuisine" }).click();

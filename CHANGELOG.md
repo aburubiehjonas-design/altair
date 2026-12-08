@@ -1,13 +1,21 @@
 # Journal des modifications
 
-## [0.268.0] — 08/12/2026 — Affichage : décrire l'affiche en une phrase, taille libre, texte justifié
+## [0.269.0] — 08/12/2026 — Affichage : décrire l'affiche en une phrase, taille libre, texte justifié
 
 ### Ajouté (Jonas, 08/12/2026 : « possible de mettre mes textes justement, et la taille choisie en pixel ou en centimètres pour les largeurs et longueur et surtout possible de mettre un prompt et que ça génère par rapport à mon prompt et que je peux modifier en instantané mon prompt »)
 - **Phrase de description** (`src/lib/affichage/prompt.ts`) : `readPrompt` lit la phrase par règles, sans IA payante ni envoi (modèle, équipes « X contre Y », date « demain / dans 2 jours / samedi / 12 décembre », heure et plage « de 18 h à 20 h », récurrence, période « du … au … », prix en offre ou en lignes « Nom | prix », textes « titre : … », couleurs « fond / texte / accent », police, alignement, photo, format A2-A6, 40 × 60, 50 × 70, taille « 30 x 80 cm » ou « 1080 x 1350 px », Instagram et story). `applyPrompt` l'applique sur l'affiche de départ : l'aperçu change à chaque frappe, les retouches faites à la main restent, le bas de l'affiche et les tailles réglées sont gardés. Ce qui est compris s'affiche en étiquettes. Pas de dessin d'image (la photo vient de la médiathèque).
 - **Créer une affiche depuis une phrase** sur `/affichage` (le modèle est déduit de la phrase).
 - **Taille libre** : format « libre » avec largeur × hauteur en cm, mm ou pixels (pixels comptés à 300 points par pouce pour le PDF, image PNG au pixel près), changement d'unité sans changer la taille, bornes 2 cm à 2 m. PDF, fond perdu, traits de coupe et planche A4 suivent la taille libre.
 - **Alignement** : à droite et justifié en plus de centré et à gauche (justifié : lignes pleines étirées d'un bord à l'autre, dernière ligne d'un paragraphe à gauche ; pastille d'offre, colonne de prix et photo suivent l'alignement).
-- Colonnes `marketing_posters.custom_size` et `prompt`, format `libre` autorisé (contrôle : taille libre obligatoire) ; migration `0165_affichage_taille_libre`.
+- Colonnes `marketing_posters.custom_size` et `prompt`, format `libre` autorisé (contrôle : taille libre obligatoire) ; migration `0166_affichage_taille_libre`.
+
+## [0.268.0] — 08/12/2026 — Acomptes, saisies sur salaire, repas dans l'export, signature hebdomadaire du planning
+
+### Ajouté (Jonas, 08/12/2026 : « dans export ajouter acompte, et un autre saisie sur salaire, rajouter aussi avantage en nature à la journée et une case pour le nombre par mois » ; « demande d'acompte peut être faite par le salarié » ; « signature chaque semaine pour signer leurs plannings, alerte si non signé » ; « dans le planning rajouter en dessous des jours et dates notes ou événements » ; « avoir un émoticône dans le shift pour avantage en nature » ; maquette validée par carte)
+- **Acomptes et saisies sur salaire** (`payroll_deductions`, migration `0165_acomptes_signatures`, `src/lib/services/payroll-deductions.ts`) : demande d'acompte par le salarié (onglet « Acompte » de « Mon planning »), notification à la direction, acceptation ou refus (`decideAdvance`) ; acompte versé ou saisie sur salaire (créancier, période) saisis par la direction dans Préparation de la paie (bloc `#acomptes`). Droit `team.sensitive`, audit de chaque écriture, cumuls en centimes entiers.
+- **Export du mois** (PDF et Excel) : point orange (PDF) ou 🍽 (Excel) les jours avec repas pris sur place, colonnes « Repas AN » (nombre du mois), « Acompte » et « Saisie sur salaire » (direction et comptable seulement), règles de paie correspondantes en dernière page.
+- **Planning** : 🍽️ sur un shift avec repas (`shifts.meals`), nombre de repas réglable dans la fenêtre du shift ; ligne « Notes et événements » de retour sous les dates (les notes déjà saisies réapparaissent).
+- **Signature du planning** (`planning_signatures`, `src/lib/services/planning-signatures.ts`) : le salarié signe au doigt sa semaine publiée dans « Mon planning » ; une empreinte des horaires fait repasser la signature en « À signer à nouveau » si le planning change. Le planning montre « ✓ Signé » ou « ⚠ Non signé » par salarié et le total des plannings non signés d'une semaine commencée.
 
 ## [0.267.0] — 08/12/2026 — Une connexion par application sur le même téléphone
 

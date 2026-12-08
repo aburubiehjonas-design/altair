@@ -114,7 +114,7 @@ export async function createPoster(ctx: AccessContext, input: { establishmentId:
 export const PROMPT_MAX = 600;
 export type PosterInput = {
   fields: unknown; style: unknown; photoMediaId?: string | null; format: string; orientation: string; eventDate?: string | null;
-  /** Taille libre (format « libre »), phrase de description et modèle changé par la phrase (v0.268). Absents : gardés. */
+  /** Taille libre (format « libre »), phrase de description et modèle changé par la phrase (v0.269). Absents : gardés. */
   customSize?: unknown; prompt?: string | null; template?: string;
 };
 

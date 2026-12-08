@@ -21,7 +21,7 @@ export const POSTER_FORMATS = [
   { code: "40x60", label: "40 × 60 cm (affiche)", w: 400, h: 600 },
   { code: "50x70", label: "50 × 70 cm (affiche)", w: 500, h: 700 },
 ] as const;
-/** « libre » : largeur × hauteur saisies (cm, mm ou pixels), voir `CustomSize` (v0.268). */
+/** « libre » : largeur × hauteur saisies (cm, mm ou pixels), voir `CustomSize` (v0.269). */
 export type PosterFormat = (typeof POSTER_FORMATS)[number]["code"] | "libre";
 export const isPosterFormat = (v: unknown): v is PosterFormat => v === "libre" || POSTER_FORMATS.some((f) => f.code === v);
 export const posterFormat = (code: string) => POSTER_FORMATS.find((f) => f.code === code) ?? POSTER_FORMATS[2];
@@ -217,7 +217,7 @@ export const isPosterTemplate = (v: unknown): v is string => typeof v === "strin
 
 /* ──────────────── Contenu enregistré ──────────────── */
 
-/** Alignement des textes (v0.268 : à droite et justifié en plus). */
+/** Alignement des textes (v0.269 : à droite et justifié en plus). */
 export const ALIGNS = ["centre", "gauche", "droite", "justifie"] as const;
 export type Align = (typeof ALIGNS)[number];
 export const ALIGN_LABELS: Record<Align, string> = { centre: "Centré", gauche: "À gauche", droite: "À droite", justifie: "Justifié" };

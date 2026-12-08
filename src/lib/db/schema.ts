@@ -4518,6 +4518,60 @@ export const payrollBonuses = pgTable("payroll_bonuses", {
   check("payroll_bonuses_amount_ck", sql`${t.amountGross} > 0`),
 ]);
 
+/**
+ * Acomptes et saisies sur salaire (v0.267), repris dans l'export du mois pour la ou le comptable.
+ * Acompte : un mois, demandé par le salarié (app « Mon planning ») ou saisi par le responsable, puis accepté ou refusé.
+ * Saisie sur salaire : montant mensuel retenu sur une période (créancier, référence), saisie par le responsable.
+ */
+export const payrollDeductions = pgTable("payroll_deductions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  /** Premier mois concerné (AAAA-MM). */
+  monthFrom: text("month_from").notNull(),
+  /** Dernier mois (saisie) ; égal à `monthFrom` pour un acompte, null = jusqu'à nouvel ordre. */
+  monthTo: text("month_to"),
+  amount: money("amount").notNull(),
+  /** Acompte : demande → accepté ou refusé. Saisie : accepté dès la création. */
+  status: text("status").notNull().default("demande"),
+  creditor: text("creditor"),
+  note: text("note"),
+  /** Demande faite par le salarié lui-même depuis son app. */
+  requestedByEmployee: boolean("requested_by_employee").notNull().default(false),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("payroll_deductions_org_idx").on(t.organizationId),
+  index("payroll_deductions_est_idx").on(t.establishmentId, t.monthFrom),
+  index("payroll_deductions_emp_idx").on(t.employeeId),
+  check("payroll_deductions_kind_ck", sql`${t.kind} IN ('acompte', 'saisie')`),
+  check("payroll_deductions_status_ck", sql`${t.status} IN ('demande', 'accepte', 'refuse')`),
+  check("payroll_deductions_amount_ck", sql`${t.amount} > 0`),
+  check("payroll_deductions_month_ck", sql`${t.monthFrom} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND (${t.monthTo} IS NULL OR (${t.monthTo} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND ${t.monthTo} >= ${t.monthFrom}))`),
+]);
+
+/** Signature du planning de la semaine par le salarié (v0.267) : une par salarié et par semaine publiée. */
+export const planningSignatures = pgTable("planning_signatures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  weekStart: date("week_start", { mode: "string" }).notNull(),
+  /** Empreinte des shifts signés (horaires de la semaine) : une modification après signature demande de signer à nouveau. */
+  contentHash: text("content_hash").notNull(),
+  signaturePng: bytea("signature_png").notNull(),
+  signedAt: timestamp("signed_at", { withTimezone: true }).notNull().defaultNow(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+}, (t) => [
+  uniqueIndex("planning_signatures_uq").on(t.employeeId, t.weekStart),
+  index("planning_signatures_org_idx").on(t.organizationId),
+  index("planning_signatures_est_idx").on(t.establishmentId, t.weekStart),
+]);
+
 /** Ventes budgétées HT d'un jour (bandeau du planning, v0.134) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. */
 export const planningDayBudgets = pgTable("planning_day_budgets", {
   id: uuid("id").primaryKey().defaultRandom(),
