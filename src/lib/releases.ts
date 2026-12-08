@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.278.0",
+    date: "2026-12-08",
+    title: "Ma carte : les cartes lourdes passent",
+    highlights: [
+      { text: "Vous pouvez déposer une carte jusqu'à 25 Mo (5 Mo avant) : elle part en plusieurs morceaux et la progression s'affiche.", href: "/ma-carte" },
+      { text: "Les cartes faites sur Canva avec des fondus ou des ombres se lisent sans erreur.", href: "/ma-carte" },
+    ],
+  },
+  {
     version: "0.277.0",
     date: "2026-12-08",
     title: "Affichage : aperçu des modèles",

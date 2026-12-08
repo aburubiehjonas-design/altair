@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.278.0] — 08/12/2026 — Ma carte : dépôt des cartes lourdes et des cartes Canva
+
+### Corrigé (Jonas, 08/12/2026 : « erreur à l'ajout de ma carte dans Ma carte », message « Une erreur est survenue »)
+- **Cartes de plus de 5 Mo** : le PDF partait d'un seul envoi, refusé par la limite des actions serveur (5 Mo) et du proxy du site (6 Mo) avant même d'être lu, d'où la page d'erreur générale. Le navigateur l'envoie maintenant en morceaux de 3 Mo (`src/lib/carte/upload-staging.ts`, dossier temporaire du serveur, au nom de l'utilisateur et de l'organisation, effacé après réassemblage ou au bout d'une heure), puis la carte est lue. Taille maximale portée à **25 Mo** ; progression affichée (« Envoi de la carte… 33 % », « Lecture de la carte… ») et message d'erreur clair sur la page.
+- **Cartes avec fondus, ombres ou calques** (exports Canva) : pdf.js a besoin de toiles intermédiaires pour ces groupes de transparence et la copie embarquée par unpdf ne trouvait pas @napi-rs/canvas. La lecture lui fournit sa fabrique de toiles ; une page qui ne se dessine pas est retentée plus petite, sinon un message dit laquelle réenregistrer.
+- Vérifié en local sur la carte de Jonas (4 pages, 1 010 textes, jamais versée au dépôt) et par des tests sur cartes fictives. Aucune migration.
+
 ## [0.277.0] — 08/12/2026 — Affichage : vignettes des modèles
 
 ### Modifié (Jonas, 08/12/2026 : « dans Affichage puis Modèles, dans les cases avec les thèmes, faire les petits visuels pour avoir déjà le thème avec le texte au lieu des couleurs »)
