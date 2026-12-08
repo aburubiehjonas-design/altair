@@ -17,7 +17,7 @@ export default async function SignInMySpace({ params }: { params: Promise<{ id: 
     <>
       <Link href="/mon-planning/documents" className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-fg"><ChevronLeft className="h-4 w-4" aria-hidden />Documents</Link>
       <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Document à signer</h1>
-      {/* v0.285 : signature enregistrée (Ma signature) → un clic, depuis son compte. */}
+      {/* v0.286 : signature enregistrée (Ma signature) → un clic, depuis son compte. */}
       {onFile && (
         <section className="mb-4 max-w-lg rounded-[16px] border border-accent/40 bg-accent-soft px-4 py-4 shadow-xs" data-quick-sign>
           <p className="mb-2 text-sm text-fg">Lisez le document ci-dessous, puis signez en un clic avec votre signature enregistrée.</p>

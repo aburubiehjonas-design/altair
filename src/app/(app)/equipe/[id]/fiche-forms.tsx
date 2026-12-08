@@ -85,7 +85,7 @@ export function GenerateDocumentForm({ employeeId, models, categories, warningKi
   const [title, setTitle] = useState("");
   const [cat, setCat] = useState("autre");
   const shown = useMemo(() => models.filter((x) => `${x.label} ${x.detail}`.toLowerCase().includes(q.trim().toLowerCase())), [models, q]);
-  // v0.285 : signature et tampon de l'employeur à placer avant de signer (documents qui ont une colonne « Pour la Société »).
+  // v0.286 : signature et tampon de l'employeur à placer avant de signer (documents qui ont une colonne « Pour la Société »).
   const signs = !!m && !!marks && (!!marks.signature || !!marks.stamp) && m.kind !== "releve_heures";
   const pick = (v: string) => {
     setValue(v);

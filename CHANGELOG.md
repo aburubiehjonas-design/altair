@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.285.0] — 08/12/2026 — Signature, paraphe et tampon ; mentions employeur dans la fiche de l'établissement
+## [0.286.0] — 08/12/2026 — Signature, paraphe et tampon ; mentions employeur dans la fiche de l'établissement
 
 ### Ajouté (Jonas, 08/12/2026 : « la signature la première qui s'enregistre pour toutes les autres démarches c'est où ? je souhaite aussi les paraphes […] le nom du président qui signe […] son tampon de société […] et pouvoir déplacer le tampon et la signature sur les documents » ; maquette validée « Oui, code comme ça »)
 - **Administration › établissement › Signataire** : président ou gérant qui signe, signature tracée une fois, paraphe automatique (initiales, « DUPONT Jean » → J.D.) modifiable, tampon de la société (image PNG ou JPEG, 300 Ko au plus, vérifiée par ses octets). Migration 0172 : `employer_signatures.png` facultatif, colonnes `initials`, `stamp`, `stamp_mime` ; `employee_signatures.initials`.
@@ -10,6 +10,14 @@
 
 ### Modifié (Jonas, 08/12/2026 : « normalement toutes les infos de la société qui emploie c'est celles de l'établissement »)
 - Les **mentions employeur** (représentant, organismes, URSSAF…) sont sur la fiche de l'établissement (Administration › établissement), sous son identité ; SIRET, APE et adresse ne se saisissent plus qu'une fois (`updateEmployer(…, { keepEstablishment: true })`). L'ancienne page Équipe › Employeur y renvoie ; les messages « à compléter » des contrats et de la DPAE disent « (Administration › établissement) ».
+
+## [0.285.0] — 08/12/2026 — Planning : modifier les shifts en glissant
+
+### Ajouté (Jonas, 08/12/2026 : « dans planning : glisser sur la grille possible de les modifier directement »)
+- **Grille de la semaine** : poignées sur les bords gauche et droit de chaque shift (visibles au survol, toujours sur écran tactile). Tirer = changer le début ou la fin par pas de 15 min (10 px par pas), bulle « 9h30 - 15h15 · 5h45 » pendant le geste (durée hors pause), enregistrement au lâcher par `moveShiftDnd` (mêmes contrôles serveur qu'un déplacement : droits, établissement, mois clos, alertes HCR non bloquantes). Le glisser-déposer vers un autre jour ou salarié et le clic (petite fenêtre) restent inchangés (`useEdgeResize`, `src/app/(app)/planning/grid.tsx`).
+- **Vue Jour** : une ligne par salarié de l'équipe (même sans shift ce jour-là, repos/absence affiché en clair), une ligne par shift à pourvoir et une ligne « + Shift à pourvoir » ; repères toutes les 2 h. Glisser sur une zone vide dessine un shift (pas de 15 min, `quickSaveShift`), un simple clic ouvre le volet « Nouveau shift » (`DayTrack`). Les barres gagnent une poignée de début (en plus de la fin) et affichent les heures au format 9h30.
+- Les shifts validés se modifient en glissant dans la vue Jour comme ailleurs depuis v0.243 (ils étaient figés dans la frise).
+- Message « Horaires modifiés. » quand seul l'horaire change. Parcours e2e : dessiner un shift, tirer son bord droit (vue Jour), tirer le bord droit d'un shift de la semaine.
 
 ## [0.284.0] — 08/12/2026 — Connexion Google : attente de l'accès Google expliquée
 

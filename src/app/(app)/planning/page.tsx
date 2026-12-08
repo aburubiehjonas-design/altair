@@ -18,7 +18,7 @@ import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
 import { AbsenceEditor, BudgetForm, BulkDeleteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions, DuplicateWeekButton, DayNoteForm } from "./editors";
 import { DraggableTemplate, TimelineBar } from "./dnd";
-import { AbsenceBar, EmployeeSearch, EstablishmentSelect, GridCell, MoreMenu, PlanningGrid, WeekPicker, PlanningToast, SelectionBar, ShiftCard, StatsDrawer } from "./grid";
+import { AbsenceBar, DayTrack, EmployeeSearch, EstablishmentSelect, GridCell, MoreMenu, PlanningGrid, WeekPicker, PlanningToast, SelectionBar, ShiftCard, StatsDrawer } from "./grid";
 
 export const metadata: Metadata = { title: "Planning" };
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -439,9 +439,28 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   }
 
   function DayView() {
-    // Frise de 6 h à 2 h du matin ; « qui travaille aujourd'hui ».
-    const from = 6 * 60, to = 26 * 60, width = to - from;
+    // Frise de 6 h à 2 h du matin, une ligne par salarié (v0.285) : glisser sur une zone vide dessine un shift,
+    // glisser une barre la décale, ses bords changent le début ou la fin. Enregistré au lâcher.
+    const from = 6 * 60, to = 26 * 60;
     const dayShifts = allShifts.filter((x) => x.date === jour);
+    const dayLabel = `${DAY_LABELS[w.days.indexOf(jour)]?.toLowerCase()} ${shortDate(jour)}`;
+    const bar = (x: Shift) => {
+      const sp2 = span(x);
+      return (
+        <TimelineBar key={x.id} id={x.id} href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&shift=${x.id}`} start={sp2.start} end={sp2.end} from={from} to={to}
+          label={`${hm(x.startTime)} - ${hm(x.endTime)}${x.tag ? ` · ${x.tag}` : ""}`} className={shiftColor(x).cls} canEdit={canManage} />
+      );
+    };
+    const axis = (
+      <div className="grid grid-cols-[9rem_1fr] gap-2 text-[11px] text-muted" aria-hidden>
+        <span />
+        <div className="num relative h-4">
+          {[6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26].map((h) => (
+            <span key={h} className="absolute -translate-x-1/2" style={{ left: `${((h * 60 - from) / (to - from)) * 100}%` }}>{h % 24}h</span>
+          ))}
+        </div>
+      </div>
+    );
     return (
       <Card>
         <div className="mb-4 flex flex-wrap gap-1">
@@ -450,39 +469,51 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
               className={cn("rounded-lg px-2.5 py-1 text-xs font-medium", d === jour ? "bg-accent text-white shadow-accent" : "text-muted hover:bg-surface-2 hover:text-fg")}>{DAY_LABELS[i]!.slice(0, 3)} {shortDate(d)}</Link>
           ))}
         </div>
-        <CardTitle hint={`${dayShifts.length} shift(s) · ${fmtHours(dayMinutes(jour))}`} action={canManage ? <Link href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&ajout=equipe:${encodeURIComponent(w.teams[0] ?? "Salle")}&date=${jour}`} className="text-xs text-accent hover:underline">Ajouter un shift</Link> : undefined}>
-          Qui travaille le {DAY_LABELS[w.days.indexOf(jour)]?.toLowerCase()} {shortDate(jour)}
+        <CardTitle hint={`${dayShifts.length} shift(s) · ${fmtHours(dayMinutes(jour))}`}>
+          Qui travaille le {dayLabel}
         </CardTitle>
-        {!dayShifts.length ? <p className="text-sm text-muted">Personne n&apos;est planifié ce jour-là.</p> : (
-          <div className="space-y-5">
-            {shownTeams.map((team) => {
-              const list = dayShifts.filter((x) => x.team === team).sort((a, b) => a.startTime.localeCompare(b.startTime));
-              if (!list.length) return null;
-              return (
-                <div key={team}>
-                  <h3 className="mb-2 text-[13px] font-semibold text-fg">{team}</h3>
-                  <div className="space-y-1.5">
-                    {list.map((x) => {
-                      const r = w.rows.find((y) => y.employee.id === x.employeeId);
-                      const sp2 = span(x);
-                      return (
-                        <div key={x.id} className="grid grid-cols-[9rem_1fr] items-center gap-2 text-xs">
-                          <span className="truncate">{r ? `${r.employee.firstName} ${r.employee.lastName}` : <span className="text-warning">À pourvoir</span>}</span>
-                          <div className="relative h-7 rounded-md bg-surface-2">
-                            <TimelineBar id={x.id} href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&shift=${x.id}`} start={sp2.start} end={sp2.end} from={from} to={to}
-                              label={`${x.startTime}–${x.endTime}${x.tag ? ` · ${x.tag}` : ""}`} className={shiftColor(x).cls} canEdit={canManage && !x.validatedAt} />
-                          </div>
-                          {x.employeeId && clocked?.get(`${x.employeeId}|${jour}`) && <><span /><div className="-mt-1">{clockedLine(x.employeeId, jour)}</div></>}
-                        </div>
-                      );
-                    })}
-                  </div>
+        {canManage && <p className="mb-3 text-[12px] text-muted" data-day-help>Glissez sur une ligne vide pour dessiner un shift, glissez une barre pour la décaler, tirez ses bords pour changer le début ou la fin. Tout s&apos;enregistre au lâcher.</p>}
+        <div className="space-y-5" data-day-view>
+          {shownTeams.map((team) => {
+            const people = w.rows.filter((r) => r.employee.team === team && !r.employee.archivedAt);
+            const open = dayShifts.filter((x) => x.team === team && !x.employeeId).sort((a, b) => a.startTime.localeCompare(b.startTime));
+            if (!people.length && !open.length && !canManage) return null;
+            return (
+              <div key={team}>
+                <h3 className="mb-1 text-[13px] font-semibold text-fg">{team}</h3>
+                {axis}
+                <div className="mt-1 space-y-1.5">
+                  {people.map((r) => {
+                    const name = `${r.employee.firstName} ${r.employee.lastName}`;
+                    const mine = dayShifts.filter((x) => x.employeeId === r.employee.id);
+                    const abs = r.absences.filter((a) => a.date === jour).map((a) => `${absenceLabel(a.kind)}${PART[a.part] ?? ""}`).join(", ");
+                    return (
+                      <div key={r.employee.id} className="grid grid-cols-[9rem_1fr] items-center gap-2 text-xs" data-day-row={r.employee.id}>
+                        <span className="truncate" title={name}>{name}</span>
+                        <DayTrack cell={{ employeeId: r.employee.id, employeeName: name, team, date: jour, dateLabel: shortDate(jour), hasAbsence: !!abs }} from={from} to={to} note={abs && !mine.length ? abs : null}>
+                          {mine.map(bar)}
+                        </DayTrack>
+                        {clocked?.get(`${r.employee.id}|${jour}`) && <><span /><div className="-mt-1">{clockedLine(r.employee.id, jour)}</div></>}
+                      </div>
+                    );
+                  })}
+                  {open.map((x) => (
+                    <div key={x.id} className="grid grid-cols-[9rem_1fr] items-center gap-2 text-xs">
+                      <span className="truncate text-warning">À pourvoir</span>
+                      <DayTrack cell={{ employeeId: null, employeeName: null, team, date: jour, dateLabel: shortDate(jour), hasAbsence: false }} from={from} to={to}>{bar(x)}</DayTrack>
+                    </div>
+                  ))}
+                  {canManage && (
+                    <div className="grid grid-cols-[9rem_1fr] items-center gap-2 text-xs" data-day-row={`equipe:${team}`}>
+                      <span className="truncate text-muted">+ Shift à pourvoir</span>
+                      <DayTrack cell={{ employeeId: null, employeeName: null, team, date: jour, dateLabel: shortDate(jour), hasAbsence: false }} from={from} to={to} />
+                    </div>
+                  )}
                 </div>
-              );
-            })}
-            <div className="grid grid-cols-[9rem_1fr] gap-2 text-[11px] text-muted"><span /><div className="num flex justify-between"><span>6h</span><span>10h</span><span>14h</span><span>18h</span><span>22h</span><span>2h</span></div></div>
-          </div>
-        )}
+              </div>
+            );
+          })}
+        </div>
       </Card>
     );
   }

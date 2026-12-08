@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.285.0",
+    version: "0.286.0",
     date: "2026-12-08",
     title: "Signature, paraphe et tampon sur les documents",
     highlights: [
@@ -26,6 +26,16 @@ export const RELEASES = [
       { text: "Contrats et avenants : les paraphes de l'employeur et du salarié en bas de chaque page." },
       { text: "Le salarié trace sa signature une fois dans Mon espace › Moi › Ma signature, puis signe ses documents et son planning en un clic." },
       { text: "Les mentions employeur sont maintenant dans la fiche de l'établissement (Administration), plus dans une page à part de l'Équipe.", href: "/administration" },
+    ],
+  },
+  {
+    version: "0.285.0",
+    date: "2026-12-08",
+    title: "Planning : modifier les shifts en glissant sur la grille",
+    highlights: [
+      { text: "Semaine : tirez le bord gauche ou droit d'un shift pour changer son début ou sa fin, par quarts d'heure. Les nouveaux horaires s'affichent pendant le geste et s'enregistrent au lâcher.", href: "/planning" },
+      { text: "Jour : chaque salarié a sa ligne, même sans shift. Glissez sur une zone vide pour dessiner un shift, glissez une barre pour la décaler, tirez ses bords pour changer le début ou la fin.", href: "/planning?vue=jour" },
+      { text: "Les shifts déjà validés se modifient aussi en glissant, comme dans la fenêtre du shift (chaque changement est noté au journal)." },
     ],
   },
   {

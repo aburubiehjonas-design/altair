@@ -4,7 +4,7 @@ import { renderPdf } from "@/lib/documents/pdf";
 import { cleanInitials, initialsOf, parseStampImage, withEmployerSignature } from "@/lib/documents/drawn-signature";
 import { testPng } from "../fixtures/png";
 
-describe("paraphe, tampon et emplacement de la signature (v0.285)", () => {
+describe("paraphe, tampon et emplacement de la signature (v0.286)", () => {
   it("paraphe automatique : initiales du prénom et du nom", () => {
     expect(initialsOf("Jean Dupont")).toBe("J.D.");
     expect(initialsOf("DUPONT Jean")).toBe("J.D.");

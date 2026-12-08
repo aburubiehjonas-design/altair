@@ -14,7 +14,7 @@ export type Block =
   | { kind: "space"; size?: number }
   /** Image PNG facultative sous chaque colonne (signature tracée à l'écran, v0.101). */
   | { kind: "signatures"; left: string[]; right: string[]; leftImage?: Uint8Array | null; rightImage?: Uint8Array | null; /** v0.272 : date et heure sous la signature apposée. */ leftCaption?: string; rightCaption?: string;
-      /** v0.285 : tampon de la société à côté de la signature de l'employeur, et décalages choisis à l'écran (points). */
+      /** v0.286 : tampon de la société à côté de la signature de l'employeur, et décalages choisis à l'écran (points). */
       leftStamp?: { bytes: Uint8Array; mime: string } | null; rightStamp?: { bytes: Uint8Array; mime: string } | null;
       leftOffset?: Offset; rightOffset?: Offset; leftStampOffset?: Offset; rightStampOffset?: Offset }
   /** Cachet de vérification (v0.172) : QR code PNG à gauche, lignes de texte à droite, dans un cadre. */
@@ -24,7 +24,7 @@ export type Block =
 
 export type Offset = { dx: number; dy: number };
 export interface PdfMeta { title: string; author: string; subject?: string; footer?: string;
-  /** v0.285 : paraphes en bas à droite de chaque page (contrats et avenants), ex. « J.D. · L.M. ». */
+  /** v0.286 : paraphes en bas à droite de chaque page (contrats et avenants), ex. « J.D. · L.M. ». */
   initials?: string }
 
 const A4 = { w: 595.28, h: 841.89 };

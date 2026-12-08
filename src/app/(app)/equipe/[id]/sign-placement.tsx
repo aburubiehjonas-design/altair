@@ -1,6 +1,6 @@
 "use client";
 /**
- * Emplacement de la signature et du tampon (v0.285, maquette validée le 08/12) : on glisse la signature et le tampon dans la
+ * Emplacement de la signature et du tampon (v0.286, maquette validée le 08/12) : on glisse la signature et le tampon dans la
  * zone « Pour la Société », puis un clic sur « Signer et tamponner ». Les décalages partent en points PDF (sigDx, sigDy,
  * stampDx, stampDy) et sont bornés côté PDF (±120 en largeur, ±40 en hauteur).
  */

@@ -7,7 +7,7 @@ import { SiretAutofill } from "@/components/structure/siret-autofill";
 
 type V = Partial<Record<"representativeCivility" | "rcsCity" | "urssafNumber" | "mobilityArea" | "representativeName" | "representativeTitle" | "siret" | "apeCode" | "addressLine" | "postalCode" | "city" | "urssaf" | "pensionFund" | "welfareFund" | "healthInsurer" | "occupationalHealth", string | null>>;
 
-/** `compact` (v0.285, Administration › établissement) : SIRET, APE et adresse sont dans la fiche de l'établissement juste au-dessus. */
+/** `compact` (v0.286, Administration › établissement) : SIRET, APE et adresse sont dans la fiche de l'établissement juste au-dessus. */
 export function EmployerForm({ establishmentId, values, compact = false }: { establishmentId: string; values: V; compact?: boolean }) {
   const [s, a, p] = useActionState<ActionState, FormData>(updateEmployerAction, { status: "idle", message: null, fieldErrors: {} });
   const aSubmit = useKeptSubmit(s, a);

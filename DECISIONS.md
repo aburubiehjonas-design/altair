@@ -453,7 +453,7 @@
 
 **Conséquence.** Migration 0171 ; un réglage par établissement (« Mes photos ») ; les tests préparent les actualités sans jamais appeler Google.
 
-## ADR-243 — Signataire, paraphe et tampon ; signature du salarié depuis son compte (v0.285, 08/12/2026)
+## ADR-243 — Signataire, paraphe et tampon ; signature du salarié depuis son compte (v0.286, 08/12/2026)
 
 **Contexte.** Jonas veut une signature enregistrée une fois pour toutes les démarches, les paraphes (initiales) sur les contrats, le nom du président, sa signature et le tampon de la société sur tous les documents, déplaçables avant de signer (maquette validée).
 

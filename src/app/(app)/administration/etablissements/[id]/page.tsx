@@ -22,7 +22,7 @@ export default async function EstablishmentPage({ params }: { params: Promise<{ 
   let e: Awaited<ReturnType<typeof requireEstablishment>>;
   try { e = await requireEstablishment(s.ctx, id); } catch (err) { if (err instanceof PermissionDeniedError) notFound(); throw err; }
   const missing = establishmentIdentityMissing(e);
-  // v0.285 : signataire des documents (président ou gérant), signature, paraphe et tampon de la société.
+  // v0.286 : signataire des documents (président ou gérant), signature, paraphe et tampon de la société.
   // Mentions employeur (avant : page cachée Équipe › Employeur) : l'employeur, c'est la société de l'établissement.
   const canTeam = hasPermission(s.ctx, "team.manage");
   const [signatory, employer] = canTeam

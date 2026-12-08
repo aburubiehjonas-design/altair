@@ -699,7 +699,34 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.getByRole("link", { name: "Jour", exact: true }).click();
   await p.getByRole("link", { name: "Lun 23/11" }).click();
   await p.getByText("Qui travaille le lundi 23/11").waitFor();
+  // v0.285 : dessiner un shift en glissant sur une ligne vide de la frise, puis tirer son bord droit.
+  const track = p.locator("[data-day-track^='equipe:']").first();
+  const tb = await track.boundingBox();
+  const xAt = (min) => tb.x + ((min - 360) / 1200) * tb.width;
+  await p.mouse.move(xAt(9 * 60 + 2), tb.y + tb.height / 2); await p.mouse.down();
+  await p.mouse.move(xAt(12 * 60 + 2), tb.y + tb.height / 2, { steps: 8 });
+  assert.match(await p.locator("[data-track-draw]").innerText(), /9h00 - 12h00/);
+  await p.mouse.up();
+  await p.locator("[data-planning-toast]", { hasText: "Shift ajouté." }).waitFor();
+  const drawn = p.locator("[data-timeline-shift]", { hasText: "9h00 - 12h00" });
+  await drawn.waitFor();
+  const eb = await drawn.locator("[data-edge=end]").boundingBox();
+  await p.mouse.move(eb.x + eb.width / 2, eb.y + eb.height / 2); await p.mouse.down();
+  await p.mouse.move(eb.x + eb.width / 2 + (tb.width / 1200) * 60, eb.y + eb.height / 2, { steps: 8 }); await p.mouse.up();
+  await p.locator("[data-timeline-shift]", { hasText: "9h00 - 13h00" }).waitFor();
   await shot(p, "24-planning-jour");
+  // v0.285 : sur la grille de la semaine, tirer le bord droit d'un shift change sa fin (pas de 15 min tous les 10 px).
+  await p.getByRole("link", { name: "Semaine", exact: true }).click();
+  await p.waitForLoadState("networkidle");
+  const sh = row.locator("td[data-drop$='|2026-11-24'] [data-shift-id]", { hasText: "8h00 - 12h00" });
+  await sh.hover();
+  const hb = await sh.locator("[data-shift-edge=end]").boundingBox();
+  await p.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await p.mouse.down();
+  await p.mouse.move(hb.x + hb.width / 2 + 20, hb.y + hb.height / 2, { steps: 5 });
+  assert.match(await p.locator("[data-shift-resize-preview]").innerText(), /8h00 - 12h30/);
+  await p.mouse.up();
+  await row.locator("td[data-drop$='|2026-11-24'] [data-shift-id]", { hasText: "8h00 - 12h30" }).waitFor();
+  assert.equal(await p.locator("[data-shift-popover]").count(), 0, "étirer n'ouvre pas la fenêtre du shift");
   // Heures réelles : validation du shift du 23/11, puis vue Heures et budget.
   await p.getByRole("link", { name: "Semaine", exact: true }).click();
   await p.waitForLoadState("networkidle");

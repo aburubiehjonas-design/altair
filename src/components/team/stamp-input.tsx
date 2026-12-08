@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-/** Choix de l'image du tampon (v0.285) : lue dans le navigateur et envoyée en data URL dans le champ caché `name`. */
+/** Choix de l'image du tampon (v0.286) : lue dans le navigateur et envoyée en data URL dans le champ caché `name`. */
 export function StampInput({ name, initial }: { name: string; initial: string | null }) {
   const [value, setValue] = useState("");
   const [preview, setPreview] = useState<string | null>(initial);
