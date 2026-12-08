@@ -1,5 +1,5 @@
 /**
- * Affichage (module Marketing, v0.262) : affiches à imprimer par établissement.
+ * Affichage (module Marketing, v0.266) : affiches à imprimer par établissement.
  * Droits : `marketing.view` (voir, télécharger le PDF), `marketing.manage` (créer, modifier, dupliquer, supprimer).
  * Rien n'est envoyé ni publié : le PDF est fabriqué à la demande et téléchargé par l'utilisateur.
  */

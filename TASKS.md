@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Marketing › Affichage : affiches à imprimer par événement, PDF imprimeur avec fond perdu et traits de coupe (v0.264).
+- [x] Marketing › Affichage : affiches à imprimer par événement, PDF imprimeur avec fond perdu et traits de coupe (v0.266).
 - [ ] Marketing › Ma carte : carte du porteur en base verrouillée, versions de saison modifiables (attend le PDF de sa carte).
 - [ ] Marketing › Google (réponses aux avis automatiques, actualités, référencement 50+ sites) puis Instagram (banque de photos, publication sans doublon, retouche naturelle).
 - [x] Nouveautés : versions regroupées par palier de dix, 10 paliers par page, pagination « Précédent · 1 / 3 · Suivant » comme Commander (v0.254).
@@ -56,6 +56,11 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (08/12/2026, v0.263 « HACCP : réceptions sur l'accueil, photo au nettoyage, accès contrôleur »)
+- [x] Tuile « Contrôle à réception » sur l'accueil HACCP (livraisons attendues d'après les commandes)
+- [x] Photo facultative sur chaque poste de nettoyage coché
+- [x] Accès contrôleur HACCP : lien et QR code, période, durée, lecture seule, PDF scellé, coupure
 
 ## Terminé (07/12/2026, v0.256 « Un e-mail par accès salarié »)
 - [x] E-mail avec le lien de l'application du module pour chaque accès ajouté sur la fiche salarié

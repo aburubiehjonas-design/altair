@@ -1,0 +1,39 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import QRCode from "qrcode";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { HaccpError } from "@/lib/haccp/errors";
+import { createHaccpShare, revokeHaccpShare } from "@/lib/services/haccp-inspector-share";
+import { publicOrigin } from "@/lib/http/public-origin";
+import { todayParis } from "@/lib/web/scope";
+import { headers } from "next/headers";
+
+export type ShareFormState = { status: "idle" | "success" | "error"; message: string | null; link?: string; qr?: string; until?: string };
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+function fail(e: unknown): ShareFormState {
+  if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[haccp contrôleur]", e);
+  return { status: "error", message: "Erreur technique : aucun accès n'a été créé." };
+}
+
+/** Accès contrôleur HACCP : le lien (et son QR code) n'est montré qu'une fois, le jeton n'étant pas conservé. */
+export async function createHaccpShareAction(_p: ShareFormState, f: FormData): Promise<ShareFormState> {
+  const s = await requirePage("haccp.manage");
+  try {
+    const r = await createHaccpShare(s.ctx, { establishmentId: str(f, "establishmentId"), from: str(f, "from"), to: str(f, "to"), hours: Number(str(f, "hours")), label: str(f, "label"),
+      authorName: s.user.displayName || s.user.email }, todayParis());
+    const link = `${publicOrigin(await headers())}/controle#jeton=${r.token}`;
+    const qr = await QRCode.toDataURL(link, { margin: 1, width: 360, errorCorrectionLevel: "M" });
+    revalidatePath("/haccp/controleur");
+    return { status: "success", message: "Accès créé. Le lien ne sera plus affiché : faites scanner le QR code ou copiez le lien maintenant.", link, qr,
+      until: r.expiresAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) };
+  } catch (e) { return fail(e); }
+}
+
+export async function revokeHaccpShareAction(_p: ShareFormState, f: FormData): Promise<ShareFormState> {
+  const s = await requirePage("haccp.manage");
+  try { await revokeHaccpShare(s.ctx, str(f, "establishmentId"), str(f, "id")); } catch (e) { return fail(e); }
+  revalidatePath("/haccp/controleur");
+  return { status: "success", message: "Accès coupé : le lien ne fonctionne plus." };
+}

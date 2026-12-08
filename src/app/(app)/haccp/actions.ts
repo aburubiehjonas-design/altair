@@ -131,7 +131,13 @@ async function run(perm: "haccp.record" | "haccp.manage", fn: (ctx: Awaited<Retu
 
 export async function recordCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.record", async (ctx) => {
-    const n = await recordCleaning(ctx, { establishmentId: str(f, "establishmentId"), taskIds: f.getAll("taskId").map(String), comment: str(f, "comment") });
+    const taskIds = f.getAll("taskId").map(String);
+    const photos: Record<string, Uint8Array> = {};
+    for (const id of taskIds) {
+      const file = f.get(`p:${id}`);
+      if (file instanceof File && file.size > 0) photos[id] = new Uint8Array(await file.arrayBuffer());
+    }
+    const n = await recordCleaning(ctx, { establishmentId: str(f, "establishmentId"), taskIds, comment: str(f, "comment") }, undefined, photos);
     return `${n} poste(s) nettoyé(s) enregistré(s).`;
   });
 }

@@ -61,7 +61,7 @@ export const PACKS: readonly PackDef[] = [
     ],
   },
   {
-    // Marketing (v0.262, demande du porteur du 08/12/2026) : revient module par module ; Affichage d'abord, puis Ma carte, Google et Instagram.
+    // Marketing (v0.266, demande du porteur du 08/12/2026) : revient module par module ; Affichage d'abord, puis Ma carte, Google et Instagram.
     code: "marketing", label: "Marketing", dashboard: "/affichage",
     pitch: "Affiches à imprimer pour vos événements (match, brunch, happy hour…), aux bons formats pour l'imprimeur.",
     replaces: "Logiciel de création graphique, imprimeur en ligne",

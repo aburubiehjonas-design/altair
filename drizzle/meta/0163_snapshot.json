@@ -1,5 +1,5 @@
 {
-  "id": "b7a7b022-f756-43bf-96ab-6c7c547a433c",
+  "id": "2991f6ce-f63c-4f86-9340-068d36c78e23",
   "prevId": "524f0432-68e2-4429-9a5a-d58e0af45e26",
   "version": "7",
   "dialect": "postgresql",
@@ -5571,6 +5571,104 @@
         "checklist_templates_moment_ck": {
           "name": "checklist_templates_moment_ck",
           "value": "\"checklist_templates\".\"moment\" IS NULL OR \"checklist_templates\".\"moment\" IN ('ouverture', 'service', 'fermeture')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.cleaning_record_photos": {
+      "name": "cleaning_record_photos",
+      "schema": "",
+      "columns": {
+        "record_id": {
+          "name": "record_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime": {
+          "name": "mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "cleaning_record_photos_org_idx": {
+          "name": "cleaning_record_photos_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cleaning_record_photos_record_id_cleaning_records_id_fk": {
+          "name": "cleaning_record_photos_record_id_cleaning_records_id_fk",
+          "tableFrom": "cleaning_record_photos",
+          "tableTo": "cleaning_records",
+          "columnsFrom": [
+            "record_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "cleaning_record_photos_organization_id_organizations_id_fk": {
+          "name": "cleaning_record_photos_organization_id_organizations_id_fk",
+          "tableFrom": "cleaning_record_photos",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "cleaning_record_photos_size_ck": {
+          "name": "cleaning_record_photos_size_ck",
+          "value": "\"cleaning_record_photos\".\"size\" <= 5242880"
         }
       },
       "isRLSEnabled": false
@@ -15722,6 +15820,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'conformite'"
+        },
+        "period_from": {
+          "name": "period_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "period_to": {
+          "name": "period_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -15812,7 +15929,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "inspection_shares_scope_ck": {
+          "name": "inspection_shares_scope_ck",
+          "value": "\"inspection_shares\".\"scope\" IN ('conformite', 'haccp') AND (\"inspection_shares\".\"scope\" = 'conformite' OR (\"inspection_shares\".\"period_from\" IS NOT NULL AND \"inspection_shares\".\"period_to\" IS NOT NULL AND \"inspection_shares\".\"period_from\" <= \"inspection_shares\".\"period_to\"))"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.integration_connections": {
@@ -22114,247 +22236,6 @@
         "marketing_campaigns_status_ck": {
           "name": "marketing_campaigns_status_ck",
           "value": "\"marketing_campaigns\".\"status\" IN ('brouillon', 'envoyee')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.marketing_posters": {
-      "name": "marketing_posters",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "template": {
-          "name": "template",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fields": {
-          "name": "fields",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "style": {
-          "name": "style",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "photo_media_id": {
-          "name": "photo_media_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "format": {
-          "name": "format",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'a4'"
-        },
-        "orientation": {
-          "name": "orientation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'portrait'"
-        },
-        "event_date": {
-          "name": "event_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "marketing_posters_est_idx": {
-          "name": "marketing_posters_est_idx",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "marketing_posters_org_idx": {
-          "name": "marketing_posters_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "marketing_posters_photo_idx": {
-          "name": "marketing_posters_photo_idx",
-          "columns": [
-            {
-              "expression": "photo_media_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "marketing_posters_organization_id_organizations_id_fk": {
-          "name": "marketing_posters_organization_id_organizations_id_fk",
-          "tableFrom": "marketing_posters",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "marketing_posters_establishment_id_establishments_id_fk": {
-          "name": "marketing_posters_establishment_id_establishments_id_fk",
-          "tableFrom": "marketing_posters",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "marketing_posters_photo_media_id_media_assets_id_fk": {
-          "name": "marketing_posters_photo_media_id_media_assets_id_fk",
-          "tableFrom": "marketing_posters",
-          "tableTo": "media_assets",
-          "columnsFrom": [
-            "photo_media_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "marketing_posters_created_by_users_id_fk": {
-          "name": "marketing_posters_created_by_users_id_fk",
-          "tableFrom": "marketing_posters",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "marketing_posters_updated_by_users_id_fk": {
-          "name": "marketing_posters_updated_by_users_id_fk",
-          "tableFrom": "marketing_posters",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "marketing_posters_format_ck": {
-          "name": "marketing_posters_format_ck",
-          "value": "\"marketing_posters\".\"format\" IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70')"
-        },
-        "marketing_posters_orientation_ck": {
-          "name": "marketing_posters_orientation_ck",
-          "value": "\"marketing_posters\".\"orientation\" IN ('portrait', 'paysage')"
         }
       },
       "isRLSEnabled": false

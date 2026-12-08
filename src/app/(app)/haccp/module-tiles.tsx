@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { Camera, CheckCircle2, CircleAlert, CircleDashed, Clock3, Droplets, ListChecks, Sparkles, Thermometer } from "lucide-react";
+import { Camera, CheckCircle2, CircleAlert, CircleDashed, Clock3, Droplets, ListChecks, Sparkles, Thermometer, Truck } from "lucide-react";
 import { dailyStatus, type DailyGrid, type DailyModule, type TaskCounter } from "@/lib/services/haccp-daily";
 import { cn } from "@/components/ui/cn";
 
@@ -13,8 +13,9 @@ export type TileStatus = "complet" | "partiel" | "rien" | "info" | "ferme";
 
 export const MODULE_TILES: { module: DailyModule; title: string; path: string; unit: string; icon: LucideIcon; chip: string }[] = [
   { module: "temperatures", title: "Températures", path: "/haccp/releves", unit: "relevé(s)", icon: Thermometer, chip: "bg-rose-500/15 text-rose-700" },
-  { module: "tracabilite", title: "Traçabilité", path: "/haccp/tracabilite", unit: "étiquette(s)", icon: Camera, chip: "bg-sky-500/15 text-sky-700" },
+  { module: "receptions", title: "Contrôle à réception", path: "/haccp/receptions/nouvelle", unit: "livraison(s) contrôlée(s)", icon: Truck, chip: "bg-indigo-500/15 text-indigo-700" },
   { module: "nettoyage", title: "Plan de nettoyage", path: "/haccp/nettoyage", unit: "poste(s)", icon: Sparkles, chip: "bg-emerald-500/15 text-emerald-700" },
+  { module: "tracabilite", title: "Traçabilité", path: "/haccp/tracabilite", unit: "étiquette(s)", icon: Camera, chip: "bg-sky-500/15 text-sky-700" },
   { module: "checklists", title: "Listes de contrôle", path: "/haccp/checklists", unit: "liste(s)", icon: ListChecks, chip: "bg-violet-500/15 text-violet-700" },
   { module: "huiles", title: "Huiles de friture", path: "/haccp/huiles", unit: "contrôle(s)", icon: Droplets, chip: "bg-amber-500/15 text-amber-700" },
 ];
@@ -31,7 +32,8 @@ const STATUS: Record<TileStatus, { card: string; bar: string; pill: string; icon
 export function statusLabel(st: TileStatus, done: number, expected: number | null, unit: string): string {
   if (st === "ferme") return "Fermé aujourd'hui";
   if (st === "complet") return expected && expected > 1 ? `Fait · ${expected}/${expected}` : "Fait";
-  if (st === "partiel") return `${Math.min(done, expected ?? done)}/${expected} faits`;
+  const what = unit.startsWith("livraison") ? " livraisons" : " faits";
+  if (st === "partiel") return `${Math.min(done, expected ?? done)}/${expected}${what}`;
   if (st === "rien") return `À faire · 0/${expected}`;
   return done ? `${done} ${unit} aujourd'hui` : "Rien de prévu";
 }
@@ -50,7 +52,7 @@ export function todayCells(grid: DailyGrid) {
 export function ModuleTiles({ grid, query, large = false }: { grid: DailyGrid; query: string; large?: boolean }) {
   const cells = todayCells(grid);
   return (
-    <section aria-label="Modules HACCP" className={cn("grid gap-3", large ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2 md:grid-cols-3 xl:grid-cols-5")}>
+    <section aria-label="Modules HACCP" className={cn("grid gap-3", large ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2 md:grid-cols-3 xl:grid-cols-6")}>
       {MODULE_TILES.map((t) => {
         const c = cells.get(t.module) ?? { done: 0, expected: null, status: "info" as TileStatus };
         const st = STATUS[c.status];

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.264.0",
+    version: "0.266.0",
     date: "2026-12-08",
     title: "Marketing : vos affiches à imprimer",
     highlights: [
@@ -26,6 +26,16 @@ export const RELEASES = [
       { text: "Textes, couleurs, tailles et photo se modifient ; les textes s'ajustent seuls à la place, du chevalet de table A6 à l'affiche 50 × 70 cm, en portrait ou en paysage." },
       { text: "PDF prêt pour l'imprimeur avec fond perdu (3 ou 5 mm) et traits de coupe, ou planche A4 à découper pour l'imprimante du bureau ; image PNG aussi." },
       { text: "Pour le voir : cochez « Marketing » dans « Modules de votre compte » sur la page d'accueil." },
+    ],
+  },
+  {
+    version: "0.263.0",
+    date: "2026-12-08",
+    title: "HACCP : réceptions sur l'accueil, photo au nettoyage, accès contrôleur",
+    highlights: [
+      { text: "Une grande tuile « Contrôle à réception » sur l'accueil HACCP : elle compte les livraisons attendues aujourd'hui d'après vos commandes et celles déjà contrôlées.", href: "/haccp" },
+      { text: "Plan de nettoyage : vous pouvez ajouter une photo (facultative) à chaque poste coché. Elle est gardée avec le nettoyage et ne se modifie plus.", href: "/haccp/nettoyage" },
+      { text: "Contrôle d'hygiène : créez un lien avec QR code pour le contrôleur. Il voit seulement le HACCP de la période choisie, en lecture seule, et télécharge le PDF scellé. Vous coupez l'accès quand vous voulez.", href: "/haccp/controleur" },
     ],
   },
   {

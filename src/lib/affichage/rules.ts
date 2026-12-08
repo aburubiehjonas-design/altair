@@ -1,5 +1,5 @@
 /**
- * Affichage (module Marketing, v0.262) : affiches à imprimer pour la vitrine, les tables et l'ardoise
+ * Affichage (module Marketing, v0.266) : affiches à imprimer pour la vitrine, les tables et l'ardoise
  * (petit déjeuner, tea time, happy hour, soirée match, karaoké, brunch, formule, menu et plat du jour, Saint-Valentin…).
  *
  * Règles pures, sans base ni navigateur : modèles, formats d'impression, champs, et la mise en page en millimètres.
