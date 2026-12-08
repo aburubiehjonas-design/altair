@@ -1072,8 +1072,8 @@ await step("inscription publique d'un restaurant : compte créé et activé tout
     await p.goto(BASE + "/login");
     await p.getByRole("link", { name: "Créer un compte pour mon restaurant" }).click();
     await p.waitForURL(BASE + "/inscription");
-    // Les trois modules proposés, cochés par défaut.
-    assert.equal(await p.locator('[data-signup-packs] input[name="packs"]:checked').count(), 3);
+    // Les quatre modules proposés (HACCP, RH & Planning, Achats, Marketing), cochés par défaut.
+    assert.equal(await p.locator('[data-signup-packs] input[name="packs"]:checked').count(), 4);
     await p.fill("#companyName", "SAS Essai E2E");
     await p.fill("#establishmentName", "Bistrot E2E");
     await p.fill("#city", "Nantes");
