@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.289.0] — 08/12/2026 — Carte d'avis à imprimer, modifiable par message
+## [0.291.0] — 08/12/2026 — Carte d'avis à imprimer, modifiable par message
 
 ### Ajouté (Jonas, 08/12/2026 : « Lien et QR code d'avis crée une belle carte de visite imprimable avec le logo du restaurant et infos etc […] modifiable via un chat en temps réel » ; « possible aussi de le télécharger pour imprimer »)
 - **Marketing › Google › Lien et QR code** : section « Carte d'avis à imprimer ». Recto : logo, nom, phrase, étoiles et QR code vers « Laisser un avis » (vectoriel, `qrPath`) ; verso : adresse, téléphone, horaires, site, Instagram (vides : non imprimés ; verso seulement s'il a une info). Formats carte de visite 85 × 55, chevalet A6, autocollant 10 × 10 cm, taille libre (40 à 300 mm).
@@ -8,6 +8,13 @@
 - **PDF** (`/reputation/lien/carte-pdf`, `review-card-pdf.ts`) : même mise en page que l'aperçu, fond perdu 3 mm, traits de coupe, TrimBox/BleedBox, ou planche A4 (10 cartes de visite, verso en miroir pour l'impression recto verso bord long).
 - Valeurs de départ : nom et adresse de l'établissement, téléphone, site et Instagram de la fiche Référencement, couleurs de la charte Studio si elle existe ; logo propre à la carte (PNG/JPEG/WebP, 2 Mo) ou celui de la charte Studio.
 - Migration 0174 : colonnes `review_card`, `card_logo`, `card_logo_mime` sur `reputation_settings`. Tests `review-card` (unitaire et intégration) et parcours e2e (message puis PDF).
+
+## [0.289.0] — 08/12/2026 — Corriger ou supprimer un contrat saisi par erreur
+
+### Corrigé (Jonas, 08/12/2026 : « j'ai créé un contrat mais je me suis trompé sur la date, j'ai mis demain et c'était aujourd'hui : impossible de changer ? »)
+- Fiche salarié › Contrats : **« Corriger la saisie »** sur chaque contrat et avenant (menu Actions et liste « Tous les contrats et avenants ») : tous les champs, dates comprises, avec un motif. La correction remplace la saisie (pas d'avenant) ; l'avant, l'après et le motif sont au journal (`correctContract`, audit `contract.correct`). Un avenant corrigé déplace la fin de la version précédente à la veille. Refusé si le contrat est signé par le salarié (le terminer ou faire un avenant), ou sur un mois clôturé ; une demande de signature en attente est annulée.
+- **« Supprimer (saisi par erreur) »** : la dernière version seulement, jamais signée, sans DPAE enregistrée ; un avenant supprimé rend à la version précédente sa date de fin (`deleteContract`, audit `contract.delete`).
+- Un contrat qui commence plus tard (ex. demain) s'affiche « Contrat à venir » avec ses actions, au lieu de « Aucun contrat en cours » sans moyen d'agir.
 
 ## [0.288.0] — 08/12/2026 — Fournisseurs : masquer par restaurant ; « Trouver les logos » retiré
 

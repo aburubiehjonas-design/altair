@@ -2,8 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Marketing › Google › Lien et QR code : carte d'avis à imprimer modifiable par message, PDF (v0.289).
+- [x] Marketing › Google › Lien et QR code : carte d'avis à imprimer modifiable par message, PDF (v0.291).
 - [ ] Marketing › Google › Ma fiche (chiffres de la fiche, avis du mois, compteur vers la note suivante) et chat de Ma carte : validés sur maquette, à construire.
+- [x] Corriger ou supprimer un contrat ou un avenant saisi par erreur (dates comprises), tant qu'il n'est pas signé ; « Contrat à venir » affiché (v0.289).
 - [x] Fournisseurs : masquer un fournisseur de la Base Achats pour un, plusieurs ou aucun restaurant ; bouton « Trouver les logos » retiré (v0.288).
 - [x] Signataire de l'établissement (signature, paraphe, tampon), signature et tampon glissés sur le document, paraphes sur les contrats, « Ma signature » du salarié ; mentions employeur dans Administration › établissement (v0.286).
 - [ ] Trames de l'avocat pour les avenants et attestations (à envoyer par le porteur).
