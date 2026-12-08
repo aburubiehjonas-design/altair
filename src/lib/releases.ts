@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.274.0",
+    version: "0.275.0",
     date: "2026-12-08",
     title: "Mon espace : l'application salarié complète",
     highlights: [
       { text: "L'application « Mon planning » devient « Mon espace » : planning, absences, documents et profil au même endroit, avec des onglets en bas sur téléphone et un menu à gauche sur tablette.", href: "/mon-planning" },
       { text: "Le salarié demande ses congés et ses acomptes, voit son solde, signe ses documents (pastille rouge quand il y en a un à signer) et génère son attestation employeur." },
       { text: "Sur tablette, la semaine s'affiche en sept colonnes. Les salariés qui ont l'espace complet gardent un lien vers le planning de l'équipe." },
+    ],
+  },
+  {
+    version: "0.274.0",
+    date: "2026-12-08",
+    title: "Marketing : Ma carte",
+    highlights: [
+      { text: "Déposez votre carte en PDF : la mise en page reste la vôtre et chaque texte se modifie à sa place, en cliquant dessus (même taille, même couleur).", href: "/ma-carte" },
+      { text: "Changez tous les prix en un geste (par exemple +3 %, arrondi aux 10 centimes)." },
+      { text: "Créez vos versions d'hiver et d'été à partir de la même carte, puis téléchargez le PDF prêt à imprimer." },
     ],
   },
   {

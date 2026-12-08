@@ -400,6 +400,11 @@
 
 **Conséquence.** La paie et le coût du personnel suivent immédiatement la modification ; le motif n'est plus demandé pour une modification directe, la trace d'audit en tient lieu.
 
+## ADR-238 — Ma carte : le PDF d'origine reste la référence, seuls les textes modifiés sont réécrits (v0.274, 08/12/2026)
+- Contexte : chaque établissement dépose sa carte en PDF et veut la modifier dans ALTAIR en gardant sa mise en page (Jonas, 08/12/2026).
+- Décision : pas de reconstruction de la carte. On garde le PDF d'origine, une image par page pour l'éditeur et la liste des textes lus (position, taille, police déduite du nom, couleurs lues sur le rendu) ; une version ne stocke que les textes modifiés par identifiant. L'aperçu et l'export masquent l'ancien texte par une pastille de la couleur du fond et réécrivent le nouveau avec la police standard du PDF la plus proche (Times ou Helvetica, gras, italique), mêmes métriques pour l'aperçu et l'export. Lecture serveur avec pdf.js (unpdf) et @napi-rs/canvas, déjà présents ; aucune IA ni envoi.
+- Conséquences : qualité d'impression intacte pour tout ce qui n'est pas modifié ; un texte modifié n'a pas la police exacte de la carte quand elle est fantaisie ; l'ancien texte reste dans le fichier sous la pastille (invisible) ; les cartes scannées (sans texte) attendent une lecture OCR.
+
 ## ADR-236 — Fonds d'affiche : table de la plateforme, destinataires appliqués à la lecture (v0.270, 08/12/2026)
 - Contexte : Jonas dépose des fonds d'affiche communs et choisit qui les reçoit (tous, types de restaurant, restaurants).
 - Décision : table `poster_backgrounds` sans organization_id (comme la Base Achats), écrite par le seul super-administrateur ; les restaurants la lisent uniquement par `poster-backgrounds.ts`, qui applique les destinataires à l'établissement demandé (vérifié dans le périmètre de l'utilisateur). Type de restaurant porté par l'établissement. Déplacements des textes en fractions de l'affiche (`style.positions`), bornés à la zone finie.

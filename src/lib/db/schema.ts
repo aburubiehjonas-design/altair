@@ -4525,6 +4525,65 @@ export const marketingPosters = pgTable("marketing_posters", {
 ]);
 
 /**
+ * Ma carte (module Marketing, v0.274) : carte PDF déposée par un établissement. Le PDF d'origine est gardé tel quel
+ * (l'export réécrit seulement les textes modifiés par-dessus) ; `items` = textes lus avec position, taille, police et couleurs ;
+ * `pages` = taille et origine de chaque page (points PDF) pour replacer les textes à l'export.
+ */
+export const menuCardSources = pgTable("menu_card_sources", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  fileName: text("file_name").notNull(),
+  pdf: bytea("pdf").notNull(),
+  size: integer("size").notNull(),
+  sha256: text("sha256").notNull(),
+  pages: jsonb("pages").$type<{ n: number; w: number; h: number; ox: number; top: number; rotate: number; pxW: number; pxH: number }[]>().notNull(),
+  items: jsonb("items").$type<Record<string, unknown>[]>().notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("menu_card_sources_est_idx").on(t.establishmentId, t.createdAt),
+  index("menu_card_sources_org_idx").on(t.organizationId),
+  index("menu_card_sources_created_by_idx").on(t.createdBy),
+]);
+
+/** Image de chaque page de la carte d'origine (PNG), fond verrouillé de l'éditeur. */
+export const menuCardPages = pgTable("menu_card_pages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  sourceId: uuid("source_id").notNull().references(() => menuCardSources.id, { onDelete: "cascade" }),
+  pageNo: integer("page_no").notNull(),
+  png: bytea("png").notNull(),
+}, (t) => [
+  uniqueIndex("menu_card_pages_source_page_uq").on(t.sourceId, t.pageNo),
+  index("menu_card_pages_org_idx").on(t.organizationId),
+]);
+
+/** Une version de la carte (« Carte d'hiver 2026 ») : textes modifiés par élément lu dans le PDF d'origine. */
+export const menuCards = pgTable("menu_cards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  sourceId: uuid("source_id").notNull().references(() => menuCardSources.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  /** Saison : hiver, printemps, ete, automne, ou null (toute l'année). */
+  season: text("season"),
+  edits: jsonb("edits").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("menu_cards_est_idx").on(t.establishmentId, t.updatedAt),
+  index("menu_cards_org_idx").on(t.organizationId),
+  index("menu_cards_source_idx").on(t.sourceId),
+  index("menu_cards_created_by_idx").on(t.createdBy),
+  index("menu_cards_updated_by_idx").on(t.updatedBy),
+  check("menu_cards_season_ck", sql`${t.season} IS NULL OR ${t.season} IN ('hiver', 'printemps', 'ete', 'automne')`),
+]);
+
+/**
  * Paramètres de masse salariale chargée estimée (v0.82, FIN-PAYROLL-002 et 004), versionnés par établissement :
  * le tableau de bord et les rapports recalculent N-1 et N-2, une valeur unique appliquerait le taux d'aujourd'hui à l'an dernier.
  * Aucun coefficient par défaut : sans version en vigueur, la masse salariale chargée est « Donnée manquante ».

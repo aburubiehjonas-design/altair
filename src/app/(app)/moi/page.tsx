@@ -22,7 +22,7 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
   const today = todayParis();
   const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : today;
   const view: View = sp.vue === "jour" || sp.vue === "semaine" ? sp.vue : "shifts" as View;
-  // v0.274 : « Mes shifts » est dans l'application « Mon espace » ; ici ne restent que les vues de l'équipe (Jour, Semaine).
+  // v0.275 : « Mes shifts » est dans l'application « Mon espace » ; ici ne restent que les vues de l'équipe (Jour, Semaine).
   if (view === "shifts") redirect(`/mon-planning${sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? `?date=${sp.date}` : ""}`);
   const me = await requestMyEmployee(s.ctx);
   if (!me) {

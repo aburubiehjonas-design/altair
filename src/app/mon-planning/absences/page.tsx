@@ -15,7 +15,7 @@ const day = (d: string) => d.split("-").reverse().join("/");
 const STATUS_TONE: Record<string, "warning" | "success" | "danger" | "neutral"> = { en_attente: "warning", acceptee: "success", refusee: "danger", annulee: "neutral" };
 const card = "rounded-[16px] border border-border bg-surface px-4 py-4 shadow-xs";
 
-/** « Mon espace », onglet Absences (v0.274) : solde de congés, demande d'absence et ses réponses, acompte. */
+/** « Mon espace », onglet Absences (v0.275) : solde de congés, demande d'absence et ses réponses, acompte. */
 export default async function MyAbsences() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);

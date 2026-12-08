@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing › Ma carte : carte PDF déposée par l'établissement, textes modifiables à leur place, prix en %, versions par saison, PDF à imprimer (v0.274).
+- [ ] Marketing › Ma carte : lecture des cartes scannées (OCR gratuit), police exacte quand elle est intégrée au PDF.
 - [x] Marketing › Affichage : fonds d'affiche partagés par Admin ALTAIR, type de restaurant, textes déplaçables (v0.270).
 - [x] Marketing › Affichage : phrase de description en direct, taille libre (cm, mm, px), alignement à droite et justifié (v0.269).
 - [x] Marketing › Affichage : affiches à imprimer par événement, PDF imprimeur avec fond perdu et traits de coupe (v0.266).
@@ -66,7 +68,7 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (08/12/2026, v0.274 « Mon espace : espace salarié et Mon planning réunis »)
+## Terminé (08/12/2026, v0.275 « Mon espace : espace salarié et Mon planning réunis »)
 - [x] Une application salarié à quatre onglets (Planning, Absences, Documents, Moi), adaptée au téléphone et à la tablette.
 
 ## Terminé (08/12/2026, v0.263 « HACCP : réceptions sur l'accueil, photo au nettoyage, accès contrôleur »)

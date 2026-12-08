@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.274.0] — 08/12/2026 — « Mon espace » : l'espace salarié et Mon planning réunis, adaptés au téléphone et à la tablette
+## [0.275.0] — 08/12/2026 — « Mon espace » : l'espace salarié et Mon planning réunis, adaptés au téléphone et à la tablette
 
 ### Modifié (Jonas, 08/12/2026 : « Espace salarié + Mon planning à relier et adapter sur mobile et tablette » ; maquette validée par carte)
 - **Une seule application salarié, « Mon espace »** (`/mon-planning`, icône « Mon espace ») avec quatre onglets : Planning, Absences, Documents, Moi. Barre d'onglets en bas sur téléphone, menu à gauche sur tablette (`MyAppTabs`, variantes `bar` et `rail`), déconnexion dans l'en-tête ou en bas du menu.
@@ -9,6 +9,16 @@
 - **Documents** : documents à signer en tête (pastille rouge sur l'onglet, signature dans `/mon-planning/documents/signer/[id]`), attestation employeur et certificat de travail à générer.
 - **Moi** (`/mon-planning/moi`) : contrat, identité, coordonnées modifiables, visite médicale, mot de passe, lien « Mes autres outils » (accueil, HACCP ou pointage selon les droits). `/moi/profil` renvoie vers `/mon-planning/moi`.
 - La case d'accès « Mon planning » s'appelle « Mon espace ». Pas de migration.
+## [0.274.0] — 08/12/2026 — Marketing › Ma carte : la carte du restaurant déposée en PDF, modifiée dans ALTAIR
+
+### Ajouté (Jonas, 08/12/2026 : « il mettront leur carte de base en PDF, les établissements, et ensuite ils auront accès à la modification directement sur ALTAIR » ; demande du matin : « garder le format de base, modifier les textes et les prix, des versions hiver/été »)
+- **Ma carte** (`/ma-carte`, pack Marketing) : dépôt du PDF de la carte par établissement (8 pages, 4,5 Mo au plus). Lecture page par page (`src/lib/carte/pdf-read.ts`, pdf.js via unpdf, rendu @napi-rs/canvas) : image de chaque page (fond verrouillé) et chaque texte avec sa position, sa taille, sa police (avec ou sans empattement, gras, italique, d'après le nom de la police) et ses couleurs (texte et fond lus sur le rendu). Les morceaux d'une même ligne sont regroupés ; colonnes de prix calées à droite et titres centrés reconnus ; place libre de chaque texte jusqu'au voisin de la ligne ou la marge.
+- **Éditeur** : clic sur un texte de la carte pour le changer à sa place (Entrée / Échap) ; le texte modifié reprend la même taille et la même couleur sur une pastille de la couleur du fond, avec la police standard la plus proche, réduit (jusqu'à 60 %) seulement s'il dépasse la place libre. Liste « Textes modifiés » avec retour au texte d'origine. Nom et saison de la carte.
+- **Changer tous les prix** : hausse ou baisse en % (au dixième), arrondie au-dessus au centime, aux 10 ou aux 50 centimes, au même format (virgule, « € »), calculée en centimes entiers (`bumpPrice`).
+- **Versions** : « Créer une version » (été, hiver, printemps, automne ou copie) sur le même PDF d'origine, onglets pour passer d'une version à l'autre, suppression (archivage).
+- **PDF à imprimer** (`/ma-carte/[id]/pdf`) : le PDF d'origine (vectoriel, polices et images intactes) avec seulement les textes modifiés réécrits par-dessus (`src/lib/carte/pdf-write.ts`).
+- Un PDF scanné ou photographié (sans texte) est refusé avec une explication (lecture des cartes scannées prévue plus tard).
+- Tables `menu_card_sources` (PDF d'origine, pages, textes lus), `menu_card_pages` (image des pages) et `menu_cards` (versions : textes modifiés, saison) avec isolation par organisation ; service `src/lib/services/menu-cards.ts` (droits `marketing.view` / `marketing.manage`, établissement vérifié, audit). Migration `0169_ma_carte`.
 
 ## [0.273.0] — 08/12/2026 — Coupure dans les shifts prédéfinis, couleur gardée en ajoutant un repas
 

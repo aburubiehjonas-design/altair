@@ -1,5 +1,5 @@
 /**
- * Application salarié « Mon espace » (v0.274) : Espace salarié et Mon planning réunis. Règles pures.
+ * Application salarié « Mon espace » (v0.275) : Espace salarié et Mon planning réunis. Règles pures.
  */
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isPlanningOnly } from "@/lib/team/access-parts";

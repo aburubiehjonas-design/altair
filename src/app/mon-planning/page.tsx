@@ -86,7 +86,7 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
               );
             })}
           </ul>
-          {/* v0.274 : compte « Espace salarié » (pas « Mon espace » seul) : le planning de l'équipe reste consultable. */}
+          {/* v0.275 : compte « Espace salarié » (pas « Mon espace » seul) : le planning de l'équipe reste consultable. */}
           {!isPlanningOnly(s.ctx) && <p className="mt-3 text-center text-sm"><Link href={`/moi?vue=semaine&date=${monday}`} className="font-medium text-accent">Voir le planning de l&apos;équipe</Link></p>}
           <p className="mt-4 text-center text-sm text-muted">Total de la semaine : <strong className="text-fg">{fmtHours(w.minutes)}</strong></p>
         </>
