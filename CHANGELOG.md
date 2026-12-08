@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.270.0] — 08/12/2026 — Signature du planning par semaine ou par mois, signature gardée
+## [0.271.0] — 08/12/2026 — Signature du planning par semaine ou par mois, signature gardée
 
 ### Ajouté (Jonas, 08/12/2026 : « je pourrais envoyer à signer la semaine le lundi d'après […] ils recevront un e-mail pour signer directement la semaine et l'option aussi par mois […] en une seule fois » ; « il signe qu'une fois on garde leur signature et à chaque signature il y aura juste le bouton cliqué » ; « dans les documents signés en bas de la signature mettre la date et heure automatique » ; maquette validée par carte)
 - **Envoyer à signer** (`/planning/signatures`, bouton « ✍️ Envoyer à signer » du planning) : période « Une semaine » (lundi → dimanche) ou « Un mois » (1er → fin du mois), liste des salariés qui ont travaillé avec leur état (nouveau, à signer · envoyé, à re-signer, déjà signé, pas d'e-mail) ; chaque salarié coché reçoit une notification et un e-mail avec le lien direct (`planning_signature_requests`, `sendForSignature`). Renvoyer = relancer.
@@ -9,19 +9,27 @@
 - **Documents signés** : « Signé le jj/mm/aaaa à hh:mm:ss (heure de Paris) » sous chaque signature (employeur et salarié).
 
 ### Modifié
-- `planning_signatures` : colonnes `period` (semaine | mois), `period_end`, `ip`, `user_agent` ; une semaine est couverte par sa signature ou par celle du mois (des deux mois) qui la contient ; un changement d'horaires repasse en « À re-signer ». Migration `0167_signature_par_periode` (signatures v0.268 reprises comme semaines, dernière signature tracée gardée).
+- `planning_signatures` : colonnes `period` (semaine | mois), `period_end`, `ip`, `user_agent` ; une semaine est couverte par sa signature ou par celle du mois (des deux mois) qui la contient ; un changement d'horaires repasse en « À re-signer ». Migration `0167_trames_signature_par_periode` (signatures v0.268 reprises comme semaines, dernière signature tracée gardée).
 - Le planning montre par salarié : ✓ Signé, ✓ Signé (mois), ⏳ Envoyé · à signer, ⚠ À re-signer ou Pas encore envoyé, et une alerte « N salariés n'ont pas encore signé… Relancer ».
 - La signature de la semaine en cours depuis « Mon planning » sans envoi (v0.268) est remplacée par l'envoi du responsable.
 
-## [0.269.0] — 08/12/2026 — Contrats CDI remplis depuis les trames de l'avocat
+## [0.270.0] — 08/12/2026 — Contrats CDI remplis depuis les trames de l'avocat
 
 ### Ajouté (Jonas, 08/12/2026 : « les trames de contrats CDI pour l'ensemble des 21 postes du groupe (hors cadres) basées sur 42 heures, adaptables à 35 ou 39 heures […] les informations en rouge sont à compléter pour chaque embauche »)
-- **Administration ALTAIR › Contrats** (`/plateforme/contrats`, super-administrateur et pôle RH & Planning) : dépôt du zip de l'avocat ou de fichiers .docx ; chaque trame est reconnue par le poste écrit à l'article 2, reliée à la liste des 21 postes (« Chef hôtesse » → « Responsable hôtesse ») et refusée si une zone rouge est inconnue. Les 21 trames de l'avocat sont **intégrées** à ALTAIR (dossier `trames/cdi`, copié dans l'image ; Jonas, 08/12 : « pose directement les trames, pas besoin d'être privées ») ; une trame déposée (table de plateforme `platform_contract_trames`, migration `0166_trames_contrats`) remplace celle du poste (ADR-235).
+- **Administration ALTAIR › Contrats** (`/plateforme/contrats`, super-administrateur et pôle RH & Planning) : dépôt du zip de l'avocat ou de fichiers .docx ; chaque trame est reconnue par le poste écrit à l'article 2, reliée à la liste des 21 postes (« Chef hôtesse » → « Responsable hôtesse ») et refusée si une zone rouge est inconnue. Les 21 trames de l'avocat sont **intégrées** à ALTAIR (dossier `trames/cdi`, copié dans l'image ; Jonas, 08/12 : « pose directement les trames, pas besoin d'être privées ») ; une trame déposée (table de plateforme `platform_contract_trames`, migration `0167_trames_signature_par_periode`) remplace celle du poste (ADR-236).
 - **Contrat CDI** (fiche salarié › Documents) : pour un poste de la liste à 35, 39 ou 42 h, ALTAIR remplit la trame (`src/lib/team/contract-trames.ts`) : société, enseigne, adresse, RCS/SIREN, représentant et sa civilité, URSSAF et numéro de cotisant, salarié (nom, adresse, naissance, nationalité, NIR), date d'entrée, poste, niveau-échelon, salaire brut mensuel ; 42 h → 39 h (169 h) ou 35 h (151,67 h, sans la clause d'heures supplémentaires incluses) ; « Combo » → « ALTAIR » ; « JBG » → enseigne de l'établissement ; signatures en deux colonnes avec la signature de l'employeur. PDF pour la signature électronique et bouton « Word (.docx) » avec la trame d'origine remplie, zones repassées en noir.
 - Une information absente bloque la génération et est listée (« 0 faute ») ; sans trame (ou hors 35/39/42 h), le modèle ALTAIR reste utilisé.
 
 ### Modifié
 - Chef de rang : Niveau II, Échelon 1 (comme la trame ; choix du porteur du 08/12).
+## [0.269.0] — 08/12/2026 — Affichage : décrire l'affiche en une phrase, taille libre, texte justifié
+
+### Ajouté (Jonas, 08/12/2026 : « possible de mettre mes textes justement, et la taille choisie en pixel ou en centimètres pour les largeurs et longueur et surtout possible de mettre un prompt et que ça génère par rapport à mon prompt et que je peux modifier en instantané mon prompt »)
+- **Phrase de description** (`src/lib/affichage/prompt.ts`) : `readPrompt` lit la phrase par règles, sans IA payante ni envoi (modèle, équipes « X contre Y », date « demain / dans 2 jours / samedi / 12 décembre », heure et plage « de 18 h à 20 h », récurrence, période « du … au … », prix en offre ou en lignes « Nom | prix », textes « titre : … », couleurs « fond / texte / accent », police, alignement, photo, format A2-A6, 40 × 60, 50 × 70, taille « 30 x 80 cm » ou « 1080 x 1350 px », Instagram et story). `applyPrompt` l'applique sur l'affiche de départ : l'aperçu change à chaque frappe, les retouches faites à la main restent, le bas de l'affiche et les tailles réglées sont gardés. Ce qui est compris s'affiche en étiquettes. Pas de dessin d'image (la photo vient de la médiathèque).
+- **Créer une affiche depuis une phrase** sur `/affichage` (le modèle est déduit de la phrase).
+- **Taille libre** : format « libre » avec largeur × hauteur en cm, mm ou pixels (pixels comptés à 300 points par pouce pour le PDF, image PNG au pixel près), changement d'unité sans changer la taille, bornes 2 cm à 2 m. PDF, fond perdu, traits de coupe et planche A4 suivent la taille libre.
+- **Alignement** : à droite et justifié en plus de centré et à gauche (justifié : lignes pleines étirées d'un bord à l'autre, dernière ligne d'un paragraphe à gauche ; pastille d'offre, colonne de prix et photo suivent l'alignement).
+- Colonnes `marketing_posters.custom_size` et `prompt`, format `libre` autorisé (contrôle : taille libre obligatoire) ; migration `0166_affichage_taille_libre`.
 
 ## [0.268.0] — 08/12/2026 — Acomptes, saisies sur salaire, repas dans l'export, signature hebdomadaire du planning
 

@@ -1,5 +1,5 @@
 /**
- * Signature du planning (v0.270, demande du porteur du 08/12) : le responsable envoie à signer une semaine terminée
+ * Signature du planning (v0.271, demande du porteur du 08/12) : le responsable envoie à signer une semaine terminée
  * (lundi → dimanche) ou un mois entier (1er → dernier jour). Chaque salarié concerné reçoit un e-mail et signe la période
  * en une fois dans « Mon planning ».
  *

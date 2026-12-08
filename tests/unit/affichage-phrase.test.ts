@@ -1,0 +1,127 @@
+import { describe, expect, it } from "vitest";
+import { PDFDocument } from "pdf-lib";
+import {
+  ALIGNS, POSTER_TEMPLATES, customSizeSchema, initialPoster, layoutPoster, parseCustomSize, parseStyle, posterFileName, sheetLayout, textWidth, trimSize, type PosterOp,
+} from "@/lib/affichage/rules";
+import { applyPrompt, readPrompt, type PosterDoc } from "@/lib/affichage/prompt";
+import { posterPdf } from "@/lib/affichage/pdf";
+
+const texts = (ops: PosterOp[]) => ops.filter((o): o is Extract<PosterOp, { k: "text" }> => o.k === "text");
+const span = (x: Extract<PosterOp, { k: "text" }>) => {
+  const w = textWidth(x.text, x.size, x.face);
+  const x0 = x.align === "center" ? x.x - w / 2 : x.align === "right" ? x.x - w : x.x;
+  return [x0, x0 + w] as const;
+};
+const TODAY = "2026-12-08"; // un mardi
+
+describe("Affichage v0.268 : alignement", () => {
+  it("chaque modèle, chaque alignement, portrait et paysage, taille libre : aucun texte ne sort", () => {
+    const sizes = [trimSize("a4", "portrait"), trimSize("a3", "paysage"), trimSize("libre", "portrait", { w: 1080, h: 1920, unit: "px" }), trimSize("libre", "portrait", { w: 80, h: 30, unit: "cm" })];
+    for (const t of POSTER_TEMPLATES) for (const align of ALIGNS) for (const size of sizes) {
+      const p = initialPoster(t, { date: "2026-12-10", footer: "Le Restaurant · 1 rue de la Paix, Paris" });
+      for (const x of texts(layoutPoster(p.fields, { ...p.style, align }, size, { bleed: 3, hasPhoto: true }))) {
+        const [a, b] = span(x);
+        expect(a, `${t.code} ${align}`).toBeGreaterThanOrEqual(-0.01);
+        expect(b, `${t.code} ${align} « ${x.text} »`).toBeLessThanOrEqual(size.w + 0.01);
+      }
+    }
+  });
+
+  it("justifié : les lignes pleines vont d'un bord à l'autre, la dernière ligne du paragraphe reste à gauche", () => {
+    const p = initialPoster(POSTER_TEMPLATES.find((t) => t.code === "evenement")!);
+    const fields = { ...p.fields, sous_titre: "Une longue phrase de présentation qui tient forcément sur plusieurs lignes de l'affiche pour vérifier la justification du texte", lignes: "", titre: "Titre" };
+    const ops = texts(layoutPoster(fields, { ...p.style, align: "justifie" }, { w: 210, h: 297 }, { bleed: 0, hasPhoto: false }));
+    const words = ops.filter((o) => o.size === ops.find((x) => x.text === "Une")!.size && o.face.bold === false && o.text !== fields.pied);
+    const rows = new Map<number, typeof words>();
+    for (const w of words) rows.set(Math.round(w.y * 100), [...(rows.get(Math.round(w.y * 100)) ?? []), w]);
+    const lines = [...rows.values()];
+    expect(lines.length).toBeGreaterThan(1);
+    const left = Math.min(...lines[0]!.map((w) => span(w)[0]));
+    const right = Math.max(...lines[0]!.map((w) => span(w)[1]));
+    const lastRight = Math.max(...lines.at(-1)!.map((w) => span(w)[1]));
+    for (const l of lines.slice(0, -1)) expect(Math.max(...l.map((w) => span(w)[1]))).toBeCloseTo(right, 1);
+    expect(Math.min(...lines.at(-1)!.map((w) => span(w)[0]))).toBeCloseTo(left, 1);
+    expect(lastRight).toBeLessThan(right);
+  });
+
+  it("à droite : textes calés sur le bord droit ; ancien style « centre | gauche » toujours lu", () => {
+    const p = initialPoster(POSTER_TEMPLATES[0]!);
+    const ops = texts(layoutPoster(p.fields, { ...p.style, align: "droite" }, { w: 210, h: 297 }, { bleed: 0, hasPhoto: false }));
+    const title = ops.find((o) => o.text.startsWith("SOIRÉE"))!;
+    expect(title.align).toBe("right");
+    expect(span(title)[1]).toBeGreaterThan(190);
+    expect(parseStyle({ ...p.style, align: "gauche" }).align).toBe("gauche");
+    expect(() => parseStyle({ ...p.style, align: "diagonale" })).toThrow();
+  });
+});
+
+describe("Affichage v0.268 : taille libre", () => {
+  it("cm, mm et pixels (300 points par pouce) ; bornes contrôlées", () => {
+    expect(trimSize("libre", "paysage", { w: 30, h: 80, unit: "cm" })).toEqual({ w: 300, h: 800 });
+    expect(trimSize("libre", "portrait", { w: 1080, h: 1350, unit: "px" })).toEqual({ w: 91.44, h: 114.3 });
+    expect(parseCustomSize({ w: "21,0".replace(",", "."), h: 29.7, unit: "cm" })).toEqual({ w: 21, h: 29.7, unit: "cm" });
+    expect(customSizeSchema.safeParse({ w: 1, h: 10, unit: "cm" }).success).toBe(false);
+    expect(customSizeSchema.safeParse({ w: 300, h: 10, unit: "cm" }).success).toBe(false);
+    expect(customSizeSchema.safeParse({ w: 100, h: 100, unit: "px" }).success).toBe(false);
+    expect(customSizeSchema.safeParse({ w: 10, h: 10, unit: "km" }).success).toBe(false);
+    expect(posterFileName("Brunch", "libre", "png", { w: 1080, h: 1350, unit: "px" })).toBe("affiche-brunch-1080x1350px.png");
+    expect(sheetLayout("libre", "portrait", { w: 9, h: 5.5, unit: "cm" })?.cols).toBeGreaterThanOrEqual(2);
+  });
+
+  it("PDF en taille libre : la page fait la taille saisie", async () => {
+    const { fields, style } = initialPoster(POSTER_TEMPLATES[0]!);
+    const doc = await PDFDocument.load(await posterPdf(fields, style, null, { format: "libre", orientation: "portrait", custom: { w: 30, h: 80, unit: "cm" }, bleed: 0, marks: false, title: "x" }));
+    const mm = (pt: number) => Math.round((pt * 25.4) / 72);
+    expect([mm(doc.getPage(0).getWidth()), mm(doc.getPage(0).getHeight())]).toEqual([300, 800]);
+  });
+});
+
+describe("Affichage v0.268 : décrire l'affiche en une phrase", () => {
+  it("soirée match : équipes, date relative, heure, offre, couleur, format", () => {
+    const r = readPrompt("Soirée match PSG contre OM samedi 21h, pinte à 5 €, fond bleu marine, A3", TODAY);
+    expect(r).toMatchObject({ template: "soiree_match", date: "2026-12-12", time: "21:00", format: "a3", colors: { fond: "#0b2147" } });
+    expect(r.fields).toMatchObject({ sous_titre: "PSG – OM", offre: "Pinte à 5 €" });
+    const m = readPrompt("match france vs angleterre dans 2 jours à 20h45, texte justifié", TODAY);
+    expect(m).toMatchObject({ date: "2026-12-10", time: "20:45", align: "justifie", fields: { sous_titre: "France – Angleterre" } });
+  });
+
+  it("happy hour : plage horaire, récurrence, plusieurs prix en lignes", () => {
+    const r = readPrompt("Happy hour tous les jours de 18h à 20h, cocktail 7€, planche 12 euros, fond violet accent jaune", TODAY);
+    expect(r.template).toBe("happy_hour");
+    expect(r.fields.sous_titre).toBe("Tous les jours, de 18 h à 20 h");
+    expect(r.fields.lignes).toBe("Cocktail | 7 €\nPlanche | 12 €");
+    expect(r.colors).toEqual({ fond: "#5b2a86", accent: "#f2c94c" });
+    expect(r.date).toBeUndefined();
+  });
+
+  it("taille en pixels, Instagram, police, alignement, photo, textes donnés", () => {
+    expect(readPrompt("brunch dimanche 11h30 25€ par personne élégant 1080x1350 px", TODAY)).toMatchObject({
+      template: "brunch", date: "2026-12-13", time: "11:30", font: "classique", format: "libre", custom: { w: 1080, h: 1350, unit: "px" }, fields: { offre: "25 € par personne" },
+    });
+    expect(readPrompt("karaoké vendredi pour instagram, aligné à droite", TODAY)).toMatchObject({ template: "soiree_karaoke", align: "droite", custom: { w: 1080, h: 1350, unit: "px" } });
+    expect(readPrompt("titre : Soirée beaujolais ; sous-titre : jeudi soir ; 30 x 80 cm sans photo", TODAY)).toMatchObject({
+      fields: { titre: "Soirée beaujolais", sous_titre: "jeudi soir" }, photo: "aucune", custom: { w: 30, h: 80, unit: "cm" },
+    });
+    expect(readPrompt("affiche 50x70 paysage", TODAY)).toMatchObject({ format: "50x70", orientation: "paysage" });
+    expect(readPrompt("Fermeture exceptionnelle du 24 au 26 décembre", TODAY)).toMatchObject({ template: "fermeture", period: true, date: "2026-12-24", fields: { sous_titre: "Du 24 au 26 décembre" } });
+    expect(readPrompt("", TODAY).understood).toEqual([]);
+    expect(readPrompt("bonjour", TODAY)).toMatchObject({ template: null, understood: [] });
+  });
+
+  it("application : modèle changé, bas et retouches gardés, phrase relue à chaque frappe sans cumul", () => {
+    const start = initialPoster(POSTER_TEMPLATES.find((t) => t.code === "evenement")!, { footer: "Mon resto · Paris" });
+    const base: PosterDoc = { template: "evenement", ...start, style: { ...start.style, sizes: { ...start.style.sizes, titre: 1.3 } }, format: "a4", orientation: "portrait", custom: null, eventDate: null };
+    const a = applyPrompt(base, readPrompt("match Lyon contre Lens demain 21h fond noir", TODAY));
+    expect(a).toMatchObject({ template: "soiree_match", eventDate: "2026-12-09" });
+    expect(a.fields).toMatchObject({ quand: "Mercredi 9 décembre · 21 h", sous_titre: "Lyon – Lens", pied: "Mon resto · Paris", titre: "SOIRÉE MATCH" });
+    expect(a.style.colors).toMatchObject({ fond: "#111111", texte: "#ffffff" });
+    expect(a.style.sizes.titre).toBe(1.3);
+    // La phrase change : on repart de l'affiche de départ, rien ne reste de la version précédente.
+    const b = applyPrompt(base, readPrompt("brunch dimanche, 30 x 40 cm", TODAY));
+    expect(b).toMatchObject({ template: "brunch", format: "libre", custom: { w: 30, h: 40, unit: "cm" }, eventDate: "2026-12-13" });
+    expect(b.style.colors.fond).toBe(POSTER_TEMPLATES.find((t) => t.code === "brunch")!.colors.fond);
+    expect(b.fields.sous_titre).not.toContain("Lyon");
+    // Sans rien de reconnu : l'affiche de départ, inchangée.
+    expect(applyPrompt(base, readPrompt("bonjour", TODAY))).toEqual(base);
+  });
+});

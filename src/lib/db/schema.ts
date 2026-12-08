@@ -4363,7 +4363,7 @@ export const clockQrSettings = pgTable("clock_qr_settings", {
 /* ── Inscription publique des restaurants ───────────────────────────────── */
 
 /**
- * Trames de contrats de l'avocat (v0.269) : un Word par poste de la liste HCR, zones à compléter en rouge.
+ * Trames de contrats de l'avocat (v0.270) : un Word par poste de la liste HCR, zones à compléter en rouge.
  * Table de la plateforme (pas d'organisation) : déposées dans l'administration ALTAIR, utilisées par tous les
  * restaurants pour générer les CDI ; une trame déposée remplace la trame intégrée du poste (dossier `trames/cdi`).
  */
@@ -4465,6 +4465,10 @@ export const marketingPosters = pgTable("marketing_posters", {
   photoMediaId: uuid("photo_media_id").references(() => mediaAssets.id, { onDelete: "set null" }),
   format: text("format").notNull().default("a4"),
   orientation: text("orientation").notNull().default("portrait"),
+  /** Taille libre (v0.268) : largeur, hauteur et unité saisies (« 1080 × 1350 px », « 30 × 80 cm ») quand format = 'libre'. */
+  customSize: jsonb("custom_size").$type<{ w: number; h: number; unit: string }>(),
+  /** Phrase qui décrit l'affiche (v0.268), lue par règles à chaque frappe ; gardée pour la reprendre. */
+  prompt: text("prompt"),
   /** Date de l'événement annoncé (soirée match, brunch…), pour ranger et retrouver les affiches. */
   eventDate: date("event_date"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -4476,7 +4480,8 @@ export const marketingPosters = pgTable("marketing_posters", {
   index("marketing_posters_est_idx").on(t.establishmentId, t.updatedAt),
   index("marketing_posters_org_idx").on(t.organizationId),
   index("marketing_posters_photo_idx").on(t.photoMediaId),
-  check("marketing_posters_format_ck", sql`${t.format} IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70')`),
+  check("marketing_posters_format_ck", sql`${t.format} IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70', 'libre')`),
+  check("marketing_posters_libre_ck", sql`${t.format} <> 'libre' OR ${t.customSize} IS NOT NULL`),
   check("marketing_posters_orientation_ck", sql`${t.orientation} IN ('portrait', 'paysage')`),
 ]);
 
@@ -4573,7 +4578,7 @@ export const planningSignatures = pgTable("planning_signatures", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
   employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
-  /** v0.270 : période signée, une semaine (lundi → dimanche) ou un mois (1er → dernier jour). */
+  /** v0.271 : période signée, une semaine (lundi → dimanche) ou un mois (1er → dernier jour). */
   period: text("period").notNull().default("semaine"),
   /** Début de la période (lundi de la semaine ou 1er du mois). Nom de colonne d'origine gardé. */
   weekStart: date("week_start", { mode: "string" }).notNull(),
@@ -4583,7 +4588,7 @@ export const planningSignatures = pgTable("planning_signatures", {
   signaturePng: bytea("signature_png").notNull(),
   signedAt: timestamp("signed_at", { withTimezone: true }).notNull().defaultNow(),
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
-  /** Journal de preuve (v0.270) : adresse IP et appareil du clic « Je signe ». */
+  /** Journal de preuve (v0.271) : adresse IP et appareil du clic « Je signe ». */
   ip: text("ip"),
   userAgent: text("user_agent"),
 }, (t) => [
@@ -4594,7 +4599,7 @@ export const planningSignatures = pgTable("planning_signatures", {
 ]);
 
 /**
- * Signature du salarié (v0.270) : tracée une seule fois dans « Mon planning », puis apposée à chaque clic « Je signe »
+ * Signature du salarié (v0.271) : tracée une seule fois dans « Mon planning », puis apposée à chaque clic « Je signe »
  * (demande du porteur : une seule signature, la même partout). La preuve de chaque signature est son journal
  * (compte connecté, date, IP, appareil, empreinte des horaires) dans `planning_signatures`.
  */
@@ -4613,7 +4618,7 @@ export const employeeSignatures = pgTable("employee_signatures", {
 ]);
 
 /**
- * Envois à signer (v0.270) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un
+ * Envois à signer (v0.271) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un
  * e-mail et signe la période en une fois dans « Mon planning ». Un nouvel envoi (relance) met à jour la date d'envoi.
  */
 export const planningSignatureRequests = pgTable("planning_signature_requests", {

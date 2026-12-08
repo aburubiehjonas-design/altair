@@ -40,7 +40,7 @@ export async function requestAdvanceAction(_p: FormState, f: FormData): Promise<
 }
 
 /**
- * Le salarié signe une période envoyée par son responsable (v0.270) : la première fois avec sa signature tracée,
+ * Le salarié signe une période envoyée par son responsable (v0.271) : la première fois avec sa signature tracée,
  * ensuite d'un clic (signature gardée). Adresse IP et appareil sont gardés au journal de preuve.
  */
 export async function signMyPeriodAction(_p: FormState, f: FormData): Promise<FormState> {

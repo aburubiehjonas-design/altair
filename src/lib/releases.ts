@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.270.0",
+    version: "0.271.0",
     date: "2026-12-08",
     title: "Plannings à signer par semaine ou par mois",
     highlights: [
@@ -29,7 +29,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.269.0",
+    version: "0.270.0",
     date: "2026-12-08",
     title: "Vos contrats CDI remplis tout seuls",
     highlights: [
@@ -37,6 +37,17 @@ export const RELEASES = [
       { text: "Sur la fiche d'un salarié en CDI (35, 39 ou 42 h), le contrat sort rempli : société, salarié, date d'entrée, poste, niveau-échelon, salaire et durée du travail. En PDF à faire signer en ligne, ou en Word." },
       { text: "S'il manque une information (numéro URSSAF, lieu de naissance…), ALTAIR la nomme et ne génère pas le contrat : aucun contrat avec un trou." },
       { text: "Chef de rang passe en Niveau II Échelon 1, comme dans la trame de l'avocat." },
+    ],
+  },
+  {
+    version: "0.269.0",
+    date: "2026-12-08",
+    title: "Affichage : décrivez votre affiche en une phrase",
+    highlights: [
+      { text: "Écrivez votre affiche comme vous parlez (« soirée match PSG contre OM samedi 21h, pinte à 5 €, fond bleu marine, A3 ») : le modèle, les équipes, la date, l'offre, les couleurs et la taille se règlent seuls, et l'aperçu change à chaque mot que vous modifiez.", href: "/affichage" },
+      { text: "Vos retouches à la main restent quand vous changez la phrase. ALTAIR ne dessine pas d'image : ajoutez votre photo." },
+      { text: "Taille libre : largeur × hauteur en centimètres, millimètres ou pixels (1080 × 1350 px pour Instagram : l'image sort au pixel près)." },
+      { text: "Textes alignés à gauche, centrés, à droite ou justifiés." },
     ],
   },
   {

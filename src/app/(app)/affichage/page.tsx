@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { POSTER_FORMATS, POSTER_TEMPLATES, eventLabel, posterFormat, posterTemplate } from "@/lib/affichage/rules";
+import { POSTER_FORMATS, POSTER_TEMPLATES, eventLabel, formatLabel, posterTemplate } from "@/lib/affichage/rules";
 import { listPosters } from "@/lib/services/posters";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -30,6 +30,15 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
         description="Affiches prêtes à imprimer pour la vitrine, les tables et l'ardoise. Choisissez un modèle, changez les textes, les couleurs et les tailles : tout s'ajuste seul au format choisi, du chevalet A6 à l'affiche 50 × 70 cm, avec fond perdu et traits de coupe pour l'imprimeur." />
       {manage && est && (
         <>
+          <Card className="mb-5" data-poster-prompt-create>
+            <CardTitle hint="Écrivez comme vous parlez : l'événement, la date, l'heure, les prix, les couleurs, la taille. Vous pourrez changer la phrase ensuite, l'aperçu suit à chaque mot.">Décrire mon affiche en une phrase</CardTitle>
+            <ActionForm action={createPosterAction} hidden={{ establishmentId: est.id, template: "" }} submit="Créer l'affiche" pending="Création…" className="space-y-3">
+              <Label htmlFor="aff-prompt-new">Votre affiche</Label>
+              <textarea id="aff-prompt-new" name="prompt" required maxLength={600} rows={2}
+                className="min-h-16 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm"
+                placeholder="Ex. : soirée match France contre Angleterre dans 2 jours à 21h, pinte à 5 €, fond bleu marine, format A3" />
+            </ActionForm>
+          </Card>
           <Card className="mb-5">
             <CardTitle hint="Un match, un brunch, une soirée dans quelques jours : la date et l'heure sont posées sur l'affiche.">Créer depuis un événement</CardTitle>
             <ActionForm action={createPosterAction} hidden={{ establishmentId: est.id }} submit="Créer l'affiche" pending="Création…" className="grid grid-cols-1 items-end gap-3 space-y-0 sm:grid-cols-5">
@@ -63,7 +72,7 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
                   <span className="h-8 w-6 shrink-0 rounded-sm border border-border" style={{ background: r.style.colors.fond }} aria-hidden />
                   <Badge tone="info">{posterTemplate(r.template)?.label ?? "Affiche"}</Badge>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.title}</span>
-                  <span className="text-xs text-muted">{r.eventDate ? `${eventLabel(r.eventDate)} · ` : ""}{posterFormat(r.format).label}{scope.selection === "all" ? ` · ${r.establishmentName}` : ""} · modifiée le {frDate(r.updatedAt)}</span>
+                  <span className="text-xs text-muted">{r.eventDate ? `${eventLabel(r.eventDate)} · ` : ""}{formatLabel(r.format, r.customSize)}{scope.selection === "all" ? ` · ${r.establishmentName}` : ""} · modifiée le {frDate(r.updatedAt)}</span>
                 </Link></li>
               ))}</ul>
             </Card>

@@ -1,6 +1,6 @@
 {
-  "id": "2c84d8eb-5075-406d-a3b9-30fddcace3f2",
-  "prevId": "e494e4db-dda8-46da-9a08-f4b02f9a39db",
+  "id": "2d4b837c-06c1-4162-8d2d-48be00b24e1a",
+  "prevId": "2341c549-e7d6-4c46-bd21-da796b8ac995",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -22441,6 +22441,18 @@
           "notNull": true,
           "default": "'portrait'"
         },
+        "custom_size": {
+          "name": "custom_size",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prompt": {
+          "name": "prompt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "event_date": {
           "name": "event_date",
           "type": "date",
@@ -22606,7 +22618,11 @@
       "checkConstraints": {
         "marketing_posters_format_ck": {
           "name": "marketing_posters_format_ck",
-          "value": "\"marketing_posters\".\"format\" IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70')"
+          "value": "\"marketing_posters\".\"format\" IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70', 'libre')"
+        },
+        "marketing_posters_libre_ck": {
+          "name": "marketing_posters_libre_ck",
+          "value": "\"marketing_posters\".\"format\" <> 'libre' OR \"marketing_posters\".\"custom_size\" IS NOT NULL"
         },
         "marketing_posters_orientation_ck": {
           "name": "marketing_posters_orientation_ck",

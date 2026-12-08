@@ -25,7 +25,7 @@ function StateBadge({ st, reason }: { st: SignatureState; reason: string | null 
 }
 
 /**
- * Envoyer à signer (v0.270, maquette validée le 08/12) : une semaine (lundi → dimanche) ou un mois (1er → fin du mois).
+ * Envoyer à signer (v0.271, maquette validée le 08/12) : une semaine (lundi → dimanche) ou un mois (1er → fin du mois).
  * Chaque salarié coché reçoit un e-mail avec le lien pour signer ses horaires dans Mon planning.
  */
 export default async function SendSignaturePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

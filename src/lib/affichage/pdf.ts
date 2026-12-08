@@ -11,7 +11,7 @@ import {
 } from "pdf-lib";
 import {
   MARK_LENGTH, MARK_OFFSET, SLUG, layoutPoster, sheetLayout, trimSize,
-  type Bleed, type FontFace, type Orientation, type PosterFields, type PosterFormat, type PosterStyle,
+  type Bleed, type CustomSize, type FontFace, type Orientation, type PosterFields, type PosterFormat, type PosterStyle,
 } from "./rules";
 
 const PT = 72 / 25.4;
@@ -20,6 +20,8 @@ const color = (hex: string) => rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt
 export interface PosterPdfOptions {
   format: PosterFormat;
   orientation: Orientation;
+  /** Taille libre (format « libre »). */
+  custom?: CustomSize | null;
   bleed: Bleed;
   marks: boolean;
   /** Planche A4 à découper (petits formats) au lieu du PDF imprimeur. */
@@ -43,8 +45,8 @@ export async function posterPdf(fields: PosterFields, style: PosterStyle, photo:
     return pf;
   };
   const image = photo ? (photo.kind === "png" ? await doc.embedPng(photo.bytes) : await doc.embedJpg(photo.bytes)) : null;
-  const trim = trimSize(o.format, o.orientation);
-  const sheet = o.sheet ? sheetLayout(o.format, o.orientation) : null;
+  const trim = trimSize(o.format, o.orientation, o.custom);
+  const sheet = o.sheet ? sheetLayout(o.format, o.orientation, o.custom) : null;
 
   if (sheet) {
     const page = doc.addPage([sheet.sheet.w * PT, sheet.sheet.h * PT]);

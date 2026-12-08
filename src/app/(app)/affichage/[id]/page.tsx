@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { posterTemplate } from "@/lib/affichage/rules";
 import { PosterError, getPoster, posterPhotos } from "@/lib/services/posters";
 import { getBrand } from "@/lib/services/studio";
+import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { PageHeader } from "@/components/ui/primitives";
 import { PosterEditor } from "../editor";
@@ -28,7 +29,8 @@ export default async function PosterPage({ params }: { params: Promise<{ id: str
             <ActionForm action={archivePosterAction} hidden={{ id: p.id }} submit="Supprimer" pending="Suppression…" confirm="Retirer cette affiche de la liste ? Les fichiers déjà téléchargés ne sont pas concernés." buttonClass={`${small} text-danger`} className="space-y-0" />
           </div>
         ) : undefined} />
-      <PosterEditor id={p.id} establishmentId={p.establishmentId} fields={p.fields} style={p.style} photoMediaId={p.photoMediaId} format={p.format} orientation={p.orientation} eventDate={p.eventDate}
+      <PosterEditor id={p.id} establishmentId={p.establishmentId} template={p.template} fields={p.fields} style={p.style} photoMediaId={p.photoMediaId} format={p.format} orientation={p.orientation}
+        customSize={p.customSize} prompt={p.prompt} eventDate={p.eventDate} today={todayParis()}
         photos={photos} brand={{ fond: brand.background, texte: brand.text, accent: brand.primary }} canManage={manage} />
     </>
   );

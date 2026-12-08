@@ -24,6 +24,17 @@ CREATE TABLE "planning_signature_requests" (
 	CONSTRAINT "planning_signature_requests_period_ck" CHECK ("planning_signature_requests"."period" IN ('semaine', 'mois'))
 );
 --> statement-breakpoint
+CREATE TABLE "platform_contract_trames" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"position" text NOT NULL,
+	"trame_title" text NOT NULL,
+	"classification" text,
+	"file_name" text NOT NULL,
+	"docx" "bytea" NOT NULL,
+	"uploaded_by" uuid,
+	"uploaded_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 DROP INDEX "planning_signatures_uq";--> statement-breakpoint
 ALTER TABLE "planning_signatures" ADD COLUMN "period" text DEFAULT 'semaine' NOT NULL;--> statement-breakpoint
 ALTER TABLE "planning_signatures" ADD COLUMN "period_end" date;--> statement-breakpoint
@@ -36,11 +47,13 @@ ALTER TABLE "planning_signature_requests" ADD CONSTRAINT "planning_signature_req
 ALTER TABLE "planning_signature_requests" ADD CONSTRAINT "planning_signature_requests_establishment_id_establishments_id_fk" FOREIGN KEY ("establishment_id") REFERENCES "public"."establishments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "planning_signature_requests" ADD CONSTRAINT "planning_signature_requests_employee_id_employees_id_fk" FOREIGN KEY ("employee_id") REFERENCES "public"."employees"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "planning_signature_requests" ADD CONSTRAINT "planning_signature_requests_sent_by_users_id_fk" FOREIGN KEY ("sent_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "platform_contract_trames" ADD CONSTRAINT "platform_contract_trames_uploaded_by_users_id_fk" FOREIGN KEY ("uploaded_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "employee_signatures_employee_uq" ON "employee_signatures" USING btree ("employee_id");--> statement-breakpoint
 CREATE INDEX "employee_signatures_org_idx" ON "employee_signatures" USING btree ("organization_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "planning_signature_requests_uq" ON "planning_signature_requests" USING btree ("employee_id","period","period_start");--> statement-breakpoint
 CREATE INDEX "planning_signature_requests_org_idx" ON "planning_signature_requests" USING btree ("organization_id");--> statement-breakpoint
 CREATE INDEX "planning_signature_requests_est_idx" ON "planning_signature_requests" USING btree ("establishment_id","period_start");--> statement-breakpoint
+CREATE UNIQUE INDEX "platform_contract_trames_position_uq" ON "platform_contract_trames" USING btree ("position");--> statement-breakpoint
 CREATE UNIQUE INDEX "planning_signatures_period_uq" ON "planning_signatures" USING btree ("employee_id","period","week_start");--> statement-breakpoint
 ALTER TABLE "planning_signatures" ADD CONSTRAINT "planning_signatures_period_ck" CHECK ("planning_signatures"."period" IN ('semaine', 'mois'));--> statement-breakpoint
 UPDATE "planning_signatures" SET "period_end" = "week_start" + 6 WHERE "period_end" IS NULL;--> statement-breakpoint

@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PosterError, archivePoster, createPoster, duplicatePoster, savePoster, type PosterInput } from "@/lib/services/posters";
 import { MediaError, uploadMedia } from "@/lib/services/media";
+import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -20,7 +21,7 @@ export async function createPosterAction(_p: FormState, f: FormData): Promise<Fo
   const s = await requirePage("marketing.manage");
   let id: string;
   try {
-    id = await createPoster(s.ctx, { establishmentId: str(f, "establishmentId"), template: str(f, "template"), date: str(f, "date"), time: str(f, "time"), format: str(f, "format") });
+    id = await createPoster(s.ctx, { establishmentId: str(f, "establishmentId"), template: str(f, "template"), date: str(f, "date"), time: str(f, "time"), format: str(f, "format"), prompt: str(f, "prompt"), today: todayParis() });
   } catch (e) { return fail(e); }
   revalidatePath("/affichage");
   redirect(`/affichage/${id}`);

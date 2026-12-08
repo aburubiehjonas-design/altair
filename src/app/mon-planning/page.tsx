@@ -35,7 +35,7 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
   return (
     <>
       <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Bonjour {w.firstName}</h1>
-      {/* v0.270 : périodes envoyées à signer par le responsable. */}
+      {/* v0.271 : périodes envoyées à signer par le responsable. */}
       {toSign.length > 0 && (
         <Link href="/mon-planning/signer" className="mb-4 flex items-center justify-between gap-3 rounded-[16px] border border-accent/40 bg-accent/5 px-4 py-3 text-sm font-semibold text-fg" data-to-sign>
           <span>✍️ {toSign.length === 1 ? `Votre ${toSign[0]!.label} est à signer` : `${toSign.length} plannings à signer`}</span>

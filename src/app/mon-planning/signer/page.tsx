@@ -12,7 +12,7 @@ const dayName = (d: string) => DAY_LABELS[(new Date(`${d}T12:00:00Z`).getUTCDay(
 const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
 /**
- * « Signer mes horaires » (v0.270) : les semaines ou mois que le responsable a envoyés à signer, avec les horaires
+ * « Signer mes horaires » (v0.271) : les semaines ou mois que le responsable a envoyés à signer, avec les horaires
  * jour par jour et le total. Le lien de l'e-mail ouvre directement la période demandée.
  */
 export default async function SignPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

@@ -1,19 +1,25 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Download, FileDown, ImagePlus, Save } from "lucide-react";
+import { Download, FileDown, ImagePlus, Save, Sparkles } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import {
-  BLEEDS, FIELD_LABELS, FIELD_MAX, MIN_PRINT_DPI, POSTER_FIELDS, POSTER_FONTS, POSTER_FORMATS, layoutPoster, parseFields, photoDpi, placeholdersLeft,
-  posterFileName, printable, sheetLayout, textWidth, trimSize,
-  type Bleed, type Orientation, type PhotoMode, type PosterColors, type PosterField, type PosterFields, type PosterFont, type PosterFormat, type PosterOp, type PosterStyle,
+  ALIGNS, ALIGN_LABELS, BLEEDS, FIELD_LABELS, FIELD_MAX, MIN_PRINT_DPI, POSTER_FIELDS, POSTER_FONTS, POSTER_FORMATS, PX_DPI, SIZE_UNITS, customSizeSchema, layoutPoster,
+  parseFields, photoDpi, placeholdersLeft, posterFileName, printable, sheetLayout, textWidth, toMm, trimSize,
+  type Bleed, type CustomSize, type Orientation, type PhotoMode, type PosterColors, type PosterField, type PosterFields, type PosterFont, type PosterFormat, type PosterOp, type PosterStyle, type SizeUnit,
 } from "@/lib/affichage/rules";
+import { applyPrompt, readPrompt, type PosterDoc } from "@/lib/affichage/prompt";
 import { savePosterAction, uploadPosterPhotoAction } from "./actions";
 
 type Photo = { id: string; title: string; url: string };
 export type PosterEditorProps = {
-  id: string; establishmentId: string; fields: PosterFields; style: PosterStyle; photoMediaId: string | null; format: PosterFormat; orientation: Orientation; eventDate: string | null;
+  id: string; establishmentId: string; template: string; fields: PosterFields; style: PosterStyle; photoMediaId: string | null; format: PosterFormat; orientation: Orientation;
+  customSize: CustomSize | null; prompt: string; eventDate: string | null; today: string;
   photos: Photo[]; brand: PosterColors; canManage: boolean;
 };
+
+const num = (n: number) => String(n).replace(".", ",");
+/** Valeur affichée dans une unité (px entiers, cm au millimètre, mm au dixième). */
+const fromMm = (mm: number, unit: SizeUnit) => (unit === "px" ? Math.round((mm / 25.4) * PX_DPI) : unit === "cm" ? Math.round(mm) / 10 : Math.round(mm * 10) / 10);
 
 const area = "min-h-24 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
 const small = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
@@ -76,12 +82,17 @@ async function reduce(file: File): Promise<Blob> {
 }
 
 export function PosterEditor(p: PosterEditorProps) {
-  const [fields, setFields] = useState<PosterFields>(p.fields);
-  const [style, setStyle] = useState<PosterStyle>(p.style);
+  const initial: PosterDoc = { template: p.template, fields: p.fields, style: p.style, format: p.format, orientation: p.orientation, custom: p.customSize, eventDate: p.eventDate };
+  const [doc, setDoc] = useState<PosterDoc>(initial);
+  /** Affiche « de départ » de la phrase : l'état avant la phrase, avec les retouches faites à la main. */
+  const base = useRef<PosterDoc>(initial);
+  const [prompt, setPrompt] = useState(p.prompt);
+  const reading = useMemo(() => readPrompt(prompt, p.today), [prompt, p.today]);
+  const { fields, style, format, orientation } = doc;
+  const eventDate = doc.eventDate ?? "";
+  const [sizeDraft, setSizeDraft] = useState<{ w: string; h: string; unit: SizeUnit }>(() => p.customSize ? { w: num(p.customSize.w), h: num(p.customSize.h), unit: p.customSize.unit } : { w: "", h: "", unit: "cm" });
+  const [sizeError, setSizeError] = useState<string | null>(null);
   const [photoId, setPhotoId] = useState<string | null>(p.photoMediaId);
-  const [format, setFormat] = useState<PosterFormat>(p.format);
-  const [orientation, setOrientation] = useState<Orientation>(p.orientation);
-  const [eventDate, setEventDate] = useState<string>(p.eventDate ?? "");
   const [bleed, setBleed] = useState<Bleed>(3);
   const [marks, setMarks] = useState(true);
   const [sheet, setSheet] = useState(false);
@@ -95,11 +106,11 @@ export function PosterEditor(p: PosterEditorProps) {
   const box = useRef<HTMLDivElement>(null);
   const [boxW, setBoxW] = useState(460);
 
-  const size = trimSize(format, orientation);
+  const size = trimSize(format, orientation, doc.custom);
   const photoUrl = photos.find((x) => x.id === photoId)?.url ?? null;
   const ops = useMemo(() => layoutPoster(fields, style, size, { bleed, hasPhoto: !!photo }), [fields, style, size.w, size.h, bleed, photo]);
   const left = placeholdersLeft(fields);
-  const canSheet = !!sheetLayout(format, orientation);
+  const canSheet = !!sheetLayout(format, orientation, doc.custom);
   const photoBox = ops.find((o): o is Extract<PosterOp, { k: "photo" }> => o.k === "photo");
   const dpi = photo && photoBox ? photoDpi({ w: photo.naturalWidth, h: photo.naturalHeight }, { w: photoBox.w, h: photoBox.h }) : null;
 
@@ -143,9 +154,73 @@ export function PosterEditor(p: PosterEditorProps) {
     }
   }, [ops, photo, boxW, bleed, guides, size.w, size.h]);
 
-  const setField = (f: PosterField, v: string) => { setFields((x) => ({ ...x, [f]: printable(v).slice(0, FIELD_MAX[f]) })); setDirty(true); };
-  const setSize = (f: PosterField, v: number) => { setStyle((s) => ({ ...s, sizes: { ...s.sizes, [f]: v } })); setDirty(true); };
-  const patchStyle = (patch: Partial<PosterStyle>) => { setStyle((s) => ({ ...s, ...patch })); setDirty(true); };
+  /** Retouche à la main : elle devient aussi le départ de la phrase (une phrase modifiée ensuite ne l'efface pas). */
+  const edit = (fn: (d: PosterDoc) => PosterDoc) => { const next = fn(doc); base.current = fn(base.current); setDoc(next); setDirty(true); };
+  /**
+   * Retouches verrouillées : un texte ou une couleur changé à la main garde sa valeur tant que la partie de la phrase
+   * qui le règle ne change pas (changer seulement la couleur dans la phrase ne réécrit pas le sous-titre retouché).
+   */
+  const locks = useRef(new Map<string, { from: string | undefined; value: string }>());
+  const lock = (key: string, from: string | undefined, value: string) => locks.current.set(key, { from, value });
+  const setField = (f: PosterField, v: string) => {
+    const value = printable(v).slice(0, FIELD_MAX[f]);
+    lock(`f:${f}`, reading.fields[f], value);
+    edit((d) => ({ ...d, fields: { ...d.fields, [f]: value } }));
+  };
+  const setSize = (f: PosterField, v: number) => edit((d) => ({ ...d, style: { ...d.style, sizes: { ...d.style.sizes, [f]: v } } }));
+  const patchStyle = (patch: Partial<PosterStyle>) => {
+    if (patch.colors) for (const k of ["fond", "texte", "accent"] as const) if (patch.colors[k] !== style.colors[k]) lock(`c:${k}`, reading.colors[k], patch.colors[k]);
+    if (patch.align) lock("align", reading.align, patch.align);
+    if (patch.font) lock("font", reading.font, patch.font);
+    edit((d) => ({ ...d, style: { ...d.style, ...patch } }));
+  };
+  const setFormat = (f: PosterFormat) => edit((d) => ({ ...d, format: f }));
+  const setOrientation = (o: Orientation) => edit((d) => ({ ...d, orientation: o }));
+  const setEventDate = (v: string) => edit((d) => ({ ...d, eventDate: v || null }));
+
+  /** La phrase est relue à chaque frappe et appliquée sur l'affiche de départ. */
+  function onPrompt(v: string) {
+    setPrompt(v);
+    const r = readPrompt(v, p.today);
+    const next = applyPrompt(base.current, r);
+    const fromReading = (key: string): string | undefined => {
+      const [kind, name] = key.split(":");
+      return kind === "f" ? r.fields[name as PosterField] : kind === "c" ? r.colors[name as keyof PosterColors] : key === "align" ? r.align : r.font;
+    };
+    for (const [key, l] of [...locks.current]) {
+      if (fromReading(key) !== l.from) { locks.current.delete(key); continue; } // cette partie de la phrase a changé : la phrase reprend la main
+      const [kind, name] = key.split(":");
+      if (kind === "f") next.fields = { ...next.fields, [name!]: l.value };
+      else if (kind === "c") next.style = { ...next.style, colors: { ...next.style.colors, [name!]: l.value } };
+      else if (key === "align") next.style = { ...next.style, align: l.value as PosterStyle["align"] };
+      else next.style = { ...next.style, font: l.value as PosterFont };
+    }
+    setDoc(next);
+    if (next.custom) setSizeDraft({ w: num(next.custom.w), h: num(next.custom.h), unit: next.custom.unit });
+    setSizeError(null);
+    setDirty(true);
+  }
+
+  /** Taille libre : appliquée dès que largeur et hauteur sont valides. */
+  function onSizeDraft(d: { w: string; h: string; unit: SizeUnit }) {
+    setSizeDraft(d);
+    const r = customSizeSchema.safeParse({ w: d.w.replace(",", "."), h: d.h.replace(",", "."), unit: d.unit });
+    if (!r.success) { setSizeError(d.w && d.h ? r.error.issues[0]?.message ?? "Taille invalide" : null); return; }
+    setSizeError(null);
+    edit((x) => ({ ...x, format: "libre", custom: { w: r.data.w, h: r.data.h, unit: r.data.unit } }));
+  }
+  function chooseFormat(v: string) {
+    if (v !== "libre") { setFormat(v as PosterFormat); return; }
+    const t = trimSize(format, orientation, doc.custom);
+    const unit = sizeDraft.unit;
+    onSizeDraft({ w: num(fromMm(t.w, unit)), h: num(fromMm(t.h, unit)), unit });
+  }
+  /** Changer d'unité garde la même taille (pixels comptés à 300 points par pouce). */
+  function changeUnit(unit: SizeUnit) {
+    const w = Number(sizeDraft.w.replace(",", ".")), h = Number(sizeDraft.h.replace(",", "."));
+    if (!(w > 0 && h > 0)) { setSizeDraft({ ...sizeDraft, unit }); return; }
+    onSizeDraft({ w: num(fromMm(toMm(w, sizeDraft.unit), unit)), h: num(fromMm(toMm(h, sizeDraft.unit), unit)), unit });
+  }
 
   const [uploading, setUploading] = useState(false);
   /** Photo envoyée telle quelle (nette à l'impression) ; réduite à 4 000 px seulement au-delà de 4,8 Mo. */
@@ -167,7 +242,7 @@ export function PosterEditor(p: PosterEditorProps) {
   async function save(): Promise<boolean> {
     let clean: PosterFields;
     try { clean = parseFields(fields); } catch (e) { setMessage({ tone: "danger", text: (e as { issues?: { message: string }[] }).issues?.[0]?.message ?? "Saisie invalide." }); return false; }
-    const r = await savePosterAction(p.id, { fields: clean, style, photoMediaId: photoId, format, orientation, eventDate: eventDate || null });
+    const r = await savePosterAction(p.id, { template: doc.template, fields: clean, style, photoMediaId: photoId, format, orientation, customSize: format === "libre" ? doc.custom : null, prompt, eventDate: eventDate || null });
     if (r.status === "error") { setMessage({ tone: "danger", text: r.message ?? "Rien n'a été enregistré." }); return false; }
     setDirty(false);
     setMessage({ tone: "success", text: "Affiche enregistrée." });
@@ -181,18 +256,19 @@ export function PosterEditor(p: PosterEditorProps) {
       window.location.href = pdfUrl;
     });
   }
-  /** Image PNG à 150 points par pouce (écran, impression simple), sans fond perdu. */
+  /** Image PNG sans fond perdu : au pixel près en taille libre en pixels, sinon à 150 points par pouce (écran, impression simple). */
+  const pxExact = format === "libre" && doc.custom?.unit === "px" ? doc.custom : null;
   function downloadPng() {
-    const k = 150 / 25.4;
+    const k = pxExact ? pxExact.w / size.w : 150 / 25.4;
     const c = document.createElement("canvas");
-    c.width = Math.round(size.w * k); c.height = Math.round(size.h * k);
+    c.width = pxExact ? Math.round(pxExact.w) : Math.round(size.w * k); c.height = pxExact ? Math.round(pxExact.h) : Math.round(size.h * k);
     const ctx = c.getContext("2d");
     if (!ctx) return;
     paintPoster(ctx, layoutPoster(fields, style, size, { bleed: 0, hasPhoto: !!photo }), k, 0, photo);
     c.toBlob((b) => {
       if (!b) return;
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(b); a.download = posterFileName(fields.titre || "affiche", format, "png"); a.click();
+      a.href = URL.createObjectURL(b); a.download = posterFileName(fields.titre || "affiche", format, "png", doc.custom); a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }, "image/png");
   }
@@ -201,6 +277,19 @@ export function PosterEditor(p: PosterEditorProps) {
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,320px)_minmax(0,1fr)_minmax(0,300px)]" data-poster-editor>
       <section className="space-y-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
+        {!ro && (
+          <div className="space-y-2 rounded-[10px] border border-accent/30 bg-accent/5 p-3" data-poster-prompt>
+            <Label htmlFor="aff-prompt"><span className="inline-flex items-center gap-1.5"><Sparkles size={15} aria-hidden /> Décrivez votre affiche</span></Label>
+            <textarea id="aff-prompt" className={area} rows={3} maxLength={600} value={prompt} onChange={(e) => onPrompt(e.target.value)}
+              placeholder="Ex. : soirée match PSG contre OM samedi 21h, pinte à 5 €, fond bleu marine, texte justifié, 30 x 40 cm" />
+            {reading.understood.length > 0 ? (
+              <ul className="flex flex-wrap gap-1.5" aria-label="Compris dans la phrase">
+                {reading.understood.map((u) => <li key={u} className="rounded-full bg-surface px-2 py-0.5 text-xs text-fg ring-1 ring-border">{u}</li>)}
+              </ul>
+            ) : prompt.trim() ? <p className="text-xs text-muted">Rien de reconnu pour l&apos;instant : essayez un événement, une date, une heure, un prix, une couleur ou une taille.</p> : null}
+            <p className="text-xs leading-relaxed text-muted">L&apos;aperçu change à chaque mot. ALTAIR règle le modèle, les textes, la date, les couleurs, l&apos;alignement et la taille ; il ne dessine pas d&apos;image (ajoutez votre photo). Vos retouches à la main restent quand vous modifiez la phrase.</p>
+          </div>
+        )}
         <h2 className="text-[15px] font-semibold">Textes</h2>
         {POSTER_FIELDS.map((f) => (
           <div key={f} className="space-y-1.5">
@@ -221,7 +310,7 @@ export function PosterEditor(p: PosterEditorProps) {
         ))}
         <div className="space-y-1.5">
           <Label htmlFor="aff-date">Date de l&apos;événement (pour ranger l&apos;affiche)</Label>
-          <Input id="aff-date" type="date" value={eventDate} readOnly={ro} onChange={(e) => { setEventDate(e.target.value); setDirty(true); }} />
+          <Input id="aff-date" type="date" value={eventDate} readOnly={ro} onChange={(e) => setEventDate(e.target.value)} />
         </div>
       </section>
 
@@ -250,8 +339,9 @@ export function PosterEditor(p: PosterEditorProps) {
             <button type="button" className={small} onClick={() => patchStyle({ colors: { ...p.brand } })}>Couleurs de ma charte</button>
             <div className="flex flex-wrap gap-2">
               {(Object.keys(POSTER_FONTS) as PosterFont[]).map((f) => <button key={f} type="button" className={pill(style.font === f)} onClick={() => patchStyle({ font: f })}>{POSTER_FONTS[f].label}</button>)}
-              <button type="button" className={pill(style.align === "centre")} onClick={() => patchStyle({ align: "centre" })}>Centré</button>
-              <button type="button" className={pill(style.align === "gauche")} onClick={() => patchStyle({ align: "gauche" })}>À gauche</button>
+            </div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Alignement des textes">
+              {ALIGNS.map((a) => <button key={a} type="button" className={pill(style.align === a)} aria-pressed={style.align === a} onClick={() => patchStyle({ align: a })}>{ALIGN_LABELS[a]}</button>)}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="aff-photo">Photo (médiathèque)</Label>
@@ -272,13 +362,30 @@ export function PosterEditor(p: PosterEditorProps) {
         <h2 className="pt-2 text-[15px] font-semibold">Imprimer</h2>
         <div className="space-y-1.5">
           <Label htmlFor="aff-format">Format</Label>
-          <Select id="aff-format" value={format} onChange={(e) => { setFormat(e.target.value as PosterFormat); setDirty(true); }}>
+          <Select id="aff-format" value={format} onChange={(e) => chooseFormat(e.target.value)}>
             {POSTER_FORMATS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}
+            <option value="libre">Taille libre (largeur × hauteur)</option>
           </Select>
         </div>
-        <div className="flex gap-2">
-          {(["portrait", "paysage"] as const).map((o) => <button key={o} type="button" className={pill(orientation === o)} onClick={() => { setOrientation(o); setDirty(true); }}>{o === "portrait" ? "Portrait" : "Paysage"}</button>)}
-        </div>
+        {format === "libre" ? (
+          <div className="space-y-1.5" data-poster-size>
+            <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+              <div><Label htmlFor="aff-w">Largeur</Label><Input id="aff-w" inputMode="decimal" value={sizeDraft.w} onChange={(e) => onSizeDraft({ ...sizeDraft, w: e.target.value })} /></div>
+              <span className="pb-2.5 text-muted">×</span>
+              <div><Label htmlFor="aff-h">Hauteur</Label><Input id="aff-h" inputMode="decimal" value={sizeDraft.h} onChange={(e) => onSizeDraft({ ...sizeDraft, h: e.target.value })} /></div>
+            </div>
+            <div className="flex gap-2" role="group" aria-label="Unité">
+              {SIZE_UNITS.map((u) => <button key={u} type="button" className={pill(sizeDraft.unit === u)} aria-pressed={sizeDraft.unit === u} onClick={() => changeUnit(u)}>{u === "px" ? "pixels" : u}</button>)}
+              <button type="button" className={pill(false)} title="Inverser largeur et hauteur" onClick={() => onSizeDraft({ ...sizeDraft, w: sizeDraft.h, h: sizeDraft.w })}>⇄</button>
+            </div>
+            {sizeError && <p className="text-xs text-danger">{sizeError}</p>}
+            {sizeDraft.unit === "px" && <p className="text-xs text-muted">Image PNG exactement à ces pixels ; le PDF les imprime à {PX_DPI} points par pouce ({num(Math.round(size.w * 10) / 10)} × {num(Math.round(size.h * 10) / 10)} mm).</p>}
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            {(["portrait", "paysage"] as const).map((o) => <button key={o} type="button" className={pill(orientation === o)} onClick={() => setOrientation(o)}>{o === "portrait" ? "Portrait" : "Paysage"}</button>)}
+          </div>
+        )}
         <fieldset className="space-y-1.5" disabled={sheet}>
           <legend className="text-sm font-medium">Fond perdu</legend>
           <div className="flex gap-2">{BLEEDS.map((b) => <button key={b} type="button" className={pill(bleed === b)} onClick={() => setBleed(b)}>{b === 0 ? "Aucun" : `${b} mm`}</button>)}</div>
@@ -286,8 +393,8 @@ export function PosterEditor(p: PosterEditorProps) {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={marks} disabled={sheet} onChange={(e) => setMarks(e.target.checked)} /> Traits de coupe</label>
         {canSheet && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sheet} onChange={(e) => setSheet(e.target.checked)} /> Plusieurs par feuille A4 (imprimante du bureau)</label>}
         <button type="button" className={`${primary} w-full`} disabled={pending} onClick={downloadPdf} data-poster-pdf><FileDown size={16} aria-hidden /> Télécharger le PDF</button>
-        <button type="button" className={`${small} w-full justify-center`} onClick={downloadPng}><Download size={16} aria-hidden /> Image PNG</button>
-        <p className="text-xs leading-relaxed text-muted">PDF prêt pour l&apos;imprimeur : taille finie {size.w} × {size.h} mm{!sheet && bleed ? `, fond perdu de ${bleed} mm` : ""}{!sheet && marks ? ", traits de coupe" : ""}. Le PDF reprend l&apos;affiche enregistrée{p.canManage ? " (enregistrée automatiquement avant le téléchargement)" : ""}.</p>
+        <button type="button" className={`${small} w-full justify-center`} onClick={downloadPng}><Download size={16} aria-hidden /> Image PNG{pxExact ? ` (${pxExact.w} × ${pxExact.h} px)` : ""}</button>
+        <p className="text-xs leading-relaxed text-muted">PDF prêt pour l&apos;imprimeur : taille finie {num(Math.round(size.w * 10) / 10)} × {num(Math.round(size.h * 10) / 10)} mm{!sheet && bleed ? `, fond perdu de ${bleed} mm` : ""}{!sheet && marks ? ", traits de coupe" : ""}. Le PDF reprend l&apos;affiche enregistrée{p.canManage ? " (enregistrée automatiquement avant le téléchargement)" : ""}.</p>
       </section>
     </div>
   );

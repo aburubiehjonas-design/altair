@@ -87,7 +87,7 @@ describe("acomptes et saisies sur salaire", () => {
   });
 });
 
-describe("signature du planning par semaine ou par mois (v0.270)", () => {
+describe("signature du planning par semaine ou par mois (v0.271)", () => {
   it("envoi par le responsable, signature tracée une fois puis d'un clic, mois qui couvre la semaine, re-signature, journal de preuve", async () => {
     const S = await import("@/lib/services/planning-signatures");
     const b = Buffer.alloc(33);
