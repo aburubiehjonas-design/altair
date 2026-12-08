@@ -12,13 +12,15 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 [[ "$TOOLS_IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+(:[A-Za-z0-9._-]+|@sha256:[a-f0-9]{64})$ ]] || { echo "Image invalide"; exit 2; }
 
 # Jeton GHCR (lecture des images) reçu sur l'entrée standard : jamais en argument ni dans les journaux.
-# Lignes suivantes (facultatives) : identifiants de l'application Google d'ALTAIR (secrets GitHub), écrits dans .env.
-GOOGLE_ID=""; GOOGLE_SECRET=""
+# Lignes suivantes (facultatives) : identifiants des applications Google puis Canva d'ALTAIR (secrets GitHub), écrits dans .env.
+GOOGLE_ID=""; GOOGLE_SECRET=""; CANVA_ID=""; CANVA_SECRET=""
 if [ ! -t 0 ]; then
   STDIN_DATA=$(cat)
   GHCR_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 1p)
   GOOGLE_ID=$(printf '%s\n' "$STDIN_DATA" | sed -n 2p)
   GOOGLE_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 3p)
+  CANVA_ID=$(printf '%s\n' "$STDIN_DATA" | sed -n 4p)
+  CANVA_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 5p)
   unset STDIN_DATA
   if [ -n "$GHCR_TOKEN" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github-actions}" --password-stdin >/dev/null
@@ -39,6 +41,14 @@ elif [ -n "$GOOGLE_ID$GOOGLE_SECRET" ]; then
   echo "Application Google : identifiants ignorés (forme inattendue)" >&2
 fi
 unset GOOGLE_ID GOOGLE_SECRET
+
+# Application Canva d'ALTAIR (v0.279, liaison Canva de Ma carte et Affichage) : même règle.
+if [[ "$CANVA_ID" =~ ^[A-Za-z0-9_-]{6,100}$ ]] && [[ "$CANVA_SECRET" =~ ^[A-Za-z0-9_.+/=-]{10,300}$ ]]; then
+  set_var CANVA_CLIENT_ID "$CANVA_ID"; set_var CANVA_CLIENT_SECRET "$CANVA_SECRET"; echo "Application Canva : identifiants à jour dans .env"
+elif [ -n "$CANVA_ID$CANVA_SECRET" ]; then
+  echo "Application Canva : identifiants ignorés (forme inattendue)" >&2
+fi
+unset CANVA_ID CANVA_SECRET
 
 # Clé de chiffrement des secrets applicatifs (double authentification…) : créée une seule fois, jamais remplacée.
 if ! grep -q '^ALTAIR_ENCRYPTION_KEY=[0-9a-f]\{64\}$' .env; then

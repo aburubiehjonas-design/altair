@@ -8,6 +8,9 @@ import { MenuCardError, getMenuCard, siblingCards } from "@/lib/services/menu-ca
 import { ActionForm } from "@/components/ui/action-form";
 import { PageHeader, Select } from "@/components/ui/primitives";
 import { CardEditor } from "../editor";
+import { canvaDesignFor, canvaStatus } from "@/lib/services/canva";
+import { CanvaButton } from "@/components/canva/canva-button";
+import { openCardInCanvaAction, pullCanvaDesignAction } from "../../canva/actions";
 import { archiveMenuCardAction, duplicateMenuCardAction } from "../actions";
 
 export const metadata: Metadata = { title: "Ma carte" };
@@ -19,6 +22,7 @@ export default async function MenuCardPage({ params }: { params: Promise<{ id: s
   const c = await getMenuCard(s.ctx, id).catch((e) => { if (e instanceof MenuCardError) notFound(); throw e; });
   const manage = hasPermission(s.ctx, "marketing.manage");
   const versions = await siblingCards(s.ctx, c.sourceId);
+  const [canva, linked] = manage ? await Promise.all([canvaStatus(s.ctx, c.establishmentId), canvaDesignFor(s.ctx, { menuCardId: c.id })]) : [null, null];
   return (
     <>
       <PageHeader eyebrow={`Ma carte${c.season ? ` · ${SEASONS[c.season]}` : ""}`} title={c.title}
@@ -33,6 +37,16 @@ export default async function MenuCardPage({ params }: { params: Promise<{ id: s
             <ActionForm action={archiveMenuCardAction} hidden={{ id: c.id }} submit="Supprimer" pending="Suppression…" confirm="Retirer cette version de la carte de la liste ? Les PDF déjà téléchargés ne sont pas concernés." buttonClass={`${small} text-danger`} className="space-y-0" />
           </div>
         ) : undefined} />
+      {canva?.state === "connected" && (
+        <div className="mb-4 flex flex-wrap items-start gap-3" data-canva-card>
+          <CanvaButton run={openCardInCanvaAction.bind(null, c.id)} label="Modifier dans Canva" pending="Ouverture dans Canva…" />
+          {linked && <CanvaButton run={pullCanvaDesignAction.bind(null, linked.id)} label="Récupérer depuis Canva" pending="Récupération…" internal />}
+          <p className="max-w-md text-xs text-muted">Dans Canva, cliquez sur « Retour » quand vous avez fini : la carte revient ici avec les changements faits dans Canva (elle remplace alors cette version, textes de nouveau modifiables).</p>
+        </div>
+      )}
+      {canva?.state === "disconnected" && (
+        <p className="mb-4 text-sm text-muted">Envie de la modifier dans Canva ? <Link href="/ma-carte" className="font-semibold text-accent underline">Reliez votre compte Canva</Link> depuis Ma carte (gratuit).</p>
+      )}
       {versions.length > 1 && (
         <nav className="mb-4 flex flex-wrap gap-2 text-sm" aria-label="Versions de cette carte">
           {versions.map((v) => (

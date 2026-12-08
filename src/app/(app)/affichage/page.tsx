@@ -4,6 +4,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { POSTER_FORMATS, POSTER_TEMPLATES, initialPoster, SOCIAL_FORMATS, eventLabel, formatLabel, posterTemplate } from "@/lib/affichage/rules";
 import { listPosters } from "@/lib/services/posters";
+import { canvaStatus, listCanvaDesigns } from "@/lib/services/canva";
+import { CanvaPanel } from "@/components/canva/canva-panel";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
@@ -25,6 +27,9 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
   const today = todayParis();
   const upcoming = rows.filter((r) => r.eventDate && r.eventDate >= today);
   const others = rows.filter((r) => !(r.eventDate && r.eventDate >= today));
+  const canva = est ? await canvaStatus(s.ctx, est.id) : null;
+  const canvaDesigns = (await listCanvaDesigns(s.ctx, scope.establishmentIds, "affiche")).filter((d) => !d.posterId);
+  const one = (k: string) => { const v = sp[k]; return typeof v === "string" ? v.slice(0, 300) : null; };
   return (
     <>
       <PageHeader eyebrow="Marketing" title="Affichage"
@@ -66,6 +71,24 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
             ))}
           </div>
         </>
+      )}
+      {est && canva && (
+        <CanvaPanel status={canva} establishmentId={est.id} establishmentName={scope.establishments.length > 1 ? est.name : undefined} back="/affichage" kind="affiche"
+          manage={manage} notice={one("canva_relie")} error={one("canva_erreur")} />
+      )}
+      {canvaDesigns.length > 0 && (
+        <Card className="mb-5 p-0">
+          <div className="px-4 pt-4"><CardTitle hint="Affiches créées dans Canva : rouvrez-les, téléchargez le PDF ou l'image.">Créations Canva</CardTitle></div>
+          <ul className="divide-y divide-border">{canvaDesigns.map((d) => (
+            <li key={d.id}><Link href={`/affichage/canva/${d.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2" data-canva-design={d.title}>
+              {d.hasPng
+                ? <img src={`/affichage/canva/${d.id}/fichier?type=png`} alt="" className="h-12 w-12 shrink-0 rounded-sm border border-border object-contain" />
+                : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-dashed border-border text-[10px] text-muted">Canva</span>}
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{d.title}</span>
+              <span className="text-xs text-muted">{d.width && d.height ? `${d.width} × ${d.height} px · ` : ""}{d.lastImportAt ? `rapportée le ${frDate(d.lastImportAt)}` : "pas encore rapportée"}</span>
+            </Link></li>
+          ))}</ul>
+        </Card>
       )}
       {rows.length === 0 ? (
         <EmptyState title="Aucune affiche pour l'instant">Choisissez un modèle ci-dessus ou créez l&apos;affiche d&apos;un événement daté.</EmptyState>

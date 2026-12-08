@@ -4584,6 +4584,42 @@ export const menuCards = pgTable("menu_cards", {
 ]);
 
 /**
+ * Canva (v0.279) : un design Canva relié à ALTAIR, par établissement (compte Canva de l'établissement, connexion « canva »
+ * dans integration_connections). Une carte (menu_card_id), une affiche (poster_id) ou une création libre (ni l'une ni l'autre).
+ * `correlation` : clé courte passée à Canva pour reconnaître le design au retour (bouton « Retour » de l'éditeur Canva).
+ * Le dernier rendu récupéré (PDF, PNG) est gardé pour le téléchargement et l'aperçu.
+ */
+export const canvaDesigns = pgTable("canva_designs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** carte ou affiche */
+  kind: text("kind").notNull(),
+  menuCardId: uuid("menu_card_id").references(() => menuCards.id, { onDelete: "set null" }),
+  posterId: uuid("poster_id").references(() => marketingPosters.id, { onDelete: "set null" }),
+  canvaDesignId: text("canva_design_id").notNull(),
+  correlation: text("correlation").notNull(),
+  title: text("title").notNull(),
+  width: integer("width"),
+  height: integer("height"),
+  lastPdf: bytea("last_pdf"),
+  lastPng: bytea("last_png"),
+  lastImportAt: timestamp("last_import_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("canva_designs_correlation_uq").on(t.correlation),
+  index("canva_designs_est_idx").on(t.establishmentId, t.updatedAt),
+  index("canva_designs_org_idx").on(t.organizationId),
+  index("canva_designs_card_idx").on(t.menuCardId),
+  index("canva_designs_poster_idx").on(t.posterId),
+  index("canva_designs_created_by_idx").on(t.createdBy),
+  check("canva_designs_kind_ck", sql`${t.kind} IN ('carte', 'affiche')`),
+]);
+
+/**
  * Paramètres de masse salariale chargée estimée (v0.82, FIN-PAYROLL-002 et 004), versionnés par établissement :
  * le tableau de bord et les rapports recalculent N-1 et N-2, une valeur unique appliquerait le taux d'aujourd'hui à l'an dernier.
  * Aucun coefficient par défaut : sans version en vigueur, la masse salariale chargée est « Donnée manquante ».

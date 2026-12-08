@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.279.0",
+    date: "2026-12-08",
+    title: "Canva dans Ma carte et Affichage",
+    highlights: [
+      { text: "Reliez le compte Canva de votre établissement (un compte gratuit suffit) : un petit tutoriel vous guide, puis il disparaît.", href: "/affichage" },
+      { text: "« Modifier dans Canva » ouvre votre carte ou votre affiche dans Canva ; le bouton « Retour » de Canva la ramène dans ALTAIR, prête à imprimer.", href: "/ma-carte" },
+      { text: "« Créer dans Canva » démarre une carte ou une affiche vierge au bon format (A4, A3, Instagram, story, Facebook, Google).", href: "/affichage" },
+    ],
+  },
+  {
     version: "0.278.0",
     date: "2026-12-08",
     title: "Ma carte : les cartes lourdes passent",

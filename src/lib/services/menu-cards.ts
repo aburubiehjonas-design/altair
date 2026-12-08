@@ -55,15 +55,13 @@ const cleanTitle = (t: string | null | undefined, fallback: string) => (t ?? "")
  * Dépôt d'une carte PDF : lecture page par page (image + textes), puis première version « Ma carte ».
  * Un PDF scanné (sans texte) est refusé avec une explication : la lecture des cartes scannées viendra plus tard.
  */
-export async function uploadMenuCard(ctx: AccessContext, input: { establishmentId: string; fileName: string; bytes: Uint8Array; title?: string | null; season?: string | null }, dbx: DB = defaultDb): Promise<string> {
-  assertPermission(ctx, "marketing.manage");
-  const e = await requireEstablishment(ctx, input.establishmentId, dbx);
-  if (!input.bytes.length) throw new MenuCardError("Choisissez le PDF de votre carte.");
-  if (input.bytes.length > MAX_CARD_BYTES) throw new MenuCardError(`Le PDF fait ${frMegabytes(input.bytes.length)} : ${frMegabytes(MAX_CARD_BYTES)} au plus. Enregistrez-le en « taille réduite » ou « qualité impression standard ».`);
-  if (Buffer.from(input.bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") throw new MenuCardError("Ce fichier n'est pas un PDF : exportez votre carte en PDF.");
-  if (input.season && !isSeason(input.season)) throw new MenuCardError("Saison inconnue.");
+/** Contrôles et lecture d'un PDF de carte (dépôt, ou retour de Canva). */
+async function readCard(bytes: Uint8Array) {
+  if (!bytes.length) throw new MenuCardError("Choisissez le PDF de votre carte.");
+  if (bytes.length > MAX_CARD_BYTES) throw new MenuCardError(`Le PDF fait ${frMegabytes(bytes.length)} : ${frMegabytes(MAX_CARD_BYTES)} au plus. Enregistrez-le en « taille réduite » ou « qualité impression standard ».`);
+  if (Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") throw new MenuCardError("Ce fichier n'est pas un PDF : exportez votre carte en PDF.");
   let read;
-  try { read = await readCardPdf(input.bytes); } catch (err) {
+  try { read = await readCardPdf(bytes); } catch (err) {
     if (err instanceof CardReadError) throw new MenuCardError(err.message);
     console.error("[ma-carte] lecture", err);
     throw new MenuCardError("Ce PDF n'a pas pu être lu. Réenregistrez-le depuis votre logiciel (Fichier › Exporter en PDF) et réessayez.");
@@ -71,21 +69,51 @@ export async function uploadMenuCard(ctx: AccessContext, input: { establishmentI
   if (!read.items.length) {
     throw new MenuCardError("Aucun texte trouvé dans ce PDF : c'est sans doute une carte scannée ou une image. Déposez le PDF exporté depuis votre logiciel de mise en page (Canva, Word, InDesign…).");
   }
+  return read;
+}
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+async function insertSource(tx: Tx, ctx: AccessContext, establishmentId: string, fileName: string, bytes: Uint8Array, read: Awaited<ReturnType<typeof readCard>>): Promise<string> {
+  const [src] = await tx.insert(S).values({
+    organizationId: ctx.organizationId, establishmentId, fileName, pdf: Buffer.from(bytes), size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"),
+    pages: read.pages.map(({ png: _png, ...p }) => p), items: read.items as unknown as Record<string, unknown>[], createdBy: ctx.userId,
+  }).returning({ id: S.id });
+  for (const p of read.pages) await tx.insert(PG).values({ organizationId: ctx.organizationId, sourceId: src!.id, pageNo: p.n, png: p.png });
+  return src!.id;
+}
+
+export async function uploadMenuCard(ctx: AccessContext, input: { establishmentId: string; fileName: string; bytes: Uint8Array; title?: string | null; season?: string | null }, dbx: DB = defaultDb): Promise<string> {
+  assertPermission(ctx, "marketing.manage");
+  const e = await requireEstablishment(ctx, input.establishmentId, dbx);
+  if (input.season && !isSeason(input.season)) throw new MenuCardError("Saison inconnue.");
+  const read = await readCard(input.bytes);
   const fileName = (input.fileName || "carte.pdf").replace(/[\\/]/g, "_").slice(0, 160);
   const title = cleanTitle(input.title, input.season && isSeason(input.season) ? `Carte ${SEASONS[input.season].toLowerCase()}` : "Ma carte");
-  const sha256 = createHash("sha256").update(input.bytes).digest("hex");
   return dbx.transaction(async (tx) => {
-    const [src] = await tx.insert(S).values({
-      organizationId: ctx.organizationId, establishmentId: e.id, fileName, pdf: Buffer.from(input.bytes), size: input.bytes.length, sha256,
-      pages: read.pages.map(({ png: _png, ...p }) => p), items: read.items as unknown as Record<string, unknown>[], createdBy: ctx.userId,
-    }).returning({ id: S.id });
-    for (const p of read.pages) await tx.insert(PG).values({ organizationId: ctx.organizationId, sourceId: src!.id, pageNo: p.n, png: p.png });
+    const sourceId = await insertSource(tx, ctx, e.id, fileName, input.bytes, read);
     const [card] = await tx.insert(C).values({
-      organizationId: ctx.organizationId, establishmentId: e.id, sourceId: src!.id, title, season: input.season || null, edits: {}, createdBy: ctx.userId, updatedBy: ctx.userId,
+      organizationId: ctx.organizationId, establishmentId: e.id, sourceId, title, season: input.season || null, edits: {}, createdBy: ctx.userId, updatedBy: ctx.userId,
     }).returning({ id: C.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "menu_card.upload", entityType: "menu_card", entityId: card!.id,
       after: { fileName, pages: read.pages.length, texts: read.items.length, size: input.bytes.length } });
     return card!.id;
+  });
+}
+
+/**
+ * Carte refaite ailleurs (Canva, v0.279) : la version prend ce nouveau PDF comme base (pages, textes), ses modifications
+ * ALTAIR sont remises à zéro (elles sont déjà dans le PDF rapporté). L'ancien PDF reste dans l'historique des dépôts.
+ */
+export async function replaceMenuCardSource(ctx: AccessContext, id: string, input: { fileName: string; bytes: Uint8Array; origin: string }, dbx: DB = defaultDb): Promise<void> {
+  assertPermission(ctx, "marketing.manage");
+  const before = await getMenuCard(ctx, id, dbx);
+  const read = await readCard(input.bytes);
+  const fileName = (input.fileName || "carte.pdf").replace(/[\\/]/g, "_").slice(0, 160);
+  await dbx.transaction(async (tx) => {
+    const sourceId = await insertSource(tx, ctx, before.establishmentId, fileName, input.bytes, read);
+    await tx.update(C).set({ sourceId, edits: {}, updatedBy: ctx.userId, updatedAt: new Date() }).where(and(eq(C.id, before.id), eq(C.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "menu_card.replace_source", entityType: "menu_card", entityId: before.id,
+      before: { sourceId: before.sourceId, edits: Object.keys(before.edits).length }, after: { sourceId, origin: input.origin, pages: read.pages.length, texts: read.items.length, size: input.bytes.length } });
   });
 }
 
