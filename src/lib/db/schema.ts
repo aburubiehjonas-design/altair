@@ -4540,7 +4540,8 @@ export const payrollDeductions = pgTable("payroll_deductions", {
   decidedAt: timestamp("decided_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
-  index("payroll_deductions_est_idx").on(t.organizationId, t.establishmentId, t.monthFrom),
+  index("payroll_deductions_org_idx").on(t.organizationId),
+  index("payroll_deductions_est_idx").on(t.establishmentId, t.monthFrom),
   index("payroll_deductions_emp_idx").on(t.employeeId),
   check("payroll_deductions_kind_ck", sql`${t.kind} IN ('acompte', 'saisie')`),
   check("payroll_deductions_status_ck", sql`${t.status} IN ('demande', 'accepte', 'refuse')`),
@@ -4562,7 +4563,8 @@ export const planningSignatures = pgTable("planning_signatures", {
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
 }, (t) => [
   uniqueIndex("planning_signatures_uq").on(t.employeeId, t.weekStart),
-  index("planning_signatures_est_idx").on(t.organizationId, t.establishmentId, t.weekStart),
+  index("planning_signatures_org_idx").on(t.organizationId),
+  index("planning_signatures_est_idx").on(t.establishmentId, t.weekStart),
 ]);
 
 /** Ventes budgétées HT d'un jour (bandeau du planning, v0.134) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. */

@@ -42,8 +42,10 @@ ALTER TABLE "planning_signatures" ADD CONSTRAINT "planning_signatures_organizati
 ALTER TABLE "planning_signatures" ADD CONSTRAINT "planning_signatures_establishment_id_establishments_id_fk" FOREIGN KEY ("establishment_id") REFERENCES "public"."establishments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "planning_signatures" ADD CONSTRAINT "planning_signatures_employee_id_employees_id_fk" FOREIGN KEY ("employee_id") REFERENCES "public"."employees"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "planning_signatures" ADD CONSTRAINT "planning_signatures_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "payroll_deductions_est_idx" ON "payroll_deductions" USING btree ("organization_id","establishment_id","month_from");--> statement-breakpoint
+CREATE INDEX "payroll_deductions_org_idx" ON "payroll_deductions" USING btree ("organization_id");--> statement-breakpoint
+CREATE INDEX "payroll_deductions_est_idx" ON "payroll_deductions" USING btree ("establishment_id","month_from");--> statement-breakpoint
 CREATE INDEX "payroll_deductions_emp_idx" ON "payroll_deductions" USING btree ("employee_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "planning_signatures_uq" ON "planning_signatures" USING btree ("employee_id","week_start");--> statement-breakpoint
-CREATE INDEX "planning_signatures_est_idx" ON "planning_signatures" USING btree ("organization_id","establishment_id","week_start");--> statement-breakpoint
+CREATE INDEX "planning_signatures_org_idx" ON "planning_signatures" USING btree ("organization_id");--> statement-breakpoint
+CREATE INDEX "planning_signatures_est_idx" ON "planning_signatures" USING btree ("establishment_id","week_start");--> statement-breakpoint
 SELECT altair_enable_tenant_rls();

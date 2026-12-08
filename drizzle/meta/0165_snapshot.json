@@ -1,5 +1,5 @@
 {
-  "id": "f444ea83-7011-4d60-8026-86f68707de7f",
+  "id": "662b70c5-e298-4867-be23-146729728daa",
   "prevId": "f2ceb381-9b32-4a73-a806-16395900a2da",
   "version": "7",
   "dialect": "postgresql",
@@ -25250,15 +25250,24 @@
         }
       },
       "indexes": {
-        "payroll_deductions_est_idx": {
-          "name": "payroll_deductions_est_idx",
+        "payroll_deductions_org_idx": {
+          "name": "payroll_deductions_org_idx",
           "columns": [
             {
               "expression": "organization_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            },
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payroll_deductions_est_idx": {
+          "name": "payroll_deductions_est_idx",
+          "columns": [
             {
               "expression": "establishment_id",
               "isExpression": false,
@@ -27764,15 +27773,24 @@
           "method": "btree",
           "with": {}
         },
-        "planning_signatures_est_idx": {
-          "name": "planning_signatures_est_idx",
+        "planning_signatures_org_idx": {
+          "name": "planning_signatures_org_idx",
           "columns": [
             {
               "expression": "organization_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            },
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "planning_signatures_est_idx": {
+          "name": "planning_signatures_est_idx",
+          "columns": [
             {
               "expression": "establishment_id",
               "isExpression": false,
