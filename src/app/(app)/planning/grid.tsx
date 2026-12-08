@@ -25,7 +25,7 @@ const ABSENCE_MIME = "application/x-altair-absence";
 /** Case de départ d'un shift ou d'une absence glissé : un dépôt sur la même case ne fait rien. */
 const ORIGIN_MIME = "application/x-altair-origin";
 
-type Template = { id: string; name: string; startTime: string; endTime: string; breakMinutes: number; team: string | null; cls: string };
+type Template = { id: string; name: string; startTime: string; endTime: string; resumeStart?: string | null; resumeEnd?: string | null; breakMinutes: number; team: string | null; cls: string };
 type Person = { id: string; name: string; team: string };
 type Day = { date: string; label: string };
 type GridCtx = {
@@ -333,6 +333,8 @@ function NewShiftForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }) 
   const [tag, setTag] = useState("");
   const [startTime, setStart] = useState("");
   const [endTime, setEnd] = useState("");
+  // v0.273 : coupure (second service du même jour), remplie par l'horaire type ou à la main.
+  const [split, setSplit] = useState<{ start: string; end: string } | null>(null);
   const [breaks, setBreaks] = useState<{ minutes: string; paid: boolean }[]>([]);
   const [meals, setMeals] = useState(0);
   const [note, setNote] = useState("");
@@ -342,12 +344,13 @@ function NewShiftForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }) 
     const t = tpls.find((x) => x.id === id);
     if (!t) return;
     setTag(t.name); setStart(t.startTime); setEnd(t.endTime);
+    setSplit(t.resumeStart && t.resumeEnd ? { start: t.resumeStart, end: t.resumeEnd } : null);
     setBreaks(t.breakMinutes ? [{ minutes: String(t.breakMinutes), paid: false }] : []);
   };
   const people = g.employees.map((e) => ({ value: e.id, label: e.name, hint: e.team }));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    run(quickCreateShifts({ establishmentId: g.establishmentId, employeeIds: who, team: cell.team, dates, startTime, endTime, breaks, meals: String(meals), tag, note }), (r) => { if (r.ok) onDone(); });
+    run(quickCreateShifts({ establishmentId: g.establishmentId, employeeIds: who, team: cell.team, dates, startTime, endTime, resumeStart: split?.start ?? "", resumeEnd: split?.end ?? "", breaks, meals: String(meals), tag, note }), (r) => { if (r.ok) onDone(); });
   };
   return (
     <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col" data-new-shift>
@@ -360,7 +363,7 @@ function NewShiftForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }) 
           <div><label htmlFor="ns-tpl" className={lbl}>Étiquette</label>
             <select id="ns-tpl" value={tpl} onChange={(e) => pick(e.target.value)} className={cn(field, "h-9")}>
               <option value="">{tpls.length ? "Horaire type (facultatif)" : "Aucun horaire type"}</option>
-              {tpls.map((t) => <option key={t.id} value={t.id}>{t.name} · {t.startTime.replace(":", "h")}–{t.endTime.replace(":", "h")}</option>)}
+              {tpls.map((t) => <option key={t.id} value={t.id}>{t.name} · {t.startTime.replace(":", "h")}–{t.endTime.replace(":", "h")}{t.resumeStart && t.resumeEnd ? ` / ${t.resumeStart.replace(":", "h")}–${t.resumeEnd.replace(":", "h")}` : ""}</option>)}
             </select>
             <input aria-label="Nom du shift" list="pl-tags" value={tag} onChange={(e) => setTag(e.target.value)} placeholder="Nom : Matin, Fermeture…" className={cn(field, "mt-2 h-9")} />
             <datalist id="pl-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>
@@ -371,6 +374,13 @@ function NewShiftForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }) 
               <label htmlFor="ns-start" className="text-[13px] text-muted">de</label><input id="ns-start" type="time" required value={startTime} onChange={(e) => setStart(e.target.value)} className={cn(field, "h-9 w-28")} />
               <label htmlFor="ns-end" className="text-[13px] text-muted">à</label><input id="ns-end" type="time" required value={endTime} onChange={(e) => setEnd(e.target.value)} className={cn(field, "h-9 w-28")} />
             </div>
+            {split ? (
+              <div className="mt-2 flex items-center gap-2" data-new-shift-coupure>
+                <label htmlFor="ns-rstart" className="text-[13px] text-muted">reprise</label><input id="ns-rstart" type="time" required value={split.start} onChange={(e) => setSplit((x) => ({ start: e.target.value, end: x?.end ?? "" }))} className={cn(field, "h-9 w-28")} />
+                <label htmlFor="ns-rend" className="text-[13px] text-muted">à</label><input id="ns-rend" type="time" required value={split.end} onChange={(e) => setSplit((x) => ({ start: x?.start ?? "", end: e.target.value }))} className={cn(field, "h-9 w-28")} />
+                <button type="button" aria-label="Retirer la coupure" onClick={() => setSplit(null)} className="rounded p-1 text-danger hover:bg-danger/10"><Trash2 className="h-4 w-4" /></button>
+              </div>
+            ) : <button type="button" onClick={() => setSplit({ start: "", end: "" })} className="mt-2 flex items-center gap-1.5 text-[13px] font-medium text-fg hover:text-accent"><Plus className="h-4 w-4" />Ajouter une coupure</button>}
           </div>
           <div><p className={lbl}>Pause(s)</p>
             {breaks.map((b, i) => (

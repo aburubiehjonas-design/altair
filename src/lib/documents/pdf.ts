@@ -13,7 +13,7 @@ export type Block =
   | { kind: "list"; items: string[] }
   | { kind: "space"; size?: number }
   /** Image PNG facultative sous chaque colonne (signature tracée à l'écran, v0.101). */
-  | { kind: "signatures"; left: string[]; right: string[]; leftImage?: Uint8Array | null; rightImage?: Uint8Array | null }
+  | { kind: "signatures"; left: string[]; right: string[]; leftImage?: Uint8Array | null; rightImage?: Uint8Array | null; /** v0.272 : date et heure sous la signature apposée. */ leftCaption?: string; rightCaption?: string }
   /** Cachet de vérification (v0.172) : QR code PNG à gauche, lignes de texte à droite, dans un cadre. */
   | { kind: "seal"; qr: Uint8Array; lines: string[] }
   /** Tableau : largeurs relatives, cellules sur plusieurs lignes, en-tête répété après un saut de page. */
@@ -115,15 +115,16 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
           return cy;
         };
         const lb = column(b.left, M.left), rb = column(b.right, M.left + width / 2 + 10);
-        const stamp = async (png: Uint8Array | null | undefined, x: number, bottom: number) => {
+        const stamp = async (png: Uint8Array | null | undefined, x: number, bottom: number, caption?: string) => {
           if (!png) return;
           const img = await doc.embedPng(png);
           const scale = Math.min(150 / img.width, 50 / img.height, 1);
           page.drawImage(img, { x, y: bottom - 52 + (50 - img.height * scale) / 2, width: img.width * scale, height: img.height * scale });
+          if (caption) page.drawText(clean(caption), { x, y: bottom - 62, size: 8, font: reg, color: rgb(0.35, 0.35, 0.4) });
         };
-        await stamp(b.leftImage, M.left, lb + 6);
-        await stamp(b.rightImage, M.left + width / 2 + 10, rb + 6);
-        y = Math.min(lb, rb) - 60;
+        await stamp(b.leftImage, M.left, lb + 6, b.leftCaption);
+        await stamp(b.rightImage, M.left + width / 2 + 10, rb + 6, b.rightCaption);
+        y = Math.min(lb, rb) - ((b.leftImage && b.leftCaption) || (b.rightImage && b.rightCaption) ? 72 : 60);
         break;
       }
     }

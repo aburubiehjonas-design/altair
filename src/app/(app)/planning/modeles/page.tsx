@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listShiftTemplates, suggestShiftTemplates } from "@/lib/services/planning";
 import { teamNames } from "@/lib/services/team";
-import { fmtHours, shiftColor, workedMinutes } from "@/lib/team/planning";
+import { fmtHours, shiftColor, templateHours, templateMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -38,8 +38,8 @@ export default async function ShiftTemplatesPage({ searchParams }: { searchParam
                 <li key={t.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className={cn("rounded-lg border px-2 py-1 text-xs font-semibold", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>{t.name}</span>
-                    <span className="num text-sm">{t.startTime}–{t.endTime}</span>
-                    <span className="text-xs text-muted">{t.breakMinutes ? `pause ${t.breakMinutes} min · ` : ""}{fmtHours(workedMinutes(t))} · {t.team ?? "toutes équipes"}</span>
+                    <span className="num text-sm">{templateHours(t)}</span>{t.resumeStart && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-muted">coupure</span>}
+                    <span className="text-xs text-muted">{t.breakMinutes ? `pause ${t.breakMinutes} min · ` : ""}{fmtHours(templateMinutes(t))} · {t.team ?? "toutes équipes"}</span>
                     {canManage && <span className="ml-auto flex items-center gap-1"><Link href={`/planning/modeles?e=${est.id}&modifier=${t.id}`} className="inline-flex h-8 items-center justify-center rounded-[10px] px-3 text-[13px] font-semibold text-muted hover:bg-surface-2 hover:text-fg">Modifier</Link><DeleteTemplateButton c={c} id={t.id} /></span>}
                   </div>
                   {canManage && editId === t.id && <div className="mt-3 rounded-xl border border-border bg-surface-2/60 p-4"><TemplateForm c={c} teams={teams} template={t} /></div>}

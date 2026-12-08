@@ -1,12 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requirePage } from "@/lib/auth/session";
+import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SpaceError, uploadMyFile } from "@/lib/services/employee-space";
 import type { FormState } from "@/components/ui/action-form";
 import { ZodError } from "zod";
 import { PayrollDeductionError, requestAdvance } from "@/lib/services/payroll-deductions";
-import { PlanningSignatureError, signMyWeek } from "@/lib/services/planning-signatures";
+import { PlanningSignatureError, signMyPeriod } from "@/lib/services/planning-signatures";
 
 /** Le salarié dépose un document sur sa fiche (arrêt maladie, pièce d'identité…). */
 export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -39,14 +39,20 @@ export async function requestAdvanceAction(_p: FormState, f: FormData): Promise<
   return { status: "success", message: "Demande envoyée à votre responsable." };
 }
 
-/** Le salarié signe son planning publié de la semaine (v0.268). */
-export async function signMyWeekAction(_p: FormState, f: FormData): Promise<FormState> {
+/**
+ * Le salarié signe une période envoyée par son responsable (v0.272) : la première fois avec sa signature tracée,
+ * ensuite d'un clic (signature gardée). Adresse IP et appareil sont gardés au journal de preuve.
+ */
+export async function signMyPeriodAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("self.view");
-  try { await signMyWeek(s.ctx, String(f.get("date") ?? ""), String(f.get("drawing") ?? "")); } catch (e) {
+  try {
+    await signMyPeriod(s.ctx, String(f.get("periode") ?? ""), String(f.get("debut") ?? ""), f.get("drawing") ? String(f.get("drawing")) : null, await requestMeta());
+  } catch (e) {
     if (e instanceof PlanningSignatureError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[mon planning, signature]", e);
     return { status: "error", message: "Erreur technique : la signature n'a pas été enregistrée." };
   }
   revalidatePath("/mon-planning");
-  return { status: "success", message: "Planning signé. Merci !" };
+  revalidatePath("/mon-planning/signer");
+  return { status: "success", message: "Horaires signés. Merci !" };
 }

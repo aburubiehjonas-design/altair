@@ -6,8 +6,7 @@ import { DAY_LABELS, absenceLabel, addDays, fmtHours, mondayOf, shortDate } from
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { myWeekSignature } from "@/lib/services/planning-signatures";
-import { SignWeekForm } from "./sign-week";
+import { myPendingSignatures } from "@/lib/services/planning-signatures";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 
 const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
@@ -30,12 +29,20 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
       </EmptyState>
     );
   }
-  const [w, sig] = await Promise.all([myPlanningWeek(s.ctx, date), myWeekSignature(s.ctx, date)]);
+  const [w, pending] = await Promise.all([myPlanningWeek(s.ctx, date), myPendingSignatures(s.ctx)]);
+  const toSign = pending.filter((p) => !(p.upToDate && p.signedAt));
   const monday = mondayOf(date);
   const thisWeek = monday === mondayOf(today);
   return (
     <>
       <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Bonjour {w.firstName}</h1>
+      {/* v0.272 : périodes envoyées à signer par le responsable. */}
+      {toSign.length > 0 && (
+        <Link href="/mon-planning/signer" className="mb-4 flex items-center justify-between gap-3 rounded-[16px] border border-accent/40 bg-accent/5 px-4 py-3 text-sm font-semibold text-fg" data-to-sign>
+          <span>✍️ {toSign.length === 1 ? `Votre ${toSign[0]!.label} est à signer` : `${toSign.length} plannings à signer`}</span>
+          <ChevronRight className="h-4 w-4 text-accent" aria-hidden />
+        </Link>
+      )}
       <div className="mb-4 flex items-center gap-2">
         <Link href={`/mon-planning?date=${addDays(monday, -7)}`} className={navBtn} aria-label="Semaine précédente"><ChevronLeft className="h-4 w-4" /></Link>
         <div className="min-w-0 flex-1 text-center">
@@ -79,13 +86,9 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
               );
             })}
           </ul>
-          {/* v0.271 : compte « Espace salarié » (pas « Mon espace » seul) : le planning de l'équipe reste consultable. */}
+          {/* v0.274 : compte « Espace salarié » (pas « Mon espace » seul) : le planning de l'équipe reste consultable. */}
           {!isPlanningOnly(s.ctx) && <p className="mt-3 text-center text-sm"><Link href={`/moi?vue=semaine&date=${monday}`} className="font-medium text-accent">Voir le planning de l&apos;équipe</Link></p>}
           <p className="mt-4 text-center text-sm text-muted">Total de la semaine : <strong className="text-fg">{fmtHours(w.minutes)}</strong></p>
-          {/* v0.267 : signature du planning de la semaine. */}
-          {sig.hasShifts && (sig.upToDate && sig.signedAt
-            ? <p className="mt-4 flex items-center justify-center gap-1.5 rounded-[12px] bg-[#D9EEDD] px-3 py-2 text-sm font-semibold text-[#1F6B3A]" data-week-signed><CheckCircle2 className="h-4 w-4" aria-hidden />Planning signé le {sig.signedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</p>
-            : <SignWeekForm date={monday} again={!!sig.signedAt} />)}
         </>
       )}
     </>

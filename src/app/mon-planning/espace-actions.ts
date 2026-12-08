@@ -7,7 +7,7 @@ import { SpaceError, cancelAbsenceRequest, requestAbsence, updateMyContact } fro
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 
-/** Actions de « Mon espace » (v0.271) reprises de l'Espace salarié : absences et coordonnées. */
+/** Actions de « Mon espace » (v0.274) reprises de l'Espace salarié : absences et coordonnées. */
 async function run(fn: () => Promise<unknown>, ok: string, path: string): Promise<FormState> {
   try {
     await fn();

@@ -71,7 +71,7 @@ export function CoverageForm({ employeeId, contracts, reasons, today }: { employ
   );
 }
 
-export type DocModel = { value: string; kind: string; contractId: string | null; label: string; detail: string; ready: boolean; reason: string | null; needsInput: boolean; signable: boolean; category: string };
+export type DocModel = { value: string; kind: string; contractId: string | null; label: string; detail: string; ready: boolean; reason: string | null; needsInput: boolean; signable: boolean; category: string; docx?: boolean };
 const small = "mt-1 h-9 w-full rounded-[10px] border border-border px-2 text-sm text-fg";
 
 export function GenerateDocumentForm({ employeeId, models, categories, warningKinds, settlementLines, today }: {
@@ -142,6 +142,7 @@ export function GenerateDocumentForm({ employeeId, models, categories, warningKi
             for (const k of DOC_KEYS) { const v = fd.get(k); if (typeof v === "string" && v) q.set(k, v); }
             window.open(`/equipe/${employeeId}/document?${q.toString()}`, "_blank", "noopener");
           }}>Aperçu</button>
+          {m.docx && <a href={`/equipe/${employeeId}/document?${new URLSearchParams({ type: m.kind, c: m.contractId ?? "", format: "docx" }).toString()}`} className={secondary} data-contrat-word>Word (.docx)</a>}
           {m.signable && <button type="submit" name="intent" value="signer" className={secondary}>Envoyer pour signature</button>}
         </div>
       )}

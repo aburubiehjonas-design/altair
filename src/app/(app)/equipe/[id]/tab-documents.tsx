@@ -10,6 +10,7 @@ import { FILE_CATEGORIES, fileCategoryLabel, listEmployeeFilesDetailed } from "@
 import { SIGNABLE_KINDS, SIGNATURE_STATUS_LABEL, listSignatures, signatureFileCategory } from "@/lib/services/signatures";
 import { activeMailConfig } from "@/lib/services/mail";
 import { signatureEventLabel } from "@/lib/documents/sign";
+import { signatureLog } from "@/lib/services/planning-signatures";
 import { SETTLEMENT_LINES, WARNING_KINDS } from "@/lib/team/templates";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Input, Label, Select } from "@/components/ui/primitives";
@@ -24,9 +25,9 @@ const fr = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris"
 export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
   ctx: AccessContext; employee: { id: string; firstName: string; email: string | null; archivedAt: Date | null }; canManage: boolean; sp: Record<string, string | undefined>; today: string;
 }) {
-  const [docs, dossier, fileList, signatures, mail] = await Promise.all([
+  const [docs, dossier, fileList, signatures, mail, planningLog] = await Promise.all([
     availableDocuments(ctx, e.id), employeeDossier(ctx, e.id), listEmployeeFilesDetailed(ctx, e.id), listSignatures(ctx, e.id),
-    canManage ? activeMailConfig(ctx.organizationId) : Promise.resolve(null),
+    canManage ? activeMailConfig(ctx.organizationId) : Promise.resolve(null), signatureLog(ctx, e.id),
   ]);
   const canSign = (kind: string) => !!mail && !!e.email && !e.archivedAt && SIGNABLE_KINDS.includes(kind as never);
   const canSensitive = hasPermission(ctx, "team.sensitive");
@@ -42,7 +43,7 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
   const models: DocModel[] = docs.map((d) => ({
     value: `${d.kind}~${d.contractId ?? ""}`, kind: d.kind, contractId: d.contractId, label: d.label, detail: d.detail,
     ready: !d.blocked && !d.missing.length, reason: d.blocked ?? (d.missing.length ? `À compléter : ${d.missing.join(" ; ")}` : null),
-    needsInput: !!d.needsInput, signable: canSign(d.kind), category: signatureFileCategory(d.kind),
+    needsInput: !!d.needsInput, signable: canSign(d.kind), category: signatureFileCategory(d.kind), docx: !!d.docx,
   }));
   const missingAny = docs.some((d) => !d.blocked && d.missing.length);
   return (
@@ -112,6 +113,28 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
         {fileList.hiddenCount > 0 && <p className="mt-3 text-xs text-muted">{fileList.hiddenCount} document(s) de santé réservé(s) aux rôles qui voient les données sensibles.</p>}
         {canManage && !mail && <p className="mt-3 text-xs text-muted">Pour faire signer par e-mail, <Link href="/equipe/emails" className="text-accent hover:underline">activez l&apos;envoi d&apos;e-mails</Link>.</p>}
       </Section>
+
+      {/* v0.272 : journal de preuve des signatures de planning (une signature gardée, apposée à chaque clic). */}
+      {planningLog.length > 0 && (
+        <Section icon={<FileText />} title="Signatures de planning">
+          <p className="mb-3 text-xs text-muted">Preuve de chaque signature : compte connecté, date et heure, adresse IP, appareil et empreinte des horaires signés.</p>
+          <div className="overflow-x-auto" data-planning-signature-log>
+            <table className={softTable}>
+              <thead><tr><th>Période</th><th>Signé le</th><th>Compte</th><th>Adresse IP</th><th>Appareil</th><th>Empreinte</th></tr></thead>
+              <tbody>{planningLog.map((l) => (
+                <tr key={l.period + l.start}>
+                  <td className="first-letter:uppercase">{l.label}</td>
+                  <td className="num text-xs">{l.signedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "medium" })}</td>
+                  <td className="text-xs">{l.account ?? "-"}</td>
+                  <td className="num text-xs">{l.ip ?? "-"}</td>
+                  <td className="max-w-[220px] truncate text-xs" title={l.userAgent ?? undefined}>{l.userAgent ?? "-"}</td>
+                  <td className="num text-xs" title={l.hash}>{l.hash.slice(0, 12)}…</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </Section>
+      )}
 
       <Section icon={<Receipt />} title="Bulletins de paie" action={canManage ? <Link href={`${base}&fenetre=importer&categorie=bulletin`} scroll={false} className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:bg-surface-2"><Plus className="h-4 w-4" aria-hidden /> Déposer un bulletin</Link> : undefined}>
         <div className="overflow-x-auto">

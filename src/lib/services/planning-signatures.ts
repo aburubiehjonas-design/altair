@@ -1,34 +1,57 @@
 /**
- * Signature du planning de la semaine par le salarié (v0.267) : dans l'application « Mon planning », le salarié signe au
- * doigt le planning publié de sa semaine. La signature garde une empreinte de ses horaires : si le planning change
- * ensuite, elle n'est plus à jour et le salarié doit signer à nouveau. Le responsable voit qui a signé et reçoit une
- * alerte pour les plannings non signés d'une semaine commencée.
+ * Signature du planning (v0.272, demande du porteur du 08/12) : le responsable envoie à signer une semaine terminée
+ * (lundi → dimanche) ou un mois entier (1er → dernier jour). Chaque salarié concerné reçoit un e-mail et signe la période
+ * en une fois dans « Mon planning ».
+ *
+ * Une seule signature par salarié : tracée la première fois, gardée (`employee_signatures`), puis apposée à chaque clic
+ * « Je signe ». La preuve de chaque signature est son journal : compte connecté, date et heure, adresse IP, appareil et
+ * empreinte des horaires signés. Si le planning de la période change ensuite, la signature n'est plus à jour : à signer
+ * à nouveau. Une semaine est couverte par sa signature ou par celles des mois qui la contiennent.
  */
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
-import { addDays, mondayOf } from "@/lib/team/planning";
+import { absenceLabel, addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
+import { frDate } from "@/lib/team/documents";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { dispatchNotification } from "./notification-center";
 
 export class PlanningSignatureError extends Error {}
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+export type SignPeriod = "semaine" | "mois";
+type Meta = { ip?: string | null; userAgent?: string | null };
+
+/** Bornes d'une période : la semaine du lundi de `anyDate`, ou le mois de `anyDate`. */
+export function periodBounds(period: SignPeriod, anyDate: string): { start: string; end: string } {
+  if (!isoDate.test(anyDate)) throw new PlanningSignatureError("Date invalide.");
+  if (period === "semaine") { const start = mondayOf(anyDate); return { start, end: addDays(start, 6) }; }
+  const [y, m] = anyDate.split("-").map(Number) as [number, number];
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { start: `${anyDate.slice(0, 7)}-01`, end: `${anyDate.slice(0, 7)}-${String(last).padStart(2, "0")}` };
+}
+export function periodLabel(period: SignPeriod, start: string, end: string) {
+  if (period === "mois") return `mois de ${frDate(start).replace(/^1er /, "")}`;
+  return `semaine du ${frDate(start)} au ${frDate(end)}`;
+}
+const asPeriod = (v: string): SignPeriod => { if (v !== "semaine" && v !== "mois") throw new PlanningSignatureError("Période inconnue."); return v; };
 
 type ShiftLike = { date: string; startTime: string; endTime: string; breakMinutes: number };
 type AbsenceLike = { date: string; kind: string; part: string };
-/** Empreinte des horaires et absences d'un salarié sur la semaine (ordre indifférent). */
+/** Empreinte des horaires et absences d'un salarié sur la période (ordre indifférent). */
 export function weekContentHash(shifts: ShiftLike[], absences: AbsenceLike[]) {
   const lines = [...shifts.map((s) => `S|${s.date}|${s.startTime.slice(0, 5)}|${s.endTime.slice(0, 5)}|${s.breakMinutes}`), ...absences.map((a) => `A|${a.date}|${a.kind}|${a.part}`)].sort();
   return createHash("sha256").update(lines.join("\n")).digest("hex");
 }
 
-async function weekContent(dbx: DB, organizationId: string, employeeId: string, monday: string) {
-  const sunday = addDays(monday, 6);
+async function periodContent(dbx: DB, organizationId: string, employeeId: string, start: string, end: string) {
   const [shifts, absences] = await Promise.all([
-    dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, organizationId), eq(schema.shifts.employeeId, employeeId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))),
-    dbx.select().from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, organizationId), eq(schema.planningAbsences.employeeId, employeeId), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday))),
+    dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, organizationId), eq(schema.shifts.employeeId, employeeId), gte(schema.shifts.date, start), lte(schema.shifts.date, end)))
+      .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
+    dbx.select().from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, organizationId), eq(schema.planningAbsences.employeeId, employeeId), gte(schema.planningAbsences.date, start), lte(schema.planningAbsences.date, end)))
+      .orderBy(asc(schema.planningAbsences.date)),
   ]);
   return { shifts, absences, hash: weekContentHash(shifts, absences) };
 }
@@ -41,66 +64,191 @@ async function me(ctx: AccessContext, dbx: DB) {
   return e;
 }
 
-async function isPublished(dbx: DB, establishmentId: string, monday: string) {
-  const [w] = await dbx.select({ at: schema.planningWeeks.publishedAt }).from(schema.planningWeeks)
-    .where(and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)));
-  return !!w?.at;
+/* ── Côté salarié ──────────────────────────────────────────────────────── */
+
+/** Signature gardée du salarié connecté (null : il la tracera à sa première signature). */
+export async function mySignatureOnFile(ctx: AccessContext, dbx: DB = defaultDb) {
+  const e = await me(ctx, dbx);
+  const [r] = await dbx.select({ png: schema.employeeSignatures.png, createdAt: schema.employeeSignatures.createdAt }).from(schema.employeeSignatures)
+    .where(and(eq(schema.employeeSignatures.organizationId, ctx.organizationId), eq(schema.employeeSignatures.employeeId, e.id)));
+  return r ? { dataUrl: `data:image/png;base64,${Buffer.from(r.png).toString("base64")}`, createdAt: r.createdAt } : null;
 }
 
-/** État de la signature du salarié connecté pour la semaine de `anyDate`. */
-export async function myWeekSignature(ctx: AccessContext, anyDate: string, dbx: DB = defaultDb) {
-  if (!isoDate.test(anyDate)) throw new PlanningSignatureError("Date invalide.");
-  const e = await me(ctx, dbx);
-  const monday = mondayOf(anyDate);
-  const [sig] = await dbx.select({ signedAt: schema.planningSignatures.signedAt, hash: schema.planningSignatures.contentHash }).from(schema.planningSignatures)
-    .where(and(eq(schema.planningSignatures.employeeId, e.id), eq(schema.planningSignatures.weekStart, monday)));
-  const { hash, shifts } = await weekContent(dbx, ctx.organizationId, e.id, monday);
-  return { monday, signedAt: sig?.signedAt ?? null, upToDate: !!sig && sig.hash === hash, hasShifts: shifts.length > 0 };
+export interface PendingSignature {
+  period: SignPeriod; start: string; end: string; label: string; sentAt: Date;
+  signedAt: Date | null; upToDate: boolean;
+  days: { date: string; text: string }[]; total: string;
 }
 
-/** Le salarié signe son planning publié de la semaine (signature tracée obligatoire). Signer à nouveau remplace la signature. */
-export async function signMyWeek(ctx: AccessContext, anyDate: string, drawing: string, dbx: DB = defaultDb) {
-  if (!isoDate.test(anyDate)) throw new PlanningSignatureError("Date invalide.");
+/** Périodes envoyées à signer au salarié connecté (les plus récentes d'abord), ses horaires et l'état de sa signature. */
+export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultDb): Promise<PendingSignature[]> {
   const e = await me(ctx, dbx);
-  const monday = mondayOf(anyDate);
-  if (!(await isPublished(dbx, e.establishmentId, monday))) throw new PlanningSignatureError("Ce planning n'est pas encore publié.");
-  let png: Uint8Array | null;
-  try { png = parseDrawnSignature(drawing); } catch (err) { if (err instanceof DrawnSignatureError) throw new PlanningSignatureError(err.message); throw err; }
-  if (!png) throw new PlanningSignatureError("Tracez votre signature pour signer votre planning.");
-  const { hash } = await weekContent(dbx, ctx.organizationId, e.id, monday);
+  const R = schema.planningSignatureRequests, P = schema.planningSignatures;
+  const reqs = await dbx.select().from(R).where(and(eq(R.organizationId, ctx.organizationId), eq(R.employeeId, e.id))).orderBy(desc(R.periodStart)).limit(12);
+  const sigs = reqs.length ? await dbx.select({ period: P.period, start: P.weekStart, hash: P.contentHash, signedAt: P.signedAt }).from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, e.id))) : [];
+  const out: PendingSignature[] = [];
+  for (const r of reqs) {
+    const c = await periodContent(dbx, ctx.organizationId, e.id, r.periodStart, r.periodEnd);
+    const sig = sigs.find((s) => s.period === r.period && s.start === r.periodStart);
+    const byDay = new Map<string, string[]>();
+    for (const s of c.shifts) byDay.set(s.date, [...(byDay.get(s.date) ?? []), `${s.startTime.slice(0, 5)} – ${s.endTime.slice(0, 5)}${s.breakMinutes ? ` (pause ${s.breakMinutes} min)` : ""}`]);
+    for (const a of c.absences) byDay.set(a.date, [...(byDay.get(a.date) ?? []), absenceLabel(a.kind)]);
+    const days: { date: string; text: string }[] = [];
+    for (let d = r.periodStart; d <= r.periodEnd; d = addDays(d, 1)) days.push({ date: d, text: byDay.get(d)?.join(", ") ?? "Repos" });
+    out.push({ period: r.period as SignPeriod, start: r.periodStart, end: r.periodEnd, label: periodLabel(r.period as SignPeriod, r.periodStart, r.periodEnd), sentAt: r.sentAt,
+      signedAt: sig?.signedAt ?? null, upToDate: !!sig && sig.hash === c.hash, days, total: fmtHours(c.shifts.reduce((t, s) => t + workedMinutes(s), 0)) });
+  }
+  return out;
+}
+
+/**
+ * Le salarié signe une période qui lui a été envoyée. Première fois : signature tracée obligatoire, gardée ensuite.
+ * Les fois suivantes : un clic, la signature gardée est apposée. Journal : compte, date, IP, appareil, empreinte.
+ */
+export async function signMyPeriod(ctx: AccessContext, periodIn: string, start: string, drawing: string | null, meta: Meta = {}, dbx: DB = defaultDb) {
+  const period = asPeriod(periodIn);
+  const e = await me(ctx, dbx);
+  const b = periodBounds(period, start);
+  if (b.start !== start) throw new PlanningSignatureError("Période invalide.");
+  const R = schema.planningSignatureRequests;
+  const [req] = await dbx.select({ id: R.id }).from(R).where(and(eq(R.organizationId, ctx.organizationId), eq(R.employeeId, e.id), eq(R.period, period), eq(R.periodStart, b.start)));
+  if (!req) throw new PlanningSignatureError("Cette période ne vous a pas été envoyée à signer.");
+  const ES = schema.employeeSignatures;
+  const [onFile] = await dbx.select({ png: ES.png }).from(ES).where(and(eq(ES.organizationId, ctx.organizationId), eq(ES.employeeId, e.id)));
+  let png: Uint8Array;
+  if (onFile) png = new Uint8Array(onFile.png);
+  else {
+    let drawn: Uint8Array | null;
+    try { drawn = parseDrawnSignature(drawing ?? ""); } catch (err) { if (err instanceof DrawnSignatureError) throw new PlanningSignatureError(err.message); throw err; }
+    if (!drawn) throw new PlanningSignatureError("Tracez votre signature : elle sera gardée pour vos prochaines signatures.");
+    png = drawn;
+  }
+  const { hash } = await periodContent(dbx, ctx.organizationId, e.id, b.start, b.end);
+  const ip = meta.ip?.slice(0, 64) ?? null, userAgent = meta.userAgent?.slice(0, 300) ?? null;
   const T = schema.planningSignatures;
   await dbx.transaction(async (tx) => {
-    await tx.insert(T).values({ organizationId: ctx.organizationId, establishmentId: e.establishmentId, employeeId: e.id, weekStart: monday, contentHash: hash, signaturePng: Buffer.from(png!), userId: ctx.userId })
-      .onConflictDoUpdate({ target: [T.employeeId, T.weekStart], set: { contentHash: hash, signaturePng: Buffer.from(png!), signedAt: new Date(), userId: ctx.userId, establishmentId: e.establishmentId } });
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.sign", entityType: "employee", entityId: e.id, establishmentId: e.establishmentId, after: { week: monday, hash } });
+    if (!onFile) {
+      await tx.insert(ES).values({ organizationId: ctx.organizationId, employeeId: e.id, png: Buffer.from(png), userId: ctx.userId, ip, userAgent }).onConflictDoNothing();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.signature_saved", entityType: "employee", entityId: e.id, establishmentId: e.establishmentId, ip });
+    }
+    const values = { contentHash: hash, signaturePng: Buffer.from(png), signedAt: new Date(), userId: ctx.userId, establishmentId: e.establishmentId, periodEnd: b.end, ip, userAgent };
+    await tx.insert(T).values({ organizationId: ctx.organizationId, employeeId: e.id, period, weekStart: b.start, ...values })
+      .onConflictDoUpdate({ target: [T.employeeId, T.period, T.weekStart], set: values });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.sign", entityType: "employee", entityId: e.id, establishmentId: e.establishmentId, ip,
+      after: { period, start: b.start, end: b.end, hash, userAgent } });
   });
 }
 
-export type SignatureState = { status: "signe" | "a_resigner" | "non_signe"; signedAt: Date | null };
+/* ── Côté responsable ──────────────────────────────────────────────────── */
 
-/**
- * Signatures d'une semaine pour les salariés d'un établissement qui y ont au moins un shift : signé (à jour), à signer à
- * nouveau (planning modifié depuis) ou non signé. Vide si la semaine n'est pas publiée.
- */
+export type SignatureStatus = "signe" | "a_resigner" | "envoye" | "non_envoye";
+export interface SignatureState { status: SignatureStatus; signedAt: Date | null; sentAt: Date | null; via: SignPeriod | null }
+
+/** Salariés de l'établissement avec au moins un shift ou une absence sur la période. */
+async function periodEmployees(ctx: AccessContext, establishmentId: string, start: string, end: string, dbx: DB) {
+  const [sh, ab] = await Promise.all([
+    dbx.selectDistinct({ id: schema.shifts.employeeId }).from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId),
+      isNotNull(schema.shifts.employeeId), gte(schema.shifts.date, start), lte(schema.shifts.date, end))),
+    dbx.selectDistinct({ id: schema.planningAbsences.employeeId }).from(schema.planningAbsences).innerJoin(schema.employees, eq(schema.employees.id, schema.planningAbsences.employeeId))
+      .where(and(eq(schema.planningAbsences.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId), gte(schema.planningAbsences.date, start), lte(schema.planningAbsences.date, end))),
+  ]);
+  const ids = [...new Set([...sh.map((x) => x.id!), ...ab.map((x) => x.id)])];
+  if (!ids.length) return [];
+  return dbx.select({ id: schema.employees.id, firstName: schema.employees.firstName, lastName: schema.employees.lastName, userId: schema.employees.userId, archivedAt: schema.employees.archivedAt, email: schema.users.email })
+    .from(schema.employees).leftJoin(schema.users, eq(schema.users.id, schema.employees.userId)).where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids))).orderBy(asc(schema.employees.lastName), asc(schema.employees.firstName));
+}
+
+/** État d'un salarié pour une période : sa signature, sinon (semaine) celles des mois qui la couvrent, sinon l'envoi. */
+async function stateFor(ctx: AccessContext, employeeId: string, period: SignPeriod, start: string, end: string, dbx: DB): Promise<SignatureState> {
+  const P = schema.planningSignatures, R = schema.planningSignatureRequests;
+  const months = period === "semaine" ? [...new Set([start.slice(0, 7), end.slice(0, 7)])].map((m) => `${m}-01`) : [];
+  const sigs = await dbx.select({ period: P.period, start: P.weekStart, end: P.periodEnd, hash: P.contentHash, signedAt: P.signedAt }).from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, employeeId),
+      or(and(eq(P.period, period), eq(P.weekStart, start)), ...(months.length ? [and(eq(P.period, "mois"), inArray(P.weekStart, months))] : []))));
+  const reqs = await dbx.select({ sentAt: R.sentAt }).from(R)
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.employeeId, employeeId),
+      or(and(eq(R.period, period), eq(R.periodStart, start)), ...(months.length ? [and(eq(R.period, "mois"), inArray(R.periodStart, months))] : []))));
+  const fresh = async (s: { start: string; end: string | null; hash: string }) => (await periodContent(dbx, ctx.organizationId, employeeId, s.start, s.end ?? addDays(s.start, 6))).hash === s.hash;
+  const own = sigs.find((s) => s.period === period && s.start === start);
+  if (own && await fresh(own)) return { status: "signe", signedAt: own.signedAt, sentAt: null, via: period };
+  if (months.length) {
+    const ms = months.map((m) => sigs.find((s) => s.period === "mois" && s.start === m));
+    if (ms.every(Boolean)) {
+      let ok = true;
+      for (const m of ms) if (!(await fresh(m!))) ok = false;
+      if (ok) return { status: "signe", signedAt: ms.reduce((a, m) => (m!.signedAt > a ? m!.signedAt : a), ms[0]!.signedAt), sentAt: null, via: "mois" };
+    }
+  }
+  const sentAt = reqs.reduce<Date | null>((a, r) => (!a || r.sentAt > a ? r.sentAt : a), null);
+  if (sigs.length) return { status: "a_resigner", signedAt: sigs[0]!.signedAt, sentAt, via: null };
+  return { status: sentAt ? "envoye" : "non_envoye", signedAt: null, sentAt, via: null };
+}
+
+/** État des signatures de la semaine affichée, par salarié qui y travaille (planning). */
 export async function weekSignatures(ctx: AccessContext, establishmentId: string, monday: string, dbx: DB = defaultDb): Promise<Map<string, SignatureState>> {
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const out = new Map<string, SignatureState>();
-  if (!isoDate.test(monday) || !(await isPublished(dbx, establishmentId, monday))) return out;
-  const sunday = addDays(monday, 6);
-  const shifts = await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId),
-    isNotNull(schema.shifts.employeeId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))).orderBy(asc(schema.shifts.date));
-  const ids = [...new Set(shifts.map((s) => s.employeeId!))];
-  if (!ids.length) return out;
-  const [sigs] = await Promise.all([
-    dbx.select({ employeeId: schema.planningSignatures.employeeId, hash: schema.planningSignatures.contentHash, signedAt: schema.planningSignatures.signedAt }).from(schema.planningSignatures)
-      .where(and(eq(schema.planningSignatures.organizationId, ctx.organizationId), inArray(schema.planningSignatures.employeeId, ids), eq(schema.planningSignatures.weekStart, monday))),
-  ]);
-  for (const id of ids) {
-    // Empreinte sur tous les shifts du salarié de la semaine (y compris dans un autre établissement de l'organisation).
-    const { hash } = await weekContent(dbx, ctx.organizationId, id, monday);
-    const sig = sigs.find((x) => x.employeeId === id);
-    out.set(id, !sig ? { status: "non_signe", signedAt: null } : sig.hash === hash ? { status: "signe", signedAt: sig.signedAt } : { status: "a_resigner", signedAt: sig.signedAt });
-  }
+  if (!isoDate.test(monday)) return out;
+  const { start, end } = periodBounds("semaine", monday);
+  for (const e of await periodEmployees(ctx, establishmentId, start, end, dbx)) out.set(e.id, await stateFor(ctx, e.id, "semaine", start, end, dbx));
   return out;
+}
+
+export interface SignatureCandidate { id: string; name: string; email: string | null; canSign: boolean; reason: string | null; state: SignatureState }
+
+/** Salariés à qui envoyer une période : qui a travaillé, qui a un accès « Mon planning », où en est sa signature. */
+export async function signatureCandidates(ctx: AccessContext, establishmentId: string, periodIn: string, anyDate: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const period = asPeriod(periodIn);
+  const { start, end } = periodBounds(period, anyDate);
+  const candidates: SignatureCandidate[] = [];
+  for (const e of await periodEmployees(ctx, establishmentId, start, end, dbx)) {
+    const reason = e.archivedAt ? "salarié sorti" : !e.userId ? "pas d'e-mail (accès Mon planning à ouvrir)" : null;
+    candidates.push({ id: e.id, name: `${e.firstName} ${e.lastName}`.trim(), email: e.email ?? null, canSign: !reason, reason, state: await stateFor(ctx, e.id, period, start, end, dbx) });
+  }
+  return { period, start, end, label: periodLabel(period, start, end), candidates };
+}
+
+/**
+ * Envoie la période à signer aux salariés choisis (ou la renvoie : relance). Chacun reçoit une notification avec un
+ * e-mail et le lien vers « Mon planning ». Les salariés déjà signés (à jour) ou sans accès sont ignorés.
+ */
+export async function sendForSignature(ctx: AccessContext, establishmentId: string, periodIn: string, anyDate: string, employeeIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const { period, start, end, label, candidates } = await signatureCandidates(ctx, establishmentId, periodIn, anyDate, dbx);
+  const wanted = new Set(employeeIds);
+  const targets = candidates.filter((c) => wanted.has(c.id) && c.canSign && c.state.status !== "signe");
+  if (!targets.length) throw new PlanningSignatureError("Aucun salarié à qui envoyer : choisissez au moins un salarié qui n'a pas encore signé.");
+  const emps = await dbx.select({ id: schema.employees.id, userId: schema.employees.userId, firstName: schema.employees.firstName }).from(schema.employees)
+    .where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, targets.map((t) => t.id))));
+  const R = schema.planningSignatureRequests;
+  const href = `/mon-planning/signer?periode=${period}&debut=${start}`;
+  await dbx.transaction(async (tx) => {
+    for (const e of emps) {
+      await tx.insert(R).values({ organizationId: ctx.organizationId, establishmentId, employeeId: e.id, period, periodStart: start, periodEnd: end, sentBy: ctx.userId })
+        .onConflictDoUpdate({ target: [R.employeeId, R.period, R.periodStart], set: { sentAt: new Date(), sends: sql`${R.sends} + 1`, sentBy: ctx.userId, establishmentId } });
+      await dispatchNotification(tx, ctx.organizationId, [e.userId!], {
+        category: "planning", title: `Votre planning à signer : ${label}`, body: "Vérifiez vos horaires et signez en un clic dans Mon planning.", href,
+        email: ({ cfg }) => ({
+          subject: `Votre planning à signer : ${label}`,
+          text: `Bonjour ${e.firstName},\n\nMerci de vérifier vos horaires (${label}) et de les signer dans votre application Mon planning :\n${cfg.appUrl}${href}\n\n${cfg.senderName}`,
+        }),
+      });
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.signature_request", entityType: "establishment", entityId: establishmentId,
+      after: { period, start, end, employees: emps.map((e) => e.id) } });
+  });
+  return { sent: emps.length, label };
+}
+
+/** Journal de preuve des signatures de planning d'un salarié : période, date, compte, IP, appareil, empreinte. */
+export async function signatureLog(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  const P = schema.planningSignatures;
+  const rows = await dbx.select({ period: P.period, start: P.weekStart, end: P.periodEnd, signedAt: P.signedAt, ip: P.ip, userAgent: P.userAgent, hash: P.contentHash, account: schema.users.email })
+    .from(P).leftJoin(schema.users, eq(schema.users.id, P.userId)).where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, employeeId))).orderBy(desc(P.signedAt)).limit(60);
+  return rows.map((r) => ({ ...r, label: periodLabel(r.period as SignPeriod, r.start, r.end ?? addDays(r.start, 6)) }));
 }

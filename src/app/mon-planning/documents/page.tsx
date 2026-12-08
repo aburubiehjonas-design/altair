@@ -52,7 +52,7 @@ export default async function MyDocuments() {
   const me = await myEmployee(s.ctx);
   if (!me) return <EmptyState title="Votre compte n'est relié à aucune fiche salarié">Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.</EmptyState>;
   const [files, signatures, profile] = await Promise.all([myFiles(s.ctx), mySignatures(s.ctx), myProfile(s.ctx)]);
-  // v0.271 (Mon espace) : documents à signer et attestations à générer, repris de l'Espace salarié.
+  // v0.274 (Mon espace) : documents à signer et attestations à générer, repris de l'Espace salarié.
   const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date());
   const lastContract = profile?.contracts[0];
   const left = !profile?.current && !!lastContract?.endDate && lastContract.endDate <= todayParis();

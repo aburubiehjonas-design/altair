@@ -616,6 +616,10 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   await p.fill("#e-birthName", "Testeur");
   await p.fill("#e-ss", "2 90 02 2A 004 011 19");
   await p.fill("#e-birthDate", "1990-02-15");
+  // v0.271 : le CDI rempli depuis la trame de l'avocat exige lieu, pays de naissance et nationalité.
+  await p.fill("#e-birthPlace", "Ajaccio");
+  await p.fill("#e-birthCountry", "France");
+  await p.fill("#e-nationality", "Française");
   await p.fill("#e-addressLine", "2 avenue Fictive");
   await p.fill("#e-postalCode", "75000");
   await p.fill("#e-city", "Paris");
@@ -839,6 +843,11 @@ await step("planning : notes du jour, signatures, publication par équipe, PDF p
   // « Notes et événements » de retour sous les dates (v0.267) ; état des signatures de la semaine publiée.
   await p.locator("[data-notes-row]").waitFor();
   await p.locator("[data-signatures-summary]").waitFor();
+  // v0.272 : envoi à signer par semaine ou par mois.
+  await p.locator("[data-send-signature]").click();
+  await p.locator("[data-period-toggle]").waitFor();
+  await p.goto(BASE + "/planning?semaine=2026-11-23");
+  await p.waitForLoadState("networkidle");
   // La semaine est publiée : on retire la cuisine seule, puis on la republie.
   const cuisine = p.locator("[data-team-publish='Cuisine']");
   await cuisine.getByRole("button", { name: "Dépublier Cuisine" }).click();
@@ -865,6 +874,8 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   await p.fill("#em-addressLine", "1 rue de l'Exemple");
   await p.fill("#em-postalCode", "75000");
   await p.fill("#em-city", "Paris");
+  await p.fill("#em-urssaf", "URSSAF Île-de-France");
+  await p.fill("#em-urssafNumber", "117000000123");
   await p.click("button:has-text('Enregistrer')");
   await p.getByText("Mentions employeur enregistrées.").waitFor();
   // Signature de l'employeur tracée à la souris (v0.102), apposée ensuite sur les documents générés.
@@ -952,7 +963,7 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await m.fill("#password", "MotDePasseSalarie-2026");
   await m.fill("#confirm", "MotDePasseSalarie-2026");
   await m.click("button:has-text('Créer mon accès')");
-  // v0.271 : Espace salarié et Mon planning réunis dans l'application « Mon espace ».
+  // v0.274 : Espace salarié et Mon planning réunis dans l'application « Mon espace ».
   await m.waitForURL(/\/mon-planning$/);
   await m.goto(BASE + "/moi?date=2026-11-23");
   await m.waitForURL(/\/mon-planning\?date=2026-11-23$/);

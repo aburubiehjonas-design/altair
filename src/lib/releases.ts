@@ -17,13 +17,46 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.271.0",
+    version: "0.274.0",
     date: "2026-12-08",
     title: "Mon espace : l'application salarié complète",
     highlights: [
       { text: "L'application « Mon planning » devient « Mon espace » : planning, absences, documents et profil au même endroit, avec des onglets en bas sur téléphone et un menu à gauche sur tablette.", href: "/mon-planning" },
       { text: "Le salarié demande ses congés et ses acomptes, voit son solde, signe ses documents (pastille rouge quand il y en a un à signer) et génère son attestation employeur." },
       { text: "Sur tablette, la semaine s'affiche en sept colonnes. Les salariés qui ont l'espace complet gardent un lien vers le planning de l'équipe." },
+    ],
+  },
+  {
+    version: "0.273.0",
+    date: "2026-12-08",
+    title: "Shifts en coupure",
+    highlights: [
+      { text: "Horaires types : ajoutez une coupure (reprise et fin) à un shift prédéfini, par exemple 10h–14h30 puis 18h30–23h. Posé sur le planning, il crée les deux services du jour d'un coup.", href: "/planning/modeles" },
+      { text: "Nouveau shift : bouton « Ajouter une coupure » pour saisir la reprise à la main." },
+    ],
+    fixes: ["Ajouter un repas à un shift ne change plus sa couleur et ne supprime plus sa note."],
+  },
+  {
+    version: "0.272.0",
+    date: "2026-12-08",
+    title: "Plannings à signer par semaine ou par mois",
+    highlights: [
+      { text: "Planning › « ✍️ Envoyer à signer » : choisissez une semaine terminée ou un mois entier, cochez les salariés ; chacun reçoit un e-mail pour signer ses horaires en une fois.", href: "/planning/signatures" },
+      { text: "Le salarié trace sa signature une seule fois : ensuite il signe d'un bouton, toujours avec la même signature." },
+      { text: "Chaque signature garde sa preuve (compte, date et heure, adresse IP, appareil, horaires signés), visible sur la fiche du salarié." },
+      { text: "Le planning montre qui a signé, qui doit re-signer après un changement d'horaires, et propose de relancer." },
+      { text: "Documents signés : la date et l'heure de la signature s'affichent sous chaque signature." },
+    ],
+  },
+  {
+    version: "0.271.0",
+    date: "2026-12-08",
+    title: "Vos contrats CDI remplis tout seuls",
+    highlights: [
+      { text: "Les 21 trames de CDI de l'avocat sont intégrées à ALTAIR, une par poste. Une nouvelle version se dépose dans Administration ALTAIR › Contrats." },
+      { text: "Sur la fiche d'un salarié en CDI (35, 39 ou 42 h), le contrat sort rempli : société, salarié, date d'entrée, poste, niveau-échelon, salaire et durée du travail. En PDF à faire signer en ligne, ou en Word." },
+      { text: "S'il manque une information (numéro URSSAF, lieu de naissance…), ALTAIR la nomme et ne génère pas le contrat : aucun contrat avec un trou." },
+      { text: "Chef de rang passe en Niveau II Échelon 1, comme dans la trame de l'avocat." },
     ],
   },
   {
