@@ -31,7 +31,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const data = await getOrder(s.ctx, id);
   if (!data) notFound();
   const { order: o, supplier, lines, invoice } = data;
-  // TVA par taux d'après le taux de chaque produit (v0.289) ; un produit sans taux rend la TVA incomplète.
+  // TVA par taux d'après le taux de chaque produit (v0.290) ; un produit sans taux rend la TVA incomplète.
   const vat = orderVat(lines.map((l) => ({ lineHt: l.line.lineHt, vatRate: l.vatRate })));
   const status = o.status as OrderStatus;
   const canManage = hasPermission(s.ctx, "purchases.manage");

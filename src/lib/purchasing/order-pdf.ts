@@ -30,7 +30,7 @@ export interface OrderPdfData {
   customerRef?: string | null;
   lines: OrderPdfLine[];
   linesHt: string; deliveryFeeHt: string | null; totalHt: string;
-  /** TVA par taux d'après les produits (v0.289) ; TOTAL TTC imprimé seulement si tous les produits ont un taux et sans frais de livraison. */
+  /** TVA par taux d'après les produits (v0.290) ; TOTAL TTC imprimé seulement si tous les produits ont un taux et sans frais de livraison. */
   vat?: { rates: { label: string; vat: string }[]; missing: number };
   comment: string | null;
   issuer: string;

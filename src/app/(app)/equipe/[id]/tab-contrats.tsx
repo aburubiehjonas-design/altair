@@ -13,10 +13,11 @@ import { DPAE_STATE_LABEL, dpaeState } from "@/lib/compliance/rules";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { AddContractForm, EndContractForm } from "../contract-forms";
+import { AddContractForm, CorrectContractForm, EndContractForm } from "../contract-forms";
 import { recordDpaeAction } from "../actions";
 import { attachDpaeReceiptAction, declareDpaeAction } from "../dpae-actions";
 import { addTransportAction, deleteCoverageAction, deleteTransportAction, rectifyContractAction } from "../fiche-actions";
+import { deleteContractAction } from "../actions";
 import { CoverageForm } from "./fiche-forms";
 import { Drawer, EmptyRows, KeyValues, LockedField, Menu, Modal, Section, pillButton, softTable } from "./fiche-parts";
 import type { schema } from "@/lib/db/pool";
@@ -62,25 +63,33 @@ export async function ContratsTab({ ctx, employee: e, contracts, current, chains
   const covShown = coverages.filter((c) => periodOf(c, today) === period);
   const contractLabel = (id: string | null) => { const c = contracts.find((x) => x.id === id); return c ? `${contractKindLabel(c.kind)} du ${day(rootOf(c).startDate)}` : "Sans contrat précisé"; };
   const options = chains.map(({ root, versions }) => ({ id: versions[versions.length - 1]!.id, label: `${contractKindLabel(root.kind)} du ${day(root.startDate)}` }));
-  const flash = sp.ok === "rectifie" ? "Contrat rectifié. L'ancienne et la nouvelle version sont inscrites au journal." : sp.ok === "mutuelle" ? "Mutuelle enregistrée." : sp.ok === "transport" ? "Indemnité de transport enregistrée." : null;
+  // v0.289 : un contrat qui commence plus tard (ex. date de début saisie à demain par erreur) reste visible et corrigeable.
+  const upcoming = current ? null : [...contracts].filter((c) => c.startDate > today && !contracts.some((x) => x.amendsId === c.id)).sort((a, b) => a.startDate.localeCompare(b.startDate))[0] ?? null;
+  const shown = current ?? upcoming;
+  const isLast = (c: Contract) => !contracts.some((x) => x.amendsId === c.id);
+  const target = (win === "corriger" || win === "supprimer") ? contracts.find((c) => c.id === sp.contrat) ?? null : null;
+  const flash = sp.ok === "corrige" ? "Contrat corrigé. L'ancienne et la nouvelle saisie sont inscrites au journal." : sp.ok === "supprime" ? "Contrat supprimé. La saisie supprimée reste au journal." : sp.ok === "rectifie" ? "Contrat rectifié. L'ancienne et la nouvelle version sont inscrites au journal." : sp.ok === "mutuelle" ? "Mutuelle enregistrée." : sp.ok === "transport" ? "Indemnité de transport enregistrée." : null;
   const name = `${e.firstName}`;
   return (
     <div className="space-y-6">
       {flash && <Alert tone="success" title={flash} />}
       <h2 className="font-display text-[24px] font-bold tracking-[-0.02em] text-fg">Contrats</h2>
 
-      <Section icon={<FileText />} title={current ? "Contrat en cours" : "Aucun contrat en cours"} action={current ? (
+      <Section icon={<FileText />} title={current ? "Contrat en cours" : upcoming ? `Contrat à venir · à partir du ${day(rootOf(upcoming).startDate)}` : "Aucun contrat en cours"} action={shown ? (
         <Menu label="Actions" icon={<MoreHorizontal className="h-4 w-4" aria-hidden />} testId="contrat-actions" items={[
-          { href: `${base}&fenetre=detail&contrat=${current.id}`, label: "Afficher le détail", icon: <Eye /> },
-          ...(editable ? [
+          { href: `${base}&fenetre=detail&contrat=${shown.id}`, label: "Afficher le détail", icon: <Eye /> },
+          ...(editable && current ? [
             { href: `${base}&fenetre=changement`, label: "Déclarer un changement", icon: <Pencil /> },
             { href: `${base}&fenetre=terminer`, label: "Terminer le contrat", icon: <MinusCircle />, danger: true },
           ] : []),
+          // v0.289 : erreur de saisie (date, poste, salaire…) corrigée sans avenant, tant que le contrat n'est pas signé.
+          ...(canManage ? [{ href: `${base}&fenetre=corriger&contrat=${shown.id}`, label: "Corriger la saisie", icon: <Pencil /> }] : []),
+          ...(canManage && isLast(shown) ? [{ href: `${base}&fenetre=supprimer&contrat=${shown.id}`, label: "Supprimer (saisi par erreur)", icon: <MinusCircle />, danger: true }] : []),
           // v0.283 : contrat déjà terminé à une date à venir → le suivant se saisit dès maintenant.
-          ...(canManage && current.endDate ? [{ href: `${base}&fenetre=nouveau`, label: "Nouveau contrat après celui-ci", icon: <Pencil /> }] : []),
+          ...(canManage && current?.endDate ? [{ href: `${base}&fenetre=nouveau`, label: "Nouveau contrat après celui-ci", icon: <Pencil /> }] : []),
         ]} />
       ) : undefined}>
-        {current ? <KeyValues rows={contractRows(current, rootOf(current).startDate)} /> : (
+        {shown ? <KeyValues rows={contractRows(shown, rootOf(shown).startDate)} /> : (
           canManage ? <div className="max-w-3xl" data-new-contract><p className="mb-4 text-sm text-muted">{contracts.length ? (e.archivedAt ? "Le dernier contrat est terminé et le salarié est sorti des effectifs. Un nouveau contrat le réintègre (réembauche)." : "Le dernier contrat est terminé. Saisissez un nouveau contrat pour une réembauche.") : "Saisissez le premier contrat : il sert au planning, à la paie, à la DPAE et aux documents."}</p><AddContractForm employeeId={e.id} /></div>
             : <p className="text-sm text-muted">Aucun contrat en cours.</p>
         )}
@@ -98,7 +107,10 @@ export async function ContratsTab({ ctx, employee: e, contracts, current, chains
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <p className="flex items-center gap-3"><span aria-hidden className="grid h-9 w-9 place-items-center rounded-[10px] bg-surface-2 text-muted"><FileText className="h-4 w-4" /></span>
                           <span><span className="block text-xs text-muted">{longDay(v.startDate)}</span><span className="text-sm text-fg">{i === 0 ? "Nouveau contrat" : `Avenant n° ${i}`}</span>{v.id === current?.id && <Badge tone="success" className="ml-2">En cours</Badge>}</span></p>
-                        <Link href={`${base}&fenetre=detail&contrat=${v.id}`} scroll={false} className="text-xs font-semibold text-accent hover:underline">Afficher le détail</Link>
+                        <span className="flex gap-3">
+                          {canManage && <Link href={`${base}&fenetre=corriger&contrat=${v.id}`} scroll={false} className="text-xs font-semibold text-muted hover:text-accent hover:underline" data-correct-link>Corriger la saisie</Link>}
+                          <Link href={`${base}&fenetre=detail&contrat=${v.id}`} scroll={false} className="text-xs font-semibold text-accent hover:underline">Afficher le détail</Link>
+                        </span>
                       </div>
                       <div className="ml-12"><KeyValues rows={contractRows(v, root.startDate)} /></div>
                     </div>
@@ -230,6 +242,23 @@ export async function ContratsTab({ ctx, employee: e, contracts, current, chains
         <Modal title="Nouveau contrat" closeHref={base}>
           <p className="mb-4 text-sm text-muted">Le contrat en cours se termine le {day(current.endDate)}. Le nouveau contrat commence après cette date.</p>
           <AddContractForm employeeId={e.id} />
+        </Modal>
+      )}
+      {win === "corriger" && target && canManage && (
+        <Modal title={target.amendsId ? "Corriger la saisie de l'avenant" : "Corriger la saisie du contrat"} closeHref={base} wide>
+          <CorrectContractForm employeeId={e.id} contract={{ id: target.id, values: target }} isAmendment={!!target.amendsId} hasNext={!isLast(target)} />
+        </Modal>
+      )}
+      {win === "supprimer" && target && canManage && (
+        <Modal title={target.amendsId ? "Supprimer l'avenant saisi par erreur" : "Supprimer le contrat saisi par erreur"} closeHref={base}>
+          {isLast(target) ? (
+            <ActionForm action={deleteContractAction} hidden={{ employeeId: e.id, contractId: target.id }} submit="Supprimer" className="space-y-3"
+              confirm="Supprimer définitivement cette saisie ? Elle reste inscrite au journal."
+              buttonClass="inline-flex h-10 items-center rounded-full bg-danger px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+              <p className="text-sm text-muted">{target.amendsId ? "La version précédente retrouve sa date de fin d'origine." : "Seulement un contrat jamais signé et sans DPAE enregistrée."} Pour un contrat réel qui s&apos;arrête, utilisez plutôt « Terminer le contrat ».</p>
+              <div><Label htmlFor="del-reason" required>Motif</Label><Input id="del-reason" name="reason" maxLength={500} placeholder="Ex. contrat saisi en double" /></div>
+            </ActionForm>
+          ) : <p className="text-sm text-muted">Supprimez d&apos;abord l&apos;avenant qui suit.</p>}
         </Modal>
       )}
       {win === "terminer" && current && editable && (

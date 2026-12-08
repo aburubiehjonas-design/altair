@@ -50,7 +50,7 @@ export const productSchema = z.object({
   barcode: z.string().max(40).optional().nullable().superRefine((v, c) => { try { normalizeBarcode(v); } catch (e) { c.addIssue({ code: "custom", message: (e as Error).message }); } })
     .transform((v) => (v === undefined ? undefined : normalizeBarcode(v))),
   catalogPriceHt: decimalStr("Prix catalogue", 6),
-  /** Taux de TVA (v0.289) : absent = inchangé, vide = à choisir. */
+  /** Taux de TVA (v0.290) : absent = inchangé, vide = à choisir. */
   vatRate: productVatField,
   allergens: z.array(z.string()).max(14).optional().default([]).transform((v) => normalizeAllergens(v)),
   allergenTraces: z.array(z.string()).max(14).optional().default([]).transform((v) => normalizeAllergens(v)),

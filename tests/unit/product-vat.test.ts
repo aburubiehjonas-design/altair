@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeProductVat, orderVat, suggestProductVat, vatOptionValue } from "@/lib/purchasing/product-vat";
 
-describe("TVA des produits achetés (v0.289)", () => {
+describe("TVA des produits achetés (v0.290)", () => {
   it("accepte 0, 5,5, 10 et 20 % sous toutes leurs écritures, refuse les autres", () => {
     expect(normalizeProductVat("5,5")).toBe("0.0550");
     expect(normalizeProductVat("5,5 %")).toBe("0.0550");

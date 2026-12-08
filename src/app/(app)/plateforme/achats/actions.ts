@@ -125,7 +125,7 @@ export async function setOfferHiddenRestaurantsAction(_p: FormState, f: FormData
     return done(r.hidden ? `Masqué pour ${r.hidden} restaurant${r.hidden > 1 ? "s" : ""} sur ${r.total}, proposé aux autres.` : "Proposé à tous les restaurants.");
   } catch (e) { return fail(e); }
 }
-/** Propose un taux de TVA aux produits de la base qui n'en ont pas (v0.289). */
+/** Propose un taux de TVA aux produits de la base qui n'en ont pas (v0.290). */
 export async function fillCatalogVatAction(_p: FormState): Promise<FormState> {
   const a = await manager();
   try {

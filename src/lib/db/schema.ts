@@ -623,7 +623,7 @@ export const platformCatalogItems = pgTable("platform_catalog_items", {
   family: text("family"),
   packLabel: text("pack_label"),
   packSize: numeric("pack_size", { precision: 19, scale: 4 }),
-  /** Taux de TVA d'achat (v0.289) : 0, 0,055, 0,10 ou 0,20 ; null = à choisir. */
+  /** Taux de TVA d'achat (v0.290) : 0, 0,055, 0,10 ou 0,20 ; null = à choisir. */
   vatRate: numeric("vat_rate", { precision: 6, scale: 4 }),
   /** Masqué : n'est plus proposé aux nouveaux abonnés ; les restaurants qui l'ont déjà le gardent. */
   hiddenAt: timestamp("hidden_at", { withTimezone: true }),
@@ -759,7 +759,7 @@ export const purchaseItems = pgTable("purchase_items", {
   /** Conditionnement d'achat : libellé (Colis, Carton…) et nombre d'unités de stock qu'il contient. */
   packLabel: text("pack_label"),
   packSize: numeric("pack_size", { precision: 19, scale: 4 }),
-  /** Taux de TVA d'achat (v0.289) : 0, 0,055, 0,10 ou 0,20 ; null = à choisir (Donnée manquante). */
+  /** Taux de TVA d'achat (v0.290) : 0, 0,055, 0,10 ou 0,20 ; null = à choisir (Donnée manquante). */
   vatRate: numeric("vat_rate", { precision: 6, scale: 4 }),
   defaultSupplierId: uuid("default_supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
   supplierRef: text("supplier_ref"),

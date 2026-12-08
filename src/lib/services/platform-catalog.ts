@@ -48,7 +48,7 @@ export const catalogItemSchema = z.object({
   family: z.string().trim().max(60).optional().nullable().transform((v) => v || null),
   packLabel: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
   packSize,
-  /** Taux de TVA (v0.289) : absent = inchangé, vide = à choisir. */
+  /** Taux de TVA (v0.290) : absent = inchangé, vide = à choisir. */
   vatRate: productVatField,
 }).transform((v) => ({ ...v, packLabel: v.packSize ? v.packLabel ?? "Colis" : null, packSize: v.packSize ? new D(v.packSize).toFixed(4) : null }));
 export type CatalogItemInput = z.input<typeof catalogItemSchema>;
@@ -96,7 +96,7 @@ async function propagateUpdate(tx: Tx, before: CatalogRow, after: Values, userId
 }
 
 const sameRate = (a: string | null, b: string | null) => (a === null ? b === null : b !== null && new D(a).eq(b));
-/** Reporte le taux de TVA d'un produit de la base chez les restaurants qui ont encore l'ancien taux ou aucun (v0.289). */
+/** Reporte le taux de TVA d'un produit de la base chez les restaurants qui ont encore l'ancien taux ou aucun (v0.290). */
 async function propagateVat(tx: Tx, before: CatalogRow, rate: string | null, userId: string): Promise<number> {
   if (sameRate(before.vatRate, rate)) return 0;
   const I = schema.purchaseItems;
@@ -112,7 +112,7 @@ async function propagateVat(tx: Tx, before: CatalogRow, rate: string | null, use
 }
 
 /**
- * Propose un taux aux produits de la base qui n'en ont pas (v0.289) : alimentaire 5,5 %, boisson alcoolisée 20 %, autre
+ * Propose un taux aux produits de la base qui n'en ont pas (v0.290) : alimentaire 5,5 %, boisson alcoolisée 20 %, autre
  * boisson 5,5 %, entretien et autres 20 %. Chaque taux reste modifiable ; reporté chez les restaurants sans taux.
  */
 export async function fillCatalogVatUnscoped(userId: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {

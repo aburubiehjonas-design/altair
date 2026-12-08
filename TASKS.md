@@ -2,8 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Achats : TVA par produit (0 / 5,5 / 10 / 20 %), proposition automatique pour la Base Achats, TVA et TTC sur les commandes et le PDF (v0.289).
+- [x] Achats : TVA par produit (0 / 5,5 / 10 / 20 %), proposition automatique pour la Base Achats, TVA et TTC sur les commandes et le PDF (v0.290).
 - [ ] TVA des frais de livraison sur le bon de commande (taux à confirmer par le porteur ou l'expert-comptable).
+- [x] Corriger ou supprimer un contrat ou un avenant saisi par erreur (dates comprises), tant qu'il n'est pas signé ; « Contrat à venir » affiché (v0.289).
 - [x] Fournisseurs : masquer un fournisseur de la Base Achats pour un, plusieurs ou aucun restaurant ; bouton « Trouver les logos » retiré (v0.288).
 - [x] Signataire de l'établissement (signature, paraphe, tampon), signature et tampon glissés sur le document, paraphes sur les contrats, « Ma signature » du salarié ; mentions employeur dans Administration › établissement (v0.286).
 - [ ] Trames de l'avocat pour les avenants et attestations (à envoyer par le porteur).

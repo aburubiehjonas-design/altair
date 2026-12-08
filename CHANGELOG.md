@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.289.0] — 08/12/2026 — Achats : TVA par produit (0 / 5,5 / 10 / 20 %)
+## [0.290.0] — 08/12/2026 — Achats : TVA par produit (0 / 5,5 / 10 / 20 %)
 
 ### Ajouté (Jonas, 08/12/2026 : « pour les produits dans achat mettre les TVA en % car certains produits à 0, 5,5, 10, 20 »)
 - Migration 0174 : `vat_rate` (fraction, null = à choisir) sur `platform_catalog_items` et `purchase_items`, contrainte 0 / 0,055 / 0,10 / 0,20. Aucune valeur inventée : un produit sans taux reste « TVA à choisir ».
@@ -9,6 +9,13 @@
 - **Base Achats › TVA des produits** : « Proposer la TVA des produits sans taux » (`fillCatalogVat`, audit `platform.catalog_vat_fill`).
 - **Bon de commande** (écran et PDF) : TVA par taux et total TTC sous le total HT, calculés d'après le taux actuel de chaque produit. TTC affiché « hors TVA des frais de livraison » quand il y a des frais (non imprimé sur le PDF dans ce cas) ; « Donnée manquante » si un produit n'a pas de taux.
 - Tests : `tests/unit/product-vat.test.ts`, `tests/integration/platform-vat.test.ts`.
+
+## [0.289.0] — 08/12/2026 — Corriger ou supprimer un contrat saisi par erreur
+
+### Corrigé (Jonas, 08/12/2026 : « j'ai créé un contrat mais je me suis trompé sur la date, j'ai mis demain et c'était aujourd'hui : impossible de changer ? »)
+- Fiche salarié › Contrats : **« Corriger la saisie »** sur chaque contrat et avenant (menu Actions et liste « Tous les contrats et avenants ») : tous les champs, dates comprises, avec un motif. La correction remplace la saisie (pas d'avenant) ; l'avant, l'après et le motif sont au journal (`correctContract`, audit `contract.correct`). Un avenant corrigé déplace la fin de la version précédente à la veille. Refusé si le contrat est signé par le salarié (le terminer ou faire un avenant), ou sur un mois clôturé ; une demande de signature en attente est annulée.
+- **« Supprimer (saisi par erreur) »** : la dernière version seulement, jamais signée, sans DPAE enregistrée ; un avenant supprimé rend à la version précédente sa date de fin (`deleteContract`, audit `contract.delete`).
+- Un contrat qui commence plus tard (ex. demain) s'affiche « Contrat à venir » avec ses actions, au lieu de « Aucun contrat en cours » sans moyen d'agir.
 
 ## [0.288.0] — 08/12/2026 — Fournisseurs : masquer par restaurant ; « Trouver les logos » retiré
 

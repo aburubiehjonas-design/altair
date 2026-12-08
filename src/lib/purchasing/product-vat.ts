@@ -3,7 +3,7 @@ import { D, Money, fromHT, parseVatRate } from "@/lib/finance";
 import { formatVatRate } from "@/lib/finance/format";
 
 /**
- * Taux de TVA d'un produit acheté (v0.289, demande du porteur du 08/12/2026 : « mettre les TVA en % car certains produits
+ * Taux de TVA d'un produit acheté (v0.290, demande du porteur du 08/12/2026 : « mettre les TVA en % car certains produits
  * à 0, 5,5, 10, 20 »). Stockés en fraction (0.055) ; null = pas encore choisi (« Donnée manquante », jamais 0 par défaut).
  */
 export const PRODUCT_VAT_RATES = ["0", "0.055", "0.10", "0.20"] as const;

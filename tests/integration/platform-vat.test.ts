@@ -19,7 +19,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("TVA des produits de la base (v0.289)", () => {
+describe("TVA des produits de la base (v0.290)", () => {
   it("le taux de la base arrive chez le restaurant, change tant qu'il ne l'a pas modifié, et « Proposer » remplit les manquants", async () => {
     const { item } = await createCatalogItem(ADMIN.userId, { name: "Crème exemple", unit: "L", category: "food", vatRate: "5,5" });
     expect(Number((await itemOf(R1.org.id, item.id)).vatRate)).toBe(0.055);
