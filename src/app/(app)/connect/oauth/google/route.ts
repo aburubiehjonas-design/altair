@@ -4,6 +4,9 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { beginGoogleConnect, GoogleAccountError } from "@/lib/services/google-account";
 
 const GOOGLE_FLOW_COOKIE = "altair_google_oauth";
+const GOOGLE_BACK_COOKIE = "altair_google_back";
+/** Page où revenir (v0.280) : seulement la connexion Google du module Marketing ; sinon « Comptes à relier ». */
+const safeBack = (v: string | null) => (v === "/reputation/google" ? v : null);
 
 /** « Se connecter avec Google » : prépare la demande (état + PKCE dans un cookie chiffré) et envoie vers la page de Google. */
 export async function GET(req: Request) {
@@ -12,10 +15,15 @@ export async function GET(req: Request) {
   if (!hasPermission(s.ctx, "connect.manage")) return new Response("Accès refusé", { status: 403 });
   try {
     const { url, cookie } = beginGoogleConnect(s.ctx);
-    (await cookies()).set(GOOGLE_FLOW_COOKIE, cookie, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/connect/oauth", maxAge: 600 });
+    const jar = await cookies();
+    const opts = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/connect/oauth", maxAge: 600 };
+    jar.set(GOOGLE_FLOW_COOKIE, cookie, opts);
+    const back = safeBack(new URL(req.url).searchParams.get("retour"));
+    if (back) jar.set(GOOGLE_BACK_COOKIE, back, opts); else jar.delete({ name: GOOGLE_BACK_COOKIE, path: "/connect/oauth" });
     return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store" } });
   } catch (e) {
     const msg = e instanceof GoogleAccountError ? e.message : "Connexion Google impossible pour le moment.";
-    return Response.redirect(new URL(`/connect/comptes?erreur=${encodeURIComponent(msg)}`, req.url), 302);
+    const back = safeBack(new URL(req.url).searchParams.get("retour")) ?? "/connect/comptes";
+    return Response.redirect(new URL(`${back}?erreur=${encodeURIComponent(msg)}`, req.url), 302);
   }
 }

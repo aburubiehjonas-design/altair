@@ -35,7 +35,7 @@ export async function saveGooglePostSettingsAction(_p: FormState, f: FormData): 
     r = await saveGooglePostSettings(s.ctx, str(f, "establishmentId"), {
       enabled: on(f, "enabled"), scheduleMode: str(f, "scheduleMode") as "weekdays", weekdays: f.getAll("weekdays").map(String) as unknown as number[], perWeek: str(f, "perWeek") as unknown as number,
       postTime: str(f, "postTime"), leadHours: str(f, "leadHours") as unknown as number, srcMenu: on(f, "srcMenu"), srcEvents: on(f, "srcEvents"), srcHours: on(f, "srcHours"),
-      srcBestSellers: on(f, "srcBestSellers"), srcSeasonal: on(f, "srcSeasonal"), srcReviews: on(f, "srcReviews"), reviewMinRating: str(f, "reviewMinRating") as unknown as number,
+      srcBestSellers: on(f, "srcBestSellers"), srcSeasonal: on(f, "srcSeasonal"), srcReviews: on(f, "srcReviews"), srcPhotos: on(f, "srcPhotos"), reviewMinRating: str(f, "reviewMinRating") as unknown as number,
       defaultCtaType: str(f, "defaultCtaType"), defaultCtaUrl: str(f, "defaultCtaUrl"), language: (str(f, "language") || "fr") as "fr",
     });
   } catch (e) { return fail(e); }

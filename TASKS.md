@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing › Google (lot M2, v0.280) : sous-menu, tutoriel de connexion, mots-clés par note, actualités avec mes photos, 51 sites. Reste : accès Google Business Profile (porteur, fin de projet), puis lot M3 Instagram.
 - [x] Marketing › Canva dans Ma carte et Affichage (v0.279) ; reste : créer l'application Canva d'ALTAIR et la faire valider (porteur, guide DEPLOYMENT.md).
 - [x] Marketing › Ma carte : dépôt des cartes de plus de 5 Mo et des cartes avec fondus (v0.278).
 - [x] Marketing › Affichage : vignettes des modèles (v0.277).

@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.280.0",
+    date: "2026-12-08",
+    title: "Marketing › Google : avis, actualités avec vos photos, référencement",
+    highlights: [
+      { text: "Nouveau sous-menu Google dans Marketing : avis, règles de réponse, actualités, mes photos, référencement et connexion Google, au même endroit.", href: "/reputation" },
+      { text: "Un tutoriel pas à pas vous aide à relier votre fiche Google (créer ou revendiquer la fiche, se connecter, choisir l'établissement) ; il disparaît une fois relié.", href: "/reputation/google" },
+      { text: "Réponses aux avis : ajoutez des mots-clés par note (par exemple « brunch », « terrasse ») ; ALTAIR les glisse dans la réponse avec le prénom du client.", href: "/reputation/reponses" },
+      { text: "Mes photos : déposez vos photos (20 d'un coup si vous voulez) ; chaque actualité Google part avec une photo, jamais deux fois la même avant d'avoir utilisé toutes les autres.", href: "/reputation/photos" },
+      { text: "Référencement : 51 sites où inscrire le restaurant, dont les titres-restaurant (Edenred, Pluxee, Swile, Up) et les événements.", href: "/referencement#sites" },
+    ],
+  },
+  {
     version: "0.279.0",
     date: "2026-12-08",
     title: "Canva dans Ma carte et Affichage",

@@ -19,6 +19,7 @@ export const GOOGLE_POST_SOURCES = {
   meilleures_ventes: "Plats les plus vendus",
   saison: "Moment de l'année",
   avis: "Avis client",
+  photo: "Mes photos",
 } as const;
 export type GooglePostSource = keyof typeof GOOGLE_POST_SOURCES;
 export const sourceLabel = (s: string) => (GOOGLE_POST_SOURCES as Record<string, string>)[s] ?? s;
@@ -125,7 +126,8 @@ export type PostFacts =
   | { source: "horaires"; key: string; day: string; closed: boolean; note: string | null }
   | { source: "meilleures_ventes"; key: string; items: string[] }
   | { source: "saison"; key: string; moment: SeasonalMoment }
-  | { source: "avis"; key: string; rating: number; excerpt: string };
+  | { source: "avis"; key: string; rating: number; excerpt: string }
+  | { source: "photo"; key: string; title: string; mediaId: string };
 
 export interface EstablishmentInfo { name: string; city: string | null; today: string }
 export interface GeneratedDraft { topicType: LocalPostTopic; summary: string; rationale: string }
@@ -143,6 +145,7 @@ export function factLines(f: PostFacts, e: EstablishmentInfo): string[] {
     case "meilleures_ventes": return [`Plats les plus vendus ces 4 dernières semaines : ${list(f.items)}`];
     case "saison": return [`Moment de l'année : ${f.moment.label} (${frLongDay(f.moment.day, e.today)})`, f.moment.hint];
     case "avis": return [`Avis client ${f.rating} étoiles (extrait anonyme) : « ${f.excerpt} »`];
+    case "photo": return [`Photo de l'établissement (jamais publiée sur Google) : ${f.title}`];
   }
 }
 
@@ -177,6 +180,10 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
       summary = `Merci à nos clients ! « ${f.excerpt} » (avis ${f.rating} étoiles). Toute l'équipe de ${e.name} vous attend.`;
       rationale = `Avis récent de ${f.rating} étoiles (extrait anonyme).`;
       break;
+    case "photo":
+      summary = `${cap(f.title)} : à découvrir chez ${at}. Venez en profiter, nous vous attendons !`;
+      rationale = "Photo de votre photothèque, jamais encore publiée sur Google.";
+      break;
   }
   return { topicType: "STANDARD", summary: clip(summary.replace(/\s+/g, " ").trim()), rationale };
 }
@@ -193,7 +200,7 @@ export function anonymizeReviewExcerpt(text: string, author: string | null): str
 }
 
 /** Rotation des sources : une information pratique (fermeture) d'abord, puis un événement, puis la source la moins récente. */
-const ROTATION: readonly GooglePostSource[] = ["menu_du_jour", "meilleures_ventes", "avis", "saison"];
+const ROTATION: readonly GooglePostSource[] = ["menu_du_jour", "meilleures_ventes", "photo", "avis", "saison"];
 export function pickSource(candidates: PostFacts[], recentSources: string[]): PostFacts | null {
   if (!candidates.length) return null;
   const urgent = candidates.find((c) => c.source === "horaires") ?? candidates.find((c) => c.source === "evenement");
@@ -201,6 +208,20 @@ export function pickSource(candidates: PostFacts[], recentSources: string[]): Po
   const lastUse = (s: string) => { const i = recentSources.indexOf(s); return i < 0 ? Number.MAX_SAFE_INTEGER : i; };
   const sorted = [...candidates].sort((a, b) => lastUse(b.source) - lastUse(a.source) || ROTATION.indexOf(a.source) - ROTATION.indexOf(b.source));
   return sorted[0] ?? null;
+}
+
+/**
+ * Titre de photo utilisable comme sujet d'actualité : un vrai nom (« Burger maison »), pas un nom de fichier d'appareil
+ * (« IMG_1234.jpg », « DSC0042 », « photo 3 »). Renvoie le titre nettoyé, ou null.
+ */
+export function photoSubject(title: string | null | undefined): string | null {
+  const t = (title ?? "").replace(/\.(jpe?g|png|webp|heic|gif)$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
+  if (t.length < 3 || t.length > 80) return null;
+  if (/^(img|dsc|dscn|dcim|pxl|photo|image|whatsapp image|wa|snapchat|mvimg|p)[\s-]*[\d\s.:-]+$/i.test(t)) return null;
+  if (/^(screenshot|capture d['’]écran|capture)\b/i.test(t)) return null;
+  if (!/\p{L}{3,}/u.test(t) || /^[\d\s-]+$/.test(t)) return null;
+  if (/^[0-9a-f-]{16,}$/i.test(t)) return null;
+  return t;
 }
 
 /* ──────────────── Moments de l'année (calendrier fixe, K-232) ──────────────── */
