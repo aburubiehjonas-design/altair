@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.269.0",
+    date: "2026-12-08",
+    title: "Vos contrats CDI remplis tout seuls",
+    highlights: [
+      { text: "Les 21 trames de CDI de l'avocat sont intégrées à ALTAIR, une par poste. Une nouvelle version se dépose dans Administration ALTAIR › Contrats." },
+      { text: "Sur la fiche d'un salarié en CDI (35, 39 ou 42 h), le contrat sort rempli : société, salarié, date d'entrée, poste, niveau-échelon, salaire et durée du travail. En PDF à faire signer en ligne, ou en Word." },
+      { text: "S'il manque une information (numéro URSSAF, lieu de naissance…), ALTAIR la nomme et ne génère pas le contrat : aucun contrat avec un trou." },
+      { text: "Chef de rang passe en Niveau II Échelon 1, comme dans la trame de l'avocat." },
+    ],
+  },
+  {
     version: "0.268.0",
     date: "2026-12-08",
     title: "Acomptes, repas et signature du planning",

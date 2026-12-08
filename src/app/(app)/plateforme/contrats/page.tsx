@@ -12,15 +12,15 @@ export const metadata: Metadata = { title: "Administration ALTAIR · Contrats" }
 export const dynamic = "force-dynamic";
 
 /**
- * Trames de contrats de l'avocat (v0.268) : un CDI Word par poste de la liste, zones à compléter en rouge.
- * Déposées ici une fois (zip ou .docx), elles servent à tous les restaurants ; elles restent privées (base, pas le code).
+ * Trames de contrats de l'avocat (v0.269) : un CDI Word par poste de la liste, zones à compléter en rouge.
+ * Les 21 trames sont intégrées (dossier `trames/cdi`) ; une nouvelle version déposée ici (zip ou .docx) remplace celle du poste, pour tous les restaurants.
  */
 export default async function PlatformContractsPage() {
   const s = await requirePage();
   const access = await platformAccess(s.user.id);
   if (!access || (!access.admin && !access.poles.includes("rh"))) notFound();
   const rows = await listTrames(s.user.id);
-  const done = rows.filter((r) => r.trame).length;
+  const done = rows.filter((r) => r.trame || r.builtIn).length;
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
@@ -41,11 +41,11 @@ export default async function PlatformContractsPage() {
                     <td>{r.trame ? (
                       <><Badge tone="success">Déposée</Badge><p className="mt-1 text-xs text-muted">{r.trame.fileName} · {dateTimeFr(r.trame.uploadedAt)}</p>
                         {r.trame.trameTitle !== r.position && <p className="text-xs text-muted">Intitulé de la trame : {r.trame.trameTitle}</p>}</>
-                    ) : <Badge tone="neutral">Modèle ALTAIR</Badge>}</td>
-                    <td>{r.trame && (
+                    ) : r.builtIn ? (<><Badge tone="success">Intégrée</Badge><p className="mt-1 text-xs text-muted">{r.builtIn.fileName}</p></>) : <Badge tone="neutral">Modèle ALTAIR</Badge>}</td>
+                    <td>{(r.trame || r.builtIn) && (
                       <div className="flex gap-1.5">
                         <a href={`/plateforme/contrats/trame?${new URLSearchParams({ poste: r.position }).toString()}`} className={iconButton}>Word</a>
-                        <ActionForm action={deleteTrameAction} hidden={{ position: r.position }} submit="Retirer" pending="…" buttonClass={iconButton} className="space-y-0" confirm={`Retirer la trame ${r.position} ?`} />
+                        {r.trame && <ActionForm action={deleteTrameAction} hidden={{ position: r.position }} submit="Retirer" pending="…" buttonClass={iconButton} className="space-y-0" confirm={`Retirer la trame déposée pour ${r.position} ?`} />}
                       </div>
                     )}</td>
                   </tr>
@@ -58,7 +58,7 @@ export default async function PlatformContractsPage() {
           <CardTitle>Déposer les trames</CardTitle>
           <ActionForm action={uploadTramesAction} submit="Déposer" pending="Contrôle des trames…" reset>
             <input type="file" name="files" multiple accept=".zip,.docx,application/zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="block w-full text-sm" aria-label="Zip ou fichiers Word des trames" />
-            <p className="text-xs text-muted">Le zip de l&apos;avocat ou des .docx. ALTAIR reconnaît le poste écrit à l&apos;article 2 et vérifie chaque zone rouge. Une trame redéposée remplace l&apos;ancienne.</p>
+            <p className="text-xs text-muted">Les 21 trames de l&apos;avocat sont déjà intégrées. Pour une nouvelle version : le zip ou des .docx ; ALTAIR reconnaît le poste écrit à l&apos;article 2, vérifie chaque zone rouge, et la trame déposée remplace celle du poste.</p>
           </ActionForm>
         </Card>
       </div>

@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.269.0] — 08/12/2026 — Contrats CDI remplis depuis les trames de l'avocat
+
+### Ajouté (Jonas, 08/12/2026 : « les trames de contrats CDI pour l'ensemble des 21 postes du groupe (hors cadres) basées sur 42 heures, adaptables à 35 ou 39 heures […] les informations en rouge sont à compléter pour chaque embauche »)
+- **Administration ALTAIR › Contrats** (`/plateforme/contrats`, super-administrateur et pôle RH & Planning) : dépôt du zip de l'avocat ou de fichiers .docx ; chaque trame est reconnue par le poste écrit à l'article 2, reliée à la liste des 21 postes (« Chef hôtesse » → « Responsable hôtesse ») et refusée si une zone rouge est inconnue. Les 21 trames de l'avocat sont **intégrées** à ALTAIR (dossier `trames/cdi`, copié dans l'image ; Jonas, 08/12 : « pose directement les trames, pas besoin d'être privées ») ; une trame déposée (table de plateforme `platform_contract_trames`, migration `0166_trames_contrats`) remplace celle du poste (ADR-235).
+- **Contrat CDI** (fiche salarié › Documents) : pour un poste de la liste à 35, 39 ou 42 h, ALTAIR remplit la trame (`src/lib/team/contract-trames.ts`) : société, enseigne, adresse, RCS/SIREN, représentant et sa civilité, URSSAF et numéro de cotisant, salarié (nom, adresse, naissance, nationalité, NIR), date d'entrée, poste, niveau-échelon, salaire brut mensuel ; 42 h → 39 h (169 h) ou 35 h (151,67 h, sans la clause d'heures supplémentaires incluses) ; « Combo » → « ALTAIR » ; « JBG » → enseigne de l'établissement ; signatures en deux colonnes avec la signature de l'employeur. PDF pour la signature électronique et bouton « Word (.docx) » avec la trame d'origine remplie, zones repassées en noir.
+- Une information absente bloque la génération et est listée (« 0 faute ») ; sans trame (ou hors 35/39/42 h), le modèle ALTAIR reste utilisé.
+
+### Modifié
+- Chef de rang : Niveau II, Échelon 1 (comme la trame ; choix du porteur du 08/12).
+
 ## [0.268.0] — 08/12/2026 — Acomptes, saisies sur salaire, repas dans l'export, signature hebdomadaire du planning
 
 ### Ajouté (Jonas, 08/12/2026 : « dans export ajouter acompte, et un autre saisie sur salaire, rajouter aussi avantage en nature à la journée et une case pour le nombre par mois » ; « demande d'acompte peut être faite par le salarié » ; « signature chaque semaine pour signer leurs plannings, alerte si non signé » ; « dans le planning rajouter en dessous des jours et dates notes ou événements » ; « avoir un émoticône dans le shift pour avantage en nature » ; maquette validée par carte)

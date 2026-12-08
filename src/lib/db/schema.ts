@@ -4363,9 +4363,9 @@ export const clockQrSettings = pgTable("clock_qr_settings", {
 /* ── Inscription publique des restaurants ───────────────────────────────── */
 
 /**
- * Trames de contrats de l'avocat (v0.268) : un Word par poste de la liste HCR, zones à compléter en rouge.
+ * Trames de contrats de l'avocat (v0.269) : un Word par poste de la liste HCR, zones à compléter en rouge.
  * Table de la plateforme (pas d'organisation) : déposées dans l'administration ALTAIR, utilisées par tous les
- * restaurants pour générer les CDI. Jamais dans le dépôt de code (textes privés du porteur).
+ * restaurants pour générer les CDI ; une trame déposée remplace la trame intégrée du poste (dossier `trames/cdi`).
  */
 export const platformContractTrames = pgTable("platform_contract_trames", {
   id: uuid("id").primaryKey().defaultRandom(),

@@ -1,6 +1,6 @@
 /**
- * Trames de contrats de l'avocat (v0.268) : CDI Word dont les zones à compléter sont écrites en rouge.
- * Les trames restent privées : déposées dans l'administration ALTAIR et gardées en base, jamais dans le code.
+ * Trames de contrats de l'avocat (v0.269) : CDI Word dont les zones à compléter sont écrites en rouge.
+ * Les 21 trames du porteur sont intégrées (dossier `trames/cdi`) ; une trame déposée dans l'administration ALTAIR les remplace.
  * Ce module lit une trame (.docx), repère les zones rouges et les remplit avec la société (Mentions employeur),
  * le salarié (fiche) et son contrat. Il produit soit des blocs PDF (signature électronique), soit le Word rempli.
  * Une zone qu'ALTAIR ne sait pas remplir bloque la génération : jamais de contrat avec un trou ou une valeur inventée.
@@ -190,6 +190,8 @@ function fillRed(text: string, ctx: FillContext, paraText: string): string {
 /** Texte noir : durée du contrat, représentant, logiciel, intitulé du poste dans les titres. */
 function fillBlack(text: string, ctx: FillContext): string {
   let s = text.replace(/NOM Prénom/g, displayName(ctx.p)).replace(/\bCombo\b/g, "ALTAIR");
+  // « standards de service JBG » (nom du groupe du porteur) : l'enseigne de l'établissement du contrat.
+  if (ctx.em.establishmentName) s = s.replace(/\bJBG\b/g, ctx.em.establishmentName);
   if (ctx.em.representativeTitle) s = s.replace(/co-gérant/g, ctx.em.representativeTitle.toLowerCase());
   if (ctx.em.rcsCity) s = s.replace(/RCS PARIS/g, `RCS ${ctx.em.rcsCity.toUpperCase()}`);
   if (ctx.hours) s = s.replace(/\b42 heures/g, `${ctx.hours} heures`);

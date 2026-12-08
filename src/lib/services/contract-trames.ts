@@ -1,7 +1,10 @@
 /**
- * Trames de contrats de l'avocat (v0.268) : dépôt dans l'administration ALTAIR (super-administrateur ou pôle RH & Planning),
- * puis remplissage automatique des CDI depuis la fiche salarié. Les trames sont gardées en base, jamais dans le code.
+ * Trames de contrats de l'avocat (v0.269) : les 21 CDI du porteur sont intégrées à ALTAIR (dossier `trames/cdi`, ADR-235) ;
+ * une trame déposée dans l'administration ALTAIR (super-administrateur ou pôle RH & Planning) remplace celle du poste.
+ * Remplissage automatique des CDI depuis la fiche salarié.
  */
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
 import { asc, eq } from "drizzle-orm";
 import { unzipSync } from "fflate";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -12,6 +15,26 @@ import { assertPlatformAccess, PlatformAccessError } from "./platform";
 import { writeAudit } from "./audit";
 
 type Meta = { ip: string | null };
+
+/** Trames intégrées, lues une fois : poste de la liste → { intitulé de la trame, fichier, octets }. */
+let builtIn: Map<string, { trameTitle: string; fileName: string; bytes: Uint8Array }> | null = null;
+export function builtInTrames() {
+  if (builtIn) return builtIn;
+  const map = new Map<string, { trameTitle: string; fileName: string; bytes: Uint8Array }>();
+  const dir = path.join(process.cwd(), "trames", "cdi");
+  let names: string[] = [];
+  try { names = readdirSync(dir).filter((n) => /\.docx$/i.test(n)).sort(); } catch { names = []; }
+  for (const name of names) {
+    const bytes = new Uint8Array(readFileSync(path.join(dir, name)));
+    try {
+      const t = parseTrame(bytes);
+      if (t.position && !t.unknown.length && !map.has(t.position)) map.set(t.position, { trameTitle: t.trameTitle, fileName: name, bytes });
+      else console.error(`[trames] trame intégrée ignorée : ${name}`);
+    } catch (e) { console.error(`[trames] trame intégrée illisible : ${name}`, e); }
+  }
+  builtIn = map;
+  return map;
+}
 const MAX_ZIP = 5_000_000, MAX_DOCX = 3_000_000, MAX_FILES = 60;
 
 async function assertTrameManager(userId: string, dbx: DB) {
@@ -74,6 +97,7 @@ async function uploadTramesUnscoped(userId: string, files: { name: string; bytes
 async function deleteTrameUnscoped(userId: string, position: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertTrameManager(userId, dbx);
   await dbx.transaction(async (tx) => {
+    // Retire la trame déposée : le poste reprend la trame intégrée (ou le modèle ALTAIR).
     const del = await tx.delete(schema.platformContractTrames).where(eq(schema.platformContractTrames.position, position)).returning({ id: schema.platformContractTrames.id });
     if (del.length) await writeAudit(tx, { organizationId: null, userId, action: "platform.contract_trame_delete", entityType: "platform_contract_trame", entityId: position, ip: meta.ip });
   });
@@ -85,20 +109,29 @@ async function listTramesUnscoped(userId: string, dbx: DB = defaultDb) {
   const rows = await dbx.select({ position: schema.platformContractTrames.position, trameTitle: schema.platformContractTrames.trameTitle, classification: schema.platformContractTrames.classification,
     fileName: schema.platformContractTrames.fileName, uploadedAt: schema.platformContractTrames.uploadedAt }).from(schema.platformContractTrames).orderBy(asc(schema.platformContractTrames.position));
   const by = new Map(rows.map((r) => [r.position, r]));
-  return HCR_POSITIONS.map((p, i) => ({ number: i + 1, pole: p.pole, position: p.label, expected: `${p.category === "agent_maitrise" ? "Agent de maîtrise" : "Employé"} – Niveau ${p.level} – Échelon ${p.step}`, trame: by.get(p.label) ?? null }));
+  const base = builtInTrames();
+  return HCR_POSITIONS.map((p, i) => {
+    const b = base.get(p.label);
+    return { number: i + 1, pole: p.pole, position: p.label, expected: `${p.category === "agent_maitrise" ? "Agent de maîtrise" : "Employé"} – Niveau ${p.level} – Échelon ${p.step}`,
+      trame: by.get(p.label) ?? null, builtIn: b ? { fileName: b.fileName, trameTitle: b.trameTitle } : null };
+  });
 }
 
 async function downloadTrameUnscoped(userId: string, position: string, dbx: DB = defaultDb) {
   await assertTrameManager(userId, dbx);
   const [r] = await dbx.select({ fileName: schema.platformContractTrames.fileName, docx: schema.platformContractTrames.docx }).from(schema.platformContractTrames).where(eq(schema.platformContractTrames.position, position));
-  return r ? { fileName: r.fileName, bytes: new Uint8Array(r.docx) } : null;
+  if (r) return { fileName: r.fileName, bytes: new Uint8Array(r.docx) };
+  const b = builtInTrames().get(position);
+  return b ? { fileName: b.fileName, bytes: b.bytes } : null;
 }
 
-/** Trame du poste d'un contrat (lecture pour la génération ; table de la plateforme, sans organisation). */
+/** Trame du poste d'un contrat : celle déposée dans l'administration, sinon la trame intégrée. */
 export async function trameForPosition(position: string, dbx: DB = defaultDb) {
   const [r] = await dbx.select({ trameTitle: schema.platformContractTrames.trameTitle, docx: schema.platformContractTrames.docx }).from(schema.platformContractTrames)
     .where(eq(schema.platformContractTrames.position, position));
-  return r ? { trameTitle: r.trameTitle, bytes: new Uint8Array(r.docx) } : null;
+  if (r) return { trameTitle: r.trameTitle, bytes: new Uint8Array(r.docx) };
+  const b = builtInTrames().get(position);
+  return b ? { trameTitle: b.trameTitle, bytes: b.bytes } : null;
 }
 
 export const uploadTrames = (...a: Parameters<typeof uploadTramesUnscoped>) => withoutTenant(() => uploadTramesUnscoped(...a));

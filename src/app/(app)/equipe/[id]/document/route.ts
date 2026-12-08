@@ -18,7 +18,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const kind = url.searchParams.get("type") as HrDocKind;
   if (!KINDS.includes(kind)) return new Response("Type de document inconnu", { status: 400 });
   try {
-    // CDI rempli depuis la trame de l'avocat, au format Word (v0.268).
+    // CDI rempli depuis la trame de l'avocat, au format Word (v0.269).
     if (kind === "contrat" && url.searchParams.get("format") === "docx") {
       const { bytes, fileName } = await generateContractDocx(s.ctx, id, url.searchParams.get("c") ?? "");
       await logGeneratedDownload(s.ctx, { permission: "team.manage", source: "generated_hr_document", entityId: id, fileName, disposition: "attachment", bytes, ip: requestIp(req) });
