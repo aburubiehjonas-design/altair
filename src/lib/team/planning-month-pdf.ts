@@ -16,8 +16,13 @@ export interface MonthGridCell {
   half?: CellStyle;
   /** Demi-journée d'absence sans travail : compte 0,5 jour dans les totaux (une journée entière compte 1). */
   halfDay?: boolean;
+  /** Repas pris sur place ce jour-là (avantage en nature, v0.265) : point orange dans la case. */
+  meals?: number;
 }
-export interface MonthGridRow { /** Solde de la bande d'heures en fin de mois (« +6h »), si elle est activée. */ bank?: string; name: string; /** Heures hebdomadaires du contrat (« 35h »), vide si inconnues. */ contract: string; cells: MonthGridCell[]; hours: string; workedDays: number }
+export interface MonthGridRow {
+  /** Solde de la bande d'heures en fin de mois (« +6h »), si elle est activée. */ bank?: string;
+  /** Repas pris sur place dans le mois (avantage en nature, v0.265). */ meals?: number;
+  /** Acompte et saisie sur salaire du mois (« 300,00 € »), vides si aucun ; absents sans droit aux montants. */ acompte?: string; saisie?: string; name: string; /** Heures hebdomadaires du contrat (« 35h »), vide si inconnues. */ contract: string; cells: MonthGridCell[]; hours: string; workedDays: number }
 export interface MonthGridGroup { name: string; rows: MonthGridRow[] }
 export interface MonthGridDay { day: number; weekday: string; weekend: boolean; holiday: string | null }
 export interface MonthGridInput {
@@ -117,9 +122,18 @@ export function gridSummary(p: MonthGridInput) {
   const hasBank = allRows.some((r) => r.bank !== undefined);
   const sum = (code: string) => allRows.reduce((n, r) => n + (counts.get(r)!.get(code) ?? 0), 0);
   const workedAll = allRows.reduce((n, r) => n + r.workedDays, 0);
+  // v0.265 : colonnes Repas AN (si au moins un repas), Acompte et Saisie (si au moins un montant dans le mois).
+  const hasMeals = allRows.some((r) => (r.meals ?? 0) > 0);
+  const mealsAll = allRows.reduce((n, r) => n + (r.meals ?? 0), 0);
+  const hasAdvance = allRows.some((r) => !!r.acompte), hasSeizure = allRows.some((r) => !!r.saisie);
   // v0.264 : règle de paie de chaque code présent dans le mois (absences et repos), pour la ou le comptable.
   const rules = legend.filter((l) => l.key !== "work" && l.key !== "off").map((l) => ({ ...l, rule: payRule(l.key), days: sum(l.code) }));
-  return { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules };
+  // Lignes « paie » des règles (v0.265) : repas, acompte, saisie ; la colonne Jours donne le nombre de repas ou rien.
+  const PAY = { bg: "#FFF6E8", fg: "#7A4B00" };
+  if (hasMeals) rules.push({ key: "repas_an", code: "AN", label: "Repas pris sur place", ...PAY, rule: payRule("repas_an"), days: mealsAll });
+  if (hasAdvance) rules.push({ key: "acompte", code: "ACP", label: "Acompte", ...PAY, rule: payRule("acompte"), days: 0 });
+  if (hasSeizure) rules.push({ key: "saisie", code: "SAS", label: "Saisie sur salaire", ...PAY, rule: payRule("saisie"), days: 0 });
+  return { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules, hasMeals, mealsAll, hasAdvance, hasSeizure };
 }
 
 export const fmtCount = (n: number) => (n ? String(n).replace(".", ",") : "");
@@ -141,15 +155,18 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     pg.drawText(s, { x: x + dx, y, size, font, color: o.color ?? INK });
   };
 
-  const { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules } = gridSummary(p);
+  const { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules, hasMeals, mealsAll, hasAdvance, hasSeizure } = gridSummary(p);
   const legendRows = Math.ceil(legend.length / 4) + (hasHalf ? 1 : 0);
   const legendH = 24 + legendRows * 13 + 22;
 
   const nameW = 128, contractW = 28, hoursW = 42, daysW = 22, cntW = 19, bankW = hasBank ? 34 : 0;
-  const cellW = (W - 2 * M - nameW - hoursW - daysW - bankW - countCols.length * cntW) / p.days.length;
+  const mealW = hasMeals ? 24 : 0, advW = hasAdvance ? 44 : 0, seizW = hasSeizure ? 44 : 0, payW = mealW + advW + seizW;
+  const cellW = (W - 2 * M - nameW - hoursW - daysW - bankW - payW - countCols.length * cntW) / p.days.length;
   const rowH = 15, headH = 24;
   const xDay = (i: number) => M + nameW + i * cellW;
-  const xHours = M + nameW + p.days.length * cellW, xDays = xHours + hoursW, xBank = xDays + daysW, xCnt = (k: number) => xBank + bankW + k * cntW;
+  const xHours = M + nameW + p.days.length * cellW, xDays = xHours + hoursW, xBank = xDays + daysW;
+  const xMeal = xBank + bankW, xAdv = xMeal + mealW, xSeiz = xAdv + advW, xCnt = (k: number) => xBank + bankW + payW + k * cntW;
+  const ORANGE = hex("#E0A100"), PAYC = hex("#7A4B00");
 
   type Line = { band: string } | { row: MonthGridRow } | { total: true };
   const lines: Line[] = [...p.groups.flatMap((g) => [{ band: g.name }, ...g.rows.map((row) => ({ row }))]), { total: true }];
@@ -182,6 +199,10 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     put(pg, "Jours", xDays, y - 10, { size: 6.5, font: bold, color: NAVY, width: daysW, align: "center" });
     put(pg, "trav.", xDays, y - 19, { size: 6.5, font: bold, color: NAVY, width: daysW, align: "center" });
     if (hasBank) { put(pg, "Bande", xBank, y - 10, { size: 6.5, font: bold, color: NAVY, width: bankW, align: "center" }); put(pg, "d'heures", xBank, y - 19, { size: 6, font: bold, color: NAVY, width: bankW, align: "center" }); }
+    const head2 = (a: string, b: string, x: number, w: number) => { put(pg, a, x, y - 10, { size: 6.5, font: bold, color: PAYC, width: w, align: "center" }); put(pg, b, x, y - 19, { size: 6, font: bold, color: PAYC, width: w, align: "center" }); };
+    if (hasMeals) head2("Repas", "AN", xMeal, mealW);
+    if (hasAdvance) head2("Acompte", "", xAdv, advW);
+    if (hasSeizure) head2("Saisie sur", "salaire", xSeiz, seizW);
     countCols.forEach((c, k) => {
       pg.drawRectangle({ x: xCnt(k) + 2, y: y - 18, width: cntW - 4, height: 11, color: hex(c.bg) });
       put(pg, c.code, xCnt(k), y - 15, { size: c.code.length > 2 ? 5.5 : 6.5, font: bold, color: hex(c.fg), width: cntW, align: "center" });
@@ -205,6 +226,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
         put(pg, "TOTAL", M + 4, y - rowH + 4.5, { size: 7.5, font: bold, color: NAVY });
         put(pg, p.totalHours, xHours, y - rowH + 4.5, { size: 7.5, font: bold, color: NAVY, width: hoursW - 3, align: "right" });
         put(pg, String(workedAll), xDays, y - rowH + 4.5, { size: 7.5, font: bold, color: NAVY, width: daysW, align: "center" });
+        if (hasMeals) put(pg, String(mealsAll), xMeal, y - rowH + 4.5, { size: 7.5, font: bold, color: NAVY, width: mealW, align: "center" });
         countCols.forEach((c, k) => put(pg, fmtCount(sum(c.code)), xCnt(k), y - rowH + 4.5, { size: 7.5, font: bold, color: NAVY, width: cntW, align: "center" }));
         y -= rowH;
         continue;
@@ -221,10 +243,14 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
         if (c.halfDay) pg.drawRectangle({ x: x + w / 2, y: yb, width: w / 2, height: h, color: hex("#FFFFFF") });
         const fg = c.half && c.style === "work" ? INK : hex(st.fg);
         put(pg, c.text, xDay(i), y - rowH + 4.6, { size: c.text.length > 3 ? 5.8 : 7, font: c.style === "work" ? reg : bold, color: fg, width: cellW, align: "center" });
+        if (c.meals) pg.drawCircle({ x: x + w - 2.2, y: yb + h - 2.2, size: 1.7, color: ORANGE });
       });
       put(pg, r.hours, xHours, y - rowH + 4.5, { size: 7.5, font: bold, width: hoursW - 3, align: "right" });
       put(pg, String(r.workedDays), xDays, y - rowH + 4.5, { size: 7.5, width: daysW, align: "center" });
       if (hasBank) put(pg, r.bank ?? "", xBank, y - rowH + 4.5, { size: 7, font: bold, color: r.bank?.startsWith("+") ? hex("#9A4A12") : r.bank?.startsWith("-") ? hex("#A3242A") : hex("#1F6B3A"), width: bankW, align: "center" });
+      if (hasMeals) put(pg, r.meals ? String(r.meals) : "", xMeal, y - rowH + 4.5, { size: 7.5, font: bold, color: PAYC, width: mealW, align: "center" });
+      if (hasAdvance) put(pg, r.acompte ?? "", xAdv, y - rowH + 4.5, { size: 6.5, font: bold, color: PAYC, width: advW - 3, align: "right" });
+      if (hasSeizure) put(pg, r.saisie ?? "", xSeiz, y - rowH + 4.5, { size: 6.5, font: bold, color: PAYC, width: seizW - 3, align: "right" });
       const rc = counts.get(r)!;
       countCols.forEach((c, k) => put(pg, fmtCount(rc.get(c.code) ?? 0), xCnt(k), y - rowH + 4.5, { size: 7.5, font: bold, color: hex(c.fg), width: cntW, align: "center" }));
       y -= rowH;
@@ -236,7 +262,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
       pg.drawLine({ start: { x: xDay(i), y: tableTop }, end: { x: xDay(i), y }, thickness: 0.4, color: GRID });
       if (sunday) pg.drawLine({ start: { x: xDay(i + 1), y: tableTop }, end: { x: xDay(i + 1), y }, thickness: 1, color: WEEK });
     });
-    for (const x of [xHours, xDays, ...(hasBank ? [xBank] : []), ...countCols.map((_, k) => xCnt(k)), W - M]) pg.drawLine({ start: { x, y: tableTop }, end: { x, y }, thickness: x === xHours ? 1 : 0.4, color: x === xHours ? NAVY : GRID });
+    for (const x of [xHours, xDays, ...(hasBank ? [xBank] : []), ...(hasMeals ? [xMeal] : []), ...(hasAdvance ? [xAdv] : []), ...(hasSeizure ? [xSeiz] : []), ...countCols.map((_, k) => xCnt(k)), W - M]) pg.drawLine({ start: { x, y: tableTop }, end: { x, y }, thickness: x === xHours ? 1 : 0.4, color: x === xHours ? NAVY : GRID });
     pg.drawLine({ start: { x: M, y: tableTop }, end: { x: M, y }, thickness: 0.4, color: GRID });
     pg.drawLine({ start: { x: M, y: tableTop }, end: { x: W - M, y: tableTop }, thickness: 0.4, color: GRID });
     pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: NAVY });
@@ -288,7 +314,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     pg.drawRectangle({ x: M, y: ry - 14, width: codeW - 6, height: 11, color: hex(l.bg), borderColor: GRID, borderWidth: 0.4 });
     put(pg, l.code, M, ry - 11, { size: l.code.length > 3 ? 6 : 7, font: bold, color: hex(l.fg), width: codeW - 6, align: "center" });
     put(pg, l.label, M + codeW + 6, ry - 11, { size: 8, font: bold, width: labelW - 12 });
-    put(pg, fmtCount(l.days) || "0", M + codeW + labelW, ry - 11, { size: 8, width: daysColW, align: "center" });
+    put(pg, fmtCount(l.days) || "-", M + codeW + labelW, ry - 11, { size: 8, width: daysColW, align: "center" });
     lines.forEach((t, i) => put(pg, t, textX, ry - 11 - i * 10.5, { size: 8 }));
     ry -= h;
     pg.drawLine({ start: { x: M, y: ry }, end: { x: W - M, y: ry }, thickness: 0.4, color: GRID });

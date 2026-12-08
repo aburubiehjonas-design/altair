@@ -173,7 +173,7 @@ export async function moveAbsenceDnd(input: { ids: string[]; employeeId?: string
 
 /* ── Édition rapide sur la grille (petite fenêtre au clic) : pas de changement de page. ── */
 
-export type QuickShift = { id?: string; establishmentId: string; employeeId: string | null; team: string | null; date: string; startTime: string; endTime: string; breakMinutes: string; tag: string; note?: string | null; color?: string | null };
+export type QuickShift = { id?: string; establishmentId: string; employeeId: string | null; team: string | null; date: string; startTime: string; endTime: string; breakMinutes: string; tag: string; note?: string | null; color?: string | null; meals?: string };
 
 export async function quickSaveShift(input: QuickShift): Promise<DndResult> {
   const s = await requirePage("team.manage");
@@ -181,6 +181,7 @@ export async function quickSaveShift(input: QuickShift): Promise<DndResult> {
     establishmentId: String(input.establishmentId), employeeId: input.employeeId ? String(input.employeeId) : null, team: input.team ? String(input.team) : null,
     date: String(input.date), startTime: String(input.startTime), endTime: String(input.endTime), breakMinutes: String(input.breakMinutes ?? ""), tag: String(input.tag ?? ""),
     note: input.note == null ? "" : String(input.note), color: input.color == null ? "" : String(input.color),
+    ...(input.meals != null ? { meals: String(input.meals) } : {}),
   };
   try { if (input.id) await updateShift(s.ctx, String(input.id), data); else await createShift(s.ctx, data); } catch (e) { return dndError(e); }
   revalidatePath("/planning");

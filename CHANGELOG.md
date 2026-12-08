@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.265.0] — 08/12/2026 — Acomptes, saisies sur salaire, repas dans l'export, signature hebdomadaire du planning
+
+### Ajouté (Jonas, 08/12/2026 : « dans export ajouter acompte, et un autre saisie sur salaire, rajouter aussi avantage en nature à la journée et une case pour le nombre par mois » ; « demande d'acompte peut être faite par le salarié » ; « signature chaque semaine pour signer leurs plannings, alerte si non signé » ; « dans le planning rajouter en dessous des jours et dates notes ou événements » ; « avoir un émoticône dans le shift pour avantage en nature » ; maquette validée par carte)
+- **Acomptes et saisies sur salaire** (`payroll_deductions`, migration `0164_acomptes_signatures`, `src/lib/services/payroll-deductions.ts`) : demande d'acompte par le salarié (onglet « Acompte » de « Mon planning »), notification à la direction, acceptation ou refus (`decideAdvance`) ; acompte versé ou saisie sur salaire (créancier, période) saisis par la direction dans Préparation de la paie (bloc `#acomptes`). Droit `team.sensitive`, audit de chaque écriture, cumuls en centimes entiers.
+- **Export du mois** (PDF et Excel) : point orange (PDF) ou 🍽 (Excel) les jours avec repas pris sur place, colonnes « Repas AN » (nombre du mois), « Acompte » et « Saisie sur salaire » (direction et comptable seulement), règles de paie correspondantes en dernière page.
+- **Planning** : 🍽️ sur un shift avec repas (`shifts.meals`), nombre de repas réglable dans la fenêtre du shift ; ligne « Notes et événements » de retour sous les dates (les notes déjà saisies réapparaissent).
+- **Signature du planning** (`planning_signatures`, `src/lib/services/planning-signatures.ts`) : le salarié signe au doigt sa semaine publiée dans « Mon planning » ; une empreinte des horaires fait repasser la signature en « À signer à nouveau » si le planning change. Le planning montre « ✓ Signé » ou « ⚠ Non signé » par salarié et le total des plannings non signés d'une semaine commencée.
+
 ## [0.264.0] — 08/12/2026 — Postes HCR verrouillés, règles de paie par absence, bande d'heures jour par jour
 
 ### Ajouté (Jonas, 08/12/2026 : liste des postes avec pôle, statut et niveau-échelon ; « que tout se pré-remplisse et impossible à changer quand je crée un contrat pour avoir 0 faute »)

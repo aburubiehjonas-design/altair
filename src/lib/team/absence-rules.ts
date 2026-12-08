@@ -40,6 +40,9 @@ export const PAY_RULES: Record<string, string> = {
   presence_parentale: "Non payé : allocation journalière de présence parentale versée par la CAF.",
   proche_aidant: "Non payé : allocation journalière du proche aidant versée par la CAF.",
   mise_a_pied: "Disciplinaire : non payée. Conservatoire : payée si aucune faute grave n'est retenue ensuite.",
+  repas_an: "Avantage en nature nourriture : nombre de repas du mois × valeur forfaitaire URSSAF de l'année (HCR : repas fourni ou indemnité compensatrice). Point orange (PDF) ou 🍽 (Excel) = jour avec repas.",
+  acompte: "Acompte déjà versé sur le salaire du mois : à déduire du net à payer.",
+  saisie: "Saisie sur salaire : montant à retenir sur le net et à reverser au créancier indiqué (dans la limite de la quotité saisissable fixée par l'acte).",
   greve: "Non payé : retenue strictement proportionnelle à la durée de la grève.",
 };
 

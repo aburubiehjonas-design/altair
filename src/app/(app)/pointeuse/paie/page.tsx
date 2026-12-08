@@ -8,6 +8,8 @@ import { decimalHours } from "@/lib/team/payroll";
 import { Alert, Card, EmptyState, Input, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
+import { hasPermission } from "@/lib/auth/permissions";
+import { DeductionsCard } from "./deductions-card";
 
 export const metadata: Metadata = { title: "Préparation de la paie" };
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -88,6 +90,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
               <p className="mt-3 text-[11px] text-muted">Tranches de la convention HCR : 36e à 39e heure +10 %, 40e à 43e +20 %, au-delà +50 % ; temps partiel : heures complémentaires +10 % jusqu&apos;au dixième du contrat, +25 % au-delà. Une semaine faite dans plusieurs établissements de la même société est décomptée en entier (« ailleurs ») : les heures majorées reviennent à l&apos;établissement où elles tombent. Non traités : contingent annuel, repos compensateur, modulation, cadres au forfait. À faire vérifier par le cabinet de paie.</p>
             </Card>
           )}
+          {hasPermission(s.ctx, "team.sensitive") && <DeductionsCard ctx={s.ctx} establishmentId={est.id} month={month} employees={p.rows.map((r) => ({ id: r.employee.id, name: r.employee.name }))} />}
         </div>
       )}
     </>

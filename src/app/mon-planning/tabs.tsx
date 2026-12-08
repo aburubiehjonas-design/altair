@@ -1,15 +1,17 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, FileText } from "lucide-react";
+import { CalendarDays, FileText, Wallet } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
 const TABS = [
   { href: "/mon-planning", label: "Planning", icon: CalendarDays },
   { href: "/mon-planning/documents", label: "Documents", icon: FileText },
+  // v0.265 : demande d'acompte sur salaire.
+  { href: "/mon-planning/acompte", label: "Acompte", icon: Wallet },
 ] as const;
 
-/** Barre du bas de l'application salarié : Planning et Documents, rien d'autre (v0.236). */
+/** Barre du bas de l'application salarié : Planning, Documents et Acompte (v0.236, v0.265). */
 export function MyAppTabs() {
   const path = usePathname();
   return (

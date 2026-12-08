@@ -1,0 +1,118 @@
+/** v0.265 : acomptes (demande du salarié, décision), saisies sur salaire, repas AN par jour dans l'export du mois. Données fictives. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { strFromU8, unzipSync } from "fflate";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createEmployee } from "@/lib/services/team";
+import { createShift, monthPlanningData, monthPlanningPdf, monthPlanningXlsx, updateShift } from "@/lib/services/planning";
+import { acceptInvite, grantEmployeeAccess } from "@/lib/services/employee-space";
+import { loadAccessContext } from "@/lib/services/access";
+import { PayrollDeductionError, createDeduction, decideAdvance, deleteDeduction, listDeductions, monthDeductions, myAdvances, requestAdvance } from "@/lib/services/payroll-deductions";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, lina: string, tom: string, linaCtx: AccessContext;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Acompte");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Acompte SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Acompte Paris" })).id;
+  const contract = { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" } as const;
+  lina = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Lina", birthName: "Exemple", email: "lina@exemple.test", contract })).id;
+  tom = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Tom", birthName: "Fictif", contract: { ...contract, position: "Chef de partie" } })).id;
+  const g = await grantEmployeeAccess(A.ctx, lina);
+  const s = await acceptInvite(g.token!, "MotDePasse-Lina-1", { ip: "203.0.113.9", userAgent: "vitest" });
+  linaCtx = (await loadAccessContext(s.userId, A.org.id))!;
+});
+afterAll(async () => { await pool.end(); });
+
+describe("acomptes et saisies sur salaire", () => {
+  it("le salarié demande, la direction accepte ; une seule demande en attente par mois", async () => {
+    const r = await requestAdvance(linaCtx, { month: "2026-12", amount: "300", note: "Loyer" });
+    expect(r.status).toBe("demande");
+    await expect(requestAdvance(linaCtx, { month: "2026-12", amount: "100" })).rejects.toThrow(PayrollDeductionError);
+    await expect(requestAdvance(linaCtx, { month: "2026-12", amount: "0" })).rejects.toThrow();
+    expect((await myAdvances(linaCtx)).map((a) => a.status)).toEqual(["demande"]);
+    const l = await listDeductions(A.ctx, est, "2026-12");
+    expect(l.pending).toHaveLength(1);
+    await expect(decideAdvance({ ...A.ctx, role: "manager" }, r.id, true)).rejects.toThrow(PermissionDeniedError);
+    await expect(decideAdvance(B.ctx, r.id, true)).rejects.toThrow(PayrollDeductionError);
+    await decideAdvance(A.ctx, r.id, true);
+    await expect(decideAdvance(A.ctx, r.id, false)).rejects.toThrow(/déjà/);
+    expect((await myAdvances(linaCtx))[0]!.status).toBe("accepte");
+    const log = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "payroll.acompte.accept")));
+    expect(log).toHaveLength(1);
+  });
+
+  it("saisie sur salaire sur une période, totaux du mois au centime", async () => {
+    await expect(createDeduction(A.ctx, { establishmentId: est, employeeId: tom, kind: "saisie", monthFrom: "2026-11", amount: "152,40" })).rejects.toThrow(/Créancier/);
+    const sz = await createDeduction(A.ctx, { establishmentId: est, employeeId: tom, kind: "saisie", monthFrom: "2026-11", monthTo: "2027-03", amount: "152,40", creditor: "Trésor public" });
+    await createDeduction(A.ctx, { establishmentId: est, employeeId: lina, kind: "acompte", monthFrom: "2026-12", amount: "50,05" });
+    const m = await monthDeductions(A.ctx, [est], "2026-12");
+    expect(m.get(lina)).toEqual({ acompte: 35005n, saisie: 0n });
+    expect(m.get(tom)).toEqual({ acompte: 0n, saisie: 15240n });
+    expect((await monthDeductions(A.ctx, [est], "2027-04")).size).toBe(0);
+    await expect(createDeduction(B.ctx, { establishmentId: est, employeeId: tom, kind: "acompte", monthFrom: "2026-12", amount: "10" })).rejects.toThrow();
+    await deleteDeduction(A.ctx, sz.id);
+    expect((await monthDeductions(A.ctx, [est], "2026-12")).get(tom)).toBeUndefined();
+    await createDeduction(A.ctx, { establishmentId: est, employeeId: tom, kind: "saisie", monthFrom: "2026-12", amount: "152,40", creditor: "Trésor public" });
+  });
+
+  it("export du mois : repas par jour et nombre du mois, colonnes acompte et saisie (direction seulement)", async () => {
+    const s1 = await createShift(A.ctx, { establishmentId: est, employeeId: lina, date: "2026-12-07", startTime: "11:00", endTime: "15:00", meals: 1 });
+    await createShift(A.ctx, { establishmentId: est, employeeId: lina, date: "2026-12-08", startTime: "11:00", endTime: "15:00" });
+    await updateShift(A.ctx, s1.id, { establishmentId: est, employeeId: lina, date: "2026-12-07", startTime: "11:00", endTime: "15:00", meals: "2" });
+    await createShift(A.ctx, { establishmentId: est, employeeId: tom, date: "2026-12-09", startTime: "18:00", endTime: "23:00", meals: 1 });
+    const data = await monthPlanningData(A.ctx, est, "2026-12");
+    const rows = data.groups.flatMap((g) => g.rows);
+    const l = rows.find((r) => r.name === "Lina Exemple")!, t = rows.find((r) => r.name === "Tom Fictif")!;
+    expect(l.cells[6]!.meals).toBe(2);
+    expect(l.cells[7]!.meals).toBeUndefined();
+    expect(l.meals).toBe(2);
+    expect(l.acompte).toBe("350,05 €");
+    expect(t.saisie).toBe("152,40 €");
+    expect(t.meals).toBe(1);
+    // Responsable sans droit aux montants : pas de colonnes Acompte / Saisie.
+    const mgr = await monthPlanningData({ ...A.ctx, role: "manager" }, est, "2026-12");
+    expect(mgr.groups.flatMap((g) => g.rows).every((r) => r.acompte === undefined)).toBe(true);
+    const x = await monthPlanningXlsx(A.ctx, est, "2026-12");
+    const sheet = strFromU8(unzipSync(x.bytes)["xl/worksheets/sheet1.xml"]!);
+    const pdf = await monthPlanningPdf(A.ctx, est, "2026-12");
+    expect(Buffer.from(pdf.bytes).subarray(0, 4).toString()).toBe("%PDF");
+    for (const s of ["Repas AN (nb)", "Acompte", "Saisie sur salaire", "350,05 €", "152,40 €", "4h 🍽", "Règles de paie"]) expect(sheet).toContain(s);
+  });
+});
+
+describe("signature du planning de la semaine", () => {
+  it("le salarié signe le planning publié ; une modification demande de signer à nouveau ; le responsable voit l'état", async () => {
+    const { setWeekPublished } = await import("@/lib/services/planning");
+    const { PlanningSignatureError, myWeekSignature, signMyWeek, weekSignatures, weekContentHash } = await import("@/lib/services/planning-signatures");
+    const b = Buffer.alloc(33);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+    b.writeUInt32BE(13, 8); b.write("IHDR", 12, "ascii"); b.writeUInt32BE(200, 16); b.writeUInt32BE(80, 20);
+    const PNG = `data:image/png;base64,${b.toString("base64")}`;
+    const monday = "2027-01-04";
+    const sh = await createShift(A.ctx, { establishmentId: est, employeeId: lina, date: "2027-01-05", startTime: "11:00", endTime: "15:00" });
+    await createShift(A.ctx, { establishmentId: est, employeeId: tom, date: "2027-01-06", startTime: "18:00", endTime: "23:00" });
+    expect((await weekSignatures(A.ctx, est, monday)).size).toBe(0); // pas publiée
+    await expect(signMyWeek(linaCtx, monday, PNG)).rejects.toThrow(PlanningSignatureError);
+    await setWeekPublished(A.ctx, est, monday, true);
+    await expect(signMyWeek(linaCtx, monday, "")).rejects.toThrow(/Tracez/);
+    await signMyWeek(linaCtx, "2027-01-07", PNG);
+    let st = await weekSignatures(A.ctx, est, monday);
+    expect(st.get(lina)!.status).toBe("signe");
+    expect(st.get(tom)!.status).toBe("non_signe");
+    expect((await myWeekSignature(linaCtx, monday)).upToDate).toBe(true);
+    await updateShift(A.ctx, sh.id, { establishmentId: est, employeeId: lina, date: "2027-01-05", startTime: "11:30", endTime: "15:00" });
+    st = await weekSignatures(A.ctx, est, monday);
+    expect(st.get(lina)!.status).toBe("a_resigner");
+    await signMyWeek(linaCtx, monday, PNG);
+    expect((await weekSignatures(A.ctx, est, monday)).get(lina)!.status).toBe("signe");
+    await expect(weekSignatures(B.ctx, est, monday)).rejects.toThrow();
+    expect(weekContentHash([{ date: "a", startTime: "1", endTime: "2", breakMinutes: 0 }], [])).toBe(weekContentHash([{ date: "a", startTime: "1", endTime: "2", breakMinutes: 0 }], []));
+  });
+});

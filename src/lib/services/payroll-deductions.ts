@@ -1,0 +1,168 @@
+/**
+ * Acomptes et saisies sur salaire (v0.265), repris dans l'export du mois pour la ou le comptable.
+ * - Acompte : demandé par le salarié depuis son app (« demande ») ou saisi par la direction (accepté d'office) ; la
+ *   direction l'accepte ou le refuse. Un acompte porte sur un mois.
+ * - Saisie sur salaire : montant retenu chaque mois sur une période (créancier, référence), saisi par la direction.
+ * Montants individuels : droit « team.sensitive » (direction, comptable) ; audit de chaque écriture. ALTAIR ne calcule
+ * pas la quotité saisissable : le montant vient de l'acte de saisie transmis par le greffe ou le créancier.
+ */
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { dispatchNotification, membersWith } from "./notification-center";
+
+export class PayrollDeductionError extends Error {}
+
+/** Fiche salarié du compte connecté (même règle que l'espace salarié, sans dépendance circulaire avec le planning). */
+async function myEmployee(ctx: AccessContext, dbx: DB) {
+  assertPermission(ctx, "self.view");
+  const rows = await dbx.select().from(schema.employees)
+    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
+    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt));
+  return rows[0] ?? null;
+}
+const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mois au format AAAA-MM");
+const amount = z.string().trim().transform((v) => v.replace(/[\s €]/g, "").replace(",", "."))
+  .refine((v) => /^\d{1,6}(\.\d{1,2})?$/.test(v) && Number(v.replace(".", "")) > 0, "Montant : nombre positif en € (ex. 300 ou 152,40)");
+const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+
+export const deductionSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  employeeId: z.string().uuid("Salarié obligatoire"),
+  kind: z.enum(["acompte", "saisie"]),
+  monthFrom: month,
+  monthTo: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-(0[1-9]|1[0-2])$/.test(v), "Mois de fin au format AAAA-MM"),
+  amount,
+  creditor: optText(160),
+  note: optText(500),
+}).superRefine((d, ctx) => {
+  if (d.kind === "saisie" && !d.creditor) ctx.addIssue({ code: "custom", path: ["creditor"], message: "Créancier ou organisme obligatoire (ex. Trésor public, greffe)" });
+  if (d.monthTo && d.monthTo < d.monthFrom) ctx.addIssue({ code: "custom", path: ["monthTo"], message: "Le mois de fin précède le mois de début" });
+}).transform((d) => ({ ...d, monthTo: d.kind === "acompte" ? d.monthFrom : d.monthTo, creditor: d.kind === "acompte" ? null : d.creditor }));
+
+export const advanceRequestSchema = z.object({ month, amount, note: optText(500) });
+
+/** Saisie directe par la direction : acompte accordé ou saisie sur salaire, actifs aussitôt. */
+export async function createDeduction(ctx: AccessContext, input: z.input<typeof deductionSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.sensitive");
+  const d = deductionSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  const [emp] = await dbx.select({ id: schema.employees.id }).from(schema.employees)
+    .where(and(eq(schema.employees.id, d.employeeId), eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, d.establishmentId)));
+  if (!emp) throw new PayrollDeductionError("Salarié introuvable dans cet établissement.");
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.payrollDeductions).values({ organizationId: ctx.organizationId, ...d, status: "accepte",
+      createdBy: ctx.userId, decidedBy: ctx.userId, decidedAt: new Date() }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: `payroll.${d.kind}.create`, entityType: "employee", entityId: d.employeeId,
+      establishmentId: d.establishmentId, after: row });
+    return row!;
+  });
+}
+
+/** Demande d'acompte par le salarié depuis son app : la direction de son établissement est prévenue. */
+export async function requestAdvance(ctx: AccessContext, input: z.input<typeof advanceRequestSchema>, dbx: DB = defaultDb) {
+  const me = await myEmployee(ctx, dbx);
+  if (!me || me.archivedAt) throw new PayrollDeductionError("Votre compte n'est relié à aucune fiche salarié.");
+  const v = advanceRequestSchema.parse(input);
+  const open = await dbx.select({ id: schema.payrollDeductions.id }).from(schema.payrollDeductions).where(and(eq(schema.payrollDeductions.employeeId, me.id),
+    eq(schema.payrollDeductions.kind, "acompte"), eq(schema.payrollDeductions.status, "demande"), eq(schema.payrollDeductions.monthFrom, v.month)));
+  if (open.length) throw new PayrollDeductionError("Une demande d'acompte pour ce mois attend déjà une réponse.");
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.payrollDeductions).values({ organizationId: ctx.organizationId, establishmentId: me.establishmentId, employeeId: me.id, kind: "acompte",
+      monthFrom: v.month, monthTo: v.month, amount: v.amount, note: v.note, status: "demande", requestedByEmployee: true, createdBy: ctx.userId }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "payroll.acompte.request", entityType: "employee", entityId: me.id,
+      establishmentId: me.establishmentId, after: { id: row!.id, month: v.month, amount: v.amount } });
+    const managers = await membersWith(tx, ctx.organizationId, "team.sensitive", me.establishmentId, ctx.userId);
+    await dispatchNotification(tx, ctx.organizationId, managers, { category: "absences", kind: "acompte_demande", title: `Demande d'acompte : ${me.firstName} ${me.lastName}`,
+      body: `${fmtAmount(v.amount)} sur ${v.month.slice(5)}/${v.month.slice(0, 4)}`, href: "/pointeuse/paie#acomptes", email: false });
+    return row!;
+  });
+}
+
+/** Demandes et acomptes du salarié connecté (les 24 derniers). */
+export async function myAdvances(ctx: AccessContext, dbx: DB = defaultDb) {
+  const me = await myEmployee(ctx, dbx);
+  if (!me) return [];
+  return dbx.select().from(schema.payrollDeductions).where(and(eq(schema.payrollDeductions.employeeId, me.id), eq(schema.payrollDeductions.kind, "acompte")))
+    .orderBy(desc(schema.payrollDeductions.createdAt)).limit(24);
+}
+
+export async function decideAdvance(ctx: AccessContext, id: string, accept: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.sensitive");
+  if (!isUuid(id)) throw new PayrollDeductionError("Demande introuvable.");
+  const T = schema.payrollDeductions;
+  const [r] = await dbx.select().from(T).where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
+  if (!r) throw new PayrollDeductionError("Demande introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    const [done] = await tx.update(T).set({ status: accept ? "accepte" : "refuse", decidedBy: ctx.userId, decidedAt: new Date() })
+      .where(and(eq(T.id, id), eq(T.status, "demande"))).returning({ id: T.id });
+    if (!done) throw new PayrollDeductionError("Cette demande a déjà été traitée.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: accept ? "payroll.acompte.accept" : "payroll.acompte.refuse", entityType: "employee",
+      entityId: r.employeeId, establishmentId: r.establishmentId, after: { id } });
+    const [e] = await tx.select({ userId: schema.employees.userId }).from(schema.employees).where(eq(schema.employees.id, r.employeeId));
+    if (e?.userId) await dispatchNotification(tx, ctx.organizationId, [e.userId], { category: "absences", kind: "acompte_reponse",
+      title: `Demande d'acompte ${accept ? "acceptée" : "refusée"}`, body: `${fmtAmount(r.amount)} sur ${r.monthFrom.slice(5)}/${r.monthFrom.slice(0, 4)}`, href: "/mon-planning/acompte", email: false });
+  });
+}
+
+export async function deleteDeduction(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.sensitive");
+  if (!isUuid(id)) throw new PayrollDeductionError("Ligne introuvable.");
+  const T = schema.payrollDeductions;
+  const [r] = await dbx.select().from(T).where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
+  if (!r) throw new PayrollDeductionError("Ligne introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.delete(T).where(eq(T.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: `payroll.${r.kind}.delete`, entityType: "employee", entityId: r.employeeId, establishmentId: r.establishmentId, before: r });
+  });
+}
+
+/** Acomptes et saisies d'un établissement : demandes en attente, puis lignes actives sur `monthIso` ou à venir. */
+export async function listDeductions(ctx: AccessContext, establishmentId: string, monthIso: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.sensitive");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const T = schema.payrollDeductions, E = schema.employees;
+  const rows = await dbx.select({ d: T, firstName: E.firstName, lastName: E.lastName }).from(T).innerJoin(E, eq(E.id, T.employeeId))
+    .where(and(eq(T.organizationId, ctx.organizationId), eq(T.establishmentId, establishmentId), or(eq(T.status, "demande"), isNull(T.monthTo), gte(T.monthTo, monthIso))))
+    .orderBy(asc(T.monthFrom), asc(E.lastName));
+  return { pending: rows.filter((r) => r.d.status === "demande"), active: rows.filter((r) => r.d.status === "accepte") };
+}
+
+/** Totaux acceptés du mois par salarié, pour l'export comptable (montants en chaîne décimale exacte, sans flottant). */
+export async function monthDeductions(ctx: AccessContext, establishmentIds: string[], monthIso: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.sensitive");
+  const allowed = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  const out = new Map<string, { acompte: bigint; saisie: bigint }>();
+  if (!allowed.length) return out;
+  const T = schema.payrollDeductions;
+  const rows = await dbx.select().from(T).where(and(eq(T.organizationId, ctx.organizationId), inArray(T.establishmentId, allowed), eq(T.status, "accepte"),
+    lte(T.monthFrom, monthIso), or(isNull(T.monthTo), gte(T.monthTo, monthIso))));
+  // Centimes entiers (BigInt) : aucun flottant dans le cumul.
+  const cents = (v: string) => { const [i, f = ""] = v.split("."); return BigInt(i!) * 100n + BigInt((f + "00").slice(0, 2)); };
+  for (const r of rows) {
+    const cur = out.get(r.employeeId) ?? { acompte: 0n, saisie: 0n };
+    cur[r.kind as "acompte" | "saisie"] += cents(r.amount);
+    out.set(r.employeeId, cur);
+  }
+  return out;
+}
+
+/** « 300 € », « 152,40 € » à partir d'un montant décimal en chaîne (« 300.0000 »), sans flottant. */
+export const fmtAmount = (v: string) => {
+  const [i, f = ""] = v.split(".");
+  const dec = f.replace(/0+$/, "");
+  return `${i!.replace(/\B(?=(\d{3})+(?!\d))/g, " ")}${dec ? `,${dec.padEnd(2, "0").slice(0, 2)}` : ""} €`;
+};
+
+/** « 1 234,50 € » à partir de centimes. */
+export const fmtCents = (c: bigint) => {
+  if (!c) return "";
+  const e = (c / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " "), f = (c % 100n).toString().padStart(2, "0");
+  return `${e},${f} €`;
+};
