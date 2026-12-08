@@ -122,9 +122,12 @@ export async function listReviews(token: string, locationName: string, opts: { s
   if (!LOCATION_RE.test(locationName)) throw new GoogleError("Établissement Google invalide.");
   const items: Record<string, unknown>[] = [];
   let pageToken: string | null = null, truncated = false, done = false;
+  let rating: { average: number; total: number } | null = null;
   for (let i = 0; i < 20 && !done; i++) {
     const q = new URLSearchParams({ pageSize: "50", orderBy: "updateTime desc", ...(pageToken ? { pageToken } : {}) });
     const o = await call(token, "GET", `${GBP_V4}/${locationName}/reviews?${q}`, f);
+    // Note moyenne exacte et nombre total d'avis tels que Google les calcule (v0.293, onglet Ma fiche).
+    if (i === 0 && typeof o.averageRating === "number" && Number.isFinite(Number(o.totalReviewCount))) rating = { average: o.averageRating, total: Number(o.totalReviewCount) };
     for (const r of arr(o.reviews)) {
       const u = Date.parse(str(r.updateTime) ?? "");
       if (opts.since && Number.isFinite(u) && u <= opts.since.getTime()) { done = true; break; }
@@ -134,7 +137,7 @@ export async function listReviews(token: string, locationName: string, opts: { s
     if (!pageToken) done = true;
     else if (i === 19) truncated = true;
   }
-  return { items, truncated };
+  return { items, truncated, rating };
 }
 
 /** Relecture d'un avis juste avant de publier (réponse déjà présente ?). */

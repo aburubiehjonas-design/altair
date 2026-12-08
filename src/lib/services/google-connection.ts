@@ -8,6 +8,7 @@
  * - Fiche suivie par établissement : ligne `google_business` avec établissement (aucun secret),
  *   `publicConfig` = { accountName, locationName, title, address, lastSync }.
  */
+import type { GoogleInsights } from "@/lib/google/insights";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type Role } from "@/lib/auth/permissions";
@@ -23,7 +24,14 @@ const C = schema.integrationConnections;
 
 export interface GoogleOrgConfig { connectedBy?: string | null; connectedAt?: string | null; account?: string | null; scopes?: string[] | null; businessProfile?: boolean }
 export interface GoogleSyncResult { added: number; updated: number; linked: number; scheduled: number; blocked: number; errors: number; truncated: boolean }
-export interface GoogleEstConfig { accountName?: string | null; locationName?: string | null; title?: string | null; address?: string | null; lastSync?: GoogleSyncResult | null }
+export interface GoogleEstConfig {
+  accountName?: string | null; locationName?: string | null; title?: string | null; address?: string | null; lastSync?: GoogleSyncResult | null;
+  /** Note moyenne exacte et nombre d'avis chez Google, relevés à chaque synchronisation (v0.293). */
+  rating?: { average: number; total: number; at: string } | null;
+  /** Chiffres de la fiche (API Performance et Information), relevés au plus toutes les 12 heures (v0.293). */
+  insights?: GoogleInsights | null;
+  insightsError?: string | null;
+}
 
 /** Application Google d'ALTAIR déclarée sur le serveur (identifiants, adresse publique, chiffrement). */
 export const googleConfigured = (env: NodeJS.ProcessEnv = process.env) => googleOAuthConfig(env).ok;

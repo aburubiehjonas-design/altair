@@ -12,6 +12,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { GoogleError, isLocationName, listAccounts, listLocations, listReviews, mapReview, type GoogleFetcher, type GoogleLocation } from "@/lib/google/business";
 import { reviewFingerprint } from "@/lib/reputation/rules";
+import { fetchInsights } from "@/lib/google/insights";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "./audit";
 import { loadAccessContext } from "./access";
@@ -33,6 +34,8 @@ const C = schema.integrationConnections, V = schema.reviews;
 export const GOOGLE_CONNECT_HREF = "/connect/comptes";
 /** Intervalle minimal entre deux synchronisations automatiques d'un établissement. */
 export const SYNC_INTERVAL_MS = 25 * 60_000;
+/** Intervalle minimal entre deux relevés des chiffres de la fiche (API Performance : données journalières). */
+export const INSIGHTS_INTERVAL_MS = 12 * 3_600_000;
 
 async function orgIsDemo(organizationId: string, dbx: DB) {
   const [o] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
@@ -142,7 +145,14 @@ export async function syncGoogleReviews(ctx: AccessContext, establishmentId: str
     const token = await accessToken(ctx.organizationId, dbx, f, now);
     const [last] = await dbx.select({ at: max(V.externalUpdatedAt) }).from(V).where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, establishmentId), eq(V.source, "google"), isNotNull(V.externalId)));
     const since = last?.at ? new Date(new Date(last.at).getTime() - 86_400_000) : null;
-    const { items, truncated } = await listReviews(token, location, { since }, f);
+    const { items, truncated, rating } = await listReviews(token, location, { since }, f);
+    // Chiffres de la fiche : au plus toutes les 12 heures ; une erreur ici n'empêche pas la lecture des avis.
+    const prevCfg = (conn.publicConfig ?? {}) as GoogleEstConfig;
+    let insights = prevCfg.insights ?? null, insightsError = prevCfg.insightsError ?? null;
+    if (!insights || now.getTime() - Date.parse(insights.fetchedAt) > INSIGHTS_INTERVAL_MS) {
+      try { insights = await fetchInsights(token, location, todayParis(now), now, f); insightsError = null; }
+      catch (e) { insightsError = safeError(e); }
+    }
     result.truncated = truncated;
     const mapped = items.map(mapReview);
     result.errors = mapped.filter((m) => !m).length;
@@ -195,7 +205,7 @@ export async function syncGoogleReviews(ctx: AccessContext, establishmentId: str
       const sch = await scheduleAutoReplies(tx, ctx, establishmentId, fresh, now);
       result.scheduled = sch.scheduled;
       result.blocked = sch.blocked;
-      await tx.update(C).set({ lastSyncAt: now, lastError: null, publicConfig: { ...(conn.publicConfig as GoogleEstConfig), lastSync: result } }).where(eq(C.id, conn.id));
+      await tx.update(C).set({ lastSyncAt: now, lastError: null, publicConfig: { ...prevCfg, lastSync: result, insights, insightsError, ...(rating ? { rating: { ...rating, at: now.toISOString() } } : {}) } satisfies GoogleEstConfig }).where(eq(C.id, conn.id));
       if (result.added || result.updated || result.linked || result.errors || conn.lastError)
         await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "google.sync", entityType: "establishment", entityId: establishmentId, after: result });
     });

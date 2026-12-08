@@ -4,6 +4,7 @@ import { SubNav } from "@/components/shell/sub-nav";
 export function GoogleSubNav() {
   return (
     <SubNav label="Sections Google" items={[
+      { href: "/reputation/fiche", label: "Ma fiche" },
       { href: "/reputation", label: "Avis", exact: true },
       { href: "/reputation/analyse", label: "Analyse" },
       { href: "/reputation/reponses", label: "Règles de réponse" },

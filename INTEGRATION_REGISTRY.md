@@ -109,6 +109,17 @@ Aucune API externe : Tesseract 5 (paquets Debian `tesseract-ocr`, `tesseract-ocr
 API, conditions d'accès, permissions, authentification, coûts, limites, données accessibles, actions autorisées, fréquence de synchronisation,
 gestion d'erreurs, webhooks, déduplication, dernière synchronisation, statut, mode de secours.
 
+### Google Business Profile : chiffres de la fiche (v0.293, onglet « Ma fiche »)
+
+Vérifié le 2026-12-08 sur la documentation officielle (aucun appel réel ; accès aux Business Profile APIs demandé à Google, en cours d'examen) :
+
+- Performance, jour par jour : https://developers.google.com/my-business/reference/performance/rest/v1/locations/fetchMultiDailyMetricsTimeSeries (`GET https://businessprofileperformance.googleapis.com/v1/{location=locations/*}:fetchMultiDailyMetricsTimeSeries?dailyMetrics=…&daily_range.start_date.year=…` ; métriques lues : `BUSINESS_IMPRESSIONS_DESKTOP_MAPS`, `_MOBILE_MAPS`, `_DESKTOP_SEARCH`, `_MOBILE_SEARCH`, `CALL_CLICKS`, `BUSINESS_DIRECTION_REQUESTS`, `WEBSITE_CLICKS`, `BUSINESS_BOOKINGS`, `BUSINESS_FOOD_MENU_CLICKS` ; un jour sans valeur = 0 chez Google).
+- Recherches du mois : https://developers.google.com/my-business/reference/performance/rest/v1/locations.searchkeywords.impressions.monthly/list (`searchKeywordsCounts[].insightsValue` = `value` ou `threshold` quand Google masque le chiffre ; affiché « moins de … »).
+- Infos de la fiche : https://developers.google.com/my-business/reference/businessinformation/rest/v1/locations/get (`readMask` = title, phoneNumbers, categories, storefrontAddress, websiteUri, regularHours, specialHours, profile, openInfo).
+- Note et total des avis : réponse de `accounts.locations.reviews/list` v4 (`averageRating`, `totalReviewCount`).
+
+Relevés par la synchronisation des avis au plus toutes les 12 heures (`insights` dans la connexion de l'établissement) ; une erreur est gardée dans `insightsError` et affichée, sans bloquer les avis. Sans accès : « Donnée manquante » (K-384). Même compte Google relié, même droit `business.manage`.
+
 ### Google Business Profile : publications (v0.133)
 
 Relevé le 2026-11-30 **sans relecture depuis le conteneur** (réseau vers developers.google.com bloqué) : structure connue de la référence v4, aucun appel réel, accès API non accordé (K-221, K-230). Pages à relire au premier appel :
