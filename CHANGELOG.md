@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.282.0] — 08/12/2026 — Connexion Google : attente de l'accès Google expliquée
+
+### Modifié (Jonas, 08/12/2026 : « Accès API non accordé par Google (quota 0…) » et « Le Soleil d'Or : aucune fiche Google » alors qu'il gère bien la fiche)
+- Compte Google relié mais API Business Profile pas encore ouvertes par Google (quota 0 ou API non activées) : la page Connexion Google affiche « Compte Google relié · Accès Google en attente » avec une explication simple (rien à faire pour le restaurant), au lieu de l'erreur brute ; les établissements montrent « Fiche à choisir dès que Google ouvre l'accès » et le tutoriel « choisir la fiche » est masqué.
+- Pour l'administration ALTAIR seulement : marche à suivre de la demande d'accès (numéro de projet Google Cloud, formulaire « Application for Basic API Access », conditions de Google, contrôle du quota 0 → 300 requêtes par minute, API à activer ensuite). Aucune migration.
+
 ## [0.281.0] — 08/12/2026 — Ma carte : changer les prix en euros
 
 ### Ajouté (Jonas, 08/12/2026 : « ajouter aussi la possibilité de mettre en € l'ajout, genre une case hausse en euros 1, 2, 3 € partout en + ou − »)
