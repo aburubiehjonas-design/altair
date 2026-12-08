@@ -62,9 +62,11 @@ export async function updateEmployer(ctx: AccessContext, establishmentId: string
   const { establishment, company } = await getEmployer(ctx, establishmentId, dbx);
   const v = employerSchema.parse(input);
   const { siret, apeCode, addressLine, postalCode, city, ...hr } = v;
-  const hrSettings = Object.fromEntries(Object.entries(hr).filter(([, x]) => x !== null)) as NonNullable<typeof company.hrSettings>;
+  // Les clés hors de ce formulaire (adresse du siège remplie depuis le SIRET, v0.282) sont conservées ; un champ vidé est retiré.
+  const hrSettings = { ...(company.hrSettings ?? {}) } as Record<string, string | undefined>;
+  for (const [k, x] of Object.entries(hr)) { if (x === null) delete hrSettings[k]; else hrSettings[k] = x; }
   await dbx.transaction(async (tx) => {
-    await tx.update(schema.companies).set({ hrSettings }).where(eq(schema.companies.id, company.id));
+    await tx.update(schema.companies).set({ hrSettings: hrSettings as NonNullable<typeof company.hrSettings> }).where(eq(schema.companies.id, company.id));
     await tx.update(schema.establishments).set({ siret, apeCode, addressLine, postalCode, city }).where(eq(schema.establishments.id, establishment.id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employer.update", entityType: "establishment", entityId: establishment.id,
       before: { hrSettings: company.hrSettings, siret: establishment.siret, apeCode: establishment.apeCode }, after: v });

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { createCompany, createEstablishment, createHolding, deleteHolding, updateEstablishment } from "@/lib/services/structure";
+import { createCompany, updateCompany, createEstablishment, createHolding, deleteHolding, updateEstablishment } from "@/lib/services/structure";
 import { parseIdccChoice } from "@/lib/structure/identifiers";
 
 export type AdminState = { status: "idle" | "success" | "error"; message: string | null };
@@ -23,9 +23,19 @@ async function run(fn: () => Promise<unknown>, ok: string): Promise<AdminState> 
   }
 }
 
+const companyFields = (f: FormData) => ({
+  legalName: String(f.get("legalName") ?? ""), legalForm: String(f.get("legalForm") ?? ""), siren: String(f.get("siren") ?? ""), vatNumber: String(f.get("vatNumber") ?? ""),
+  representativeName: String(f.get("representativeName") ?? ""), representativeTitle: String(f.get("representativeTitle") ?? ""), registeredAddress: String(f.get("registeredAddress") ?? ""),
+});
+
 export async function createCompanyAction(_p: AdminState, f: FormData): Promise<AdminState> {
   const s = await requirePage("structure.manage");
-  return run(() => createCompany(s.ctx, { legalName: String(f.get("legalName") ?? ""), legalForm: String(f.get("legalForm") ?? ""), siren: String(f.get("siren") ?? ""), isHolding: f.get("isHolding") === "on" }), "Société créée.");
+  return run(() => createCompany(s.ctx, { ...companyFields(f), isHolding: f.get("isHolding") === "on" }), "Société créée.");
+}
+
+export async function updateCompanyAction(_p: AdminState, f: FormData): Promise<AdminState> {
+  const s = await requirePage("structure.manage");
+  return run(() => updateCompany(s.ctx, String(f.get("companyId") ?? ""), companyFields(f)), "Fiche de la société enregistrée.");
 }
 /** Champs communs à la création et à la modification d'un établissement (IDCC : liste courte ou « autre » + numéro). */
 function establishmentFields(f: FormData) {

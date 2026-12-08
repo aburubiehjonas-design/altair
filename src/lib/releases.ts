@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.282.0",
+    date: "2026-12-08",
+    title: "La fiche de la société se remplit avec le SIRET",
+    highlights: [
+      { text: "Dans Structure et administration, tapez le SIRET (ou le SIREN) : raison sociale, forme juridique, SIREN, TVA intracommunautaire, représentant légal et siège se remplissent tout seuls depuis l'annuaire public des entreprises.", href: "/administration" },
+      { text: "Une société existante peut maintenant être modifiée (« Modifier la société »), avec le même remplissage automatique.", href: "/administration" },
+      { text: "Pour un établissement : adresse, code postal, ville, code APE et convention collective se remplissent au SIRET ; date de création, effectif et siège sont affichés pour vérifier.", href: "/administration" },
+      { text: "Mentions employeur : le SIRET remplit aussi le représentant, l'adresse, le code APE et l'URSSAF (déduite du département, à vérifier).", href: "/equipe/employeur" },
+    ],
+    fixes: ["Enregistrer les mentions employeur n'efface plus l'adresse du siège de la société."],
+  },
+  {
     version: "0.281.0",
     date: "2026-12-08",
     title: "Ma carte : changer les prix en euros",
