@@ -620,7 +620,9 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   await p.fill("#e-postalCode", "75000");
   await p.fill("#e-city", "Paris");
   await p.fill("#e-email", `${first.toLowerCase()}@exemple.test`);
-  await p.fill("#c_k-position", "Commis de cuisine");
+  // v0.263 : poste choisi dans la liste HCR, classification remplie et verrouillée.
+  await p.selectOption("#c_k-position", "Employé polyvalent");
+  await p.locator("[data-position-locked]", { hasText: "I-2" }).waitFor();
   await p.fill("#c_k-startDate", "2026-01-05");
   await p.fill("#c_k-weeklyHours", "39");
   await p.fill("#c_k-hourlyRateGross", "12,50");
