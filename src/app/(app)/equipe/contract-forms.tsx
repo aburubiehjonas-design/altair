@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { addContractAction, archiveEmployeeAction, deleteEmployeeAction, endContractAction, planningHiddenAction, type ActionState } from "./actions";
+import { addContractAction, correctContractAction, archiveEmployeeAction, deleteEmployeeAction, endContractAction, planningHiddenAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ContractFields, type ContractValues } from "./contract-fields";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -25,6 +25,26 @@ export function AddContractForm({ employeeId, amends }: { employeeId: string; am
         </div>
       )}
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : amends ? "Enregistrer l'avenant" : "Ajouter le contrat"}</Button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+/** Corriger la saisie d'un contrat ou d'un avenant (v0.289) : tous les champs, dates comprises, et le motif. */
+export function CorrectContractForm({ employeeId, contract, isAmendment, hasNext }: { employeeId: string; contract: { id: string; values: ContractValues }; isAmendment: boolean; hasNext: boolean }) {
+  const [s, a, p] = useActionState(correctContractAction, init);
+  const aSubmit = useKeptSubmit(s, a);
+  return (
+    <form action={a} onSubmit={aSubmit} className="space-y-4" data-correct-contract>
+      <input type="hidden" name="employeeId" value={employeeId} />
+      <input type="hidden" name="correctId" value={contract.id} />
+      <p className="text-xs text-muted">Corrige une erreur de saisie ({isAmendment ? "cet avenant" : "ce contrat"} est remplacé, sans avenant). Seulement tant qu&apos;il n&apos;est pas signé par le salarié ; une demande de signature en attente est annulée.{hasNext ? " La date de fin suit l'avenant suivant." : ""}</p>
+      <ContractFields errors={s.fieldErrors} initial={contract.values} />
+      <div>
+        <Label htmlFor={`cr-${contract.id}`} required>Motif de la correction</Label>
+        <Input id={`cr-${contract.id}`} name="correctReason" maxLength={500} placeholder="Ex. mauvaise date de début (aujourd'hui, pas demain)" />
+      </div>
+      <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : "Enregistrer la correction"}</Button>
       <Msg s={s} />
     </form>
   );

@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.289.0",
+    date: "2026-12-08",
+    title: "Corriger un contrat saisi par erreur",
+    highlights: [
+      { text: "Fiche salarié › Contrats : « Corriger la saisie » sur chaque contrat ou avenant, dates comprises (par exemple une date de début à demain au lieu d'aujourd'hui), tant que le salarié ne l'a pas signé." },
+      { text: "« Supprimer (saisi par erreur) » pour un contrat ou un avenant en trop, jamais signé." },
+      { text: "Un contrat qui commence plus tard s'affiche « Contrat à venir » avec ses actions." },
+    ],
+  },
+  {
     version: "0.288.0",
     date: "2026-12-08",
     title: "Fournisseurs : masquer un fournisseur pour certains restaurants",

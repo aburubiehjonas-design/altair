@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Corriger ou supprimer un contrat ou un avenant saisi par erreur (dates comprises), tant qu'il n'est pas signé ; « Contrat à venir » affiché (v0.289).
 - [x] Fournisseurs : masquer un fournisseur de la Base Achats pour un, plusieurs ou aucun restaurant ; bouton « Trouver les logos » retiré (v0.288).
 - [x] Signataire de l'établissement (signature, paraphe, tampon), signature et tampon glissés sur le document, paraphes sur les contrats, « Ma signature » du salarié ; mentions employeur dans Administration › établissement (v0.286).
 - [ ] Trames de l'avocat pour les avenants et attestations (à envoyer par le porteur).
