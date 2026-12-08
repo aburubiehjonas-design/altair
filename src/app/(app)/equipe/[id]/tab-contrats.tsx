@@ -4,7 +4,8 @@ import { Bus, Eye, FileText, History, MinusCircle, MoreHorizontal, Pencil, Plus,
 import { Money, formatEUR } from "@/lib/finance";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { END_REASONS } from "@/lib/services/team";
-import { CATEGORIES, CDD_REASONS, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, categoryLabel, contractKindLabel, type contractChains } from "@/lib/team/hr";
+import { RectifyPositionFields } from "../contract-fields";
+import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractKindLabel, type contractChains } from "@/lib/team/hr";
 import { DISPENSE_REASONS, TRANSPORT_KINDS, periodOf, transportLabel, listCoverages, listTransport } from "@/lib/services/employee-file";
 import { dpaeOverview, type DpaeOverview } from "@/lib/services/dpae";
 import { DPAE_API } from "@/lib/integrations/dpae";
@@ -209,10 +210,7 @@ export async function ContratsTab({ ctx, employee: e, contracts, current, chains
           <ActionForm action={rectifyContractAction} hidden={{ employeeId: e.id, contractId: current.id }} submit="Enregistrer la rectification" className="space-y-4"
             buttonClass="inline-flex h-10 items-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="sm:col-span-2"><Label htmlFor="r-position" required>Intitulé du poste</Label><Input id="r-position" name="position" defaultValue={current.position} maxLength={120} /></div>
-              <div><Label htmlFor="r-level">Niveau HCR</Label><Select id="r-level" name="level" defaultValue={current.level ?? ""}><option value="">—</option>{HCR_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</Select></div>
-              <div><Label htmlFor="r-step">Échelon</Label><Select id="r-step" name="step" defaultValue={current.step ?? ""}><option value="">—</option>{HCR_STEPS.map((l) => <option key={l} value={l}>{l}</option>)}</Select></div>
-              <div><Label htmlFor="r-category" required>Catégorie</Label><Select id="r-category" name="category" defaultValue={current.category}>{CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
+              <RectifyPositionFields initial={{ position: current.position, level: current.level, step: current.step, category: current.category }} />
               <div><Label htmlFor="r-measure" required>Mesure du temps de travail</Label><Select id="r-measure" name="timeMeasure" defaultValue={current.timeMeasure}><option value="heures">Heures</option><option value="jours">Jours (forfait, cadre autonome)</option></Select></div>
               <div><Label htmlFor="r-meal">Avantage repas</Label><Select id="r-meal" name="mealBenefit" defaultValue={current.mealBenefit ?? ""}><option value="">—</option>{MEAL_BENEFITS.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}</Select></div>
               {current.kind === "cdd" && <>

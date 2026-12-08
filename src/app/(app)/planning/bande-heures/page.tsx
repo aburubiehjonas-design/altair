@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { hourBankBalances, hourBankEnabled, hourBankYearEndAlert } from "@/lib/services/hour-bank";
+import { asBankDays, hourBankBalances, hourBankEnabled, hourBankYearEndAlert } from "@/lib/services/hour-bank";
 import { fmtHours } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -16,6 +16,13 @@ const signed = (m: number) => (m === 0 ? "0h" : `${m > 0 ? "+" : "−"}${fmtHour
 /** Solde : vert à 0 (à moins d'une demi-heure près), orange positif, rouge négatif. */
 const pill = (m: number) => cn("inline-block rounded-full px-2.5 py-0.5 text-xs font-bold num", Math.abs(m) < 30 ? "bg-[#D9EEDD] text-[#1F6B3A]" : m > 0 ? "bg-[#FBE3C8] text-[#8A3B00]" : "bg-[#F8D5D6] text-[#A3242A]");
 const diffCls = (m: number) => (m > 0 ? "text-[#9A4A12] font-semibold" : m < 0 ? "text-[#A3242A] font-semibold" : "text-muted");
+/** Équivalent en journées de 8 h : « 1 j 1h30 », « 3h », vide à 0. */
+const inDays = (m: number) => {
+  if (!m) return "";
+  const d = asBankDays(m);
+  return d.days ? `${d.days} j${d.minutes ? ` ${fmtHours(d.minutes)}` : ""}` : fmtHours(d.minutes);
+};
+const WEEKDAYS = ["L", "M", "M", "J", "V", "S", "D"];
 const days = (n: number) => `${String(n).replace(".", ",")} jour${n > 1 ? "s" : ""}`;
 
 export default async function HourBankPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -57,14 +64,14 @@ export default async function HourBankPage({ searchParams }: { searchParams: Pro
                   <tr key={e.id} data-hour-bank-row={e.name} className={cn(sel?.id === e.id && "[&_td]:bg-surface-2/70")}>
                     <td><Link href={`/planning/bande-heures?e=${est.id}&salarie=${e.id}`} scroll={false} className="font-medium hover:underline">{e.name}</Link><span className="block text-xs text-muted">{e.team}</span></td>
                     <td className="num text-right">{e.contractMinutes ? fmtHours(e.contractMinutes) : "—"}</td>
-                    <td className="text-right"><span className={pill(e.balance)} data-balance>{signed(e.balance)}</span></td>
+                    <td className="text-right"><span className={pill(e.balance)} data-balance>{signed(e.balance)}</span>{Math.abs(e.balance) >= 480 && <span className="block text-[11px] text-muted" data-balance-days>soit {inDays(e.balance)}</span>}</td>
                   </tr>
                 ))}</tbody>
               </table>
             )}
             {yearEnd && toPost.length > 0 && (
               <div className="mt-4 rounded-[10px] border border-[#F3D9AE] bg-[#FFF6E8] p-3 text-sm text-[#7A4B00]" data-hour-bank-alert>
-                {toPost.map((e) => <p key={e.id}>{e.name} doit poser <b>{days(e.daysToPost)}</b> de <span className="rounded bg-[#DCE6F5] px-1 text-xs font-bold text-[#0C3974]">RB</span> récupération bande d&apos;heures avant le 1er janvier.</p>)}
+                {toPost.map((e) => <p key={e.id}>{e.name} doit poser <b>{days(e.daysToPost)}</b> (journées de 8 h, solde {signed(e.balance)}) de <span className="rounded bg-[#DCE6F5] px-1 text-xs font-bold text-[#0C3974]">RB</span> récupération bande d&apos;heures avant le 1er janvier.</p>)}
               </div>
             )}
           </Card>
@@ -76,11 +83,15 @@ export default async function HourBankPage({ searchParams }: { searchParams: Pro
               <p className="mb-3 text-sm text-muted">Compteur semaine par semaine ; les semaines à venir suivent le planning prévu.</p>
               {!sel.weeks.length ? <p className="text-sm text-muted">Aucune semaine planifiée cette année.</p> : (
                 <table className={tableClass}>
-                  <thead><tr><th>Semaine</th><th className="!text-right">Base</th><th className="!text-right">Heures réalisées</th><th className="!text-right">Écart</th><th className="!text-right">Solde cumulé</th></tr></thead>
+                  <thead><tr><th>Semaine</th><th>Jour par jour</th><th className="!text-right">Base</th><th className="!text-right">Heures réalisées</th><th className="!text-right">Écart</th><th className="!text-right">Solde cumulé</th></tr></thead>
                   <tbody>{sel.weeks.map((w) => (
                     <tr key={w.monday} data-week={w.label} className={cn(w.monday > today && "text-muted")}>
                       <td className="whitespace-nowrap">{w.label} <span className="text-xs text-muted">{w.monday.slice(8)}/{w.monday.slice(5, 7)}</span>
                         {w.rbDays > 0 && <span className="ml-1.5 rounded bg-[#DCE6F5] px-1 text-[11px] font-bold text-[#0C3974]">RB{w.rbDays !== 1 ? ` ×${String(w.rbDays).replace(".", ",")}` : ""}</span>}</td>
+                      <td><div className="flex gap-1" data-week-days>{w.days.map((d, i) => (
+                        <span key={d.date} title={`${d.date.slice(8)}/${d.date.slice(5, 7)}`} className={cn("w-11 rounded-md border border-border px-1 py-0.5 text-center text-[11px] leading-tight", d.absence && "bg-surface-2")}>
+                          <span className="block text-[10px] text-muted">{WEEKDAYS[i]}</span><span className="num block font-semibold">{d.absence && !d.done ? d.absence : d.done ? fmtHours(d.done) : "–"}</span>
+                        </span>))}</div></td>
                       <td className="num text-right">{fmtHours(w.base)}</td>
                       <td className="num text-right">{fmtHours(w.done)}</td>
                       <td className={cn("num text-right", diffCls(w.diff))}>{signed(w.diff)}</td>
@@ -89,7 +100,7 @@ export default async function HourBankPage({ searchParams }: { searchParams: Pro
                   ))}</tbody>
                 </table>
               )}
-              <p className="mt-3 text-xs text-muted">Heures réalisées : validées (pointeuse), sinon planifiées. Un congé, un arrêt ou un férié compte comme fait pour la base. Une récupération RB ne compte pas : elle fait baisser le solde. Le lissage doit être prévu par un accord collectif : à vérifier avec votre comptable.</p>
+              <p className="mt-3 text-xs text-muted">Heures réalisées : validées (pointeuse), sinon planifiées. Un congé, un arrêt ou un férié compte comme fait pour la base. Une récupération RB ne compte pas : elle fait baisser le solde. Conversion en jours : 1 jour = 8 h (ex. +9h = 1 j 1h). Le lissage doit être prévu par un accord collectif : à vérifier avec votre comptable.</p>
             </div>
           )}
         </Card>

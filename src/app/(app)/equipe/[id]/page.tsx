@@ -187,7 +187,6 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             </dl>
           </Card>
           <DevelopmentCard employeeId={e.id} />
-          {e.notes && <Card className="xl:col-span-2"><CardTitle>Notes internes</CardTitle><p className="whitespace-pre-line text-sm">{e.notes}</p></Card>}
         </div>
       ))}
 

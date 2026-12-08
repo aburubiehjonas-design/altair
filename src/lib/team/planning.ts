@@ -89,11 +89,22 @@ export const ABSENCE_KINDS = [
   { code: "visite_medicale", label: "Visite médicale", short: "Visite méd." },
   // v0.241 : repos posé pour ramener le compteur de la bande d'heures vers 0 (ne dispense pas des heures du contrat).
   { code: "recup_bande", label: "Récupération bande d'heures", short: "RB" },
+  // v0.264 : codes complémentaires pour l'export comptable (règles de paie par code dans `absence-rules.ts`).
+  { code: "maladie_pro", label: "Maladie professionnelle", short: "Mal. pro" },
+  { code: "temps_partiel_therapeutique", label: "Temps partiel thérapeutique", short: "Mi-temps th." },
+  { code: "conge_naissance_supp", label: "Congé supplémentaire de naissance", short: "Naiss. supp." },
+  { code: "conge_adoption", label: "Congé d'adoption", short: "Adoption" },
+  { code: "enfant_malade", label: "Congé enfant malade", short: "Enf. malade" },
+  { code: "presence_parentale", label: "Congé de présence parentale", short: "Prés. parent." },
+  { code: "proche_aidant", label: "Congé de proche aidant", short: "Proche aidant" },
+  { code: "mise_a_pied", label: "Mise à pied", short: "Mise à pied" },
+  { code: "greve", label: "Grève", short: "Grève" },
 ] as const;
 /** Absences qui dispensent des heures du contrat dans le compteur (toutes sauf le repos hebdomadaire, l'indisponibilité et l'absence injustifiée ; ni la récupération bande d'heures, v0.241). */
 export const PAID_ABSENCE_KINDS = new Set(["conge_paye", "maladie", "evenement_familial", "recuperation", "ferie", "formation", "sans_solde",
   "absence_justifiee", "accident_trajet", "accident_travail", "chomage_partiel", "conge_parental", "conge_maternite", "conge_paternite", "conge_naissance",
-  "examen", "repos_comp_nuit", "recup_ferie", "visite_medicale"]);
+  "examen", "repos_comp_nuit", "recup_ferie", "visite_medicale", "maladie_pro", "temps_partiel_therapeutique", "conge_naissance_supp", "conge_adoption",
+  "enfant_malade", "presence_parentale", "proche_aidant", "mise_a_pied", "greve"]);
 /** Absences les plus utilisées, en haut de la liste de choix. */
 export const FREQUENT_ABSENCE_KINDS = ["maladie", "conge_paye", "recuperation", "repos_hebdo"] as const;
 export type AbsenceKind = (typeof ABSENCE_KINDS)[number]["code"];

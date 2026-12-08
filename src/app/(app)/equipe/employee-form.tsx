@@ -135,10 +135,8 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
           {withContract && <ContractFields prefix="c_" errors={fe} />}
         </fieldset>
       )}
-      <div>
-        <Label htmlFor="e-notes">Notes internes</Label>
-        <textarea id="e-notes" name="notes" defaultValue={v("notes")} rows={2} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg" />
-      </div>
+      {/* v0.264 : champ « Notes internes » retiré à la demande du porteur ; une note existante est conservée telle quelle. */}
+      <input type="hidden" name="notes" value={v("notes") ?? ""} />
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : employee ? "Enregistrer la fiche" : "Créer le salarié"}</Button>
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
     </form>
