@@ -1372,7 +1372,7 @@ await step("HACCP : téléphone appairé qui ouvre directement l'HACCP de l'éta
   await p.goto(BASE + "/haccp");
   if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
   await p.locator("[data-day-banner]").waitFor();
-  assert.equal(await p.locator("[data-module-tile]").count(), 5);
+  assert.equal(await p.locator("[data-module-tile]").count(), 6);
   const est = new URL(p.url()).searchParams.get("e");
   await p.goto(BASE + "/haccp/appareils" + (est ? `?e=${est}` : ""));
   await p.fill('input[name="name"]', "Téléphone cuisine (e2e)");
@@ -1388,7 +1388,7 @@ await step("HACCP : téléphone appairé qui ouvre directement l'HACCP de l'éta
   // Aucun code ni nom à choisir : l'accueil HACCP s'ouvre directement.
   await m.waitForURL(/\/haccp$/);
   await m.locator("[data-tablet-home]").waitFor();
-  assert.equal(await m.locator("[data-module-tile]").count(), 5);
+  assert.equal(await m.locator("[data-module-tile]").count(), 6);
   const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `accueil HACCP téléphone : pas de défilement horizontal (${overflow} px)`);
   await shot(m, "75-haccp-telephone-direct");
