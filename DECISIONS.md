@@ -453,6 +453,13 @@
 
 **Conséquence.** Migration 0171 ; un réglage par établissement (« Mes photos ») ; les tests préparent les actualités sans jamais appeler Google.
 
+## ADR-244 — Carte d'avis : mise en page en mm partagée aperçu/PDF, QR vectoriel, chat par règles (v0.289)
+
+- Une seule mise en page (`layoutCard`, millimètres) dessinée en SVG dans le navigateur et par pdf-lib : ce qui est vu est imprimé.
+- QR code dessiné en chemins (une suite de modules par rectangle, bibliothèque `qrcode` déjà présente), net à toute taille, aucune image.
+- Le chat applique des règles côté navigateur (réponse instantanée), puis enregistre la carte validée par zod côté serveur ; « Annuler » enregistre l'état précédent.
+- Réglages en JSON sur `reputation_settings` (une carte par établissement), logo propre à la carte avec repli sur le logo de la charte Studio.
+
 ## ADR-243 — Signataire, paraphe et tampon ; signature du salarié depuis son compte (v0.286, 08/12/2026)
 
 **Contexte.** Jonas veut une signature enregistrée une fois pour toutes les démarches, les paraphes (initiales) sur les contrats, le nom du président, sa signature et le tampon de la société sur tous les documents, déplaçables avant de signer (maquette validée).

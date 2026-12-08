@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.289.0",
+    date: "2026-12-08",
+    title: "Carte d'avis à imprimer, modifiable par message",
+    highlights: [
+      { text: "Lien et QR code d'avis : une carte prête à imprimer avec votre logo, votre nom, le QR code vers Google et vos infos au verso. Carte de visite, chevalet de table, autocollant ou taille libre.", href: "/reputation/lien" },
+      { text: "Écrivez vos changements dans le chat (« fond bleu marine », « téléphone : … », « QR plus grand ») : la carte change tout de suite, avec un bouton Annuler.", href: "/reputation/lien" },
+      { text: "Téléchargez le PDF : fond perdu et traits de coupe pour l'imprimeur, ou une planche A4 de 10 cartes pour l'imprimante du bureau." },
+    ],
+  },
+  {
     version: "0.288.0",
     date: "2026-12-08",
     title: "Fournisseurs : masquer un fournisseur pour certains restaurants",

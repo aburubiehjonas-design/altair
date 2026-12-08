@@ -1,5 +1,6 @@
 # Feuille de route
 
+**08/12/2026 (v0.289)** : carte d'avis à imprimer (logo, QR code, infos), modifiable par message, PDF avec fond perdu, traits de coupe ou planche A4.
 **08/12/2026 (v0.287)** : Avis Google, deux mots-clés par réponse positive (par défaut ceux du Référencement), sans exemples ni saisie manuelle d'avis.
 **08/12/2026 (v0.286)** : signature, paraphe et tampon de l'établissement placés sur les documents, paraphes sur les contrats, « Ma signature » du salarié ; mentions employeur dans la fiche de l'établissement.
 **08/12/2026 (v0.283)** : réembauche d'un salarié sorti, nationalité en liste, fin de contrat au planning.

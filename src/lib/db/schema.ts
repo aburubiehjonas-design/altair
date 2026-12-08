@@ -4192,6 +4192,11 @@ export const reputationSettings = pgTable("reputation_settings", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   reviewUrl: text("review_url"),
   signature: text("signature"),
+  /** Carte d'avis à imprimer (v0.289) : format, couleurs, textes, infos du verso (`src/lib/reputation/review-card.ts`). */
+  reviewCard: jsonb("review_card"),
+  /** Logo de la carte d'avis (PNG, JPEG ou WebP, 2 Mo au plus) ; sans lui, le logo de la charte Studio s'il existe. */
+  cardLogoMime: text("card_logo_mime"),
+  cardLogo: bytea("card_logo"),
   updatedBy: uuid("updated_by").references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

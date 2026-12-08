@@ -1,0 +1,468 @@
+/**
+ * Carte d'avis à imprimer (v0.289, page « Lien et QR code d'avis ») : carte de visite, chevalet de table, autocollant ou
+ * taille libre, avec le logo, le nom, une phrase, des étoiles et le QR code vers « Laisser un avis », et au verso les
+ * infos de l'établissement.
+ *
+ * Règles pures, sans base ni navigateur : réglages, mise en page en millimètres (la même pour l'aperçu SVG et le PDF),
+ * QR code dessiné en chemins vectoriels (net à toutes les tailles) et compréhension des messages du chat par des règles
+ * (aucune IA payante, rien n'est envoyé hors d'ALTAIR).
+ */
+import { z } from "zod";
+import QRCode from "qrcode";
+import { LINE_HEIGHT, fitText, inkOn, isPosterFont, printable, textWidth, type FontFace, type PosterFont } from "@/lib/affichage/rules";
+import { CUSTOM_FONTS } from "@/lib/affichage/fonts";
+
+/* ──────────────── Formats ──────────────── */
+
+export const CARD_FORMATS = {
+  carte: { label: "Carte de visite 85 × 55 mm", w: 85, h: 55 },
+  chevalet: { label: "Chevalet de table A6", w: 105, h: 148 },
+  autocollant: { label: "Autocollant 10 × 10 cm", w: 100, h: 100 },
+  libre: { label: "Taille libre", w: 0, h: 0 },
+} as const;
+export type CardFormat = keyof typeof CARD_FORMATS;
+export const isCardFormat = (v: unknown): v is CardFormat => typeof v === "string" && v in CARD_FORMATS;
+export const CARD_MIN_MM = 40;
+export const CARD_MAX_MM = 300;
+/** QR code : 20 mm minimum conseillé pour qu'un téléphone le lise sans peine à 30 cm. */
+export const QR_MIN_MM = 14;
+export const QR_ADVISED_MM = 20;
+
+export const INFO_FIELDS = ["adresse", "telephone", "horaires", "site", "reseau"] as const;
+export type InfoField = (typeof INFO_FIELDS)[number];
+export const INFO_LABELS: Record<InfoField, string> = { adresse: "Adresse", telephone: "Téléphone", horaires: "Horaires", site: "Site", reseau: "Instagram" };
+
+const hex = z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, "Couleur invalide (ex. #0c3974)");
+const line = (max: number) => z.string().trim().max(max, `${max} caractères au plus`).default("");
+export const reviewCardSchema = z.object({
+  format: z.enum(["carte", "chevalet", "autocollant", "libre"]).default("carte"),
+  custom: z.object({ w: z.coerce.number().min(CARD_MIN_MM).max(CARD_MAX_MM), h: z.coerce.number().min(CARD_MIN_MM).max(CARD_MAX_MM) }).nullable().default(null),
+  colors: z.object({ fond: hex, texte: hex, accent: hex, verso: hex }),
+  font: z.string().refine(isPosterFont, "Police invalide").default("elegante"),
+  titre: line(60),
+  phrase: line(140),
+  stars: z.boolean().default(true),
+  logo: z.boolean().default(true),
+  qrMm: z.coerce.number().min(QR_MIN_MM).max(80).default(26),
+  verso: z.boolean().default(true),
+  infos: z.object({ adresse: line(120), telephone: line(40), horaires: line(120), site: line(80), reseau: line(60) }),
+});
+export type ReviewCard = z.infer<typeof reviewCardSchema>;
+
+export const DEFAULT_PHRASE = "Votre avis compte ! Scannez pour nous laisser un mot sur Google.";
+export const DEFAULT_CARD_COLORS = { fond: "#0c3974", texte: "#ffffff", accent: "#e8b931", verso: "#ffffff" };
+
+/** Valeurs de départ, tirées de l'établissement (nom, adresse) et de sa charte Studio si elle existe. */
+export interface CardDefaults {
+  name: string; adresse: string; brand?: { fond: string; texte: string; accent: string } | null;
+  /** Fiche Référencement (téléphone, site, Instagram), si elle est remplie. */
+  telephone?: string; site?: string; reseau?: string;
+}
+
+/** Téléphone lisible sur une carte : +33478000000 → 04 78 00 00 00 (les autres formats restent tels quels). */
+export function frPhone(raw: string): string {
+  const t = raw.replace(/[\s.-]/g, "");
+  const m = t.match(/^(?:\+33|0033|0)([1-9]\d{8})$/);
+  return m ? `0${m[1]}`.replace(/(\d{2})(?=\d)/g, "$1 ") : raw.trim();
+}
+
+export function defaultCard(d: CardDefaults): ReviewCard {
+  return {
+    format: "carte", custom: null,
+    colors: d.brand ? { fond: d.brand.fond, texte: d.brand.texte, accent: d.brand.accent, verso: "#ffffff" } : { ...DEFAULT_CARD_COLORS },
+    font: "elegante", titre: d.name.slice(0, 60), phrase: DEFAULT_PHRASE, stars: true, logo: true, qrMm: 26, verso: true,
+    infos: { adresse: d.adresse.slice(0, 120), telephone: frPhone(d.telephone ?? "").slice(0, 40), horaires: "", site: (d.site ?? "").replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 80), reseau: (d.reseau ?? "").slice(0, 60) },
+  };
+}
+
+/** Réglages enregistrés relus (champ manquant ou abîmé : valeur de départ). */
+export function parseCard(raw: unknown, d: CardDefaults): ReviewCard {
+  const base = defaultCard(d);
+  if (!raw || typeof raw !== "object") return base;
+  const r = raw as Record<string, unknown>;
+  const merged = { ...base, ...r, colors: { ...base.colors, ...(r.colors as object | undefined) }, infos: { ...base.infos, ...(r.infos as object | undefined) } };
+  const p = reviewCardSchema.safeParse(merged);
+  return p.success ? p.data : base;
+}
+
+export function cardSize(c: Pick<ReviewCard, "format" | "custom">): { w: number; h: number } {
+  if (c.format === "libre") return c.custom ?? { w: 85, h: 55 };
+  return { w: CARD_FORMATS[c.format].w, h: CARD_FORMATS[c.format].h };
+}
+
+export const cardFormatLabel = (c: Pick<ReviewCard, "format" | "custom">) => {
+  if (c.format !== "libre") return CARD_FORMATS[c.format].label;
+  const s = cardSize(c);
+  return `${fmt(s.w)} × ${fmt(s.h)} mm`;
+};
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("fr-FR");
+
+/** Planche A4 (210 × 297, marges 10 mm) pour l'imprimante du bureau : nombre de cartes posées, ou null s'il en tient moins de deux. */
+export function cardSheet(size: { w: number; h: number }): { cols: number; rows: number } | null {
+  const cols = Math.floor(190 / size.w), rows = Math.floor(277 / size.h);
+  return cols * rows >= 2 ? { cols, rows } : null;
+}
+
+/* ──────────────── Mise en page ──────────────── */
+
+export type CardOp =
+  | { k: "rect"; x: number; y: number; w: number; h: number; fill: string; r?: number }
+  | { k: "line"; x1: number; y1: number; x2: number; y2: number; color: string; width: number }
+  | { k: "text"; x: number; y: number; text: string; size: number; face: FontFace; color: string; align: "left" | "center" | "right" }
+  /** Chemin vectoriel (QR code, étoiles) : coordonnées du chemin multipliées par `scale`, puis décalées en (x, y). */
+  | { k: "path"; x: number; y: number; scale: number; d: string; fill: string }
+  | { k: "logo"; x: number; y: number; w: number; h: number };
+
+export type CardSide = "recto" | "verso";
+export const textOps = (ops: CardOp[]) => ops.filter((o): o is Extract<CardOp, { k: "text" }> => o.k === "text");
+
+/** Chemin du QR code en unités de modules (1 module = 1), un rectangle par suite de modules noirs d'une même ligne. */
+export function qrPath(url: string): { d: string; size: number } {
+  const q = QRCode.create(url, { errorCorrectionLevel: "M" });
+  const n = q.modules.size;
+  const parts: string[] = [];
+  for (let r = 0; r < n; r++) {
+    let c = 0;
+    while (c < n) {
+      if (!q.modules.get(r, c)) { c++; continue; }
+      const start = c;
+      while (c < n && q.modules.get(r, c)) c++;
+      parts.push(`M${start} ${r}h${c - start}v1h${start - c}z`);
+    }
+  }
+  return { d: parts.join(""), size: n };
+}
+
+/** Étoile à cinq branches dans un carré de 1 × 1. */
+const STAR = (() => {
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 0.2 : 0.5;
+    pts.push(`${(0.5 + r * Math.cos(a)).toFixed(4)} ${(0.53 + r * Math.sin(a)).toFixed(4)}`);
+  }
+  return `M${pts.join("L")}Z`;
+})();
+
+const lum = (h: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+/** Encre du verso : la couleur de fond du recto si elle se lit sur le verso, sinon noir ou blanc. */
+export function versoInk(c: ReviewCard["colors"]): string {
+  const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+  if (contrast(c.fond, c.verso) >= 4.5) return c.fond;
+  if (contrast(c.texte, c.verso) >= 4.5) return c.texte;
+  return inkOn(c.verso);
+}
+
+const SANS: FontFace = { family: "moderne", bold: false };
+
+/** Informations du verso, dans l'ordre, sans les vides. */
+export const versoLines = (c: ReviewCard) => INFO_FIELDS.filter((f) => c.infos[f].trim()).map((f) => ({ label: INFO_LABELS[f], value: printable(c.infos[f].trim()) }));
+/** Le verso n'est imprimé que s'il a quelque chose à dire. */
+export const hasVerso = (c: ReviewCard) => c.verso && versoLines(c).length > 0;
+
+/**
+ * Mise en page d'une face. `bleed` : le fond déborde de cette marge (coordonnées négatives). `qrUrl` absent : un cadre
+ * « QR code » est dessiné à la place (le lien n'est pas encore renseigné). `hasLogo` : un logo est disponible.
+ */
+export function layoutCard(c: ReviewCard, side: CardSide, opts: { bleed: number; qrUrl: string | null; hasLogo: boolean }): CardOp[] {
+  const { w: W, h: H } = cardSize(c);
+  const b = opts.bleed;
+  const ops: CardOp[] = [];
+  const title: FontFace = { family: c.font as PosterFont, bold: true };
+  const m = Math.max(4, Math.min(W, H) * 0.09);
+
+  if (side === "verso") {
+    const ink = versoInk(c.colors);
+    ops.push({ k: "rect", x: -b, y: -b, w: W + 2 * b, h: H + 2 * b, fill: c.colors.verso });
+    const lines = versoLines(c);
+    const t = fitText(printable(c.titre), title, { w: W - 2 * m, h: H * 0.2 }, Math.min(W, H) * 0.13, 1);
+    if (t.lines[0]) ops.push({ k: "text", x: m, y: m + t.size * 0.82, text: t.lines[0], size: t.size, face: title, color: ink, align: "left" });
+    // Libellés à gauche, valeurs à droite ; tailles réduites ensemble jusqu'à ce que tout tienne.
+    const top = m + t.size * LINE_HEIGHT + Math.min(W, H) * 0.06, bottom = H - m - 2;
+    let size = Math.min(W, H) * 0.062;
+    const labelW = () => Math.max(...lines.map((l) => textWidth(l.label, size, SANS))) + size;
+    const rows = () => lines.map((l) => ({ ...l, wrapped: wrapValue(l.value, size, W - 2 * m - labelW()) }));
+    while (size > 1.6 && rows().reduce((n, r) => n + r.wrapped.length, 0) * size * 1.45 > bottom - top) size -= 0.1;
+    let y = top + size;
+    const lw = labelW();
+    for (const r of rows()) {
+      ops.push({ k: "text", x: m, y, text: r.label, size, face: SANS, color: mixInk(ink, c.colors.verso), align: "left" });
+      for (const l of r.wrapped) { ops.push({ k: "text", x: m + lw, y, text: l, size, face: SANS, color: ink, align: "left" }); y += size * 1.45; }
+    }
+    // Filet aux couleurs de la carte en bas.
+    const yb = H - m * 0.7;
+    ops.push({ k: "line", x1: m, y1: yb, x2: m + (W - 2 * m) * 0.72, y2: yb, color: c.colors.fond === c.colors.verso ? c.colors.accent : c.colors.fond, width: 0.7 });
+    ops.push({ k: "line", x1: m + (W - 2 * m) * 0.72, y1: yb, x2: W - m, y2: yb, color: c.colors.accent, width: 0.7 });
+    return ops;
+  }
+
+  ops.push({ k: "rect", x: -b, y: -b, w: W + 2 * b, h: H + 2 * b, fill: c.colors.fond });
+  const landscape = W >= H * 1.25;
+  const qrMax = landscape ? Math.min(H - 2 * m, W * 0.45) : Math.min(W - 2 * m, H * 0.42);
+  const qr = Math.max(QR_MIN_MM, Math.min(c.qrMm, qrMax));
+  const pad = qr * 0.06;
+
+  const drawQr = (x: number, y: number) => {
+    ops.push({ k: "rect", x: x - pad, y: y - pad, w: qr + 2 * pad, h: qr + 2 * pad, fill: "#ffffff", r: pad });
+    if (opts.qrUrl) {
+      const q = qrPath(opts.qrUrl);
+      ops.push({ k: "path", x, y, scale: qr / q.size, d: q.d, fill: darkFor(c.colors.fond) });
+    } else {
+      ops.push({ k: "text", x: x + qr / 2, y: y + qr / 2 + qr * 0.04, text: "QR code", size: qr * 0.12, face: SANS, color: "#5b6475", align: "center" });
+    }
+  };
+  const drawStars = (x: number, y: number, s: number, align: "left" | "center") => {
+    const gap = s * 0.25, total = 5 * s + 4 * gap;
+    const x0 = align === "center" ? x - total / 2 : x;
+    for (let i = 0; i < 5; i++) ops.push({ k: "path", x: x0 + i * (s + gap), y, scale: s, d: STAR, fill: c.colors.accent });
+  };
+
+  if (landscape) {
+    const qx = W - m - qr, qy = (H - qr) / 2;
+    drawQr(qx, qy);
+    const colW = qx - pad - m - m * 0.8;
+    const logoS = opts.hasLogo && c.logo ? Math.min(H * 0.26, colW * 0.4) : 0;
+    const starS = c.stars ? H * 0.06 : 0;
+    const gap = H * 0.04;
+    const titleMax = H * 0.13, phraseMax = H * 0.062;
+    const t = fitText(printable(c.titre), title, { w: colW, h: titleMax * LINE_HEIGHT * 2 }, titleMax, 2);
+    const p = c.phrase.trim() ? fitText(printable(c.phrase), SANS, { w: colW, h: phraseMax * LINE_HEIGHT * 3 }, phraseMax, 3) : null;
+    const blocks = [logoS, t.lines.length * t.size * LINE_HEIGHT, p ? p.lines.length * p.size * LINE_HEIGHT : 0, starS].filter((v) => v > 0);
+    const totalH = blocks.reduce((a, v) => a + v, 0) + gap * (blocks.length - 1);
+    let y = Math.max(m, (H - totalH) / 2);
+    if (logoS) { ops.push({ k: "logo", x: m, y, w: logoS, h: logoS }); y += logoS + gap; }
+    t.lines.forEach((l, i) => ops.push({ k: "text", x: m, y: y + t.size * 0.82 + i * t.size * LINE_HEIGHT, text: l, size: t.size, face: title, color: c.colors.texte, align: "left" }));
+    y += t.lines.length * t.size * LINE_HEIGHT + gap;
+    if (p) { p.lines.forEach((l, i) => ops.push({ k: "text", x: m, y: y + p.size * 0.82 + i * p.size * LINE_HEIGHT, text: l, size: p.size, face: SANS, color: c.colors.texte, align: "left" })); y += p.lines.length * p.size * LINE_HEIGHT + gap; }
+    if (starS) drawStars(m, y, starS, "left");
+    return ops;
+  }
+
+  // Portrait ou carré : tout est centré, de haut en bas.
+  const cx = W / 2, colW = W - 2 * m;
+  const logoS = opts.hasLogo && c.logo ? Math.min(W, H) * 0.18 : 0;
+  const starS = c.stars ? Math.min(W, H) * 0.055 : 0;
+  const gap = H * 0.03;
+  const titleMax = Math.min(W, H) * 0.11, phraseMax = Math.min(W, H) * 0.052;
+  const t = fitText(printable(c.titre), title, { w: colW, h: titleMax * LINE_HEIGHT * 2 }, titleMax, 2);
+  const p = c.phrase.trim() ? fitText(printable(c.phrase), SANS, { w: colW, h: phraseMax * LINE_HEIGHT * 3 }, phraseMax, 3) : null;
+  const blocks = [logoS, t.lines.length * t.size * LINE_HEIGHT, p ? p.lines.length * p.size * LINE_HEIGHT : 0, qr + 2 * pad, starS].filter((v) => v > 0);
+  const totalH = blocks.reduce((a, v) => a + v, 0) + gap * (blocks.length - 1);
+  let y = Math.max(m * 0.8, (H - totalH) / 2);
+  if (logoS) { ops.push({ k: "logo", x: cx - logoS / 2, y, w: logoS, h: logoS }); y += logoS + gap; }
+  t.lines.forEach((l, i) => ops.push({ k: "text", x: cx, y: y + t.size * 0.82 + i * t.size * LINE_HEIGHT, text: l, size: t.size, face: title, color: c.colors.texte, align: "center" }));
+  y += t.lines.length * t.size * LINE_HEIGHT + gap;
+  if (p) { p.lines.forEach((l, i) => ops.push({ k: "text", x: cx, y: y + p.size * 0.82 + i * p.size * LINE_HEIGHT, text: l, size: p.size, face: SANS, color: c.colors.texte, align: "center" })); y += p.lines.length * p.size * LINE_HEIGHT + gap; }
+  drawQr(cx - qr / 2, y + pad);
+  y += qr + 2 * pad + gap;
+  if (starS) drawStars(cx, y, starS, "center");
+  return ops;
+}
+
+function wrapValue(text: string, size: number, maxW: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  let cur = "";
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (!cur || textWidth(next, size, SANS) <= maxW) cur = next; else { out.push(cur); cur = w; }
+  }
+  if (cur) out.push(cur);
+  return out.length ? out : [""];
+}
+const mixInk = (ink: string, bg: string) => {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [p(ink), p(bg)];
+  return `#${x.map((v, i) => Math.round(v + (y[i]! - v) * 0.35).toString(16).padStart(2, "0")).join("")}`;
+};
+/** Modules du QR : la couleur du fond si elle est assez foncée pour être lue sur blanc, sinon noir. */
+const darkFor = (fond: string) => (lum(fond) < 0.3 ? fond : "#111111");
+
+/* ──────────────── Chat : messages compris par des règles ──────────────── */
+
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
+
+/** Couleurs reconnues (les plus longues d'abord : « bleu marine » avant « bleu »). */
+export const COLOR_WORDS: [string, string][] = [
+  ["bleu marine", "#0c3974"], ["bleu nuit", "#0b2147"], ["bleu ciel", "#8fc3ea"], ["bleu roi", "#1f4fbf"], ["vert sapin", "#1f3d2b"], ["vert olive", "#6b7a3a"],
+  ["rouge bordeaux", "#6d1a2a"], ["bordeaux", "#6d1a2a"], ["dore", "#e8b931"], ["doree", "#e8b931"], ["dorees", "#e8b931"], ["dores", "#e8b931"], ["or", "#e8b931"],
+  ["noir", "#111111"], ["noire", "#111111"], ["blanc", "#ffffff"], ["blanche", "#ffffff"], ["creme", "#f6efe3"], ["ivoire", "#f4f0e6"], ["beige", "#e9dcc3"],
+  ["gris fonce", "#3a3f47"], ["gris", "#8a929e"], ["rouge", "#c42f33"], ["rose", "#f2b8c6"], ["orange", "#e07a2e"], ["jaune", "#f2c94c"], ["vert", "#2e7d4f"],
+  ["violet", "#5b2a86"], ["marron", "#6b4226"], ["bleu", "#1f5fa8"], ["turquoise", "#1aa3a3"], ["argent", "#c0c4cc"],
+];
+function findColor(n: string): string | null {
+  const h = n.match(/#([0-9a-f]{6})\b/);
+  if (h) return `#${h[1]}`;
+  for (const [w, c] of COLOR_WORDS) if (new RegExp(`(^|[^a-z])${w}([^a-z]|$)`).test(n)) return c;
+  return null;
+}
+
+const FONT_WORDS: [RegExp, PosterFont][] = [
+  [/elegant|chic|raffine|classe|serif/, "elegante"], [/moderne|simple|sobre/, "moderne"], [/classique|times/, "classique"], [/geometr|montserrat/, "geometrique"],
+  [/condens|oswald/, "condensee"], [/bebas/, "affiche"], [/impact|anton/, "impact"], [/abril|fatface/, "chic"], [/retro|lobster/, "retro"],
+  [/manuscrit|ecrite a la main|dancing/, "manuscrite"], [/decontract|pacifico/, "plage"], [/ardoise|craie|amatic/, "ardoise"],
+];
+
+const TARGETS: [RegExp, "stars" | "logo" | "verso" | "phrase" | InfoField][] = [
+  [/etoile/, "stars"], [/logo/, "logo"], [/verso|dos\b/, "verso"], [/phrase|slogan/, "phrase"], [/adresse/, "adresse"], [/telephone|\btel\b|numero/, "telephone"],
+  [/horaire/, "horaires"], [/site/, "site"], [/instagram|insta\b|reseau/, "reseau"],
+];
+const REMOVE = /\b(enleve|enlever|retire|retirer|supprime|supprimer|cache|cacher|efface|effacer|sans|plus de|pas de|vire)\b/;
+const ADD = /\b(ajoute|ajouter|affiche|afficher|remets|remettre|mets|mettre|avec|rajoute|montre)\b/;
+
+/** Champs dont la valeur se donne après « : » (« téléphone : 01 43 … »). */
+const SETTERS: [RegExp, "titre" | "phrase" | InfoField][] = [
+  [/^(titre|nom)$/, "titre"], [/^(ecris|ecrire|phrase|texte|slogan|message)$/, "phrase"], [/^adresse$/, "adresse"], [/^(telephone|tel|numero)$/, "telephone"],
+  [/^horaires?$/, "horaires"], [/^site( web| internet)?$/, "site"], [/^(instagram|insta|reseau|reseaux)$/, "reseau"],
+];
+const SETTER_MAX: Record<"titre" | "phrase" | InfoField, number> = { titre: 60, phrase: 140, adresse: 120, telephone: 40, horaires: 120, site: 80, reseau: 60 };
+
+export interface CardMessageResult { card: ReviewCard; replies: string[]; understood: boolean }
+
+export const CARD_EXAMPLES = ["Fond bleu marine", "Écris : Merci de votre visite !", "Téléphone : 01 23 45 67 89", "Enlève les étoiles", "QR plus grand", "Police plus élégante", "Format chevalet"];
+
+/**
+ * Applique un message du chat. Plusieurs consignes peuvent être données d'un coup (« fond noir et étoiles dorées »).
+ * Une consigne de texte (« écris : … ») prend tout ce qui suit les deux-points, sans couper sur « et ».
+ */
+export function applyCardMessage(card: ReviewCard, message: string, d: CardDefaults): CardMessageResult {
+  const raw = message.trim().slice(0, 400);
+  let c: ReviewCard = structuredClone(card);
+  const replies: string[] = [];
+  let understood = false;
+  const unknown: string[] = [];
+
+  // Consigne de texte sur tout le message : « mot : valeur » (la valeur peut contenir « et » ou des virgules).
+  const whole = trySetter(c, raw);
+  if (whole) return { card: c, replies: [whole], understood: true };
+
+  const clauses = raw.split(/\s+et\s+|\s*[;,\n]\s*|\s+puis\s+/i).map((s) => s.trim()).filter(Boolean);
+  for (const clause of clauses) {
+    const set = trySetter(c, clause);
+    if (set) { replies.push(set); understood = true; continue; }
+    const n = norm(clause);
+    const before = JSON.stringify(c);
+    const r = applyClause(c, n, clause, d);
+    c = r.card;
+    if (r.reply) { replies.push(r.reply); understood = true; }
+    else if (JSON.stringify(c) === before) unknown.push(clause);
+  }
+  if (unknown.length) replies.push(`Je n'ai pas compris « ${unknown.join(" », « ")} ». Essayez par exemple : ${CARD_EXAMPLES.slice(0, 4).map((e) => `« ${e} »`).join(", ")}.`);
+  return { card: c, replies, understood };
+}
+
+/** « téléphone : 01 23 … », « écris : … » : modifie la carte et rend la réponse, ou null si ce n'est pas une consigne de texte. */
+function trySetter(c: ReviewCard, text: string): string | null {
+  const colon = text.match(/^\s*([^:]{1,30}?)\s*:\s*([\s\S]*)$/);
+  if (!colon) return null;
+  const hit = SETTERS.find(([re]) => re.test(norm(colon[1]!)));
+  if (!hit) return null;
+  const field = hit[1];
+  const value = colon[2]!.trim().replace(/^[«"“]\s*|\s*[»"”]$/g, "").slice(0, SETTER_MAX[field]);
+  if (field === "titre") { c.titre = value; return value ? `Nom affiché : « ${value} ».` : "Nom retiré."; }
+  if (field === "phrase") { c.phrase = value; return value ? "Phrase du recto remplacée." : "Phrase retirée."; }
+  c.infos[field] = value;
+  if (value) c.verso = true;
+  return value ? `${INFO_LABELS[field]} : ${value}.` : `${INFO_LABELS[field]} retiré(e) du verso.`;
+}
+
+function applyClause(card: ReviewCard, n: string, original: string, d: CardDefaults): { card: ReviewCard; reply: string | null } {
+  const c = card;
+  if (/reinitialis|par defaut|recommence|repars de zero/.test(n)) return { card: defaultCard(d), reply: "Carte remise comme au départ." };
+  if (/couleurs? (du logo|de (la|ma|notre) charte|de (la|ma) marque)/.test(n)) {
+    if (!d.brand) return { card: c, reply: "Pas encore de charte enregistrée dans le Studio : dites par exemple « fond bleu marine »." };
+    c.colors = { ...c.colors, fond: d.brand.fond, texte: d.brand.texte, accent: d.brand.accent };
+    return { card: c, reply: "Couleurs de votre charte appliquées." };
+  }
+
+  // Format.
+  const dims = n.match(/(\d{2,3}(?:[.,]\d)?)\s*(?:x|×|sur)\s*(\d{2,3}(?:[.,]\d)?)\s*(mm|cm)?/);
+  if (dims && !/\bqr\b/.test(n)) {
+    const k = dims[3] === "cm" ? 10 : 1;
+    const w = Number(dims[1]!.replace(",", ".")) * k, h = Number(dims[2]!.replace(",", ".")) * k;
+    if (w < CARD_MIN_MM || h < CARD_MIN_MM || w > CARD_MAX_MM || h > CARD_MAX_MM) return { card: c, reply: `Taille possible : de ${CARD_MIN_MM} à ${CARD_MAX_MM} mm de côté.` };
+    c.format = "libre"; c.custom = { w, h };
+    return { card: c, reply: `Format ${fmt(w)} × ${fmt(h)} mm.` };
+  }
+  if (/chevalet|a6/.test(n)) { c.format = "chevalet"; return { card: c, reply: "Format chevalet de table A6 (105 × 148 mm)." }; }
+  if (/autocollant|sticker|vitrine/.test(n)) { c.format = "autocollant"; return { card: c, reply: "Format autocollant 10 × 10 cm." }; }
+  if (/carte de visite|format carte|petite carte/.test(n)) { c.format = "carte"; return { card: c, reply: "Format carte de visite 85 × 55 mm." }; }
+
+  // QR code.
+  if (/\bqr\b|qrcode|code qr/.test(n)) {
+    const mm = n.match(/(\d{1,2}(?:[.,]\d)?)\s*(mm|cm)/);
+    let next = c.qrMm;
+    if (mm) next = Number(mm[1]!.replace(",", ".")) * (mm[2] === "cm" ? 10 : 1);
+    else if (/plus grand|agrandi|grossi|plus gros|plus visible/.test(n)) next = c.qrMm + 4;
+    else if (/plus petit|reduis|reduire|diminue|moins grand/.test(n)) next = c.qrMm - 4;
+    else return { card: c, reply: null };
+    next = Math.max(QR_MIN_MM, Math.min(80, Math.round(next)));
+    const fitMax = (() => { const { w, h } = cardSize(c); const m = Math.max(4, Math.min(w, h) * 0.09); return w >= h * 1.25 ? Math.min(h - 2 * m, w * 0.45) : Math.min(w - 2 * m, h * 0.42); })();
+    c.qrMm = next;
+    const shown = Math.round(Math.min(next, fitMax));
+    const advice = shown < QR_ADVISED_MM ? ` Attention : sous ${QR_ADVISED_MM} mm, certains téléphones le lisent mal.` : "";
+    const limit = next > fitMax + 0.5 ? ` (le plus grand possible sur ce format)` : "";
+    return { card: c, reply: `QR code à ${shown} mm${limit}.${advice}` };
+  }
+
+  // Police.
+  if (/police|ecriture|typo|caractere/.test(n)) {
+    const f = FONT_WORDS.find(([re]) => re.test(n));
+    if (f) { c.font = f[1]; return { card: c, reply: `Police du nom : ${fontLabel(f[1])}.` }; }
+    if (/plus grand|plus gros/.test(n)) return { card: c, reply: "Les textes prennent déjà toute la place possible ; agrandissez le format ou raccourcissez la phrase." };
+    return { card: c, reply: null };
+  }
+
+  // Couleurs.
+  const color = findColor(n);
+  const removing = REMOVE.test(n), adding = !removing && ADD.test(n);
+  if (color && !removing) {
+    const set = (k: keyof ReviewCard["colors"], label: string) => { c.colors[k] = color; return { card: c, reply: `${label} : ${colorName(color)}.` }; };
+    if (/verso|dos\b/.test(n)) return set("verso", "Fond du verso");
+    if (/etoile|accent|detail/.test(n)) { c.stars = /etoile/.test(n) ? true : c.stars; return set("accent", /etoile/.test(n) ? "Étoiles" : "Couleur des détails"); }
+    if (/texte|ecrit|lettre|nom|titre|police/.test(n)) return set("texte", "Textes du recto");
+    if (/fond|couleur|arriere|carte/.test(n) || (n === norm(original) && n.split(" ").length <= 3)) {
+      c.colors.fond = color;
+      // Garder le texte lisible : blanc sur fond foncé, encre foncée sur fond clair.
+      if (Math.abs(lum(c.colors.fond) - lum(c.colors.texte)) < 0.4) c.colors.texte = lum(color) < 0.5 ? "#ffffff" : "#1f2633";
+      return { card: c, reply: `Fond : ${colorName(color)}.` };
+    }
+  }
+
+  // Ajouter ou retirer un élément.
+  if (removing || adding) {
+    const t = TARGETS.find(([re]) => re.test(n));
+    if (t) {
+      const target = t[1];
+      if (target === "stars") { c.stars = adding; return { card: c, reply: adding ? "Étoiles affichées." : "Étoiles retirées." }; }
+      if (target === "logo") { c.logo = adding; return { card: c, reply: adding ? "Logo affiché (ajoutez-le plus bas s'il n'est pas encore enregistré)." : "Logo retiré." }; }
+      if (target === "verso") { c.verso = adding; return { card: c, reply: adding ? "Verso imprimé." : "Pas de verso : la carte s'imprime d'un seul côté." }; }
+      if (target === "phrase") {
+        if (adding) { c.phrase = c.phrase || DEFAULT_PHRASE; return { card: c, reply: "Phrase remise." }; }
+        c.phrase = ""; return { card: c, reply: "Phrase retirée." };
+      }
+      // Information du verso : « ajoute instagram @lesoleildor » donne la valeur après le mot.
+      if (adding) {
+        const after = original.replace(/^.*?(adresse|t[ée]l[ée]phone|\btel\b|num[ée]ro|horaires?|site(?: web| internet)?|instagram|insta|r[ée]seaux?)\s*/i, "").trim();
+        const fallback = target === "adresse" ? d.adresse : target === "telephone" || target === "site" || target === "reseau" ? (d[target] ?? "") : "";
+        const value = after && after !== original.trim() ? after.slice(0, SETTER_MAX[target]) : fallback;
+        if (!value) return { card: c, reply: `Donnez la valeur, par exemple « ${INFO_LABELS[target].toLowerCase()} : … ».` };
+        c.infos[target] = value; c.verso = true;
+        return { card: c, reply: `${INFO_LABELS[target]} ajouté(e) au verso : ${value}.` };
+      }
+      c.infos[target] = "";
+      return { card: c, reply: `${INFO_LABELS[target]} retiré(e) du verso.` };
+    }
+  }
+  return { card: c, reply: null };
+}
+
+const fontLabel = (f: PosterFont) => (f in CUSTOM_FONTS ? CUSTOM_FONTS[f as keyof typeof CUSTOM_FONTS].label : f === "moderne" ? "Moderne" : "Classique");
+const COLOR_LABELS: Record<string, string> = {
+  "#e8b931": "doré", "#f6efe3": "crème", "#0c3974": "bleu marine", "#6d1a2a": "bordeaux", "#3a3f47": "gris foncé", "#8fc3ea": "bleu ciel", "#1f3d2b": "vert sapin",
+};
+const colorName = (h: string) => COLOR_LABELS[h] ?? COLOR_WORDS.find(([, c]) => c === h)?.[0] ?? h;
+
+export const cardFileName = (name: string, c: Pick<ReviewCard, "format" | "custom">, sheet: boolean) => {
+  const slug = norm(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "carte";
+  return `carte-avis-${slug}-${c.format}${sheet ? "-planche" : ""}.pdf`;
+};
