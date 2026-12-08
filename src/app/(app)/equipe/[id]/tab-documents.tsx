@@ -42,7 +42,7 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
   const models: DocModel[] = docs.map((d) => ({
     value: `${d.kind}~${d.contractId ?? ""}`, kind: d.kind, contractId: d.contractId, label: d.label, detail: d.detail,
     ready: !d.blocked && !d.missing.length, reason: d.blocked ?? (d.missing.length ? `À compléter : ${d.missing.join(" ; ")}` : null),
-    needsInput: !!d.needsInput, signable: canSign(d.kind), category: signatureFileCategory(d.kind),
+    needsInput: !!d.needsInput, signable: canSign(d.kind), category: signatureFileCategory(d.kind), docx: !!d.docx,
   }));
   const missingAny = docs.some((d) => !d.blocked && d.missing.length);
   return (

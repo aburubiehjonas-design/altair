@@ -4363,6 +4363,24 @@ export const clockQrSettings = pgTable("clock_qr_settings", {
 /* ── Inscription publique des restaurants ───────────────────────────────── */
 
 /**
+ * Trames de contrats de l'avocat (v0.268) : un Word par poste de la liste HCR, zones à compléter en rouge.
+ * Table de la plateforme (pas d'organisation) : déposées dans l'administration ALTAIR, utilisées par tous les
+ * restaurants pour générer les CDI. Jamais dans le dépôt de code (textes privés du porteur).
+ */
+export const platformContractTrames = pgTable("platform_contract_trames", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** Poste de la liste ALTAIR (HCR_POSITIONS). */
+  position: text("position").notNull(),
+  /** Poste tel qu'écrit dans la trame (peut différer : « Chef hôtesse »). */
+  trameTitle: text("trame_title").notNull(),
+  classification: text("classification"),
+  fileName: text("file_name").notNull(),
+  docx: bytea("docx").notNull(),
+  uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+  uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("platform_contract_trames_position_uq").on(t.position)]);
+
+/**
  * Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations.
  * Sans ligne : inscriptions ouvertes, aucune boîte d'envoi de la plateforme choisie (repli sur ALTAIR_PLATFORM_MAIL_ORG).
  */

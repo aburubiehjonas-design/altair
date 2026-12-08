@@ -36,7 +36,7 @@ export const HCR_STEPS = ["1", "2", "3"] as const;
  */
 export const HCR_POSITIONS = [
   { pole: "Salle", label: "Serveur", category: "employe", level: "I", step: "2" },
-  { pole: "Salle", label: "Chef de rang", category: "employe", level: "II", step: "2" },
+  { pole: "Salle", label: "Chef de rang", category: "employe", level: "II", step: "1" },
   { pole: "Salle", label: "1er chef de rang", category: "employe", level: "III", step: "1" },
   { pole: "Salle", label: "Assistant manager", category: "employe", level: "III", step: "2" },
   { pole: "Salle", label: "Manager junior", category: "agent_maitrise", level: "IV", step: "1" },

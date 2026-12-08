@@ -33,7 +33,7 @@ export default async function PlatformPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="clients" admin={access.admin} achats={access.poles.includes("achats")} />
+      <PlatformTabs active="clients" admin={access.admin} achats={access.poles.includes("achats")} rh={access.poles.includes("rh")} />
       {sp.supprime === "1" && <div className="mb-4"><Alert tone="success" title="Client supprimé." /></div>}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stats.map((x) => (
