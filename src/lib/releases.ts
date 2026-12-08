@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.274.0",
+    date: "2026-12-08",
+    title: "Marketing : Ma carte",
+    highlights: [
+      { text: "Déposez votre carte en PDF : la mise en page reste la vôtre et chaque texte se modifie à sa place, en cliquant dessus (même taille, même couleur).", href: "/ma-carte" },
+      { text: "Changez tous les prix en un geste (par exemple +3 %, arrondi aux 10 centimes)." },
+      { text: "Créez vos versions d'hiver et d'été à partir de la même carte, puis téléchargez le PDF prêt à imprimer." },
+    ],
+  },
+  {
     version: "0.273.0",
     date: "2026-12-08",
     title: "Shifts en coupure",
