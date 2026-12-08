@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.276.0] — 08/12/2026 — Affichage : vignettes des modèles
+## [0.277.0] — 08/12/2026 — Affichage : vignettes des modèles
 
 ### Modifié (Jonas, 08/12/2026 : « dans Affichage puis Modèles, dans les cases avec les thèmes, faire les petits visuels pour avoir déjà le thème avec le texte au lieu des couleurs »)
 - Les tuiles **Modèles** montrent une vraie vignette de l'affiche (fond, titre, textes d'exemple, offre, cadre de la photo) au lieu d'une pastille de couleur ; la liste des affiches enregistrées montre aussi une petite vignette.

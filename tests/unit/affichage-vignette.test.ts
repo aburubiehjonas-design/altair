@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { POSTER_TEMPLATES, initialPoster } from "@/lib/affichage/rules";
 import { PosterThumb } from "@/components/affichage/poster-thumb";
 
-describe("Affichage v0.276 : vignettes des modèles", () => {
+describe("Affichage v0.277 : vignettes des modèles", () => {
   it("chaque modèle se dessine avec son fond, son titre et ses couleurs", () => {
     for (const t of POSTER_TEMPLATES) {
       const start = initialPoster(t);

@@ -1,6 +1,6 @@
 # Feuille de route
 
-**08/12/2026 (v0.276)** : Affichage, vignettes réelles des modèles et des affiches enregistrées.
+**08/12/2026 (v0.277)** : Affichage, vignettes réelles des modèles et des affiches enregistrées.
 
 **08/12/2026 (v0.275)** : Affichage, formats Instagram, Facebook et Google actualité ; 10 polices gratuites en plus et police du titre à part, intégrées au PDF.
 
