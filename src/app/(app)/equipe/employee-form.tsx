@@ -74,7 +74,7 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
         </div>
         {field("birthDepartment", "Département de naissance (DPAE)", { maxLength: 3, placeholder: "75, 2A, 971 ; 99 si né à l'étranger" })}
         {field("birthCountry", "Pays de naissance")}
-        {/* v0.281 : nationalité choisie dans la liste des pays (plus de saisie libre). */}
+        {/* v0.283 : nationalité choisie dans la liste des pays (plus de saisie libre). */}
         <div>
           <Label htmlFor="e-nationality">Nationalité</Label>
           <Select id="e-nationality" name="nationality" defaultValue={canonicalNationality(v("nationality")) ?? v("nationality")} aria-invalid={!!fe.nationality}>

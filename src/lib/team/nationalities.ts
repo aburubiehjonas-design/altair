@@ -1,5 +1,5 @@
 /**
- * Nationalités (v0.281, demande du porteur du 08/12 : « Nationalité : mettre directement les pays et à sélectionner pour
+ * Nationalités (v0.283, demande du porteur du 08/12 : « Nationalité : mettre directement les pays et à sélectionner pour
  * pas d'erreur »). Le salarié choisit un pays ; la fiche garde la nationalité au féminin, telle que l'écrivent les contrats
  * (« de nationalité française »). France en premier, puis ordre alphabétique des pays.
  */

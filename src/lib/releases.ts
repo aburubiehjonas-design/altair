@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.281.0",
+    version: "0.283.0",
     date: "2026-12-08",
     title: "Réembaucher un salarié, nationalité en liste",
     highlights: [
@@ -25,6 +25,14 @@ export const RELEASES = [
       { text: "Contrat terminé à une date à venir : Actions › « Nouveau contrat après celui-ci »." },
       { text: "Fiche salarié : la nationalité se choisit dans la liste des pays, plus d'erreur de frappe dans les contrats." },
       { text: "Planning : « Fin de contrat » s'affiche le dernier jour du contrat, et plus aucun shift ne peut être posé après, jusqu'à un nouveau contrat." },
+    ],
+  },
+  {
+    version: "0.281.0",
+    date: "2026-12-08",
+    title: "Ma carte : changer les prix en euros",
+    highlights: [
+      { text: "Dans « Changer tous les prix », choisissez « En € » pour ajouter ou retirer un montant à tous les prix (par exemple +1 €, +2 € ou -0,50 €), en plus du choix en %.", href: "/ma-carte" },
     ],
   },
   {

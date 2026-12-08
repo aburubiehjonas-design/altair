@@ -50,7 +50,7 @@ export const employeeSchema = z.object({
   lastName: z.string().trim().max(80).optional().nullable().transform((v) => v || null),
   birthDate: optDate,
   birthPlace: optText(120),
-  /** v0.281 : choisie dans la liste des pays (`NATIONALITIES`), gardée au féminin (« française »). */
+  /** v0.283 : choisie dans la liste des pays (`NATIONALITIES`), gardée au féminin (« française »). */
   nationality: optText(60).transform((v, c) => {
     if (v === null) return null;
     const n = canonicalNationality(v);
@@ -205,7 +205,7 @@ export async function addContract(ctx: AccessContext, employeeId: string, input:
   assertPermission(ctx, "team.manage");
   const emp = await loadEmployee(ctx, employeeId, dbx);
   if (!emp) throw new TeamError("Salarié introuvable.");
-  // Réembauche (v0.281) : un nouveau contrat (pas un avenant) réintègre un salarié sorti des effectifs.
+  // Réembauche (v0.283) : un nouveau contrat (pas un avenant) réintègre un salarié sorti des effectifs.
   if (emp.archivedAt && input.amendsId) throw new TeamError("Ce salarié est sorti des effectifs : saisissez un nouveau contrat.");
   const data = contractSchema.parse(input);
   const contracts = await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, employeeId));

@@ -71,7 +71,7 @@ describe("shifts prédéfinis", () => {
   });
 });
 
-describe("fin de contrat (v0.281)", () => {
+describe("fin de contrat (v0.283)", () => {
   it("plus de shift après la fin du contrat ; un nouveau contrat les rouvre", async () => {
     const { addContract, endContract, getEmployee } = await import("@/lib/services/team");
     const id = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Noé", birthName: "Sortant", contract: { kind: "cdi", startDate: "2026-11-02", position: "Équipier", weeklyHours: "35", hourlyRateGross: "13" } })).id;

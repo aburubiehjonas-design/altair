@@ -77,7 +77,7 @@ async function resolveShift(ctx: AccessContext, input: ShiftInput, dbx: DB) {
   let team = data.team;
   if (data.employeeId) {
     team = (await loadEmployeeIn(ctx, data.employeeId, data.establishmentId, dbx)).team;
-    // v0.281 (demande du porteur du 08/12) : après la fin d'un contrat, plus de shift tant qu'aucun nouveau contrat ne commence.
+    // v0.283 (demande du porteur du 08/12) : après la fin d'un contrat, plus de shift tant qu'aucun nouveau contrat ne commence.
     const own = await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, data.employeeId));
     const ended = own.filter((c) => c.endDate && c.endDate < data.date && c.endReason !== "avenant").map((c) => c.endDate!).sort().pop();
     if (ended && !own.some((c) => isActiveOn(c, data.date))) {
