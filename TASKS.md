@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing › Affichage : phrase de description en direct, taille libre (cm, mm, px), alignement à droite et justifié (v0.269).
 - [x] Marketing › Affichage : affiches à imprimer par événement, PDF imprimeur avec fond perdu et traits de coupe (v0.266).
 - [ ] Marketing › Ma carte : carte du porteur en base verrouillée, versions de saison modifiables (attend le PDF de sa carte).
 - [ ] Marketing › Google (réponses aux avis automatiques, actualités, référencement 50+ sites) puis Instagram (banque de photos, publication sans doublon, retouche naturelle).

@@ -1163,6 +1163,13 @@
       "when": 1796730184837,
       "tag": "0165_acomptes_signatures",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1796732895481,
+      "tag": "0166_affichage_taille_libre",
+      "breakpoints": true
     }
   ]
 }

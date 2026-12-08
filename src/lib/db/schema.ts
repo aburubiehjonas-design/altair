@@ -4447,6 +4447,10 @@ export const marketingPosters = pgTable("marketing_posters", {
   photoMediaId: uuid("photo_media_id").references(() => mediaAssets.id, { onDelete: "set null" }),
   format: text("format").notNull().default("a4"),
   orientation: text("orientation").notNull().default("portrait"),
+  /** Taille libre (v0.268) : largeur, hauteur et unité saisies (« 1080 × 1350 px », « 30 × 80 cm ») quand format = 'libre'. */
+  customSize: jsonb("custom_size").$type<{ w: number; h: number; unit: string }>(),
+  /** Phrase qui décrit l'affiche (v0.268), lue par règles à chaque frappe ; gardée pour la reprendre. */
+  prompt: text("prompt"),
   /** Date de l'événement annoncé (soirée match, brunch…), pour ranger et retrouver les affiches. */
   eventDate: date("event_date"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -4458,7 +4462,8 @@ export const marketingPosters = pgTable("marketing_posters", {
   index("marketing_posters_est_idx").on(t.establishmentId, t.updatedAt),
   index("marketing_posters_org_idx").on(t.organizationId),
   index("marketing_posters_photo_idx").on(t.photoMediaId),
-  check("marketing_posters_format_ck", sql`${t.format} IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70')`),
+  check("marketing_posters_format_ck", sql`${t.format} IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70', 'libre')`),
+  check("marketing_posters_libre_ck", sql`${t.format} <> 'libre' OR ${t.customSize} IS NOT NULL`),
   check("marketing_posters_orientation_ck", sql`${t.orientation} IN ('portrait', 'paysage')`),
 ]);
 

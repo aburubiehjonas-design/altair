@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-372 | Faible | Affichage v0.269 : la phrase est lue par règles (français courant : événements, dates, heures, prix, couleurs, tailles) ; une tournure inhabituelle peut ne pas être comprise, elle est alors ignorée (étiquettes « compris » sous la phrase). Pas de dessin d'image. | Retoucher le champ concerné à la main ; enrichir les règles au fil des phrases de Jonas. |
 | K-371 | Faible | v0.268 : la saisie sur salaire reprend le montant de l'acte (ALTAIR ne calcule pas la quotité saisissable) ; le repas d'un shift prévu n'est compté que s'il a été saisi sur le shift ; l'alerte « non signé » s'affiche sur le planning (pas encore d'e-mail ni de notification au responsable). | Saisir le montant indiqué par le greffe ou le Trésor public ; régler les repas dans la fenêtre du shift. |
 | K-370 | Faible | Marketing v0.266 : les comptes créés avant la v0.266 ont enregistré leurs modules (HACCP, RH & Planning, Achats) ; Marketing n'apparaît qu'une fois coché. | Cocher « Marketing » dans « Modules de votre compte » sur l'accueil. |
 | K-369 | Faible | Affichage v0.266 : deux polices (Helvetica, Times) et couleurs RVB dans le PDF ; émojis retirés des affiches (jeu de caractères des polices standard). Un imprimeur qui exige du CMJN ou la police de la marque demandera une conversion. | Les imprimeurs en ligne convertissent le RVB ; à traiter si un imprimeur le refuse. |
