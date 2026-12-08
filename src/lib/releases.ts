@@ -23,6 +23,10 @@ export const RELEASES = [
     highlights: [
       { text: "Quand votre compte Google est relié mais que Google n'a pas encore ouvert l'accès à ALTAIR, la page Connexion Google le dit clairement (rien à faire de votre côté) au lieu d'un message d'erreur.", href: "/reputation/google" },
     ],
+  },
+  {
+    version: "0.282.0",
+    date: "2026-12-08",
     title: "La fiche de la société se remplit avec le SIRET",
     highlights: [
       { text: "Dans Structure et administration, tapez le SIRET (ou le SIREN) : raison sociale, forme juridique, SIREN, TVA intracommunautaire, représentant légal et siège se remplissent tout seuls depuis l'annuaire public des entreprises.", href: "/administration" },
