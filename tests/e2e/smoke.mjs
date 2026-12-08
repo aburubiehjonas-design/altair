@@ -616,6 +616,10 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   await p.fill("#e-birthName", "Testeur");
   await p.fill("#e-ss", "2 90 02 2A 004 011 19");
   await p.fill("#e-birthDate", "1990-02-15");
+  // v0.269 : le CDI rempli depuis la trame de l'avocat exige lieu, pays de naissance et nationalité.
+  await p.fill("#e-birthPlace", "Ajaccio");
+  await p.fill("#e-birthCountry", "France");
+  await p.fill("#e-nationality", "Française");
   await p.fill("#e-addressLine", "2 avenue Fictive");
   await p.fill("#e-postalCode", "75000");
   await p.fill("#e-city", "Paris");
@@ -870,6 +874,8 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   await p.fill("#em-addressLine", "1 rue de l'Exemple");
   await p.fill("#em-postalCode", "75000");
   await p.fill("#em-city", "Paris");
+  await p.fill("#em-urssaf", "URSSAF Île-de-France");
+  await p.fill("#em-urssafNumber", "117000000123");
   await p.click("button:has-text('Enregistrer')");
   await p.getByText("Mentions employeur enregistrées.").waitFor();
   // Signature de l'employeur tracée à la souris (v0.102), apposée ensuite sur les documents générés.
