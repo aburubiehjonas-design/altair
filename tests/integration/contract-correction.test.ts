@@ -78,7 +78,7 @@ describe("corriger la saisie d'un contrat (v0.289)", () => {
   });
 });
 
-describe("l'équipe suit le poste du contrat en cours (v0.290)", () => {
+describe("l'équipe suit le poste du contrat en cours (v0.291)", () => {
   it("nouveau contrat Serveur après un contrat en Cuisine : l'équipe passe en Salle ; avenant futur appliqué le jour venu ; poste hors liste : équipe gardée", async () => {
     const { endContract, syncTeamsFromContracts } = await import("@/lib/services/team");
     const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });

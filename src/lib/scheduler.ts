@@ -145,7 +145,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       if (sg || sp.published || sp.failed || ss) info(`réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`);
     } },
     // Documents RH pas encore signés : relance 3 puis 7 jours après l'envoi (9 h – 20 h).
-    // v0.290 : l'équipe suit le poste du contrat en cours (contrat ou avenant qui prend effet ce jour).
+    // v0.291 : l'équipe suit le poste du contrat en cours (contrat ou avenant qui prend effet ce jour).
     { name: "équipe selon le contrat", run: async () => { const n = await syncTeamsFromContracts(todayParis(now), { daily: true }); if (n) info(`équipe mise à jour selon le contrat : ${n}`); } },
     { name: "relances de signature", run: async () => { const sig = await runSignatureReminders(now, parisHour(now)); if (sig.sent) info(`relances de signature : ${sig.sent}`); } },
     { name: "file d'e-mails", run: async () => { const m = await deliverAllPending(); if (m.sent || m.failed) info(`e-mails envoyés : ${m.sent}, en échec : ${m.failed}`); } },

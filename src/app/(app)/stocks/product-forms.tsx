@@ -6,6 +6,7 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import { Stepper } from "@/components/ui/stepper";
 import { ALLERGENS } from "@/lib/recipes/allergens";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-vat";
 
 const idle: ProductState = { status: "idle", message: null };
 const Result = ({ s }: { s: ProductState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -13,7 +14,7 @@ const Result = ({ s }: { s: ProductState }) => <div aria-live="polite">{s.messag
 type Opt = { code: string; label: string };
 export type ProductInitial = {
   id?: string; name: string; unit: string; category: string; family: string; storageZone: string; packLabel: string; packSize: string;
-  defaultSupplierId: string; supplierRef: string; barcode?: string; catalogPriceHt: string; allergens?: string[]; allergenTraces?: string[]; allergensVerified?: boolean;
+  defaultSupplierId: string; supplierRef: string; vatRate?: string | null; barcode?: string; catalogPriceHt: string; allergens?: string[]; allergenTraces?: string[]; allergensVerified?: boolean;
 };
 
 export function ProductForm({ initial, units, categories, suppliers, families, zones, unitLocked }: {
@@ -46,6 +47,7 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
           <Select id="p-sup" name="defaultSupplierId" defaultValue={initial.defaultSupplierId}><option value="">—</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
         <div><Label htmlFor="p-ref">Référence fournisseur</Label><Input id="p-ref" name="supplierRef" defaultValue={initial.supplierRef} /></div>
         <div><Label htmlFor="p-barcode">Code-barres (EAN)</Label><Input id="p-barcode" name="barcode" inputMode="numeric" autoComplete="off" maxLength={20} defaultValue={initial.barcode ?? ""} placeholder="13 chiffres sous le code-barres" /></div>
+        <div><Label htmlFor="p-vat">TVA</Label><Select id="p-vat" name="vatRate" defaultValue={vatOptionValue(initial.vatRate)} data-vat-select><option value="">À choisir</option>{PRODUCT_VAT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></div>
         <div><Label htmlFor="p-price">Prix catalogue HT / {unit}</Label><Input id="p-price" name="catalogPriceHt" inputMode="decimal" defaultValue={initial.catalogPriceHt} placeholder="0,00" aria-describedby="p-price-hint" />
           <p id="p-price-hint" className="mt-1 text-xs text-muted">Utilisé tant qu&apos;aucune facture ne donne un prix réel.</p></div>
       </div>

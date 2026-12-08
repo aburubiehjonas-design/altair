@@ -17,11 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.290.0",
+    version: "0.291.0",
     date: "2026-12-08",
     title: "L'équipe suit le poste du contrat",
     highlights: [
       { text: "Un salarié passé d'un contrat en cuisine à un contrat de serveur passe tout seul dans l'équipe Salle (et Bar, Accueil, Cuisine selon le poste), le jour où le contrat commence." },
+    ],
+  },
+  {
+    version: "0.290.0",
+    date: "2026-12-08",
+    title: "Achats : la TVA de chaque produit",
+    highlights: [
+      { text: "Chaque produit a maintenant son taux de TVA : 0 %, 5,5 %, 10 % ou 20 %, au choix dans un menu (Base Achats et fiche produit).", href: "/plateforme/achats" },
+      { text: "Base Achats : « Proposer la TVA des produits sans taux » remplit d'un clic les produits sans taux d'après leur catégorie (alimentaire 5,5 %, vin, bière et alcools 20 %, autres boissons 5,5 %, entretien 20 %). Chaque taux reste modifiable et arrive chez les restaurants." },
+      { text: "Commandes : la TVA par taux et le total TTC s'affichent sous le total HT, et figurent sur le bon de commande PDF. Si un produit n'a pas de taux, ALTAIR l'indique au lieu de calculer un total faux.", href: "/achats/commandes" },
     ],
   },
   {

@@ -338,7 +338,7 @@ export async function deleteContract(ctx: AccessContext, contractId: string, rea
 }
 
 /**
- * L'équipe suit le poste du contrat en cours (v0.290, demande du porteur du 08/12 : « premier contrat en Cuisine, nouveau
+ * L'équipe suit le poste du contrat en cours (v0.291, demande du porteur du 08/12 : « premier contrat en Cuisine, nouveau
  * contrat Serveur : ça doit changer automatiquement en Salle »). Postes de la liste HCR seulement (pôle Salle, Bar, Accueil,
  * Cuisine) ; un poste hors liste laisse l'équipe choisie à la main. Appelé à chaque écriture de contrat et chaque jour (contrat
  * ou avenant qui prend effet plus tard).

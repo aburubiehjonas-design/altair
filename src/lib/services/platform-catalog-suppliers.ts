@@ -151,10 +151,10 @@ export async function addItemsToOrganization(tx: Tx, organizationId: string, ite
   let added = 0;
   const I = schema.purchaseItems;
   for (const c of list) {
-    const [same] = await tx.select({ id: I.id, link: I.platformItemId }).from(I)
+    const [same] = await tx.select({ id: I.id, link: I.platformItemId, vat: I.vatRate }).from(I)
       .where(and(eq(I.organizationId, organizationId), eq(I.unit, c.unit), sql`lower(${I.name}) = ${c.name.toLowerCase()}`)).limit(1);
-    if (same) { if (!same.link) await tx.update(I).set({ platformItemId: c.id }).where(eq(I.id, same.id)); continue; }
-    await tx.insert(I).values({ organizationId, name: c.name, unit: c.unit, category: c.category, family: c.family, packLabel: c.packLabel, packSize: c.packSize, platformItemId: c.id });
+    if (same) { if (!same.link) await tx.update(I).set({ platformItemId: c.id, ...(same.vat === null && c.vatRate !== null ? { vatRate: c.vatRate } : {}) }).where(eq(I.id, same.id)); continue; }
+    await tx.insert(I).values({ organizationId, name: c.name, unit: c.unit, category: c.category, family: c.family, packLabel: c.packLabel, packSize: c.packSize, vatRate: c.vatRate, platformItemId: c.id });
     added++;
   }
   if (added) await writeAudit(tx, { organizationId, userId, action: "product.platform_add", entityType: "organization", entityId: organizationId, after: { added, source: "base_achats_altair" } });

@@ -1,6 +1,6 @@
 # Feuille de route
 
-**08/12/2026 (v0.290)** : l'équipe suit le poste du contrat en cours.
+**08/12/2026 (v0.291)** : l'équipe suit le poste du contrat en cours.
 **08/12/2026 (v0.289)** : corriger ou supprimer un contrat saisi par erreur, contrat à venir affiché.
 **08/12/2026 (v0.287)** : Avis Google, deux mots-clés par réponse positive (par défaut ceux du Référencement), sans exemples ni saisie manuelle d'avis.
 **08/12/2026 (v0.286)** : signature, paraphe et tampon de l'établissement placés sur les documents, paraphes sur les contrats, « Ma signature » du salarié ; mentions employeur dans la fiche de l'établissement.
