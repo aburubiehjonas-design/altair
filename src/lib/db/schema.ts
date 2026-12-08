@@ -1543,6 +1543,9 @@ export const shiftTemplates = pgTable("shift_templates", {
   startTime: text("start_time").notNull(),
   endTime: text("end_time").notNull(),
   breakMinutes: integer("break_minutes").notNull().default(0),
+  /** Coupure (v0.272) : reprise et fin du second service ; posé sur le planning en deux shifts le même jour. */
+  resumeStart: text("resume_start"),
+  resumeEnd: text("resume_end"),
   tag: text("tag"),
   color: text("color"),
   position: integer("position").notNull().default(0),
@@ -1552,6 +1555,7 @@ export const shiftTemplates = pgTable("shift_templates", {
   index("shift_templates_est_idx").on(t.establishmentId),
   check("shift_templates_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
   check("shift_templates_break_ck", sql`${t.breakMinutes} >= 0 AND ${t.breakMinutes} <= 240`),
+  check("shift_templates_resume_ck", sql`(${t.resumeStart} IS NULL) = (${t.resumeEnd} IS NULL)`),
 ]);
 
 /** Journée non travaillée au planning : repos, congé, absence (une ligne par jour, demi-journée possible). */

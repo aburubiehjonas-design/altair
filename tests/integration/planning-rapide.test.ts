@@ -45,6 +45,24 @@ describe("shifts prédéfinis", () => {
     expect(await listShiftTemplates(A.ctx, est)).toHaveLength(0);
   });
 
+  it("coupure (v0.272) : reprise et fin, posée en deux shifts le même jour ; un repas ajouté garde la couleur du shift", async () => {
+    await expect(saveShiftTemplate(A.ctx, null, { establishmentId: est, name: "Coupure", startTime: "10:00", endTime: "14:30", resumeStart: "18:30" })).rejects.toThrow(/reprise et la fin/);
+    await expect(saveShiftTemplate(A.ctx, null, { establishmentId: est, name: "Coupure", startTime: "10:00", endTime: "14:30", resumeStart: "14:00", resumeEnd: "23:00" })).rejects.toThrow(/après la fin/);
+    const t = await saveShiftTemplate(A.ctx, null, { establishmentId: est, name: "Coupure", team: "Salle", startTime: "10:00", endTime: "14:30", resumeStart: "18:30", resumeEnd: "23:00", color: "violet" });
+    expect(t).toMatchObject({ resumeStart: "18:30", resumeEnd: "23:00" });
+    const day = "2026-11-19";
+    const first = await addShiftFromTemplate(A.ctx, t.id, { employeeId: waiter2, date: day });
+    expect(first).toMatchObject({ startTime: "10:00", endTime: "14:30" });
+    const rows = await db.select().from(schema.shifts).where(and(eq(schema.shifts.employeeId, waiter2), eq(schema.shifts.date, day)));
+    expect(rows.map((r) => `${r.startTime}-${r.endTime}-${r.color}`).sort()).toEqual(["10:00-14:30-violet", "18:30-23:00-violet"]);
+    // Fenêtre rapide du planning : couleur et note non transmises → gardées (bug du 08/12 : un repas changeait la couleur).
+    const { updateShift } = await import("@/lib/services/planning");
+    const u = await updateShift(A.ctx, first.id, { establishmentId: est, employeeId: waiter2, team: null, date: day, startTime: "10:00", endTime: "14:30", breakMinutes: "0", tag: "Coupure", meals: "1" });
+    expect(u).toMatchObject({ color: "violet", meals: 1 });
+    await deleteShiftTemplate(A.ctx, t.id);
+    await db.delete(schema.shifts).where(and(eq(schema.shifts.employeeId, waiter2), eq(schema.shifts.date, day)));
+  });
+
   it("suggère les horaires posés au moins 3 fois, sans rien créer", async () => {
     for (const d of ["2026-11-17", "2026-11-18", "2026-11-19"]) await createShift(A.ctx, { establishmentId: est, employeeId: waiter, date: d, startTime: "11:00", endTime: "22:00", breakMinutes: "30", tag: "Fermeture" });
     const sug = await suggestShiftTemplates(A.ctx, est, "2026-11-30");

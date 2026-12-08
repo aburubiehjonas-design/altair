@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.272.0] — 08/12/2026 — Coupure dans les shifts prédéfinis, couleur gardée en ajoutant un repas
+
+### Ajouté (Jonas, 08/12/2026 : « Nouveau shift prédéfini : coupure mettre heure commencer fin et reprise et fin »)
+- **Shift prédéfini avec coupure** (Planning › Horaires types) : bloc « Coupure (facultatif) » avec reprise et fin ; affiché « 10:00–14:30 / 18:30–23:00 » avec le total des deux services. Glissé ou choisi sur le planning, il pose deux shifts le même jour, créés ensemble ou pas du tout (`createSplitShift`) ; pause et repas restent sur le premier service. Colonnes `resume_start`, `resume_end` (migration `0168_coupure_shifts_predefinis`).
+- **Nouveau shift** (volet « + ») : bouton « Ajouter une coupure » (reprise, fin), rempli par l'horaire type choisi.
+
+### Corrigé (Jonas, 08/12/2026 : « quand j'ajoute un repas pas modifier la couleur du shift »)
+- La fenêtre d'un shift sur la grille (repas, horaires) remettait la couleur de l'équipe et effaçait la note : couleur et note non transmises sont désormais gardées.
+
 ## [0.271.0] — 08/12/2026 — Signature du planning par semaine ou par mois, signature gardée
 
 ### Ajouté (Jonas, 08/12/2026 : « je pourrais envoyer à signer la semaine le lundi d'après […] ils recevront un e-mail pour signer directement la semaine et l'option aussi par mois […] en une seule fois » ; « il signe qu'une fois on garde leur signature et à chaque signature il y aura juste le bouton cliqué » ; « dans les documents signés en bas de la signature mettre la date et heure automatique » ; maquette validée par carte)

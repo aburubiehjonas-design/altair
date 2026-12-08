@@ -10,7 +10,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
 import {
-  ABSENCE_KINDS, PAID_ABSENCE_KINDS, TIME_RE, absenceLabel, isShiftColor, shiftColor, shortDate, addDays, fmtHours, checkEmployeeWeek, costPct, grossCost, hourlyRate, mondayOf, productivity, realWorkedMinutes, shiftMeals, span, weekDates, workedMinutes, type ComplianceAlert,
+  ABSENCE_KINDS, PAID_ABSENCE_KINDS, TIME_RE, absenceLabel, isShiftColor, shiftColor, shortDate, addDays, fmtHours, checkEmployeeWeek, costPct, grossCost, hourlyRate, mondayOf, productivity, realWorkedMinutes, shiftMeals, span, toMinutes, weekDates, workedMinutes, type ComplianceAlert,
 } from "@/lib/team/planning";
 import { planningMail, planningWithdrawnMail, type PlanningLine } from "@/lib/mail/messages";
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
@@ -118,7 +118,8 @@ export function validationReason(raw: string | null | undefined) {
 export async function updateShift(ctx: AccessContext, id: string, input: ShiftInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const before = await loadShift(ctx, id, dbx);
-  const data = await resolveShift(ctx, input, dbx);
+  // Couleur et note non transmises (fenêtre rapide du planning) : on garde celles du shift (repas ajouté ≠ couleur perdue).
+  const data = await resolveShift(ctx, { ...input, color: input.color === undefined ? before.color : input.color, note: input.note === undefined ? before.note : input.note }, dbx);
   const validated = !!before.validatedAt;
   // Shift validé : les nouveaux horaires deviennent ses heures réelles (absence « NV » gardée telle quelle).
   const actual = validated && !before.noShow && data.employeeId
@@ -720,12 +721,22 @@ export const templateSchema = z.object({
   name: z.string().trim().min(1, "Nom obligatoire").max(40),
   team: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
   startTime: time, endTime: time,
+  /** Coupure (v0.272) : reprise et fin, toutes deux ou aucune. */
+  resumeStart: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || TIME_RE.test(v), "Heure au format HH:MM"),
+  resumeEnd: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || TIME_RE.test(v), "Heure au format HH:MM"),
   breakMinutes: z.union([z.number(), z.string()]).optional().transform((v) => (v === undefined || v === "" ? 0 : Number(v))).refine((v) => Number.isInteger(v) && v >= 0 && v <= 240, "Pause entre 0 et 240 minutes"),
   tag: z.string().trim().max(30).optional().nullable().transform((v) => v || null),
   color: z.string().optional().nullable().transform((v) => (v ? v : null)).refine((v) => v === null || isShiftColor(v), "Couleur inconnue"),
 }).superRefine((s, ctx) => {
   if (s.startTime === s.endTime) ctx.addIssue({ code: "custom", path: ["endTime"], message: "La fin doit différer du début" });
   else if (s.breakMinutes >= span(s).end - span(s).start) ctx.addIssue({ code: "custom", path: ["breakMinutes"], message: "La pause dépasse la durée du shift" });
+  if (!!s.resumeStart !== !!s.resumeEnd) ctx.addIssue({ code: "custom", path: [s.resumeStart ? "resumeEnd" : "resumeStart"], message: "Coupure : indiquez la reprise et la fin" });
+  else if (s.resumeStart && s.resumeEnd) {
+    const a = span(s);
+    if (a.end > 1440) ctx.addIssue({ code: "custom", path: ["endTime"], message: "Avec une coupure, le premier service finit avant minuit" });
+    else if (toMinutes(s.resumeStart) <= a.end) ctx.addIssue({ code: "custom", path: ["resumeStart"], message: "La reprise doit être après la fin du premier service" });
+    else if (s.resumeStart === s.resumeEnd) ctx.addIssue({ code: "custom", path: ["resumeEnd"], message: "La fin doit différer de la reprise" });
+  }
 });
 export type TemplateInput = z.input<typeof templateSchema>;
 
@@ -777,10 +788,25 @@ export async function deleteShiftTemplate(ctx: AccessContext, id: string, dbx: D
 export async function addShiftFromTemplate(ctx: AccessContext, templateId: string, target: { employeeId?: string | null; team?: string | null; date: string }, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const t = await loadTemplate(ctx, templateId, dbx);
-  return createShift(ctx, {
-    establishmentId: t.establishmentId, employeeId: target.employeeId ?? null, team: target.employeeId ? null : (target.team ?? t.team), date: target.date,
-    startTime: t.startTime, endTime: t.endTime, breakMinutes: t.breakMinutes, tag: t.tag ?? t.name, color: t.color,
-  }, dbx);
+  const base = { establishmentId: t.establishmentId, employeeId: target.employeeId ?? null, team: target.employeeId ? null : (target.team ?? t.team), date: target.date, tag: t.tag ?? t.name, color: t.color };
+  const first = { ...base, startTime: t.startTime, endTime: t.endTime, breakMinutes: t.breakMinutes };
+  if (!t.resumeStart || !t.resumeEnd) return createShift(ctx, first, dbx);
+  return (await createSplitShift(ctx, first, { startTime: t.resumeStart, endTime: t.resumeEnd }, dbx))[0];
+}
+
+/**
+ * Shift en coupure (v0.272) : premier service puis reprise le même jour, posés comme deux shifts, créés ensemble ou pas
+ * du tout. La pause et les repas restent sur le premier service.
+ */
+export async function createSplitShift(ctx: AccessContext, first: ShiftInput, resume: { startTime: string; endTime: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!TIME_RE.test(resume.startTime) || !TIME_RE.test(resume.endTime) || resume.startTime === resume.endTime) throw new PlanningError("Coupure : indiquez la reprise et la fin.");
+  if (toMinutes(resume.startTime) <= span({ startTime: String(first.startTime), endTime: String(first.endTime) }).end) throw new PlanningError("La reprise doit être après la fin du premier service.");
+  return dbx.transaction(async (tx) => {
+    const a = await createShift(ctx, first, tx as unknown as DB);
+    const b = await createShift(ctx, { ...first, startTime: resume.startTime, endTime: resume.endTime, breakMinutes: 0, meals: "0" }, tx as unknown as DB);
+    return [a, b] as const;
+  });
 }
 
 /**

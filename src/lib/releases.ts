@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.272.0",
+    date: "2026-12-08",
+    title: "Shifts en coupure",
+    highlights: [
+      { text: "Horaires types : ajoutez une coupure (reprise et fin) à un shift prédéfini, par exemple 10h–14h30 puis 18h30–23h. Posé sur le planning, il crée les deux services du jour d'un coup.", href: "/planning/modeles" },
+      { text: "Nouveau shift : bouton « Ajouter une coupure » pour saisir la reprise à la main." },
+    ],
+    fixes: ["Ajouter un repas à un shift ne change plus sa couleur et ne supprime plus sa note."],
+  },
+  {
     version: "0.271.0",
     date: "2026-12-08",
     title: "Plannings à signer par semaine ou par mois",

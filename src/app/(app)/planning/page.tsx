@@ -10,7 +10,7 @@ import { leaveBalancesFor } from "@/lib/services/leave";
 import { planningCostStrip } from "@/lib/services/planning-strip";
 import { CostStrip } from "@/components/planning/cost-strip";
 import { D, formatEUR, Money } from "@/lib/finance";
-import { DAY_LABELS, absenceLabel, addDays, fmtHours, isoWeekNumber, mondayOf, realWorkedMinutes, shiftColor, shortDate, span, workedMinutes } from "@/lib/team/planning";
+import { DAY_LABELS, absenceLabel, addDays, fmtHours, isoWeekNumber, mondayOf, realWorkedMinutes, shiftColor, shortDate, span, templateHours, workedMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { notableDatesOn, publicHolidayOn, schoolHolidayOn, schoolZoneOf } from "@/lib/forecast/calendar";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
@@ -168,7 +168,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
 
   const weekLabel = `${fmtDay(monday)} - ${fmtDay(addDays(monday, 6), true)}`;
   const seg = (on: boolean) => cn("rounded-lg px-3 py-1", on ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg");
-  const tplView = templates.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, breakMinutes: t.breakMinutes, team: t.team, cls: shiftColor({ color: t.color, team: t.team ?? "" }).cls }));
+  const tplView = templates.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, resumeStart: t.resumeStart, resumeEnd: t.resumeEnd, breakMinutes: t.breakMinutes, team: t.team, cls: shiftColor({ color: t.color, team: t.team ?? "" }).cls }));
 
   return (
     <PlanningGrid establishmentId={est.id} canManage={canManage} templates={tplView} employees={employees} days={w.days.map((d, i) => ({ date: d, label: `${DAY_LABELS[i]} ${shortDate(d)}` }))}
@@ -258,7 +258,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] print:hidden" data-template-palette>
           <span className="text-muted">Glisser sur la grille :</span>
           {templates.map((t) => (
-            <DraggableTemplate key={t.id} id={t.id} title={`${t.startTime}–${t.endTime}${t.breakMinutes ? `, pause ${t.breakMinutes} min` : ""}`} className={cn("rounded-md border px-2 py-0.5", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>
+            <DraggableTemplate key={t.id} id={t.id} title={`${templateHours(t)}${t.breakMinutes ? `, pause ${t.breakMinutes} min` : ""}`} className={cn("rounded-md border px-2 py-0.5", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>
               {t.name} <span className="num text-muted">{hm(t.startTime)}–{hm(t.endTime)}</span>
             </DraggableTemplate>
           ))}

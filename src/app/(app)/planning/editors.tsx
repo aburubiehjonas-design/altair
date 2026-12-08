@@ -2,7 +2,7 @@
 import { useActionState } from "react";
 import { addFromTemplateAction, bulkDeleteAction, deleteShiftAction, deleteTemplateAction, duplicateWeekAction, saveTemplateAction, publishWeekAction, removeAbsenceAction, saveDayNoteAction, saveShiftAction, setAbsenceAction, setBudgetAction, unvalidateShiftAction, validateDayAction, validateShiftAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
-import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_COLORS, SHIFT_TAGS } from "@/lib/team/planning";
+import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_COLORS, SHIFT_TAGS, templateHours } from "@/lib/team/planning";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { cn } from "@/components/ui/cn";
 
@@ -256,7 +256,7 @@ function TemplateQuickAdd({ c, templates, defaults }: { c: Ctx; templates: { id:
       <div className="flex flex-wrap gap-1.5">
         {templates.map((t) => (
           <button key={t.id} type="submit" name="templateId" value={t.id} disabled={p} className="rounded-lg border border-border bg-surface px-2 py-1 text-xs font-medium text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50">
-            {t.name} <span className="num text-muted">{t.startTime}–{t.endTime}</span>
+            {t.name} <span className="num text-muted">{templateHours(t)}</span>
           </button>
         ))}
       </div>
@@ -298,7 +298,7 @@ export function BulkDeleteForm({ c, employees, days }: { c: Ctx; employees: { id
 }
 
 /** Création ou modification d'un shift prédéfini. */
-export function TemplateForm({ c, teams, template }: { c: Ctx; teams: string[]; template?: { id: string; name: string; team: string | null; startTime: string; endTime: string; breakMinutes: number; tag: string | null; color: string | null } }) {
+export function TemplateForm({ c, teams, template }: { c: Ctx; teams: string[]; template?: { id: string; name: string; team: string | null; startTime: string; endTime: string; resumeStart?: string | null; resumeEnd?: string | null; breakMinutes: number; tag: string | null; color: string | null } }) {
   const [s, a, p] = useActionState(saveTemplateAction, init);
   const aSubmit = useKeptSubmit(s, a);
   const pre = template ? `tp-${template.id.slice(0, 8)}` : "tp-new";
@@ -315,6 +315,13 @@ export function TemplateForm({ c, teams, template }: { c: Ctx; teams: string[]; 
         <div><Label htmlFor={`${pre}-break`}>Pause (minutes)</Label><Input id={`${pre}-break`} name="breakMinutes" inputMode="numeric" defaultValue={String(template?.breakMinutes || "")} placeholder="0" /></div>
         <ColorPicker name="color" value={template?.color ?? null} />
       </div>
+      {/* v0.272 : coupure, second service du même jour (laisser vide sans coupure). */}
+      <fieldset className="grid gap-3 rounded-xl border border-dashed border-border p-3 sm:grid-cols-3" data-template-coupure>
+        <legend className="px-1 text-[12px] font-semibold text-muted">Coupure (facultatif)</legend>
+        <div><Label htmlFor={`${pre}-rstart`}>Reprise</Label><Input id={`${pre}-rstart`} name="resumeStart" type="time" defaultValue={template?.resumeStart ?? ""} /></div>
+        <div><Label htmlFor={`${pre}-rend`}>Fin</Label><Input id={`${pre}-rend`} name="resumeEnd" type="time" defaultValue={template?.resumeEnd ?? ""} /></div>
+        <p className="self-end text-[11px] text-muted sm:pb-2">Posé sur le planning en deux shifts le même jour.</p>
+      </fieldset>
       <datalist id="sh-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>
       <Button type="submit" size="sm" disabled={p}>{template ? "Enregistrer" : "Ajouter le shift prédéfini"}</Button>
       <Msg s={s} />
