@@ -719,6 +719,20 @@ export const platformOfferAssignments = pgTable("platform_offer_assignments", {
   index("platform_offer_assignments_org_idx").on(t.organizationId),
 ]);
 
+/**
+ * Fournisseur de la base masqué pour certains restaurants (v0.287, demande du porteur du 08/12/2026) : sa fiche est archivée
+ * chez eux (historique gardé, plus proposé dans Commander) et ne leur revient pas tant qu'il reste coché.
+ */
+export const platformSupplierHidden = pgTable("platform_supplier_hidden", {
+  supplierId: uuid("supplier_id").notNull().references(() => platformCatalogSuppliers.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  primaryKey({ columns: [t.supplierId, t.organizationId] }),
+  index("platform_supplier_hidden_org_idx").on(t.organizationId),
+]);
+
 /** Prix de la base masqué dans Commander pour certains restaurants (v0.262) : appliqué aussi aux restaurants qui reçoivent le prix plus tard. */
 export const platformOfferHidden = pgTable("platform_offer_hidden", {
   offerId: uuid("offer_id").notNull().references(() => platformCatalogOffers.id, { onDelete: "cascade" }),

@@ -87,21 +87,3 @@ export async function importCatalogueAction(f: FormData): Promise<CatalogueState
   } catch (e) { return importError(e); }
 }
 
-/** Relance la recherche des logos manquants (tous les fournisseurs) et dit ce qui a été trouvé (v0.229). */
-export async function fetchLogosAction(_p: FormState): Promise<FormState> {
-  const s = await requirePage("purchases.manage");
-  try {
-    const r = await fetchSupplierLogos(s.ctx, null);
-    revalidatePath("/fournisseurs", "layout");
-    revalidatePath("/achats", "layout");
-    if (!r.missing) return { status: "success", message: "Tous vos fournisseurs ont déjà un logo." };
-    const parts = [`${r.found} logo${r.found > 1 ? "s" : ""} trouvé${r.found > 1 ? "s" : ""} sur ${r.tried} site${r.tried > 1 ? "s" : ""} consulté${r.tried > 1 ? "s" : ""}.`];
-    if (r.withoutSite) parts.push(`${r.withoutSite} fournisseur${r.withoutSite > 1 ? "s" : ""} sans adresse e-mail à leur nom (Gmail, Orange… ou vide) : pas de site où chercher, déposez le logo sur la fiche.`);
-    if (r.left) parts.push(`${r.left} restant${r.left > 1 ? "s" : ""} : cliquez de nouveau pour continuer.`);
-    else if (r.tried > r.found) parts.push("Les autres sites ne publient pas d'image utilisable (PNG, JPEG ou WebP) : déposez le logo sur la fiche.");
-    return { status: r.found ? "success" : "error", message: parts.join(" ") };
-  } catch (e) {
-    console.error("[fournisseurs] logos", e);
-    return { status: "error", message: "La recherche des logos n'a pas abouti (sites injoignables depuis le serveur). Réessayez plus tard ou déposez le logo sur la fiche." };
-  }
-}

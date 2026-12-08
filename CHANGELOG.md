@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.287.0] — 08/12/2026 — Fournisseurs : masquer par restaurant ; « Trouver les logos » retiré
+
+### Ajouté (Jonas, 08/12/2026 : « avoir option sur chaque fournisseur si masquée pour un restaurant ou non ou plusieurs »)
+- **Fournisseurs** (administration ALTAIR) : sur la carte de chaque fournisseur relié à la Base Achats, « Masquer… » / « Masqué pour n/N » ouvre la liste des restaurants abonnés à Achats (Tous / Aucun). Même composant que « Masquer… » des références (`OfferHiddenRestaurants`, `kind="supplier"`).
+- Migration 0173 : table `platform_supplier_hidden` (fournisseur de la base × restaurant), RLS (`altair_enable_tenant_rls`). Services `supplierHiddenRestaurants` / `setSupplierHiddenRestaurants` (`withoutTenant`, `assertCatalogManager`, audit `platform.catalog_supplier_hidden` et `supplier.platform_hide` / `supplier.platform_show` chez chaque restaurant).
+- Masqué : la fiche reliée du restaurant est archivée (commandes, factures et prix gardés ; plus proposée dans Commander). `addSuppliersAndOffers` ignore les fournisseurs masqués : ni nouveau prix ni retour à l'import tant que le restaurant reste coché. Démasqué : la même fiche est désarchivée et les prix manquants ajoutés (sauf compte limité à des fournisseurs qui ne l'a pas coché).
+- Test d'intégration `platform-supplier-hidden.test.ts`.
+
+### Retiré (Jonas, 08/12/2026 : « Fournisseurs enlever l'option trouver logo »)
+- Bouton **« Trouver les logos »** de la page Fournisseurs et son action `fetchLogosAction`. La recherche automatique du logo à l'import des fournisseurs est gardée ; le logo se dépose toujours sur la fiche.
+
 ## [0.286.0] — 08/12/2026 — Signature, paraphe et tampon ; mentions employeur dans la fiche de l'établissement
 
 ### Ajouté (Jonas, 08/12/2026 : « la signature la première qui s'enregistre pour toutes les autres démarches c'est où ? je souhaite aussi les paraphes […] le nom du président qui signe […] son tampon de société […] et pouvoir déplacer le tampon et la signature sur les documents » ; maquette validée « Oui, code comme ça »)
