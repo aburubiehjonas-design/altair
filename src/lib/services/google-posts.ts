@@ -26,7 +26,7 @@ import { AiProviderError, suggestGooglePost } from "@/lib/ai/provider";
 import { GoogleError, createLocalPost, deleteLocalPost, listLocalPosts, type GoogleFetcher, type LocalPostAction, type LocalPostInput, type LocalPostTopic } from "@/lib/google/business";
 import { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, inPublishHours, parisHourOf, retryAt } from "@/lib/google/publishing";
 import {
-  CTA_LABELS, EDITABLE, factLines, parseAiSuggestion, isCta, isHttpsUrl, isTopic, pickSource, postProblems, seasonalMoments, slotsFor, templateDraft, anonymizeReviewExcerpt,
+  CTA_LABELS, EDITABLE, factLines, parseAiSuggestion, photoSubject, isCta, isHttpsUrl, isTopic, pickSource, postProblems, seasonalMoments, slotsFor, templateDraft, anonymizeReviewExcerpt,
   type EstablishmentInfo, type GooglePostSource, type GooglePostStatus, type PostDraft, type PostFacts,
 } from "@/lib/google-posts/rules";
 import { findForbiddenWords } from "@/lib/reputation/rules";
@@ -46,7 +46,7 @@ import { accessToken, establishmentConnection, googleConfigured, isConnected, lo
 
 export class GooglePostError extends Error {}
 export { AUTOPUBLISH_CONFIRMATION };
-const S = schema.googlePostSettings, P = schema.googlePosts, V = schema.studioVisuals;
+const S = schema.googlePostSettings, P = schema.googlePosts, V = schema.studioVisuals, M = schema.mediaAssets;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const newToken = () => randomBytes(24).toString("base64url");
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -69,7 +69,7 @@ export const settingsSchema = z.object({
   perWeek: z.coerce.number().int().min(1, "Entre 1 et 7 par semaine.").max(7, "Entre 1 et 7 par semaine."),
   postTime: hhmm,
   leadHours: z.coerce.number().int().min(12, "Préparation : entre 12 et 168 heures avant.").max(168, "Préparation : entre 12 et 168 heures avant."),
-  srcMenu: bool, srcEvents: bool, srcHours: bool, srcBestSellers: bool, srcSeasonal: bool, srcReviews: bool,
+  srcMenu: bool, srcEvents: bool, srcHours: bool, srcBestSellers: bool, srcSeasonal: bool, srcReviews: bool, srcPhotos: bool,
   reviewMinRating: z.coerce.number().int().min(4, "Note minimale : 4 ou 5.").max(5, "Note minimale : 4 ou 5."),
   defaultCtaType: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isCta(v), "Bouton d'action invalide."),
   defaultCtaUrl: z.string().trim().optional().nullable().transform((v) => v || null),
@@ -82,7 +82,7 @@ export const settingsSchema = z.object({
 export type GooglePostSettingsInput = z.input<typeof settingsSchema>;
 export const DEFAULT_SETTINGS = {
   enabled: false, scheduleMode: "per_week" as "weekdays" | "per_week", weekdays: [2, 5], perWeek: 2, postTime: "10:00", leadHours: 48,
-  srcMenu: true, srcEvents: true, srcHours: true, srcBestSellers: true, srcSeasonal: true, srcReviews: true, reviewMinRating: 5,
+  srcMenu: true, srcEvents: true, srcHours: true, srcBestSellers: true, srcSeasonal: true, srcReviews: true, srcPhotos: true, reviewMinRating: 5,
   defaultCtaType: null as string | null, defaultCtaUrl: null as string | null, language: "fr" as "fr" | "en",
 };
 
@@ -142,7 +142,7 @@ export async function getGooglePostSettings(ctx: AccessContext, establishmentId:
   const booking = await bookingUrl(ctx.organizationId, establishmentId, dbx);
   const values = r ? {
     enabled: r.enabled, scheduleMode: r.scheduleMode as "weekdays" | "per_week", weekdays: r.weekdays, perWeek: r.perWeek, postTime: r.postTime, leadHours: r.leadHours,
-    srcMenu: r.srcMenu, srcEvents: r.srcEvents, srcHours: r.srcHours, srcBestSellers: r.srcBestSellers, srcSeasonal: r.srcSeasonal, srcReviews: r.srcReviews,
+    srcMenu: r.srcMenu, srcEvents: r.srcEvents, srcHours: r.srcHours, srcBestSellers: r.srcBestSellers, srcSeasonal: r.srcSeasonal, srcReviews: r.srcReviews, srcPhotos: r.srcPhotos,
     reviewMinRating: r.reviewMinRating, defaultCtaType: r.defaultCtaType, defaultCtaUrl: r.defaultCtaUrl, language: r.language as "fr" | "en",
   } : { ...DEFAULT_SETTINGS, defaultCtaType: booking ? "BOOK" : null, defaultCtaUrl: booking };
   return {
@@ -173,7 +173,7 @@ export async function saveGooglePostSettings(ctx: AccessContext, establishmentId
         || before!.weekdays.join(",") !== weekdays.join(",");
       const wanted = new Set(slotsFor({ scheduleMode: v.scheduleMode, weekdays, perWeek: v.perWeek, postTime: v.postTime }, addDaysIso(parisDay(now), -2), 21).map((d) => d.getTime()));
       const contentChanged = before!.srcMenu !== v.srcMenu || before!.srcEvents !== v.srcEvents || before!.srcHours !== v.srcHours || before!.srcBestSellers !== v.srcBestSellers
-        || before!.srcSeasonal !== v.srcSeasonal || before!.srcReviews !== v.srcReviews || before!.reviewMinRating !== v.reviewMinRating
+        || before!.srcSeasonal !== v.srcSeasonal || before!.srcReviews !== v.srcReviews || before!.srcPhotos !== v.srcPhotos || before!.reviewMinRating !== v.reviewMinRating
         || before!.defaultCtaType !== v.defaultCtaType || before!.defaultCtaUrl !== v.defaultCtaUrl || before!.language !== v.language;
       for (const p of pending) {
         // Rythme changé : un créneau qui n'en fait plus partie est annulé (le nouveau rythme est préparé à la prochaine passe).
@@ -437,7 +437,7 @@ export async function attachGooglePostImage(ctx: AccessContext, id: string, visu
   const p = await getPostRow(ctx, id, dbx);
   if (!EDITABLE.includes(p.status as GooglePostStatus)) throw new GooglePostError("Cette actualité n'est plus modifiable.");
   if (!visualId) {
-    await dbx.update(P).set({ visualId: null, image: null, imageMime: null, updatedAt: now }).where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId)));
+    await dbx.update(P).set({ visualId: null, photoMediaId: null, image: null, imageMime: null, updatedAt: now }).where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId)));
     await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "google_post.image", entityType: "google_post", entityId: p.id, after: { visualId: null } });
     return;
   }
@@ -449,7 +449,7 @@ export async function attachGooglePostImage(ctx: AccessContext, id: string, visu
   const png = await renderImage(ctx.organizationId, p.establishmentId, v, dbx);
   if (!png) throw new GooglePostError("Le dessin des images n'est pas disponible sur ce serveur : l'actualité partira sans image.");
   if (png.length > MAX_IMAGE_BYTES) throw new GooglePostError("Image trop lourde (5 Mo au plus).");
-  await dbx.update(P).set({ visualId: v.id, image: png, imageMime: "image/png", updatedAt: now }).where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId)));
+  await dbx.update(P).set({ visualId: v.id, photoMediaId: null, image: png, imageMime: "image/png", updatedAt: now }).where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId)));
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "google_post.image", entityType: "google_post", entityId: p.id, after: { visualId: v.id, bytes: png.length, format: v.format } });
 }
 
@@ -555,7 +555,79 @@ async function gatherFacts(ctx: AccessContext, st: Settings, slotDay: string, no
       if (excerpt.length >= 20) out.push({ source: "avis", key: r.id, rating: r.rating, excerpt });
     }
   }
+  if (st.srcPhotos) {
+    // Une photo jamais encore publiée sur Google et qui porte un vrai titre devient le sujet de l'actualité.
+    for (const ph of await photoQueue(org, est, dbx, { unusedOnly: true, limit: 40 })) {
+      const title = photoSubject(ph.title);
+      // Photo illisible ou trop petite pour Google : ni sujet ni image.
+      if (title && await photoImage(org, ph.id, dbx)) { out.push({ source: "photo", key: ph.id, title, mediaId: ph.id }); break; }
+    }
+  }
   return out;
+}
+
+/* ──────────────── Photos de la photothèque (v0.280) ──────────────── */
+
+const PHOTO_MIMES = ["image/jpeg", "image/png", "image/webp"];
+/** Taille maximale envoyée à Google (5 Mo) ; au-delà, ou plus large que 2 000 px, la photo est réduite en JPEG. */
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024, PHOTO_MAX_SIDE = 2000;
+
+/**
+ * Photos de l'établissement (et photos communes à l'organisation), sans les photos de produits du catalogue d'achats :
+ * d'abord celles jamais publiées sur Google pour cet établissement (les plus anciennes déposées d'abord), puis celles dont la
+ * dernière actualité est la plus ancienne. Jamais deux fois la même photo avant que toutes aient servi.
+ */
+async function photoQueue(organizationId: string, establishmentId: string, dbx: DB, o: { unusedOnly: boolean; limit: number }) {
+  const lastUse = sql<Date | null>`(SELECT max(gp.scheduled_for) FROM google_posts gp WHERE gp.photo_media_id = ${M.id} AND gp.establishment_id = ${establishmentId} AND gp.status <> 'annule')`;
+  return dbx.select({ id: M.id, title: M.title, tags: M.tags }).from(M)
+    .where(and(eq(M.organizationId, organizationId), isNull(M.archivedAt), ne(M.source, "produit"), inArray(M.mime, PHOTO_MIMES),
+      or(isNull(M.establishmentId), eq(M.establishmentId, establishmentId)), o.unusedOnly ? sql`${lastUse} IS NULL` : undefined))
+    .orderBy(sql`${lastUse} ASC NULLS FIRST`, asc(M.createdAt), asc(M.id)).limit(o.limit);
+}
+
+/**
+ * Page « Mes photos » : photos utilisables pour les actualités de l'établissement, dans l'ordre où ALTAIR les prendra,
+ * avec la date de leur dernière actualité Google et le sujet tiré du titre (null : nom de fichier, la photo sert d'image seulement).
+ */
+export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const order = await photoQueue(ctx.organizationId, establishmentId, dbx, { unusedOnly: false, limit: 200 });
+  const ids = order.map((p) => p.id);
+  const uses = ids.length ? await dbx.select({ id: P.photoMediaId, n: sql<number>`count(*)::int`, last: sql<Date>`max(${P.scheduledFor})`, published: sql<number>`count(*) FILTER (WHERE ${P.status} = 'publie')::int` })
+    .from(P).where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId), inArray(P.photoMediaId, ids), ne(P.status, "annule"))).groupBy(P.photoMediaId) : [];
+  const byId = new Map(uses.map((u) => [u.id, u]));
+  // Les trois prochaines photos réellement utilisables (une photo trop petite ou illisible est signalée et sautée).
+  const rejected = new Set<string>(), next: string[] = [];
+  for (const p of order) {
+    if (next.length >= 3 || rejected.size >= 10) break;
+    if (await photoImage(ctx.organizationId, p.id, dbx)) next.push(p.id); else rejected.add(p.id);
+  }
+  const photos = order.map((p) => {
+    const u = byId.get(p.id);
+    const rank = next.indexOf(p.id);
+    return { id: p.id, title: p.title, tags: p.tags, url: `/media/${p.id}`, subject: photoSubject(p.title), rank: rank < 0 ? null : rank + 1, unusable: rejected.has(p.id),
+      posts: u?.n ?? 0, published: u?.published ?? 0, lastPostAt: u?.last ? new Date(u.last) : null };
+  });
+  return { photos, unused: photos.filter((p) => !p.posts).length };
+}
+
+/** Photo prête pour Google : JPEG ou PNG de 5 Mo au plus ; WebP et grandes photos convertis en JPEG. null si illisible. */
+async function photoImage(organizationId: string, mediaId: string, dbx: DB): Promise<{ data: Buffer; mime: string } | null> {
+  const [m] = await dbx.select({ data: M.data, mime: M.mime }).from(M).where(and(eq(M.id, mediaId), eq(M.organizationId, organizationId)));
+  if (!m) return null;
+  try {
+    const { loadImage, createCanvas } = await import("@napi-rs/canvas");
+    const img = await loadImage(m.data);
+    if (img.width < 250 || img.height < 250) return null; // Google refuse les images de moins de 250 px
+    if ((m.mime === "image/jpeg" || m.mime === "image/png") && m.data.length <= PHOTO_MAX_BYTES && Math.max(img.width, img.height) <= PHOTO_MAX_SIDE) return { data: m.data, mime: m.mime };
+    const k = Math.min(1, PHOTO_MAX_SIDE / Math.max(img.width, img.height));
+    const c = createCanvas(Math.round(img.width * k), Math.round(img.height * k));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return { data: Buffer.from(await c.encode("jpeg", 88)), mime: "image/jpeg" };
+  } catch {
+    return null;
+  }
 }
 
 interface Suggestion { summary: string; rationale: string; generator: "ia" | "modele"; cost: string | null }
@@ -685,22 +757,32 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
           const status: GooglePostStatus = bad.length ? "bloque" : autopublish ? "planifie" : "brouillon";
           const ctaType = (st.defaultCtaType && (st.defaultCtaType === "CALL" || isHttpsUrl(st.defaultCtaUrl)) ? st.defaultCtaType : null) as LocalPostAction | null;
           const visualId = (facts.source === "menu_du_jour" || facts.source === "evenement") ? facts.visualId : null;
-          let image: Buffer | null = null;
+          let image: Buffer | null = null, imageMime: string | null = null, photoMediaId: string | null = null;
           if (visualId) {
             const [v] = await dbx.select({ template: V.template, format: V.format, content: V.content, photo: V.photo }).from(V).where(eq(V.id, visualId));
             image = v ? await renderImage(st.organizationId, st.establishmentId, v, dbx) : null;
+            if (image) imageMime = "image/png";
+          }
+          // Sans visuel du Studio : une photo de la photothèque (celle de l'actualité « photo », sinon la prochaine de la rotation).
+          if (!image && st.srcPhotos) {
+            const queue = facts.source === "photo" ? [{ id: facts.mediaId }] : await photoQueue(st.organizationId, st.establishmentId, dbx, { unusedOnly: false, limit: 5 });
+            for (const ph of queue) {
+              const got = await photoImage(st.organizationId, ph.id, dbx);
+              if (got) { image = got.data; imageMime = got.mime; photoMediaId = ph.id; break; }
+            }
           }
           const id = await dbx.transaction(async (tx) => {
             const [p] = await tx.insert(P).values({
               organizationId: st.organizationId, establishmentId: st.establishmentId, source: facts.source as GooglePostSource, sourceKey: facts.key, generator: d.generator,
               rationale: d.rationale, facts: facts as unknown as Record<string, unknown>, topicType: "STANDARD" as LocalPostTopic, summary: d.summary,
-              ctaType, ctaUrl: ctaType && ctaType !== "CALL" ? st.defaultCtaUrl : null, visualId, image, imageMime: image ? "image/png" : null, publicToken: newToken(),
+              ctaType, ctaUrl: ctaType && ctaType !== "CALL" ? st.defaultCtaUrl : null, visualId, photoMediaId, image, imageMime, publicToken: newToken(),
               scheduledFor: slot, status, nextAttemptAt: status === "planifie" ? slot : null, blockedWords: bad.length ? bad : null,
               lastError: bad.length ? "Mot interdit dans le texte proposé : rien ne sera publié tant qu'il n'est pas corrigé." : null, aiCostUsd: d.cost,
             }).onConflictDoNothing().returning({ id: P.id });
             if (!p) return null;
+            if (photoMediaId) await tx.update(M).set({ usedCount: sql`${M.usedCount} + 1`, lastUsedAt: now }).where(and(eq(M.id, photoMediaId), eq(M.organizationId, st.organizationId)));
             await writeAudit(tx, { organizationId: st.organizationId, userId: null, action: "google_post.generate", entityType: "google_post", entityId: p.id,
-              after: { source: facts.source, sourceKey: facts.key, generator: d.generator, status, scheduledFor: slot.toISOString(), blockedWords: bad } });
+              after: { source: facts.source, sourceKey: facts.key, generator: d.generator, status, scheduledFor: slot.toISOString(), blockedWords: bad, photoMediaId } });
             return p.id;
           });
           if (!id) continue;

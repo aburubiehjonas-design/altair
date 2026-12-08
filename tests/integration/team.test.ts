@@ -119,7 +119,7 @@ describe("Fiches salariés", () => {
       expect((await getEmployee(A.ctx, id))!.employee.archivedAt).not.toBeNull();
       expect((await listEmployees(A.ctx, [est])).map((r) => r.employee.firstName)).toEqual(["Hugo"]);
       expect((await listEmployees(A.ctx, [est], { status: "sortis" })).map((r) => r.employee.firstName)).toEqual(["Lucie"]);
-      // Réembauche (v0.280, demande du porteur du 08/12) : un avenant reste refusé, un nouveau contrat réintègre le salarié.
+      // Réembauche (v0.281, demande du porteur du 08/12) : un avenant reste refusé, un nouveau contrat réintègre le salarié.
       await expect(addContract(A.ctx, id, { ...cdi, startDate: "2027-01-01", amendsId: cur.id })).rejects.toThrow(/sorti des effectifs/);
       await addContract(A.ctx, id, { ...cdi, kind: "extra", startDate: "2027-01-01", endDate: "2027-01-01", cddReason: "usage" });
       expect((await getEmployee(A.ctx, id))!.employee.archivedAt).toBeNull();

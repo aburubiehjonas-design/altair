@@ -30,7 +30,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const editable = !!pub && ["scheduled", "blocked", "failed"].includes(pub.status) && !r.replyText;
   return (
     <>
-      <PageHeader eyebrow={`ALTAIR Réputation · ${g.establishmentName}`} title={`Avis de ${r.author ?? "un client anonyme"}`} description={`${sourceLabel(r.source)} · ${frDay(r.reviewedOn)}`} />
+      <PageHeader eyebrow={`Marketing · Google · ${g.establishmentName}`} title={`Avis de ${r.author ?? "un client anonyme"}`} description={`${sourceLabel(r.source)} · ${frDay(r.reviewedOn)}`} />
       <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
         <div className="min-w-0 space-y-6">
           <Card>

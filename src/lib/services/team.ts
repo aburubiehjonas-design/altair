@@ -198,7 +198,7 @@ export async function addContract(ctx: AccessContext, employeeId: string, input:
   assertPermission(ctx, "team.manage");
   const emp = await loadEmployee(ctx, employeeId, dbx);
   if (!emp) throw new TeamError("Salarié introuvable.");
-  // Réembauche (v0.280) : un nouveau contrat (pas un avenant) réintègre un salarié sorti des effectifs.
+  // Réembauche (v0.281) : un nouveau contrat (pas un avenant) réintègre un salarié sorti des effectifs.
   if (emp.archivedAt && input.amendsId) throw new TeamError("Ce salarié est sorti des effectifs : saisissez un nouveau contrat.");
   const data = contractSchema.parse(input);
   const contracts = await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, employeeId));

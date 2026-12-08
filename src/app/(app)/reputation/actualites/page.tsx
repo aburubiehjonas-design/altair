@@ -64,7 +64,7 @@ export default async function GooglePostsPage({ searchParams }: { searchParams: 
   const problems = queue.filter((p) => p.status !== "brouillon");
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Réputation" title="Actualités Google"
+      <PageHeader eyebrow="Marketing · Google" title="Actualités Google"
         description="Des actualités publiées sur votre fiche Google aux jours choisis : ALTAIR les prépare à partir de vos vraies données (menu du jour, événements, fermetures, plats les plus vendus, moments de l'année, beaux avis), vous relisez et validez, ou vous laissez partir automatiquement."
         actions={manage ? (
           <div className="flex flex-wrap gap-2">

@@ -1,10 +1,19 @@
 # Journal des modifications
 
-## [0.280.0] — 08/12/2026 — Réembaucher un salarié sorti, nouveau contrat après un contrat terminé
+## [0.281.0] — 08/12/2026 — Réembaucher un salarié sorti, nouveau contrat après un contrat terminé
 
 ### Corrigé (Jonas, 08/12/2026 : « j'ai terminé un contrat, mais je peux plus en refaire un autre » ; « même s'il est sorti je décide de le remettre, j'ai pour créer un contrat »)
 - Fiche d'un salarié sorti des effectifs : l'onglet Contrats propose à nouveau « Nouveau contrat ». Le nouveau contrat (pas un avenant) réintègre le salarié (`addContract`, audit `employee.rehire`) ; les anciens contrats restent dans l'historique et le registre du personnel ajoute une ligne. Les accès (Mon planning, pointeuse) se rouvrent depuis la fiche, comme pour une embauche.
 - Contrat terminé à une date à venir : menu Actions › « Nouveau contrat après celui-ci ».
+## [0.280.0] — 08/12/2026 — Marketing › Google (lot M2)
+
+### Ajouté (Jonas, 08/12/2026 : Google = réponses 100 % automatiques aux avis avec mots-clés par étoile et prénom, actualités automatiques à la fréquence choisie avec ses photos, score de référencement + à faire sur 50 sites et plus ; tutoriel pour que chaque client relie lui-même sa fiche Google, masqué une fois relié)
+- **Sous-menu Google** dans le module Marketing (pack `marketing` : `reputation` et `referencement` en plus d'Affichage et Ma carte) : Avis, Analyse, Règles de réponse, Lien et QR code, Actualités Google, Mes photos, Référencement, Connexion Google (`src/components/google/google-sub-nav.tsx`). Référencement n'a plus d'entrée séparée dans la colonne de gauche.
+- **Tutoriel de connexion Google Business Profile** (`src/components/google/google-connect-tutorial.tsx`) sur Connexion Google : avoir une fiche (business.google.com/create), la revendiquer et la valider, « Se connecter avec Google », choisir la fiche de chaque établissement. Masqué une fois tout relié ; retour sur cette page après la connexion Google (cookie `altair_google_back`, seule cette adresse est acceptée). Tant que l'application Google d'ALTAIR n'est pas configurée : « Bientôt disponible » (les étapes Google Cloud ne sont montrées qu'à l'administrateur ALTAIR).
+- **Mots-clés par note** dans les règles de réponse : jusqu'à 5 par note (40 caractères), mot interdit refusé ; le texte de réponse les reprend via `{motcle}` (rotation stable par avis) ou, sans modèle, ajoute « Au plaisir de vous retrouver pour … ! » aux avis positifs. Le prénom (`{prenom}`) était déjà repris.
+- **Actualités Google avec mes photos** : réglage « Mes photos » (colonne `google_post_settings.src_photos`, activé par défaut) ; une actualité sans visuel du Studio part avec une photo de la photothèque de l'établissement, jamais deux fois la même avant que toutes aient servi (colonne `google_posts.photo_media_id`, migration 0171) ; une photo au vrai titre (« Burger maison », pas « IMG_1234 ») peut devenir le sujet d'une actualité (source `photo`). WebP et photos de plus de 2 000 px ou 5 Mo convertis en JPEG ; photos de moins de 250 px et photos de produits du catalogue d'achats écartées ; aucune retouche automatique.
+- **Page Mes photos** (`/reputation/photos`) : envoi de plusieurs photos d'un coup (une par requête, 5 Mo au plus chacune), ordre de passage (« Prochaine n° 1, 2, 3 »), nombre d'utilisations et date de la dernière actualité, renommer, ne plus utiliser.
+- **Référencement : 51 sites** (36 avant) : Lonely Planet, La Liste, HappyCow, Mapstr, LinkedIn, YouTube, Justacote, Telephone.fr, Annuaire des Entreprises, et nouvelle catégorie « Titres-restaurant et événements » (Ticket Restaurant/Edenred, Pluxee, Swile, Up Déjeuner, Eventbrite, Privateaser). Le score de visibilité et la liste « À faire » existaient déjà.
 
 ## [0.279.0] — 08/12/2026 — Canva dans Ma carte et Affichage
 

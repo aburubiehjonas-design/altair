@@ -48,14 +48,14 @@ export default async function ReplyRulesPage({ searchParams }: { searchParams: P
   const signature = p.signature || `L'équipe de ${estName}`;
   const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const preview = (n: 1 | 2 | 3 | 4 | 5, pol: EffectivePolicy) => buildReplyDraft({ rating: n, author: "Marie Dupont", text: SAMPLE[n] }, {
-    establishment: estName, signature, action: pol.levels[n].action, template: pol.levels[n].template, tone: pol.tone, language: pol.language, forbiddenWords: pol.forbiddenWords,
+    establishment: estName, signature, action: pol.levels[n].action, template: pol.levels[n].template, keywords: pol.levels[n].keywords, tone: pol.tone, language: pol.language, forbiddenWords: pol.forbiddenWords,
   });
   const mailState = s.org?.isDemo ? "Organisation de démonstration : aucun e-mail n'est envoyé, l'alerte reste dans ALTAIR (cloche)."
     : mail.active ? `Boîte d'envoi active (${mail.address}) : l'alerte 1 ★ part aussi par e-mail si l'option est cochée.`
       : "Boîte d'envoi non configurée : alerte dans ALTAIR seulement (cloche et centre d'alertes).";
   return (
     <>
-      <PageHeader eyebrow={`ALTAIR Réputation · ${est ? est.name : "Organisation"}`} title="Règles de réponse aux avis"
+      <PageHeader eyebrow={`Marketing · Google · ${est ? est.name : "Organisation"}`} title="Règles de réponse aux avis"
         description="Pour chaque note, ce qu'ALTAIR fait quand un avis arrive : brouillon de remerciement, demande de retour, transmission à un responsable ou alerte immédiate à la direction." />
       <div className="mb-4"><Alert tone={anyAuto ? "warning" : "info"} title={notice} /></div>
       <nav aria-label="Niveau du réglage" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
@@ -80,6 +80,10 @@ export default async function ReplyRulesPage({ searchParams }: { searchParams: P
                   </Select>
                   <Label htmlFor={`template_${n}`}>Modèle personnalisé (facultatif)</Label>
                   <textarea id={`template_${n}`} name={`template_${n}`} maxLength={1000} defaultValue={own?.levels?.[String(n) as "1"]?.template ?? ""} className={area} placeholder="Ex. : Merci {prenom} pour votre visite à {etablissement} !" />
+                  <Label htmlFor={`keywords_${n}`}>Mots-clés pour Google (facultatif, séparés par des virgules)</Label>
+                  <Input id={`keywords_${n}`} name={`keywords_${n}`} maxLength={230} defaultValue={(own?.levels?.[String(n) as "1"]?.keywords ?? []).join(", ")}
+                    placeholder={n >= 4 ? "Ex. : brunch à Paris, terrasse, cocktails maison" : "Ex. : service, accueil"} />
+                  <p className="text-xs text-muted">Un mot-clé par réponse, en alternance (5 au plus). Placé avec {"{motcle}"} dans le modèle ; sans modèle, une phrase « Au plaisir de vous retrouver pour … » est ajoutée aux avis positifs.</p>
                 </div>
                 <div className="min-w-0">
                   <p className="mb-1 text-xs text-muted">Aperçu enregistré ({replyActionLabel(eff.levels[n].action).toLowerCase()}) sur un avis fictif :</p>

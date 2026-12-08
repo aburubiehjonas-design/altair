@@ -1,0 +1,47 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { MediaError, setMediaArchived, updateMedia, uploadMedia } from "@/lib/services/media";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+function fail(e: unknown, what: string): FormState {
+  if (e instanceof MediaError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[photos Google]", e instanceof Error ? e.name : "erreur");
+  return { status: "error", message: `Erreur technique : ${what}` };
+}
+
+/** Une photo par appel (limite de 5 Mo des envois) : la page envoie les photos choisies l'une après l'autre. */
+export async function uploadGooglePhotoAction(f: FormData): Promise<{ ok: true } | { ok: false; message: string }> {
+  const s = await requirePage("marketing.manage");
+  const file = f.get("photo");
+  if (!(file instanceof File) || !file.size) return { ok: false, message: "Choisissez une photo." };
+  try {
+    const title = (file.name || "Photo").replace(/\.[a-z0-9]+$/i, "").slice(0, 120) || "Photo";
+    await uploadMedia(s.ctx, { bytes: new Uint8Array(await file.arrayBuffer()), title, tags: "google", establishmentId: str(f, "establishmentId") || null });
+    revalidatePath("/reputation/photos");
+    return { ok: true };
+  } catch (e) {
+    const r = fail(e, "la photo n'a pas été ajoutée.");
+    return { ok: false, message: (r.status === "error" && r.message) || "Erreur." };
+  }
+}
+
+export async function renameGooglePhotoAction(_: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("marketing.manage");
+  try {
+    await updateMedia(s.ctx, str(f, "id"), { title: str(f, "title"), tags: str(f, "tags") });
+    revalidatePath("/reputation/photos");
+    return { status: "success", message: "Titre enregistré." };
+  } catch (e) { return fail(e, "le titre n'a pas été enregistré."); }
+}
+
+export async function archiveGooglePhotoAction(_: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("marketing.manage");
+  try {
+    await setMediaArchived(s.ctx, str(f, "id"), true);
+    revalidatePath("/reputation/photos");
+    return { status: "success", message: "Photo retirée : elle ne sera plus utilisée." };
+  } catch (e) { return fail(e, "la photo n'a pas été retirée."); }
+}

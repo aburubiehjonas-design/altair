@@ -441,3 +441,14 @@
 - **Décision** : les trames sont dans `trames/cdi` (copiées dans l'image Docker) et lues une fois au démarrage ; une trame déposée dans l'administration ALTAIR (super-administrateur ou pôle RH & Planning, table de plateforme `platform_contract_trames`) remplace celle du poste. ALTAIR remplit les runs rouges (`src/lib/team/contract-trames.ts`, lecture XML du .docx sans dépendance) et refuse toute zone qu'il ne connaît pas ; il produit des blocs PDF (signature électronique existante) et le Word d'origine rempli.
 - **Conséquences** : un nouveau texte de l'avocat se redépose sans nouvelle version ; un nouveau type de zone rouge demande une évolution du code (la trame est refusée au dépôt en attendant).
 - **Réversible** : oui.
+
+## ADR-242 — Actualités Google : photos de la photothèque en rotation sans doublon (v0.280, 08/12/2026)
+
+**Contexte.** Jonas veut des actualités Google automatiques « avec ses photos », sans doublon. Les actualités ne partaient avec une image que si un visuel du Studio existait.
+
+**Décision.**
+- La photo choisie est enregistrée sur l'actualité (`google_posts.photo_media_id`). Ordre : photos jamais publiées pour l'établissement (les plus anciennes déposées d'abord), puis celle dont la dernière actualité est la plus ancienne ; une actualité annulée libère sa photo.
+- Une photo dont le titre est un vrai nom (règle `photoSubject`) peut être le sujet d'une actualité (source `photo`, clé = id de la photo, donc une seule fois). Un nom de fichier d'appareil ne sert que d'image.
+- Image envoyée telle quelle (JPEG/PNG ≤ 5 Mo et ≤ 2 000 px), sinon convertie en JPEG ; aucune retouche (pas d'IA payante, et Jonas veut un rendu naturel). Photos de produits du catalogue d'achats exclues.
+
+**Conséquence.** Migration 0171 ; un réglage par établissement (« Mes photos ») ; les tests préparent les actualités sans jamais appeler Google.

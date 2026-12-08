@@ -20,7 +20,7 @@ export default async function ReviewLinkPage({ searchParams }: { searchParams: P
   const qr = cfg.reviewUrl ? await QRCode.toString(cfg.reviewUrl, { type: "svg", margin: 1 }) : null;
   return (
     <>
-      <PageHeader eyebrow={`ALTAIR Réputation · ${est.name}`} title="Lien et QR code d'avis" description="Collez le lien « Demander des avis » de votre fiche Google (ou d'une autre plateforme) : ALTAIR en fait un QR code à imprimer pour la salle, l'addition ou le comptoir." />
+      <PageHeader eyebrow={`Marketing · Google · ${est.name}`} title="Lien et QR code d'avis" description="Collez le lien « Demander des avis » de votre fiche Google (ou d'une autre plateforme) : ALTAIR en fait un QR code à imprimer pour la salle, l'addition ou le comptoir." />
       <div className="grid gap-6 lg:grid-cols-2">
         {manage && (
           <Card>

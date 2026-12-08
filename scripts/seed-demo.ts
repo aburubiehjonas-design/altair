@@ -11,6 +11,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { DEMO_SLUG, assertDemoSeedAllowed } from "@/lib/demo/seed-guard";
 import { populateDemoOrganization } from "@/lib/demo/build";
+import { PACK_CODES } from "@/lib/modules/packs";
 
 const SLUG = DEMO_SLUG;
 
@@ -19,7 +20,7 @@ async function main() {
   if ((await assertDemoSeedAllowed(process.env, db)) === "exists") { console.log("L'organisation de démonstration existe déjà. Rien à faire."); return; }
 
   const password = process.env.DEMO_PASSWORD || `Demo-${randomBytes(6).toString("base64url")}-2026`;
-  const [org] = await db.insert(schema.organizations).values({ name: "ALTAIR Démo", slug: SLUG, isDemo: true }).returning();
+  const [org] = await db.insert(schema.organizations).values({ name: "ALTAIR Démo", slug: SLUG, isDemo: true, modulePacks: [...PACK_CODES] }).returning();
   const users = {
     owner: await createUser({ email: "demo.direction@altair.local", displayName: "Direction (démo)", password }),
     manager: await createUser({ email: "demo.gerant@altair.local", displayName: "Gérant Café (démo)", password }),

@@ -76,7 +76,7 @@ export async function ContratsTab({ ctx, employee: e, contracts, current, chains
             { href: `${base}&fenetre=changement`, label: "Déclarer un changement", icon: <Pencil /> },
             { href: `${base}&fenetre=terminer`, label: "Terminer le contrat", icon: <MinusCircle />, danger: true },
           ] : []),
-          // v0.280 : contrat déjà terminé à une date à venir → le suivant se saisit dès maintenant.
+          // v0.281 : contrat déjà terminé à une date à venir → le suivant se saisit dès maintenant.
           ...(canManage && current.endDate ? [{ href: `${base}&fenetre=nouveau`, label: "Nouveau contrat après celui-ci", icon: <Pencil /> }] : []),
         ]} />
       ) : undefined}>

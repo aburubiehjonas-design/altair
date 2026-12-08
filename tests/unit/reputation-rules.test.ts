@@ -94,12 +94,12 @@ describe("règles de réponse : réglage effectif", () => {
   it("établissement > organisation > défaut, origine indiquée ; [] ne veut pas dire hériter", () => {
     const d = resolvePolicy(null, null);
     expect(d).toMatchObject({ tone: "chaleureux", language: "fr", forbiddenWords: [], emailAlerts: true, escalateTo: null });
-    expect(d.levels[5]).toEqual({ action: "remercier", template: null, origin: "defaut" });
+    expect(d.levels[5]).toEqual({ action: "remercier", template: null, keywords: [], origin: "defaut" });
     expect(d.levels[1].action).toBe("alerte");
     const org = row({ levels: { "1": { action: "transmettre" }, "4": { action: "remercier" } }, tone: "formel", forbiddenWords: ["gratuit"], emailAlerts: false });
     const est = row({ levels: { "1": { action: "alerte", template: "Désolés {prenom}" } }, language: "en", forbiddenWords: [] });
     const p = resolvePolicy(org, est);
-    expect(p.levels[1]).toEqual({ action: "alerte", template: "Désolés {prenom}", origin: "etablissement" });
+    expect(p.levels[1]).toEqual({ action: "alerte", template: "Désolés {prenom}", keywords: [], origin: "etablissement" });
     expect(p.levels[4]).toMatchObject({ action: "remercier", origin: "organisation" });
     expect(p.levels[3]).toMatchObject({ action: "demander_retour", origin: "defaut" });
     expect(p).toMatchObject({ tone: "formel", language: "en", forbiddenWords: [], emailAlerts: false });
