@@ -8,6 +8,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader, Select } from "@/components/ui/primitives";
 import { setLocationAction, syncNowAction } from "../google-actions";
 import { GoogleConnectTutorial } from "@/components/google/google-connect-tutorial";
+import { GoogleError } from "@/lib/google/business";
 
 export const metadata: Metadata = { title: "Connexion Google" };
 export const dynamic = "force-dynamic";
@@ -27,8 +28,13 @@ export default async function GooglePage({ searchParams }: { searchParams: Promi
   const canSync = hasPermission(s.ctx.role, "reviews.manage");
   let locations: Awaited<ReturnType<typeof listGoogleLocations>> = [];
   let locError: string | null = null;
+  // Compte relié mais Google n'a pas encore ouvert les API Business Profile au projet d'ALTAIR (quota 0 ou API non activées).
+  let apiPending = false;
   if (st.connected && canConnect) {
-    try { locations = await listGoogleLocations(s.ctx); } catch (e) { locError = e instanceof Error ? e.message : "Liste des établissements Google indisponible."; }
+    try { locations = await listGoogleLocations(s.ctx); } catch (e) {
+      locError = e instanceof Error ? e.message : "Liste des établissements Google indisponible.";
+      apiPending = (e instanceof GoogleError && e.detail === "quota") || /quota 0/.test(locError);
+    }
   }
   const gcfg = googleOAuthConfig();
   const redirectUri = gcfg.ok ? gcfg.redirectUri : `${process.env.APP_URL?.replace(/\/$/, "") ?? "https://<votre-domaine>"}/connect/oauth/google/retour`;
@@ -59,7 +65,26 @@ export default async function GooglePage({ searchParams }: { searchParams: Promi
         <div data-google-state="ready"><GoogleConnectTutorial available canConnect={canConnect} connectHref={connectHref} step="account" /></div>
       ) : (
         <div className="space-y-6" data-google-state={st.connected ? "connected" : "error"}>
-          {st.connected && st.establishments.some((e) => !e.location) && (
+          {apiPending && (
+            <Card data-google-state="api-pending">
+              <div className="mb-3 flex flex-wrap items-center gap-2"><Badge tone="success">Compte Google relié</Badge><Badge tone="warning">Accès Google en attente</Badge></div>
+              <p className="text-sm">Votre compte Google est bien relié et vous gérez votre fiche. Il manque une seule chose, côté ALTAIR : Google doit autoriser l&apos;application ALTAIR à lire et gérer les fiches (avis, réponses, actualités). Tant que ce n&apos;est pas fait, la liste de vos fiches reste vide et rien n&apos;est lu ni publié. <strong>Vous n&apos;avez rien à faire</strong> : vos avis peuvent être saisis ou importés dans <Link href="/reputation" className="text-accent underline">Avis</Link> en attendant.</p>
+              {s.user.platformAdmin && (
+                <div className="mt-4 rounded-[12px] border border-border bg-surface-2 p-4 text-sm" data-google-api-request>
+                  <p className="mb-2 font-semibold">Pour l&apos;administration ALTAIR : demander l&apos;accès aux API Business Profile (une seule fois, gratuit)</p>
+                  <ol className="list-decimal space-y-2 pl-5">
+                    <li>Dans la console Google Cloud (console.cloud.google.com), ouvrez le projet de l&apos;application « Se connecter avec Google » d&apos;ALTAIR et notez son <strong>numéro de projet</strong> (carte « Informations sur le projet » du tableau de bord).</li>
+                    <li>Ouvrez le formulaire Google <a href="https://support.google.com/business/contact/api_default" target="_blank" rel="noreferrer" className="text-accent underline">support.google.com/business/contact/api_default</a> et choisissez « Application for Basic API Access ».</li>
+                    <li>Remplissez-le avec l&apos;adresse e-mail propriétaire ou gérante de la fiche (celle du restaurant), le numéro de projet et une description claire : « ALTAIR, logiciel de gestion de mon restaurant : lecture des avis, réponses aux avis et publications sur ma fiche ». Conditions de Google : fiche vérifiée et active depuis plus de 60 jours, site web renseigné sur la fiche.</li>
+                    <li>Attendez l&apos;e-mail de Google (quelques jours, sans délai garanti). Pour vérifier : console Google Cloud › API et services › « My Business Account Management API » › Quotas. <strong>0</strong> requête par minute = pas encore accordé ; <strong>300</strong> = accordé.</li>
+                    <li>Une fois accordé, activez dans ce même projet : My Business Account Management API, My Business Business Information API et Google My Business API. Revenez ici : vos fiches apparaissent dans la liste.</li>
+                  </ol>
+                  <p className="mt-2 text-xs text-muted">Visible par l&apos;administration ALTAIR seulement. Source : documentation Google Business Profile APIs, « Prerequisites » (vérifiée le 08/12/2026).</p>
+                </div>
+              )}
+            </Card>
+          )}
+          {st.connected && !apiPending && st.establishments.some((e) => !e.location) && (
             <GoogleConnectTutorial available canConnect={canConnect} connectHref={connectHref} step="location" />
           )}
           <Card>
@@ -76,11 +101,11 @@ export default async function GooglePage({ searchParams }: { searchParams: Promi
           </Card>
           <Card>
             <CardTitle hint="Chaque établissement ALTAIR suit une fiche Google. Changer de fiche retire les avis lus de l'ancienne.">Établissements</CardTitle>
-            {locError && <div className="mb-3"><Alert tone="danger" title={locError} /></div>}
+            {locError && !apiPending && <div className="mb-3"><Alert tone="danger" title={locError} /></div>}
             <ul className="space-y-5">{st.establishments.map((e) => (
               <li key={e.id} className="space-y-2" data-establishment={e.name}>
                 <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold">{e.name}</span>
-                  {e.location ? <Badge tone="success">{e.title ?? "Fiche Google reliée"}</Badge> : <Badge tone="neutral">Aucune fiche Google</Badge>}</div>
+                  {e.location ? <Badge tone="success">{e.title ?? "Fiche Google reliée"}</Badge> : apiPending ? <Badge tone="warning">Fiche à choisir dès que Google ouvre l&apos;accès</Badge> : <Badge tone="neutral">Aucune fiche Google</Badge>}</div>
                 {e.location && <p className="text-xs text-muted">
                   {e.lastSyncAt ? `Dernière lecture : ${stamp(e.lastSyncAt)}` : "Jamais lu"}
                   {e.lastSync ? ` · ${e.lastSync.added} ajouté(s), ${e.lastSync.updated} mis à jour, ${e.lastSync.linked} rattaché(s)${e.lastSync.truncated ? " · liste incomplète (1 000 avis au plus par lecture)" : ""}` : ""}</p>}

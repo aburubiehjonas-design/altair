@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.284.0] — 08/12/2026 — Connexion Google : attente de l'accès Google expliquée
+
+### Modifié (Jonas, 08/12/2026 : « Accès API non accordé par Google (quota 0…) » et « Le Soleil d'Or : aucune fiche Google » alors qu'il gère bien la fiche)
+- Compte Google relié mais API Business Profile pas encore ouvertes par Google (quota 0 ou API non activées) : la page Connexion Google affiche « Compte Google relié · Accès Google en attente » avec une explication simple (rien à faire pour le restaurant), au lieu de l'erreur brute ; les établissements montrent « Fiche à choisir dès que Google ouvre l'accès » et le tutoriel « choisir la fiche » est masqué.
+- Pour l'administration ALTAIR seulement : marche à suivre de la demande d'accès (numéro de projet Google Cloud, formulaire « Application for Basic API Access », conditions de Google, contrôle du quota 0 → 300 requêtes par minute, API à activer ensuite). Aucune migration.
+
 ## [0.283.0] — 08/12/2026 — Réembaucher un salarié sorti, nouveau contrat après un contrat terminé
 
 ### Corrigé (Jonas, 08/12/2026 : « j'ai terminé un contrat, mais je peux plus en refaire un autre » ; « même s'il est sorti je décide de le remettre, j'ai pour créer un contrat »)

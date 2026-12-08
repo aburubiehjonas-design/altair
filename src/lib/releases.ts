@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.284.0",
+    date: "2026-12-08",
+    title: "Connexion Google : attente de l'accès Google expliquée",
+    highlights: [
+      { text: "Quand votre compte Google est relié mais que Google n'a pas encore ouvert l'accès à ALTAIR, la page Connexion Google le dit clairement (rien à faire de votre côté) au lieu d'un message d'erreur.", href: "/reputation/google" },
+    ],
+  },
+  {
     version: "0.283.0",
     date: "2026-12-08",
     title: "Réembaucher un salarié, nationalité en liste",
