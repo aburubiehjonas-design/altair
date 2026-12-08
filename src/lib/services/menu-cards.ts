@@ -14,6 +14,7 @@ import {
 } from "@/lib/carte/rules";
 import { CardReadError, readCardPdf } from "@/lib/carte/pdf-read";
 import { cardPdf } from "@/lib/carte/pdf-write";
+import { cardLayoutSchema, cleanLayout, emptyLayout, parseLayout, type CardLayout } from "@/lib/carte/layout";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -25,16 +26,16 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 
 export type CardPageMeta = { n: number; w: number; h: number; ox: number; top: number; rotate: number; pxW: number; pxH: number };
 export type MenuCardRow = {
-  id: string; establishmentId: string; sourceId: string; title: string; season: Season | null; edits: CardEdits; createdAt: Date; updatedAt: Date;
+  id: string; establishmentId: string; sourceId: string; title: string; season: Season | null; edits: CardEdits; layout: CardLayout; createdAt: Date; updatedAt: Date;
 };
 export type MenuCardFull = MenuCardRow & { fileName: string; pages: CardPageMeta[]; items: CardItem[] };
 
-const cardCols = { id: C.id, establishmentId: C.establishmentId, sourceId: C.sourceId, title: C.title, season: C.season, edits: C.edits, createdAt: C.createdAt, updatedAt: C.updatedAt };
+const cardCols = { id: C.id, establishmentId: C.establishmentId, sourceId: C.sourceId, title: C.title, season: C.season, edits: C.edits, layout: C.layout, createdAt: C.createdAt, updatedAt: C.updatedAt };
 function hydrate(r: { [K in keyof typeof cardCols]: unknown }): MenuCardRow {
   const p = cardEditsSchema.safeParse(r.edits);
   return {
     id: String(r.id), establishmentId: String(r.establishmentId), sourceId: String(r.sourceId), title: String(r.title),
-    season: isSeason(r.season) ? r.season : null, edits: p.success ? p.data : {}, createdAt: r.createdAt as Date, updatedAt: r.updatedAt as Date,
+    season: isSeason(r.season) ? r.season : null, edits: p.success ? p.data : {}, layout: parseLayout(r.layout), createdAt: r.createdAt as Date, updatedAt: r.updatedAt as Date,
   };
 }
 
@@ -111,7 +112,7 @@ export async function replaceMenuCardSource(ctx: AccessContext, id: string, inpu
   const fileName = (input.fileName || "carte.pdf").replace(/[\\/]/g, "_").slice(0, 160);
   await dbx.transaction(async (tx) => {
     const sourceId = await insertSource(tx, ctx, before.establishmentId, fileName, input.bytes, read);
-    await tx.update(C).set({ sourceId, edits: {}, updatedBy: ctx.userId, updatedAt: new Date() }).where(and(eq(C.id, before.id), eq(C.organizationId, ctx.organizationId)));
+    await tx.update(C).set({ sourceId, edits: {}, layout: emptyLayout(), updatedBy: ctx.userId, updatedAt: new Date() }).where(and(eq(C.id, before.id), eq(C.organizationId, ctx.organizationId)));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "menu_card.replace_source", entityType: "menu_card", entityId: before.id,
       before: { sourceId: before.sourceId, edits: Object.keys(before.edits).length }, after: { sourceId, origin: input.origin, pages: read.pages.length, texts: read.items.length, size: input.bytes.length } });
   });
@@ -150,19 +151,29 @@ export async function menuCardPageImage(ctx: AccessContext, id: string, pageNo: 
 }
 
 /** Enregistre les textes modifiés, le titre et la saison. */
-export async function saveMenuCard(ctx: AccessContext, id: string, input: { edits: unknown; title?: string | null; season?: string | null }, dbx: DB = defaultDb): Promise<void> {
+export async function saveMenuCard(ctx: AccessContext, id: string, input: { edits: unknown; layout?: unknown; title?: string | null; season?: string | null }, dbx: DB = defaultDb): Promise<void> {
   assertPermission(ctx, "marketing.manage");
   const before = await getMenuCard(ctx, id, dbx);
   const parsed = cardEditsSchema.safeParse(input.edits);
   if (!parsed.success) throw new MenuCardError(parsed.error.issues[0]?.message ?? "Modifications invalides.");
+  let layout = before.layout;
+  if (input.layout !== undefined) {
+    const pl = cardLayoutSchema.safeParse(input.layout);
+    if (!pl.success) throw new MenuCardError(pl.error.issues[0]?.message ?? "Mise en page invalide.");
+    const maxPage = before.pages.length;
+    if (pl.data.added.some((a) => a.page > maxPage)) throw new MenuCardError("Mise en page invalide : page inconnue.");
+    layout = cleanLayout(before.items, pl.data);
+  }
+  // Les textes ajoutés gardent leur texte dans la mise en page ; les modifications ne portent que sur les textes du PDF.
   const edits = cleanEdits(before.items, parsed.data);
   const title = input.title === undefined ? before.title : cleanTitle(input.title, before.title);
   const season = input.season === undefined ? before.season : input.season || null;
   if (season && !isSeason(season)) throw new MenuCardError("Saison inconnue.");
   await dbx.transaction(async (tx) => {
-    await tx.update(C).set({ edits, title, season, updatedBy: ctx.userId, updatedAt: new Date() }).where(and(eq(C.id, before.id), eq(C.organizationId, ctx.organizationId)));
+    await tx.update(C).set({ edits, layout, title, season, updatedBy: ctx.userId, updatedAt: new Date() }).where(and(eq(C.id, before.id), eq(C.organizationId, ctx.organizationId)));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "menu_card.update", entityType: "menu_card", entityId: before.id,
-      before: { title: before.title, season: before.season, edits: Object.keys(before.edits).length }, after: { title, season, edits: Object.keys(edits).length } });
+      before: { title: before.title, season: before.season, edits: Object.keys(before.edits).length, moved: Object.keys(before.layout.moves).length, added: before.layout.added.length },
+      after: { title, season, edits: Object.keys(edits).length, moved: Object.keys(layout.moves).length, added: layout.added.length } });
   });
 }
 
@@ -176,7 +187,7 @@ export async function duplicateMenuCard(ctx: AccessContext, id: string, input: {
   const title = cleanTitle(input.title, season && season !== src.season ? `Carte ${SEASONS[season].toLowerCase()}` : `${src.title} (copie)`);
   return dbx.transaction(async (tx) => {
     const [r] = await tx.insert(C).values({
-      organizationId: ctx.organizationId, establishmentId: src.establishmentId, sourceId: src.sourceId, title, season, edits: src.edits, createdBy: ctx.userId, updatedBy: ctx.userId,
+      organizationId: ctx.organizationId, establishmentId: src.establishmentId, sourceId: src.sourceId, title, season, edits: src.edits, layout: src.layout, createdBy: ctx.userId, updatedBy: ctx.userId,
     }).returning({ id: C.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "menu_card.duplicate", entityType: "menu_card", entityId: r!.id, after: { from: src.id, title, season } });
     return r!.id;
@@ -198,7 +209,7 @@ export async function exportMenuCardPdf(ctx: AccessContext, id: string, dbx: DB 
   const card = await getMenuCard(ctx, id, dbx);
   const [s] = await dbx.select({ pdf: S.pdf }).from(S).where(and(eq(S.id, card.sourceId), eq(S.organizationId, ctx.organizationId)));
   if (!s) throw new MenuCardError("PDF d'origine introuvable.");
-  const bytes = await cardPdf(new Uint8Array(s.pdf), card.pages, card.items, card.edits, card.title);
+  const bytes = await cardPdf(new Uint8Array(s.pdf), card.pages, card.items, card.edits, card.title, card.layout);
   return { bytes, card };
 }
 

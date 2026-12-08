@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.294.0",
+    date: "2026-12-08",
+    title: "Ma carte : modifier la carte par message",
+    highlights: [
+      { text: "Ma carte : écrivez ce qu'il faut changer (« Enlève le tartare », « Ajoute burger du chef 18 € dans les plats », « croque à 13,50 », « +1 € sur les desserts », « Déplace X après Y ») et la carte change tout de suite.", href: "/ma-carte" },
+      { text: "Un plat ajouté prend la police, la taille et la couleur des autres plats de la rubrique ; un plat retiré fait remonter ceux du dessous." },
+      { text: "Bouton Annuler, et surlignage bleu ou vert à l'écran seulement : le PDF à imprimer reste propre." },
+    ],
+  },
+  {
     version: "0.293.0",
     date: "2026-12-08",
     title: "Google : l'onglet « Ma fiche »",

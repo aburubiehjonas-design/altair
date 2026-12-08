@@ -8,6 +8,7 @@ import {
 } from "@/lib/services/menu-cards";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
+import { applyCardChat } from "@/lib/carte/chat";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement : une carte d'exemple fabriquée ici.
@@ -111,6 +112,27 @@ describe("ma carte", () => {
     expect(text).toContain("Soupe à l'oignon gratinée");
     expect(text).toContain("LA CARTE");
     expect((await PDFDocument.load(bytes)).getTitle()).toBe("Carte d'hiver 2026");
+  });
+
+  it("chat (v0.294) : plat retiré, plat ajouté, mise en page enregistrée puis exportée", async () => {
+    const c = await getMenuCard(A.ctx, id);
+    const pageH = Object.fromEntries(c.pages.map((p) => [p.n, p.h]));
+    const r = applyCardChat(c.items, pageH, { edits: c.edits, layout: c.layout }, "Enlève l'œuf parfait et ajoute tarte fine aux pommes 12 € dans la carte");
+    expect(r.replies.map((x) => x.text)).toEqual([
+      "Retiré : Œuf parfait, champignons (LA CARTE, 11 €). Les plats du dessous remontent.",
+      "Ajouté en fin de LA CARTE : Tarte fine aux pommes, 12,00 €, dans la même police que les autres plats.",
+    ]);
+    await saveMenuCard(A.ctx, id, { edits: r.state.edits, layout: r.state.layout });
+    const d = await getMenuCard(A.ctx, id);
+    expect(d.layout.added.map((a) => a.text)).toEqual(["Tarte fine aux pommes", "12,00 €"]);
+    expect(Object.keys(d.layout.moves)).toHaveLength(2);
+    const { text } = await extractText(await getDocumentProxy(new Uint8Array((await exportMenuCardPdf(A.ctx, id)).bytes)), { mergePages: true });
+    expect(text).toContain("Tarte fine aux pommes");
+    expect(text).toContain("Terrine maison");
+    await expect(saveMenuCard(A.ctx, id, { edits: {}, layout: { moves: {}, added: [{ ...d.layout.added[0]!, page: 9 }] } })).rejects.toThrow();
+    await expect(saveMenuCard(A.ctx, id, { edits: {}, layout: { moves: {}, added: [{ ...d.layout.added[0]!, id: "p1-3" }] } })).rejects.toThrow(/invalide/);
+    // La version d'été copie aussi la mise en page ; puis on revient à la carte de départ.
+    await saveMenuCard(A.ctx, id, { edits: c.edits, layout: c.layout });
   });
 
   it("version d'été copiée de la carte d'hiver, sur le même PDF d'origine", async () => {

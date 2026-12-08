@@ -484,3 +484,14 @@
 
 **Conséquence.** Aucune migration ; la page est en lecture seule (`reviews.view`).
 - **Réversible** : oui.
+
+## ADR-246 — Ma carte : chat par règles sur une mise en page « déplacements + ajouts » (v0.294, 08/12/2026)
+
+**Contexte.** Jonas veut modifier sa carte par message (retirer, ajouter, renommer, prix, déplacer). Jusque-là une version ne gardait que des textes modifiés, à leur place.
+
+**Décision.**
+- Une version garde en plus `layout` = `{ moves: id → décalage vertical en points, added: textes ajoutés }`. Les textes ajoutés ont un numéro ≥ 100000 (`p1-100000`) : jamais confondus avec ceux du PDF.
+- Le chat lit la carte en lignes, rubriques et plats, puis traduit chaque consigne en changements de textes et de mise en page (retrait = textes effacés + plats suivants de la rubrique remontés ; ajout = copie du style d'un plat de la rubrique, refus sans place ; déplacement = nouvel ordre avec les mêmes écarts).
+- Une seule fonction de dessin (`drawOps`) sert l'aperçu et le PDF : pastilles d'abord, textes ensuite.
+
+**Conséquence.** Migration (colonne `layout`, défaut vide) ; l'enregistrement contrôle la mise en page (zod, pages connues). Réversible : oui (colonne ignorée = carte d'avant).

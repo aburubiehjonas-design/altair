@@ -6,6 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { CardUploadError, putCardChunk, startCardUpload, takeCardUpload } from "@/lib/carte/upload-staging";
 import { MenuCardError, archiveMenuCard, duplicateMenuCard, saveMenuCard, uploadMenuCard } from "@/lib/services/menu-cards";
 import type { CardEdits } from "@/lib/carte/rules";
+import type { CardLayout } from "@/lib/carte/layout";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -55,7 +56,7 @@ export async function finishMenuCardUploadAction(input: { uploadId: string; esta
 }
 
 /** Appelée par l'éditeur : textes modifiés, titre et saison. */
-export async function saveMenuCardAction(id: string, input: { edits: CardEdits; title: string; season: string }): Promise<FormState> {
+export async function saveMenuCardAction(id: string, input: { edits: CardEdits; layout?: CardLayout; title: string; season: string }): Promise<FormState> {
   const s = await requirePage("marketing.manage");
   try { await saveMenuCard(s.ctx, id, input); } catch (e) { return fail(e); }
   revalidatePath("/ma-carte");

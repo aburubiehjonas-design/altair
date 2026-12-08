@@ -4601,6 +4601,8 @@ export const menuCards = pgTable("menu_cards", {
   /** Saison : hiver, printemps, ete, automne, ou null (toute l'année). */
   season: text("season"),
   edits: jsonb("edits").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
+  /** Mise en page modifiée par le chat (v0.294) : textes déplacés (points) et plats ajoutés (`src/lib/carte/layout.ts`). */
+  layout: jsonb("layout").$type<{ moves: Record<string, number>; added: unknown[] }>().notNull().default(sql`'{"moves":{},"added":[]}'::jsonb`),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
