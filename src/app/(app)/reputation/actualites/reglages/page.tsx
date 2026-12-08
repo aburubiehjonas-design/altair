@@ -69,7 +69,9 @@ export default async function GooglePostSettingsPage({ searchParams }: { searchP
               <label className={check}><input type="checkbox" name="srcBestSellers" defaultChecked={st.srcBestSellers} className="h-5 w-5" /> Plats les plus vendus (4 dernières semaines)</label>
               <label className={check}><input type="checkbox" name="srcSeasonal" defaultChecked={st.srcSeasonal} className="h-5 w-5" /> Moments de l&apos;année (fêtes, saisons)</label>
               <label className={check}><input type="checkbox" name="srcReviews" defaultChecked={st.srcReviews} className="h-5 w-5" /> Beaux avis clients (extrait sans nom)</label>
+              <label className={check}><input type="checkbox" name="srcPhotos" defaultChecked={st.srcPhotos} className="h-5 w-5" /> Mes photos (jamais deux fois la même avant d&apos;avoir tout utilisé)</label>
             </div>
+            <p className="mt-2 text-xs text-muted">Vos photos sont jointes aux actualités sans visuel. Une photo avec un vrai titre (« Burger maison ») peut aussi devenir le sujet d&apos;une actualité. <Link href={`/reputation/photos?e=${est.id}`} className="underline">Gérer mes photos</Link></p>
             <div className="mt-3 max-w-xs"><Label htmlFor="reviewMinRating">Avis à partir de</Label>
               <Select id="reviewMinRating" name="reviewMinRating" defaultValue={String(st.reviewMinRating)}><option value="5">5 ★</option><option value="4">4 ★</option></Select></div>
           </Card>

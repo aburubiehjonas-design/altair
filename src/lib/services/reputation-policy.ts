@@ -113,7 +113,7 @@ export async function saveReputationPolicy(ctx: AccessContext, input: Reputation
     if (v.forbiddenWords === null && v.establishmentId) {
       const inherited = (await reputationPolicyFor(ctx, [], tx)).org.forbiddenWords;
       for (const [k, l] of Object.entries(v.levels)) {
-        const bad = findForbiddenWords(l?.template ?? "", inherited);
+        const bad = findForbiddenWords(`${l?.template ?? ""} ${(l?.keywords ?? []).join(" ")}`, inherited);
         if (bad.length) throw new ReputationPolicyError(`Le modèle ${k} ★ contient un mot interdit : « ${bad[0]} ».`);
       }
     }

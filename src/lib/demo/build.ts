@@ -283,7 +283,7 @@ export async function populateDemoOrganization(ctx: AccessContext, today: string
   // Actualités Google fictives (v0.133) : une à valider (modèle), une planifiée, une « publiée (démo) » sans identifiant Google.
   // Rien n'est jamais envoyé à Google depuis la démonstration ; publication automatique laissée désactivée.
   await saveGooglePostSettings(ctx, brasserie.id, { enabled: true, scheduleMode: "per_week", weekdays: [2, 5], perWeek: 2, postTime: "10:00", leadHours: 48, srcMenu: true, srcEvents: true,
-    srcHours: true, srcBestSellers: true, srcSeasonal: true, srcReviews: true, reviewMinRating: 5, defaultCtaType: null, defaultCtaUrl: null, language: "fr" });
+    srcHours: true, srcBestSellers: true, srcSeasonal: true, srcReviews: true, srcPhotos: true, reviewMinRating: 5, defaultCtaType: null, defaultCtaUrl: null, language: "fr" });
   await createGooglePost(ctx, brasserie.id, { topicType: "STANDARD", summary: "Notre carte d'hiver arrive vendredi : pot-au-feu, gratin de cardons et chocolat chaud maison. (démo)", ctaType: "CALL", scheduledFor: `${addDays(today, 3)}T10:00` });
   const gpDemo = (status: "brouillon" | "publie", day: string, summary: string, extra: { source: string; generator: string } & Partial<typeof schema.googlePosts.$inferInsert>): typeof schema.googlePosts.$inferInsert => ({
     organizationId: ctx.organizationId, establishmentId: brasserie.id, topicType: "STANDARD", summary, publicToken: randomBytes(24).toString("base64url"),

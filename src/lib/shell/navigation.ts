@@ -38,6 +38,8 @@ export const MENU_ALSO: Record<string, readonly string[]> = {
   budget: ["/finance/previsions", "/finance/simulations", "/finance/abonnements"],
   clotures: ["/finance/pre-bilan", "/finance/categories-pennylane"],
   haccp: [],
+  /** Sous-menu Google du module Marketing (v0.280) : le Référencement n'a plus d'entrée à lui. */
+  reputation: ["/referencement"],
 };
 
 /** Entrées de l'espace personnel : `office` = aussi proposée aux comptes de bureau (sinon déjà dans les modules). */

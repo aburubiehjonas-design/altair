@@ -1,0 +1,17 @@
+import { SubNav } from "@/components/shell/sub-nav";
+
+/** Sous-menu « Google » du module Marketing (v0.280) : avis, réponses, actualités, référencement et connexion. */
+export function GoogleSubNav() {
+  return (
+    <SubNav label="Sections Google" items={[
+      { href: "/reputation", label: "Avis", exact: true },
+      { href: "/reputation/analyse", label: "Analyse" },
+      { href: "/reputation/reponses", label: "Règles de réponse" },
+      { href: "/reputation/lien", label: "Lien et QR code" },
+      { href: "/reputation/actualites", label: "Actualités Google" },
+      { href: "/reputation/photos", label: "Mes photos" },
+      { href: "/referencement", label: "Référencement" },
+      { href: "/reputation/google", label: "Connexion Google" },
+    ]} />
+  );
+}
