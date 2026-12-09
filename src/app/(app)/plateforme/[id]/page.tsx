@@ -9,6 +9,8 @@ import { PlatformActionError, platformAccess } from "@/lib/services/platform";
 import { getPlatformClient } from "@/lib/services/platform-admin";
 import { listOrganizationSuppliers } from "@/lib/services/platform-catalog";
 import { SuppliersCard } from "./suppliers-card";
+import { CustomerRefsCard } from "./customer-refs-card";
+import { listCustomerRefs } from "@/lib/services/supplier-customer-refs";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, Input, Select, tableClass } from "@/components/ui/primitives";
 import { RESTAURANT_STYLES } from "@/lib/affichage/rules";
@@ -27,6 +29,8 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
   const c = await getPlatformClient(s.user.id, id).catch((e) => { if (e instanceof PlatformActionError) notFound(); throw e; });
   // Fournisseurs attribués (v0.231) : réservé au super-administrateur (service relu en base).
   const base = access.admin ? await listOrganizationSuppliers(s.user.id, id) : null;
+  // Numéros client par établissement (v0.296) : super-administrateur, comptes Achats.
+  const refs = access.admin && c.modulePacks.includes("achats") ? await listCustomerRefs(s.user.id, id) : null;
   const protectedOrg = c.isTest || c.members.some((m) => m.platformAdmin);
   // Membre d'un pôle : seulement « Se connecter » (ni renommer, ni suspendre, ni supprimer).
   const admin = access.admin;
@@ -123,6 +127,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
         </Card>
       </div>
       {base && c.modulePacks.includes("achats") && <SuppliersCard organizationId={c.id} restricted={base.restricted} assigned={base.assigned} suppliers={base.suppliers} />}
+      {refs && <CustomerRefsCard organizationId={c.id} establishments={refs.establishments} suppliers={refs.suppliers} refs={refs.refs} missing={refs.missing} />}
     </>
   );
 }

@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.296.0] — 09/12/2026 — Achats : numéro client par établissement et franco minimum
+
+### Ajouté (Jonas, 09/12/2026 : « les fournisseurs de tous mais pas oublié que chaque établissement a ces propre numéro client […] pour pas faire d'erreur » ; maquette validée, choix « Prévenir, envoi possible » ; « impossible de commander si pas franco effectué au minimum […] prévenir avec un bouton pour continuer à valider la commande possible et l'autre en attente »)
+- **Numéros client par établissement** : Admin ALTAIR › fiche client › carte « Numéros client » (fournisseur × établissement), cases vides en rouge « À saisir », badge du nombre manquant. Un même numéro chez un même fournisseur pour deux établissements est refusé. Migration 0178 : table `supplier_customer_refs` (RLS), reprise de l'ancien numéro pour les comptes à un seul établissement.
+- Le bon de commande PDF n'imprime que le numéro de l'établissement qui commande ; sans numéro : « À communiquer » et avertissement rouge dans le panier et sur la commande (envoi possible). Le champ numéro client disparaît de la fiche fournisseur du restaurant.
+- **Franco minimum** : une commande sous le franco du fournisseur ne peut plus être envoyée (message avec le montant manquant), elle reste en brouillon. Panier multi-fournisseurs : un encart prévient et propose « Valider les N commandes au franco » ; les autres restent dans le panier, en attente.
+- Tests `supplier-customer-refs` (intégration), `orders` et `achats-module` mis à jour.
+
 ## [0.295.0] — 08/12/2026 — RH & Planning : sous-menu RH (5 onglets)
 
 ### Ajouté (Jonas, 08/12/2026 : « une catégorie RH & Planning avec sous-menu RH et dessus onglet CP voir en temps réel, données sur les mois précédents, en cours etc., plusieurs infos importantes pour un RH, lissage voir leur bande d'heures en cours, possible aussi de modifier ou reporter après l'année décembre » ; « les demandes d'acompte aussi à traiter etc. et suivi » ; maquette validée « Oui, code comme ça »)

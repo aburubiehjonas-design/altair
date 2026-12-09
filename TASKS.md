@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Achats : numéro client par établissement (Admin ALTAIR, doublons refusés, PDF) et franco minimum bloquant avec validation partielle du panier (v0.296).
 - [x] RH & Planning › RH : À surveiller, congés payés mois par mois, bande d'heures (corriger, reporter), acomptes jusqu'au versement, absences du mois (v0.295).
 - [x] Marketing › Google › Ma fiche : chiffres de la fiche, avis du mois face au mois dernier, compteur vers la note suivante (v0.293) ; chiffres réels dès que Google accorde l'accès.
 - [x] Marketing › Ma carte : modifier la carte par message (retirer, ajouter, renommer, prix, déplacer), Annuler (v0.295).
