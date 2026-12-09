@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { BadgeCheck } from "lucide-react";
 import { AltairMark, AltairWordmark } from "@/components/brand/logo";
+import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 
 const POINTS = ["HACCP, RH & Planning, Achats : vous choisissez vos modules", "Chaque module a son logiciel et son tableau de bord", "Chaque chiffre affiche sa source et sa fiabilité"];
 
@@ -22,7 +23,7 @@ export function AuthShell({ subtitle, children, wide, brandTitle = false, footer
             {POINTS.map((t) => <li key={t} className="flex items-start gap-2.5"><BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />{t}</li>)}
           </ul>
         </div>
-        <p className="relative text-xs text-muted">ALTAIR · Restaurant Operating System</p>
+        <div className="relative text-xs text-muted"><p>{ALTAIR_COPYRIGHT} · Restaurant Operating System</p><p className="mt-1" data-brand-origin>{ALTAIR_ORIGIN}</p></div>
       </aside>
       <div className="relative flex items-center justify-center px-4 py-10 sm:px-8">
         <div aria-hidden className="halo pointer-events-none absolute inset-x-0 top-0 h-72 lg:hidden" />
@@ -35,6 +36,7 @@ export function AuthShell({ subtitle, children, wide, brandTitle = false, footer
           </div>
           <div className="rounded-[20px] border border-border bg-surface p-6 shadow-card sm:p-7">{children}</div>
           {footer}
+          <p className="mt-6 text-center text-[11px] text-muted lg:hidden">{ALTAIR_COPYRIGHT} · {ALTAIR_ORIGIN}</p>
         </div>
       </div>
     </main>

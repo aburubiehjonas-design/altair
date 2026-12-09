@@ -6,6 +6,7 @@ import { ProductPreview } from "@/components/site/product-preview";
 import { buttonClass } from "@/components/ui/primitives";
 import { signupAvailability } from "@/lib/services/signup";
 import { CURRENT_RELEASE } from "@/lib/releases";
+import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 
 export const metadata: Metadata = {
   title: "ALTAIR — Le système d'exploitation de votre restaurant",
@@ -169,6 +170,7 @@ export default async function SitePage() {
           <div>
             <AltairWordmark />
             <p className="mt-4 font-serif text-lg text-muted">Tout voir. Tout comprendre. Tout anticiper.</p>
+            <p className="mt-3 max-w-sm text-sm text-muted" data-brand-origin>{ALTAIR_ORIGIN}</p>
           </div>
           <nav aria-label="Pied de page" className="grid grid-cols-2 gap-x-12 gap-y-2 text-sm">
             <a href="#fonctionnalites" className="text-muted hover:text-fg">Fonctionnalités</a>
@@ -179,7 +181,7 @@ export default async function SitePage() {
             <Link href="/confidentialite" className="text-muted hover:text-fg">Confidentialité</Link>
           </nav>
         </div>
-        <p className="mx-auto max-w-[1200px] border-t border-border px-5 py-5 text-xs text-muted sm:px-8">© {new Date().getFullYear()} ALTAIR · version {CURRENT_RELEASE.version}</p>
+        <p className="mx-auto max-w-[1200px] border-t border-border px-5 py-5 text-xs text-muted sm:px-8">{ALTAIR_COPYRIGHT} · version {CURRENT_RELEASE.version}</p>
       </footer>
     </div>
   );
