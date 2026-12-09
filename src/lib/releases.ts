@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.296.0",
+    date: "2026-12-09",
+    title: "Achats : l'icône du téléphone s'ouvre sur l'accueil du module",
+    highlights: [
+      { text: "L'icône Achats ajoutée à l'écran d'accueil du téléphone ou de la tablette s'ouvre maintenant sur l'accueil du module (Commander, Réceptions, Inventaires…).", href: "/achats/accueil" },
+    ],
+    fixes: ["L'icône Achats affichait « Page introuvable » sur les comptes restaurant et tablette : elle ouvrait le tableau de bord Achats, réservé à l'administration ALTAIR. Les icônes déjà installées sont redirigées vers l'accueil du module, sans les réinstaller."],
+  },
+  {
     version: "0.295.0",
     date: "2026-12-08",
     title: "RH & Planning : le sous-menu RH",

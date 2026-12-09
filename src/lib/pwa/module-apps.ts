@@ -20,8 +20,10 @@ export interface ModuleAppDef {
   /** Nom sous l'icône : court pour ne pas être coupé (12 caractères au plus). */
   shortName: string;
   description: string;
-  /** Page ouverte par l'icône (après connexion si besoin). */
+  /** Page ouverte par l'icône (après connexion si besoin) : une page que tous les comptes du module peuvent voir. */
   startUrl: string;
+  /** Début des adresses du module (« /achats » pour /achats/catalogue…), si différent de la page de départ. */
+  prefix?: string;
   /** Couleur de l'icône (couleur de la catégorie du module). */
   color: string;
   /** Teinte pâle (bande de l'emblème). */
@@ -30,7 +32,9 @@ export interface ModuleAppDef {
 
 export const MODULE_APPS: readonly ModuleAppDef[] = [
   { code: "haccp", name: "ALTAIR HACCP", shortName: "HACCP", description: "Relevés de température, réceptions, nettoyage et traçabilité.", startUrl: "/haccp", color: "#2c6e2f", soft: "#e2f0dc" },
-  { code: "achats", name: "ALTAIR Achats", shortName: "Achats", description: "Commandes fournisseurs, réceptions, stocks et inventaires.", startUrl: "/achats", color: "#a24a07", soft: "#fbe8d4" },
+  // Achats (v0.296) : l'icône ouvre l'accueil du module. « /achats » (tableau de bord) est réservé à l'administration ALTAIR
+  // depuis v0.236 et affichait « Page introuvable » aux restaurants.
+  { code: "achats", name: "ALTAIR Achats", shortName: "Achats", description: "Commandes fournisseurs, réceptions, stocks et inventaires.", startUrl: "/achats/accueil", prefix: "/achats", color: "#a24a07", soft: "#fbe8d4" },
   { code: "planning", name: "ALTAIR Planning", shortName: "Planning", description: "Planning de l'équipe, semaine par semaine.", startUrl: "/planning", color: "#6438b5", soft: "#ece5f8" },
   { code: "pointeuse", name: "ALTAIR Pointeuse", shortName: "Pointeuse", description: "Pointage avec photo et signature, émargement.", startUrl: "/pointeuse", color: "#0b6b63", soft: "#dcf1ec" },
   // Application des salariés « Mon espace » (v0.235, v0.271 : Espace salarié réuni) : planning, absences, documents. Hors du menu (src/app/mon-planning).
@@ -39,7 +43,7 @@ export const MODULE_APPS: readonly ModuleAppDef[] = [
 
 /** Application de module à laquelle appartient une page (« /haccp/releves » → HACCP), sinon null. */
 export function moduleAppForPath(path: string): ModuleAppDef | null {
-  return MODULE_APPS.find((a) => path === a.startUrl || path.startsWith(`${a.startUrl}/`)) ?? null;
+  return MODULE_APPS.find((a) => { const p = a.prefix ?? a.startUrl; return path === p || path.startsWith(`${p}/`); }) ?? null;
 }
 
 export function moduleApp(code: string): ModuleAppDef | null {

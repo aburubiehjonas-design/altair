@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.296.0] — 09/12/2026 — Achats : icône du téléphone sans « Page introuvable »
+
+### Corrigé (Jonas, 09/12/2026 : « J'ai ajouté l'app Achats, j'ai eu ça », capture 404 sur « Tablette Jonas · Le Soleil d'Or »)
+- L'application installable Achats (manifeste `/api/pwa/achats`) avait pour page de départ `/achats`, tableau de bord réservé à l'administration ALTAIR depuis v0.236 (`isCentralPurchasingPath`) : un compte restaurant ou une tablette voyait « Page introuvable », onglet Menu actif. Page de départ : `/achats/accueil` (onglet Menu du module) ; champ `prefix` dans `MODULE_APPS` pour garder `/achats/…` comme adresses du module (connexion, appareils appairés).
+- `/achats` redirige un compte restaurant vers `/achats/accueil` au lieu de « Page introuvable » : les icônes déjà installées marchent sans réinstallation.
+- Vérifié pour les autres icônes : HACCP (`/haccp`), Planning (`/planning`), Pointeuse (`/pointeuse`) et Mon espace (`/mon-planning`) ouvrent des pages accessibles aux restaurants. Test : aucune page de départ d'application n'est réservée à la centrale d'achat.
+
 ## [0.295.0] — 08/12/2026 — RH & Planning : sous-menu RH (5 onglets)
 
 ### Ajouté (Jonas, 08/12/2026 : « une catégorie RH & Planning avec sous-menu RH et dessus onglet CP voir en temps réel, données sur les mois précédents, en cours etc., plusieurs infos importantes pour un RH, lissage voir leur bande d'heures en cours, possible aussi de modifier ou reporter après l'année décembre » ; « les demandes d'acompte aussi à traiter etc. et suivi » ; maquette validée « Oui, code comme ça »)
