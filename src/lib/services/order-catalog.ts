@@ -21,7 +21,7 @@ import { requireEstablishment } from "./scope";
 import { stockLevels } from "./products";
 import { offerPricesForSuppliers } from "./supplier-offers";
 import { orderPlan } from "./order-planning";
-import { OrderError, createOrder, emailOrderToSupplier, feeRule, saveOrderDraft, sendOrder, type OrderEmailResult } from "./orders";
+import { OrderError, assertFranco, createOrder, emailOrderToSupplier, feeRule, saveOrderDraft, sendOrder, type OrderEmailResult } from "./orders";
 import { writeAudit } from "./audit";
 
 export type CatalogPriceSource = "mercuriale" | "dernier_prix" | "catalogue";
@@ -229,6 +229,8 @@ export async function submitCart(ctx: AccessContext, input: CartInput, orgName: 
       const expectedDate = opt?.expectedDate || s.delivery || dayAdd(today, Math.max(1, s.leadTimeDays ?? 1));
       const o = await createOrder(ctx, { establishmentId: data.establishmentId, supplierId: sid, expectedDate }, t);
       await saveOrderDraft(ctx, o.id, { expectedDate, comment: opt?.comment || null, lines }, t);
+      // Franco : tout ou rien, aucune commande n'est créée si l'une de celles à envoyer est sous le minimum.
+      if (data.send) { const [d] = await tx.select({ ht: schema.purchaseOrders.linesHt }).from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, o.id)); await assertFranco(t, sid, d!.ht); }
       out.push({ id: o.id, supplierId: sid, expectedDate });
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.cart", entityType: "establishment", entityId: data.establishmentId,

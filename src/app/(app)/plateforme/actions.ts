@@ -8,6 +8,7 @@ import { inviteTeamMember, setTeamPoles } from "@/lib/services/platform-team";
 import { MemberError } from "@/lib/services/members";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin, platformAccess, reactivateOrganization, setPlatformMailOrganization, setSignupOpen, suspendOrganization } from "@/lib/services/platform";
 import { setOrganizationSuppliers } from "@/lib/services/platform-catalog";
+import { setCustomerRefs } from "@/lib/services/supplier-customer-refs";
 import { addBackground, archiveBackground, setEstablishmentStyle, updateBackground } from "@/lib/services/poster-backgrounds";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -142,6 +143,21 @@ export async function setOrganizationSuppliersAction(_p: FormState, f: FormData)
     if (r.suppliersAdded || r.pricesAdded) parts.push(`Ajoutés chez le client : ${r.suppliersAdded} fournisseur${r.suppliersAdded > 1 ? "s" : ""}, ${r.pricesAdded} prix.`);
     if (r.suppliersRemoved) parts.push(`Retirés : ${r.suppliersRemoved} fournisseur${r.suppliersRemoved > 1 ? "s" : ""} (sauf ce qu'il a déjà utilisé ou modifié).`);
     return { status: "success", message: parts.join(" ") };
+  } catch (e) { return fail(e); }
+}
+
+/** Numéros client par établissement (v0.296) : champs « ref:<établissement>:<fournisseur> », case vide = retiré. */
+export async function setCustomerRefsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  const organizationId = String(f.get("organizationId") ?? "");
+  const entries = [...f.entries()].filter(([k]) => k.startsWith("ref:")).map(([k, v]) => {
+    const [, establishmentId = "", supplierId = ""] = k.split(":");
+    return { establishmentId, supplierId, customerRef: String(v) };
+  });
+  try {
+    const r = await setCustomerRefs(a.userId, organizationId, entries, a.meta);
+    revalidatePath(`/plateforme/${organizationId}`);
+    return { status: "success", message: r.changed ? `${r.changed} numéro${r.changed > 1 ? "s" : ""} client enregistré${r.changed > 1 ? "s" : ""}.` : "Aucun changement." };
   } catch (e) { return fail(e); }
 }
 

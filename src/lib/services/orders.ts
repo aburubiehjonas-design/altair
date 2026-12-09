@@ -5,11 +5,12 @@
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
 import { orderVat } from "@/lib/purchasing/product-vat";
+import { customerRefFor } from "./supplier-customer-refs";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, allocate, convertQuantity, deliveryFee, packsFor, receptionLineControl, type DeliveryFeeMode, type ReceptionLineControl } from "@/lib/finance";
+import { D, Money, formatEUR, allocate, convertQuantity, deliveryFee, packsFor, receptionLineControl, type DeliveryFeeMode, type ReceptionLineControl } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { insertReceptionLotsUnchecked, receptionExpirySchema } from "./stock-expiry";
 import { requireEstablishment } from "./scope";
@@ -152,12 +153,24 @@ export async function rebalanceGroupFeesUnchecked(tx: Tx | DB, organizationId: s
 }
 
 /** Envoi : attribue le numéro BC-AAAA-NNNN. L'envoi effectif au fournisseur reste à faire par l'utilisateur. */
+/** Refuse l'envoi d'une commande dont les produits HT n'atteignent pas le franco (minimum de commande) du fournisseur. */
+export async function assertFranco(dbx: DB, supplierId: string, linesHt: string) {
+  const [sup] = await dbx.select({ name: schema.suppliers.name, min: schema.suppliers.minOrderHt }).from(schema.suppliers).where(eq(schema.suppliers.id, supplierId));
+  if (!sup?.min || !new D(sup.min).gt(0)) return;
+  const ht = Money.of(linesHt), min = Money.of(sup.min);
+  if (ht.compare(min) >= 0) return;
+  throw new OrderError(`Franco non atteint chez ${sup.name} : minimum ${formatEUR(min)} HT, commande ${formatEUR(ht)} HT (encore ${formatEUR(min.sub(ht))}). La commande reste en brouillon.`);
+}
+
 export async function sendOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb, opts: { fromGroup?: boolean } = {}) {
   assertPermission(ctx, "purchases.manage");
   const o = await mustLoad(ctx, id, dbx, ["draft"]);
   if (o.groupId && !opts.fromGroup) throw new OrderError("Ce bon fait partie d'une commande groupée : envoyez-la depuis la commande groupée (un seul envoi au fournisseur).");
   const [{ n }] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id)) as [{ n: number }];
   if (!n) throw new OrderError("Ajoutez au moins un produit avant d'envoyer la commande.");
+  // Franco (v0.296, demande du porteur du 09/12/2026 : « impossible de commander si pas franco effectué au minimum ») :
+  // une commande sous le minimum du fournisseur reste en brouillon. Commande groupée : minimum vérifié sur le groupe.
+  if (!o.groupId) await assertFranco(dbx, o.supplierId, o.linesHt);
   const year = today().slice(0, 4);
   for (let attempt = 0; attempt < 5; attempt++) {
     const [{ max }] = await dbx.select({ max: sql<number>`coalesce(max(substring(${schema.purchaseOrders.number} from 9)::int), 0)` }).from(schema.purchaseOrders)
@@ -369,7 +382,8 @@ export async function getOrder(ctx: AccessContext, id: string, dbx: DB = default
   const [invoice] = await dbx.select({ id: schema.purchaseInvoices.id, number: schema.purchaseInvoices.invoiceNumber }).from(schema.purchaseInvoices)
     .where(and(eq(schema.purchaseInvoices.purchaseOrderId, id), isNull(schema.purchaseInvoices.cancelledAt), eq(schema.purchaseInvoices.kind, "invoice")));
   const belowMinimum = sup!.minOrderHt && o.status === "draft" ? Money.of(o.linesHt).amount.lt(sup!.minOrderHt) : false;
-  return { order: o, supplier: sup!, establishmentName: est?.name ?? "", lines, invoice: invoice ?? null, belowMinimum, late: (o.status === "sent" || o.status === "confirmed") && o.expectedDate < today() };
+  const customerRef = await customerRefFor(dbx, ctx.organizationId, o.establishmentId, o.supplierId);
+  return { order: o, supplier: sup!, establishmentName: est?.name ?? "", customerRef, lines, invoice: invoice ?? null, belowMinimum, late: (o.status === "sent" || o.status === "confirmed") && o.expectedDate < today() };
 }
 
 /** Source du prix prérempli d'une ligne de commande : offre du fournisseur (K-122), sinon dernier prix connu. */
@@ -549,7 +563,8 @@ async function orderPdfBytes(ctx: AccessContext, data: LoadedOrder, orgName: str
     delivery: { name: est?.name ?? data.establishmentName, lines: present([...estAddress, orgName]) },
     // Facturé à : la société de l'établissement (raison sociale, siège déclaré sinon adresse de l'établissement, SIREN, TVA).
     billing: { name: present([est?.legalName, est?.legalForm]).join(" ") || orgName, lines: present([...(est?.hr?.registeredAddress ? [est.hr.registeredAddress] : estAddress), est?.siren ? `SIREN ${est.siren}` : null, est?.vatNumber ? `TVA ${est.vatNumber}` : null]) },
-    customerRef: s.customerRef,
+    // Numéro client de l'établissement qui commande (v0.296) ; absent = « À communiquer », jamais celui d'un autre établissement.
+    customerRef: (await customerRefFor(dbx, ctx.organizationId, o.establishmentId, s.id)) ?? "À communiquer",
     lines: data.lines.map((l) => {
       const ref = refs.get(l.line.itemId) ?? l.supplierRef;
       const packs = l.line.packs && l.line.packSize && new D(l.line.packs).gt(0);

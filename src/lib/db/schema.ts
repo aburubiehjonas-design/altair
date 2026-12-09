@@ -747,6 +747,25 @@ export const platformOfferHidden = pgTable("platform_offer_hidden", {
   index("platform_offer_hidden_org_idx").on(t.organizationId),
 ]);
 
+/**
+ * Numéro client d'un établissement chez un fournisseur (v0.296, demande du porteur du 09/12/2026 : fournisseurs communs,
+ * mais « chaque établissement a son propre numéro client »). Saisi par l'administration ALTAIR ; seul celui de
+ * l'établissement qui commande est imprimé sur son bon. Un même numéro ne sert pas à deux établissements chez un fournisseur.
+ */
+export const supplierCustomerRefs = pgTable("supplier_customer_refs", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  supplierId: uuid("supplier_id").notNull().references(() => suppliers.id, { onDelete: "cascade" }),
+  customerRef: text("customer_ref").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.establishmentId, t.supplierId] }),
+  uniqueIndex("supplier_customer_refs_unique_ref").on(t.supplierId, sql`lower(${t.customerRef})`),
+  index("supplier_customer_refs_org_idx").on(t.organizationId),
+  check("supplier_customer_refs_ref_ck", sql`length(trim(${t.customerRef})) BETWEEN 1 AND 60`),
+]);
+
 export const purchaseItems = pgTable("purchase_items", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
