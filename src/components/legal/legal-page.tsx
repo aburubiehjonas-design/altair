@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
+import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 
 /** Date de rédaction du projet de texte (à mettre à jour à chaque modification). */
 export const LEGAL_DRAFT_DATE = "29/11/2026";
@@ -26,6 +27,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
         <Link href="/inscription" className="hover:text-fg">Créer un compte</Link>
         <Link href="/login" className="hover:text-fg">Connexion</Link>
       </p>
+      <p className="mt-3 text-xs text-muted" data-brand-origin>{ALTAIR_COPYRIGHT} · {ALTAIR_ORIGIN}</p>
     </main>
   );
 }

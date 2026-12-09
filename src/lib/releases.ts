@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.299.0",
+    date: "2026-12-09",
+    title: "ALTAIR, idée originale de Jonas depuis 2021",
+    highlights: [
+      { text: "La page d'accueil publique, la connexion, l'inscription et les conditions d'utilisation affichent « © 2021 ALTAIR » et « Idée originale de Jonas, depuis 2021, conçue au fil d'années d'expérience sur le terrain »." },
+    ],
+  },
+  {
     version: "0.298.0",
     date: "2026-12-09",
     title: "Contrats : tout se complète depuis Structure et administration",

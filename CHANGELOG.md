@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.299.0] — 09/12/2026 — ALTAIR, idée originale de Jonas depuis 2021
+
+### Modifié (Jonas, 09/12/2026 : « ALTAIR c'est une idée originale de Jonas depuis 2021 […] pas mettre de 2026, seulement 2021 »)
+- Mentions de marque centralisées dans `src/components/brand/origin.ts` (`ALTAIR_COPYRIGHT` = « © 2021 ALTAIR », `ALTAIR_ORIGIN`).
+- Page publique (`/decouvrir`) : le pied de page n'affiche plus l'année en cours (`new Date().getFullYear()`, donc 2026) mais « © 2021 ALTAIR », avec la ligne d'origine sous le slogan.
+- Connexion, inscription et mot de passe (`AuthShell`) : « © 2021 ALTAIR » et la ligne d'origine (panneau marine sur grand écran, sous le formulaire sur téléphone).
+- CGU et confidentialité (`LegalPage`) : même mention en pied de page.
+- Inchangé, volontairement : les dates réelles (versions et Nouveautés, documents, contrats, date du projet de texte juridique, comptabilité). Aucune mention 2026 de marque n'existait dans les PDF.
+- Test : `tests/unit/brand-origin.test.ts`. Aucune migration.
+
 ## [0.298.0] — 09/12/2026 — Contrats remplis depuis Structure et administration
 
 ### Corrigé (Jonas, 09/12/2026 : « quand je veux générer un contrat, toutes ces infos doivent être mises dans Structure et administration pour avoir les infos »)
