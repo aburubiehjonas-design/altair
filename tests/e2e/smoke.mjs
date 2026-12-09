@@ -2967,7 +2967,7 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
     await p.goto(BASE + path);
     await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   }
-  // v0.296 : « /achats » (tableau de bord, page de départ des icônes installées avant) conduit un restaurant à l'accueil du module.
+  // v0.297 : « /achats » (tableau de bord, page de départ des icônes installées avant) conduit un restaurant à l'accueil du module.
   await p.goto(BASE + "/achats");
   await p.waitForURL(BASE + "/achats/accueil");
   assert.equal(await p.getByRole("heading", { name: "Page introuvable" }).count(), 0);

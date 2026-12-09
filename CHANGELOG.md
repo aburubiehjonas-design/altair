@@ -1,11 +1,18 @@
 # Journal des modifications
 
-## [0.296.0] — 09/12/2026 — Achats : icône du téléphone sans « Page introuvable »
+## [0.297.0] — 09/12/2026 — Achats : icône du téléphone sans « Page introuvable »
 
 ### Corrigé (Jonas, 09/12/2026 : « J'ai ajouté l'app Achats, j'ai eu ça », capture 404 sur « Tablette Jonas · Le Soleil d'Or »)
 - L'application installable Achats (manifeste `/api/pwa/achats`) avait pour page de départ `/achats`, tableau de bord réservé à l'administration ALTAIR depuis v0.236 (`isCentralPurchasingPath`) : un compte restaurant ou une tablette voyait « Page introuvable », onglet Menu actif. Page de départ : `/achats/accueil` (onglet Menu du module) ; champ `prefix` dans `MODULE_APPS` pour garder `/achats/…` comme adresses du module (connexion, appareils appairés).
 - `/achats` redirige un compte restaurant vers `/achats/accueil` au lieu de « Page introuvable » : les icônes déjà installées marchent sans réinstallation.
 - Vérifié pour les autres icônes : HACCP (`/haccp`), Planning (`/planning`), Pointeuse (`/pointeuse`) et Mon espace (`/mon-planning`) ouvrent des pages accessibles aux restaurants. Test : aucune page de départ d'application n'est réservée à la centrale d'achat.
+## [0.296.0] — 09/12/2026 — Achats : numéro client par établissement et franco minimum
+
+### Ajouté (Jonas, 09/12/2026 : « les fournisseurs de tous mais pas oublié que chaque établissement a ces propre numéro client […] pour pas faire d'erreur » ; maquette validée, choix « Prévenir, envoi possible » ; « impossible de commander si pas franco effectué au minimum […] prévenir avec un bouton pour continuer à valider la commande possible et l'autre en attente »)
+- **Numéros client par établissement** : Admin ALTAIR › fiche client › carte « Numéros client » (fournisseur × établissement), cases vides en rouge « À saisir », badge du nombre manquant. Un même numéro chez un même fournisseur pour deux établissements est refusé. Migration 0178 : table `supplier_customer_refs` (RLS), reprise de l'ancien numéro pour les comptes à un seul établissement.
+- Le bon de commande PDF n'imprime que le numéro de l'établissement qui commande ; sans numéro : « À communiquer » et avertissement rouge dans le panier et sur la commande (envoi possible). Le champ numéro client disparaît de la fiche fournisseur du restaurant.
+- **Franco minimum** : une commande sous le franco du fournisseur ne peut plus être envoyée (message avec le montant manquant), elle reste en brouillon. Panier multi-fournisseurs : un encart prévient et propose « Valider les N commandes au franco » ; les autres restent dans le panier, en attente.
+- Tests `supplier-customer-refs` (intégration), `orders` et `achats-module` mis à jour.
 
 ## [0.295.0] — 08/12/2026 — RH & Planning : sous-menu RH (5 onglets)
 

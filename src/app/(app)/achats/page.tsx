@@ -20,7 +20,7 @@ const catLabel = (c: string) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.la
 export default async function PurchasesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("purchases.view");
   // Réservé à l'administration ALTAIR (v0.235) : les restaurants n'ont que la base du module Achats. Un restaurant arrivé ici
-  // (icône Achats installée avant v0.296, ancien lien) est conduit à l'accueil du module au lieu de « Page introuvable ».
+  // (icône Achats installée avant v0.297, ancien lien) est conduit à l'accueil du module au lieu de « Page introuvable ».
   if (!isCentralPurchasing(s.user)) redirect("/achats/accueil");
   await requireCentralPurchasingPage();
   const scope = await loadScope(s.ctx, await searchParams);

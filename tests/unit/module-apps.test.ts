@@ -15,7 +15,7 @@ describe("Une application installable par module", () => {
     for (const app of MODULE_APPS) {
       const m = moduleManifest(app);
       expect(m.start_url === `/${app.code}` || m.start_url.startsWith(`/${app.code}/`)).toBe(true);
-      // Page de départ ouverte à tous les comptes du module (v0.296 : /achats, réservé à l'administration, donnait 404).
+      // Page de départ ouverte à tous les comptes du module (v0.297 : /achats, réservé à l'administration, donnait 404).
       expect(isCentralPurchasingPath(m.start_url), app.code).toBe(false);
       expect(m.display).toBe("standalone");
       expect(m.short_name.length).toBeLessThanOrEqual(12);

@@ -74,8 +74,13 @@ describe("Commander au catalogue", () => {
     expect(r0[0]!.mail).toEqual({ emailed: false, reason: "sans_boite" });
     await db.insert(schema.integrationConnections).values({ organizationId: A.ctx.organizationId, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
       publicConfig: { address: "achats@bistrot.example", senderName: "Bistrot Test", appUrl: "http://localhost:3000" } });
-    const r = await submitCart(A.ctx, { establishmentId: est, send: true, email: true, lines: [
-      { itemId: tomate, supplierId: metro, amount: "3" }, { itemId: huile, supplierId: metro, amount: "1" }, { itemId: sel, supplierId: sansMail, amount: "4" }] }, "Bistrot Test", NOW);
+    const cart = [{ itemId: tomate, supplierId: metro, amount: "3" }, { itemId: huile, supplierId: metro, amount: "1" }, { itemId: sel, supplierId: sansMail, amount: "4" }];
+    // Franco (v0.296) : Grossiste sous son minimum (70,30 € pour 100 €) : rien n'est créé.
+    const before = (await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.organizationId, A.ctx.organizationId))).length;
+    await expect(submitCart(A.ctx, { establishmentId: est, send: true, email: true, lines: cart }, "Bistrot Test", NOW)).rejects.toThrow(/Franco non atteint chez Grossiste Test/);
+    expect((await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.organizationId, A.ctx.organizationId))).length).toBe(before);
+    await db.update(schema.suppliers).set({ minOrderHt: "50" }).where(eq(schema.suppliers.id, metro));
+    const r = await submitCart(A.ctx, { establishmentId: est, send: true, email: true, lines: cart }, "Bistrot Test", NOW);
     const g = r.find((x) => x.supplierId === metro)!;
     expect(g.mail).toEqual({ emailed: true, to: "commandes@grossiste.example", attached: true });
     expect(r.find((x) => x.supplierId === sansMail)!.mail).toEqual({ emailed: false, reason: "sans_adresse" });

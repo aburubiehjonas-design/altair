@@ -32,7 +32,7 @@ export interface ModuleAppDef {
 
 export const MODULE_APPS: readonly ModuleAppDef[] = [
   { code: "haccp", name: "ALTAIR HACCP", shortName: "HACCP", description: "Relevés de température, réceptions, nettoyage et traçabilité.", startUrl: "/haccp", color: "#2c6e2f", soft: "#e2f0dc" },
-  // Achats (v0.296) : l'icône ouvre l'accueil du module. « /achats » (tableau de bord) est réservé à l'administration ALTAIR
+  // Achats (v0.297) : l'icône ouvre l'accueil du module. « /achats » (tableau de bord) est réservé à l'administration ALTAIR
   // depuis v0.236 et affichait « Page introuvable » aux restaurants.
   { code: "achats", name: "ALTAIR Achats", shortName: "Achats", description: "Commandes fournisseurs, réceptions, stocks et inventaires.", startUrl: "/achats/accueil", prefix: "/achats", color: "#a24a07", soft: "#fbe8d4" },
   { code: "planning", name: "ALTAIR Planning", shortName: "Planning", description: "Planning de l'équipe, semaine par semaine.", startUrl: "/planning", color: "#6438b5", soft: "#ece5f8" },

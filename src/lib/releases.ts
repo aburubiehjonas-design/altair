@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.296.0",
+    version: "0.297.0",
     date: "2026-12-09",
     title: "Achats : l'icône du téléphone s'ouvre sur l'accueil du module",
     highlights: [
       { text: "L'icône Achats ajoutée à l'écran d'accueil du téléphone ou de la tablette s'ouvre maintenant sur l'accueil du module (Commander, Réceptions, Inventaires…).", href: "/achats/accueil" },
     ],
     fixes: ["L'icône Achats affichait « Page introuvable » sur les comptes restaurant et tablette : elle ouvrait le tableau de bord Achats, réservé à l'administration ALTAIR. Les icônes déjà installées sont redirigées vers l'accueil du module, sans les réinstaller."],
+  },
+  {
+    version: "0.296.0",
+    date: "2026-12-09",
+    title: "Achats : numéro client par établissement et franco minimum",
+    highlights: [
+      { text: "Admin ALTAIR : chaque établissement a son propre numéro client chez chaque fournisseur, saisi dans un tableau ; un numéro en double est refusé." },
+      { text: "Le bon de commande n'imprime que le numéro de l'établissement qui commande ; s'il manque, un avertissement rouge s'affiche avant l'envoi.", href: "/achats/catalogue" },
+      { text: "Une commande sous le franco du fournisseur ne part plus. Avec plusieurs fournisseurs, validez celles qui atteignent le franco : les autres restent dans le panier.", href: "/achats/catalogue" },
+    ],
   },
   {
     version: "0.295.0",
