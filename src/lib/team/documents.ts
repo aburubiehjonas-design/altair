@@ -74,7 +74,7 @@ function personIdentity(p: Person): string {
 }
 const classification = (c: ContractData) => `${c.level ? `niveau ${c.level}${c.step ? `, échelon ${c.step}` : ""}, ` : ""}statut ${categoryLabel(c.category).toLowerCase()}`;
 
-/** Mentions employeur que les contrats réclament (v0.297), à saisir dans Structure et administration › établissement. */
+/** Mentions employeur que les contrats réclament (v0.298), à saisir dans Structure et administration › établissement. */
 export function contractMentionsMissing(em: Pick<Employer, "representativeName" | "urssaf" | "urssafNumber" | "address" | "city" | "siret" | "siren">): string[] {
   const m: string[] = [];
   if (!em.representativeName) m.push("nom du représentant (président ou gérant)");

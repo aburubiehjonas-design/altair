@@ -24,7 +24,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   // l'écran de confirmation le signale.
   const [mayDelete, mayDeleteHolding] = await Promise.all([canDeleteStructure(s.ctx), canDeleteHolding(s.ctx)]);
   const name = new Map(companies.map((c) => [c.id, c.legalName]));
-  // v0.297 : mentions employeur réclamées par les contrats, par établissement (lien direct pour les compléter).
+  // v0.298 : mentions employeur réclamées par les contrats, par établissement (lien direct pour les compléter).
   const contractNeeds = new Map(canManage && hasPermission(s.ctx, "team.manage") ? await Promise.all(ests.map(async ({ e }) =>
     [e.id, await getEmployer(s.ctx, e.id).then((x) => contractMentionsMissing(x.employer)).catch(() => [] as string[])] as const)) : []);
   const members = hasPermission(s.ctx, "members.manage") ? await listMembers(s.ctx) : null;

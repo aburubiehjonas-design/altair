@@ -44,7 +44,7 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
   const shown = others.filter((f) => (!type || f.category === type) && (!q || `${f.title} ${f.fileName}`.toLowerCase().includes(q)));
   const pending = signatures.filter((s) => !s.fileId && s.status !== "signe" && (!type || signatureFileCategory(s.kind) === type) && (!q || s.title.toLowerCase().includes(q)));
   const usedTypes = new Set(others.map((f) => f.category)).size;
-  // v0.297 : chaque information manquante mène à l'endroit où elle se saisit (établissement, contrat ou fiche du salarié).
+  // v0.298 : chaque information manquante mène à l'endroit où elle se saisit (établissement, contrat ou fiche du salarié).
   const mentions = `/administration/etablissements/${e.establishmentId}#mentions-employeur`;
   const fixOf = (m: string, contractId: string | null) => {
     const label = m.replace(/\s*\(Administration › établissement\)/, "");

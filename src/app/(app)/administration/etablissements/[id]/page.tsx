@@ -46,7 +46,7 @@ export default async function EstablishmentPage({ params }: { params: Promise<{ 
             <dt className="text-muted">Convention</dt><dd>{idccLabel(e.idcc) ?? "Donnée manquante"}{e.idcc && <span className="block text-[11px] text-muted">À confirmer avec votre expert-comptable.</span>}</dd>
           </dl>
           {employer && (() => {
-            // v0.297 : ce que les contrats réclament, à saisir ici (plus bas, « Mentions employeur »).
+            // v0.298 : ce que les contrats réclament, à saisir ici (plus bas, « Mentions employeur »).
             const need = contractMentionsMissing(employer);
             return need.length ? (
               <div className="mt-3" data-contract-missing><Alert tone="warning" title={`Pour remplir les contrats, il manque : ${need.join(", ")}.`} />

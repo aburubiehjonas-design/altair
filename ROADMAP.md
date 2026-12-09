@@ -1,6 +1,6 @@
 # Feuille de route
 
-**09/12/2026 (v0.297)** : contrats remplis depuis Structure et administration (liens vers chaque information manquante, URSSAF déduite, durée hebdomadaire obligatoire).
+**09/12/2026 (v0.298)** : contrats remplis depuis Structure et administration (liens vers chaque information manquante, URSSAF déduite, durée hebdomadaire obligatoire).
 **08/12/2026 (v0.295)** : sous-menu RH (à surveiller, congés payés mois par mois, bande d'heures corrigée ou reportée, acomptes suivis jusqu'au versement, absences).
 **08/12/2026 (v0.294)** : Ma carte, modifier la carte par message (retirer, ajouter, renommer, prix, déplacer), avec Annuler.
 **08/12/2026 (v0.293)** : Google › Ma fiche (chiffres de la fiche, avis du mois face au mois dernier, avis 5 ★ pour la note suivante).

@@ -6,7 +6,7 @@ import { availableDocuments, getEmployer } from "@/lib/services/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-// v0.297 : les contrats se remplissent depuis Structure et administration ; la durée hebdomadaire vient du contrat. Données fictives.
+// v0.298 : les contrats se remplissent depuis Structure et administration ; la durée hebdomadaire vient du contrat. Données fictives.
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
 beforeAll(async () => {
@@ -17,7 +17,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("mentions employeur des contrats (v0.297)", () => {
+describe("mentions employeur des contrats (v0.298)", () => {
   it("URSSAF de rattachement déduite du code postal ; liste de ce qu'il manque pour les contrats", async () => {
     const { employer } = await getEmployer(A.ctx, est);
     expect(employer.urssaf).toBe("URSSAF Île-de-France");

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.297.0",
+    version: "0.298.0",
     date: "2026-12-09",
     title: "Contrats : tout se complète depuis Structure et administration",
     highlights: [
@@ -25,6 +25,15 @@ export const RELEASES = [
       { text: "Structure et administration montre, pour chaque établissement, ce qu'il manque pour remplir les contrats (représentant, URSSAF, numéro de cotisant…).", href: "/administration" },
       { text: "L'URSSAF de rattachement est proposée d'après le code postal du restaurant, et la durée hebdomadaire est demandée dès la saisie du contrat." },
     ],
+  },
+  {
+    version: "0.297.0",
+    date: "2026-12-09",
+    title: "Achats : l'icône du téléphone s'ouvre sur l'accueil du module",
+    highlights: [
+      { text: "L'icône Achats ajoutée à l'écran d'accueil du téléphone ou de la tablette s'ouvre maintenant sur l'accueil du module (Commander, Réceptions, Inventaires…).", href: "/achats/accueil" },
+    ],
+    fixes: ["L'icône Achats affichait « Page introuvable » sur les comptes restaurant et tablette : elle ouvrait le tableau de bord Achats, réservé à l'administration ALTAIR. Les icônes déjà installées sont redirigées vers l'accueil du module, sans les réinstaller."],
   },
   {
     version: "0.296.0",
