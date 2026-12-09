@@ -111,7 +111,7 @@ export const contractSchema = z.object({
   if (c.trialEndDate && c.trialEndDate < c.startDate) ctx.addIssue({ code: "custom", path: ["trialEndDate"], message: "La période d'essai finit avant le début" });
   if (c.kind === "cdd" && !c.cddReason) ctx.addIssue({ code: "custom", path: ["cddReason"], message: "Motif du CDD obligatoire" });
   if (c.cddReason === "remplacement" && !c.replacedPerson) ctx.addIssue({ code: "custom", path: ["replacedPerson"], message: "Nom de la personne remplacée obligatoire" });
-  // v0.296 : la durée hebdomadaire vient du contrat lui-même (contrats, DPAE, planning) ; seuls l'extra, le stage et le dirigeant s'en passent.
+  // v0.297 : la durée hebdomadaire vient du contrat lui-même (contrats, DPAE, planning) ; seuls l'extra, le stage et le dirigeant s'en passent.
   if (!c.weeklyHours && !["extra", "stage", "dirigeant"].includes(c.kind)) ctx.addIssue({ code: "custom", path: ["weeklyHours"], message: "Durée hebdomadaire du contrat obligatoire (ex. 35, 39 ou 42 h)" });
   if (c.weeklyHours && Number(c.weeklyHours) > 48) ctx.addIssue({ code: "custom", path: ["weeklyHours"], message: "48 h par semaine au maximum" });
   if (c.kind !== "dirigeant" && c.kind !== "stage" && !c.hourlyRateGross && !c.monthlyGross) ctx.addIssue({ code: "custom", path: ["hourlyRateGross"], message: "Taux horaire ou salaire mensuel brut obligatoire" });

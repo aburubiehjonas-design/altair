@@ -43,7 +43,7 @@ export async function loadEmployer(ctx: AccessContext, establishmentId: string, 
     companyName: r.c.legalName, legalForm: r.c.legalForm, siren: r.c.siren, siret: r.e.siret, apeCode: r.e.apeCode, establishmentName: r.e.name, address, city: r.e.city,
     representativeName: h.representativeName ?? null, representativeTitle: h.representativeTitle ?? null, representativeCivility: h.representativeCivility ?? null,
     rcsCity: h.rcsCity ?? null, urssafNumber: h.urssafNumber ?? null, mobilityArea: h.mobilityArea ?? null,
-    // v0.296 : URSSAF de rattachement déduite du code postal de l'établissement tant qu'elle n'est pas saisie.
+    // v0.297 : URSSAF de rattachement déduite du code postal de l'établissement tant qu'elle n'est pas saisie.
     urssaf: h.urssaf ?? urssafForDepartment(departmentOf(r.e.postalCode ?? null)), pensionFund: h.pensionFund ?? null,
     healthInsurer: h.healthInsurer ?? null, welfareFund: h.welfareFund ?? null, occupationalHealth: h.occupationalHealth ?? null,
   };

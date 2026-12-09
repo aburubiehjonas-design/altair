@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.296.0] — 09/12/2026 — Contrats remplis depuis Structure et administration
+## [0.297.0] — 09/12/2026 — Contrats remplis depuis Structure et administration
 
 ### Corrigé (Jonas, 09/12/2026 : « quand je veux générer un contrat, toutes ces infos doivent être mises dans Structure et administration pour avoir les infos »)
 - **Générer un document** : chaque information « À compléter » est un lien qui mène à l'endroit où elle se saisit : mentions employeur de l'établissement (représentant, URSSAF, numéro de cotisant), fiche de l'établissement (SIRET, adresse), contrat (« Corriger la saisie » pour la durée hebdomadaire ou la rémunération) ou fiche du salarié.
@@ -8,6 +8,14 @@
 - **URSSAF de rattachement** déduite du code postal de l'établissement tant qu'elle n'est pas saisie (`loadEmployer`, table par département déjà utilisée par l'autoremplissage SIRET).
 - **Durée hebdomadaire** obligatoire à la saisie d'un contrat (sauf extra, stage, dirigeant) : elle vient du contrat lui-même. Un contrat existant sans durée se corrige par « Corriger la saisie ».
 - Test : `tests/integration/contrat-mentions.test.ts`. Aucune migration.
+
+## [0.296.0] — 09/12/2026 — Achats : numéro client par établissement et franco minimum
+
+### Ajouté (Jonas, 09/12/2026 : « les fournisseurs de tous mais pas oublié que chaque établissement a ces propre numéro client […] pour pas faire d'erreur » ; maquette validée, choix « Prévenir, envoi possible » ; « impossible de commander si pas franco effectué au minimum […] prévenir avec un bouton pour continuer à valider la commande possible et l'autre en attente »)
+- **Numéros client par établissement** : Admin ALTAIR › fiche client › carte « Numéros client » (fournisseur × établissement), cases vides en rouge « À saisir », badge du nombre manquant. Un même numéro chez un même fournisseur pour deux établissements est refusé. Migration 0178 : table `supplier_customer_refs` (RLS), reprise de l'ancien numéro pour les comptes à un seul établissement.
+- Le bon de commande PDF n'imprime que le numéro de l'établissement qui commande ; sans numéro : « À communiquer » et avertissement rouge dans le panier et sur la commande (envoi possible). Le champ numéro client disparaît de la fiche fournisseur du restaurant.
+- **Franco minimum** : une commande sous le franco du fournisseur ne peut plus être envoyée (message avec le montant manquant), elle reste en brouillon. Panier multi-fournisseurs : un encart prévient et propose « Valider les N commandes au franco » ; les autres restent dans le panier, en attente.
+- Tests `supplier-customer-refs` (intégration), `orders` et `achats-module` mis à jour.
 
 ## [0.295.0] — 08/12/2026 — RH & Planning : sous-menu RH (5 onglets)
 

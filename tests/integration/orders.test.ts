@@ -66,6 +66,10 @@ describe("Bon de commande", () => {
     expect(o.order.totalHt).toBe("63.9000");
     expect(o.belowMinimum).toBe(true);
     await expect(saveOrderDraft(A.ctx, po, { expectedDate: "2026-11-20", lines: [{ itemId: lait, amount: "1", unitPriceHt: "1" }, { itemId: lait, amount: "2", unitPriceHt: "1" }] })).rejects.toThrow(/deux fois/);
+    // Franco (v0.296) : sous le minimum, l'envoi est refusé et la commande reste en brouillon.
+    await expect(sendOrder(A.ctx, po)).rejects.toThrow(/Franco non atteint chez Crèmerie Martin : minimum 100,00/);
+    expect((await getOrder(A.ctx, po))!.order.status).toBe("draft");
+    await db.update(schema.suppliers).set({ minOrderHt: null }).where(eq(schema.suppliers.id, sup));
     const n = await sendOrder(A.ctx, po);
     expect(n).toMatch(/^BC-\d{4}-0001$/);
     await expect(saveOrderDraft(A.ctx, po, { expectedDate: "2026-11-20", lines: [] })).rejects.toThrow(/envoyée/);

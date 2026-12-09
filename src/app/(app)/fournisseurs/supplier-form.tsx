@@ -99,7 +99,8 @@ export function SupplierForm({ supplier }: { supplier?: Values & { id: string } 
         {field("phone", "Téléphone", { type: "tel" })}
         {field("email", "E-mail", { type: "email" })}
         {field("orderEmail", "E-mails des commandes", { placeholder: "commandes@fournisseur.fr (plusieurs : séparés par une virgule)" })}
-        {field("customerRef", "Votre numéro client chez lui")}
+        {/* Numéro client : saisi par établissement dans Admin ALTAIR depuis la v0.296 ; l'ancien numéro du compte est gardé tel quel. */}
+        <input type="hidden" name="customerRef" value={v("customerRef")} />
         {field("paymentTermsDays", "Délai de paiement (jours)", { inputMode: "numeric", placeholder: "Ex. 30" })}
         {field("siret", "SIRET", { inputMode: "numeric", placeholder: "14 chiffres" })}
         {field("vatNumber", "N° de TVA intracommunautaire")}

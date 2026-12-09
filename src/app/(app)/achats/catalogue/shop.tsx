@@ -20,7 +20,7 @@ import { Alert, Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { submitCartAction, type CartState } from "./actions";
 
-type Supplier = CatalogSupplier & { logo: number | null };
+type Supplier = CatalogSupplier & { logo: number | null; noCustomerRef?: boolean };
 type CartLine = { itemId: string; supplierId: string; amount: string };
 
 const dayLabel = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }) : "date inconnue");
@@ -80,7 +80,16 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
   }, [favKey]);
   useEffect(() => { if (loaded) localStorage.setItem("altair.achats.vue", view); }, [view, loaded]);
   const toggleFav = (id: string) => setFavs((f) => { const n = f.includes(id) ? f.filter((x) => x !== id) : [...f, id]; localStorage.setItem(favKey, JSON.stringify(n)); return n; });
-  useEffect(() => { if (s.status === "success") { setCart([]); localStorage.removeItem(storeKey); } }, [s, storeKey]);
+  // Franco (v0.296) : les commandes sous le minimum restent dans le panier, en attente, après l'envoi des autres.
+  const keepRef = useRef<CartLine[]>([]);
+  const [kept, setKept] = useState<string[]>([]);
+  const [francoAsk, setFrancoAsk] = useState(false);
+  useEffect(() => {
+    if (s.status !== "success") return;
+    const keep = keepRef.current;
+    setCart(keep);
+    if (keep.length) localStorage.setItem(storeKey, JSON.stringify(keep)); else localStorage.removeItem(storeKey);
+  }, [s, storeKey]);
 
   const cartById = useMemo(() => new Map(cart.map((l) => [l.itemId, l])), [cart]);
   const inCart = (itemId: string) => cartById.get(itemId);
@@ -160,15 +169,21 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
   const optOf = (sid: string): SupplierOpts => opts[sid] ?? { date: sup.get(sid)?.delivery ?? "", comment: "", showComment: false };
   const setOpt = (sid: string, patch: Partial<SupplierOpts>) => setOpts((o) => ({ ...o, [sid]: { ...optOf(sid), ...patch } }));
   const badDate = groups.find((g) => { const d = optOf(g.s.id).date; return !d || !isDeliverable(d, today, time, { deliveryDays: g.s.deliveryDays, cutoff: g.s.cutoff, leadTimeDays: g.s.leadTimeDays }); });
-  const submit = (send: boolean) => {
+  const below = groups.filter((g) => g.s.minOrderHt && Money.of(g.s.minOrderHt).compare(g.ht) > 0);
+  const submit = (send: boolean, onlyFranco = false) => {
+    const skip = new Set(onlyFranco ? below.map((g) => g.s.id) : []);
+    const lines = cart.filter((l) => !skip.has(l.supplierId));
+    keepRef.current = cart.filter((l) => skip.has(l.supplierId));
+    setKept(below.filter((g) => skip.has(g.s.id)).map((g) => g.s.name));
+    setFrancoAsk(false);
     const fd = new FormData();
-    const supplierOpts = Object.fromEntries(groups.map((g) => { const o = optOf(g.s.id); return [g.s.id, { expectedDate: o.date || null, comment: o.comment.trim() || null }]; }));
-    fd.set("payload", JSON.stringify({ establishmentId, lines: cart, send, email, suppliers: supplierOpts }));
+    const supplierOpts = Object.fromEntries(groups.filter((g) => !skip.has(g.s.id)).map((g) => { const o = optOf(g.s.id); return [g.s.id, { expectedDate: o.date || null, comment: o.comment.trim() || null }]; }));
+    fd.set("payload", JSON.stringify({ establishmentId, lines, send, email, suppliers: supplierOpts }));
     action(fd);
   };
   const supplierCounts = useMemo(() => new Map(suppliers.map((x) => [x.id, items.filter((i) => i.offers.some((o) => o.supplierId === x.id)).length])), [suppliers, items]);
 
-  if (s.status === "success" && s.results.length) return <CartDone s={s} />;
+  if (s.status === "success" && s.results.length) return <CartDone s={s} kept={kept} />;
 
   if (open) return (
     <div className="pb-32 lg:pb-10" role="region" aria-label="Mon panier" data-cart>
@@ -265,6 +280,7 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
                 ) : (
                   <button type="button" onClick={() => setOpt(g.s.id, { showComment: true })} className="mt-3 inline-flex items-center gap-2 text-[13px] font-semibold"><Plus className="h-4 w-4" aria-hidden />Ajouter un commentaire pour {g.s.name}</button>
                 )}
+                {g.s.noCustomerRef && <p className="mt-3 flex items-start gap-2 rounded-xl border border-danger/25 bg-danger/5 p-3 text-[13px] text-danger" data-cart-no-customer-ref><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span><b>Numéro client manquant chez {g.s.name} pour cet établissement.</b> Vous pouvez envoyer quand même : le bon indiquera « Code client : À communiquer ». {central ? "Saisissez-le dans Admin ALTAIR › fiche du client › Numéros client." : "L'équipe ALTAIR doit le renseigner."}</span></p>}
                 {!g.s.email && <p className="mt-3 flex items-start gap-2 text-[13px] text-danger"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>Aucune adresse e-mail ne reçoit les commandes de ce fournisseur : {central ? <Link href={`/fournisseurs/${g.s.id}`} className="underline">ajoutez-en une sur sa fiche</Link> : "l'équipe ALTAIR doit la renseigner"} (sinon, transmettez le bon vous-même).</span></p>}
               </section>
             );
@@ -282,7 +298,19 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
                 {s.status === "error" && s.message && <Alert tone="danger" title={s.message} />}
                 {badDate && <p className="text-[12px] text-danger">Choisissez une date de livraison possible pour {badDate.s.name}.</p>}
                 <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} data-cart-email /> Envoyer chaque bon par e-mail au fournisseur</label>
-                <Button type="button" className="w-full" disabled={pending || !!badDate} onClick={() => submit(true)} data-cart-send>{pending ? "Envoi…" : email ? "Valider et envoyer" : "Valider les commandes"}</Button>
+                {francoAsk && below.length > 0 ? (
+                  <div className="space-y-2 rounded-2xl border border-danger/25 bg-danger/5 p-3 text-[13px]" data-cart-franco>
+                    <p className="font-semibold text-danger">Franco non atteint : {below.length === groups.length ? "aucune commande ne peut partir." : `${below.length} commande${below.length > 1 ? "s" : ""} ne peu${below.length > 1 ? "vent" : "t"} pas partir.`}</p>
+                    <ul className="space-y-1">{below.map((g) => <li key={g.s.id}>{g.s.name} : encore {formatEUR(Money.of(g.s.minOrderHt!).sub(g.ht))} pour {formatEUR(Money.of(g.s.minOrderHt!))} HT</li>)}</ul>
+                    {below.length < groups.length && <>
+                      <p className="text-muted">Elle{below.length > 1 ? "s restent" : " reste"} dans le panier, en attente du franco.</p>
+                      <Button type="button" className="w-full" disabled={pending || !!badDate} onClick={() => submit(true, true)} data-cart-send-franco>Valider les {groups.length - below.length} commande{groups.length - below.length > 1 ? "s" : ""} au franco</Button>
+                    </>}
+                    <Button type="button" variant="secondary" className="w-full" onClick={() => setFrancoAsk(false)}>Compléter le panier</Button>
+                  </div>
+                ) : (
+                  <Button type="button" className="w-full" disabled={pending || !!badDate} onClick={() => (below.length ? setFrancoAsk(true) : submit(true))} data-cart-send>{pending ? "Envoi…" : email ? "Valider et envoyer" : "Valider les commandes"}</Button>
+                )}
                 <Button type="button" variant="secondary" className="w-full" disabled={pending || !!badDate} onClick={() => submit(false)}>Enregistrer en brouillon</Button>
               </div>
             )}
@@ -509,10 +537,11 @@ function SupplierDrawer({ suppliers, counts, selected, matching, onClose, onAppl
   );
 }
 
-function CartDone({ s }: { s: CartState }) {
+function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
   return (
     <div className="mx-auto max-w-2xl space-y-4" data-cart-done>
       <div className="flex items-center gap-3"><CheckCircle2 className="h-8 w-8 text-success" aria-hidden /><h2 className="text-xl font-semibold">{s.message}</h2></div>
+      {kept.length > 0 && <p className="rounded-2xl border border-warning/30 bg-warning/10 p-3 text-sm" data-cart-kept>En attente du franco, toujours dans le panier : {kept.join(", ")}.</p>}
       <ul className="space-y-2">
         {s.results.map((r) => (
           <li key={r.orderId}><Link href={`/achats/commandes/${r.orderId}`} className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 shadow-xs hover:border-border-strong">

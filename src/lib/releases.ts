@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.296.0",
+    version: "0.297.0",
     date: "2026-12-09",
     title: "Contrats : tout se complète depuis Structure et administration",
     highlights: [
       { text: "Générer un document : chaque information manquante est un lien qui vous mène directement à l'endroit où la saisir (établissement, contrat ou fiche du salarié).", href: "/equipe" },
       { text: "Structure et administration montre, pour chaque établissement, ce qu'il manque pour remplir les contrats (représentant, URSSAF, numéro de cotisant…).", href: "/administration" },
       { text: "L'URSSAF de rattachement est proposée d'après le code postal du restaurant, et la durée hebdomadaire est demandée dès la saisie du contrat." },
+    ],
+  },
+  {
+    version: "0.296.0",
+    date: "2026-12-09",
+    title: "Achats : numéro client par établissement et franco minimum",
+    highlights: [
+      { text: "Admin ALTAIR : chaque établissement a son propre numéro client chez chaque fournisseur, saisi dans un tableau ; un numéro en double est refusé." },
+      { text: "Le bon de commande n'imprime que le numéro de l'établissement qui commande ; s'il manque, un avertissement rouge s'affiche avant l'envoi.", href: "/achats/catalogue" },
+      { text: "Une commande sous le franco du fournisseur ne part plus. Avec plusieurs fournisseurs, validez celles qui atteignent le franco : les autres restent dans le panier.", href: "/achats/catalogue" },
     ],
   },
   {
