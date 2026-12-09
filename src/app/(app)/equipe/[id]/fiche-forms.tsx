@@ -72,7 +72,7 @@ export function CoverageForm({ employeeId, contracts, reasons, today }: { employ
   );
 }
 
-export type DocModel = { value: string; kind: string; contractId: string | null; label: string; detail: string; ready: boolean; reason: string | null; needsInput: boolean; signable: boolean; category: string; docx?: boolean };
+export type DocModel = { value: string; kind: string; contractId: string | null; label: string; detail: string; ready: boolean; reason: string | null; fixes?: { label: string; href: string }[]; needsInput: boolean; signable: boolean; category: string; docx?: boolean };
 const small = "mt-1 h-9 w-full rounded-[10px] border border-border px-2 text-sm text-fg";
 
 export function GenerateDocumentForm({ employeeId, models, categories, warningKinds, settlementLines, today, marks = null }: {
@@ -101,7 +101,9 @@ export function GenerateDocumentForm({ employeeId, models, categories, warningKi
           {shown.length ? shown.map((x) => (
             <label key={x.value} className={`flex cursor-pointer items-start gap-2 rounded-xl px-3 py-2 text-sm ${value === x.value ? "bg-accent-soft" : "hover:bg-surface-2"} ${x.ready ? "" : "opacity-60"}`}>
               <input type="radio" name="model" value={x.value} checked={value === x.value} onChange={() => pick(x.value)} disabled={!x.ready} className="mt-1" />
-              <span><span className="font-medium">{x.label}</span><span className="block text-xs text-muted">{x.ready ? x.detail : x.reason}</span></span>
+              <span><span className="font-medium">{x.label}</span>{x.ready || !x.fixes?.length ? <span className="block text-xs text-muted">{x.ready ? x.detail : x.reason}</span> : (
+                <span className="block text-xs text-muted" data-doc-fixes>À compléter : {x.fixes.map((f, i) => <span key={f.label}>{i > 0 && " · "}<a href={f.href} className="font-semibold text-accent underline">{f.label}</a></span>)}</span>
+              )}</span>
             </label>
           )) : <p className="px-3 py-2 text-sm text-muted">Aucun modèle ne correspond.</p>}
         </div>

@@ -1,11 +1,21 @@
 # Journal des modifications
 
+## [0.298.0] — 09/12/2026 — Contrats remplis depuis Structure et administration
+
+### Corrigé (Jonas, 09/12/2026 : « quand je veux générer un contrat, toutes ces infos doivent être mises dans Structure et administration pour avoir les infos »)
+- **Générer un document** : chaque information « À compléter » est un lien qui mène à l'endroit où elle se saisit : mentions employeur de l'établissement (représentant, URSSAF, numéro de cotisant), fiche de l'établissement (SIRET, adresse), contrat (« Corriger la saisie » pour la durée hebdomadaire ou la rémunération) ou fiche du salarié.
+- **Structure et administration** : chaque établissement affiche « Pour remplir les contrats, il manque : … » avec le lien « Compléter » ; la fiche de l'établissement le rappelle en haut avec le bouton « Compléter les mentions employeur ». URSSAF de rattachement et numéro de cotisant marqués obligatoires (`contractMentionsMissing`).
+- **URSSAF de rattachement** déduite du code postal de l'établissement tant qu'elle n'est pas saisie (`loadEmployer`, table par département déjà utilisée par l'autoremplissage SIRET).
+- **Durée hebdomadaire** obligatoire à la saisie d'un contrat (sauf extra, stage, dirigeant) : elle vient du contrat lui-même. Un contrat existant sans durée se corrige par « Corriger la saisie ».
+- Test : `tests/integration/contrat-mentions.test.ts`. Aucune migration.
+
 ## [0.297.0] — 09/12/2026 — Achats : icône du téléphone sans « Page introuvable »
 
 ### Corrigé (Jonas, 09/12/2026 : « J'ai ajouté l'app Achats, j'ai eu ça », capture 404 sur « Tablette Jonas · Le Soleil d'Or »)
 - L'application installable Achats (manifeste `/api/pwa/achats`) avait pour page de départ `/achats`, tableau de bord réservé à l'administration ALTAIR depuis v0.236 (`isCentralPurchasingPath`) : un compte restaurant ou une tablette voyait « Page introuvable », onglet Menu actif. Page de départ : `/achats/accueil` (onglet Menu du module) ; champ `prefix` dans `MODULE_APPS` pour garder `/achats/…` comme adresses du module (connexion, appareils appairés).
 - `/achats` redirige un compte restaurant vers `/achats/accueil` au lieu de « Page introuvable » : les icônes déjà installées marchent sans réinstallation.
 - Vérifié pour les autres icônes : HACCP (`/haccp`), Planning (`/planning`), Pointeuse (`/pointeuse`) et Mon espace (`/mon-planning`) ouvrent des pages accessibles aux restaurants. Test : aucune page de départ d'application n'est réservée à la centrale d'achat.
+
 ## [0.296.0] — 09/12/2026 — Achats : numéro client par établissement et franco minimum
 
 ### Ajouté (Jonas, 09/12/2026 : « les fournisseurs de tous mais pas oublié que chaque établissement a ces propre numéro client […] pour pas faire d'erreur » ; maquette validée, choix « Prévenir, envoi possible » ; « impossible de commander si pas franco effectué au minimum […] prévenir avec un bouton pour continuer à valider la commande possible et l'autre en attente »)

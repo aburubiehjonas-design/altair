@@ -15,6 +15,7 @@ import { categoryLabel, contractChains, contractKindLabel } from "@/lib/team/hr"
 import { monthDays, timesheetDays } from "@/lib/team/timesheet";
 import { HR_DOC_INPUTS, HR_DOC_LABELS, NOT_GENERATED, amendmentDoc, attestationDoc, certificateDoc, contractDoc, missingFor, type ContractData, type Employer, type HrDocKind, type Person } from "@/lib/team/documents";
 import { apeField, siretField } from "@/lib/structure/identifiers";
+import { departmentOf, urssafForDepartment } from "@/lib/structure/company-facts";
 import { DrawnSignatureError, cleanInitials, initialsOf, parseDrawnSignature, parseStampImage, withEmployerSignature } from "@/lib/documents/drawn-signature";
 import { TRAME_WEEKLY_HOURS, TrameError, trameBlocks, trameDocx, trameMissing } from "@/lib/team/contract-trames";
 import { writeAudit } from "./audit";
@@ -41,7 +42,9 @@ export async function loadEmployer(ctx: AccessContext, establishmentId: string, 
   const employer: Employer = {
     companyName: r.c.legalName, legalForm: r.c.legalForm, siren: r.c.siren, siret: r.e.siret, apeCode: r.e.apeCode, establishmentName: r.e.name, address, city: r.e.city,
     representativeName: h.representativeName ?? null, representativeTitle: h.representativeTitle ?? null, representativeCivility: h.representativeCivility ?? null,
-    rcsCity: h.rcsCity ?? null, urssafNumber: h.urssafNumber ?? null, mobilityArea: h.mobilityArea ?? null, urssaf: h.urssaf ?? null, pensionFund: h.pensionFund ?? null,
+    rcsCity: h.rcsCity ?? null, urssafNumber: h.urssafNumber ?? null, mobilityArea: h.mobilityArea ?? null,
+    // v0.298 : URSSAF de rattachement déduite du code postal de l'établissement tant qu'elle n'est pas saisie.
+    urssaf: h.urssaf ?? urssafForDepartment(departmentOf(r.e.postalCode ?? null)), pensionFund: h.pensionFund ?? null,
     healthInsurer: h.healthInsurer ?? null, welfareFund: h.welfareFund ?? null, occupationalHealth: h.occupationalHealth ?? null,
   };
   return { employer, establishment: r.e, company: r.c };

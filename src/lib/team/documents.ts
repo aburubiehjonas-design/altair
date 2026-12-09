@@ -74,6 +74,17 @@ function personIdentity(p: Person): string {
 }
 const classification = (c: ContractData) => `${c.level ? `niveau ${c.level}${c.step ? `, échelon ${c.step}` : ""}, ` : ""}statut ${categoryLabel(c.category).toLowerCase()}`;
 
+/** Mentions employeur que les contrats réclament (v0.298), à saisir dans Structure et administration › établissement. */
+export function contractMentionsMissing(em: Pick<Employer, "representativeName" | "urssaf" | "urssafNumber" | "address" | "city" | "siret" | "siren">): string[] {
+  const m: string[] = [];
+  if (!em.representativeName) m.push("nom du représentant (président ou gérant)");
+  if (!em.urssaf) m.push("URSSAF de rattachement");
+  if (!em.urssafNumber) m.push("numéro de cotisant URSSAF");
+  if (!em.siret && !em.siren) m.push("SIRET");
+  if (!em.address || !em.city) m.push("adresse de l'établissement");
+  return m;
+}
+
 /** Informations manquantes empêchant un document correct (affichées à l'utilisateur, jamais inventées). */
 export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: ContractData | null): string[] {
   const m: string[] = [];

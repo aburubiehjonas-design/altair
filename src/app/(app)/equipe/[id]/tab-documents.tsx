@@ -44,9 +44,19 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
   const shown = others.filter((f) => (!type || f.category === type) && (!q || `${f.title} ${f.fileName}`.toLowerCase().includes(q)));
   const pending = signatures.filter((s) => !s.fileId && s.status !== "signe" && (!type || signatureFileCategory(s.kind) === type) && (!q || s.title.toLowerCase().includes(q)));
   const usedTypes = new Set(others.map((f) => f.category)).size;
+  // v0.298 : chaque information manquante mène à l'endroit où elle se saisit (établissement, contrat ou fiche du salarié).
+  const mentions = `/administration/etablissements/${e.establishmentId}#mentions-employeur`;
+  const fixOf = (m: string, contractId: string | null) => {
+    const label = m.replace(/\s*\(Administration › établissement\)/, "");
+    if (/Durée hebdomadaire|Rémunération du contrat/.test(m)) return { label, href: contractId ? `/equipe/${e.id}?onglet=contrats&fenetre=corriger&contrat=${contractId}` : `/equipe/${e.id}?onglet=contrats` };
+    if (/du salarié/.test(m)) return { label, href: `/equipe/${e.id}?onglet=informations&modifier=1` };
+    if (/SIRET|Adresse de l'établissement|Ville de l'établissement/.test(m)) return { label, href: `/administration/etablissements/${e.establishmentId}` };
+    return { label, href: mentions };
+  };
   const models: DocModel[] = docs.map((d) => ({
     value: `${d.kind}~${d.contractId ?? ""}`, kind: d.kind, contractId: d.contractId, label: d.label, detail: d.detail,
     ready: !d.blocked && !d.missing.length, reason: d.blocked ?? (d.missing.length ? `À compléter : ${d.missing.join(" ; ")}` : null),
+    fixes: d.blocked ? [] : d.missing.map((m) => fixOf(m, d.contractId)),
     needsInput: !!d.needsInput, signable: canSign(d.kind), category: signatureFileCategory(d.kind), docx: !!d.docx,
   }));
   const missingAny = docs.some((d) => !d.blocked && d.missing.length);
@@ -183,7 +193,7 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
         <Modal title="Générer un document" closeHref={base} wide>
           {models.length ? <GenerateDocumentForm employeeId={e.id} models={models} categories={FILE_CATEGORIES} warningKinds={WARNING_KINDS} settlementLines={SETTLEMENT_LINES} today={today} marks={marks} />
             : <p className="text-sm text-muted">Saisissez d&apos;abord un contrat (onglet Contrats) : les modèles se remplissent avec la fiche et le contrat.</p>}
-          {missingAny && <p className="mt-3 text-xs text-muted">Un modèle grisé attend une information : complétez la fiche ou les <Link href="/equipe/employeur" className="text-accent hover:underline">mentions employeur</Link>.</p>}
+          {missingAny && <p className="mt-3 text-xs text-muted">Un modèle grisé attend une information : cliquez l&apos;information manquante pour la compléter, ou ouvrez les <Link href={mentions} className="text-accent hover:underline">mentions employeur de l&apos;établissement</Link> (Structure et administration).</p>}
           <p className="mt-3 text-xs text-muted">Modèles repris de vos contrats et courriers, remplis avec la fiche et les mentions employeur : faites-les relire une fois par votre expert-comptable.</p>
         </Modal>
       )}

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { employerSignatureInfo, getEmployer } from "@/lib/services/hr-documents";
+import { contractMentionsMissing } from "@/lib/team/documents";
 import { EmployerForm } from "@/app/(app)/equipe/employeur/employer-form";
 import { EmployerSignatory } from "@/components/team/employer-signatory";
 import { requireEstablishment } from "@/lib/services/scope";
@@ -44,6 +45,14 @@ export default async function EstablishmentPage({ params }: { params: Promise<{ 
             <dt className="text-muted">Code APE</dt><dd className="num">{e.apeCode ?? "Donnée manquante"}</dd>
             <dt className="text-muted">Convention</dt><dd>{idccLabel(e.idcc) ?? "Donnée manquante"}{e.idcc && <span className="block text-[11px] text-muted">À confirmer avec votre expert-comptable.</span>}</dd>
           </dl>
+          {employer && (() => {
+            // v0.298 : ce que les contrats réclament, à saisir ici (plus bas, « Mentions employeur »).
+            const need = contractMentionsMissing(employer);
+            return need.length ? (
+              <div className="mt-3" data-contract-missing><Alert tone="warning" title={`Pour remplir les contrats, il manque : ${need.join(", ")}.`} />
+                <a href="#mentions-employeur" className="mt-2 inline-flex h-9 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white">Compléter les mentions employeur</a></div>
+            ) : <p className="mt-3 text-sm text-[#1F6B3A]" data-contract-ready>✓ Tout ce qu&apos;il faut pour remplir les contrats est renseigné.</p>;
+          })()}
           {employer && <p className="mt-4 text-xs text-muted">Représentant légal, organismes sociaux, signature et tampon : <a href="#mentions-employeur" className="underline">plus bas sur cette page</a>.</p>}
           <p className="mt-2 text-xs"><Link href="/administration" className="underline">Retour à l&apos;administration</Link></p>
         </Card>
