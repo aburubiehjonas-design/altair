@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.296.0] — 09/12/2026 — Contrats remplis depuis Structure et administration
+
+### Corrigé (Jonas, 09/12/2026 : « quand je veux générer un contrat, toutes ces infos doivent être mises dans Structure et administration pour avoir les infos »)
+- **Générer un document** : chaque information « À compléter » est un lien qui mène à l'endroit où elle se saisit : mentions employeur de l'établissement (représentant, URSSAF, numéro de cotisant), fiche de l'établissement (SIRET, adresse), contrat (« Corriger la saisie » pour la durée hebdomadaire ou la rémunération) ou fiche du salarié.
+- **Structure et administration** : chaque établissement affiche « Pour remplir les contrats, il manque : … » avec le lien « Compléter » ; la fiche de l'établissement le rappelle en haut avec le bouton « Compléter les mentions employeur ». URSSAF de rattachement et numéro de cotisant marqués obligatoires (`contractMentionsMissing`).
+- **URSSAF de rattachement** déduite du code postal de l'établissement tant qu'elle n'est pas saisie (`loadEmployer`, table par département déjà utilisée par l'autoremplissage SIRET).
+- **Durée hebdomadaire** obligatoire à la saisie d'un contrat (sauf extra, stage, dirigeant) : elle vient du contrat lui-même. Un contrat existant sans durée se corrige par « Corriger la saisie ».
+- Test : `tests/integration/contrat-mentions.test.ts`. Aucune migration.
+
 ## [0.295.0] — 08/12/2026 — RH & Planning : sous-menu RH (5 onglets)
 
 ### Ajouté (Jonas, 08/12/2026 : « une catégorie RH & Planning avec sous-menu RH et dessus onglet CP voir en temps réel, données sur les mois précédents, en cours etc., plusieurs infos importantes pour un RH, lissage voir leur bande d'heures en cours, possible aussi de modifier ou reporter après l'année décembre » ; « les demandes d'acompte aussi à traiter etc. et suivi » ; maquette validée « Oui, code comme ça »)

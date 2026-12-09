@@ -78,7 +78,7 @@ describe("Documents RH", () => {
     expect(r.fileName).toMatch(/^certificat-de-travail-/);
     await expect(generateHrDocument(as("chef"), emp, "attestation", null)).rejects.toThrow(PermissionDeniedError);
     await expect(availableDocuments(B.ctx, emp)).rejects.toThrow(HrDocumentError);
-    const appr = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Zoé", birthName: "Fictive", contract: { kind: "apprentissage", startDate: "2026-09-01", endDate: "2028-08-31", position: "Apprentie", hourlyRateGross: "7" } })).id;
+    const appr = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Zoé", birthName: "Fictive", contract: { kind: "apprentissage", startDate: "2026-09-01", endDate: "2028-08-31", position: "Apprentie", weeklyHours: "35", hourlyRateGross: "7" } })).id;
     const d = await availableDocuments(A.ctx, appr);
     expect(d[0]!.blocked).toMatch(/Cerfa/);
   });

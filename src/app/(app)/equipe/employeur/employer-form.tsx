@@ -48,9 +48,9 @@ export function EmployerForm({ establishmentId, values, compact = false }: { est
         {f("city", "Ville")}
       </fieldset>}
       <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
-        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Organismes (facultatif, repris dans les contrats)</legend>
-        {f("urssaf", "URSSAF de rattachement", { placeholder: "Ex. URSSAF Île-de-France" })}
-        {f("urssafNumber", "Numéro de cotisant URSSAF")}
+        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Organismes (repris dans les contrats ; URSSAF obligatoire pour les contrats)</legend>
+        {f("urssaf", "URSSAF de rattachement", { placeholder: "Ex. URSSAF Île-de-France" }, true)}
+        {f("urssafNumber", "Numéro de cotisant URSSAF", { placeholder: "Sur vos courriers ou votre compte URSSAF" }, true)}
         {f("pensionFund", "Caisse de retraite complémentaire (nom et adresse)")}
         {f("welfareFund", "Prévoyance (nom et adresse)")}
         {f("healthInsurer", "Complémentaire santé (mutuelle)")}

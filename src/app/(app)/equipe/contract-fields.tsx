@@ -133,7 +133,7 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
         <Select id={`${prefix}k-meal`} name={prefix + "mealBenefit"} defaultValue={initial?.mealBenefit ?? "nature"}>{MEAL_BENEFITS.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}</Select>
       </div>
       <div className="sm:col-span-2">
-        <Label htmlFor={`${prefix}k-weeklyHours`}>Heures du contrat par semaine</Label>
+        <Label htmlFor={`${prefix}k-weeklyHours`} required>Heures du contrat par semaine</Label>
         <div className="flex flex-wrap items-center gap-2">
           {["35", "39", "42"].map((h) => (
             <button key={h} type="button" onClick={() => onPay("weeklyHours", h)} data-hours={h}

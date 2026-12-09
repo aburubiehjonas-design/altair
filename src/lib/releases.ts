@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.296.0",
+    date: "2026-12-09",
+    title: "Contrats : tout se complète depuis Structure et administration",
+    highlights: [
+      { text: "Générer un document : chaque information manquante est un lien qui vous mène directement à l'endroit où la saisir (établissement, contrat ou fiche du salarié).", href: "/equipe" },
+      { text: "Structure et administration montre, pour chaque établissement, ce qu'il manque pour remplir les contrats (représentant, URSSAF, numéro de cotisant…).", href: "/administration" },
+      { text: "L'URSSAF de rattachement est proposée d'après le code postal du restaurant, et la durée hebdomadaire est demandée dès la saisie du contrat." },
+    ],
+  },
+  {
     version: "0.295.0",
     date: "2026-12-08",
     title: "RH & Planning : le sous-menu RH",

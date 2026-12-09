@@ -3,6 +3,8 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { mfaAvailable, hasPermission, ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { listCompanies, listEstablishments } from "@/lib/services/structure";
+import { getEmployer } from "@/lib/services/hr-documents";
+import { contractMentionsMissing } from "@/lib/team/documents";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { CompanyEditForm, CompanyForm, DeleteHoldingButton, EstablishmentForm, HoldingForm } from "./forms";
 import { canDeleteHolding, canDeleteStructure } from "@/lib/services/structure-deletion-rights";
@@ -22,6 +24,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   // l'écran de confirmation le signale.
   const [mayDelete, mayDeleteHolding] = await Promise.all([canDeleteStructure(s.ctx), canDeleteHolding(s.ctx)]);
   const name = new Map(companies.map((c) => [c.id, c.legalName]));
+  // v0.296 : mentions employeur réclamées par les contrats, par établissement (lien direct pour les compléter).
+  const contractNeeds = new Map(canManage && hasPermission(s.ctx, "team.manage") ? await Promise.all(ests.map(async ({ e }) =>
+    [e.id, await getEmployer(s.ctx, e.id).then((x) => contractMentionsMissing(x.employer)).catch(() => [] as string[])] as const)) : []);
   const members = hasPermission(s.ctx, "members.manage") ? await listMembers(s.ctx) : null;
   const mfa = members && mfaAvailable() ? await getMfaPolicy(s.ctx) : null;
   const canAudit = hasPermission(s.ctx, "audit.view");
@@ -78,6 +83,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <p className="font-semibold text-fg">{e.name} <span className="text-xs font-normal capitalize text-muted">· {e.kind}</span></p>
                   <p className="text-xs text-muted">{[e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") || "Adresse non renseignée"} · {companyName}</p>
                   <p className="text-xs text-muted">SIRET {e.siret ?? "non renseigné"} · APE {e.apeCode ?? "non renseigné"} · {e.idcc ? `IDCC ${e.idcc}` : "convention non renseignée"}</p>
+                  {(contractNeeds.get(e.id)?.length ?? 0) > 0 && (
+                    <p className="mt-2 rounded-[10px] border border-[#F3D9AE] bg-[#FFF6E8] px-3 py-2 text-xs text-[#7A4B00]" data-contract-needs={e.name}>
+                      Pour remplir les contrats, il manque : {contractNeeds.get(e.id)!.join(", ")}. <Link href={`/administration/etablissements/${e.id}#mentions-employeur`} className="font-semibold underline">Compléter</Link>
+                    </p>
+                  )}
                   {canManage && <Link href={`/administration/etablissements/${e.id}`} className="mr-2 mt-3 inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-edit-establishment={e.name}>Modifier la fiche</Link>}
                   {mayDelete && <Link href={`/administration/etablissements/${e.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-[13px] font-semibold text-danger hover:bg-danger/8" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>}
                 </li>
