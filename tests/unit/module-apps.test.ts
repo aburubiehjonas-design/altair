@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { MODULE_APPS, moduleAppMetadata, moduleIcon, moduleManifest } from "@/lib/pwa/module-apps";
+import { isCentralPurchasingPath } from "@/lib/purchasing/central";
 import { loginUrlFor, safeReturnPath } from "@/lib/auth/return-path";
 
 const root = path.resolve(__dirname, "../..");
@@ -13,7 +14,9 @@ describe("Une application installable par module", () => {
     expect(new Set([...ids, general.id]).size).toBe(ids.length + 1);
     for (const app of MODULE_APPS) {
       const m = moduleManifest(app);
-      expect(m.start_url).toBe(`/${app.code}`);
+      expect(m.start_url === `/${app.code}` || m.start_url.startsWith(`/${app.code}/`)).toBe(true);
+      // Page de départ ouverte à tous les comptes du module (v0.297 : /achats, réservé à l'administration, donnait 404).
+      expect(isCentralPurchasingPath(m.start_url), app.code).toBe(false);
       expect(m.display).toBe("standalone");
       expect(m.short_name.length).toBeLessThanOrEqual(12);
       expect(m.icons.some((i) => i.purpose === "maskable")).toBe(true);
@@ -81,6 +84,9 @@ describe("Applis séparées sur un téléphone appairé (v0.267)", () => {
     expect(moduleAppForPath("/haccp/releves")?.code).toBe("haccp");
     expect(moduleAppForPath("/mon-planning")?.code).toBe("mon-planning");
     expect(moduleAppForPath("/planning")?.code).toBe("planning");
+    expect(moduleAppForPath("/achats")?.code).toBe("achats");
+    expect(moduleAppForPath("/achats/catalogue")?.code).toBe("achats");
+    expect(moduleAppForPath("/achatsx")).toBeNull();
     expect(moduleAppForPath("/equipe")).toBeNull();
   });
   it("distingue les pages du module de l'appareil de celles d'un autre module", async () => {
