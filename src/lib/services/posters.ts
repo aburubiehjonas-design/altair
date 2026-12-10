@@ -91,7 +91,7 @@ export async function createPoster(ctx: AccessContext, input: { establishmentId:
   if (date && !isDate(date)) throw new PosterError("Date invalide.");
   if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new PosterError("Heure invalide (ex. 21:00).");
   const e = await requireEstablishment(ctx, input.establishmentId, dbx);
-  // v0.312 : modèle choisi avec un fond d'affiche (vignette de la catégorie) : l'affiche part avec ce fond.
+  // v0.313 : modèle choisi avec un fond d'affiche (vignette de la catégorie) : l'affiche part avec ce fond.
   let backgroundId: string | null = null;
   if (input.backgroundId?.trim()) {
     try { backgroundId = (await requireBackground(ctx, e.id, input.backgroundId.trim(), {}, dbx)).id; } catch (err) { if (err instanceof BackgroundError) throw new PosterError(err.message); throw err; }

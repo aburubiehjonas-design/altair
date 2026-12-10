@@ -275,7 +275,7 @@ export function readPrompt(prompt: string, today: string): PromptReading {
   // « police manuscrite », « écriture ardoise »… : une des polices gratuites (v0.275), avant les mots d'ambiance.
   const namedFont = /\b(?:police|ecriture|typo\w*) (manuscrite|ardoise|craie|retro|condensee|affiche|impact|chic|elegante|geometrique|decontractee|romaine|nette|douce|carnet|calligraphie|calligraphiee|enseigne|ludique|grasse|technique|signature|feutre|bistrot|pinceau|arcade|western|gourmande|boudoir)\b/.exec(f)?.[1];
   const NAMED: Record<string, PosterFont> = { manuscrite: "manuscrite", ardoise: "ardoise", craie: "ardoise", retro: "retro", condensee: "condensee", affiche: "affiche", impact: "impact", chic: "chic", elegante: "elegante", geometrique: "geometrique", decontractee: "plage",
-    // v0.312 : 20 polices de plus, appelées par leur nom.
+    // v0.313 : 20 polices de plus, appelées par leur nom.
     romaine: "romaine", nette: "nette", douce: "douce", carnet: "carnet", calligraphie: "calligraphie", calligraphiee: "calligraphie", enseigne: "enseigne", ludique: "ludique",
     grasse: "grasse", technique: "technique", signature: "signature", feutre: "feutre", bistrot: "bistrot", pinceau: "pinceau", arcade: "arcade", western: "western", gourmande: "gourmande", boudoir: "boudoir" };
   if (namedFont) r.font = NAMED[namedFont];

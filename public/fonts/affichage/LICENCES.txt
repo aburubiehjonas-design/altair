@@ -2,7 +2,7 @@ Polices de l'Affichage ALTAIR, licence SIL Open Font License 1.1. Source : https
 Sous-ensembles (caractères latins, graisse fixée) sauf Abril Fatface et Lobster, fournies telles quelles (nom de police réservé).
 Fichiers : affiche = Bebas Neue, ardoise = Amatic SC, chic = Abril Fatface, condensee = Oswald, elegante = Cormorant Garamond, geometrique = Montserrat, impact = Anton, manuscrite = Dancing Script, plage = Pacifico, retro = Lobster.
 
-Ajout du 10/12/2026 (v0.312), même source. Sous-ensembles (caractères latins, graisse fixée) sauf DM Serif Display, Kaushan Script, Righteous, Alfa Slab One, Lilita One, Yeseva One et Sacramento, fournies telles quelles (nom de police réservé). Satisfy et Permanent Marker : licence Apache 2.0.
+Ajout du 10/12/2026 (v0.313), même source. Sous-ensembles (caractères latins, graisse fixée) sauf DM Serif Display, Kaushan Script, Righteous, Alfa Slab One, Lilita One, Yeseva One et Sacramento, fournies telles quelles (nom de police réservé). Satisfy et Permanent Marker : licence Apache 2.0.
 Fichiers : romaine = Cinzel, nette = Poppins, douce = Nunito, carnet = Caveat, calligraphie = Great Vibes, enseigne = Bungee, ludique = Fredoka, grasse = Archivo Black, technique = Space Grotesk, signature = Satisfy (licence Apache 2.0), feutre = Permanent Marker (licence Apache 2.0), mode = Bodoni Moda, bistrot = Playball, titre = DM Serif Display, pinceau = Kaushan Script, arcade = Righteous, western = Alfa Slab One, gourmande = Lilita One, boudoir = Yeseva One, fine = Sacramento.
 
 ==================== cormorantgaramond ====================

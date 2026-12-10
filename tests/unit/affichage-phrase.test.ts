@@ -204,7 +204,7 @@ describe("Affichage v0.275 : polices gratuites", () => {
     expect(() => parseStyle({ ...st, fontTitre: "comic" })).toThrow(/Police invalide/);
     expect(readPrompt("brunch dimanche, police manuscrite", TODAY).font).toBe("manuscrite");
     expect(readPrompt("plat du jour écriture ardoise", TODAY).font).toBe("ardoise");
-    expect(readPrompt("brunch dimanche, police calligraphie", TODAY).font).toBe("calligraphie"); // v0.312
+    expect(readPrompt("brunch dimanche, police calligraphie", TODAY).font).toBe("calligraphie"); // v0.313
     expect(POSTER_FONT_GROUPS.flatMap((g) => g.fonts).sort()).toEqual(Object.keys(POSTER_FONTS).sort());
     expect(readPrompt("happy hour style rétro", TODAY).font).toBe("classique");
   });

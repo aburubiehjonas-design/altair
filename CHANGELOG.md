@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.312.0] — 10/12/2026 — Affichage : 20 polices de plus en liste déroulante, modèles avec vos fonds
+## [0.313.0] — 10/12/2026 — Affichage : 20 polices de plus en liste déroulante, modèles avec vos fonds
 
 ### Modifié (Jonas, 10/12/2026 : « dans Affichage : les polices dans menu déroulant et ajouter 20 polices de plus » ; « dans Affichage modèles mettre un aperçu des images mises sur chaque catégorie pour déjà afficher mes images »)
 - **Polices** : « Police des textes » et « Police du titre » deviennent deux listes déroulantes rangées en Standard, Avec empattement, Sans empattement et Manuscrites ; chaque nom est écrit dans sa police (le choix aussi).

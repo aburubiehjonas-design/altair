@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Affichage : polices en liste déroulante, 20 polices OFL de plus, vignettes des modèles avec les fonds de la catégorie (v0.312).
+- [x] Affichage : polices en liste déroulante, 20 polices OFL de plus, vignettes des modèles avec les fonds de la catégorie (v0.313).
 - [x] Ma carte : police d'origine gardée (extraite du PDF), Annuler / Rétablir et Ctrl+Z / Ctrl+Y (v0.311).
 - [x] Admin ALTAIR : icône de chaque famille de produits choisie dans la Base Achats, affichée chez tous les restaurants (v0.308).
 - [x] Admin ALTAIR : changer de restaurant sous le logo (tous les clients), équipe avec pôle Marketing et restaurants confiés, sans Administration (v0.307).

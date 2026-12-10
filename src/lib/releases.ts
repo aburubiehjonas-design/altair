@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.312.0",
+    version: "0.313.0",
     date: "2026-12-10",
     title: "Affichage : 20 polices de plus en liste déroulante, modèles avec vos fonds",
     highlights: [

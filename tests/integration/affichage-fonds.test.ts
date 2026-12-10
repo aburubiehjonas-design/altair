@@ -95,7 +95,7 @@ describe("fonds d'affiche partagés (v0.270)", () => {
     expect(audit.map((r) => r.a)).toEqual(expect.arrayContaining(["platform.poster_background_add", "platform.poster_background_update", "platform.poster_background_archive"]));
   });
 
-  it("v0.312 : un modèle choisi depuis sa vignette part avec le fond de sa catégorie ; fond d'un autre restaurant refusé", async () => {
+  it("v0.313 : un modèle choisi depuis sa vignette part avec le fond de sa catégorie ; fond d'un autre restaurant refusé", async () => {
     const id = await createPoster(A.ctx, { establishmentId: gastro, template: "saint_valentin", backgroundId: tous });
     expect((await getPoster(A.ctx, id)).backgroundId).toBe(tous);
     expect((await getPoster(A.ctx, await createPoster(A.ctx, { establishmentId: gastro, template: "brunch", backgroundId: "" }))).backgroundId).toBeNull();
