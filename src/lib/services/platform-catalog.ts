@@ -201,7 +201,7 @@ export async function updateCatalogItemUnscoped(userId: string, id: string, inpu
 }
 
 /**
- * Ranger plusieurs produits dans une même famille d'un coup (v0.314, demande du porteur du 10/12/2026 : « mettre plusieurs
+ * Ranger plusieurs produits dans une même famille d'un coup (v0.315, demande du porteur du 10/12/2026 : « mettre plusieurs
  * produits dans une seule et même famille en cochant les produits »). Chaque produit suit la même règle qu'une modification
  * une à une (report chez les restaurants qui n'ont pas changé le champ, journal d'audit). Famille vide = « Sans famille ».
  */

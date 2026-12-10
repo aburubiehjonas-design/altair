@@ -9,7 +9,7 @@ export const BULK_FORM = "bulk-family";
 const boxes = () => [...document.querySelectorAll<HTMLInputElement>(`input[form="${BULK_FORM}"][name="ids"]`)];
 
 /**
- * Ranger plusieurs produits dans une même famille (v0.314) : les cases des produits appartiennent à ce formulaire
+ * Ranger plusieurs produits dans une même famille (v0.315) : les cases des produits appartiennent à ce formulaire
  * (attribut `form`) ; la barre apparaît en bas dès qu'un produit est coché.
  */
 export function BulkFamily({ families }: { families: string[] }) {

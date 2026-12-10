@@ -17,12 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.314.0",
+    version: "0.315.0",
     date: "2026-12-10",
     title: "Base Achats : ranger plusieurs produits d'un coup, bouton « Tout afficher »",
     highlights: [
       { text: "Base Achats : cochez des produits, choisissez une famille en bas de l'écran et rangez-les tous d'un coup." },
       { text: "« Tout afficher » à côté des numéros de page : Base Achats, Commander, mercuriales, avis et nouveautés. « Par pages » revient aux pages." },
+    ],
+  },
+  {
+    version: "0.314.0",
+    date: "2026-12-10",
+    title: "Site public : prêt pour Google Search Console",
+    fixes: ["La page d'accueil publique pouvait afficher une erreur au lieu du site : corrigé, et chaque mise en ligne la contrôle désormais."],
+    highlights: [
+      { text: "Le site public porte la balise de vérification Google : il peut être déclaré dans Google Search Console, avec son plan du site." },
     ],
   },
   {

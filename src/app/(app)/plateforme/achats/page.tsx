@@ -71,7 +71,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
   // v0.242 : 20 produits par page (demande du porteur) et un seul formulaire de modification ouvert (900 produits donnaient 12 Mo de page : le clic semblait ne rien faire).
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1));
-  // « Tout afficher » (v0.314, demande du porteur du 10/12/2026) : tous les produits de la recherche ou de la famille.
+  // « Tout afficher » (v0.315, demande du porteur du 10/12/2026) : tous les produits de la recherche ou de la famille.
   const showAll = sp.page === "tout";
   const pageRows = showAll ? shown : shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const groups = families.map((f) => ({ family: f, rows: pageRows.filter((i) => (i.family ?? NO_FAMILY) === f) })).filter((g) => g.rows.length);

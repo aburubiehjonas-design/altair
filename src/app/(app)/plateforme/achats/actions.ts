@@ -205,7 +205,7 @@ export async function setFamilyIconAction(_p: FormState, f: FormData): Promise<F
   } catch (e) { return fail(e); }
 }
 
-/** Ranger les produits cochés dans une même famille (v0.314). */
+/** Ranger les produits cochés dans une même famille (v0.315). */
 export async function setCatalogItemsFamilyAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await manager();
   const ids = f.getAll("ids").map(String);

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, List } from "lucide-react";
 import { cn } from "./cn";
 
-/** Lien « Tout afficher » / « Par pages » placé à côté des pages (v0.314, demande du porteur du 10/12/2026). */
+/** Lien « Tout afficher » / « Par pages » placé à côté des pages (v0.315, demande du porteur du 10/12/2026). */
 export type ShowAll = { href: string; active: boolean; pagedHref: string };
 
 export const showAllClass = "inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-border bg-surface px-4 text-[15px] font-semibold text-accent shadow-xs hover:border-accent";

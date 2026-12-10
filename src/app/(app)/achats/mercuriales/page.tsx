@@ -61,7 +61,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const total = view === "produits" ? products.length : rows.length;
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const current = Math.min(Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1), pages);
-  // « Tout afficher » (v0.314, demande du porteur) : toutes les lignes sur une seule page.
+  // « Tout afficher » (v0.315, demande du porteur) : toutes les lignes sur une seule page.
   const showAll = sp.page === "tout";
   const pageProducts = showAll ? products : products.slice((current - 1) * PAGE, current * PAGE);
   const pageRows = showAll ? rows : rows.slice((current - 1) * PAGE, current * PAGE);

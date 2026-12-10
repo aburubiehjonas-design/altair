@@ -17,6 +17,8 @@ export const metadata: Metadata = {
   description: "ALTAIR réunit l'HACCP, le planning, la pointeuse, les achats, les stocks et la communication de votre restaurant dans un seul logiciel gratuit, sans abonnement, sur ordinateur, tablette et téléphone.",
   keywords: ["logiciel restaurant gratuit", "logiciel HACCP gratuit", "planning restaurant gratuit", "pointeuse restaurant", "gestion des stocks restaurant", "commandes fournisseurs", "fiches techniques", "ALTAIR"],
   robots: { index: true, follow: true },
+  // Balise de vérification Google Search Console fournie par le porteur (10/12/2026). Valeur publique, pas un secret.
+  verification: { google: "Olm8kMPRwORjKMYzd2WNXpEaLp2RrclNl-7MdP4WDTQ" },
   alternates: { canonical: "/" },
   openGraph: { type: "website", locale: "fr_FR", siteName: "ALTAIR", title: "ALTAIR — Tout votre restaurant. Un seul système. 0 €, à vie.", description: "L'HACCP, le planning, la pointeuse, les achats et la communication de votre restaurant dans un seul logiciel gratuit.", images: [{ url: "/site/haccp-d.webp", width: 1600, height: 1000, alt: "Le tableau de bord HACCP d'ALTAIR" }] },
   twitter: { card: "summary_large_image" },

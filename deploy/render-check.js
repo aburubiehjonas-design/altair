@@ -59,6 +59,19 @@ async function main() {
         console.log(`cas ${n} ${page} : ${status || "sans réponse"}${digest ? ` digest=${digest}` : ""}${bad ? " ÉCHEC" : " ok"}`);
       }
     }
+    // Site public (v0.314) : la page d'accueil sans session, telle que la voient un visiteur et Google.
+    for (const page of ["/", "/sitemap.xml"]) {
+      checked++;
+      let status = 0;
+      try {
+        const res = await fetch(BASE + page, { headers: { "x-forwarded-proto": "https" }, redirect: "manual", signal: AbortSignal.timeout(90_000) });
+        status = res.status;
+        await res.text();
+      } catch { /* sans réponse */ }
+      const bad = status !== 200;
+      if (bad) failures++;
+      console.log(`public ${page} : ${status || "sans réponse"}${bad ? " ÉCHEC" : " ok"}`);
+    }
   } finally {
     if (ids.length) await db.query("delete from sessions where id = any($1) and user_agent = $2", [ids, UA]).catch(() => {});
     await db.end().catch(() => {});

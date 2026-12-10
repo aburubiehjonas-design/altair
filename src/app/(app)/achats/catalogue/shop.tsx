@@ -129,7 +129,7 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
   }, [base, items, families, familyIcons]);
   // Pages de 50 produits (demande du porteur, 07/12) : catégorie choisie, puis Précédent · n / N · Suivant.
   const [page, setPage] = useState(1);
-  // « Tout afficher » (v0.314, demande du porteur du 10/12/2026) : tous les produits de la catégorie choisie d'un coup.
+  // « Tout afficher » (v0.315, demande du porteur du 10/12/2026) : tous les produits de la catégorie choisie d'un coup.
   const [showAll, setShowAll] = useState(false);
   useEffect(() => { setPage(1); }, [dq, filter, onlySup, favOnly]);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE));
