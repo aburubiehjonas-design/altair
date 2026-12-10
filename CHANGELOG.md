@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.306.0] — 10/12/2026 — RH & Planning : la ligne RH tout en bas
+
+### Modifié (Jonas, 10/12/2026 : « RH & Planning, ligne RH tout en bas »)
+- Menu de la catégorie RH & Planning (`src/lib/shell/categories.ts`) : l'entrée « RH » (module `rh-suivi`, `/rh`) passe en dernière position. Ordre : Planning, Équipe, Pointeuse, (Challenges), RH. Aucune migration.
+
 ## [0.302.0] — 10/12/2026 — Base Achats : fournisseurs, mercuriales et prix par établissement
 
 ### Ajouté (Jonas, 10/12/2026 : « différencier les établissements inscrits avec chacun sa mercuriale et ses fournisseurs et prix » ; maquette validée, choix « Oui, prix copiés au départ »)

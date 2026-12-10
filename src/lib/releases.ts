@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.306.0",
+    date: "2026-12-10",
+    title: "RH & Planning : la ligne RH tout en bas",
+    highlights: [
+      { text: "Dans le menu RH & Planning, la ligne « RH » est maintenant la dernière, sous Planning, Équipe et Pointeuse.", href: "/rh" },
+    ],
+  },
+  {
     version: "0.302.0",
     date: "2026-12-10",
     title: "Base Achats : fournisseurs et prix par établissement",
