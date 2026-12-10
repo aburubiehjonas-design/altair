@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.300.0] — 10/12/2026 — DPAE : fichier officiel et envoi de test par l'API URSSAF
+
+### Ajouté (Jonas, 10/12/2026 : réponse de l'assistance DPAE API de l'URSSAF à sa demande d'habilitation)
+- Documentation lue le 10/12/2026 : les 3 PDF de https://www.dpae-edi.urssaf.fr/ (principes, guide d'implémentation, FAQ), le guide de l'API DSN v6.9 (net-entreprises.fr) et le format XML de https://www.due.urssaf.fr/declarant/upload.jsf (schéma DUE_Upload.xsd).
+- `src/lib/team/dpae-xml.ts` : fichier DPAE au format XML 120 (ordre et longueurs du schéma, texte en majuscules sans accents, ISO-8859-1), contrôles de norme de l'URSSAF avec leurs codes (02, 03, 05 à 08, 31 à 35, 38, 43, 46, 47, 50), contrôle de la clé du NIR. Indicateur 1 (test) ou 120 (réel).
+- `src/lib/integrations/dpae.ts` : client de l'API DPAE (jeton sur https://mon.urssaf.fr/authentifier_dpae, service 25, dépôt sur https://depot.dpae-edi.urssaf.fr/deposer-dsn/1.0/, liste et téléchargement des retours). Identifiants de l'abonné urssaf.fr uniquement dans `.env.local` (`DPAE_URSSAF_SIRET`, `DPAE_URSSAF_NOM`, `DPAE_URSSAF_PRENOM`, `DPAE_URSSAF_MOTDEPASSE`). **Envoi réel verrouillé dans le code** (`DPAE_REAL_SENDING_UNLOCKED = false`), aucune variable ne le lève.
+- Fiche salarié › Contrats › DPAE : « Envoyer une DPAE de test » (indicateur 1, rien n'est enregistré comme embauche) et « Voir les retours du test » ; journalisé (`dpae.test_send`).
+- Mentions employeur : « Code URSSAF (DPAE) » et « Code du service de santé au travail (DPAE) » (réglages RH de la société, sans migration).
+- Tests : `tests/unit/dpae-xml.test.ts`. Aucune migration. Aucun appel réel fait à l'URSSAF.
+
 ## [0.299.0] — 09/12/2026 — ALTAIR, idée originale de Jonas depuis 2021
 
 ### Modifié (Jonas, 09/12/2026 : « ALTAIR c'est une idée originale de Jonas depuis 2021 […] pas mettre de 2026, seulement 2021 »)

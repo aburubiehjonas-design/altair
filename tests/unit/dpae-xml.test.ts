@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import { buildDpaeXml, dpaeXmlCheck, latin1Bytes, nirKeyValid, splitNir, urssafText, type DpaeXmlInput } from "@/lib/team/dpae-xml";
+import {
+  DPAE_API, DPAE_REAL_SENDING_UNLOCKED, authBody, authenticate, deposit, downloadReturn, dpaeCredentials, dpaeTransportStatus, extractFluxId, listReturns, parseReturns,
+} from "@/lib/integrations/dpae";
+
+// Données fictives uniquement (aucun vrai salarié, aucun vrai identifiant).
+const base: DpaeXmlInput = {
+  employer: { siret: "12345678900007", legalName: "Exemple Café SAS", apeCode: "56.10A", urssafCode: "999", street: "1 rue de l'Exemple", postalCode: "75011", city: "Paris" },
+  employee: { birthName: "Fictivé", usualName: "Fictivé", firstName: "Léa Marie", gender: "F", nir: "2 95 03 69 123 456 51", birthDate: "1995-03-01", birthPlace: "Lyon", birthDepartment: "69" },
+  contract: { nature: "CDI", startDate: "2026-12-14", hireTime: "09:30", endDate: null, healthServiceCode: "123", trialDays: 60 },
+};
+const today = "2026-12-10";
+
+describe("Fichier DPAE officiel (XML format 120)", () => {
+  it("fiche complète : aucun contrôle en échec", () => {
+    expect(dpaeXmlCheck(base, today)).toEqual([]);
+  });
+
+  it("fichier de test : indicateur 1, balises dans l'ordre du schéma, texte normalisé", () => {
+    const xml = buildDpaeXml(base, { test: true, today });
+    expect(xml).toMatch(/^<\?xml version="1.0" encoding="ISO-8859-1"\?>/);
+    expect(xml).toContain("<FR_DUE_Upload.Test.Indicator>1</FR_DUE_Upload.Test.Indicator>");
+    expect(xml).toContain("<rxorg:FR_Organization.APE.Code>5610A</rxorg:FR_Organization.APE.Code>");
+    expect(xml).toContain("<rxpers:FR_PersonIdentity.Surname.Text>FICTIVE</rxpers:FR_PersonIdentity.Surname.Text>");
+    expect(xml).not.toContain("UsualName"); // nom d'usage identique au nom de naissance
+    expect(xml).toContain("<rxpers:FR_PersonIdentity.ChristianName.Text>LEA</rxpers:FR_PersonIdentity.ChristianName.Text>");
+    expect(xml).toContain("<rxpers:FR_PersonIdentity.ChristianName.Text>MARIE</rxpers:FR_PersonIdentity.ChristianName.Text>");
+    expect(xml).toContain("<rxpers:FR_PersonIdentity.Sex.Code>2</rxpers:FR_PersonIdentity.Sex.Code>");
+    expect(xml).toContain("<rxpers:FR_NNI.NIR.Identifier>2950369123456</rxpers:FR_NNI.NIR.Identifier>");
+    expect(xml).toContain("<rxpers:FR_NNI.NIRKey.Text>51</rxpers:FR_NNI.NIRKey.Text>");
+    expect(xml).toContain("<FR_Contract.StartContract.Time>09:30:00</FR_Contract.StartContract.Time>");
+    expect(xml).not.toContain("EndContract"); // CDI
+    expect(xml).toContain("<FR_Contract.TrialTime.Text>60</FR_Contract.TrialTime.Text>");
+    expect(xml).toContain("<rxpadr:FR_PostalAddress.StreetDesignation.Text>1 RUE DE L&apos;EXEMPLE</rxpadr:FR_PostalAddress.StreetDesignation.Text>");
+    const order = ["Test.Indicator", "SIRET.Identifier", "Designation.Text", "APE.Code", "URSSAF.Code", "StreetDesignation", "Town.Text", "Postal.Code",
+      "Surname.Text", "ChristianName", "Sex.Code", "NIR.Identifier", "Birth.Date", "Birth.Town", "Birth_Department", "StartContract.Date", "StartContract.Time", "Nature.Code", "HealthService", "TrialTime"];
+    const pos = order.map((t) => xml.indexOf(t));
+    expect(pos.every((p) => p > 0)).toBe(true);
+    expect([...pos].sort((a, b) => a - b)).toEqual(pos);
+    expect(() => latin1Bytes(xml)).not.toThrow();
+  });
+
+  it("déclaration réelle seulement sur demande explicite (120) ; CDD avec date de fin", () => {
+    const xml = buildDpaeXml({ ...base, contract: { ...base.contract, nature: "CDD", endDate: "2027-03-31", trialDays: null } }, { test: false, today });
+    expect(xml).toContain("<FR_DUE_Upload.Test.Indicator>120</FR_DUE_Upload.Test.Indicator>");
+    expect(xml).toContain("<FR_Contract.EndContract.Date>2027-03-31</FR_Contract.EndContract.Date>");
+    expect(xml).not.toContain("TrialTime");
+  });
+
+  it("contrôles de l'URSSAF : chaque rubrique manquante avec son code, rien n'est inventé", () => {
+    const codes = (x: DpaeXmlInput) => dpaeXmlCheck(x, today).map((a) => a.code);
+    expect(codes({ ...base, employer: { ...base.employer, urssafCode: null } })).toEqual(["02"]);
+    expect(codes({ ...base, contract: { ...base.contract, healthServiceCode: null } })).toEqual(["50"]);
+    expect(codes({ ...base, contract: { ...base.contract, hireTime: null } })).toEqual(["35"]);
+    expect(codes({ ...base, contract: { ...base.contract, startDate: "2028-01-01" } })).toEqual(["35"]);
+    expect(codes({ ...base, contract: { ...base.contract, nature: "CDD", endDate: null } })).toEqual(["46"]);
+    expect(codes({ ...base, employee: { ...base.employee, birthDepartment: null } })).toEqual(["47"]);
+    expect(codes({ ...base, employee: { ...base.employee, nir: "2 95 03 69 123 456 52" } })).toEqual(["38"]);
+    expect(codes({ ...base, employee: { ...base.employee, gender: "M" } })).toEqual(["38"]); // NIR féminin
+    expect(codes({ ...base, employee: { ...base.employee, nir: null } })).toEqual([]); // NIR facultatif
+    expect(codes({ ...base, employer: { ...base.employer, postalCode: "7501" } })).toEqual(["07"]);
+    expect(() => buildDpaeXml({ ...base, employer: { ...base.employer, urssafCode: null } }, { test: true, today })).toThrow(/Code URSSAF/);
+  });
+
+  it("NIR : 13 ou 15 caractères, Corse 2A/2B, clé contrôlée", () => {
+    expect(splitNir("2 95 03 69 123 456 51")).toEqual({ id: "2950369123456", key: "51" });
+    expect(splitNir("2950369123456")).toEqual({ id: "2950369123456", key: null });
+    expect(splitNir("12345")).toBeNull();
+    expect(nirKeyValid("2950369123456", "51")).toBe(true);
+    expect(splitNir("1 85 05 2A 123 456 00")?.id).toBe("185052A123456");
+  });
+
+  it("texte URSSAF : majuscules sans accents, caractères interdits retirés", () => {
+    expect(urssafText("Zoé d'Anjou-Gœthe", /[A-Z' .&-]/)).toBe("ZOE D'ANJOU-GOETHE");
+    expect(urssafText("Café « Le Sud »", /[A-Z0-9 ]/)).toBe("CAFE LE SUD");
+  });
+});
+
+describe("Connecteur API DPAE : mode test seulement", () => {
+  const env = { DPAE_URSSAF_SIRET: "12345678900007", DPAE_URSSAF_NOM: "Exemple", DPAE_URSSAF_PRENOM: "Alex", DPAE_URSSAF_MOTDEPASSE: "motdepasse-fictif" };
+
+  it("sans identifiants : préparation ; avec : test ; jamais d'envoi réel", () => {
+    expect(dpaeTransportStatus({}).mode).toBe("preparation");
+    expect(dpaeCredentials({ ...env, DPAE_URSSAF_SIRET: "123" })).toBeNull();
+    expect(dpaeTransportStatus(env).mode).toBe("test");
+    expect(DPAE_REAL_SENDING_UNLOCKED).toBe(false);
+  });
+
+  it("authentification au format de l'API DSN, service 25", async () => {
+    const body = authBody(dpaeCredentials(env)!);
+    expect(body).toBe("<identifiants><siret>12345678900007</siret><nom>Exemple</nom><prenom>Alex</prenom><motdepasse>motdepasse-fictif</motdepasse><service>25</service></identifiants>");
+    const calls: [string, RequestInit | undefined][] = [];
+    const ok = async (url: string, init?: RequestInit) => { calls.push([url, init]); return new Response("JETON123=", { status: 200 }); };
+    expect(await authenticate(dpaeCredentials(env)!, ok)).toBe("JETON123=");
+    expect(calls[0]![0]).toBe(DPAE_API.authUrl);
+    await expect(authenticate(dpaeCredentials(env)!, async () => new Response("", { status: 401 }))).rejects.toThrow(/Identifiants URSSAF refusés/);
+  });
+
+  it("dépôt : jeton en en-tête, AEE (200) ou avis de rejet (422)", async () => {
+    let auth = "";
+    const f = async (url: string, init?: RequestInit) => { auth = String((init?.headers as Record<string, string>).Authorization); expect(url).toBe(DPAE_API.depositUrl); return new Response("<aee><idflux>F1abc</idflux></aee>", { status: 200 }); };
+    const r = await deposit("JETON", new Uint8Array([60]), f);
+    expect(auth).toBe("DSNLogin jeton=JETON");
+    expect(r).toMatchObject({ accepted: true, fluxId: "F1abc" });
+    const rej = await deposit("JETON", new Uint8Array([60]), async () => new Response("<are idflux=\"F2x\"/>", { status: 422 }));
+    expect(rej).toMatchObject({ accepted: false, fluxId: "F2x" });
+    await expect(deposit("JETON", new Uint8Array([60]), async () => new Response("", { status: 500 }))).rejects.toThrow(/code 500/);
+  });
+
+  it("retours : liste lue, téléchargement limité au domaine de l'URSSAF", async () => {
+    const xml = "<retours><flux><id>F1abc</id><retour><publication>20261210103000</publication><nature>10</nature><statut>OK</statut><id>1</id><url>https://telechargement.dpae-edi.urssaf.fr/telecharger-retour/1.0/F1abc/1</url></retour><retour><nature>41</nature><statut>OK</statut><id>2</id></retour></flux></retours>";
+    expect(parseReturns(xml).map((r) => [r.nature, r.statut])).toEqual([["10", "OK"], ["41", "OK"]]);
+    expect(extractFluxId(xml)).toBe("F1abc");
+    const list = await listReturns("J", "F1abc", async (url) => { expect(url).toBe(`${DPAE_API.consultationUrl}/lister-retours-flux/1.0/F1abc`); return new Response(xml); });
+    expect(list).toHaveLength(2);
+    await expect(listReturns("J", "../x", async () => new Response(""))).rejects.toThrow(/invalide/);
+    await expect(downloadReturn("J", "https://exemple.test/x", async () => new Response(""))).rejects.toThrow(/refusé/);
+  });
+});

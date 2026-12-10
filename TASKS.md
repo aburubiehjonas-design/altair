@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] DPAE : fichier officiel XML et envoi de test par l'API URSSAF, envoi réel verrouillé (v0.300).
+- [ ] DPAE : envoi réel par l'API (lot 2), après tests réussis et accord de Jonas.
 - [x] Contrats : informations manquantes cliquables, mentions employeur à compléter signalées dans Structure et administration, URSSAF déduite du code postal, durée hebdomadaire obligatoire (v0.298).
 - [x] Achats : numéro client par établissement (Admin ALTAIR, doublons refusés, PDF) et franco minimum bloquant avec validation partielle du panier (v0.296).
 - [x] RH & Planning › RH : À surveiller, congés payés mois par mois, bande d'heures (corriger, reporter), acomptes jusqu'au versement, absences du mois (v0.295).

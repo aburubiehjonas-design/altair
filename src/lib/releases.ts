@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.300.0",
+    date: "2026-12-10",
+    title: "DPAE : premier essai de l'envoi direct à l'URSSAF",
+    highlights: [
+      { text: "ALTAIR fabrique maintenant le fichier DPAE officiel de l'URSSAF depuis la fiche salarié et le contrat, en vérifiant les mêmes règles que l'URSSAF avant tout envoi." },
+      { text: "Quand le compte urssaf.fr est relié sur le serveur, le bouton « Envoyer une DPAE de test » apparaît : l'URSSAF contrôle la déclaration et répond, sans enregistrer d'embauche. La vraie déclaration se dépose encore en ligne." },
+      { text: "Mentions employeur : deux nouveaux champs, « Code URSSAF » et « Code du service de santé au travail », demandés par le fichier officiel.", href: "/equipe/employeur" },
+    ],
+  },
+  {
     version: "0.299.0",
     date: "2026-12-09",
     title: "ALTAIR, idée originale de Jonas depuis 2021",

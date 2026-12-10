@@ -12,6 +12,8 @@ export interface Employer {
   establishmentName: string; address: string | null; city: string | null;
   representativeName: string | null; representativeTitle: string | null; representativeCivility?: string | null; rcsCity?: string | null; urssafNumber?: string | null; mobilityArea?: string | null;
   urssaf: string | null; pensionFund: string | null; healthInsurer: string | null; welfareFund: string | null; occupationalHealth: string | null;
+  /** Codes du fichier DPAE officiel (v0.300). */
+  urssafCode?: string | null; occupationalHealthCode?: string | null;
 }
 export interface Person {
   gender: string | null; firstName: string; lastName: string; birthName: string; birthDate: string | null; birthPlace: string | null; birthCountry: string | null;
