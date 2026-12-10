@@ -1,7 +1,7 @@
 import { mfaAvailable } from "@/lib/auth/permissions";
 import Link from "next/link";
 import { Bell, FlaskConical, LifeBuoy, LogOut, ShieldAlert } from "lucide-react";
-import { requirePage } from "@/lib/auth/session";
+import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { unreadNotificationCount } from "@/lib/services/feedback";
 import { countPendingDrafts } from "@/lib/services/automation-drafts";
@@ -17,8 +17,10 @@ import { MODULES, isModuleStarted } from "@/lib/modules/registry";
 import { CategoryBar } from "@/components/shell/category-bar";
 import { SideTools } from "@/components/shell/side-tools";
 import { AltairMark } from "@/components/brand/logo";
-import { viewFor } from "@/lib/modules/packs";
+import { viewOf } from "@/lib/modules/packs";
 import { switchOrganizationAction } from "./actions";
+import { OrgSwitcher } from "@/components/shell/org-switcher";
+import { organizationSwitchGroups } from "./switch-groups";
 import { logoutAction } from "../login/actions";
 import { OperatorBar } from "../tablette/operator-bar";
 import { Suspense } from "react";
@@ -49,19 +51,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     limited ? 0 : countPendingDrafts(s.ctx),
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null, limited ? null : requestDashboardLayout(s.ctx)]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
-  const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewFor(s.org.modulePacks), centralPurchasing: isCentralPurchasing(s.user) });
+  const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewOf(s.org), centralPurchasing: isCentralPurchasing(s.user) });
   // Compte ALTAIR (société de test, v0.242) : le module Achats montre les établissements inscrits et la centrale, sans « Commander ».
   const categories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformSupervision: isCentralPurchasing(s.user) && s.org.isTest, purchasingManage: hasPermission(s.ctx, "purchases.manage") });
+  // Sélecteur sous le logo : ses sociétés ; équipe ALTAIR (v0.307), aussi les restaurants clients (tous pour le
+  // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
+  const switchGroups = await organizationSwitchGroups(s);
   const tools = (
     <SideTools search={nav.search} unread={notes} version={CURRENT_RELEASE.version} seenRelease={seen} platformAdmin={s.user.platformAdmin} platformTeam={s.user.platformTeam} before={<>
-      <form action={switchOrganizationAction} className="nav-extra flex min-w-0 items-center gap-1.5 pb-1">
-        <label htmlFor="org" className="sr-only">Organisation</label>
-        <select id="org" name="organizationId" defaultValue={s.org.id} title="Changer de restaurant ou de société"
-          className="h-9 min-w-0 flex-1 rounded-full border border-border bg-surface pl-3.5 font-display text-[13px] font-semibold text-fg shadow-xs">
-          {s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}{o.isDemo ? " (démo)" : ""}</option>)}
-        </select>
-        {s.orgs.length > 1 && <button className="h-9 shrink-0 rounded-full border border-border bg-surface px-3 text-xs font-medium text-muted shadow-xs hover:border-border-strong hover:text-fg" type="submit">Changer</button>}
-      </form>
+      <OrgSwitcher action={switchOrganizationAction} current={s.org.id} groups={switchGroups} back={await requestPath()} />
       {s.org.isTest && <p className="nav-extra mb-1 ml-1 inline-flex w-fit items-center rounded-full bg-info/15 px-2 py-0.5 text-[11px] font-semibold text-info" title="Société qui exploite ALTAIR : ce n'est pas un restaurant client.">Compte ALTAIR</p>}
     </>} />
   );

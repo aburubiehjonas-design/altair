@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.307.0",
+    date: "2026-12-10",
+    title: "Admin ALTAIR : passer d'un restaurant à l'autre sous le logo",
+    highlights: [
+      { text: "Compte administrateur ALTAIR : le menu sous le logo liste tous les restaurants inscrits ; choisissez-en un, RH & Planning, Achats et HACCP s'ouvrent aussitôt sur ce restaurant. Le bandeau bleu « Assistance » rappelle où vous êtes ; « Mon compte » ou « Quitter » vous ramène chez vous." },
+      { text: "Équipe Admin ALTAIR : nouveau pôle Marketing, et pour chaque membre, les restaurants qui lui sont confiés (tous, ou seulement ceux cochés)." },
+      { text: "Un membre de l'équipe a sa propre connexion, passe d'un restaurant confié à l'autre avec le même menu, et n'y voit que ses modules : jamais l'Administration du client ni la vôtre." },
+    ],
+  },
+  {
     version: "0.306.0",
     date: "2026-12-10",
     title: "RH & Planning : la ligne RH tout en bas",
