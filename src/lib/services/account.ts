@@ -37,7 +37,7 @@ export async function getSecurityStatus(userId: string, dbx: DB = defaultDb) {
   const sessions = await dbx.select({ id: schema.sessions.id, createdAt: schema.sessions.createdAt, ip: schema.sessions.ip, userAgent: schema.sessions.userAgent })
     .from(schema.sessions).where(and(eq(schema.sessions.userId, userId), gt(schema.sessions.expiresAt, new Date())));
   return {
-    email: u.email, displayName: u.displayName,
+    email: u.email, username: u.username, displayName: u.displayName,
     totpEnabledAt: u.totpEnabledAt, totpPending: !!u.totpSecretEnc && !u.totpEnabledAt,
     recoveryCodesRemaining: u.totpEnabledAt ? remaining.length : 0,
     passwordChangedAt: u.passwordChangedAt, lastLoginAt: u.lastLoginAt,
@@ -61,6 +61,41 @@ export async function changePassword(
     await tx.delete(schema.sessions).where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, input.keepSessionId)));
     await writeAudit(tx, { organizationId: null, userId, action: "account.password_changed", entityType: "user", entityId: userId, ip: meta.ip });
   });
+}
+
+/** Nom d'utilisateur (v0.303) : 3 à 30 caractères, minuscules, chiffres, point, tiret, souligné ; jamais « @ » (l'e-mail se reconnaît à lui). */
+export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
+
+/**
+ * Change l'e-mail et le nom d'utilisateur de connexion du compte (décision du porteur : aucun lien de validation).
+ * Le mot de passe actuel est redemandé. Nom d'utilisateur vide = connexion par e-mail seulement.
+ */
+export async function changeLogin(
+  userId: string, input: { current: string; email: string; username: string }, meta: Meta, dbx: DB = defaultDb,
+): Promise<{ emailChanged: boolean; usernameChanged: boolean }> {
+  const u = await loadUser(userId, dbx);
+  await requireCurrentPassword(u, input.current);
+  const email = input.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw new AccountError("Adresse e-mail invalide.");
+  const username = input.username.trim().toLowerCase();
+  if (username && !USERNAME_RE.test(username)) throw new AccountError("Nom d'utilisateur : 3 à 30 caractères, lettres minuscules sans accent, chiffres, point, tiret ou souligné (pas d'espace ni d'arobase).");
+  const emailChanged = email !== u.email.toLowerCase();
+  const usernameChanged = (username || null) !== (u.username?.toLowerCase() ?? null);
+  if (!emailChanged && !usernameChanged) throw new AccountError("Rien à changer : l'e-mail et le nom d'utilisateur sont déjà ceux-là.");
+  if (emailChanged) {
+    const [taken] = await dbx.select({ id: schema.users.id }).from(schema.users).where(and(sql`lower(${schema.users.email}) = ${email}`, ne(schema.users.id, userId))).limit(1);
+    if (taken) throw new AccountError("Cette adresse e-mail est déjà utilisée par un autre compte ALTAIR.");
+  }
+  if (usernameChanged && username) {
+    const [taken] = await dbx.select({ id: schema.users.id }).from(schema.users).where(and(sql`lower(${schema.users.username}) = ${username}`, ne(schema.users.id, userId))).limit(1);
+    if (taken) throw new AccountError("Ce nom d'utilisateur est déjà pris : choisissez-en un autre.");
+  }
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.users).set({ email, username: username || null }).where(eq(schema.users.id, userId));
+    await writeAudit(tx, { organizationId: null, userId, action: "account.login_changed", entityType: "user", entityId: userId, ip: meta.ip,
+      before: { email: u.email, username: u.username }, after: { email, username: username || null } });
+  });
+  return { emailChanged, usernameChanged };
 }
 
 /** Étape 1 : génère un secret (non actif tant qu'un code n'a pas été confirmé). */

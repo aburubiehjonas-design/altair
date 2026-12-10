@@ -4,6 +4,7 @@
 
 - [x] Affichage : polices en liste déroulante, 20 polices OFL de plus, vignettes des modèles avec les fonds de la catégorie (v0.313).
 - [x] Ma carte : police d'origine gardée (extraite du PDF), Annuler / Rétablir et Ctrl+Z / Ctrl+Y (v0.312).
+- [x] Structure et administration : carte « Mon compte » (e-mail, nom d'utilisateur, mot de passe), connexion par nom d'utilisateur, bouton « Supprimer le membre » (v0.311).
 - [x] Site public refait : accueil, pages modules, métiers, groupes, comparateur sourcé, calculateur, démonstration sans compte, sécurité, FAQ ; ouvert à Google (v0.310).
 - [ ] Site public : relire les prix du comparateur (`src/lib/site/competitors.ts`) chaque trimestre et à chaque changement d'offre d'un éditeur.
 - [x] Admin ALTAIR : icône de chaque famille de produits choisie dans la Base Achats, affichée chez tous les restaurants (v0.308).

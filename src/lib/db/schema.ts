@@ -59,6 +59,8 @@ export const organizations = pgTable("organizations", {
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull(),
+  /** Nom d'utilisateur facultatif (v0.303) : se connecter avec lui au lieu de l'e-mail. Minuscules, chiffres, point, tiret, souligné ; jamais d'arobase. */
+  username: text("username"),
   displayName: text("display_name").notNull(),
   passwordHash: text("password_hash").notNull(),
   /** Secret TOTP chiffré (AES-256-GCM, clé ALTAIR_ENCRYPTION_KEY). Présent sans totp_enabled_at = activation en attente. */
@@ -100,7 +102,7 @@ export const users = pgTable("users", {
    */
   createdByOrganizationId: uuid("created_by_organization_id").references(() => organizations.id, { onDelete: "set null" }),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex("users_email_lower_uq").on(sql`lower(${t.email})`)]);
+}, (t) => [uniqueIndex("users_email_lower_uq").on(sql`lower(${t.email})`), uniqueIndex("users_username_lower_uq").on(sql`lower(${t.username})`)]);
 
 export const sessions = pgTable("sessions", {
   /** SHA-256 du jeton ; le jeton brut n'est jamais stocké. */
