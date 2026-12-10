@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.301.0",
+    version: "0.302.0",
     date: "2026-12-10",
     title: "Base Achats : fournisseurs et prix par établissement",
     highlights: [
       { text: "Base Achats : choisissez un établissement en haut pour voir et modifier ses propres prix ; les produits restent communs, sans doublon." },
       { text: "Sur chaque fournisseur, une pastille par établissement pour l'ajouter ou le retirer." },
       { text: "Mercuriale : cochez le ou les établissements concernés, seuls leurs prix changent. Au départ, chaque établissement reprend les prix de la base." },
+    ],
+  },
+  {
+    version: "0.301.0",
+    date: "2026-12-10",
+    title: "Achats : panier tout dans l'écran du téléphone",
+    highlights: [
+      { text: "Mon panier : la date de livraison est un seul bouton ; touchez-le pour voir seulement les jours où le fournisseur peut livrer." },
+      { text: "Sur téléphone, tout le panier tient dans la largeur de l'écran : plus besoin de glisser sur le côté, même avec un nom de fournisseur très long." },
+      { text: "Un seul titre « Mon panier » en haut, des messages plus courts, et la recommandation n'apparaît que s'il manque un produit." },
     ],
   },
   {

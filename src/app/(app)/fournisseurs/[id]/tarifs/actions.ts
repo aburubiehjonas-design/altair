@@ -23,7 +23,7 @@ export type PriceImportState =
   | { status: "preview"; fileName: string; effectiveDate: string; basis: "unit" | "pack"; accounts: string[]; columns: { ref: string | null; name: string | null; price: string }; headerLine: number; rows: PreviewRow[] };
 export type ApplyState = { status: "idle" | "success" | "error"; message: string | null };
 
-/** Établissements cochés pour une mercuriale de la Base Achats (v0.301) ; aucun = tous, au prix de la base. */
+/** Établissements cochés pour une mercuriale de la Base Achats (v0.302) ; aucun = tous, au prix de la base. */
 const accountsOf = (f: FormData) => [...new Set(f.getAll("account").map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))];
 
 const fail = (e: unknown, scope: string): string => {

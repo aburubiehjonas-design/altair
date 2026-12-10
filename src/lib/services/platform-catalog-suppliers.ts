@@ -136,7 +136,7 @@ export async function hiddenSuppliers(tx: Tx | DB, organizationId: string): Prom
 }
 
 const AP = () => schema.platformOfferAccountPrices;
-/** Prix propres à un compte (v0.301) : prix de la base → prix HT de ce compte. Absent = prix de la base. */
+/** Prix propres à un compte (v0.302) : prix de la base → prix HT de ce compte. Absent = prix de la base. */
 export async function accountPrices(tx: Tx | DB, organizationId: string, offerIds?: string[]): Promise<Map<string, string>> {
   if (offerIds && !offerIds.length) return new Map();
   const rows = await tx.select({ id: AP().offerId, p: AP().priceHt }).from(AP()).where(and(eq(AP().organizationId, organizationId), offerIds ? inArray(AP().offerId, offerIds) : undefined));
@@ -239,7 +239,7 @@ export async function addSuppliersAndOffers(tx: Tx, organizationId: string, supp
     // Prix masqués pour ce restaurant (v0.262) : il les reçoit déjà masqués dans Commander.
     const H = schema.platformOfferHidden;
     const masked = new Set((await tx.select({ id: H.offerId }).from(H).where(and(eq(H.organizationId, organizationId), inArray(H.offerId, offers.map((o) => o.id))))).map((r) => r.id));
-    // Prix propre à ce compte (v0.301), sinon celui de la base.
+    // Prix propre à ce compte (v0.302), sinon celui de la base.
     const ownPrice = await accountPrices(tx, organizationId, offers.map((o) => o.id));
     const fresh: (typeof RO.$inferInsert)[] = [];
     for (const o of offers) {
@@ -332,7 +332,7 @@ async function applyRestaurantOffer(tx: Tx, r: typeof schema.supplierOffers.$inf
 
 /**
  * Reporte un prix modifié chez les restaurants qui ne l'ont pas changé ; historique et prix catalogue suivent. Un compte qui a
- * son propre prix (v0.301) le garde : seuls la référence, le libellé et le conditionnement le suivent.
+ * son propre prix (v0.302) le garde : seuls la référence, le libellé et le conditionnement le suivent.
  */
 export async function propagateOfferUpdate(tx: Tx, before: POffer, after: OfferValues, userId: string): Promise<number> {
   const RO = schema.supplierOffers;
@@ -393,7 +393,7 @@ export async function listCatalogSuppliersUnscoped(userId: string, dbx: DB = def
   for (const a of assignments) byOffer.set(a.offerId, [...(byOffer.get(a.offerId) ?? []), a.orgId]);
   const clients = await dbx.select({ id: schema.organizations.id, name: schema.organizations.name }).from(schema.organizations)
     .where(and(isNull(schema.organizations.deletedAt), eq(schema.organizations.isDemo, false), sql`${schema.organizations.modulePacks} ? 'achats'`)).orderBy(asc(sql`lower(${schema.organizations.name})`));
-  // Par compte (v0.301) : fournisseurs utilisés par chaque compte et prix propres au compte choisi.
+  // Par compte (v0.302) : fournisseurs utilisés par chaque compte et prix propres au compte choisi.
   const usedBy = await accountsBySupplier(dbx, suppliers.map((x) => x.id), clients.map((c) => c.id));
   const own = account && clients.some((c) => c.id === account) ? await accountPrices(dbx, account) : new Map<string, string>();
   return { suppliers, offers: offers.map((r) => ({ ...r.o, itemName: r.item, itemUnit: r.unit, restaurantIds: byOffer.get(r.o.id) ?? [], accountPriceHt: own.get(r.o.id) ?? null })), restaurantsPerSupplier: new Map(linked.map((r) => [r.id!, r.n])), clients, usedBy };
@@ -688,7 +688,7 @@ export async function setSupplierHiddenRestaurantsUnscoped(userId: string, suppl
   });
 }
 
-/* ───────────── Fournisseurs et prix par compte (v0.301) ───────────── */
+/* ───────────── Fournisseurs et prix par compte (v0.302) ───────────── */
 
 /** Compte abonné à Achats, sinon erreur. */
 async function loadAccount(tx: Tx | DB, organizationId: string) {
@@ -707,7 +707,7 @@ export async function accountsBySupplier(tx: Tx | DB, supplierIds: string[], org
   return out;
 }
 
-/** Établissements abonnés et ceux qui utilisent un fournisseur de la base (cases de la mercuriale, v0.301). */
+/** Établissements abonnés et ceux qui utilisent un fournisseur de la base (cases de la mercuriale, v0.302). */
 export async function supplierAccountsUnscoped(userId: string, supplierId: string, dbx: DB = defaultDb) {
   await assertCatalogManager(userId, dbx);
   if (!z.string().uuid().safeParse(supplierId).success) return { accounts: [], usedBy: [] };
@@ -727,7 +727,7 @@ export async function useSupplierForAccount(tx: Tx, base: PSupplier, organizatio
 }
 
 /**
- * Ajoute ou retire un fournisseur de la base pour un compte (v0.301, Base Achats › Fournisseurs et prix, pastilles par
+ * Ajoute ou retire un fournisseur de la base pour un compte (v0.302, Base Achats › Fournisseurs et prix, pastilles par
  * établissement). Retiré = masqué pour ce compte (fiche archivée, historique gardé), comme « Masquer pour… » (v0.288).
  */
 export async function setSupplierForAccountUnscoped(userId: string, supplierId: string, organizationId: string, use: boolean, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
@@ -747,7 +747,7 @@ export async function setSupplierForAccountUnscoped(userId: string, supplierId: 
 }
 
 /**
- * Prix d'un compte pour un prix de la base (v0.301) : enregistré, puis écrit chez ce restaurant (historique, prix catalogue).
+ * Prix d'un compte pour un prix de la base (v0.302) : enregistré, puis écrit chez ce restaurant (historique, prix catalogue).
  * `priceHt` null ou égal au prix de la base = le compte suit de nouveau le prix de la base. Le restaurant reçoit le prix (et le
  * fournisseur) s'il ne l'avait pas encore : un prix réservé lui est alors réservé aussi.
  */

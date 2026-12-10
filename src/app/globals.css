@@ -279,3 +279,5 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
  * viewport et par NoZoom ; l'échelle maximale 1 empêche aussi Safari d'agrandir la page quand on touche un champ.
  */
 html { touch-action: manipulation; }
+/* Panier Achats ouvert (v0.301) : un seul en-tête « ← Mon panier », sans le titre « Commander » au-dessus. */
+:root:has([data-cart]) [data-module-header] { display: none; }

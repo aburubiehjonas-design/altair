@@ -31,7 +31,7 @@ const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
 
 /** `alertsLink` : faux sur une tablette Achats, qui ne quitte pas son module (v0.213). */
 /** `baseSupplierId` (v0.238) : la mercuriale met à jour la Base Achats ALTAIR (fournisseur de la base) et tous les restaurants. */
-/** `accounts` (v0.301) : établissements abonnés ; ceux cochés reçoivent leurs propres prix, aucun = prix de la base pour tous. */
+/** `accounts` (v0.302) : établissements abonnés ; ceux cochés reçoivent leurs propres prix, aucun = prix de la base pour tous. */
 export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = true, baseSupplierId = null, accounts = [], usedBy = [] }: { supplierId: string; today: string; thresholdPct: string; alertsLink?: boolean; baseSupplierId?: string | null; accounts?: { id: string; name: string }[]; usedBy?: string[] }) {
   const [s, a, p] = useActionState(previewPriceListAction, idle);
   const aSubmit = useKeptSubmit(s, a);

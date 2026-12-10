@@ -737,7 +737,7 @@ export const platformSupplierHidden = pgTable("platform_supplier_hidden", {
 ]);
 
 /**
- * Prix d'un compte (établissement inscrit) pour un prix de la base (v0.301, demande du porteur du 10/12/2026 : « chaque
+ * Prix d'un compte (établissement inscrit) pour un prix de la base (v0.302, demande du porteur du 10/12/2026 : « chaque
  * établissement ses fournisseurs, ses prix, ses mercuriales »). Absent = le prix de la base (copié au départ, choix du porteur).
  * Prix exprimé pour le conditionnement du prix de la base (même contenu).
  */

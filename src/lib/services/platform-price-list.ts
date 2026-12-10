@@ -45,7 +45,7 @@ export async function previewCatalogPriceListUnscoped(userId: string, supplierId
   const items = await dbx.select().from(I()).where(isNull(I().archivedAt));
   const itemById = new Map(items.map((i) => [i.id, i]));
   const raw = await dbx.select().from(O()).where(and(eq(O().supplierId, supplierId), isNull(O().archivedAt)));
-  // Mercuriale d'un établissement (v0.301) : l'ancien prix est le sien (prix propre, sinon celui de la base).
+  // Mercuriale d'un établissement (v0.302) : l'ancien prix est le sien (prix propre, sinon celui de la base).
   const accounts = await validAccounts(dbx, organizationIds);
   const own = accounts.length ? await accountPrices(dbx, accounts[0]!, raw.map((o) => o.id)) : new Map<string, string>();
   const offers = raw.map((o) => (own.has(o.id) ? { ...o, priceHt: own.get(o.id)! } : o));
@@ -94,7 +94,7 @@ const applySchema = z.object({
   basis: z.enum(["unit", "pack"]).default("unit"),
   lines: z.array(z.object({ itemId: z.string().uuid(), priceHt: price, ref: z.string().trim().max(80).nullable().optional(), offerPriceHt: price.nullable().optional() })).max(5000),
   create: z.array(z.object({ name: z.string().trim().min(2).max(120), unit: z.enum(PURCHASE_UNITS), ref: z.string().trim().max(80).nullable().optional(), priceHt: price })).max(5000).default([]),
-  /** Établissements cochés (v0.301) : leurs prix seulement ; vide = prix de la base, pour tous. */
+  /** Établissements cochés (v0.302) : leurs prix seulement ; vide = prix de la base, pour tous. */
   organizationIds: z.array(z.string().uuid()).max(500).default([]),
 }).refine((v) => v.lines.length + v.create.length > 0, "Aucune ligne cochée.");
 export type ApplyCatalogPriceListInput = z.input<typeof applySchema>;
@@ -142,7 +142,7 @@ export async function applyCatalogPriceListUnscoped(userId: string, supplierId: 
       const c = mine.find((o) => refKey(o.supplierRef) === refKey(l.ref))
         ?? (mine.length === 1 && !fileRefs.has(refKey(mine[0]!.supplierRef)) ? mine[0] : undefined);
       if (!c) {
-        // Nouveau prix d'un établissement (v0.301) : réservé aux établissements cochés, les autres ne le voient pas.
+        // Nouveau prix d'un établissement (v0.302) : réservé aux établissements cochés, les autres ne le voient pas.
         const [row] = await tx.insert(O()).values({ ...values, label: null, supplierId: supplier.id, itemId: it.id, restricted: accounts.length > 0, updatedBy: userId }).returning();
         if (accounts.length) await tx.insert(schema.platformOfferAssignments).values(accounts.map((organizationId) => ({ offerId: row!.id, organizationId, createdBy: userId })));
         freshOffers.push(row!); offers.push(row!);

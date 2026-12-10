@@ -6,7 +6,7 @@ import { createCatalogItem, createCatalogSupplier, listCatalogSuppliers, saveCat
 import { applyCatalogPriceList, previewCatalogPriceList } from "@/lib/services/platform-price-list";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-// v0.301 : fournisseurs, mercuriales et prix par établissement (compte) ; produits communs. Données fictives uniquement.
+// v0.302 : fournisseurs, mercuriales et prix par établissement (compte) ; produits communs. Données fictives uniquement.
 let ADMIN: Awaited<ReturnType<typeof makeTenant>>;
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let B: Awaited<ReturnType<typeof makeTenant>>;
@@ -24,7 +24,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("Base Achats par établissement (v0.301)", () => {
+describe("Base Achats par établissement (v0.302)", () => {
   it("prix propre à un établissement : copié au départ, gardé quand la base change, retour au prix de la base", async () => {
     const { supplier } = await createCatalogSupplier(ADMIN.userId, { name: "Grossiste Comptes" });
     const { item } = await createCatalogItem(ADMIN.userId, { name: "Beurre comptes exemple", unit: "kg" });

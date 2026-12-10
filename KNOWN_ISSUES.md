@@ -384,5 +384,5 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - Capital social, ville du RCS et civilité du représentant ne sont pas publiés par cette API : restent à saisir.
 - URSSAF de rattachement : seulement déduite du département de l'établissement (anciennes régions) ; à confirmer sur un bordereau. Les grandes entreprises (versement en lieu unique) peuvent dépendre d'une autre URSSAF.
 
-## Base Achats par établissement (v0.301)
+## Base Achats par établissement (v0.302)
 - K-387 : l'unité est le compte abonné ; deux établissements d'un même compte partagent fournisseurs et prix (seuls les numéros client sont par établissement, v0.296). Un prix propre reste exprimé pour le conditionnement de la base : si le contenu du prix de la base change, revoir le prix propre.

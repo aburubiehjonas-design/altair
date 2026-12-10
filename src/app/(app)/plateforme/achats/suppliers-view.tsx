@@ -55,7 +55,7 @@ const rule = (s: PSupplier) => [
 /** Vue Fournisseurs et prix de la base Achats commune (v0.227). */
 export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items, q, showHidden, open, clients, supplierFamilies, usedBy, account = null }: {
   clients: Client[]; supplierFamilies: string[];
-  /** Par établissement (v0.301) : comptes qui utilisent chaque fournisseur, et l'établissement choisi en haut. */
+  /** Par établissement (v0.302) : comptes qui utilisent chaque fournisseur, et l'établissement choisi en haut. */
   usedBy: Map<string, Set<string>>; account?: Client | null;
   suppliers: PSupplier[]; offers: Offer[]; restaurantsPerSupplier: Map<string, number>; items: { name: string; unit: string }[]; q: string; showHidden: boolean;
   /** Fournisseur dont la fiche et les prix sont ouverts (v0.242 : un seul à la fois, la page reste légère). */

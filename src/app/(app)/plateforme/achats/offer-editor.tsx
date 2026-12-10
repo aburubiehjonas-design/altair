@@ -7,7 +7,7 @@ import { deleteCatalogOfferAction, saveCatalogOfferAction, setAccountOfferPriceA
 export type CatalogOffer = {
   id: string; supplierId: string; itemId: string; itemName: string; itemUnit: string; supplierRef: string | null; label: string | null;
   priceHt: string; contentQuantity: string; packLabel: string | null; netQuantity: string | null; netUnit: string | null; restricted: boolean; restaurantIds: string[];
-  /** Prix propre à l'établissement choisi (v0.301) ; null = prix de la base. */
+  /** Prix propre à l'établissement choisi (v0.302) ; null = prix de la base. */
   accountPriceHt?: string | null;
 };
 export type Client = { id: string; name: string };

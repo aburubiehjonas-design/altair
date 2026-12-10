@@ -32,7 +32,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   const { cree } = await searchParams;
   const sup = await getSupplier(s.ctx, id);
   if (!sup) notFound();
-  // Mercuriale d'un fournisseur de la Base Achats (v0.301) : établissements à cocher.
+  // Mercuriale d'un fournisseur de la Base Achats (v0.302) : établissements à cocher.
   const baseId = sup.platformSupplierId ?? null;
   const acc = baseId && isCentralPurchasing(s.user) ? await supplierAccounts(s.user.id, baseId) : { accounts: [], usedBy: [] };
   const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
