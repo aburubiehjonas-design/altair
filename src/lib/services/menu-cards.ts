@@ -144,7 +144,7 @@ export async function getMenuCard(ctx: AccessContext, id: string, dbx: DB = defa
 }
 
 /**
- * v0.311 : les cartes déposées avant la v0.311 n'avaient pas retenu la police d'origine de chaque texte. À la première
+ * v0.312 : les cartes déposées avant la v0.312 n'avaient pas retenu la police d'origine de chaque texte. À la première
  * ouverture, on la relit dans le PDF d'origine (sans rendu d'image) et on l'enregistre une fois pour toutes.
  */
 const fontRefsTried = new Set<string>();

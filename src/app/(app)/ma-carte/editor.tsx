@@ -13,7 +13,7 @@ import { saveMenuCardAction } from "./actions";
 type Page = { n: number; w: number; h: number; rotate: number };
 export type CardEditorProps = {
   id: string; title: string; season: string; edits: CardEdits; layout: CardLayout; items: CardItem[]; pages: Page[]; canManage: boolean;
-  /** Polices d'origine de la carte à essayer pour chaque police du PDF (v0.311). */
+  /** Polices d'origine de la carte à essayer pour chaque police du PDF (v0.312). */
   fontStacks?: Record<string, string[]>;
 };
 type ChatLine = { who: "moi" | "altair"; text: string; choices?: ChatChoice[]; undo?: boolean };
@@ -29,7 +29,7 @@ export function CardEditor(p: CardEditorProps) {
   const [edits, setEdits] = useState<CardEdits>(p.edits);
   const [layout, setLayout] = useState<CardLayout>(p.layout);
   const [history, setHistory] = useState<{ edits: CardEdits; layout: CardLayout }[]>([]);
-  // v0.311 : modifications annulées, que « Rétablir » remet ; vidée dès qu'une nouvelle modification est faite.
+  // v0.312 : modifications annulées, que « Rétablir » remet ; vidée dès qu'une nouvelle modification est faite.
   const [future, setFuture] = useState<{ edits: CardEdits; layout: CardLayout }[]>([]);
   const [chat, setChat] = useState<ChatLine[]>([]);
   const [ask, setAsk] = useState("");

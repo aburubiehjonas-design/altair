@@ -8,7 +8,7 @@
 - **Modèles avec vos fonds** : chaque vignette de modèle montre le fond d'affiche le plus récent de sa catégorie (déposé dans Admin ALTAIR › Affichage, destiné à l'établissement), textes du modèle par-dessus ; « N fonds » quand il y en a plusieurs. Choisir la vignette crée l'affiche directement sur ce fond (les autres fonds restent au choix dans l'éditeur). Sans fond pour la catégorie : vignette dessinée comme avant.
 - Aucune migration. Tests : `affichage-phrase` (polices, liste), `affichage-fonds` (affiche créée sur un fond, fond d'un autre restaurant refusé).
 
-## [0.311.0] — 10/12/2026 — Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir
+## [0.312.0] — 10/12/2026 — Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir
 
 ### Modifié (Jonas, 10/12/2026 : « dans Ma carte quand je modifie ma carte, il ne garde pas la police de base, avoir aussi les boutons retour en arrière et devant pour si je veux retourner avec une modif »)
 - **Police d'origine** : un texte modifié, déplacé ou ajouté reprend la police de la carte déposée (extraite du PDF : polices TrueType et OpenType embarquées, `src/lib/carte/fonts.ts`), dans l'éditeur comme dans le PDF à imprimer. Si la police d'origine n'a pas un caractère (les PDF n'embarquent que les lettres utilisées), ALTAIR prend une autre police de la même famille dans le PDF qui l'a (Canva coupe une même police en plusieurs morceaux), sinon la police standard la plus proche comme avant (K-392).
@@ -16,6 +16,25 @@
 - **Annuler / Rétablir** au-dessus de la carte (et Ctrl+Z, Ctrl+Y ou Ctrl+Maj+Z) : 50 retours en arrière, et Rétablir remet ce qui vient d'être annulé tant qu'aucune nouvelle modification n'est faite. Valable pour les textes, le chat, les prix.
 - Police de l'éditeur servie par `/ma-carte/[id]/police` (droit `marketing.view`, même organisation). Aucune migration.
 - Tests : `carte-polices` (unitaires), `ma-carte` (intégration : police retenue, servie, reprise dans le PDF, relecture des cartes anciennes).
+
+## [0.310.0] — 10/12/2026 — Refonte intégrale du site public
+
+### Ajouté (Jonas, 10/12/2026 : « refonte intégrale du site vitrine », « ouvrir à Google pour avoir des membres », « ALTAIR ne sera jamais payant », modules masqués « avec la mention Bientôt »)
+- Site public refait de zéro sous `/decouvrir` (affiché sur `/` pour un visiteur sans session) : accueil, `/ecosysteme`, une page produit par module (`/modules/haccp`, `rh-planning`, `achats`, `marketing`, `multi-etablissements`), `/metiers` (16 métiers), `/groupes`, `/comparateur`, `/calculateur`, `/demonstration`, `/securite`, `/pourquoi`, `/faq`.
+- Menu fixe avec mega menu (Écosystème, Solutions, Comparer) et tiroir plein écran sur téléphone et tablette ; pied de page avec le plan complet.
+- Captures RÉELLES de l'application (organisation de démonstration `seed-demo`, données fictives) dans des cadres ordinateur, tablette et téléphone : `public/site/*.webp`.
+- Comparateur : prix publics relevés le 10/12/2026, chacun avec source et conditions (`src/lib/site/competitors.ts`) ; « sur devis » jamais chiffré ; ce qu'ALTAIR ne couvre pas est écrit.
+- Calculateur d'économies en centimes entiers (`src/lib/site/savings.ts`) : restaurants, salariés, référence de prix ou montant saisi ; totaux par mois, 1, 5 et 10 ans.
+- Démonstration publique : bac à sable dans la page (HACCP, planning, commande, pointeuse), données fictives, aucune requête ni écriture. Ce n'est pas le mode « Démonstration » de l'application, qui reste retiré.
+- Modules masqués (Finance, Pilotage, Réservations, Clientèle, Service du jour, Maintenance, Documents, Automatisations, caisse et comptabilité) présentés avec « Bientôt », jamais comptés dans une économie.
+- Référencement : le site public lève le `noindex` (ses pages seulement), `robots.txt`, `sitemap.xml`, titres et descriptions par page, données structurées (logiciel à 0 €, FAQ). L'application reste `noindex`.
+- Mouvement sans bibliothèque ajoutée (CSS + un observateur) : introduction au logo, apparitions au défilement, profondeur de la scène d'accueil, reflets au survol, compteurs. Tout est coupé sous « réduire les animations ».
+
+### Retiré
+- Ancienne page `/decouvrir` et `src/components/site/product-preview.tsx` (elle citait la double authentification, retirée, et des modules masqués comme disponibles).
+
+### Inchangé
+- Aucune migration, aucune page de l'application modifiée, aucune dépendance ajoutée.
 
 ## [0.309.0] — 10/12/2026 — Déconnexion : retour à la page d'accueil publique
 

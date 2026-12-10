@@ -27,12 +27,23 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.311.0",
+    version: "0.312.0",
     date: "2026-12-10",
     title: "Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir",
     highlights: [
       { text: "Un texte modifié garde la police de votre carte, à l'écran comme dans le PDF à imprimer.", href: "/ma-carte" },
       { text: "Annuler et Rétablir au-dessus de la carte (ou Ctrl+Z et Ctrl+Y) pour revenir sur une modification ou la remettre." },
+    ],
+  },
+  {
+    version: "0.310.0",
+    date: "2026-12-10",
+    title: "Nouveau site public d'ALTAIR",
+    highlights: [
+      { text: "Le site public est entièrement refait : accueil animé, une page par module, les applications, ALTAIR par métier et pour les groupes.", href: "/decouvrir" },
+      { text: "Comparateur de logiciels avec des prix publics vérifiés et leurs sources, et calculateur d'économies sur 1, 5 et 10 ans.", href: "/decouvrir/comparateur" },
+      { text: "Démonstration à essayer sans compte, avec des données fictives : relevés HACCP, planning, commande et pointeuse.", href: "/decouvrir/demonstration" },
+      { text: "Le site public peut maintenant être trouvé sur Google. L'application, elle, reste hors des moteurs de recherche." },
     ],
   },
   {

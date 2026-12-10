@@ -1,0 +1,77 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { Browser, Captured, FinalCta, SectionHead, delay } from "@/components/site/parts";
+import { ControlCenter } from "@/components/site/scenes";
+import { moduleBySlug } from "@/lib/site/catalog";
+import { signupAvailability } from "@/lib/services/signup";
+
+export const metadata: Metadata = { title: "ALTAIR pour les groupes de restauration", description: "Plusieurs sociétés et établissements dans un seul compte : rôles par module, accès par établissement, journal d'audit, HACCP, planning et achats suivis site par site.", alternates: { canonical: "/decouvrir/groupes" } };
+
+const TODAY: [string, string][] = [
+  ["Supervision centralisée", "Un compte, un sélecteur d'établissement sur chaque écran : vous passez d'un site à l'autre sans vous reconnecter."],
+  ["Gestion des équipes", "Planning, pointeuse, contrats et congés par établissement, avec les rattachements de chaque collaborateur."],
+  ["Suivi des procédures", "Le même plan d'hygiène sur tous les sites, et l'HACCP du jour de chacun consultable à tout moment."],
+  ["Contrôle opérationnel", "Commandes, réceptions, demandes d'avoir et inventaires suivis cuisine par cuisine."],
+  ["Traçabilité et historique", "Les enregistrements d'hygiène sont horodatés, signés et ne se réécrivent pas."],
+  ["Gestion des permissions", "Un rôle par module, en lecture ou en modification, limité si besoin à certains établissements."],
+  ["Journal d'audit", "Chaque modification est consignée : qui, quoi, quand."],
+  ["Structure juridique", "Sociétés, participations et établissements, tels qu'ils existent réellement dans votre groupe."],
+];
+const SOON: [string, string][] = [
+  ["Chiffre d'affaires consolidé", "avec le module Finance et la liaison à votre caisse."],
+  ["Masse salariale et ratios", "calculés à partir du planning et de votre comptabilité."],
+  ["Comparaison des performances", "les mêmes indicateurs pour tous vos établissements."],
+  ["Alertes et tableaux de bord de groupe", "avec le module Pilotage."],
+];
+
+export default async function GroupsPage() {
+  const signupOpen = (await signupAvailability()).open;
+  const admin = moduleBySlug("multi-etablissements")!;
+  return (
+    <>
+      <section className="ink st-night pb-20 pt-36 sm:pb-28 sm:pt-44">
+        <div aria-hidden className="st-aurora" /><div aria-hidden className="st-stars" /><div aria-hidden className="st-gridlines" />
+        <div className="st-wrap text-center">
+          <p className="st-eyebrow" data-reveal>Groupes de restauration</p>
+          <h1 className="st-display mx-auto mt-5 max-w-5xl !text-[clamp(2.4rem,6.4vw,5rem)]" data-reveal style={delay(80)}>La puissance d&apos;un groupe. <span className="st-grad">Accessible à tous.</span></h1>
+          <p className="st-lead mx-auto mt-6 max-w-2xl" data-reveal style={delay(160)}>Que vous ayez un restaurant ou plusieurs enseignes, ALTAIR s&apos;organise comme votre entreprise : par société, par établissement, par fonction.</p>
+          <div className="mt-14"><ControlCenter /></div>
+        </div>
+      </section>
+
+      <section className="st-wrap py-24 sm:py-32">
+        <SectionHead eyebrow="En service aujourd'hui" title="Ce qu'un directeur d'exploitation fait déjà avec ALTAIR." />
+        <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {TODAY.map(([t, d], i) => (
+            <li key={t} className="st-card st-spot st-tilt p-6" data-reveal style={delay((i % 4) * 80)}><h3 className="font-display text-lg font-bold tracking-[-0.02em]">{t}</h3><p className="mt-2 text-sm leading-relaxed text-muted">{d}</p></li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="border-y border-border bg-bg py-24 sm:py-32">
+        <div className="st-wrap grid items-center gap-12 lg:grid-cols-[1fr_1.5fr]">
+          <div data-reveal="left">
+            <p className="st-eyebrow">Structure et administration</p>
+            <h2 className="st-h2 mt-4 !text-[clamp(1.9rem,4vw,3.2rem)]">{admin.title}</h2>
+            <p className="st-lead mt-5">{admin.intro}</p>
+            <Link href="/decouvrir/modules/multi-etablissements" className="st-link mt-7">Le détail du multi-établissements<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+          </div>
+          <div data-reveal="scale"><Browser shot={admin.shots.desktop} /><Captured /></div>
+        </div>
+      </section>
+
+      <section className="st-wrap py-24 sm:py-32">
+        <SectionHead eyebrow="Bientôt" title="La vue financière du groupe arrive." lead="Nous préférons vous le dire clairement : ces indicateurs ne sont pas encore ouverts aux membres. Ils arriveront avec les modules Finance et Pilotage, sans rien payer." />
+        <ul className="mx-auto mt-12 grid max-w-4xl gap-3 sm:grid-cols-2">
+          {SOON.map(([t, d], i) => (
+            <li key={t} className="flex items-start gap-4 rounded-3xl border border-dashed border-border-strong p-6" data-reveal style={delay((i % 2) * 90)}>
+              <span className="st-soon mt-1 shrink-0">Bientôt</span><p className="text-[15px] leading-relaxed"><b className="font-semibold">{t}</b>, <span className="text-muted">{d}</span></p>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <FinalCta signupOpen={signupOpen} />
+    </>
+  );
+}

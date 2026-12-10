@@ -11,7 +11,7 @@ describe("origine de la marque ALTAIR", () => {
     expect(`${ALTAIR_COPYRIGHT} ${ALTAIR_ORIGIN}`).not.toContain("2026");
   });
 
-  it.each(["src/app/decouvrir/page.tsx", "src/app/inscription/shell.tsx", "src/components/legal/legal-page.tsx"])("%s affiche le © 2021 et l'origine, sans année calculée", (file) => {
+  it.each(["src/components/site/footer.tsx", "src/app/inscription/shell.tsx", "src/components/legal/legal-page.tsx"])("%s affiche le © 2021 et l'origine, sans année calculée", (file) => {
     const src = readFileSync(file, "utf8");
     expect(src).toContain("{ALTAIR_COPYRIGHT}");
     expect(src).toContain("ALTAIR_ORIGIN");

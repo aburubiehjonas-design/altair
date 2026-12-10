@@ -1,7 +1,8 @@
 # Feuille de route
 
 **10/12/2026 (v0.313)** : Affichage, 20 polices de plus en liste déroulante, vignettes des modèles avec les fonds d'affiche de la catégorie.
-**10/12/2026 (v0.311)** : Ma carte, la police d'origine de la carte est gardée pour les textes modifiés (écran et PDF), boutons Annuler et Rétablir.
+**10/12/2026 (v0.312)** : Ma carte, la police d'origine de la carte est gardée pour les textes modifiés (écran et PDF), boutons Annuler et Rétablir.
+**10/12/2026 (v0.310)** : refonte intégrale du site public (0 € à vie, comparateur sourcé, calculateur, démonstration sans compte), ouvert à Google ; modules masqués annoncés « Bientôt ».
 **10/12/2026 (v0.308)** : Admin ALTAIR, icônes des familles de produits modifiables (Commander, mercuriales).
 **10/12/2026 (v0.307)** : Admin ALTAIR, sélecteur de restaurant sous le logo (tous les clients, assistance tracée), pôle Marketing et restaurants confiés à chaque membre de l'équipe.
 **10/12/2026 (v0.304)** : Référencement, la fiche publique lit la fiche Google et la modifie à l'enregistrement (description, téléphone, site, horaires).

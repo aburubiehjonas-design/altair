@@ -1,0 +1,82 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ArrowRight } from "lucide-react";
+import type { Shot } from "@/lib/site/catalog";
+
+/** Briques du site public : cadres d'appareils (captures réelles), en-têtes de section, appel final. */
+
+export function Browser({ shot, eager = false, className = "" }: { shot: Shot; eager?: boolean; className?: string }) {
+  return (
+    <figure className={`st-browser ${className}`}>
+      <div className="st-browser-bar" aria-hidden><i /><i /><i /><span>altair</span></div>
+      <img src={shot.src} alt={shot.alt} width={1600} height={1000} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : undefined} />
+    </figure>
+  );
+}
+export function Tablet({ shot, className = "" }: { shot: Shot; className?: string }) {
+  return <figure className={`st-tablet ${className}`}><div><img src={shot.src} alt={shot.alt} width={1200} height={900} loading="lazy" decoding="async" /></div></figure>;
+}
+export function Phone({ shot, className = "" }: { shot: Shot; className?: string }) {
+  return <figure className={`st-phone ${className}`}><div><img src={shot.src} alt={shot.alt} width={560} height={1212} loading="lazy" decoding="async" /></div></figure>;
+}
+
+/** Les trois supports ensemble : ordinateur au centre, tablette et téléphone en avant-plan. */
+export function DeviceTrio({ desktop, tablet, phone, eager = false }: { desktop: Shot; tablet?: Shot; phone: Shot; eager?: boolean }) {
+  return (
+    <div className="st-stage relative mx-auto max-w-[1080px]" data-progress>
+      <div className="st-stage-inner relative">
+        <Browser shot={desktop} eager={eager} />
+        {tablet && <div className="st-float-a absolute -bottom-10 -left-3 hidden w-[36%] sm:block lg:-left-14"><Tablet shot={tablet} /></div>}
+        <div className="st-float-b absolute -bottom-8 right-1 w-[24%] min-w-[104px] sm:-bottom-14 sm:right-2 sm:w-[19%] lg:-right-8"><Phone shot={phone} /></div>
+      </div>
+    </div>
+  );
+}
+
+export function Captured() {
+  return <p className="mt-4 text-center text-xs text-muted">Captures réelles de l&apos;application, avec des données de démonstration fictives.</p>;
+}
+
+export function SectionHead({ eyebrow, title, lead, center = true, children }: { eyebrow: string; title: ReactNode; lead?: ReactNode; center?: boolean; children?: ReactNode }) {
+  return (
+    <div className={center ? "mx-auto max-w-3xl text-center" : "max-w-3xl"}>
+      <p className="st-eyebrow" data-reveal>{eyebrow}</p>
+      <h2 className="st-h2 mt-4" data-reveal style={{ "--d": "80ms" } as React.CSSProperties}>{title}</h2>
+      {lead && <p className="st-lead mt-5" data-reveal style={{ "--d": "160ms" } as React.CSSProperties}>{lead}</p>}
+      {children}
+    </div>
+  );
+}
+
+/** En-tête des pages intérieures : bandeau « nuit », grand titre, sous-titre. */
+export function PageHero({ eyebrow, title, lead, children }: { eyebrow: string; title: ReactNode; lead: ReactNode; children?: ReactNode }) {
+  return (
+    <section className="ink st-night pb-20 pt-36 sm:pb-28 sm:pt-44">
+      <div aria-hidden className="st-aurora" /><div aria-hidden className="st-stars" /><div aria-hidden className="st-gridlines" />
+      <div className="st-wrap text-center">
+        <p className="st-eyebrow" data-reveal>{eyebrow}</p>
+        <h1 className="st-display mx-auto mt-5 max-w-5xl !text-[clamp(2.4rem,6.4vw,5rem)]" data-reveal style={{ "--d": "80ms" } as React.CSSProperties}>{title}</h1>
+        <p className="st-lead mx-auto mt-6 max-w-2xl" data-reveal style={{ "--d": "160ms" } as React.CSSProperties}>{lead}</p>
+        {children && <div className="mt-9 flex flex-wrap justify-center gap-3" data-reveal style={{ "--d": "240ms" } as React.CSSProperties}>{children}</div>}
+      </div>
+    </section>
+  );
+}
+
+export function FinalCta({ signupOpen }: { signupOpen: boolean }) {
+  return (
+    <section className="st-wrap py-20 sm:py-28">
+      <div className="ink st-night st-spot rounded-[36px] px-6 py-16 text-center shadow-float sm:px-12 sm:py-24" data-reveal="scale">
+        <div aria-hidden className="st-aurora" /><div aria-hidden className="st-stars" />
+        <h2 className="st-h2 mx-auto max-w-3xl">Le futur de la restauration <span className="st-grad">commence ici.</span></h2>
+        <p className="st-lead mx-auto mt-5 max-w-xl">Créez votre compte, choisissez vos modules et commencez aujourd&apos;hui. Sans carte bancaire, sans engagement, sans abonnement.</p>
+        <div className="mt-9 flex flex-wrap justify-center gap-3">
+          <Link href={signupOpen ? "/inscription" : "/login"} className="st-btn st-btn-red">{signupOpen ? "Commencer gratuitement" : "Se connecter"}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+          <Link href="/decouvrir/demonstration" className="st-btn st-btn-white">Découvrir la démonstration</Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export const delay = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
