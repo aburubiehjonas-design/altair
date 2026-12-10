@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.310.0",
+    version: "0.311.0",
     date: "2026-12-10",
     title: "Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir",
     highlights: [

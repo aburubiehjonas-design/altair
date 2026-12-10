@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.310.0] — 10/12/2026 — Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir
+## [0.311.0] — 10/12/2026 — Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir
 
 ### Modifié (Jonas, 10/12/2026 : « dans Ma carte quand je modifie ma carte, il ne garde pas la police de base, avoir aussi les boutons retour en arrière et devant pour si je veux retourner avec une modif »)
 - **Police d'origine** : un texte modifié, déplacé ou ajouté reprend la police de la carte déposée (extraite du PDF : polices TrueType et OpenType embarquées, `src/lib/carte/fonts.ts`), dans l'éditeur comme dans le PDF à imprimer. Si la police d'origine n'a pas un caractère (les PDF n'embarquent que les lettres utilisées), ALTAIR prend une autre police de la même famille dans le PDF qui l'a (Canva coupe une même police en plusieurs morceaux), sinon la police standard la plus proche comme avant (K-392).

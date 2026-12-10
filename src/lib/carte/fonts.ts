@@ -1,5 +1,5 @@
 /**
- * Ma carte (v0.310) : polices d'origine de la carte, extraites du PDF déposé (demande du porteur : « quand je modifie ma
+ * Ma carte (v0.311) : polices d'origine de la carte, extraites du PDF déposé (demande du porteur : « quand je modifie ma
  * carte, il ne garde pas la police de base »). Serveur seulement.
  *
  * Le PDF embarque chaque police utilisée (souvent réduite aux caractères de la carte : « sous-ensemble ») :

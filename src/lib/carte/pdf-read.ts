@@ -78,7 +78,7 @@ function pdfFontName(page: PdfPage, loadedName: string): string | null {
 }
 
 /**
- * v0.310 : police d'origine de chaque texte d'une carte déjà lue (cartes déposées avant que la police soit retenue).
+ * v0.311 : police d'origine de chaque texte d'une carte déjà lue (cartes déposées avant que la police soit retenue).
  * Même parcours que `readCardPdf`, sans rendu d'image : identifiant du texte → nom de sa police dans le PDF.
  */
 export async function readCardFontRefs(bytes: Uint8Array): Promise<Map<string, string>> {
