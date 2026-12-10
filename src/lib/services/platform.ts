@@ -56,10 +56,11 @@ export async function isPlatformAdminInTestOrg(ctx: { userId: string | null | un
 }
 
 /** Pôles de l'équipe Admin ALTAIR (v0.234) : un par module vendu. */
-export const PLATFORM_POLES = ["haccp", "rh", "achats"] as const;
+export const PLATFORM_POLES = ["haccp", "rh", "achats", "marketing"] as const;
 export type PlatformPole = (typeof PLATFORM_POLES)[number];
-export const POLE_LABEL: Record<PlatformPole, string> = { haccp: "HACCP", rh: "RH & Planning", achats: "Achats" };
-export type PlatformAccess = { admin: boolean; poles: PlatformPole[] };
+export const POLE_LABEL: Record<PlatformPole, string> = { haccp: "HACCP", rh: "RH & Planning", achats: "Achats", marketing: "Marketing" };
+/** `clients` : organisations confiées au membre (null = tous les clients de ses pôles ; toujours null pour le super-administrateur). */
+export type PlatformAccess = { admin: boolean; poles: PlatformPole[]; clients?: string[] | null };
 
 /**
  * Accès à l'administration ALTAIR, relu en base : super-administrateur (tout), ou membre de l'équipe avec ses pôles
@@ -68,16 +69,26 @@ export type PlatformAccess = { admin: boolean; poles: PlatformPole[] };
 export async function platformAccess(userId: string | null | undefined, dbx: DB = defaultDb): Promise<PlatformAccess | null> {
   if (!userId || !z.string().uuid().safeParse(userId).success) return null;
   const u = schema.users;
-  const [r] = await dbx.select({ admin: u.platformAdmin, haccp: u.platformHaccp, rh: u.platformRh, achats: u.platformPurchasing, off: u.disabledAt }).from(u).where(eq(u.id, userId)).limit(1);
+  const [r] = await dbx.select({ admin: u.platformAdmin, haccp: u.platformHaccp, rh: u.platformRh, achats: u.platformPurchasing, marketing: u.platformMarketing, clients: u.platformClients, off: u.disabledAt }).from(u).where(eq(u.id, userId)).limit(1);
   if (!r || r.off) return null;
-  if (r.admin) return { admin: true, poles: [...PLATFORM_POLES] };
+  if (r.admin) return { admin: true, poles: [...PLATFORM_POLES], clients: null };
   const poles = PLATFORM_POLES.filter((p) => r[p]);
-  return poles.length ? { admin: false, poles } : null;
+  return poles.length ? { admin: false, poles, clients: r.clients ?? null } : null;
 }
 
-/** Le client est-il dans le périmètre de cet accès (super-administrateur : tous ; pôle : clients ayant ce module) ? */
-export function clientInScope(access: PlatformAccess, modulePacks: readonly string[]): boolean {
-  return access.admin || access.poles.some((p) => modulePacks.includes(p));
+/**
+ * Le client est-il dans le périmètre de cet accès ? Super-administrateur : tous. Membre d'un pôle : clients ayant un de ses
+ * modules, et parmi ceux que le super-administrateur lui a confiés quand il en a choisi (v0.305).
+ */
+export function clientInScope(access: PlatformAccess, modulePacks: readonly string[], organizationId: string): boolean {
+  if (access.admin) return true;
+  if (access.clients && !access.clients.includes(organizationId)) return false;
+  return access.poles.some((p) => modulePacks.includes(p));
+}
+
+/** Modules qu'un membre de pôle voit chez un client pendant l'assistance : ceux du client qui sont dans ses pôles. */
+export function assistanceModules(access: PlatformAccess, modulePacks: readonly string[]): string[] {
+  return access.admin ? [...modulePacks] : modulePacks.filter((p) => (access.poles as readonly string[]).includes(p));
 }
 
 export async function assertPlatformAccess(userId: string | null | undefined, dbx: DB = defaultDb): Promise<PlatformAccess> {
@@ -87,10 +98,11 @@ export async function assertPlatformAccess(userId: string | null | undefined, db
 }
 
 /** Auteur d'une session d'assistance : rendu seulement s'il est toujours administrateur ALTAIR actif. */
-export async function assistanceAdmin(userId: string, dbx: DB = defaultDb): Promise<{ adminId: string; adminName: string } | null> {
-  if (!(await platformAccess(userId, dbx))) return null;
+export async function assistanceAdmin(userId: string, dbx: DB = defaultDb): Promise<{ adminId: string; adminName: string; access: PlatformAccess } | null> {
+  const access = await platformAccess(userId, dbx);
+  if (!access) return null;
   const [u] = await dbx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, userId)).limit(1);
-  return u ? { adminId: userId, adminName: u.name } : null;
+  return u ? { adminId: userId, adminName: u.name, access } : null;
 }
 
 export async function assertPlatformAdmin(userId: string | null | undefined, dbx: DB = defaultDb): Promise<void> {
@@ -131,7 +143,7 @@ async function listPlatformOrganizationsUnscoped(adminUserId: string, dbx: DB = 
   // Membre d'un pôle : seulement les clients de son module (jamais la société ALTAIR ni la démonstration).
   const orgs = (await dbx.select({ id: o.id, name: o.name, isDemo: o.isDemo, isTest: o.isTest, createdAt: o.createdAt, createdVia: o.createdVia, suspendedAt: o.suspendedAt, modulePacks: o.modulePacks })
     .from(o).where(isNull(o.deletedAt)).orderBy(o.createdAt))
-    .filter((x) => access.admin || (!x.isTest && !x.isDemo && clientInScope(access, x.modulePacks)));
+    .filter((x) => access.admin || (!x.isTest && !x.isDemo && clientInScope(access, x.modulePacks, x.id)));
   if (!orgs.length) return [];
   const ids = orgs.map((x) => x.id);
   const est = await dbx.select({ org: schema.establishments.organizationId, n: sql<number>`count(*)::int` }).from(schema.establishments)

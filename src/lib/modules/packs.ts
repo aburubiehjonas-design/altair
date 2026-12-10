@@ -122,9 +122,13 @@ export function normalizePacks(v: unknown): PackCode[] {
 export interface ModuleView {
   packs: readonly PackCode[];
   sides: Readonly<Record<Side, boolean>>;
+  /** false : socle (Administration du client) masqué ; assistance d'un membre de pôle de l'équipe ALTAIR (v0.305). */
+  core?: boolean;
 }
 
-export const viewFor = (packs: unknown, sides: Readonly<Record<Side, boolean>> = SIDES): ModuleView => ({ packs: normalizePacks(packs), sides });
+export const viewFor = (packs: unknown, sides: Readonly<Record<Side, boolean>> = SIDES, core = true): ModuleView => ({ packs: normalizePacks(packs), sides, core });
+/** Vue de l'organisation ouverte (assistance d'un pôle : sans l'Administration du client). */
+export const viewOf = (org: { modulePacks: unknown; assistanceRestricted?: boolean }): ModuleView => viewFor(org.modulePacks, SIDES, !org.assistanceRestricted);
 
 /** Pack d'un module (null : hors packs). */
 export const packOf = (slug: string): PackCode | null => PACKS.find((p) => p.modules.includes(slug))?.code ?? null;
@@ -141,6 +145,7 @@ export function moduleVisible(slug: string, view: ModuleView): boolean {
   const m = MODULES.find((x) => x.slug === slug);
   if (!m) return false;
   if (SECONDARY_MODULES.includes(slug) && !view.sides["outils-secondaires"]) return false;
+  if (view.core === false && CORE_MODULES.includes(slug)) return false;
   const pack = packOf(slug);
   if (pack) return view.packs.includes(pack);
   const side = sideOf(m);

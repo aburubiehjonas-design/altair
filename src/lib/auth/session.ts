@@ -2,7 +2,7 @@ import "server-only";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { loginUrlFor } from "./return-path";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
-import { pathHidden, viewFor } from "@/lib/modules/packs";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -15,7 +15,7 @@ import { TABLET_MODES, isTabletRoot, tabletOwnsPath, loadTabletSession, tabletAl
 import { bindTenant } from "@/lib/db/tenant";
 import { verifiedPath } from "./trusted-path";
 import { isSensitive, recordSensitiveView } from "@/lib/services/sensitive-views";
-import { assistanceAdmin } from "@/lib/services/platform";
+import { assistanceAdmin, assistanceModules, clientInScope, type PlatformAccess } from "@/lib/services/platform";
 import { markAssistanceRequest } from "@/lib/web/request-meta";
 
 const PROD = process.env.NODE_ENV === "production";
@@ -131,7 +131,7 @@ export const currentSession = cache(async () => {
   const s = token ? await getSession(token) : null;
   if (!s) return null;
   // Session d'assistance (/plateforme) : valable seulement si son auteur est toujours administrateur ALTAIR.
-  let assistance: { adminId: string; adminName: string } | null = null;
+  let assistance: { adminId: string; adminName: string; access: PlatformAccess } | null = null;
   if (s.session.impersonatorUserId) {
     assistance = await assistanceAdmin(s.session.impersonatorUserId);
     if (!assistance) return null;
@@ -142,10 +142,20 @@ export const currentSession = cache(async () => {
   const ctx = orgId ? await loadAccessContext(s.user.id, orgId) : null;
   // Accès vérifié : la suite de la requête ne voit plus, dans la base, que les lignes de cette organisation (RLS, ADR-180).
   if (ctx) bindTenant(ctx.organizationId);
-  const org = ctx ? await getOrganization(ctx) : null;
+  let org: SessionOrg | null = ctx ? await getOrganization(ctx) : null;
+  // Assistance par un membre d'un pôle (v0.305) : ce client doit lui être confié, et il n'y voit que les modules de ses pôles,
+  // sans l'Administration du client (réservée au client et au super-administrateur).
+  if (assistance && org && !assistance.access.admin) {
+    const modules = assistanceModules(assistance.access, org.modulePacks);
+    if (!clientInScope(assistance.access, org.modulePacks, org.id) || !modules.length) return null;
+    org = { ...org, modulePacks: modules, assistanceRestricted: true };
+  }
   return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName, mfaEnabled: !!s.user.totpEnabledAt, platformAdmin: s.user.platformAdmin && !assistance, platformPurchasing: s.user.platformPurchasing && !assistance,
-    platformTeam: !assistance && (s.user.platformAdmin || s.user.platformPurchasing || s.user.platformHaccp || s.user.platformRh) }, sessionId: s.session.id, orgs, ctx, org, tablet: null as TabletSession | null, assistance };
+    platformTeam: !assistance && (s.user.platformAdmin || s.user.platformPurchasing || s.user.platformHaccp || s.user.platformRh || s.user.platformMarketing) }, sessionId: s.session.id, orgs, ctx, org, tablet: null as TabletSession | null, assistance };
 });
+
+/** Organisation ouverte ; `assistanceRestricted` : assistance d'un membre de pôle (modules de ses pôles, sans Administration). */
+type SessionOrg = NonNullable<Awaited<ReturnType<typeof getOrganization>>> & { assistanceRestricted?: boolean };
 
 async function tabletAsSession() {
   const t = await currentTablet();
@@ -153,13 +163,13 @@ async function tabletAsSession() {
   // Seules les pages de la tablette s'ouvrent (pointage, ou HACCP une fois le salarié identifié) : ailleurs, pas de session.
   if (!tabletAllowedPath(t.device.mode, !!t.operator, await requestPath())) return null;
   bindTenant(t.ctx.organizationId);
-  const org = await getOrganization(t.ctx);
+  const org: SessionOrg | null = await getOrganization(t.ctx);
   if (!org) return null;
   return {
     // La tablette elle-même est le second facteur : pas de double authentification à imposer.
     user: { id: t.user.id, email: t.user.email, displayName: t.user.displayName, mfaEnabled: true, platformAdmin: false, platformPurchasing: false, platformTeam: false },
     sessionId: `tablet:${t.device.id}`, orgs: [{ id: org.id, name: org.name, isDemo: org.isDemo, isTest: org.isTest, role: t.ctx.role }], ctx: t.ctx as AccessContext | null, org, tablet: t,
-    assistance: null as { adminId: string; adminName: string } | null,
+    assistance: null as { adminId: string; adminName: string; access: PlatformAccess } | null,
   };
 }
 
@@ -195,7 +205,7 @@ export async function requirePage(permission?: Permission) {
     if (path !== PLANNING_APP && !path.startsWith(`${PLANNING_APP}/`)) redirect(PLANNING_APP);
   }
   // Module masqué (pack non choisi, ou côté Finance et Pilotage coupé) : retour à l'accueil, jamais une page à moitié vide.
-  if (!s.tablet && pathHidden(await requestPath(), viewFor(s.org.modulePacks))) redirect("/?masque=1");
+  if (!s.tablet && pathHidden(await requestPath(), viewOf(s.org))) redirect("/?masque=1");
   // Sans clé de chiffrement, la double authentification ne peut pas s'activer : on n'enferme personne.
   if (mfaSetupRequired(s.org, s.ctx.role, s.user.mfaEnabled, s.user.platformAdmin) && encryptionAvailable()) {
     const path = await requestPath();

@@ -22,7 +22,7 @@ import type { ReactNode } from "react";
 import { Activity, ArrowUpRight, Bell, CalendarCheck, Landmark, Receipt, Share2, Star, Target, Users, type LucideIcon } from "lucide-react";
 import { requestDashboardLayout } from "./request-cache";
 import { landingFor } from "@/lib/shell/navigation";
-import { pathHidden, viewFor } from "@/lib/modules/packs";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { PacksHome } from "./packs-home";
 import { teamDevelopmentTile } from "@/lib/services/team-development";
 import { blockDef, presetLabel, renderGroups, type BlockKey } from "@/lib/dashboard/layouts";
@@ -51,7 +51,7 @@ const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "s
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s0 = await requirePage();
-  const view = viewFor(s0.org.modulePacks);
+  const view = viewOf(s0.org);
   // Administration ALTAIR (v0.234) : l'administrateur principal n'a pas de restaurant ; sans établissement dans le compte
   // ouvert, l'accueil d'un membre de l'équipe ALTAIR (super-administrateur ou pôle) est l'espace administrateur.
   if (s0.user.platformTeam && !s0.tablet && (await listEstablishments(s0.ctx)).length === 0) redirect("/plateforme");

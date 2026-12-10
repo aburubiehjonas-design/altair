@@ -18,7 +18,7 @@ export type SupervisionFilters = { organizationId?: string; establishmentId?: st
 export type SupervisionPlace = { organizationId: string; organizationName: string; establishments: { id: string; name: string }[] };
 
 const uuid = z.string().uuid();
-const scopeOf = (a: PlatformAccess): PlatformAccess => (a.admin ? a : { admin: false, poles: ["achats"] });
+const scopeOf = (a: PlatformAccess): PlatformAccess => (a.admin ? a : { admin: false, poles: ["achats"], clients: a.clients ?? null });
 
 async function accessFor(adminId: string, dbx: DB) {
   const access = await assertPlatformAccess(adminId, dbx);
@@ -31,7 +31,7 @@ async function placesUnscoped(adminId: string, dbx: DB = defaultDb): Promise<Sup
   const access = await accessFor(adminId, dbx);
   const o = schema.organizations;
   const orgs = (await dbx.select({ id: o.id, name: o.name, packs: o.modulePacks, isTest: o.isTest, isDemo: o.isDemo }).from(o).where(isNull(o.deletedAt)))
-    .filter((r) => access.admin || (!r.isTest && !r.isDemo && clientInScope(scopeOf(access), r.packs)));
+    .filter((r) => access.admin || (!r.isTest && !r.isDemo && clientInScope(scopeOf(access), r.packs, r.id)));
   if (!orgs.length) return [];
   const e = schema.establishments;
   const ests = await dbx.select({ id: e.id, name: e.name, organizationId: e.organizationId }).from(e)
