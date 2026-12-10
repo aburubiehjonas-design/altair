@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.310.0] — 10/12/2026 — Mon compte (e-mail, nom d'utilisateur, mot de passe) et suppression d'un membre
+## [0.311.0] — 10/12/2026 — Mon compte (e-mail, nom d'utilisateur, mot de passe) et suppression d'un membre
 
 ### Ajouté (Jonas, 10/12/2026 : « Membres possibilité de supprimer un membre, et surtout modifier mon email de mon compte administrateur et mot de passe » ; « et le choix aussi de se connecter avec un nom utilisateur au lieu de l'email »)
 - **Structure et administration › Mon compte** (`/administration`, carte `data-my-account`) : e-mail de connexion, nom d'utilisateur facultatif et mot de passe ; le mot de passe actuel est redemandé, aucun lien de validation (décision du porteur, v0.201), 6 caractères minimum. Même formulaire dans Mon profil.
@@ -9,6 +9,25 @@
 - Migration 0182 : colonne `users.username` + index unique `lower(username)` (pas d'`organization_id`, pas de RLS).
 - **Membres** : bouton « Supprimer le membre » visible sur chaque ligne modifiable (confirmation), au lieu de « Retirer l'accès » caché dans « Modifier l'accès ». Garde-fous inchangés : jamais soi-même, jamais le propriétaire, un administrateur ne supprime pas un autre administrateur. L'historique est conservé.
 - Message d'échec de connexion : « Identifiant ou mot de passe incorrect. » Tests d'intégration `account-login`.
+
+## [0.310.0] — 10/12/2026 — Refonte intégrale du site public
+
+### Ajouté (Jonas, 10/12/2026 : « refonte intégrale du site vitrine », « ouvrir à Google pour avoir des membres », « ALTAIR ne sera jamais payant », modules masqués « avec la mention Bientôt »)
+- Site public refait de zéro sous `/decouvrir` (affiché sur `/` pour un visiteur sans session) : accueil, `/ecosysteme`, une page produit par module (`/modules/haccp`, `rh-planning`, `achats`, `marketing`, `multi-etablissements`), `/metiers` (16 métiers), `/groupes`, `/comparateur`, `/calculateur`, `/demonstration`, `/securite`, `/pourquoi`, `/faq`.
+- Menu fixe avec mega menu (Écosystème, Solutions, Comparer) et tiroir plein écran sur téléphone et tablette ; pied de page avec le plan complet.
+- Captures RÉELLES de l'application (organisation de démonstration `seed-demo`, données fictives) dans des cadres ordinateur, tablette et téléphone : `public/site/*.webp`.
+- Comparateur : prix publics relevés le 10/12/2026, chacun avec source et conditions (`src/lib/site/competitors.ts`) ; « sur devis » jamais chiffré ; ce qu'ALTAIR ne couvre pas est écrit.
+- Calculateur d'économies en centimes entiers (`src/lib/site/savings.ts`) : restaurants, salariés, référence de prix ou montant saisi ; totaux par mois, 1, 5 et 10 ans.
+- Démonstration publique : bac à sable dans la page (HACCP, planning, commande, pointeuse), données fictives, aucune requête ni écriture. Ce n'est pas le mode « Démonstration » de l'application, qui reste retiré.
+- Modules masqués (Finance, Pilotage, Réservations, Clientèle, Service du jour, Maintenance, Documents, Automatisations, caisse et comptabilité) présentés avec « Bientôt », jamais comptés dans une économie.
+- Référencement : le site public lève le `noindex` (ses pages seulement), `robots.txt`, `sitemap.xml`, titres et descriptions par page, données structurées (logiciel à 0 €, FAQ). L'application reste `noindex`.
+- Mouvement sans bibliothèque ajoutée (CSS + un observateur) : introduction au logo, apparitions au défilement, profondeur de la scène d'accueil, reflets au survol, compteurs. Tout est coupé sous « réduire les animations ».
+
+### Retiré
+- Ancienne page `/decouvrir` et `src/components/site/product-preview.tsx` (elle citait la double authentification, retirée, et des modules masqués comme disponibles).
+
+### Inchangé
+- Aucune migration, aucune page de l'application modifiée, aucune dépendance ajoutée.
 
 ## [0.309.0] — 10/12/2026 — Déconnexion : retour à la page d'accueil publique
 

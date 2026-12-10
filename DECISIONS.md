@@ -520,3 +520,14 @@
 - Contexte : le porteur veut voir et modifier sa fiche Google depuis Référencement, l'enregistrement changeant la fiche Google.
 - Décision : établissement relié = description, téléphone, site et horaires lus en direct chez Google (pas de copie gardée) ; à l'enregistrement, fiche ALTAIR enregistrée puis PATCH Google des seuls champs différents de la fiche relue juste avant. Nom, adresse, catégories en lecture seule. Établissement non relié : comportement d'avant.
 - Conséquences : un appel Google par affichage de la page ; un refus Google laisse la fiche ALTAIR enregistrée et le dit ; audit des champs envoyés (K-390).
+## ADR-251 — Site public : contenu en données, mouvement en CSS, prix sourcés, ouverture à Google (v0.310, 10/12/2026)
+**Contexte.** Jonas demande une refonte intégrale du site vitrine (niveau Apple), ouverte à Google pour accueillir des membres, autour de « 0 € à vie » et de l'entraide. Ses règles : rien d'inventé (fonctions, prix, avis, chiffres), modules masqués annoncés « Bientôt », aucun nombre de restaurants ou de membres affiché.
+**Décision.**
+- Le contenu vit dans `src/lib/site/` (`catalog.ts`, `competitors.ts`, `savings.ts`, `nav.ts`), sans dépendance : les pages l'affichent, les tests le vérifient (liens, captures, sources, modules en service = packs).
+- Prix des éditeurs : entiers en centimes, source et conditions obligatoires, date de relevé unique (`PRICES_CHECKED`) ; `cents: null` = « sur devis », exclu des calculs. Le calculateur n'utilise que des entiers.
+- Aucune bibliothèque d'animation : CSS (`src/app/decouvrir/site.css`, classes `st-*`) et un composant client (`SiteMotion`) pour l'apparition au défilement, la profondeur et le reflet. Framer Motion, GSAP et Three.js écartés : le résultat voulu tient en CSS, sans alourdir l'application ni la politique de sécurité de contenu.
+- Les apparitions ne masquent le contenu que si le script a démarré (classe `site-js` posée par un script à nonce) : sans script, tout est lisible.
+- Démonstration : composant client autonome à données fictives, sans requête. Le mode « Démonstration » de l'application (ADR-211) reste retiré.
+- Référencement : `robots: index` sur la mise en page `/decouvrir` seulement ; `robots.ts` n'autorise que `/`, `/decouvrir` et les images du site ; la mise en page racine garde `noindex`.
+**Conséquences.** Les captures de `public/site/` sont à refaire quand un écran change nettement (voir KNOWN_ISSUES). Remplace la décision du 01/12/2026 (page publique hors Google).
+
