@@ -122,7 +122,7 @@ export function normalizePacks(v: unknown): PackCode[] {
 export interface ModuleView {
   packs: readonly PackCode[];
   sides: Readonly<Record<Side, boolean>>;
-  /** false : socle (Administration du client) masqué ; assistance d'un membre de pôle de l'équipe ALTAIR (v0.303). */
+  /** false : socle (Administration du client) masqué ; assistance d'un membre de pôle de l'équipe ALTAIR (v0.307). */
   core?: boolean;
 }
 

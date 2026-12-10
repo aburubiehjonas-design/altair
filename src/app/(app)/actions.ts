@@ -30,7 +30,7 @@ async function landing(back: string, organizationId: string, access: PlatformAcc
 }
 
 /**
- * Sélecteur sous le logo. Société dont on est membre : changement ordinaire. Équipe ALTAIR (v0.303) : tout client de la
+ * Sélecteur sous le logo. Société dont on est membre : changement ordinaire. Équipe ALTAIR (v0.307) : tout client de la
  * plateforme pour le super-administrateur, les clients confiés pour un membre de pôle, en ouvrant l'assistance existante (connexion auditée sur le compte du propriétaire, bandeau,
  * « Quitter ») ; d'un client à l'autre, l'assistance en cours est fermée et la suivante ouverte ; retour à sa propre
  * société, sa session d'administrateur est reprise. Le droit est relu en base à chaque fois.

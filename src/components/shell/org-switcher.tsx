@@ -5,7 +5,7 @@ export type SwitchOption = { id: string; label: string; disabled?: boolean };
 export type SwitchGroup = { label: string | null; options: SwitchOption[] };
 
 /**
- * Sélecteur de restaurant sous le logo : le choix suffit, il s'applique aussitôt. Équipe ALTAIR (v0.303) : un groupe « Clients ALTAIR » liste les restaurants de la plateforme.
+ * Sélecteur de restaurant sous le logo : le choix suffit, il s'applique aussitôt. Équipe ALTAIR (v0.307) : un groupe « Clients ALTAIR » liste les restaurants de la plateforme.
  */
 export function OrgSwitcher({ action, current, groups, back }: { action: (form: FormData) => Promise<void>; current: string; groups: SwitchGroup[]; back: string }) {
   const form = useRef<HTMLFormElement>(null);

@@ -1,13 +1,30 @@
 # Journal des modifications
 
-## [0.303.0] — 10/12/2026 — Admin ALTAIR : sélecteur de restaurant sous le logo, restaurants confiés à l'équipe
+## [0.307.0] — 10/12/2026 — Admin ALTAIR : sélecteur de restaurant sous le logo, restaurants confiés à l'équipe
 
 ### Ajouté (Jonas, 10/12/2026 : « la possibilité de switch de restaurant avec la molette en dessous de ALTAIR […] je vois tous les sociétés créées […] RH et planning, achat et HACCP aussi » ; « le compte ALTAIR voit tout et contrôle ce qu'il veut » ; équipe : « chacun son module choisi […] jamais le côté ADMINISTRATEUR »)
 - **Sélecteur sous le logo** (`OrgSwitcher`, `switch-groups.ts`) : le choix s'applique aussitôt (plus de bouton « Changer »). Super-administrateur : groupe « Clients ALTAIR » avec tous les restaurants inscrits (établissements en clair, client suspendu ou sans propriétaire actif « indisponible »).
-- **Changement de restaurant = assistance existante** (ADR-248) : choisir un client ouvre la session d'assistance auditée (v0.219, bandeau, « Quitter », aucun e-mail au client) ; d'un client à l'autre, la nouvelle s'ouvre puis l'ancienne se ferme (journal `assistance_start` / `assistance_end` des deux clients) ; « Mon compte » reprend la session de l'administrateur. On reste sur la rubrique en cours (`/planning`, `/haccp`, `/achats`…), sans identifiant ni paramètres (`switchBack`).
+- **Changement de restaurant = assistance existante** (ADR-249) : choisir un client ouvre la session d'assistance auditée (v0.219, bandeau, « Quitter », aucun e-mail au client) ; d'un client à l'autre, la nouvelle s'ouvre puis l'ancienne se ferme (journal `assistance_start` / `assistance_end` des deux clients) ; « Mon compte » reprend la session de l'administrateur. On reste sur la rubrique en cours (`/planning`, `/haccp`, `/achats`…), sans identifiant ni paramètres (`switchBack`).
 - **Équipe Admin ALTAIR** : pôle **Marketing** (`users.platform_marketing`) ; **restaurants confiés** par membre (`users.platform_clients`, null = tous ceux de ses pôles) dans l'onglet Équipe ; retrait = sessions et assistances du membre fermées, journal `platform.team_clients`. Liste des clients, fiche, assistance, supervision et inventaires respectent la sélection (`clientInScope(access, packs, orgId)`).
 - **Assistance d'un membre de pôle** : seuls les modules du client qui sont dans ses pôles sont visibles, sans l'Administration du client (`viewOf`, `ModuleView.core`) ; le choix des modules du client lui est refusé ; un client qui ne lui est plus confié ferme la session.
 - Migration 0180 (`platform_marketing`, `platform_clients`, colonnes de `users`, pas de nouvelle table). Tests : `platform-switcher` (intégration), `org-switcher` (unitaire).
+## [0.306.0] — 10/12/2026 — RH & Planning : la ligne RH tout en bas
+
+### Modifié (Jonas, 10/12/2026 : « RH & Planning, ligne RH tout en bas »)
+- Menu de la catégorie RH & Planning (`src/lib/shell/categories.ts`) : l'entrée « RH » (module `rh-suivi`, `/rh`) passe en dernière position. Ordre : Planning, Équipe, Pointeuse, (Challenges), RH. Aucune migration.
+
+## [0.303.0] — 10/12/2026 — Avis Google : réponses à la minute, lien d'avis automatique, tous les anciens avis
+
+### Modifié (Jonas, 10/12/2026 : accès Google Business Profile accordé, fiche Le Soleil d'Or reliée, 1 000 avis lus à la première lecture ; « Réputation mettre en page de 20 pour éviter d'avoir une grosse page »)
+- **Reprise des anciens avis** (`syncGoogleReviews`, `listReviews` avec `pageToken`) : une lecture s'arrête à 1 000 avis (20 pages de 50) ; le jeton de page Google est gardé (`backfillToken` dans la connexion de l'établissement) et chaque synchronisation suivante (environ toutes les 30 minutes, ou « Synchroniser maintenant ») lit 1 000 avis plus loin, jusqu'au dernier (`backfillDone`). Les nouveaux avis restent lus à chaque passage.
+- Fiche lue avant cette version (moins d'avis dans ALTAIR que le total donné par Google, sans jeton) : relue une fois depuis le début pour obtenir le jeton, puis reprise. Jeton refusé : nouvel essai aux lectures suivantes, arrêt après 3 échecs (message « Import des anciens avis interrompu »).
+- Pas de réponse automatique sur un ancien avis : la publication automatique ne vise que les avis postérieurs à son activation (inchangé).
+- **Réputation** : 20 avis par page, « Avis 1 à 20 sur N » et boutons Précédent / Suivant (comme Commander) ; filtres et thème gardés d'une page à l'autre.
+- **Réponses à la minute** (Jonas : « je reçois un avis, répond automatiquement à la minute près ») : délai avant publication réglé en **minutes** (0 à 10 080, 0 = sans attendre), par note ; les avis Google sont lus et les réponses dues publiées **chaque minute** (boucle `googleReviewsTick` à part du planificateur de 15 minutes, verrou PostgreSQL propre) au lieu de toutes les 30 minutes. Réglages enregistrés avant (en heures) relus en minutes. Plage de publication 8 h – 22 h inchangée.
+- **Lien et QR code d'avis** (Jonas : « mettre directement le lien car je t'ai partagé ma fiche au lieu de recopier ») : le lien « laisser un avis » est repris de la fiche Google reliée (Business Information, `metadata.newReviewUri`), au choix de la fiche puis à chaque relecture ; il passe avant un lien collé à la main (gardé pour une fiche non reliée). Carte d'avis et PDF utilisent le même lien.
+- Connexion Google : la liste « Fiche Google » montre la fiche enregistrée (elle repassait à « Aucune » après Enregistrer).
+- Tests : `google-reviews-reprise` (intégration, faux Google paginé, 2 300 avis), e2e Réputation. Aucune migration.
+
 ## [0.302.0] — 10/12/2026 — Base Achats : fournisseurs, mercuriales et prix par établissement
 
 ### Ajouté (Jonas, 10/12/2026 : « différencier les établissements inscrits avec chacun sa mercuriale et ses fournisseurs et prix » ; maquette validée, choix « Oui, prix copiés au départ »)

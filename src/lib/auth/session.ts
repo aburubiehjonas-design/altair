@@ -143,7 +143,7 @@ export const currentSession = cache(async () => {
   // Accès vérifié : la suite de la requête ne voit plus, dans la base, que les lignes de cette organisation (RLS, ADR-180).
   if (ctx) bindTenant(ctx.organizationId);
   let org: SessionOrg | null = ctx ? await getOrganization(ctx) : null;
-  // Assistance par un membre d'un pôle (v0.303) : ce client doit lui être confié, et il n'y voit que les modules de ses pôles,
+  // Assistance par un membre d'un pôle (v0.307) : ce client doit lui être confié, et il n'y voit que les modules de ses pôles,
   // sans l'Administration du client (réservée au client et au super-administrateur).
   if (assistance && org && !assistance.access.admin) {
     const modules = assistanceModules(assistance.access, org.modulePacks);

@@ -15,7 +15,7 @@ const check = "h-4 w-4 accent-[var(--color-accent)]";
 
 /**
  * Équipe Admin ALTAIR : un pôle par module (HACCP, RH & Planning, Achats, Marketing) et les restaurants confiés à chacun
- * (v0.303 : tous ceux de ses pôles, ou une sélection). Super-administrateur seulement.
+ * (v0.307 : tous ceux de ses pôles, ou une sélection). Super-administrateur seulement.
  */
 export default async function PlatformTeamPage() {
   const s = await requirePage();

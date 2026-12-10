@@ -8,7 +8,7 @@ type Org = { id: string; name: string; isDemo?: boolean };
 const own = (orgs: readonly Org[]) => orgs.map((o) => ({ id: o.id, label: `${o.name}${o.isDemo ? " (démo)" : ""}` }));
 
 /**
- * Groupes du sélecteur sous le logo (v0.303). Compte ordinaire : ses sociétés. Équipe ALTAIR : ses sociétés, puis les
+ * Groupes du sélecteur sous le logo (v0.307). Compte ordinaire : ses sociétés. Équipe ALTAIR : ses sociétés, puis les
  * restaurants clients ; pendant une assistance, le client ouvert en tête, puis « Mon compte » pour revenir.
  */
 export async function organizationSwitchGroups(s: { orgs: readonly Org[]; user: { id: string; platformTeam: boolean }; assistance: { adminId: string } | null }): Promise<SwitchGroup[]> {

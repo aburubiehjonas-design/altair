@@ -78,15 +78,15 @@ export const SCHEDULER_LOCK_KEY = 74_102_026;
  * Verrou de session sur une connexion dédiée : null si un autre processus tient déjà la passe.
  * La connexion est gardée pendant la passe (le verrou vit avec elle) puis rendue par `release`.
  */
-export async function acquireSchedulerLock(p: Pick<typeof pool, "connect"> = pool): Promise<{ release: () => Promise<void> } | null> {
+export async function acquireSchedulerLock(p: Pick<typeof pool, "connect"> = pool, key: number = SCHEDULER_LOCK_KEY): Promise<{ release: () => Promise<void> } | null> {
   const client = await p.connect();
   try {
-    const r = await client.query<{ ok: boolean }>("SELECT pg_try_advisory_lock($1) AS ok", [SCHEDULER_LOCK_KEY]);
+    const r = await client.query<{ ok: boolean }>("SELECT pg_try_advisory_lock($1) AS ok", [key]);
     if (!r.rows[0]?.ok) { client.release(); return null; }
   } catch (e) { client.release(e as Error); throw e; }
   return {
     release: async () => {
-      try { await client.query("SELECT pg_advisory_unlock($1)", [SCHEDULER_LOCK_KEY]); client.release(); }
+      try { await client.query("SELECT pg_advisory_unlock($1)", [key]); client.release(); }
       catch (e) { client.release(e as Error); }
     },
   };
@@ -104,8 +104,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
       if (a.notified || a.drafts) info(`automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`);
     } },
-    // Avis Google (v0.132) : synchronisation et publication des réponses dues (8 h – 22 h) ; rien sans identifiant Google.
-    { name: "avis Google", run: async () => { const gr = await runGoogleReviews(now); if (gr.added || gr.published) info(`avis Google : ${gr.added} nouvel(s) avis, ${gr.published} réponse(s) publiée(s)`); } },
+    // Avis Google : boucle à part, toutes les minutes (googleReviewsTick, v0.303).
     { name: "actualités Google", run: async () => {
       const gp = await runGooglePosts(now, publicAppUrl());
       if (gp.generated || gp.published || gp.failed || gp.expired) info(`actualités Google : ${gp.generated} préparée(s), ${gp.published} publiée(s), ${gp.failed} en échec, ${gp.expired} expirée(s)`);
@@ -199,11 +198,40 @@ export async function tick(now = new Date()) {
   }
 }
 
-/** Démarre le planificateur interne (toutes les 15 minutes, première passe 1 minute après le démarrage). Un seul par processus. */
+/** Verrou PostgreSQL de la boucle des avis Google (une seule à la fois sur tous les processus). */
+export const GOOGLE_REVIEWS_LOCK_KEY = 74_102_027;
+let googleRunning = false;
+/**
+ * Avis Google (v0.132, toutes les minutes depuis la v0.303 : demande du porteur « répondre à la minute près ») : lecture des
+ * nouveaux avis puis publication des réponses dues (8 h – 22 h) ; rien sans identifiant Google. Une lecture par fiche et par
+ * minute au plus (SYNC_INTERVAL_MS), soit environ 1 requête par minute et par fiche sur le quota de 300 (K-389).
+ */
+export async function googleReviewsTick(now = new Date()) {
+  if (googleRunning) return;
+  googleRunning = true;
+  let lock: Awaited<ReturnType<typeof acquireSchedulerLock>> = null;
+  try {
+    lock = await acquireSchedulerLock(pool, GOOGLE_REVIEWS_LOCK_KEY);
+    if (!lock) return;
+    const gr = await runGoogleReviews(now);
+    if (gr.added || gr.published) info(`avis Google : ${gr.added} nouvel(s) avis, ${gr.published} réponse(s) publiée(s)`);
+  } catch (e) {
+    console.error("[planificateur] avis Google", e);
+  } finally {
+    googleRunning = false;
+    if (lock) await lock.release();
+  }
+}
+
+/**
+ * Démarre le planificateur interne (toutes les 15 minutes, première passe 1 minute après le démarrage) et la boucle des avis
+ * Google (toutes les minutes). Un seul par processus.
+ */
 export function startScheduler() {
   if (g.__altairScheduler) return;
   setTimeout(() => void tick(), 60_000).unref();
   g.__altairScheduler = setInterval(() => void tick(), 15 * 60_000);
   g.__altairScheduler.unref();
+  setInterval(() => void googleReviewsTick(), 60_000).unref();
   console.info("[planificateur] démarré");
 }

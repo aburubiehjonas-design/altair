@@ -54,7 +54,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewOf(s.org), centralPurchasing: isCentralPurchasing(s.user) });
   // Compte ALTAIR (société de test, v0.242) : le module Achats montre les établissements inscrits et la centrale, sans « Commander ».
   const categories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformSupervision: isCentralPurchasing(s.user) && s.org.isTest, purchasingManage: hasPermission(s.ctx, "purchases.manage") });
-  // Sélecteur sous le logo : ses sociétés ; équipe ALTAIR (v0.303), aussi les restaurants clients (tous pour le
+  // Sélecteur sous le logo : ses sociétés ; équipe ALTAIR (v0.307), aussi les restaurants clients (tous pour le
   // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
   const switchGroups = await organizationSwitchGroups(s);
   const tools = (
