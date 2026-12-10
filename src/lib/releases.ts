@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.313.0",
+    date: "2026-12-10",
+    title: "Affichage : 20 polices de plus en liste déroulante, modèles avec vos fonds",
+    highlights: [
+      { text: "Polices des textes et du titre dans une liste déroulante, chaque nom écrit dans sa police.", href: "/affichage" },
+      { text: "20 polices gratuites de plus (calligraphie, craie, enseigne, bistrot…), aussi dans le PDF." },
+      { text: "Modèles : chaque vignette montre déjà votre fond d'affiche de la catégorie, et l'affiche part sur ce fond." },
+    ],
+  },
+  {
     version: "0.312.0",
     date: "2026-12-10",
     title: "Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir",

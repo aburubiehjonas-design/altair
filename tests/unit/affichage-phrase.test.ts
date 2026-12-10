@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
 import {
   ALIGNS, POSTER_TEMPLATES, blockBoxes, customSizeSchema, initialPoster, layoutPoster, parseCustomSize, parseStyle, posterFileName, sheetLayout, textWidth, trimSize, type PosterOp,
-  SOCIAL_FORMATS, socialFormat, formatLabel, FONT_FACE_CSS, POSTER_FONTS, cssWeight, familyOf, fontFile,
+  SOCIAL_FORMATS, socialFormat, formatLabel, FONT_FACE_CSS, POSTER_FONTS, POSTER_FONT_GROUPS, cssWeight, familyOf, fontFile,
 } from "@/lib/affichage/rules";
 import { applyPrompt, readPrompt, type PosterDoc } from "@/lib/affichage/prompt";
 import { posterPdf } from "@/lib/affichage/pdf";
@@ -204,6 +204,8 @@ describe("Affichage v0.275 : polices gratuites", () => {
     expect(() => parseStyle({ ...st, fontTitre: "comic" })).toThrow(/Police invalide/);
     expect(readPrompt("brunch dimanche, police manuscrite", TODAY).font).toBe("manuscrite");
     expect(readPrompt("plat du jour écriture ardoise", TODAY).font).toBe("ardoise");
+    expect(readPrompt("brunch dimanche, police calligraphie", TODAY).font).toBe("calligraphie"); // v0.313
+    expect(POSTER_FONT_GROUPS.flatMap((g) => g.fonts).sort()).toEqual(Object.keys(POSTER_FONTS).sort());
     expect(readPrompt("happy hour style rétro", TODAY).font).toBe("classique");
   });
   it("PDF : la police gratuite est intégrée", async () => {

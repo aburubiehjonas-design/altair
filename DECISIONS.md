@@ -535,3 +535,7 @@
 - Contexte : Jonas, « il ne garde pas la police de base ». Les cartes (Canva) embarquent leurs polices en sous-ensembles TrueType avec table Unicode.
 - Décision : retenir pour chaque texte le nom de sa police dans le PDF (`CardFont.ref`), extraire le fichier de police avec pdf-lib, le réintégrer (sous-ensemble) dans l'export et le servir à l'éditeur (`@font-face`). Choix par texte : police d'origine si elle couvre tous les caractères, sinon même famille, sinon police standard. Écriture mot par mot (l'espace manque souvent dans le sous-ensemble).
 - Écarté : demander les fichiers de police à l'établissement (friction, licences), polices Google approchantes (pas fidèles).
+
+## ADR-253 — Affichage : 20 polices de plus, réduites sauf nom réservé (v0.313, 10/12/2026)
+- Polices Google Fonts sous OFL 1.1 (ou Apache 2.0) ; variables figées en 400 et 700 puis réduites au jeu WinAnsi (fontTools), comme en v0.275. Une police à « Reserved Font Name » n'est jamais modifiée : fichier fourni tel quel (sans gras dessiné). Polices variables à nom réservé (Lora, Raleway, Quicksand…) écartées pour ne pas livrer de fichiers lourds non figés.
+- Liste déroulante native (`<select>` avec groupes) plutôt qu'une liste maison : accessible, clavier et mobile ; le nom de chaque police y est écrit dans sa police quand le navigateur le permet.
