@@ -11,7 +11,7 @@ const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const 
 const SITE_FILES = [...walk("src/app/decouvrir"), ...walk("src/components/site"), ...walk("src/lib/site")];
 const SITE_TEXT = SITE_FILES.map((f) => readFileSync(f, "utf8")).join("\n");
 
-// Site public (v0.309) : règles posées par le porteur le 10/12/2026.
+// Site public (v0.310) : règles posées par le porteur le 10/12/2026.
 describe("site public : calculateur d'économies", () => {
   it("additionne des centimes entiers, selon la base de facturation", () => {
     expect(lineMonthly({ category: "planning", cents: 6800, unit: "site" }, 3, 40)).toBe(20400);

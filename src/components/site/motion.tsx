@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 /**
- * Mouvements du site public (v0.309), sans bibliothèque d'animation :
+ * Mouvements du site public (v0.310), sans bibliothèque d'animation :
  * - `[data-reveal]` : apparition à l'entrée dans l'écran (classe `is-in`, transitions dans site.css) ;
  * - `[data-progress]` : variable CSS `--sp` (0 → 1) selon l'avancée de l'élément dans l'écran (profondeur, parallaxe) ;
  * - `.st-spot` : variables `--mx` / `--my` pour le reflet qui suit la souris.

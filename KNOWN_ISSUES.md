@@ -391,7 +391,10 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 ## Reprise des anciens avis Google (v0.303)
 - K-388 : la reprise suit le jeton de page de Google (format non documenté, jamais vu en vrai avant le 10/12/2026). S'il expire entre deux lectures, la reprise s'arrête après 3 essais (message sur Connexion Google) ; les nouveaux avis restent lus. Le total d'avis donné par Google peut dépasser ce que l'API liste (avis masqués) : la reprise s'arrête quand Google ne donne plus de page suivante.
 - K-389 : lecture des avis chaque minute = environ 1 requête par minute et par fiche reliée (plus 20 pendant la reprise des anciens avis) sur le quota Google de 300 requêtes par minute du projet ALTAIR : suffisant pour environ 200 fiches ; au-delà, demander plus de quota ou passer aux notifications Google (Pub/Sub). Les réponses restent publiées entre 8 h et 22 h.
-## Site public (v0.309)
+
+## Fiche Google modifiée depuis ALTAIR (v0.304)
+- K-391 : l'écriture (`locations.patch`) n'a pas encore été appelée en vrai : à vérifier au premier enregistrement (masques `profile.description`, `phoneNumbers.primaryPhone`). Google peut garder un changement « en attente » de contrôle, voire le refuser, sans que l'API le dise tout de suite : la fiche relue peut encore montrer l'ancienne valeur. Nom, adresse et catégories ne sont pas modifiables depuis ALTAIR (risque de nouvelle vérification). Horaires exceptionnels (jours fériés) non gérés.
+## Site public (v0.310)
 - Les captures de `public/site/*.webp` sont prises à la main sur l'organisation de démonstration locale (`pnpm db:seed-demo`) : elles ne suivent pas seules l'évolution des écrans. Le catalogue Achats de démonstration ne contient qu'un produit, la capture « Commander » est donc peu remplie.
 - Prix du comparateur : relevés le 10/12/2026. Plusieurs viennent de comparateurs tiers (Combo, Octopus HACCP, Melba, Koust, Yokitup, Guest Suite) faute d'accès direct à la page de l'éditeur ; à confirmer sur le site de chaque éditeur et à relire régulièrement.
 - « Mis à jour chaque semaine » et « ne sera jamais payant » sont des engagements du porteur, affichés tels quels.

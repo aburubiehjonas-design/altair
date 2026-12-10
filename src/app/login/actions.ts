@@ -8,7 +8,7 @@ import { SUSPENDED_MESSAGE } from "@/lib/services/platform";
 import { clearAdminReturnCookie, readAdminReturnToken, clearMfaCookie, clearSessionCookie, readDeviceToken, readMfaToken, readSessionToken, requestMeta, requestPath, setDeviceCookie, setMfaCookie, setSessionCookie } from "@/lib/auth/session";
 import { noteLoginDevice } from "@/lib/services/login-devices";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
-import { loginUrlFor, safeReturnPath } from "@/lib/auth/return-path";
+import { logoutDestination, safeReturnPath } from "@/lib/auth/return-path";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
 
 
@@ -95,8 +95,10 @@ export async function cancelMfaAction() {
 /**
  * Déconnexion. Pendant une assistance de l'administrateur ALTAIR (bouton « Quitter » du bandeau), la session sur le compte
  * du client est fermée (journalisée) et l'administrateur retrouve sa propre session, sur la console.
+ * Sinon : retour à la page d'accueil du site dans le navigateur, ou à la connexion du module dans une application
+ * installée (champ « installe » rempli par <InstalledAppField />).
  */
-export async function logoutAction() {
+export async function logoutAction(form?: FormData) {
   const token = await readSessionToken();
   if (token) {
     const admin = await endAssistance(token, { ip: (await requestMeta()).ip });
@@ -112,7 +114,7 @@ export async function logoutAction() {
   }
   await clearAdminReturnCookie();
   await clearSessionCookie();
-  // Déconnexion depuis une application de module (icône HACCP, Mon planning…) : la connexion suivante y ramène.
+  // Application de module installée (icône HACCP, Mon planning…) : la connexion suivante y ramène.
   const app = moduleAppForPath(await requestPath());
-  redirect(app ? loginUrlFor(app.startUrl) : "/login");
+  redirect(logoutDestination(app?.startUrl ?? null, form?.get("installe") === "1"));
 }

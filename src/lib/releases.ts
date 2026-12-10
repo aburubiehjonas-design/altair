@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.309.0",
+    version: "0.310.0",
     date: "2026-12-10",
     title: "Nouveau site public d'ALTAIR",
     highlights: [
@@ -25,6 +25,15 @@ export const RELEASES = [
       { text: "Comparateur de logiciels avec des prix publics vérifiés et leurs sources, et calculateur d'économies sur 1, 5 et 10 ans.", href: "/decouvrir/comparateur" },
       { text: "Démonstration à essayer sans compte, avec des données fictives : relevés HACCP, planning, commande et pointeuse.", href: "/decouvrir/demonstration" },
       { text: "Le site public peut maintenant être trouvé sur Google. L'application, elle, reste hors des moteurs de recherche." },
+    ],
+  },
+  {
+    version: "0.309.0",
+    date: "2026-12-10",
+    title: "Déconnexion : retour à la page d'accueil",
+    highlights: [
+      { text: "Après « Se déconnecter », vous revenez sur la page d'accueil d'ALTAIR au lieu de rester sur l'écran de connexion." },
+      { text: "Dans une application installée (icône HACCP, Achats, Planning…) et dans Mon espace salarié, la déconnexion ramène toujours à sa propre connexion." },
     ],
   },
   {
@@ -52,6 +61,16 @@ export const RELEASES = [
     title: "RH & Planning : la ligne RH tout en bas",
     highlights: [
       { text: "Dans le menu RH & Planning, la ligne « RH » est maintenant la dernière, sous Planning, Équipe et Pointeuse.", href: "/rh" },
+    ],
+  },
+  {
+    version: "0.304.0",
+    date: "2026-12-10",
+    title: "Référencement : la fiche publique modifie votre fiche Google",
+    highlights: [
+      { text: "Fiche publique : votre fiche Google s'affiche telle quelle (description, téléphone, site, horaires)." },
+      { text: "Modifiez puis « Enregistrer et mettre à jour Google » : les changements partent directement sur votre fiche Google." },
+      { text: "Horaires : deux plages par jour (midi et soir), fermeture après minuit possible." },
     ],
   },
   {

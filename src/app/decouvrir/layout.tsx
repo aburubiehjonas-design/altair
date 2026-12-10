@@ -8,7 +8,7 @@ import { siteUrl } from "@/lib/site/url";
 import "./site.css";
 
 /**
- * Site public ALTAIR (v0.309). Ouvert à Google à la demande du porteur (10/12/2026) : ces pages, et elles seules,
+ * Site public ALTAIR (v0.310). Ouvert à Google à la demande du porteur (10/12/2026) : ces pages, et elles seules,
  * lèvent le « noindex » posé par la mise en page racine. L'application reste hors des moteurs de recherche.
  */
 export const metadata: Metadata = {

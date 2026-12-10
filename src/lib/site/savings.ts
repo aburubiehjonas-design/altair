@@ -1,5 +1,5 @@
 /**
- * Calculateur d'économies du site public (v0.309). Règles pures, sans base ni navigateur.
+ * Calculateur d'économies du site public (v0.310). Règles pures, sans base ni navigateur.
  *
  * Tout est en centimes ENTIERS (additions et multiplications d'entiers seulement) : aucun flottant n'entre dans le
  * calcul, conformément à la règle financière du projet. Le résultat est une ESTIMATION à partir de prix publics ou
