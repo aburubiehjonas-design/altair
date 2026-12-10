@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.306.0] — 10/12/2026 — RH & Planning : la ligne RH tout en bas
+
+### Modifié (Jonas, 10/12/2026 : « RH & Planning, ligne RH tout en bas »)
+- Menu de la catégorie RH & Planning (`src/lib/shell/categories.ts`) : l'entrée « RH » (module `rh-suivi`, `/rh`) passe en dernière position. Ordre : Planning, Équipe, Pointeuse, (Challenges), RH. Aucune migration.
+
 ## [0.303.0] — 10/12/2026 — Avis Google : réponses à la minute, lien d'avis automatique, tous les anciens avis
 
 ### Modifié (Jonas, 10/12/2026 : accès Google Business Profile accordé, fiche Le Soleil d'Or reliée, 1 000 avis lus à la première lecture ; « Réputation mettre en page de 20 pour éviter d'avoir une grosse page »)
