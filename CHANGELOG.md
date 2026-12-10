@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.314.0] — 10/12/2026 — Site public : vérification Google Search Console, page d'accueil publique rétablie
+
+### Corrigé
+- **Pages publiques en erreur 500 quand `APP_URL` est vide** : `docker-compose.prod.yml` passe `APP_URL: ${APP_URL:-}`, donc une chaîne vide et non une variable absente ; `siteUrl()` la renvoyait telle quelle et `new URL("")` (metadataBase) faisait tomber `/` et toutes les pages `/decouvrir` (« TypeError: Invalid URL »), alors que `/login`, `robots.txt` et l'application répondaient. Reproduit en local avec la v0.313 (`APP_URL=` → 500), corrigé : `siteUrl()` retombe sur `https://altair.klencio.fr` si la variable est vide ou invalide. C'est l'explication la plus probable du « Votre site est introuvable » de Google Search Console (non constatable depuis l'atelier : le site en ligne n'y est pas joignable).
+- **Contrôle d'affichage du déploiement** (`deploy/render-check.js`) : il n'ouvrait que des pages connectées. Il ouvre maintenant aussi `/` et `/sitemap.xml` sans session et refuse la mise en ligne si elles ne répondent pas 200.
+
+### Ajouté (Jonas, 10/12/2026 : balise `google-site-verification` transmise pour déclarer le site)
+- Balise `<meta name="google-site-verification">` sur les pages du site public (`src/app/decouvrir/layout.tsx`, donc aussi sur `/`), pour valider la propriété « https://altair.klencio.fr/ » dans Google Search Console. Valeur publique, pas un secret.
+- `sitemap.xml` inchangé : il liste déjà l'accueil et toutes les pages publiques. Test `site-public`. Aucune migration.
+
 ## [0.313.0] — 10/12/2026 — Affichage : 20 polices de plus en liste déroulante, modèles avec vos fonds
 
 ### Modifié (Jonas, 10/12/2026 : « dans Affichage : les polices dans menu déroulant et ajouter 20 polices de plus » ; « dans Affichage modèles mettre un aperçu des images mises sur chaque catégorie pour déjà afficher mes images »)

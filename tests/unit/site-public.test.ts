@@ -93,5 +93,26 @@ describe("site public : contenu", () => {
     expect(readFileSync("src/app/decouvrir/layout.tsx", "utf8")).toContain("robots: { index: true, follow: true }");
     expect(readFileSync("src/app/layout.tsx", "utf8")).toContain("robots: { index: false, follow: false }");
     expect(readFileSync("src/app/robots.ts", "utf8")).toContain('disallow: ["/"]');
+    expect(readFileSync("src/app/decouvrir/layout.tsx", "utf8")).toContain('verification: { google: "Olm8kMPRwORjKMYzd2WNXpEaLp2RrclNl-7MdP4WDTQ" }');
+  });
+});
+
+describe("Adresse publique du site (v0.314)", () => {
+  it("retombe sur l'adresse connue quand APP_URL est vide ou invalide", async () => {
+    const { siteUrl } = await import("@/lib/site/url");
+    const before = process.env.APP_URL;
+    try {
+      for (const bad of ["", "  ", "altair.klencio.fr", "javascript:alert(1)"]) {
+        process.env.APP_URL = bad;
+        expect(siteUrl()).toBe("https://altair.klencio.fr");
+        expect(() => new URL(siteUrl())).not.toThrow();
+      }
+      process.env.APP_URL = "https://exemple.test/";
+      expect(siteUrl()).toBe("https://exemple.test");
+      delete process.env.APP_URL;
+      expect(siteUrl()).toBe("https://altair.klencio.fr");
+    } finally {
+      if (before === undefined) delete process.env.APP_URL; else process.env.APP_URL = before;
+    }
   });
 });
