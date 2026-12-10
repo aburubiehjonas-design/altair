@@ -383,3 +383,6 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - L'annuaire public (recherche-entreprises.api.gouv.fr) n'a jamais été appelé depuis l'environnement de développement (accès réseau refusé) : structure relue le 08/12/2026 par une lecture web, tests sur réponse fictive. À vérifier au premier SIRET tapé en production.
 - Capital social, ville du RCS et civilité du représentant ne sont pas publiés par cette API : restent à saisir.
 - URSSAF de rattachement : seulement déduite du département de l'établissement (anciennes régions) ; à confirmer sur un bordereau. Les grandes entreprises (versement en lieu unique) peuvent dépendre d'une autre URSSAF.
+
+## Base Achats par établissement (v0.302)
+- K-387 : l'unité est le compte abonné ; deux établissements d'un même compte partagent fournisseurs et prix (seuls les numéros client sont par établissement, v0.296). Un prix propre reste exprimé pour le conditionnement de la base : si le contenu du prix de la base change, revoir le prix propre.

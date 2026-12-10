@@ -31,7 +31,8 @@ const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
 
 /** `alertsLink` : faux sur une tablette Achats, qui ne quitte pas son module (v0.213). */
 /** `baseSupplierId` (v0.238) : la mercuriale met à jour la Base Achats ALTAIR (fournisseur de la base) et tous les restaurants. */
-export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = true, baseSupplierId = null }: { supplierId: string; today: string; thresholdPct: string; alertsLink?: boolean; baseSupplierId?: string | null }) {
+/** `accounts` (v0.302) : établissements abonnés ; ceux cochés reçoivent leurs propres prix, aucun = prix de la base pour tous. */
+export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = true, baseSupplierId = null, accounts = [], usedBy = [] }: { supplierId: string; today: string; thresholdPct: string; alertsLink?: boolean; baseSupplierId?: string | null; accounts?: { id: string; name: string }[]; usedBy?: string[] }) {
   const [s, a, p] = useActionState(previewPriceListAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
@@ -43,6 +44,15 @@ export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = 
           <DropZone />
           <div><Label htmlFor="t-date" required>Prix applicables au</Label><Input id="t-date" name="effectiveDate" type="date" defaultValue={today} required /></div>
         </div>
+        {baseSupplierId && accounts.length > 0 && (
+          <fieldset className="rounded-xl border border-border p-3" data-price-accounts>
+            <legend className="px-1 text-sm font-medium">Pour quel(s) établissement(s) ?</legend>
+            <div className="mt-1 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+              {accounts.map((c) => <label key={c.id} className="flex items-center gap-2 text-sm"><input type="checkbox" name="account" value={c.id} className="h-4 w-4 accent-[var(--accent)]" />{c.name}{usedBy.includes(c.id) ? "" : <span className="text-xs text-muted">(ne l&apos;utilise pas encore)</span>}</label>)}
+            </div>
+            <p className="mt-2 text-xs text-muted">Cochés : seuls leurs prix changent, et un nouveau prix leur est réservé. Aucun coché : prix de la base, pour tous les établissements qui n&apos;ont pas leur propre prix.</p>
+          </fieldset>
+        )}
         <fieldset className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
           <legend className="mb-1 text-[11px] text-muted">Les prix du fichier sont</legend>
           <label className="flex items-center gap-2"><input type="radio" name="basis" value="unit" defaultChecked className="h-4 w-4 accent-[var(--accent)]" /> par unité de stock (kg, L, pièce…)</label>
@@ -116,6 +126,7 @@ function Preview({ supplierId, baseSupplierId, state, thresholdPct, alertsLink }
       <input type="hidden" name="lines" value={payload} />
       <input type="hidden" name="basis" value={state.basis} />
       <input type="hidden" name="create" value={createPayload} />
+      {state.accounts.map((id) => <input key={id} type="hidden" name="account" value={id} />)}
       <p className="text-xs text-muted">
         {state.fileName} · en-tête ligne {state.headerLine} · colonnes lues : {[state.columns.ref, state.columns.name, state.columns.price].filter(Boolean).join(", ")} · {state.rows.length} ligne(s)
       </p>

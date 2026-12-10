@@ -1254,6 +1254,13 @@
       "when": 1796832726884,
       "tag": "0178_numeros_client_etablissement",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1796906974044,
+      "tag": "0179_prix_par_compte",
+      "breakpoints": true
     }
   ]
 }

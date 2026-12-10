@@ -135,6 +135,20 @@ export async function hiddenSuppliers(tx: Tx | DB, organizationId: string): Prom
   return new Set((await tx.select({ id: H.supplierId }).from(H).where(eq(H.organizationId, organizationId))).map((r) => r.id));
 }
 
+const AP = () => schema.platformOfferAccountPrices;
+/** Prix propres à un compte (v0.302) : prix de la base → prix HT de ce compte. Absent = prix de la base. */
+export async function accountPrices(tx: Tx | DB, organizationId: string, offerIds?: string[]): Promise<Map<string, string>> {
+  if (offerIds && !offerIds.length) return new Map();
+  const rows = await tx.select({ id: AP().offerId, p: AP().priceHt }).from(AP()).where(and(eq(AP().organizationId, organizationId), offerIds ? inArray(AP().offerId, offerIds) : undefined));
+  return new Map(rows.map((r) => [r.id, r.p]));
+}
+/** Comptes qui ont leur propre prix pour un prix de la base : compte → prix HT. */
+async function pricesOfOffer(tx: Tx | DB, offerId: string): Promise<Map<string, string>> {
+  const rows = await tx.select({ org: AP().organizationId, p: AP().priceHt }).from(AP()).where(eq(AP().offerId, offerId));
+  return new Map(rows.map((r) => [r.org, r.p]));
+}
+const withPrice = <T extends { priceHt: string }>(o: T, p: string | undefined): T => (p ? { ...o, priceHt: p } : o);
+
 /**
  * Ajoute des produits de la base dans une organisation (sans doublon nom + unité ; un produit identique non relié est relié).
  * Compte limité à certains fournisseurs (v0.230) : seulement les produits qu'un de ses fournisseurs vend dans la base.
@@ -225,6 +239,8 @@ export async function addSuppliersAndOffers(tx: Tx, organizationId: string, supp
     // Prix masqués pour ce restaurant (v0.262) : il les reçoit déjà masqués dans Commander.
     const H = schema.platformOfferHidden;
     const masked = new Set((await tx.select({ id: H.offerId }).from(H).where(and(eq(H.organizationId, organizationId), inArray(H.offerId, offers.map((o) => o.id))))).map((r) => r.id));
+    // Prix propre à ce compte (v0.302), sinon celui de la base.
+    const ownPrice = await accountPrices(tx, organizationId, offers.map((o) => o.id));
     const fresh: (typeof RO.$inferInsert)[] = [];
     for (const o of offers) {
       if (linkedOffers.has(o.id)) continue;
@@ -234,7 +250,7 @@ export async function addSuppliersAndOffers(tx: Tx, organizationId: string, supp
       const same = byKey.get(k);
       if (same) { if (!same.link) await tx.update(RO).set({ platformOfferId: o.id }).where(eq(RO.id, same.id)); continue; }
       byKey.set(k, { id: "", itemId: it.id, supplierId, ref: o.supplierRef, link: o.id });
-      fresh.push({ organizationId, itemId: it.id, supplierId, supplierRef: o.supplierRef, label: o.label, priceHt: o.priceHt, contentQuantity: o.contentQuantity, contentUnit: o.contentUnit,
+      fresh.push({ organizationId, itemId: it.id, supplierId, supplierRef: o.supplierRef, label: o.label, priceHt: ownPrice.get(o.id) ?? o.priceHt, contentQuantity: o.contentQuantity, contentUnit: o.contentUnit,
         packLabel: o.packLabel, priceDate: o.priceDate ?? todayParis(), source: "import", platformOfferId: o.id, createdBy: author, hiddenAt: masked.has(o.id) ? new Date() : null });
     }
     for (let i = 0; i < fresh.length; i += 500) {
@@ -295,32 +311,45 @@ export async function propagateSupplierUpdate(tx: Tx, before: SupplierValues & {
   return n;
 }
 
-/** Reporte un prix modifié chez les restaurants qui ne l'ont pas changé ; historique et prix catalogue suivent. */
-export async function propagateOfferUpdate(tx: Tx, before: POffer, after: OfferValues, userId: string): Promise<number> {
+/** Écrit un prix de la base chez un restaurant (prix, historique, prix catalogue du fournisseur habituel, journal). */
+async function applyRestaurantOffer(tx: Tx, r: typeof schema.supplierOffers.$inferSelect, after: OfferValues, userId: string) {
   const RO = schema.supplierOffers, RI = schema.purchaseItems;
+  const date = after.priceDate ?? todayParis();
+  await tx.update(RO).set({ supplierRef: after.supplierRef, label: after.label, priceHt: after.priceHt, contentQuantity: after.contentQuantity, packLabel: after.packLabel, priceDate: date, source: "import", updatedBy: userId, updatedAt: new Date() }).where(eq(RO.id, r.id));
+  const priceMoved = !new D(r.priceHt).eq(after.priceHt) || !new D(r.contentQuantity).eq(after.contentQuantity);
+  if (priceMoved) {
+    await tx.insert(schema.supplierOfferPrices).values({ organizationId: r.organizationId, offerId: r.id, priceHt: after.priceHt, contentQuantity: after.contentQuantity, contentUnit: r.contentUnit, effectiveDate: date, source: "import", createdBy: userId });
+    const [it] = await tx.select().from(RI).where(eq(RI.id, r.itemId));
+    const unit = it && it.defaultSupplierId === r.supplierId ? offerUnitPrice({ priceHt: after.priceHt, contentQuantity: after.contentQuantity, contentUnit: r.contentUnit }, it.unit) : null;
+    if (it && unit && !(it.catalogPriceHt && new D(it.catalogPriceHt).eq(unit.toDecimalPlaces(6, D.ROUND_HALF_UP)))) {
+      const price = unit.toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed(6);
+      await tx.update(RI).set({ catalogPriceHt: price, catalogPriceDate: date, updatedAt: new Date() }).where(eq(RI.id, it.id));
+      await tx.insert(schema.catalogPriceChanges).values({ organizationId: r.organizationId, itemId: it.id, supplierId: r.supplierId, oldPriceHt: it.catalogPriceHt, newPriceHt: price, effectiveDate: date, source: "import", fileName: "Base Achats ALTAIR", createdBy: userId });
+    }
+  }
+  await writeAudit(tx, { organizationId: r.organizationId, userId, action: "supplier_offer.update", entityType: "supplier_offer", entityId: r.id, before: { priceHt: r.priceHt, contentQuantity: r.contentQuantity, supplierRef: r.supplierRef }, after: { priceHt: after.priceHt, contentQuantity: after.contentQuantity, supplierRef: after.supplierRef, source: "base_achats_altair" } });
+}
+
+/**
+ * Reporte un prix modifié chez les restaurants qui ne l'ont pas changé ; historique et prix catalogue suivent. Un compte qui a
+ * son propre prix (v0.302) le garde : seuls la référence, le libellé et le conditionnement le suivent.
+ */
+export async function propagateOfferUpdate(tx: Tx, before: POffer, after: OfferValues, userId: string): Promise<number> {
+  const RO = schema.supplierOffers;
   if (sameOffer(before, after) && (before.label ?? null) === (after.label ?? null)) return 0;
   const linked = await tx.select().from(RO).where(and(eq(RO.platformOfferId, before.id), isNull(RO.archivedAt)));
+  const own = linked.length ? await pricesOfOffer(tx, before.id) : new Map<string, string>();
   let n = 0;
   for (const r of linked) {
-    if (!sameOffer(r, before) || r.contentUnit !== after.contentUnit) continue;
-    if (refKey(after.supplierRef) !== refKey(r.supplierRef)) {
-      const [clash] = await tx.select({ id: RO.id }).from(RO).where(and(eq(RO.itemId, r.itemId), eq(RO.supplierId, r.supplierId), ne(RO.id, r.id), isNull(RO.archivedAt), sql`lower(coalesce(${RO.supplierRef}, '')) = ${refKey(after.supplierRef)}`)).limit(1);
+    const p = own.get(r.organizationId);
+    const b = withPrice(before, p), a = withPrice(after, p);
+    if (!sameOffer(r, b) || r.contentUnit !== a.contentUnit) continue;
+    if (sameOffer(r, a) && (r.label ?? null) === (a.label ?? null)) continue;
+    if (refKey(a.supplierRef) !== refKey(r.supplierRef)) {
+      const [clash] = await tx.select({ id: RO.id }).from(RO).where(and(eq(RO.itemId, r.itemId), eq(RO.supplierId, r.supplierId), ne(RO.id, r.id), isNull(RO.archivedAt), sql`lower(coalesce(${RO.supplierRef}, '')) = ${refKey(a.supplierRef)}`)).limit(1);
       if (clash) continue;
     }
-    const date = after.priceDate ?? todayParis();
-    await tx.update(RO).set({ supplierRef: after.supplierRef, label: after.label, priceHt: after.priceHt, contentQuantity: after.contentQuantity, packLabel: after.packLabel, priceDate: date, source: "import", updatedBy: userId, updatedAt: new Date() }).where(eq(RO.id, r.id));
-    const priceMoved = !new D(r.priceHt).eq(after.priceHt) || !new D(r.contentQuantity).eq(after.contentQuantity);
-    if (priceMoved) {
-      await tx.insert(schema.supplierOfferPrices).values({ organizationId: r.organizationId, offerId: r.id, priceHt: after.priceHt, contentQuantity: after.contentQuantity, contentUnit: r.contentUnit, effectiveDate: date, source: "import", createdBy: userId });
-      const [it] = await tx.select().from(RI).where(eq(RI.id, r.itemId));
-      const unit = it && it.defaultSupplierId === r.supplierId ? offerUnitPrice({ priceHt: after.priceHt, contentQuantity: after.contentQuantity, contentUnit: r.contentUnit }, it.unit) : null;
-      if (it && unit && !(it.catalogPriceHt && new D(it.catalogPriceHt).eq(unit.toDecimalPlaces(6, D.ROUND_HALF_UP)))) {
-        const price = unit.toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed(6);
-        await tx.update(RI).set({ catalogPriceHt: price, catalogPriceDate: date, updatedAt: new Date() }).where(eq(RI.id, it.id));
-        await tx.insert(schema.catalogPriceChanges).values({ organizationId: r.organizationId, itemId: it.id, supplierId: r.supplierId, oldPriceHt: it.catalogPriceHt, newPriceHt: price, effectiveDate: date, source: "import", fileName: "Base Achats ALTAIR", createdBy: userId });
-      }
-    }
-    await writeAudit(tx, { organizationId: r.organizationId, userId, action: "supplier_offer.update", entityType: "supplier_offer", entityId: r.id, before: { priceHt: r.priceHt, contentQuantity: r.contentQuantity, supplierRef: r.supplierRef }, after: { priceHt: after.priceHt, contentQuantity: after.contentQuantity, supplierRef: after.supplierRef, source: "base_achats_altair" } });
+    await applyRestaurantOffer(tx, r, a, userId);
     n++;
   }
   return n;
@@ -330,9 +359,10 @@ export async function propagateOfferUpdate(tx: Tx, before: POffer, after: OfferV
 export async function propagateOfferDelete(tx: Tx, offer: POffer, userId: string): Promise<number> {
   const RO = schema.supplierOffers;
   const linked = await tx.select().from(RO).where(and(eq(RO.platformOfferId, offer.id), isNull(RO.archivedAt)));
+  const own = linked.length ? await pricesOfOffer(tx, offer.id) : new Map<string, string>();
   let n = 0;
   for (const r of linked) {
-    if (!sameOffer(r, offer)) continue;
+    if (!sameOffer(r, withPrice(offer, own.get(r.organizationId)))) continue;
     await tx.update(RO).set({ archivedAt: new Date(), updatedBy: userId, updatedAt: new Date() }).where(eq(RO.id, r.id));
     await writeAudit(tx, { organizationId: r.organizationId, userId, action: "supplier_offer.archive", entityType: "supplier_offer", entityId: r.id, after: { source: "base_achats_altair" } });
     n++;
@@ -350,7 +380,7 @@ export async function archiveOffersOfItem(tx: Tx, itemId: string, userId: string
 
 /* ───────────── Gestion depuis l'administration ───────────── */
 
-export async function listCatalogSuppliersUnscoped(userId: string, dbx: DB = defaultDb) {
+export async function listCatalogSuppliersUnscoped(userId: string, dbx: DB = defaultDb, account: string | null = null) {
   await assertCatalogManager(userId, dbx);
   const suppliers = await dbx.select().from(S()).where(isNull(S().archivedAt)).orderBy(asc(sql`lower(coalesce(${S().family}, 'zzz'))`), asc(sql`lower(${S().name})`));
   const offers = await dbx.select({ o: O(), item: schema.platformCatalogItems.name, unit: schema.platformCatalogItems.unit }).from(O())
@@ -363,7 +393,10 @@ export async function listCatalogSuppliersUnscoped(userId: string, dbx: DB = def
   for (const a of assignments) byOffer.set(a.offerId, [...(byOffer.get(a.offerId) ?? []), a.orgId]);
   const clients = await dbx.select({ id: schema.organizations.id, name: schema.organizations.name }).from(schema.organizations)
     .where(and(isNull(schema.organizations.deletedAt), eq(schema.organizations.isDemo, false), sql`${schema.organizations.modulePacks} ? 'achats'`)).orderBy(asc(sql`lower(${schema.organizations.name})`));
-  return { suppliers, offers: offers.map((r) => ({ ...r.o, itemName: r.item, itemUnit: r.unit, restaurantIds: byOffer.get(r.o.id) ?? [] })), restaurantsPerSupplier: new Map(linked.map((r) => [r.id!, r.n])), clients };
+  // Par compte (v0.302) : fournisseurs utilisés par chaque compte et prix propres au compte choisi.
+  const usedBy = await accountsBySupplier(dbx, suppliers.map((x) => x.id), clients.map((c) => c.id));
+  const own = account && clients.some((c) => c.id === account) ? await accountPrices(dbx, account) : new Map<string, string>();
+  return { suppliers, offers: offers.map((r) => ({ ...r.o, itemName: r.item, itemUnit: r.unit, restaurantIds: byOffer.get(r.o.id) ?? [], accountPriceHt: own.get(r.o.id) ?? null })), restaurantsPerSupplier: new Map(linked.map((r) => [r.id!, r.n])), clients, usedBy };
 }
 
 async function loadSupplier(tx: Tx | DB, id: string) {
@@ -577,6 +610,38 @@ export async function setOfferHiddenRestaurantsUnscoped(userId: string, offerId:
   });
 }
 
+/** Fiche reliée archivée chez ce restaurant (masquée) : historique gardé, plus proposée dans Commander. */
+async function hideSupplierForOrg(tx: Tx, supplierId: string, organizationId: string, userId: string): Promise<number> {
+  const RS = schema.suppliers;
+  let n = 0;
+  for (const r of await tx.select().from(RS).where(and(eq(RS.organizationId, organizationId), eq(RS.platformSupplierId, supplierId), isNull(RS.archivedAt)))) {
+    await tx.update(RS).set({ archivedAt: new Date() }).where(eq(RS.id, r.id));
+    await writeAudit(tx, { organizationId, userId, action: "supplier.platform_hide", entityType: "supplier", entityId: r.id, after: { source: "base_achats_altair", hidden: true } });
+    n++;
+  }
+  return n;
+}
+
+/** Fiche revenue chez ce restaurant (désarchivée ou ajoutée avec ses prix), sauf compte limité qui ne l'a pas cochée. */
+async function showSupplierForOrg(tx: Tx, base: PSupplier, organizationId: string, userId: string): Promise<number> {
+  const RS = schema.suppliers;
+  const allowed = await allowedSuppliers(tx, organizationId);
+  if (allowed && !allowed.has(base.id)) return 0;
+  let changed = 0;
+  const linked = await tx.select().from(RS).where(and(eq(RS.organizationId, organizationId), eq(RS.platformSupplierId, base.id)));
+  const archived = linked.filter((x) => x.archivedAt);
+  if (archived.length && !linked.some((x) => !x.archivedAt)) {
+    const r = archived.sort((a, b) => b.archivedAt!.getTime() - a.archivedAt!.getTime())[0]!;
+    await tx.update(RS).set({ archivedAt: null }).where(eq(RS.id, r.id));
+    await writeAudit(tx, { organizationId, userId, action: "supplier.platform_show", entityType: "supplier", entityId: r.id, after: { source: "base_achats_altair", hidden: false } });
+    changed++;
+  }
+  const offers = await tx.select({ o: O() }).from(O()).innerJoin(schema.platformCatalogItems, eq(schema.platformCatalogItems.id, O().itemId))
+    .where(and(isNull(O().archivedAt), isNull(schema.platformCatalogItems.archivedAt), eq(O().supplierId, base.id)));
+  const added = await addSuppliersAndOffers(tx, organizationId, [base], offers.map((r) => r.o), userId);
+  return changed + (added.suppliers ? 1 : 0);
+}
+
 /**
  * Restaurants pour lesquels un fournisseur de la base est masqué (v0.288, demande du porteur du 08/12/2026 : « sur chaque
  * fournisseur, masqué pour un restaurant ou non, ou plusieurs »).
@@ -607,7 +672,7 @@ export async function setSupplierHiddenRestaurantsUnscoped(userId: string, suppl
     if (!base) throw new PlatformActionError("Fournisseur introuvable.");
     const subscribers = await subscriberIds(tx);
     const chosen = new Set(ids.filter((x) => subscribers.includes(x)));
-    const H = schema.platformSupplierHidden, RS = schema.suppliers;
+    const H = schema.platformSupplierHidden;
     const before = new Set((await tx.select({ id: H.organizationId }).from(H).where(eq(H.supplierId, supplierId))).map((r) => r.id));
     await tx.delete(H).where(eq(H.supplierId, supplierId));
     if (chosen.size) await tx.insert(H).values([...chosen].map((organizationId) => ({ supplierId, organizationId, createdBy: userId })));
@@ -615,32 +680,106 @@ export async function setSupplierHiddenRestaurantsUnscoped(userId: string, suppl
     for (const organizationId of subscribers) {
       const want = chosen.has(organizationId);
       if (want === before.has(organizationId)) continue;
-      const linked = await tx.select().from(RS).where(and(eq(RS.organizationId, organizationId), eq(RS.platformSupplierId, supplierId)));
-      if (want) {
-        for (const r of linked.filter((x) => !x.archivedAt)) {
-          await tx.update(RS).set({ archivedAt: new Date() }).where(eq(RS.id, r.id));
-          await writeAudit(tx, { organizationId, userId, action: "supplier.platform_hide", entityType: "supplier", entityId: r.id, after: { source: "base_achats_altair", hidden: true } });
-          changed++;
-        }
-        continue;
-      }
-      const allowed = await allowedSuppliers(tx, organizationId);
-      if (allowed && !allowed.has(supplierId)) continue;
-      const archived = linked.filter((x) => x.archivedAt);
-      if (archived.length && !linked.some((x) => !x.archivedAt)) {
-        const r = archived.sort((a, b) => b.archivedAt!.getTime() - a.archivedAt!.getTime())[0]!;
-        await tx.update(RS).set({ archivedAt: null }).where(eq(RS.id, r.id));
-        await writeAudit(tx, { organizationId, userId, action: "supplier.platform_show", entityType: "supplier", entityId: r.id, after: { source: "base_achats_altair", hidden: false } });
-        changed++;
-      }
-      const offers = await tx.select({ o: O() }).from(O()).innerJoin(schema.platformCatalogItems, eq(schema.platformCatalogItems.id, O().itemId))
-        .where(and(isNull(O().archivedAt), isNull(schema.platformCatalogItems.archivedAt), eq(O().supplierId, supplierId)));
-      const added = await addSuppliersAndOffers(tx, organizationId, [base], offers.map((r) => r.o), userId);
-      if (added.suppliers) changed++;
+      changed += want ? await hideSupplierForOrg(tx, supplierId, organizationId, userId) : await showSupplierForOrg(tx, base, organizationId, userId);
     }
     const out = { hidden: chosen.size, total: subscribers.length, changed };
     await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_supplier_hidden", entityType: "platform_catalog_supplier", entityId: supplierId, ip: meta.ip, after: { ...out, organizationIds: [...chosen] } });
     return out;
+  });
+}
+
+/* ───────────── Fournisseurs et prix par compte (v0.302) ───────────── */
+
+/** Compte abonné à Achats, sinon erreur. */
+async function loadAccount(tx: Tx | DB, organizationId: string) {
+  if (!z.string().uuid().safeParse(organizationId).success || !(await subscriberIds(tx)).includes(organizationId)) throw new PlatformActionError("Établissement introuvable.");
+}
+
+/** Comptes qui utilisent chaque fournisseur de la base : autorisé (tous, ou coché pour un compte limité) et non masqué. */
+export async function accountsBySupplier(tx: Tx | DB, supplierIds: string[], organizationIds: string[]): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>(supplierIds.map((id) => [id, new Set<string>()]));
+  if (!supplierIds.length || !organizationIds.length) return out;
+  const orgs = await tx.select({ id: schema.organizations.id, r: schema.organizations.platformSuppliersRestricted }).from(schema.organizations).where(inArray(schema.organizations.id, organizationIds));
+  const A = schema.platformSupplierAssignments, H = schema.platformSupplierHidden;
+  const assigned = new Set((await tx.select({ s: A.supplierId, o: A.organizationId }).from(A).where(inArray(A.organizationId, organizationIds))).map((r) => `${r.s}|${r.o}`));
+  const hidden = new Set((await tx.select({ s: H.supplierId, o: H.organizationId }).from(H).where(inArray(H.organizationId, organizationIds))).map((r) => `${r.s}|${r.o}`));
+  for (const sid of supplierIds) for (const o of orgs) if ((!o.r || assigned.has(`${sid}|${o.id}`)) && !hidden.has(`${sid}|${o.id}`)) out.get(sid)!.add(o.id);
+  return out;
+}
+
+/** Établissements abonnés et ceux qui utilisent un fournisseur de la base (cases de la mercuriale, v0.302). */
+export async function supplierAccountsUnscoped(userId: string, supplierId: string, dbx: DB = defaultDb) {
+  await assertCatalogManager(userId, dbx);
+  if (!z.string().uuid().safeParse(supplierId).success) return { accounts: [], usedBy: [] };
+  const accounts = await dbx.select({ id: schema.organizations.id, name: schema.organizations.name }).from(schema.organizations)
+    .where(and(isNull(schema.organizations.deletedAt), eq(schema.organizations.isDemo, false), sql`${schema.organizations.modulePacks} ? 'achats'`)).orderBy(asc(sql`lower(${schema.organizations.name})`));
+  const used = await accountsBySupplier(dbx, [supplierId], accounts.map((a) => a.id));
+  return { accounts, usedBy: [...(used.get(supplierId) ?? [])] };
+}
+
+/** Le compte utilise ce fournisseur (coché si compte limité, plus masqué) : fiche et prix arrivent aussitôt. */
+export async function useSupplierForAccount(tx: Tx, base: PSupplier, organizationId: string, userId: string): Promise<number> {
+  const [o] = await tx.select({ r: schema.organizations.platformSuppliersRestricted }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
+  if (o?.r) await tx.insert(schema.platformSupplierAssignments).values({ organizationId, supplierId: base.id, createdBy: userId }).onConflictDoNothing();
+  const H = schema.platformSupplierHidden;
+  await tx.delete(H).where(and(eq(H.supplierId, base.id), eq(H.organizationId, organizationId)));
+  return showSupplierForOrg(tx, base, organizationId, userId);
+}
+
+/**
+ * Ajoute ou retire un fournisseur de la base pour un compte (v0.302, Base Achats › Fournisseurs et prix, pastilles par
+ * établissement). Retiré = masqué pour ce compte (fiche archivée, historique gardé), comme « Masquer pour… » (v0.288).
+ */
+export async function setSupplierForAccountUnscoped(userId: string, supplierId: string, organizationId: string, use: boolean, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertCatalogManager(userId, dbx);
+  return dbx.transaction(async (tx) => {
+    const base = await loadSupplier(tx, supplierId);
+    await loadAccount(tx, organizationId);
+    let changed: number;
+    if (use) changed = await useSupplierForAccount(tx, base, organizationId, userId);
+    else {
+      await tx.insert(schema.platformSupplierHidden).values({ supplierId, organizationId, createdBy: userId }).onConflictDoNothing();
+      changed = await hideSupplierForOrg(tx, supplierId, organizationId, userId);
+    }
+    await writeAudit(tx, { organizationId: null, userId, action: use ? "platform.catalog_supplier_account_on" : "platform.catalog_supplier_account_off", entityType: "platform_catalog_supplier", entityId: supplierId, ip: meta.ip, after: { organizationId, changed } });
+    return { changed };
+  });
+}
+
+/**
+ * Prix d'un compte pour un prix de la base (v0.302) : enregistré, puis écrit chez ce restaurant (historique, prix catalogue).
+ * `priceHt` null ou égal au prix de la base = le compte suit de nouveau le prix de la base. Le restaurant reçoit le prix (et le
+ * fournisseur) s'il ne l'avait pas encore : un prix réservé lui est alors réservé aussi.
+ */
+export async function setAccountOfferPriceInTx(tx: Tx, offer: POffer, organizationId: string, priceHt: string | null, priceDate: string | null, userId: string) {
+  const own = priceHt !== null && !new D(priceHt).eq(offer.priceHt) ? new D(priceHt).toFixed(6) : null;
+  if (own) await tx.insert(AP()).values({ offerId: offer.id, organizationId, priceHt: own, priceDate, updatedBy: userId })
+    .onConflictDoUpdate({ target: [AP().offerId, AP().organizationId], set: { priceHt: own, priceDate, updatedBy: userId, updatedAt: new Date() } });
+  else await tx.delete(AP()).where(and(eq(AP().offerId, offer.id), eq(AP().organizationId, organizationId)));
+  const RO = schema.supplierOffers;
+  const linked = await tx.select().from(RO).where(and(eq(RO.organizationId, organizationId), eq(RO.platformOfferId, offer.id), isNull(RO.archivedAt)));
+  const after = { ...offer, priceHt: own ?? offer.priceHt, priceDate: priceDate ?? offer.priceDate };
+  for (const r of linked) if (!new D(r.priceHt).eq(after.priceHt) || !new D(r.contentQuantity).eq(after.contentQuantity)) await applyRestaurantOffer(tx, r, after, userId);
+  if (linked.length) return { added: 0 };
+  if (offer.restricted) await tx.insert(schema.platformOfferAssignments).values({ offerId: offer.id, organizationId, createdBy: userId }).onConflictDoNothing();
+  const base = await loadSupplier(tx, offer.supplierId);
+  await useSupplierForAccount(tx, base, organizationId, userId);
+  const r = await addSuppliersAndOffers(tx, organizationId, [base], [offer], userId);
+  return { added: r.offers };
+}
+
+const accountPriceSchema = z.object({
+  priceHt: z.string().trim().transform((v) => v.replace(/[\s €]/g, "").replace(",", ".")).refine((v) => v === "" || /^\d{1,13}(\.\d{1,6})?$/.test(v), "Prix invalide").transform((v) => v || null),
+});
+export async function setAccountOfferPriceUnscoped(userId: string, offerId: string, organizationId: string, input: { priceHt: string }, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertCatalogManager(userId, dbx);
+  const { priceHt } = accountPriceSchema.parse(input);
+  return dbx.transaction(async (tx) => {
+    const offer = await loadOffer(tx, offerId);
+    await loadAccount(tx, organizationId);
+    const r = await setAccountOfferPriceInTx(tx, offer, organizationId, priceHt, todayParis(), userId);
+    await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_offer_account_price", entityType: "platform_catalog_offer", entityId: offerId, ip: meta.ip, after: { organizationId, priceHt, basePriceHt: offer.priceHt } });
+    return r;
   });
 }
 
@@ -683,8 +822,9 @@ async function removeSupplierFromOrganization(tx: Tx, organizationId: string, pl
   const linked = await tx.select({ o: RO, base: O() }).from(RO).innerJoin(O(), eq(O().id, RO.platformOfferId)).where(and(eq(RO.supplierId, r.id), isNull(RO.archivedAt)));
   let prices = 0;
   const itemIds = new Set<string>();
+  const own = await accountPrices(tx, organizationId, linked.map((l) => l.base.id));
   for (const { o, base } of linked) {
-    if (!sameOffer(o, base)) continue;
+    if (!sameOffer(o, withPrice(base, own.get(base.id)))) continue;
     await tx.update(RO).set({ archivedAt: new Date(), updatedBy: userId, updatedAt: new Date() }).where(eq(RO.id, o.id));
     itemIds.add(o.itemId);
     prices++;

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Base Achats par établissement : fournisseurs (pastilles), prix propres, mercuriale pour les établissements cochés, produits communs (v0.302).
 - [x] Achats : panier au téléphone sans défilement horizontal, date de livraison en un seul bouton (jours livrables seulement), un seul en-tête (v0.301).
 - [x] Achats : frais de livraison par fournisseur dans la Base Achats (aucun, fixe, offerts dès un montant) et TVA 20 % sur les frais, TTC sur commande et PDF (v0.300).
 - [x] Contrats : informations manquantes cliquables, mentions employeur à compléter signalées dans Structure et administration, URSSAF déduite du code postal, durée hebdomadaire obligatoire (v0.298).

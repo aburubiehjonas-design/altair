@@ -46,12 +46,12 @@ function ItemFields({ item, prefix, families }: { item?: Item; prefix: string; f
  * Base Achats commune (v0.226) : produits de départ de chaque nouvel abonné Achats, rangés par famille. Super-administrateur
  * ou responsable des achats de la plateforme (relu en base) ; « introuvable » pour tout autre compte.
  */
-export default async function PlatformPurchasingPage({ searchParams }: { searchParams: Promise<{ q?: string; famille?: string; masques?: string; vue?: string; page?: string; modifier?: string; ouvrir?: string }> }) {
+export default async function PlatformPurchasingPage({ searchParams }: { searchParams: Promise<{ q?: string; famille?: string; masques?: string; vue?: string; page?: string; modifier?: string; ouvrir?: string; compte?: string }> }) {
   const s = await requirePage();
   const role = await platformPurchasingRole(s.user.id);
   if (!role) notFound();
   const sp = await searchParams;
-  const [{ items, subscribers, restaurantsPerItem }, managers, base] = await Promise.all([listCatalog(s.user.id), role === "admin" ? listCatalogManagers(s.user.id) : Promise.resolve([]), listCatalogSuppliers(s.user.id)]);
+  const [{ items, subscribers, restaurantsPerItem }, managers, base] = await Promise.all([listCatalog(s.user.id), role === "admin" ? listCatalogManagers(s.user.id) : Promise.resolve([]), listCatalogSuppliers(s.user.id, undefined, sp.compte ?? null)]);
   const vue = sp.vue === "fournisseurs" ? "fournisseurs" : "produits";
   const familyNames = [...new Set(items.map((i) => i.family).filter((f): f is string => !!f))];
   const q = (sp.q ?? "").trim().toLowerCase();
@@ -114,6 +114,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
       <nav aria-label="Vue de la base" className="mb-4 inline-flex gap-1 rounded-xl bg-surface-2 p-1">{view("produits", "Produits")}{view("fournisseurs", "Fournisseurs et prix")}</nav>
       <form method="get" className="mb-4 flex flex-wrap items-center gap-3" role="search" aria-label="Rechercher dans la base">
         {vue === "fournisseurs" && <input type="hidden" name="vue" value="fournisseurs" />}
+        {vue === "fournisseurs" && sp.compte && <input type="hidden" name="compte" value={sp.compte} />}
         <label className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           <span className="sr-only">Rechercher un produit</span>
@@ -133,7 +134,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
           ))}
         </nav>
       )}
-      {vue === "fournisseurs" ? <SuppliersView supplierFamilies={[...new Set(base.suppliers.map((x) => x.family).filter((f): f is string => !!f))]} clients={base.clients} suppliers={base.suppliers} offers={base.offers} restaurantsPerSupplier={base.restaurantsPerSupplier} items={items.map((i) => ({ name: i.name, unit: i.unit }))} q={q} showHidden={sp.masques === "1"} open={sp.ouvrir ?? null} />
+      {vue === "fournisseurs" ? <SuppliersView supplierFamilies={[...new Set(base.suppliers.map((x) => x.family).filter((f): f is string => !!f))]} clients={base.clients} suppliers={base.suppliers} offers={base.offers} restaurantsPerSupplier={base.restaurantsPerSupplier} items={items.map((i) => ({ name: i.name, unit: i.unit }))} q={q} showHidden={sp.masques === "1"} open={sp.ouvrir ?? null} usedBy={base.usedBy} account={base.clients.find((c) => c.id === sp.compte) ?? null} />
         : !groups.length ? <EmptyState title={items.length ? "Aucun produit ne correspond" : "Base vide"}>{items.length ? "Changez la recherche ou la famille." : "Importez vos exports de produits ou ajoutez un premier produit."}</EmptyState> : (
         <div className="space-y-5" data-catalog-list>
           {groups.map((g) => (
