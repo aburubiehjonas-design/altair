@@ -90,7 +90,12 @@ export function MembersCard({ members, ests, packs, isOwner, restricted }: { mem
             {!m.hidden && !m.lastLoginAt && (m.pendingInviteUntil ? <Badge tone="warning">invitation en attente</Badge> : <Badge tone="neutral">jamais connecté</Badge>)}
           </div>
           <p className="mt-1 text-[13px] leading-snug text-muted">{m.email} · {m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}{m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}</p>
-          {m.customizable && <Link href={`/administration/membres/${m.id}`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-custom-access>Ajouter ou retirer des accès</Link>}
+          {(m.customizable || m.editable) && <div className="mt-3 flex flex-wrap items-start gap-2 [&>*]:m-0 [&_button]:m-0">
+          {m.customizable && <Link href={`/administration/membres/${m.id}`} className="inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-custom-access>Ajouter ou retirer des accès</Link>}
+          {/* v0.303 : suppression visible directement (avant : cachée dans « Modifier l'accès »). Jamais soi-même ni le propriétaire (editable). */}
+          {m.editable && <ActionForm action={removeMemberAction} hidden={{ id: m.id }} submit="Supprimer le membre" pending="Suppression…" className="space-y-0" buttonClass="inline-flex h-8 items-center rounded-[10px] border border-danger/25 bg-surface px-3 text-[13px] font-semibold text-danger shadow-xs hover:bg-danger/8"
+            confirm={`Supprimer ${m.name} des membres ? La personne ne pourra plus se connecter à ce compte. Son historique (journal, documents) est conservé.`} />}
+          </div>}
           {m.editable && (
             <details className="mt-2">
               <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 [&::-webkit-details-marker]:hidden">Modifier l&apos;accès</summary>
@@ -102,7 +107,6 @@ export function MembersCard({ members, ests, packs, isOwner, restricted }: { mem
                   {m.shared ? <p className="text-xs text-muted" data-shared>Compte partagé avec une autre organisation : la personne utilise « mot de passe oublié » sur la page de connexion.</p>
                     : !m.lastLoginAt ? <ActionForm action={resendInviteAction} hidden={{ id: m.id }} submit="Nouveau lien d'invitation" buttonClass={small} />
                     : <ActionForm action={resetLinkAction} hidden={{ id: m.id }} submit="Lien de nouveau mot de passe" buttonClass={small} />}
-                  <ActionForm action={removeMemberAction} hidden={{ id: m.id }} submit="Retirer l'accès" buttonClass={`${small} text-danger`} confirm={`Retirer l'accès de ${m.name} ? Son historique est conservé.`} />
                 </div>
               </div>
             </details>

@@ -2,7 +2,7 @@
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  changePasswordAction, disableMfaAction, enrollAction, regenerateCodesAction, type CodesState, type EnrollState, type FormState,
+  changeLoginAction, changePasswordAction, disableMfaAction, enrollAction, regenerateCodesAction, type CodesState, type EnrollState, type FormState,
 } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -23,6 +23,22 @@ export function PasswordForm() {
       <p id="pw-hint" className="text-xs text-muted">Au moins 6 caractères. Plus il est long, plus il est sûr.</p>
       <div><Label htmlFor="pw-conf" required>Confirmer le nouveau mot de passe</Label><Input id="pw-conf" name="confirm" type="password" autoComplete="new-password" required /></div>
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : "Changer le mot de passe"}</Button>
+      <Result s={s} />
+    </form>
+  );
+}
+
+/** E-mail et nom d'utilisateur de connexion (v0.303), sans lien de validation ; mot de passe actuel redemandé. */
+export function LoginForm({ email, username }: { email: string; username: string | null }) {
+  const [s, a, p] = useActionState(changeLoginAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
+  return (
+    <form action={a} onSubmit={aSubmit} className="space-y-3" data-login-form key={s.status === "success" ? "ok" + Date.now() : "f"}>
+      <div><Label htmlFor="lg-email" required>E-mail de connexion</Label><Input id="lg-email" name="email" type="email" autoComplete="email" required defaultValue={email} /></div>
+      <div><Label htmlFor="lg-user">Nom d&apos;utilisateur (facultatif)</Label><Input id="lg-user" name="username" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={30} defaultValue={username ?? ""} placeholder="ex. jonas" aria-describedby="lg-hint" /></div>
+      <p id="lg-hint" className="text-xs text-muted">Pour vous connecter avec lui au lieu de l&apos;e-mail. Minuscules, chiffres, point ou tiret. Laissez vide pour n&apos;utiliser que l&apos;e-mail.</p>
+      <div><Label htmlFor="lg-cur" required>Mot de passe actuel</Label><Input id="lg-cur" name="current" type="password" autoComplete="current-password" required /></div>
+      <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : "Enregistrer l'identifiant"}</Button>
       <Result s={s} />
     </form>
   );

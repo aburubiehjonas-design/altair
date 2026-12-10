@@ -98,7 +98,9 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
   if (await isThrottled(meta.ip, dbx)) return { ok: false, reason: "throttled" };
   const normalized = email.trim().toLowerCase();
   const key = accountKey(normalized, meta.ip);
-  const [user] = await dbx.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${normalized}`).limit(1);
+  // Identifiant : l'e-mail, ou le nom d'utilisateur choisi dans Mon compte (v0.303). Un nom d'utilisateur ne contient jamais « @ ».
+  const [user] = await dbx.select().from(schema.users)
+    .where(normalized.includes("@") ? sql`lower(${schema.users.email}) = ${normalized}` : sql`lower(${schema.users.username}) = ${normalized}`).limit(1);
   // Le mot de passe est toujours vérifié (empreinte factice si l'adresse est inconnue) : même travail, même durée,
   // et aucun état du compte (désactivé, verrouillé) n'est annoncé avant un mot de passe correct.
   dummyHash ??= hashPassword("altair-dummy-password-0");
