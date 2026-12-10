@@ -92,7 +92,7 @@ async function setTeamPolesUnscoped(adminUserId: string, userId: string, poles: 
 }
 
 /**
- * Clients confiés à un membre de l'équipe (v0.305) : `null` = tous les clients de ses pôles ; sinon la liste choisie (au
+ * Clients confiés à un membre de l'équipe (v0.303) : `null` = tous les clients de ses pôles ; sinon la liste choisie (au
  * moins un). Seules des organisations existantes et non supprimées sont gardées. Sessions du membre fermées, journalisé.
  */
 async function setTeamClientsUnscoped(adminUserId: string, userId: string, clients: readonly string[] | null, meta: Meta = { ip: null }, dbx: DB = defaultDb) {

@@ -126,7 +126,7 @@ async function endAssistanceUnscoped(token: string, meta: Meta = { ip: null }, d
 export type SwitchTarget = { id: string; name: string; establishments: string[]; available: boolean };
 
 /**
- * Sélecteur sous le logo (équipe ALTAIR, v0.305) : tous les clients de la plateforme (super-administrateur) ou ceux confiés
+ * Sélecteur sous le logo (équipe ALTAIR, v0.303) : tous les clients de la plateforme (super-administrateur) ou ceux confiés
  * au membre d'un pôle, avec leurs établissements, pour
  * passer de l'un à l'autre sans repasser par la console. Les sociétés dont l'administrateur est membre n'y sont pas (elles
  * sont déjà dans sa liste). `available` : l'assistance peut s'ouvrir (client actif, propriétaire actif).

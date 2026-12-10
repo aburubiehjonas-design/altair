@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.305.0] — 10/12/2026 — Admin ALTAIR : sélecteur de restaurant sous le logo, restaurants confiés à l'équipe
+## [0.303.0] — 10/12/2026 — Admin ALTAIR : sélecteur de restaurant sous le logo, restaurants confiés à l'équipe
 
 ### Ajouté (Jonas, 10/12/2026 : « la possibilité de switch de restaurant avec la molette en dessous de ALTAIR […] je vois tous les sociétés créées […] RH et planning, achat et HACCP aussi » ; « le compte ALTAIR voit tout et contrôle ce qu'il veut » ; équipe : « chacun son module choisi […] jamais le côté ADMINISTRATEUR »)
 - **Sélecteur sous le logo** (`OrgSwitcher`, `switch-groups.ts`) : le choix s'applique aussitôt (plus de bouton « Changer »). Super-administrateur : groupe « Clients ALTAIR » avec tous les restaurants inscrits (établissements en clair, client suspendu ou sans propriétaire actif « indisponible »).

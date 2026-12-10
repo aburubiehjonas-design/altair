@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.305.0",
+    version: "0.303.0",
     date: "2026-12-10",
     title: "Admin ALTAIR : passer d'un restaurant à l'autre sous le logo",
     highlights: [

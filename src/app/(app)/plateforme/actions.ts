@@ -131,7 +131,7 @@ export async function setTeamPolesAction(_p: FormState, f: FormData): Promise<Fo
   return { status: "success", message: "Enregistré." };
 }
 
-/** Restaurants confiés à un membre de l'équipe (v0.305) : tous ceux de ses pôles, ou seulement ceux cochés. */
+/** Restaurants confiés à un membre de l'équipe (v0.303) : tous ceux de ses pôles, ou seulement ceux cochés. */
 export async function setTeamClientsAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await admin();
   const selection = f.get("mode") === "selection";

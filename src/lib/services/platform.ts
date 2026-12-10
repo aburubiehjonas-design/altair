@@ -78,7 +78,7 @@ export async function platformAccess(userId: string | null | undefined, dbx: DB 
 
 /**
  * Le client est-il dans le périmètre de cet accès ? Super-administrateur : tous. Membre d'un pôle : clients ayant un de ses
- * modules, et parmi ceux que le super-administrateur lui a confiés quand il en a choisi (v0.305).
+ * modules, et parmi ceux que le super-administrateur lui a confiés quand il en a choisi (v0.303).
  */
 export function clientInScope(access: PlatformAccess, modulePacks: readonly string[], organizationId: string): boolean {
   if (access.admin) return true;

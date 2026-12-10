@@ -85,10 +85,10 @@ export const users = pgTable("users", {
   /** Équipe Admin ALTAIR (v0.234) : pôle HACCP et pôle RH & Planning. Voient les clients de leur module et s'y connectent pour les aider. */
   platformHaccp: boolean("platform_haccp").notNull().default(false),
   platformRh: boolean("platform_rh").notNull().default(false),
-  /** Pôle Marketing de l'équipe Admin ALTAIR (v0.305). */
+  /** Pôle Marketing de l'équipe Admin ALTAIR (v0.303). */
   platformMarketing: boolean("platform_marketing").notNull().default(false),
   /**
-   * Clients confiés à un membre de l'équipe Admin ALTAIR (v0.305) : null = tous les clients de ses pôles ; sinon, seulement
+   * Clients confiés à un membre de l'équipe Admin ALTAIR (v0.303) : null = tous les clients de ses pôles ; sinon, seulement
    * ces organisations (choisies par le super-administrateur). Sans effet pour le super-administrateur.
    */
   platformClients: uuid("platform_clients").array(),
