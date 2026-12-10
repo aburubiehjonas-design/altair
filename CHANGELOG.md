@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.307.0] — 10/12/2026 — Déconnexion : retour à la page d'accueil publique
+
+### Modifié (Jonas, 10/12/2026 : « quand je me déconnecte de mon compte dans altair je reste sur /login »)
+- `logoutAction` redirige vers `/` (le proxy y affiche le site public à un visiteur sans session) au lieu de `/login`. Règle pure `logoutDestination` (`src/lib/auth/return-path.ts`).
+- Exceptions conservées : application de module installée (champ caché `installe`, `display-mode: standalone`, composant `InstalledAppField`) → connexion du module ; Mon espace salarié (`/mon-planning`) → toujours sa connexion ; assistance de l'administrateur ALTAIR (« Quitter ») → `/plateforme` comme avant.
+- La session est toujours supprimée en base et le témoin effacé avant la redirection. Test unitaire `logout-destination`. Aucune migration.
+
 ## [0.302.0] — 10/12/2026 — Base Achats : fournisseurs, mercuriales et prix par établissement
 
 ### Ajouté (Jonas, 10/12/2026 : « différencier les établissements inscrits avec chacun sa mercuriale et ses fournisseurs et prix » ; maquette validée, choix « Oui, prix copiés au départ »)

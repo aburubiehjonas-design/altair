@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.307.0",
+    date: "2026-12-10",
+    title: "Déconnexion : retour à la page d'accueil",
+    highlights: [
+      { text: "Après « Se déconnecter », vous revenez sur la page d'accueil d'ALTAIR au lieu de rester sur l'écran de connexion." },
+      { text: "Dans une application installée (icône HACCP, Achats, Planning…) et dans Mon espace salarié, la déconnexion ramène toujours à sa propre connexion." },
+    ],
+  },
+  {
     version: "0.302.0",
     date: "2026-12-10",
     title: "Base Achats : fournisseurs et prix par établissement",
