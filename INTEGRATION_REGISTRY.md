@@ -120,6 +120,14 @@ Vérifié le 2026-12-08 sur la documentation officielle (aucun appel réel ; acc
 
 Relevés par la synchronisation des avis au plus toutes les 12 heures (`insights` dans la connexion de l'établissement) ; une erreur est gardée dans `insightsError` et affichée, sans bloquer les avis. Sans accès : « Donnée manquante » (K-384). Même compte Google relié, même droit `business.manage`.
 
+### Google Business Profile : modifier la fiche depuis Référencement (v0.304)
+
+Accès aux Business Profile APIs accordé par Google le 10/12/2026 (projet ALTAIR, 300 requêtes par minute) ; première fiche reliée le même jour (lecture des avis réelle). Écriture vérifiée sur la documentation le 10/12/2026, pas encore appelée en vrai :
+- https://developers.google.com/my-business/content/location-data et https://developers.google.com/my-business/reference/businessinformation/rest/v1/locations/patch : `PATCH https://mybusinessbusinessinformation.googleapis.com/v1/locations/{id}?updateMask=…` (masque obligatoire, champs modifiés seulement).
+- Masques envoyés : `profile.description`, `phoneNumbers.primaryPhone`, `websiteUri`, `regularHours` (périodes `openDay/openTime/closeDay/closeTime`, 24:00 = minuit). Nom, adresse, catégories non modifiés par ALTAIR.
+- Lien d'avis (v0.303) : `metadata.newReviewUri` de `locations.get` / `accounts.locations.list`.
+Google peut garder une modification en attente de son contrôle (K-390). Fiche relue chez Google juste avant chaque envoi.
+
 ### Google Business Profile : publications (v0.133)
 
 Relevé le 2026-11-30 **sans relecture depuis le conteneur** (réseau vers developers.google.com bloqué) : structure connue de la référence v4, aucun appel réel, accès API non accordé (K-221, K-230). Pages à relire au premier appel :

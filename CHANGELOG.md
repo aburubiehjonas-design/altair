@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.304.0] — 10/12/2026 — Référencement : la fiche publique modifie votre fiche Google
+
+### Ajouté (Jonas, 10/12/2026 : « dans Fiche publique, mettre la fiche Google avec les infos mises sur Google, à moi de modifier, et si j'enregistre ça change sur la fiche Google directement »)
+- **Référencement › Fiche publique**, établissement relié à une fiche Google : description, téléphone, site internet et **horaires** sont lus en direct chez Google (`readFiche`, Business Information `locations.get`) ; nom, adresse et catégories Google affichés en lecture.
+- **Horaires sur Google** : 2 plages par jour (midi et soir), jour vide = fermé, fermeture après minuit = le lendemain, minuit = 24:00.
+- **Enregistrer et mettre à jour Google** : la fiche ALTAIR est enregistrée, puis seuls les champs modifiés par rapport à la fiche Google (relue juste avant) partent chez Google (`locations.patch`, masque `profile.description`, `phoneNumbers.primaryPhone`, `websiteUri`, `regularHours`). Refus de Google : message clair, rien de changé chez Google. Audit `google.fiche_update` (avant / après). « Ma fiche » relit la fiche à la synchronisation suivante.
+- Sans fiche Google reliée : page inchangée. Organisation de démonstration : aucun appel.
+- Services `src/lib/google/fiche-edit.ts`, `src/lib/services/google-fiche-edit.ts` ; tests `google-fiche-edit` (unitaires et intégration, faux Google). Aucune migration.
+
 ## [0.303.0] — 10/12/2026 — Avis Google : réponses à la minute, lien d'avis automatique, tous les anciens avis
 
 ### Modifié (Jonas, 10/12/2026 : accès Google Business Profile accordé, fiche Le Soleil d'Or reliée, 1 000 avis lus à la première lecture ; « Réputation mettre en page de 20 pour éviter d'avoir une grosse page »)

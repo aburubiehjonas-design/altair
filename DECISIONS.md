@@ -508,3 +508,9 @@
 - Décision : garder le jeton de page Google (`backfillToken`) dans la configuration de la connexion de l'établissement ; chaque synchronisation lit d'abord les nouveaux avis, puis 1 000 avis plus loin. Fin quand Google ne renvoie plus de page (`backfillDone`). Fiche plus ancienne sans jeton : une relecture complète, seulement si ALTAIR a moins d'avis que le total Google.
 - Conséquences : aucune migration (jsonb) ; enregistrement idempotent par identifiant Google, donc une liste décalée entre deux lectures ne crée ni trou ni doublon. 3 échecs de suite arrêtent la reprise (K-388).
 - Même version : avis lus chaque minute dans une boucle à part (verrou PostgreSQL 74102027) pour publier « à la minute près » ; délai de publication stocké en minutes (`delayMinutes`, ancien `delayHours` converti à la lecture) ; lien d'avis = `metadata.newReviewUri` de la fiche reliée, prioritaire sur le lien collé.
+
+## ADR-249 — Fiche publique : Google est la source quand la fiche est reliée (v0.304, 10/12/2026)
+
+- Contexte : le porteur veut voir et modifier sa fiche Google depuis Référencement, l'enregistrement changeant la fiche Google.
+- Décision : établissement relié = description, téléphone, site et horaires lus en direct chez Google (pas de copie gardée) ; à l'enregistrement, fiche ALTAIR enregistrée puis PATCH Google des seuls champs différents de la fiche relue juste avant. Nom, adresse, catégories en lecture seule. Établissement non relié : comportement d'avant.
+- Conséquences : un appel Google par affichage de la page ; un refus Google laisse la fiche ALTAIR enregistrée et le dit ; audit des champs envoyés (K-390).
