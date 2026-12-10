@@ -9,7 +9,11 @@
 import { z } from "zod";
 import { printable, textWidth, type FontFace } from "@/lib/affichage/rules";
 
-export type CardFont = { serif: boolean; bold: boolean; italic: boolean };
+/**
+ * `ref` (v0.305) : nom de la police dans le PDF (« BAAAAA+Alice-Regular ») ; le texte modifié reprend cette police,
+ * extraite du PDF d'origine, quand elle contient tous ses caractères (sinon la police standard la plus proche).
+ */
+export type CardFont = { serif: boolean; bold: boolean; italic: boolean; ref?: string };
 /** Texte lu dans le PDF. Coordonnées en points PDF depuis le haut gauche de la page ; `y` = ligne de base. */
 export type CardItem = {
   id: string;
@@ -53,15 +57,21 @@ export const cardEditsSchema = z.record(z.string().regex(/^p\d+-\d+$/), z.string
 export function standardFace(f: CardFont): FontFace {
   return { family: f.serif ? "classique" : "moderne", bold: f.bold };
 }
-/** Police d'aperçu dans le navigateur, proche de la police standard du PDF exporté. */
-export const cssFont = (f: CardFont) => ({
-  fontFamily: f.serif ? "'Times New Roman', Times, 'Liberation Serif', serif" : "Helvetica, Arial, 'Liberation Sans', sans-serif",
+/** Nom CSS de la police d'origine servie pour l'aperçu (v0.305, `@font-face` déclaré par l'éditeur). */
+export const cssFontName = (ref: string) => `carte-${ref.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+/**
+ * Police d'aperçu dans le navigateur : la police d'origine de la carte puis celles de sa famille (`stacks`, v0.305),
+ * puis la police standard la plus proche (celle du PDF exporté quand la police d'origine n'a pas les caractères).
+ */
+export const cssFont = (f: CardFont, stacks?: Record<string, string[]>) => ({
+  fontFamily: `${(f.ref ? stacks?.[f.ref] ?? [f.ref] : []).map((r) => `"${cssFontName(r)}", `).join("")}${f.serif ? "'Times New Roman', Times, 'Liberation Serif', serif" : "Helvetica, Arial, 'Liberation Sans', sans-serif"}`,
   fontWeight: f.bold ? 700 : 400,
   fontStyle: f.italic ? "italic" : "normal",
 });
 
 /** Indices de police depuis le nom PostScript du PDF (« ABCDEF+Montserrat-SemiBold », « Times-Italic »). */
 export function fontFromName(name: string | null | undefined, family?: string | null): CardFont {
+  const ref = (name ?? "").trim().slice(0, 120);
   const n = (name ?? "").replace(/^[A-Z]{6}\+/, "").toLowerCase();
   const serif = /times|serif(?!.*sans)|garamond|georgia|baskerville|bodoni|didot|playfair|merriweather|lora|cormorant|libre ?baskerville|caslon|palatino|book|minion|crimson|roboto ?slab|slab/.test(n)
     || (!/sans|grotesk|helvetica|arial|inter|montserrat|roboto|lato|open|poppins|raleway|futura|gotham|avenir|nunito|source sans|work sans/.test(n) && family === "serif");
@@ -69,6 +79,7 @@ export function fontFromName(name: string | null | undefined, family?: string | 
     serif,
     bold: /bold|black|heavy|semibold|demi|extrabold|ultra/.test(n),
     italic: /italic|oblique/.test(n),
+    ...(ref && /^[\x21-\x7e]+$/.test(ref) ? { ref } : {}),
   };
 }
 
@@ -185,7 +196,7 @@ export const isHex = (v: string) => hex.test(v);
 const itemSchema = z.object({
   id: z.string().regex(/^p\d+-\d+$/), page: z.number().int().min(1).max(MAX_CARD_PAGES),
   x: z.number().finite(), y: z.number().finite(), w: z.number().finite().min(0), size: z.number().finite().min(1).max(500),
-  font: z.object({ serif: z.boolean(), bold: z.boolean(), italic: z.boolean() }),
+  font: z.object({ serif: z.boolean(), bold: z.boolean(), italic: z.boolean(), ref: z.string().max(120).regex(/^[\x21-\x7e]+$/).optional() }),
   color: z.string().regex(hex), bg: z.string().regex(hex), text: z.string().max(MAX_ITEM_TEXT), align: z.enum(["right", "center"]).optional(), room: z.number().finite().min(0).optional(),
 });
 export function parseItems(v: unknown): CardItem[] {

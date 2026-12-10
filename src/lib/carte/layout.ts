@@ -23,7 +23,7 @@ const hex = /^#[0-9a-f]{6}$/;
 const addedSchema = z.object({
   id: z.string().regex(/^p\d+-\d+$/).refine(isAddedId, "Texte ajouté invalide"), page: z.number().int().min(1).max(8),
   x: z.number().finite(), y: z.number().finite(), w: z.number().finite().min(0), size: z.number().finite().min(1).max(500),
-  font: z.object({ serif: z.boolean(), bold: z.boolean(), italic: z.boolean() }),
+  font: z.object({ serif: z.boolean(), bold: z.boolean(), italic: z.boolean(), ref: z.string().max(120).regex(/^[\x21-\x7e]+$/).optional() }),
   color: z.string().regex(hex), bg: z.string().regex(hex), text: z.string().max(MAX_ITEM_TEXT), align: z.enum(["right", "center"]).optional(), room: z.number().finite().min(0).optional(),
 });
 export const cardLayoutSchema = z.object({

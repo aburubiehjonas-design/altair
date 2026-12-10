@@ -393,3 +393,6 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 ## Fiche Google modifiée depuis ALTAIR (v0.304)
 - K-390 : l'écriture (`locations.patch`) n'a pas encore été appelée en vrai : à vérifier au premier enregistrement (masques `profile.description`, `phoneNumbers.primaryPhone`). Google peut garder un changement « en attente » de contrôle, voire le refuser, sans que l'API le dise tout de suite : la fiche relue peut encore montrer l'ancienne valeur. Nom, adresse et catégories ne sont pas modifiables depuis ALTAIR (risque de nouvelle vérification). Horaires exceptionnels (jours fériés) non gérés.
+
+## Police d'origine dans Ma carte (v0.307)
+- K-391 : seules les polices TrueType (FontFile2) et OpenType (FontFile3 /OpenType) embarquées avec leur table de caractères sont reprises. Une police Type 1 / CFF nue, ou un sous-ensemble sans table de caractères (certains exports, dont pdf-lib), garde la police standard la plus proche. Un caractère absent de toutes les polices de la famille (ex. une lettre jamais utilisée sur la carte) est aussi écrit en police standard, mot entier compris.

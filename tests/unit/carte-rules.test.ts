@@ -33,9 +33,9 @@ describe("ma carte : prix", () => {
 
 describe("ma carte : textes", () => {
   it("police lue depuis le nom PostScript", () => {
-    expect(fontFromName("ABCDEF+Montserrat-SemiBoldItalic")).toEqual({ serif: false, bold: true, italic: true });
-    expect(fontFromName("Times-Roman")).toEqual({ serif: true, bold: false, italic: false });
-    expect(fontFromName("PlayfairDisplay-Bold")).toEqual({ serif: true, bold: true, italic: false });
+    expect(fontFromName("ABCDEF+Montserrat-SemiBoldItalic")).toMatchObject({ serif: false, bold: true, italic: true });
+    expect(fontFromName("Times-Roman")).toMatchObject({ serif: true, bold: false, italic: false });
+    expect(fontFromName("PlayfairDisplay-Bold")).toMatchObject({ serif: true, bold: true, italic: false });
     expect(fontFromName("g_d0_f1", "serif").serif).toBe(true);
     expect(fontFromName("Helvetica-Oblique", "serif").serif).toBe(false);
   });

@@ -53,6 +53,54 @@ function mergeLine(items: RawItem[]): RawItem[] {
   return out;
 }
 
+type PdfPage = Awaited<ReturnType<Awaited<ReturnType<typeof import("unpdf")["getDocumentProxy"]>>["getPage"]>>;
+type Viewport = ReturnType<PdfPage["getViewport"]>;
+
+/** Lignes de texte d'une page (non tournées), dans l'ordre qui donne les identifiants `p{page}-{rang}`. */
+async function pageLines(page: PdfPage, vp: Viewport, Util: { transform: (a: number[], b: number[]) => number[] }, n: number): Promise<RawItem[]> {
+  await page.getOperatorList(); // charge les polices (noms d'origine dans commonObjs)
+  const tc = await page.getTextContent();
+  const raw: RawItem[] = [];
+  for (const it of tc.items as { str?: string; transform: number[]; width: number; fontName: string }[]) {
+    if (!it.str || !it.str.trim()) continue;
+    const t = Util.transform(vp.transform as number[], it.transform);
+    if (Math.abs(t[1]!) > 0.01 || Math.abs(t[2]!) > 0.01) continue; // texte tourné : verrouillé
+    const size = Math.abs(t[3]!);
+    if (size < 3) continue;
+    raw.push({ page: n, x: t[4]!, y: t[5]!, w: it.width, size, fontName: it.fontName, family: (tc.styles as Record<string, { fontFamily?: string }>)[it.fontName]?.fontFamily ?? null, str: it.str });
+  }
+  return mergeLine(raw);
+}
+
+/** Nom d'origine de la police (« BAAAAA+Alice-Regular »), lu par pdf.js. */
+function pdfFontName(page: PdfPage, loadedName: string): string | null {
+  try { return (page.commonObjs.get(loadedName) as { name?: string } | null)?.name ?? null; } catch { return null; }
+}
+
+/**
+ * v0.305 : police d'origine de chaque texte d'une carte déjà lue (cartes déposées avant que la police soit retenue).
+ * Même parcours que `readCardPdf`, sans rendu d'image : identifiant du texte → nom de sa police dans le PDF.
+ */
+export async function readCardFontRefs(bytes: Uint8Array): Promise<Map<string, string>> {
+  const { getDocumentProxy, getResolvedPDFJS } = await import("unpdf");
+  const doc = await getDocumentProxy(bytes.slice());
+  const { Util } = await getResolvedPDFJS();
+  const out = new Map<string, string>();
+  try {
+    for (let n = 1; n <= Math.min(doc.numPages, MAX_CARD_PAGES); n++) {
+      const page = await doc.getPage(n);
+      if ((page.rotate ?? 0) % 360 !== 0) continue;
+      const lines = await pageLines(page, page.getViewport({ scale: 1 }), Util, n);
+      lines.forEach((l, i) => {
+        const ref = fontFromName(pdfFontName(page, l.fontName), l.family).ref;
+        if (ref && l.str.replace(/\s+/g, " ").trim()) out.set(`p${n}-${i}`, ref);
+      });
+      page.cleanup();
+    }
+  } finally { await doc.destroy(); }
+  return out;
+}
+
 export async function readCardPdf(bytes: Uint8Array): Promise<ReadCard> {
   const { getDocumentProxy, getResolvedPDFJS } = await import("unpdf");
   const napi = await import("@napi-rs/canvas");
@@ -98,26 +146,14 @@ export async function readCardPdf(bytes: Uint8Array): Promise<ReadCard> {
     const view = page.view as number[];
     pages.push({ n, w: vp.width, h: vp.height, ox: view[0]!, top: view[3]!, rotate: page.rotate ?? 0, png, pxW: canvas.width, pxH: canvas.height });
     if ((page.rotate ?? 0) % 360 !== 0) continue;
-    await page.getOperatorList();
-    const tc = await page.getTextContent();
-    const raw: RawItem[] = [];
-    for (const it of tc.items as { str?: string; transform: number[]; width: number; fontName: string }[]) {
-      if (!it.str || !it.str.trim()) continue;
-      const t = Util.transform(vp.transform, it.transform) as number[];
-      if (Math.abs(t[1]!) > 0.01 || Math.abs(t[2]!) > 0.01) continue; // texte tourné : verrouillé
-      const size = Math.abs(t[3]!);
-      if (size < 3) continue;
-      raw.push({ page: n, x: t[4]!, y: t[5]!, w: it.width, size, fontName: it.fontName, family: (tc.styles as Record<string, { fontFamily?: string }>)[it.fontName]?.fontFamily ?? null, str: it.str });
-    }
-    const lines = mergeLine(raw);
+    const lines = await pageLines(page, vp, Util, n);
     const img = await loadImage(png);
     const c2 = createCanvas(img.width, img.height);
     const g = c2.getContext("2d");
     g.drawImage(img, 0, 0);
     const data = g.getImageData(0, 0, img.width, img.height).data as unknown as Uint8ClampedArray;
     lines.forEach((l, i) => {
-      let fontName: string | null = null;
-      try { fontName = (page.commonObjs.get(l.fontName) as { name?: string } | null)?.name ?? null; } catch { fontName = null; }
+      const fontName = pdfFontName(page, l.fontName);
       const text = l.str.replace(/\s+/g, " ").trim();
       if (!text) return;
       const colors = sampleColors(data, img.width, img.height, { x: (l.x - l.size * 0.1) * scale, y: (l.y - l.size * 0.95) * scale, w: (l.w + l.size * 0.2) * scale, h: l.size * 1.25 * scale });
