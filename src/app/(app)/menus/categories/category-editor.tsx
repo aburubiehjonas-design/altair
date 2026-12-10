@@ -4,36 +4,11 @@ import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from "lucide-react";
 import { Alert, Input } from "@/components/ui/primitives";
 import { IDLE } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
-import { recipeCategoryIconUrl } from "@/lib/recipes/categories";
+import { IconPicker } from "@/components/ui/icon-picker";
 import { changeRecipeCategoryAction, saveRecipeCategoryAction } from "./actions";
 
 type Cat = { id: string; name: string; icon: string };
 const iconBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-[10px] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation";
-
-/** Choix de l'icône : la vignette ouvre une grille d'illustrations. */
-function IconPicker({ icons, value, onChange, label }: { icons: string[]; value: string; onChange: (v: string) => void; label: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="relative">
-      <button type="button" aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}
-        className="grid h-12 w-12 place-items-center rounded-xl border border-border bg-surface hover:border-accent touch-manipulation">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={recipeCategoryIconUrl(value)} alt="" className="h-8 w-8" />
-      </button>
-      {open && (
-        <div className="absolute left-0 top-14 z-20 grid w-[min(22rem,80vw)] grid-cols-6 gap-1 rounded-2xl border border-border bg-surface p-2 shadow-float sm:grid-cols-8" role="listbox" aria-label="Icônes">
-          {icons.map((i) => (
-            <button key={i} type="button" role="option" aria-selected={i === value} aria-label={i} onClick={() => { onChange(i); setOpen(false); }}
-              className={cn("grid aspect-square place-items-center rounded-lg hover:bg-surface-2", i === value && "bg-accent/10 ring-2 ring-accent")}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={recipeCategoryIconUrl(i)} alt="" className="h-7 w-7" loading="lazy" />
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function Row({ cat, icons, first, last }: { cat: Cat; icons: string[]; first: boolean; last: boolean }) {
   const [s, save, saving] = useActionState(saveRecipeCategoryAction, IDLE);

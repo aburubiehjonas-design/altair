@@ -766,6 +766,19 @@ export const platformOfferHidden = pgTable("platform_offer_hidden", {
 ]);
 
 /**
+ * Icône choisie par l'administration ALTAIR pour une famille de produits (v0.306, demande du porteur du 10/12/2026) :
+ * commune à toute la plateforme (pas d'organisation), affichée partout où la famille apparaît (Base Achats, Commander,
+ * mercuriales). Clé = nom de famille normalisé (sans accents ni casse) ; « Sans famille » a la clé « sans famille ».
+ */
+export const platformFamilyIcons = pgTable("platform_family_icons", {
+  familyKey: text("family_key").primaryKey(),
+  family: text("family").notNull(),
+  icon: text("icon").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * Numéro client d'un établissement chez un fournisseur (v0.296, demande du porteur du 09/12/2026 : fournisseurs communs,
  * mais « chaque établissement a son propre numéro client »). Saisi par l'administration ALTAIR ; seul celui de
  * l'établissement qui commande est imprimé sur son bon. Un même numéro ne sert pas à deux établissements chez un fournisseur.

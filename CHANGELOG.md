@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.306.0] — 10/12/2026 — Admin ALTAIR : icônes des familles de produits
+
+### Ajouté (Jonas, 10/12/2026 : « Administration ALTAIR possibilité de changer les icônes des catégories »)
+- Admin ALTAIR › Base Achats : chaque pastille de famille montre son icône ; lien **Changer les icônes** → carte « Icônes des familles » (une ligne par famille, « Sans famille » comprise). Touchée, l'icône ouvre la grille d'illustrations (celles des fiches techniques et des produits, `FAMILY_ICON_CHOICES`) ; le choix est enregistré aussitôt, la flèche ramène l'icône automatique.
+- L'icône choisie remplace l'icône déduite du nom partout où la famille s'affiche : pastilles de Commander (`/achats/catalogue`), mercuriales, Base Achats. Clé = nom de famille normalisé (casse, accents).
+- Migration 0180 (provisoire, à renuméroter à la fusion) : table de plateforme `platform_family_icons` (sans organisation, donc sans RLS). Écriture réservée au super-administrateur et au responsable des achats de la plateforme (relu en base), au journal d'audit (`platform.family_icon`) ; icône hors liste refusée.
+- Sélecteur d'icônes partagé (`src/components/ui/icon-picker.tsx`), repris par l'éditeur des catégories de fiches techniques. Test d'intégration `platform-family-icons`.
 ## [0.302.0] — 10/12/2026 — Base Achats : fournisseurs, mercuriales et prix par établissement
 
 ### Ajouté (Jonas, 10/12/2026 : « différencier les établissements inscrits avec chacun sa mercuriale et ses fournisseurs et prix » ; maquette validée, choix « Oui, prix copiés au départ »)

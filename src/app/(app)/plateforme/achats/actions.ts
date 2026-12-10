@@ -5,6 +5,7 @@ import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
 import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogOfferRestaurants, setOfferHiddenRestaurants, setSupplierHiddenRestaurants, setSupplierForAccount, setAccountOfferPrice, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogManager, fillCatalogVat, updateCatalogItem } from "@/lib/services/platform-catalog";
+import { setFamilyIcon } from "@/lib/services/platform-family-icons";
 import type { FormState } from "@/components/ui/action-form";
 
 /** Chaque action relit le droit en base (super-administrateur ou responsable des achats) ; sinon « introuvable ». */
@@ -191,5 +192,15 @@ export async function cutoutPhotosAction(_p: FormState): Promise<FormState> {
     revalidatePath("/", "layout");
     const parts = [`${r.done} photo${r.done > 1 ? "s" : ""} détourée${r.done > 1 ? "s" : ""}`, r.kept ? `${r.kept} gardée${r.kept > 1 ? "s" : ""} telle${r.kept > 1 ? "s" : ""} quelle${r.kept > 1 ? "s" : ""} (produit mal reconnu)` : null, r.failed ? `${r.failed} en erreur` : null].filter(Boolean).join(", ");
     return { status: r.failed && !r.done ? "error" : "success", message: `${parts}. ${st.left ? `Il en reste ${st.left} : relancez le bouton.` : "Toutes les photos sont traitées."}` };
+  } catch (e) { return fail(e); }
+}
+
+/** Icône d'une famille de produits (v0.306) : enregistrée dès le choix, visible chez tous les restaurants. */
+export async function setFamilyIconAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  try {
+    await setFamilyIcon(a.userId, { family: String(f.get("family") ?? ""), icon: String(f.get("icon") ?? "") }, a.meta);
+    revalidatePath("/achats/catalogue"); revalidatePath("/achats/mercuriales");
+    return done(f.get("icon") ? "Icône enregistrée." : "Icône automatique rétablie.");
   } catch (e) { return fail(e); }
 }

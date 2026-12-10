@@ -211,7 +211,18 @@ const FAMILY_ICON: Record<string, string> = {
   "Crèmerie": "cheese-wedge", "Boulangerie": "baguette-bread", "Surgelés et glaces": "ice", "Épicerie": "jar", "Boissons": "wine-glass",
   "Hygiène et entretien": "soap",
 };
-export function familyIcon(family: string): string {
-  const key = Object.keys(FAMILY_ICON).find((k) => normalizeProductName(k) === normalizeProductName(family));
-  return `/produits/${key ? FAMILY_ICON[key] : productIcon(family)}.svg`;
+/** Clé d'une famille (sans accents, casse ni ponctuation) : sert aussi aux icônes choisies par l'administration ALTAIR (v0.306). */
+export const familyKey = (family: string) => normalizeProductName(family);
+/** Icônes de famille choisies par l'administration ALTAIR (clé de famille → nom d'illustration). */
+export type FamilyIconMap = Readonly<Record<string, string>>;
+
+/** Nom de l'illustration d'une famille : celle choisie par l'administration ALTAIR, sinon celle déduite du nom. */
+export function familyIconName(family: string, chosen?: FamilyIconMap | null): string {
+  const picked = chosen?.[familyKey(family)];
+  if (picked) return picked;
+  const key = Object.keys(FAMILY_ICON).find((k) => familyKey(k) === familyKey(family));
+  return key ? FAMILY_ICON[key]! : productIcon(family);
+}
+export function familyIcon(family: string, chosen?: FamilyIconMap | null): string {
+  return `/produits/${familyIconName(family, chosen)}.svg`;
 }

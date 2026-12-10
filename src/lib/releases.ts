@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.306.0",
+    date: "2026-12-10",
+    title: "Admin ALTAIR : icônes des familles de produits",
+    highlights: [
+      { text: "Base Achats : « Changer les icônes » à côté des familles. Touchez l'icône d'une famille et choisissez-en une autre ; elle est enregistrée tout de suite." },
+      { text: "L'icône choisie s'affiche chez tous les restaurants, dans Commander et les mercuriales. La flèche ramène l'icône automatique." },
+    ],
+  },
+  {
     version: "0.302.0",
     date: "2026-12-10",
     title: "Base Achats : fournisseurs et prix par établissement",
