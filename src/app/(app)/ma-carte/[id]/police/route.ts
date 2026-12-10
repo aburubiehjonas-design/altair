@@ -2,7 +2,7 @@ import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { MenuCardError, menuCardFont } from "@/lib/services/menu-cards";
 
-/** Police d'origine de la carte (extraite du PDF déposé), pour un aperçu fidèle dans l'éditeur (v0.311). */
+/** Police d'origine de la carte (extraite du PDF déposé), pour un aperçu fidèle dans l'éditeur (v0.312). */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
