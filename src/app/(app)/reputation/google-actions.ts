@@ -36,7 +36,7 @@ export async function syncNowAction(_p: FormState, f: FormData): Promise<FormSta
 
 export async function saveAutopublishAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
-  const levels = Object.fromEntries(LEVEL_KEYS.map((k) => [k, { enabled: f.get(`auto_${k}`) === "on", delayHours: str(f, `delay_${k}`) || "0" }]));
+  const levels = Object.fromEntries(LEVEL_KEYS.map((k) => [k, { enabled: f.get(`auto_${k}`) === "on", delayMinutes: str(f, `delay_${k}`) || "0" }]));
   try {
     const r = await saveAutopublish(s.ctx, str(f, "establishmentId"), { levels, confirmation: str(f, "confirmation") });
     refresh();

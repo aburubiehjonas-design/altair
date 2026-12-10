@@ -21,6 +21,7 @@ import { notify } from "./feedback";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { isValidAssignee, reputationPolicyFor, reviewAssignees, reviewRecipients } from "./reputation-policy";
 import { requireEstablishment, resolveEstablishmentScope } from "./scope";
+import { establishmentConnection, googleReviewUri } from "./google-connection";
 
 export class ReviewError extends Error {}
 const V = schema.reviews;
@@ -293,7 +294,9 @@ export async function getSettings(ctx: AccessContext, establishmentId: string, d
   assertPermission(ctx, "reviews.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const [s] = await dbx.select().from(schema.reputationSettings).where(eq(schema.reputationSettings.establishmentId, establishmentId));
-  return { reviewUrl: s?.reviewUrl ?? null, signature: s?.signature ?? null };
+  // Fiche Google reliée : son lien « laisser un avis » est repris tel quel (v0.303) ; le lien collé à la main sert sinon.
+  const googleReviewUrl = googleReviewUri(await establishmentConnection(ctx.organizationId, establishmentId, dbx));
+  return { reviewUrl: googleReviewUrl ?? s?.reviewUrl ?? null, googleReviewUrl, manualReviewUrl: s?.reviewUrl ?? null, signature: s?.signature ?? null };
 }
 
 export async function saveSettings(ctx: AccessContext, establishmentId: string, input: { reviewUrl?: string | null; signature?: string | null }, dbx: DB = defaultDb) {

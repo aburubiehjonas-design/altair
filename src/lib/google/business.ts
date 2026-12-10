@@ -92,7 +92,10 @@ export async function listAccounts(token: string, f: GoogleFetcher = defaultFetc
   return out;
 }
 
-export interface GoogleLocation { accountName: string; locationName: string; title: string; address: string | null }
+/** `reviewUri` : lien « laisser un avis » donné par Google (metadata.newReviewUri, v0.303). */
+/** Lien https donné par Google (sinon null : jamais un lien d'un autre type dans un QR code). */
+export const httpsUri = (v: unknown) => (typeof v === "string" && /^https:\/\/[^\s]{4,500}$/.test(v.trim()) ? v.trim() : null);
+export interface GoogleLocation { accountName: string; locationName: string; title: string; address: string | null; reviewUri: string | null }
 export async function listLocations(token: string, accountName: string, f: GoogleFetcher = defaultFetcher()): Promise<GoogleLocation[]> {
   if (!/^accounts\/[\w-]+$/.test(accountName)) throw new GoogleError("Compte Google invalide.");
   const out: GoogleLocation[] = [];
@@ -105,7 +108,7 @@ export async function listLocations(token: string, accountName: string, f: Googl
       if (!id) continue;
       const a = (l.storefrontAddress ?? {}) as { addressLines?: unknown; locality?: unknown; postalCode?: unknown };
       const lines = [...(Array.isArray(a.addressLines) ? a.addressLines.filter((x): x is string => typeof x === "string") : []), [str(a.postalCode), str(a.locality)].filter(Boolean).join(" ")].filter(Boolean);
-      out.push({ accountName, locationName: `${accountName}/locations/${id}`, title: (str(l.title) ?? `Établissement ${id}`).slice(0, 200), address: lines.length ? lines.join(", ").slice(0, 300) : null });
+      out.push({ accountName, locationName: `${accountName}/locations/${id}`, title: (str(l.title) ?? `Établissement ${id}`).slice(0, 200), address: lines.length ? lines.join(", ").slice(0, 300) : null, reviewUri: httpsUri((l.metadata as { newReviewUri?: unknown } | undefined)?.newReviewUri) });
     }
     pageToken = str(o.nextPageToken);
     if (!pageToken) break;
@@ -117,11 +120,15 @@ const LOCATION_RE = /^accounts\/[\w-]+\/locations\/[\w-]+$/;
 const REVIEW_RE = /^accounts\/[\w-]+\/locations\/[\w-]+\/reviews\/[\w-]+$/;
 export const isLocationName = (s: string) => LOCATION_RE.test(s);
 
-/** Avis du plus récent au plus ancien (date de modification) ; s'arrête dès qu'un avis n'a pas changé depuis `since`. */
-export async function listReviews(token: string, locationName: string, opts: { since?: Date | null } = {}, f: GoogleFetcher = defaultFetcher()) {
+/**
+ * Avis du plus récent au plus ancien (date de modification) ; s'arrête dès qu'un avis n'a pas changé depuis `since`.
+ * Au plus 20 pages de 50 avis par appel : au-delà, `truncated` est vrai et `nextPageToken` permet de reprendre la lecture
+ * plus loin au prochain appel (`opts.pageToken`, v0.303, reprise des anciens avis).
+ */
+export async function listReviews(token: string, locationName: string, opts: { since?: Date | null; pageToken?: string | null } = {}, f: GoogleFetcher = defaultFetcher()) {
   if (!LOCATION_RE.test(locationName)) throw new GoogleError("Établissement Google invalide.");
   const items: Record<string, unknown>[] = [];
-  let pageToken: string | null = null, truncated = false, done = false;
+  let pageToken: string | null = opts.pageToken ?? null, truncated = false, done = false;
   let rating: { average: number; total: number } | null = null;
   for (let i = 0; i < 20 && !done; i++) {
     const q = new URLSearchParams({ pageSize: "50", orderBy: "updateTime desc", ...(pageToken ? { pageToken } : {}) });
@@ -137,7 +144,7 @@ export async function listReviews(token: string, locationName: string, opts: { s
     if (!pageToken) done = true;
     else if (i === 19) truncated = true;
   }
-  return { items, truncated, rating };
+  return { items, truncated, rating, nextPageToken: truncated ? pageToken : null };
 }
 
 /** Relecture d'un avis juste avant de publier (réponse déjà présente ?). */

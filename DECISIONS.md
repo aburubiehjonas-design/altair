@@ -501,3 +501,10 @@
 - Contexte : le porteur veut un espace RH (CP en temps réel mois par mois, bande d'heures corrigeable et reportable, acomptes suivis, infos importantes).
 - Décision : `/rh` est un module du registre (`rh-suivi`, pack RH) ; tout est calculé à la lecture (`rh-overview.ts`, `src/lib/team/rh.ts`), rien n'est recopié. Les corrections et reports de la bande d'heures vivent dans `hour_bank_adjustments` (un report par salarié et par année, retiré au 31/12, ouvert au 1er janvier) et sont lus par `hourBankBalances`, donc par le planning et l'export. Le versement d'un acompte est une date (`paid_on`) sur la ligne existante.
 - Conséquences : aucune donnée en double ; les alertes ne bloquent rien (principe « il planifie librement ») ; les données sensibles (titre de séjour, visite médicale, acomptes) restent derrière team.sensitive.
+
+## ADR-248 — Reprise des anciens avis Google par jeton de page (v0.303, 10/12/2026)
+
+- Contexte : première vraie lecture (fiche Le Soleil d'Or) : 1 000 avis lus, limite d'une lecture (20 pages de 50). Les lectures suivantes ne prenaient que les avis modifiés depuis la dernière : les plus anciens n'arrivaient jamais.
+- Décision : garder le jeton de page Google (`backfillToken`) dans la configuration de la connexion de l'établissement ; chaque synchronisation lit d'abord les nouveaux avis, puis 1 000 avis plus loin. Fin quand Google ne renvoie plus de page (`backfillDone`). Fiche plus ancienne sans jeton : une relecture complète, seulement si ALTAIR a moins d'avis que le total Google.
+- Conséquences : aucune migration (jsonb) ; enregistrement idempotent par identifiant Google, donc une liste décalée entre deux lectures ne crée ni trou ni doublon. 3 échecs de suite arrêtent la reprise (K-388).
+- Même version : avis lus chaque minute dans une boucle à part (verrou PostgreSQL 74102027) pour publier « à la minute près » ; délai de publication stocké en minutes (`delayMinutes`, ancien `delayHours` converti à la lecture) ; lien d'avis = `metadata.newReviewUri` de la fiche reliée, prioritaire sur le lien collé.
