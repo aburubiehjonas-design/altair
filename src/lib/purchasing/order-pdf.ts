@@ -30,7 +30,7 @@ export interface OrderPdfData {
   customerRef?: string | null;
   lines: OrderPdfLine[];
   linesHt: string; deliveryFeeHt: string | null; totalHt: string;
-  /** TVA par taux d'après les produits (v0.290) ; TOTAL TTC imprimé seulement si tous les produits ont un taux et sans frais de livraison. */
+  /** TVA par taux d'après les produits (v0.290) ; TOTAL TTC imprimé seulement si tous les produits ont un taux ; frais de livraison à 20 % (v0.300). */
   vat?: { rates: { label: string; vat: string }[]; missing: number };
   comment: string | null;
   issuer: string;
@@ -175,7 +175,7 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
   totalRow("TOTAL HT", d.totalHt, true);
   if (d.vat && !d.vat.missing && d.vat.rates.length) {
     for (const r of d.vat.rates) totalRow(`TVA ${r.label}`, r.vat, false);
-    if (!(d.deliveryFeeHt && new D(d.deliveryFeeHt).gt(0))) totalRow("TOTAL TTC", d.vat.rates.reduce((a, r) => a.plus(r.vat), new D(d.totalHt)).toFixed(2), true);
+    totalRow("TOTAL TTC", d.vat.rates.reduce((a, r) => a.plus(r.vat), new D(d.totalHt)).toFixed(2), true);
   }
   if (d.comment?.trim()) {
     y -= 8;

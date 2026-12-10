@@ -29,3 +29,21 @@ describe("TVA des produits achetés (v0.290)", () => {
     expect(orderVat([{ lineHt: "10.00", vatRate: null }]).missing).toBe(1);
   });
 });
+
+describe("frais de livraison (v0.300)", () => {
+  it("TVA 20 % sur les frais, ajoutée au taux 20 %", async () => {
+    const { orderVat } = await import("@/lib/purchasing/product-vat");
+    const v = orderVat([{ lineHt: "100.00", vatRate: "0.0550" }, { lineHt: "50.00", vatRate: "0.2000" }], "15.00");
+    expect(v.rates.map((r) => [r.label, r.ht.toFixed(), r.vat.toFixed()])).toEqual([["5,5 %", "100.00", "5.50"], ["20 %", "65.00", "13.00"]]);
+    expect(v.vat.toFixed()).toBe("18.50");
+    expect(orderVat([{ lineHt: "10.00", vatRate: "0.0550" }], "0").rates).toHaveLength(1);
+    expect(orderVat([], "12.00").rates[0]!.vat.toFixed()).toBe("2.40");
+  });
+  it("formulaire : deux paliers X € puis 0 € = offerts à partir de", async () => {
+    const { feeForm } = await import("@/lib/purchasing/delivery-fee-form");
+    expect(feeForm({ deliveryFeeMode: "tiers", deliveryFeeFixed: null, deliveryFeeTiers: [{ from: "0", fee: "15" }, { from: "150", fee: "0" }] })).toEqual({ mode: "free_from", amount: "15", freeFrom: "150" });
+    expect(feeForm({ deliveryFeeMode: "fixed", deliveryFeeFixed: "9.5", deliveryFeeTiers: null })).toEqual({ mode: "fixed", amount: "9,5", freeFrom: "" });
+    expect(feeForm({ deliveryFeeMode: "tiers", deliveryFeeFixed: null, deliveryFeeTiers: [{ from: "0", fee: "20" }, { from: "100", fee: "10" }, { from: "200", fee: "0" }] }).mode).toBe("tiers");
+    expect(feeForm(null).mode).toBe("none");
+  });
+});

@@ -47,12 +47,16 @@ export function suggestProductVat(category: string, name: string, family?: strin
 export type VatLine = { lineHt: string; vatRate: string | null };
 /**
  * TVA d'une commande par taux, d'après le taux de chaque produit. `missing` = lignes sans taux : la TVA et le TTC sont
- * alors incomplets et s'affichent comme tels.
+ * alors incomplets et s'affichent comme tels. Les frais de livraison s'ajoutent à 20 % (`DELIVERY_FEE_VAT_RATE`).
  */
-export function orderVat(lines: VatLine[]) {
+/** TVA des frais de livraison : 20 % (Jonas, 10/12/2026). */
+export const DELIVERY_FEE_VAT_RATE = "0.2000";
+
+export function orderVat(lines: VatLine[], deliveryFeeHt?: string | null) {
   const byRate = new Map<string, { ht: Money; vat: Money }>();
   let missing = 0;
-  for (const l of lines) {
+  const all = deliveryFeeHt && new D(deliveryFeeHt).gt(0) ? [...lines, { lineHt: deliveryFeeHt, vatRate: DELIVERY_FEE_VAT_RATE }] : lines;
+  for (const l of all) {
     if (l.vatRate === null) { missing++; continue; }
     const k = new D(l.vatRate).toFixed(4);
     const b = fromHT(Money.of(l.lineHt), k);

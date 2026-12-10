@@ -7,6 +7,7 @@ import { createCatalogSupplierAction, deleteCatalogSupplierAction, saveCatalogOf
 import { NET_UNITS, PACK_CHOICES } from "@/lib/services/platform-catalog";
 import { OfferEditor, type CatalogOffer, type Client } from "./offer-editor";
 import { FamilySelect } from "@/components/ui/family-select";
+import { feeForm } from "@/lib/purchasing/delivery-fee-form";
 
 const CATEGORY_LABEL = { food: "Alimentaire", beverage: "Boissons", cleaning_maintenance: "Entretien", other: "Autre" } as const;
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -16,6 +17,7 @@ type Offer = CatalogOffer;
 
 function SupplierFields({ s, prefix, families }: { s?: PSupplier; prefix: string; families: string[] }) {
   const f = (k: string) => `${prefix}-${k}`;
+  const fee = feeForm(s);
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="sm:col-span-2"><Label htmlFor={f("name")} required>Fournisseur</Label><Input id={f("name")} name="name" required maxLength={120} defaultValue={s?.name ?? ""} placeholder="Ex. Primeur du marché" /></div>
@@ -29,10 +31,12 @@ function SupplierFields({ s, prefix, families }: { s?: PSupplier; prefix: string
         <div className="flex flex-wrap gap-3">{DAYS.map((d, i) => <label key={d} className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="deliveryDays" value={i + 1} defaultChecked={s?.deliveryDays.includes(i + 1)} className="h-4 w-4 accent-[var(--accent)]" />{d}</label>)}</div>
       </fieldset>
       <div><Label htmlFor={f("fee")}>Frais de livraison</Label>
-        <Select id={f("fee")} name="deliveryFeeMode" defaultValue={s?.deliveryFeeMode ?? "none"}><option value="none">Aucun</option><option value="fixed">Montant fixe</option>{s?.deliveryFeeMode === "tiers" && <option value="tiers">Offerts dès le franco</option>}</Select>
-        {s?.deliveryFeeTiers && <input type="hidden" name="deliveryFeeTiers" value={JSON.stringify(s.deliveryFeeTiers)} />}
+        <Select id={f("fee")} name="deliveryFeeMode" defaultValue={fee.mode} data-supplier-fee-mode><option value="none">Aucun</option><option value="fixed">Montant fixe</option><option value="free_from">Montant fixe, offerts à partir de…</option>{fee.mode === "tiers" && <option value="tiers">Paliers importés</option>}</Select>
+        {fee.mode === "tiers" && <input type="hidden" name="deliveryFeeTiers" value={JSON.stringify(s!.deliveryFeeTiers)} />}
       </div>
-      <div><Label htmlFor={f("fix")}>Montant (€ HT)</Label><Input id={f("fix")} name="deliveryFeeFixed" inputMode="decimal" defaultValue={s?.deliveryFeeFixed ? num(s.deliveryFeeFixed) : ""} /></div>
+      <div><Label htmlFor={f("fix")}>Montant (€ HT)</Label><Input id={f("fix")} name="deliveryFeeFixed" inputMode="decimal" defaultValue={fee.amount} placeholder="Ex. 15" /></div>
+      <div><Label htmlFor={f("free")}>Offerts dès (€ HT)</Label><Input id={f("free")} name="deliveryFeeFreeFrom" inputMode="decimal" defaultValue={fee.freeFrom} placeholder="Ex. 150" /></div>
+      <p className="text-xs text-muted sm:col-span-3">Frais de livraison : TVA 20 %, ajoutée au total TTC du bon de commande. « Offerts dès » ne sert qu'avec « offerts à partir de… ».</p>
       <div><Label htmlFor={f("tel")}>Téléphone</Label><Input id={f("tel")} name="phone" maxLength={30} defaultValue={s?.phone ?? ""} /></div>
       <div className="sm:col-span-3"><Label htmlFor={f("note")}>Cas particulier</Label><Input id={f("note")} name="orderNote" maxLength={300} defaultValue={s?.orderNote ?? ""} placeholder="Ex. Commande le dimanche pour le lundi" /></div>
       <input type="hidden" name="email" value={s?.email ?? ""} /><input type="hidden" name="siret" value={s?.siret ?? ""} />
