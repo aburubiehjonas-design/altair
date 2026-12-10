@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.312.0] — 10/12/2026 — Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir
+
+### Modifié (Jonas, 10/12/2026 : « dans Ma carte quand je modifie ma carte, il ne garde pas la police de base, avoir aussi les boutons retour en arrière et devant pour si je veux retourner avec une modif »)
+- **Police d'origine** : un texte modifié, déplacé ou ajouté reprend la police de la carte déposée (extraite du PDF : polices TrueType et OpenType embarquées, `src/lib/carte/fonts.ts`), dans l'éditeur comme dans le PDF à imprimer. Si la police d'origine n'a pas un caractère (les PDF n'embarquent que les lettres utilisées), ALTAIR prend une autre police de la même famille dans le PDF qui l'a (Canva coupe une même police en plusieurs morceaux), sinon la police standard la plus proche comme avant (K-392).
+- Les cartes déjà déposées retrouvent leur police à la première ouverture (relecture du PDF d'origine, sans rien redéposer).
+- **Annuler / Rétablir** au-dessus de la carte (et Ctrl+Z, Ctrl+Y ou Ctrl+Maj+Z) : 50 retours en arrière, et Rétablir remet ce qui vient d'être annulé tant qu'aucune nouvelle modification n'est faite. Valable pour les textes, le chat, les prix.
+- Police de l'éditeur servie par `/ma-carte/[id]/police` (droit `marketing.view`, même organisation). Aucune migration.
+- Tests : `carte-polices` (unitaires), `ma-carte` (intégration : police retenue, servie, reprise dans le PDF, relecture des cartes anciennes).
+
 ## [0.311.0] — 10/12/2026 — Mon compte (e-mail, nom d'utilisateur, mot de passe) et suppression d'un membre
 
 ### Ajouté (Jonas, 10/12/2026 : « Membres possibilité de supprimer un membre, et surtout modifier mon email de mon compte administrateur et mot de passe » ; « et le choix aussi de se connecter avec un nom utilisateur au lieu de l'email »)

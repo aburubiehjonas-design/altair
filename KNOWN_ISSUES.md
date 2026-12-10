@@ -402,3 +402,5 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - Le zoom par pincement reste bloqué sur le site public comme dans l'application (v0.258, demande du porteur) : point d'accessibilité à revoir avec lui.
 - Sans JavaScript, le menu déroulant et les outils interactifs (calculateur, démonstration, choix du métier) ne fonctionnent pas ; le contenu et les liens du pied de page restent accessibles.
 
+## Police d'origine dans Ma carte (v0.312)
+- K-392 : seules les polices TrueType (FontFile2) et OpenType (FontFile3 /OpenType) embarquées avec leur table de caractères sont reprises. Une police Type 1 / CFF nue, ou un sous-ensemble sans table de caractères (certains exports, dont pdf-lib), garde la police standard la plus proche. Un caractère absent de toutes les polices de la famille (ex. une lettre jamais utilisée sur la carte) est aussi écrit en police standard, mot entier compris.

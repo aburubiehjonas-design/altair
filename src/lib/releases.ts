@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.312.0",
+    date: "2026-12-10",
+    title: "Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir",
+    highlights: [
+      { text: "Un texte modifié garde la police de votre carte, à l'écran comme dans le PDF à imprimer.", href: "/ma-carte" },
+      { text: "Annuler et Rétablir au-dessus de la carte (ou Ctrl+Z et Ctrl+Y) pour revenir sur une modification ou la remettre." },
+    ],
+  },
+  {
     version: "0.311.0",
     date: "2026-12-10",
     title: "Mon compte : e-mail, nom d'utilisateur et suppression d'un membre",

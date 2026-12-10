@@ -531,3 +531,7 @@
 - Référencement : `robots: index` sur la mise en page `/decouvrir` seulement ; `robots.ts` n'autorise que `/`, `/decouvrir` et les images du site ; la mise en page racine garde `noindex`.
 **Conséquences.** Les captures de `public/site/` sont à refaire quand un écran change nettement (voir KNOWN_ISSUES). Remplace la décision du 01/12/2026 (page publique hors Google).
 
+## ADR-252 — Ma carte : réutiliser les polices embarquées du PDF (v0.312, 10/12/2026)
+- Contexte : Jonas, « il ne garde pas la police de base ». Les cartes (Canva) embarquent leurs polices en sous-ensembles TrueType avec table Unicode.
+- Décision : retenir pour chaque texte le nom de sa police dans le PDF (`CardFont.ref`), extraire le fichier de police avec pdf-lib, le réintégrer (sous-ensemble) dans l'export et le servir à l'éditeur (`@font-face`). Choix par texte : police d'origine si elle couvre tous les caractères, sinon même famille, sinon police standard. Écriture mot par mot (l'espace manque souvent dans le sous-ensemble).
+- Écarté : demander les fichiers de police à l'établissement (friction, licences), polices Google approchantes (pas fidèles).
