@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
-import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogOfferRestaurants, setOfferHiddenRestaurants, setSupplierHiddenRestaurants, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogManager, fillCatalogVat, updateCatalogItem } from "@/lib/services/platform-catalog";
+import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogOfferRestaurants, setOfferHiddenRestaurants, setSupplierHiddenRestaurants, setSupplierForAccount, setAccountOfferPrice, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogManager, fillCatalogVat, updateCatalogItem } from "@/lib/services/platform-catalog";
 import type { FormState } from "@/components/ui/action-form";
 
 /** Chaque action relit le droit en base (super-administrateur ou responsable des achats) ; sinon « introuvable ». */
@@ -92,6 +92,17 @@ export async function setCatalogSupplierHiddenAction(_p: FormState, f: FormData)
   const a = await manager();
   const hidden = f.get("hidden") === "1";
   try { await setCatalogSupplierHidden(a.userId, text(f, "id"), hidden, a.meta); return done(hidden ? "Masqué : plus proposé aux nouveaux abonnés." : "De nouveau proposé aux nouveaux abonnés."); } catch (e) { return fail(e); }
+}
+/** Pastille d'un établissement sur un fournisseur (v0.301) : l'utilise ou non. */
+export async function setSupplierForAccountAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  const use = f.get("use") === "1";
+  try { await setSupplierForAccount(a.userId, text(f, "id"), text(f, "org"), use, a.meta); return done(use ? "Fournisseur ajouté à cet établissement, avec ses prix." : "Fournisseur retiré de cet établissement (historique gardé)."); } catch (e) { return fail(e); }
+}
+/** Prix propre à un établissement (v0.301) ; vide = prix de la base. */
+export async function setAccountOfferPriceAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  try { await setAccountOfferPrice(a.userId, text(f, "id"), text(f, "org"), { priceHt: text(f, "priceHt") }, a.meta); return done(text(f, "priceHt").trim() ? "Prix de cet établissement enregistré." : "Cet établissement suit de nouveau le prix de la base."); } catch (e) { return fail(e); }
 }
 export async function deleteCatalogSupplierAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await manager();

@@ -15,7 +15,7 @@ import { normalizeLabel, variationPct, type PriceListRow } from "@/lib/imports/p
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { PlatformActionError } from "./platform";
 import { assertCatalogManager, subscriberIds, type Meta, type Tx } from "./platform-catalog-common";
-import { addItemsToOrganization, addSuppliersAndOffers, propagateOfferUpdate, type POffer } from "./platform-catalog-suppliers";
+import { accountPrices, addItemsToOrganization, addSuppliersAndOffers, propagateOfferUpdate, setAccountOfferPriceInTx, useSupplierForAccount, type POffer } from "./platform-catalog-suppliers";
 import type { PriceBasis, PreviewLine } from "./price-import";
 import { PURCHASE_UNITS } from "./purchases";
 import { writeAudit } from "./audit";
@@ -32,13 +32,23 @@ async function loadSupplier(dbx: DB | Tx, id: string) {
   return s;
 }
 
+/** Établissements (comptes abonnés à Achats) cochés pour une mercuriale ; aucun = tous, au prix de la base. */
+async function validAccounts(dbx: DB | Tx, ids: string[]): Promise<string[]> {
+  const subs = new Set(await subscriberIds(dbx));
+  return [...new Set(ids)].filter((x) => subs.has(x));
+}
+
 /** Aperçu : chaque ligne rapprochée d'un produit de la base (référence de ce fournisseur, puis désignation), variation au seuil donné. */
-export async function previewCatalogPriceListUnscoped(userId: string, supplierId: string, rows: PriceListRow[], basis: PriceBasis, thresholdPct: DecimalInput, dbx: DB = defaultDb): Promise<PreviewLine[]> {
+export async function previewCatalogPriceListUnscoped(userId: string, supplierId: string, rows: PriceListRow[], basis: PriceBasis, thresholdPct: DecimalInput, dbx: DB = defaultDb, organizationIds: string[] = []): Promise<PreviewLine[]> {
   await assertCatalogManager(userId, dbx);
   await loadSupplier(dbx, supplierId);
   const items = await dbx.select().from(I()).where(isNull(I().archivedAt));
   const itemById = new Map(items.map((i) => [i.id, i]));
-  const offers = await dbx.select().from(O()).where(and(eq(O().supplierId, supplierId), isNull(O().archivedAt)));
+  const raw = await dbx.select().from(O()).where(and(eq(O().supplierId, supplierId), isNull(O().archivedAt)));
+  // Mercuriale d'un établissement (v0.301) : l'ancien prix est le sien (prix propre, sinon celui de la base).
+  const accounts = await validAccounts(dbx, organizationIds);
+  const own = accounts.length ? await accountPrices(dbx, accounts[0]!, raw.map((o) => o.id)) : new Map<string, string>();
+  const offers = raw.map((o) => (own.has(o.id) ? { ...o, priceHt: own.get(o.id)! } : o));
   const byRef = new Map<string, POffer[]>();
   for (const o of offers) if (o.supplierRef?.trim()) byRef.set(refKey(o.supplierRef), [...(byRef.get(refKey(o.supplierRef)) ?? []), o]);
   const offersOfItem = new Map<string, POffer[]>();
@@ -84,6 +94,8 @@ const applySchema = z.object({
   basis: z.enum(["unit", "pack"]).default("unit"),
   lines: z.array(z.object({ itemId: z.string().uuid(), priceHt: price, ref: z.string().trim().max(80).nullable().optional(), offerPriceHt: price.nullable().optional() })).max(5000),
   create: z.array(z.object({ name: z.string().trim().min(2).max(120), unit: z.enum(PURCHASE_UNITS), ref: z.string().trim().max(80).nullable().optional(), priceHt: price })).max(5000).default([]),
+  /** Établissements cochés (v0.301) : leurs prix seulement ; vide = prix de la base, pour tous. */
+  organizationIds: z.array(z.string().uuid()).max(500).default([]),
 }).refine((v) => v.lines.length + v.create.length > 0, "Aucune ligne cochée.");
 export type ApplyCatalogPriceListInput = z.input<typeof applySchema>;
 
@@ -96,6 +108,10 @@ export async function applyCatalogPriceListUnscoped(userId: string, supplierId: 
   const data = applySchema.parse(input);
   return dbx.transaction(async (tx) => {
     const supplier = await loadSupplier(tx, supplierId);
+    const accounts = await validAccounts(tx, data.organizationIds);
+    if (data.organizationIds.length && !accounts.length) throw new PlatformActionError("Établissement introuvable.");
+    // Les établissements cochés utilisent ce fournisseur (coché pour un compte limité, plus masqué).
+    for (const org of accounts) await useSupplierForAccount(tx, supplier, org, userId);
     // 1. Produits inconnus : créés une seule fois (même nom + unité déjà dans la base = repris).
     const freshItems: (typeof schema.platformCatalogItems.$inferSelect)[] = [];
     const lines = [...data.lines.map((l) => ({ ...l, ref: l.ref?.trim() || null }))];
@@ -126,8 +142,30 @@ export async function applyCatalogPriceListUnscoped(userId: string, supplierId: 
       const c = mine.find((o) => refKey(o.supplierRef) === refKey(l.ref))
         ?? (mine.length === 1 && !fileRefs.has(refKey(mine[0]!.supplierRef)) ? mine[0] : undefined);
       if (!c) {
-        const [row] = await tx.insert(O()).values({ ...values, label: null, supplierId: supplier.id, itemId: it.id, updatedBy: userId }).returning();
+        // Nouveau prix d'un établissement (v0.301) : réservé aux établissements cochés, les autres ne le voient pas.
+        const [row] = await tx.insert(O()).values({ ...values, label: null, supplierId: supplier.id, itemId: it.id, restricted: accounts.length > 0, updatedBy: userId }).returning();
+        if (accounts.length) await tx.insert(schema.platformOfferAssignments).values(accounts.map((organizationId) => ({ offerId: row!.id, organizationId, createdBy: userId })));
         freshOffers.push(row!); offers.push(row!);
+        continue;
+      }
+      if (accounts.length) {
+        // Prix existant, mercuriale d'un établissement : seule la référence change dans la base ; le prix (ramené au
+        // conditionnement de la base) devient celui des établissements cochés.
+        if (refKey(c.supplierRef) !== refKey(values.supplierRef)) {
+          const after = { ...c, supplierRef: values.supplierRef };
+          await tx.update(O()).set({ supplierRef: values.supplierRef, updatedBy: userId, updatedAt: new Date() }).where(eq(O().id, c.id));
+          restaurantsUpdated += await propagateOfferUpdate(tx, c, after, userId);
+          c.supplierRef = values.supplierRef;
+        }
+        const own = new D(values.priceHt).div(values.contentQuantity).mul(c.contentQuantity).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed(6);
+        let moved = false;
+        for (const org of accounts) {
+          const cur = (await accountPrices(tx, org, [c.id])).get(c.id) ?? c.priceHt;
+          if (new D(cur).eq(own)) continue;
+          await setAccountOfferPriceInTx(tx, c, org, own, data.effectiveDate, userId);
+          restaurantsUpdated++; moved = true;
+        }
+        if (moved) updated++; else unchanged++;
         continue;
       }
       const after = { ...values, label: c.label };
@@ -139,7 +177,7 @@ export async function applyCatalogPriceListUnscoped(userId: string, supplierId: 
     // 3. Nouveautés chez chaque restaurant abonné (fournisseur relié ou ajouté, sauf s'il est masqué).
     let restaurantsAdded = 0;
     if (freshItems.length || freshOffers.length) {
-      for (const org of await subscriberIds(tx)) {
+      for (const org of accounts.length ? accounts : await subscriberIds(tx)) {
         if (freshItems.length) restaurantsAdded += await addItemsToOrganization(tx, org, freshItems, userId);
         const r = await addSuppliersAndOffers(tx, org, supplier.hiddenAt ? [] : [supplier], freshOffers, userId);
         restaurantsAdded += r.offers;
@@ -147,7 +185,7 @@ export async function applyCatalogPriceListUnscoped(userId: string, supplierId: 
     }
     const out = { updated, unchanged, pricesCreated: freshOffers.length, productsCreated: freshItems.length, restaurantsUpdated, restaurantsAdded };
     await writeAudit(tx, { organizationId: null, userId, action: "platform.catalog_price_list", entityType: "platform_catalog_supplier", entityId: supplier.id, ip: meta.ip,
-      after: { fileName: data.fileName, effectiveDate: data.effectiveDate, basis: data.basis, lines: lines.length, ...out } });
+      after: { fileName: data.fileName, effectiveDate: data.effectiveDate, basis: data.basis, lines: lines.length, organizationIds: accounts, ...out } });
     return out;
   });
 }

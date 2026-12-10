@@ -20,6 +20,8 @@ import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { SupplierLogoForm } from "./logo-form";
 import { PriceImportForm } from "./tarifs/price-import-form";
 import { priceListThreshold } from "@/lib/services/price-import";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
+import { supplierAccounts } from "@/lib/services/platform-catalog";
 
 export const metadata: Metadata = { title: "Fournisseur" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -30,6 +32,9 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   const { cree } = await searchParams;
   const sup = await getSupplier(s.ctx, id);
   if (!sup) notFound();
+  // Mercuriale d'un fournisseur de la Base Achats (v0.301) : établissements à cocher.
+  const baseId = sup.platformSupplierId ?? null;
+  const acc = baseId && isCentralPurchasing(s.user) ? await supplierAccounts(s.user.id, baseId) : { accounts: [], usedBy: [] };
   const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
   const invoices = await listInvoices(s.ctx, ests, { from: "2000-01-01", to: "2999-12-31" }, { supplierId: id });
   const canManage = hasPermission(s.ctx, "purchases.manage");
@@ -55,7 +60,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
       {canPrices && !sup.archivedAt && (cree || !offers.length) && (
         <Card className="mb-6" data-supplier-mercuriale>
           <CardTitle hint="Excel ou CSV : désignation, référence, prix HT, unité">Mercuriale de {sup.name}</CardTitle>
-          <PriceImportForm supplierId={sup.id} today={todayParis()} thresholdPct={await priceListThreshold(s.ctx)} alertsLink={!s.tablet} baseSupplierId={sup.platformSupplierId ?? null} />
+          <PriceImportForm supplierId={sup.id} today={todayParis()} thresholdPct={await priceListThreshold(s.ctx)} alertsLink={!s.tablet} baseSupplierId={baseId} accounts={acc.accounts} usedBy={acc.usedBy} />
         </Card>
       )}
       {sup.archivedAt && <div className="mb-4"><Alert tone="info" title="Fournisseur archivé">Il n&apos;est plus proposé à la saisie ; son historique reste consultable.</Alert></div>}

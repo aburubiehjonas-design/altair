@@ -20,8 +20,11 @@ export type PreviewRow = {
 export type PriceImportState =
   | { status: "idle" }
   | { status: "error"; message: string }
-  | { status: "preview"; fileName: string; effectiveDate: string; basis: "unit" | "pack"; columns: { ref: string | null; name: string | null; price: string }; headerLine: number; rows: PreviewRow[] };
+  | { status: "preview"; fileName: string; effectiveDate: string; basis: "unit" | "pack"; accounts: string[]; columns: { ref: string | null; name: string | null; price: string }; headerLine: number; rows: PreviewRow[] };
 export type ApplyState = { status: "idle" | "success" | "error"; message: string | null };
+
+/** Établissements cochés pour une mercuriale de la Base Achats (v0.301) ; aucun = tous, au prix de la base. */
+const accountsOf = (f: FormData) => [...new Set(f.getAll("account").map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))];
 
 const fail = (e: unknown, scope: string): string => {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
@@ -45,9 +48,9 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
     // Fournisseur de la Base Achats (v0.238) : l'aperçu se fait sur les prix de la base, partagés avec tous les restaurants.
     const baseId = String(f.get("baseSupplierId") ?? "");
     if (baseId && !isCentralPurchasing(s.user)) return { status: "error", message: "Réservé à l'administration ALTAIR." };
-    const lines = baseId ? await previewCatalogPriceList(s.user.id, baseId, list.rows, basis, await priceListThreshold(s.ctx)) : await previewPriceList(s.ctx, supplierId, list.rows, basis);
+    const lines = baseId ? await previewCatalogPriceList(s.user.id, baseId, list.rows, basis, await priceListThreshold(s.ctx), undefined, accountsOf(f)) : await previewPriceList(s.ctx, supplierId, list.rows, basis);
     return {
-      status: "preview", fileName: file.name, effectiveDate, basis, columns: list.columns, headerLine: list.headerLine,
+      status: "preview", fileName: file.name, effectiveDate, basis, accounts: baseId ? accountsOf(f) : [], columns: list.columns, headerLine: list.headerLine,
       rows: lines.map((l) => ({
         line: l.line, ref: l.ref, name: l.name, rawPrice: l.rawPrice, itemId: l.item?.id ?? null, itemName: l.item?.name ?? null, unit: l.item?.unit ?? null,
         matchedBy: l.matchedBy, newPrice: l.newPrice, filePrice: l.filePrice, oldPrice: l.oldPrice, variation: l.variation?.toString() ?? null, status: l.status, proposal: l.proposal,
@@ -67,10 +70,11 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
     const baseId = String(f.get("baseSupplierId") ?? "");
     if (baseId) {
       if (!isCentralPurchasing(s.user)) return { status: "error", message: "Réservé à l'administration ALTAIR." };
-      const r = await applyCatalogPriceList(s.user.id, baseId, { fileName: String(f.get("fileName") ?? ""), effectiveDate: String(f.get("effectiveDate") ?? ""), basis, lines, create: toCreate as never }, { ip: (await requestMeta()).ip });
+      const r = await applyCatalogPriceList(s.user.id, baseId, { fileName: String(f.get("fileName") ?? ""), effectiveDate: String(f.get("effectiveDate") ?? ""), basis, lines, create: toCreate as never, organizationIds: accountsOf(f) }, { ip: (await requestMeta()).ip });
       revalidatePath("/", "layout");
       const n = (v: number, one: string, many: string) => `${v} ${v > 1 ? many : one}`;
-      return { status: "success", message: `Base Achats à jour : ${n(r.updated, "prix modifié", "prix modifiés")}, ${n(r.unchanged, "inchangé", "inchangés")}, ${n(r.pricesCreated, "nouveau prix", "nouveaux prix")}${r.productsCreated ? `, ${n(r.productsCreated, "produit créé", "produits créés")}` : ""}. Restaurants : ${r.restaurantsUpdated} prix mis à jour, ${r.restaurantsAdded} ajout(s). Aucun doublon : même référence ou même désignation = même produit.` };
+      const who = accountsOf(f).length ? ` (${accountsOf(f).length} établissement${accountsOf(f).length > 1 ? "s" : ""} coché${accountsOf(f).length > 1 ? "s" : ""} seulement)` : "";
+      return { status: "success", message: `Base Achats à jour${who} : ${n(r.updated, "prix modifié", "prix modifiés")}, ${n(r.unchanged, "inchangé", "inchangés")}, ${n(r.pricesCreated, "nouveau prix", "nouveaux prix")}${r.productsCreated ? `, ${n(r.productsCreated, "produit créé", "produits créés")}` : ""}. Restaurants : ${r.restaurantsUpdated} prix mis à jour, ${r.restaurantsAdded} ajout(s). Aucun doublon : même référence ou même désignation = même produit.` };
     }
     const made = toCreate.length ? await createItemsFromPriceList(s.ctx, supplierId, toCreate) : { created: 0, lines: [] };
     const known = new Set(lines.map((l) => l.itemId));

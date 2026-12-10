@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.301.0",
+    date: "2026-12-10",
+    title: "Base Achats : fournisseurs et prix par établissement",
+    highlights: [
+      { text: "Base Achats : choisissez un établissement en haut pour voir et modifier ses propres prix ; les produits restent communs, sans doublon." },
+      { text: "Sur chaque fournisseur, une pastille par établissement pour l'ajouter ou le retirer." },
+      { text: "Mercuriale : cochez le ou les établissements concernés, seuls leurs prix changent. Au départ, chaque établissement reprend les prix de la base." },
+    ],
+  },
+  {
     version: "0.300.0",
     date: "2026-12-10",
     title: "Achats : frais de livraison par fournisseur, TVA 20 %",

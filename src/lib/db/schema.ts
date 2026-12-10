@@ -736,6 +736,24 @@ export const platformSupplierHidden = pgTable("platform_supplier_hidden", {
   index("platform_supplier_hidden_org_idx").on(t.organizationId),
 ]);
 
+/**
+ * Prix d'un compte (établissement inscrit) pour un prix de la base (v0.301, demande du porteur du 10/12/2026 : « chaque
+ * établissement ses fournisseurs, ses prix, ses mercuriales »). Absent = le prix de la base (copié au départ, choix du porteur).
+ * Prix exprimé pour le conditionnement du prix de la base (même contenu).
+ */
+export const platformOfferAccountPrices = pgTable("platform_offer_account_prices", {
+  offerId: uuid("offer_id").notNull().references(() => platformCatalogOffers.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  priceHt: numeric("price_ht", { precision: 19, scale: 6 }).notNull(),
+  priceDate: date("price_date"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.offerId, t.organizationId] }),
+  index("platform_offer_account_prices_org_idx").on(t.organizationId),
+  check("platform_offer_account_prices_price_ck", sql`${t.priceHt} >= 0`),
+]);
+
 /** Prix de la base masqué dans Commander pour certains restaurants (v0.262) : appliqué aussi aux restaurants qui reçoivent le prix plus tard. */
 export const platformOfferHidden = pgTable("platform_offer_hidden", {
   offerId: uuid("offer_id").notNull().references(() => platformCatalogOffers.id, { onDelete: "cascade" }),

@@ -25,7 +25,7 @@ import { readCatalogueFiles } from "@/lib/imports/supplier-file";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { PlatformAccessError, PlatformActionError } from "./platform";
 import { CATALOG_CATEGORIES, assertCatalogManager, platformPurchasingRole, subscriberIds, uniqueViolation, type Meta, type Tx } from "./platform-catalog-common";
-import { SHARED_SUPPLIER_FIELDS, addItemsToOrganization, addSuppliersAndOffers, listOrganizationSuppliersUnscoped, setOrganizationSuppliersUnscoped, createCatalogSupplierUnscoped, deleteCatalogOfferUnscoped, deleteCatalogSupplierUnscoped, listCatalogSuppliersUnscoped, saveCatalogOfferUnscoped, setCatalogOfferRestaurantsUnscoped, offerHiddenRestaurantsUnscoped, setOfferHiddenRestaurantsUnscoped, supplierHiddenRestaurantsUnscoped, setSupplierHiddenRestaurantsUnscoped, setCatalogSupplierHiddenUnscoped, updateCatalogSupplierUnscoped, archiveOffersOfItem, catalogSupplierSchema, mergeSupplier, propagateOfferDelete, propagateOfferUpdate, propagateSupplierUpdate, sameField, seedOrganizationSuppliers, supplierValuesOf, type POffer, type PSupplier, type SupplierValues } from "./platform-catalog-suppliers";
+import { SHARED_SUPPLIER_FIELDS, addItemsToOrganization, addSuppliersAndOffers, listOrganizationSuppliersUnscoped, setOrganizationSuppliersUnscoped, createCatalogSupplierUnscoped, deleteCatalogOfferUnscoped, deleteCatalogSupplierUnscoped, listCatalogSuppliersUnscoped, saveCatalogOfferUnscoped, setCatalogOfferRestaurantsUnscoped, offerHiddenRestaurantsUnscoped, setOfferHiddenRestaurantsUnscoped, supplierHiddenRestaurantsUnscoped, setSupplierHiddenRestaurantsUnscoped, setSupplierForAccountUnscoped, setAccountOfferPriceUnscoped, supplierAccountsUnscoped, setCatalogSupplierHiddenUnscoped, updateCatalogSupplierUnscoped, archiveOffersOfItem, catalogSupplierSchema, mergeSupplier, propagateOfferDelete, propagateOfferUpdate, propagateSupplierUpdate, sameField, seedOrganizationSuppliers, supplierValuesOf, type POffer, type PSupplier, type SupplierValues } from "./platform-catalog-suppliers";
 import { todayParis } from "./platform-catalog-common";
 import { PURCHASE_UNITS } from "./purchases";
 import { itemHasHistory } from "./price-import";
@@ -413,6 +413,9 @@ export const offerHiddenRestaurants = (...a: Parameters<typeof offerHiddenRestau
 export const setOfferHiddenRestaurants = (...a: Parameters<typeof setOfferHiddenRestaurantsUnscoped>) => withoutTenant(() => setOfferHiddenRestaurantsUnscoped(...a));
 export const supplierHiddenRestaurants = (...a: Parameters<typeof supplierHiddenRestaurantsUnscoped>) => withoutTenant(() => supplierHiddenRestaurantsUnscoped(...a));
 export const setSupplierHiddenRestaurants = (...a: Parameters<typeof setSupplierHiddenRestaurantsUnscoped>) => withoutTenant(() => setSupplierHiddenRestaurantsUnscoped(...a));
+export const supplierAccounts = (...a: Parameters<typeof supplierAccountsUnscoped>) => withoutTenant(() => supplierAccountsUnscoped(...a));
+export const setSupplierForAccount = (...a: Parameters<typeof setSupplierForAccountUnscoped>) => withoutTenant(() => setSupplierForAccountUnscoped(...a));
+export const setAccountOfferPrice = (...a: Parameters<typeof setAccountOfferPriceUnscoped>) => withoutTenant(() => setAccountOfferPriceUnscoped(...a));
 export const deleteCatalogOffer = (...a: Parameters<typeof deleteCatalogOfferUnscoped>) => withoutTenant(() => deleteCatalogOfferUnscoped(...a));
 export const listOrganizationSuppliers = (...a: Parameters<typeof listOrganizationSuppliersUnscoped>) => withoutTenant(() => listOrganizationSuppliersUnscoped(...a));
 export const setOrganizationSuppliers = (...a: Parameters<typeof setOrganizationSuppliersUnscoped>) => withoutTenant(() => setOrganizationSuppliersUnscoped(...a));

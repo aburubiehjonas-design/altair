@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.301.0] — 10/12/2026 — Base Achats : fournisseurs, mercuriales et prix par établissement
+
+### Ajouté (Jonas, 10/12/2026 : « différencier les établissements inscrits avec chacun sa mercuriale et ses fournisseurs et prix » ; maquette validée, choix « Oui, prix copiés au départ »)
+- Produits : catalogue commun inchangé (sans doublon). Fournisseurs, mercuriales et prix : par établissement inscrit (compte abonné à Achats).
+- Admin ALTAIR › Base Achats › Fournisseurs et prix : pastilles **Établissement** en haut (Tous / chaque établissement) ; sur chaque fournisseur, une pastille par établissement pour l'ajouter ou le retirer (retiré = masqué pour ce compte, comme « Masquer pour… » v0.288, historique gardé) ; établissement choisi : chaque prix affiche le prix de cet établissement (« propre à … » ou « prix de la base ») et **Prix pour …** l'enregistre (vide = revenir au prix de la base).
+- Migration 0179 : table `platform_offer_account_prices` (RLS). Absent = prix de la base, copié au départ pour chaque établissement (rien ne change le jour de la mise en ligne). Quand la base change, un établissement qui a son propre prix le garde ; la référence et le conditionnement suivent.
+- **Mercuriale par établissement** (Fournisseur › Importer une mercuriale, fournisseur de la base) : cases « Pour quel(s) établissement(s) ? ». Cochés : seuls leurs prix changent (ramenés au conditionnement de la base), un nouveau prix leur est réservé, un nouveau produit entre dans le catalogue commun ; les établissements cochés utilisent ce fournisseur. Aucun coché : comme avant, prix de la base pour tous.
+- Services `setSupplierForAccount`, `setAccountOfferPrice`, `supplierAccounts`, `accountsBySupplier` (`src/lib/services/platform-catalog-suppliers.ts`) ; tests `platform-account-prices` (intégration).
+- Limite : l'unité est le compte ; deux établissements d'un même compte partagent fournisseurs et prix (numéros client déjà séparés, v0.296).
+
 ## [0.300.0] — 10/12/2026 — Achats : frais de livraison par fournisseur et TVA 20 %
 
 ### Ajouté (Jonas, 10/12/2026 : « 20% mais me laisser choisir pour chaque fournisseur si oui ou non frais de livraison et combien »)
