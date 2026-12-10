@@ -576,7 +576,7 @@ async function orderPdfBytes(ctx: AccessContext, data: LoadedOrder, orgName: str
       };
     }),
     linesHt: o.linesHt, deliveryFeeHt: fee.gt(0) ? fee.toFixed(2) : null, totalHt: o.totalHt, comment: o.comment, issuer: orgName,
-    vat: (() => { const v = orderVat(data.lines.map((l) => ({ lineHt: l.line.lineHt, vatRate: l.vatRate }))); return { missing: v.missing, rates: v.rates.map((r) => ({ label: r.label, vat: r.vat.toFixed() })) }; })(),
+    vat: (() => { const v = orderVat(data.lines.map((l) => ({ lineHt: l.line.lineHt, vatRate: l.vatRate })), data.order.deliveryFeeHt); return { missing: v.missing, rates: v.rates.map((r) => ({ label: r.label, vat: r.vat.toFixed() })) }; })(),
   };
   return renderOrderPdf(pdf);
 }

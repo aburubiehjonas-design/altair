@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.300.0] — 10/12/2026 — Achats : frais de livraison par fournisseur et TVA 20 %
+
+### Ajouté (Jonas, 10/12/2026 : « 20% mais me laisser choisir pour chaque fournisseur si oui ou non frais de livraison et combien »)
+- Admin ALTAIR › Base Achats › fiche fournisseur : frais de livraison **Aucun**, **Montant fixe** ou **Montant fixe, offerts à partir de…** (champ « Offerts dès (€ HT) », enregistré en deux paliers : le montant puis 0 € dès le seuil). Les paliers importés restent modifiables tels quels. Propagation aux restaurants inchangée (champ par champ).
+- **TVA des frais de livraison à 20 %** (`DELIVERY_FEE_VAT_RATE`, `orderVat(lignes, frais)`) : ajoutée au taux 20 % sur la commande et sur le bon PDF ; le TOTAL TTC s'affiche et s'imprime maintenant aussi quand il y a des frais.
+- Tests unitaires `product-vat` (TVA des frais, formulaire `feeForm` dans `src/lib/purchasing/delivery-fee-form.ts`). Aucune migration.
+
 ## [0.299.0] — 09/12/2026 — ALTAIR, idée originale de Jonas depuis 2021
 
 ### Modifié (Jonas, 09/12/2026 : « ALTAIR c'est une idée originale de Jonas depuis 2021 […] pas mettre de 2026, seulement 2021 »)

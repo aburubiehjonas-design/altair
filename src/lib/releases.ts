@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.300.0",
+    date: "2026-12-10",
+    title: "Achats : frais de livraison par fournisseur, TVA 20 %",
+    highlights: [
+      { text: "Base Achats : pour chaque fournisseur, choisissez pas de frais de livraison, un montant fixe, ou un montant offert à partir d'un total HT." },
+      { text: "Les frais de livraison comptent dans la TVA à 20 %, et le total TTC s'affiche sur la commande et le bon PDF." },
+    ],
+  },
+  {
     version: "0.299.0",
     date: "2026-12-09",
     title: "ALTAIR, idée originale de Jonas depuis 2021",

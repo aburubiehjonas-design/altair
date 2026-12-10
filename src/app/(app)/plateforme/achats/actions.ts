@@ -63,9 +63,16 @@ export async function setCatalogManagerAction(_p: FormState, f: FormData): Promi
 
 const text = (f: FormData, k: string) => String(f.get(k) ?? "");
 function supplierValues(f: FormData): CatalogSupplierInput {
-  const mode = text(f, "deliveryFeeMode") || "none";
+  let mode = text(f, "deliveryFeeMode") || "none";
   let tiers: { from: string; fee: string }[] | null = null;
   try { tiers = mode === "tiers" ? JSON.parse(text(f, "deliveryFeeTiers") || "[]") : null; } catch { tiers = null; }
+  // « Montant fixe, offerts à partir de… » (v0.300) = deux paliers : le montant jusqu'au seuil, puis 0 €.
+  if (mode === "free_from") {
+    const amount = text(f, "deliveryFeeFixed").trim(), from = text(f, "deliveryFeeFreeFrom").trim();
+    if (!amount) throw new PlatformActionError("Indiquez le montant des frais de livraison.");
+    if (!from) throw new PlatformActionError("Indiquez à partir de quel montant HT la livraison est offerte.");
+    mode = "tiers"; tiers = [{ from: "0", fee: amount }, { from, fee: "0" }];
+  }
   return {
     name: text(f, "name"), family: text(f, "family"), defaultCategory: (text(f, "defaultCategory") || "food") as CatalogSupplierInput["defaultCategory"],
     orderEmail: text(f, "orderEmail"), email: text(f, "email"), phone: text(f, "phone"), siret: text(f, "siret"), addressLine: text(f, "addressLine"), postalCode: text(f, "postalCode"), city: text(f, "city"),
