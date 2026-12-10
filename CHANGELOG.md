@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.316.0] — 10/12/2026 — Site public : Google peut lire le plan du site
+
+### Corrigé (Jonas, 10/12/2026 : Search Console « Impossible de récupérer le sitemap »)
+- `robots.txt` interdisait `/sitemap.xml` (règle « Disallow: / » sans exception) : Google ne pouvait pas le lire. Ajout de `Allow: /sitemap.xml`.
+- Ajout de `Allow: /_next/static/` et `/_next/image` : sans eux Google ne chargeait ni les styles ni les scripts des pages publiques. L'application reste interdite aux moteurs. Test `site-public`. Aucune migration.
+
 ## [0.315.0] — 10/12/2026 — Base Achats : familles en lot, « Tout afficher »
 
 ### Ajouté (Jonas, 10/12/2026 : « dans base achat la possibilité de mettre plusieurs produits dans une seule et même famille en cochant les produits et surtout à côté des numéros de page et flèches pages à chaque fois mettre un bouton tout afficher »)

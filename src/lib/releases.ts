@@ -17,6 +17,12 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.316.0",
+    date: "2026-12-10",
+    title: "Site public : Google peut lire le plan du site",
+    highlights: [{ text: "Le plan du site (sitemap) est maintenant lisible par Google, ainsi que l'affichage complet des pages publiques." }],
+  },
+  {
     version: "0.315.0",
     date: "2026-12-10",
     title: "Base Achats : ranger plusieurs produits d'un coup, bouton « Tout afficher »",
