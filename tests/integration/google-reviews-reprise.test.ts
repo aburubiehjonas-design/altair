@@ -97,7 +97,7 @@ describe("reprise des anciens avis Google", () => {
     expect(await syncGoogleReviews(A.ctx, est1, later(90), db, fake)).toMatchObject({ added: 0, updated: 0, truncated: false });
     expect(listCalls.every((c) => c.endsWith(" -"))).toBe(true);
     expect(await stored(est1)).toBe(2301);
-  });
+  }, 30_000); // 2 300 avis insérés : plus de 5 s sur la CI chargée
 
   it("fiche lue avant la v0.303 (1 000 avis, sans jeton) : relue une fois depuis le début, puis reprise jusqu'au bout", async () => {
     fill(LOC11, 1500, new Date("2026-12-09T12:00:00Z"));
