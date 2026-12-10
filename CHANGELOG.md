@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.315.0] — 10/12/2026 — Base Achats : familles en lot, « Tout afficher »
+
+### Ajouté (Jonas, 10/12/2026 : « dans base achat la possibilité de mettre plusieurs produits dans une seule et même famille en cochant les produits et surtout à côté des numéros de page et flèches pages à chaque fois mettre un bouton tout afficher »)
+- Admin ALTAIR › Base Achats : une case par produit, « Tout cocher » / « Tout décocher » ; dès un produit coché, barre en bas « N produits cochés · Famille · Ranger dans cette famille » (`bulk-family.tsx`). Service `setCatalogItemsFamily` : même règle qu'une modification une à une (famille ramenée à l'existante, report chez les restaurants qui n'ont pas changé le champ, audit par produit) ; vide = Sans famille.
+- **Tout afficher** à côté des pages, partout où une liste est paginée : Base Achats (pages en haut et en bas, flèches ← → ajoutées), Commander, mercuriales, avis Google, Nouveautés (`?page=tout` ou bouton). « Par pages » revient à la pagination. `ShowAllLink` et option `all` de `Pager`.
+- Test d'intégration `platform-bulk-family`. Aucune migration.
 ## [0.314.0] — 10/12/2026 — Site public : vérification Google Search Console, page d'accueil publique rétablie
 
 ### Corrigé

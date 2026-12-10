@@ -5,6 +5,7 @@ import { productImage } from "@/lib/purchasing/product-images";
 import { ArrowLeft, ArrowRight, Search, Upload } from "lucide-react";
 import { familyIcon } from "@/lib/purchasing/product-images";
 import { listFamilyIcons } from "@/lib/services/platform-family-icons";
+import { ShowAllLink } from "@/components/ui/pager";
 import { cn } from "@/components/ui/cn";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -60,12 +61,14 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const total = view === "produits" ? products.length : rows.length;
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const current = Math.min(Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1), pages);
-  const pageProducts = products.slice((current - 1) * PAGE, current * PAGE);
-  const pageRows = rows.slice((current - 1) * PAGE, current * PAGE);
+  // « Tout afficher » (v0.315, demande du porteur) : toutes les lignes sur une seule page.
+  const showAll = sp.page === "tout";
+  const pageProducts = showAll ? products : products.slice((current - 1) * PAGE, current * PAGE);
+  const pageRows = showAll ? rows : rows.slice((current - 1) * PAGE, current * PAGE);
   // Masquer par restaurant (v0.262) : pour un prix venu de la Base Achats, l'administration choisit les restaurants concernés.
   const baseIds = view === "references" && canDelete ? pageRows.map((r) => r.offer.platformOfferId).filter((x): x is string => !!x) : [];
   const perRestaurant = baseIds.length && (await platformPurchasingRole(s.user.id)) ? await offerHiddenRestaurants(s.user.id, baseIds) : null;
-  const link = (o: { vue?: string; famille?: string | null; page?: number }) => {
+  const link = (o: { vue?: string; famille?: string | null; page?: number | "tout" }) => {
     const u = new URLSearchParams();
     const v = o.vue ?? view;
     if (v === "references") u.set("vue", "references");
@@ -73,7 +76,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
     if (sp.q) u.set("q", sp.q);
     const f = o.famille === undefined ? famille : o.famille;
     if (f) u.set("famille", f);
-    if (o.page && o.page > 1) u.set("page", String(o.page));
+    if (o.page === "tout" || (o.page && o.page > 1)) u.set("page", String(o.page));
     const qs = u.toString();
     return `/achats/mercuriales${qs ? `?${qs}` : ""}`;
   };
@@ -160,11 +163,13 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
           </table>
         </div>
       )}
-      {pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center justify-center gap-3 py-6" data-mercuriale-pages>
+      {pages > 1 && showAll && <nav aria-label="Pages" className="flex justify-center py-6" data-mercuriale-pages><ShowAllLink all={{ href: link({ page: "tout" }), active: true, pagedHref: link({}) }} /></nav>}
+      {pages > 1 && !showAll && (
+        <nav aria-label="Pages" className="flex flex-wrap items-center justify-center gap-3 py-6" data-mercuriale-pages>
           {current > 1 ? <Link href={link({ page: current - 1 })} className={buttonClass("secondary", "md") + " h-12 gap-1.5"}><ArrowLeft className="h-5 w-5" aria-hidden />Précédent</Link>
             : <span className={buttonClass("secondary", "md") + " pointer-events-none h-12 gap-1.5 opacity-40"} aria-disabled><ArrowLeft className="h-5 w-5" aria-hidden />Précédent</span>}
           <span className="num min-w-20 text-center text-[15px] font-semibold" aria-current="page">{current} / {pages}</span>
+          <ShowAllLink all={{ href: link({ page: "tout" }), active: false, pagedHref: link({}) }} />
           {current < pages ? <Link href={link({ page: current + 1 })} className={buttonClass("secondary", "md") + " h-12 gap-1.5"}>Suivant<ArrowRight className="h-5 w-5" aria-hidden /></Link>
             : <span className={buttonClass("secondary", "md") + " pointer-events-none h-12 gap-1.5 opacity-40"} aria-disabled>Suivant<ArrowRight className="h-5 w-5" aria-hidden /></span>}
         </nav>

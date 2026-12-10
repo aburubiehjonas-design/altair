@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Base Achats : ranger plusieurs produits cochés dans une famille ; « Tout afficher » à côté de chaque pagination (v0.315).
 - [x] Site public : balise de vérification Google Search Console (v0.314) ; reste au porteur : « Valider » puis déclarer `sitemap.xml`.
 - [x] Affichage : polices en liste déroulante, 20 polices OFL de plus, vignettes des modèles avec les fonds de la catégorie (v0.313).
 - [x] Ma carte : police d'origine gardée (extraite du PDF), Annuler / Rétablir et Ctrl+Z / Ctrl+Y (v0.312).

@@ -27,7 +27,10 @@ export default async function NouveautesPage({ searchParams }: { searchParams: P
   await markReleaseSeen(s.ctx, CURRENT_RELEASE.version);
   // v0.254 : versions regroupées par palier de dix (0.240 à 0.249…), 10 paliers par page (demande du porteur, 07/12/2026).
   const sp = await searchParams;
-  const { page, pages, tiers } = paginateReleaseTiers(TIERS, sp.page, RELEASE_TIERS_PER_PAGE);
+  const paged = paginateReleaseTiers(TIERS, sp.page, RELEASE_TIERS_PER_PAGE);
+  const showAll = sp.page === "tout";
+  const { page, pages } = paged;
+  const tiers = showAll ? TIERS : paged.tiers;
   const href = (n: number) => (n > 1 ? `/nouveautes?page=${n}` : "/nouveautes");
   return (
     <>
@@ -72,7 +75,7 @@ export default async function NouveautesPage({ searchParams }: { searchParams: P
           </li>
         ))}
       </ol>
-      <Pager page={page} pages={pages} href={href} label="Pages des nouveautés" className="mt-6" />
+      <Pager page={page} pages={pages} href={href} label="Pages des nouveautés" className="mt-6" all={pages > 1 ? { href: "/nouveautes?page=tout", active: showAll, pagedHref: "/nouveautes" } : undefined} />
     </>
   );
 }
