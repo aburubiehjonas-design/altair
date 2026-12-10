@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.306.0] — 10/12/2026 — RH & Planning : la ligne RH tout en bas
+## [0.303.0] — 10/12/2026 — RH & Planning : la ligne RH tout en bas
 
 ### Modifié (Jonas, 10/12/2026 : « RH & Planning, ligne RH tout en bas »)
 - Menu de la catégorie RH & Planning (`src/lib/shell/categories.ts`) : l'entrée « RH » (module `rh-suivi`, `/rh`) passe en dernière position. Ordre : Planning, Équipe, Pointeuse, (Challenges), RH. Aucune migration.
