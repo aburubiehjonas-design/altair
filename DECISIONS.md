@@ -509,7 +509,13 @@
 - Conséquences : aucune migration (jsonb) ; enregistrement idempotent par identifiant Google, donc une liste décalée entre deux lectures ne crée ni trou ni doublon. 3 échecs de suite arrêtent la reprise (K-388).
 - Même version : avis lus chaque minute dans une boucle à part (verrou PostgreSQL 74102027) pour publier « à la minute près » ; délai de publication stocké en minutes (`delayMinutes`, ancien `delayHours` converti à la lecture) ; lien d'avis = `metadata.newReviewUri` de la fiche reliée, prioritaire sur le lien collé.
 
-## ADR-249 — Fiche publique : Google est la source quand la fiche est reliée (v0.304, 10/12/2026)
+## ADR-249 — Sélecteur de restaurant de l'équipe ALTAIR = assistance auditée ; restaurants confiés par membre (v0.307, 10/12/2026)
+
+- Contexte : le porteur veut, depuis son compte ALTAIR, passer d'un restaurant inscrit à l'autre par le menu sous le logo, et donner à chaque membre de son équipe (RH, HACCP, Achats, Marketing…) sa connexion, ses modules et les restaurants qu'il lui confie, sans jamais le côté administrateur.
+- Décision : pas de second mécanisme d'accès. Choisir un client ouvre la session d'assistance existante (ADR-222 : session sur le propriétaire, `impersonator_user_id`, 2 h, bandeau, journal du client) ; passer d'un client à l'autre ferme l'une et ouvre l'autre ; « Mon compte » reprend la session gardée à part. Un membre de pôle voit les clients de ses modules, restreints par `users.platform_clients` (null = tous) ; en assistance, la vue du client est réduite à ses pôles et sans le socle Administration (`ModuleView.core = false`), vérifié à chaque requête (`currentSession`).
+- Conséquences : toute visite reste tracée dans le journal du client ; aucun droit de plateforme n'est porté par la session d'assistance ; l'unité confiée est le compte client (pas l'établissement) ; retirer un client à un membre ferme ses assistances en cours.
+
+## ADR-250 — Fiche publique : Google est la source quand la fiche est reliée (v0.304, 10/12/2026)
 
 - Contexte : le porteur veut voir et modifier sa fiche Google depuis Référencement, l'enregistrement changeant la fiche Google.
 - Décision : établissement relié = description, téléphone, site et horaires lus en direct chez Google (pas de copie gardée) ; à l'enregistrement, fiche ALTAIR enregistrée puis PATCH Google des seuls champs différents de la fiche relue juste avant. Nom, adresse, catégories en lecture seule. Établissement non relié : comportement d'avant.

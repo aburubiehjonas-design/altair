@@ -8,7 +8,7 @@
  *   habituel par e-mail (members.ts) ; une adresse déjà connue garde son compte et reçoit seulement ses pôles.
  * - Chaque changement est inscrit au journal d'audit de la plateforme ; les sessions du membre sont fermées pour appliquer ses droits.
  */
-import { and, asc, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -19,11 +19,13 @@ import { PLATFORM_POLES, PlatformActionError, assertPlatformAdmin, type Platform
 
 type Meta = { ip: string | null };
 
-export type TeamMember = { userId: string; displayName: string; email: string; admin: boolean; poles: PlatformPole[]; lastLoginAt: Date | null };
+/** `clients` : organisations confiées (null = tous les clients de ses pôles). */
+export type TeamMember = { userId: string; displayName: string; email: string; admin: boolean; poles: PlatformPole[]; clients: string[] | null; lastLoginAt: Date | null };
 
-const poleColumns = (poles: readonly PlatformPole[]) => ({ platformHaccp: poles.includes("haccp"), platformRh: poles.includes("rh"), platformPurchasing: poles.includes("achats") });
-const polesOf = (r: { platformHaccp: boolean; platformRh: boolean; platformPurchasing: boolean }): PlatformPole[] =>
-  PLATFORM_POLES.filter((p) => (p === "haccp" ? r.platformHaccp : p === "rh" ? r.platformRh : r.platformPurchasing));
+const poleColumns = (poles: readonly PlatformPole[]) => ({ platformHaccp: poles.includes("haccp"), platformRh: poles.includes("rh"), platformPurchasing: poles.includes("achats"), platformMarketing: poles.includes("marketing") });
+type PoleFlags = { platformHaccp: boolean; platformRh: boolean; platformPurchasing: boolean; platformMarketing: boolean };
+const POLE_FLAG: Record<PlatformPole, keyof PoleFlags> = { haccp: "platformHaccp", rh: "platformRh", achats: "platformPurchasing", marketing: "platformMarketing" };
+const polesOf = (r: PoleFlags): PlatformPole[] => PLATFORM_POLES.filter((p) => r[POLE_FLAG[p]]);
 
 export const teamInviteSchema = z.object({
   name: z.string().trim().min(2, "Nom obligatoire").max(120),
@@ -34,10 +36,10 @@ export const teamInviteSchema = z.object({
 async function listTeamUnscoped(adminUserId: string, dbx: DB = defaultDb): Promise<TeamMember[]> {
   await assertPlatformAdmin(adminUserId, dbx);
   const u = schema.users;
-  const rows = await dbx.select({ userId: u.id, displayName: u.displayName, email: u.email, admin: u.platformAdmin, platformHaccp: u.platformHaccp, platformRh: u.platformRh, platformPurchasing: u.platformPurchasing, lastLoginAt: u.lastLoginAt })
-    .from(u).where(and(sql`${u.disabledAt} IS NULL`, or(eq(u.platformAdmin, true), eq(u.platformHaccp, true), eq(u.platformRh, true), eq(u.platformPurchasing, true))))
+  const rows = await dbx.select({ userId: u.id, displayName: u.displayName, email: u.email, admin: u.platformAdmin, platformHaccp: u.platformHaccp, platformRh: u.platformRh, platformPurchasing: u.platformPurchasing, platformMarketing: u.platformMarketing, clients: u.platformClients, lastLoginAt: u.lastLoginAt })
+    .from(u).where(and(sql`${u.disabledAt} IS NULL`, or(eq(u.platformAdmin, true), eq(u.platformHaccp, true), eq(u.platformRh, true), eq(u.platformPurchasing, true), eq(u.platformMarketing, true))))
     .orderBy(sql`${u.platformAdmin} DESC`, asc(u.displayName));
-  return rows.map((r) => ({ userId: r.userId, displayName: r.displayName, email: r.email, admin: r.admin, poles: r.admin ? [...PLATFORM_POLES] : polesOf(r), lastLoginAt: r.lastLoginAt }));
+  return rows.map((r) => ({ userId: r.userId, displayName: r.displayName, email: r.email, admin: r.admin, poles: r.admin ? [...PLATFORM_POLES] : polesOf(r), clients: r.admin ? null : r.clients ?? null, lastLoginAt: r.lastLoginAt }));
 }
 
 /** Société ALTAIR de l'administrateur (organisation de test dont il est propriétaire) : c'est là que les nouveaux membres reçoivent leur compte. */
@@ -51,7 +53,7 @@ async function altairOrganization(adminUserId: string, dbx: DB) {
 }
 
 async function setPoles(tx: DB, adminUserId: string, userId: string, poles: readonly PlatformPole[], meta: Meta) {
-  const [before] = await tx.select({ admin: schema.users.platformAdmin, platformHaccp: schema.users.platformHaccp, platformRh: schema.users.platformRh, platformPurchasing: schema.users.platformPurchasing })
+  const [before] = await tx.select({ admin: schema.users.platformAdmin, platformHaccp: schema.users.platformHaccp, platformRh: schema.users.platformRh, platformPurchasing: schema.users.platformPurchasing, platformMarketing: schema.users.platformMarketing })
     .from(schema.users).where(eq(schema.users.id, userId)).for("update");
   if (!before) throw new PlatformActionError("Compte introuvable.");
   if (before.admin) throw new PlatformActionError("Le super-administrateur a déjà tous les pôles.");
@@ -89,6 +91,33 @@ async function setTeamPolesUnscoped(adminUserId: string, userId: string, poles: 
   return clean;
 }
 
+/**
+ * Clients confiés à un membre de l'équipe (v0.307) : `null` = tous les clients de ses pôles ; sinon la liste choisie (au
+ * moins un). Seules des organisations existantes et non supprimées sont gardées. Sessions du membre fermées, journalisé.
+ */
+async function setTeamClientsUnscoped(adminUserId: string, userId: string, clients: readonly string[] | null, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  if (!z.string().uuid().safeParse(userId).success) throw new PlatformActionError("Compte introuvable.");
+  const ids = clients === null ? null : [...new Set(clients.filter((c) => z.string().uuid().safeParse(c).success))];
+  const kept = ids === null ? null : ids.length ? (await dbx.select({ id: schema.organizations.id }).from(schema.organizations)
+    .where(and(inArray(schema.organizations.id, ids), isNull(schema.organizations.deletedAt)))).map((r) => r.id) : [];
+  if (kept && !kept.length) throw new PlatformActionError("Choisissez au moins un restaurant, ou « Tous ».");
+  await dbx.transaction(async (tx) => {
+    const [before] = await tx.select({ admin: schema.users.platformAdmin, clients: schema.users.platformClients }).from(schema.users).where(eq(schema.users.id, userId)).for("update");
+    if (!before) throw new PlatformActionError("Compte introuvable.");
+    if (before.admin) throw new PlatformActionError("Le super-administrateur voit déjà tous les restaurants.");
+    await tx.update(schema.users).set({ platformClients: kept }).where(eq(schema.users.id, userId));
+    await tx.delete(schema.sessions).where(and(eq(schema.sessions.userId, userId), sql`${schema.sessions.impersonatorUserId} IS NULL`));
+    // Assistances en cours chez un client qui ne lui est plus confié : fermées aussi.
+    await tx.delete(schema.sessions).where(eq(schema.sessions.impersonatorUserId, userId));
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.team_clients", entityType: "user", entityId: userId,
+      before: { clients: before.clients ?? "tous" }, after: { clients: kept ?? "tous" }, ip: meta.ip });
+  });
+  return kept;
+}
+
+/** Sans isolation (ADR-180) : clients confiés à un membre de l'équipe. */
+export const setTeamClients = (...a: Parameters<typeof setTeamClientsUnscoped>) => withoutTenant(() => setTeamClientsUnscoped(...a));
 /** Sans isolation (ADR-180) : l'équipe de la plateforme traverse les organisations. */
 export const listTeam = (...a: Parameters<typeof listTeamUnscoped>) => withoutTenant(() => listTeamUnscoped(...a));
 /** Sans isolation (ADR-180) : invitation dans la société ALTAIR et pôles de la plateforme. */
