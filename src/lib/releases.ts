@@ -17,13 +17,25 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.306.0",
+    version: "0.304.0",
     date: "2026-12-10",
     title: "Admin ALTAIR : icônes des familles de produits",
     highlights: [
       { text: "Base Achats : « Changer les icônes » à côté des familles. Touchez l'icône d'une famille et choisissez-en une autre ; elle est enregistrée tout de suite." },
       { text: "L'icône choisie s'affiche chez tous les restaurants, dans Commander et les mercuriales. La flèche ramène l'icône automatique." },
     ],
+  },
+  {
+    version: "0.303.0",
+    date: "2026-12-10",
+    title: "Avis Google : réponses à la minute, lien d'avis automatique, tous les anciens avis",
+    highlights: [
+      { text: "Réponses automatiques aux avis Google à la minute près : délai réglé en minutes (0 = tout de suite), avis lus chaque minute." },
+      { text: "Lien et QR code d'avis : le lien de votre fiche Google est repris tout seul, plus rien à copier." },
+      { text: "Avis Google : au-delà des 1 000 premiers, les avis plus anciens arrivent maintenant à leur tour, 1 000 de plus à chaque lecture (chaque minute), jusqu'au dernier." },
+      { text: "Réputation : 20 avis par page, avec Précédent et Suivant." },
+    ],
+    fixes: ["Connexion Google : la liste « Fiche Google » affiche bien la fiche enregistrée."],
   },
   {
     version: "0.302.0",

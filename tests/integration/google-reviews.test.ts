@@ -93,7 +93,7 @@ const puts = () => calls.filter((c) => c.startsWith("PUT")).length;
 const at = (iso: string) => new Date(iso);
 const reviewByExt = async (ext: string) => (await db.select().from(schema.reviews).where(eq(schema.reviews.externalId, ext)))[0]!;
 const pubOf = async (ext: string) => (await db.select().from(schema.reviewPublications).where(eq(schema.reviewPublications.reviewId, (await reviewByExt(ext)).id)))[0];
-const LEVELS = (on: Partial<Record<1 | 2 | 3 | 4 | 5, number>>) => Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { enabled: on[n as 1] !== undefined, delayHours: on[n as 1] ?? 1 }]));
+const LEVELS = (on: Partial<Record<1 | 2 | 3 | 4 | 5, number>>) => Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { enabled: on[n as 1] !== undefined, delayMinutes: (on[n as 1] ?? 1) * 60 }]));
 const gAccount = async (org: string) => (await db.select().from(schema.integrationConnections).where(and(eq(schema.integrationConnections.organizationId, org), eq(schema.integrationConnections.provider, GOOGLE_ACCOUNT_PROVIDER))))[0];
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, D: Awaited<ReturnType<typeof makeTenant>>;
@@ -221,7 +221,7 @@ describe("publication automatique", () => {
   const ENABLED = at("2026-11-30T08:30:00Z");
 
   it("activation : droits, confirmation saisie, refusée sans Google, isolation", async () => {
-    expect((await getAutopublish(A.ctx, est1)).levels["5"]).toEqual({ enabled: false, delayHours: 1 });
+    expect((await getAutopublish(A.ctx, est1)).levels["5"]).toEqual({ enabled: false, delayMinutes: 60 });
     await expect(saveAutopublish({ ...A.ctx, role: "viewer" }, est1, { levels: LEVELS({ 5: 1 }), confirmation: "PUBLIER AUTOMATIQUEMENT" }, ENABLED)).rejects.toThrow(PermissionDeniedError);
     await expect(saveAutopublish(A.ctx, est1, { levels: LEVELS({ 5: 1 }), confirmation: "oui" }, ENABLED)).rejects.toThrow(/PUBLIER AUTOMATIQUEMENT/);
     await expect(saveAutopublish(A.ctx, est1, { levels: LEVELS({ 5: 200 }), confirmation: "PUBLIER AUTOMATIQUEMENT" }, ENABLED)).rejects.toThrow(/Délai/);

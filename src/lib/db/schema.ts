@@ -766,7 +766,7 @@ export const platformOfferHidden = pgTable("platform_offer_hidden", {
 ]);
 
 /**
- * Icône choisie par l'administration ALTAIR pour une famille de produits (v0.306, demande du porteur du 10/12/2026) :
+ * Icône choisie par l'administration ALTAIR pour une famille de produits (v0.304, demande du porteur du 10/12/2026) :
  * commune à toute la plateforme (pas d'organisation), affichée partout où la famille apparaît (Base Achats, Commander,
  * mercuriales). Clé = nom de famille normalisé (sans accents ni casse) ; « Sans famille » a la clé « sans famille ».
  */
@@ -4292,7 +4292,8 @@ export const bookingButtonClicks = pgTable("booking_button_clicks", {
 ]);
 
 /** Réglage d'un niveau de publication automatique : activé, délai avant publication (heures). */
-export type AutopublishLevel = { enabled: boolean; delayHours: number };
+/** Délai en minutes depuis la v0.303 (avant : `delayHours`, relu et converti par `levelsOf`). */
+export type AutopublishLevel = { enabled: boolean; delayMinutes: number };
 export type AutopublishLevels = Record<"1" | "2" | "3" | "4" | "5", AutopublishLevel>;
 
 /**

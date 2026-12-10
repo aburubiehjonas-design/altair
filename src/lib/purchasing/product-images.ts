@@ -211,7 +211,7 @@ const FAMILY_ICON: Record<string, string> = {
   "Crèmerie": "cheese-wedge", "Boulangerie": "baguette-bread", "Surgelés et glaces": "ice", "Épicerie": "jar", "Boissons": "wine-glass",
   "Hygiène et entretien": "soap",
 };
-/** Clé d'une famille (sans accents, casse ni ponctuation) : sert aussi aux icônes choisies par l'administration ALTAIR (v0.306). */
+/** Clé d'une famille (sans accents, casse ni ponctuation) : sert aussi aux icônes choisies par l'administration ALTAIR (v0.304). */
 export const familyKey = (family: string) => normalizeProductName(family);
 /** Icônes de famille choisies par l'administration ALTAIR (clé de famille → nom d'illustration). */
 export type FamilyIconMap = Readonly<Record<string, string>>;

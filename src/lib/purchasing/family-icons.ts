@@ -1,5 +1,5 @@
 /**
- * Icônes proposées pour les familles de produits (v0.306) : toutes les illustrations livrées dans `public/produits`
+ * Icônes proposées pour les familles de produits (v0.304) : toutes les illustrations livrées dans `public/produits`
  * (catégories de fiches techniques puis illustrations des produits), sans doublon.
  */
 import { RECIPE_CATEGORY_ICONS } from "@/lib/recipes/categories";

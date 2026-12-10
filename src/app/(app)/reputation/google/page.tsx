@@ -41,7 +41,7 @@ export default async function GooglePage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader eyebrow="Marketing · Google" title="Connexion Google"
-        description="Avis Google lus automatiquement (environ toutes les 30 minutes) et, si vous l'activez, réponses publiées automatiquement selon la note." />
+        description="Avis Google lus automatiquement (chaque minute) et, si vous l'activez, réponses publiées automatiquement selon la note." />
       {flash("relie") && <div className="mb-4"><Alert tone="success" title={flash("relie")!} /></div>}
       {flash("erreur") && <div className="mb-4"><Alert tone="danger" title={flash("erreur")!} /></div>}
 
@@ -108,13 +108,14 @@ export default async function GooglePage({ searchParams }: { searchParams: Promi
                   {e.location ? <Badge tone="success">{e.title ?? "Fiche Google reliée"}</Badge> : apiPending ? <Badge tone="warning">Fiche à choisir dès que Google ouvre l&apos;accès</Badge> : <Badge tone="neutral">Aucune fiche Google</Badge>}</div>
                 {e.location && <p className="text-xs text-muted">
                   {e.lastSyncAt ? `Dernière lecture : ${stamp(e.lastSyncAt)}` : "Jamais lu"}
-                  {e.lastSync ? ` · ${e.lastSync.added} ajouté(s), ${e.lastSync.updated} mis à jour, ${e.lastSync.linked} rattaché(s)${e.lastSync.truncated ? " · liste incomplète (1 000 avis au plus par lecture)" : ""}` : ""}</p>}
+                  {e.lastSync ? ` · ${e.lastSync.added} ajouté(s), ${e.lastSync.updated} mis à jour, ${e.lastSync.linked} rattaché(s)${e.lastSync.truncated ? " · anciens avis en cours d'import (1 000 de plus à chaque lecture, chaque minute)" : ""}` : ""}</p>}
                 {e.lastError && <Alert tone="danger" title={e.lastError} />}
+                {!e.lastError && e.backfillError && <Alert tone="warning" title={`Import des anciens avis interrompu : ${e.backfillError}`} />}
                 <div className="flex flex-wrap items-end gap-3">
                   {canConnect && st.connected && !locError && (
                     <ActionForm action={setLocationAction} hidden={{ establishmentId: e.id }} submit="Enregistrer" buttonClass={btn} className="flex flex-wrap items-end gap-2 space-y-0">
                       <div><label htmlFor={`loc-${e.id}`} className="mb-1 block text-xs text-muted">Fiche Google</label>
-                        <Select id={`loc-${e.id}`} name="location" defaultValue={e.location ?? ""}>
+                        <Select key={e.location ?? "aucune"} id={`loc-${e.id}`} name="location" defaultValue={e.location ?? ""}>
                           {[<option key="" value="">Aucune</option>, ...locations.map((l) => <option key={l.locationName} value={l.locationName}>{l.title}{l.address ? ` (${l.address})` : ""}</option>)]}
                         </Select></div>
                     </ActionForm>

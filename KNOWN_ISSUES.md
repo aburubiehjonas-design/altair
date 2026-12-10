@@ -386,3 +386,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 ## Base Achats par établissement (v0.302)
 - K-387 : l'unité est le compte abonné ; deux établissements d'un même compte partagent fournisseurs et prix (seuls les numéros client sont par établissement, v0.296). Un prix propre reste exprimé pour le conditionnement de la base : si le contenu du prix de la base change, revoir le prix propre.
+
+## Reprise des anciens avis Google (v0.303)
+- K-388 : la reprise suit le jeton de page de Google (format non documenté, jamais vu en vrai avant le 10/12/2026). S'il expire entre deux lectures, la reprise s'arrête après 3 essais (message sur Connexion Google) ; les nouveaux avis restent lus. Le total d'avis donné par Google peut dépasser ce que l'API liste (avis masqués) : la reprise s'arrête quand Google ne donne plus de page suivante.
+- K-389 : lecture des avis chaque minute = environ 1 requête par minute et par fiche reliée (plus 20 pendant la reprise des anciens avis) sur le quota Google de 300 requêtes par minute du projet ALTAIR : suffisant pour environ 200 fiches ; au-delà, demander plus de quota ou passer aux notifications Google (Pub/Sub). Les réponses restent publiées entre 8 h et 22 h.

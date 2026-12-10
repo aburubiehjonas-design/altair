@@ -195,7 +195,7 @@ export async function cutoutPhotosAction(_p: FormState): Promise<FormState> {
   } catch (e) { return fail(e); }
 }
 
-/** Icône d'une famille de produits (v0.306) : enregistrée dès le choix, visible chez tous les restaurants. */
+/** Icône d'une famille de produits (v0.304) : enregistrée dès le choix, visible chez tous les restaurants. */
 export async function setFamilyIconAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await manager();
   try {
