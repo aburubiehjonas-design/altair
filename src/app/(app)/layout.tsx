@@ -22,6 +22,7 @@ import { switchOrganizationAction } from "./actions";
 import { OrgSwitcher } from "@/components/shell/org-switcher";
 import { organizationSwitchGroups } from "./switch-groups";
 import { logoutAction } from "../login/actions";
+import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OperatorBar } from "../tablette/operator-bar";
 import { Suspense } from "react";
 import { KeepScroll } from "@/components/shell/keep-scroll";
@@ -74,6 +75,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-accent font-display text-[11px] font-bold text-white">{initials(s.user.displayName)}</span>
       </Link>
       <form action={logoutAction}>
+        <InstalledAppField />
         <button type="submit" className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface hover:text-fg" aria-label="Se déconnecter" title="Se déconnecter"><LogOut className="h-4 w-4" /></button>
       </form>
     </div>
