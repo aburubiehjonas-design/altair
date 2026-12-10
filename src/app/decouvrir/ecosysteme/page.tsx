@@ -1,0 +1,80 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { SiteIcon } from "@/components/site/icons";
+import { Browser, Captured, FinalCta, PageHero, SectionHead, delay } from "@/components/site/parts";
+import { APPS, COMING_SOON, MODULES } from "@/lib/site/catalog";
+import { signupAvailability } from "@/lib/services/signup";
+
+export const metadata: Metadata = { title: "L'écosystème ALTAIR : tous les modules", description: "HACCP, RH & Planning, Achats, Marketing, multi-établissements : tous les modules d'ALTAIR ouverts aux membres, leurs fonctions, et ceux qui arrivent bientôt.", alternates: { canonical: "/decouvrir/ecosysteme" } };
+
+export default async function EcosystemPage() {
+  const signupOpen = (await signupAvailability()).open;
+  return (
+    <>
+      <PageHero eyebrow="L'écosystème" title={<>Tout votre restaurant. <span className="st-grad">Dans un seul univers.</span></>} lead="Des modules qui se suffisent à eux-mêmes et qui travaillent ensemble : la commande devient une réception à contrôler, le planning devient une feuille de pointage, l'équipe est la même partout.">
+        <Link href="/decouvrir/demonstration" className="st-btn st-btn-white">Essayer la démonstration</Link>
+      </PageHero>
+
+      <div className="st-wrap space-y-28 py-24 sm:space-y-40 sm:py-32">
+        {MODULES.map((m, i) => (
+          <section key={m.slug} aria-labelledby={`m-${m.slug}`} className={`grid items-center gap-10 ${i % 2 ? "lg:grid-cols-[1.5fr_1fr] lg:[&>*:first-child]:order-2" : "lg:grid-cols-[1fr_1.5fr]"}`}>
+            <div data-reveal={i % 2 ? "right" : "left"}>
+              <p className="inline-flex items-center gap-2.5 font-display text-sm font-semibold uppercase tracking-[0.14em]" style={{ color: m.color }}><span className="grid h-9 w-9 place-items-center rounded-xl text-white" style={{ background: m.color }}><SiteIcon name={m.icon} className="h-4 w-4" /></span>{m.name}</p>
+              <h2 id={`m-${m.slug}`} className="st-h2 mt-5 !text-[clamp(1.9rem,4vw,3.2rem)]">{m.tagline}</h2>
+              <p className="st-lead mt-5">{m.intro}</p>
+              <ul className="mt-6 flex flex-wrap gap-2">
+                {m.features.map((f) => <li key={f.title} className="rounded-full px-3 py-1.5 text-[13px] font-medium" style={{ background: m.soft, color: m.color }}>{f.title}</li>)}
+              </ul>
+              <Link href={`/decouvrir/modules/${m.slug}`} className="st-btn st-btn-navy mt-8">Découvrir {m.name}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+            </div>
+            <div className="relative" data-reveal="scale">
+              <div aria-hidden className="absolute -inset-6 -z-10 rounded-[40px] opacity-70 blur-3xl" style={{ background: m.soft }} />
+              <Browser shot={m.shots.desktop} eager={i === 0} />
+            </div>
+          </section>
+        ))}
+        <Captured />
+      </div>
+
+      <section className="border-y border-border bg-bg py-24 sm:py-32">
+        <div className="st-wrap">
+          <SectionHead eyebrow="Comment ils se parlent" title="Un module en appelle un autre." />
+          <ol className="mx-auto mt-14 grid max-w-5xl gap-4 md:grid-cols-3">
+            {[["Achats → HACCP", "Une commande validée devient une livraison attendue. À l'arrivée du camion, le contrôle à réception est déjà prêt sur la tablette."], ["Planning → Pointeuse", "Les shifts publiés deviennent les heures attendues de la borne. L'émargement montre les écarts sans rien recopier."], ["Administration → tout", "Vos sociétés, vos établissements et vos membres sont créés une fois. Chaque module les retrouve, avec les droits que vous avez donnés."]].map(([t, d], i) => (
+              <li key={t} className="st-card st-spot p-7" data-reveal style={delay(i * 120)}><h3 className="font-display text-xl font-bold tracking-[-0.02em]">{t}</h3><p className="mt-3 text-[15px] leading-relaxed text-muted">{d}</p></li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="st-wrap py-24 sm:py-32">
+        <SectionHead eyebrow="Les applications" title="Chaque module a son icône." lead="Installez seulement celles dont vous avez besoin, sur téléphone ou tablette. Elles sont incluses pour tous les membres." />
+        <ul className="mx-auto mt-14 grid max-w-5xl grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {APPS.map((a, i) => (
+            <li key={a.name} className="st-card st-tilt p-5 text-center" data-reveal="scale" style={delay(i * 90)}>
+              <img src={a.icon} alt="" width={76} height={76} loading="lazy" className="mx-auto h-[76px] w-[76px] rounded-[20px] shadow-pop" />
+              <p className="mt-4 font-display text-base font-bold">{a.name}</p><p className="mt-1 text-[13px] leading-snug text-muted">{a.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="ink st-night py-24 sm:py-32">
+        <div aria-hidden className="st-aurora" /><div aria-hidden className="st-stars" />
+        <div className="st-wrap">
+          <SectionHead eyebrow="Bientôt" title={<>ALTAIR grandit <span className="st-grad">chaque semaine.</span></>} lead="Ces modules ne sont pas encore ouverts aux membres. Quand ils le seront, ils arriveront dans votre compte, sans rien payer." />
+          <ul className="mx-auto mt-14 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {COMING_SOON.map((c, i) => (
+              <li key={c.name} className="st-glass rounded-3xl p-6" data-reveal style={delay((i % 3) * 90)}>
+                <p className="flex items-center justify-between font-display text-lg font-semibold">{c.name}<span className="rounded-full border border-white/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-white/70">Bientôt</span></p>
+                <p className="mt-2 text-sm leading-relaxed text-white/60">{c.text}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+      <FinalCta signupOpen={signupOpen} />
+    </>
+  );
+}

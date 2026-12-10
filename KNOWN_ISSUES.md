@@ -386,3 +386,12 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 ## Base Achats par établissement (v0.302)
 - K-387 : l'unité est le compte abonné ; deux établissements d'un même compte partagent fournisseurs et prix (seuls les numéros client sont par établissement, v0.296). Un prix propre reste exprimé pour le conditionnement de la base : si le contenu du prix de la base change, revoir le prix propre.
+
+## Site public (v0.308)
+- Les captures de `public/site/*.webp` sont prises à la main sur l'organisation de démonstration locale (`pnpm db:seed-demo`) : elles ne suivent pas seules l'évolution des écrans. Le catalogue Achats de démonstration ne contient qu'un produit, la capture « Commander » est donc peu remplie.
+- Prix du comparateur : relevés le 10/12/2026. Plusieurs viennent de comparateurs tiers (Combo, Octopus HACCP, Melba, Koust, Yokitup, Guest Suite) faute d'accès direct à la page de l'éditeur ; à confirmer sur le site de chaque éditeur et à relire régulièrement.
+- « Mis à jour chaque semaine » et « ne sera jamais payant » sont des engagements du porteur, affichés tels quels.
+- Sauvegardes : le site annonce la sauvegarde quotidienne sur le serveur (14 jours). La copie hors serveur n'est pas annoncée tant qu'elle n'est pas en service.
+- Le zoom par pincement reste bloqué sur le site public comme dans l'application (v0.258, demande du porteur) : point d'accessibilité à revoir avec lui.
+- Sans JavaScript, le menu déroulant et les outils interactifs (calculateur, démonstration, choix du métier) ne fonctionnent pas ; le contenu et les liens du pied de page restent accessibles.
+

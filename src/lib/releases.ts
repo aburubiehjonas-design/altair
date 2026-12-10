@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.308.0",
+    date: "2026-12-10",
+    title: "Nouveau site public d'ALTAIR",
+    highlights: [
+      { text: "Le site public est entièrement refait : accueil animé, une page par module, les applications, ALTAIR par métier et pour les groupes.", href: "/decouvrir" },
+      { text: "Comparateur de logiciels avec des prix publics vérifiés et leurs sources, et calculateur d'économies sur 1, 5 et 10 ans.", href: "/decouvrir/comparateur" },
+      { text: "Démonstration à essayer sans compte, avec des données fictives : relevés HACCP, planning, commande et pointeuse.", href: "/decouvrir/demonstration" },
+      { text: "Le site public peut maintenant être trouvé sur Google. L'application, elle, reste hors des moteurs de recherche." },
+    ],
+  },
+  {
     version: "0.302.0",
     date: "2026-12-10",
     title: "Base Achats : fournisseurs et prix par établissement",

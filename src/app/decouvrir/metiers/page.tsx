@@ -1,0 +1,30 @@
+import type { Metadata } from "next";
+import { RoleExplorer } from "@/components/site/explorers";
+import { FinalCta, PageHero } from "@/components/site/parts";
+import { ROLES } from "@/lib/site/catalog";
+import { signupAvailability } from "@/lib/services/signup";
+
+export const metadata: Metadata = { title: "ALTAIR pour chaque métier de la restauration", description: "Patron, gérant, directeur d'exploitation, chef de cuisine, serveur, plongeur, comptable, franchisé : ce qu'ALTAIR change dans la journée de chaque métier.", alternates: { canonical: "/decouvrir/metiers" } };
+
+export default async function RolesPage() {
+  const signupOpen = (await signupAvailability()).open;
+  return (
+    <>
+      <PageHero eyebrow="Solutions par métier" title={<>Un outil pour le patron. <span className="st-grad">Et pour le plongeur.</span></>} lead="ALTAIR n'est pas réservé à la direction. Chacun y trouve ce qui le concerne, et seulement cela." />
+      <section className="st-wrap py-20 sm:py-28"><RoleExplorer /></section>
+      {/* Version lisible sans script et par les moteurs de recherche : tous les métiers, en clair. */}
+      <section className="border-t border-border bg-bg py-20 sm:py-28" aria-label="Tous les métiers">
+        <div className="st-wrap grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {ROLES.map((r, i) => (
+            <article key={r.id} className="st-card p-6" data-reveal style={{ "--d": `${(i % 4) * 70}ms` } as React.CSSProperties}>
+              <h2 className="font-display text-lg font-bold tracking-[-0.02em]">{r.label}</h2>
+              <p className="mt-2 text-sm font-medium text-accent">{r.headline}</p>
+              <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-muted">{r.day.map((d, k) => <li key={k}>{d.text}</li>)}</ul>
+            </article>
+          ))}
+        </div>
+      </section>
+      <FinalCta signupOpen={signupOpen} />
+    </>
+  );
+}

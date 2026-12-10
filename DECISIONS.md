@@ -501,3 +501,15 @@
 - Contexte : le porteur veut un espace RH (CP en temps réel mois par mois, bande d'heures corrigeable et reportable, acomptes suivis, infos importantes).
 - Décision : `/rh` est un module du registre (`rh-suivi`, pack RH) ; tout est calculé à la lecture (`rh-overview.ts`, `src/lib/team/rh.ts`), rien n'est recopié. Les corrections et reports de la bande d'heures vivent dans `hour_bank_adjustments` (un report par salarié et par année, retiré au 31/12, ouvert au 1er janvier) et sont lus par `hourBankBalances`, donc par le planning et l'export. Le versement d'un acompte est une date (`paid_on`) sur la ligne existante.
 - Conséquences : aucune donnée en double ; les alertes ne bloquent rien (principe « il planifie librement ») ; les données sensibles (titre de séjour, visite médicale, acomptes) restent derrière team.sensitive.
+
+## ADR-248 — Site public : contenu en données, mouvement en CSS, prix sourcés, ouverture à Google (v0.308, 10/12/2026)
+**Contexte.** Jonas demande une refonte intégrale du site vitrine (niveau Apple), ouverte à Google pour accueillir des membres, autour de « 0 € à vie » et de l'entraide. Ses règles : rien d'inventé (fonctions, prix, avis, chiffres), modules masqués annoncés « Bientôt », aucun nombre de restaurants ou de membres affiché.
+**Décision.**
+- Le contenu vit dans `src/lib/site/` (`catalog.ts`, `competitors.ts`, `savings.ts`, `nav.ts`), sans dépendance : les pages l'affichent, les tests le vérifient (liens, captures, sources, modules en service = packs).
+- Prix des éditeurs : entiers en centimes, source et conditions obligatoires, date de relevé unique (`PRICES_CHECKED`) ; `cents: null` = « sur devis », exclu des calculs. Le calculateur n'utilise que des entiers.
+- Aucune bibliothèque d'animation : CSS (`src/app/decouvrir/site.css`, classes `st-*`) et un composant client (`SiteMotion`) pour l'apparition au défilement, la profondeur et le reflet. Framer Motion, GSAP et Three.js écartés : le résultat voulu tient en CSS, sans alourdir l'application ni la politique de sécurité de contenu.
+- Les apparitions ne masquent le contenu que si le script a démarré (classe `site-js` posée par un script à nonce) : sans script, tout est lisible.
+- Démonstration : composant client autonome à données fictives, sans requête. Le mode « Démonstration » de l'application (ADR-211) reste retiré.
+- Référencement : `robots: index` sur la mise en page `/decouvrir` seulement ; `robots.ts` n'autorise que `/`, `/decouvrir` et les images du site ; la mise en page racine garde `noindex`.
+**Conséquences.** Les captures de `public/site/` sont à refaire quand un écran change nettement (voir KNOWN_ISSUES). Remplace la décision du 01/12/2026 (page publique hors Google).
+

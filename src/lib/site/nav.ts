@@ -1,0 +1,22 @@
+/** Plan du site public (v0.308) : une seule source pour le menu, le pied de page, le plan du site et les tests de liens. */
+import { MODULES } from "./catalog";
+
+export const SITE_HOME = "/decouvrir";
+export interface NavLink { href: string; label: string; hint?: string }
+
+export const MODULE_LINKS: NavLink[] = MODULES.map((m) => ({ href: `/decouvrir/modules/${m.slug}`, label: m.name, hint: m.tagline }));
+
+export const PAGES = {
+  ecosysteme: { href: "/decouvrir/ecosysteme", label: "Écosystème", hint: "Tous les modules, et ceux qui arrivent" },
+  metiers: { href: "/decouvrir/metiers", label: "Solutions par métier", hint: "Du plongeur au directeur général" },
+  groupes: { href: "/decouvrir/groupes", label: "Groupes de restauration", hint: "Plusieurs sociétés, plusieurs établissements" },
+  comparateur: { href: "/decouvrir/comparateur", label: "Comparateur de logiciels", hint: "Prix publics vérifiés, avec leurs sources" },
+  calculateur: { href: "/decouvrir/calculateur", label: "Calculateur d'économies", hint: "Ce que vous coûtent vos abonnements" },
+  demonstration: { href: "/decouvrir/demonstration", label: "Démonstration", hint: "Essayez ALTAIR sans créer de compte" },
+  securite: { href: "/decouvrir/securite", label: "Sécurité", hint: "Ce qui protège vos données" },
+  pourquoi: { href: "/decouvrir/pourquoi", label: "Pourquoi ALTAIR ?", hint: "Gratuit, pour tous, pour toujours" },
+  faq: { href: "/decouvrir/faq", label: "FAQ", hint: "Les questions que l'on nous pose" },
+} as const satisfies Record<string, NavLink>;
+
+/** Toutes les pages publiques (plan du site, test des liens). */
+export const ALL_SITE_PATHS: string[] = [SITE_HOME, ...Object.values(PAGES).map((p) => p.href), ...MODULE_LINKS.map((m) => m.href)];

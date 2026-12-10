@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Site public refait : accueil, pages modules, métiers, groupes, comparateur sourcé, calculateur, démonstration sans compte, sécurité, FAQ ; ouvert à Google (v0.308).
+- [ ] Site public : relire les prix du comparateur (`src/lib/site/competitors.ts`) chaque trimestre et à chaque changement d'offre d'un éditeur.
 - [x] Base Achats par établissement : fournisseurs (pastilles), prix propres, mercuriale pour les établissements cochés, produits communs (v0.302).
 - [x] Achats : panier au téléphone sans défilement horizontal, date de livraison en un seul bouton (jours livrables seulement), un seul en-tête (v0.301).
 - [x] Achats : frais de livraison par fournisseur dans la Base Achats (aucun, fixe, offerts dès un montant) et TVA 20 % sur les frais, TTC sur commande et PDF (v0.300).
