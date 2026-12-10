@@ -1,6 +1,6 @@
 {
-  "id": "73652b04-a38e-44ba-9862-47d6fcef3bd5",
-  "prevId": "28a3517c-7750-4eb0-bf72-cd97d70736aa",
+  "id": "fe37e6f2-93a0-4e7e-a452-3ff4de41df39",
+  "prevId": "70d7bcb4-af0e-4d58-9970-c4afc61f3ecb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -30249,6 +30249,64 @@
           "tableTo": "users",
           "columnsFrom": [
             "uploaded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.platform_family_icons": {
+      "name": "platform_family_icons",
+      "schema": "",
+      "columns": {
+        "family_key": {
+          "name": "family_key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "family": {
+          "name": "family",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "icon": {
+          "name": "icon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "platform_family_icons_updated_by_users_id_fk": {
+          "name": "platform_family_icons_updated_by_users_id_fk",
+          "tableFrom": "platform_family_icons",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
           ],
           "columnsTo": [
             "id"

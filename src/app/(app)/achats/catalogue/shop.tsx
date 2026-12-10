@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useActionState, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, Truck, X } from "lucide-react";
 import { WEEKDAYS, deliveryCalendar, isDeliverable, isoWeekdayOf, orderForDeliveryLabel } from "@/lib/purchasing/order-day";
-import { familyIcon } from "@/lib/purchasing/product-images";
+import { familyIcon, type FamilyIconMap } from "@/lib/purchasing/product-images";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { minimumProgress, minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
 import { minimumAdvice } from "@/lib/purchasing/best-supplier";
@@ -45,8 +45,8 @@ const proposedFor = (it: CatalogItem, supplierId: string) => {
 const PAGE = 50;
 const packPrice = (size: string, unitPrice: string) => formatEUR(Money.of(new D(unitPrice).times(size)).round());
 
-export function CatalogShop({ establishmentId, canManage, central = true, today, time, families, items, suppliers }: {
-  establishmentId: string; canManage: boolean; central?: boolean; today: string; time: string; families: string[]; items: CatalogItem[]; suppliers: Supplier[];
+export function CatalogShop({ establishmentId, canManage, central = true, today, time, families, familyIcons, items, suppliers }: {
+  establishmentId: string; canManage: boolean; central?: boolean; today: string; time: string; families: string[]; familyIcons?: FamilyIconMap; items: CatalogItem[]; suppliers: Supplier[];
 }) {
   const storeKey = `altair.panier.${establishmentId}`;
   const sup = useMemo(() => new Map(suppliers.map((s) => [s.id, s])), [suppliers]);
@@ -123,9 +123,9 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
       { key: "tout", label: "Tous", count: base.length },
       ...(items.some((i) => i.suggested) ? [{ key: "proposes", label: "Proposés", count: base.filter((i) => i.suggested).length }] : []),
       ...(items.some((i) => i.dishes.length) ? [{ key: "carte", label: "Sur la carte", count: base.filter((i) => i.dishes.length).length }] : []),
-      ...families.map((f) => ({ key: f, label: f, image: familyIcon(f), count: perFamily.get(f) ?? 0 })),
+      ...families.map((f) => ({ key: f, label: f, image: familyIcon(f, familyIcons), count: perFamily.get(f) ?? 0 })),
     ];
-  }, [base, items, families]);
+  }, [base, items, families, familyIcons]);
   // Pages de 50 produits (demande du porteur, 07/12) : catégorie choisie, puis Précédent · n / N · Suivant.
   const [page, setPage] = useState(1);
   useEffect(() => { setPage(1); }, [dq, filter, onlySup, favOnly]);

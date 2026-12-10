@@ -4,6 +4,7 @@ import { ProductThumb } from "@/components/purchasing/module-header";
 import { productImage } from "@/lib/purchasing/product-images";
 import { ArrowLeft, ArrowRight, Search, Upload } from "lucide-react";
 import { familyIcon } from "@/lib/purchasing/product-images";
+import { listFamilyIcons } from "@/lib/services/platform-family-icons";
 import { cn } from "@/components/ui/cn";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -35,7 +36,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const view = sp.vue === "references" ? "references" : "produits";
   const q = (sp.q ?? "").trim().toLowerCase();
-  const [offers, suppliers, logos, own] = await Promise.all([listAllOffers(s.ctx), listSuppliers(s.ctx), suppliersWithLogo(s.ctx), itemPhotos(s.ctx)]);
+  const [offers, suppliers, logos, own, familyIcons] = await Promise.all([listAllOffers(s.ctx), listSuppliers(s.ctx), suppliersWithLogo(s.ctx), itemPhotos(s.ctx), listFamilyIcons()]);
   const per = (label: string) => label.replace(/^par /, "/ ");
   const canImport = hasPermission(s.ctx, "stock.manage");
   const canDelete = hasPermission(s.ctx, "purchases.manage");
@@ -116,7 +117,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
             ...families.map((f) => ({ key: f as string | null, label: f, count: famCount.get(f)!.size }))].map((c) => (
             <Link key={c.label} href={link({ famille: c.key })} aria-current={famille === c.key ? "page" : undefined}
               className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full border pr-3.5 text-[14px] font-semibold", c.key && c.key !== "Autres" ? "pl-1.5" : "pl-4", famille === c.key ? "border-accent bg-accent text-white" : "border-border bg-surface")}>
-              {c.key && c.key !== "Autres" && <ProductThumb src={familyIcon(c.key)} size="sm" />}{c.label}
+              {c.key && c.key !== "Autres" && <ProductThumb src={familyIcon(c.key, familyIcons)} size="sm" />}{c.label}
               <span className={cn("num rounded-full px-2 py-0.5 text-[12px]", famille === c.key ? "bg-white/90 text-accent" : "bg-surface-2 text-muted")}>{c.count}</span>
             </Link>
           ))}
