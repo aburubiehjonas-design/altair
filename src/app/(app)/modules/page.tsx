@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { visibleModules, MODULE_STATUSES, MODULE_STATUS_HELP, MODULE_STATUS_LABEL, type ModuleStatus } from "@/lib/modules/registry";
 import { Badge, Card, PageHeader } from "@/components/ui/primitives";
-import { moduleVisible, viewFor } from "@/lib/modules/packs";
+import { moduleVisible, viewOf } from "@/lib/modules/packs";
 
 export const metadata: Metadata = { title: "État des modules" };
 
@@ -16,7 +16,7 @@ const TONE: Record<ModuleStatus, "neutral" | "accent" | "success" | "warning" | 
 export default async function ModulesPage() {
   const s0 = await requirePage();
   // Seuls les modules proposés à ce compte (packs choisis, Finance et Pilotage masqués pour l'instant).
-  const view = viewFor(s0.org.modulePacks);
+  const view = viewOf(s0.org);
   const list = visibleModules().filter((m) => moduleVisible(m.slug, view));
   const counts = MODULE_STATUSES.map((s) => ({ s, n: list.filter((m) => m.status === s).length })).filter((c) => c.n > 0);
   return (

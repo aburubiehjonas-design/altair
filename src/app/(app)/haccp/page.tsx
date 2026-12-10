@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, TabletSmartphone, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { moduleVisible, viewFor } from "@/lib/modules/packs";
+import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { haccpDashboard } from "@/lib/services/haccp";
 import { routineStats } from "@/lib/services/haccp-routines";
@@ -30,7 +30,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   const all = scope.establishments.map((e) => e.id);
   const board = await haccpDashboard(s.ctx, all);
   const cur = board.find((b) => b.establishmentId === scope.selection) ?? board[0];
-  const canTasks = hasPermission(s.ctx, "tasks.view"), canReport = hasPermission(s.ctx, "maintenance.report") && moduleVisible("maintenance", viewFor(s.org.modulePacks));
+  const canTasks = hasPermission(s.ctx, "tasks.view"), canReport = hasPermission(s.ctx, "maintenance.report") && moduleVisible("maintenance", viewOf(s.org));
   // Toutes les lectures en même temps (v0.232) : la page attendait chaque bloc l'un après l'autre.
   const [routineList, traceList, tasksToday, [ca, service, opened, grid]] = await Promise.all([
     Promise.all(board.map(async (b) => [b.establishmentId, await routineStats(s.ctx, b.establishmentId)] as const)),
