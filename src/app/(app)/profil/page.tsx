@@ -6,7 +6,7 @@ import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { getSecurityStatus, pendingTotp } from "@/lib/services/account";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { InstallCard } from "@/components/shell/install-hint";
-import { DisableMfa, EnrollMfa, PasswordForm, RegenerateCodes } from "./forms";
+import { DisableMfa, EnrollMfa, LoginForm, PasswordForm, RegenerateCodes } from "./forms";
 import { mfaAvailable, hasPermission } from "@/lib/auth/permissions";
 import { myPinStatus } from "@/lib/services/clock";
 import { ActionForm } from "@/components/ui/action-form";
@@ -45,6 +45,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <dl className="grid grid-cols-[140px_1fr] gap-y-2 text-sm">
             <dt className="text-muted">Nom</dt><dd>{st.displayName}</dd>
             <dt className="text-muted">E-mail</dt><dd className="break-all">{st.email}</dd>
+            <dt className="text-muted">Nom d&apos;utilisateur</dt><dd>{st.username ?? "aucun (connexion par e-mail)"}</dd>
             <dt className="text-muted">Rôle</dt><dd>{ROLE_LABEL[s.ctx.role]} · {s.org.name}</dd>
             {s.user.platformAdmin && <><dt className="text-muted">ALTAIR</dt><dd>Administrateur : tous les clients, tous les accès</dd></>}
             <dt className="text-muted">Dernière connexion</dt><dd>{fmt(st.lastLoginAt)}</dd>
@@ -68,6 +69,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             ))}</ul>
           </Card>
         )}
+
+        <Card data-login-card>
+          <CardTitle>E-mail et nom d&apos;utilisateur</CardTitle>
+          <LoginForm email={st.email} username={st.username} />
+        </Card>
 
         <Card>
           <CardTitle>Changer le mot de passe</CardTitle>
