@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useActionState, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, Truck, X } from "lucide-react";
+import { showAllClass } from "@/components/ui/pager";
 import { WEEKDAYS, deliveryCalendar, isDeliverable, isoWeekdayOf, orderForDeliveryLabel } from "@/lib/purchasing/order-day";
 import { familyIcon, type FamilyIconMap } from "@/lib/purchasing/product-images";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
@@ -128,6 +129,8 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
   }, [base, items, families, familyIcons]);
   // Pages de 50 produits (demande du porteur, 07/12) : catégorie choisie, puis Précédent · n / N · Suivant.
   const [page, setPage] = useState(1);
+  // « Tout afficher » (v0.314, demande du porteur du 10/12/2026) : tous les produits de la catégorie choisie d'un coup.
+  const [showAll, setShowAll] = useState(false);
   useEffect(() => { setPage(1); }, [dq, filter, onlySup, favOnly]);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE));
   const current = Math.min(page, pages);
@@ -137,6 +140,7 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
     const m = new Map<string, CatalogItem[]>();
     for (const it of shown) { const k = it.family ?? "Autres produits"; const l = m.get(k); if (l) l.push(it); else m.set(k, [it]); }
     const all = [...m].map(([family, list]) => ({ family, items: list, total: list.length })).sort((a, b) => (a.family === "Autres produits" ? 1 : 0) - (b.family === "Autres produits" ? 1 : 0) || a.family.localeCompare(b.family, "fr"));
+    if (showAll) return all;
     let skip = (current - 1) * PAGE, left = PAGE;
     const out: typeof all = [];
     for (const sec of all) {
@@ -147,7 +151,7 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
       out.push({ ...sec, items: part });
     }
     return out;
-  }, [shown, current]);
+  }, [shown, current, showAll]);
 
   const groups = useMemo(() => {
     const m = new Map<string, { line: CartLine; it: CatalogItem; ht: Money }[]>();
@@ -375,7 +379,7 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
             </div>
           </div>
 
-          <p ref={top} className="mb-3 scroll-mt-48 text-[13px] text-accent">{shown.length} produit{shown.length > 1 ? "s" : ""}{pages > 1 ? ` · page ${current} sur ${pages}` : ""}</p>
+          <p ref={top} className="mb-3 scroll-mt-48 text-[13px] text-accent">{shown.length} produit{shown.length > 1 ? "s" : ""}{pages > 1 && !showAll ? ` · page ${current} sur ${pages}` : ""}</p>
           {!shown.length && <p className="py-10 text-center text-sm text-muted">{favOnly ? "Aucun favori : touchez le cœur d'un produit pour le retrouver ici." : "Aucun produit ne correspond."}</p>}
           {sections.map((sec) => (
             <section key={sec.family} className="mb-8" data-catalog-family={sec.family}>
@@ -461,11 +465,17 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
             </section>
           ))}
 
-          {pages > 1 && (
-            <nav aria-label="Pages" className="flex items-center justify-center gap-3 py-6" data-catalog-pages>
+          {pages > 1 && showAll && (
+            <nav aria-label="Pages" className="flex justify-center py-6" data-catalog-pages>
+              <button type="button" onClick={() => { setShowAll(false); goPage(1); }} className={showAllClass + " touch-manipulation"} data-show-all="on"><List className="h-5 w-5" aria-hidden />Par pages</button>
+            </nav>
+          )}
+          {pages > 1 && !showAll && (
+            <nav aria-label="Pages" className="flex flex-wrap items-center justify-center gap-3 py-6" data-catalog-pages>
               <button type="button" disabled={current <= 1} onClick={() => goPage(current - 1)} aria-label="Page précédente"
                 className="inline-flex h-12 items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 text-[15px] font-semibold shadow-xs touch-manipulation disabled:opacity-40"><ArrowLeft className="h-5 w-5" aria-hidden />Précédent</button>
               <span className="num min-w-20 text-center text-[15px] font-semibold" aria-current="page" data-catalog-page>{current} / {pages}</span>
+              <button type="button" onClick={() => setShowAll(true)} className={showAllClass + " touch-manipulation"} data-show-all="off"><List className="h-5 w-5" aria-hidden />Tout afficher</button>
               <button type="button" disabled={current >= pages} onClick={() => goPage(current + 1)} aria-label="Page suivante"
                 className="inline-flex h-12 items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 text-[15px] font-semibold shadow-xs touch-manipulation disabled:opacity-40">Suivant<ArrowRight className="h-5 w-5" aria-hidden /></button>
             </nav>

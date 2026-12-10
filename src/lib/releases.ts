@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.314.0",
+    date: "2026-12-10",
+    title: "Base Achats : ranger plusieurs produits d'un coup, bouton « Tout afficher »",
+    highlights: [
+      { text: "Base Achats : cochez des produits, choisissez une famille en bas de l'écran et rangez-les tous d'un coup." },
+      { text: "« Tout afficher » à côté des numéros de page : Base Achats, Commander, mercuriales, avis et nouveautés. « Par pages » revient aux pages." },
+    ],
+  },
+  {
     version: "0.313.0",
     date: "2026-12-10",
     title: "Affichage : 20 polices de plus en liste déroulante, modèles avec vos fonds",

@@ -17,6 +17,9 @@ import { listFamilyIcons } from "@/lib/services/platform-family-icons";
 import { familyIcon, familyIconName, familyKey } from "@/lib/purchasing/product-images";
 import { FAMILY_ICON_CHOICES } from "@/lib/purchasing/family-icons";
 import { FamilyIcons } from "./family-icons";
+import { BULK_FORM, BulkFamily } from "./bulk-family";
+import { ShowAllLink } from "@/components/ui/pager";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { cutoutStats } from "@/lib/services/product-photo-store";
 import { cutoutAvailable } from "@/lib/images/cutout";
 import { createCatalogItemAction, cutoutPhotosAction, fillCatalogVatAction, deleteCatalogItemAction, importCatalogAction, setCatalogItemHiddenAction, setCatalogManagerAction, updateCatalogItemAction } from "./actions";
@@ -68,15 +71,36 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
   // v0.242 : 20 produits par page (demande du porteur) et un seul formulaire de modification ouvert (900 produits donnaient 12 Mo de page : le clic semblait ne rien faire).
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1));
-  const pageRows = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // « Tout afficher » (v0.314, demande du porteur du 10/12/2026) : tous les produits de la recherche ou de la famille.
+  const showAll = sp.page === "tout";
+  const pageRows = showAll ? shown : shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const groups = families.map((f) => ({ family: f, rows: pageRows.filter((i) => (i.family ?? NO_FAMILY) === f) })).filter((g) => g.rows.length);
   const editing = sp.modifier ? items.find((i) => i.id === sp.modifier) ?? null : null;
   const link = (extra: Record<string, string | undefined>) => {
     const u = new URLSearchParams();
-    for (const [k, v] of Object.entries({ q: sp.q, famille: sp.famille, masques: sp.masques, icones: sp.icones, page: page > 1 ? String(page) : undefined, ...extra })) if (v) u.set(k, v);
+    for (const [k, v] of Object.entries({ q: sp.q, famille: sp.famille, masques: sp.masques, icones: sp.icones, page: showAll ? "tout" : page > 1 ? String(page) : undefined, ...extra })) if (v) u.set(k, v);
     const qs = u.toString();
     return `/plateforme/achats${qs ? `?${qs}` : ""}`;
   };
+  const pager = (where: "haut" | "bas") => pages <= 1 ? null : (
+            <nav aria-label={`Pages de la base (${where})`} className="flex flex-wrap items-center gap-1 pt-2" data-catalog-pages={where}>
+              <span className="mr-2 text-sm text-muted">{shown.length} produits</span>
+              {!showAll && <>
+                {page > 1 ? <Link href={link({ page: page > 2 ? String(page - 1) : undefined, modifier: undefined })} aria-label="Page précédente" rel="prev" className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-surface hover:border-accent"><ArrowLeft className="h-4 w-4" aria-hidden /></Link>
+                  : <span aria-disabled="true" className="grid h-9 w-9 place-items-center rounded-lg border border-border/60 text-muted/60"><ArrowLeft className="h-4 w-4" aria-hidden /></span>}
+                {Array.from({ length: pages }, (_, k) => k + 1).filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 2).map((n, k, arr) => [
+                  k > 0 && n - arr[k - 1]! > 1 ? <span key={`gap-${n}`} className="px-1 text-sm text-muted">…</span> : null,
+                  (
+                  <Link key={n} href={link({ page: n > 1 ? String(n) : undefined, modifier: undefined })} aria-current={n === page ? "page" : undefined}
+                    className={n === page ? "grid h-9 min-w-9 place-items-center rounded-lg bg-accent px-2 text-sm font-semibold text-white" : "grid h-9 min-w-9 place-items-center rounded-lg border border-border bg-surface px-2 text-sm hover:border-accent"}>{n}</Link>
+                  ),
+                ])}
+                {page < pages ? <Link href={link({ page: String(page + 1), modifier: undefined })} aria-label="Page suivante" rel="next" className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-surface hover:border-accent"><ArrowRight className="h-4 w-4" aria-hidden /></Link>
+                  : <span aria-disabled="true" className="grid h-9 w-9 place-items-center rounded-lg border border-border/60 text-muted/60"><ArrowRight className="h-4 w-4" aria-hidden /></span>}
+              </>}
+              <ShowAllLink className="ml-2 h-9 rounded-lg px-3 text-sm" all={{ href: link({ page: "tout", modifier: undefined }), active: showAll, pagedHref: link({ page: undefined, modifier: undefined }) }} />
+            </nav>
+  );
   const hidden = items.filter((i) => i.hiddenAt).length;
   const noVat = items.filter((i) => i.vatRate === null).length;
   const stats = [{ label: "Produits", value: items.length }, { label: "Fournisseurs", value: base.suppliers.length }, { label: "Prix", value: base.offers.length }, { label: "Masqués", value: hidden + base.suppliers.filter((x) => x.hiddenAt).length }, { label: "Abonnés Achats", value: subscribers }];
@@ -152,6 +176,8 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
       {vue === "fournisseurs" ? <SuppliersView supplierFamilies={[...new Set(base.suppliers.map((x) => x.family).filter((f): f is string => !!f))]} clients={base.clients} suppliers={base.suppliers} offers={base.offers} restaurantsPerSupplier={base.restaurantsPerSupplier} items={items.map((i) => ({ name: i.name, unit: i.unit }))} q={q} showHidden={sp.masques === "1"} open={sp.ouvrir ?? null} usedBy={base.usedBy} account={base.clients.find((c) => c.id === sp.compte) ?? null} />
         : !groups.length ? <EmptyState title={items.length ? "Aucun produit ne correspond" : "Base vide"}>{items.length ? "Changez la recherche ou la famille." : "Importez vos exports de produits ou ajoutez un premier produit."}</EmptyState> : (
         <div className="space-y-5" data-catalog-list>
+          {pager("haut")}
+          <BulkFamily families={familyNames} />
           {groups.map((g) => (
             <section key={g.family} data-catalog-family={g.family}>
               <h2 className="mb-2 flex items-baseline justify-between text-sm font-semibold uppercase tracking-wider text-fg/80"><span>{g.family}</span><span className="text-xs text-muted">{g.rows.length}</span></h2>
@@ -159,6 +185,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
                 {g.rows.map((i) => (
                   <li key={i.id} id={`p-${i.id}`} className="scroll-mt-24 px-4 py-3" data-catalog-item={i.name}>
                     <div className="flex flex-wrap items-center gap-3">
+                      <input type="checkbox" name="ids" value={i.id} form={BULK_FORM} aria-label={`Cocher ${i.name}`} className="h-5 w-5 shrink-0 accent-[var(--accent)]" data-bulk-item />
                       <div className="min-w-0 flex-1">
                         <p className="font-medium">{i.name}{i.hiddenAt && <Badge tone="warning" className="ml-2">Masqué</Badge>}</p>
                         <p className="text-xs text-muted">Par {i.unit}{i.packSize ? ` · ${i.packLabel ?? "Colis"} de ${qty(i.packSize)} ${i.unit}` : ""} · {CATEGORY_LABEL[i.category as keyof typeof CATEGORY_LABEL] ?? i.category} · <span className={i.vatRate === null ? "text-warning" : undefined} data-item-vat>{i.vatRate === null ? "TVA à choisir" : `TVA ${vatLabel(i.vatRate)}`}</span> · chez {restaurantsPerItem.get(i.id) ?? 0} restaurant{(restaurantsPerItem.get(i.id) ?? 0) > 1 ? "s" : ""}</p>
@@ -189,18 +216,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
               </ul>
             </section>
           ))}
-          {pages > 1 && (
-            <nav aria-label="Pages de la base" className="flex flex-wrap items-center gap-1 pt-2" data-catalog-pages>
-              <span className="mr-2 text-sm text-muted">{shown.length} produits</span>
-              {Array.from({ length: pages }, (_, k) => k + 1).filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 2).map((n, k, arr) => [
-                k > 0 && n - arr[k - 1]! > 1 ? <span key={`gap-${n}`} className="px-1 text-sm text-muted">…</span> : null,
-                (
-                <Link key={n} href={link({ page: n > 1 ? String(n) : undefined, modifier: undefined })} aria-current={n === page ? "page" : undefined}
-                  className={n === page ? "grid h-9 min-w-9 place-items-center rounded-lg bg-accent px-2 text-sm font-semibold text-white" : "grid h-9 min-w-9 place-items-center rounded-lg border border-border bg-surface px-2 text-sm hover:border-accent"}>{n}</Link>
-                ),
-              ])}
-            </nav>
-          )}
+          {pager("bas")}
         </div>
       )}
       {role === "admin" && (

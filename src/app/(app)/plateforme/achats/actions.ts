@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
-import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogOfferRestaurants, setOfferHiddenRestaurants, setSupplierHiddenRestaurants, setSupplierForAccount, setAccountOfferPrice, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogManager, fillCatalogVat, updateCatalogItem } from "@/lib/services/platform-catalog";
+import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogOfferRestaurants, setOfferHiddenRestaurants, setSupplierHiddenRestaurants, setSupplierForAccount, setAccountOfferPrice, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogItemsFamily, setCatalogManager, fillCatalogVat, updateCatalogItem } from "@/lib/services/platform-catalog";
 import { setFamilyIcon } from "@/lib/services/platform-family-icons";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -202,5 +202,16 @@ export async function setFamilyIconAction(_p: FormState, f: FormData): Promise<F
     await setFamilyIcon(a.userId, { family: String(f.get("family") ?? ""), icon: String(f.get("icon") ?? "") }, a.meta);
     revalidatePath("/achats/catalogue"); revalidatePath("/achats/mercuriales");
     return done(f.get("icon") ? "Icône enregistrée." : "Icône automatique rétablie.");
+  } catch (e) { return fail(e); }
+}
+
+/** Ranger les produits cochés dans une même famille (v0.314). */
+export async function setCatalogItemsFamilyAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  const ids = f.getAll("ids").map(String);
+  try {
+    const r = await setCatalogItemsFamily(a.userId, ids, String(f.get("family") ?? ""), a.meta);
+    revalidatePath("/achats/catalogue");
+    return done(`${r.changed} produit${r.changed > 1 ? "s" : ""} rangé${r.changed > 1 ? "s" : ""} dans « ${r.family ?? "Sans famille"} ».${restos(r.restaurants)}`);
   } catch (e) { return fail(e); }
 }
