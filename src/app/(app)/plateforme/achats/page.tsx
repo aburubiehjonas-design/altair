@@ -13,6 +13,10 @@ import { PlatformTabs } from "../tabs";
 import { SuppliersView } from "./suppliers-view";
 import { OfferEditor } from "./offer-editor";
 import { FamilySelect } from "@/components/ui/family-select";
+import { listFamilyIcons } from "@/lib/services/platform-family-icons";
+import { familyIcon, familyIconName, familyKey } from "@/lib/purchasing/product-images";
+import { FAMILY_ICON_CHOICES } from "@/lib/purchasing/family-icons";
+import { FamilyIcons } from "./family-icons";
 import { cutoutStats } from "@/lib/services/product-photo-store";
 import { cutoutAvailable } from "@/lib/images/cutout";
 import { createCatalogItemAction, cutoutPhotosAction, fillCatalogVatAction, deleteCatalogItemAction, importCatalogAction, setCatalogItemHiddenAction, setCatalogManagerAction, updateCatalogItemAction } from "./actions";
@@ -46,12 +50,12 @@ function ItemFields({ item, prefix, families }: { item?: Item; prefix: string; f
  * Base Achats commune (v0.226) : produits de départ de chaque nouvel abonné Achats, rangés par famille. Super-administrateur
  * ou responsable des achats de la plateforme (relu en base) ; « introuvable » pour tout autre compte.
  */
-export default async function PlatformPurchasingPage({ searchParams }: { searchParams: Promise<{ q?: string; famille?: string; masques?: string; vue?: string; page?: string; modifier?: string; ouvrir?: string; compte?: string }> }) {
+export default async function PlatformPurchasingPage({ searchParams }: { searchParams: Promise<{ q?: string; famille?: string; masques?: string; vue?: string; page?: string; modifier?: string; ouvrir?: string; compte?: string; icones?: string }> }) {
   const s = await requirePage();
   const role = await platformPurchasingRole(s.user.id);
   if (!role) notFound();
   const sp = await searchParams;
-  const [{ items, subscribers, restaurantsPerItem }, managers, base] = await Promise.all([listCatalog(s.user.id), role === "admin" ? listCatalogManagers(s.user.id) : Promise.resolve([]), listCatalogSuppliers(s.user.id, undefined, sp.compte ?? null)]);
+  const [{ items, subscribers, restaurantsPerItem }, managers, base, chosenIcons] = await Promise.all([listCatalog(s.user.id), role === "admin" ? listCatalogManagers(s.user.id) : Promise.resolve([]), listCatalogSuppliers(s.user.id, undefined, sp.compte ?? null), listFamilyIcons()]);
   const vue = sp.vue === "fournisseurs" ? "fournisseurs" : "produits";
   const familyNames = [...new Set(items.map((i) => i.family).filter((f): f is string => !!f))];
   const q = (sp.q ?? "").trim().toLowerCase();
@@ -69,7 +73,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
   const editing = sp.modifier ? items.find((i) => i.id === sp.modifier) ?? null : null;
   const link = (extra: Record<string, string | undefined>) => {
     const u = new URLSearchParams();
-    for (const [k, v] of Object.entries({ q: sp.q, famille: sp.famille, masques: sp.masques, page: page > 1 ? String(page) : undefined, ...extra })) if (v) u.set(k, v);
+    for (const [k, v] of Object.entries({ q: sp.q, famille: sp.famille, masques: sp.masques, icones: sp.icones, page: page > 1 ? String(page) : undefined, ...extra })) if (v) u.set(k, v);
     const qs = u.toString();
     return `/plateforme/achats${qs ? `?${qs}` : ""}`;
   };
@@ -125,14 +129,25 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
         <button type="submit" className="h-10 rounded-[10px] border border-border bg-surface px-4 text-sm font-medium hover:border-border-strong">Filtrer</button>
       </form>
       {vue === "produits" && families.length > 1 && (
-        <nav aria-label="Catégories de produits" className="mb-5 flex flex-wrap gap-1.5" data-catalog-families>
+        <nav aria-label="Catégories de produits" className="mb-5 flex flex-wrap items-center gap-1.5" data-catalog-families>
           {[{ key: "", label: "Toutes", n: matching.length }, ...families.filter((f) => perFamily.has(f)).map((f) => ({ key: f, label: f, n: perFamily.get(f) ?? 0 }))].map((c) => (
             <Link key={c.key || "_all"} href={link({ famille: c.key || undefined, page: undefined, modifier: undefined })} aria-current={(sp.famille ?? "") === c.key ? "page" : undefined}
-              className={(sp.famille ?? "") === c.key ? "rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-white" : "rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-fg hover:border-accent hover:text-accent"}>
+              className={`inline-flex items-center gap-1.5 rounded-full py-1.5 pr-3 text-xs ${c.key ? "pl-1.5" : "pl-3"} ${(sp.famille ?? "") === c.key ? "bg-accent font-semibold text-white" : "border border-border bg-surface font-medium text-fg hover:border-accent hover:text-accent"}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {c.key && <img src={familyIcon(c.key, chosenIcons)} alt="" className="h-5 w-5" data-family-chip-icon={familyIconName(c.key, chosenIcons)} />}
               {c.label} <span className={(sp.famille ?? "") === c.key ? "text-white/80" : "text-muted"}>{c.n}</span>
             </Link>
           ))}
+          <Link href={link({ icones: sp.icones === "1" ? undefined : "1" })} aria-expanded={sp.icones === "1"} className="ml-1 rounded-full px-3 py-1.5 text-xs font-medium text-accent hover:underline" data-family-icons-toggle>
+            {sp.icones === "1" ? "Fermer les icônes" : "Changer les icônes"}
+          </Link>
         </nav>
+      )}
+      {vue === "produits" && sp.icones === "1" && (
+        <Card className="mb-6" data-family-icons-card>
+          <CardTitle hint="Touchez une icône pour la changer : elle s'affiche aussitôt chez tous les restaurants (Commander, mercuriales).">Icônes des familles</CardTitle>
+          <FamilyIcons icons={FAMILY_ICON_CHOICES} families={families.map((f) => ({ family: f, count: items.filter((i) => (i.family ?? NO_FAMILY) === f).length, icon: familyIconName(f, chosenIcons), chosen: !!chosenIcons[familyKey(f)] }))} />
+        </Card>
       )}
       {vue === "fournisseurs" ? <SuppliersView supplierFamilies={[...new Set(base.suppliers.map((x) => x.family).filter((f): f is string => !!f))]} clients={base.clients} suppliers={base.suppliers} offers={base.offers} restaurantsPerSupplier={base.restaurantsPerSupplier} items={items.map((i) => ({ name: i.name, unit: i.unit }))} q={q} showHidden={sp.masques === "1"} open={sp.ouvrir ?? null} usedBy={base.usedBy} account={base.clients.find((c) => c.id === sp.compte) ?? null} />
         : !groups.length ? <EmptyState title={items.length ? "Aucun produit ne correspond" : "Base vide"}>{items.length ? "Changez la recherche ou la famille." : "Importez vos exports de produits ou ajoutez un premier produit."}</EmptyState> : (

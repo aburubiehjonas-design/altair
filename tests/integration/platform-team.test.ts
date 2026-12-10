@@ -36,8 +36,8 @@ describe("équipe Admin ALTAIR par pôle", () => {
     expect(u).toMatchObject({ platformHaccp: true, platformRh: false, platformPurchasing: false, platformAdmin: false });
     const [m] = await db.select({ role: schema.memberships.role }).from(schema.memberships).where(and(eq(schema.memberships.userId, haccpId), eq(schema.memberships.organizationId, A.org.id)));
     expect(m?.role).toBe("viewer");
-    expect(await platformAccess(haccpId)).toEqual({ admin: false, poles: ["haccp"] });
-    expect((await listTeam(A.userId)).map((t) => [t.displayName, t.poles])).toEqual([["ALTAIR", ["haccp", "rh", "achats"]], ["Camille HACCP", ["haccp"]]]);
+    expect(await platformAccess(haccpId)).toEqual({ admin: false, poles: ["haccp"], clients: null });
+    expect((await listTeam(A.userId)).map((t) => [t.displayName, t.poles])).toEqual([["ALTAIR", ["haccp", "rh", "achats", "marketing"]], ["Camille HACCP", ["haccp"]]]);
   });
 
   it("un pôle ne voit que les clients de son module et ne gère pas l'équipe", async () => {
@@ -72,7 +72,7 @@ describe("équipe Admin ALTAIR par pôle", () => {
   it("une adresse déjà connue garde son compte et reçoit ses pôles ; le super-administrateur ne se modifie pas", async () => {
     const [u] = await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, H.userId));
     expect(await inviteTeamMember(A.userId, { name: "Xavier", email: u!.email, poles: ["rh"] }, META)).toEqual({ created: false, invite: null });
-    expect(await platformAccess(H.userId)).toEqual({ admin: false, poles: ["rh"] });
+    expect(await platformAccess(H.userId)).toEqual({ admin: false, poles: ["rh"], clients: null });
     await expect(setTeamPoles(A.userId, A.userId, [], META)).rejects.toThrow(/tous les pôles/);
     await expect(inviteTeamMember(A.userId, { name: "Sans pôle", email: "z@exemple.fr", poles: [] })).rejects.toThrow();
   });

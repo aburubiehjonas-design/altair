@@ -414,7 +414,7 @@ export function PosterEditor(p: PosterEditorProps) {
               ))}
             </div>
             <button type="button" className={small} onClick={() => patchStyle({ colors: { ...p.brand } })}>Couleurs de ma charte</button>
-            {/* v0.308 : polices en liste déroulante (Jonas : « les polices dans menu déroulant »), chaque nom écrit dans sa police. */}
+            {/* v0.312 : polices en liste déroulante (Jonas : « les polices dans menu déroulant »), chaque nom écrit dans sa police. */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1" data-poster-fonts>
               <div><Label htmlFor="aff-police">Police des textes</Label>
                 <Select id="aff-police" value={style.font} onChange={(e) => { if (isPosterFont(e.target.value)) patchStyle({ font: e.target.value }); }}

@@ -10,7 +10,7 @@ import { z } from "zod";
 import { printable, textWidth, type FontFace } from "@/lib/affichage/rules";
 
 /**
- * `ref` (v0.305) : nom de la police dans le PDF (« BAAAAA+Alice-Regular ») ; le texte modifié reprend cette police,
+ * `ref` (v0.311) : nom de la police dans le PDF (« BAAAAA+Alice-Regular ») ; le texte modifié reprend cette police,
  * extraite du PDF d'origine, quand elle contient tous ses caractères (sinon la police standard la plus proche).
  */
 export type CardFont = { serif: boolean; bold: boolean; italic: boolean; ref?: string };
@@ -57,10 +57,10 @@ export const cardEditsSchema = z.record(z.string().regex(/^p\d+-\d+$/), z.string
 export function standardFace(f: CardFont): FontFace {
   return { family: f.serif ? "classique" : "moderne", bold: f.bold };
 }
-/** Nom CSS de la police d'origine servie pour l'aperçu (v0.305, `@font-face` déclaré par l'éditeur). */
+/** Nom CSS de la police d'origine servie pour l'aperçu (v0.311, `@font-face` déclaré par l'éditeur). */
 export const cssFontName = (ref: string) => `carte-${ref.replace(/[^A-Za-z0-9_-]/g, "_")}`;
 /**
- * Police d'aperçu dans le navigateur : la police d'origine de la carte puis celles de sa famille (`stacks`, v0.305),
+ * Police d'aperçu dans le navigateur : la police d'origine de la carte puis celles de sa famille (`stacks`, v0.311),
  * puis la police standard la plus proche (celle du PDF exporté quand la police d'origine n'a pas les caractères).
  */
 export const cssFont = (f: CardFont, stacks?: Record<string, string[]>) => ({

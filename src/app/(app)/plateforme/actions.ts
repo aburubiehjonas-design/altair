@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { readSessionToken, requestMeta, requirePage, setAdminReturnCookie, setSessionCookie } from "@/lib/auth/session";
 import { getSession } from "@/lib/services/auth";
 import { deleteClient, renameClient, startAssistance } from "@/lib/services/platform-admin";
-import { inviteTeamMember, setTeamPoles } from "@/lib/services/platform-team";
+import { inviteTeamMember, setTeamClients, setTeamPoles } from "@/lib/services/platform-team";
 import { MemberError } from "@/lib/services/members";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin, platformAccess, reactivateOrganization, setPlatformMailOrganization, setSignupOpen, suspendOrganization } from "@/lib/services/platform";
 import { setOrganizationSuppliers } from "@/lib/services/platform-catalog";
@@ -129,6 +129,17 @@ export async function setTeamPolesAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) { return fail(e); }
   revalidatePath("/plateforme/equipe");
   return { status: "success", message: "Enregistré." };
+}
+
+/** Restaurants confiés à un membre de l'équipe (v0.307) : tous ceux de ses pôles, ou seulement ceux cochés. */
+export async function setTeamClientsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  const selection = f.get("mode") === "selection";
+  try {
+    await setTeamClients(a.userId, String(f.get("userId") ?? ""), selection ? f.getAll("clientIds").map(String).slice(0, 2000) : null, a.meta);
+  } catch (e) { return fail(e); }
+  revalidatePath("/plateforme/equipe");
+  return { status: "success", message: selection ? "Restaurants confiés enregistrés." : "Tous les restaurants de ses pôles." };
 }
 
 /** Fournisseurs de la base Achats attribués à un client (v0.230) : tous, ou seulement ceux cochés. */

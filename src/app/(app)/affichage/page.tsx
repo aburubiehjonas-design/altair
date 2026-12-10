@@ -30,7 +30,7 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
   const others = rows.filter((r) => !(r.eventDate && r.eventDate >= today));
   const canva = est ? await canvaStatus(s.ctx, est.id) : null;
   const canvaDesigns = (await listCanvaDesigns(s.ctx, scope.establishmentIds, "affiche")).filter((d) => !d.posterId);
-  // v0.308 : vignettes des modèles avec les fonds d'affiche de la catégorie (le plus récent), au lieu du dessin générique.
+  // v0.312 : vignettes des modèles avec les fonds d'affiche de la catégorie (le plus récent), au lieu du dessin générique.
   const backgrounds = est && manage ? await backgroundsFor(s.ctx, est.id) : [];
   const bgOf = (code: string) => backgrounds.filter((b) => b.theme === code);
   const one = (k: string) => { const v = sp[k]; return typeof v === "string" ? v.slice(0, 300) : null; };

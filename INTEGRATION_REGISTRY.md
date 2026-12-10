@@ -126,7 +126,7 @@ Accès aux Business Profile APIs accordé par Google le 10/12/2026 (projet ALTAI
 - https://developers.google.com/my-business/content/location-data et https://developers.google.com/my-business/reference/businessinformation/rest/v1/locations/patch : `PATCH https://mybusinessbusinessinformation.googleapis.com/v1/locations/{id}?updateMask=…` (masque obligatoire, champs modifiés seulement).
 - Masques envoyés : `profile.description`, `phoneNumbers.primaryPhone`, `websiteUri`, `regularHours` (périodes `openDay/openTime/closeDay/closeTime`, 24:00 = minuit). Nom, adresse, catégories non modifiés par ALTAIR.
 - Lien d'avis (v0.303) : `metadata.newReviewUri` de `locations.get` / `accounts.locations.list`.
-Google peut garder une modification en attente de son contrôle (K-390). Fiche relue chez Google juste avant chaque envoi.
+Google peut garder une modification en attente de son contrôle (K-391). Fiche relue chez Google juste avant chaque envoi.
 
 ### Google Business Profile : publications (v0.133)
 

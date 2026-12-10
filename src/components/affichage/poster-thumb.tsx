@@ -1,7 +1,7 @@
 /**
  * Vignette d'affiche (v0.277) : la vraie mise en page (`layoutPoster`) dessinée en SVG, sans JavaScript ni image.
  * Sert aux tuiles des modèles et à la liste des affiches. La photo est figurée par un cadre clair.
- * `background` (v0.308) : image du fond d'affiche, dessinée sous les textes comme sur l'affiche.
+ * `background` (v0.312) : image du fond d'affiche, dessinée sous les textes comme sur l'affiche.
  */
 import { POSTER_FONTS, cssWeight, layoutPoster, trimSize, type CustomSize, type Orientation, type PosterFields, type PosterFormat, type PosterStyle } from "@/lib/affichage/rules";
 

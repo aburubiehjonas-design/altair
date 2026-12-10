@@ -2,7 +2,7 @@
  * Polices d'affiche gratuites (licence SIL OFL 1.1, v0.275) : fichiers dans `public/fonts/affichage/` (voir LICENCES.txt),
  * chasses des caractères latins imprimables (jeu WinAnsi) en millièmes de cadratin, pour mettre en page à l'identique
  * dans l'aperçu (navigateur) et dans le PDF. Généré depuis les fichiers de police le 08/12/2026 (20 polices de plus le 10/12/2026,
- * v0.308) ; ne pas modifier à la main.
+ * v0.312) ; ne pas modifier à la main.
  */
 export const FONT_CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿŒœŠšŸŽžƒˆ˜–—‘’‚“”„†‡•…‰‹›€™";
 

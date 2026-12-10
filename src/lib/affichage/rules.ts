@@ -122,7 +122,7 @@ export const POSTER_FONTS: Record<PosterFont, { label: string; css: string }> = 
   classique: { label: STANDARD_FONTS.classique.label, css: STANDARD_FONTS.classique.css },
   ...(Object.fromEntries(Object.entries(CUSTOM_FONTS).map(([code, f]) => [code, { label: f.label, css: `'altair-${code}', ${f.fallback}` }])) as Record<CustomFontCode, { label: string; css: string }>),
 };
-/** Polices rangées pour la liste déroulante de l'éditeur (v0.308) : standard, avec empattement, sans, manuscrites. */
+/** Polices rangées pour la liste déroulante de l'éditeur (v0.312) : standard, avec empattement, sans, manuscrites. */
 export const POSTER_FONT_GROUPS: { label: string; fonts: PosterFont[] }[] = [
   { label: "Standard", fonts: ["moderne", "classique"] },
   ...([["serif", "Avec empattement"], ["sans-serif", "Sans empattement"], ["cursive", "Manuscrites"]] as const).map(([fb, label]) => ({
