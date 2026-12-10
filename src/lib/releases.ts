@@ -17,12 +17,39 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.307.0",
+    version: "0.310.0",
     date: "2026-12-10",
     title: "Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir",
     highlights: [
       { text: "Un texte modifié garde la police de votre carte, à l'écran comme dans le PDF à imprimer.", href: "/ma-carte" },
       { text: "Annuler et Rétablir au-dessus de la carte (ou Ctrl+Z et Ctrl+Y) pour revenir sur une modification ou la remettre." },
+    ],
+  },
+  {
+    version: "0.308.0",
+    date: "2026-12-10",
+    title: "Admin ALTAIR : icônes des familles de produits",
+    highlights: [
+      { text: "Base Achats : « Changer les icônes » à côté des familles. Touchez l'icône d'une famille et choisissez-en une autre ; elle est enregistrée tout de suite." },
+      { text: "L'icône choisie s'affiche chez tous les restaurants, dans Commander et les mercuriales. La flèche ramène l'icône automatique." },
+    ],
+  },
+  {
+    version: "0.307.0",
+    date: "2026-12-10",
+    title: "Admin ALTAIR : passer d'un restaurant à l'autre sous le logo",
+    highlights: [
+      { text: "Compte administrateur ALTAIR : le menu sous le logo liste tous les restaurants inscrits ; choisissez-en un, RH & Planning, Achats et HACCP s'ouvrent aussitôt sur ce restaurant. Le bandeau bleu « Assistance » rappelle où vous êtes ; « Mon compte » ou « Quitter » vous ramène chez vous." },
+      { text: "Équipe Admin ALTAIR : nouveau pôle Marketing, et pour chaque membre, les restaurants qui lui sont confiés (tous, ou seulement ceux cochés)." },
+      { text: "Un membre de l'équipe a sa propre connexion, passe d'un restaurant confié à l'autre avec le même menu, et n'y voit que ses modules : jamais l'Administration du client ni la vôtre." },
+    ],
+  },
+  {
+    version: "0.306.0",
+    date: "2026-12-10",
+    title: "RH & Planning : la ligne RH tout en bas",
+    highlights: [
+      { text: "Dans le menu RH & Planning, la ligne « RH » est maintenant la dernière, sous Planning, Équipe et Pointeuse.", href: "/rh" },
     ],
   },
   {

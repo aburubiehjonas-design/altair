@@ -1,7 +1,7 @@
 /**
  * Ma carte (v0.274) : export PDF d'une version de la carte. On repart du PDF d'origine (vectoriel, polices et images
  * intactes, qualité d'impression) et on réécrit par-dessus uniquement les textes modifiés : pastille de la couleur du
- * fond lue sous le texte, puis le nouveau texte dans sa police d'origine extraite du PDF (v0.305, `fonts.ts`), sinon la
+ * fond lue sous le texte, puis le nouveau texte dans sa police d'origine extraite du PDF (v0.310, `fonts.ts`), sinon la
  * police standard la plus proche, même taille (réduite s'il est plus long) et même couleur. Rien n'est envoyé : le
  * fichier est téléchargé.
  */
@@ -27,7 +27,7 @@ export async function cardPdf(original: Uint8Array, pages: ExportPage[], items: 
   const doc = await PDFDocument.load(original, { ignoreEncryption: true, updateMetadata: false });
   doc.registerFontkit(fontkit);
   const fonts = new Map<string, PDFFont>();
-  // Polices d'origine (v0.305) : intégrées une fois chacune, seulement si un texte réécrit les utilise.
+  // Polices d'origine (v0.310) : intégrées une fois chacune, seulement si un texte réécrit les utilise.
   const pdfFonts = await extractPdfFonts(doc).catch(() => new Map<string, PdfFont>());
   const own = new Map<string, PDFFont>();
   const ownFont = async (f: CardFont, text: string) => {

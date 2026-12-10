@@ -4,7 +4,7 @@ import { cssFont, cssFontName, fontFromName } from "@/lib/carte/rules";
 
 const font = (ref: string, family: string, chars: string): PdfFont => ({ ref, family, bytes: new Uint8Array(), chars: new Set([...chars].map((c) => c.codePointAt(0)!)) });
 
-describe("ma carte : polices d'origine (v0.305)", () => {
+describe("ma carte : polices d'origine (v0.310)", () => {
   // Comme une carte Canva : une même police coupée en plusieurs sous-ensembles, dont un sans certains chiffres.
   const fonts = new Map([
     ["AAAAAA+CAGenerated", font("AAAAAA+CAGenerated", "alice", "COCKTAILSabcdefghijklmnoprstu0125,€")],

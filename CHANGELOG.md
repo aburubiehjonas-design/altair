@@ -1,13 +1,33 @@
 # Journal des modifications
 
-## [0.307.0] — 10/12/2026 — Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir
+## [0.310.0] — 10/12/2026 — Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir
 
 ### Modifié (Jonas, 10/12/2026 : « dans Ma carte quand je modifie ma carte, il ne garde pas la police de base, avoir aussi les boutons retour en arrière et devant pour si je veux retourner avec une modif »)
-- **Police d'origine** : un texte modifié, déplacé ou ajouté reprend la police de la carte déposée (extraite du PDF : polices TrueType et OpenType embarquées, `src/lib/carte/fonts.ts`), dans l'éditeur comme dans le PDF à imprimer. Si la police d'origine n'a pas un caractère (les PDF n'embarquent que les lettres utilisées), ALTAIR prend une autre police de la même famille dans le PDF qui l'a (Canva coupe une même police en plusieurs morceaux), sinon la police standard la plus proche comme avant (K-391).
+- **Police d'origine** : un texte modifié, déplacé ou ajouté reprend la police de la carte déposée (extraite du PDF : polices TrueType et OpenType embarquées, `src/lib/carte/fonts.ts`), dans l'éditeur comme dans le PDF à imprimer. Si la police d'origine n'a pas un caractère (les PDF n'embarquent que les lettres utilisées), ALTAIR prend une autre police de la même famille dans le PDF qui l'a (Canva coupe une même police en plusieurs morceaux), sinon la police standard la plus proche comme avant (K-392).
 - Les cartes déjà déposées retrouvent leur police à la première ouverture (relecture du PDF d'origine, sans rien redéposer).
 - **Annuler / Rétablir** au-dessus de la carte (et Ctrl+Z, Ctrl+Y ou Ctrl+Maj+Z) : 50 retours en arrière, et Rétablir remet ce qui vient d'être annulé tant qu'aucune nouvelle modification n'est faite. Valable pour les textes, le chat, les prix.
 - Police de l'éditeur servie par `/ma-carte/[id]/police` (droit `marketing.view`, même organisation). Aucune migration.
 - Tests : `carte-polices` (unitaires), `ma-carte` (intégration : police retenue, servie, reprise dans le PDF, relecture des cartes anciennes).
+## [0.308.0] — 10/12/2026 — Admin ALTAIR : icônes des familles de produits
+
+### Ajouté (Jonas, 10/12/2026 : « Administration ALTAIR possibilité de changer les icônes des catégories »)
+- Admin ALTAIR › Base Achats : chaque pastille de famille montre son icône ; lien **Changer les icônes** → carte « Icônes des familles » (une ligne par famille, « Sans famille » comprise). Touchée, l'icône ouvre la grille d'illustrations (celles des fiches techniques et des produits, `FAMILY_ICON_CHOICES`) ; le choix est enregistré aussitôt, la flèche ramène l'icône automatique.
+- L'icône choisie remplace l'icône déduite du nom partout où la famille s'affiche : pastilles de Commander (`/achats/catalogue`), mercuriales, Base Achats. Clé = nom de famille normalisé (casse, accents).
+- Migration 0181 : table de plateforme `platform_family_icons` (sans organisation, donc sans RLS). Écriture réservée au super-administrateur et au responsable des achats de la plateforme (relu en base), au journal d'audit (`platform.family_icon`) ; icône hors liste refusée.
+- Sélecteur d'icônes partagé (`src/components/ui/icon-picker.tsx`), repris par l'éditeur des catégories de fiches techniques. Test d'intégration `platform-family-icons`.
+## [0.307.0] — 10/12/2026 — Admin ALTAIR : sélecteur de restaurant sous le logo, restaurants confiés à l'équipe
+
+### Ajouté (Jonas, 10/12/2026 : « la possibilité de switch de restaurant avec la molette en dessous de ALTAIR […] je vois tous les sociétés créées […] RH et planning, achat et HACCP aussi » ; « le compte ALTAIR voit tout et contrôle ce qu'il veut » ; équipe : « chacun son module choisi […] jamais le côté ADMINISTRATEUR »)
+- **Sélecteur sous le logo** (`OrgSwitcher`, `switch-groups.ts`) : le choix s'applique aussitôt (plus de bouton « Changer »). Super-administrateur : groupe « Clients ALTAIR » avec tous les restaurants inscrits (établissements en clair, client suspendu ou sans propriétaire actif « indisponible »).
+- **Changement de restaurant = assistance existante** (ADR-249) : choisir un client ouvre la session d'assistance auditée (v0.219, bandeau, « Quitter », aucun e-mail au client) ; d'un client à l'autre, la nouvelle s'ouvre puis l'ancienne se ferme (journal `assistance_start` / `assistance_end` des deux clients) ; « Mon compte » reprend la session de l'administrateur. On reste sur la rubrique en cours (`/planning`, `/haccp`, `/achats`…), sans identifiant ni paramètres (`switchBack`).
+- **Équipe Admin ALTAIR** : pôle **Marketing** (`users.platform_marketing`) ; **restaurants confiés** par membre (`users.platform_clients`, null = tous ceux de ses pôles) dans l'onglet Équipe ; retrait = sessions et assistances du membre fermées, journal `platform.team_clients`. Liste des clients, fiche, assistance, supervision et inventaires respectent la sélection (`clientInScope(access, packs, orgId)`).
+- **Assistance d'un membre de pôle** : seuls les modules du client qui sont dans ses pôles sont visibles, sans l'Administration du client (`viewOf`, `ModuleView.core`) ; le choix des modules du client lui est refusé ; un client qui ne lui est plus confié ferme la session.
+- Migration 0180 (`platform_marketing`, `platform_clients`, colonnes de `users`, pas de nouvelle table). Tests : `platform-switcher` (intégration), `org-switcher` (unitaire).
+
+## [0.306.0] — 10/12/2026 — RH & Planning : la ligne RH tout en bas
+
+### Modifié (Jonas, 10/12/2026 : « RH & Planning, ligne RH tout en bas »)
+- Menu de la catégorie RH & Planning (`src/lib/shell/categories.ts`) : l'entrée « RH » (module `rh-suivi`, `/rh`) passe en dernière position. Ordre : Planning, Équipe, Pointeuse, (Challenges), RH. Aucune migration.
 
 ## [0.304.0] — 10/12/2026 — Référencement : la fiche publique modifie votre fiche Google
 

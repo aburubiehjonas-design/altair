@@ -1,11 +1,11 @@
 /**
- * Ma carte (v0.305) : polices d'origine de la carte, extraites du PDF déposé (demande du porteur : « quand je modifie ma
+ * Ma carte (v0.310) : polices d'origine de la carte, extraites du PDF déposé (demande du porteur : « quand je modifie ma
  * carte, il ne garde pas la police de base »). Serveur seulement.
  *
  * Le PDF embarque chaque police utilisée (souvent réduite aux caractères de la carte : « sous-ensemble ») :
  * TrueType (FontFile2) ou OpenType (FontFile3 /OpenType). Un texte modifié reprend sa police d'origine si elle contient
  * tous ses caractères, sinon une autre police de la même famille dans le PDF qui les contient (Canva coupe une même
- * police en plusieurs morceaux), sinon la police standard la plus proche (K-391). L'espace, souvent absent des
+ * police en plusieurs morceaux), sinon la police standard la plus proche (K-392). L'espace, souvent absent des
  * sous-ensembles, est rendu en séparant les mots.
  */
 import fontkit from "@pdf-lib/fontkit";

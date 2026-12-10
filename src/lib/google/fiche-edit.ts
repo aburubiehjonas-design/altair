@@ -6,7 +6,7 @@
  * - écriture : PATCH {GBP_INFO}/locations/{id}?updateMask=… (masque obligatoire, seulement les champs modifiés) ;
  *   champs modifiables ici : description (profile.description), téléphone principal (phoneNumbers.primaryPhone),
  *   site (websiteUri), horaires (regularHours). Nom, adresse et catégories restent en lecture (changement = nouvelle
- *   vérification possible chez Google, K-390).
+ *   vérification possible chez Google, K-391).
  * Google peut garder une modification « en attente » de son contrôle avant de l'afficher.
  */
 import { GBP_INFO, GoogleError, classifyError, defaultFetcher, isLocationName, type GoogleFetcher } from "./business";

@@ -177,7 +177,7 @@ describe("ma carte", () => {
     expect((await menuCardPageImage(A.ctx, fid, 1))?.length).toBeGreaterThan(1000);
   });
 
-  it("police d'origine (v0.305) : retenue au dépôt, servie à l'éditeur, reprise dans le PDF ; Annuler sans perte", async () => {
+  it("police d'origine (v0.310) : retenue au dépôt, servie à l'éditeur, reprise dans le PDF ; Annuler sans perte", async () => {
     const oid = await uploadMenuCard(A.ctx, { establishmentId: est, fileName: "police.pdf", bytes: await ownFontCard() });
     const c = await getMenuCard(A.ctx, oid);
     const dish = c.items.find((i) => i.text === "Tartare de boeuf")!;
@@ -201,7 +201,7 @@ describe("ma carte", () => {
     out = (await exportMenuCardPdf(A.ctx, oid)).bytes;
     expect((await extractText(await getDocumentProxy(new Uint8Array(out)), { mergePages: true })).text).toContain("Tartare de veau");
 
-    // Carte déposée avant la v0.305 (polices non retenues) : relues dans le PDF d'origine à la première ouverture.
+    // Carte déposée avant la v0.310 (polices non retenues) : relues dans le PDF d'origine à la première ouverture.
     const S = schema.menuCardSources;
     await db.update(S).set({ items: c.items.map((i) => ({ ...i, font: { serif: i.font.serif, bold: i.font.bold, italic: i.font.italic } })) as unknown as Record<string, unknown>[] }).where(eq(S.id, c.sourceId));
     const again = await getMenuCard(A.ctx, oid);
