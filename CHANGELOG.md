@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.308.0] — 10/12/2026 — Affichage : 20 polices de plus en liste déroulante, modèles avec vos fonds
+
+### Modifié (Jonas, 10/12/2026 : « dans Affichage : les polices dans menu déroulant et ajouter 20 polices de plus » ; « dans Affichage modèles mettre un aperçu des images mises sur chaque catégorie pour déjà afficher mes images »)
+- **Polices** : « Police des textes » et « Police du titre » deviennent deux listes déroulantes rangées en Standard, Avec empattement, Sans empattement et Manuscrites ; chaque nom est écrit dans sa police (le choix aussi).
+- **20 polices gratuites de plus** (Google Fonts, licence SIL OFL 1.1, Satisfy et Permanent Marker en Apache 2.0 ; détail dans `public/fonts/affichage/LICENCES.txt`) : Romaine (Cinzel), Nette (Poppins), Douce (Nunito), Carnet (Caveat), Calligraphie (Great Vibes), Enseigne (Bungee), Ludique (Fredoka), Grasse (Archivo Black), Technique (Space Grotesk), Signature (Satisfy), Feutre (Permanent Marker), Mode (Bodoni Moda), Bistrot (Playball), Titre (DM Serif Display), Pinceau (Kaushan Script), Arcade (Righteous), Western (Alfa Slab One), Gourmande (Lilita One), Boudoir (Yeseva One), Fine (Sacramento). Intégrées au PDF comme les 10 premières ; chasses générées depuis les fichiers (`src/lib/affichage/fonts.ts`). Les polices à nom réservé sont fournies telles quelles (non réduites). La phrase les reconnaît aussi (« police calligraphie »).
+- **Modèles avec vos fonds** : chaque vignette de modèle montre le fond d'affiche le plus récent de sa catégorie (déposé dans Admin ALTAIR › Affichage, destiné à l'établissement), textes du modèle par-dessus ; « N fonds » quand il y en a plusieurs. Choisir la vignette crée l'affiche directement sur ce fond (les autres fonds restent au choix dans l'éditeur). Sans fond pour la catégorie : vignette dessinée comme avant.
+- Aucune migration. Tests : `affichage-phrase` (polices, liste), `affichage-fonds` (affiche créée sur un fond, fond d'un autre restaurant refusé).
+
 ## [0.307.0] — 10/12/2026 — Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir
 
 ### Modifié (Jonas, 10/12/2026 : « dans Ma carte quand je modifie ma carte, il ne garde pas la police de base, avoir aussi les boutons retour en arrière et devant pour si je veux retourner avec une modif »)

@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { POSTER_FORMATS, POSTER_TEMPLATES, initialPoster, SOCIAL_FORMATS, eventLabel, formatLabel, posterTemplate } from "@/lib/affichage/rules";
 import { listPosters } from "@/lib/services/posters";
 import { canvaStatus, listCanvaDesigns } from "@/lib/services/canva";
+import { backgroundsFor } from "@/lib/services/poster-backgrounds";
 import { CanvaPanel } from "@/components/canva/canva-panel";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -29,6 +30,9 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
   const others = rows.filter((r) => !(r.eventDate && r.eventDate >= today));
   const canva = est ? await canvaStatus(s.ctx, est.id) : null;
   const canvaDesigns = (await listCanvaDesigns(s.ctx, scope.establishmentIds, "affiche")).filter((d) => !d.posterId);
+  // v0.308 : vignettes des modèles avec les fonds d'affiche de la catégorie (le plus récent), au lieu du dessin générique.
+  const backgrounds = est && manage ? await backgroundsFor(s.ctx, est.id) : [];
+  const bgOf = (code: string) => backgrounds.filter((b) => b.theme === code);
   const one = (k: string) => { const v = sp[k]; return typeof v === "string" ? v.slice(0, 300) : null; };
   return (
     <>
@@ -61,14 +65,21 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
           </Card>
           <h2 className="mb-3 text-sm font-semibold text-muted">Modèles</h2>
           <div className="mb-6 grid grid-cols-3 gap-3 sm:grid-cols-4 xl:grid-cols-7">
-            {POSTER_TEMPLATES.map((t) => (
-              <ActionForm key={t.code} action={createPosterAction} hidden={{ establishmentId: est.id, template: t.code, format: "a4" }} className="space-y-0"
-                submit={<span className="flex w-full flex-col" data-template-thumb={t.code}>
-                  <PosterThumb fields={initialPoster(t).fields} style={initialPoster(t).style} photo={t.photo !== "aucune"} className="block aspect-[210/297] w-full" />
-                  <span className="truncate border-t border-border px-3 py-2 text-[13px] font-semibold text-fg">{t.label}</span>
-                </span>}
-                pending="Création…" buttonClass={tile} />
-            ))}
+            {POSTER_TEMPLATES.map((t) => {
+              const bgs = bgOf(t.code);
+              const start = initialPoster(t);
+              return (
+                <ActionForm key={t.code} action={createPosterAction} hidden={{ establishmentId: est.id, template: t.code, format: "a4", backgroundId: bgs[0]?.id ?? "" }} className="space-y-0"
+                  submit={<span className="flex w-full flex-col" data-template-thumb={t.code} data-template-background={bgs[0] ? "" : undefined}>
+                    <span className="relative block">
+                      <PosterThumb fields={start.fields} style={start.style} photo={!bgs[0] && t.photo !== "aucune"} background={bgs[0]?.thumbUrl} className="block aspect-[210/297] w-full" />
+                      {bgs.length > 1 && <span className="absolute right-1.5 top-1.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">{bgs.length} fonds</span>}
+                    </span>
+                    <span className="truncate border-t border-border px-3 py-2 text-[13px] font-semibold text-fg">{t.label}</span>
+                  </span>}
+                  pending="Création…" buttonClass={tile} />
+              );
+            })}
           </div>
         </>
       )}

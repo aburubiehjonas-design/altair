@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Affichage : polices en liste déroulante, 20 polices OFL de plus, vignettes des modèles avec les fonds de la catégorie (v0.308).
 - [x] Ma carte : police d'origine gardée (extraite du PDF), Annuler / Rétablir et Ctrl+Z / Ctrl+Y (v0.307).
 - [x] Fiche publique reliée à la fiche Google : lecture en direct, envoi des champs modifiés (description, téléphone, site, horaires) (v0.304).
 - [x] Avis Google : réponses à la minute (délai en minutes, lecture chaque minute), lien d'avis repris de la fiche, reprise des anciens avis au-delà de 1 000, Réputation paginée à 20, liste « Fiche Google » corrigée (v0.303).

@@ -81,7 +81,7 @@ export async function getPoster(ctx: AccessContext, id: string, dbx: DB = defaul
  * Nouvelle affiche depuis un modèle. Avec une date (et une heure), le haut de l'affiche est rempli (« Jeudi 10 décembre · 21 h ») :
  * « j'ai un match dans 2 jours » donne l'affiche en un geste. Le bas reprend le nom et l'adresse de la charte du Studio.
  */
-export async function createPoster(ctx: AccessContext, input: { establishmentId: string; template: string; date?: string | null; time?: string | null; format?: string | null; prompt?: string | null; today?: string }, dbx: DB = defaultDb): Promise<string> {
+export async function createPoster(ctx: AccessContext, input: { establishmentId: string; template: string; date?: string | null; time?: string | null; format?: string | null; prompt?: string | null; today?: string; backgroundId?: string | null }, dbx: DB = defaultDb): Promise<string> {
   assertPermission(ctx, "marketing.manage");
   const prompt = input.prompt?.trim().slice(0, PROMPT_MAX) || null;
   const reading = prompt ? readPrompt(prompt, input.today ?? new Date().toISOString().slice(0, 10)) : null;
@@ -91,6 +91,11 @@ export async function createPoster(ctx: AccessContext, input: { establishmentId:
   if (date && !isDate(date)) throw new PosterError("Date invalide.");
   if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new PosterError("Heure invalide (ex. 21:00).");
   const e = await requireEstablishment(ctx, input.establishmentId, dbx);
+  // v0.308 : modèle choisi avec un fond d'affiche (vignette de la catégorie) : l'affiche part avec ce fond.
+  let backgroundId: string | null = null;
+  if (input.backgroundId?.trim()) {
+    try { backgroundId = (await requireBackground(ctx, e.id, input.backgroundId.trim(), {}, dbx)).id; } catch (err) { if (err instanceof BackgroundError) throw new PosterError(err.message); throw err; }
+  }
   const brand = await getBrand(ctx, e.id, dbx);
   const footer = [brand.name, brand.contact].filter(Boolean).join(" · ");
   const start = initialPoster(t, { date, time, footer });
@@ -108,9 +113,9 @@ export async function createPoster(ctx: AccessContext, input: { establishmentId:
   return dbx.transaction(async (tx) => {
     const [r] = await tx.insert(P).values({
       organizationId: ctx.organizationId, establishmentId: e.id, template: doc.template, title: titleOf(fields, doc.template), fields, style: style as unknown as Record<string, unknown>,
-      format, orientation: doc.orientation, customSize: format === "libre" ? customSize : null, prompt, eventDate: doc.eventDate, createdBy: ctx.userId, updatedBy: ctx.userId,
+      format, orientation: doc.orientation, customSize: format === "libre" ? customSize : null, prompt, eventDate: doc.eventDate, backgroundId, createdBy: ctx.userId, updatedBy: ctx.userId,
     }).returning({ id: P.id });
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "poster.create", entityType: "marketing_poster", entityId: r!.id, after: { template: doc.template, date: doc.eventDate, format, prompt: !!prompt } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "poster.create", entityType: "marketing_poster", entityId: r!.id, after: { template: doc.template, date: doc.eventDate, format, prompt: !!prompt, backgroundId } });
     return r!.id;
   });
 }
