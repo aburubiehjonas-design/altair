@@ -61,7 +61,7 @@ describe("client Google Business Profile (aucun appel réel)", () => {
       expect(new URL(url).searchParams.get("readMask")).toBe("name,title,storefrontAddress,metadata");
       return res(200, { locations: [{ name: "locations/99", title: "Le Bistrot", storefrontAddress: { addressLines: ["1 rue X"], postalCode: "75001", locality: "Paris" } }] });
     };
-    expect(await listLocations("t", "accounts/1", locs)).toEqual([{ accountName: "accounts/1", locationName: "accounts/1/locations/99", title: "Le Bistrot", address: "1 rue X, 75001 Paris" }]);
+    expect(await listLocations("t", "accounts/1", locs)).toEqual([{ accountName: "accounts/1", locationName: "accounts/1/locations/99", title: "Le Bistrot", address: "1 rue X, 75001 Paris", reviewUri: null }]);
   });
 });
 

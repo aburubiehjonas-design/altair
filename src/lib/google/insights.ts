@@ -12,7 +12,7 @@
  * - Business Information v1 : GET /v1/locations/{id}?readMask=…
  * Les mêmes accès que les avis (demande d'accès Business Profile) sont nécessaires ; sans eux, Google répond quota 0.
  */
-import { GBP_INFO, GoogleError, classifyError, defaultFetcher, isLocationName, type GoogleFetcher } from "./business";
+import { GBP_INFO, GoogleError, classifyError, defaultFetcher, httpsUri, isLocationName, type GoogleFetcher } from "./business";
 
 export const GBP_PERF = "https://businessprofileperformance.googleapis.com/v1";
 
@@ -28,6 +28,8 @@ export interface GoogleKeyword { keyword: string; count: number | null; below: n
 export interface FicheInfo {
   title: string | null; phone: string | null; website: string | null; address: string | null; categories: string[];
   description: string | null; hours: string | null; openStatus: string | null; hasSpecialHours: boolean;
+  /** Lien « laisser un avis » et lien Google Maps de la fiche (metadata, v0.303). */
+  reviewUri?: string | null; mapsUri?: string | null;
 }
 export interface GoogleInsights {
   fetchedAt: string;
@@ -109,7 +111,7 @@ export async function fetchSearchKeywords(token: string, locationName: string, m
   }).filter((k) => k.keyword).sort((p, q2) => (q2.count ?? q2.below ?? 0) - (p.count ?? p.below ?? 0)).slice(0, 10);
 }
 
-const READ_MASK = "title,phoneNumbers,categories,storefrontAddress,websiteUri,regularHours,specialHours,profile,openInfo";
+const READ_MASK = "title,phoneNumbers,categories,storefrontAddress,websiteUri,regularHours,specialHours,profile,openInfo,metadata";
 const DAYS: Record<string, string> = { MONDAY: "lun.", TUESDAY: "mar.", WEDNESDAY: "mer.", THURSDAY: "jeu.", FRIDAY: "ven.", SATURDAY: "sam.", SUNDAY: "dim." };
 const hm = (t: unknown) => { const o = obj(t); return `${num(o.hours)} h${o.minutes ? ` ${String(num(o.minutes)).padStart(2, "0")}` : ""}`; };
 
@@ -135,6 +137,8 @@ export async function fetchFicheInfo(token: string, locationName: string, f: Goo
     hours,
     openStatus: str(obj(o.openInfo).status),
     hasSpecialHours: arr(obj(o.specialHours).specialHourPeriods).length > 0,
+    reviewUri: httpsUri(obj(o.metadata).newReviewUri),
+    mapsUri: httpsUri(obj(o.metadata).mapsUri),
   };
 }
 
