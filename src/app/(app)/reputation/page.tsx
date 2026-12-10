@@ -7,11 +7,14 @@ import { REVIEW_FILTERS, listReviews } from "@/lib/services/reputation";
 import { publicationsFor } from "@/lib/services/review-autopublish";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
+import { Pager } from "@/components/ui/pager";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { GoogleReplyBadge, Stars, fr1, frDay } from "./ui";
 
 export const metadata: Metadata = { title: "Réputation" };
+/** Avis affichés par page (v0.303, demande du porteur : éviter une page très longue). */
+const REVIEWS_PER_PAGE = 20;
 const LABEL: Record<string, string> = { a_repondre: "À répondre", negatifs: "Négatifs (1-2 ★)", tous: "Tous", transmis: "Transmis à moi" };
 const area = "min-h-24 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
 const small = "inline-flex h-11 items-center justify-center rounded-[10px] border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
@@ -24,12 +27,15 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
   const filter = REVIEW_FILTERS.find((f) => f === sp.f) ?? "tous";
   const manage = hasPermission(s.ctx, "reviews.manage");
   const theme = typeof sp.t === "string" && isTheme(sp.t) ? sp.t : undefined;
-  const { rows, stats, themes } = await listReviews(s.ctx, { selection: scope.selection, filter, theme }, today);
+  const { rows: all, stats, themes } = await listReviews(s.ctx, { selection: scope.selection, filter, theme }, today);
+  const pages = Math.max(1, Math.ceil(all.length / REVIEWS_PER_PAGE));
+  const page = Math.min(pages, Math.max(1, Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10) || 1));
+  const rows = all.slice((page - 1) * REVIEWS_PER_PAGE, page * REVIEWS_PER_PAGE);
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const pubs = await publicationsFor(s.ctx, rows.map((r) => r.id));
   const trend = stats.average90 && stats.averagePrevious90 ? Number(stats.average90.replace(".", "")) - Number(stats.averagePrevious90.replace(".", "")) : null;
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
-  const link = (f: string, t?: string) => `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}), ...(t ? { t } : {}) })}`;
+  const link = (f: string, t?: string, p = 1) => `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}), ...(t ? { t } : {}), ...(p > 1 ? { p: String(p) } : {}) })}`;
   const max = Math.max(1, ...stats.distribution.map((d) => d.count));
   return (
     <>
@@ -68,6 +74,8 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
               ))}</ul>
             </Card>
           )}
+          {all.length > 0 && <p className="mt-3 text-xs text-muted" data-reviews-range>Avis {(page - 1) * REVIEWS_PER_PAGE + 1} à {(page - 1) * REVIEWS_PER_PAGE + rows.length} sur {all.length}</p>}
+          <Pager page={page} pages={pages} href={(n) => link(filter, theme, n)} label="Pages des avis" className="mt-4" />
         </div>
         <div className="min-w-0 space-y-6">
           <Card>

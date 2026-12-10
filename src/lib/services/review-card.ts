@@ -12,6 +12,7 @@ import { isBleed } from "@/lib/affichage/rules";
 import { writeAudit } from "./audit";
 import { sniffMime } from "./employee-space";
 import { requireEstablishment } from "./scope";
+import { establishmentConnection, googleReviewUri } from "./google-connection";
 
 export class ReviewCardError extends Error {}
 const S = schema.reputationSettings;
@@ -37,7 +38,8 @@ export async function getReviewCard(ctx: AccessContext, establishmentId: string,
     .from(S).where(and(eq(S.establishmentId, establishmentId), eq(S.organizationId, ctx.organizationId)));
   const { studioLogo, ...defaults } = d;
   return {
-    card: parseCard(s?.card ?? null, defaults), defaults, saved: !!s?.card, reviewUrl: s?.reviewUrl ?? null,
+    card: parseCard(s?.card ?? null, defaults), defaults, saved: !!s?.card,
+    reviewUrl: googleReviewUri(await establishmentConnection(ctx.organizationId, establishmentId, dbx)) ?? s?.reviewUrl ?? null,
     logo: s?.logoMime ? ("carte" as const) : studioLogo ? ("studio" as const) : null,
   };
 }

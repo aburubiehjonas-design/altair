@@ -33,16 +33,18 @@ export class AutopublishError extends Error {}
 const A = schema.reviewAutopublish, P = schema.reviewPublications, V = schema.reviews;
 export { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, RETRY_DELAYS_MIN, PUBLISH_HOURS };
 export const LEVEL_KEYS: LevelKey[] = ["5", "4", "3", "2", "1"];
-/** Délais par défaut (heures) : le temps pour une personne de relire, plus long pour les avis négatifs. */
-export const DEFAULT_DELAYS: Record<LevelKey, number> = { "5": 1, "4": 2, "3": 12, "2": 24, "1": 48 };
-export const defaultLevels = (): AutopublishLevels => Object.fromEntries(LEVEL_KEYS.map((k) => [k, { enabled: false, delayHours: DEFAULT_DELAYS[k] }])) as AutopublishLevels;
+/** Délais par défaut (minutes) : le temps pour une personne de relire, plus long pour les avis négatifs. */
+export const DEFAULT_DELAYS: Record<LevelKey, number> = { "5": 60, "4": 120, "3": 720, "2": 1440, "1": 2880 };
+/** Délai maximal : 7 jours (en minutes). */
+export const MAX_DELAY_MINUTES = 10_080;
+export const defaultLevels = (): AutopublishLevels => Object.fromEntries(LEVEL_KEYS.map((k) => [k, { enabled: false, delayMinutes: DEFAULT_DELAYS[k] }])) as AutopublishLevels;
 const ALERT_ROLES: Role[] = ["owner", "admin", "director"];
 const bytes = (s: string) => Buffer.byteLength(s, "utf8");
 const parisHour = parisHourOf;
 
 const levelSchema = z.object({
   enabled: z.boolean(),
-  delayHours: z.union([z.number(), z.string()]).transform((v) => Number(v)).refine((v) => Number.isInteger(v) && v >= 0 && v <= 168, "Délai invalide (0 à 168 heures)."),
+  delayMinutes: z.union([z.number(), z.string()]).transform((v) => Number(v)).refine((v) => Number.isInteger(v) && v >= 0 && v <= MAX_DELAY_MINUTES, "Délai invalide (0 à 10 080 minutes, soit 7 jours)."),
 });
 const levelsSchema = z.object({ "1": levelSchema, "2": levelSchema, "3": levelSchema, "4": levelSchema, "5": levelSchema });
 
@@ -56,7 +58,16 @@ async function settingsRow(organizationId: string, establishmentId: string, dbx:
   const [r] = await dbx.select().from(A).where(and(eq(A.establishmentId, establishmentId), eq(A.organizationId, organizationId)));
   return r ?? null;
 }
-const levelsOf = (r: { levels: AutopublishLevels } | null): AutopublishLevels => ({ ...defaultLevels(), ...(r?.levels ?? {}) });
+/** Réglages enregistrés, délais en minutes (un réglage d'avant la v0.303 gardait `delayHours` : converti en minutes). */
+const levelsOf = (r: { levels: AutopublishLevels } | null): AutopublishLevels => {
+  const out = defaultLevels();
+  for (const k of LEVEL_KEYS) {
+    const v = (r?.levels as Record<string, { enabled?: boolean; delayMinutes?: number; delayHours?: number } | undefined> | undefined)?.[k];
+    if (!v) continue;
+    out[k] = { enabled: v.enabled === true, delayMinutes: typeof v.delayMinutes === "number" ? v.delayMinutes : typeof v.delayHours === "number" ? v.delayHours * 60 : DEFAULT_DELAYS[k] };
+  }
+  return out;
+};
 
 /** Réponse que la publication automatique enverrait pour un avis (règles effectives du moment). */
 async function draftFor(organizationId: string, establishmentId: string, review: { rating: number; author: string | null; text: string | null }, dbx: DB | Tx, policy?: EffectivePolicy) {
@@ -166,7 +177,7 @@ export async function scheduleAutoReplies(tx: Tx, ctx: AccessContext, establishm
     if (!lv.enabled || r.hasReply || r.createdAt.getTime() < from) continue;
     const d = await draftFor(ctx.organizationId, establishmentId, r, tx, policy);
     const blocked = d.blocked.length > 0 || d.tooLong;
-    const when = new Date(now.getTime() + lv.delayHours * 3_600_000);
+    const when = new Date(now.getTime() + lv.delayMinutes * 60_000);
     const [ins] = await tx.insert(P).values({
       organizationId: ctx.organizationId, establishmentId, reviewId: r.id, rating: r.rating, text: d.text,
       status: blocked ? "blocked" : "scheduled", scheduledFor: blocked ? null : when, nextAttemptAt: blocked ? null : when,

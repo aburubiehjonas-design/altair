@@ -21,6 +21,9 @@ const NOTICE_AUTO_ORG = "Publication automatique active sur Google pour au moins
 const NOTICE_PENDING = "Les réponses sont préparées à partir de modèles (sans IA : l'assistant IA n'est pas activé). ALTAIR ne publie rien sur Google, Meta ni Tripadvisor : l'accès à l'API Google n'est pas encore accordé (Réputation › Google).";
 const NOTICE_AUTO = "Publication automatique active sur Google pour certaines notes (voir plus bas). Les réponses sont générées par modèles (sans IA) ; un mot interdit bloque toujours la publication. Rien n'est publié sur Meta ni Tripadvisor.";
 
+/** « 0 min » → « dès sa lecture », 90 → « 1 h 30 », 45 → « 45 min ». */
+const delayLabel = (m: number) => (m === 0 ? "sa lecture, sans attendre" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`);
+
 export default async function ReplyRulesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("reviews.view");
   const sp = await searchParams;
@@ -152,7 +155,7 @@ function AutopublishSection({ estId, auto, manage, isDemo }: { estId: string; au
                     <li key={k} className="grid gap-3 lg:grid-cols-[200px_1fr]" data-auto-level={k}>
                       <div className="space-y-2">
                         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name={`auto_${k}`} defaultChecked={auto.levels[k].enabled} className="h-5 w-5" /> {k} ★ : publier</label>
-                        <div><Label htmlFor={`delay_${k}`}>Délai avant publication (heures)</Label><Input id={`delay_${k}`} name={`delay_${k}`} type="number" min={0} max={168} step={1} defaultValue={auto.levels[k].delayHours} /></div>
+                        <div><Label htmlFor={`delay_${k}`}>Délai avant publication (minutes)</Label><Input id={`delay_${k}`} name={`delay_${k}`} type="number" min={0} max={10080} step={1} defaultValue={auto.levels[k].delayMinutes} /></div>
                       </div>
                       <div className="min-w-0">
                         {(auto.previews[k].blocked.length > 0 || auto.previews[k].tooLong) && <Badge tone="danger">Bloquée : {auto.previews[k].tooLong ? "trop longue" : "mot interdit"}</Badge>}
@@ -163,7 +166,7 @@ function AutopublishSection({ estId, auto, manage, isDemo }: { estId: string; au
                     <p className="mt-1 text-xs text-muted">Inutile pour désactiver. Chaque réponse reprend le prénom, les thèmes de l&apos;avis et vos mots-clés.</p></div>
                 </ActionForm>
               ) : (
-                <ul className="space-y-1 text-sm">{LEVEL_KEYS.map((k) => <li key={k} data-auto-level={k}>{k} ★ : {auto.levels[k].enabled ? `publiée automatiquement après ${auto.levels[k].delayHours} h` : "non publiée"}</li>)}</ul>
+                <ul className="space-y-1 text-sm">{LEVEL_KEYS.map((k) => <li key={k} data-auto-level={k}>{k} ★ : {auto.levels[k].enabled ? `publiée automatiquement après ${delayLabel(auto.levels[k].delayMinutes)}` : "non publiée"}</li>)}</ul>
               )}
             </>
           )}
