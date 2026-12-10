@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePage, requestMeta } from "@/lib/auth/session";
 import {
-  AccountError, beginTotpEnrollment, cancelTotpEnrollment, changePassword, confirmTotpEnrollment, disableTotp, regenerateRecoveryCodes,
+  AccountError, beginTotpEnrollment, cancelTotpEnrollment, changeLogin, changePassword, confirmTotpEnrollment, disableTotp, regenerateRecoveryCodes,
 } from "@/lib/services/account";
 
 export type FormState = { status: "idle" | "success" | "error"; message: string | null };
@@ -33,6 +33,19 @@ export async function changePasswordAction(_p: FormState, f: FormData): Promise<
     await changePassword(s.user.id, { current: cur.data, next, keepSessionId: s.sessionId }, await requestMeta());
     revalidatePath("/profil");
     return { status: "success", message: "Mot de passe modifié. Vos autres sessions ont été fermées." } as FormState;
+  }, { status: "idle", message: null });
+}
+
+export async function changeLoginAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage();
+  const cur = pw.safeParse(f.get("current"));
+  if (!cur.success) return { status: "error", message: cur.error.issues[0]!.message };
+  return guard(async () => {
+    const r = await changeLogin(s.user.id, { current: cur.data, email: String(f.get("email") ?? ""), username: String(f.get("username") ?? "") }, await requestMeta());
+    revalidatePath("/profil");
+    revalidatePath("/administration");
+    const what = [r.emailChanged && "e-mail", r.usernameChanged && "nom d'utilisateur"].filter(Boolean).join(" et ");
+    return { status: "success", message: `Identifiant enregistré (${what}). Utilisez-le à votre prochaine connexion.` } as FormState;
   }, { status: "idle", message: null });
 }
 

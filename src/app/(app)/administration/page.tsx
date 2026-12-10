@@ -11,6 +11,8 @@ import { canDeleteHolding, canDeleteStructure } from "@/lib/services/structure-d
 import { getMfaPolicy, listMembers } from "@/lib/services/members";
 import { MembersCard } from "./members";
 import { normalizePacks } from "@/lib/modules/packs";
+import { getSecurityStatus } from "@/lib/services/account";
+import { LoginForm, PasswordForm } from "../profil/forms";
 
 export const metadata: Metadata = { title: "Administration" };
 
@@ -30,6 +32,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const members = hasPermission(s.ctx, "members.manage") ? await listMembers(s.ctx) : null;
   const mfa = members && mfaAvailable() ? await getMfaPolicy(s.ctx) : null;
   const canAudit = hasPermission(s.ctx, "audit.view");
+  // v0.303 : « Mon compte » ici aussi (Mon profil n'est plus dans le menu) : e-mail, nom d'utilisateur et mot de passe de connexion.
+  const me = await getSecurityStatus(s.user.id);
   return (
     <>
       <PageHeader eyebrow="ALTAIR Groupe" title="Structure et administration" description="Organisation → sociétés (et participations) → établissements. Toutes les données métier sont isolées par organisation."
@@ -37,6 +41,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {deleted === "1" && <div className="mb-6"><Alert tone="success" title="Établissement supprimé, avec toutes ses données." /></div>}
       {deleted === "societe" && <div className="mb-6"><Alert tone="success" title="Société supprimée, avec ses établissements et toutes leurs données." /></div>}
       {ests.length === 0 && canManage && <div className="mb-6" data-no-establishment><Alert tone="info" title="Votre compte n'a plus aucun établissement.">Créez une société (si besoin) puis un établissement ci-dessous : les modules d&apos;ALTAIR se rouvriront dès qu&apos;il existera.</Alert></div>}
+      <Card className="mb-6" data-my-account>
+        <CardTitle hint={s.user.platformAdmin ? "Compte administrateur ALTAIR" : "Votre propre compte"}>Mon compte</CardTitle>
+        <p className="mb-4 text-sm text-muted">Connecté en tant que <strong className="text-fg">{me.displayName}</strong> · {me.email}{me.username ? <> · nom d&apos;utilisateur <strong className="text-fg">{me.username}</strong></> : null}</p>
+        <div className="grid gap-6 md:grid-cols-2">
+          <div><p className="mb-3 text-[15px] font-semibold text-fg">E-mail et nom d&apos;utilisateur</p><LoginForm email={me.email} username={me.username} /></div>
+          <div><p className="mb-3 text-[15px] font-semibold text-fg">Mot de passe</p><PasswordForm /></div>
+        </div>
+      </Card>
       {/* Deux colonnes indépendantes : chaque carte suit directement celle du dessus, sans vide (05/12). */}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <div className="space-y-6">

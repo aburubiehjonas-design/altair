@@ -26,6 +26,16 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.311.0",
+    date: "2026-12-10",
+    title: "Mon compte : e-mail, nom d'utilisateur et suppression d'un membre",
+    highlights: [
+      { text: "Structure et administration : nouvelle carte « Mon compte » pour changer votre e-mail de connexion et votre mot de passe (votre mot de passe actuel est redemandé).", href: "/administration" },
+      { text: "Vous pouvez choisir un nom d'utilisateur et vous connecter avec lui au lieu de l'e-mail." },
+      { text: "Membres : un bouton « Supprimer le membre » sur chaque ligne, avec confirmation. Jamais vous-même ni le propriétaire du compte." },
+    ],
+  },
+  {
     version: "0.310.0",
     date: "2026-12-10",
     title: "Nouveau site public d'ALTAIR",

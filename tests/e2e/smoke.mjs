@@ -84,7 +84,7 @@ await step("icône d'un module : manifeste propre et retour sur le module après
 
 await step("mot de passe erroné refusé avec message", async () => {
   const { ctx, page } = await loginAs("demo.direction@altair.local", "mauvais-mot-de-passe-1");
-  await page.getByText("E-mail ou mot de passe incorrect.").waitFor();
+  await page.getByText("Identifiant ou mot de passe incorrect.").waitFor();
   await page.getByRole("link", { name: "Mot de passe oublié ?" }).click();
   await page.waitForURL(BASE + "/mot-de-passe-oublie");
   await page.locator("#email").fill("personne@exemple.invalid");

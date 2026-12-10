@@ -10,8 +10,8 @@ export function LoginForm({ suite }: { suite?: string | null }) {
     <form action={action} className="space-y-4" noValidate>
       {suite && <input type="hidden" name="suite" value={suite} />}
       <div>
-        <Label htmlFor="email" required>Adresse e-mail</Label>
-        <Input id="email" name="email" type="email" autoComplete="username" required defaultValue={state.email} aria-invalid={!!state.error} />
+        <Label htmlFor="email" required>E-mail ou nom d&apos;utilisateur</Label>
+        <Input id="email" name="email" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="username" required defaultValue={state.email} aria-invalid={!!state.error} />
       </div>
       <div>
         <Label htmlFor="password" required>Mot de passe</Label>
