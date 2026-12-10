@@ -93,6 +93,8 @@ describe("site public : contenu", () => {
     expect(readFileSync("src/app/decouvrir/layout.tsx", "utf8")).toContain("robots: { index: true, follow: true }");
     expect(readFileSync("src/app/layout.tsx", "utf8")).toContain("robots: { index: false, follow: false }");
     expect(readFileSync("src/app/robots.ts", "utf8")).toContain('disallow: ["/"]');
+    // v0.316 : le plan du site et les fichiers d'affichage doivent rester lisibles par Google malgré « Disallow: / ».
+    for (const path of ['"/sitemap.xml"', '"/_next/static/"']) expect(readFileSync("src/app/robots.ts", "utf8")).toContain(path);
     expect(readFileSync("src/app/decouvrir/layout.tsx", "utf8")).toContain('verification: { google: "Olm8kMPRwORjKMYzd2WNXpEaLp2RrclNl-7MdP4WDTQ" }');
   });
 });

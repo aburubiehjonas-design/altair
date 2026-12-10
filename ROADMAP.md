@@ -1,5 +1,6 @@
 # Feuille de route
 
+**10/12/2026 (v0.316)** : site public, `robots.txt` autorise le plan du site et les fichiers d'affichage.
 **10/12/2026 (v0.315)** : Base Achats, familles en lot ; « Tout afficher » sur chaque liste paginée.
 **10/12/2026 (v0.314)** : site public, balise de vérification Google Search Console.
 **10/12/2026 (v0.313)** : Affichage, 20 polices de plus en liste déroulante, vignettes des modèles avec les fonds d'affiche de la catégorie.
