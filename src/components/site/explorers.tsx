@@ -1,0 +1,95 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { ArrowRight, Check } from "lucide-react";
+import { MODULES, ROLES, moduleBySlug, type RoleGroup } from "@/lib/site/catalog";
+import { SiteIcon } from "./icons";
+
+/**
+ * Explorateur de l'écosystème (accueil) : un onglet par module en service, la capture réelle change avec lui.
+ * Défilement automatique doux, arrêté dès que le visiteur survole, touche ou choisit un onglet.
+ */
+export function ModuleExplorer() {
+  const [i, setI] = useState(0);
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    if (!auto || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setI((v) => (v + 1) % MODULES.length), 5200);
+    return () => clearInterval(t);
+  }, [auto]);
+  const m = MODULES[i] ?? MODULES[0]!;
+  return (
+    <div onPointerEnter={() => setAuto(false)} onFocusCapture={() => setAuto(false)}>
+      <div role="tablist" aria-label="Modules ALTAIR" className="mx-auto flex max-w-full gap-1.5 overflow-x-auto rounded-full border border-border bg-surface p-1.5 shadow-xs sm:w-fit">
+        {MODULES.map((mod, k) => (
+          <button key={mod.slug} type="button" role="tab" aria-selected={k === i} aria-controls="explorer-panel" onClick={() => { setI(k); setAuto(false); }}
+            className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-all duration-300 ${k === i ? "text-white shadow-pop" : "text-muted hover:text-fg"}`} style={k === i ? { background: mod.color } : undefined}>
+            <SiteIcon name={mod.icon} className="h-4 w-4" />{mod.name}
+          </button>
+        ))}
+      </div>
+      <div id="explorer-panel" role="tabpanel" className="mt-10 grid items-center gap-10 lg:grid-cols-[1fr_1.55fr]">
+        <div key={m.slug} className="st-tab-in">
+          <p className="font-display text-sm font-semibold uppercase tracking-[0.14em]" style={{ color: m.color }}>{m.name}</p>
+          <h3 className="st-h3 mt-3 !text-[clamp(1.7rem,3vw,2.5rem)]">{m.tagline}</h3>
+          <p className="mt-4 text-base leading-relaxed text-muted">{m.intro}</p>
+          <ul className="mt-6 space-y-2.5">
+            {m.features.slice(0, 4).map((f) => <li key={f.title} className="flex gap-3 text-sm"><span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-white" style={{ background: m.color }}><Check className="h-3 w-3" aria-hidden /></span><span><b className="font-semibold">{f.title}.</b> <span className="text-muted">{f.text}</span></span></li>)}
+          </ul>
+          <Link href={`/decouvrir/modules/${m.slug}`} className="st-link mt-7">Découvrir {m.name}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+        </div>
+        <div className="relative">
+          <div aria-hidden className="absolute -inset-6 -z-10 rounded-[40px] opacity-70 blur-3xl" style={{ background: m.soft }} />
+          <figure className="st-browser">
+            <div className="st-browser-bar" aria-hidden><i /><i /><i /><span>altair</span></div>
+            {/* Toutes les captures sont empilées : le changement d'onglet est un fondu, sans image blanche. */}
+            <div className="relative aspect-[16/10]">
+              {MODULES.map((mod, k) => <img key={mod.slug} src={mod.shots.desktop.src} alt={k === i ? mod.shots.desktop.alt : ""} aria-hidden={k !== i} width={1600} height={1000} loading="lazy" decoding="async" className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700 ${k === i ? "opacity-100" : "opacity-0"}`} />)}
+            </div>
+          </figure>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const GROUPS: RoleGroup[] = ["Direction", "Salle et cuisine", "Gestion", "Groupe"];
+
+/** « Quel est votre métier ? » : la présentation s'adapte au métier choisi, avec les seules fonctions en service. */
+export function RoleExplorer({ compact = false }: { compact?: boolean }) {
+  const [id, setId] = useState("patron");
+  const role = ROLES.find((r) => r.id === id) ?? ROLES[0]!;
+  return (
+    <div className="grid gap-8 lg:grid-cols-[1fr_1.3fr] lg:items-start">
+      <div className="space-y-5">
+        {GROUPS.map((g) => (
+          <fieldset key={g}>
+            <legend className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{g}</legend>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {ROLES.filter((r) => r.group === g).map((r) => (
+                <button key={r.id} type="button" aria-pressed={r.id === id} onClick={() => setId(r.id)}
+                  className={`h-10 rounded-full border px-4 text-sm font-medium transition-all duration-200 ${r.id === id ? "border-accent bg-accent text-white shadow-accent" : "border-border bg-surface hover:-translate-y-0.5 hover:border-border-strong"}`}>{r.label}</button>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+      </div>
+      <div key={role.id} className="st-tab-in st-card st-spot p-6 sm:p-9" aria-live="polite">
+        <p className="st-eyebrow">{role.label}</p>
+        <p className="st-h3 mt-3 font-display">{role.headline}</p>
+        <ul className="mt-7 space-y-4">
+          {role.day.map((d, k) => {
+            const mod = moduleBySlug(d.module)!;
+            return (
+              <li key={k} className="flex gap-4">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl" style={{ background: mod.soft, color: mod.color }}><SiteIcon name={mod.icon} className="h-5 w-5" /></span>
+                <div><p className="text-xs font-semibold uppercase tracking-[0.1em]" style={{ color: mod.color }}>{mod.name}</p><p className="mt-0.5 text-[15px] leading-relaxed">{d.text}</p></div>
+              </li>
+            );
+          })}
+        </ul>
+        {compact && <Link href="/decouvrir/metiers" className="st-link mt-8">Tous les métiers<ArrowRight className="h-4 w-4" aria-hidden /></Link>}
+      </div>
+    </div>
+  );
+}

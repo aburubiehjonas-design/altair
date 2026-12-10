@@ -1,0 +1,97 @@
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { APPS, COMING_SOON, FAQ, MODULES, ROLES, SECURITY, moduleBySlug } from "@/lib/site/catalog";
+import { CATEGORIES, PRICES_CHECKED, lowestRef, pricedRefs } from "@/lib/site/competitors";
+import { ALL_SITE_PATHS } from "@/lib/site/nav";
+import { computeSavings, formatEuros, lineMonthly } from "@/lib/site/savings";
+import { PACKS } from "@/lib/modules/packs";
+
+const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
+const SITE_FILES = [...walk("src/app/decouvrir"), ...walk("src/components/site"), ...walk("src/lib/site")];
+const SITE_TEXT = SITE_FILES.map((f) => readFileSync(f, "utf8")).join("\n");
+
+// Site public (v0.310) : règles posées par le porteur le 10/12/2026.
+describe("site public : calculateur d'économies", () => {
+  it("additionne des centimes entiers, selon la base de facturation", () => {
+    expect(lineMonthly({ category: "planning", cents: 6800, unit: "site" }, 3, 40)).toBe(20400);
+    expect(lineMonthly({ category: "pointeuse", cents: 200, unit: "employee" }, 3, 40)).toBe(8000);
+    expect(lineMonthly({ category: "graphisme", cents: 1200, unit: "account" }, 3, 40)).toBe(1200);
+    const r = computeSavings({ restaurants: 1, employees: 10, lines: [{ category: "haccp", cents: 1999, unit: "site" }, { category: "pointeuse", cents: 200, unit: "employee" }] });
+    expect(r.monthlyCents).toBe(3999);
+    expect(r.yearlyCents).toBe(47988);
+    expect(r.fiveYearsCents).toBe(239940);
+    expect(r.tenYearsCents).toBe(479880);
+    expect(r.altairCents).toBe(0);
+    expect(Number.isInteger(r.tenYearsCents)).toBe(true);
+  });
+  it("ne compte jamais deux fois le même besoin et borne les saisies", () => {
+    const r = computeSavings({ restaurants: -4, employees: Number.NaN, lines: [{ category: "haccp", cents: 1999, unit: "site" }, { category: "haccp", cents: 5500, unit: "site" }] });
+    expect(r.lines).toHaveLength(1);
+    expect(r.monthlyCents).toBe(1999);
+  });
+  it("écrit les montants à la française sans flottant", () => {
+    expect(formatEuros(1999)).toBe("19,99\u00a0€");
+    expect(formatEuros(249588)).toBe("2\u202f495,88\u00a0€");
+    expect(formatEuros(6800)).toBe("68\u00a0€");
+  });
+});
+
+describe("site public : prix des logiciels du marché", () => {
+  it("chaque prix a une source, des conditions et une date de relevé ; « sur devis » n'est jamais chiffré", () => {
+    expect(PRICES_CHECKED).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    for (const c of CATEGORIES) {
+      expect(pricedRefs(c).length).toBeGreaterThan(0);
+      expect(c.covered.length).toBeGreaterThan(20);
+      expect(c.notCovered.length).toBeGreaterThan(10);
+      expect(moduleBySlug(c.moduleSlug)).toBeDefined();
+      for (const r of c.refs) {
+        expect(r.source).toMatch(/^https:\/\//);
+        expect(r.conditions.length).toBeGreaterThan(5);
+        if (r.cents !== null) { expect(Number.isInteger(r.cents)).toBe(true); expect(r.cents).toBeGreaterThan(0); }
+      }
+      expect(lowestRef(c).cents).toBe(Math.min(...pricedRefs(c).map((r) => r.cents)));
+    }
+  });
+});
+
+describe("site public : contenu", () => {
+  it("ne présente comme disponibles que les modules en service (packs) et l'administration", () => {
+    const packLabels = PACKS.map((p) => p.label);
+    for (const m of MODULES.filter((x) => x.slug !== "multi-etablissements")) expect(packLabels).toContain(m.name);
+    const live = MODULES.map((m) => m.name);
+    for (const c of COMING_SOON) expect(live).not.toContain(c.name);
+  });
+  it("chaque capture, icône d'application et page citée existe", () => {
+    for (const m of MODULES) for (const s of [m.shots.desktop, m.shots.phone, ...(m.shots.tablet ? [m.shots.tablet] : []), ...m.shots.extra]) { expect(existsSync(join("public", s.src)), s.src).toBe(true); expect(s.alt.length).toBeGreaterThan(10); }
+    for (const a of APPS) expect(existsSync(join("public", a.icon)), a.icon).toBe(true);
+    for (const p of ALL_SITE_PATHS) {
+      const dir = p.includes("/modules/") ? "src/app/decouvrir/modules/[slug]" : join("src/app", p);
+      expect(existsSync(join(dir, "page.tsx")), p).toBe(true);
+    }
+  });
+  it("aucun lien interne du site ne pointe vers une page absente", () => {
+    const known = new Set([...ALL_SITE_PATHS, "/login", "/inscription", "/cgu", "/confidentialite"]);
+    const hrefs = [...SITE_TEXT.matchAll(/href="(\/[^"#]*)"/g)].map((m) => m[1]!);
+    expect(hrefs.length).toBeGreaterThan(10);
+    for (const h of hrefs) expect(known.has(h) || existsSync(join("public", h)), h).toBe(true);
+  });
+  it("les métiers renvoient à des modules en service", () => {
+    expect(ROLES.length).toBe(16);
+    for (const r of ROLES) for (const d of r.day) expect(moduleBySlug(d.module)).toBeDefined();
+    expect(FAQ.length).toBeGreaterThan(8);
+    expect(SECURITY.length).toBeGreaterThan(6);
+  });
+  it("respecte les décisions du porteur : ni restaurant pilote, ni double authentification, ni nombre de membres, ni thème sombre", () => {
+    expect(SITE_TEXT).not.toMatch(/Soleil d.Or/i);
+    expect(SITE_TEXT).not.toMatch(/double authentification|2FA/i);
+    expect(SITE_TEXT).not.toMatch(/\bdark:/);
+    expect(SITE_TEXT).not.toMatch(/\d+\s+(restaurants|membres|établissements) (nous font confiance|utilisent)/i);
+    expect(SITE_TEXT).not.toMatch(/certifié|ISO 27001|SOC ?2/i);
+  });
+  it("le site public est ouvert aux moteurs de recherche, l'application ne l'est pas", () => {
+    expect(readFileSync("src/app/decouvrir/layout.tsx", "utf8")).toContain("robots: { index: true, follow: true }");
+    expect(readFileSync("src/app/layout.tsx", "utf8")).toContain("robots: { index: false, follow: false }");
+    expect(readFileSync("src/app/robots.ts", "utf8")).toContain('disallow: ["/"]');
+  });
+});

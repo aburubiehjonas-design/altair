@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Site public refait : accueil, pages modules, métiers, groupes, comparateur sourcé, calculateur, démonstration sans compte, sécurité, FAQ ; ouvert à Google (v0.310).
+- [ ] Site public : relire les prix du comparateur (`src/lib/site/competitors.ts`) chaque trimestre et à chaque changement d'offre d'un éditeur.
 - [x] Admin ALTAIR : icône de chaque famille de produits choisie dans la Base Achats, affichée chez tous les restaurants (v0.308).
 - [x] Admin ALTAIR : changer de restaurant sous le logo (tous les clients), équipe avec pôle Marketing et restaurants confiés, sans Administration (v0.307).
 - [x] Fiche publique reliée à la fiche Google : lecture en direct, envoi des champs modifiés (description, téléphone, site, horaires) (v0.304).
