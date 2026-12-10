@@ -44,6 +44,16 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.304.0",
+    date: "2026-12-10",
+    title: "Référencement : la fiche publique modifie votre fiche Google",
+    highlights: [
+      { text: "Fiche publique : votre fiche Google s'affiche telle quelle (description, téléphone, site, horaires)." },
+      { text: "Modifiez puis « Enregistrer et mettre à jour Google » : les changements partent directement sur votre fiche Google." },
+      { text: "Horaires : deux plages par jour (midi et soir), fermeture après minuit possible." },
+    ],
+  },
+  {
     version: "0.303.0",
     date: "2026-12-10",
     title: "Avis Google : réponses à la minute, lien d'avis automatique, tous les anciens avis",

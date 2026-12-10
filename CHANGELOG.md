@@ -15,10 +15,20 @@
 - **Équipe Admin ALTAIR** : pôle **Marketing** (`users.platform_marketing`) ; **restaurants confiés** par membre (`users.platform_clients`, null = tous ceux de ses pôles) dans l'onglet Équipe ; retrait = sessions et assistances du membre fermées, journal `platform.team_clients`. Liste des clients, fiche, assistance, supervision et inventaires respectent la sélection (`clientInScope(access, packs, orgId)`).
 - **Assistance d'un membre de pôle** : seuls les modules du client qui sont dans ses pôles sont visibles, sans l'Administration du client (`viewOf`, `ModuleView.core`) ; le choix des modules du client lui est refusé ; un client qui ne lui est plus confié ferme la session.
 - Migration 0180 (`platform_marketing`, `platform_clients`, colonnes de `users`, pas de nouvelle table). Tests : `platform-switcher` (intégration), `org-switcher` (unitaire).
+
 ## [0.306.0] — 10/12/2026 — RH & Planning : la ligne RH tout en bas
 
 ### Modifié (Jonas, 10/12/2026 : « RH & Planning, ligne RH tout en bas »)
 - Menu de la catégorie RH & Planning (`src/lib/shell/categories.ts`) : l'entrée « RH » (module `rh-suivi`, `/rh`) passe en dernière position. Ordre : Planning, Équipe, Pointeuse, (Challenges), RH. Aucune migration.
+
+## [0.304.0] — 10/12/2026 — Référencement : la fiche publique modifie votre fiche Google
+
+### Ajouté (Jonas, 10/12/2026 : « dans Fiche publique, mettre la fiche Google avec les infos mises sur Google, à moi de modifier, et si j'enregistre ça change sur la fiche Google directement »)
+- **Référencement › Fiche publique**, établissement relié à une fiche Google : description, téléphone, site internet et **horaires** sont lus en direct chez Google (`readFiche`, Business Information `locations.get`) ; nom, adresse et catégories Google affichés en lecture.
+- **Horaires sur Google** : 2 plages par jour (midi et soir), jour vide = fermé, fermeture après minuit = le lendemain, minuit = 24:00.
+- **Enregistrer et mettre à jour Google** : la fiche ALTAIR est enregistrée, puis seuls les champs modifiés par rapport à la fiche Google (relue juste avant) partent chez Google (`locations.patch`, masque `profile.description`, `phoneNumbers.primaryPhone`, `websiteUri`, `regularHours`). Refus de Google : message clair, rien de changé chez Google. Audit `google.fiche_update` (avant / après). « Ma fiche » relit la fiche à la synchronisation suivante.
+- Sans fiche Google reliée : page inchangée. Organisation de démonstration : aucun appel.
+- Services `src/lib/google/fiche-edit.ts`, `src/lib/services/google-fiche-edit.ts` ; tests `google-fiche-edit` (unitaires et intégration, faux Google). Aucune migration.
 
 ## [0.303.0] — 10/12/2026 — Avis Google : réponses à la minute, lien d'avis automatique, tous les anciens avis
 

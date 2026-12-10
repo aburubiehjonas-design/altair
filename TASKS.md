@@ -4,6 +4,7 @@
 
 - [x] Admin ALTAIR : icône de chaque famille de produits choisie dans la Base Achats, affichée chez tous les restaurants (v0.308).
 - [x] Admin ALTAIR : changer de restaurant sous le logo (tous les clients), équipe avec pôle Marketing et restaurants confiés, sans Administration (v0.307).
+- [x] Fiche publique reliée à la fiche Google : lecture en direct, envoi des champs modifiés (description, téléphone, site, horaires) (v0.304).
 - [x] Avis Google : réponses à la minute (délai en minutes, lecture chaque minute), lien d'avis repris de la fiche, reprise des anciens avis au-delà de 1 000, Réputation paginée à 20, liste « Fiche Google » corrigée (v0.303).
 - [x] Base Achats par établissement : fournisseurs (pastilles), prix propres, mercuriale pour les établissements cochés, produits communs (v0.302).
 - [x] Achats : panier au téléphone sans défilement horizontal, date de livraison en un seul bouton (jours livrables seulement), un seul en-tête (v0.301).

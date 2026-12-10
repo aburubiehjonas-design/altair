@@ -514,3 +514,9 @@
 - Contexte : le porteur veut, depuis son compte ALTAIR, passer d'un restaurant inscrit à l'autre par le menu sous le logo, et donner à chaque membre de son équipe (RH, HACCP, Achats, Marketing…) sa connexion, ses modules et les restaurants qu'il lui confie, sans jamais le côté administrateur.
 - Décision : pas de second mécanisme d'accès. Choisir un client ouvre la session d'assistance existante (ADR-222 : session sur le propriétaire, `impersonator_user_id`, 2 h, bandeau, journal du client) ; passer d'un client à l'autre ferme l'une et ouvre l'autre ; « Mon compte » reprend la session gardée à part. Un membre de pôle voit les clients de ses modules, restreints par `users.platform_clients` (null = tous) ; en assistance, la vue du client est réduite à ses pôles et sans le socle Administration (`ModuleView.core = false`), vérifié à chaque requête (`currentSession`).
 - Conséquences : toute visite reste tracée dans le journal du client ; aucun droit de plateforme n'est porté par la session d'assistance ; l'unité confiée est le compte client (pas l'établissement) ; retirer un client à un membre ferme ses assistances en cours.
+
+## ADR-250 — Fiche publique : Google est la source quand la fiche est reliée (v0.304, 10/12/2026)
+
+- Contexte : le porteur veut voir et modifier sa fiche Google depuis Référencement, l'enregistrement changeant la fiche Google.
+- Décision : établissement relié = description, téléphone, site et horaires lus en direct chez Google (pas de copie gardée) ; à l'enregistrement, fiche ALTAIR enregistrée puis PATCH Google des seuls champs différents de la fiche relue juste avant. Nom, adresse, catégories en lecture seule. Établissement non relié : comportement d'avant.
+- Conséquences : un appel Google par affichage de la page ; un refus Google laisse la fiche ALTAIR enregistrée et le dit ; audit des champs envoyés (K-390).
