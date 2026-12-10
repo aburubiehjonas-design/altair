@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.301.0] — 10/12/2026 — Achats : panier tout dans l'écran du téléphone
+
+### Modifié (Jonas, 10/12/2026 : « mettre réception avec bouton pas afficher comme ça et rendre tout sur l'écran du mobile pour minimaliste et éviter d'avoir à bouger »)
+- **Date de livraison du panier** (`/achats/catalogue`, `shop.tsx`) : un seul bouton « Livraison ven. 11/12 » ; touché, il ouvre seulement les jours livrables du fournisseur (4 par ligne), le choix le referme. La grille de 14 jours avec jours barrés et la phrase d'aide disparaissent.
+- **Plus de défilement horizontal** : la grille du panier passe en `grid-cols-1` (minmax(0,1fr)) avec `min-w-0` ; un nom long (fournisseur ou récapitulatif, en `truncate`) élargissait toute la colonne au-delà de l'écran.
+- Ligne produit : nom et prix en haut, conditionnement · prix unitaire sur une ligne, boutons − / + dessous (tient dans 375 px).
+- Un seul en-tête « ← Mon panier » : le titre « Commander » est masqué quand le panier est ouvert (`:root:has([data-cart]) [data-module-header]`).
+- Messages raccourcis (numéro client manquant, « Ajouter un commentaire ») ; l'encart Recommandation n'apparaît que s'il manque un produit proposé.
+- e2e : panier au téléphone sans défilement horizontal avec un nom très long, jours fermés tant que le bouton n'est pas touché. Aucune migration.
+
 ## [0.300.0] — 10/12/2026 — Achats : frais de livraison par fournisseur et TVA 20 %
 
 ### Ajouté (Jonas, 10/12/2026 : « 20% mais me laisser choisir pour chaque fournisseur si oui ou non frais de livraison et combien »)

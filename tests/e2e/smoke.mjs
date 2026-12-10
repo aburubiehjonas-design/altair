@@ -1224,6 +1224,21 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow2 <= 1, `commande : pas de défilement horizontal (${overflow2} px)`);
   await p.click("button:has-text('Supprimer le brouillon')");
+  // Panier au téléphone (v0.301) : tout tient dans la largeur, même avec un nom de fournisseur très long ; date = un seul bouton.
+  await p.goto(BASE + "/achats/catalogue");
+  if (await p.locator("[data-catalog]").count()) {
+    await p.locator("[data-add]").first().click();
+    await p.locator("[data-cart-banner]").click();
+    await p.locator("[data-cart-supplier]").first().waitFor();
+    assert.equal(await p.locator("[data-module-header]").isVisible(), false, "un seul en-tête dans le panier");
+    assert.equal(await p.locator("[data-cart-day]").count(), 0, "jours fermés tant que le bouton n'est pas touché");
+    await p.evaluate(() => { for (const el of document.querySelectorAll("[data-cart-supplier] .truncate, [data-cart-summary] li .truncate")) el.textContent = "Fournisseur au nom vraiment très long pour vérifier la largeur du téléphone"; });
+    await p.locator("[data-cart-date-button]").first().click();
+    await p.locator('[data-cart-day][aria-pressed="true"]').first().waitFor();
+    const overflow3 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow3 <= 1, `panier : pas de défilement horizontal (${overflow3} px)`);
+    await p.locator("[data-cart] button[aria-label^='Retirer un']").first().click();
+  }
   await ctx.close();
 });
 
@@ -1241,11 +1256,11 @@ await step("ordinateur : module Achats (menu en sections, panier à droite, date
     await p.locator("[data-add]").first().click();
     await p.locator("[data-cart-open]").click();
     await p.locator("[data-cart-summary]").getByText("Récapitulatif").waitFor();
-    // v0.256 : la date proposée est un jour livrable, sélectionné ; les jours impossibles sont désactivés.
+    // v0.301 : la date est un seul bouton ; il ouvre seulement les jours livrables, la date proposée y est sélectionnée.
     const delivery = p.locator("[data-cart-delivery]").first();
+    await delivery.locator("[data-cart-date-button]").click();
     await delivery.locator('[data-cart-day][aria-pressed="true"][data-ok="1"]').waitFor();
-    const off = delivery.locator('[data-cart-day][data-ok="0"]');
-    if (await off.count()) assert.ok(await off.first().isDisabled(), "jour impossible non cliquable");
+    assert.equal(await delivery.locator('[data-cart-day][data-ok="0"]').count(), 0, "aucun jour impossible proposé");
     await shot(p, "18a-panier-ordinateur");
     await p.getByRole("button", { name: /Ajouter d.autres produits/ }).click();
     await p.locator("[data-catalog]").waitFor();

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, Truck, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, Truck, X } from "lucide-react";
 import { WEEKDAYS, deliveryCalendar, isDeliverable, isoWeekdayOf, orderForDeliveryLabel } from "@/lib/purchasing/order-day";
 import { familyIcon } from "@/lib/purchasing/product-images";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
@@ -187,12 +187,12 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
 
   if (open) return (
     <div className="pb-32 lg:pb-10" role="region" aria-label="Mon panier" data-cart>
-      <div className="mb-5 flex items-center gap-3">
-        <button type="button" onClick={() => setOpen(false)} aria-label="Revenir aux produits" className="grid h-11 w-11 place-items-center rounded-full hover:bg-surface-2"><ArrowLeft className="h-6 w-6" /></button>
-        <h2 className="text-2xl font-bold tracking-tight">Mon panier</h2>
+      <div className="mb-4 flex items-center gap-2" data-cart-header>
+        <button type="button" onClick={() => setOpen(false)} aria-label="Revenir aux produits" className="-ml-1 grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-surface-2 touch-manipulation"><ArrowLeft className="h-6 w-6" /></button>
+        <h2 className="text-[26px] font-bold leading-tight tracking-tight">Mon panier</h2>
       </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
+        <div className="min-w-0 space-y-4 sm:space-y-5">
           {!groups.length && <p className="rounded-2xl border border-dashed border-border bg-surface py-10 text-center text-sm text-muted">Le panier est vide.</p>}
           {groups.map((g) => {
             const progress = minimumProgress(g.ht.toFixed(), g.s.minOrderHt);
@@ -201,11 +201,13 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
             const o = optOf(g.s.id);
             const rhythm = { deliveryDays: g.s.deliveryDays, cutoff: g.s.cutoff, leadTimeDays: g.s.leadTimeDays };
             const cal = deliveryCalendar(today, time, rhythm);
+            const possible = cal.filter((c) => c.ok);
+            const dateOk = !!o.date && possible.some((c) => c.date === o.date);
             const pairs = orderForDeliveryLabel(rhythm);
             const missing = items.filter((it) => it.suggested && (it.cheapest ?? it.offers[0]?.supplierId) === g.s.id
               && !g.lines.some((x) => x.it.itemId === it.itemId && new D(x.line.amount).gte(it.suggested!)) && !cart.some((l) => l.itemId === it.itemId && l.supplierId !== g.s.id));
             return (
-              <section key={g.s.id} className="rounded-3xl border border-border bg-surface p-5 shadow-xs" data-cart-supplier={g.s.name}>
+              <section key={g.s.id} className="min-w-0 rounded-3xl border border-border bg-surface p-4 shadow-xs sm:p-5" data-cart-supplier={g.s.name}>
                 <div className="flex items-center gap-3">
                   <SupplierAvatar id={g.s.id} name={g.s.name} logo={g.s.logo} />
                   {central ? <Link href={`/fournisseurs/${g.s.id}`} className="min-w-0 flex-1 truncate text-lg font-bold text-accent underline-offset-4 hover:underline">{g.s.name}</Link> : <span className="min-w-0 flex-1 truncate text-lg font-bold">{g.s.name}</span>}
@@ -216,22 +218,31 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
                   {g.s.cutoff && <span className={g.s.cutoffPassed ? "text-warning" : ""}>· commander avant {g.s.cutoff}{left !== null && left > 0 ? ` (${cutoffLabel(left)})` : g.s.cutoffPassed ? " : heure passée" : ""}</span>}
                 </p>
                 {progress && g.s.minOrderHt && <MinimumBar progress={progress} min={g.s.minOrderHt} className="mt-3" />}
-                <div className="mt-4 rounded-2xl bg-surface-2/60 p-3" data-cart-delivery>
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-[13px] font-semibold">Livraison prévue : <span className={o.date && cal.some((c) => c.date === o.date && c.ok) ? "text-fg" : "text-danger"}>{o.date ? dayLabel(o.date) : "à choisir"}</span></p>
-                    {pairs && <p className="text-[12px] font-medium text-accent" data-cart-rhythm>Commande {pairs}{g.s.cutoff ? ` · avant ${g.s.cutoff.replace(":00", " h").replace(":", " h ")}` : ""}</p>}
-                  </div>
-                  <div className="mt-2 grid grid-cols-7 gap-1.5" role="group" aria-label={`Date de livraison ${g.s.name}`}>
-                    {cal.map((c) => (
-                      <button key={c.date} type="button" disabled={!c.ok} aria-pressed={o.date === c.date} onClick={() => setOpt(g.s.id, { date: c.date })}
-                        title={c.ok ? `Livraison possible le ${dayLabel(c.date)}` : "Livraison impossible ce jour-là"} data-cart-day={c.date} data-ok={c.ok ? "1" : "0"}
-                        className={cn("flex h-12 flex-col items-center justify-center rounded-xl border text-[11px] leading-tight touch-manipulation",
-                          o.date === c.date ? "border-accent bg-accent text-white" : c.ok ? "border-success/40 bg-surface font-semibold text-fg hover:border-accent" : "cursor-not-allowed border-transparent bg-surface-2 text-muted/60 line-through")}>
-                        <span>{WEEKDAYS[isoWeekdayOf(c.date) - 1]!.short}</span><span className="num text-[13px]">{Number(c.date.slice(8, 10))}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-2 text-[12px] text-muted">{cal.some((c) => c.ok) ? "Jours en clair : livraison possible si vous commandez maintenant. Jours barrés : impossible chez ce fournisseur." : "Aucune livraison possible dans les 14 prochains jours d'après les réglages de ce fournisseur."}</p>
+                {/* Date de livraison (v0.301, demande du porteur) : un seul bouton ; il ouvre les jours où ce fournisseur peut livrer. */}
+                <div className="mt-3" data-cart-delivery>
+                  <button type="button" onClick={() => setOpt(g.s.id, { pick: !o.pick })} aria-expanded={!!o.pick} data-cart-date-button
+                    className={cn("flex h-12 w-full items-center gap-3 rounded-2xl border bg-surface-2/60 px-3 text-left touch-manipulation", dateOk ? "border-transparent" : "border-danger/40")}>
+                    <CalendarDays className="h-5 w-5 shrink-0 text-accent" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate text-[14px]"><span className="text-muted">Livraison </span><b className={dateOk ? "text-fg" : "text-danger"}>{o.date ? dayLabel(o.date) : "à choisir"}</b></span>
+                    <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted transition-transform", o.pick && "rotate-180")} aria-hidden />
+                  </button>
+                  {o.pick && (
+                    <div className="mt-2 rounded-2xl border border-border bg-surface p-2" data-cart-days>
+                      {pairs && <p className="px-1 pb-2 text-[12px] font-medium text-accent" data-cart-rhythm>Commande {pairs}{g.s.cutoff ? ` · avant ${g.s.cutoff.replace(":00", " h").replace(":", " h ")}` : ""}</p>}
+                      {possible.length ? (
+                        <div className="grid grid-cols-4 gap-1.5" role="group" aria-label={`Date de livraison ${g.s.name}`}>
+                          {possible.map((c) => (
+                            <button key={c.date} type="button" aria-pressed={o.date === c.date} onClick={() => setOpt(g.s.id, { date: c.date, pick: false })}
+                              title={`Livraison possible le ${dayLabel(c.date)}`} data-cart-day={c.date} data-ok="1"
+                              className={cn("flex h-12 min-w-0 flex-col items-center justify-center rounded-xl border text-[11px] leading-tight touch-manipulation",
+                                o.date === c.date ? "border-accent bg-accent text-white" : "border-border bg-surface font-semibold text-fg hover:border-accent")}>
+                              <span>{WEEKDAYS[isoWeekdayOf(c.date) - 1]!.short}</span><span className="num text-[13px]">{Number(c.date.slice(8, 10))}/{c.date.slice(5, 7)}</span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : <p className="p-2 text-[12px] text-muted">Aucune livraison possible dans les 14 prochains jours d&apos;après les réglages de ce fournisseur.</p>}
+                    </div>
+                  )}
                 </div>
                 {adv && adv.moves.length > 0 && (
                   <div className="mt-3 rounded-xl border border-warning/30 bg-warning/8 p-3 text-xs" data-minimum-advice>
@@ -249,44 +260,45 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
                     const off = it.offers.find((x) => x.supplierId === g.s.id)!;
                     const pk = packOf(it, g.s.id);
                     return (
-                      <li key={it.itemId} className="flex flex-wrap items-center gap-3 py-3 sm:flex-nowrap">
+                      <li key={it.itemId} className="flex items-start gap-3 py-3" data-cart-line>
                         <ProductThumb src={it.image} />
-                        <div className="min-w-0 flex-1"><p className="font-semibold text-accent">{it.name}</p>
-                          <p className="text-[12px] text-muted">{pk.size ? `${pk.label ?? "Colis"} de ${formatQuantity(pk.size)} ${it.unit}` : it.unit}</p>
-                          <p className="num text-[12px] text-muted">{formatUnitPrice(off.unitPriceHt)} / {it.unit}</p></div>
-                        <div className="flex items-center gap-1 rounded-2xl border border-border bg-surface p-1" data-stepper>
-                          <button type="button" aria-label={`Retirer un ${it.name}`} onClick={() => setLine(it.itemId, g.s.id, step(line.amount, -1))} className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 touch-manipulation"><Minus className="h-4 w-4" /></button>
-                          <span className="w-24 text-center leading-tight"><span className="num block text-[15px] font-bold">{formatQuantity(line.amount)} {pk.size ? (pk.label ?? "colis").toLowerCase() : it.unit}</span>
-                            {pk.size && <span className="num block text-[11px] text-muted">{formatQuantity(qtyOf(it, g.s.id, line.amount).toString())} {it.unit}</span>}</span>
-                          <button type="button" aria-label={`Ajouter un ${it.name}`} onClick={() => setLine(it.itemId, g.s.id, step(line.amount, 1))} className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 touch-manipulation"><Plus className="h-4 w-4" /></button>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="line-clamp-2 min-w-0 font-semibold leading-snug text-accent">{it.name}</p>
+                            <span className="num shrink-0 font-semibold">{formatEUR(ht)}</span>
+                          </div>
+                          <p className="truncate text-[12px] text-muted">{pk.size ? `${pk.label ?? "Colis"} de ${formatQuantity(pk.size)} ${it.unit}` : it.unit} · <span className="num">{formatUnitPrice(off.unitPriceHt)} / {it.unit}</span></p>
+                          <div className="mt-2 inline-flex items-center gap-1 rounded-2xl border border-border bg-surface p-1" data-stepper>
+                            <button type="button" aria-label={`Retirer un ${it.name}`} onClick={() => setLine(it.itemId, g.s.id, step(line.amount, -1))} className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 touch-manipulation"><Minus className="h-4 w-4" /></button>
+                            <span className="w-24 text-center leading-tight"><span className="num block truncate text-[15px] font-bold">{formatQuantity(line.amount)} {pk.size ? (pk.label ?? "colis").toLowerCase() : it.unit}</span>
+                              {pk.size && <span className="num block truncate text-[11px] text-muted">{formatQuantity(qtyOf(it, g.s.id, line.amount).toString())} {it.unit}</span>}</span>
+                            <button type="button" aria-label={`Ajouter un ${it.name}`} onClick={() => setLine(it.itemId, g.s.id, step(line.amount, 1))} className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 touch-manipulation"><Plus className="h-4 w-4" /></button>
+                          </div>
                         </div>
-                        <span className="num w-24 text-right font-semibold">{formatEUR(ht)}</span>
                       </li>
                     );
                   })}
                 </ul>
-                <div className="mt-3 rounded-2xl bg-success/8 p-4 text-[13px]" data-cart-recommendation>
+                {missing.length > 0 && <div className="mt-3 rounded-2xl bg-success/8 p-3 text-[13px] sm:p-4" data-cart-recommendation>
                   <p className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-success" aria-hidden />Recommandation</p>
-                  {!missing.length
-                    ? <p className="mt-1 text-muted">Le panier couvre les quantités proposées chez ce fournisseur (prévisions de ventes, fiches techniques et stock cible).</p>
-                    : <ul className="mt-2 space-y-1.5">{missing.slice(0, 5).map((it) => (
+                  <ul className="mt-2 space-y-1.5">{missing.slice(0, 5).map((it) => (
                       <li key={it.itemId} className="flex items-center justify-between gap-2"><span>{it.name} : {formatQuantity(it.suggested!)} {it.packSize ? (it.packLabel ?? "colis").toLowerCase() : it.unit} proposé{Number(it.suggested) > 1 ? "s" : ""}</span>
                         <button type="button" className="shrink-0 font-semibold text-accent" onClick={() => setLine(it.itemId, g.s.id, new D(it.suggested!).toString())}>Ajouter</button></li>
-                    ))}</ul>}
-                </div>
+                    ))}</ul>
+                </div>}
                 {o.showComment || o.comment ? (
                   <label className="mt-3 block text-[13px] font-medium">Commentaire pour {g.s.name}
                     <textarea value={o.comment} maxLength={500} rows={2} onChange={(e) => setOpt(g.s.id, { comment: e.target.value })} className="mt-1 block w-full rounded-xl border border-border bg-field p-3 text-sm" placeholder="Ex. livrer par l'entrée de service" data-cart-comment /></label>
                 ) : (
-                  <button type="button" onClick={() => setOpt(g.s.id, { showComment: true })} className="mt-3 inline-flex items-center gap-2 text-[13px] font-semibold"><Plus className="h-4 w-4" aria-hidden />Ajouter un commentaire pour {g.s.name}</button>
+                  <button type="button" onClick={() => setOpt(g.s.id, { showComment: true })} className="mt-3 inline-flex min-h-10 items-center gap-2 text-left text-[13px] font-semibold"><Plus className="h-4 w-4 shrink-0" aria-hidden />Ajouter un commentaire</button>
                 )}
-                {g.s.noCustomerRef && <p className="mt-3 flex items-start gap-2 rounded-xl border border-danger/25 bg-danger/5 p-3 text-[13px] text-danger" data-cart-no-customer-ref><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span><b>Numéro client manquant chez {g.s.name} pour cet établissement.</b> Vous pouvez envoyer quand même : le bon indiquera « Code client : À communiquer ». {central ? "Saisissez-le dans Admin ALTAIR › fiche du client › Numéros client." : "L'équipe ALTAIR doit le renseigner."}</span></p>}
-                {!g.s.email && <p className="mt-3 flex items-start gap-2 text-[13px] text-danger"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>Aucune adresse e-mail ne reçoit les commandes de ce fournisseur : {central ? <Link href={`/fournisseurs/${g.s.id}`} className="underline">ajoutez-en une sur sa fiche</Link> : "l'équipe ALTAIR doit la renseigner"} (sinon, transmettez le bon vous-même).</span></p>}
+                {g.s.noCustomerRef && <p className="mt-3 flex items-start gap-2 rounded-xl border border-danger/25 bg-danger/5 p-3 text-[13px] text-danger" data-cart-no-customer-ref><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span className="min-w-0"><b>Numéro client manquant.</b> Le bon indiquera « Code client : À communiquer ». {central ? "À saisir dans Admin ALTAIR › fiche du client › Numéros client." : "L'équipe ALTAIR le renseigne."}</span></p>}
+                {!g.s.email && <p className="mt-3 flex items-start gap-2 text-[13px] text-danger"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span className="min-w-0">Aucune adresse e-mail ne reçoit les commandes de ce fournisseur : {central ? <Link href={`/fournisseurs/${g.s.id}`} className="underline">ajoutez-en une sur sa fiche</Link> : "l'équipe ALTAIR doit la renseigner"} (sinon, transmettez le bon vous-même).</span></p>}
               </section>
             );
           })}
         </div>
-        <aside className="lg:sticky lg:top-[96px] lg:self-start">
+        <aside className="min-w-0 lg:sticky lg:top-[96px] lg:self-start">
           <div className="rounded-3xl border border-border bg-surface p-5 shadow-xs" data-cart-summary>
             <h3 className="text-lg font-bold">Récapitulatif</h3>
             <ul className="mt-3 space-y-2 border-b border-border pb-3 text-[13px]">
@@ -498,7 +510,7 @@ export function CatalogShop({ establishmentId, canManage, central = true, today,
   );
 }
 
-type SupplierOpts = { date: string; comment: string; showComment: boolean };
+type SupplierOpts = { date: string; comment: string; showComment: boolean; pick?: boolean };
 
 /** Volet « Fournisseurs » : n'afficher que les produits des fournisseurs cochés. */
 function SupplierDrawer({ suppliers, counts, selected, matching, onClose, onApply }: {

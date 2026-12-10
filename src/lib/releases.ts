@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.301.0",
+    date: "2026-12-10",
+    title: "Achats : panier tout dans l'écran du téléphone",
+    highlights: [
+      { text: "Mon panier : la date de livraison est un seul bouton ; touchez-le pour voir seulement les jours où le fournisseur peut livrer." },
+      { text: "Sur téléphone, tout le panier tient dans la largeur de l'écran : plus besoin de glisser sur le côté, même avec un nom de fournisseur très long." },
+      { text: "Un seul titre « Mon panier » en haut, des messages plus courts, et la recommandation n'apparaît que s'il manque un produit." },
+    ],
+  },
+  {
     version: "0.300.0",
     date: "2026-12-10",
     title: "Achats : frais de livraison par fournisseur, TVA 20 %",
