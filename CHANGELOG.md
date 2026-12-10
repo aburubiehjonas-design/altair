@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.309.0] — 10/12/2026 — Mon compte (e-mail, nom d'utilisateur, mot de passe) et suppression d'un membre
+## [0.310.0] — 10/12/2026 — Mon compte (e-mail, nom d'utilisateur, mot de passe) et suppression d'un membre
 
 ### Ajouté (Jonas, 10/12/2026 : « Membres possibilité de supprimer un membre, et surtout modifier mon email de mon compte administrateur et mot de passe » ; « et le choix aussi de se connecter avec un nom utilisateur au lieu de l'email »)
 - **Structure et administration › Mon compte** (`/administration`, carte `data-my-account`) : e-mail de connexion, nom d'utilisateur facultatif et mot de passe ; le mot de passe actuel est redemandé, aucun lien de validation (décision du porteur, v0.201), 6 caractères minimum. Même formulaire dans Mon profil.
@@ -10,6 +10,13 @@
 - **Membres** : bouton « Supprimer le membre » visible sur chaque ligne modifiable (confirmation), au lieu de « Retirer l'accès » caché dans « Modifier l'accès ». Garde-fous inchangés : jamais soi-même, jamais le propriétaire, un administrateur ne supprime pas un autre administrateur. L'historique est conservé.
 - Message d'échec de connexion : « Identifiant ou mot de passe incorrect. » Tests d'intégration `account-login`.
 
+## [0.309.0] — 10/12/2026 — Déconnexion : retour à la page d'accueil publique
+
+### Modifié (Jonas, 10/12/2026 : « quand je me déconnecte de mon compte dans altair je reste sur /login »)
+- `logoutAction` redirige vers `/` (le proxy y affiche le site public à un visiteur sans session) au lieu de `/login`. Règle pure `logoutDestination` (`src/lib/auth/return-path.ts`).
+- Exceptions conservées : application de module installée (champ caché `installe`, `display-mode: standalone`, composant `InstalledAppField`) → connexion du module ; Mon espace salarié (`/mon-planning`) → toujours sa connexion ; assistance de l'administrateur ALTAIR (« Quitter ») → `/plateforme` comme avant.
+- La session est toujours supprimée en base et le témoin effacé avant la redirection. Test unitaire `logout-destination`. Aucune migration.
+
 ## [0.308.0] — 10/12/2026 — Admin ALTAIR : icônes des familles de produits
 
 ### Ajouté (Jonas, 10/12/2026 : « Administration ALTAIR possibilité de changer les icônes des catégories »)
@@ -17,6 +24,7 @@
 - L'icône choisie remplace l'icône déduite du nom partout où la famille s'affiche : pastilles de Commander (`/achats/catalogue`), mercuriales, Base Achats. Clé = nom de famille normalisé (casse, accents).
 - Migration 0181 : table de plateforme `platform_family_icons` (sans organisation, donc sans RLS). Écriture réservée au super-administrateur et au responsable des achats de la plateforme (relu en base), au journal d'audit (`platform.family_icon`) ; icône hors liste refusée.
 - Sélecteur d'icônes partagé (`src/components/ui/icon-picker.tsx`), repris par l'éditeur des catégories de fiches techniques. Test d'intégration `platform-family-icons`.
+
 ## [0.307.0] — 10/12/2026 — Admin ALTAIR : sélecteur de restaurant sous le logo, restaurants confiés à l'équipe
 
 ### Ajouté (Jonas, 10/12/2026 : « la possibilité de switch de restaurant avec la molette en dessous de ALTAIR […] je vois tous les sociétés créées […] RH et planning, achat et HACCP aussi » ; « le compte ALTAIR voit tout et contrôle ce qu'il veut » ; équipe : « chacun son module choisi […] jamais le côté ADMINISTRATEUR »)
@@ -25,10 +33,20 @@
 - **Équipe Admin ALTAIR** : pôle **Marketing** (`users.platform_marketing`) ; **restaurants confiés** par membre (`users.platform_clients`, null = tous ceux de ses pôles) dans l'onglet Équipe ; retrait = sessions et assistances du membre fermées, journal `platform.team_clients`. Liste des clients, fiche, assistance, supervision et inventaires respectent la sélection (`clientInScope(access, packs, orgId)`).
 - **Assistance d'un membre de pôle** : seuls les modules du client qui sont dans ses pôles sont visibles, sans l'Administration du client (`viewOf`, `ModuleView.core`) ; le choix des modules du client lui est refusé ; un client qui ne lui est plus confié ferme la session.
 - Migration 0180 (`platform_marketing`, `platform_clients`, colonnes de `users`, pas de nouvelle table). Tests : `platform-switcher` (intégration), `org-switcher` (unitaire).
+
 ## [0.306.0] — 10/12/2026 — RH & Planning : la ligne RH tout en bas
 
 ### Modifié (Jonas, 10/12/2026 : « RH & Planning, ligne RH tout en bas »)
 - Menu de la catégorie RH & Planning (`src/lib/shell/categories.ts`) : l'entrée « RH » (module `rh-suivi`, `/rh`) passe en dernière position. Ordre : Planning, Équipe, Pointeuse, (Challenges), RH. Aucune migration.
+
+## [0.304.0] — 10/12/2026 — Référencement : la fiche publique modifie votre fiche Google
+
+### Ajouté (Jonas, 10/12/2026 : « dans Fiche publique, mettre la fiche Google avec les infos mises sur Google, à moi de modifier, et si j'enregistre ça change sur la fiche Google directement »)
+- **Référencement › Fiche publique**, établissement relié à une fiche Google : description, téléphone, site internet et **horaires** sont lus en direct chez Google (`readFiche`, Business Information `locations.get`) ; nom, adresse et catégories Google affichés en lecture.
+- **Horaires sur Google** : 2 plages par jour (midi et soir), jour vide = fermé, fermeture après minuit = le lendemain, minuit = 24:00.
+- **Enregistrer et mettre à jour Google** : la fiche ALTAIR est enregistrée, puis seuls les champs modifiés par rapport à la fiche Google (relue juste avant) partent chez Google (`locations.patch`, masque `profile.description`, `phoneNumbers.primaryPhone`, `websiteUri`, `regularHours`). Refus de Google : message clair, rien de changé chez Google. Audit `google.fiche_update` (avant / après). « Ma fiche » relit la fiche à la synchronisation suivante.
+- Sans fiche Google reliée : page inchangée. Organisation de démonstration : aucun appel.
+- Services `src/lib/google/fiche-edit.ts`, `src/lib/services/google-fiche-edit.ts` ; tests `google-fiche-edit` (unitaires et intégration, faux Google). Aucune migration.
 
 ## [0.303.0] — 10/12/2026 — Avis Google : réponses à la minute, lien d'avis automatique, tous les anciens avis
 

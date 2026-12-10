@@ -17,13 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.309.0",
+    version: "0.310.0",
     date: "2026-12-10",
     title: "Mon compte : e-mail, nom d'utilisateur et suppression d'un membre",
     highlights: [
       { text: "Structure et administration : nouvelle carte « Mon compte » pour changer votre e-mail de connexion et votre mot de passe (votre mot de passe actuel est redemandé).", href: "/administration" },
       { text: "Vous pouvez choisir un nom d'utilisateur et vous connecter avec lui au lieu de l'e-mail." },
       { text: "Membres : un bouton « Supprimer le membre » sur chaque ligne, avec confirmation. Jamais vous-même ni le propriétaire du compte." },
+    ],
+  },
+  {
+    version: "0.309.0",
+    date: "2026-12-10",
+    title: "Déconnexion : retour à la page d'accueil",
+    highlights: [
+      { text: "Après « Se déconnecter », vous revenez sur la page d'accueil d'ALTAIR au lieu de rester sur l'écran de connexion." },
+      { text: "Dans une application installée (icône HACCP, Achats, Planning…) et dans Mon espace salarié, la déconnexion ramène toujours à sa propre connexion." },
     ],
   },
   {
@@ -51,6 +60,16 @@ export const RELEASES = [
     title: "RH & Planning : la ligne RH tout en bas",
     highlights: [
       { text: "Dans le menu RH & Planning, la ligne « RH » est maintenant la dernière, sous Planning, Équipe et Pointeuse.", href: "/rh" },
+    ],
+  },
+  {
+    version: "0.304.0",
+    date: "2026-12-10",
+    title: "Référencement : la fiche publique modifie votre fiche Google",
+    highlights: [
+      { text: "Fiche publique : votre fiche Google s'affiche telle quelle (description, téléphone, site, horaires)." },
+      { text: "Modifiez puis « Enregistrer et mettre à jour Google » : les changements partent directement sur votre fiche Google." },
+      { text: "Horaires : deux plages par jour (midi et soir), fermeture après minuit possible." },
     ],
   },
   {
