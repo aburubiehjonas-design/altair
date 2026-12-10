@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.307.0",
+    version: "0.309.0",
     date: "2026-12-10",
     title: "Mon compte : e-mail, nom d'utilisateur et suppression d'un membre",
     highlights: [
       { text: "Structure et administration : nouvelle carte « Mon compte » pour changer votre e-mail de connexion et votre mot de passe (votre mot de passe actuel est redemandé).", href: "/administration" },
       { text: "Vous pouvez choisir un nom d'utilisateur et vous connecter avec lui au lieu de l'e-mail." },
       { text: "Membres : un bouton « Supprimer le membre » sur chaque ligne, avec confirmation. Jamais vous-même ni le propriétaire du compte." },
+    ],
+  },
+  {
+    version: "0.307.0",
+    date: "2026-12-10",
+    title: "Admin ALTAIR : passer d'un restaurant à l'autre sous le logo",
+    highlights: [
+      { text: "Compte administrateur ALTAIR : le menu sous le logo liste tous les restaurants inscrits ; choisissez-en un, RH & Planning, Achats et HACCP s'ouvrent aussitôt sur ce restaurant. Le bandeau bleu « Assistance » rappelle où vous êtes ; « Mon compte » ou « Quitter » vous ramène chez vous." },
+      { text: "Équipe Admin ALTAIR : nouveau pôle Marketing, et pour chaque membre, les restaurants qui lui sont confiés (tous, ou seulement ceux cochés)." },
+      { text: "Un membre de l'équipe a sa propre connexion, passe d'un restaurant confié à l'autre avec le même menu, et n'y voit que ses modules : jamais l'Administration du client ni la vôtre." },
     ],
   },
   {

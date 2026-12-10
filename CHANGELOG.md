@@ -1,15 +1,23 @@
 # Journal des modifications
 
-## [0.307.0] — 10/12/2026 — Mon compte (e-mail, nom d'utilisateur, mot de passe) et suppression d'un membre
+## [0.309.0] — 10/12/2026 — Mon compte (e-mail, nom d'utilisateur, mot de passe) et suppression d'un membre
 
 ### Ajouté (Jonas, 10/12/2026 : « Membres possibilité de supprimer un membre, et surtout modifier mon email de mon compte administrateur et mot de passe » ; « et le choix aussi de se connecter avec un nom utilisateur au lieu de l'email »)
 - **Structure et administration › Mon compte** (`/administration`, carte `data-my-account`) : e-mail de connexion, nom d'utilisateur facultatif et mot de passe ; le mot de passe actuel est redemandé, aucun lien de validation (décision du porteur, v0.201), 6 caractères minimum. Même formulaire dans Mon profil.
 - **Connexion par nom d'utilisateur** : le champ de connexion accepte « E-mail ou nom d'utilisateur » (sans « @ » = nom d'utilisateur). Nom : 3 à 30 caractères, minuscules, chiffres, point, tiret, souligné ; unique sans tenir compte de la casse.
 - Service `changeLogin` (`src/lib/services/account.ts`) : refuse un e-mail ou un nom déjà pris, journal `account.login_changed` (avant/après).
-- Migration 0180 : colonne `users.username` + index unique `lower(username)` (pas d'`organization_id`, pas de RLS).
+- Migration 0182 : colonne `users.username` + index unique `lower(username)` (pas d'`organization_id`, pas de RLS).
 - **Membres** : bouton « Supprimer le membre » visible sur chaque ligne modifiable (confirmation), au lieu de « Retirer l'accès » caché dans « Modifier l'accès ». Garde-fous inchangés : jamais soi-même, jamais le propriétaire, un administrateur ne supprime pas un autre administrateur. L'historique est conservé.
 - Message d'échec de connexion : « Identifiant ou mot de passe incorrect. » Tests d'intégration `account-login`.
 
+## [0.307.0] — 10/12/2026 — Admin ALTAIR : sélecteur de restaurant sous le logo, restaurants confiés à l'équipe
+
+### Ajouté (Jonas, 10/12/2026 : « la possibilité de switch de restaurant avec la molette en dessous de ALTAIR […] je vois tous les sociétés créées […] RH et planning, achat et HACCP aussi » ; « le compte ALTAIR voit tout et contrôle ce qu'il veut » ; équipe : « chacun son module choisi […] jamais le côté ADMINISTRATEUR »)
+- **Sélecteur sous le logo** (`OrgSwitcher`, `switch-groups.ts`) : le choix s'applique aussitôt (plus de bouton « Changer »). Super-administrateur : groupe « Clients ALTAIR » avec tous les restaurants inscrits (établissements en clair, client suspendu ou sans propriétaire actif « indisponible »).
+- **Changement de restaurant = assistance existante** (ADR-249) : choisir un client ouvre la session d'assistance auditée (v0.219, bandeau, « Quitter », aucun e-mail au client) ; d'un client à l'autre, la nouvelle s'ouvre puis l'ancienne se ferme (journal `assistance_start` / `assistance_end` des deux clients) ; « Mon compte » reprend la session de l'administrateur. On reste sur la rubrique en cours (`/planning`, `/haccp`, `/achats`…), sans identifiant ni paramètres (`switchBack`).
+- **Équipe Admin ALTAIR** : pôle **Marketing** (`users.platform_marketing`) ; **restaurants confiés** par membre (`users.platform_clients`, null = tous ceux de ses pôles) dans l'onglet Équipe ; retrait = sessions et assistances du membre fermées, journal `platform.team_clients`. Liste des clients, fiche, assistance, supervision et inventaires respectent la sélection (`clientInScope(access, packs, orgId)`).
+- **Assistance d'un membre de pôle** : seuls les modules du client qui sont dans ses pôles sont visibles, sans l'Administration du client (`viewOf`, `ModuleView.core`) ; le choix des modules du client lui est refusé ; un client qui ne lui est plus confié ferme la session.
+- Migration 0180 (`platform_marketing`, `platform_clients`, colonnes de `users`, pas de nouvelle table). Tests : `platform-switcher` (intégration), `org-switcher` (unitaire).
 ## [0.306.0] — 10/12/2026 — RH & Planning : la ligne RH tout en bas
 
 ### Modifié (Jonas, 10/12/2026 : « RH & Planning, ligne RH tout en bas »)

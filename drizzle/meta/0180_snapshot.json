@@ -1,5 +1,5 @@
 {
-  "id": "f8fa7abf-2fcd-4f58-acb6-02d4333c9394",
+  "id": "28a3517c-7750-4eb0-bf72-cd97d70736aa",
   "prevId": "aa947a94-9270-4b29-b4dc-c6f31bf3bd86",
   "version": "7",
   "dialect": "postgresql",
@@ -48286,12 +48286,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "username": {
-          "name": "username",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "display_name": {
           "name": "display_name",
           "type": "text",
@@ -48393,6 +48387,19 @@
           "notNull": true,
           "default": false
         },
+        "platform_marketing": {
+          "name": "platform_marketing",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "platform_clients": {
+          "name": "platform_clients",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": false
+        },
         "email_verification_pending": {
           "name": "email_verification_pending",
           "type": "boolean",
@@ -48420,21 +48427,6 @@
           "columns": [
             {
               "expression": "lower(\"email\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "users_username_lower_uq": {
-          "name": "users_username_lower_uq",
-          "columns": [
-            {
-              "expression": "lower(\"username\")",
               "asc": true,
               "isExpression": true,
               "nulls": "last"
