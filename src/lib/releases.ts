@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.314.0",
+    date: "2026-12-10",
+    title: "Site public : prêt pour Google Search Console",
+    fixes: ["La page d'accueil publique pouvait afficher une erreur au lieu du site : corrigé, et chaque mise en ligne la contrôle désormais."],
+    highlights: [
+      { text: "Le site public porte la balise de vérification Google : il peut être déclaré dans Google Search Console, avec son plan du site." },
+    ],
+  },
+  {
     version: "0.313.0",
     date: "2026-12-10",
     title: "Affichage : 20 polices de plus en liste déroulante, modèles avec vos fonds",
