@@ -2571,6 +2571,9 @@ await step("réputation sur téléphone : note moyenne, avis négatif en alerte,
   await p.locator("[data-figure='reviews.average']", { hasText: "3,8 / 5" }).waitFor();
   // v0.287 : plus de saisie ni d'import manuel d'avis (demande du porteur), les avis viennent de Google.
   assert.equal(await p.locator("#rv-author").count(), 0, "pas de saisie manuelle d'avis");
+  // v0.303 : 20 avis par page ; 5 avis de démonstration → une seule page, sans boutons Précédent/Suivant.
+  await p.locator("[data-reviews-range]", { hasText: "Avis 1 à 5 sur 5" }).waitFor();
+  assert.equal(await p.locator("[data-pager]").count(), 0, "pas de pagination pour 5 avis");
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
   await shot(p, "57-reputation");

@@ -4281,7 +4281,8 @@ export const bookingButtonClicks = pgTable("booking_button_clicks", {
 ]);
 
 /** Réglage d'un niveau de publication automatique : activé, délai avant publication (heures). */
-export type AutopublishLevel = { enabled: boolean; delayHours: number };
+/** Délai en minutes depuis la v0.303 (avant : `delayHours`, relu et converti par `levelsOf`). */
+export type AutopublishLevel = { enabled: boolean; delayMinutes: number };
 export type AutopublishLevels = Record<"1" | "2" | "3" | "4" | "5", AutopublishLevel>;
 
 /**

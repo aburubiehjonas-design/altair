@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.305.0] — 10/12/2026 — Mon compte (e-mail, nom d'utilisateur, mot de passe) et suppression d'un membre
+## [0.304.0] — 10/12/2026 — Mon compte (e-mail, nom d'utilisateur, mot de passe) et suppression d'un membre
 
 ### Ajouté (Jonas, 10/12/2026 : « Membres possibilité de supprimer un membre, et surtout modifier mon email de mon compte administrateur et mot de passe » ; « et le choix aussi de se connecter avec un nom utilisateur au lieu de l'email »)
 - **Structure et administration › Mon compte** (`/administration`, carte `data-my-account`) : e-mail de connexion, nom d'utilisateur facultatif et mot de passe ; le mot de passe actuel est redemandé, aucun lien de validation (décision du porteur, v0.201), 6 caractères minimum. Même formulaire dans Mon profil.
@@ -9,6 +9,18 @@
 - Migration 0180 : colonne `users.username` + index unique `lower(username)` (pas d'`organization_id`, pas de RLS).
 - **Membres** : bouton « Supprimer le membre » visible sur chaque ligne modifiable (confirmation), au lieu de « Retirer l'accès » caché dans « Modifier l'accès ». Garde-fous inchangés : jamais soi-même, jamais le propriétaire, un administrateur ne supprime pas un autre administrateur. L'historique est conservé.
 - Message d'échec de connexion : « Identifiant ou mot de passe incorrect. » Tests d'intégration `account-login`.
+
+## [0.303.0] — 10/12/2026 — Avis Google : réponses à la minute, lien d'avis automatique, tous les anciens avis
+
+### Modifié (Jonas, 10/12/2026 : accès Google Business Profile accordé, fiche Le Soleil d'Or reliée, 1 000 avis lus à la première lecture ; « Réputation mettre en page de 20 pour éviter d'avoir une grosse page »)
+- **Reprise des anciens avis** (`syncGoogleReviews`, `listReviews` avec `pageToken`) : une lecture s'arrête à 1 000 avis (20 pages de 50) ; le jeton de page Google est gardé (`backfillToken` dans la connexion de l'établissement) et chaque synchronisation suivante (environ toutes les 30 minutes, ou « Synchroniser maintenant ») lit 1 000 avis plus loin, jusqu'au dernier (`backfillDone`). Les nouveaux avis restent lus à chaque passage.
+- Fiche lue avant cette version (moins d'avis dans ALTAIR que le total donné par Google, sans jeton) : relue une fois depuis le début pour obtenir le jeton, puis reprise. Jeton refusé : nouvel essai aux lectures suivantes, arrêt après 3 échecs (message « Import des anciens avis interrompu »).
+- Pas de réponse automatique sur un ancien avis : la publication automatique ne vise que les avis postérieurs à son activation (inchangé).
+- **Réputation** : 20 avis par page, « Avis 1 à 20 sur N » et boutons Précédent / Suivant (comme Commander) ; filtres et thème gardés d'une page à l'autre.
+- **Réponses à la minute** (Jonas : « je reçois un avis, répond automatiquement à la minute près ») : délai avant publication réglé en **minutes** (0 à 10 080, 0 = sans attendre), par note ; les avis Google sont lus et les réponses dues publiées **chaque minute** (boucle `googleReviewsTick` à part du planificateur de 15 minutes, verrou PostgreSQL propre) au lieu de toutes les 30 minutes. Réglages enregistrés avant (en heures) relus en minutes. Plage de publication 8 h – 22 h inchangée.
+- **Lien et QR code d'avis** (Jonas : « mettre directement le lien car je t'ai partagé ma fiche au lieu de recopier ») : le lien « laisser un avis » est repris de la fiche Google reliée (Business Information, `metadata.newReviewUri`), au choix de la fiche puis à chaque relecture ; il passe avant un lien collé à la main (gardé pour une fiche non reliée). Carte d'avis et PDF utilisent le même lien.
+- Connexion Google : la liste « Fiche Google » montre la fiche enregistrée (elle repassait à « Aucune » après Enregistrer).
+- Tests : `google-reviews-reprise` (intégration, faux Google paginé, 2 300 avis), e2e Réputation. Aucune migration.
 
 ## [0.302.0] — 10/12/2026 — Base Achats : fournisseurs, mercuriales et prix par établissement
 
