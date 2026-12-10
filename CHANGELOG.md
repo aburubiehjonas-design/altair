@@ -7,6 +7,14 @@
 - Exceptions conservées : application de module installée (champ caché `installe`, `display-mode: standalone`, composant `InstalledAppField`) → connexion du module ; Mon espace salarié (`/mon-planning`) → toujours sa connexion ; assistance de l'administrateur ALTAIR (« Quitter ») → `/plateforme` comme avant.
 - La session est toujours supprimée en base et le témoin effacé avant la redirection. Test unitaire `logout-destination`. Aucune migration.
 
+## [0.308.0] — 10/12/2026 — Admin ALTAIR : icônes des familles de produits
+
+### Ajouté (Jonas, 10/12/2026 : « Administration ALTAIR possibilité de changer les icônes des catégories »)
+- Admin ALTAIR › Base Achats : chaque pastille de famille montre son icône ; lien **Changer les icônes** → carte « Icônes des familles » (une ligne par famille, « Sans famille » comprise). Touchée, l'icône ouvre la grille d'illustrations (celles des fiches techniques et des produits, `FAMILY_ICON_CHOICES`) ; le choix est enregistré aussitôt, la flèche ramène l'icône automatique.
+- L'icône choisie remplace l'icône déduite du nom partout où la famille s'affiche : pastilles de Commander (`/achats/catalogue`), mercuriales, Base Achats. Clé = nom de famille normalisé (casse, accents).
+- Migration 0181 : table de plateforme `platform_family_icons` (sans organisation, donc sans RLS). Écriture réservée au super-administrateur et au responsable des achats de la plateforme (relu en base), au journal d'audit (`platform.family_icon`) ; icône hors liste refusée.
+- Sélecteur d'icônes partagé (`src/components/ui/icon-picker.tsx`), repris par l'éditeur des catégories de fiches techniques. Test d'intégration `platform-family-icons`.
+
 ## [0.307.0] — 10/12/2026 — Admin ALTAIR : sélecteur de restaurant sous le logo, restaurants confiés à l'équipe
 
 ### Ajouté (Jonas, 10/12/2026 : « la possibilité de switch de restaurant avec la molette en dessous de ALTAIR […] je vois tous les sociétés créées […] RH et planning, achat et HACCP aussi » ; « le compte ALTAIR voit tout et contrôle ce qu'il veut » ; équipe : « chacun son module choisi […] jamais le côté ADMINISTRATEUR »)
