@@ -3,7 +3,7 @@ import { useState } from "react";
 import { cn } from "./cn";
 
 /**
- * Choix d'une illustration (fiches techniques v0.221, familles de produits v0.304) : la vignette ouvre une grille d'icônes
+ * Choix d'une illustration (fiches techniques v0.221, familles de produits v0.308) : la vignette ouvre une grille d'icônes
  * livrées dans `public/produits`.
  */
 export function IconPicker({ icons, value, onChange, label, disabled }: { icons: readonly string[]; value: string; onChange: (v: string) => void; label: string; disabled?: boolean }) {

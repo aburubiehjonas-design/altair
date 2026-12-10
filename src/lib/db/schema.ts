@@ -766,7 +766,7 @@ export const platformOfferHidden = pgTable("platform_offer_hidden", {
 ]);
 
 /**
- * Icône choisie par l'administration ALTAIR pour une famille de produits (v0.304, demande du porteur du 10/12/2026) :
+ * Icône choisie par l'administration ALTAIR pour une famille de produits (v0.308, demande du porteur du 10/12/2026) :
  * commune à toute la plateforme (pas d'organisation), affichée partout où la famille apparaît (Base Achats, Commander,
  * mercuriales). Clé = nom de famille normalisé (sans accents ni casse) ; « Sans famille » a la clé « sans famille ».
  */

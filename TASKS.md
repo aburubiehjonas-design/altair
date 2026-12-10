@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Admin ALTAIR : icône de chaque famille de produits choisie dans la Base Achats, affichée chez tous les restaurants (v0.304).
+- [x] Admin ALTAIR : icône de chaque famille de produits choisie dans la Base Achats, affichée chez tous les restaurants (v0.308).
 - [x] Avis Google : réponses à la minute (délai en minutes, lecture chaque minute), lien d'avis repris de la fiche, reprise des anciens avis au-delà de 1 000, Réputation paginée à 20, liste « Fiche Google » corrigée (v0.303).
 - [x] Base Achats par établissement : fournisseurs (pastilles), prix propres, mercuriale pour les établissements cochés, produits communs (v0.302).
 - [x] Achats : panier au téléphone sans défilement horizontal, date de livraison en un seul bouton (jours livrables seulement), un seul en-tête (v0.301).

@@ -1,5 +1,5 @@
 /**
- * Icônes des familles de produits (v0.304, demande du porteur du 10/12/2026 : « Administration ALTAIR, possibilité de changer
+ * Icônes des familles de produits (v0.308, demande du porteur du 10/12/2026 : « Administration ALTAIR, possibilité de changer
  * les icônes des catégories ») : choisies dans la Base Achats par le super-administrateur ou le responsable des achats de la
  * plateforme, communes à tous les restaurants (pastilles de Commander, mercuriales, Base Achats). Sans choix, l'icône reste
  * celle déduite du nom de la famille. Lecture ouverte à toute page (donnée d'affichage de la plateforme, aucune donnée de
