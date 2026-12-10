@@ -1,6 +1,9 @@
 # Feuille de route
 
-**10/12/2026 (v0.308)** : refonte intégrale du site public (0 € à vie, comparateur sourcé, calculateur, démonstration sans compte), ouvert à Google ; modules masqués annoncés « Bientôt ».
+**10/12/2026 (v0.309)** : refonte intégrale du site public (0 € à vie, comparateur sourcé, calculateur, démonstration sans compte), ouvert à Google ; modules masqués annoncés « Bientôt ».
+**10/12/2026 (v0.308)** : Admin ALTAIR, icônes des familles de produits modifiables (Commander, mercuriales).
+**10/12/2026 (v0.307)** : Admin ALTAIR, sélecteur de restaurant sous le logo (tous les clients, assistance tracée), pôle Marketing et restaurants confiés à chaque membre de l'équipe.
+**10/12/2026 (v0.303)** : avis Google lus et réponses publiées chaque minute (délai en minutes), lien d'avis repris de la fiche Google, anciens avis au-delà de 1 000 repris, Réputation à 20 avis par page.
 **09/12/2026 (v0.298)** : contrats remplis depuis Structure et administration (liens vers chaque information manquante, URSSAF déduite, durée hebdomadaire obligatoire).
 **08/12/2026 (v0.295)** : sous-menu RH (à surveiller, congés payés mois par mois, bande d'heures corrigée ou reportée, acomptes suivis jusqu'au versement, absences).
 **08/12/2026 (v0.294)** : Ma carte, modifier la carte par message (retirer, ajouter, renommer, prix, déplacer), avec Annuler.

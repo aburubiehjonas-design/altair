@@ -4,7 +4,7 @@ import { CalendarRange, Check, Minus, PackageSearch, Plus, RotateCcw, ShieldChec
 import { formatEuros } from "@/lib/site/savings";
 
 /**
- * Démonstration publique (v0.308) : un bac à sable qui reprend les gestes des vrais écrans d'ALTAIR avec des données
+ * Démonstration publique (v0.309) : un bac à sable qui reprend les gestes des vrais écrans d'ALTAIR avec des données
  * FICTIVES. Tout reste dans la page : aucun compte, aucune requête, aucune écriture en base. Ce n'est pas le mode
  * « Démonstration » de l'application (retiré en v0.199 et non réintroduit).
  */

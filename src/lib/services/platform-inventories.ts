@@ -33,14 +33,14 @@ export type PlatformInventoryDetail = PlatformInventoryRow & {
 function canSeeInventories(a: PlatformAccess) {
   return a.admin || a.poles.includes("achats");
 }
-const inventoryScope = (a: PlatformAccess): PlatformAccess => (a.admin ? a : { admin: false, poles: ["achats"] });
+const inventoryScope = (a: PlatformAccess): PlatformAccess => (a.admin ? a : { admin: false, poles: ["achats"], clients: a.clients ?? null });
 
 async function visibleOrganizations(access: PlatformAccess, dbx: DB) {
   const o = schema.organizations;
   const rows = await dbx.select({ id: o.id, name: o.name, packs: o.modulePacks, isTest: o.isTest, isDemo: o.isDemo })
     .from(o).where(isNull(o.deletedAt));
   const scope = inventoryScope(access);
-  return rows.filter((r) => access.admin || (!r.isTest && !r.isDemo && clientInScope(scope, r.packs)));
+  return rows.filter((r) => access.admin || (!r.isTest && !r.isDemo && clientInScope(scope, r.packs, r.id)));
 }
 
 async function listAllInventoriesUnscoped(adminId: string, filters: { organizationId?: string; establishmentId?: string; status?: string } = {}, dbx: DB = defaultDb): Promise<PlatformInventoryRow[]> {

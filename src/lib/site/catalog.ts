@@ -1,5 +1,5 @@
 /**
- * Contenu du site public (v0.308) : univers des modules, métiers, questions fréquentes, sécurité.
+ * Contenu du site public (v0.309) : univers des modules, métiers, questions fréquentes, sécurité.
  *
  * RÈGLE : seul ce qui est EN SERVICE pour les membres est décrit comme disponible (packs HACCP, RH & Planning, Achats,
  * Marketing et l'administration multi-établissements, cf. src/lib/modules/packs.ts). Les modules masqués par le porteur

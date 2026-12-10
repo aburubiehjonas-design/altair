@@ -502,7 +502,19 @@
 - Décision : `/rh` est un module du registre (`rh-suivi`, pack RH) ; tout est calculé à la lecture (`rh-overview.ts`, `src/lib/team/rh.ts`), rien n'est recopié. Les corrections et reports de la bande d'heures vivent dans `hour_bank_adjustments` (un report par salarié et par année, retiré au 31/12, ouvert au 1er janvier) et sont lus par `hourBankBalances`, donc par le planning et l'export. Le versement d'un acompte est une date (`paid_on`) sur la ligne existante.
 - Conséquences : aucune donnée en double ; les alertes ne bloquent rien (principe « il planifie librement ») ; les données sensibles (titre de séjour, visite médicale, acomptes) restent derrière team.sensitive.
 
-## ADR-248 — Site public : contenu en données, mouvement en CSS, prix sourcés, ouverture à Google (v0.308, 10/12/2026)
+## ADR-248 — Reprise des anciens avis Google par jeton de page (v0.303, 10/12/2026)
+
+- Contexte : première vraie lecture (fiche Le Soleil d'Or) : 1 000 avis lus, limite d'une lecture (20 pages de 50). Les lectures suivantes ne prenaient que les avis modifiés depuis la dernière : les plus anciens n'arrivaient jamais.
+- Décision : garder le jeton de page Google (`backfillToken`) dans la configuration de la connexion de l'établissement ; chaque synchronisation lit d'abord les nouveaux avis, puis 1 000 avis plus loin. Fin quand Google ne renvoie plus de page (`backfillDone`). Fiche plus ancienne sans jeton : une relecture complète, seulement si ALTAIR a moins d'avis que le total Google.
+- Conséquences : aucune migration (jsonb) ; enregistrement idempotent par identifiant Google, donc une liste décalée entre deux lectures ne crée ni trou ni doublon. 3 échecs de suite arrêtent la reprise (K-388).
+- Même version : avis lus chaque minute dans une boucle à part (verrou PostgreSQL 74102027) pour publier « à la minute près » ; délai de publication stocké en minutes (`delayMinutes`, ancien `delayHours` converti à la lecture) ; lien d'avis = `metadata.newReviewUri` de la fiche reliée, prioritaire sur le lien collé.
+
+## ADR-249 — Sélecteur de restaurant de l'équipe ALTAIR = assistance auditée ; restaurants confiés par membre (v0.307, 10/12/2026)
+
+- Contexte : le porteur veut, depuis son compte ALTAIR, passer d'un restaurant inscrit à l'autre par le menu sous le logo, et donner à chaque membre de son équipe (RH, HACCP, Achats, Marketing…) sa connexion, ses modules et les restaurants qu'il lui confie, sans jamais le côté administrateur.
+- Décision : pas de second mécanisme d'accès. Choisir un client ouvre la session d'assistance existante (ADR-222 : session sur le propriétaire, `impersonator_user_id`, 2 h, bandeau, journal du client) ; passer d'un client à l'autre ferme l'une et ouvre l'autre ; « Mon compte » reprend la session gardée à part. Un membre de pôle voit les clients de ses modules, restreints par `users.platform_clients` (null = tous) ; en assistance, la vue du client est réduite à ses pôles et sans le socle Administration (`ModuleView.core = false`), vérifié à chaque requête (`currentSession`).
+- Conséquences : toute visite reste tracée dans le journal du client ; aucun droit de plateforme n'est porté par la session d'assistance ; l'unité confiée est le compte client (pas l'établissement) ; retirer un client à un membre ferme ses assistances en cours.
+## ADR-250 — Site public : contenu en données, mouvement en CSS, prix sourcés, ouverture à Google (v0.309, 10/12/2026)
 **Contexte.** Jonas demande une refonte intégrale du site vitrine (niveau Apple), ouverte à Google pour accueillir des membres, autour de « 0 € à vie » et de l'entraide. Ses règles : rien d'inventé (fonctions, prix, avis, chiffres), modules masqués annoncés « Bientôt », aucun nombre de restaurants ou de membres affiché.
 **Décision.**
 - Le contenu vit dans `src/lib/site/` (`catalog.ts`, `competitors.ts`, `savings.ts`, `nav.ts`), sans dépendance : les pages l'affichent, les tests le vérifient (liens, captures, sources, modules en service = packs).

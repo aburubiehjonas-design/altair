@@ -1,5 +1,5 @@
 /*
- * Site public ALTAIR (v0.308) : mouvements, lumières et profondeur du site vitrine.
+ * Site public ALTAIR (v0.309) : mouvements, lumières et profondeur du site vitrine.
  * Rien ici ne touche l'application : toutes les règles sont préfixées par `.site` ou `st-`.
  * Couleurs : uniquement les jetons du design system (globals.css). Thème clair, bandeaux « encre » par dessin.
  * Mouvement : coupé sous `prefers-reduced-motion: reduce` (tout reste lisible, rien ne bouge).

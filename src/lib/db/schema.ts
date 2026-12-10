@@ -85,6 +85,13 @@ export const users = pgTable("users", {
   /** Équipe Admin ALTAIR (v0.234) : pôle HACCP et pôle RH & Planning. Voient les clients de leur module et s'y connectent pour les aider. */
   platformHaccp: boolean("platform_haccp").notNull().default(false),
   platformRh: boolean("platform_rh").notNull().default(false),
+  /** Pôle Marketing de l'équipe Admin ALTAIR (v0.307). */
+  platformMarketing: boolean("platform_marketing").notNull().default(false),
+  /**
+   * Clients confiés à un membre de l'équipe Admin ALTAIR (v0.307) : null = tous les clients de ses pôles ; sinon, seulement
+   * ces organisations (choisies par le super-administrateur). Sans effet pour le super-administrateur.
+   */
+  platformClients: uuid("platform_clients").array(),
   /** Compte créé par l'inscription publique dont l'adresse e-mail n'est pas encore confirmée : connexion refusée tant que c'est vrai. */
   emailVerificationPending: boolean("email_verification_pending").notNull().default(false),
   /**
@@ -764,6 +771,19 @@ export const platformOfferHidden = pgTable("platform_offer_hidden", {
   primaryKey({ columns: [t.offerId, t.organizationId] }),
   index("platform_offer_hidden_org_idx").on(t.organizationId),
 ]);
+
+/**
+ * Icône choisie par l'administration ALTAIR pour une famille de produits (v0.308, demande du porteur du 10/12/2026) :
+ * commune à toute la plateforme (pas d'organisation), affichée partout où la famille apparaît (Base Achats, Commander,
+ * mercuriales). Clé = nom de famille normalisé (sans accents ni casse) ; « Sans famille » a la clé « sans famille ».
+ */
+export const platformFamilyIcons = pgTable("platform_family_icons", {
+  familyKey: text("family_key").primaryKey(),
+  family: text("family").notNull(),
+  icon: text("icon").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * Numéro client d'un établissement chez un fournisseur (v0.296, demande du porteur du 09/12/2026 : fournisseurs communs,
@@ -4279,7 +4299,8 @@ export const bookingButtonClicks = pgTable("booking_button_clicks", {
 ]);
 
 /** Réglage d'un niveau de publication automatique : activé, délai avant publication (heures). */
-export type AutopublishLevel = { enabled: boolean; delayHours: number };
+/** Délai en minutes depuis la v0.303 (avant : `delayHours`, relu et converti par `levelsOf`). */
+export type AutopublishLevel = { enabled: boolean; delayMinutes: number };
 export type AutopublishLevels = Record<"1" | "2" | "3" | "4" | "5", AutopublishLevel>;
 
 /**

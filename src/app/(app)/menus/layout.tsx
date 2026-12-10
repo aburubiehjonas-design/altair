@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 import { SubNav } from "@/components/shell/sub-nav";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { pathHidden, viewFor } from "@/lib/modules/packs";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 
 export default async function MenusLayout({ children }: { children: ReactNode }) {
   const s = await requirePage("recipes.view");
   // Carte et menus masqués à la demande du porteur (05/12/2026) : seuls les onglets visibles de l'organisation sont proposés.
-  const view = viewFor(s.org.modulePacks);
+  const view = viewOf(s.org);
   return (
     <>
       <SubNav label="Sections des fiches techniques" items={[

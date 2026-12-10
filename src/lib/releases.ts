@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.308.0",
+    version: "0.309.0",
     date: "2026-12-10",
     title: "Nouveau site public d'ALTAIR",
     highlights: [
@@ -26,6 +26,45 @@ export const RELEASES = [
       { text: "Démonstration à essayer sans compte, avec des données fictives : relevés HACCP, planning, commande et pointeuse.", href: "/decouvrir/demonstration" },
       { text: "Le site public peut maintenant être trouvé sur Google. L'application, elle, reste hors des moteurs de recherche." },
     ],
+  },
+  {
+    version: "0.308.0",
+    date: "2026-12-10",
+    title: "Admin ALTAIR : icônes des familles de produits",
+    highlights: [
+      { text: "Base Achats : « Changer les icônes » à côté des familles. Touchez l'icône d'une famille et choisissez-en une autre ; elle est enregistrée tout de suite." },
+      { text: "L'icône choisie s'affiche chez tous les restaurants, dans Commander et les mercuriales. La flèche ramène l'icône automatique." },
+    ],
+  },
+  {
+    version: "0.307.0",
+    date: "2026-12-10",
+    title: "Admin ALTAIR : passer d'un restaurant à l'autre sous le logo",
+    highlights: [
+      { text: "Compte administrateur ALTAIR : le menu sous le logo liste tous les restaurants inscrits ; choisissez-en un, RH & Planning, Achats et HACCP s'ouvrent aussitôt sur ce restaurant. Le bandeau bleu « Assistance » rappelle où vous êtes ; « Mon compte » ou « Quitter » vous ramène chez vous." },
+      { text: "Équipe Admin ALTAIR : nouveau pôle Marketing, et pour chaque membre, les restaurants qui lui sont confiés (tous, ou seulement ceux cochés)." },
+      { text: "Un membre de l'équipe a sa propre connexion, passe d'un restaurant confié à l'autre avec le même menu, et n'y voit que ses modules : jamais l'Administration du client ni la vôtre." },
+    ],
+  },
+  {
+    version: "0.306.0",
+    date: "2026-12-10",
+    title: "RH & Planning : la ligne RH tout en bas",
+    highlights: [
+      { text: "Dans le menu RH & Planning, la ligne « RH » est maintenant la dernière, sous Planning, Équipe et Pointeuse.", href: "/rh" },
+    ],
+  },
+  {
+    version: "0.303.0",
+    date: "2026-12-10",
+    title: "Avis Google : réponses à la minute, lien d'avis automatique, tous les anciens avis",
+    highlights: [
+      { text: "Réponses automatiques aux avis Google à la minute près : délai réglé en minutes (0 = tout de suite), avis lus chaque minute." },
+      { text: "Lien et QR code d'avis : le lien de votre fiche Google est repris tout seul, plus rien à copier." },
+      { text: "Avis Google : au-delà des 1 000 premiers, les avis plus anciens arrivent maintenant à leur tour, 1 000 de plus à chaque lecture (chaque minute), jusqu'au dernier." },
+      { text: "Réputation : 20 avis par page, avec Précédent et Suivant." },
+    ],
+    fixes: ["Connexion Google : la liste « Fiche Google » affiche bien la fiche enregistrée."],
   },
   {
     version: "0.302.0",

@@ -1,4 +1,4 @@
-/** Plan du site public (v0.308) : une seule source pour le menu, le pied de page, le plan du site et les tests de liens. */
+/** Plan du site public (v0.309) : une seule source pour le menu, le pied de page, le plan du site et les tests de liens. */
 import { MODULES } from "./catalog";
 
 export const SITE_HOME = "/decouvrir";

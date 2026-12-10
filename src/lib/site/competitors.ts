@@ -1,5 +1,5 @@
 /**
- * Tarifs publics des logiciels du marché, relevés pour le comparateur du site public (v0.308).
+ * Tarifs publics des logiciels du marché, relevés pour le comparateur du site public (v0.309).
  *
  * RÈGLES (demande du porteur, 10/12/2026) :
  * - aucun prix inventé : chaque montant vient d'une page publique (`source`), relevée à la date `checked` ;
