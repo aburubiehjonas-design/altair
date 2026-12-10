@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { logoutDestination } from "@/lib/auth/return-path";
 
-describe("Page après la déconnexion (v0.307)", () => {
+describe("Page après la déconnexion (v0.309)", () => {
   it("dans le navigateur : la page d'accueil publique, quel que soit le module", () => {
     expect(logoutDestination(null, false)).toBe("/");
     expect(logoutDestination("/haccp", false)).toBe("/");

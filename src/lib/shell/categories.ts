@@ -26,7 +26,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
   { code: "espace", label: "Mon espace", icon: "UserRound", modules: [] },
   { code: "pilotage", label: "Pilotage", icon: "LayoutDashboard", modules: ["accueil", "alertes", "groupe", "rapports", "intelligence"] },
   { code: "haccp", label: "HACCP", icon: "ShieldCheck", modules: ["haccp", "maintenance", "taches"] },
-  { code: "rh", label: "RH & Planning", icon: "CalendarRange", modules: ["planning", "rh-suivi", "rh", "pointeuse", "challenges"] },
+  { code: "rh", label: "RH & Planning", icon: "CalendarRange", modules: ["planning", "rh", "pointeuse", "challenges", "rh-suivi"] }, // « RH » tout en bas (porteur, 10/12/2026)
   { code: "achats", label: "Achats", icon: "PackageSearch", modules: ["achats", "fournisseurs", "stocks", "menus"] },
   { code: "finance", label: "Finance", icon: "LineChart", modules: ["finance", "benefice", "budget", "charges", "ventes", "banque", "comptabilite", "clotures", "investissements", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"] },
   { code: "clients", label: "Salle & clients", icon: "CalendarCheck", modules: ["service", "reservations", "plan-de-salle", "clientele", "commercial", "devis", "gmail"] },

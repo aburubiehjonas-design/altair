@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 
 /**
- * Champ caché d'un formulaire de déconnexion (v0.307) : « 1 » quand la page tourne dans une application installée
+ * Champ caché d'un formulaire de déconnexion (v0.309) : « 1 » quand la page tourne dans une application installée
  * (icône sur l'écran d'accueil), pour revenir à la connexion du module plutôt qu'au site public.
  */
 export function InstalledAppField() {

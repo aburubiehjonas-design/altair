@@ -17,12 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.307.0",
+    version: "0.309.0",
     date: "2026-12-10",
     title: "Déconnexion : retour à la page d'accueil",
     highlights: [
       { text: "Après « Se déconnecter », vous revenez sur la page d'accueil d'ALTAIR au lieu de rester sur l'écran de connexion." },
       { text: "Dans une application installée (icône HACCP, Achats, Planning…) et dans Mon espace salarié, la déconnexion ramène toujours à sa propre connexion." },
+    ],
+  },
+  {
+    version: "0.306.0",
+    date: "2026-12-10",
+    title: "RH & Planning : la ligne RH tout en bas",
+    highlights: [
+      { text: "Dans le menu RH & Planning, la ligne « RH » est maintenant la dernière, sous Planning, Équipe et Pointeuse.", href: "/rh" },
     ],
   },
   {

@@ -21,7 +21,7 @@ export function loginUrlFor(path: string): string {
 }
 
 /**
- * Page affichée après la déconnexion (v0.307). Dans le navigateur : la page d'accueil publique du site (« / », qui
+ * Page affichée après la déconnexion (v0.309). Dans le navigateur : la page d'accueil publique du site (« / », qui
  * montre le site vitrine à un visiteur sans session). Dans une application installée (icône HACCP, Achats…) : sa
  * propre page de connexion, qui ramène ensuite au module. L'espace salarié « Mon planning » garde toujours sa
  * connexion (les salariés n'ont rien à faire sur le site vitrine). Règle pure.
