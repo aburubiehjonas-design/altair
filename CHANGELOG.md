@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.335.0] — 11/12/2026 — Achats : chaque restaurant autonome, Base Achats ALTAIR retirée
+## [0.336.0] — 11/12/2026 — Achats : chaque restaurant autonome, Base Achats ALTAIR retirée
 
 ### Modifié (Jonas, 11/12/2026 : « je veux que chaque établissement gère sa propre mercuriale, fiche technique, fournisseurs, meilleurs prix, en total indépendance (depuis leur compte) » ; carte : « Aucune base, départ vide » ; « ALTAIR ne gère aucune Base Achats, il voit seulement tout quand il se connecte à tel compte »)
 - Inverse v0.233/v0.235 : `/fournisseurs`, `/achats/mercuriales`, `/achats/prix`, `/achats/comparatif`, `/achats/reglages` et `/stocks/produits` ouverts à chaque compte (`SELF_MANAGED_PURCHASING_PATHS`, gardes de mise en page supprimées). Restent hors du menu d'un restaurant : tableau de bord `/achats`, factures, `/stocks` (sauf inventaires et fiches produit).
@@ -11,6 +11,15 @@
 - Correction : un restaurant dont le fournisseur venait de la base ne pouvait pas importer sa mercuriale (« Réservé à l'administration ALTAIR »).
 - Aucune migration. Tests : menu, numéros client (restaurant), inscription et ajout d'Achats sans copie, e2e.
 
+
+## [0.335.0] — 11/12/2026 — Ma carte : éditeur libre (zoom, déplacer, ajouter)
+
+### Ajouté (Jonas, 11/12/2026 : « dans Ma carte, possibilité de zoomer, déplacer les textes, ajouter etc… tout pour modifier ma carte comme je le souhaite directement sur ALTAIR »)
+- Zoom de 50 à 300 % (boutons, « Ajuster », Ctrl + molette), la carte défile dans son cadre.
+- Un clic choisit un texte, on le glisse à la souris (au doigt : une fois choisi) pour le déplacer librement, en hauteur et en largeur ; flèches du clavier au point près (Maj : 10 points) ; un second clic ou un double clic change le texte.
+- Panneau « Texte choisi » : changer le texte, taille −/+, gras, italique, couleur, dupliquer, remettre d'origine, supprimer.
+- Ajouter un texte (police et couleur du texte choisi), un trait ou un rectangle plein (pour cacher une zone de la carte) ; largeur, épaisseur ou hauteur et couleur réglables.
+- Mise en page de la version : `layout.dx` (déplacement horizontal), `layout.style` (taille, couleur, gras, italique d'un texte d'origine), `layout.shapes` (100 au plus), même rendu à l'écran et dans le PDF (`drawOps` renvoie les formes, dessinées entre les pastilles et les textes). Gras ou italique changé : police standard la plus proche (la police d'origine n'a qu'une graisse). Aucune migration (colonne `menu_cards.layout` existante). Test `carte-editeur-libre`.
 ## [0.334.0] — 11/12/2026 — Applications des stores : une par module
 
 ### Ajouté (Jonas, 11/12/2026 : « plusieurs applications téléchargeables sur Play Store et Apple Store : ALTAIR - HACCP, ALTAIR-PLANNING, ALTAIR-MARKETING, ALTAIR-POINTEUSE, ALTAIR-COMMANDE pour bien différencier et ne pas interférer sur les modules » ; « lier les mêmes restaurants d'un seul groupe pour leurs gérants »)

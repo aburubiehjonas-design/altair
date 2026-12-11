@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.335.0",
+    version: "0.336.0",
     date: "2026-12-11",
     title: "Achats : chaque restaurant gère tout lui-même",
     highlights: [
@@ -25,6 +25,17 @@ export const RELEASES = [
       { text: "Nouveau produit et nouveau fournisseur directement depuis Mercuriales ; vos seuils d'alerte de prix dans Achats › Réglages.", href: "/stocks/produits/nouveau" },
       { text: "Vos numéros client se saisissent sur la fiche de chaque fournisseur, un par établissement ; le bon de commande imprime celui de l'établissement qui commande.", href: "/fournisseurs" },
       { text: "Un nouveau restaurant démarre sans aucune liste imposée. L'équipe ALTAIR ne modifie plus vos achats : elle peut seulement les consulter." },
+    ],
+  },
+  {
+    version: "0.335.0",
+    date: "2026-12-11",
+    title: "Ma carte : modifiez votre carte librement",
+    highlights: [
+      { text: "Zoomez sur la carte (boutons ou Ctrl + molette) pour travailler les détails.", href: "/ma-carte" },
+      { text: "Cliquez sur un texte pour le choisir, puis glissez-le où vous voulez. Les flèches du clavier le déplacent au point près, un second clic change le texte.", href: "/ma-carte" },
+      { text: "Pour le texte choisi : taille, gras, italique, couleur, dupliquer, remettre d'origine ou supprimer.", href: "/ma-carte" },
+      { text: "Ajoutez un texte, un trait ou un rectangle (par exemple pour cacher une partie de la carte). Tout se retrouve dans le PDF à imprimer.", href: "/ma-carte" },
     ],
   },
   {

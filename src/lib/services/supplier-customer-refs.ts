@@ -1,7 +1,7 @@
 /**
  * Numéros client par établissement (v0.296, demande du porteur du 09/12/2026 : « les fournisseurs de tous, mais chaque
  * établissement a son propre numéro client, pour ne pas faire d'erreur »). Saisis par le super-administrateur ALTAIR depuis la
- * fiche du client, et depuis la v0.335 par le restaurant lui-même sur la fiche du fournisseur (« chaque établissement gère tout
+ * fiche du client, et depuis la v0.336 par le restaurant lui-même sur la fiche du fournisseur (« chaque établissement gère tout
  * depuis son compte ») ; le bon de commande n'imprime que celui de l'établissement qui commande, jamais celui d'un autre.
  */
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
@@ -14,7 +14,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listEstablishments } from "./structure";
 import { requireEstablishment } from "./scope";
 
-/** Erreur lisible pour un restaurant qui saisit ses numéros client (v0.335). */
+/** Erreur lisible pour un restaurant qui saisit ses numéros client (v0.336). */
 export class CustomerRefError extends Error {}
 
 type Meta = { ip: string | null };
@@ -106,7 +106,7 @@ async function saveRefs(dbx: DB, organizationId: string, userId: string, entries
   });
 }
 
-/** Numéros client d'un fournisseur pour les établissements accessibles à l'utilisateur (fiche fournisseur, v0.335). */
+/** Numéros client d'un fournisseur pour les établissements accessibles à l'utilisateur (fiche fournisseur, v0.336). */
 export async function supplierCustomerRefs(ctx: AccessContext, supplierId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   if (!uuid.safeParse(supplierId).success) return [];
@@ -117,7 +117,7 @@ export async function supplierCustomerRefs(ctx: AccessContext, supplierId: strin
 }
 
 /**
- * Le restaurant saisit lui-même ses numéros client chez un fournisseur (v0.335) : un par établissement, case vide = retiré,
+ * Le restaurant saisit lui-même ses numéros client chez un fournisseur (v0.336) : un par établissement, case vide = retiré,
  * même numéro pour deux établissements refusé. Seuls les établissements de son périmètre.
  */
 export async function setSupplierCustomerRefs(ctx: AccessContext, supplierId: string, refs: { establishmentId: string; customerRef: string }[], meta: Meta = { ip: null }, dbx: DB = defaultDb) {

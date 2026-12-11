@@ -60,7 +60,7 @@ describe("base Achats commune (v0.226)", () => {
     expect((await items(R2.org.id)).map((i) => i.name)).toEqual(["Beurre AOP maison"]); // R2 créé après la tomate, hors inscription : pas de copie de départ
   });
 
-  it("supprimer : retiré chez ceux qui ne l'ont jamais utilisé ; plus aucune copie à l'inscription ni à l'ajout d'Achats (v0.335)", async () => {
+  it("supprimer : retiré chez ceux qui ne l'ont jamais utilisé ; plus aucune copie à l'inscription ni à l'ajout d'Achats (v0.336)", async () => {
     const cat = (await listCatalog(ADMIN.userId)).items;
     const tomate = cat.find((i) => i.name === "Tomate grappe")!, beurre = cat.find((i) => i.name === "Beurre doux 82 %")!;
     await setCatalogItemHidden(ADMIN.userId, beurre.id, true);
@@ -69,17 +69,17 @@ describe("base Achats commune (v0.226)", () => {
       { ip, userAgent: "vitest" }, { stamp: formStamp(Date.now() - 10_000, ip), honeypot: "" });
     expect(r.ok && r.organizationId).toBeTruthy();
     const orgId = (r as { organizationId: string }).organizationId;
-    // v0.335 (porteur : « aucune base, départ vide ») : un nouveau restaurant crée lui-même ses produits.
+    // v0.336 (porteur : « aucune base, départ vide ») : un nouveau restaurant crée lui-même ses produits.
     expect(await items(orgId)).toEqual([]);
     // R1 a une offre fournisseur sur la tomate : la suppression la lui laisse.
     const sup = await createSupplier(R1.ctx, { name: "Primeur base" });
     const t1 = (await items(R1.org.id)).find((i) => i.name === "Tomate grappe")!;
     await applyPriceList(R1.ctx, sup.id, { fileName: "m.csv", effectiveDate: "2026-12-06", lines: [{ itemId: t1.id, priceHt: "2.5" }] });
     const del = await deleteCatalogItem(ADMIN.userId, tomate.id);
-    expect(del.restaurants).toBe(0); // R1 l'utilise (offre) : gardé ; le nouveau restaurant n'avait rien reçu (v0.335)
+    expect(del.restaurants).toBe(0); // R1 l'utilise (offre) : gardé ; le nouveau restaurant n'avait rien reçu (v0.336)
     expect((await items(R1.org.id)).map((i) => i.name)).toContain("Tomate grappe");
     expect((await items(orgId)).map((i) => i.name)).toEqual([]);
-    // Achats ajouté plus tard (v0.335) : rien n'arrive de la base.
+    // Achats ajouté plus tard (v0.336) : rien n'arrive de la base.
     await setCatalogItemHidden(ADMIN.userId, beurre.id, false);
     await setModulePacks(BUYER.ctx, ["rh", "achats"]);
     expect((await items(BUYER.org.id)).map((i) => i.name)).not.toContain("Beurre doux 82 %");

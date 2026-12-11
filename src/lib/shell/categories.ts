@@ -162,7 +162,7 @@ export function platformPurchasingEntries(modules: readonly string[]): NavEntry[
     e("Établissements", "/plateforme/avoirs", "Demandes d'avoir", "FileMinus"),
     e("Établissements", "/plateforme/fiches", "Fiches techniques", "ChefHat"),
     e("Établissements", "/plateforme/inventaires", "Inventaires", "ClipboardCheck"),
-    // Base Achats et centrale d'achat retirées (v0.335) : l'administration voit les établissements, elle ne gère plus leurs achats.
+    // Base Achats et centrale d'achat retirées (v0.336) : l'administration voit les établissements, elle ne gère plus leurs achats.
     ...(BASE_ACHATS_ACTIVE ? [e("Centrale d'achat", "/plateforme/achats", "Base Achats", "Boxes")] : []),
     ...(own && BASE_ACHATS_ACTIVE ? [
       e("Centrale d'achat", "/achats/mercuriales", "Mercuriales", "FileBarChart", ["/achats/prix"]),
