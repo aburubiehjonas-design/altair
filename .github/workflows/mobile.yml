@@ -26,6 +26,8 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      # Maven Central limite les téléchargements (erreur 429 avec 5 compilations à la fois et sans cache) : 2 à la fois, cache Gradle.
+      max-parallel: 2
       matrix:
         app: [haccp, planning, marketing, pointeuse, commande]
     env:
@@ -39,6 +41,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
       - name: Générer le projet natif
         run: node mobile/scripts/build-app.mjs ${{ matrix.app }} --android
       - name: Compiler l'APK de test

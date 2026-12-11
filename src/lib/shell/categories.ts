@@ -8,7 +8,7 @@
  */
 import { MENU_ALSO } from "@/lib/shell/navigation";
 import { MODULES, type ModuleDef } from "@/lib/modules/registry";
-import { isCentralPurchasingPath } from "@/lib/purchasing/central";
+import { BASE_ACHATS_ACTIVE, isCentralPurchasingPath } from "@/lib/purchasing/central";
 
 export const CATEGORY_TONES = ["espace", "pilotage", "finance", "haccp", "rh", "achats", "clients", "marketing", "reglages"] as const;
 export type CategoryTone = (typeof CATEGORY_TONES)[number];
@@ -162,8 +162,9 @@ export function platformPurchasingEntries(modules: readonly string[]): NavEntry[
     e("Établissements", "/plateforme/avoirs", "Demandes d'avoir", "FileMinus"),
     e("Établissements", "/plateforme/fiches", "Fiches techniques", "ChefHat"),
     e("Établissements", "/plateforme/inventaires", "Inventaires", "ClipboardCheck"),
-    e("Centrale d'achat", "/plateforme/achats", "Base Achats", "Boxes"),
-    ...(own ? [
+    // Base Achats et centrale d'achat retirées (v0.336) : l'administration voit les établissements, elle ne gère plus leurs achats.
+    ...(BASE_ACHATS_ACTIVE ? [e("Centrale d'achat", "/plateforme/achats", "Base Achats", "Boxes")] : []),
+    ...(own && BASE_ACHATS_ACTIVE ? [
       e("Centrale d'achat", "/achats/mercuriales", "Mercuriales", "FileBarChart", ["/achats/prix"]),
       e("Centrale d'achat", "/fournisseurs", "Fournisseurs", "Store"),
       e("Centrale d'achat", "/achats/comparatif", "Meilleur prix", "Percent"),

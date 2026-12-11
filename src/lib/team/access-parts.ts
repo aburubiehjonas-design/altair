@@ -7,7 +7,7 @@
 import { ROLE_PERMISSIONS, effectivePermissions, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
 
 /**
- * v0.336 (demande du porteur du 11/12/2026) : les cases suivent les modules exacts et leurs applications (HACCP, Mon planning,
+ * v0.337 (demande du porteur du 11/12/2026) : les cases suivent les modules exacts et leurs applications (HACCP, Mon planning,
  * Pointeuse, Commande, Marketing, plus RH et planning pour un responsable d'équipe). « Espace salarié » n'est plus proposé :
  * il reste reconnu pour les accès déjà ouverts (case affichée seulement s'il est déjà coché).
  */

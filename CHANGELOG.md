@@ -1,15 +1,26 @@
 # Journal des modifications
 
-## [0.336.0] — 11/12/2026 — Accès salarié : modules exacts à cocher
+## [0.337.0] — 11/12/2026 — Accès salarié : modules exacts à cocher
 
 ### Modifié (Jonas, 11/12/2026 : « Accès salarié à remodifier justement pour mettre les modules exacts à cocher pour les salariés et pour leur donner accès à un ou plusieurs modules »)
 - Fiche salarié › Planification et accès : cases par module, en tuiles aux couleurs des applications (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), chacune avec le lien de son application.
 - `src/lib/team/access-parts.ts` : nouvelles cases `pointeuse` (clock.view + clock.kiosk), `commande` (purchases.view/manage, stock.view/manage, recipes.view), `marketing` (marketing.view/manage). Hors RH, le rôle « Salarié » part de zéro et ne reçoit que les droits des cases ; HACCP seul garde le rôle « Compte cuisine » ; RH comprend la pointeuse.
-- L'ancien « Espace salarié » n'est plus proposé ; il reste reconnu et affiché (« ancien accès ») pour les comptes qui l'ont, pour pouvoir le retirer.
+- L'ancien « Espace salarié » n'est plus proposé ; il reste reconnu et affiché (« ancien accès ») pour les comptes qui l'ont, pour pouvoir le retirer (K-412).
 - Modules fermés pour l'organisation (packs, `pathHidden`) non proposés, sauf case déjà cochée (`visibleParts`).
 - E-mail d'installation : Pointeuse → `/pointeuse`, Commande → `/achats/accueil`, Marketing → `/ma-carte`.
 - `landingFor` : un compte Marketing seul arrive sur « Ma carte » au lieu de son profil.
 - Pas de migration.
+## [0.336.0] — 11/12/2026 — Achats : chaque restaurant autonome, Base Achats ALTAIR retirée
+
+### Modifié (Jonas, 11/12/2026 : « je veux que chaque établissement gère sa propre mercuriale, fiche technique, fournisseurs, meilleurs prix, en total indépendance (depuis leur compte) » ; carte : « Aucune base, départ vide » ; « ALTAIR ne gère aucune Base Achats, il voit seulement tout quand il se connecte à tel compte »)
+- Inverse v0.233/v0.235 : `/fournisseurs`, `/achats/mercuriales`, `/achats/prix`, `/achats/comparatif`, `/achats/reglages` et `/stocks/produits` ouverts à chaque compte (`SELF_MANAGED_PURCHASING_PATHS`, gardes de mise en page supprimées). Restent hors du menu d'un restaurant : tableau de bord `/achats`, factures, `/stocks` (sauf inventaires et fiches produit).
+- Inscription et ajout du pack Achats : plus aucune copie de la Base Achats (départ vide). Les restaurants déjà inscrits gardent leurs données, désormais les leurs.
+- Base Achats ALTAIR masquée (`BASE_ACHATS_ACTIVE = false`) : page `/plateforme/achats`, onglet, menu « Centrale d'achat », actions serveur, cartes « Fournisseurs du compte » et « Numéros client » de la fiche client. Aucune donnée effacée ; la supervision en lecture (commandes, avoirs, fiches, inventaires) reste.
+- Numéros client par établissement saisis par le restaurant sur la fiche fournisseur (`supplierCustomerRefs`, `setSupplierCustomerRefs` : `purchases.manage`, `requireEstablishment`, doublon refusé, journal `source: restaurant`).
+- Mercuriales : boutons « Nouveau produit » et « Créer un fournisseur ». Commander : franco, e-mail et numéro client manquants renvoient à la fiche du fournisseur. Liens vers les factures affichés seulement à l'administration.
+- Correction : un restaurant dont le fournisseur venait de la base ne pouvait pas importer sa mercuriale (« Réservé à l'administration ALTAIR »).
+- Aucune migration. Tests : menu, numéros client (restaurant), inscription et ajout d'Achats sans copie, e2e.
+
 
 ## [0.335.0] — 11/12/2026 — Ma carte : éditeur libre (zoom, déplacer, ajouter)
 

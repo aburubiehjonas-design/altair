@@ -2,7 +2,7 @@ import { ACCESS_PART_LABEL, OFFERED_PARTS, visibleParts, type AccessPart } from 
 import { appsForPart } from "@/lib/team/app-install";
 
 /**
- * Modules donnés au salarié, à cocher un par un (v0.336, demande du porteur du 11/12/2026) : HACCP, Mon planning,
+ * Modules donnés au salarié, à cocher un par un (v0.337, demande du porteur du 11/12/2026) : HACCP, Mon planning,
  * Pointeuse, Commande, Marketing, RH et planning. Chaque case ouvre exactement ce module et son application (lien à
  * installer à côté, envoyé aussi par e-mail). `hidden` : pages fermées pour l'organisation (packs), non proposées.
  * `origin` (adresse du site) affiche le lien complet, à copier ou à envoyer.

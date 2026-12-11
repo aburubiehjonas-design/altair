@@ -46,7 +46,7 @@ describe("Accès salarié par cases cumulables", () => {
   });
 });
 
-describe("Accès salarié par modules exacts (v0.336)", () => {
+describe("Accès salarié par modules exacts (v0.337)", () => {
   const subjectOf = (parts: string[]) => { const a = accessForParts(parts); return { a, subject: { userId: "u", organizationId: "o", establishmentIds: [], ...memberSubject({ role: a.role, permissionsAdded: a.added, permissionsRemoved: a.removed }) } as AccessContext }; };
 
   it("chaque module seul ne donne que ses droits, et se relit tel quel", () => {

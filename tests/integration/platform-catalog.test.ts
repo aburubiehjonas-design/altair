@@ -60,7 +60,7 @@ describe("base Achats commune (v0.226)", () => {
     expect((await items(R2.org.id)).map((i) => i.name)).toEqual(["Beurre AOP maison"]); // R2 créé après la tomate, hors inscription : pas de copie de départ
   });
 
-  it("masquer : plus proposé aux nouveaux ; supprimer : retiré chez ceux qui ne l'ont jamais utilisé ; copié à l'inscription et à l'ajout d'Achats", async () => {
+  it("supprimer : retiré chez ceux qui ne l'ont jamais utilisé ; plus aucune copie à l'inscription ni à l'ajout d'Achats (v0.336)", async () => {
     const cat = (await listCatalog(ADMIN.userId)).items;
     const tomate = cat.find((i) => i.name === "Tomate grappe")!, beurre = cat.find((i) => i.name === "Beurre doux 82 %")!;
     await setCatalogItemHidden(ADMIN.userId, beurre.id, true);
@@ -69,19 +69,20 @@ describe("base Achats commune (v0.226)", () => {
       { ip, userAgent: "vitest" }, { stamp: formStamp(Date.now() - 10_000, ip), honeypot: "" });
     expect(r.ok && r.organizationId).toBeTruthy();
     const orgId = (r as { organizationId: string }).organizationId;
-    expect((await items(orgId)).map((i) => i.name)).toEqual(["Tomate grappe"]);
+    // v0.336 (porteur : « aucune base, départ vide ») : un nouveau restaurant crée lui-même ses produits.
+    expect(await items(orgId)).toEqual([]);
     // R1 a une offre fournisseur sur la tomate : la suppression la lui laisse.
     const sup = await createSupplier(R1.ctx, { name: "Primeur base" });
     const t1 = (await items(R1.org.id)).find((i) => i.name === "Tomate grappe")!;
     await applyPriceList(R1.ctx, sup.id, { fileName: "m.csv", effectiveDate: "2026-12-06", lines: [{ itemId: t1.id, priceHt: "2.5" }] });
     const del = await deleteCatalogItem(ADMIN.userId, tomate.id);
-    expect(del.restaurants).toBeGreaterThanOrEqual(1);
+    expect(del.restaurants).toBe(0); // R1 l'utilise (offre) : gardé ; le nouveau restaurant n'avait rien reçu (v0.336)
     expect((await items(R1.org.id)).map((i) => i.name)).toContain("Tomate grappe");
     expect((await items(orgId)).map((i) => i.name)).toEqual([]);
-    // Achats ajouté plus tard : les produits visibles arrivent.
+    // Achats ajouté plus tard (v0.336) : rien n'arrive de la base.
     await setCatalogItemHidden(ADMIN.userId, beurre.id, false);
     await setModulePacks(BUYER.ctx, ["rh", "achats"]);
-    expect((await items(BUYER.org.id)).map((i) => i.name)).toEqual(["Beurre doux 82 %"]);
+    expect((await items(BUYER.org.id)).map((i) => i.name)).not.toContain("Beurre doux 82 %");
     const audit = await db.execute(sql`SELECT count(*)::int AS n FROM audit_log WHERE organization_id IS NULL AND action LIKE 'platform.catalog_%'`);
     expect((audit.rows[0] as { n: number }).n).toBeGreaterThanOrEqual(5);
   });

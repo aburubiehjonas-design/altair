@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Accès salarié : modules exacts à cocher (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), applis et e-mails qui suivent (v0.336).
+- [x] Accès salarié : modules exacts à cocher (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), applis et e-mails qui suivent (v0.337).
 - [x] Ma carte : éditeur libre (zoom, déplacer, style, ajouter texte / trait / rectangle) (v0.335). Reste possible : ajouter une image, redimensionner à la poignée.
 - [x] Applications des stores : 5 applis natives générées (Capacitor), limitées à leur module, bouton « Restaurant », compilation CI (v0.334).
 - [ ] Applications des stores, lot 2 : fiches créées par le porteur dans App Store Connect (AJM) et Play Console (KLENCIO), clés d'envoi dans les secrets GitHub, signature et envoi en test par la CI, compte de démonstration pour les vérificateurs.
@@ -121,6 +121,10 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (11/12/2026, v0.336 « Achats : chaque restaurant autonome »)
+- [x] Fournisseurs, mercuriales, meilleur prix, fiches produit et réglages ouverts à chaque compte ; départ vide ; Base Achats masquée ; numéros client saisis par le restaurant.
+- [ ] Effacer les données de la Base Achats et délier les anciennes copies (K-410) : seulement sur accord du porteur.
 
 ## Terminé (11/12/2026, v0.327 « Fiches techniques en L, cl et ml »)
 - [x] Unités L, cl, ml, kg, g pour tout ingrédient, contenance des produits achetés à l'unité, calcul automatique, kg ↔ L jamais inventé.

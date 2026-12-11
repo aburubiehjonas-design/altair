@@ -1,3 +1,4 @@
+import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
 import { productCategories } from "@/lib/stock/inventory-groups";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -46,7 +47,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         description={[EXPENSE_CATEGORIES.find((c) => c.code === item.category)?.label, item.family, item.storageZone, `unité : ${item.unit}`, item.packLabel && item.packSize ? `${item.packLabel} de ${formatQuantity(item.packSize)} ${item.unit}` : null, item.archivedAt ? "archivé" : null].filter(Boolean).join(" · ")}
         actions={<div className="flex items-center gap-3">
           <Link href={`/achats/prix/${id}`} className="text-sm text-muted hover:text-fg">Historique des prix</Link>
-          <Link href={`/stocks?e=${est ?? ""}`} className="text-sm text-muted hover:text-fg">← Stock</Link>
+          <Link href={isCentralPurchasing(s.user) ? `/stocks?e=${est ?? ""}` : "/achats/mercuriales"} className="text-sm text-muted hover:text-fg">← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}</Link>
         </div>} />
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Produit créé." /></div>}
       <div className="grid gap-6 xl:grid-cols-[1fr_1.3fr]">
@@ -85,7 +86,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                   {moves.map((m, i) => (
                     <tr key={i} className={m.cancelled ? "opacity-50 line-through" : undefined}>
                       <td className="num">{day(m.date)}</td>
-                      <td>{m.href ? <Link href={m.href} className="hover:text-accent">{m.label}</Link> : m.label}{m.cancelled && <Badge className="ml-2">annulé</Badge>}</td>
+                      <td>{m.href && (isCentralPurchasing(s.user) || !isCentralPurchasingPath(m.href)) ? <Link href={m.href} className="hover:text-accent">{m.label}</Link> : m.label}{m.cancelled && <Badge className="ml-2">annulé</Badge>}</td>
                       <td className="text-xs text-muted">{m.establishment}</td>
                       <td className="num text-right">{m.kind === "inventaire" ? "= " : m.quantity.isNegative() ? "" : "+"}{formatQuantity(m.quantity)} {item.unit}</td>
                     </tr>

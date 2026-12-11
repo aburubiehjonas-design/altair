@@ -969,7 +969,7 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
 
 /** Cases d'accès salarié cochées exactement (une case décochée pendant l'hydratation pouvait revenir cochée sur la CI). */
 async function setAccessParts(p, wanted) {
-  // v0.336 : cases par module ; seules les cases affichées sont vérifiées (l'ancien « Espace salarié » n'est plus proposé).
+  // v0.337 : cases par module ; seules les cases affichées sont vérifiées (l'ancien « Espace salarié » n'est plus proposé).
   const all = await p.locator("input[name=parts]").evaluateAll((els) => els.map((e) => e.value));
   const ok = async () => { for (const v of all) if ((await p.locator(`input[name=parts][value=${v}]`).isChecked()) !== wanted.includes(v)) return false; return true; };
   for (let i = 0; i < 5 && !(await ok()); i++) {
@@ -984,7 +984,7 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
-  // « Mon planning » est cochée par défaut (v0.233) ; v0.336 : modules exacts, ici Mon planning + HACCP.
+  // « Mon planning » est cochée par défaut (v0.233) ; v0.337 : modules exacts, ici Mon planning + HACCP.
   await setAccessParts(p, ["planning", "haccp"]);
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
@@ -1336,15 +1336,15 @@ await step("tablette : module Achats (accueil, catalogue et panier, historique, 
   await p.goto(BASE + "/achats/receptions");
   await p.locator("[data-status-tabs]").getByRole("link", { name: /À recevoir/ }).waitFor();
   await shot(p, "18e-receptions-tablette");
-  // Fournisseurs, mercuriales et meilleur prix : réservés à l'administration ALTAIR (v0.233), absents pour un compte client.
+  // v0.337 : chaque restaurant gère lui-même fournisseurs, mercuriales et meilleur prix (plus de centrale d'achat ALTAIR).
   await setCentralPurchasing(false);
   try {
-    for (const path of ["/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/comparatif"]) {
+    for (const path of ["/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/comparatif", "/achats/reglages", "/stocks/produits/nouveau"]) {
       await p.goto(BASE + path);
-      await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+      assert.equal(await p.getByRole("heading", { name: "Page introuvable" }).count(), 0, `${path} ouvert au restaurant`);
     }
     await p.goto(BASE + "/achats/accueil");
-    assert.equal(await p.locator('a[href="/achats/mercuriales"], a[href="/fournisseurs"], a[href="/achats/comparatif"]').count(), 0, "centrale d'achat absente pour un compte client");
+    assert.ok(await p.locator('a[href="/achats/mercuriales"], a[href="/fournisseurs"]').count() > 0, "mercuriales et fournisseurs proposés au restaurant");
   } finally { await setCentralPurchasing(true); }
   assert.equal(await p.getByRole("link", { name: "Demandes de prix" }).count(), 0, "demandes de prix retirées");
   await p.goto(BASE + "/achats/demandes-de-prix");
@@ -2990,16 +2990,16 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   // Page « introuvable » (le statut peut rester 200 quand la page est envoyée en flux après l'écran de chargement).
   await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   assert.equal(await p.getByText("Administration ALTAIR").count(), 0);
-  // Base Achats commune (v0.226) : réservée aussi au super-administrateur et au responsable des achats.
+  // Base Achats commune retirée (v0.337) : introuvable pour tous.
   await p.goto(BASE + "/plateforme/achats");
   await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
-  // v0.233 : un compte client n'ouvre ni Fournisseurs ni Mercuriales.
+  // v0.337 : le restaurant gère lui-même Fournisseurs et Mercuriales.
   await p.goto(BASE + "/fournisseurs");
-  await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+  await p.getByRole("heading", { name: "Fournisseurs" }).first().waitFor();
   await p.goto(BASE + "/achats/mercuriales");
-  await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
-  // v0.235 : un restaurant n'a que la base (commander, commandes, réceptions, demandes d'avoir, inventaires, fiches, tablettes).
-  for (const path of ["/stocks", "/stocks/pertes", "/achats/reglages"]) {
+  await p.getByRole("heading", { name: "Mercuriales" }).first().waitFor();
+  // v0.235 : stock, pertes et factures restent hors du module d'un restaurant (réglages rendus en v0.337).
+  for (const path of ["/stocks", "/stocks/pertes"]) {
     await p.goto(BASE + path);
     await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   }
@@ -3010,7 +3010,7 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   await p.goto(BASE + "/achats/catalogue");
   const restoNav = p.getByRole("navigation", { name: "Navigation principale" });
   await restoNav.getByRole("link", { name: "Demandes d'avoir" }).waitFor();
-  for (const label of ["Produits et stock", "Déclarations", "Factures et avoirs", "Réglages"]) assert.equal(await restoNav.getByRole("link", { name: label, exact: true }).count(), 0, `pas de ${label} pour un restaurant`);
+  for (const label of ["Produits et stock", "Déclarations", "Factures et avoirs"]) assert.equal(await restoNav.getByRole("link", { name: label, exact: true }).count(), 0, `pas de ${label} pour un restaurant`);
   await p.goto(BASE + "/stocks/inventaires");
   assert.equal(await p.getByRole("navigation", { name: "Sections du stock" }).count(), 0, "inventaires sans onglets vers le stock");
   await p.goto(BASE + "/");

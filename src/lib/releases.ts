@@ -17,13 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.336.0",
+    version: "0.337.0",
     date: "2026-12-11",
     title: "Accès salarié : cochez les modules exacts",
     highlights: [
       { text: "Sur la fiche d'un salarié, « Accès salarié » propose maintenant les modules un par un : HACCP, Mon planning, Pointeuse, Commande, Marketing et RH et planning. Cochez-en un ou plusieurs.", href: "/equipe" },
       { text: "Le salarié ne voit que les modules cochés, et chaque application (HACCP, Pointeuse, Commande…) suit ces cases. Il reçoit par e-mail le lien de l'application de chaque module ajouté." },
       { text: "Seuls les modules utilisés par votre restaurant sont proposés." },
+    ],
+  },
+  {
+    version: "0.336.0",
+    date: "2026-12-11",
+    title: "Achats : chaque restaurant gère tout lui-même",
+    highlights: [
+      { text: "Fournisseurs, mercuriales, historique des prix, meilleur prix et fiches produit sont de retour dans votre compte : vous les créez et les modifiez vous-même.", href: "/achats/mercuriales" },
+      { text: "Nouveau produit et nouveau fournisseur directement depuis Mercuriales ; vos seuils d'alerte de prix dans Achats › Réglages.", href: "/stocks/produits/nouveau" },
+      { text: "Vos numéros client se saisissent sur la fiche de chaque fournisseur, un par établissement ; le bon de commande imprime celui de l'établissement qui commande.", href: "/fournisseurs" },
+      { text: "Un nouveau restaurant démarre sans aucune liste imposée. L'équipe ALTAIR ne modifie plus vos achats : elle peut seulement les consulter." },
     ],
   },
   {
