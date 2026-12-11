@@ -17,6 +17,12 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.322.0",
+    date: "2026-12-11",
+    title: "Site public plus léger à charger",
+    highlights: [{ text: "Le site public se charge avec deux fois moins de requêtes et garde ses images en mémoire ; son apparence ne change pas.", href: "/decouvrir" }],
+  },
+  {
     version: "0.321.0",
     date: "2026-12-11",
     title: "HACCP : la page Sondes présente les capteurs connectés, alerte immédiate en cas d'écart",

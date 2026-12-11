@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.322.0] — 11/12/2026 — Site public : chargement allégé, apparence inchangée
+
+### Modifié (Jonas, 11/12/2026 : « le site vitrine rame, accélérer sans rien changer au site »)
+- **Préchargements** : les liens du site passent par `SiteLink` (`src/components/site/link.tsx`). Le menu et le pied de page faisaient précharger 26 pages à chaque visite, soit 26 rendus serveur ; la page n'est plus préchargée qu'au survol, au focus ou au doigt posé. Accueil : 65 requêtes → 31.
+- **Images et logos** (`/site/`, `/brand/`) : gardés un jour par le navigateur (`Cache-Control: public, max-age=86400, stale-while-revalidate=604800`) au lieu de `max-age=0`.
+- **Inscriptions ouvertes ?** : réponse gardée 20 s en mémoire pour les boutons du site (`src/lib/site/signup.ts`) au lieu de deux requêtes en base par page. Le formulaire d'inscription vérifie toujours en direct.
+- **Animations en boucle** : en pause quand leur section est hors de l'écran (`data-rest`, posé par `SiteMotion`).
+- Mesuré sur un build de production, 10 captures pleine page avant/après : 0 pixel différent. Fluidité du défilement inchangée dans la mesure (elle dépend des effets de lumière eux-mêmes ; `will-change` essayé puis retiré, il la dégradait). Aucune migration, aucune dépendance.
+
 ## [0.321.0] — 11/12/2026 — HACCP Sondes : présentation des capteurs connectés, alerte immédiate sur écart
 
 ### Ajouté (Jonas, 11/12/2026 : textes « Relevés 24/7, même fermé », « Branchez, c'est parti », « Alerte en cas d'écart », « Registres HACCP automatiques » pour /haccp/sondes)

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { AltairMark } from "@/components/brand/logo";
 import { COMING_SOON, MODULES } from "@/lib/site/catalog";

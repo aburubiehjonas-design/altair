@@ -20,6 +20,14 @@ export function SiteMotion() {
     }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
     reveals.forEach((el) => io.observe(el));
 
+    // Animations en boucle (lumières, étoiles, défilés) : en pause dès que leur section sort de l'écran. Ce qui est
+    // visible ne change pas ; le navigateur n'anime plus ce que personne ne regarde (v0.321).
+    const zones = Array.from(document.querySelectorAll<HTMLElement>(".site section, .site footer"));
+    const rest = new IntersectionObserver((entries) => {
+      for (const e of entries) { if (e.isIntersecting) e.target.removeAttribute("data-rest"); else e.target.setAttribute("data-rest", ""); }
+    }, { rootMargin: "200px 0px" });
+    zones.forEach((el) => rest.observe(el));
+
     const tracked = Array.from(document.querySelectorAll<HTMLElement>("[data-progress]"));
     let frame = 0;
     const update = () => {
@@ -42,7 +50,7 @@ export function SiteMotion() {
       el.style.setProperty("--my", `${e.clientY - r.top}px`);
     };
     document.addEventListener("pointermove", onMove, { passive: true });
-    return () => { io.disconnect(); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); document.removeEventListener("pointermove", onMove); if (frame) cancelAnimationFrame(frame); };
+    return () => { io.disconnect(); rest.disconnect(); zones.forEach((el) => el.removeAttribute("data-rest")); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); document.removeEventListener("pointermove", onMove); if (frame) cancelAnimationFrame(frame); };
   }, [pathname]);
   return null;
 }

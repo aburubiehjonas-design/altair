@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { DemoSandbox } from "@/components/site/demo";
 import { FinalCta, PageHero, SectionHead, delay } from "@/components/site/parts";
-import { signupAvailability } from "@/lib/services/signup";
+import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = { title: "Démonstration interactive d'ALTAIR, sans compte", description: "Essayez ALTAIR directement dans la page : relevés de température HACCP, planning de la semaine, commande fournisseur et pointeuse, avec des données fictives.", alternates: { canonical: "/decouvrir/demonstration" } };
 
 export default async function DemoPage() {
-  const signupOpen = (await signupAvailability()).open;
+  const signupOpen = await siteSignupOpen();
   return (
     <>
       <PageHero eyebrow="Démonstration" title={<>N&apos;écoutez pas. <span className="st-grad">Essayez.</span></>} lead="Quatre gestes du quotidien, à faire vous-même. Sans compte, sans e-mail, avec des données fictives qui ne quittent pas votre écran." />
