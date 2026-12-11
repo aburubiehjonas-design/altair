@@ -13,7 +13,8 @@ import { ActionForm } from "@/components/ui/action-form";
 import { AccessPartsFields } from "@/components/team/access-parts-fields";
 import { headers } from "next/headers";
 import { publicOrigin } from "@/lib/http/public-origin";
-import { describeParts } from "@/lib/team/access-parts";
+import { PART_HOME, describeParts } from "@/lib/team/access-parts";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { accessKindAction, grantAccessAction, revokeAccessAction, setPasswordAction } from "../space-actions";
 import { DEFAULT_TEAMS, contractChains, contractKindLabel, formatIban } from "@/lib/team/hr";
 import { Alert, Badge, Card, CardTitle, Input, Label, Select } from "@/components/ui/primitives";
@@ -52,6 +53,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export default async function EmployeePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requirePage("team.view");
+  // Modules fermés pour l'organisation (packs) : non proposés dans « Accès salarié ».
+  const hiddenParts = Object.values(PART_HOME).filter((p) => pathHidden(p, viewOf(s.org)));
   const { id } = await params;
   const sp = await searchParams;
   const tab: TabKey = TABS.some((t) => t.key === sp.onglet) ? sp.onglet as TabKey : "informations";
@@ -220,23 +223,23 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           </Card>
           {access && (
             <Card className="xl:col-span-2">
-              <CardTitle hint="Mon planning (application salarié), Espace salarié, HACCP, RH et planning">Accès salarié</CardTitle>
+              <CardTitle hint="un ou plusieurs modules à cocher : le salarié ne voit que ceux-là">Accès salarié</CardTitle>
               {access.linked && access.active ? (
                 <p className="mb-3 text-sm">Accès ouvert pour <strong>{access.email}</strong>{access.parts ? ` (${describeParts(access.parts)})` : access.role ? ` (${ROLE_LABEL[access.role as keyof typeof ROLE_LABEL]})` : ""}. {access.shared ? "Compte partagé avec une autre organisation : la personne utilise son mot de passe habituel (« mot de passe oublié » sinon)." : access.lastLoginAt ? `Dernière connexion le ${access.lastLoginAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.` : access.pendingInviteUntil ? `Lien d'invitation valable jusqu'au ${access.pendingInviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}, pas encore utilisé.` : "Pas encore connecté."}</p>
               ) : (
-                <p className="mb-3 text-sm text-muted">{access.email ? `Le salarié n'a pas encore d'accès. Un compte sera créé pour ${access.email}, limité à son établissement. Cochez un ou plusieurs accès : « Mon planning » (application salarié : son planning et ses documents), « Espace salarié » (son planning, ses documents), « HACCP » (relevés, nettoyage, traçabilité, tâches du jour), « RH et planning » (fiches salariés, planning de l'équipe, pointeuse, documents RH).` : "Renseignez l'e-mail du salarié sur sa fiche pour lui ouvrir un accès."}</p>
+                <p className="mb-3 text-sm text-muted">{access.email ? `Le salarié n'a pas encore d'accès. Un compte sera créé pour ${access.email}, limité à son établissement. Cochez les modules qu'il peut ouvrir : il ne verra que ceux-là, et reçoit par e-mail le lien de l'application de chacun.` : "Renseignez l'e-mail du salarié sur sa fiche pour lui ouvrir un accès."}</p>
               )}
               {canManage && !e.archivedAt && (
                 <div className="flex flex-wrap items-start gap-3">
                   {(!access.linked || !access.active || (!access.lastLoginAt && !access.shared)) && access.email && (
                     <ActionForm action={grantAccessAction} hidden={{ employeeId: e.id }} submit={access.linked && access.active ? "Enregistrer" : "Ouvrir l'accès"} pending="Ouverture…" className="min-w-0 flex-1">
-                      <AccessPartsFields defaults={access.linked && access.parts?.length ? access.parts : undefined} origin={origin} />
+                      <AccessPartsFields defaults={access.linked && access.parts?.length ? access.parts : undefined} origin={origin} hidden={hiddenParts} />
                       <PasswordField hint="Le salarié se connecte avec son e-mail et ce mot de passe (6 caractères au moins). Laissé vide : un lien d'invitation lui permet de choisir le sien." />
                     </ActionForm>
                   )}
                   {access.linked && access.active && (!!access.lastLoginAt || access.shared) && access.parts && (
                     <ActionForm action={accessKindAction} hidden={{ employeeId: e.id }} submit="Enregistrer les accès" buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" className="min-w-0 flex-1">
-                      <AccessPartsFields defaults={access.parts} origin={origin} />
+                      <AccessPartsFields defaults={access.parts} origin={origin} hidden={hiddenParts} />
                     </ActionForm>
                   )}
                   {access.linked && access.active && access.parts && !access.shared && (!!access.lastLoginAt) && (

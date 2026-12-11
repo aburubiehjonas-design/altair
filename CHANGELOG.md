@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.336.0] — 11/12/2026 — Accès salarié : modules exacts à cocher
+
+### Modifié (Jonas, 11/12/2026 : « Accès salarié à remodifier justement pour mettre les modules exacts à cocher pour les salariés et pour leur donner accès à un ou plusieurs modules »)
+- Fiche salarié › Planification et accès : cases par module, en tuiles aux couleurs des applications (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), chacune avec le lien de son application.
+- `src/lib/team/access-parts.ts` : nouvelles cases `pointeuse` (clock.view + clock.kiosk), `commande` (purchases.view/manage, stock.view/manage, recipes.view), `marketing` (marketing.view/manage). Hors RH, le rôle « Salarié » part de zéro et ne reçoit que les droits des cases ; HACCP seul garde le rôle « Compte cuisine » ; RH comprend la pointeuse.
+- L'ancien « Espace salarié » n'est plus proposé ; il reste reconnu et affiché (« ancien accès ») pour les comptes qui l'ont, pour pouvoir le retirer.
+- Modules fermés pour l'organisation (packs, `pathHidden`) non proposés, sauf case déjà cochée (`visibleParts`).
+- E-mail d'installation : Pointeuse → `/pointeuse`, Commande → `/achats/accueil`, Marketing → `/ma-carte`.
+- `landingFor` : un compte Marketing seul arrive sur « Ma carte » au lieu de son profil.
+- Pas de migration.
+
 ## [0.335.0] — 11/12/2026 — Ma carte : éditeur libre (zoom, déplacer, ajouter)
 
 ### Ajouté (Jonas, 11/12/2026 : « dans Ma carte, possibilité de zoomer, déplacer les textes, ajouter etc… tout pour modifier ma carte comme je le souhaite directement sur ALTAIR »)

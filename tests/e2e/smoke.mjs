@@ -969,7 +969,8 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
 
 /** Cases d'accès salarié cochées exactement (une case décochée pendant l'hydratation pouvait revenir cochée sur la CI). */
 async function setAccessParts(p, wanted) {
-  const all = ["planning", "espace", "haccp", "rh"];
+  // v0.336 : cases par module ; seules les cases affichées sont vérifiées (l'ancien « Espace salarié » n'est plus proposé).
+  const all = await p.locator("input[name=parts]").evaluateAll((els) => els.map((e) => e.value));
   const ok = async () => { for (const v of all) if ((await p.locator(`input[name=parts][value=${v}]`).isChecked()) !== wanted.includes(v)) return false; return true; };
   for (let i = 0; i < 5 && !(await ok()); i++) {
     for (const v of all) { const box = p.locator(`input[name=parts][value=${v}]`); if (wanted.includes(v)) await box.check(); else await box.uncheck(); }
@@ -983,8 +984,8 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
-  // « Mon planning » est cochée par défaut (v0.233) : ici l'espace salarié complet, comme avant.
-  await setAccessParts(p, ["espace", "haccp"]);
+  // « Mon planning » est cochée par défaut (v0.233) ; v0.336 : modules exacts, ici Mon planning + HACCP.
+  await setAccessParts(p, ["planning", "haccp"]);
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
   assert.match(invite, /\/bienvenue#jeton=[\w-]{40,}$/);
@@ -1010,7 +1011,7 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await m.getByText("10:00 – 23:30").waitFor();
   await m.getByText(/Validé/).first().waitFor();
   await shot(m, "27-salarie-mes-shifts");
-  // Compte « Espace salarié » : le planning de l'équipe reste consultable.
+  // Compte avec un autre module que Mon planning : le planning de l'équipe reste consultable.
   await m.getByRole("link", { name: "Voir le planning de l'équipe" }).waitFor();
   await m.goto(BASE + "/");
   await m.waitForURL(/\/mon-planning$/);

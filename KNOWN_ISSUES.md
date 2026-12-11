@@ -437,3 +437,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 ## Éditeur libre de Ma carte (v0.335)
 - K-409 : un texte d'origine passé en gras ou en italique s'écrit dans la police standard la plus proche (la police embarquée du PDF n'a qu'une graisse). Pas encore d'image ajoutée ni de poignée pour redimensionner (largeur et hauteur des formes au clavier). Au doigt, un texte se glisse une fois choisi (sinon le doigt fait défiler la carte).
+
+## Accès salarié par modules (v0.336)
+- K-410 : la case « Pointeuse » donne la vue « qui est là aujourd'hui » de l'établissement (heures pointées de l'équipe), pas seulement la borne : à réserver à la personne qui tient la borne. Le pointage par téléphone reste masqué (v0.207).
+- K-411 : un ancien accès « Espace salarié » (tâches, caisse, pannes) reste tel quel tant qu'on ne l'enregistre pas ; décoché, ces droits partent (ces modules sont masqués aujourd'hui).
