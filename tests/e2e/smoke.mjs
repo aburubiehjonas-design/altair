@@ -970,6 +970,9 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
 /** Cases d'accès salarié cochées exactement (une case décochée pendant l'hydratation pouvait revenir cochée sur la CI). */
 async function setAccessParts(p, wanted) {
   // v0.337 : cases par module ; seules les cases affichées sont vérifiées (l'ancien « Espace salarié » n'est plus proposé).
+  // On attend les cases (le clic sur l'onglet « Planification et accès » n'a peut-être pas fini de charger la page).
+  await p.locator("input[name=parts][value=haccp]").first().waitFor();
+  await p.waitForLoadState("networkidle");
   const all = await p.locator("input[name=parts]").evaluateAll((els) => els.map((e) => e.value));
   const ok = async () => { for (const v of all) if ((await p.locator(`input[name=parts][value=${v}]`).isChecked()) !== wanted.includes(v)) return false; return true; };
   for (let i = 0; i < 5 && !(await ok()); i++) {
