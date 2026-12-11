@@ -129,7 +129,7 @@ describe("Fiches salariés", () => {
   });
 });
 
-describe("Autorisations de travail (v0.323)", () => {
+describe("Autorisations de travail (v0.324)", () => {
   const visa = { type: "Visa vacances-travail", number: "FICTIF-1", validFrom: "2026-01-01", expiry: "2026-12-31", authorizationDate: null, pending: false };
   const card = { type: "VLS-TS* ou Carte de séjour « Salarié »", number: "FICTIF-2", validFrom: "2026-12-01", expiry: "2027-11-30", authorizationDate: "2026-11-20", pending: false };
   it("enregistre plusieurs documents et reprend l'autorisation en cours dans les anciens champs", async () => {

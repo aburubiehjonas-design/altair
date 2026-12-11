@@ -1,22 +1,32 @@
 # Journal des modifications
 
-<<<<<<< HEAD
-## [0.323.0] — 11/12/2026 — RH : autorisations de travail (plusieurs documents, liste officielle)
+## [0.324.0] — 11/12/2026 — RH : autorisations de travail (plusieurs documents, liste officielle)
 
 ### Ajouté (Jonas, 11/12/2026 : « Quand je crée un salarié je dois avoir ces options et sur menu déroulant », captures d'une autre application RH, mise en page seulement)
 - Bloc « Autorisation de travail » dans le formulaire salarié (création et modification, rôles `team.sensitive`) : cartes repliables, « Type de document » en liste déroulante avec recherche (accents ignorés, mots-clés : APS, récépissé, algérien…), numéro, début de validité, expiration, date d'autorisation de travail, interrupteur « L'autorisation n'a pas encore été reçue », « Supprimer ce document », « + Ajouter une autorisation de travail » (10 au plus). Rappel des conditions d'emploi sous certains types (étudiant 964 h, récépissé avec mention, carte salarié = autorisation ANEF).
 - Liste `WORK_PERMIT_TYPES` (`src/lib/team/work-permits.ts`, 43 intitulés) d'après l'article R. 5221-3 du Code du travail et la fiche Service-Public F2734 (vérifiées le 11/12/2026), plus les intitulés anciens encore présentés (« Compétences et talents », « Étudiant Algérien »).
-- Colonne `employees.work_permits` (jsonb, migration `0186_autorisations_travail`, reprise de l'ancien titre unique). Les colonnes `work_permit_type/number/expiry` reprennent l'autorisation en cours (reçue, expiration la plus lointaine) : contrats, registre, conformité, DPAE et alertes inchangés. Masquée au journal d'audit, réservée à `team.sensitive` (ADR-095).
+- Colonne `employees.work_permits` (jsonb, migration `0187_autorisations_travail`, reprise de l'ancien titre unique). Les colonnes `work_permit_type/number/expiry` reprennent l'autorisation en cours (reçue, expiration la plus lointaine) : contrats, registre, conformité, DPAE et alertes inchangés. Masquée au journal d'audit, réservée à `team.sensitive` (ADR-095).
 - Fiche salarié : une ligne par autorisation. `/rh` À surveiller : « Autorisation de travail non reçue » (rouge) tant qu'aucun document reçu n'est valable.
 - Tests `work-permits` (unitaires) et `team` (intégration).
-=======
+
+## [0.323.0] — 11/12/2026 — E-mails d'équipe envoyés par la boîte ALTAIR sans Gmail relié ; signature du salarié dans l'export du mois
+
+### Ajouté (Jonas, 11/12/2026 : « une case à la fin avec la signature du salarié s'il a signé tout le mois, pour preuve de contrôle chez un contrôleur URSSAF »)
+- Export du mois (PDF et Excel) : dernière colonne « Signature salarié ». PDF : la signature tracée si le mois est signé (mois signé tel quel, ou chaque semaine travaillée du mois signée et à jour), sinon « Partiel 2/4 sem. », « À re-signer » (planning modifié après signature) ou « Non signé ». Nouvelle page « Signatures des salariés » : état, périodes signées avec date et heure, signature. Excel : même colonne en texte et liste des périodes signées. Service `monthSignatures` (planning-signatures.ts). Test `planning-export-signature`.
+
+### Ajouté (Jonas, 11/12/2026 : « Envoyer à signer j'ai rien reçu par email » ; choix « Oui, boîte ALTAIR en secours »)
+- `teamMailConfig` (mail.ts) : boîte du restaurant si elle est active, sinon boîte d'envoi de la plateforme (celle de l'exploitant, organisation de test), au nom du restaurant (« <Restaurant> via ALTAIR »). Utilisée pour les notifications (dont « Envoyer à signer »), les plannings publiés ou retirés, les invitations et accès salariés, les réponses aux absences, les documents à signer (demande, code, rappel, copie signée au salarié) et les bons de commande fournisseurs. Campagnes, réservations, devis, avis et réponses aux clients restent réservés à la boîte du restaurant ; un e-mail adressé à la boîte du restaurant elle-même n'est jamais envoyé à la boîte ALTAIR.
+- Garde-fous : 40 e-mails par heure et 150 par jour et par restaurant (vérifié à chaque e-mail), 450 envois par jour pour toute la plateforme (au-delà, les e-mails attendent en file) ; jamais pour une démonstration ou un restaurant suspendu ; pied de message « Merci de ne pas répondre » et pas d'adresse de réponse.
+- `email_outbox.via` (« plateforme » ou vide) : `deliverOutbox` envoie chaque e-mail par la bonne boîte ; un refus d'identification de la boîte ALTAIR ne met pas la boîte du restaurant en erreur.
+- Équipe › E-mails : encadré « En attendant, ALTAIR envoie pour vous » tant que la boîte n'est pas reliée.
+- Migration `0186_boite_secours`. Test `mail-platform-fallback`.
+
 ## [0.322.0] — 11/12/2026 — Export du mois : absences courantes en colonnes ; envoi automatique à signer
 
 ### Ajouté (Jonas, 11/12/2026 : « Export du mois pour la comptable dans les cases tout à droite rajouter les autres accident de travail, maladie… » et « dans Envoyer à signer avoir aussi une option qui envoie automatiquement chaque semaine ou une fois par mois »)
 - Export du mois (PDF et Excel) : colonnes fixes `ALWAYS_COUNTED` (R, CP, AM, AT, ATJ, MP, MAT, PAT, SS, AI), même à zéro, puis les autres codes présents ; légende complète ; règles de paie limitées aux codes du mois. Colonnes plus étroites (12 à 19 pt) et texte des cases réduit au besoin pour garder les jours lisibles.
 - Envoyer à signer : carte « Envoi automatique » (à la main, chaque semaine, une fois par mois). `establishments.planning_signature_auto` et `planning_signature_auto_last` ; étape de planificateur « planning à signer » (`runPlanningSignatureAuto`, dès 9 h Paris, au nom d'un responsable du planning, salariés « non envoyé » ou « à re-signer », une fois par période, organisations de démonstration exclues). La période déjà terminée au moment du réglage n'est pas envoyée d'office. Audit `planning.signature_auto`.
 - Migration `0185_signature_auto`. Test `planning-signature-auto`.
->>>>>>> origin/main
 
 ## [0.321.0] — 11/12/2026 — HACCP Sondes : présentation des capteurs connectés, alerte immédiate sur écart
 

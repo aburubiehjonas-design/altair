@@ -20,7 +20,7 @@ import { writeAudit } from "./audit";
 import { hashToken } from "./auth";
 import { requireEstablishment } from "./scope";
 import { generateHrDocument, type DocOptions } from "./hr-documents";
-import { activeMailConfig, enqueueMail, type MailConfig } from "./mail";
+import { activeMailConfig, teamMailConfig, enqueueMail, type MailConfig } from "./mail";
 
 export class SignatureError extends Error {}
 
@@ -43,7 +43,7 @@ const appendEvent = (ev: ReturnType<typeof event>) => sql`${schema.signatureRequ
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
 
 async function requireMail(organizationId: string, dbx: DB): Promise<MailConfig> {
-  const cfg = await activeMailConfig(organizationId, dbx);
+  const cfg = await teamMailConfig(organizationId, dbx);
   if (!cfg) throw new SignatureError("Activez d'abord l'envoi d'e-mails (Équipe › E-mails et signature).");
   return cfg;
 }
@@ -172,7 +172,7 @@ export async function runSignatureReminders(now: Date, parisHourNow: number, dbx
     const due = nextReminderAt(r);
     if (!due || due > now) continue;
     if (r.lastReminderAt && now.getTime() - r.lastReminderAt.getTime() < 2 * 86_400_000) continue;
-    const cfg = await activeMailConfig(r.organizationId, dbx);
+    const cfg = await teamMailConfig(r.organizationId, dbx);
     if (!cfg) continue;
     const [e] = await dbx.select({ firstName: schema.employees.firstName }).from(schema.employees).where(eq(schema.employees.id, r.employeeId));
     const [o] = await dbx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, r.organizationId));
@@ -281,7 +281,7 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
   assertOpen(r);
   if (r.codesSent >= MAX_CODES) throw new SignatureError("Trop de codes demandés : demandez un nouveau lien à votre responsable.");
   if (r.codeSentAt && Date.now() - r.codeSentAt.getTime() < 60_000) throw new SignatureError("Un code vient d'être envoyé : patientez une minute avant d'en demander un autre.");
-  const cfg = await activeMailConfig(r.organizationId, dbx);
+  const cfg = await teamMailConfig(r.organizationId, dbx);
   if (!cfg) throw new SignatureError("L'envoi d'e-mails est momentanément indisponible. Réessayez plus tard.");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await dbx.transaction(async (tx) => {
@@ -340,7 +340,7 @@ async function finalizeSignature(r: Row, loc: Locator, e: Awaited<ReturnType<typ
     signer: { name: `${e.firstName} ${e.lastName}`, typedName, email: r.signerEmail }, signedAt, ip: meta.ip, userAgent: meta.userAgent, events, drawing,
   });
   const signedSha = sha256(sealed);
-  const cfg = await activeMailConfig(r.organizationId, dbx);
+  const cfg = await teamMailConfig(r.organizationId, dbx);
   await dbx.transaction(async (tx) => {
     const [done] = await tx.update(schema.signatureRequests).set({ status: "signe", signedAt, signedName: typedName, signedPdf: Buffer.from(sealed), signedSha256: signedSha, codeHash: null, events, drawnSignature: drawing ? Buffer.from(drawing) : null })
       .where(and(eq(schema.signatureRequests.id, r.id), eq(schema.signatureRequests.status, "en_attente"))).returning({ id: schema.signatureRequests.id });
@@ -354,7 +354,8 @@ async function finalizeSignature(r: Row, loc: Locator, e: Awaited<ReturnType<typ
     if (cfg) {
       const base = { firstName: e.firstName, title: r.title, signedAt, employee: `${e.firstName} ${e.lastName}`, sender: cfg.senderName };
       await enqueueMail(tx, r.organizationId, { kind: "signature_faite", to: r.signerEmail, ...signatureDoneMail({ ...base, forEmployer: false }), signatureRequestId: r.id }, cfg);
-      await enqueueMail(tx, r.organizationId, { kind: "signature_faite", to: cfg.address, ...signatureDoneMail({ ...base, forEmployer: true }), signatureRequestId: r.id }, cfg);
+      // Copie pour l'employeur : seulement vers sa propre boîte (jamais vers la boîte ALTAIR en secours).
+      if (!cfg.via) await enqueueMail(tx, r.organizationId, { kind: "signature_faite", to: cfg.address, ...signatureDoneMail({ ...base, forEmployer: true }), signatureRequestId: r.id }, cfg);
     }
     await writeAudit(tx, { organizationId: r.organizationId, userId: "ctx" in loc ? loc.ctx.userId : e.userId, action: "signature.sign", entityType: "employee", entityId: r.employeeId, ip: meta.ip,
       after: { id: r.id, kind: r.kind, originalSha256: r.documentSha256, signedSha256: signedSha, via: "ctx" in loc ? "espace" : "lien", drawn: !!drawing, proof } });

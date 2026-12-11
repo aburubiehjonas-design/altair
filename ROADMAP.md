@@ -1,6 +1,7 @@
 # Feuille de route
 
-**11/12/2026 (v0.323)** : RH, autorisations de travail (plusieurs documents, type choisi dans la liste officielle avec recherche, alerte « non reçue »).
+**11/12/2026 (v0.324)** : RH, autorisations de travail (plusieurs documents, type choisi dans la liste officielle avec recherche, alerte « non reçue »).
+**11/12/2026 (v0.323)** : export du mois avec la signature du salarié (colonne + page de preuve) ; e-mails d'équipe envoyés par la boîte ALTAIR, au nom du restaurant, tant que Gmail n'est pas relié (limite par heure et par jour).
 **11/12/2026 (v0.322)** : export du mois avec toutes les absences courantes en colonnes ; planning envoyé à signer automatiquement (semaine ou mois).
 **11/12/2026 (v0.320)** : site public, quatre situations de terrain sur la page HACCP (affirmations vérifiées).
 **11/12/2026 (v0.319)** : HACCP, étiqueteuse DLC en tuiles (produit, vérifier, imprimer), préparateur sur l'étiquette, impression directe Brother (Smooth Print).

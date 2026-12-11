@@ -1,5 +1,5 @@
 /**
- * Autorisations de travail d'un salarié étranger (v0.323, demande du porteur du 11/12 : « Quand je crée un salarié je dois
+ * Autorisations de travail d'un salarié étranger (v0.324, demande du porteur du 11/12 : « Quand je crée un salarié je dois
  * avoir ces options et sur menu déroulant »). Un salarié peut en avoir plusieurs (ancien titre, récépissé, nouveau titre).
  *
  * Liste des documents : titres de séjour et documents provisoires qui permettent de travailler, ou de le demander, d'après
@@ -138,7 +138,7 @@ export function legacyWorkPermitFields(list: readonly WorkPermit[]) {
   return { workPermitType: p?.type ?? null, workPermitNumber: p?.number ?? null, workPermitExpiry: p?.expiry ?? null };
 }
 
-/** Liste lue sur un salarié : nouvelles cartes, ou l'ancien titre unique (fiches d'avant v0.323) présenté comme une carte. */
+/** Liste lue sur un salarié : nouvelles cartes, ou l'ancien titre unique (fiches d'avant v0.324) présenté comme une carte. */
 export function employeeWorkPermits(e: { workPermits?: readonly WorkPermit[] | null; workPermitType: string | null; workPermitNumber: string | null; workPermitExpiry: string | null }): WorkPermit[] {
   if (e.workPermits?.length) return [...e.workPermits];
   if (!e.workPermitType && !e.workPermitNumber && !e.workPermitExpiry) return [];

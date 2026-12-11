@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.323.0",
+    version: "0.324.0",
     date: "2026-12-11",
     title: "RH : autorisations de travail des salariés étrangers, choisies dans la liste officielle",
     highlights: [
       { text: "Dans « Nouveau salarié » et « Modifier la fiche », un bloc « Autorisation de travail » : type de document choisi dans une liste déroulante avec recherche (titres de séjour, visas, récépissés, APS…), numéro, début de validité, expiration, date d'autorisation et « pas encore reçue ».", href: "/equipe/nouveau" },
       { text: "Un salarié peut avoir plusieurs documents (ancien titre, récépissé, nouveau titre) : « Ajouter une autorisation de travail », « Supprimer ce document ». Le plus récent sert aux contrats, au registre du personnel et aux alertes." },
       { text: "RH À surveiller signale en rouge une autorisation pas encore reçue, et toujours le titre qui expire dans les 60 jours.", href: "/rh" },
+    ],
+  },
+  {
+    version: "0.323.0",
+    date: "2026-12-11",
+    title: "Signature du salarié dans l'export du mois ; e-mails d'équipe envoyés même sans Gmail relié",
+    highlights: [
+      { text: "Export du mois pour la comptable : dernière colonne « Signature salarié » avec sa signature quand il a signé tout le mois, sinon « Partiel », « À re-signer » ou « Non signé ». Une page « Signatures des salariés » liste les périodes signées avec la date et l'heure, pour un contrôle URSSAF.", href: "/planning/export-mois" },
+      { text: "Tant que votre boîte Gmail n'est pas reliée, ALTAIR envoie à votre place les plannings, les demandes de signature, les invitations et les bons de commande, au nom de votre restaurant (« via ALTAIR »), dans la limite de 40 e-mails par heure et 150 par jour.", href: "/equipe/emails" },
+      { text: "Reliez votre boîte Gmail pour que vos salariés et fournisseurs puissent vous répondre directement.", href: "/equipe/emails" },
     ],
   },
   {

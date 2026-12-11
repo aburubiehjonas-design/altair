@@ -1,5 +1,5 @@
 {
-  "id": "9953c6ed-7809-4a48-be47-57324bd45f66",
+  "id": "ba0f0a67-a8bc-4413-be33-8b8f53f38419",
   "prevId": "175af3d8-1e7b-4fee-b1bd-015fa14787c9",
   "version": "7",
   "dialect": "postgresql",
@@ -9631,6 +9631,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "via": {
+          "name": "via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -9729,6 +9735,10 @@
         "email_outbox_status_ck": {
           "name": "email_outbox_status_ck",
           "value": "\"email_outbox\".\"status\" IN ('en_attente', 'envoye', 'echec')"
+        },
+        "email_outbox_via_ck": {
+          "name": "email_outbox_via_ck",
+          "value": "\"email_outbox\".\"via\" IS NULL OR \"email_outbox\".\"via\" = 'plateforme'"
         }
       },
       "isRLSEnabled": false
@@ -11588,13 +11598,6 @@
           "type": "date",
           "primaryKey": false,
           "notNull": false
-        },
-        "work_permits": {
-          "name": "work_permits",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
         },
         "social_security_enc": {
           "name": "social_security_enc",
