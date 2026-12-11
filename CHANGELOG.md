@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.332.0] — 11/12/2026 — Compte ALTAIR : vue globale de tous les clients, module par module
+
+### Ajouté (Jonas, 11/12/2026 : « sur le compte ALTAIR admin le BUT c'est qu'il contrôle tout et voit tout, donc pas besoin d'avoir un planning ou la section d'ajout salarié, mais il voit toutes les catégories avec la totalité de tous dans chaque catégorie, en dehors qu'il peut se connecter à leurs comptes »)
+- Service `platform-oversight` (lecture seule, `withoutTenant`, accès relu en base : super-administrateur ou pôle du module, restaurants confiés respectés) : `haccpOverview` (7 derniers jours par établissement : relevés, non conformes, dernier relevé, nettoyages, réceptions et refus, actions correctives ouvertes), `listAllReadings`, `listAllCorrectiveActions`, `listAllEmployees` (contrat en cours ; aucune donnée sensible), `allWeekPlannings` (une ligne par salarié, shifts non attribués à part, absences), `listAllClockEvents` (journée de service), `marketingOverview` (cartes, affiches, avis et note moyenne calculée en base, sans réponse, posts Google), `listAllReviews`.
+- Pages `/plateforme/haccp`, `/plateforme/haccp/releves`, `/plateforme/haccp/actions`, `/plateforme/plannings` (semaine précédente/suivante), `/plateforme/salaries`, `/plateforme/pointages` (jour précédent/suivant), `/plateforme/marketing`, `/plateforme/marketing/avis`, toutes filtrables par client ou établissement.
+- Onglets de la console rangés par module (Clients · HACCP · RH & Planning · Achats · Marketing · Site · Équipe), puis les pages du module ouvert.
+
+### Modifié
+- Menu du compte ALTAIR (société de test, hors assistance) : chaque catégorie de module ne montre que la supervision de tous les clients (`platformEntries`), selon les pôles du compte (`platformPoles` dans la session) ; Pilotage, Finance et Salle & clients disparaissent ; Réglages inchangé. Le menu d'un restaurant client ne change pas.
+- « / » sur le compte ALTAIR ouvre toujours la console, même si ce compte garde un établissement.
+- Aucune migration. Test `platform-oversight`, test de menu.
+
 ## [0.331.0] — 11/12/2026 — Planning : pastille verte « shift validé »
 
 ### Modifié (Jonas, 11/12/2026 : « quand je valide un shift faut un petit logo minuscule en validation vert, sans toucher à la couleur du shift »)

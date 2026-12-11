@@ -53,8 +53,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null, limited ? null : requestDashboardLayout(s.ctx)]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
   const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewOf(s.org), centralPurchasing: isCentralPurchasing(s.user) });
-  // Compte ALTAIR (société de test, v0.242) : le module Achats montre les établissements inscrits et la centrale, sans « Commander ».
-  const categories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformSupervision: isCentralPurchasing(s.user) && s.org.isTest, purchasingManage: hasPermission(s.ctx, "purchases.manage") });
+  // Compte ALTAIR (société de test) : chaque catégorie de module montre tous les comptes clients en lecture (Achats v0.242,
+  // HACCP, RH & Planning et Marketing v0.330), sans planning, « Nouveau salarié » ni « Commander » à lui.
+  const categories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformPoles: s.org.isTest ? s.user.platformPoles : null, platformAdmin: s.user.platformAdmin, purchasingManage: hasPermission(s.ctx, "purchases.manage") });
   // Sélecteur sous le logo : ses sociétés ; équipe ALTAIR (v0.307), aussi les restaurants clients (tous pour le
   // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
   const switchGroups = await organizationSwitchGroups(s);

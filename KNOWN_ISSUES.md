@@ -425,3 +425,6 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 ## Réponses aux anciens avis (v0.329)
 - K-403 : une demande « anciens avis » de plusieurs milliers d'avis prend du temps (40 par minute, de 8 h à 22 h : 1 000 avis ≈ 25 min) ; une demande s'arrête à 5 000 avis, un nouvel appui reprend la suite. Les mots interdits déjà enregistrés s'appliquent toujours mais ne se voient plus sur la page Règles de réponses.
+
+## Vue globale du compte ALTAIR (v0.332)
+- K-404 : les pages de supervision sont en lecture et limitées (500 relevés, 300 avis, 2 000 salariés ou pointages, plannings d'une semaine) ; pour aller plus loin, filtrer par client ou « Se connecter » sur son compte. Les pages d'un restaurant (/planning, /equipe/nouveau…) restent ouvrables par leur adresse sur le compte ALTAIR, seulement retirées du menu.
