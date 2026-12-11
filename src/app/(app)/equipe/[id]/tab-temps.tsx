@@ -42,6 +42,7 @@ export async function TempsTab({ ctx, employeeId, canManage, archived, sp, contr
               </li>
             ))}
           </ul>
+          <p className="mt-3 text-xs text-muted" data-availability-rest-hint>Un jour « Indisponible » est posé d&apos;avance en repos hebdomadaire sur le planning, à partir de la semaine en cours. Vous pouvez ensuite le déplacer ou le supprimer librement.</p>
         </Section>
       </div>
       {history && (

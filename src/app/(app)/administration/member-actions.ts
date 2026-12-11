@@ -64,7 +64,7 @@ export async function removeMemberAction(_p: FormState, f: FormData): Promise<Fo
   const s = await requirePage("members.manage");
   try { await removeMember(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
   revalidatePath("/administration");
-  return { status: "success", message: "Accès retiré." };
+  return { status: "success", message: "Membre supprimé." };
 }
 
 export async function resetLinkAction(_p: FormState, f: FormData): Promise<FormState> {

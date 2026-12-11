@@ -2,8 +2,32 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] DPAE : fichier officiel XML et envoi de test par l'API URSSAF, envoi réel verrouillé (v0.300).
-- [ ] DPAE : envoi réel par l'API (lot 2), après tests réussis et accord de Jonas.
+- [x] Avis Google : bouton « Répondre à tous les anciens avis » sans aperçu ; règles de réponses = 5 réponses + Valider + Automatique ; ton, langue, mots interdits, alertes et transmissions retirés (v0.329).
+- [x] RH : bloc « Autorisation de travail » dans Nouveau salarié / fiche (liste officielle avec recherche, plusieurs documents, alerte « non reçue ») (v0.326).
+- [x] HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe), méthodes cellule / bain glacé / paliers avec volumes, sortie de zone de danger au registre, dans le PDF, l'accès contrôleur et l'export (v0.325).
+- [x] Site public : préchargement des liens à l'intention, cache des images, animations en pause hors écran (v0.324).
+- [x] Export du mois : colonne « Signature salarié » et page « Signatures des salariés » (preuve des présences signées) (v0.323).
+- [x] E-mails : boîte ALTAIR en secours pour un restaurant sans Gmail relié (plannings, signatures, invitations, commandes), 40/h et 150/jour par restaurant (v0.323).
+- [x] Export du mois : colonnes fixes AT, ATJ, MP, MAT, PAT, SS, AI en plus de R, CP, AM ; « Envoyer à signer » automatique chaque semaine ou chaque mois (v0.322).
+- [x] Site public : section « Sur le terrain » de la page HACCP (v0.320).
+- [x] HACCP : étiqueteuse DLC de retour (tuiles produit → vérifier → imprimer), préparateur imprimé, Brother en direct par Smooth Print ou PDF AirPrint (v0.319). Reste : essai sur une vraie Brother (K-394), choix du modèle par le porteur.
+- [x] Planning : « Repos hebdomadaire » en favori (glisser, un clic, étoiles), prérempli sur les jours indisponibles de la fiche salarié, shift « repas sur place compris » y compris sur les horaires types (v0.318).
+- [x] « / » avec un témoin de session périmé → site public, lien « Retour au site » sur la connexion (v0.317).
+- [x] Site public : `robots.txt` autorise `/sitemap.xml` et `/_next/static/` (v0.316).
+- [x] Base Achats : ranger plusieurs produits cochés dans une famille ; « Tout afficher » à côté de chaque pagination (v0.315).
+- [x] Site public : balise de vérification Google Search Console (v0.314) ; reste au porteur : « Valider » puis déclarer `sitemap.xml`.
+- [x] Affichage : polices en liste déroulante, 20 polices OFL de plus, vignettes des modèles avec les fonds de la catégorie (v0.313).
+- [x] Ma carte : police d'origine gardée (extraite du PDF), Annuler / Rétablir et Ctrl+Z / Ctrl+Y (v0.312).
+- [x] Structure et administration : carte « Mon compte » (e-mail, nom d'utilisateur, mot de passe), connexion par nom d'utilisateur, bouton « Supprimer le membre » (v0.311).
+- [x] Site public refait : accueil, pages modules, métiers, groupes, comparateur sourcé, calculateur, démonstration sans compte, sécurité, FAQ ; ouvert à Google (v0.310).
+- [ ] Site public : relire les prix du comparateur (`src/lib/site/competitors.ts`) chaque trimestre et à chaque changement d'offre d'un éditeur.
+- [x] Admin ALTAIR : icône de chaque famille de produits choisie dans la Base Achats, affichée chez tous les restaurants (v0.308).
+- [x] Admin ALTAIR : changer de restaurant sous le logo (tous les clients), équipe avec pôle Marketing et restaurants confiés, sans Administration (v0.307).
+- [x] Fiche publique reliée à la fiche Google : lecture en direct, envoi des champs modifiés (description, téléphone, site, horaires) (v0.304).
+- [x] Avis Google : réponses à la minute (délai en minutes, lecture chaque minute), lien d'avis repris de la fiche, reprise des anciens avis au-delà de 1 000, Réputation paginée à 20, liste « Fiche Google » corrigée (v0.303).
+- [x] Base Achats par établissement : fournisseurs (pastilles), prix propres, mercuriale pour les établissements cochés, produits communs (v0.302).
+- [x] Achats : panier au téléphone sans défilement horizontal, date de livraison en un seul bouton (jours livrables seulement), un seul en-tête (v0.301).
+- [x] Achats : frais de livraison par fournisseur dans la Base Achats (aucun, fixe, offerts dès un montant) et TVA 20 % sur les frais, TTC sur commande et PDF (v0.300).
 - [x] Contrats : informations manquantes cliquables, mentions employeur à compléter signalées dans Structure et administration, URSSAF déduite du code postal, durée hebdomadaire obligatoire (v0.298).
 - [x] Achats : numéro client par établissement (Admin ALTAIR, doublons refusés, PDF) et franco minimum bloquant avec validation partielle du panier (v0.296).
 - [x] RH & Planning › RH : À surveiller, congés payés mois par mois, bande d'heures (corriger, reporter), acomptes jusqu'au versement, absences du mois (v0.295).
@@ -91,6 +115,10 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (11/12/2026, v0.327 « Fiches techniques en L, cl et ml »)
+- [x] Unités L, cl, ml, kg, g pour tout ingrédient, contenance des produits achetés à l'unité, calcul automatique, kg ↔ L jamais inventé.
+- [ ] Importer des fiches techniques déjà faites depuis un fichier Excel (demande de Jonas du 11/12/2026, lot suivant).
 
 ## Terminé (08/12/2026, v0.276 « Mon espace : espace salarié et Mon planning réunis »)
 - [x] Une application salarié à quatre onglets (Planning, Absences, Documents, Moi), adaptée au téléphone et à la tablette.

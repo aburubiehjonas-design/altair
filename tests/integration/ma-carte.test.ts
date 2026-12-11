@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
-import { PDFDocument, PDFName, PDFOperator, PDFOperatorNames, StandardFonts, popGraphicsState, pushGraphicsState, rgb } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import { PDFDict, PDFDocument, PDFName, PDFOperator, PDFOperatorNames, StandardFonts, popGraphicsState, pushGraphicsState, rgb } from "pdf-lib";
 import { extractText, getDocumentProxy } from "unpdf";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import {
-  MenuCardError, archiveMenuCard, duplicateMenuCard, exportMenuCardPdf, getMenuCard, listMenuCards, menuCardPageImage, saveMenuCard, siblingCards, uploadMenuCard,
+  MenuCardError, archiveMenuCard, duplicateMenuCard, exportMenuCardPdf, getMenuCard, listMenuCards, menuCardFont, menuCardFontStacks, menuCardPageImage, saveMenuCard, siblingCards, uploadMenuCard,
 } from "@/lib/services/menu-cards";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -48,6 +50,17 @@ async function fadedCard(): Promise<Uint8Array> {
   return d.save();
 }
 
+/** Carte dans une police embarquée (Cormorant, licence OFL), comme les exports Canva. */
+async function ownFontCard(): Promise<Uint8Array> {
+  const d = await PDFDocument.create();
+  d.registerFontkit(fontkit);
+  const font = await d.embedFont(readFileSync("public/fonts/affichage/elegante-regular.ttf"), { subset: false });
+  const p = d.addPage([400, 300]);
+  p.drawText("Tartare de boeuf", { x: 40, y: 200, size: 18, font, color: rgb(0.1, 0.1, 0.1) });
+  p.drawText("14", { x: 320, y: 200, size: 18, font, color: rgb(0.1, 0.1, 0.1) });
+  return d.save();
+}
+
 async function scannedCard(): Promise<Uint8Array> {
   const d = await PDFDocument.create();
   d.addPage([595, 842]).drawRectangle({ x: 50, y: 50, width: 400, height: 600, color: rgb(0.2, 0.2, 0.2) });
@@ -74,10 +87,10 @@ describe("ma carte", () => {
     const texts = c.items.map((i) => i.text);
     expect(texts).toEqual(expect.arrayContaining(["LA CARTE", "Velouté de potimarron", "9,50 €", "11 €", "10,50 €", "Prix nets, service compris"]));
     const title = c.items.find((i) => i.text === "LA CARTE")!;
-    expect(title.font).toEqual({ serif: true, bold: true, italic: false });
+    expect(title.font).toMatchObject({ serif: true, bold: true, italic: false });
     expect(title.size).toBeCloseTo(36, 0);
     expect(title.bg).toMatch(/^#f[5-9a-f]/); // fond crème lu sous le texte
-    expect(c.items.find((i) => i.text === "Prix nets, service compris")!.font).toEqual({ serif: false, bold: false, italic: true });
+    expect(c.items.find((i) => i.text === "Prix nets, service compris")!.font).toMatchObject({ serif: false, bold: false, italic: true });
     expect(c.items.filter((i) => i.align === "right").map((i) => i.text)).toEqual(["9,50 €", "11 €", "10,50 €"]);
     const png = await menuCardPageImage(as("viewer"), id, 1);
     expect(png.subarray(1, 4).toString()).toBe("PNG");
@@ -162,5 +175,38 @@ describe("ma carte", () => {
     const c = await getMenuCard(A.ctx, fid);
     expect(c.items.map((i) => i.text)).toEqual(expect.arrayContaining(["Cocktail maison", "12 €"]));
     expect((await menuCardPageImage(A.ctx, fid, 1))?.length).toBeGreaterThan(1000);
+  });
+
+  it("police d'origine (v0.312) : retenue au dépôt, servie à l'éditeur, reprise dans le PDF ; Annuler sans perte", async () => {
+    const oid = await uploadMenuCard(A.ctx, { establishmentId: est, fileName: "police.pdf", bytes: await ownFontCard() });
+    const c = await getMenuCard(A.ctx, oid);
+    const dish = c.items.find((i) => i.text === "Tartare de boeuf")!;
+    expect(dish.font.ref).toMatch(/Cormorant/);
+    const stacks = await menuCardFontStacks(A.ctx, c);
+    expect(stacks[dish.font.ref!]?.[0]).toMatch(/Cormorant/);
+    const ttf = await menuCardFont(as("viewer"), oid, stacks[dish.font.ref!]![0]!);
+    expect(Buffer.from(ttf.subarray(0, 4)).toString("hex")).toBe("00010000");
+    await expect(menuCardFont(B.ctx, oid, dish.font.ref!)).rejects.toThrow(MenuCardError);
+    await expect(menuCardFont(A.ctx, oid, "Inconnue")).rejects.toThrow(MenuCardError);
+
+    // Caractères présents dans la police d'origine : le texte modifié y est écrit (une police Cormorant de plus).
+    await saveMenuCard(A.ctx, oid, { edits: { [dish.id]: "Tarte de boeuf" } });
+    let out = (await exportMenuCardPdf(A.ctx, oid)).bytes;
+    const outDoc = await PDFDocument.load(out);
+    const bases = outDoc.context.enumerateIndirectObjects().flatMap(([, o]) => (o instanceof PDFDict && o.get(PDFName.of("Subtype"))?.toString() === "/Type0" ? [String(o.get(PDFName.of("BaseFont")))] : []));
+    expect(bases.filter((b) => b.includes("Cormorant"))).toHaveLength(2); // l'originale + le texte réécrit
+    expect(bases.some((b) => /Helvetica|Times/.test(b))).toBe(false);
+    expect((await extractText(await getDocumentProxy(new Uint8Array(out)), { mergePages: true })).text).toMatch(/Tarte\s*de\s*boeuf/);
+    await saveMenuCard(A.ctx, oid, { edits: { [dish.id]: "Tartare de veau" } });
+    out = (await exportMenuCardPdf(A.ctx, oid)).bytes;
+    expect((await extractText(await getDocumentProxy(new Uint8Array(out)), { mergePages: true })).text).toContain("Tartare de veau");
+
+    // Carte déposée avant la v0.312 (polices non retenues) : relues dans le PDF d'origine à la première ouverture.
+    const S = schema.menuCardSources;
+    await db.update(S).set({ items: c.items.map((i) => ({ ...i, font: { serif: i.font.serif, bold: i.font.bold, italic: i.font.italic } })) as unknown as Record<string, unknown>[] }).where(eq(S.id, c.sourceId));
+    const again = await getMenuCard(A.ctx, oid);
+    expect(again.items.find((i) => i.id === dish.id)!.font.ref).toBe(dish.font.ref);
+    const [row] = await db.select({ items: S.items }).from(S).where(eq(S.id, c.sourceId));
+    expect(JSON.stringify(row!.items)).toContain(dish.font.ref!);
   });
 });

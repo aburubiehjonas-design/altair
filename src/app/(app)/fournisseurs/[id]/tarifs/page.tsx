@@ -8,6 +8,7 @@ import { fmtThreshold, formatUnitPrice, isPriceRise } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PriceImportForm } from "./price-import-form";
+import { supplierAccounts } from "@/lib/services/platform-catalog";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 
 export const metadata: Metadata = { title: "Tarifs fournisseur" };
@@ -25,6 +26,7 @@ export default async function SupplierPricesPage({ params }: { params: Promise<{
   const threshold = await priceListThreshold(s.ctx);
   // Fournisseur relié à la Base Achats (v0.238) : la mercuriale met à jour la base et tous les restaurants, sans doublon.
   const base = isCentralPurchasing(s.user) && sup.platformSupplierId ? sup.platformSupplierId : null;
+  const acc = base ? await supplierAccounts(s.user.id, base) : { accounts: [], usedBy: [] };
   return (
     <>
       <PageHeader eyebrow="Fournisseur" title={`Tarifs ${sup.name}`}
@@ -34,9 +36,9 @@ export default async function SupplierPricesPage({ params }: { params: Promise<{
         <Card>
           <CardTitle hint="Colonnes attendues : Référence et/ou Désignation, Prix HT">Importer une mercuriale</CardTitle>
           <p className="mb-3 text-sm text-muted" data-price-target={base ? "base" : "compte"}>{base
-            ? "Met à jour la Base Achats ALTAIR et tous les restaurants (sauf un prix qu'un restaurant a changé lui-même). Même référence ou même désignation : le prix est mis à jour, jamais dupliqué."
+            ? "Met à jour la Base Achats ALTAIR : pour les établissements cochés seulement, ou pour tous si aucun n'est coché. Même référence ou même désignation : le prix est mis à jour, jamais dupliqué."
             : "Ce fournisseur n'est pas dans la Base Achats : la mercuriale met à jour ce compte seulement."}</p>
-          <PriceImportForm supplierId={id} today={today} thresholdPct={threshold} alertsLink={!s.tablet} baseSupplierId={base} />
+          <PriceImportForm supplierId={id} today={today} thresholdPct={threshold} alertsLink={!s.tablet} baseSupplierId={base} accounts={acc.accounts} usedBy={acc.usedBy} />
         </Card>
         <Card>
           <CardTitle hint="12 derniers mois">Historique des prix</CardTitle>

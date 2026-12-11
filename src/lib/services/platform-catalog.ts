@@ -25,7 +25,7 @@ import { readCatalogueFiles } from "@/lib/imports/supplier-file";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { PlatformAccessError, PlatformActionError } from "./platform";
 import { CATALOG_CATEGORIES, assertCatalogManager, platformPurchasingRole, subscriberIds, uniqueViolation, type Meta, type Tx } from "./platform-catalog-common";
-import { SHARED_SUPPLIER_FIELDS, addItemsToOrganization, addSuppliersAndOffers, listOrganizationSuppliersUnscoped, setOrganizationSuppliersUnscoped, createCatalogSupplierUnscoped, deleteCatalogOfferUnscoped, deleteCatalogSupplierUnscoped, listCatalogSuppliersUnscoped, saveCatalogOfferUnscoped, setCatalogOfferRestaurantsUnscoped, offerHiddenRestaurantsUnscoped, setOfferHiddenRestaurantsUnscoped, supplierHiddenRestaurantsUnscoped, setSupplierHiddenRestaurantsUnscoped, setCatalogSupplierHiddenUnscoped, updateCatalogSupplierUnscoped, archiveOffersOfItem, catalogSupplierSchema, mergeSupplier, propagateOfferDelete, propagateOfferUpdate, propagateSupplierUpdate, sameField, seedOrganizationSuppliers, supplierValuesOf, type POffer, type PSupplier, type SupplierValues } from "./platform-catalog-suppliers";
+import { SHARED_SUPPLIER_FIELDS, addItemsToOrganization, addSuppliersAndOffers, listOrganizationSuppliersUnscoped, setOrganizationSuppliersUnscoped, createCatalogSupplierUnscoped, deleteCatalogOfferUnscoped, deleteCatalogSupplierUnscoped, listCatalogSuppliersUnscoped, saveCatalogOfferUnscoped, setCatalogOfferRestaurantsUnscoped, offerHiddenRestaurantsUnscoped, setOfferHiddenRestaurantsUnscoped, supplierHiddenRestaurantsUnscoped, setSupplierHiddenRestaurantsUnscoped, setSupplierForAccountUnscoped, setAccountOfferPriceUnscoped, supplierAccountsUnscoped, setCatalogSupplierHiddenUnscoped, updateCatalogSupplierUnscoped, archiveOffersOfItem, catalogSupplierSchema, mergeSupplier, propagateOfferDelete, propagateOfferUpdate, propagateSupplierUpdate, sameField, seedOrganizationSuppliers, supplierValuesOf, type POffer, type PSupplier, type SupplierValues } from "./platform-catalog-suppliers";
 import { todayParis } from "./platform-catalog-common";
 import { PURCHASE_UNITS } from "./purchases";
 import { itemHasHistory } from "./price-import";
@@ -198,6 +198,26 @@ export async function updateCatalogItemUnscoped(userId: string, id: string, inpu
     if (uniqueViolation(e)) throw new PlatformActionError("Un autre produit de la base porte déjà ce nom avec cette unité.");
     throw e;
   }
+}
+
+/**
+ * Ranger plusieurs produits dans une même famille d'un coup (v0.315, demande du porteur du 10/12/2026 : « mettre plusieurs
+ * produits dans une seule et même famille en cochant les produits »). Chaque produit suit la même règle qu'une modification
+ * une à une (report chez les restaurants qui n'ont pas changé le champ, journal d'audit). Famille vide = « Sans famille ».
+ */
+export async function setCatalogItemsFamilyUnscoped(userId: string, ids: string[], family: string | null, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertCatalogManager(userId, dbx);
+  const list = [...new Set(ids)].filter((id) => z.string().uuid().safeParse(id).success).slice(0, 2000);
+  if (!list.length) throw new PlatformActionError("Cochez au moins un produit.");
+  const target = await catalogFamily(dbx, z.string().trim().max(60).parse(family ?? "") || null);
+  const rows = await dbx.select().from(T()).where(and(inArray(T().id, list), isNull(T().archivedAt)));
+  let changed = 0, restaurants = 0;
+  for (const r of rows) {
+    if ((r.family ?? null) === target) continue;
+    const res = await updateCatalogItemUnscoped(userId, r.id, { name: r.name, unit: r.unit as CatalogItemInput["unit"], category: r.category as CatalogItemInput["category"], family: target, packLabel: r.packLabel, packSize: r.packSize }, meta, dbx);
+    changed++; restaurants += res.restaurants;
+  }
+  return { family: target, changed, restaurants };
 }
 
 export async function setCatalogItemHiddenUnscoped(userId: string, id: string, hidden: boolean, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
@@ -396,6 +416,7 @@ export async function setCatalogManagerUnscoped(adminUserId: string, email: stri
 export const listCatalog = (...a: Parameters<typeof listCatalogUnscoped>) => withoutTenant(() => listCatalogUnscoped(...a));
 export const createCatalogItem = (...a: Parameters<typeof createCatalogItemUnscoped>) => withoutTenant(() => createCatalogItemUnscoped(...a));
 export const updateCatalogItem = (...a: Parameters<typeof updateCatalogItemUnscoped>) => withoutTenant(() => updateCatalogItemUnscoped(...a));
+export const setCatalogItemsFamily = (...a: Parameters<typeof setCatalogItemsFamilyUnscoped>) => withoutTenant(() => setCatalogItemsFamilyUnscoped(...a));
 export const setCatalogItemHidden = (...a: Parameters<typeof setCatalogItemHiddenUnscoped>) => withoutTenant(() => setCatalogItemHiddenUnscoped(...a));
 export const deleteCatalogItem = (...a: Parameters<typeof deleteCatalogItemUnscoped>) => withoutTenant(() => deleteCatalogItemUnscoped(...a));
 export const importCatalog = (...a: Parameters<typeof importCatalogUnscoped>) => withoutTenant(() => importCatalogUnscoped(...a));
@@ -413,6 +434,9 @@ export const offerHiddenRestaurants = (...a: Parameters<typeof offerHiddenRestau
 export const setOfferHiddenRestaurants = (...a: Parameters<typeof setOfferHiddenRestaurantsUnscoped>) => withoutTenant(() => setOfferHiddenRestaurantsUnscoped(...a));
 export const supplierHiddenRestaurants = (...a: Parameters<typeof supplierHiddenRestaurantsUnscoped>) => withoutTenant(() => supplierHiddenRestaurantsUnscoped(...a));
 export const setSupplierHiddenRestaurants = (...a: Parameters<typeof setSupplierHiddenRestaurantsUnscoped>) => withoutTenant(() => setSupplierHiddenRestaurantsUnscoped(...a));
+export const supplierAccounts = (...a: Parameters<typeof supplierAccountsUnscoped>) => withoutTenant(() => supplierAccountsUnscoped(...a));
+export const setSupplierForAccount = (...a: Parameters<typeof setSupplierForAccountUnscoped>) => withoutTenant(() => setSupplierForAccountUnscoped(...a));
+export const setAccountOfferPrice = (...a: Parameters<typeof setAccountOfferPriceUnscoped>) => withoutTenant(() => setAccountOfferPriceUnscoped(...a));
 export const deleteCatalogOffer = (...a: Parameters<typeof deleteCatalogOfferUnscoped>) => withoutTenant(() => deleteCatalogOfferUnscoped(...a));
 export const listOrganizationSuppliers = (...a: Parameters<typeof listOrganizationSuppliersUnscoped>) => withoutTenant(() => listOrganizationSuppliersUnscoped(...a));
 export const setOrganizationSuppliers = (...a: Parameters<typeof setOrganizationSuppliersUnscoped>) => withoutTenant(() => setOrganizationSuppliersUnscoped(...a));

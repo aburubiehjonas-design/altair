@@ -6,6 +6,7 @@ import { runChallengeClosing } from "@/lib/services/challenges";
 import { expireStaleDrafts } from "@/lib/services/automation-drafts";
 import { runReservationReminders } from "@/lib/services/reservations";
 import { runOrderReminders } from "@/lib/services/order-planning";
+import { runPlanningSignatureAuto } from "@/lib/services/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/order-templates";
 import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
@@ -78,15 +79,15 @@ export const SCHEDULER_LOCK_KEY = 74_102_026;
  * Verrou de session sur une connexion dédiée : null si un autre processus tient déjà la passe.
  * La connexion est gardée pendant la passe (le verrou vit avec elle) puis rendue par `release`.
  */
-export async function acquireSchedulerLock(p: Pick<typeof pool, "connect"> = pool): Promise<{ release: () => Promise<void> } | null> {
+export async function acquireSchedulerLock(p: Pick<typeof pool, "connect"> = pool, key: number = SCHEDULER_LOCK_KEY): Promise<{ release: () => Promise<void> } | null> {
   const client = await p.connect();
   try {
-    const r = await client.query<{ ok: boolean }>("SELECT pg_try_advisory_lock($1) AS ok", [SCHEDULER_LOCK_KEY]);
+    const r = await client.query<{ ok: boolean }>("SELECT pg_try_advisory_lock($1) AS ok", [key]);
     if (!r.rows[0]?.ok) { client.release(); return null; }
   } catch (e) { client.release(e as Error); throw e; }
   return {
     release: async () => {
-      try { await client.query("SELECT pg_advisory_unlock($1)", [SCHEDULER_LOCK_KEY]); client.release(); }
+      try { await client.query("SELECT pg_advisory_unlock($1)", [key]); client.release(); }
       catch (e) { client.release(e as Error); }
     },
   };
@@ -104,8 +105,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
       if (a.notified || a.drafts) info(`automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`);
     } },
-    // Avis Google (v0.132) : synchronisation et publication des réponses dues (8 h – 22 h) ; rien sans identifiant Google.
-    { name: "avis Google", run: async () => { const gr = await runGoogleReviews(now); if (gr.added || gr.published) info(`avis Google : ${gr.added} nouvel(s) avis, ${gr.published} réponse(s) publiée(s)`); } },
+    // Avis Google : boucle à part, toutes les minutes (googleReviewsTick, v0.303).
     { name: "actualités Google", run: async () => {
       const gp = await runGooglePosts(now, publicAppUrl());
       if (gp.generated || gp.published || gp.failed || gp.expired) info(`actualités Google : ${gp.generated} préparée(s), ${gp.published} publiée(s), ${gp.failed} en échec, ${gp.expired} expirée(s)`);
@@ -118,6 +118,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "réservations des plateformes", run: async () => { const pb = await runPartnerBookingSyncs(now); if (pb.changed) info(`réservations des plateformes : ${pb.changed} création(s), modification(s) ou annulation(s)`); } },
     { name: "rappels de réservation", run: async () => { const rr = await runReservationReminders(todayParis(now), parisHour(now)); if (rr.sent) info(`rappels de réservation : ${rr.sent}`); } },
     // Commandes du jour (v0.171) : à partir de 7 h, une fois par jour et par établissement.
+    // Planning à signer (v0.322) : envoi automatique chaque lundi (semaine passée) ou le 1er (mois passé), à partir de 9 h.
+    { name: "planning à signer", run: async () => { const ps = await runPlanningSignatureAuto(now); if (ps.establishments) info(`planning à signer : ${ps.sent} envoi(s), ${ps.establishments} établissement(s)`); } },
     { name: "commandes du jour", run: async () => { const orr = await runOrderReminders(now); if (orr.sent) info(`rappels « commandes du jour » : ${orr.sent}`); } },
     // Commandes récurrentes (V2 §6) : brouillons préparés les jours choisis, jamais envoyés sans relecture.
     { name: "commandes récurrentes", run: async () => { const ot = await runOrderTemplates(now); if (ot.prepared) info(`commandes récurrentes préparées : ${ot.prepared}`); } },
@@ -199,11 +201,40 @@ export async function tick(now = new Date()) {
   }
 }
 
-/** Démarre le planificateur interne (toutes les 15 minutes, première passe 1 minute après le démarrage). Un seul par processus. */
+/** Verrou PostgreSQL de la boucle des avis Google (une seule à la fois sur tous les processus). */
+export const GOOGLE_REVIEWS_LOCK_KEY = 74_102_027;
+let googleRunning = false;
+/**
+ * Avis Google (v0.132, toutes les minutes depuis la v0.303 : demande du porteur « répondre à la minute près ») : lecture des
+ * nouveaux avis puis publication des réponses dues (8 h – 22 h) ; rien sans identifiant Google. Une lecture par fiche et par
+ * minute au plus (SYNC_INTERVAL_MS), soit environ 1 requête par minute et par fiche sur le quota de 300 (K-389).
+ */
+export async function googleReviewsTick(now = new Date()) {
+  if (googleRunning) return;
+  googleRunning = true;
+  let lock: Awaited<ReturnType<typeof acquireSchedulerLock>> = null;
+  try {
+    lock = await acquireSchedulerLock(pool, GOOGLE_REVIEWS_LOCK_KEY);
+    if (!lock) return;
+    const gr = await runGoogleReviews(now);
+    if (gr.added || gr.published) info(`avis Google : ${gr.added} nouvel(s) avis, ${gr.published} réponse(s) publiée(s)`);
+  } catch (e) {
+    console.error("[planificateur] avis Google", e);
+  } finally {
+    googleRunning = false;
+    if (lock) await lock.release();
+  }
+}
+
+/**
+ * Démarre le planificateur interne (toutes les 15 minutes, première passe 1 minute après le démarrage) et la boucle des avis
+ * Google (toutes les minutes). Un seul par processus.
+ */
 export function startScheduler() {
   if (g.__altairScheduler) return;
   setTimeout(() => void tick(), 60_000).unref();
   g.__altairScheduler = setInterval(() => void tick(), 15 * 60_000);
   g.__altairScheduler.unref();
+  setInterval(() => void googleReviewsTick(), 60_000).unref();
   console.info("[planificateur] démarré");
 }

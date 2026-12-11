@@ -166,7 +166,8 @@ describe("brouillons par modèle (déterministes)", () => {
   it("modèle personnalisé : marqueurs remplacés ; mots interdits signalés ; même entrée, même sortie", () => {
     const o = { ...opts, action: "alerte" as const, template: "Désolés {prenom}, votre avis sur {themes} à {etablissement} est entendu." };
     const d = buildReplyDraft({ rating: 1, author: "Marie Dupont", text: "Plats froids et trop cher" }, o);
-    expect(d.text).toBe("Bonjour Marie,\n\nDésolés Marie, votre avis sur les plats et les prix à Le Bistrot est entendu.\n\nL'équipe du Bistrot");
+    // v0.329 : la réponse écrite par le porteur est publiée telle quelle (ni salutation ni signature ajoutées).
+    expect(d.text).toBe("Désolés Marie, votre avis sur les plats et les prix à Le Bistrot est entendu.");
     expect(buildReplyDraft({ rating: 1, author: null, text: null }, o).text).toContain("Désolés, votre avis sur votre visite");
     const b = buildReplyDraft({ rating: 1, author: null, text: null }, { ...opts, action: "alerte", forbiddenWords: ["désolés", "gratuit"] });
     expect(b.blocked).toEqual(["désolés"]);

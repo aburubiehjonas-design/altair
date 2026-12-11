@@ -35,6 +35,9 @@ const connectMailbox = (org: string) => db.insert(schema.integrationConnections)
   publicConfig: { address: "salle@example.com", senderName: "Le Comptoir", appUrl: "http://localhost:3000" } });
 const days = (k: number) => new Date(Date.parse(`${TODAY}T12:00:00Z`) - k * 86_400_000).toISOString().slice(0, 10);
 
+// Alertes 1 ★ / transmissions 2 ★ retirées par défaut (v0.329) : testées ici avec leur interrupteur de rétablissement.
+process.env.ALTAIR_REVIEW_ALERTS = "1";
+
 beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Regles");
@@ -210,7 +213,7 @@ describe("mots interdits et transmission manuelle", () => {
     await expect(saveReputationPolicy(A.ctx, { establishmentId: est2, forbiddenWords: null, levels: { "1": { action: "alerte", template: "Un café offert ?" } } })).rejects.toThrow(/mot interdit/);
     const g2 = await getReview(A.ctx, r.id);
     expect(g2.draftBlocked).toEqual(["offert"]);
-    expect(g2.draft).toBe("Bonjour Interdit,\n\nUn café offert ?\n\nL'équipe de Bistrot");
+    expect(g2.draft).toBe("Un café offert ?"); // v0.329 : la réponse écrite est publiée telle quelle
     await saveReputationPolicy(A.ctx, { establishmentId: null, forbiddenWords: null });
     await saveReputationPolicy(A.ctx, { establishmentId: est2, levels: {} });
   });

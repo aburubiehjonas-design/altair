@@ -11,7 +11,7 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
  */
 const ALWAYS_MASKED = new Set([
   "birthDate", "birthPlace", "birthName", "nationality", "birthCountry", "birthDepartment", "familySituation",
-  "workPermitType", "workPermitNumber", "workPermitExpiry", "socialSecurity", "socialSecurityEnc", "nir", "iban", "ibanEnc", "bic", "accountHolder",
+  "workPermitType", "workPermitNumber", "workPermitExpiry", "workPermits", "socialSecurity", "socialSecurityEnc", "nir", "iban", "ibanEnc", "bic", "accountHolder",
   "addressLine", "address", "postalCode", "emergencyContact", "emergencyPhone", "disability", "medicalVisitDate", "medicalVisitNextDue",
   "reinforcedMedical", "allergies", "birthday", "clientAddress", "passwordHash", "totpSecretEnc", "pinHash",
 ]);

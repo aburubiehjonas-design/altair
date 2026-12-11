@@ -94,6 +94,7 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
     text(`${l.kind === "temoin" ? "Garder" : "DLC"} ${frDay(l.dlc)}`, 12, true);
     text(`${madeLabel} ${l.producedAt}${l.service ? ` (${l.service})` : ""} · ${l.lotNumber}`, 6);
     if (allergens) text(`Allergènes : ${allergens}`, 6, true); else if (l.kind !== "ouverture") text("Allergènes : aucun déclaré", 6);
+    text(`Préparé par ${l.printedBy}`, 6);
     return;
   }
 
@@ -124,7 +125,7 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
   y -= drawRich(page, f, [{ text: "Allergènes : ", bold: false }, { text: allergens || (l.kind === "ouverture" ? "voir l'emballage d'origine" : "aucun déclaré"), bold: !!allergens }], pad, y, inner, asz, aLines) * asz * 1.18;
   if (l.allergenTraces.length && room(asz) > 0) y -= drawRich(page, f, [{ text: "Traces possibles : ", bold: false }, { text: allergenLine(l.allergenTraces), bold: true }], pad, y, inner, asz, 2) * asz * 1.18;
   // Pied : auteur et QR code du lot.
-  page.drawText(fitText(f, `Par ${l.printedBy}`, f.reg, 5.5 * k, inner - qrSize - 4), { x: pad, y: pad, size: 5.5 * k, font: f.reg, color: BLACK });
+  page.drawText(fitText(f, `Préparé par ${l.printedBy}`, f.reg, 5.5 * k, inner - qrSize - 4), { x: pad, y: pad, size: 5.5 * k, font: f.reg, color: BLACK });
   if (qr) page.drawImage(qr, { x: W - pad - qrSize, y: pad, width: qrSize, height: qrSize });
 }
 

@@ -3,10 +3,11 @@ import { D } from "@/lib/finance";
 import type { PSupplier } from "@/lib/services/platform-catalog-suppliers";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
-import { createCatalogSupplierAction, deleteCatalogSupplierAction, saveCatalogOfferAction, setCatalogSupplierHiddenAction, updateCatalogSupplierAction } from "./actions";
+import { createCatalogSupplierAction, deleteCatalogSupplierAction, saveCatalogOfferAction, setCatalogSupplierHiddenAction, setSupplierForAccountAction, updateCatalogSupplierAction } from "./actions";
 import { NET_UNITS, PACK_CHOICES } from "@/lib/services/platform-catalog";
 import { OfferEditor, type CatalogOffer, type Client } from "./offer-editor";
 import { FamilySelect } from "@/components/ui/family-select";
+import { feeForm } from "@/lib/purchasing/delivery-fee-form";
 
 const CATEGORY_LABEL = { food: "Alimentaire", beverage: "Boissons", cleaning_maintenance: "Entretien", other: "Autre" } as const;
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -16,6 +17,7 @@ type Offer = CatalogOffer;
 
 function SupplierFields({ s, prefix, families }: { s?: PSupplier; prefix: string; families: string[] }) {
   const f = (k: string) => `${prefix}-${k}`;
+  const fee = feeForm(s);
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="sm:col-span-2"><Label htmlFor={f("name")} required>Fournisseur</Label><Input id={f("name")} name="name" required maxLength={120} defaultValue={s?.name ?? ""} placeholder="Ex. Primeur du marché" /></div>
@@ -29,10 +31,12 @@ function SupplierFields({ s, prefix, families }: { s?: PSupplier; prefix: string
         <div className="flex flex-wrap gap-3">{DAYS.map((d, i) => <label key={d} className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="deliveryDays" value={i + 1} defaultChecked={s?.deliveryDays.includes(i + 1)} className="h-4 w-4 accent-[var(--accent)]" />{d}</label>)}</div>
       </fieldset>
       <div><Label htmlFor={f("fee")}>Frais de livraison</Label>
-        <Select id={f("fee")} name="deliveryFeeMode" defaultValue={s?.deliveryFeeMode ?? "none"}><option value="none">Aucun</option><option value="fixed">Montant fixe</option>{s?.deliveryFeeMode === "tiers" && <option value="tiers">Offerts dès le franco</option>}</Select>
-        {s?.deliveryFeeTiers && <input type="hidden" name="deliveryFeeTiers" value={JSON.stringify(s.deliveryFeeTiers)} />}
+        <Select id={f("fee")} name="deliveryFeeMode" defaultValue={fee.mode} data-supplier-fee-mode><option value="none">Aucun</option><option value="fixed">Montant fixe</option><option value="free_from">Montant fixe, offerts à partir de…</option>{fee.mode === "tiers" && <option value="tiers">Paliers importés</option>}</Select>
+        {fee.mode === "tiers" && <input type="hidden" name="deliveryFeeTiers" value={JSON.stringify(s!.deliveryFeeTiers)} />}
       </div>
-      <div><Label htmlFor={f("fix")}>Montant (€ HT)</Label><Input id={f("fix")} name="deliveryFeeFixed" inputMode="decimal" defaultValue={s?.deliveryFeeFixed ? num(s.deliveryFeeFixed) : ""} /></div>
+      <div><Label htmlFor={f("fix")}>Montant (€ HT)</Label><Input id={f("fix")} name="deliveryFeeFixed" inputMode="decimal" defaultValue={fee.amount} placeholder="Ex. 15" /></div>
+      <div><Label htmlFor={f("free")}>Offerts dès (€ HT)</Label><Input id={f("free")} name="deliveryFeeFreeFrom" inputMode="decimal" defaultValue={fee.freeFrom} placeholder="Ex. 150" /></div>
+      <p className="text-xs text-muted sm:col-span-3">Frais de livraison : TVA 20 %, ajoutée au total TTC du bon de commande. « Offerts dès » ne sert qu'avec « offerts à partir de… ».</p>
       <div><Label htmlFor={f("tel")}>Téléphone</Label><Input id={f("tel")} name="phone" maxLength={30} defaultValue={s?.phone ?? ""} /></div>
       <div className="sm:col-span-3"><Label htmlFor={f("note")}>Cas particulier</Label><Input id={f("note")} name="orderNote" maxLength={300} defaultValue={s?.orderNote ?? ""} placeholder="Ex. Commande le dimanche pour le lundi" /></div>
       <input type="hidden" name="email" value={s?.email ?? ""} /><input type="hidden" name="siret" value={s?.siret ?? ""} />
@@ -49,8 +53,10 @@ const rule = (s: PSupplier) => [
 ].filter(Boolean).join(" · ");
 
 /** Vue Fournisseurs et prix de la base Achats commune (v0.227). */
-export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items, q, showHidden, open, clients, supplierFamilies }: {
+export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items, q, showHidden, open, clients, supplierFamilies, usedBy, account = null }: {
   clients: Client[]; supplierFamilies: string[];
+  /** Par établissement (v0.302) : comptes qui utilisent chaque fournisseur, et l'établissement choisi en haut. */
+  usedBy: Map<string, Set<string>>; account?: Client | null;
   suppliers: PSupplier[]; offers: Offer[]; restaurantsPerSupplier: Map<string, number>; items: { name: string; unit: string }[]; q: string; showHidden: boolean;
   /** Fournisseur dont la fiche et les prix sont ouverts (v0.242 : un seul à la fois, la page reste légère). */
   open?: string | null;
@@ -59,6 +65,7 @@ export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items
     const u = new URLSearchParams({ vue: "fournisseurs" });
     if (q) u.set("q", q);
     if (showHidden) u.set("masques", "1");
+    if (account) u.set("compte", account.id);
     if (id) u.set("ouvrir", id);
     return `/plateforme/achats?${u.toString()}${id ? `#f-${id}` : ""}`;
   };
@@ -66,8 +73,22 @@ export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items
   const families = [...new Set(shown.map((s) => s.family ?? NO_FAMILY))].sort((a, b) => (a === NO_FAMILY ? 1 : b === NO_FAMILY ? -1 : a.localeCompare(b, "fr")));
   const bySupplier = new Map<string, Offer[]>();
   for (const o of offers) bySupplier.set(o.supplierId, [...(bySupplier.get(o.supplierId) ?? []), o]);
+  const pill = (c: Client | null) => {
+    const u = new URLSearchParams({ vue: "fournisseurs" });
+    if (q) u.set("q", q);
+    if (c) u.set("compte", c.id);
+    const on = (account?.id ?? null) === (c?.id ?? null);
+    return <Link key={c?.id ?? "tous"} href={`/plateforme/achats?${u.toString()}`} aria-current={on ? "page" : undefined}
+      className={on ? "rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-white" : "rounded-full bg-surface-2 px-3 py-1.5 text-sm text-muted hover:text-fg"}>{c?.name ?? "Tous"}</Link>;
+  };
   return (
     <>
+      {clients.length > 0 && (
+        <div className="mb-4" data-account-pills>
+          <div className="flex flex-wrap items-center gap-2"><span className="mr-1 text-xs font-semibold uppercase tracking-wider text-muted">Établissement</span>{pill(null)}{clients.map((c) => pill(c))}</div>
+          <p className="mt-2 text-xs text-muted">Produits : catalogue commun. Fournisseurs, mercuriales et prix : propres à chaque établissement. Un établissement choisi montre ses prix ; « Tous » montre les prix de la base, copiés au départ pour chaque établissement.</p>
+        </div>
+      )}
       <Card className="mb-6" data-catalog-supplier-new>
         <CardTitle hint="Numéro client et contact restent propres à chaque restaurant">Ajouter un fournisseur</CardTitle>
         <ActionForm action={createCatalogSupplierAction} submit="Ajouter à la base" reset><SupplierFields prefix="ns" families={supplierFamilies} /></ActionForm>
@@ -84,6 +105,7 @@ export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items
                   {rows.map((s) => {
                     const list = bySupplier.get(s.id) ?? [];
                     const n = restaurantsPerSupplier.get(s.id) ?? 0;
+                    const users = usedBy.get(s.id) ?? new Set<string>();
                     return (
                       <li key={s.id} id={`f-${s.id}`} className="scroll-mt-24 px-4 py-3" data-catalog-supplier={s.name}>
                         <div className="flex flex-wrap items-center gap-3">
@@ -91,16 +113,28 @@ export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items
                             <p className="font-medium">{s.name}{s.hiddenAt && <Badge tone="warning" className="ml-2">Masqué</Badge>}</p>
                             <p className="text-xs text-muted">{rule(s) || "Sans planning"} · {list.length} prix · chez {n} restaurant{n > 1 ? "s" : ""}</p>
                             {s.orderNote && <p className="text-xs font-medium text-danger">{s.orderNote}</p>}
+                            {account && !users.has(account.id) && <p className="text-xs font-medium text-muted" data-supplier-not-used>Pas utilisé par {account.name}</p>}
                           </div>
                           <ActionForm action={setCatalogSupplierHiddenAction} submit={s.hiddenAt ? "Afficher" : "Masquer"} hidden={{ id: s.id, hidden: s.hiddenAt ? "0" : "1" }} buttonClass="text-xs font-medium text-muted hover:text-fg hover:underline" className="space-y-0" />
                           <ActionForm action={deleteCatalogSupplierAction} submit="Supprimer" hidden={{ id: s.id }} confirm={`Supprimer « ${s.name} » et ses prix de la base ? Retiré aussi chez les restaurants qui ne l'utilisent pas.`} buttonClass="text-xs font-medium text-danger hover:underline" className="space-y-0" />
                         </div>
+                        {clients.length > 0 && (
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5" data-supplier-accounts={s.name}>
+                            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Établissements</span>
+                            {clients.map((c) => {
+                              const on = users.has(c.id);
+                              return <ActionForm key={c.id} action={setSupplierForAccountAction} submit={c.name} hidden={{ id: s.id, org: c.id, use: on ? "0" : "1" }} className="space-y-0"
+                                confirm={on ? `Retirer « ${s.name} » de ${c.name} ? Sa fiche y est archivée (commandes et factures gardées) et ses prix ne sont plus proposés.` : undefined}
+                                buttonClass={on ? "rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent hover:bg-accent/15" : "rounded-full bg-surface-2 px-2.5 py-0.5 text-xs text-muted line-through hover:text-fg"} />;
+                            })}
+                          </div>
+                        )}
                         {open !== s.id ? <Link href={href(s.id)} className="mt-1 inline-block text-xs font-medium text-accent">Fiche et prix</Link> : (
                           <div className="mt-3 space-y-4" data-catalog-supplier-open>
                             <ActionForm action={updateCatalogSupplierAction} submit="Enregistrer la fiche" hidden={{ id: s.id }}><SupplierFields s={s} prefix={`s-${s.id}`} families={supplierFamilies} /></ActionForm>
                             {list.length > 0 && (
                               <ul className="divide-y divide-border rounded-xl border border-border" data-catalog-offers>
-                                {list.map((o) => <OfferEditor key={o.id} o={o} title={o.itemName} clients={clients} />)}
+                                {list.map((o) => <OfferEditor key={o.id} o={o} title={o.itemName} clients={clients} account={account} />)}
                               </ul>
                             )}
                             <ActionForm action={saveCatalogOfferAction} submit="Ajouter le prix" hidden={{ supplierId: s.id }} reset>

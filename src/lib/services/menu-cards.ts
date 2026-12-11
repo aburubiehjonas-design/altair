@@ -12,7 +12,8 @@ import {
   MAX_CARD_BYTES, SEASONS, frMegabytes, cardEditsSchema, cleanEdits, isSeason, parseItems,
   type CardEdits, type CardItem, type Season,
 } from "@/lib/carte/rules";
-import { CardReadError, readCardPdf } from "@/lib/carte/pdf-read";
+import { CardReadError, readCardFontRefs, readCardPdf } from "@/lib/carte/pdf-read";
+import { extractPdfFonts, familyKey, findFont, type PdfFont } from "@/lib/carte/fonts";
 import { cardPdf } from "@/lib/carte/pdf-write";
 import { cardLayoutSchema, cleanLayout, emptyLayout, parseLayout, type CardLayout } from "@/lib/carte/layout";
 import { writeAudit } from "./audit";
@@ -138,7 +139,67 @@ export async function getMenuCard(ctx: AccessContext, id: string, dbx: DB = defa
     .where(and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), isNull(C.archivedAt)));
   if (!r) throw new MenuCardError("Carte introuvable.");
   await requireEstablishment(ctx, String(r.establishmentId), dbx);
-  return { ...hydrate(r), fileName: r.fileName, pages: parsePages(r.pages), items: parseItems(r.items) };
+  const card = { ...hydrate(r), fileName: r.fileName, pages: parsePages(r.pages), items: parseItems(r.items) };
+  return { ...card, items: await withFontRefs(ctx, card.sourceId, card.items, dbx) };
+}
+
+/**
+ * v0.312 : les cartes déposées avant la v0.312 n'avaient pas retenu la police d'origine de chaque texte. À la première
+ * ouverture, on la relit dans le PDF d'origine (sans rendu d'image) et on l'enregistre une fois pour toutes.
+ */
+const fontRefsTried = new Set<string>();
+async function withFontRefs(ctx: AccessContext, sourceId: string, items: CardItem[], dbx: DB): Promise<CardItem[]> {
+  if (!items.length || items.some((i) => i.font.ref) || fontRefsTried.has(sourceId)) return items;
+  fontRefsTried.add(sourceId);
+  try {
+    const [s] = await dbx.select({ pdf: S.pdf }).from(S).where(and(eq(S.id, sourceId), eq(S.organizationId, ctx.organizationId)));
+    if (!s) return items;
+    const refs = await readCardFontRefs(new Uint8Array(s.pdf));
+    if (!refs.size) return items;
+    const next = items.map((i) => { const ref = refs.get(i.id); return ref ? { ...i, font: { ...i.font, ref } } : i; });
+    await dbx.update(S).set({ items: next as unknown as Record<string, unknown>[] }).where(and(eq(S.id, sourceId), eq(S.organizationId, ctx.organizationId)));
+    return next;
+  } catch (err) {
+    console.error("[ma-carte] lecture des polices d'origine", err);
+    return items;
+  }
+}
+
+/** Polices embarquées du PDF d'origine (gardées en mémoire pour quelques cartes : le PDF peut peser plusieurs Mo). */
+const fontCache = new Map<string, Map<string, PdfFont>>();
+async function sourceFonts(ctx: AccessContext, sourceId: string, dbx: DB): Promise<Map<string, PdfFont>> {
+  const hit = fontCache.get(sourceId);
+  if (hit) return hit;
+  const [s] = await dbx.select({ pdf: S.pdf }).from(S).where(and(eq(S.id, sourceId), eq(S.organizationId, ctx.organizationId)));
+  const fonts = s ? await extractPdfFonts(new Uint8Array(s.pdf)).catch(() => new Map<string, PdfFont>()) : new Map<string, PdfFont>();
+  fontCache.set(sourceId, fonts);
+  while (fontCache.size > 6) fontCache.delete(fontCache.keys().next().value!);
+  return fonts;
+}
+
+/**
+ * Polices d'origine pour l'aperçu de l'éditeur : pour chaque police utilisée, la liste des polices du PDF à essayer
+ * dans l'ordre (elle-même, puis celles de la même famille, qui complètent souvent les caractères manquants).
+ */
+export async function menuCardFontStacks(ctx: AccessContext, card: MenuCardFull, dbx: DB = defaultDb): Promise<Record<string, string[]>> {
+  const used = new Set([...card.items, ...card.layout.added].flatMap((i) => (i.font.ref ? [i.font.ref] : [])));
+  if (!used.size) return {};
+  const fonts = await sourceFonts(ctx, card.sourceId, dbx);
+  const out: Record<string, string[]> = {};
+  for (const ref of used) {
+    const own = findFont(fonts, ref);
+    const fam = own?.family ?? familyKey(ref);
+    out[ref] = [...(own ? [own.ref] : []), ...[...fonts.values()].filter((f) => f !== own && f.family === fam).map((f) => f.ref)];
+  }
+  return out;
+}
+
+/** Fichier d'une police d'origine de la carte (aperçu fidèle dans l'éditeur). */
+export async function menuCardFont(ctx: AccessContext, id: string, ref: string, dbx: DB = defaultDb): Promise<Uint8Array> {
+  const card = await getMenuCard(ctx, id, dbx);
+  const f = findFont(await sourceFonts(ctx, card.sourceId, dbx), ref);
+  if (!f) throw new MenuCardError("Police introuvable.");
+  return f.bytes;
 }
 
 /** Image d'une page de la carte d'origine (fond verrouillé de l'éditeur). */

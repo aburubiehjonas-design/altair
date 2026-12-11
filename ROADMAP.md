@@ -1,5 +1,25 @@
 # Feuille de route
 
+**11/12/2026 (v0.329)** : avis Google, « Répondre à tous les anciens avis » (40 par minute) ; règles de réponses simplifiées (une réponse par note, Automatique) ; alertes et transmissions retirées.
+**11/12/2026 (v0.326)** : RH, autorisations de travail (plusieurs documents, type choisi dans la liste officielle avec recherche, alerte « non reçue »).
+**11/12/2026 (v0.325)** : HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe réelle), méthodes réglées selon le matériel (cellule, bain glacé, paliers, volumes), réponse « zone de danger quittée en… » au registre, dans le PDF et l'accès contrôleur.
+**11/12/2026 (v0.324)** : site public, chargement allégé (préchargement à l'intention, cache des images), apparence identique.
+**11/12/2026 (v0.323)** : export du mois avec la signature du salarié (colonne + page de preuve) ; e-mails d'équipe envoyés par la boîte ALTAIR, au nom du restaurant, tant que Gmail n'est pas relié (limite par heure et par jour).
+**11/12/2026 (v0.322)** : export du mois avec toutes les absences courantes en colonnes ; planning envoyé à signer automatiquement (semaine ou mois).
+**11/12/2026 (v0.320)** : site public, quatre situations de terrain sur la page HACCP (affirmations vérifiées).
+**11/12/2026 (v0.319)** : HACCP, étiqueteuse DLC en tuiles (produit, vérifier, imprimer), préparateur sur l'étiquette, impression directe Brother (Smooth Print).
+**11/12/2026 (v0.318)** : planning, repos hebdomadaire en favori et prérempli selon les disponibilités ; shift « repas sur place compris ».
+**11/12/2026 (v0.317)** : « / » avec une session périmée ouvre le site public ; lien de retour au site sur la connexion.
+**10/12/2026 (v0.316)** : site public, `robots.txt` autorise le plan du site et les fichiers d'affichage.
+**10/12/2026 (v0.315)** : Base Achats, familles en lot ; « Tout afficher » sur chaque liste paginée.
+**10/12/2026 (v0.314)** : site public, balise de vérification Google Search Console.
+**10/12/2026 (v0.313)** : Affichage, 20 polices de plus en liste déroulante, vignettes des modèles avec les fonds d'affiche de la catégorie.
+**10/12/2026 (v0.312)** : Ma carte, la police d'origine de la carte est gardée pour les textes modifiés (écran et PDF), boutons Annuler et Rétablir.
+**10/12/2026 (v0.310)** : refonte intégrale du site public (0 € à vie, comparateur sourcé, calculateur, démonstration sans compte), ouvert à Google ; modules masqués annoncés « Bientôt ».
+**10/12/2026 (v0.308)** : Admin ALTAIR, icônes des familles de produits modifiables (Commander, mercuriales).
+**10/12/2026 (v0.307)** : Admin ALTAIR, sélecteur de restaurant sous le logo (tous les clients, assistance tracée), pôle Marketing et restaurants confiés à chaque membre de l'équipe.
+**10/12/2026 (v0.304)** : Référencement, la fiche publique lit la fiche Google et la modifie à l'enregistrement (description, téléphone, site, horaires).
+**10/12/2026 (v0.303)** : avis Google lus et réponses publiées chaque minute (délai en minutes), lien d'avis repris de la fiche Google, anciens avis au-delà de 1 000 repris, Réputation à 20 avis par page.
 **09/12/2026 (v0.298)** : contrats remplis depuis Structure et administration (liens vers chaque information manquante, URSSAF déduite, durée hebdomadaire obligatoire).
 **08/12/2026 (v0.295)** : sous-menu RH (à surveiller, congés payés mois par mois, bande d'heures corrigée ou reportée, acomptes suivis jusqu'au versement, absences).
 **08/12/2026 (v0.294)** : Ma carte, modifier la carte par message (retirer, ajouter, renommer, prix, déplacer), avec Annuler.
@@ -88,6 +108,7 @@ Registres et administration (v0.162, 01/12/2026) : registres EPI, incendie, cont
 Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-dessert à choix et suppléments, commandes du jour (qui commander, combien, au colis, rappel du matin), annulation de réservation par le client depuis un lien. Suite possible : prévision des commandes par les réservations.
 
 ## Prochaines étapes recommandées (ordre)
+- ✓ 11/12/2026 (v0.327) : fiches techniques dosées en L, cl, ml, kg ou g, contenance des bouteilles lue dans le nom ou saisie une fois. Reste : import des fiches depuis Excel.
 - ✓ 08/12/2026 (v0.282) : société, établissement et mentions employeur remplis au SIRET depuis l'annuaire public (gratuit). Reste : capital et RCS via l'API RNE de l'INPI si le porteur crée le compte.
 - ✓ 08/12/2026 (v0.271) : contrats CDI remplis depuis les trames de l'avocat (Administration ALTAIR › Contrats), PDF à signer et Word. Reste : trames d'avenants et d'attestations.
 - ✓ 08/12/2026 (v0.272) : plannings envoyés à signer par semaine ou par mois, signature gardée (un clic), preuve de chaque signature, date et heure sous les signatures des documents.

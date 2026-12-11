@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import {
   pgTable, uuid, text, timestamp, boolean, integer, bigint, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import type { WorkPermit } from "../team/work-permits";
 
 export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer", "rh", "controller", "purchasing", "module"]);
 export const dataStatusEnum = pgEnum("data_status", ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"]);
@@ -59,6 +60,8 @@ export const organizations = pgTable("organizations", {
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull(),
+  /** Nom d'utilisateur facultatif (v0.303) : se connecter avec lui au lieu de l'e-mail. Minuscules, chiffres, point, tiret, souligné ; jamais d'arobase. */
+  username: text("username"),
   displayName: text("display_name").notNull(),
   passwordHash: text("password_hash").notNull(),
   /** Secret TOTP chiffré (AES-256-GCM, clé ALTAIR_ENCRYPTION_KEY). Présent sans totp_enabled_at = activation en attente. */
@@ -85,6 +88,13 @@ export const users = pgTable("users", {
   /** Équipe Admin ALTAIR (v0.234) : pôle HACCP et pôle RH & Planning. Voient les clients de leur module et s'y connectent pour les aider. */
   platformHaccp: boolean("platform_haccp").notNull().default(false),
   platformRh: boolean("platform_rh").notNull().default(false),
+  /** Pôle Marketing de l'équipe Admin ALTAIR (v0.307). */
+  platformMarketing: boolean("platform_marketing").notNull().default(false),
+  /**
+   * Clients confiés à un membre de l'équipe Admin ALTAIR (v0.307) : null = tous les clients de ses pôles ; sinon, seulement
+   * ces organisations (choisies par le super-administrateur). Sans effet pour le super-administrateur.
+   */
+  platformClients: uuid("platform_clients").array(),
   /** Compte créé par l'inscription publique dont l'adresse e-mail n'est pas encore confirmée : connexion refusée tant que c'est vrai. */
   emailVerificationPending: boolean("email_verification_pending").notNull().default(false),
   /**
@@ -93,7 +103,7 @@ export const users = pgTable("users", {
    */
   createdByOrganizationId: uuid("created_by_organization_id").references(() => organizations.id, { onDelete: "set null" }),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex("users_email_lower_uq").on(sql`lower(${t.email})`)]);
+}, (t) => [uniqueIndex("users_email_lower_uq").on(sql`lower(${t.email})`), uniqueIndex("users_username_lower_uq").on(sql`lower(${t.username})`)]);
 
 export const sessions = pgTable("sessions", {
   /** SHA-256 du jeton ; le jeton brut n'est jamais stocké. */
@@ -212,8 +222,14 @@ export const establishments = pgTable("establishments", {
   currency: text("currency").notNull().default("EUR"),
   /** Bande d'heures (lissage annuel, v0.241) : salariés payés sur leur contrat, écarts cumulés dans un compteur remis à 0 au 1er janvier. */
   hourBank: boolean("hour_bank").notNull().default(false),
+  /** Absences en favori au planning (v0.318) : glissées sur la grille comme un shift prédéfini. Par défaut : repos hebdomadaire. */
+  planningFavoriteAbsences: text("planning_favorite_absences").array().notNull().default(sql`ARRAY['repos_hebdo']::text[]`),
+  /** Envoi automatique du planning à signer (v0.322) : « semaine » (chaque lundi, la semaine passée), « mois » (le 1er, le mois passé) ; vide = à la main. */
+  planningSignatureAuto: text("planning_signature_auto"),
+  /** Début de la dernière période envoyée automatiquement (évite un double envoi). */
+  planningSignatureAutoLast: date("planning_signature_auto_last", { mode: "string" }),
   createdAt: createdAt(),
-}, (t) => [index("establishments_org_idx").on(t.organizationId)]);
+}, (t) => [index("establishments_org_idx").on(t.organizationId), check("establishments_signature_auto_ck", sql`${t.planningSignatureAuto} IS NULL OR ${t.planningSignatureAuto} IN ('semaine', 'mois')`)]);
 
 export const membershipEstablishments = pgTable("membership_establishments", {
   membershipId: uuid("membership_id").notNull().references(() => memberships.id, { onDelete: "cascade" }),
@@ -736,6 +752,24 @@ export const platformSupplierHidden = pgTable("platform_supplier_hidden", {
   index("platform_supplier_hidden_org_idx").on(t.organizationId),
 ]);
 
+/**
+ * Prix d'un compte (établissement inscrit) pour un prix de la base (v0.302, demande du porteur du 10/12/2026 : « chaque
+ * établissement ses fournisseurs, ses prix, ses mercuriales »). Absent = le prix de la base (copié au départ, choix du porteur).
+ * Prix exprimé pour le conditionnement du prix de la base (même contenu).
+ */
+export const platformOfferAccountPrices = pgTable("platform_offer_account_prices", {
+  offerId: uuid("offer_id").notNull().references(() => platformCatalogOffers.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  priceHt: numeric("price_ht", { precision: 19, scale: 6 }).notNull(),
+  priceDate: date("price_date"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.offerId, t.organizationId] }),
+  index("platform_offer_account_prices_org_idx").on(t.organizationId),
+  check("platform_offer_account_prices_price_ck", sql`${t.priceHt} >= 0`),
+]);
+
 /** Prix de la base masqué dans Commander pour certains restaurants (v0.262) : appliqué aussi aux restaurants qui reçoivent le prix plus tard. */
 export const platformOfferHidden = pgTable("platform_offer_hidden", {
   offerId: uuid("offer_id").notNull().references(() => platformCatalogOffers.id, { onDelete: "cascade" }),
@@ -746,6 +780,19 @@ export const platformOfferHidden = pgTable("platform_offer_hidden", {
   primaryKey({ columns: [t.offerId, t.organizationId] }),
   index("platform_offer_hidden_org_idx").on(t.organizationId),
 ]);
+
+/**
+ * Icône choisie par l'administration ALTAIR pour une famille de produits (v0.308, demande du porteur du 10/12/2026) :
+ * commune à toute la plateforme (pas d'organisation), affichée partout où la famille apparaît (Base Achats, Commander,
+ * mercuriales). Clé = nom de famille normalisé (sans accents ni casse) ; « Sans famille » a la clé « sans famille ».
+ */
+export const platformFamilyIcons = pgTable("platform_family_icons", {
+  familyKey: text("family_key").primaryKey(),
+  family: text("family").notNull(),
+  icon: text("icon").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * Numéro client d'un établissement chez un fournisseur (v0.296, demande du porteur du 09/12/2026 : fournisseurs communs,
@@ -778,6 +825,12 @@ export const purchaseItems = pgTable("purchase_items", {
   /** Conditionnement d'achat : libellé (Colis, Carton…) et nombre d'unités de stock qu'il contient. */
   packLabel: text("pack_label"),
   packSize: numeric("pack_size", { precision: 19, scale: 4 }),
+  /**
+   * Contenance d'une unité de stock achetée au compte (v0.327) : 1 bouteille = 75 cl, 1 barquette = 2,5 kg.
+   * Sert à doser le produit en L, cl, ml, kg ou g dans les fiches techniques. Null = lue dans le nom, sinon inconnue.
+   */
+  netQuantity: numeric("net_quantity", { precision: 19, scale: 4 }),
+  netUnit: text("net_unit"),
   /** Taux de TVA d'achat (v0.290) : 0, 0,055, 0,10 ou 0,20 ; null = à choisir (Donnée manquante). */
   vatRate: numeric("vat_rate", { precision: 6, scale: 4 }),
   defaultSupplierId: uuid("default_supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
@@ -808,6 +861,7 @@ export const purchaseItems = pgTable("purchase_items", {
   index("purchase_items_platform_idx").on(t.platformItemId),
   check("purchase_items_opened_life_ck", sql`${t.openedShelfLifeDays} IS NULL OR ${t.openedShelfLifeDays} BETWEEN 1 AND 60`),
   check("purchase_items_pack_ck", sql`${t.packSize} IS NULL OR ${t.packSize} > 0`),
+  check("purchase_items_net_ck", sql`(${t.netQuantity} IS NULL AND ${t.netUnit} IS NULL) OR (${t.netQuantity} > 0 AND ${t.netUnit} IN ('L', 'cl', 'ml', 'kg', 'g'))`),
   check("purchase_items_vat_ck", sql`${t.vatRate} IS NULL OR ${t.vatRate} IN (0, 0.055, 0.10, 0.20)`),
   check("purchase_items_catalog_ck", sql`${t.catalogPriceHt} IS NULL OR ${t.catalogPriceHt} >= 0`),
   uniqueIndex("purchase_items_org_name_unit_uq").on(t.organizationId, sql`lower(${t.name})`, t.unit),
@@ -1378,6 +1432,11 @@ export const employees = pgTable("employees", {
   workPermitType: text("work_permit_type"),
   workPermitNumber: text("work_permit_number"),
   workPermitExpiry: date("work_permit_expiry"),
+  /**
+   * v0.326 : autorisations de travail (plusieurs par salarié : type officiel, numéro, début, expiration, date d'autorisation,
+   * « pas encore reçue »). Les trois colonnes ci-dessus reprennent l'autorisation en cours (`legacyWorkPermitFields`). Réservé à team.sensitive.
+   */
+  workPermits: jsonb("work_permits").$type<WorkPermit[]>().notNull().default(sql`'[]'::jsonb`),
   socialSecurityEnc: text("social_security_enc"),
   ibanEnc: text("iban_enc"),
   bic: text("bic"),
@@ -1589,11 +1648,14 @@ export const shiftTemplates = pgTable("shift_templates", {
   resumeEnd: text("resume_end"),
   tag: text("tag"),
   color: text("color"),
+  /** Repas pris sur place compris dans ce shift (avantage en nature, v0.318) : reporté sur chaque shift posé avec ce modèle. */
+  meals: integer("meals").notNull().default(0),
   position: integer("position").notNull().default(0),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
   index("shift_templates_est_idx").on(t.establishmentId),
+  check("shift_templates_meals_ck", sql`${t.meals} >= 0 AND ${t.meals} <= 3`),
   check("shift_templates_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
   check("shift_templates_break_ck", sql`${t.breakMinutes} >= 0 AND ${t.breakMinutes} <= 240`),
   check("shift_templates_resume_ck", sql`(${t.resumeStart} IS NULL) = (${t.resumeEnd} IS NULL)`),
@@ -1614,6 +1676,23 @@ export const planningAbsences = pgTable("planning_absences", {
 }, (t) => [
   uniqueIndex("planning_absences_uq").on(t.employeeId, t.date, t.part),
   check("planning_absences_part_ck", sql`${t.part} IN ('journee', 'matin', 'apres_midi')`),
+]);
+
+/**
+ * Repos hebdomadaire prérempli d'après les disponibilités de la fiche salarié (v0.318) : un jour déjà traité n'est plus
+ * jamais prérempli, pour que le repos reste librement déplaçable ou supprimable au planning.
+ */
+export const planningRestPrefills = pgTable("planning_rest_prefills", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  date: date("date", { mode: "string" }).notNull(),
+  /** pose = repos posé ; ignore = jour déjà occupé (shift ou absence), laissé tel quel */
+  outcome: text("outcome").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  primaryKey({ columns: [t.employeeId, t.date] }),
+  index("planning_rest_prefills_org_idx").on(t.organizationId, t.employeeId),
+  check("planning_rest_prefills_outcome_ck", sql`${t.outcome} IN ('pose', 'ignore')`),
 ]);
 
 
@@ -1967,6 +2046,8 @@ export const emailOutbox = pgTable("email_outbox", {
   attachmentId: uuid("attachment_id").references((): AnyPgColumn => emailAttachments.id, { onDelete: "set null" }),
   /** Campagnes : adresse de désabonnement en un clic (en-têtes List-Unsubscribe, RFC 8058). */
   listUnsubscribe: text("list_unsubscribe"),
+  /** « plateforme » : envoyé par la boîte ALTAIR en secours d'un restaurant sans Gmail relié (v0.323) ; null = boîte du restaurant. */
+  via: text("via"),
   /** en_attente, envoye, echec */
   status: text("status").notNull().default("en_attente"),
   attempts: integer("attempts").notNull().default(0),
@@ -1978,6 +2059,7 @@ export const emailOutbox = pgTable("email_outbox", {
 }, (t) => [
   index("email_outbox_pending_idx").on(t.organizationId, t.status),
   check("email_outbox_status_ck", sql`${t.status} IN ('en_attente', 'envoye', 'echec')`),
+  check("email_outbox_via_ck", sql`${t.via} IS NULL OR ${t.via} = 'plateforme'`),
 ]);
 
 /** Pièces jointes de la file d'e-mails (PDF seulement, 5 Mo au plus) : contenu vidé après l'envoi (purgeSentAttachments). */
@@ -2699,6 +2781,62 @@ export const traceLabelPhotos = pgTable("trace_label_photos", {
   check("trace_label_photos_size_ck", sql`${t.size} <= 5242880`),
 ]);
 
+/** Méthodes de refroidissement rapide de l'établissement (v0.325) : cellule, bain glacé, paliers… avec volume conseillé et seuils. */
+export const coolingMethods = pgTable("cooling_methods", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  /** cellule, bain_glace, paliers, autre */
+  method: text("method").notNull(),
+  /** Cellule de refroidissement utilisée (équipement de type « cellule »), facultatif. */
+  equipmentId: uuid("equipment_id").references(() => equipment.id, { onDelete: "set null" }),
+  /** Quantité maximale conseillée par refroidissement (kg) et contenant conseillé. */
+  maxQuantityKg: numeric("max_quantity_kg", { precision: 8, scale: 2 }),
+  container: text("container"),
+  /** T° à atteindre (10 °C au plus) et délai (120 min au plus) : un établissement peut être plus strict, jamais moins. */
+  targetTemp: numeric("target_temp", { precision: 5, scale: 1 }).notNull().default("10"),
+  maxMinutes: integer("max_minutes").notNull().default(120),
+  /** Rappel : une mesure intermédiaire toutes les N minutes (null : pas de rappel). */
+  checkEveryMinutes: integer("check_every_minutes"),
+  /** Étapes du refroidissement par paliers, une par ligne (ex. « Bain glacé 30 min », « Cellule jusqu'à 3 °C »). */
+  steps: text("steps"),
+  position: integer("position").notNull().default(0),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("cooling_methods_org_idx").on(t.organizationId, t.establishmentId),
+  index("cooling_methods_est_idx").on(t.establishmentId),
+  index("cooling_methods_equipment_idx").on(t.equipmentId),
+  check("cooling_methods_method_ck", sql`${t.method} IN ('cellule', 'bain_glace', 'paliers', 'autre')`),
+  check("cooling_methods_target_ck", sql`${t.targetTemp} <= 10 AND ${t.targetTemp} >= -5`),
+  check("cooling_methods_minutes_ck", sql`${t.maxMinutes} BETWEEN 10 AND 120`),
+  check("cooling_methods_every_ck", sql`${t.checkEveryMinutes} IS NULL OR ${t.checkEveryMinutes} BETWEEN 5 AND 120`),
+  check("cooling_methods_qty_ck", sql`${t.maxQuantityKg} IS NULL OR ${t.maxQuantityKg} > 0`),
+]);
+
+/** Points intermédiaires d'un refroidissement rapide (v0.325) : heure serveur, T°, étape. Ajout seul ; annulation motivée seulement. */
+export const productTemperaturePoints = pgTable("product_temperature_points", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  productTemperatureId: uuid("product_temperature_id").notNull().references(() => productTemperatures.id, { onDelete: "restrict" }),
+  measuredAt: timestamp("measured_at", { withTimezone: true }).notNull().defaultNow(),
+  temperature: numeric("temperature", { precision: 5, scale: 1 }).notNull(),
+  /** Étape ou geste (ex. « passage en cellule », « remué », « glace ajoutée »). */
+  note: text("note"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("product_temperature_points_org_idx").on(t.organizationId, t.productTemperatureId),
+  index("product_temperature_points_pt_idx").on(t.productTemperatureId, t.measuredAt),
+  index("product_temperature_points_est_idx").on(t.establishmentId),
+]);
+
 /** Températures produit : refroidissement et remise en température (début puis fin), contrôles à cœur (une mesure). */
 export const productTemperatures = pgTable("product_temperatures", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -2716,6 +2854,20 @@ export const productTemperatures = pgTable("product_temperatures", {
   conform: boolean("conform"),
   correctiveAction: text("corrective_action"),
   comment: text("comment"),
+  /** Refroidissement rapide (v0.325) : méthode réglée par l'établissement, copiée au départ (le registre reste lisible si la méthode change). */
+  coolingMethodId: uuid("cooling_method_id").references(() => coolingMethods.id, { onDelete: "set null" }),
+  /** cellule, bain_glace, paliers, autre */
+  coolingMethod: text("cooling_method"),
+  coolingMethodName: text("cooling_method_name"),
+  /** Quantité refroidie (kg) et contenant (ex. bac GN 1/1, 5 cm). */
+  quantityKg: numeric("quantity_kg", { precision: 8, scale: 2 }),
+  container: text("container"),
+  /** Seuils retenus au départ : T° cible (≤ 10 °C) et délai maximal (≤ 120 min). */
+  targetTemp: numeric("target_temp", { precision: 5, scale: 1 }),
+  maxMinutes: integer("max_minutes"),
+  /** Première mesure sous la T° cible : le produit a quitté la zone de danger (calculé par le serveur à la fin). */
+  dangerExitAt: timestamp("danger_exit_at", { withTimezone: true }),
+  dangerMinutes: integer("danger_minutes"),
   recordedBy: uuid("recorded_by").notNull().references(() => users.id),
   completedBy: uuid("completed_by").references(() => users.id),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
@@ -2723,6 +2875,9 @@ export const productTemperatures = pgTable("product_temperatures", {
   cancelReason: text("cancel_reason"),
   createdAt: createdAt(),
 }, (t) => [
+  check("product_temperatures_cooling_method_ck", sql`${t.coolingMethod} IS NULL OR ${t.coolingMethod} IN ('cellule', 'bain_glace', 'paliers', 'autre')`),
+  check("product_temperatures_quantity_ck", sql`${t.quantityKg} IS NULL OR ${t.quantityKg} > 0`),
+  index("product_temperatures_cooling_method_idx").on(t.coolingMethodId),
   index("product_temperatures_est_idx").on(t.organizationId, t.establishmentId, t.startAt),
   check("product_temperatures_kind_ck", sql`${t.kind} IN ('refroidissement', 'remise_en_temperature', 'coeur_chaud', 'coeur_froid')`),
   check("product_temperatures_status_ck", sql`${t.status} IN ('en_cours', 'termine')`),
@@ -4261,7 +4416,8 @@ export const bookingButtonClicks = pgTable("booking_button_clicks", {
 ]);
 
 /** Réglage d'un niveau de publication automatique : activé, délai avant publication (heures). */
-export type AutopublishLevel = { enabled: boolean; delayHours: number };
+/** Délai en minutes depuis la v0.303 (avant : `delayHours`, relu et converti par `levelsOf`). */
+export type AutopublishLevel = { enabled: boolean; delayMinutes: number };
 export type AutopublishLevels = Record<"1" | "2" | "3" | "4" | "5", AutopublishLevel>;
 
 /**
@@ -4297,6 +4453,11 @@ export const reviewPublications = pgTable("review_publications", {
   blockedWords: jsonb("blocked_words").$type<string[]>(),
   publishedAt: timestamp("published_at", { withTimezone: true }),
   googleReplyState: text("google_reply_state"),
+  /**
+   * v0.329 : réponse demandée par « Répondre à tous les anciens avis » (personne qui a appuyé). Publiée avec ses droits,
+   * même si la publication automatique de cette note est désactivée ; null = publication automatique des nouveaux avis.
+   */
+  requestedBy: uuid("requested_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -6543,6 +6704,8 @@ export const kitchenLabels = pgTable("kitchen_labels", {
   copies: smallint("copies").notNull().default(1),
   traceLabelId: uuid("trace_label_id").references(() => traceLabels.id, { onDelete: "set null" }),
   printedBy: uuid("printed_by").notNull().references(() => users.id),
+  /** Préparateur imprimé sur l'étiquette (v0.319) : choisi sur la tablette HACCP partagée ; vide = la personne connectée. */
+  preparedBy: text("prepared_by"),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),

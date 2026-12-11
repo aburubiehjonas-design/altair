@@ -1,0 +1,146 @@
+/*
+ * Site public ALTAIR (v0.310) : mouvements, lumières et profondeur du site vitrine.
+ * Rien ici ne touche l'application : toutes les règles sont préfixées par `.site` ou `st-`.
+ * Couleurs : uniquement les jetons du design system (globals.css). Thème clair, bandeaux « encre » par dessin.
+ * Mouvement : coupé sous `prefers-reduced-motion: reduce` (tout reste lisible, rien ne bouge).
+ */
+.site { --st-max: 1240px; --st-ease: cubic-bezier(0.22, 1, 0.36, 1); --st-red: #de3a3a; --st-navy: #0c3974; --st-deep: #06142e; }
+.site h1, .site h2, .site h3 { font-family: var(--font-display); text-wrap: balance; }
+.site p { text-wrap: pretty; }
+.st-wrap { max-width: var(--st-max); margin-inline: auto; padding-inline: 20px; }
+@media (min-width: 640px) { .st-wrap { padding-inline: 32px; } }
+
+/* Titres géants */
+.st-display { font-weight: 800; letter-spacing: -0.045em; line-height: 0.98; font-size: clamp(2.6rem, 8.2vw, 6.6rem); }
+.st-h2 { font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; font-size: clamp(2rem, 5.2vw, 4rem); }
+.st-h3 { font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; font-size: clamp(1.35rem, 2.4vw, 1.9rem); }
+.st-lead { font-size: clamp(1.02rem, 1.5vw, 1.25rem); line-height: 1.6; color: var(--text-muted); }
+.st-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-text); }
+.st-eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: var(--aube); }
+.st-grad { background: linear-gradient(100deg, #ffffff 0%, #ffd9d6 38%, #ff7d77 70%, #ffffff 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.st-grad-navy { background: linear-gradient(100deg, #0c3974 0%, #2b62b8 45%, #c42f33 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Bandeau « nuit » : marine très profond, lumières en mouvement */
+.st-night { position: relative; isolation: isolate; background: radial-gradient(120% 90% at 50% -10%, #12336b 0%, #0b2147 42%, var(--st-deep) 100%); overflow: clip; }
+.st-aurora { position: absolute; inset: -20%; z-index: -1; pointer-events: none; filter: blur(70px); opacity: 0.85;
+  background:
+    radial-gradient(34% 30% at 22% 30%, rgb(58 112 214 / 0.55), transparent 70%),
+    radial-gradient(28% 26% at 78% 22%, rgb(222 58 58 / 0.42), transparent 70%),
+    radial-gradient(30% 30% at 60% 78%, rgb(86 140 255 / 0.32), transparent 70%); }
+.st-stars { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0.55;
+  background-image: radial-gradient(1px 1px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 31% 62%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 54% 24%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 71% 71%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 88% 36%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 8% 82%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 44% 88%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 93% 86%, #fff 50%, transparent 51%);
+  mask-image: linear-gradient(to bottom, black, transparent 85%); }
+.st-gridlines { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0.35; background-image: linear-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.06) 1px, transparent 1px); background-size: 56px 56px; mask-image: radial-gradient(70% 60% at 50% 35%, black, transparent); }
+
+/* Verre */
+.st-glass { background: rgb(255 255 255 / 0.07); border: 1px solid rgb(255 255 255 / 0.14); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); }
+.st-card { background: var(--surface); border: 1px solid var(--border); border-radius: 26px; box-shadow: var(--elev-sm); }
+
+/* Boutons */
+.st-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 50px; padding-inline: 24px; border-radius: 999px; font-family: var(--font-display); font-weight: 600; font-size: 15.5px; letter-spacing: -0.01em; white-space: nowrap; transition: transform 220ms var(--st-ease), box-shadow 220ms ease, background-color 160ms ease, border-color 160ms ease; }
+.st-btn:active { transform: scale(0.98); }
+.st-btn-sm { height: 40px; padding-inline: 18px; font-size: 14px; }
+.st-btn-red { background: linear-gradient(180deg, #d93a3e, #b9262a); color: #fff; box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 10px 30px -10px rgb(222 58 58 / 0.75); }
+.st-btn-red:hover { transform: translateY(-2px); box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 16px 40px -10px rgb(222 58 58 / 0.9); }
+.st-btn-navy { background: linear-gradient(180deg, #124a94, #0c3974); color: #fff; box-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 10px 26px -12px rgb(12 57 116 / 0.8); }
+.st-btn-navy:hover { transform: translateY(-2px); }
+.st-btn-ghost { border: 1px solid var(--border-strong); color: var(--text); background: transparent; }
+.st-btn-ghost:hover { background: var(--surface-2); transform: translateY(-2px); }
+.st-btn-white { background: #fff; color: #0b2147; box-shadow: 0 10px 30px -14px rgb(0 0 0 / 0.6); }
+.st-btn-white:hover { transform: translateY(-2px); }
+.st-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--accent-text); }
+.st-link svg { transition: transform 200ms var(--st-ease); }
+.st-link:hover svg { transform: translateX(4px); }
+
+/* Carte à reflet qui suit la souris (variables posées par SiteMotion) */
+.st-spot { position: relative; overflow: hidden; }
+.st-spot::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 300ms ease; background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(12 57 116 / 0.09), transparent 60%); }
+.ink .st-spot::after, .st-night .st-spot::after { background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.13), transparent 60%); }
+.st-spot:hover::after { opacity: 1; }
+.st-tilt { transition: transform 300ms var(--st-ease), box-shadow 300ms ease; will-change: transform; }
+.st-tilt:hover { transform: translateY(-6px); box-shadow: var(--elev-lg); }
+
+/* Cadres d'appareils (captures réelles de l'application) */
+.st-browser { border-radius: 16px; background: #fff; border: 1px solid rgb(19 33 63 / 0.14); box-shadow: 0 2px 4px rgb(6 20 46 / 0.1), 0 50px 100px -40px rgb(6 20 46 / 0.65); overflow: hidden; }
+.st-browser-bar { display: flex; align-items: center; gap: 6px; height: 34px; padding-inline: 14px; background: #f2eee4; border-bottom: 1px solid #e5dfd0; }
+.st-browser-bar i { width: 9px; height: 9px; border-radius: 99px; background: #cdc5b2; }
+.st-browser-bar span { margin-inline: auto; font-size: 11px; color: #566079; background: #fff; border: 1px solid #e5dfd0; border-radius: 99px; padding: 2px 14px; }
+.st-browser img, .st-tablet img, .st-phone img { display: block; width: 100%; height: auto; }
+.st-tablet { border-radius: 22px; padding: 9px; background: #0d1830; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14) inset, 0 40px 80px -30px rgb(6 20 46 / 0.7); }
+.st-tablet > div { border-radius: 14px; overflow: hidden; }
+.st-phone { border-radius: 34px; padding: 8px; background: #0d1830; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16) inset, 0 40px 80px -30px rgb(6 20 46 / 0.75); position: relative; }
+.st-phone > div { border-radius: 27px; overflow: hidden; aspect-ratio: 390 / 800; }
+.st-phone > div img { height: 100%; object-fit: cover; object-position: top; }
+.st-phone::before { content: ""; position: absolute; top: 15px; left: 50%; width: 26%; height: 14px; border-radius: 99px; background: #0d1830; transform: translateX(-50%); z-index: 1; }
+
+/* Scène d'accueil : profondeur pilotée par le défilement (--sp : 0 → 1) */
+.st-stage { perspective: 1800px; }
+.st-stage-inner { transform-style: preserve-3d; transform: rotateX(calc(16deg - 16deg * var(--sp, 0))) scale(calc(0.9 + 0.1 * var(--sp, 0))); transform-origin: 50% 0%; transition: transform 90ms linear; }
+.st-float-a { transform: translate3d(0, calc(40px - 70px * var(--sp, 0)), 60px); }
+.st-float-b { transform: translate3d(0, calc(70px - 120px * var(--sp, 0)), 120px); }
+
+/* Pastilles de modules en orbite */
+.st-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #f8f5ec; white-space: nowrap; }
+.st-chip b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 99px; background: var(--c, #fff); color: #fff; }
+.st-soon { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 7px; border-radius: 99px; background: var(--surface-3); color: var(--text-muted); }
+
+/* Zéro géant */
+.st-zero { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.07em; line-height: 0.82; font-size: clamp(9rem, 38vw, 30rem); background: linear-gradient(180deg, #ffffff 10%, #a9c4f5 55%, rgb(255 255 255 / 0.12) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 30px 80px rgb(86 140 255 / 0.45)); }
+.st-strike { position: relative; display: inline-block; color: rgb(248 245 236 / 0.55); }
+.st-strike::after { content: ""; position: absolute; left: -4px; right: -4px; top: 54%; height: 3px; border-radius: 3px; background: var(--st-red); transform: scaleX(0); transform-origin: left; }
+.is-in .st-strike::after, .st-strike.is-in::after { transform: scaleX(1); transition: transform 520ms var(--st-ease) var(--d, 0ms); }
+
+/* Pile d'abonnements */
+.st-bill { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--elev-sm); }
+
+/* Centre de contrôle (groupes) */
+.st-flow { stroke-dasharray: 5 9; }
+.st-node { transform-box: fill-box; transform-origin: center; }
+
+/* Apparition au défilement : seulement si le script a démarré (classe `site-js` sur <html>) */
+.site-js [data-reveal] { opacity: 0; transform: translateY(28px); }
+.site-js [data-reveal="scale"] { transform: scale(0.94); }
+.site-js [data-reveal="left"] { transform: translateX(-36px); }
+.site-js [data-reveal="right"] { transform: translateX(36px); }
+.site-js [data-reveal="fade"] { transform: none; }
+.site-js [data-reveal].is-in { opacity: 1; transform: none; transition: opacity 800ms var(--st-ease) var(--d, 0ms), transform 900ms var(--st-ease) var(--d, 0ms); }
+
+@keyframes st-aurora { 0% { transform: translate3d(-3%, -2%, 0) rotate(0deg) scale(1); } 50% { transform: translate3d(4%, 3%, 0) rotate(8deg) scale(1.12); } 100% { transform: translate3d(-3%, -2%, 0) rotate(0deg) scale(1); } }
+@keyframes st-shine { to { background-position: -220% 0; } }
+@keyframes st-twinkle { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.7; } }
+@keyframes st-dash { to { stroke-dashoffset: -140; } }
+@keyframes st-pulse { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.5); opacity: 0; } }
+@keyframes st-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+@keyframes st-intro { 0% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes st-intro-mark { 0% { opacity: 0; transform: scale(0.6); filter: blur(12px); } 45% { opacity: 1; transform: scale(1); filter: blur(0); } 100% { opacity: 1; transform: scale(1.06); } }
+@keyframes st-intro-ring { 0% { transform: scale(0.4); opacity: 0.9; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes st-marquee { to { transform: translateX(-50%); } }
+@keyframes st-menu { from { opacity: 0; transform: translateY(-8px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes st-tab { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: none; } }
+
+/* Introduction : voile marine, logo et onde. Purement CSS, ne bloque ni le contenu ni la lecture. */
+.st-intro { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: radial-gradient(80% 70% at 50% 40%, #12336b, var(--st-deep)); pointer-events: none; opacity: 0; visibility: hidden; }
+.st-intro-ring { position: absolute; width: 160px; height: 160px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.5); opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .st-aurora { animation: st-aurora 22s ease-in-out infinite; }
+  .st-stars { animation: st-twinkle 6s ease-in-out infinite; }
+  .st-grad { animation: st-shine 7s linear infinite; }
+  .st-flow { animation: st-dash 3.2s linear infinite; }
+  .st-pulse { animation: st-pulse 2.6s ease-out infinite; }
+  .st-bob { animation: st-bob 6s ease-in-out infinite; animation-delay: var(--d, 0s); }
+  .st-intro { animation: st-intro 1700ms ease forwards; }
+  .st-intro img { animation: st-intro-mark 1500ms var(--st-ease) both; }
+  .st-intro-ring { animation: st-intro-ring 1400ms var(--st-ease) 250ms both; }
+  .st-marquee { animation: st-marquee 46s linear infinite; }
+  .st-menu-in { animation: st-menu 220ms var(--st-ease) both; }
+  .st-tab-in { animation: st-tab 520ms var(--st-ease) both; }
+}
+/* Section hors de l'écran (attribut posé par SiteMotion) : ses animations en boucle attendent son retour. */
+.site [data-rest], .site [data-rest] *, .site [data-rest] *::before, .site [data-rest] *::after { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .site-js [data-reveal] { opacity: 1 !important; transform: none !important; }
+  .st-stage-inner, .st-float-a, .st-float-b { transform: none !important; }
+  .st-strike::after { transform: scaleX(1); }
+  .st-tilt:hover, .st-btn:hover { transform: none; }
+}

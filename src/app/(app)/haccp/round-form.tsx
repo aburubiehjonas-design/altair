@@ -5,7 +5,9 @@ import { batchFromForm, pendingCount, readQueue, writeQueue, type OfflineBatch }
 import { Alert } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 
-export type RoundRow = { id: string; name: string; location: string | null; min: string | null; max: string | null; range: string; todayCount: number; expected: number; last: string | null; lastConform: boolean | null };
+/** Sonde connectée active reliée à l'équipement (dernière mesure reçue, telle qu'envoyée). */
+export type RoundSensor = { name: string; temperature: string | null; at: string | null; silent: boolean; conform: boolean | null };
+export type RoundRow = { id: string; name: string; location: string | null; min: string | null; max: string | null; range: string; todayCount: number; expected: number; last: string | null; lastConform: boolean | null; sensor?: RoundSensor | null };
 
 export const CORRECTIVE_ACTIONS = [
   "Porte mal fermée : refermée, contrôle refait 30 min après",
@@ -21,7 +23,7 @@ export const CORRECTIVE_ACTIONS = [
 const num = (v: string) => Number(v.replace(",", ".").replace("−", "-"));
 
 /** Tournée des températures sur téléphone : un champ par équipement, signe − affiché d'office dans le champ pour le froid négatif (bouton ± pour l'inverser), action corrective demandée si hors plage. */
-export function RoundForm({ establishmentId, rows }: { establishmentId: string; rows: RoundRow[] }) {
+export function RoundForm({ establishmentId, rows, canManage = false }: { establishmentId: string; rows: RoundRow[]; canManage?: boolean }) {
   const [s, setS] = useState<{ status: "idle" | "success" | "error"; message: string | null }>({ status: "idle", message: null });
   const [pending, setPending] = useState(false);
   const [round, setRound] = useState(0);
@@ -66,7 +68,7 @@ export function RoundForm({ establishmentId, rows }: { establishmentId: string; 
           })}
         </div>
       )}
-      <ul className="space-y-3">{rows.map((r) => <Row key={r.id} r={r} hidden={!visible(r)} />)}</ul>
+      <ul className="space-y-3">{rows.map((r) => <Row key={r.id} r={r} hidden={!visible(r)} canManage={canManage} />)}</ul>
       <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
         <div aria-live="polite">
           {offline.notice && <Alert tone={offline.notice.tone} title={offline.notice.text} />}
@@ -137,18 +139,20 @@ function useOfflineQueue(establishmentId: string) {
   return { pending: pendingCount(mine), failed: failedN ? `${failedN} refusé(s) : ${mine.find((b) => b.error)?.error}` : "", notice, keep, clearNotice: () => setNotice(null), flush: () => void flush(), dropFailed };
 }
 
-function Row({ r, hidden }: { r: RoundRow; hidden?: boolean }) {
+function Row({ r, hidden, canManage }: { r: RoundRow; hidden?: boolean; canManage: boolean }) {
+  // « Sonde connectée » d'office quand une sonde active est reliée ; « Manuel » reste toujours possible (sonde muette, contrôle croisé…).
+  const [mode, setMode] = useState<"sonde" | "manuel">(r.sensor && !r.sensor.silent ? "sonde" : "manuel");
   const negative = r.max !== null && num(r.max) <= 0;
   const [neg, setNeg] = useState(negative);
   const [digits, setDigits] = useState("");
   const value = signedTemperature(neg, digits);
   const t = value ? num(value) : NaN;
-  const out = !Number.isNaN(t) && ((r.min !== null && t < num(r.min)) || (r.max !== null && t > num(r.max)));
+  const out = mode === "manuel" && !Number.isNaN(t) && ((r.min !== null && t < num(r.min)) || (r.max !== null && t > num(r.max)));
   const done = r.todayCount >= r.expected;
   return (
     <li hidden={hidden && !out} className={`rounded-2xl border bg-surface p-4 shadow-xs ${out ? "border-danger" : "border-border"}`}>
       <input type="hidden" name="equipmentId" value={r.id} />
-      <input type="hidden" name={`t:${r.id}`} value={value} />
+      <input type="hidden" name={`t:${r.id}`} value={mode === "manuel" ? value : ""} />
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-medium text-fg">{r.name}</p>
@@ -157,13 +161,40 @@ function Row({ r, hidden }: { r: RoundRow; hidden?: boolean }) {
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${done ? "bg-success/12 text-success" : "bg-warning/12 text-warning"}`}>Aujourd&apos;hui {r.todayCount}/{r.expected}</span>
       </div>
       <p className="mt-1 text-[11px] text-muted">{r.last ? <>Dernier relevé : {r.last}{r.lastConform === false && <span className="text-danger"> (hors plage)</span>}</> : "Aucun relevé : donnée manquante"}</p>
-      <div className="mt-3 flex items-center gap-2">
+      <div role="radiogroup" aria-label={`Mode de relevé ${r.name}`} className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
+        {([["sonde", "Sonde connectée"], ["manuel", "Manuel"]] as const).map(([k, l]) => (
+          <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)}
+            className={`min-h-11 rounded-[10px] text-sm font-semibold ${mode === k ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg"}`}>{l}</button>
+        ))}
+      </div>
+      {mode === "sonde" && (
+        <div className="mt-3 rounded-xl border border-border bg-surface-2 p-3 text-sm" data-sensor-panel>
+          {!r.sensor ? (
+            <p className="text-muted">Aucune sonde connectée reliée à cet équipement : le relevé se fera tout seul dès qu&apos;une sonde y sera reliée.{" "}
+              {canManage ? <a href="/haccp/sondes" className="font-semibold text-accent hover:underline">Relier une sonde</a> : "Demandez à votre responsable de la relier."} En attendant, passez en « Manuel ».</p>
+          ) : (
+            <>
+              <p className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-muted">Relevé automatique · {r.sensor.name}</span>
+                <span className={`text-2xl font-semibold tabular-nums ${r.sensor.conform === false ? "text-danger" : "text-fg"}`}>{r.sensor.temperature ?? "Donnée manquante"}</span>
+              </p>
+              <p className="mt-1 text-[11px] text-muted">
+                {r.sensor.at ? `Dernière mesure reçue le ${r.sensor.at}` : "Aucune mesure reçue pour l'instant"}
+                {r.sensor.conform === false && <span className="text-danger"> (hors plage : action corrective ouverte)</span>}
+              </p>
+              {r.sensor.silent && <p className="mt-1 text-sm font-medium text-warning">Sonde muette : faites le relevé en « Manuel ».</p>}
+              <p className="mt-1 text-[11px] text-muted">Rien à saisir : la sonde enregistre elle-même le relevé.</p>
+            </>
+          )}
+        </div>
+      )}
+      <div className="mt-3 flex items-center gap-2" hidden={mode === "sonde"}>
         <TemperatureInput neg={neg} digits={digits} onChange={(n, d) => { setNeg(n); setDigits(d); }} ariaLabel={`Température ${r.name}`} placeholder="3,5" invalid={out}
           buttonClassName="h-14 w-14 shrink-0 rounded-xl border border-border bg-surface-2 text-2xl font-semibold text-fg"
           inputClassName="h-14 min-w-0 flex-1 rounded-xl border px-4 text-right text-2xl font-semibold tabular-nums text-fg" />
         <span className="w-8 text-lg text-muted">°C</span>
       </div>
-      {negative && !neg && value !== "" && <p className="mt-2 text-sm font-medium text-warning" data-temp-sign-hint>Température positive pour un froid négatif ? Touchez ± pour la passer en « − ».</p>}
+      {mode === "manuel" && negative && !neg && value !== "" && <p className="mt-2 text-sm font-medium text-warning" data-temp-sign-hint>Température positive pour un froid négatif ? Touchez ± pour la passer en « − ».</p>}
       {out && (
         <div className="mt-3 space-y-1">
           <p className="text-sm font-medium text-danger">Hors plage : que faites-vous ?</p>

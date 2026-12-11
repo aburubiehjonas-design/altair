@@ -27,6 +27,7 @@ import { TempsTab } from "./tab-temps";
 import { CongesTab } from "./tab-conges";
 import { DocumentsTab } from "./tab-documents";
 import { EmployeeForm } from "../employee-form";
+import { employeeWorkPermits } from "@/lib/team/work-permits";
 import { SMIC_REFERENCE, belowSmic } from "@/lib/team/minimum-wage";
 import { ArchiveEmployeeForm, DeleteEmployeeForm, PlanningHiddenForm } from "../contract-forms";
 import { DevelopmentCard } from "@/components/team/development-card";
@@ -153,7 +154,12 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               <Row label="Naissance">{e.birthDate ? `${day(e.birthDate)}${e.birthPlace ? ` à ${e.birthPlace}` : ""}${e.birthDepartment ? ` [${e.birthDepartment}]` : ""}${e.birthCountry ? ` (${e.birthCountry})` : ""}` : null}</Row>
               <Row label="Nationalité">{e.nationality}</Row>
               <Row label="Situation familiale">{e.familySituation}</Row>
-              {data.canSeeSensitive && (e.workPermitType || e.workPermitExpiry) && <Row label="Titre de séjour">{[e.workPermitType, e.workPermitNumber, e.workPermitExpiry ? `valable jusqu'au ${day(e.workPermitExpiry)}` : null].filter(Boolean).join(" · ")}</Row>}
+              {data.canSeeSensitive && employeeWorkPermits(e).map((p, i) => (
+                <Row key={i} label={i === 0 ? "Autorisation de travail" : ""}>
+                  {[p.type, p.number ? `n° ${p.number}` : null, p.validFrom ? `du ${day(p.validFrom)}` : null, p.expiry ? `jusqu'au ${day(p.expiry)}` : null,
+                    p.authorizationDate ? `autorisée le ${day(p.authorizationDate)}` : null, p.pending ? "pas encore reçue" : null].filter(Boolean).join(" · ")}
+                </Row>
+              ))}
             </dl>
           </Card>
           <Card>

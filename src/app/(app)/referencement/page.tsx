@@ -11,10 +11,12 @@ import { getSeo } from "@/lib/services/seo";
 import { todayParis } from "@/lib/web/scope";
 import { FigureCard } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { markListingAction, saveSeoAction } from "./actions";
 import { publicOrigin } from "@/lib/http/public-origin";
+import { DAYS, DAY_LABELS, GOOGLE_DESCRIPTION_MAX, SLOTS_PER_DAY } from "@/lib/google/fiche-edit";
+import { getGoogleFicheEdit } from "@/lib/services/google-fiche-edit";
 
 export const metadata: Metadata = { title: "Référencement" };
 const btn = "inline-flex h-11 items-center justify-center rounded-[10px] px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
@@ -51,6 +53,9 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
   const g = await getSeo(s.ctx, est.id, todayParis(), origin);
   const manage = hasPermission(s.ctx, "marketing.manage");
   const p = g.profile, i = g.input;
+  // Fiche Google reliée (v0.304) : valeurs lues chez Google en direct, l'enregistrement les modifie chez Google.
+  const gg = await getGoogleFicheEdit(s.ctx, est.id);
+  const gf = gg.linked ? gg.fiche : null;
   const keywords = p?.keywords.length ? p.keywords : g.suggestions.keywords;
   const todo = g.checks.filter((c) => !c.ok);
   const cat = isCategory(one(sp.cat)) ? one(sp.cat) : "";
@@ -96,27 +101,49 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
       <div className="grid grid-cols-1 gap-6">
         <div className="min-w-0 space-y-6">
           <Card>
-            <CardTitle hint="Nom et adresse : Administration › Établissements">Fiche publique</CardTitle>
-            <p className="mb-3 text-sm"><b>{i.name}</b> · {[i.addressLine, [i.postalCode, i.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "adresse à compléter"}</p>
-            <div className="mb-4 rounded-xl border border-border bg-surface-2/60 p-3 text-xs">
+            <CardTitle hint={gf ? "Reprise de votre fiche Google : ce que vous enregistrez ici change aussi sur Google" : "Nom et adresse : Administration › Établissements"}>Fiche publique</CardTitle>
+            {gg.linked && gg.error && <div className="mb-3"><Alert tone="warning" title={`Fiche Google illisible pour le moment : ${gg.error}`} /></div>}
+            {gf ? (
+              <div className="mb-3 text-sm" data-google-fiche><p><b>{gf.title ?? i.name}</b> · {gf.address ?? "adresse non renseignée sur Google"}</p>
+                {gf.categories.length > 0 && <p className="mt-1 text-xs text-muted">Catégories Google : {gf.categories.join(", ")}</p>}
+                <p className="mt-1 text-xs text-muted">Nom, adresse et catégories se changent sur Google directement (Google peut demander une nouvelle vérification).</p></div>
+            ) : <p className="mb-3 text-sm"><b>{i.name}</b> · {[i.addressLine, [i.postalCode, i.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "adresse à compléter"}</p>}
+            {!gf && <div className="mb-4 rounded-xl border border-border bg-surface-2/60 p-3 text-xs">
               <p className="mb-1 font-medium">Horaires repris des services de réservation</p>
               {i.hours.length ? <ul className="grid grid-cols-1 gap-0.5 sm:grid-cols-2">{hoursText(i.hours).map((l) => <li key={l} className="first-letter:uppercase">{l}</li>)}</ul> : <p className="text-muted">Aucun service actif : créez vos services dans Réservations › Horaires.</p>}
               <p className="mt-1 text-muted">Réservation en ligne : {i.bookingUrl ? "active, lien ajouté automatiquement" : "non active"}</p>
-            </div>
+            </div>}
             {manage ? (
-              <ActionForm action={saveSeoAction} hidden={{ establishmentId: est.id }} submit="Enregistrer la fiche" buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}>
+              <ActionForm action={saveSeoAction} hidden={{ establishmentId: est.id, ...(gf ? { google: "1" } : {}) }} submit={gf ? "Enregistrer et mettre à jour Google" : "Enregistrer la fiche"} buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}>
                 <div><Label htmlFor="s-desc">Description</Label>
-                  <textarea id="s-desc" name="description" maxLength={DESCRIPTION_MAX} defaultValue={p?.description ?? g.suggestions.description ?? ""} className={`${area} min-h-32`} />
-                  {g.suggestions.description && <p className="mt-1 text-xs text-warning">Description proposée par ALTAIR à partir de votre fiche : relisez-la et personnalisez-la avant d&apos;enregistrer.</p>}</div>
+                  <textarea id="s-desc" name="description" maxLength={gf ? Math.min(DESCRIPTION_MAX, GOOGLE_DESCRIPTION_MAX) : DESCRIPTION_MAX} defaultValue={gf ? gf.description : p?.description ?? g.suggestions.description ?? ""} className={`${area} min-h-32`} />
+                  {!gf && g.suggestions.description && <p className="mt-1 text-xs text-warning">Description proposée par ALTAIR à partir de votre fiche : relisez-la et personnalisez-la avant d&apos;enregistrer.</p>}</div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div><Label htmlFor="s-cui">Cuisines (séparées par des virgules)</Label><Input id="s-cui" name="cuisines" defaultValue={p?.cuisines.join(", ") ?? ""} placeholder="Ex. française, bistronomique" /></div>
                   <div><Label htmlFor="s-price">Gamme de prix</Label><Select id="s-price" name="priceRange" defaultValue={p?.priceRange ?? ""}><option value="">—</option>{PRICE_RANGES.map((r) => <option key={r} value={r}>{r}</option>)}</Select></div>
-                  <div><Label htmlFor="s-phone">Téléphone public</Label><Input id="s-phone" name="phone" type="tel" defaultValue={p?.phone ?? ""} /></div>
+                  <div><Label htmlFor="s-phone">Téléphone public</Label><Input id="s-phone" name="phone" type="tel" defaultValue={gf ? gf.phone : p?.phone ?? ""} /></div>
                   <div><Label htmlFor="s-email">E-mail public</Label><Input id="s-email" name="email" type="email" defaultValue={p?.email ?? ""} /></div>
-                  <div><Label htmlFor="s-web">Site internet</Label><Input id="s-web" name="website" type="url" defaultValue={p?.website ?? ""} placeholder="https://" /></div>
+                  <div><Label htmlFor="s-web">Site internet</Label><Input id="s-web" name="website" type="url" defaultValue={gf ? gf.website : p?.website ?? ""} placeholder="https://" /></div>
                   <div><Label htmlFor="s-menu">Lien de la carte</Label><Input id="s-menu" name="menuUrl" type="url" defaultValue={p?.menuUrl ?? ""} placeholder="https://" /></div>
                   {LINK_KEYS.map((l) => <div key={l.code}><Label htmlFor={`s-l-${l.code}`}>{l.label}</Label><Input id={`s-l-${l.code}`} name={`link_${l.code}`} type="url" defaultValue={p?.links[l.code] ?? ""} placeholder="https://" /></div>)}
                 </div>
+                {gf && (
+                  <fieldset className="rounded-xl border border-border p-3" data-google-hours>
+                    <legend className="px-1 text-sm font-medium">Horaires sur Google</legend>
+                    <p className="mb-2 text-xs text-muted">Deux plages par jour (midi et soir). Laissez vide un jour de fermeture. Une fermeture après minuit finit le lendemain.</p>
+                    <div className="space-y-2">{DAYS.map((d) => (
+                      <div key={d} className="grid grid-cols-[84px_1fr] items-center gap-2 text-sm" data-day={d}><span>{DAY_LABELS[d]}</span>
+                        <div className="flex flex-wrap gap-2">{Array.from({ length: Math.max(SLOTS_PER_DAY, gf.hours[d].length) }, (_, n) => (
+                          <span key={n} className="inline-flex items-center gap-1">
+                            <Input aria-label={`${DAY_LABELS[d]}, plage ${n + 1}, ouverture`} name={`h_${d}_${n}_o`} type="time" defaultValue={gf.hours[d][n]?.open ?? ""} className="w-28" />
+                            <span aria-hidden>–</span>
+                            <Input aria-label={`${DAY_LABELS[d]}, plage ${n + 1}, fermeture`} name={`h_${d}_${n}_c`} type="time" defaultValue={gf.hours[d][n]?.close ?? ""} className="w-28" />
+                          </span>))}
+                          {gf.hours[d].length === 0 && <span className="self-center text-xs text-muted">Fermé</span>}</div>
+                      </div>))}</div>
+                    {!gf.hasHours && <p className="mt-2 text-xs text-warning">Aucun horaire sur votre fiche Google : ajoutez-les ici.</p>}
+                  </fieldset>
+                )}
                 <div><Label htmlFor="s-kw">Mots-clés visés</Label><textarea id="s-kw" name="keywords" defaultValue={keywords.join(", ")} className={`${area} min-h-16`} />
                   <p className="mt-1 text-xs text-muted">{p?.keywords.length ? `Suggestions : ${g.suggestions.keywords.slice(0, 6).join(", ") || "aucune nouvelle"}.` : "Proposés à partir de la ville et des cuisines : gardez ceux qui vous ressemblent."} Utilisez-les dans la description et vos publications, sans les répéter à l&apos;excès.</p></div>
               </ActionForm>

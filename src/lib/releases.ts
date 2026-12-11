@@ -17,13 +17,273 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.329.0",
+    date: "2026-12-11",
+    title: "Avis Google : répondre à tous les anciens avis d'un coup, règles de réponses toutes simples",
+    highlights: [
+      { text: "Page Avis : « Répondre à tous les anciens avis » publie sur Google une réponse à chaque ancien avis sans réponse, avec votre réponse de sa note. L'envoi se fait tout seul, 40 par minute, de 8 h à 22 h.", href: "/reputation" },
+      { text: "Règles de réponses : écrivez une réponse par note, de 5 à 1 étoile, et validez. C'est exactement votre texte qui est publié ({prenom} devient le prénom du client).", href: "/reputation/reponses" },
+      { text: "Interrupteur « Automatique » : chaque nouvel avis Google reçoit votre réponse de sa note dès qu'il arrive.", href: "/reputation/reponses" },
+      { text: "Retirés pour faire simple : ton, langue, mots interdits, alertes et transmissions des avis." },
+    ],
+  },
+  {
+    version: "0.328.0",
+    date: "2026-12-11",
+    title: "HACCP : choix « Sonde connectée » ou « Manuel » dans les relevés de température",
+    highlights: [
+      { text: "Dans Relevés de température, chaque équipement a deux boutons : « Sonde connectée » ou « Manuel ». Quand une sonde est reliée, « Sonde connectée » est choisi d'office et affiche la dernière mesure : rien à saisir. Vous pouvez toujours passer en « Manuel » pour saisir la température vous-même.", href: "/haccp/releves" },
+    ],
+  },
+  {
+    version: "0.327.0",
+    date: "2026-12-11",
+    title: "Fiches techniques : litres, centilitres et millilitres, calculés tout seuls",
+    highlights: [
+      { text: "Dans une fiche technique, chaque ingrédient peut se doser en L, cl, ml, kg ou g, même un produit acheté à la bouteille : 4 cl d'une bouteille de 70 cl sont calculés seuls.", href: "/menus/nouvelle" },
+      { text: "La contenance est lue dans le nom du produit (« Rhum 70cl », « Coca 6x33 cl ») ; sinon on l'indique une fois, directement dans la fiche ou sur la fiche produit, et toutes les fiches la reprennent." },
+      { text: "ALTAIR ne convertit jamais un poids en volume (kg ↔ L) sans densité : la ligne est signalée et son coût reste « Donnée manquante »." },
+    ],
+  },
+  {
+    version: "0.326.0",
+    date: "2026-12-11",
+    title: "RH : autorisations de travail des salariés étrangers, choisies dans la liste officielle",
+    highlights: [
+      { text: "Dans « Nouveau salarié » et « Modifier la fiche », un bloc « Autorisation de travail » : type de document choisi dans une liste déroulante avec recherche (titres de séjour, visas, récépissés, APS…), numéro, début de validité, expiration, date d'autorisation et « pas encore reçue ».", href: "/equipe/nouveau" },
+      { text: "Un salarié peut avoir plusieurs documents (ancien titre, récépissé, nouveau titre) : « Ajouter une autorisation de travail », « Supprimer ce document ». Le plus récent sert aux contrats, au registre du personnel et aux alertes." },
+      { text: "RH À surveiller signale en rouge une autorisation pas encore reçue, et toujours le titre qui expire dans les 60 jours.", href: "/rh" },
+    ],
+  },
+  {
+    version: "0.325.0",
+    date: "2026-12-11",
+    title: "HACCP : refroidissement rapide tracé, avec la courbe",
+    highlights: [
+      { text: "Nouvelle page Refroidissement rapide : démarrez avec la température de départ, ajoutez des points pendant le service, terminez. Chaque mesure est horodatée et signée : la courbe est réelle, jamais supposée.", href: "/haccp/refroidissement" },
+      { text: "Le registre répond à l'inspecteur : « sorti de la zone de danger en 1 h 15, à 13:35 ». Hors délai ou jamais sous 10 °C : action corrective obligatoire. Aussi dans le dossier PDF, l'accès contrôleur et l'export Excel." },
+      { text: "Réglez vos méthodes selon votre matériel : cellule de refroidissement, bain glacé, paliers, avec quantité conseillée, rappel de mesure et étapes proposées en un toucher. Plus strict que la règle si vous voulez, jamais moins.", href: "/haccp/refroidissement/methodes" },
+      { text: "Sur la tablette et le téléphone HACCP, une tuile Refroidissement montre ceux en cours et passe au rouge au-delà du délai." },
+    ],
+  },
+  {
+    version: "0.324.0",
+    date: "2026-12-11",
+    title: "Site public plus léger à charger",
+    highlights: [{ text: "Le site public se charge avec deux fois moins de requêtes et garde ses images en mémoire ; son apparence ne change pas.", href: "/decouvrir" }],
+  },
+  {
+    version: "0.323.0",
+    date: "2026-12-11",
+    title: "Signature du salarié dans l'export du mois ; e-mails d'équipe envoyés même sans Gmail relié",
+    highlights: [
+      { text: "Export du mois pour la comptable : dernière colonne « Signature salarié » avec sa signature quand il a signé tout le mois, sinon « Partiel », « À re-signer » ou « Non signé ». Une page « Signatures des salariés » liste les périodes signées avec la date et l'heure, pour un contrôle URSSAF.", href: "/planning/export-mois" },
+      { text: "Tant que votre boîte Gmail n'est pas reliée, ALTAIR envoie à votre place les plannings, les demandes de signature, les invitations et les bons de commande, au nom de votre restaurant (« via ALTAIR »), dans la limite de 40 e-mails par heure et 150 par jour.", href: "/equipe/emails" },
+      { text: "Reliez votre boîte Gmail pour que vos salariés et fournisseurs puissent vous répondre directement.", href: "/equipe/emails" },
+    ],
+  },
+  {
+    version: "0.322.0",
+    date: "2026-12-11",
+    title: "Export du mois : toutes les absences courantes ; planning envoyé à signer tout seul",
+    highlights: [
+      { text: "Export du mois pour la comptable : les colonnes de droite montrent toujours repos, congés payés, arrêt maladie, accident du travail, accident de trajet, maladie professionnelle, maternité, paternité, sans solde et absence injustifiée, même à zéro, puis les autres absences du mois.", href: "/planning/export-mois" },
+      { text: "« Envoyer à signer » : choisissez un envoi automatique chaque semaine (le lundi à 9 h, la semaine passée) ou une fois par mois (le 1er à 9 h, le mois passé). Ceux qui ont déjà signé ne sont pas relancés.", href: "/planning/signatures" },
+    ],
+  },
+  {
+    version: "0.321.0",
+    date: "2026-12-11",
+    title: "HACCP : la page Sondes présente les capteurs connectés, alerte immédiate en cas d'écart",
+    highlights: [
+      { text: "La page Sondes de température présente les capteurs connectés 24/7 : relevés 24/7 même fermé, installation sans technicien, alerte en cas d'écart, registres HACCP automatiques. Les boutons « Exporter les relevés » et « Dossier HACCP en PDF » sont juste en dessous.", href: "/haccp/sondes" },
+      { text: "Quand une sonde mesure une température hors de la plage fixée, les responsables HACCP de l'établissement sont prévenus tout de suite (cloche, e-mail et téléphone selon leurs préférences), une fois par écart et pas à chaque mesure.", href: "/notifications/preferences" },
+    ],
+  },
+  {
+    version: "0.320.0",
+    date: "2026-12-11",
+    title: "Site public : l'HACCP raconté en quatre situations",
+    highlights: [{ text: "La page HACCP du site public présente quatre situations de terrain : le coup de feu, l'équipe qui change, le contrôle à l'improviste, les papiers qui s'entassent.", href: "/decouvrir/modules/haccp" }],
+  },
+  {
+    version: "0.319.0",
+    date: "2026-12-11",
+    title: "HACCP : étiquettes DLC en deux gestes, imprimante Brother en direct",
+    highlights: [
+      { text: "Les étiquettes DLC reviennent dans le HACCP : touchez le produit (préparation, produit entamé ou plat témoin), vérifiez la DLC, le préparateur et les allergènes déjà remplis, puis Imprimer.", href: "/haccp/etiquettes" },
+      { text: "Le préparateur est imprimé sur l'étiquette : l'équipe du planning du jour est proposée en premier, et la tablette se souvient du dernier choisi." },
+      { text: "Avec une Brother QL-820NWB ou QL-1110NWB et l'application gratuite Brother Smooth Print, l'étiquette part en un geste (réglage « Imprimante » sur l'écran). Sinon, le PDF au format du rouleau s'imprime par AirPrint comme avant." },
+    ],
+  },
+  {
+    version: "0.318.0",
+    date: "2026-12-11",
+    title: "Planning : repos hebdomadaire en favori et prérempli, repas sur place compris",
+    highlights: [
+      { text: "« Repos hebdomadaire » est en favori au-dessus de la grille : glissez-le sur la case d'un salarié. Il se pose aussi en un clic dans le volet « + ». Choisissez vos absences favorites avec l'étoile dans Horaires types.", href: "/planning/modeles" },
+      { text: "Les jours « Indisponible » de la fiche salarié (Disponibilités) sont posés d'avance en repos hebdomadaire sur le planning, dès la semaine en cours. Vous les déplacez ou les supprimez librement : un repos retiré n'est jamais reposé.", href: "/planning" },
+      { text: "Un shift peut être marqué « Repas sur place compris » (avantage en nature), aussi sur un horaire type : le repas suit chaque shift posé avec lui, s'affiche 🍽️ et part dans l'export du mois pour le comptable." },
+    ],
+  },
+  {
+    version: "0.317.0",
+    date: "2026-12-11",
+    title: "L'adresse du site n'enferme plus sur la connexion",
+    highlights: [
+      { text: "Après une session expirée, l'adresse du site ouvre de nouveau la page d'accueil publique au lieu de rester sur l'écran de connexion." },
+      { text: "L'écran de connexion a un lien « Retour au site ALTAIR ».", href: "/login" },
+    ],
+  },
+  {
+    version: "0.316.0",
+    date: "2026-12-10",
+    title: "Site public : Google peut lire le plan du site",
+    highlights: [{ text: "Le plan du site (sitemap) est maintenant lisible par Google, ainsi que l'affichage complet des pages publiques." }],
+  },
+  {
+    version: "0.315.0",
+    date: "2026-12-10",
+    title: "Base Achats : ranger plusieurs produits d'un coup, bouton « Tout afficher »",
+    highlights: [
+      { text: "Base Achats : cochez des produits, choisissez une famille en bas de l'écran et rangez-les tous d'un coup." },
+      { text: "« Tout afficher » à côté des numéros de page : Base Achats, Commander, mercuriales, avis et nouveautés. « Par pages » revient aux pages." },
+    ],
+  },
+  {
+    version: "0.314.0",
+    date: "2026-12-10",
+    title: "Site public : prêt pour Google Search Console",
+    fixes: ["La page d'accueil publique pouvait afficher une erreur au lieu du site : corrigé, et chaque mise en ligne la contrôle désormais."],
+    highlights: [
+      { text: "Le site public porte la balise de vérification Google : il peut être déclaré dans Google Search Console, avec son plan du site." },
+    ],
+  },
+  {
+    version: "0.313.0",
+    date: "2026-12-10",
+    title: "Affichage : 20 polices de plus en liste déroulante, modèles avec vos fonds",
+    highlights: [
+      { text: "Polices des textes et du titre dans une liste déroulante, chaque nom écrit dans sa police.", href: "/affichage" },
+      { text: "20 polices gratuites de plus (calligraphie, craie, enseigne, bistrot…), aussi dans le PDF." },
+      { text: "Modèles : chaque vignette montre déjà votre fond d'affiche de la catégorie, et l'affiche part sur ce fond." },
+    ],
+  },
+  {
+    version: "0.312.0",
+    date: "2026-12-10",
+    title: "Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir",
+    highlights: [
+      { text: "Un texte modifié garde la police de votre carte, à l'écran comme dans le PDF à imprimer.", href: "/ma-carte" },
+      { text: "Annuler et Rétablir au-dessus de la carte (ou Ctrl+Z et Ctrl+Y) pour revenir sur une modification ou la remettre." },
+    ],
+  },
+  {
+    version: "0.311.0",
+    date: "2026-12-10",
+    title: "Mon compte : e-mail, nom d'utilisateur et suppression d'un membre",
+    highlights: [
+      { text: "Structure et administration : nouvelle carte « Mon compte » pour changer votre e-mail de connexion et votre mot de passe (votre mot de passe actuel est redemandé).", href: "/administration" },
+      { text: "Vous pouvez choisir un nom d'utilisateur et vous connecter avec lui au lieu de l'e-mail." },
+      { text: "Membres : un bouton « Supprimer le membre » sur chaque ligne, avec confirmation. Jamais vous-même ni le propriétaire du compte." },
+    ],
+  },
+  {
+    version: "0.310.0",
+    date: "2026-12-10",
+    title: "Nouveau site public d'ALTAIR",
+    highlights: [
+      { text: "Le site public est entièrement refait : accueil animé, une page par module, les applications, ALTAIR par métier et pour les groupes.", href: "/decouvrir" },
+      { text: "Comparateur de logiciels avec des prix publics vérifiés et leurs sources, et calculateur d'économies sur 1, 5 et 10 ans.", href: "/decouvrir/comparateur" },
+      { text: "Démonstration à essayer sans compte, avec des données fictives : relevés HACCP, planning, commande et pointeuse.", href: "/decouvrir/demonstration" },
+      { text: "Le site public peut maintenant être trouvé sur Google. L'application, elle, reste hors des moteurs de recherche." },
+    ],
+  },
+  {
+    version: "0.309.0",
+    date: "2026-12-10",
+    title: "Déconnexion : retour à la page d'accueil",
+    highlights: [
+      { text: "Après « Se déconnecter », vous revenez sur la page d'accueil d'ALTAIR au lieu de rester sur l'écran de connexion." },
+      { text: "Dans une application installée (icône HACCP, Achats, Planning…) et dans Mon espace salarié, la déconnexion ramène toujours à sa propre connexion." },
+    ],
+  },
+  {
+    version: "0.308.0",
+    date: "2026-12-10",
+    title: "Admin ALTAIR : icônes des familles de produits",
+    highlights: [
+      { text: "Base Achats : « Changer les icônes » à côté des familles. Touchez l'icône d'une famille et choisissez-en une autre ; elle est enregistrée tout de suite." },
+      { text: "L'icône choisie s'affiche chez tous les restaurants, dans Commander et les mercuriales. La flèche ramène l'icône automatique." },
+    ],
+  },
+  {
+    version: "0.307.0",
+    date: "2026-12-10",
+    title: "Admin ALTAIR : passer d'un restaurant à l'autre sous le logo",
+    highlights: [
+      { text: "Compte administrateur ALTAIR : le menu sous le logo liste tous les restaurants inscrits ; choisissez-en un, RH & Planning, Achats et HACCP s'ouvrent aussitôt sur ce restaurant. Le bandeau bleu « Assistance » rappelle où vous êtes ; « Mon compte » ou « Quitter » vous ramène chez vous." },
+      { text: "Équipe Admin ALTAIR : nouveau pôle Marketing, et pour chaque membre, les restaurants qui lui sont confiés (tous, ou seulement ceux cochés)." },
+      { text: "Un membre de l'équipe a sa propre connexion, passe d'un restaurant confié à l'autre avec le même menu, et n'y voit que ses modules : jamais l'Administration du client ni la vôtre." },
+    ],
+  },
+  {
+    version: "0.306.0",
+    date: "2026-12-10",
+    title: "RH & Planning : la ligne RH tout en bas",
+    highlights: [
+      { text: "Dans le menu RH & Planning, la ligne « RH » est maintenant la dernière, sous Planning, Équipe et Pointeuse.", href: "/rh" },
+    ],
+  },
+  {
+    version: "0.304.0",
+    date: "2026-12-10",
+    title: "Référencement : la fiche publique modifie votre fiche Google",
+    highlights: [
+      { text: "Fiche publique : votre fiche Google s'affiche telle quelle (description, téléphone, site, horaires)." },
+      { text: "Modifiez puis « Enregistrer et mettre à jour Google » : les changements partent directement sur votre fiche Google." },
+      { text: "Horaires : deux plages par jour (midi et soir), fermeture après minuit possible." },
+    ],
+  },
+  {
+    version: "0.303.0",
+    date: "2026-12-10",
+    title: "Avis Google : réponses à la minute, lien d'avis automatique, tous les anciens avis",
+    highlights: [
+      { text: "Réponses automatiques aux avis Google à la minute près : délai réglé en minutes (0 = tout de suite), avis lus chaque minute." },
+      { text: "Lien et QR code d'avis : le lien de votre fiche Google est repris tout seul, plus rien à copier." },
+      { text: "Avis Google : au-delà des 1 000 premiers, les avis plus anciens arrivent maintenant à leur tour, 1 000 de plus à chaque lecture (chaque minute), jusqu'au dernier." },
+      { text: "Réputation : 20 avis par page, avec Précédent et Suivant." },
+    ],
+    fixes: ["Connexion Google : la liste « Fiche Google » affiche bien la fiche enregistrée."],
+  },
+  {
+    version: "0.302.0",
+    date: "2026-12-10",
+    title: "Base Achats : fournisseurs et prix par établissement",
+    highlights: [
+      { text: "Base Achats : choisissez un établissement en haut pour voir et modifier ses propres prix ; les produits restent communs, sans doublon." },
+      { text: "Sur chaque fournisseur, une pastille par établissement pour l'ajouter ou le retirer." },
+      { text: "Mercuriale : cochez le ou les établissements concernés, seuls leurs prix changent. Au départ, chaque établissement reprend les prix de la base." },
+    ],
+  },
+  {
+    version: "0.301.0",
+    date: "2026-12-10",
+    title: "Achats : panier tout dans l'écran du téléphone",
+    highlights: [
+      { text: "Mon panier : la date de livraison est un seul bouton ; touchez-le pour voir seulement les jours où le fournisseur peut livrer." },
+      { text: "Sur téléphone, tout le panier tient dans la largeur de l'écran : plus besoin de glisser sur le côté, même avec un nom de fournisseur très long." },
+      { text: "Un seul titre « Mon panier » en haut, des messages plus courts, et la recommandation n'apparaît que s'il manque un produit." },
+    ],
+  },
+  {
     version: "0.300.0",
     date: "2026-12-10",
-    title: "DPAE : premier essai de l'envoi direct à l'URSSAF",
+    title: "Achats : frais de livraison par fournisseur, TVA 20 %",
     highlights: [
-      { text: "ALTAIR fabrique maintenant le fichier DPAE officiel de l'URSSAF depuis la fiche salarié et le contrat, en vérifiant les mêmes règles que l'URSSAF avant tout envoi." },
-      { text: "Quand le compte urssaf.fr est relié sur le serveur, le bouton « Envoyer une DPAE de test » apparaît : l'URSSAF contrôle la déclaration et répond, sans enregistrer d'embauche. La vraie déclaration se dépose encore en ligne." },
-      { text: "Mentions employeur : deux nouveaux champs, « Code URSSAF » et « Code du service de santé au travail », demandés par le fichier officiel.", href: "/equipe/employeur" },
+      { text: "Base Achats : pour chaque fournisseur, choisissez pas de frais de livraison, un montant fixe, ou un montant offert à partir d'un total HT." },
+      { text: "Les frais de livraison comptent dans la TVA à 20 %, et le total TTC s'affiche sur la commande et le bon PDF." },
     ],
   },
   {

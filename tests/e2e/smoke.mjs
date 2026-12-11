@@ -84,7 +84,7 @@ await step("icône d'un module : manifeste propre et retour sur le module après
 
 await step("mot de passe erroné refusé avec message", async () => {
   const { ctx, page } = await loginAs("demo.direction@altair.local", "mauvais-mot-de-passe-1");
-  await page.getByText("E-mail ou mot de passe incorrect.").waitFor();
+  await page.getByText("Identifiant ou mot de passe incorrect.").waitFor();
   await page.getByRole("link", { name: "Mot de passe oublié ?" }).click();
   await page.waitForURL(BASE + "/mot-de-passe-oublie");
   await page.locator("#email").fill("personne@exemple.invalid");
@@ -1224,6 +1224,21 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow2 <= 1, `commande : pas de défilement horizontal (${overflow2} px)`);
   await p.click("button:has-text('Supprimer le brouillon')");
+  // Panier au téléphone (v0.301) : tout tient dans la largeur, même avec un nom de fournisseur très long ; date = un seul bouton.
+  await p.goto(BASE + "/achats/catalogue");
+  if (await p.locator("[data-catalog]").count()) {
+    await p.locator("[data-add]").first().click();
+    await p.locator("[data-cart-banner]").click();
+    await p.locator("[data-cart-supplier]").first().waitFor();
+    assert.equal(await p.locator("[data-module-header]").isVisible(), false, "un seul en-tête dans le panier");
+    assert.equal(await p.locator("[data-cart-day]").count(), 0, "jours fermés tant que le bouton n'est pas touché");
+    await p.evaluate(() => { for (const el of document.querySelectorAll("[data-cart-supplier] .truncate, [data-cart-summary] li .truncate")) el.textContent = "Fournisseur au nom vraiment très long pour vérifier la largeur du téléphone"; });
+    await p.locator("[data-cart-date-button]").first().click();
+    await p.locator('[data-cart-day][aria-pressed="true"]').first().waitFor();
+    const overflow3 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow3 <= 1, `panier : pas de défilement horizontal (${overflow3} px)`);
+    await p.locator("[data-cart] button[aria-label^='Retirer un']").first().click();
+  }
   await ctx.close();
 });
 
@@ -1241,11 +1256,11 @@ await step("ordinateur : module Achats (menu en sections, panier à droite, date
     await p.locator("[data-add]").first().click();
     await p.locator("[data-cart-open]").click();
     await p.locator("[data-cart-summary]").getByText("Récapitulatif").waitFor();
-    // v0.256 : la date proposée est un jour livrable, sélectionné ; les jours impossibles sont désactivés.
+    // v0.301 : la date est un seul bouton ; il ouvre seulement les jours livrables, la date proposée y est sélectionnée.
     const delivery = p.locator("[data-cart-delivery]").first();
+    await delivery.locator("[data-cart-date-button]").click();
     await delivery.locator('[data-cart-day][aria-pressed="true"][data-ok="1"]').waitFor();
-    const off = delivery.locator('[data-cart-day][data-ok="0"]');
-    if (await off.count()) assert.ok(await off.first().isDisabled(), "jour impossible non cliquable");
+    assert.equal(await delivery.locator('[data-cart-day][data-ok="0"]').count(), 0, "aucun jour impossible proposé");
     await shot(p, "18a-panier-ordinateur");
     await p.getByRole("button", { name: /Ajouter d.autres produits/ }).click();
     await p.locator("[data-catalog]").waitFor();
@@ -1387,6 +1402,12 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   await p.waitForURL(BASE + "/");
   await p.goto(BASE + "/haccp/releves");
   if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
+  // Case « Sonde connectée » (v0.328) : sans sonde reliée, le relevé reste en « Manuel » par défaut et l'option l'explique.
+  const modes = p.getByRole("radiogroup", { name: "Mode de relevé Frigo cuisine (démo)" });
+  assert.equal(await modes.getByRole("radio", { name: "Manuel" }).getAttribute("aria-checked"), "true");
+  await modes.getByRole("radio", { name: "Sonde connectée" }).click();
+  await p.getByText("Aucune sonde connectée reliée à cet équipement").first().waitFor();
+  await modes.getByRole("radio", { name: "Manuel" }).click();
   await p.getByLabel("Température Frigo cuisine (démo)").fill("7");
   await p.getByText("Hors plage : que faites-vous ?").waitFor();
   // Clavier de l'iPhone sans touche « − » : le signe est déjà dans le champ du congélateur et y reste (v0.244).
@@ -1635,17 +1656,28 @@ await step("HACCP sur téléphone : étiquette photographiée, recherche par lot
   let scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(scrollW <= 392, `traçabilité : pas de défilement horizontal (${scrollW}px)`);
   await shot(p, "45-haccp-tracabilite-mobile");
-  await p.goto(BASE + "/haccp/temperatures-produit"); await pick();
-  await p.fill("#pt-p", "Blanquette (e2e)");
-  await p.fill("#pt-t", "66");
-  await p.click("button:has-text('Démarrer')");
-  await p.getByText(/démarré : prenez la température de fin/).waitFor();
+  // Refroidissement rapide (v0.325) : départ, un point intermédiaire, fin ; la sortie de zone de danger est au registre.
+  await p.goto(BASE + "/haccp/refroidissement"); await pick();
+  await p.fill("#cr-p", "Blanquette (e2e)");
+  await p.fill("#cr-q", "6");
+  await p.fill("#cr-t", "66");
+  await p.click("button:has-text('Démarrer le refroidissement')");
+  await p.getByText(/Refroidissement démarré à 66,0 °C/).waitFor();
   await p.reload();
   await p.getByText("En cours (1)").waitFor();
-  await p.fill('input[aria-label="Température de fin (°C)"]', "8");
-  await p.click("button:has-text('Terminer')");
+  const measure = p.locator('[data-testid="cooling-measure"]');
+  await measure.locator("[data-temp-input]").fill("30");
+  await measure.locator('button[value="point"]').click();
+  await p.getByText("Point ajouté : 30,0 °C.").waitFor();
+  await measure.locator("[data-temp-input]").fill("8");
+  await measure.locator('button[value="fin"]').click();
   await p.waitForURL(/fin=/);
-  await p.getByText(/Blanquette \(e2e\) : terminé en \d+ min à 8 °C, conforme\./).waitFor();
+  await p.getByText(/Blanquette \(e2e\) : sous 10 °C en \d+ min \(à \d\d:\d\d\), fin à 8,0 °C\. Conforme\./).waitFor();
+  await p.locator('[data-testid="cooling-register"]').getByText("Blanquette (e2e)").waitFor();
+  scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(scrollW <= 392, `refroidissement : pas de défilement horizontal (${scrollW}px)`);
+  await shot(p, "45b-haccp-refroidissement-mobile");
+  await p.goto(BASE + "/haccp/temperatures-produit"); await pick();
   await p.click("button:has-text('Température à cœur (froid)')");
   await p.fill("#pt-p", "Taboulé (e2e)");
   await p.fill("#pt-t", "6");
@@ -2556,6 +2588,9 @@ await step("réputation sur téléphone : note moyenne, avis négatif en alerte,
   await p.locator("[data-figure='reviews.average']", { hasText: "3,8 / 5" }).waitFor();
   // v0.287 : plus de saisie ni d'import manuel d'avis (demande du porteur), les avis viennent de Google.
   assert.equal(await p.locator("#rv-author").count(), 0, "pas de saisie manuelle d'avis");
+  // v0.303 : 20 avis par page ; 5 avis de démonstration → une seule page, sans boutons Précédent/Suivant.
+  await p.locator("[data-reviews-range]", { hasText: "Avis 1 à 5 sur 5" }).waitFor();
+  assert.equal(await p.locator("[data-pager]").count(), 0, "pas de pagination pour 5 avis");
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
   await shot(p, "57-reputation");

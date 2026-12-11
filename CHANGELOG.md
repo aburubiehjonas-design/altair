@@ -1,14 +1,261 @@
 # Journal des modifications
 
-## [0.300.0] — 10/12/2026 — DPAE : fichier officiel et envoi de test par l'API URSSAF
+## [0.329.0] — 11/12/2026 — Avis Google : répondre à tous les anciens avis d'un coup ; règles de réponses simplifiées
 
-### Ajouté (Jonas, 10/12/2026 : réponse de l'assistance DPAE API de l'URSSAF à sa demande d'habilitation)
-- Documentation lue le 10/12/2026 : les 3 PDF de https://www.dpae-edi.urssaf.fr/ (principes, guide d'implémentation, FAQ), le guide de l'API DSN v6.9 (net-entreprises.fr) et le format XML de https://www.due.urssaf.fr/declarant/upload.jsf (schéma DUE_Upload.xsd).
-- `src/lib/team/dpae-xml.ts` : fichier DPAE au format XML 120 (ordre et longueurs du schéma, texte en majuscules sans accents, ISO-8859-1), contrôles de norme de l'URSSAF avec leurs codes (02, 03, 05 à 08, 31 à 35, 38, 43, 46, 47, 50), contrôle de la clé du NIR. Indicateur 1 (test) ou 120 (réel).
-- `src/lib/integrations/dpae.ts` : client de l'API DPAE (jeton sur https://mon.urssaf.fr/authentifier_dpae, service 25, dépôt sur https://depot.dpae-edi.urssaf.fr/deposer-dsn/1.0/, liste et téléchargement des retours). Identifiants de l'abonné urssaf.fr uniquement dans `.env.local` (`DPAE_URSSAF_SIRET`, `DPAE_URSSAF_NOM`, `DPAE_URSSAF_PRENOM`, `DPAE_URSSAF_MOTDEPASSE`). **Envoi réel verrouillé dans le code** (`DPAE_REAL_SENDING_UNLOCKED = false`), aucune variable ne le lève.
-- Fiche salarié › Contrats › DPAE : « Envoyer une DPAE de test » (indicateur 1, rien n'est enregistré comme embauche) et « Voir les retours du test » ; journalisé (`dpae.test_send`).
-- Mentions employeur : « Code URSSAF (DPAE) » et « Code du service de santé au travail (DPAE) » (réglages RH de la société, sans migration).
-- Tests : `tests/unit/dpae-xml.test.ts`. Aucune migration. Aucun appel réel fait à l'URSSAF.
+### Ajouté (Jonas, 11/12/2026 : « un bouton pour répondre automatiquement aux anciens avis pas répondus d'un seul coup », « pas d'aperçu, réponse automatiquement », « je mets 1 réponse aux avis par étoile 5 à 1 et je valide et si je décide de mettre en auto tu réponds avec mes réponses […] directement à la publication de l'avis »)
+- Page Avis (`/reputation`) : carte « N anciens avis Google sans réponse » avec le bouton « Répondre à tous les anciens avis » (confirmation simple, sans aperçu). `replyToOldReviews` prépare la réponse de chaque avis Google sans réponse (ni réponse prévue ou publiée ; une publication annulée ou abandonnée est reprise) et la confie à la file de publication : 40 par minute au plus (`BULK_PER_MINUTE`, 2 appels Google chacune, quota 300/min), de 8 h à 22 h, relecture chez Google avant chaque réponse (jamais par-dessus une réponse existante), au nom de la personne qui a appuyé (`review_publications.requested_by`, droits relus à chaque passe). `oldReviewsState` affiche l'avancement. Audit `review.bulk_reply`.
+- Règles de réponses (`/reputation/reponses`) : une réponse par note (5 ★ à 1 ★), bouton « Valider », interrupteur « Automatique » (toutes les notes, sans délai : chaque nouvel avis reçoit la réponse de sa note dès sa lecture, relevé chaque minute). Le texte écrit est publié tel quel (marqueurs {prenom}, {etablissement}… remplacés), sans salutation ni signature ajoutées ; vide = réponse écrite par ALTAIR. `saveReplyTexts` n'écrit que les textes.
+
+### Retiré
+- Cartes « Ton, langue et mots interdits », « Alertes et transmission » et choix d'action par note de la page Règles de réponses (réglages déjà enregistrés conservés).
+- Alertes 1 ★ et transmissions 2 ★ à l'arrivée d'un avis (cloche, e-mail, responsable désigné, automatisation « avis négatif ») : `reviewAlertsEnabled()`, rétablies par `ALTAIR_REVIEW_ALERTS=1`.
+
+### Corrigé
+- Désactiver la publication automatique d'une note annulait aussi les réponses demandées par « anciens avis » : seules les publications automatiques sont annulées.
+- Migration `0190_reponses_anciens_avis`. Test `google-reviews-anciens`.
+## [0.328.0] — 11/12/2026 — HACCP : « Sonde connectée » ou « Manuel » dans les relevés de température
+
+### Ajouté (Jonas, 11/12/2026 : « Dans Relevés de température, je souhaite une case aussi pour les sondes […] automatique quand je mettrais les sondes connectées, mais toujours la possibilité de choisir manuellement »)
+- `/haccp/releves` : sur chaque équipement, choix « Sonde connectée » / « Manuel » (`RoundForm`, `role="radiogroup"`). Sonde active reliée et non muette : « Sonde connectée » par défaut, dernière mesure reçue affichée (valeur telle qu'envoyée, « Donnée manquante » si aucune), rien n'est saisi ni envoyé pour cet équipement (la sonde enregistre elle-même ses relevés). Sonde muette : « Manuel » par défaut avec un avertissement. Sans sonde : l'option explique comment en relier une (lien vers Sondes pour `haccp.manage`). « Manuel » reste toujours possible et fonctionne comme avant (hors plage, action corrective, hors ligne).
+- Étape e2e « HACCP sur téléphone » : vérifie le choix et le message sans sonde. Aucune migration.
+
+## [0.327.0] — 11/12/2026 — Fiches techniques : L, cl, ml et contenance des produits achetés à l'unité
+
+### Ajouté (Jonas, 11/12/2026 : « Nouvelle fiche technique : ajouté L et cl dans Unité et faire le calcul tout seul »)
+- **Unités d'une ligne de fiche** : l'unité d'achat du produit puis L, cl, ml, kg, g pour tout produit (`recipeUnitChoices`). `ml` ajouté aux conversions (`FACTORS`) et au rendement des préparations.
+- **Contenance d'une unité achetée au compte** : `purchase_items.net_quantity` / `net_unit` (migration `0189_contenance_produits`, contrôle `purchase_items_net_ck`). 4 cl d'une bouteille de 70 cl = 4/70 de bouteille (`convertToItemUnit`, décimal exact). Saisie sur la fiche produit (« 1 bouteille = 75 cl ») ou directement sous la ligne de la fiche technique (`setProductContent`, droit `stock.manage`, audité).
+- **Lecture dans le nom** quand rien n'est saisi (`contentFromName`) : « 75cl », « 1 L », « 1,5 kg », « 6x33 cl » (33 cl la bouteille ou la pièce, 198 cl le carton ou le lot). Affiché « lu dans le nom du produit ».
+- **Jamais de conversion poids ↔ volume sans densité** (`conversionIssue` : density, content, unit) : la ligne est signalée avec la marche à suivre, son coût reste « Donnée manquante » (`RecipeCost.unconvertible`), l'enregistrement est refusé avec le même message.
+- Même conversion dans le coût des fiches (sous-recettes comprises), le stock théorique (ventes × fiches) et le coût des fiches à date (menu engineering).
+- Tests `recipe-units` (unités, contenance, nom, densité, graphe, stock théorique) et `recipe-content-units` (intégration : lu dans le nom, saisie, autre organisation refusée, kg ↔ L refusé).
+
+## [0.326.0] — 11/12/2026 — RH : autorisations de travail (plusieurs documents, liste officielle)
+
+### Ajouté (Jonas, 11/12/2026 : « Quand je crée un salarié je dois avoir ces options et sur menu déroulant », captures d'une autre application RH, mise en page seulement)
+- Bloc « Autorisation de travail » dans le formulaire salarié (création et modification, rôles `team.sensitive`) : cartes repliables, « Type de document » en liste déroulante avec recherche (accents ignorés, mots-clés : APS, récépissé, algérien…), numéro, début de validité, expiration, date d'autorisation de travail, interrupteur « L'autorisation n'a pas encore été reçue », « Supprimer ce document », « + Ajouter une autorisation de travail » (10 au plus). Rappel des conditions d'emploi sous certains types (étudiant 964 h, récépissé avec mention, carte salarié = autorisation ANEF).
+- Liste `WORK_PERMIT_TYPES` (`src/lib/team/work-permits.ts`, 43 intitulés) d'après l'article R. 5221-3 du Code du travail et la fiche Service-Public F2734 (vérifiées le 11/12/2026), plus les intitulés anciens encore présentés (« Compétences et talents », « Étudiant Algérien »).
+- Colonne `employees.work_permits` (jsonb, migration `0188_autorisations_travail`, reprise de l'ancien titre unique). Les colonnes `work_permit_type/number/expiry` reprennent l'autorisation en cours (reçue, expiration la plus lointaine) : contrats, registre, conformité, DPAE et alertes inchangés. Masquée au journal d'audit, réservée à `team.sensitive` (ADR-095).
+- Fiche salarié : une ligne par autorisation. `/rh` À surveiller : « Autorisation de travail non reçue » (rouge) tant qu'aucun document reçu n'est valable.
+- Tests `work-permits` (unitaires) et `team` (intégration).
+
+## [0.325.0] — 11/12/2026 — HACCP : refroidissement rapide tracé, avec la courbe
+
+### Ajouté (Jonas, 11/12/2026 : « Refroidissement rapide : temps et température tracés. Début, points intermédiaires, fin : la courbe de refroidissement est explicite, pas supposée […] Cellule de refroidissement, bain glacé, refroidissement par paliers […] L'inspecteur a sa réponse »)
+- **Page `/haccp/refroidissement`** : départ (produit, méthode, quantité, contenant, T°), points intermédiaires (heure serveur, auteur, étape facultative) et fin depuis un seul champ « Ajouter le point / Terminer » ; chrono, barre de délai et rappel « prochaine mesure vers… » en direct ; courbe SVG (zone de danger, ligne du délai, point de sortie) ; registre 30 jours ; fiche détail `/haccp/refroidissement/[id]` avec la réponse « zone de danger quittée en … (à HH:MM) ».
+- **Règle** (`src/lib/haccp/cooling.ts`) : sortie de zone de danger = première MESURE sous la cible, sans interpolation ; non conforme si fin ≥ cible, sortie au-delà du délai ou jamais mesuré sous la cible ; départ sous 63 °C et mesures trop espacées notés en remarque. Le refroidissement en deux mesures de « Températures produit » passe par la même analyse (`finishProductTemperature` → `finishCooling`).
+- **Méthodes** (`/haccp/refroidissement/methodes`, haccp.manage) : table `cooling_methods` (cellule reliée à un équipement « cellule », bain glacé, paliers, autre ; quantité max., contenant, T° cible ≤ 10 °C, délai ≤ 120 min, rappel, étapes). Seuils copiés sur chaque refroidissement au départ.
+- **Registre inviolable** : table `product_temperature_points` (ajout seul, annulation motivée par un responsable tant que le refroidissement est en cours, ni suppression ni TRUNCATE) ; colonnes `danger_exit_at`/`danger_minutes` posées une seule fois à la fin (garde `altair_product_temp_guard` étendue).
+- **Contrôle et exports** : section dédiée dans le dossier HACCP PDF (chaque mesure, heure, auteur), rubrique « Refroidissements rapides » et encadré « en combien de temps… » (médiane, maximum, hors délai) dans l'accès contrôleur `/controle`, module « Refroidissement rapide » dans l'historique et l'export Excel ; tuiles accueil HACCP et tablette, alertes « en cours » et « hors délai ».
+- Migration `0187_refroidissement_rapide`. Tests `haccp-cooling` (unitaire et intégration).
+
+## [0.324.0] — 11/12/2026 — Site public : chargement allégé, apparence inchangée
+
+### Modifié (Jonas, 11/12/2026 : « le site vitrine rame, accélérer sans rien changer au site »)
+- **Préchargements** : les liens du site passent par `SiteLink` (`src/components/site/link.tsx`). Le menu et le pied de page faisaient précharger 26 pages à chaque visite, soit 26 rendus serveur ; la page n'est plus préchargée qu'au survol, au focus ou au doigt posé. Accueil : 65 requêtes → 31.
+- **Images et logos** (`/site/`, `/brand/`) : gardés un jour par le navigateur (`Cache-Control: public, max-age=86400, stale-while-revalidate=604800`) au lieu de `max-age=0`.
+- **Inscriptions ouvertes ?** : réponse gardée 20 s en mémoire pour les boutons du site (`src/lib/site/signup.ts`) au lieu de deux requêtes en base par page. Le formulaire d'inscription vérifie toujours en direct.
+- **Animations en boucle** : en pause quand leur section est hors de l'écran (`data-rest`, posé par `SiteMotion`).
+- Mesuré sur un build de production, 10 captures pleine page avant/après : 0 pixel différent. Fluidité du défilement inchangée dans la mesure (elle dépend des effets de lumière eux-mêmes ; `will-change` essayé puis retiré, il la dégradait). Aucune migration, aucune dépendance.
+
+## [0.323.0] — 11/12/2026 — E-mails d'équipe envoyés par la boîte ALTAIR sans Gmail relié ; signature du salarié dans l'export du mois
+
+### Ajouté (Jonas, 11/12/2026 : « une case à la fin avec la signature du salarié s'il a signé tout le mois, pour preuve de contrôle chez un contrôleur URSSAF »)
+- Export du mois (PDF et Excel) : dernière colonne « Signature salarié ». PDF : la signature tracée si le mois est signé (mois signé tel quel, ou chaque semaine travaillée du mois signée et à jour), sinon « Partiel 2/4 sem. », « À re-signer » (planning modifié après signature) ou « Non signé ». Nouvelle page « Signatures des salariés » : état, périodes signées avec date et heure, signature. Excel : même colonne en texte et liste des périodes signées. Service `monthSignatures` (planning-signatures.ts). Test `planning-export-signature`.
+
+### Ajouté (Jonas, 11/12/2026 : « Envoyer à signer j'ai rien reçu par email » ; choix « Oui, boîte ALTAIR en secours »)
+- `teamMailConfig` (mail.ts) : boîte du restaurant si elle est active, sinon boîte d'envoi de la plateforme (celle de l'exploitant, organisation de test), au nom du restaurant (« <Restaurant> via ALTAIR »). Utilisée pour les notifications (dont « Envoyer à signer »), les plannings publiés ou retirés, les invitations et accès salariés, les réponses aux absences, les documents à signer (demande, code, rappel, copie signée au salarié) et les bons de commande fournisseurs. Campagnes, réservations, devis, avis et réponses aux clients restent réservés à la boîte du restaurant ; un e-mail adressé à la boîte du restaurant elle-même n'est jamais envoyé à la boîte ALTAIR.
+- Garde-fous : 40 e-mails par heure et 150 par jour et par restaurant (vérifié à chaque e-mail), 450 envois par jour pour toute la plateforme (au-delà, les e-mails attendent en file) ; jamais pour une démonstration ou un restaurant suspendu ; pied de message « Merci de ne pas répondre » et pas d'adresse de réponse.
+- `email_outbox.via` (« plateforme » ou vide) : `deliverOutbox` envoie chaque e-mail par la bonne boîte ; un refus d'identification de la boîte ALTAIR ne met pas la boîte du restaurant en erreur.
+- Équipe › E-mails : encadré « En attendant, ALTAIR envoie pour vous » tant que la boîte n'est pas reliée.
+- Migration `0186_boite_secours`. Test `mail-platform-fallback`.
+
+## [0.322.0] — 11/12/2026 — Export du mois : absences courantes en colonnes ; envoi automatique à signer
+
+### Ajouté (Jonas, 11/12/2026 : « Export du mois pour la comptable dans les cases tout à droite rajouter les autres accident de travail, maladie… » et « dans Envoyer à signer avoir aussi une option qui envoie automatiquement chaque semaine ou une fois par mois »)
+- Export du mois (PDF et Excel) : colonnes fixes `ALWAYS_COUNTED` (R, CP, AM, AT, ATJ, MP, MAT, PAT, SS, AI), même à zéro, puis les autres codes présents ; légende complète ; règles de paie limitées aux codes du mois. Colonnes plus étroites (12 à 19 pt) et texte des cases réduit au besoin pour garder les jours lisibles.
+- Envoyer à signer : carte « Envoi automatique » (à la main, chaque semaine, une fois par mois). `establishments.planning_signature_auto` et `planning_signature_auto_last` ; étape de planificateur « planning à signer » (`runPlanningSignatureAuto`, dès 9 h Paris, au nom d'un responsable du planning, salariés « non envoyé » ou « à re-signer », une fois par période, organisations de démonstration exclues). La période déjà terminée au moment du réglage n'est pas envoyée d'office. Audit `planning.signature_auto`.
+- Migration `0185_signature_auto`. Test `planning-signature-auto`.
+
+## [0.321.0] — 11/12/2026 — HACCP Sondes : présentation des capteurs connectés, alerte immédiate sur écart
+
+### Ajouté (Jonas, 11/12/2026 : textes « Relevés 24/7, même fermé », « Branchez, c'est parti », « Alerte en cas d'écart », « Registres HACCP automatiques » pour /haccp/sondes)
+- `/haccp/sondes` : 4 blocs de présentation sous le titre « Capteurs connectés 24/7 » et sa phrase sur les huiles et les frigos (texte exact de Jonas, icônes, thème du logo) en haut de page, puis « Exporter les relevés (CSV) » (`/haccp/temperatures/export`, relevés des sondes compris), « Dossier HACCP en PDF » et « Choisir où recevoir les alertes » (`/notifications/preferences`). L'encadré honnête « aucun fabricant vérifié » est conservé.
+
+### Corrigé
+- Une mesure de sonde hors plage ouvrait une action corrective mais ne prévenait personne (le relevé à la main, lui, notifiait). `ingestForSensor` envoie maintenant la notification `hygiene` / `temperature_hors_plage` aux membres `haccp.manage` de l'établissement (cloche, e-mail via la boîte Gmail connectée de l'organisation, push, selon préférences), une seule fois par épisode. Test `haccp-auto`. Aucune migration.
+
+## [0.320.0] — 11/12/2026 — Site public : quatre situations de terrain sur la page HACCP
+
+### Ajouté (Jonas, 11/12/2026 : quatre blocs « Le coup de feu », « Une équipe qui tourne », « Le contrôle sans prévenir », « Les papiers qui s'empilent »)
+- Page `/decouvrir/modules/haccp` : section « Sur le terrain » (champ `moments` de `src/lib/site/catalog.ts`), textes reformulés.
+- Chaque affirmation vérifiée dans l'application et ajustée : « hors connexion » limité à ce qui existe (tournée des températures gardée sur l'appareil puis envoyée au retour du réseau, page déjà ouverte) ; « export PDF » = dossier HACCP PDF par période + export Excel de l'historique ; « fiches techniques » retiré (ce n'est pas un document HACCP joint par photo) ; aucun plafond de membres dans le code. Test `site-public`. Aucune migration.
+## [0.319.0] — 11/12/2026 — HACCP : étiqueteuse DLC (produit, vérifier, imprimer), Brother en direct
+
+### Ajouté (Jonas, 11/12/2026 : « Étiqueteuse alimentaire DLC, DDM, préparateur : tout en 2 secondes. Sélectionnez votre produit, appuyez, c'est imprimé […] Une Brother pro »)
+- **Étiquettes DLC de retour dans le HACCP** (retirées des menus en v0.197, pages gardées) : tuile « Étiquettes DLC » sur l'accueil HACCP (ordinateur, tablette, téléphone), entrées « Étiquettes DLC » et « Durées de conservation » dans Registres et réglages.
+- **Écran en tuiles** (`/haccp/etiquettes`) : Préparations (fiches techniques), Produits entamés (base produit), Plat témoin ; recherche ; produits imprimés récemment sur l'appareil en premier ; pastille J+n ou « Durée à indiquer ». Un toucher ouvre « Vérifier et imprimer » : DLC en gros (jour de la semaine), préparateur, allergènes et traces, nombre d'étiquettes, format ; dates, DLC d'origine, lot fournisseur et quantité repliés dans « Plus d'options ». « Autre produit / plat » pour ce qui n'est pas dans la base.
+- **Préparateur** : `kitchen_labels.prepared_by` (migration `0184_etiquettes_preparateur`), imprimé « Préparé par Max F. » (aussi sur la petite 62 × 29). Salariés actifs de l'établissement, ceux du planning du jour en premier (`labelPreparers`), le dernier choisi mémorisé sur l'appareil ; sur la tablette HACCP partagée, le préparateur est obligatoire (sinon « Tablette HACCP » serait imprimé).
+- **Impression directe Brother** (réglage « Imprimante de cet appareil », gardé dans le navigateur) : « Brother en direct » ouvre l'application gratuite Brother Smooth Print (`brotherwebprint://print`, `src/lib/haccp/brother.ts`) qui télécharge le PDF par un lien signé de 10 minutes (`src/lib/haccp/print-link.ts`, route `/api/haccp/etiquettes/brother/<jeton>/etiquette.pdf`, organisation et étiquettes fixées par le jeton, étiquette annulée jamais servie). « Par le PDF » (défaut) garde l'AirPrint. Rouleau prédécoupé ou continu, format par défaut. Réimpressions par le même réglage. Registre des intégrations mis à jour (jamais essayé sur une vraie imprimante, K-394).
+- Tests `etiqueteuse-brother` (jeton, rouleaux, URL) et `etiquettes-repas` (préparateur, équipe du jour, jeton d'une autre organisation refusé).
+
+## [0.318.0] — 11/12/2026 — Planning : repos hebdomadaire en favori et prérempli, repas sur place compris
+
+### Ajouté (Jonas, 11/12/2026 : « possibilité de mettre en favoris Repos hebdomadaire et surtout dans disponibilité fiche salarié si indisponible sur planning mettre repos hebdomadaire directement sur les jours mis […] Shift avec repas sur place compris »)
+- **Absences en favori** : `establishments.planning_favorite_absences` (défaut `{repos_hebdo}`), étoiles dans Horaires types (`/planning/modeles`, `FavoriteAbsenceToggle`), pastilles « ★ Repos hebdomadaire » glissables au-dessus de la grille (`DraggableAbsence`, dépôt sur la case d'un salarié = `setAbsence`), boutons « En un clic » dans le volet « + ». Services `planningFavoriteAbsences`, `setPlanningFavoriteAbsence` (audit `planning.favorite_absences`).
+- **Repos prérempli** : `prefillWeeklyRest`, appelé à l'ouverture du planning (gestionnaire seulement, semaine en cours et suivantes, mois ouvert) : chaque jour « indisponible » des disponibilités, sous contrat, sans shift ni absence, reçoit un « Repos hebdomadaire » (note « Prérempli selon les disponibilités »). Table `planning_rest_prefills` (RLS) : un jour n'est traité qu'une fois, donc un repos déplacé ou supprimé n'est jamais reposé ; un jour déjà occupé est noté « ignore ». Audit `absence.prefill_rest`. Rappel sous Disponibilités sur la fiche salarié.
+- **Repas sur place compris** : case à cocher dans le volet « + » et la fenêtre d'un shift (nombre de repas si plus d'un) ; `shift_templates.meals` (case dans Horaires types, 🍽️ sur la pastille) reporté par `addShiftFromTemplate` et par le choix de l'horaire type. Le repas était déjà compté dans l'export du mois (colonne Repas AN, v0.267).
+- Migration `0183_repos_prerempli`. Test `planning-repos-prerempli`.
+
+## [0.317.0] — 11/12/2026 — L'adresse du site n'enferme plus sur la connexion
+
+### Corrigé (Jonas, 11/12/2026 : « altair.klencio.fr est encore sur le login, impossible de changer »)
+- Un navigateur qui gardait un témoin de session périmé (session expirée ou fermée ailleurs, appareil désappairé) était pris pour un compte connecté par le proxy : « / » partait vers l'application, qui renvoyait à `/login`, et `/login` ne proposait aucun chemin vers le site public. Désormais `requirePage` envoie « / » sans session valide vers `/decouvrir` (`STALE_HOME`) ; les autres pages gardent le retour vers la connexion (`/login?suite=…`).
+- Page de connexion : lien « ← Retour au site ALTAIR ».
+- Vérifié sur un build de production : témoin périmé sur « / » → site public ; sur `/haccp` → connexion avec retour ; sans témoin → site public. Aucune migration.
+
+## [0.316.0] — 10/12/2026 — Site public : Google peut lire le plan du site
+
+### Corrigé (Jonas, 10/12/2026 : Search Console « Impossible de récupérer le sitemap »)
+- `robots.txt` interdisait `/sitemap.xml` (règle « Disallow: / » sans exception) : Google ne pouvait pas le lire. Ajout de `Allow: /sitemap.xml`.
+- Ajout de `Allow: /_next/static/` et `/_next/image` : sans eux Google ne chargeait ni les styles ni les scripts des pages publiques. L'application reste interdite aux moteurs. Test `site-public`. Aucune migration.
+
+## [0.315.0] — 10/12/2026 — Base Achats : familles en lot, « Tout afficher »
+
+### Ajouté (Jonas, 10/12/2026 : « dans base achat la possibilité de mettre plusieurs produits dans une seule et même famille en cochant les produits et surtout à côté des numéros de page et flèches pages à chaque fois mettre un bouton tout afficher »)
+- Admin ALTAIR › Base Achats : une case par produit, « Tout cocher » / « Tout décocher » ; dès un produit coché, barre en bas « N produits cochés · Famille · Ranger dans cette famille » (`bulk-family.tsx`). Service `setCatalogItemsFamily` : même règle qu'une modification une à une (famille ramenée à l'existante, report chez les restaurants qui n'ont pas changé le champ, audit par produit) ; vide = Sans famille.
+- **Tout afficher** à côté des pages, partout où une liste est paginée : Base Achats (pages en haut et en bas, flèches ← → ajoutées), Commander, mercuriales, avis Google, Nouveautés (`?page=tout` ou bouton). « Par pages » revient à la pagination. `ShowAllLink` et option `all` de `Pager`.
+- Test d'intégration `platform-bulk-family`. Aucune migration.
+## [0.314.0] — 10/12/2026 — Site public : vérification Google Search Console, page d'accueil publique rétablie
+
+### Corrigé
+- **Pages publiques en erreur 500 quand `APP_URL` est vide** : `docker-compose.prod.yml` passe `APP_URL: ${APP_URL:-}`, donc une chaîne vide et non une variable absente ; `siteUrl()` la renvoyait telle quelle et `new URL("")` (metadataBase) faisait tomber `/` et toutes les pages `/decouvrir` (« TypeError: Invalid URL »), alors que `/login`, `robots.txt` et l'application répondaient. Reproduit en local avec la v0.313 (`APP_URL=` → 500), corrigé : `siteUrl()` retombe sur `https://altair.klencio.fr` si la variable est vide ou invalide. C'est l'explication la plus probable du « Votre site est introuvable » de Google Search Console (non constatable depuis l'atelier : le site en ligne n'y est pas joignable).
+- **Contrôle d'affichage du déploiement** (`deploy/render-check.js`) : il n'ouvrait que des pages connectées. Il ouvre maintenant aussi `/` et `/sitemap.xml` sans session et refuse la mise en ligne si elles ne répondent pas 200.
+
+### Ajouté (Jonas, 10/12/2026 : balise `google-site-verification` transmise pour déclarer le site)
+- Balise `<meta name="google-site-verification">` sur les pages du site public (`src/app/decouvrir/layout.tsx`, donc aussi sur `/`), pour valider la propriété « https://altair.klencio.fr/ » dans Google Search Console. Valeur publique, pas un secret.
+- `sitemap.xml` inchangé : il liste déjà l'accueil et toutes les pages publiques. Test `site-public`. Aucune migration.
+
+## [0.313.0] — 10/12/2026 — Affichage : 20 polices de plus en liste déroulante, modèles avec vos fonds
+
+### Modifié (Jonas, 10/12/2026 : « dans Affichage : les polices dans menu déroulant et ajouter 20 polices de plus » ; « dans Affichage modèles mettre un aperçu des images mises sur chaque catégorie pour déjà afficher mes images »)
+- **Polices** : « Police des textes » et « Police du titre » deviennent deux listes déroulantes rangées en Standard, Avec empattement, Sans empattement et Manuscrites ; chaque nom est écrit dans sa police (le choix aussi).
+- **20 polices gratuites de plus** (Google Fonts, licence SIL OFL 1.1, Satisfy et Permanent Marker en Apache 2.0 ; détail dans `public/fonts/affichage/LICENCES.txt`) : Romaine (Cinzel), Nette (Poppins), Douce (Nunito), Carnet (Caveat), Calligraphie (Great Vibes), Enseigne (Bungee), Ludique (Fredoka), Grasse (Archivo Black), Technique (Space Grotesk), Signature (Satisfy), Feutre (Permanent Marker), Mode (Bodoni Moda), Bistrot (Playball), Titre (DM Serif Display), Pinceau (Kaushan Script), Arcade (Righteous), Western (Alfa Slab One), Gourmande (Lilita One), Boudoir (Yeseva One), Fine (Sacramento). Intégrées au PDF comme les 10 premières ; chasses générées depuis les fichiers (`src/lib/affichage/fonts.ts`). Les polices à nom réservé sont fournies telles quelles (non réduites). La phrase les reconnaît aussi (« police calligraphie »).
+- **Modèles avec vos fonds** : chaque vignette de modèle montre le fond d'affiche le plus récent de sa catégorie (déposé dans Admin ALTAIR › Affichage, destiné à l'établissement), textes du modèle par-dessus ; « N fonds » quand il y en a plusieurs. Choisir la vignette crée l'affiche directement sur ce fond (les autres fonds restent au choix dans l'éditeur). Sans fond pour la catégorie : vignette dessinée comme avant.
+- Aucune migration. Tests : `affichage-phrase` (polices, liste), `affichage-fonds` (affiche créée sur un fond, fond d'un autre restaurant refusé).
+
+## [0.312.0] — 10/12/2026 — Ma carte : la police d'origine est gardée, boutons Annuler et Rétablir
+
+### Modifié (Jonas, 10/12/2026 : « dans Ma carte quand je modifie ma carte, il ne garde pas la police de base, avoir aussi les boutons retour en arrière et devant pour si je veux retourner avec une modif »)
+- **Police d'origine** : un texte modifié, déplacé ou ajouté reprend la police de la carte déposée (extraite du PDF : polices TrueType et OpenType embarquées, `src/lib/carte/fonts.ts`), dans l'éditeur comme dans le PDF à imprimer. Si la police d'origine n'a pas un caractère (les PDF n'embarquent que les lettres utilisées), ALTAIR prend une autre police de la même famille dans le PDF qui l'a (Canva coupe une même police en plusieurs morceaux), sinon la police standard la plus proche comme avant (K-392).
+- Les cartes déjà déposées retrouvent leur police à la première ouverture (relecture du PDF d'origine, sans rien redéposer).
+- **Annuler / Rétablir** au-dessus de la carte (et Ctrl+Z, Ctrl+Y ou Ctrl+Maj+Z) : 50 retours en arrière, et Rétablir remet ce qui vient d'être annulé tant qu'aucune nouvelle modification n'est faite. Valable pour les textes, le chat, les prix.
+- Police de l'éditeur servie par `/ma-carte/[id]/police` (droit `marketing.view`, même organisation). Aucune migration.
+- Tests : `carte-polices` (unitaires), `ma-carte` (intégration : police retenue, servie, reprise dans le PDF, relecture des cartes anciennes).
+
+## [0.311.0] — 10/12/2026 — Mon compte (e-mail, nom d'utilisateur, mot de passe) et suppression d'un membre
+
+### Ajouté (Jonas, 10/12/2026 : « Membres possibilité de supprimer un membre, et surtout modifier mon email de mon compte administrateur et mot de passe » ; « et le choix aussi de se connecter avec un nom utilisateur au lieu de l'email »)
+- **Structure et administration › Mon compte** (`/administration`, carte `data-my-account`) : e-mail de connexion, nom d'utilisateur facultatif et mot de passe ; le mot de passe actuel est redemandé, aucun lien de validation (décision du porteur, v0.201), 6 caractères minimum. Même formulaire dans Mon profil.
+- **Connexion par nom d'utilisateur** : le champ de connexion accepte « E-mail ou nom d'utilisateur » (sans « @ » = nom d'utilisateur). Nom : 3 à 30 caractères, minuscules, chiffres, point, tiret, souligné ; unique sans tenir compte de la casse.
+- Service `changeLogin` (`src/lib/services/account.ts`) : refuse un e-mail ou un nom déjà pris, journal `account.login_changed` (avant/après).
+- Migration 0182 : colonne `users.username` + index unique `lower(username)` (pas d'`organization_id`, pas de RLS).
+- **Membres** : bouton « Supprimer le membre » visible sur chaque ligne modifiable (confirmation), au lieu de « Retirer l'accès » caché dans « Modifier l'accès ». Garde-fous inchangés : jamais soi-même, jamais le propriétaire, un administrateur ne supprime pas un autre administrateur. L'historique est conservé.
+- Message d'échec de connexion : « Identifiant ou mot de passe incorrect. » Tests d'intégration `account-login`.
+
+## [0.310.0] — 10/12/2026 — Refonte intégrale du site public
+
+### Ajouté (Jonas, 10/12/2026 : « refonte intégrale du site vitrine », « ouvrir à Google pour avoir des membres », « ALTAIR ne sera jamais payant », modules masqués « avec la mention Bientôt »)
+- Site public refait de zéro sous `/decouvrir` (affiché sur `/` pour un visiteur sans session) : accueil, `/ecosysteme`, une page produit par module (`/modules/haccp`, `rh-planning`, `achats`, `marketing`, `multi-etablissements`), `/metiers` (16 métiers), `/groupes`, `/comparateur`, `/calculateur`, `/demonstration`, `/securite`, `/pourquoi`, `/faq`.
+- Menu fixe avec mega menu (Écosystème, Solutions, Comparer) et tiroir plein écran sur téléphone et tablette ; pied de page avec le plan complet.
+- Captures RÉELLES de l'application (organisation de démonstration `seed-demo`, données fictives) dans des cadres ordinateur, tablette et téléphone : `public/site/*.webp`.
+- Comparateur : prix publics relevés le 10/12/2026, chacun avec source et conditions (`src/lib/site/competitors.ts`) ; « sur devis » jamais chiffré ; ce qu'ALTAIR ne couvre pas est écrit.
+- Calculateur d'économies en centimes entiers (`src/lib/site/savings.ts`) : restaurants, salariés, référence de prix ou montant saisi ; totaux par mois, 1, 5 et 10 ans.
+- Démonstration publique : bac à sable dans la page (HACCP, planning, commande, pointeuse), données fictives, aucune requête ni écriture. Ce n'est pas le mode « Démonstration » de l'application, qui reste retiré.
+- Modules masqués (Finance, Pilotage, Réservations, Clientèle, Service du jour, Maintenance, Documents, Automatisations, caisse et comptabilité) présentés avec « Bientôt », jamais comptés dans une économie.
+- Référencement : le site public lève le `noindex` (ses pages seulement), `robots.txt`, `sitemap.xml`, titres et descriptions par page, données structurées (logiciel à 0 €, FAQ). L'application reste `noindex`.
+- Mouvement sans bibliothèque ajoutée (CSS + un observateur) : introduction au logo, apparitions au défilement, profondeur de la scène d'accueil, reflets au survol, compteurs. Tout est coupé sous « réduire les animations ».
+
+### Retiré
+- Ancienne page `/decouvrir` et `src/components/site/product-preview.tsx` (elle citait la double authentification, retirée, et des modules masqués comme disponibles).
+
+### Inchangé
+- Aucune migration, aucune page de l'application modifiée, aucune dépendance ajoutée.
+
+## [0.309.0] — 10/12/2026 — Déconnexion : retour à la page d'accueil publique
+
+### Modifié (Jonas, 10/12/2026 : « quand je me déconnecte de mon compte dans altair je reste sur /login »)
+- `logoutAction` redirige vers `/` (le proxy y affiche le site public à un visiteur sans session) au lieu de `/login`. Règle pure `logoutDestination` (`src/lib/auth/return-path.ts`).
+- Exceptions conservées : application de module installée (champ caché `installe`, `display-mode: standalone`, composant `InstalledAppField`) → connexion du module ; Mon espace salarié (`/mon-planning`) → toujours sa connexion ; assistance de l'administrateur ALTAIR (« Quitter ») → `/plateforme` comme avant.
+- La session est toujours supprimée en base et le témoin effacé avant la redirection. Test unitaire `logout-destination`. Aucune migration.
+
+## [0.308.0] — 10/12/2026 — Admin ALTAIR : icônes des familles de produits
+
+### Ajouté (Jonas, 10/12/2026 : « Administration ALTAIR possibilité de changer les icônes des catégories »)
+- Admin ALTAIR › Base Achats : chaque pastille de famille montre son icône ; lien **Changer les icônes** → carte « Icônes des familles » (une ligne par famille, « Sans famille » comprise). Touchée, l'icône ouvre la grille d'illustrations (celles des fiches techniques et des produits, `FAMILY_ICON_CHOICES`) ; le choix est enregistré aussitôt, la flèche ramène l'icône automatique.
+- L'icône choisie remplace l'icône déduite du nom partout où la famille s'affiche : pastilles de Commander (`/achats/catalogue`), mercuriales, Base Achats. Clé = nom de famille normalisé (casse, accents).
+- Migration 0181 : table de plateforme `platform_family_icons` (sans organisation, donc sans RLS). Écriture réservée au super-administrateur et au responsable des achats de la plateforme (relu en base), au journal d'audit (`platform.family_icon`) ; icône hors liste refusée.
+- Sélecteur d'icônes partagé (`src/components/ui/icon-picker.tsx`), repris par l'éditeur des catégories de fiches techniques. Test d'intégration `platform-family-icons`.
+
+## [0.307.0] — 10/12/2026 — Admin ALTAIR : sélecteur de restaurant sous le logo, restaurants confiés à l'équipe
+
+### Ajouté (Jonas, 10/12/2026 : « la possibilité de switch de restaurant avec la molette en dessous de ALTAIR […] je vois tous les sociétés créées […] RH et planning, achat et HACCP aussi » ; « le compte ALTAIR voit tout et contrôle ce qu'il veut » ; équipe : « chacun son module choisi […] jamais le côté ADMINISTRATEUR »)
+- **Sélecteur sous le logo** (`OrgSwitcher`, `switch-groups.ts`) : le choix s'applique aussitôt (plus de bouton « Changer »). Super-administrateur : groupe « Clients ALTAIR » avec tous les restaurants inscrits (établissements en clair, client suspendu ou sans propriétaire actif « indisponible »).
+- **Changement de restaurant = assistance existante** (ADR-249) : choisir un client ouvre la session d'assistance auditée (v0.219, bandeau, « Quitter », aucun e-mail au client) ; d'un client à l'autre, la nouvelle s'ouvre puis l'ancienne se ferme (journal `assistance_start` / `assistance_end` des deux clients) ; « Mon compte » reprend la session de l'administrateur. On reste sur la rubrique en cours (`/planning`, `/haccp`, `/achats`…), sans identifiant ni paramètres (`switchBack`).
+- **Équipe Admin ALTAIR** : pôle **Marketing** (`users.platform_marketing`) ; **restaurants confiés** par membre (`users.platform_clients`, null = tous ceux de ses pôles) dans l'onglet Équipe ; retrait = sessions et assistances du membre fermées, journal `platform.team_clients`. Liste des clients, fiche, assistance, supervision et inventaires respectent la sélection (`clientInScope(access, packs, orgId)`).
+- **Assistance d'un membre de pôle** : seuls les modules du client qui sont dans ses pôles sont visibles, sans l'Administration du client (`viewOf`, `ModuleView.core`) ; le choix des modules du client lui est refusé ; un client qui ne lui est plus confié ferme la session.
+- Migration 0180 (`platform_marketing`, `platform_clients`, colonnes de `users`, pas de nouvelle table). Tests : `platform-switcher` (intégration), `org-switcher` (unitaire).
+
+## [0.306.0] — 10/12/2026 — RH & Planning : la ligne RH tout en bas
+
+### Modifié (Jonas, 10/12/2026 : « RH & Planning, ligne RH tout en bas »)
+- Menu de la catégorie RH & Planning (`src/lib/shell/categories.ts`) : l'entrée « RH » (module `rh-suivi`, `/rh`) passe en dernière position. Ordre : Planning, Équipe, Pointeuse, (Challenges), RH. Aucune migration.
+
+## [0.304.0] — 10/12/2026 — Référencement : la fiche publique modifie votre fiche Google
+
+### Ajouté (Jonas, 10/12/2026 : « dans Fiche publique, mettre la fiche Google avec les infos mises sur Google, à moi de modifier, et si j'enregistre ça change sur la fiche Google directement »)
+- **Référencement › Fiche publique**, établissement relié à une fiche Google : description, téléphone, site internet et **horaires** sont lus en direct chez Google (`readFiche`, Business Information `locations.get`) ; nom, adresse et catégories Google affichés en lecture.
+- **Horaires sur Google** : 2 plages par jour (midi et soir), jour vide = fermé, fermeture après minuit = le lendemain, minuit = 24:00.
+- **Enregistrer et mettre à jour Google** : la fiche ALTAIR est enregistrée, puis seuls les champs modifiés par rapport à la fiche Google (relue juste avant) partent chez Google (`locations.patch`, masque `profile.description`, `phoneNumbers.primaryPhone`, `websiteUri`, `regularHours`). Refus de Google : message clair, rien de changé chez Google. Audit `google.fiche_update` (avant / après). « Ma fiche » relit la fiche à la synchronisation suivante.
+- Sans fiche Google reliée : page inchangée. Organisation de démonstration : aucun appel.
+- Services `src/lib/google/fiche-edit.ts`, `src/lib/services/google-fiche-edit.ts` ; tests `google-fiche-edit` (unitaires et intégration, faux Google). Aucune migration.
+
+## [0.303.0] — 10/12/2026 — Avis Google : réponses à la minute, lien d'avis automatique, tous les anciens avis
+
+### Modifié (Jonas, 10/12/2026 : accès Google Business Profile accordé, fiche Le Soleil d'Or reliée, 1 000 avis lus à la première lecture ; « Réputation mettre en page de 20 pour éviter d'avoir une grosse page »)
+- **Reprise des anciens avis** (`syncGoogleReviews`, `listReviews` avec `pageToken`) : une lecture s'arrête à 1 000 avis (20 pages de 50) ; le jeton de page Google est gardé (`backfillToken` dans la connexion de l'établissement) et chaque synchronisation suivante (environ toutes les 30 minutes, ou « Synchroniser maintenant ») lit 1 000 avis plus loin, jusqu'au dernier (`backfillDone`). Les nouveaux avis restent lus à chaque passage.
+- Fiche lue avant cette version (moins d'avis dans ALTAIR que le total donné par Google, sans jeton) : relue une fois depuis le début pour obtenir le jeton, puis reprise. Jeton refusé : nouvel essai aux lectures suivantes, arrêt après 3 échecs (message « Import des anciens avis interrompu »).
+- Pas de réponse automatique sur un ancien avis : la publication automatique ne vise que les avis postérieurs à son activation (inchangé).
+- **Réputation** : 20 avis par page, « Avis 1 à 20 sur N » et boutons Précédent / Suivant (comme Commander) ; filtres et thème gardés d'une page à l'autre.
+- **Réponses à la minute** (Jonas : « je reçois un avis, répond automatiquement à la minute près ») : délai avant publication réglé en **minutes** (0 à 10 080, 0 = sans attendre), par note ; les avis Google sont lus et les réponses dues publiées **chaque minute** (boucle `googleReviewsTick` à part du planificateur de 15 minutes, verrou PostgreSQL propre) au lieu de toutes les 30 minutes. Réglages enregistrés avant (en heures) relus en minutes. Plage de publication 8 h – 22 h inchangée.
+- **Lien et QR code d'avis** (Jonas : « mettre directement le lien car je t'ai partagé ma fiche au lieu de recopier ») : le lien « laisser un avis » est repris de la fiche Google reliée (Business Information, `metadata.newReviewUri`), au choix de la fiche puis à chaque relecture ; il passe avant un lien collé à la main (gardé pour une fiche non reliée). Carte d'avis et PDF utilisent le même lien.
+- Connexion Google : la liste « Fiche Google » montre la fiche enregistrée (elle repassait à « Aucune » après Enregistrer).
+- Tests : `google-reviews-reprise` (intégration, faux Google paginé, 2 300 avis), e2e Réputation. Aucune migration.
+
+## [0.302.0] — 10/12/2026 — Base Achats : fournisseurs, mercuriales et prix par établissement
+
+### Ajouté (Jonas, 10/12/2026 : « différencier les établissements inscrits avec chacun sa mercuriale et ses fournisseurs et prix » ; maquette validée, choix « Oui, prix copiés au départ »)
+- Produits : catalogue commun inchangé (sans doublon). Fournisseurs, mercuriales et prix : par établissement inscrit (compte abonné à Achats).
+- Admin ALTAIR › Base Achats › Fournisseurs et prix : pastilles **Établissement** en haut (Tous / chaque établissement) ; sur chaque fournisseur, une pastille par établissement pour l'ajouter ou le retirer (retiré = masqué pour ce compte, comme « Masquer pour… » v0.288, historique gardé) ; établissement choisi : chaque prix affiche le prix de cet établissement (« propre à … » ou « prix de la base ») et **Prix pour …** l'enregistre (vide = revenir au prix de la base).
+- Migration 0179 : table `platform_offer_account_prices` (RLS). Absent = prix de la base, copié au départ pour chaque établissement (rien ne change le jour de la mise en ligne). Quand la base change, un établissement qui a son propre prix le garde ; la référence et le conditionnement suivent.
+- **Mercuriale par établissement** (Fournisseur › Importer une mercuriale, fournisseur de la base) : cases « Pour quel(s) établissement(s) ? ». Cochés : seuls leurs prix changent (ramenés au conditionnement de la base), un nouveau prix leur est réservé, un nouveau produit entre dans le catalogue commun ; les établissements cochés utilisent ce fournisseur. Aucun coché : comme avant, prix de la base pour tous.
+- Services `setSupplierForAccount`, `setAccountOfferPrice`, `supplierAccounts`, `accountsBySupplier` (`src/lib/services/platform-catalog-suppliers.ts`) ; tests `platform-account-prices` (intégration).
+- Limite : l'unité est le compte ; deux établissements d'un même compte partagent fournisseurs et prix (numéros client déjà séparés, v0.296).
+## [0.301.0] — 10/12/2026 — Achats : panier tout dans l'écran du téléphone
+
+### Modifié (Jonas, 10/12/2026 : « mettre réception avec bouton pas afficher comme ça et rendre tout sur l'écran du mobile pour minimaliste et éviter d'avoir à bouger »)
+- **Date de livraison du panier** (`/achats/catalogue`, `shop.tsx`) : un seul bouton « Livraison ven. 11/12 » ; touché, il ouvre seulement les jours livrables du fournisseur (4 par ligne), le choix le referme. La grille de 14 jours avec jours barrés et la phrase d'aide disparaissent.
+- **Plus de défilement horizontal** : la grille du panier passe en `grid-cols-1` (minmax(0,1fr)) avec `min-w-0` ; un nom long (fournisseur ou récapitulatif, en `truncate`) élargissait toute la colonne au-delà de l'écran.
+- Ligne produit : nom et prix en haut, conditionnement · prix unitaire sur une ligne, boutons − / + dessous (tient dans 375 px).
+- Un seul en-tête « ← Mon panier » : le titre « Commander » est masqué quand le panier est ouvert (`:root:has([data-cart]) [data-module-header]`).
+- Messages raccourcis (numéro client manquant, « Ajouter un commentaire ») ; l'encart Recommandation n'apparaît que s'il manque un produit proposé.
+- e2e : panier au téléphone sans défilement horizontal avec un nom très long, jours fermés tant que le bouton n'est pas touché. Aucune migration.
+
+## [0.300.0] — 10/12/2026 — Achats : frais de livraison par fournisseur et TVA 20 %
+
+### Ajouté (Jonas, 10/12/2026 : « 20% mais me laisser choisir pour chaque fournisseur si oui ou non frais de livraison et combien »)
+- Admin ALTAIR › Base Achats › fiche fournisseur : frais de livraison **Aucun**, **Montant fixe** ou **Montant fixe, offerts à partir de…** (champ « Offerts dès (€ HT) », enregistré en deux paliers : le montant puis 0 € dès le seuil). Les paliers importés restent modifiables tels quels. Propagation aux restaurants inchangée (champ par champ).
+- **TVA des frais de livraison à 20 %** (`DELIVERY_FEE_VAT_RATE`, `orderVat(lignes, frais)`) : ajoutée au taux 20 % sur la commande et sur le bon PDF ; le TOTAL TTC s'affiche et s'imprime maintenant aussi quand il y a des frais.
+- Tests unitaires `product-vat` (TVA des frais, formulaire `feeForm` dans `src/lib/purchasing/delivery-fee-form.ts`). Aucune migration.
 
 ## [0.299.0] — 09/12/2026 — ALTAIR, idée originale de Jonas depuis 2021
 

@@ -32,7 +32,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   if (!data) notFound();
   const { order: o, supplier, lines, invoice } = data;
   // TVA par taux d'après le taux de chaque produit (v0.290) ; un produit sans taux rend la TVA incomplète.
-  const vat = orderVat(lines.map((l) => ({ lineHt: l.line.lineHt, vatRate: l.vatRate })));
+  const vat = orderVat(lines.map((l) => ({ lineHt: l.line.lineHt, vatRate: l.vatRate })), o.deliveryFeeHt);
   const status = o.status as OrderStatus;
   const canManage = hasPermission(s.ctx, "purchases.manage");
   let catalog: CatalogRow[] = [], others: CatalogRow[] = [];
@@ -119,7 +119,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               {vat.rates.map((r) => <span key={r.rate} className="contents" data-order-vat={r.label}><dt className="text-muted">TVA {r.label} sur {formatEUR(r.ht)}</dt><dd className="num text-right">{formatEUR(r.vat)}</dd></span>)}
               {vat.missing > 0
                 ? <><dt className="text-warning" data-order-vat-missing>TVA et total TTC</dt><dd className="text-right text-warning">Donnée manquante : {vat.missing} produit{vat.missing > 1 ? "s" : ""} sans taux de TVA</dd></>
-                : lines.length > 0 && <><dt className="font-semibold">Total commandé TTC{Money.of(o.deliveryFeeHt).isZero() ? "" : " (hors TVA des frais de livraison)"}</dt><dd className="num text-right font-semibold" data-order-ttc>{formatEUR(Money.of(o.totalHt).add(vat.vat))}</dd></>}
+                : lines.length > 0 && <><dt className="font-semibold">Total commandé TTC</dt><dd className="num text-right font-semibold" data-order-ttc>{formatEUR(Money.of(o.totalHt).add(vat.vat))}</dd></>}
               {o.receivedHt && <><dt className="font-semibold">Livré HT (hors frais)</dt><dd className="num text-right font-semibold">{formatEUR(Money.of(o.receivedHt))}</dd></>}
             </dl>
             {o.comment && <p className="mt-3 text-sm text-muted">Commentaire : {o.comment}</p>}

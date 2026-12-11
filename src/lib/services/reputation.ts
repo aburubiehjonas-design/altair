@@ -11,7 +11,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext, type Role } from "@/lib/auth/permissions";
 import {
-  IMMEDIATE_WINDOW_DAYS, REPLY_DELAY_DAYS, REVIEW_SOURCES, buildReplyDraft, establishmentReviewStats, findForbiddenWords, isReplyAction, isTheme, levelOf, monthlyRatings,
+  IMMEDIATE_WINDOW_DAYS, REPLY_DELAY_DAYS, reviewAlertsEnabled, REVIEW_SOURCES, buildReplyDraft, establishmentReviewStats, findForbiddenWords, isReplyAction, isTheme, levelOf, monthlyRatings,
   parseReviewsCsv, reputationPeriod, reviewFingerprint, reviewStats, sourceLabel, themeStats, themesOf, type EffectivePolicy, type Level, type ReplyAction, type ReputationPeriodCode, type ReviewSource,
 } from "@/lib/reputation/rules";
 import { averageDaysFigure, countFigure, isIsoDay, percentFigure, ratingFigure, type FigureOpts } from "@/lib/reports/closing";
@@ -21,6 +21,7 @@ import { notify } from "./feedback";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { isValidAssignee, reputationPolicyFor, reviewAssignees, reviewRecipients } from "./reputation-policy";
 import { requireEstablishment, resolveEstablishmentScope } from "./scope";
+import { establishmentConnection, googleReviewUri } from "./google-connection";
 
 export class ReviewError extends Error {}
 const V = schema.reviews;
@@ -92,6 +93,7 @@ export async function applyReviewRules(tx: Tx, ctx: AccessContext, establishment
     byAction.set(a, [...(byAction.get(a) ?? []), r.id]);
   }
   for (const [a, ids] of byAction) await tx.update(V).set({ ruleAction: a }).where(and(eq(V.organizationId, ctx.organizationId), inArray(V.id, ids)));
+  if (!reviewAlertsEnabled()) return out;
   const since = minusDays(today, IMMEDIATE_WINDOW_DAYS);
   const recent = rows.filter((r) => r.reviewedOn >= since && r.reviewedOn <= today);
   const toAlert = recent.filter((r) => out.actions.get(r.id) === "alerte");
@@ -293,7 +295,9 @@ export async function getSettings(ctx: AccessContext, establishmentId: string, d
   assertPermission(ctx, "reviews.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const [s] = await dbx.select().from(schema.reputationSettings).where(eq(schema.reputationSettings.establishmentId, establishmentId));
-  return { reviewUrl: s?.reviewUrl ?? null, signature: s?.signature ?? null };
+  // Fiche Google reliée : son lien « laisser un avis » est repris tel quel (v0.303) ; le lien collé à la main sert sinon.
+  const googleReviewUrl = googleReviewUri(await establishmentConnection(ctx.organizationId, establishmentId, dbx));
+  return { reviewUrl: googleReviewUrl ?? s?.reviewUrl ?? null, googleReviewUrl, manualReviewUrl: s?.reviewUrl ?? null, signature: s?.signature ?? null };
 }
 
 export async function saveSettings(ctx: AccessContext, establishmentId: string, input: { reviewUrl?: string | null; signature?: string | null }, dbx: DB = defaultDb) {
@@ -323,7 +327,7 @@ export async function lateNegativeReviews(ctx: AccessContext, establishmentIds: 
  * même ; ensuite, lateNegativeReviews prend le relais (aucun doublon).
  */
 export async function immediateReviewAlerts(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb) {
-  if (!establishmentIds.length) return [];
+  if (!establishmentIds.length || !reviewAlertsEnabled()) return [];
   return dbx.select({ id: V.id, establishmentId: V.establishmentId, rating: V.rating, source: V.source, author: V.author, reviewedOn: V.reviewedOn }).from(V)
     .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, establishmentIds), isNull(V.repliedAt), eq(V.ruleAction, "alerte"),
       gt(V.reviewedOn, minusDays(today, REPLY_DELAY_DAYS)), lte(V.reviewedOn, today)))

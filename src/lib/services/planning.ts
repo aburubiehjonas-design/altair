@@ -17,12 +17,13 @@ import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type Clo
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
 import { hourBankBalances, hourBankEnabled } from "./hour-bank";
 import { renderMonthPlanningXlsx } from "@/lib/team/planning-month-xlsx";
+import { monthSignatures } from "./planning-signatures";
 import { gridStyle, renderMonthPlanningPdf, type MonthGridCell, type MonthGridGroup, type MonthGridRow } from "@/lib/team/planning-month-pdf";
 import { fmtCents, monthDeductions } from "./payroll-deductions";
 import { publicHolidayOn } from "@/lib/forecast/calendar";
 import { writeAudit } from "./audit";
 import { dispatchNotification } from "./notification-center";
-import { activeMailConfig, enqueueMail } from "./mail";
+import { activeMailConfig, teamMailConfig, enqueueMail } from "./mail";
 import { requireEstablishment } from "./scope";
 import { assertPeriodOpen } from "./period-guard";
 
@@ -193,6 +194,85 @@ export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = de
     await markChanged(tx, ctx, a.est, a.a.date);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "absence.remove", entityType: "employee", entityId: a.a.employeeId, before: a.a });
   });
+}
+
+/* ───────── Absences en favori et repos prérempli (v0.318) ───────── */
+
+/** Absences proposées en favori au-dessus de la grille (glisser sur une case), dans l'ordre de la liste des types. */
+export async function planningFavoriteAbsences(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [e] = await dbx.select({ fav: schema.establishments.planningFavoriteAbsences }).from(schema.establishments)
+    .where(and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)));
+  const fav = new Set(e?.fav ?? []);
+  return ABSENCE_KINDS.filter((k) => fav.has(k.code)).map((k) => k.code);
+}
+
+/** Ajoute ou retire une absence des favoris du planning d'un établissement. */
+export async function setPlanningFavoriteAbsence(ctx: AccessContext, establishmentId: string, kind: string, on: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!ABSENCE_KINDS.some((k) => k.code === kind)) throw new PlanningError("Type d'absence inconnu.");
+  const before = await planningFavoriteAbsences(ctx, establishmentId, dbx);
+  const after = ABSENCE_KINDS.map((k) => k.code).filter((c) => (c === kind ? on : before.includes(c)));
+  if (after.length > 12) throw new PlanningError("12 absences en favori au maximum.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.establishments).set({ planningFavoriteAbsences: after })
+      .where(and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.favorite_absences", entityType: "establishment", entityId: establishmentId, before, after });
+  });
+  return after;
+}
+
+/**
+ * Préremplit le repos hebdomadaire d'une semaine (v0.318, demande du porteur du 11/12) : chaque jour marqué « indisponible »
+ * dans les disponibilités de la fiche salarié reçoit un « Repos hebdomadaire », s'il n'a ni shift ni absence et que le salarié
+ * est sous contrat ce jour-là. Chaque jour n'est traité qu'une fois (table planning_rest_prefills) : un repos déplacé ou supprimé
+ * n'est jamais reposé. Rien n'est prérempli avant la semaine en cours, ni dans un mois clos, ni pour qui ne gère pas le planning.
+ */
+export async function prefillWeeklyRest(ctx: AccessContext, establishmentId: string, anyDate: string, opts: { today: string }, dbx: DB = defaultDb) {
+  if (!hasPermission(ctx, "team.manage")) return 0;
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const monday = mondayOf(isoDate.parse(anyDate)), sunday = addDays(monday, 6);
+  if (monday < mondayOf(isoDate.parse(opts.today))) return 0;
+  try { await openPeriod(dbx, ctx, establishmentId, { from: monday, to: sunday }); } catch { return 0; }
+  const A = schema.employeeAvailabilities;
+  const off = await dbx.select({ employeeId: A.employeeId, weekday: A.weekday }).from(A)
+    .innerJoin(schema.employees, eq(schema.employees.id, A.employeeId))
+    .where(and(eq(A.organizationId, ctx.organizationId), eq(A.status, "indisponible"), eq(schema.employees.establishmentId, establishmentId), isNull(schema.employees.archivedAt)));
+  if (!off.length) return 0;
+  const ids = [...new Set(off.map((o) => o.employeeId))];
+  const days = weekDates(monday);
+  const P = schema.planningRestPrefills;
+  const [done, contracts, shiftRows, absences] = await allFor(dbx, [
+    () => dbx.select({ employeeId: P.employeeId, date: P.date }).from(P).where(and(inArray(P.employeeId, ids), gte(P.date, monday), lte(P.date, sunday))),
+    () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
+    () => dbx.select({ employeeId: schema.shifts.employeeId, date: schema.shifts.date }).from(schema.shifts)
+      .where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.employeeId, ids), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))),
+    () => dbx.select({ employeeId: schema.planningAbsences.employeeId, date: schema.planningAbsences.date }).from(schema.planningAbsences)
+      .where(and(inArray(schema.planningAbsences.employeeId, ids), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday)))]);
+  const key = (e: string | null, d: string) => `${e}|${d}`;
+  const handled = new Set(done.map((x) => key(x.employeeId, x.date)));
+  const busy = new Set([...shiftRows, ...absences].map((x) => key(x.employeeId, x.date)));
+  const todo: { employeeId: string; date: string; outcome: "pose" | "ignore" }[] = [];
+  for (const o of off) {
+    const date = days[o.weekday - 1];
+    if (!date || handled.has(key(o.employeeId, date))) continue;
+    if (!contracts.some((c) => c.employeeId === o.employeeId && isActiveOn(c, date))) continue;
+    todo.push({ employeeId: o.employeeId, date, outcome: busy.has(key(o.employeeId, date)) ? "ignore" : "pose" });
+  }
+  if (!todo.length) return 0;
+  const placed = todo.filter((t) => t.outcome === "pose");
+  await dbx.transaction(async (tx) => {
+    await tx.insert(P).values(todo.map((t) => ({ organizationId: ctx.organizationId, ...t }))).onConflictDoNothing();
+    if (placed.length) {
+      await tx.insert(schema.planningAbsences).values(placed.map((t) => ({ organizationId: ctx.organizationId, employeeId: t.employeeId, date: t.date, kind: "repos_hebdo", part: "journee", note: "Prérempli selon les disponibilités", createdBy: ctx.userId })))
+        .onConflictDoNothing();
+      await markChanged(tx, ctx, establishmentId, monday);
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "absence.prefill_rest", entityType: "establishment", entityId: establishmentId, after: { monday, days: placed } });
+    }
+  });
+  return placed.length;
 }
 
 /**
@@ -423,7 +503,7 @@ export async function saveDayNote(ctx: AccessContext, establishmentId: string, d
 
 /** Planning dépublié : chaque salarié qui l'avait reçu est prévenu qu'il n'est plus valable (une nouvelle version suivra). */
 async function notifyWithdrawn(tx: Tx, organizationId: string, establishmentId: string, monday: string, team: string | null = null) {
-  const cfg = await activeMailConfig(organizationId, tx);
+  const cfg = await teamMailConfig(organizationId, tx);
   if (!cfg) return 0;
   const sunday = addDays(monday, 6);
   const [ss, abs, emps] = await allFor(tx, [
@@ -441,7 +521,7 @@ async function notifyWithdrawn(tx: Tx, organizationId: string, establishmentId: 
 }
 
 async function notifyWeek(tx: Tx, organizationId: string, establishmentId: string, monday: string, changed: boolean, team: string | null = null) {
-  const cfg = await activeMailConfig(organizationId, tx);
+  const cfg = await teamMailConfig(organizationId, tx);
   const sunday = addDays(monday, 6);
   const [ss, abs, emps] = await allFor(tx, [
     () => tx.select().from(schema.shifts).where(and(eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))).orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
@@ -735,6 +815,8 @@ export const templateSchema = z.object({
   breakMinutes: z.union([z.number(), z.string()]).optional().transform((v) => (v === undefined || v === "" ? 0 : Number(v))).refine((v) => Number.isInteger(v) && v >= 0 && v <= 240, "Pause entre 0 et 240 minutes"),
   tag: z.string().trim().max(30).optional().nullable().transform((v) => v || null),
   color: z.string().optional().nullable().transform((v) => (v ? v : null)).refine((v) => v === null || isShiftColor(v), "Couleur inconnue"),
+  /** Repas sur place compris (v0.318), de 0 à 3. */
+  meals: z.union([z.number(), z.string()]).optional().transform((v) => (v === undefined || v === "" ? 0 : Number(v))).refine((v) => Number.isInteger(v) && v >= 0 && v <= 3, "Repas : de 0 à 3"),
 }).superRefine((s, ctx) => {
   if (s.startTime === s.endTime) ctx.addIssue({ code: "custom", path: ["endTime"], message: "La fin doit différer du début" });
   else if (s.breakMinutes >= span(s).end - span(s).start) ctx.addIssue({ code: "custom", path: ["breakMinutes"], message: "La pause dépasse la durée du shift" });
@@ -797,7 +879,7 @@ export async function addShiftFromTemplate(ctx: AccessContext, templateId: strin
   assertPermission(ctx, "team.manage");
   const t = await loadTemplate(ctx, templateId, dbx);
   const base = { establishmentId: t.establishmentId, employeeId: target.employeeId ?? null, team: target.employeeId ? null : (target.team ?? t.team), date: target.date, tag: t.tag ?? t.name, color: t.color };
-  const first = { ...base, startTime: t.startTime, endTime: t.endTime, breakMinutes: t.breakMinutes };
+  const first = { ...base, startTime: t.startTime, endTime: t.endTime, breakMinutes: t.breakMinutes, meals: t.meals };
   if (!t.resumeStart || !t.resumeEnd) return createShift(ctx, first, dbx);
   return (await createSplitShift(ctx, first, { startTime: t.resumeStart, endTime: t.resumeEnd }, dbx))[0];
 }
@@ -966,6 +1048,16 @@ export async function monthPlanningData(ctx: AccessContext, establishmentId: str
   if (hasPermission(ctx, "team.sensitive")) {
     const ded = await monthDeductions(ctx, [establishmentId], month, dbx);
     for (const x of rows) { const d = ded.get(x.id); x.row.acompte = d?.acompte ? fmtCents(d.acompte) : ""; x.row.saisie = d?.saisie ? fmtCents(d.saisie) : ""; }
+  }
+  // v0.323 : signature du mois par salarié (dernière colonne + page de preuve), demande de Jonas du 11/12 (contrôle URSSAF).
+  const sigs = await monthSignatures(ctx, rows.map((x) => x.id), month, dbx);
+  const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(" ", " à ");
+  for (const x of rows) {
+    const g = sigs.get(x.id);
+    if (!g) continue;
+    const label = g.status === "signe" ? `Signé le ${g.signedAt!.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" })}`
+      : g.status === "partiel" ? `Partiel ${g.weeksSigned}/${g.weeksTotal} sem.` : g.status === "a_resigner" ? "À re-signer" : g.status === "non_signe" ? "Non signé" : "-";
+    x.row.signature = { status: g.status, label, png: g.png, periods: g.periods.map((q) => ({ label: q.label, signedAt: at(q.signedAt) })) };
   }
   // Groupes par poste (intitulé du contrat, sinon l'équipe), rangés par équipe puis par poste.
   const groups: MonthGridGroup[] = [];

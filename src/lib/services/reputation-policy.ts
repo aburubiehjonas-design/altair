@@ -7,7 +7,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, memberSubject, type AccessContext, type Role } from "@/lib/auth/permissions";
-import { ReputationPolicyError, parsePolicyInput, resolvePolicy, findForbiddenWords, type EffectivePolicy, type PolicyRow } from "@/lib/reputation/rules";
+import { ReputationPolicyError, checkTemplate, parsePolicyInput, resolvePolicy, findForbiddenWords, type EffectivePolicy, type Level, type LevelKey, type PolicyRow } from "@/lib/reputation/rules";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -135,6 +135,40 @@ export async function saveReputationPolicy(ctx: AccessContext, input: Reputation
       before: { ...(rowOf(before) ?? {}), ...(signature ? { signature: signature.before } : {}) },
       after: { ...rowOf(row), ...(signature ? { signature: signature.after } : {}) },
     });
+    return row!;
+  });
+}
+
+/**
+ * Page « Règles de réponses » simplifiée (v0.329, Jonas 11/12/2026) : une réponse par note, 5 ★ à 1 ★, publiée telle quelle.
+ * N'écrit que les textes de l'établissement : action, mots-clés, ton, langue, mots interdits, alertes et signature déjà
+ * enregistrés restent intacts. Texte vide = réponse écrite par ALTAIR (règles héritées).
+ */
+export async function saveReplyTexts(ctx: AccessContext, establishmentId: string, texts: Partial<Record<LevelKey, string>>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const where = and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId));
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(P).where(where).for("update");
+    const eff = (await reputationPolicyFor(ctx, [establishmentId], tx)).get(establishmentId)!;
+    const levels: PolicyRow["levels"] = { ...(before?.levels ?? {}) };
+    for (const k of ["5", "4", "3", "2", "1"] as LevelKey[]) {
+      if (!(k in texts)) continue;
+      const text = (texts[k] ?? "").replace(/\r\n/g, "\n").trim();
+      const own = levels[k];
+      if (text) {
+        checkTemplate(text, Number(k));
+        const bad = findForbiddenWords(text, eff.forbiddenWords);
+        if (bad.length) throw new ReputationPolicyError(`La réponse ${k} ★ contient un mot interdit : « ${bad[0]} ».`);
+        levels[k] = { ...(own ?? {}), action: own?.action ?? eff.levels[Number(k) as Level].action, template: text };
+      } else if (own) levels[k] = { ...own, template: null };
+    }
+    const values = { levels, updatedBy: ctx.userId, updatedAt: new Date() };
+    const [row] = before
+      ? await tx.update(P).set(values).where(eq(P.id, before.id)).returning()
+      : await tx.insert(P).values({ ...values, organizationId: ctx.organizationId, establishmentId }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review.policy", entityType: "establishment", entityId: establishmentId,
+      before: rowOf(before) ?? {}, after: rowOf(row) ?? {} });
     return row!;
   });
 }

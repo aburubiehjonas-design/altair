@@ -2,11 +2,13 @@ import { D } from "@/lib/finance";
 import { NET_UNITS, PACK_CHOICES } from "@/lib/services/platform-catalog";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Select } from "@/components/ui/primitives";
-import { deleteCatalogOfferAction, saveCatalogOfferAction, setCatalogOfferRestaurantsAction } from "./actions";
+import { deleteCatalogOfferAction, saveCatalogOfferAction, setAccountOfferPriceAction, setCatalogOfferRestaurantsAction } from "./actions";
 
 export type CatalogOffer = {
   id: string; supplierId: string; itemId: string; itemName: string; itemUnit: string; supplierRef: string | null; label: string | null;
   priceHt: string; contentQuantity: string; packLabel: string | null; netQuantity: string | null; netUnit: string | null; restricted: boolean; restaurantIds: string[];
+  /** Prix propre à l'établissement choisi (v0.302) ; null = prix de la base. */
+  accountPriceHt?: string | null;
 };
 export type Client = { id: string; name: string };
 
@@ -28,7 +30,7 @@ export function offerSummary(o: CatalogOffer) {
  * Un prix de la mercuriale d'un fournisseur, modifiable en détail (v0.259, demande du porteur du 07/12/2026) : prix HT,
  * conditionnement, contenu, poids ou volume et son unité, référence ; et les restaurants qui peuvent l'utiliser.
  */
-export function OfferEditor({ o, title, clients }: { o: CatalogOffer; title: string; clients: Client[] }) {
+export function OfferEditor({ o, title, clients, account = null }: { o: CatalogOffer; title: string; clients: Client[]; account?: Client | null }) {
   const packs = [...PACK_CHOICES, ...(o.packLabel && !(PACK_CHOICES as readonly string[]).includes(o.packLabel) ? [o.packLabel] : [])];
   const chosen = new Set(o.restaurantIds);
   return (
@@ -38,11 +40,24 @@ export function OfferEditor({ o, title, clients }: { o: CatalogOffer; title: str
           <p className="font-medium">{title}{o.restricted && <Badge tone="info" className="ml-2">{o.restaurantIds.length} restaurant{o.restaurantIds.length > 1 ? "s" : ""}</Badge>}</p>
           <p className="text-xs text-muted">{offerSummary(o)}</p>
         </div>
-        <p className="num font-semibold">{price(o.priceHt)} € HT</p>
+        {account ? (
+          <p className="num text-right font-semibold" data-offer-account-price>{price(o.accountPriceHt ?? o.priceHt)} € HT
+            <span className="block text-[11px] font-normal text-muted">{o.accountPriceHt ? `propre à ${account.name} · base ${price(o.priceHt)} €` : "prix de la base"}</span></p>
+        ) : <p className="num font-semibold">{price(o.priceHt)} € HT</p>}
         <ActionForm action={deleteCatalogOfferAction} submit="Retirer" hidden={{ id: o.id }} confirm={`Retirer le prix de « ${title} » ?`} buttonClass="text-xs font-medium text-danger hover:underline" className="space-y-0" />
       </div>
+      {account && (
+        <details className="mt-1" data-offer-account-edit>
+          <summary className="cursor-pointer text-xs font-medium text-accent">Prix pour {account.name}</summary>
+          <ActionForm action={setAccountOfferPriceAction} submit="Enregistrer" hidden={{ id: o.id, org: account.id }} className="mt-2 flex flex-wrap items-end gap-2 space-y-0"
+            buttonClass="h-9 rounded-lg bg-accent px-3 text-xs font-semibold text-white">
+            <label className={field}>Prix HT (€) pour {account.name}<Input name="priceHt" inputMode="decimal" defaultValue={o.accountPriceHt ? price(o.accountPriceHt) : ""} placeholder={price(o.priceHt)} className="h-9 w-32" /></label>
+            <span className="pb-2 text-xs text-muted">Vide = prix de la base ({price(o.priceHt)} €)</span>
+          </ActionForm>
+        </details>
+      )}
       <details className="mt-1 group" data-offer-edit>
-        <summary className="cursor-pointer text-xs font-medium text-accent">Modifier</summary>
+        <summary className="cursor-pointer text-xs font-medium text-accent">{account ? "Modifier le prix de la base" : "Modifier"}</summary>
         <ActionForm action={saveCatalogOfferAction} submit="Enregistrer" hidden={{ id: o.id, supplierId: o.supplierId, itemId: o.itemId }} className="mt-2 space-y-2"
           buttonClass="h-9 rounded-lg bg-accent px-3 text-xs font-semibold text-white">
           <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-7">

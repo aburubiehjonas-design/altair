@@ -178,4 +178,10 @@ describe("Centrale d'achat réservée à l'administration ALTAIR (v0.233)", () =
     for (const h of ["/achats/catalogue", "/achats/receptions", "/achats/appareils", "/achats/commandes"]) expect(admin).not.toContain(h);
     expect(achats({ centralPurchasing: true })).toContain("/achats/catalogue"); // centrale avec restaurants (démonstration) : inchangé
   });
+
+  it("RH & Planning : la ligne « RH » est tout en bas (porteur, 10/12/2026)", async () => {
+    const { categoriesFor } = await import("@/lib/shell/categories");
+    const rh = categoriesFor([], ["planning", "rh-suivi", "rh", "pointeuse"]).find((c) => c.code === "rh")!;
+    expect(rh.entries.map((e) => e.href)).toEqual(["/planning", "/equipe", "/pointeuse", "/rh"]);
+  });
 });

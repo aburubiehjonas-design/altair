@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { FileDown, MessageSquare, RotateCcw, Save, TrendingUp, Undo2 } from "lucide-react";
+import { FileDown, MessageSquare, Redo2, RotateCcw, Save, TrendingUp, Undo2 } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import {
-  ROUNDINGS, SEASONS, bumpAllPrices, parseEuroChange, cleanEdits, cssFont, isEdited, isPrice, itemText,
+  ROUNDINGS, SEASONS, bumpAllPrices, parseEuroChange, cleanEdits, cssFont, cssFontName, isEdited, isPrice, itemText,
   type CardEdits, type CardItem, type Rounding,
 } from "@/lib/carte/rules";
 import { applyCardChat, CHAT_EXAMPLES, type ChatChoice } from "@/lib/carte/chat";
@@ -13,6 +13,8 @@ import { saveMenuCardAction } from "./actions";
 type Page = { n: number; w: number; h: number; rotate: number };
 export type CardEditorProps = {
   id: string; title: string; season: string; edits: CardEdits; layout: CardLayout; items: CardItem[]; pages: Page[]; canManage: boolean;
+  /** Polices d'origine de la carte à essayer pour chaque police du PDF (v0.312). */
+  fontStacks?: Record<string, string[]>;
 };
 type ChatLine = { who: "moi" | "altair"; text: string; choices?: ChatChoice[]; undo?: boolean };
 
@@ -27,6 +29,8 @@ export function CardEditor(p: CardEditorProps) {
   const [edits, setEdits] = useState<CardEdits>(p.edits);
   const [layout, setLayout] = useState<CardLayout>(p.layout);
   const [history, setHistory] = useState<{ edits: CardEdits; layout: CardLayout }[]>([]);
+  // v0.312 : modifications annulées, que « Rétablir » remet ; vidée dès qu'une nouvelle modification est faite.
+  const [future, setFuture] = useState<{ edits: CardEdits; layout: CardLayout }[]>([]);
   const [chat, setChat] = useState<ChatLine[]>([]);
   const [ask, setAsk] = useState("");
   const [title, setTitle] = useState(p.title);
@@ -63,7 +67,7 @@ export function CardEditor(p: CardEditorProps) {
   }, [dirty]);
 
   const open = (it: CardItem) => { if (!p.canManage) return; setActive(it.id); setDraft(itemText(it, edits)); };
-  const remember = () => setHistory((h) => [...h.slice(-49), { edits, layout }]);
+  const remember = () => { setHistory((h) => [...h.slice(-49), { edits, layout }]); setFuture([]); };
   const commit = () => {
     if (!active) return;
     const v = draft.replace(/\s+/g, " ").trim();
@@ -80,9 +84,34 @@ export function CardEditor(p: CardEditorProps) {
   const undo = () => {
     const last = history.at(-1);
     if (!last) return;
+    setFuture((f) => [...f.slice(-49), { edits, layout }]);
     setEdits(last.edits); setLayout(last.layout); setHistory((h) => h.slice(0, -1));
-    setChat((c) => [...c, { who: "altair", text: "Dernière modification annulée." }]);
+    setActive(null);
   };
+  const redo = () => {
+    const next = future.at(-1);
+    if (!next) return;
+    setHistory((h) => [...h.slice(-49), { edits, layout }]);
+    setEdits(next.edits); setLayout(next.layout); setFuture((f) => f.slice(0, -1));
+    setActive(null);
+  };
+  const keys = useRef({ undo, redo });
+  keys.current = { undo, redo };
+  useEffect(() => {
+    if (!p.canManage) return;
+    // Ctrl+Z / Cmd+Z annule, Ctrl+Y ou Ctrl+Maj+Z rétablit (hors champ de saisie, qui garde son propre retour arrière).
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || el?.closest("input, textarea, select, [contenteditable]")) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) { e.preventDefault(); keys.current.undo(); }
+      else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); keys.current.redo(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [p.canManage]);
+  const faces = useMemo(() => [...new Set(Object.values(p.fontStacks ?? {}).flat())].map((ref) =>
+    `@font-face{font-family:"${cssFontName(ref)}";src:url("/ma-carte/${p.id}/police?ref=${encodeURIComponent(ref)}") format("truetype");font-weight:100 900;font-style:normal italic;font-display:swap}`).join(""), [p.fontStacks, p.id]);
   const send = (text: string) => {
     const t = text.replace(/\s+/g, " ").trim();
     if (!t) return;
@@ -131,7 +160,14 @@ export function CardEditor(p: CardEditorProps) {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-4" data-card-pages>
-        {p.canManage && <p className="text-sm text-muted">Cliquez sur un texte de la carte pour le changer. Entrée pour valider, Échap pour annuler.</p>}
+        {faces && <style>{faces}</style>}
+        {p.canManage && (
+          <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 bg-canvas/95 py-1 backdrop-blur" data-card-history>
+            <button type="button" className={small} onClick={undo} disabled={!history.length} title="Annuler (Ctrl+Z)" data-card-undo-bar><Undo2 className="size-4" aria-hidden />Annuler</button>
+            <button type="button" className={small} onClick={redo} disabled={!future.length} title="Rétablir (Ctrl+Y)" data-card-redo><Redo2 className="size-4" aria-hidden />Rétablir</button>
+            <p className="text-sm text-muted">Cliquez sur un texte de la carte pour le changer. Entrée pour valider, Échap pour annuler.</p>
+          </div>
+        )}
         {p.pages.map((pg) => (
           <div key={pg.n} className="relative w-full overflow-hidden rounded-md border border-border bg-white shadow-sm" style={{ containerType: "inline-size", aspectRatio: `${pg.w} / ${pg.h}` }} data-card-page={pg.n}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -142,7 +178,7 @@ export function CardEditor(p: CardEditorProps) {
             {ops.texts.filter((t) => t.page === pg.n).map((t) => (
               <span key={`t${t.id}`} aria-hidden data-card-drawn={t.state}
                 className={`pointer-events-none absolute whitespace-nowrap rounded-[2px] ${t.state === "added" ? "bg-success/15 ring-1 ring-success/50" : t.state === "edited" ? "bg-accent/10 ring-1 ring-accent/40" : ""}`}
-                style={{ left: cq(t.x, pg.w), top: cq(t.y - t.size * 0.86, pg.w), color: t.color, ...cssFont(t.font), fontSize: cq(t.size, pg.w), lineHeight: 1 }}>
+                style={{ left: cq(t.x, pg.w), top: cq(t.y - t.size * 0.86, pg.w), color: t.color, ...cssFont(t.font, p.fontStacks), fontSize: cq(t.size, pg.w), lineHeight: 1 }}>
                 {t.text}
               </span>
             ))}
@@ -161,7 +197,7 @@ export function CardEditor(p: CardEditorProps) {
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape") { e.preventDefault(); setActive(null); } }}
                     className="absolute z-10 rounded-sm border-0 px-0 outline outline-2 outline-accent"
                     style={{ left: pct(left, pg.w), top: pct(box.y, pg.h), width: pct(Math.min(iw, pg.w - left), pg.w), height: pct(box.h, pg.h), background: it.bg, color: it.color,
-                      ...cssFont(it.font), fontSize: cq(it.size, pg.w), lineHeight: 1, textAlign: it.align ?? "left" }} />
+                      ...cssFont(it.font, p.fontStacks), fontSize: cq(it.size, pg.w), lineHeight: 1, textAlign: it.align ?? "left" }} />
                 );
               }
               return (

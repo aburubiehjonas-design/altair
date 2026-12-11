@@ -31,6 +31,14 @@ export interface GoogleEstConfig {
   /** Chiffres de la fiche (API Performance et Information), relevés au plus toutes les 12 heures (v0.293). */
   insights?: GoogleInsights | null;
   insightsError?: string | null;
+  /** Reprise des avis plus anciens que les 1 000 premiers : jeton de page Google où la prochaine lecture reprend (v0.303). */
+  /** Lien « laisser un avis » donné par Google au choix de la fiche (v0.303) ; relu ensuite avec la fiche (insights.info). */
+  reviewUri?: string | null;
+  backfillToken?: string | null;
+  /** Vrai quand tous les avis anciens ont été lus (ou la reprise arrêtée sur erreur). */
+  backfillDone?: boolean;
+  backfillError?: string | null;
+  backfillFailures?: number;
 }
 
 /** Application Google d'ALTAIR déclarée sur le serveur (identifiants, adresse publique, chiffrement). */
@@ -104,3 +112,10 @@ export async function connectManagers(dbx: DB | Tx, organizationId: string) {
 
 /** Message d'erreur sûr (tronqué, jamais de jeton). */
 export const safeError = (e: unknown) => (e instanceof GoogleError ? e.message : "Erreur technique pendant l'échange avec Google.").slice(0, 300);
+
+/** Lien « laisser un avis » de la fiche Google reliée (le plus récent connu), ou null (v0.303). */
+export const googleReviewUri = (c: { publicConfig: unknown; status: string } | null) => {
+  if (!c || c.status === "disabled") return null;
+  const cfg = (c.publicConfig ?? {}) as GoogleEstConfig;
+  return cfg.insights?.info?.reviewUri ?? cfg.reviewUri ?? null;
+};

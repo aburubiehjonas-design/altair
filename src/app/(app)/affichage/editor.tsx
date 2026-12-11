@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Download, FileDown, ImagePlus, Save, Sparkles } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import {
-  ALIGNS, ALIGN_LABELS, BLEEDS, blockBoxes, FIELD_LABELS, FIELD_MAX, MIN_PRINT_DPI, FONT_FACE_CSS, POSTER_FIELDS, POSTER_FONTS, POSTER_FORMATS, cssWeight, fontFile, PX_DPI, SIZE_UNITS, SOCIAL_FORMATS, socialByCode, socialFormat, customSizeSchema, layoutPoster,
+  ALIGNS, ALIGN_LABELS, BLEEDS, blockBoxes, FIELD_LABELS, FIELD_MAX, MIN_PRINT_DPI, FONT_FACE_CSS, POSTER_FIELDS, POSTER_FONTS, POSTER_FONT_GROUPS, POSTER_FORMATS, isPosterFont, cssWeight, fontFile, PX_DPI, SIZE_UNITS, SOCIAL_FORMATS, socialByCode, socialFormat, customSizeSchema, layoutPoster,
   parseFields, photoDpi, placeholdersLeft, posterFileName, printable, sheetLayout, textWidth, toMm, trimSize,
   type Bleed, type CustomSize, type Orientation, type PhotoMode, type PosterColors, type PosterField, type PosterFields, type PosterFont, type PosterFormat, type PosterOp, type PosterStyle, type SizeUnit, type Movable,
 } from "@/lib/affichage/rules";
@@ -414,25 +414,28 @@ export function PosterEditor(p: PosterEditorProps) {
               ))}
             </div>
             <button type="button" className={small} onClick={() => patchStyle({ colors: { ...p.brand } })}>Couleurs de ma charte</button>
-            <fieldset className="space-y-1.5" data-poster-fonts>
-              <legend className="text-sm font-medium">Police des textes</legend>
-              <div className="flex flex-wrap gap-1.5">
-                {(Object.keys(POSTER_FONTS) as PosterFont[]).map((f) => (
-                  <button key={f} type="button" className={pill(style.font === f)} aria-pressed={style.font === f} onClick={() => patchStyle({ font: f })}
-                    style={{ fontFamily: POSTER_FONTS[f].css }} data-font={f}>{POSTER_FONTS[f].label}</button>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset className="space-y-1.5" data-poster-title-font>
-              <legend className="text-sm font-medium">Police du titre</legend>
-              <div className="flex flex-wrap gap-1.5">
-                <button type="button" className={pill(!style.fontTitre)} aria-pressed={!style.fontTitre} onClick={() => patchStyle({ fontTitre: undefined })}>Comme les textes</button>
-                {(Object.keys(POSTER_FONTS) as PosterFont[]).filter((f) => f !== style.font).map((f) => (
-                  <button key={f} type="button" className={pill(style.fontTitre === f)} aria-pressed={style.fontTitre === f} onClick={() => patchStyle({ fontTitre: f })}
-                    style={{ fontFamily: POSTER_FONTS[f].css }} data-title-font={f}>{POSTER_FONTS[f].label}</button>
-                ))}
-              </div>
-            </fieldset>
+            {/* v0.313 : polices en liste déroulante (Jonas : « les polices dans menu déroulant »), chaque nom écrit dans sa police. */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1" data-poster-fonts>
+              <div><Label htmlFor="aff-police">Police des textes</Label>
+                <Select id="aff-police" value={style.font} onChange={(e) => { if (isPosterFont(e.target.value)) patchStyle({ font: e.target.value }); }}
+                  style={{ fontFamily: POSTER_FONTS[style.font].css }} data-font-select>
+                  {POSTER_FONT_GROUPS.map((g) => (
+                    <optgroup key={g.label} label={g.label}>
+                      {g.fonts.map((f) => <option key={f} value={f} style={{ fontFamily: POSTER_FONTS[f].css }}>{POSTER_FONTS[f].label}</option>)}
+                    </optgroup>
+                  ))}
+                </Select></div>
+              <div data-poster-title-font><Label htmlFor="aff-police-titre">Police du titre</Label>
+                <Select id="aff-police-titre" value={style.fontTitre ?? ""} onChange={(e) => { const v = e.target.value; patchStyle({ fontTitre: isPosterFont(v) ? v : undefined }); }}
+                  style={{ fontFamily: POSTER_FONTS[style.fontTitre ?? style.font].css }} data-title-font-select>
+                  <option value="">Comme les textes</option>
+                  {POSTER_FONT_GROUPS.map((g) => (
+                    <optgroup key={g.label} label={g.label}>
+                      {g.fonts.filter((f) => f !== style.font).map((f) => <option key={f} value={f} style={{ fontFamily: POSTER_FONTS[f].css }}>{POSTER_FONTS[f].label}</option>)}
+                    </optgroup>
+                  ))}
+                </Select></div>
+            </div>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Alignement des textes">
               {ALIGNS.map((a) => <button key={a} type="button" className={pill(style.align === a)} aria-pressed={style.align === a} onClick={() => patchStyle({ align: a })}>{ALIGN_LABELS[a]}</button>)}
             </div>

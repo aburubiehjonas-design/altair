@@ -11,7 +11,7 @@ import { normalizeAllergens } from "@/lib/recipes/allergens";
 import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, EXPENSE_CATEGORIES, Money, addDays, compatibleUnits, convertQuantity, valueStock, type DataStatus, type Figure, type Reliability, type ValuationInput, type ValuationMethod } from "@/lib/finance";
+import { CONTENT_UNITS, D, EXPENSE_CATEGORIES, Money, addDays, compatibleUnits, isMeasureUnit, convertQuantity, valueStock, type DataStatus, type Figure, type Reliability, type ValuationInput, type ValuationMethod } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { PURCHASE_UNITS } from "./purchases";
@@ -44,6 +44,11 @@ export const productSchema = z.object({
   storageZone: optText(60),
   packLabel: optText(40),
   packSize: decimalStr("Contenance du conditionnement", 4).refine((v) => v === null || new D(v).gt(0), "Contenance du conditionnement invalide"),
+  /** Contenance d'une unité achetée au compte (v0.327, ex. 1 bouteille = 75 cl). Absent = inchangé ; vide = retirée. */
+  netQuantity: z.string().optional().nullable().transform((v) => (v === undefined ? undefined : v ? v.replace(/\s/g, "").replace(",", ".") : null))
+    .refine((v) => v == null || (/^\d{1,9}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)), "Volume ou poids d'une unité invalide (ex. 75)"),
+  netUnit: z.string().optional().nullable().transform((v) => (v === undefined ? undefined : v || null))
+    .refine((v) => v == null || (CONTENT_UNITS as readonly string[]).includes(v), "Unité de contenance invalide (L, cl, ml, kg ou g)"),
   defaultSupplierId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Fournisseur invalide"),
   supplierRef: optText(60),
   /** Absent = inchangé ; vide = retiré. */
@@ -56,7 +61,11 @@ export const productSchema = z.object({
   allergenTraces: z.array(z.string()).max(14).optional().default([]).transform((v) => normalizeAllergens(v)),
   /** Allergènes vérifiés sur l'étiquette ou la fiche du fournisseur. Absent = inchangé (remis à zéro si les allergènes changent). */
   allergensVerified: z.boolean().optional(),
-}).transform((d) => ({ ...d, allergenTraces: d.allergenTraces.filter((c) => !d.allergens.includes(c)) }));
+}).transform((d) => {
+  // Un produit suivi en kg ou en L n'a pas de contenance : 1 kg vaut déjà 1 kg.
+  const net = d.netQuantity === undefined ? {} : isMeasureUnit(d.unit) || !d.netQuantity || !d.netUnit ? { netQuantity: null, netUnit: null } : { netQuantity: d.netQuantity, netUnit: d.netUnit };
+  return { ...d, ...net, allergenTraces: d.allergenTraces.filter((c) => !d.allergens.includes(c)) };
+});
 export type ProductInput = z.input<typeof productSchema>;
 
 async function checkSupplier(ctx: AccessContext, id: string | null, dbx: DB) {
@@ -168,6 +177,29 @@ export async function setProductFamily(ctx: AccessContext, id: string, family: s
     await tx.update(schema.purchaseItems).set({ family: value, updatedAt: new Date() }).where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.update", entityType: "purchase_item", entityId: id, before, after: { family: value } });
     return value;
+  });
+}
+
+/**
+ * Enregistre la contenance d'une unité achetée au compte (1 bouteille = 75 cl), depuis la fiche technique (v0.327).
+ * Vide = retirée (la contenance lue dans le nom reprend alors le relais).
+ */
+export async function setProductContent(ctx: AccessContext, id: string, quantity: string, unit: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  if (!isUuid(id)) throw new ProductError("Produit introuvable.");
+  const q = quantity.replace(/\s/g, "").replace(",", ".");
+  const clear = !q;
+  if (!clear && (!/^\d{1,9}(\.\d{1,4})?$/.test(q) || new D(q).lte(0))) throw new ProductError("Volume ou poids invalide (ex. 75).");
+  if (!clear && !(CONTENT_UNITS as readonly string[]).includes(unit)) throw new ProductError("Unité invalide (L, cl, ml, kg ou g).");
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select({ unit: schema.purchaseItems.unit, netQuantity: schema.purchaseItems.netQuantity, netUnit: schema.purchaseItems.netUnit })
+      .from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+    if (!before) throw new ProductError("Produit introuvable.");
+    if (isMeasureUnit(before.unit)) throw new ProductError(`Produit suivi en ${before.unit} : pas de contenance à indiquer.`);
+    const after = clear ? { netQuantity: null, netUnit: null } : { netQuantity: new D(q).toFixed(4), netUnit: unit };
+    await tx.update(schema.purchaseItems).set({ ...after, updatedAt: new Date() }).where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.update", entityType: "purchase_item", entityId: id, before: { netQuantity: before.netQuantity, netUnit: before.netUnit }, after });
+    return after;
   });
 }
 

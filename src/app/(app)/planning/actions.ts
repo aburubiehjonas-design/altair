@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PlanningError, addShiftFromTemplate, createShift, createSplitShift, deleteShiftsById, moveAbsences, deleteShift, deleteShiftTemplate, deleteShifts, duplicateWeek, moveShift, removeAbsence, saveDayNote, saveShiftTemplate, setAbsence, setWeekBudget, setWeekPublished, unvalidateShift, updateShift, validateDay, validateShift } from "@/lib/services/planning";
+import { PlanningError, addShiftFromTemplate, setPlanningFavoriteAbsence, createShift, createSplitShift, deleteShiftsById, moveAbsences, deleteShift, deleteShiftTemplate, deleteShifts, duplicateWeek, moveShift, removeAbsence, saveDayNote, saveShiftTemplate, setAbsence, setWeekBudget, setWeekPublished, unvalidateShift, updateShift, validateDay, validateShift } from "@/lib/services/planning";
 import { addDays, mondayOf } from "@/lib/team/planning";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
@@ -273,11 +273,21 @@ export async function addFromTemplateAction(_p: ActionState, f: FormData): Promi
 export async function saveTemplateAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    await saveShiftTemplate(s.ctx, str(f, "id") || null, { establishmentId: str(f, "establishmentId"), name: str(f, "name"), team: str(f, "team"), startTime: str(f, "startTime"), endTime: str(f, "endTime"), resumeStart: str(f, "resumeStart"), resumeEnd: str(f, "resumeEnd"), breakMinutes: str(f, "breakMinutes"), tag: str(f, "tag"), color: str(f, "color") });
+    await saveShiftTemplate(s.ctx, str(f, "id") || null, { establishmentId: str(f, "establishmentId"), name: str(f, "name"), team: str(f, "team"), startTime: str(f, "startTime"), endTime: str(f, "endTime"), resumeStart: str(f, "resumeStart"), resumeEnd: str(f, "resumeEnd"), breakMinutes: str(f, "breakMinutes"), tag: str(f, "tag"), color: str(f, "color"), meals: str(f, "meals") });
   } catch (e) { return toError(e); }
   revalidatePath("/planning");
   revalidatePath("/planning/modeles");
   return { status: "success", message: "Shift prédéfini enregistré.", fieldErrors: {} };
+}
+
+/** Ajoute ou retire une absence des favoris du planning (v0.318). */
+export async function toggleFavoriteAbsenceAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("team.manage");
+  const on = str(f, "on") === "1";
+  try { await setPlanningFavoriteAbsence(s.ctx, str(f, "establishmentId"), str(f, "kind"), on); } catch (e) { return toError(e); }
+  revalidatePath("/planning");
+  revalidatePath("/planning/modeles");
+  return { status: "success", message: on ? "Ajoutée aux favoris." : "Retirée des favoris.", fieldErrors: {} };
 }
 
 export async function deleteTemplateAction(_p: ActionState, f: FormData): Promise<ActionState> {

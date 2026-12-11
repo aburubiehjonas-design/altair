@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
-import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogOfferRestaurants, setOfferHiddenRestaurants, setSupplierHiddenRestaurants, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogManager, fillCatalogVat, updateCatalogItem } from "@/lib/services/platform-catalog";
+import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogOfferRestaurants, setOfferHiddenRestaurants, setSupplierHiddenRestaurants, setSupplierForAccount, setAccountOfferPrice, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogItemsFamily, setCatalogManager, fillCatalogVat, updateCatalogItem } from "@/lib/services/platform-catalog";
+import { setFamilyIcon } from "@/lib/services/platform-family-icons";
 import type { FormState } from "@/components/ui/action-form";
 
 /** Chaque action relit le droit en base (super-administrateur ou responsable des achats) ; sinon « introuvable ». */
@@ -63,9 +64,16 @@ export async function setCatalogManagerAction(_p: FormState, f: FormData): Promi
 
 const text = (f: FormData, k: string) => String(f.get(k) ?? "");
 function supplierValues(f: FormData): CatalogSupplierInput {
-  const mode = text(f, "deliveryFeeMode") || "none";
+  let mode = text(f, "deliveryFeeMode") || "none";
   let tiers: { from: string; fee: string }[] | null = null;
   try { tiers = mode === "tiers" ? JSON.parse(text(f, "deliveryFeeTiers") || "[]") : null; } catch { tiers = null; }
+  // « Montant fixe, offerts à partir de… » (v0.300) = deux paliers : le montant jusqu'au seuil, puis 0 €.
+  if (mode === "free_from") {
+    const amount = text(f, "deliveryFeeFixed").trim(), from = text(f, "deliveryFeeFreeFrom").trim();
+    if (!amount) throw new PlatformActionError("Indiquez le montant des frais de livraison.");
+    if (!from) throw new PlatformActionError("Indiquez à partir de quel montant HT la livraison est offerte.");
+    mode = "tiers"; tiers = [{ from: "0", fee: amount }, { from, fee: "0" }];
+  }
   return {
     name: text(f, "name"), family: text(f, "family"), defaultCategory: (text(f, "defaultCategory") || "food") as CatalogSupplierInput["defaultCategory"],
     orderEmail: text(f, "orderEmail"), email: text(f, "email"), phone: text(f, "phone"), siret: text(f, "siret"), addressLine: text(f, "addressLine"), postalCode: text(f, "postalCode"), city: text(f, "city"),
@@ -85,6 +93,17 @@ export async function setCatalogSupplierHiddenAction(_p: FormState, f: FormData)
   const a = await manager();
   const hidden = f.get("hidden") === "1";
   try { await setCatalogSupplierHidden(a.userId, text(f, "id"), hidden, a.meta); return done(hidden ? "Masqué : plus proposé aux nouveaux abonnés." : "De nouveau proposé aux nouveaux abonnés."); } catch (e) { return fail(e); }
+}
+/** Pastille d'un établissement sur un fournisseur (v0.302) : l'utilise ou non. */
+export async function setSupplierForAccountAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  const use = f.get("use") === "1";
+  try { await setSupplierForAccount(a.userId, text(f, "id"), text(f, "org"), use, a.meta); return done(use ? "Fournisseur ajouté à cet établissement, avec ses prix." : "Fournisseur retiré de cet établissement (historique gardé)."); } catch (e) { return fail(e); }
+}
+/** Prix propre à un établissement (v0.302) ; vide = prix de la base. */
+export async function setAccountOfferPriceAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  try { await setAccountOfferPrice(a.userId, text(f, "id"), text(f, "org"), { priceHt: text(f, "priceHt") }, a.meta); return done(text(f, "priceHt").trim() ? "Prix de cet établissement enregistré." : "Cet établissement suit de nouveau le prix de la base."); } catch (e) { return fail(e); }
 }
 export async function deleteCatalogSupplierAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await manager();
@@ -173,5 +192,26 @@ export async function cutoutPhotosAction(_p: FormState): Promise<FormState> {
     revalidatePath("/", "layout");
     const parts = [`${r.done} photo${r.done > 1 ? "s" : ""} détourée${r.done > 1 ? "s" : ""}`, r.kept ? `${r.kept} gardée${r.kept > 1 ? "s" : ""} telle${r.kept > 1 ? "s" : ""} quelle${r.kept > 1 ? "s" : ""} (produit mal reconnu)` : null, r.failed ? `${r.failed} en erreur` : null].filter(Boolean).join(", ");
     return { status: r.failed && !r.done ? "error" : "success", message: `${parts}. ${st.left ? `Il en reste ${st.left} : relancez le bouton.` : "Toutes les photos sont traitées."}` };
+  } catch (e) { return fail(e); }
+}
+
+/** Icône d'une famille de produits (v0.308) : enregistrée dès le choix, visible chez tous les restaurants. */
+export async function setFamilyIconAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  try {
+    await setFamilyIcon(a.userId, { family: String(f.get("family") ?? ""), icon: String(f.get("icon") ?? "") }, a.meta);
+    revalidatePath("/achats/catalogue"); revalidatePath("/achats/mercuriales");
+    return done(f.get("icon") ? "Icône enregistrée." : "Icône automatique rétablie.");
+  } catch (e) { return fail(e); }
+}
+
+/** Ranger les produits cochés dans une même famille (v0.315). */
+export async function setCatalogItemsFamilyAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await manager();
+  const ids = f.getAll("ids").map(String);
+  try {
+    const r = await setCatalogItemsFamily(a.userId, ids, String(f.get("family") ?? ""), a.meta);
+    revalidatePath("/achats/catalogue");
+    return done(`${r.changed} produit${r.changed > 1 ? "s" : ""} rangé${r.changed > 1 ? "s" : ""} dans « ${r.family ?? "Sans famille"} ».${restos(r.restaurants)}`);
   } catch (e) { return fail(e); }
 }

@@ -1,0 +1,39 @@
+import { SiteLink as Link } from "@/components/site/link";
+import { AltairWordmark } from "@/components/brand/logo";
+import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
+import { CURRENT_RELEASE } from "@/lib/releases";
+import { MODULE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
+
+/** Pied de page du site public : plan complet, mentions de marque (© 2021, origine), version en ligne. */
+export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
+  const cols: { title: string; links: { href: string; label: string }[] }[] = [
+    { title: "Écosystème", links: [...MODULE_LINKS, PAGES.ecosysteme] },
+    { title: "Solutions", links: [PAGES.metiers, PAGES.groupes, PAGES.demonstration] },
+    { title: "Comparer", links: [PAGES.comparateur, PAGES.calculateur, PAGES.pourquoi] },
+    { title: "ALTAIR", links: [PAGES.securite, PAGES.faq, { href: "/login", label: "Connexion" }, ...(signupOpen ? [{ href: "/inscription", label: "Inscription gratuite" }] : []), { href: "/cgu", label: "Conditions d'utilisation" }, { href: "/confidentialite", label: "Confidentialité" }] },
+  ];
+  return (
+    <footer className="ink st-night border-t border-white/10">
+      <div className="st-wrap grid gap-12 py-16 lg:grid-cols-[1.2fr_2fr]">
+        <div>
+          <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="inline-block"><AltairWordmark /></Link>
+          <p className="mt-5 max-w-xs font-display text-xl font-semibold leading-snug text-white">Un seul écosystème. Une seule interface. Zéro abonnement.</p>
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/60" data-brand-origin>{ALTAIR_ORIGIN}</p>
+        </div>
+        <nav aria-label="Pied de page" className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+          {cols.map((c) => (
+            <div key={c.title}>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">{c.title}</p>
+              <ul className="mt-4 space-y-2.5">
+                {c.links.map((l) => <li key={l.href}><Link href={l.href} className="text-sm text-white/75 hover:text-white">{l.label}</Link></li>)}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      </div>
+      <div className="border-t border-white/10">
+        <p className="st-wrap py-5 text-xs text-white/50">{ALTAIR_COPYRIGHT} · version {CURRENT_RELEASE.version} · Les marques citées dans les comparaisons appartiennent à leurs propriétaires.</p>
+      </div>
+    </footer>
+  );
+}

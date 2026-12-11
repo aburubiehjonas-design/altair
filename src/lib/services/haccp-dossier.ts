@@ -18,6 +18,9 @@ import { correctiveSourceLabel } from "@/lib/haccp/automation";
 import { decisionLabel, getReceptionControl, listEquipment, listReadings, listReceptionControls } from "./haccp";
 import { listChecklistRuns, listCleaningRecords, listOilChecks } from "./haccp-routines";
 import { listProductTemperatures, listTraces } from "./haccp-trace";
+import { listCoolings } from "./haccp-cooling";
+import { coolingSummaryText, dangerExitText } from "@/lib/haccp/cooling-text";
+import { sortCurve } from "@/lib/haccp/cooling";
 import { requireEstablishment } from "./scope";
 
 const MAX_DAYS = 366;
@@ -50,13 +53,14 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
   const ids = [establishmentId];
   // Une ligne de plus que le plafond : permet de détecter une liste incomplète au lieu de la présenter comme le total.
   const limit = maxRows + 1;
-  const [equipment, readings, receptions, cleaning, checklists, oils, traces, productTemps] = await Promise.all([
+  const [equipment, readings, receptions, cleaning, checklists, oils, traces, productTemps, coolings] = await Promise.all([
     listEquipment(ctx, ids, { includeArchived: true }, dbx), listReadings(ctx, ids, period, { limit }, dbx), listReceptionControls(ctx, ids, period, dbx, limit),
     listCleaningRecords(ctx, ids, period, dbx, limit), listChecklistRuns(ctx, ids, period, dbx, limit), listOilChecks(ctx, ids, period, dbx, limit),
-    listTraces(ctx, ids, period, { limit }, dbx), listProductTemperatures(ctx, ids, period, { limit }, dbx),
+    listTraces(ctx, ids, period, { limit }, dbx), listProductTemperatures(ctx, ids, period, { limit, excludeKind: "refroidissement" }, dbx),
+    listCoolings(ctx, ids, period, { limit }, dbx),
   ]);
   const tooMany = [["relevés de température", readings], ["contrôles à réception", receptions], ["nettoyage", cleaning], ["listes de contrôle", checklists],
-    ["huiles de friture", oils], ["traçabilité", traces], ["températures produit", productTemps]].filter(([, rows]) => (rows as unknown[]).length > maxRows).map(([label]) => label as string);
+    ["huiles de friture", oils], ["traçabilité", traces], ["températures produit", productTemps], ["refroidissements", coolings]].filter(([, rows]) => (rows as unknown[]).length > maxRows).map(([label]) => label as string);
   if (tooMany.length) throw new HaccpError(`Trop d'enregistrements sur la période pour un seul dossier (${tooMany.join(", ")} : plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`);
   const PV = schema.pestControlVisits;
   const pests = await dbx.select({ v: PV, provider: schema.pestControlContracts.providerName, cert: schema.pestControlContracts.certibiocideNumber }).from(PV)
@@ -70,6 +74,7 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
   const counts = [
     { label: "Relevés de température", n: readings.length, nc: nc(readings.map((r) => r.reading)) },
     { label: "Contrôles à réception", n: receptions.length, nc: nc(receptions.map((r) => r.control)) },
+    { label: "Refroidissements rapides", n: coolings.length, nc: nc(coolings.map((r) => r.row)) },
     { label: "Températures produit", n: productTemps.length, nc: nc(productTemps.map((r) => r.row)) },
     { label: "Huiles de friture", n: oils.length, nc: nc(oils.map((r) => r.check)) },
     { label: "Nettoyage", n: cleaning.length, nc: 0 },
@@ -108,7 +113,13 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
         lines.map((l) => join(l.label, receptionCategoryLabel(l.category), l.temperature ? t(l.temperature) : null, l.dlc ? `DLC ${fr(l.dlc)}` : null, l.lotNumber ? `lot ${l.lotNumber}` : null, l.conform ? null : "NON CONFORME")).join("\n"),
         join(decisionLabel(c.decision), c.correctiveAction, c.comment) + cancelled(c), by]) }] : [none("réceptions")]),
 
-    { kind: "heading", text: "Températures produit (refroidissement, remise en température, cuisson)" },
+    { kind: "heading", text: "Refroidissement rapide : courbe mesurée (règle : de 63 °C à moins de 10 °C en 2 h au plus)" },
+    ...(coolings.length ? [{ kind: "table" as const, columns: [{ label: "Début", width: 1.8 }, { label: "Produit, méthode", width: 2.6 }, { label: "Mesures (heure, T°, étape)", width: 3.2 }, { label: "Zone de danger quittée", width: 2 }, { label: "Résultat, action", width: 2.4 }, { label: "Par", width: 1.4 }],
+      rows: asc(coolings).map(({ row: p, curve, by, endBy }) => [fmtDateTime(p.startAt), `${p.productLabel}\n${coolingSummaryText(p)}`,
+        sortCurve(curve).map((x) => `${fmtDateTime(x.at).slice(-5)} ${t(x.temp)}${x.kind === "debut" ? " départ" : x.kind === "fin" ? " fin" : ""}${x.note ? ` (${x.note})` : ""}${x.by ? ` · ${x.by}` : ""}`).join("\n"),
+        dangerExitText(p), join(ok(p.conform), p.correctiveAction, p.comment) + cancelled(p), endBy && endBy !== by ? `${by}\nfin : ${endBy}` : by]) }] : [none("refroidissements")]),
+
+    { kind: "heading", text: "Températures produit (remise en température, contrôle à cœur)" },
     ...(productTemps.length ? [{ kind: "table" as const, columns: [{ label: "Début", width: 2 }, { label: "Produit, type", width: 3 }, { label: "Départ", width: 1, align: "right" as const }, { label: "Fin", width: 2.2 }, { label: "Résultat, action", width: 3 }, { label: "Par", width: 1.4 }],
       rows: asc(productTemps).map(({ row: p, by }) => [fmtDateTime(p.startAt), `${p.productLabel}\n${productTempKindLabel(p.kind)}`, t(p.startTemp),
         p.endAt ? `${t(p.endTemp)} à ${fmtDateTime(p.endAt).slice(-5)} (${Math.round((new Date(p.endAt).getTime() - new Date(p.startAt).getTime()) / 60_000)} min)` : p.status === "en_cours" ? "en cours" : "-",

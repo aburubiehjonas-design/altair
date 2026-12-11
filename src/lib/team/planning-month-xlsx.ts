@@ -6,7 +6,7 @@
  * une demi-case dans Excel : la case prend la couleur de l'absence et le texte « ½ ».
  */
 import { strToU8, zipSync } from "fflate";
-import { GRID_CODES, fmtCount, gridStyle, gridSummary, type MonthGridInput } from "./planning-month-pdf";
+import { GRID_CODES, SIGNATURE_TONE, fmtCount, gridStyle, gridSummary, type MonthGridInput } from "./planning-month-pdf";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
   // eslint-disable-next-line no-control-regex
@@ -53,7 +53,7 @@ const NAVY = "#0C3974", RED = "#C42F33", MUTED = "#73737A", BAND = "#F4F0E6", WE
 
 export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
   const st = styles();
-  const { legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules, hasMeals, mealsAll, hasAdvance, hasSeizure } = gridSummary(p);
+  const { legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules, hasMeals, mealsAll, hasAdvance, hasSeizure, hasSignature, allRows } = gridSummary(p);
   const nd = p.days.length;
   // Colonnes : A salarié, B contrat, puis les jours, Heures, Jours trav., [Bande], un total par code.
   // v0.267 : puis [Repas AN], [Acompte], [Saisie sur salaire] avant les totaux par code.
@@ -61,7 +61,9 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
   const cMeal = cBank + (hasBank ? 1 : 0), cAdv = cMeal + (hasMeals ? 1 : 0), cSeiz = cAdv + (hasAdvance ? 1 : 0);
   const cCnt = (k: number) => cSeiz + (hasSeizure ? 1 : 0) + k;
   const PAYBG = "#FFF6E8", PAYFG = "#7A4B00";
-  const last = cCnt(countCols.length) - 1;
+  // v0.323 : dernière colonne « Signature salarié » (texte : signé le…, partiel, non signé).
+  const cSig = cCnt(countCols.length);
+  const last = cSig - (hasSignature ? 0 : 1);
   const monday = (i: number) => i > 0 && p.days[i - 1]!.weekday === "D";
 
   const rows: string[] = [];
@@ -99,6 +101,7 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
     ...(hasAdvance ? [{ c: cAdv, v: "Acompte", s: head({ fg: PAYFG, bg: PAYBG, size: 8 }) }] : []),
     ...(hasSeizure ? [{ c: cSeiz, v: "Saisie sur salaire", s: head({ fg: PAYFG, bg: PAYBG, size: 8 }) }] : []),
     ...countCols.map((c, k) => ({ c: cCnt(k), v: c.code, s: head({ fg: c.fg, bg: c.bg }) })),
+    ...(hasSignature ? [{ c: cSig, v: "Signature salarié", s: head({ fg: NAVY, bg: BAND, size: 8 }) }] : []),
   ], 30);
 
   for (const g of p.groups) {
@@ -126,6 +129,7 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
         ...(hasAdvance ? [{ c: cAdv, v: x.acompte ?? "", s: st.id({ border: true, bold: true, align: "right", fg: PAYFG }) }] : []),
         ...(hasSeizure ? [{ c: cSeiz, v: x.saisie ?? "", s: st.id({ border: true, bold: true, align: "right", fg: PAYFG }) }] : []),
         ...countCols.map((c, k) => ({ c: cCnt(k), v: num(rc.get(c.code) ?? 0), s: st.id({ border: true, bold: true, align: "center", fg: c.fg }) })),
+        ...(hasSignature ? [{ c: cSig, v: x.signature?.label ?? "", s: st.id({ border: true, bold: true, align: "center", size: 9, fg: x.signature ? SIGNATURE_TONE[x.signature.status] : MUTED }) }] : []),
       ]);
     }
   }
@@ -140,6 +144,7 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
     ...(hasAdvance ? [{ c: cAdv, v: null, s: tot }] : []),
     ...(hasSeizure ? [{ c: cSeiz, v: null, s: tot }] : []),
     ...countCols.map((c, k) => ({ c: cCnt(k), v: num(sum(c.code)), s: tot })),
+    ...(hasSignature ? [{ c: cSig, v: null, s: tot }] : []),
   ]);
   const lastTableRow = r;
 
@@ -162,12 +167,23 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
       { c: 2, v: `${l.label} : ${l.rule}`, s: st.id({ wrap: true }) }]);
     merges.push(`C${r}:${col(Math.min(last, 30))}${r}`);
   }
+  // Signatures des salariés (v0.323) : périodes signées, date et heure, pour un contrôle (URSSAF, inspection du travail).
+  if (hasSignature) {
+    r += 1; rows.push(`<row r="${r}"/>`);
+    row([{ c: 0, v: "Signatures des salariés (horaires du mois)", s: st.id({ bold: true, fg: NAVY, size: 11 }) }]);
+    for (const x of allRows) {
+      if (!x.signature) continue;
+      const per = (x.signature.periods ?? []).map((q) => `${q.label} : ${q.signedAt}`).join(" ; ");
+      row([{ c: 0, v: x.name, s: st.id({ bold: true }) }, { c: 1, v: `${x.signature.label}${per ? ` (${per})` : ""}`, s: st.id({ fg: SIGNATURE_TONE[x.signature.status] }) }]);
+      merges.push(`B${r}:${col(Math.min(last, 30))}${r}`);
+    }
+  }
   r += 1; rows.push(`<row r="${r}"/>`);
   row([{ c: 0, v: "Repères du droit du travail et de la CCN HCR (vérifiés le 08/12/2026) : le gestionnaire de paie confirme le traitement exact.", s: st.id({ fg: MUTED, size: 9 }) }]);
   r += 1; rows.push(`<row r="${r}"/>`);
   row([{ c: 0, v: `Heures : planifiées, pauses déduites ; réelles pour un shift validé. Colonnes de droite : nombre de jours par type dans le mois${hasBank ? " ; Bande d'heures : solde du compteur en fin de mois" : ""}. Document de gestion établi à partir du planning, pour préparer la paie. ALTAIR · ${p.generatedAt}`, s: st.id({ fg: MUTED, size: 9 }) }]);
 
-  const widths = [26, 8, ...p.days.map(() => 5.6), 9, 7, ...(hasBank ? [9] : []), ...(hasMeals ? [8] : []), ...(hasAdvance ? [11] : []), ...(hasSeizure ? [11] : []), ...countCols.map(() => 5)];
+  const widths = [26, 8, ...p.days.map(() => 5.6), 9, 7, ...(hasBank ? [9] : []), ...(hasMeals ? [8] : []), ...(hasAdvance ? [11] : []), ...(hasSeizure ? [11] : []), ...countCols.map(() => 5), ...(hasSignature ? [16] : [])];
   const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${col(last)}${r}"/><sheetViews><sheetView workbookViewId="0" zoomScale="90"><pane xSplit="2" ySplit="${headRow}" topLeftCell="C${headRow + 1}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/><cols>${widths.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.join("")}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : ""}<pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
   void lastTableRow;

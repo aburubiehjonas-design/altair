@@ -501,3 +501,66 @@
 - Contexte : le porteur veut un espace RH (CP en temps réel mois par mois, bande d'heures corrigeable et reportable, acomptes suivis, infos importantes).
 - Décision : `/rh` est un module du registre (`rh-suivi`, pack RH) ; tout est calculé à la lecture (`rh-overview.ts`, `src/lib/team/rh.ts`), rien n'est recopié. Les corrections et reports de la bande d'heures vivent dans `hour_bank_adjustments` (un report par salarié et par année, retiré au 31/12, ouvert au 1er janvier) et sont lus par `hourBankBalances`, donc par le planning et l'export. Le versement d'un acompte est une date (`paid_on`) sur la ligne existante.
 - Conséquences : aucune donnée en double ; les alertes ne bloquent rien (principe « il planifie librement ») ; les données sensibles (titre de séjour, visite médicale, acomptes) restent derrière team.sensitive.
+
+## ADR-248 — Reprise des anciens avis Google par jeton de page (v0.303, 10/12/2026)
+
+- Contexte : première vraie lecture (fiche Le Soleil d'Or) : 1 000 avis lus, limite d'une lecture (20 pages de 50). Les lectures suivantes ne prenaient que les avis modifiés depuis la dernière : les plus anciens n'arrivaient jamais.
+- Décision : garder le jeton de page Google (`backfillToken`) dans la configuration de la connexion de l'établissement ; chaque synchronisation lit d'abord les nouveaux avis, puis 1 000 avis plus loin. Fin quand Google ne renvoie plus de page (`backfillDone`). Fiche plus ancienne sans jeton : une relecture complète, seulement si ALTAIR a moins d'avis que le total Google.
+- Conséquences : aucune migration (jsonb) ; enregistrement idempotent par identifiant Google, donc une liste décalée entre deux lectures ne crée ni trou ni doublon. 3 échecs de suite arrêtent la reprise (K-388).
+- Même version : avis lus chaque minute dans une boucle à part (verrou PostgreSQL 74102027) pour publier « à la minute près » ; délai de publication stocké en minutes (`delayMinutes`, ancien `delayHours` converti à la lecture) ; lien d'avis = `metadata.newReviewUri` de la fiche reliée, prioritaire sur le lien collé.
+
+## ADR-249 — Sélecteur de restaurant de l'équipe ALTAIR = assistance auditée ; restaurants confiés par membre (v0.307, 10/12/2026)
+
+- Contexte : le porteur veut, depuis son compte ALTAIR, passer d'un restaurant inscrit à l'autre par le menu sous le logo, et donner à chaque membre de son équipe (RH, HACCP, Achats, Marketing…) sa connexion, ses modules et les restaurants qu'il lui confie, sans jamais le côté administrateur.
+- Décision : pas de second mécanisme d'accès. Choisir un client ouvre la session d'assistance existante (ADR-222 : session sur le propriétaire, `impersonator_user_id`, 2 h, bandeau, journal du client) ; passer d'un client à l'autre ferme l'une et ouvre l'autre ; « Mon compte » reprend la session gardée à part. Un membre de pôle voit les clients de ses modules, restreints par `users.platform_clients` (null = tous) ; en assistance, la vue du client est réduite à ses pôles et sans le socle Administration (`ModuleView.core = false`), vérifié à chaque requête (`currentSession`).
+- Conséquences : toute visite reste tracée dans le journal du client ; aucun droit de plateforme n'est porté par la session d'assistance ; l'unité confiée est le compte client (pas l'établissement) ; retirer un client à un membre ferme ses assistances en cours.
+
+## ADR-250 — Fiche publique : Google est la source quand la fiche est reliée (v0.304, 10/12/2026)
+
+- Contexte : le porteur veut voir et modifier sa fiche Google depuis Référencement, l'enregistrement changeant la fiche Google.
+- Décision : établissement relié = description, téléphone, site et horaires lus en direct chez Google (pas de copie gardée) ; à l'enregistrement, fiche ALTAIR enregistrée puis PATCH Google des seuls champs différents de la fiche relue juste avant. Nom, adresse, catégories en lecture seule. Établissement non relié : comportement d'avant.
+- Conséquences : un appel Google par affichage de la page ; un refus Google laisse la fiche ALTAIR enregistrée et le dit ; audit des champs envoyés (K-390).
+## ADR-251 — Site public : contenu en données, mouvement en CSS, prix sourcés, ouverture à Google (v0.310, 10/12/2026)
+**Contexte.** Jonas demande une refonte intégrale du site vitrine (niveau Apple), ouverte à Google pour accueillir des membres, autour de « 0 € à vie » et de l'entraide. Ses règles : rien d'inventé (fonctions, prix, avis, chiffres), modules masqués annoncés « Bientôt », aucun nombre de restaurants ou de membres affiché.
+**Décision.**
+- Le contenu vit dans `src/lib/site/` (`catalog.ts`, `competitors.ts`, `savings.ts`, `nav.ts`), sans dépendance : les pages l'affichent, les tests le vérifient (liens, captures, sources, modules en service = packs).
+- Prix des éditeurs : entiers en centimes, source et conditions obligatoires, date de relevé unique (`PRICES_CHECKED`) ; `cents: null` = « sur devis », exclu des calculs. Le calculateur n'utilise que des entiers.
+- Aucune bibliothèque d'animation : CSS (`src/app/decouvrir/site.css`, classes `st-*`) et un composant client (`SiteMotion`) pour l'apparition au défilement, la profondeur et le reflet. Framer Motion, GSAP et Three.js écartés : le résultat voulu tient en CSS, sans alourdir l'application ni la politique de sécurité de contenu.
+- Les apparitions ne masquent le contenu que si le script a démarré (classe `site-js` posée par un script à nonce) : sans script, tout est lisible.
+- Démonstration : composant client autonome à données fictives, sans requête. Le mode « Démonstration » de l'application (ADR-211) reste retiré.
+- Référencement : `robots: index` sur la mise en page `/decouvrir` seulement ; `robots.ts` n'autorise que `/`, `/decouvrir` et les images du site ; la mise en page racine garde `noindex`.
+**Conséquences.** Les captures de `public/site/` sont à refaire quand un écran change nettement (voir KNOWN_ISSUES). Remplace la décision du 01/12/2026 (page publique hors Google).
+
+## ADR-252 — Ma carte : réutiliser les polices embarquées du PDF (v0.312, 10/12/2026)
+- Contexte : Jonas, « il ne garde pas la police de base ». Les cartes (Canva) embarquent leurs polices en sous-ensembles TrueType avec table Unicode.
+- Décision : retenir pour chaque texte le nom de sa police dans le PDF (`CardFont.ref`), extraire le fichier de police avec pdf-lib, le réintégrer (sous-ensemble) dans l'export et le servir à l'éditeur (`@font-face`). Choix par texte : police d'origine si elle couvre tous les caractères, sinon même famille, sinon police standard. Écriture mot par mot (l'espace manque souvent dans le sous-ensemble).
+- Écarté : demander les fichiers de police à l'établissement (friction, licences), polices Google approchantes (pas fidèles).
+
+## ADR-253 — Affichage : 20 polices de plus, réduites sauf nom réservé (v0.313, 10/12/2026)
+- Polices Google Fonts sous OFL 1.1 (ou Apache 2.0) ; variables figées en 400 et 700 puis réduites au jeu WinAnsi (fontTools), comme en v0.275. Une police à « Reserved Font Name » n'est jamais modifiée : fichier fourni tel quel (sans gras dessiné). Polices variables à nom réservé (Lora, Raleway, Quicksand…) écartées pour ne pas livrer de fichiers lourds non figés.
+- Liste déroulante native (`<select>` avec groupes) plutôt qu'une liste maison : accessible, clavier et mobile ; le nom de chaque police y est écrit dans sa police quand le navigateur le permet.
+
+## ADR-254 — Repos hebdomadaire prérempli une seule fois par jour (v0.318, 11/12/2026)
+- Contexte : Jonas veut le repos posé d'avance sur les jours indisponibles de la fiche salarié, puis rester libre de le déplacer ou le supprimer.
+- Décision : de vraies absences `repos_hebdo` posées à l'ouverture du planning, et une trace par salarié et par jour (`planning_rest_prefills`, pose ou ignore) pour ne jamais reposer un repos retiré. Rien avant la semaine en cours, ni dans un mois clos, ni sur un jour déjà occupé.
+- Écarté : un repos « virtuel » calculé à l'affichage (pas déplaçable, absent des exports) ; un remplissage à l'enregistrement des disponibilités (semaines futures sans fin, contrats à venir).
+
+## ADR-255 — Étiqueteuse : Brother Smooth Print plutôt qu'un pilote ou le Bluetooth du navigateur (v0.319, 11/12/2026)
+- Contexte : Jonas veut « sélectionnez votre produit, appuyez, c'est imprimé » sur une Brother pro, depuis la tablette HACCP (application web).
+- Décision : deux modes réglés par appareil. Par défaut le PDF au format du rouleau (AirPrint, service d'impression Android, pilote), qui marche partout. En option l'application gratuite Brother Smooth Print, ouverte par le schéma `brotherwebprint://print` avec le lien du PDF signé (10 min) : un seul geste, Wi-Fi ou Bluetooth, QL-820NWB / QL-1110NWB.
+- Écarté : Web Bluetooth (absent de Safari sur iPad, et les QL parlent en Bluetooth classique, pas BLE) ; b-PAC (Windows seulement) ; SDK mobile Brother (application native à publier) ; impression réseau brute port 9100 (impossible depuis un navigateur).
+
+## ADR-256 — Boîte ALTAIR en secours pour les e-mails d'équipe (v0.323, 11/12/2026)
+- Contexte : « Envoyer à signer » n'envoyait rien à un restaurant sans boîte Gmail reliée ; Jonas a choisi que la boîte d'ALTAIR envoie à sa place, avec une limite par heure.
+- Décision : la ligne de file reste dans l'organisation du restaurant (isolation RLS), marquée `via = 'plateforme'` ; l'envoi lit les identifiants de la boîte de l'exploitant hors isolation (`withoutTenant`). Seuls les e-mails d'équipe et les bons de commande en profitent ; limites par restaurant (40/h, 150/j) et pour la plateforme (450/j).
+- Écarté : écrire la ligne dans l'organisation de la plateforme (refusé par la RLS depuis l'action du restaurant, et historique du restaurant vide) ; ouvrir la boîte ALTAIR aux campagnes et e-mails clients (risque de spam et de blocage de la boîte).
+
+## ADR-257 — Contenance sur le produit plutôt que densité (v0.327, 11/12/2026)
+- Contexte : Jonas veut doser en L et cl dans les fiches techniques avec un calcul automatique, alors que beaucoup de boissons s'achètent à la bouteille.
+- Décision : une contenance par unité de stock (`purchase_items.net_quantity`, `net_unit`), saisie ou lue dans le nom, qui relie la bouteille à son volume ; conversions seulement à l'intérieur d'une famille (poids ou volume). Une ligne non convertible a un coût « Donnée manquante » et la fiche ne s'enregistre pas.
+- Écarté : une densité par produit pour passer de kg à L (donnée rarement connue en cuisine, risque de coût faux) ; une contenance par ligne de fiche (à ressaisir dans chaque fiche, incohérences entre fiches).
+
+## ADR-258 — Avis : texte du porteur publié tel quel, anciens avis par la file de publication (v0.329, 11/12/2026)
+- Contexte : Jonas veut « une réponse type par note » publiée exactement, un interrupteur Automatique, et répondre d'un coup aux anciens avis, sans aperçu ni réglages (ton, langue, mots interdits, alertes).
+- Décision : un modèle renseigné devient la réponse complète (plus de salutation, formule ni signature ajoutées). « Automatique » = les 5 notes activées, délai 0, confirmation implicite par l'interrupteur. Les anciens avis passent par `review_publications` (même relecture Google, mêmes 8 h – 22 h) avec `requested_by` : publiés avec les droits de la personne qui a appuyé, indépendamment de la publication automatique, 40 par minute. Alertes et transmissions coupées par une fonction (`reviewAlertsEnabled`), réglages et données conservés.
+- Écarté : publier les anciens avis d'un seul coup dans la requête (quota Google 300/min, délai de la page) ; supprimer les colonnes ton/langue/alertes (retour en arrière impossible).
