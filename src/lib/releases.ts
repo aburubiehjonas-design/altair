@@ -17,10 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.322.0",
+    version: "0.323.0",
     date: "2026-12-11",
     title: "Site public plus léger à charger",
     highlights: [{ text: "Le site public se charge avec deux fois moins de requêtes et garde ses images en mémoire ; son apparence ne change pas.", href: "/decouvrir" }],
+  },
+  {
+    version: "0.322.0",
+    date: "2026-12-11",
+    title: "Export du mois : toutes les absences courantes ; planning envoyé à signer tout seul",
+    highlights: [
+      { text: "Export du mois pour la comptable : les colonnes de droite montrent toujours repos, congés payés, arrêt maladie, accident du travail, accident de trajet, maladie professionnelle, maternité, paternité, sans solde et absence injustifiée, même à zéro, puis les autres absences du mois.", href: "/planning/export-mois" },
+      { text: "« Envoyer à signer » : choisissez un envoi automatique chaque semaine (le lundi à 9 h, la semaine passée) ou une fois par mois (le 1er à 9 h, le mois passé). Ceux qui ont déjà signé ne sont pas relancés.", href: "/planning/signatures" },
+    ],
   },
   {
     version: "0.321.0",

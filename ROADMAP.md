@@ -1,6 +1,7 @@
 # Feuille de route
 
-**11/12/2026 (v0.322)** : site public, chargement allégé (préchargement à l'intention, cache des images), apparence identique.
+**11/12/2026 (v0.323)** : site public, chargement allégé (préchargement à l'intention, cache des images), apparence identique.
+**11/12/2026 (v0.322)** : export du mois avec toutes les absences courantes en colonnes ; planning envoyé à signer automatiquement (semaine ou mois).
 **11/12/2026 (v0.320)** : site public, quatre situations de terrain sur la page HACCP (affirmations vérifiées).
 **11/12/2026 (v0.319)** : HACCP, étiqueteuse DLC en tuiles (produit, vérifier, imprimer), préparateur sur l'étiquette, impression directe Brother (Smooth Print).
 **11/12/2026 (v0.318)** : planning, repos hebdomadaire en favori et prérempli selon les disponibilités ; shift « repas sur place compris ».

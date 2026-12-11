@@ -143,7 +143,7 @@ describe("Situations de terrain HACCP (v0.320)", () => {
   });
 });
 
-describe("Chargement du site public (v0.322)", () => {
+describe("Chargement du site public (v0.323)", () => {
   it("aucun lien du site ne précharge d'office, les images sont mises en cache", () => {
     const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
     const files = [...walk("src/components/site"), ...walk("src/app/decouvrir")].filter((f) => f.endsWith(".tsx") && !f.endsWith("site/link.tsx"));

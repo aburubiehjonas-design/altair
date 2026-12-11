@@ -1296,6 +1296,13 @@
       "when": 1797000213950,
       "tag": "0184_etiquettes_preparateur",
       "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1797002995850,
+      "tag": "0185_signature_auto",
+      "breakpoints": true
     }
   ]
 }
