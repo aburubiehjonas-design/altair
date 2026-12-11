@@ -106,7 +106,7 @@ async function linkGoogle(ctx = A.ctx, code = "code-ok", now = T0) {
   return finishGoogleConnect(ctx, { code, state: new URL(url).searchParams.get("state") }, cookie, db, http, now);
 }
 
-// Alertes 1 ★ / transmissions 2 ★ retirées par défaut (v0.327) : testées ici avec leur interrupteur de rétablissement.
+// Alertes 1 ★ / transmissions 2 ★ retirées par défaut (v0.329) : testées ici avec leur interrupteur de rétablissement.
 process.env.ALTAIR_REVIEW_ALERTS = "1";
 
 beforeAll(async () => {

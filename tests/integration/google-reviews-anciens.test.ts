@@ -1,5 +1,5 @@
 /**
- * « Répondre à tous les anciens avis » et règles de réponses simplifiées (v0.327, Jonas 11/12/2026) :
+ * « Répondre à tous les anciens avis » et règles de réponses simplifiées (v0.329, Jonas 11/12/2026) :
  * une réponse par note publiée telle quelle, sans aperçu, 40 par minute au plus, de 8 h à 22 h, jamais deux fois,
  * jamais par-dessus une réponse présente chez Google ; « Automatique » = nouveaux avis avec la réponse de leur note, sans délai.
  * Alertes 1 ★ / transmissions 2 ★ retirées par défaut. Google n'est JAMAIS appelé : faux Google injecté.

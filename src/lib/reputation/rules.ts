@@ -371,7 +371,7 @@ export function buildReplyDraft(r: { rating: number; author: string | null; text
         : (b ? ` Au plaisir de vous retrouver pour ${a}, et à très vite pour ${b} !` : ` Au plaisir de vous retrouver pour ${a} !`);
     }
   }
-  // v0.327 (Jonas, 11/12/2026) : « une réponse type par note […] celle que j'aurais mise » : son texte est publié tel quel,
+  // v0.329 (Jonas, 11/12/2026) : « une réponse type par note […] celle que j'aurais mise » : son texte est publié tel quel,
   // sans salutation, formule ni signature ajoutées (seuls les marqueurs sont remplacés).
   if (o.template) return { text: body, blocked: findForbiddenWords(body, o.forbiddenWords), method: "modele" };
   const closing = CLOSING[lang][tone];

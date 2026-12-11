@@ -35,7 +35,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
   const rows = showAll ? all : all.slice((page - 1) * REVIEWS_PER_PAGE, page * REVIEWS_PER_PAGE);
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const pubs = await publicationsFor(s.ctx, rows.map((r) => r.id));
-  // « Répondre à tous les anciens avis » (v0.327) : pour un établissement précis (ou le seul accessible).
+  // « Répondre à tous les anciens avis » (v0.329) : pour un établissement précis (ou le seul accessible).
   const bulkEst = scope.establishments.find((e) => e.id === scope.selection) ?? (scope.establishments.length === 1 ? scope.establishments[0] : undefined);
   const old = manage && bulkEst ? await oldReviewsState(s.ctx, bulkEst.id) : null;
   const trend = stats.average90 && stats.averagePrevious90 ? Number(stats.average90.replace(".", "")) - Number(stats.averagePrevious90.replace(".", "")) : null;

@@ -1,5 +1,5 @@
 {
-  "id": "4f874089-f3a7-4112-b1fb-9b0e71386d75",
+  "id": "12db183b-39c1-4b33-a171-568cf5835365",
   "prevId": "3a5756cd-cd6d-48a4-ba81-528c4189ccba",
   "version": "7",
   "dialect": "postgresql",
@@ -11838,6 +11838,13 @@
           "type": "date",
           "primaryKey": false,
           "notNull": false
+        },
+        "work_permits": {
+          "name": "work_permits",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "social_security_enc": {
           "name": "social_security_enc",
@@ -39592,12 +39599,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "requested_by": {
-          "name": "requested_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -39689,19 +39690,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "review_publications_requested_by_users_id_fk": {
-          "name": "review_publications_requested_by_users_id_fk",
-          "tableFrom": "review_publications",
-          "tableTo": "users",
-          "columnsFrom": [
-            "requested_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

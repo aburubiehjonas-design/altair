@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import {
   pgTable, uuid, text, timestamp, boolean, integer, bigint, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import type { WorkPermit } from "../team/work-permits";
 
 export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer", "rh", "controller", "purchasing", "module"]);
 export const dataStatusEnum = pgEnum("data_status", ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"]);
@@ -824,6 +825,12 @@ export const purchaseItems = pgTable("purchase_items", {
   /** Conditionnement d'achat : libellé (Colis, Carton…) et nombre d'unités de stock qu'il contient. */
   packLabel: text("pack_label"),
   packSize: numeric("pack_size", { precision: 19, scale: 4 }),
+  /**
+   * Contenance d'une unité de stock achetée au compte (v0.327) : 1 bouteille = 75 cl, 1 barquette = 2,5 kg.
+   * Sert à doser le produit en L, cl, ml, kg ou g dans les fiches techniques. Null = lue dans le nom, sinon inconnue.
+   */
+  netQuantity: numeric("net_quantity", { precision: 19, scale: 4 }),
+  netUnit: text("net_unit"),
   /** Taux de TVA d'achat (v0.290) : 0, 0,055, 0,10 ou 0,20 ; null = à choisir (Donnée manquante). */
   vatRate: numeric("vat_rate", { precision: 6, scale: 4 }),
   defaultSupplierId: uuid("default_supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
@@ -854,6 +861,7 @@ export const purchaseItems = pgTable("purchase_items", {
   index("purchase_items_platform_idx").on(t.platformItemId),
   check("purchase_items_opened_life_ck", sql`${t.openedShelfLifeDays} IS NULL OR ${t.openedShelfLifeDays} BETWEEN 1 AND 60`),
   check("purchase_items_pack_ck", sql`${t.packSize} IS NULL OR ${t.packSize} > 0`),
+  check("purchase_items_net_ck", sql`(${t.netQuantity} IS NULL AND ${t.netUnit} IS NULL) OR (${t.netQuantity} > 0 AND ${t.netUnit} IN ('L', 'cl', 'ml', 'kg', 'g'))`),
   check("purchase_items_vat_ck", sql`${t.vatRate} IS NULL OR ${t.vatRate} IN (0, 0.055, 0.10, 0.20)`),
   check("purchase_items_catalog_ck", sql`${t.catalogPriceHt} IS NULL OR ${t.catalogPriceHt} >= 0`),
   uniqueIndex("purchase_items_org_name_unit_uq").on(t.organizationId, sql`lower(${t.name})`, t.unit),
@@ -1424,6 +1432,11 @@ export const employees = pgTable("employees", {
   workPermitType: text("work_permit_type"),
   workPermitNumber: text("work_permit_number"),
   workPermitExpiry: date("work_permit_expiry"),
+  /**
+   * v0.326 : autorisations de travail (plusieurs par salarié : type officiel, numéro, début, expiration, date d'autorisation,
+   * « pas encore reçue »). Les trois colonnes ci-dessus reprennent l'autorisation en cours (`legacyWorkPermitFields`). Réservé à team.sensitive.
+   */
+  workPermits: jsonb("work_permits").$type<WorkPermit[]>().notNull().default(sql`'[]'::jsonb`),
   socialSecurityEnc: text("social_security_enc"),
   ibanEnc: text("iban_enc"),
   bic: text("bic"),
@@ -4441,7 +4454,7 @@ export const reviewPublications = pgTable("review_publications", {
   publishedAt: timestamp("published_at", { withTimezone: true }),
   googleReplyState: text("google_reply_state"),
   /**
-   * v0.327 : réponse demandée par « Répondre à tous les anciens avis » (personne qui a appuyé). Publiée avec ses droits,
+   * v0.329 : réponse demandée par « Répondre à tous les anciens avis » (personne qui a appuyé). Publiée avec ses droits,
    * même si la publication automatique de cette note est désactivée ; null = publication automatique des nouveaux avis.
    */
   requestedBy: uuid("requested_by").references(() => users.id, { onDelete: "set null" }),

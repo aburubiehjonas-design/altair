@@ -3,7 +3,7 @@ import { Money } from "./money";
 import type { Reliability } from "./data-status";
 import { MAX_RECIPE_DEPTH, PORTION_UNIT, grossQuantity, type GraphRecipe } from "./recipe-graph";
 import { coverageReliability, normalizeLabelKey } from "./sales-metrics";
-import { convertQuantity } from "./stock";
+import { convertQuantity, convertToItemUnit, type ItemContent } from "./stock";
 
 /**
  * Stock théorique (FINANCIAL_RULES §17, FIN-STOCK-004 à 007).
@@ -30,7 +30,7 @@ class Failure extends Error { constructor(readonly reason: ExplodeFailure) { sup
  * sous-recette en portions : f_sub = quantité × f ÷ portions de la sous-recette ;
  * sous-recette au rendement : f_sub = quantité convertie dans l'unité de rendement × f ÷ rendement.
  */
-export function explodeRecipe(graph: ReadonlyMap<string, ExplodableRecipe>, items: ReadonlyMap<string, { unit: string }>, recipeId: string, portions: DecimalInput): ExplodeResult {
+export function explodeRecipe(graph: ReadonlyMap<string, ExplodableRecipe>, items: ReadonlyMap<string, { unit: string; content?: ItemContent | null }>, recipeId: string, portions: DecimalInput): ExplodeResult {
   const byItem = new Map<string, D>();
   const stack = new Set<string>();
   const add = (id: string, q: D) => byItem.set(id, (byItem.get(id) ?? new D(0)).plus(q));
@@ -45,7 +45,7 @@ export function explodeRecipe(graph: ReadonlyMap<string, ExplodableRecipe>, item
         const it = items.get(l.itemId);
         if (!it) throw new Failure("unknown");
         let q: D;
-        try { q = convertQuantity(grossQuantity(l.quantity, l.wastePct), l.unit, it.unit); } catch { throw new Failure("unit"); }
+        try { q = convertToItemUnit(grossQuantity(l.quantity, l.wastePct), l.unit, it.unit, it.content); } catch { throw new Failure("unit"); }
         add(l.itemId, q.times(factor));
         continue;
       }
@@ -102,7 +102,7 @@ export interface TheoreticalResult {
 export function theoreticalConsumption(input: {
   sold: readonly SoldProductInput[]; totalHt: string; lineCount: number;
   mappings: ReadonlyMap<string, ProductMappingInput>;
-  graph: ReadonlyMap<string, ExplodableRecipe>; items: ReadonlyMap<string, { unit: string }>;
+  graph: ReadonlyMap<string, ExplodableRecipe>; items: ReadonlyMap<string, { unit: string; content?: ItemContent | null }>;
 }): TheoreticalResult {
   const agg = new Map<string, { label: string; quantity: D; amountHt: Money }>();
   for (const s of input.sold) {

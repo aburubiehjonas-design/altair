@@ -6,6 +6,7 @@
 import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { workPermitPending } from "@/lib/team/work-permits";
 import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf, workedMinutes } from "@/lib/team/planning";
@@ -93,6 +94,7 @@ export async function rhWatch(ctx: AccessContext, establishmentId: string, today
       hiredOn: root.startDate,
       dpaeMissing: !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind) && root.startDate >= addDays(today, -30),
       workPermitExpiry: sensitive ? e.workPermitExpiry : null,
+      workPermitPending: sensitive && workPermitPending(e.workPermits ?? [], today),
       medicalVisitDate: sensitive ? e.medicalVisitDate : null,
       medicalVisitNextDue: sensitive ? e.medicalVisitNextDue : null,
       lastProfessionalReview: reviews.filter((r) => r.employeeId === e.id && r.doneOn).map((r) => r.doneOn!).sort().at(-1) ?? null,

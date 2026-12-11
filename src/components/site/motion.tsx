@@ -21,7 +21,7 @@ export function SiteMotion() {
     reveals.forEach((el) => io.observe(el));
 
     // Animations en boucle (lumières, étoiles, défilés) : en pause dès que leur section sort de l'écran. Ce qui est
-    // visible ne change pas ; le navigateur n'anime plus ce que personne ne regarde (v0.321).
+    // visible ne change pas ; le navigateur n'anime plus ce que personne ne regarde (v0.325).
     const zones = Array.from(document.querySelectorAll<HTMLElement>(".site section, .site footer"));
     const rest = new IntersectionObserver((entries) => {
       for (const e of entries) { if (e.isIntersecting) e.target.removeAttribute("data-rest"); else e.target.setAttribute("data-rest", ""); }

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.327.0] — 11/12/2026 — Avis Google : répondre à tous les anciens avis d'un coup ; règles de réponses simplifiées
+## [0.329.0] — 11/12/2026 — Avis Google : répondre à tous les anciens avis d'un coup ; règles de réponses simplifiées
 
 ### Ajouté (Jonas, 11/12/2026 : « un bouton pour répondre automatiquement aux anciens avis pas répondus d'un seul coup », « pas d'aperçu, réponse automatiquement », « je mets 1 réponse aux avis par étoile 5 à 1 et je valide et si je décide de mettre en auto tu réponds avec mes réponses […] directement à la publication de l'avis »)
 - Page Avis (`/reputation`) : carte « N anciens avis Google sans réponse » avec le bouton « Répondre à tous les anciens avis » (confirmation simple, sans aperçu). `replyToOldReviews` prépare la réponse de chaque avis Google sans réponse (ni réponse prévue ou publiée ; une publication annulée ou abandonnée est reprise) et la confie à la file de publication : 40 par minute au plus (`BULK_PER_MINUTE`, 2 appels Google chacune, quota 300/min), de 8 h à 22 h, relecture chez Google avant chaque réponse (jamais par-dessus une réponse existante), au nom de la personne qui a appuyé (`review_publications.requested_by`, droits relus à chaque passe). `oldReviewsState` affiche l'avancement. Audit `review.bulk_reply`.
@@ -12,7 +12,32 @@
 
 ### Corrigé
 - Désactiver la publication automatique d'une note annulait aussi les réponses demandées par « anciens avis » : seules les publications automatiques sont annulées.
-- Migration `0188_reponses_anciens_avis`. Test `google-reviews-anciens`.
+- Migration `0190_reponses_anciens_avis`. Test `google-reviews-anciens`.
+## [0.328.0] — 11/12/2026 — HACCP : « Sonde connectée » ou « Manuel » dans les relevés de température
+
+### Ajouté (Jonas, 11/12/2026 : « Dans Relevés de température, je souhaite une case aussi pour les sondes […] automatique quand je mettrais les sondes connectées, mais toujours la possibilité de choisir manuellement »)
+- `/haccp/releves` : sur chaque équipement, choix « Sonde connectée » / « Manuel » (`RoundForm`, `role="radiogroup"`). Sonde active reliée et non muette : « Sonde connectée » par défaut, dernière mesure reçue affichée (valeur telle qu'envoyée, « Donnée manquante » si aucune), rien n'est saisi ni envoyé pour cet équipement (la sonde enregistre elle-même ses relevés). Sonde muette : « Manuel » par défaut avec un avertissement. Sans sonde : l'option explique comment en relier une (lien vers Sondes pour `haccp.manage`). « Manuel » reste toujours possible et fonctionne comme avant (hors plage, action corrective, hors ligne).
+- Étape e2e « HACCP sur téléphone » : vérifie le choix et le message sans sonde. Aucune migration.
+
+## [0.327.0] — 11/12/2026 — Fiches techniques : L, cl, ml et contenance des produits achetés à l'unité
+
+### Ajouté (Jonas, 11/12/2026 : « Nouvelle fiche technique : ajouté L et cl dans Unité et faire le calcul tout seul »)
+- **Unités d'une ligne de fiche** : l'unité d'achat du produit puis L, cl, ml, kg, g pour tout produit (`recipeUnitChoices`). `ml` ajouté aux conversions (`FACTORS`) et au rendement des préparations.
+- **Contenance d'une unité achetée au compte** : `purchase_items.net_quantity` / `net_unit` (migration `0189_contenance_produits`, contrôle `purchase_items_net_ck`). 4 cl d'une bouteille de 70 cl = 4/70 de bouteille (`convertToItemUnit`, décimal exact). Saisie sur la fiche produit (« 1 bouteille = 75 cl ») ou directement sous la ligne de la fiche technique (`setProductContent`, droit `stock.manage`, audité).
+- **Lecture dans le nom** quand rien n'est saisi (`contentFromName`) : « 75cl », « 1 L », « 1,5 kg », « 6x33 cl » (33 cl la bouteille ou la pièce, 198 cl le carton ou le lot). Affiché « lu dans le nom du produit ».
+- **Jamais de conversion poids ↔ volume sans densité** (`conversionIssue` : density, content, unit) : la ligne est signalée avec la marche à suivre, son coût reste « Donnée manquante » (`RecipeCost.unconvertible`), l'enregistrement est refusé avec le même message.
+- Même conversion dans le coût des fiches (sous-recettes comprises), le stock théorique (ventes × fiches) et le coût des fiches à date (menu engineering).
+- Tests `recipe-units` (unités, contenance, nom, densité, graphe, stock théorique) et `recipe-content-units` (intégration : lu dans le nom, saisie, autre organisation refusée, kg ↔ L refusé).
+
+## [0.326.0] — 11/12/2026 — RH : autorisations de travail (plusieurs documents, liste officielle)
+
+### Ajouté (Jonas, 11/12/2026 : « Quand je crée un salarié je dois avoir ces options et sur menu déroulant », captures d'une autre application RH, mise en page seulement)
+- Bloc « Autorisation de travail » dans le formulaire salarié (création et modification, rôles `team.sensitive`) : cartes repliables, « Type de document » en liste déroulante avec recherche (accents ignorés, mots-clés : APS, récépissé, algérien…), numéro, début de validité, expiration, date d'autorisation de travail, interrupteur « L'autorisation n'a pas encore été reçue », « Supprimer ce document », « + Ajouter une autorisation de travail » (10 au plus). Rappel des conditions d'emploi sous certains types (étudiant 964 h, récépissé avec mention, carte salarié = autorisation ANEF).
+- Liste `WORK_PERMIT_TYPES` (`src/lib/team/work-permits.ts`, 43 intitulés) d'après l'article R. 5221-3 du Code du travail et la fiche Service-Public F2734 (vérifiées le 11/12/2026), plus les intitulés anciens encore présentés (« Compétences et talents », « Étudiant Algérien »).
+- Colonne `employees.work_permits` (jsonb, migration `0188_autorisations_travail`, reprise de l'ancien titre unique). Les colonnes `work_permit_type/number/expiry` reprennent l'autorisation en cours (reçue, expiration la plus lointaine) : contrats, registre, conformité, DPAE et alertes inchangés. Masquée au journal d'audit, réservée à `team.sensitive` (ADR-095).
+- Fiche salarié : une ligne par autorisation. `/rh` À surveiller : « Autorisation de travail non reçue » (rouge) tant qu'aucun document reçu n'est valable.
+- Tests `work-permits` (unitaires) et `team` (intégration).
+
 ## [0.325.0] — 11/12/2026 — HACCP : refroidissement rapide tracé, avec la courbe
 
 ### Ajouté (Jonas, 11/12/2026 : « Refroidissement rapide : temps et température tracés. Début, points intermédiaires, fin : la courbe de refroidissement est explicite, pas supposée […] Cellule de refroidissement, bain glacé, refroidissement par paliers […] L'inspecteur a sa réponse »)

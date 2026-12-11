@@ -1,6 +1,6 @@
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
-import { computeRecipeCost, compatibleUnits, type RecipeCost, type RecipeLineCost } from "./stock";
+import { computeRecipeCost, compatibleUnits, type ItemContent, type RecipeCost, type RecipeLineCost } from "./stock";
 
 /**
  * Fiches techniques avec sous-recettes (FINANCIAL_RULES §14).
@@ -29,7 +29,8 @@ export function grossQuantity(quantity: string, wastePct: string | null | undefi
   return toDecimal(quantity, "quantité").div(new D(1).minus(w.div(100))).toString();
 }
 export interface GraphRecipe { id: string; portions: string; yieldQuantity: string | null; yieldUnit: string | null; sellingPriceTtc: string | null; vatRate: string; lines: GraphLine[] }
-export interface GraphItem { unit: string; price: string | null }
+/** `content` : contenance d'une unité achetée au compte (1 bouteille = 75 cl), pour doser en L, cl, ml, kg ou g. */
+export interface GraphItem { unit: string; price: string | null; content?: ItemContent | null }
 
 export interface GraphCost extends RecipeCost {
   /** true si la fiche dépend d'elle-même (directement ou non) : coût non calculable. */
@@ -67,7 +68,7 @@ export function costRecipeGraph(recipes: readonly GraphRecipe[], items: Readonly
     const lines: RecipeLineCost[] = r.lines.map((l) => {
       if (l.itemId) {
         const it = items.get(l.itemId);
-        return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, itemUnit: it?.unit ?? l.unit, unitPriceHt: it?.price ?? null };
+        return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, itemUnit: it?.unit ?? l.unit, unitPriceHt: it?.price ?? null, itemContent: it?.content ?? null };
       }
       const sub = l.subRecipeId ? byId.get(l.subRecipeId) : undefined;
       if (!sub || visiting.has(sub.id)) { cycle = cycle || !!sub; return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, itemUnit: l.unit, unitPriceHt: null }; }

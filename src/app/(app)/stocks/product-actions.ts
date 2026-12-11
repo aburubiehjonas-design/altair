@@ -6,7 +6,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { ProductError, cancelLoss, createProduct, recordLoss, saveStockSettings, setProductArchived, setProductFamily, updateProduct, type ProductInput } from "@/lib/services/products";
+import { ProductError, cancelLoss, createProduct, recordLoss, saveStockSettings, setProductArchived, setProductContent, setProductFamily, updateProduct, type ProductInput } from "@/lib/services/products";
 
 export type ProductState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -20,7 +20,8 @@ function toError(e: unknown, scope: string): ProductState {
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const productInput = (f: FormData): ProductInput => ({
   name: str(f, "name"), unit: str(f, "unit") as ProductInput["unit"], category: str(f, "category"), family: str(f, "family"), storageZone: str(f, "storageZone"),
-  packLabel: str(f, "packLabel"), packSize: str(f, "packSize"), defaultSupplierId: str(f, "defaultSupplierId"), supplierRef: str(f, "supplierRef"), barcode: str(f, "barcode"), catalogPriceHt: str(f, "catalogPriceHt"), vatRate: f.has("vatRate") ? str(f, "vatRate") : undefined,
+  packLabel: str(f, "packLabel"), packSize: str(f, "packSize"),
+  netQuantity: f.has("netQuantity") ? str(f, "netQuantity") : undefined, netUnit: f.has("netQuantity") ? str(f, "netUnit") : undefined, defaultSupplierId: str(f, "defaultSupplierId"), supplierRef: str(f, "supplierRef"), barcode: str(f, "barcode"), catalogPriceHt: str(f, "catalogPriceHt"), vatRate: f.has("vatRate") ? str(f, "vatRate") : undefined,
   allergens: f.getAll("allergens").map(String), allergenTraces: f.getAll("allergenTraces").map(String),
   allergensVerified: f.has("allergensVerifiedShown") ? f.get("allergensVerified") === "1" : undefined,
 });
@@ -84,4 +85,21 @@ export async function cancelLossAction(_p: ProductState, f: FormData): Promise<P
   catch (e) { return toError(e, "pertes"); }
   revalidatePath("/stocks", "layout");
   return { status: "success", message: "Perte annulée." };
+}
+
+export type ContentState = { ok: boolean; message: string | null; content: { quantity: string; unit: string } | null };
+
+/** Contenance d'un produit acheté à l'unité (1 bouteille = 75 cl), saisie depuis une fiche technique (v0.327). */
+export async function setProductContentAction(itemId: string, quantity: string, unit: string): Promise<ContentState> {
+  const s = await requirePage("recipes.manage");
+  try {
+    const after = await setProductContent(s.ctx, itemId, quantity, unit);
+    revalidatePath("/stocks", "layout");
+    revalidatePath("/menus", "layout");
+    return { ok: true, message: null, content: after.netQuantity && after.netUnit ? { quantity: after.netQuantity.replace(/\.?0+$/, ""), unit: after.netUnit } : null };
+  } catch (e) {
+    if (e instanceof PermissionDeniedError) return { ok: false, message: "Seul un responsable des stocks peut indiquer la contenance d'un produit.", content: null };
+    const r = toError(e, "contenance");
+    return { ok: false, message: r.message, content: null };
+  }
 }

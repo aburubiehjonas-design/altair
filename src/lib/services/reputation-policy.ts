@@ -140,7 +140,7 @@ export async function saveReputationPolicy(ctx: AccessContext, input: Reputation
 }
 
 /**
- * Page « Règles de réponses » simplifiée (v0.327, Jonas 11/12/2026) : une réponse par note, 5 ★ à 1 ★, publiée telle quelle.
+ * Page « Règles de réponses » simplifiée (v0.329, Jonas 11/12/2026) : une réponse par note, 5 ★ à 1 ★, publiée telle quelle.
  * N'écrit que les textes de l'établissement : action, mots-clés, ton, langue, mots interdits, alertes et signature déjà
  * enregistrés restent intacts. Texte vide = réponse écrite par ALTAIR (règles héritées).
  */

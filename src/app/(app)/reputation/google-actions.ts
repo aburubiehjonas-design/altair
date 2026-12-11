@@ -69,7 +69,7 @@ export async function publishNowAction(_p: FormState, f: FormData): Promise<Form
 const parisTime = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(d).replace(":", " h ");
 
 /**
- * Règles de réponses simplifiées (v0.327) : les 5 réponses (5 ★ à 1 ★) et l'interrupteur « Automatique ».
+ * Règles de réponses simplifiées (v0.329) : les 5 réponses (5 ★ à 1 ★) et l'interrupteur « Automatique ».
  * Automatique = chaque nouvel avis Google reçoit la réponse de sa note dès sa lecture (délai 0, de 8 h à 22 h).
  */
 export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -94,7 +94,7 @@ export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<
   return { status: "success", message: auto ? "Réponses enregistrées. Automatique : chaque nouvel avis reçoit votre réponse dès sa lecture." : "Réponses enregistrées." };
 }
 
-/** « Répondre à tous les anciens avis » (v0.327) : sans aperçu, à la demande de Jonas. */
+/** « Répondre à tous les anciens avis » (v0.329) : sans aperçu, à la demande de Jonas. */
 export async function replyToOldReviewsAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
   try {

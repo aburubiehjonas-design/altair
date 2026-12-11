@@ -194,7 +194,7 @@ export async function scheduleAutoReplies(tx: Tx, ctx: AccessContext, establishm
   return out;
 }
 
-/* ───────── Répondre à tous les anciens avis (v0.327) ───────── */
+/* ───────── Répondre à tous les anciens avis (v0.329) ───────── */
 
 /** Réponses publiées par minute au plus pour une demande « anciens avis » : 2 appels Google chacune (relecture + réponse), loin du quota de 300 par minute. */
 export const BULK_PER_MINUTE = 40;
@@ -348,7 +348,7 @@ export async function publishDueReplies(organizationId: string, now: Date = new 
     }
     const work: { p: Pub; ctx: AccessContext; levels: AutopublishLevels | null }[] = [];
     if (autoCtx && levels) for (const p of auto) work.push({ p, ctx: autoCtx, levels });
-    // « Répondre à tous les anciens avis » (v0.327) : publié avec les droits de la personne qui a appuyé, relus à chaque passe.
+    // « Répondre à tous les anciens avis » (v0.329) : publié avec les droits de la personne qui a appuyé, relus à chaque passe.
     for (const p of bulk) {
       const uid = p.requestedBy!;
       if (!requesters.has(uid)) requesters.set(uid, await requesterContext(uid, organizationId, dbx));

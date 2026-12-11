@@ -200,7 +200,7 @@ async function eventsFor(person: AccessContext, trigger: string, ests: string[],
     return rows.map((q) => ({ kind: "devis_accepte", severity: "warning", title: `Devis accepté : ${q.number} (${q.clientName})`, detail: `${q.title}${q.eventDate ? ` · le ${frDay(q.eventDate)}` : ""}${q.acceptedVia === "lien" ? " · accepté en ligne" : ""}`, href: `/devis/${q.id}` }));
   }
   if (trigger === "avis_negatif") {
-    // Alertes d'avis retirées (v0.327, reviewAlertsEnabled).
+    // Alertes d'avis retirées (v0.329, reviewAlertsEnabled).
     if (!reviewAlertsEnabled() || !hasPermission(person, "reviews.view")) return [];
     const V = schema.reviews;
     const rows = await dbx.select().from(V).where(and(eq(V.organizationId, person.organizationId), inArray(V.establishmentId, ests), gte(V.createdAt, since),
