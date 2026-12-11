@@ -73,7 +73,7 @@ export async function cardPdf(original: Uint8Array, pages: ExportPage[], items: 
     const t = target(m.page);
     if (t) t.page.drawRectangle({ x: t.meta.ox + m.x, y: t.meta.top - (m.y + m.h), width: m.w, height: m.h, color: rgbOf(m.color) });
   }
-  // v0.332 : traits et rectangles ajoutés, entre les pastilles et les textes.
+  // v0.335 : traits et rectangles ajoutés, entre les pastilles et les textes.
   for (const sh of shapes) {
     const t = target(sh.page);
     if (t) t.page.drawRectangle({ x: t.meta.ox + sh.x, y: t.meta.top - (sh.y + sh.h), width: sh.w, height: sh.h, color: rgbOf(sh.color) });

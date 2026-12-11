@@ -21,7 +21,7 @@ type Sel = { kind: "item" | "shape"; id: string } | null;
 type Drag = { sel: NonNullable<Sel>; x: number; y: number; scale: number; moved: boolean; base: CardLayout; wasSelected: boolean };
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
 const r2 = (v: number) => Math.round(v * 100) / 100;
-/** Déplace un texte ou une forme de (ddx, ddy) points à partir de la mise en page `base` (éditeur libre, v0.332). */
+/** Déplace un texte ou une forme de (ddx, ddy) points à partir de la mise en page `base` (éditeur libre, v0.335). */
 function moveIn(base: CardLayout, sel: NonNullable<Sel>, ddx: number, ddy: number): CardLayout {
   if (sel.kind === "shape") return { ...base, shapes: (base.shapes ?? []).map((sh) => (sh.id === sel.id ? { ...sh, x: r2(sh.x + ddx), y: r2(sh.y + ddy) } : sh)) };
   if (isAddedId(sel.id)) return { ...base, added: base.added.map((a) => (a.id === sel.id ? { ...a, x: r2(a.x + ddx), y: r2(a.y + ddy) } : a)) };
@@ -52,7 +52,7 @@ export function CardEditor(p: CardEditorProps) {
   const [rounding, setRounding] = useState<Rounding>("0.1");
   const [msg, setMsg] = useState<{ tone: "success" | "danger" | "info"; text: string } | null>(null);
   const [saving, start] = useTransition();
-  // Éditeur libre (v0.332) : zoom, élément sélectionné, déplacement à la souris ou au doigt.
+  // Éditeur libre (v0.335) : zoom, élément sélectionné, déplacement à la souris ou au doigt.
   const [zoom, setZoom] = useState(1);
   const [sel, setSel] = useState<Sel>(null);
   const drag = useRef<Drag | null>(null);
@@ -118,7 +118,7 @@ export function CardEditor(p: CardEditorProps) {
   const keys = useRef({ undo, redo, nudge, deselect: () => setSel(null) });
   keys.current = { undo, redo, nudge, deselect: () => setSel(null) };
 
-  /* ───── Éditeur libre (v0.332) ───── */
+  /* ───── Éditeur libre (v0.335) ───── */
   const selItem = sel?.kind === "item" ? every.find((i) => i.id === sel.id) ?? null : null;
   const selShape = sel?.kind === "shape" ? (layout.shapes ?? []).find((x) => x.id === sel.id) ?? null : null;
   const startDrag = (e: React.PointerEvent, target: NonNullable<Sel>, page: number) => {

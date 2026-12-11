@@ -1,4 +1,4 @@
-/** Ma carte, éditeur libre (v0.332) : déplacement libre, style d'un texte, traits et rectangles, relecture, PDF. */
+/** Ma carte, éditeur libre (v0.335) : déplacement libre, style d'un texte, traits et rectangles, relecture, PDF. */
 import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import { cardLayoutSchema, cleanLayout, current, drawOps, emptyLayout, parseLayout, styledFont, type CardLayout } from "@/lib/carte/layout";

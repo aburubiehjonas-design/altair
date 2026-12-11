@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.332.0] — 11/12/2026 — Ma carte : éditeur libre (zoom, déplacer, ajouter)
+## [0.335.0] — 11/12/2026 — Ma carte : éditeur libre (zoom, déplacer, ajouter)
 
 ### Ajouté (Jonas, 11/12/2026 : « dans Ma carte, possibilité de zoomer, déplacer les textes, ajouter etc… tout pour modifier ma carte comme je le souhaite directement sur ALTAIR »)
 - Zoom de 50 à 300 % (boutons, « Ajuster », Ctrl + molette), la carte défile dans son cadre.
@@ -8,6 +8,47 @@
 - Panneau « Texte choisi » : changer le texte, taille −/+, gras, italique, couleur, dupliquer, remettre d'origine, supprimer.
 - Ajouter un texte (police et couleur du texte choisi), un trait ou un rectangle plein (pour cacher une zone de la carte) ; largeur, épaisseur ou hauteur et couleur réglables.
 - Mise en page de la version : `layout.dx` (déplacement horizontal), `layout.style` (taille, couleur, gras, italique d'un texte d'origine), `layout.shapes` (100 au plus), même rendu à l'écran et dans le PDF (`drawOps` renvoie les formes, dessinées entre les pastilles et les textes). Gras ou italique changé : police standard la plus proche (la police d'origine n'a qu'une graisse). Aucune migration (colonne `menu_cards.layout` existante). Test `carte-editeur-libre`.
+## [0.334.0] — 11/12/2026 — Applications des stores : une par module
+
+### Ajouté (Jonas, 11/12/2026 : « plusieurs applications téléchargeables sur Play Store et Apple Store : ALTAIR - HACCP, ALTAIR-PLANNING, ALTAIR-MARKETING, ALTAIR-POINTEUSE, ALTAIR-COMMANDE pour bien différencier et ne pas interférer sur les modules » ; « lier les mêmes restaurants d'un seul groupe pour leurs gérants »)
+- **Liste unique** `src/lib/pwa/store-apps.json` (nom store, identifiant `fr.ajm.altair.<code>`, page de départ, pages permises, couleurs, raison de l'appareil photo) et règles pures `src/lib/pwa/store-apps.ts` (`storeAppFromUserAgent`, `storeAppAllows`, `storeAppRedirect`).
+- **Dossier `mobile/`** : générateur `mobile/scripts/build-app.mjs <code>` (Capacitor 9, Node 24) qui crée les projets Android et iOS dans `mobile/build/<code>/` (non commité) : site ouvert sur le module (`server.url`), user-agent `AltairApp/<code>`, icônes et écran de démarrage aux couleurs du module à partir de l'emblème, écran « Pas de connexion » (`mobile/www/offline.html`, retour automatique), permission appareil photo (Android `CAMERA`, iOS `NSCameraUsageDescription` par application), `ITSAppUsesNonExemptEncryption = false`, numéros de version depuis `APP_VERSION`/`BUILD_NUMBER`. Fiches store en français `mobile/store/<code>.md`, guide `mobile/README.md`.
+- **CI** `.github/workflows/mobile.yml` : les 5 applications compilées à chaque changement (APK de test Android téléchargeable, compilation simulateur iOS sans signature). Rien n'est envoyé aux stores.
+- **Bouton « Restaurant »** (`RestaurantSwitcher`, `switchRestaurantAction`) dans l'en-tête des applications : établissements de la société en cours (« Tous » s'il y en a plusieurs) et autres sociétés du compte ; l'établissement choisi est retenu (témoin `altair_etablissement`, relu par `loadScope` quand l'adresse ne précise pas `e`, seulement parmi les établissements accessibles). Un seul restaurant : pas de bouton.
+- Page `/hors-application` : page d'un autre module demandée dans une application.
+
+### Modifié
+- `src/proxy.ts` : requête GET d'une application des stores hors de son module → « / » vers la page de départ, autre page vers `/hors-application` (303). Le site dans un navigateur ne change pas.
+- Mise en page de l'application (`(app)/layout.tsx`) dans une application des stores : menu et onglets limités aux pages du module, pastille du module et bouton « Restaurant » à la place des catégories.
+- Connexion dans une application : ni « Créer un compte » ni « Retour au site » (l'inscription reste sur le site : Apple impose la suppression de compte dans l'application si on peut en créer un).
+- Aucune migration. Test `store-apps`.
+
+## [0.333.0] — 11/12/2026 — RH : feuille de présence (mois, semaine, jour) et PDF de contrôle
+
+### Ajouté (Jonas, 11/12/2026 : « dans RH, ajouter feuille de présence, mois par mois et sous semaine ou jour pour avoir les données et preuve des signatures présence du planning »)
+- Onglet **RH › Feuille de présence** (`/rh/presence`, droit `team.view`) : vues Mois (tableau salariés × jours, heures réalisées en gras ou prévues en gris, codes d'absence, pastille de preuve, totaux prévu / réalisé / jours émargés, signature du planning), Semaine (prévu, arrivée → départ, icônes photo et signature, heures, signature de la semaine) et Jour (miniatures photo et signature de la borne, pause, heures, validé). Navigation ← →, clic sur un jour ou une semaine du mois.
+- Service `presenceSheet` (`src/lib/services/presence-sheet.ts`), lecture seule : shifts, absences et pointages « ok » de l'établissement ; heures réalisées = heures validées à l'émargement, sinon sessions pointées (`buildSessions`) ; preuve du jour `dayProof` (émargé = arrivée avec photo **et** signature, pointé, validé, pas venu, prévu sans pointage, à venir, absence). Signature du planning reprise de `monthSignatures` (mois) ou `weekSignatures` (semaine, jour), avec l'image apposée. Photos et signatures de borne visibles avec `clock.manage` seulement (comme l'émargement).
+- PDF `/rh/presence/pdf?e=&vue=&d=` (`renderPresenceSheetPdf`, A4 portrait) : une partie par salarié (une page chacun en vue mois), une ligne par jour non vide, signature de borne à l'arrivée quand elle est encore gardée, cadre « Signature du planning par le salarié » (image, date et heure). Téléchargement journalisé (`logGeneratedDownload`).
+- `cleaner` et `fit` exportés de `planning-month-pdf.ts`. Aucune migration. Test `presence-sheet`. K-405.
+
+## [0.332.0] — 11/12/2026 — Compte ALTAIR : vue globale de tous les clients, module par module
+
+### Ajouté (Jonas, 11/12/2026 : « sur le compte ALTAIR admin le BUT c'est qu'il contrôle tout et voit tout, donc pas besoin d'avoir un planning ou la section d'ajout salarié, mais il voit toutes les catégories avec la totalité de tous dans chaque catégorie, en dehors qu'il peut se connecter à leurs comptes »)
+- Service `platform-oversight` (lecture seule, `withoutTenant`, accès relu en base : super-administrateur ou pôle du module, restaurants confiés respectés) : `haccpOverview` (7 derniers jours par établissement : relevés, non conformes, dernier relevé, nettoyages, réceptions et refus, actions correctives ouvertes), `listAllReadings`, `listAllCorrectiveActions`, `listAllEmployees` (contrat en cours ; aucune donnée sensible), `allWeekPlannings` (une ligne par salarié, shifts non attribués à part, absences), `listAllClockEvents` (journée de service), `marketingOverview` (cartes, affiches, avis et note moyenne calculée en base, sans réponse, posts Google), `listAllReviews`.
+- Pages `/plateforme/haccp`, `/plateforme/haccp/releves`, `/plateforme/haccp/actions`, `/plateforme/plannings` (semaine précédente/suivante), `/plateforme/salaries`, `/plateforme/pointages` (jour précédent/suivant), `/plateforme/marketing`, `/plateforme/marketing/avis`, toutes filtrables par client ou établissement.
+- Onglets de la console rangés par module (Clients · HACCP · RH & Planning · Achats · Marketing · Site · Équipe), puis les pages du module ouvert.
+
+### Modifié
+- Menu du compte ALTAIR (société de test, hors assistance) : chaque catégorie de module ne montre que la supervision de tous les clients (`platformEntries`), selon les pôles du compte (`platformPoles` dans la session) ; Pilotage, Finance et Salle & clients disparaissent ; Réglages inchangé. Le menu d'un restaurant client ne change pas.
+- « / » sur le compte ALTAIR ouvre toujours la console, même si ce compte garde un établissement.
+- Aucune migration. Test `platform-oversight`, test de menu.
+
+## [0.331.0] — 11/12/2026 — Planning : pastille verte « shift validé »
+
+### Modifié (Jonas, 11/12/2026 : « quand je valide un shift faut un petit logo minuscule en validation vert, sans toucher à la couleur du shift »)
+- Grille de la semaine : le « ✓ » texte des shifts validés devient une pastille verte de 12 px avec coche blanche (`ValidatedMark`, `src/app/(app)/planning/validated-mark.tsx`, `role="img"`, « Shift validé »), à droite du nom du poste. La couleur de la carte (poste ou équipe) est inchangée ; « absent » reste en rouge pour un shift validé absent.
+- Vue Jour : la même pastille sur la barre d'un shift validé (`TimelineBar` prop `validated`).
+- Étape e2e « planning » : attend `[data-shift-validated-mark]`. Aucune migration.
 
 ## [0.330.0] — 11/12/2026 — Fiches techniques : import depuis Excel ou CSV
 
@@ -16,7 +57,6 @@
 - **Lecture** (`src/lib/imports/recipe-file.ts`) : colonnes reconnues par leur titre (Fiche, Portions, Prix de vente TTC, Catégorie, Rendement, Unité de rendement, Ingrédient, Quantité, Unité, Perte %), titre au-dessus de l'en-tête toléré, une ligne sans nom de fiche continue la fiche du dessus, unités ramenées à celles d'ALTAIR (litre → L, gr → g, pce → pièce…), ligne illisible signalée.
 - **Aperçu puis création** (`src/lib/services/recipe-import.ts`) : ingrédient relié à un produit (nom identique, sinon début de nom unique), à une fiche existante ou à une préparation du même fichier (créée d'abord) ; contenance et règle « jamais kg ↔ L sans densité » de v0.327 ; fiche déjà présente ignorée (ré-import sans doublon) ; produits manquants créés sur demande (droit `stock.manage`, prix à compléter). Chaque fiche passe par `saveRecipe` (droits, organisation, audit) ; un audit `recipe.import` résume l'import.
 - Tests `recipe-file` (modèle relu, titres variés, unités, type de plat) et `recipe-import` (aperçu, préparations, kg ↔ L bloqué, produits créés, autre organisation).
-
 
 ## [0.329.0] — 11/12/2026 — Avis Google : répondre à tous les anciens avis d'un coup ; règles de réponses simplifiées
 

@@ -17,7 +17,7 @@ export const MAX_ADDED = 200;
 export const isAddedId = (id: string) => Number(id.split("-")[1]) >= ADDED_FROM;
 
 /**
- * Éditeur libre (v0.332, Jonas 11/12/2026 : « zoomer, déplacer les textes, ajouter… tout pour modifier ma carte comme je
+ * Éditeur libre (v0.335, Jonas 11/12/2026 : « zoomer, déplacer les textes, ajouter… tout pour modifier ma carte comme je
  * le souhaite ») : déplacement horizontal (`dx`), style d'un texte d'origine (`style` : taille, couleur, gras, italique)
  * et formes ajoutées (`shapes` : trait ou rectangle plein, par exemple pour cacher une zone de la carte).
  */

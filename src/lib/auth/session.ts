@@ -15,7 +15,7 @@ import { TABLET_MODES, isTabletRoot, tabletOwnsPath, loadTabletSession, tabletAl
 import { bindTenant } from "@/lib/db/tenant";
 import { verifiedPath } from "./trusted-path";
 import { isSensitive, recordSensitiveView } from "@/lib/services/sensitive-views";
-import { assistanceAdmin, assistanceModules, clientInScope, type PlatformAccess } from "@/lib/services/platform";
+import { PLATFORM_POLES, assistanceAdmin, assistanceModules, clientInScope, type PlatformAccess, type PlatformPole } from "@/lib/services/platform";
 import { markAssistanceRequest } from "@/lib/web/request-meta";
 
 const PROD = process.env.NODE_ENV === "production";
@@ -151,7 +151,9 @@ export const currentSession = cache(async () => {
     org = { ...org, modulePacks: modules, assistanceRestricted: true };
   }
   return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName, mfaEnabled: !!s.user.totpEnabledAt, platformAdmin: s.user.platformAdmin && !assistance, platformPurchasing: s.user.platformPurchasing && !assistance,
-    platformTeam: !assistance && (s.user.platformAdmin || s.user.platformPurchasing || s.user.platformHaccp || s.user.platformRh || s.user.platformMarketing) }, sessionId: s.session.id, orgs, ctx, org, tablet: null as TabletSession | null, assistance };
+    platformTeam: !assistance && (s.user.platformAdmin || s.user.platformPurchasing || s.user.platformHaccp || s.user.platformRh || s.user.platformMarketing),
+    // Pôles Admin ALTAIR (v0.330) : menu de supervision du compte ALTAIR, module par module ; aucun pendant une assistance.
+    platformPoles: (assistance ? [] : s.user.platformAdmin ? [...PLATFORM_POLES] : PLATFORM_POLES.filter((p) => ({ haccp: s.user.platformHaccp, rh: s.user.platformRh, achats: s.user.platformPurchasing, marketing: s.user.platformMarketing })[p])) as PlatformPole[] }, sessionId: s.session.id, orgs, ctx, org, tablet: null as TabletSession | null, assistance };
 });
 
 /** Organisation ouverte ; `assistanceRestricted` : assistance d'un membre de pôle (modules de ses pôles, sans Administration). */
@@ -167,7 +169,7 @@ async function tabletAsSession() {
   if (!org) return null;
   return {
     // La tablette elle-même est le second facteur : pas de double authentification à imposer.
-    user: { id: t.user.id, email: t.user.email, displayName: t.user.displayName, mfaEnabled: true, platformAdmin: false, platformPurchasing: false, platformTeam: false },
+    user: { id: t.user.id, email: t.user.email, displayName: t.user.displayName, mfaEnabled: true, platformAdmin: false, platformPurchasing: false, platformTeam: false, platformPoles: [] as PlatformPole[] },
     sessionId: `tablet:${t.device.id}`, orgs: [{ id: org.id, name: org.name, isDemo: org.isDemo, isTest: org.isTest, role: t.ctx.role }], ctx: t.ctx as AccessContext | null, org, tablet: t,
     assistance: null as { adminId: string; adminName: string; access: PlatformAccess } | null,
   };

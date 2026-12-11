@@ -1,0 +1,66 @@
+{
+  "host": "https://altair.klencio.fr",
+  "apps": [
+    {
+      "code": "haccp",
+      "storeName": "ALTAIR - HACCP",
+      "shortName": "HACCP",
+      "bundleId": "fr.ajm.altair.haccp",
+      "startUrl": "/haccp",
+      "paths": ["/haccp", "/maintenance", "/taches"],
+      "color": "#2c6e2f",
+      "soft": "#e2f0dc",
+      "camera": "Prendre en photo un relevé, une réception, un nettoyage ou une étiquette.",
+      "summary": "Relevés de température, réceptions, nettoyage, traçabilité et étiquettes DLC."
+    },
+    {
+      "code": "planning",
+      "storeName": "ALTAIR - PLANNING",
+      "shortName": "Planning",
+      "bundleId": "fr.ajm.altair.planning",
+      "startUrl": "/planning",
+      "paths": ["/planning", "/equipe", "/rh", "/mon-planning", "/moi"],
+      "color": "#6438b5",
+      "soft": "#ece5f8",
+      "camera": "Ajouter un document (arrêt maladie, pièce d'identité) en le prenant en photo.",
+      "summary": "Planning de l'équipe, salariés, absences et documents ; chaque salarié voit son propre planning."
+    },
+    {
+      "code": "marketing",
+      "storeName": "ALTAIR - MARKETING",
+      "shortName": "Marketing",
+      "bundleId": "fr.ajm.altair.marketing",
+      "startUrl": "/ma-carte",
+      "paths": ["/ma-carte", "/affichage", "/marketing", "/studio", "/reseaux-sociaux", "/reputation", "/referencement", "/canva", "/media"],
+      "color": "#7f5a00",
+      "soft": "#f6ebc8",
+      "camera": "Prendre en photo un plat ou la salle pour une affiche, la carte ou un post.",
+      "summary": "Carte du restaurant, affiches, avis et fiche Google, réseaux sociaux."
+    },
+    {
+      "code": "pointeuse",
+      "storeName": "ALTAIR - POINTEUSE",
+      "shortName": "Pointeuse",
+      "bundleId": "fr.ajm.altair.pointeuse",
+      "startUrl": "/pointeuse",
+      "paths": ["/pointeuse", "/moi/pointer"],
+      "color": "#0b6b63",
+      "soft": "#dcf1ec",
+      "camera": "La photo prise au moment du pointage prouve la présence du salarié.",
+      "summary": "Pointage avec photo et signature, émargement et présences du jour."
+    },
+    {
+      "code": "commande",
+      "storeName": "ALTAIR - COMMANDE",
+      "shortName": "Commande",
+      "bundleId": "fr.ajm.altair.commande",
+      "startUrl": "/achats/accueil",
+      "paths": ["/achats", "/fournisseurs", "/stocks", "/menus"],
+      "color": "#a24a07",
+      "soft": "#fbe8d4",
+      "camera": "Prendre en photo un bon de livraison ou un produit reçu.",
+      "summary": "Commandes fournisseurs, réceptions, inventaires et fiches techniques."
+    }
+  ],
+  "common": ["/login", "/hors-application", "/profil", "/notifications", "/mot-de-passe-oublie", "/reinitialiser", "/acces-refuse", "/sans-organisation", "/confidentialite", "/cgu", "/tablette", "/signer", "/aide", "/bienvenue", "/verifier"]
+}

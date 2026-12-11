@@ -1,0 +1,28 @@
+# ALTAIR - POINTEUSE
+
+Textes à copier dans Google Play Console et App Store Connect (français).
+
+| Champ | Texte |
+|---|---|
+| Nom (30 caractères max.) | ALTAIR - POINTEUSE |
+| Sous-titre Apple (30 max.) | Pointage photo et signature |
+| Description courte Google (80 max.) | Pointage des salariés avec photo et signature, émargement du jour. |
+| Mots-clés Apple (100 max.) | pointeuse,pointage,badgeuse,restaurant,émargement,présence,heures,salariés |
+| Catégorie | Apple : Business · Google : Business |
+| Prix | Gratuit, sans achat intégré ni publicité |
+| Politique de confidentialité | https://altair.klencio.fr/confidentialite |
+| Assistance | https://altair.klencio.fr/decouvrir |
+| Pays | France uniquement (Google Play et App Store) |
+
+## Description complète
+
+ALTAIR - POINTEUSE enregistre les arrivées et départs de votre équipe.
+
+• Pointage sur tablette ou téléphone, avec photo et signature obligatoires
+• Shifts du jour et émargement
+• Retards et départs non pointés
+• Heures reportées dans le planning
+
+Les photos et signatures sont conservées 31 jours.
+
+ALTAIR est gratuit. Un compte ALTAIR est nécessaire (création sur altair.klencio.fr).

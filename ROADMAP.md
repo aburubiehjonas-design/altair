@@ -1,6 +1,9 @@
 # Feuille de route
 
-**11/12/2026 (v0.332)** : Ma carte, éditeur libre (zoom, textes déplacés à la souris ou au doigt, taille, gras, italique, couleur, textes, traits et rectangles ajoutés).
+**11/12/2026 (v0.335)** : Ma carte, éditeur libre (zoom, textes déplacés à la souris ou au doigt, taille, gras, italique, couleur, textes, traits et rectangles ajoutés).
+**11/12/2026 (v0.334)** : cinq applications des stores (HACCP, Planning, Marketing, Pointeuse, Commande), chacune limitée à son module, bouton « Restaurant » pour les gérants de groupe ; publication (signature, envoi en test) au lot suivant.
+**11/12/2026 (v0.333)** : RH, feuille de présence mois par mois (détail semaine et jour) avec les preuves de présence et la signature du planning ; PDF pour un contrôle URSSAF.
+**11/12/2026 (v0.332)** : compte ALTAIR = contrôle de tous les clients, module par module (HACCP, RH & Planning, Achats, Marketing), sans planning ni page de restaurant à lui.
 **11/12/2026 (v0.329)** : avis Google, « Répondre à tous les anciens avis » (40 par minute) ; règles de réponses simplifiées (une réponse par note, Automatique) ; alertes et transmissions retirées.
 **11/12/2026 (v0.326)** : RH, autorisations de travail (plusieurs documents, type choisi dans la liste officielle avec recherche, alerte « non reçue »).
 **11/12/2026 (v0.325)** : HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe réelle), méthodes réglées selon le matériel (cellule, bain glacé, paliers, volumes), réponse « zone de danger quittée en… » au registre, dans le PDF et l'accès contrôleur.

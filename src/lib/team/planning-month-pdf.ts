@@ -84,7 +84,7 @@ export const GRID_CODES: Record<string, { code: string; label: string; bg: strin
 };
 export const gridStyle = (s: CellStyle) => GRID_CODES[s] ?? { code: "AU", label: "Autre absence", bg: "#E6E0F3", fg: "#4B3A7A" };
 
-function cleaner(font: PDFFont) {
+export function cleaner(font: PDFFont) {
   const charset = new Set(font.getCharacterSet());
   return (t: string) => [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"').replace(/[–—−]/g, "-")]
     .map((c) => (charset.has(c.codePointAt(0)!) ? c : "?")).join("");
@@ -100,7 +100,7 @@ function wrap(text: string, font: PDFFont, size: number, width: number) {
   if (cur) out.push(cur);
   return out;
 }
-function fit(text: string, font: PDFFont, size: number, width: number) {
+export function fit(text: string, font: PDFFont, size: number, width: number) {
   if (font.widthOfTextAtSize(text, size) <= width) return text;
   let t = text;
   while (t.length > 1 && font.widthOfTextAtSize(`${t}...`, size) > width) t = t.slice(0, -1);

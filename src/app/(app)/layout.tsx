@@ -27,6 +27,12 @@ import { OperatorBar } from "../tablette/operator-bar";
 import { Suspense } from "react";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { TabletTabs } from "../tablette/tablet-tabs";
+import { headers, cookies } from "next/headers";
+import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
+import { listEstablishments } from "@/lib/services/structure";
+import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establishment-choice";
+import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
+import { switchRestaurantAction } from "./restaurant-actions";
 
 /** Initiales de la pastille de profil (deux lettres au plus). */
 const initials = (name: string) => name.replace(/[^\p{L}\s-]/gu, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
@@ -53,8 +59,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null, limited ? null : requestDashboardLayout(s.ctx)]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
   const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewOf(s.org), centralPurchasing: isCentralPurchasing(s.user) });
-  // Compte ALTAIR (société de test, v0.242) : le module Achats montre les établissements inscrits et la centrale, sans « Commander ».
-  const categories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformSupervision: isCentralPurchasing(s.user) && s.org.isTest, purchasingManage: hasPermission(s.ctx, "purchases.manage") });
+  // Compte ALTAIR (société de test) : chaque catégorie de module montre tous les comptes clients en lecture (Achats v0.242,
+  // HACCP, RH & Planning et Marketing v0.330), sans planning, « Nouveau salarié » ni « Commander » à lui.
+  const allCategories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformPoles: s.org.isTest ? s.user.platformPoles : null, platformAdmin: s.user.platformAdmin, purchasingManage: hasPermission(s.ctx, "purchases.manage") });
+  // Application des stores (v0.333, « ALTAIR - HACCP »…) : seulement les pages de son module, et le bouton « Restaurant ».
+  const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
+  const categories = storeApp
+    ? allCategories.map((c) => { const entries = c.entries.filter((e) => storeAppAllows(storeApp, e.href)); return { ...c, entries, href: entries[0]?.href ?? c.href }; }).filter((c) => c.entries.length)
+    : allCategories;
+  const tabs = storeApp ? nav.tabs.filter((h) => storeAppAllows(storeApp, h)) : nav.tabs;
+  const restaurants = storeApp ? await restaurantChoices(s) : null;
   // Sélecteur sous le logo : ses sociétés ; équipe ALTAIR (v0.307), aussi les restaurants clients (tous pour le
   // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
   const switchGroups = await organizationSwitchGroups(s);
@@ -113,7 +127,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* En-tête : les catégories, et la pastille du compte à droite (les outils sont sous le logo, à gauche). */}
         <header className="print:hidden sticky top-0 z-20 flex h-16 items-center gap-2 bg-bg/90 px-3 backdrop-blur-xl lg:h-[72px] lg:px-6">
           <Link href="/" className="shrink-0 lg:hidden" aria-label="ALTAIR, accueil"><AltairMark className="h-8 w-8" title="" /></Link>
-          <div className="flex min-w-0 flex-1"><CategoryBar categories={categories} /></div>
+          {storeApp ? (
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white" style={{ background: storeApp.color }} data-store-app={storeApp.code}>{storeApp.shortName}</span>
+              {restaurants && <RestaurantSwitcher action={switchRestaurantAction} current={restaurants.current} groups={restaurants.groups} back={await requestPath()} />}
+            </div>
+          ) : <div className="flex min-w-0 flex-1"><CategoryBar categories={categories} /></div>}
           {account}
         </header>
         <div className="flex flex-1 flex-col bg-canvas lg:rounded-tl-[28px] lg:border-l lg:border-t lg:border-border">
@@ -121,7 +140,25 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+3.5rem)] text-[11px] text-muted lg:px-10">ALTAIR {s.user.platformAdmin ? <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> : `v${CURRENT_RELEASE.version}`}</footer>
         </div>
       </div>
-      <TabBar tabs={nav.tabs} purchasing={hasPermission(s.ctx, "purchases.view") ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") } : null} />
+      <TabBar tabs={tabs} purchasing={hasPermission(s.ctx, "purchases.view") ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") } : null} />
     </div>
   );
+}
+
+/**
+ * Choix du bouton « Restaurant » (v0.333) : les établissements de la société en cours (et « Tous » s'il y en a plusieurs),
+ * puis les autres sociétés du compte. Rien à choisir (un seul restaurant) : pas de bouton.
+ */
+async function restaurantChoices(s: Awaited<ReturnType<typeof requirePage>>): Promise<{ current: string; groups: RestaurantGroup[] } | null> {
+  const ests = (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
+  const others = s.orgs.filter((o) => o.id !== s.org.id);
+  if (ests.length < 2 && !others.length) return null;
+  const remembered = rememberedEstablishment((await cookies()).get(ESTABLISHMENT_COOKIE)?.value, ests.map((e) => e.id));
+  const groups: RestaurantGroup[] = [{ label: s.org.name, options: [
+    ...(ests.length > 1 ? [{ value: "e:all", label: "Tous les restaurants" }] : []),
+    ...ests.map((e) => ({ value: `e:${e.id}`, label: e.name })),
+  ] }];
+  if (others.length) groups.push({ label: "Autres sociétés", options: others.map((o) => ({ value: `o:${o.id}`, label: o.name })) });
+  const current = remembered ? `e:${remembered}` : ests.length > 1 ? "e:all" : ests[0] ? `e:${ests[0].id}` : `o:${s.org.id}`;
+  return { current, groups: groups.filter((g) => g.options.length) };
 }
