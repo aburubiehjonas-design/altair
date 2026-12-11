@@ -17,6 +17,12 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.320.0",
+    date: "2026-12-11",
+    title: "Site public : l'HACCP raconté en quatre situations",
+    highlights: [{ text: "La page HACCP du site public présente quatre situations de terrain : le coup de feu, l'équipe qui change, le contrôle à l'improviste, les papiers qui s'entassent.", href: "/decouvrir/modules/haccp" }],
+  },
+  {
     version: "0.319.0",
     date: "2026-12-11",
     title: "HACCP : étiquettes DLC en deux gestes, imprimante Brother en direct",
