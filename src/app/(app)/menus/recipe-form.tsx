@@ -7,7 +7,8 @@ import { cn } from "@/components/ui/cn";
 import { FR_VAT_RATES } from "@/lib/finance/vat";
 import { formatVatRate } from "@/lib/finance/format";
 import { D } from "@/lib/finance/decimal";
-import { compatibleUnits, computeRecipeCost } from "@/lib/finance/stock";
+import { CONTENT_UNITS, computeRecipeCost, contentLabel, conversionIssue, conversionIssueMessage, convertToItemUnit, recipeUnitChoices, type ItemContent } from "@/lib/finance/stock";
+import { setProductContentAction } from "../stocks/product-actions";
 import { PORTION_UNIT, costShares, grossQuantity, suggestedPrice } from "@/lib/finance/recipe-graph";
 import { formatEUR } from "@/lib/finance/money";
 import { ALLERGENS, allergenLabel, mergeAllergens } from "@/lib/recipes/allergens";
@@ -17,7 +18,8 @@ import { shrinkPhoto } from "@/lib/web/shrink-photo";
 
 export type RecipeCategoryOption = { id: string; key: string | null; name: string; icon: string };
 
-export type RecipeItemOption = { id: string; name: string; unit: string; price: string | null; allergens: string[]; allergenTraces: string[] };
+/** `content` : contenance d'une unité achetée au compte (1 bouteille = 75 cl), saisie ou lue dans le nom. */
+export type RecipeItemOption = { id: string; name: string; unit: string; content?: ItemContent | null; price: string | null; allergens: string[]; allergenTraces: string[] };
 export type SubRecipeOption = {
   id: string; name: string; units: string[]; portions: string; yieldQuantity: string | null; yieldUnit: string | null;
   totalCost: string | null; subIds: string[]; allergens: string[]; allergenTraces: string[];
@@ -30,7 +32,7 @@ export type RecipeInitial = {
 };
 
 const COURSES = [["entree", "Entrée"], ["plat", "Plat"], ["dessert", "Dessert"], ["boisson", "Boisson"], ["accompagnement", "Accompagnement"], ["preparation", "Préparation de base"]] as const;
-const YIELD_UNITS = ["kg", "g", "L", "cl", "pièce"];
+const YIELD_UNITS = ["kg", "g", "L", "cl", "ml", "pièce"];
 const norm = (v: string) => v.replace(/[\s €%]/g, "").replace(",", ".");
 const isNum = (v: string) => /^\d+(\.\d+)?$/.test(norm(v));
 const pct = (d: D) => `${d.toString().replace(".", ",")} %`;
@@ -80,7 +82,10 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
     const [kind, id] = source.split(":") as ["item" | "recipe", string];
     return kind === "item" ? { kind, item: itemsById.get(id), sub: undefined } : { kind, item: undefined, sub: subsById.get(id) };
   };
-  const unitsFor = (source: string) => { const r = resolve(source); return r.item ? compatibleUnits(r.item.unit) : r.sub ? r.sub.units : []; };
+  // Contenances saisies ici (1 bouteille = 75 cl) : prises en compte tout de suite, sans recharger la page.
+  const [contents, setContents] = useState<Record<string, ItemContent | null>>({});
+  const contentOf = (it: RecipeItemOption) => (it.id in contents ? contents[it.id] : it.content) ?? null;
+  const unitsFor = (source: string) => { const r = resolve(source); return r.item ? recipeUnitChoices(r.item.unit) : r.sub ? r.sub.units : []; };
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const add = () => { const first = items[0]; if (first) setLines((ls) => [...ls, { key: seq++, source: `item:${first.id}`, quantity: "", unit: first.unit, waste: "" }]); };
 
@@ -92,7 +97,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
         const net = isNum(l.quantity) ? norm(l.quantity) : "0";
         const w = norm(l.waste);
         const quantity = /^\d{1,2}(\.\d{1,2})?$/.test(w) ? grossQuantity(net, w) : net;
-        if (r.item) return { quantity, unit: l.unit, itemUnit: r.item.unit, unitPriceHt: r.item.price };
+        if (r.item) return { quantity, unit: l.unit, itemUnit: r.item.unit, unitPriceHt: r.item.price, itemContent: contentOf(r.item) };
         const sub = r.sub;
         if (!sub || !sub.totalCost) return { quantity, unit: l.unit, itemUnit: l.unit, unitPriceHt: null };
         if (l.unit === PORTION_UNIT) return { quantity, unit: l.unit, itemUnit: PORTION_UNIT, unitPriceHt: new D(sub.totalCost).div(sub.portions).toString() };
@@ -101,7 +106,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
       return computeRecipeCost(costLines, isNum(head.portions) && !new D(norm(head.portions)).isZero() ? norm(head.portions) : "1",
         /^\d+(\.\d{1,2})?$/.test(norm(head.sellingPriceTtc)) ? norm(head.sellingPriceTtc) : null, head.vatRate);
     } catch { return null; }
-  }, [lines, head, itemsById, subsById]);
+  }, [lines, head, itemsById, subsById, contents]);
   const shares = preview ? costShares(preview.lineCosts) : [];
   const margin = head.targetMarginPct.trim() ? norm(head.targetMarginPct) : defaultMarginPct;
   const suggestion = preview?.costPerPortion && /^\d{1,2}(\.\d+)?$/.test(margin) ? suggestedPrice(preview.costPerPortion, margin, head.vatRate) : null;
@@ -180,6 +185,8 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
               const r = resolve(l.source);
               const cost = preview?.lineCosts[i];
               const share = shares[i];
+              const content = r.item ? contentOf(r.item) : null;
+              const issue = r.item ? conversionIssue(l.unit, r.item.unit, content) : null;
               return (
                 <div key={l.key} className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-xl border border-border bg-surface-2/60 p-3 lg:grid-cols-[1fr_7rem_6rem_5rem_6rem_4rem_2.5rem] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
                   <Select aria-label={`Ingrédient ${i + 1}`} value={l.source} onChange={(e) => { const u = unitsFor(e.target.value); update(l.key, { source: e.target.value, unit: u.includes(l.unit) ? l.unit : u[0] ?? l.unit }); }} className="col-span-2 h-10 text-[13px] lg:col-span-1 lg:h-9">
@@ -192,13 +199,17 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
                     <Select aria-label={`Unité ${i + 1}`} value={l.unit} onChange={(e) => update(l.key, { unit: e.target.value })} className="h-10 w-24 text-[13px] lg:h-9 lg:w-full">{(unitsFor(l.source).length ? unitsFor(l.source) : [l.unit]).map((u) => <option key={u} value={u}>{u === PORTION_UNIT ? "portion(s)" : u}</option>)}</Select>
                     <Input aria-label={`Perte de préparation ${i + 1} (%)`} inputMode="decimal" value={l.waste} onChange={(e) => update(l.key, { waste: e.target.value })} className="h-10 w-20 text-right text-[13px] lg:h-9 lg:w-full" placeholder="0" title="Perte de préparation en % du brut (épluchage, parage, cuisson). Renseignée, la quantité est nette." />
                   </div>
-                  <span className="num text-right text-sm">{cost ? formatEUR(cost) : cost === null ? <span className="text-xs text-warning">prix ?</span> : "—"}</span>
+                  <span className="num text-right text-sm">{cost ? formatEUR(cost) : cost === null ? <span className="text-xs text-warning">{issue ? "unité ?" : "prix ?"}</span> : "—"}</span>
                   <span className="num hidden text-right text-xs text-muted lg:block">{share ? pct(share) : ""}</span>
                   <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="grid h-9 w-9 place-items-center justify-self-end rounded-[10px] text-muted hover:bg-danger/8 hover:text-danger" aria-label={`Retirer l'ingrédient ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
+                  {r.item && (issue || (content && l.unit !== r.item.unit)) && (
+                    <UnitNote item={r.item} unit={l.unit} quantity={l.quantity} content={content} issue={issue} onContent={(c) => setContents((m) => ({ ...m, [r.item!.id]: c }))} />
+                  )}
                 </div>
               );
             })}
             <Button type="button" variant="secondary" size="sm" onClick={add}><Plus className="h-4 w-4" /> Ajouter un ingrédient</Button>
+            <p className="text-xs text-muted">Unité : dosez en L, cl, ml, kg ou g, même un produit acheté à la bouteille ou à la pièce. ALTAIR convertit seul vers l&apos;unité d&apos;achat (ex. 4 cl d&apos;une bouteille de 75 cl) ; il ne convertit jamais un poids en volume sans densité connue.</p>
             <p className="text-xs text-muted">Perte % : part perdue à la préparation (ex. 20 % pour des carottes épluchées). Renseignée, la quantité saisie est nette et ALTAIR compte le brut (nette ÷ (1 − perte)) dans le coût, le stock et les commandes.</p>
             {allowedSubs.length > 0 && <p className="text-xs text-muted">Les préparations (fond, sauce, pâte…) sont vos autres fiches : leur coût et leurs allergènes sont repris automatiquement.</p>}
           </div>
@@ -281,3 +292,46 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
   );
 }
 
+
+/**
+ * Sous une ligne : la conversion faite (« 1 bouteille = 75 cl · 4 cl = 0,053 bouteille ») ou ce qui manque.
+ * Bouteille sans contenance : saisie sur place, enregistrée sur le produit (repris par toutes les fiches).
+ */
+function UnitNote({ item, unit, quantity, content, issue, onContent }: {
+  item: RecipeItemOption; unit: string; quantity: string; content: ItemContent | null; issue: ReturnType<typeof conversionIssue>; onContent: (c: ItemContent) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [u, setU] = useState<string>(["kg", "g"].includes(unit) ? unit : unit === "L" || unit === "ml" ? unit : "cl");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const save = async () => {
+    setBusy(true); setErr(null);
+    const r = await setProductContentAction(item.id, q, u);
+    setBusy(false);
+    if (r.ok && r.content) onContent(r.content); else setErr(r.message ?? "Contenance non enregistrée.");
+  };
+  if (!issue && content) {
+    let conv: string | null = null;
+    if (isNum(quantity)) { try { conv = convertToItemUnit(norm(quantity), unit, item.unit, content).toDecimalPlaces(4).toString().replace(".", ","); } catch { conv = null; } }
+    return (
+      <p className="col-span-2 text-xs text-muted lg:col-span-7">
+        {contentLabel(item.unit, content)}{content.detected ? " (lu dans le nom du produit)" : ""}{conv ? ` · ${quantity.trim()} ${unit} = ${conv} ${item.unit}` : ""}
+      </p>
+    );
+  }
+  if (!issue) return null;
+  return (
+    <div className="col-span-2 rounded-[10px] bg-warning/8 px-3 py-2 text-xs text-fg lg:col-span-7" role="status">
+      <p>{conversionIssueMessage(issue, item.name, item.unit, unit)}</p>
+      {issue === "content" && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span>1 {item.unit} =</span>
+          <Input aria-label={`Volume ou poids d'une ${item.unit} de ${item.name}`} inputMode="decimal" value={q} onChange={(e) => setQ(e.target.value)} placeholder="75" className="h-9 w-20 text-right text-[13px]" />
+          <Select aria-label="Unité" value={u} onChange={(e) => setU(e.target.value)} className="h-9 w-20 text-[13px]">{CONTENT_UNITS.map((x) => <option key={x}>{x}</option>)}</Select>
+          <Button type="button" size="sm" variant="secondary" disabled={busy || !q.trim()} onClick={save}>{busy ? "Enregistrement…" : "Enregistrer sur le produit"}</Button>
+          {err && <span className="text-danger">{err}</span>}
+        </div>
+      )}
+    </div>
+  );
+}

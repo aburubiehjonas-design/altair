@@ -1,0 +1,59 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { pool } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createProduct, setProductContent, updateProduct } from "@/lib/services/products";
+import { getRecipe, recipeItemOptions, saveRecipe } from "@/lib/services/stock";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let vin: string, sirop: string, citron: string, creme: string;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Cocktails");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Cocktails SAS" });
+  await createEstablishment(A.ctx, { companyId: co.id, name: "Bar" });
+  vin = (await createProduct(A.ctx, { name: "Vin blanc Muscadet 75cl", unit: "bouteille", category: "beverage", catalogPriceHt: "6" })).id;
+  sirop = (await createProduct(A.ctx, { name: "Sirop de sucre de canne", unit: "bouteille", category: "beverage", catalogPriceHt: "7" })).id;
+  citron = (await createProduct(A.ctx, { name: "Jus de citron", unit: "L", category: "food", catalogPriceHt: "5" })).id;
+  creme = (await createProduct(A.ctx, { name: "Crème liquide", unit: "kg", category: "food", catalogPriceHt: "4" })).id;
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Fiche technique en L, cl et ml (v0.321)", () => {
+  it("lit 75 cl dans le nom et calcule seul le coût de 12 cl", async () => {
+    const opts = await recipeItemOptions(A.ctx);
+    expect(opts.find((o) => o.id === vin)!.content).toEqual({ quantity: "75", unit: "cl", detected: true });
+    const id = (await saveRecipe(A.ctx, null, { name: "Verre de vin", course: "boisson", portions: "1",
+      lines: [{ itemId: vin, quantity: "12", unit: "cl" }, { itemId: citron, quantity: "5", unit: "ml" }] })).id;
+    // 12/75 × 6 = 0,96 ; 0,005 L × 5 = 0,025 ; total 0,985 → 0,99 au centime
+    expect((await getRecipe(A.ctx, id))!.cost.totalCost!.toFixed()).toBe("0.99");
+  });
+
+  it("refuse une bouteille sans contenance, puis l'accepte une fois la contenance indiquée", async () => {
+    const line = { itemId: sirop, quantity: "2", unit: "cl" };
+    await expect(saveRecipe(A.ctx, null, { name: "Ti-punch", course: "boisson", portions: "1", lines: [line] })).rejects.toThrow(/contenance/);
+    await expect(setProductContent(B.ctx, sirop, "70", "cl")).rejects.toThrow(/introuvable/);
+    await expect(setProductContent(A.ctx, sirop, "-1", "cl")).rejects.toThrow(/invalide/);
+    await setProductContent(A.ctx, sirop, "70", "cl");
+    const id = (await saveRecipe(A.ctx, null, { name: "Ti-punch", course: "boisson", portions: "1", lines: [line] })).id;
+    expect((await getRecipe(A.ctx, id))!.cost.totalCost!.toFixed()).toBe("0.20");
+  });
+
+  it("ne convertit jamais kg ↔ L sans densité", async () => {
+    await expect(saveRecipe(A.ctx, null, { name: "Chantilly", course: "dessert", portions: "1", lines: [{ itemId: creme, quantity: "10", unit: "cl" }] }))
+      .rejects.toThrow(/densité/);
+    await expect(setProductContent(A.ctx, creme, "1", "L")).rejects.toThrow(/pas de contenance/);
+  });
+
+  it("la contenance se règle aussi sur la fiche produit (et se retire)", async () => {
+    const base = { name: "Sirop de sucre de canne", unit: "bouteille" as const, category: "beverage", catalogPriceHt: "7" };
+    let row = await updateProduct(A.ctx, sirop, { ...base, netQuantity: "1,5", netUnit: "L" });
+    expect([row.netQuantity, row.netUnit]).toEqual(["1.5000", "L"]);
+    row = await updateProduct(A.ctx, sirop, base);
+    expect([row.netQuantity, row.netUnit]).toEqual(["1.5000", "L"]);
+    row = await updateProduct(A.ctx, sirop, { ...base, netQuantity: "", netUnit: "cl" });
+    expect([row.netQuantity, row.netUnit]).toEqual([null, null]);
+  });
+});

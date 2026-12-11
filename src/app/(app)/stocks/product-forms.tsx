@@ -7,6 +7,7 @@ import { Stepper } from "@/components/ui/stepper";
 import { ALLERGENS } from "@/lib/recipes/allergens";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-vat";
+import { CONTENT_UNITS, contentFromName, contentLabel, isMeasureUnit } from "@/lib/finance/stock";
 
 const idle: ProductState = { status: "idle", message: null };
 const Result = ({ s }: { s: ProductState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -14,6 +15,7 @@ const Result = ({ s }: { s: ProductState }) => <div aria-live="polite">{s.messag
 type Opt = { code: string; label: string };
 export type ProductInitial = {
   id?: string; name: string; unit: string; category: string; family: string; storageZone: string; packLabel: string; packSize: string;
+  netQuantity?: string; netUnit?: string;
   defaultSupplierId: string; supplierRef: string; vatRate?: string | null; barcode?: string; catalogPriceHt: string; allergens?: string[]; allergenTraces?: string[]; allergensVerified?: boolean;
 };
 
@@ -24,6 +26,7 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
   const [s, a, p] = useActionState(saveProductAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   const [unit, setUnit] = useState(initial.unit);
+  const detected = contentFromName(initial.name, unit);
   // Envoi sans remise à zéro du formulaire : une erreur (code-barres, nom en double…) ne fait pas perdre la saisie.
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => a(fd)); };
   return (
@@ -43,6 +46,17 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
         <div><Label htmlFor="p-zone">Zone de stockage</Label><Input id="p-zone" name="storageZone" list="p-zones" defaultValue={initial.storageZone} placeholder="Ex. Chambre froide" /></div>
         <div><Label htmlFor="p-pack">Conditionnement d&apos;achat</Label><Input id="p-pack" name="packLabel" defaultValue={initial.packLabel} placeholder="Ex. Colis, Carton" /></div>
         <div><Label htmlFor="p-packsize">Contenance ({unit})</Label><Input id="p-packsize" name="packSize" inputMode="decimal" defaultValue={initial.packSize} placeholder="Ex. 10" /></div>
+        {!isMeasureUnit(unit) && (
+          <div className="sm:col-span-2">
+            <Label htmlFor="p-net">Volume ou poids d&apos;une {unit}</Label>
+            <div className="flex items-center gap-2">
+              <span className="shrink-0 text-sm text-muted">1 {unit} =</span>
+              <Input id="p-net" name="netQuantity" inputMode="decimal" defaultValue={initial.netQuantity ?? ""} placeholder={detected ? detected.quantity.replace(".", ",") : "Ex. 75"} className="w-24" aria-describedby="p-net-hint" />
+              <Select aria-label="Unité du volume ou du poids" name="netUnit" defaultValue={initial.netUnit || detected?.unit || "cl"} className="w-20">{CONTENT_UNITS.map((u) => <option key={u}>{u}</option>)}</Select>
+            </div>
+            <p id="p-net-hint" className="mt-1 text-xs text-muted">{detected && !initial.netQuantity ? `Lu dans le nom : ${contentLabel(unit, detected)}. ` : ""}Permet de doser ce produit en L, cl, ml, kg ou g dans les fiches techniques.</p>
+          </div>
+        )}
         <div className="sm:col-span-2"><Label htmlFor="p-sup">Fournisseur habituel</Label>
           <Select id="p-sup" name="defaultSupplierId" defaultValue={initial.defaultSupplierId}><option value="">—</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
         <div><Label htmlFor="p-ref">Référence fournisseur</Label><Input id="p-ref" name="supplierRef" defaultValue={initial.supplierRef} /></div>
