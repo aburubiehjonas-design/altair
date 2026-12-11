@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import {
   pgTable, uuid, text, timestamp, boolean, integer, bigint, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import type { WorkPermit } from "../team/work-permits";
 
 export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer", "rh", "controller", "purchasing", "module"]);
 export const dataStatusEnum = pgEnum("data_status", ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"]);
@@ -825,7 +826,7 @@ export const purchaseItems = pgTable("purchase_items", {
   packLabel: text("pack_label"),
   packSize: numeric("pack_size", { precision: 19, scale: 4 }),
   /**
-   * Contenance d'une unité de stock achetée au compte (v0.326) : 1 bouteille = 75 cl, 1 barquette = 2,5 kg.
+   * Contenance d'une unité de stock achetée au compte (v0.327) : 1 bouteille = 75 cl, 1 barquette = 2,5 kg.
    * Sert à doser le produit en L, cl, ml, kg ou g dans les fiches techniques. Null = lue dans le nom, sinon inconnue.
    */
   netQuantity: numeric("net_quantity", { precision: 19, scale: 4 }),
@@ -1431,6 +1432,11 @@ export const employees = pgTable("employees", {
   workPermitType: text("work_permit_type"),
   workPermitNumber: text("work_permit_number"),
   workPermitExpiry: date("work_permit_expiry"),
+  /**
+   * v0.326 : autorisations de travail (plusieurs par salarié : type officiel, numéro, début, expiration, date d'autorisation,
+   * « pas encore reçue »). Les trois colonnes ci-dessus reprennent l'autorisation en cours (`legacyWorkPermitFields`). Réservé à team.sensitive.
+   */
+  workPermits: jsonb("work_permits").$type<WorkPermit[]>().notNull().default(sql`'[]'::jsonb`),
   socialSecurityEnc: text("social_security_enc"),
   ibanEnc: text("iban_enc"),
   bic: text("bic"),

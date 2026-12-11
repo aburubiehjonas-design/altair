@@ -1,5 +1,5 @@
 {
-  "id": "92a592fb-c0df-46df-98a0-07276c824ba9",
+  "id": "12db183b-39c1-4b33-a171-568cf5835365",
   "prevId": "3a5756cd-cd6d-48a4-ba81-528c4189ccba",
   "version": "7",
   "dialect": "postgresql",
@@ -11838,6 +11838,13 @@
           "type": "date",
           "primaryKey": false,
           "notNull": false
+        },
+        "work_permits": {
+          "name": "work_permits",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "social_security_enc": {
           "name": "social_security_enc",
@@ -34073,18 +34080,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "net_quantity": {
-          "name": "net_quantity",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "net_unit": {
-          "name": "net_unit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "vat_rate": {
           "name": "vat_rate",
           "type": "numeric(6, 4)",
@@ -34325,10 +34320,6 @@
         "purchase_items_pack_ck": {
           "name": "purchase_items_pack_ck",
           "value": "\"purchase_items\".\"pack_size\" IS NULL OR \"purchase_items\".\"pack_size\" > 0"
-        },
-        "purchase_items_net_ck": {
-          "name": "purchase_items_net_ck",
-          "value": "(\"purchase_items\".\"net_quantity\" IS NULL AND \"purchase_items\".\"net_unit\" IS NULL) OR (\"purchase_items\".\"net_quantity\" > 0 AND \"purchase_items\".\"net_unit\" IN ('L', 'cl', 'ml', 'kg', 'g'))"
         },
         "purchase_items_vat_ck": {
           "name": "purchase_items_vat_ck",

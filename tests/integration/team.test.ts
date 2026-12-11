@@ -128,3 +128,28 @@ describe("Fiches salariés", () => {
     });
   });
 });
+
+describe("Autorisations de travail (v0.326)", () => {
+  const visa = { type: "Visa vacances-travail", number: "FICTIF-1", validFrom: "2026-01-01", expiry: "2026-12-31", authorizationDate: null, pending: false };
+  const card = { type: "VLS-TS* ou Carte de séjour « Salarié »", number: "FICTIF-2", validFrom: "2026-12-01", expiry: "2027-11-30", authorizationDate: "2026-11-20", pending: false };
+  it("enregistre plusieurs documents et reprend l'autorisation en cours dans les anciens champs", async () => {
+    const e = await createEmployee(A.ctx, { ...base(), firstName: "Nora", workPermits: [visa, card, { type: "", number: "" }] as never });
+    expect(e.workPermits).toHaveLength(2);
+    expect(e).toMatchObject({ workPermitType: card.type, workPermitNumber: "FICTIF-2", workPermitExpiry: "2027-11-30" });
+    const u = await updateEmployee(A.ctx, e.id, { ...base(), firstName: "Nora", workPermits: [visa] as never });
+    expect(u).toMatchObject({ workPermitNumber: "FICTIF-1", workPermitExpiry: "2026-12-31" });
+    expect(u.workPermits).toHaveLength(1);
+    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, e.id), eq(schema.auditLog.action, "employee.update")));
+    expect(JSON.stringify(audit!.after)).not.toContain("FICTIF");
+    // Sans team.sensitive : ni lu, ni écrit (la liste enregistrée est conservée).
+    await expect(createEmployee(as("manager"), { ...base(), firstName: "Eli", workPermits: [visa] as never })).rejects.toThrow(TeamError);
+    await updateEmployee(as("manager"), e.id, { ...base(), firstName: "Nora", phone: "0600000009", workPermits: [] as never });
+    const [row] = await db.select().from(schema.employees).where(eq(schema.employees.id, e.id));
+    expect(row!.workPermits).toHaveLength(1);
+    expect((await getEmployee(as("manager"), e.id))!.employee.workPermits).toEqual([]);
+    expect((await getEmployee(as("accountant"), e.id))!.employee.workPermits).toHaveLength(1);
+  });
+  it("refuse une expiration avant le début de validité", async () => {
+    await expect(createEmployee(A.ctx, { ...base(), firstName: "Zoé", workPermits: [{ ...visa, expiry: "2025-01-01" }] as never })).rejects.toThrow(ZodError);
+  });
+});
