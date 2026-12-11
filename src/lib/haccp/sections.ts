@@ -17,6 +17,7 @@ export const HACCP_REGISTER_GROUPS = [
     { href: "/haccp/huiles", label: "Huiles de friture", hint: "Contrôles et changements d'huile." },
     { href: "/haccp/temperatures-produit", label: "Températures produit", hint: "Cuisson, refroidissement, remise en température." },
     { href: "/haccp/tracabilite", label: "Traçabilité", hint: "Lots, dates limites, origine des produits." },
+    { href: "/haccp/etiquettes", label: "Étiquettes DLC", hint: "Imprimer les étiquettes DLC, préparateur et allergènes." },
     { href: "/haccp/nuisibles", label: "Nuisibles", hint: "Passages du prestataire et constats." },
     { href: "/haccp/laboratoire", label: "Prélèvements laboratoire", hint: "Passages du laboratoire, rapports et contrat." },
   ] },
@@ -28,6 +29,7 @@ export const HACCP_REGISTER_GROUPS = [
   ] },
   { title: "Réglages", items: [
     { href: "/haccp/equipements", label: "Équipements", hint: "Frigos, congélateurs et plages de température." },
+    { href: "/haccp/etiquettes/conservation", label: "Durées de conservation", hint: "J+n des préparations et des produits entamés." },
     { href: "/haccp/sondes", label: "Sondes", hint: "Sondes de température connectées." },
     { href: "/haccp/appareils", label: "Tablettes et téléphones", hint: "Code de l'établissement, appareils qui n'ouvrent que l'HACCP." },
   ] },

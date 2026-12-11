@@ -78,6 +78,28 @@ export async function labelChoices(ctx: AccessContext, dbx: DB = defaultDb) {
   return { recipes, items };
 }
 
+/**
+ * Préparateurs proposés sur l'écran d'impression : salariés actifs de l'établissement, ceux qui travaillent aujourd'hui
+ * (planning) en premier. Prénom + initiale du nom seulement (lisible sur l'étiquette, rien de plus n'est exposé).
+ */
+export async function labelPreparers(ctx: AccessContext, establishmentId: string, day: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const E = schema.employees;
+  const rows = await dbx.select({ id: E.id, firstName: E.firstName, lastName: E.lastName, team: E.team,
+    today: sql<boolean>`EXISTS (SELECT 1 FROM shifts s WHERE s.employee_id = "employees"."id" AND s.date = ${day}::date AND s.organization_id = ${ctx.organizationId})` })
+    .from(E).where(and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId), isNull(E.archivedAt)))
+    .orderBy(asc(E.firstName), asc(E.lastName));
+  return rows.map((r) => ({ id: r.id, name: preparerName(r.firstName, r.lastName), team: r.team, today: !!r.today }))
+    .sort((a, b) => Number(b.today) - Number(a.today) || a.name.localeCompare(b.name, "fr"));
+}
+
+/** « Max F. » : prénom et initiale du nom. */
+export function preparerName(firstName: string, lastName: string | null): string {
+  const f = firstName.trim(), l = (lastName ?? "").trim();
+  return (l ? `${f} ${l.charAt(0).toUpperCase()}.` : f).slice(0, 80);
+}
+
 /* ──────────────── Impression ──────────────── */
 
 export const printLabelSchema = z.object({
@@ -98,6 +120,8 @@ export const printLabelSchema = z.object({
     .refine((v) => Number.isInteger(v) && v >= 1 && v <= 50, "Nombre d'étiquettes : 1 à 50"),
   /** Mémoriser la durée saisie sur la fiche ou le produit (responsable HACCP). */
   remember: z.boolean().optional().default(false),
+  /** Préparateur imprimé (prénom et initiale) ; vide = la personne connectée. */
+  preparedBy: optText(80),
 });
 export type PrintLabelInput = z.input<typeof printLabelSchema>;
 
@@ -165,13 +189,14 @@ export async function printKitchenLabel(ctx: AccessContext, input: PrintLabelInp
       productLabel, lotNumber, supplierLot: data.supplierLot, producedAt, dlc: dlc.dlc, originalDlc: data.originalDlc, shelfLifeDays: dlc.days,
       service: data.service, quantity: data.quantity, allergens: contains, allergenTraces: traces, ingredients,
       storageNote: data.kind === "temoin" ? null : storageNote, format: data.format, copies: data.copies, traceLabelId, printedBy: ctx.userId,
+      preparedBy: data.preparedBy,
     }).returning({ id: schema.kitchenLabels.id });
     if (remember) {
       if (data.kind === "production") await tx.update(schema.recipes).set({ shelfLifeDays: data.days }).where(and(eq(schema.recipes.id, recipe!.id), eq(schema.recipes.organizationId, ctx.organizationId)));
       else if (item) await tx.update(schema.purchaseItems).set({ openedShelfLifeDays: data.days }).where(and(eq(schema.purchaseItems.id, item.id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "kitchen_label.print", entityType: "kitchen_label", entityId: row!.id,
-      after: { kind: data.kind, productLabel, lotNumber, dlc: dlc.dlc, days: dlc.days, capped: dlc.capped, copies: data.copies, format: data.format, remembered: remember } });
+      after: { kind: data.kind, productLabel, lotNumber, dlc: dlc.dlc, days: dlc.days, capped: dlc.capped, copies: data.copies, format: data.format, remembered: remember, preparedBy: data.preparedBy } });
     return { id: row!.id, lotNumber, dlc: dlc.dlc, capped: dlc.capped, copies: data.copies, format: data.format as LabelFormat };
   });
 }
@@ -188,7 +213,7 @@ export async function listKitchenLabels(ctx: AccessContext, establishmentId: str
   return dbx.select({
     id: K.id, kind: K.kind, productLabel: K.productLabel, lotNumber: K.lotNumber, supplierLot: K.supplierLot, producedAt: K.producedAt, dlc: K.dlc,
     shelfLifeDays: K.shelfLifeDays, service: K.service, quantity: K.quantity, allergens: K.allergens, format: K.format, copies: K.copies,
-    cancelledAt: K.cancelledAt, cancelReason: K.cancelReason, by: schema.users.displayName,
+    cancelledAt: K.cancelledAt, cancelReason: K.cancelReason, by: sql<string>`COALESCE(${K.preparedBy}, ${schema.users.displayName})`,
   }).from(K).innerJoin(schema.users, eq(schema.users.id, K.printedBy))
     .where(and(eq(K.organizationId, ctx.organizationId), eq(K.establishmentId, establishmentId),
       gte(K.producedAt, new Date(now.getTime() - (opts.days ?? (q ? 3 * 365 : 30)) * 86_400_000)),
@@ -199,14 +224,27 @@ export async function listKitchenLabels(ctx: AccessContext, establishmentId: str
 /** Données d'impression d'étiquettes déjà enregistrées (réimpression possible ; une étiquette annulée n'est plus imprimable). */
 export async function labelsForPrint(ctx: AccessContext, ids: string[], opts: { copies?: number | null; baseUrl?: string | null } = {}, dbx: DB = defaultDb): Promise<{ labels: LabelPrint[]; format: string }> {
   assertPermission(ctx, "haccp.view");
+  return labelsForPrintUnchecked(ctx.organizationId, ids, opts, dbx, async (estId) => { await requireEstablishment(ctx, estId, dbx); });
+}
+
+/**
+ * Impression directe Brother (Smooth Print) : l'application Brother télécharge le PDF elle-même, sans la session du
+ * navigateur. Le lien porte un jeton signé et court (src/lib/haccp/print-link.ts) qui fixe l'organisation et les étiquettes :
+ * aucun droit n'est vérifié ici, c'est la signature qui en tient lieu.
+ */
+export async function labelsForSignedPrint(organizationId: string, ids: string[], opts: { copies?: number | null; baseUrl?: string | null } = {}, dbx: DB = defaultDb) {
+  return labelsForPrintUnchecked(organizationId, ids, opts, dbx, async () => {});
+}
+
+async function labelsForPrintUnchecked(organizationId: string, ids: string[], opts: { copies?: number | null; baseUrl?: string | null }, dbx: DB, checkEstablishment: (id: string) => Promise<void>): Promise<{ labels: LabelPrint[]; format: string }> {
   const valid = [...new Set(ids.filter(isUuid))].slice(0, 100);
   if (!valid.length) throw new HaccpError("Étiquette introuvable.");
   const K = schema.kitchenLabels;
-  const rows = await dbx.select({ k: K, est: schema.establishments.name, by: schema.users.displayName })
+  const rows = await dbx.select({ k: K, est: schema.establishments.name, by: sql<string>`COALESCE(${K.preparedBy}, ${schema.users.displayName})` })
     .from(K).innerJoin(schema.establishments, eq(schema.establishments.id, K.establishmentId)).innerJoin(schema.users, eq(schema.users.id, K.printedBy))
-    .where(and(eq(K.organizationId, ctx.organizationId), inArray(K.id, valid), isNull(K.cancelledAt)));
+    .where(and(eq(K.organizationId, organizationId), inArray(K.id, valid), isNull(K.cancelledAt)));
   if (!rows.length) throw new HaccpError("Étiquette introuvable ou annulée.");
-  for (const r of rows) await requireEstablishment(ctx, r.k.establishmentId, dbx);
+  for (const r of rows) await checkEstablishment(r.k.establishmentId);
   const order = new Map(valid.map((id, i) => [id, i]));
   rows.sort((a, b) => order.get(a.k.id)! - order.get(b.k.id)!);
   const base = opts.baseUrl?.replace(/\/$/, "") ?? null;
