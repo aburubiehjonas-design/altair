@@ -32,7 +32,7 @@ const pngUrl = (png: Uint8Array) => `data:image/png;base64,${Buffer.from(png).to
 const stamp = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(d);
 
 /**
- * RH › Feuille de présence (v0.331, demande de Jonas du 11/12/2026) : mois par mois, avec le détail d'une semaine ou
+ * RH › Feuille de présence (v0.332, demande de Jonas du 11/12/2026) : mois par mois, avec le détail d'une semaine ou
  * d'un jour. Prévu, pointé, heures réalisées et preuves (photo et signature de la borne, signature du planning).
  */
 export default async function RhPresencePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

@@ -1,5 +1,5 @@
 /**
- * Feuille de présence en PDF (v0.331, A4 portrait) : une partie par salarié (nouvelle page en vue mois), une ligne par
+ * Feuille de présence en PDF (v0.332, A4 portrait) : une partie par salarié (nouvelle page en vue mois), une ligne par
  * jour où il y a quelque chose (prévu, absence, pointage) : prévu, arrivée, départ, pause, heures réalisées, preuve,
  * avec la signature tracée sur la borne à l'arrivée quand elle est encore gardée (31 jours). En bas : totaux et
  * signature du planning par le salarié (image, date et heure). Pensée pour un contrôle URSSAF.
