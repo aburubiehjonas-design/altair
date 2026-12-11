@@ -146,5 +146,6 @@ export function landingFor(ctx: AccessContext, opts: { hasEmployee: boolean; vie
   if (can("self.view") && open("/moi")) return "/moi";
   if (can("haccp.view") && open("/haccp")) return "/haccp";
   const nav = navigationFor(ctx, opts);
-  return nav.tabs.find((h) => h !== "/") ?? nav.personal[0] ?? "/profil";
+  // Module Marketing seul (accès salarié v0.337) : aucun onglet du téléphone, on ouvre « Ma carte ».
+  return nav.tabs.find((h) => h !== "/") ?? (can("marketing.view") && open("/ma-carte") ? "/ma-carte" : null) ?? nav.personal[0] ?? "/profil";
 }

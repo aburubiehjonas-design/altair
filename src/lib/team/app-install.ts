@@ -9,18 +9,24 @@ import { ACCESS_PARTS, ACCESS_PART_LABEL, type AccessPart } from "./access-parts
 export interface InstallApp { name: string; path: string }
 
 /** Applications à installer pour chaque accès (l'espace salarié est l'application générale ALTAIR). */
-const PART_APPS: Record<AccessPart, readonly (ModuleAppCode | "altair")[]> = {
+const PART_APPS: Record<AccessPart, readonly (ModuleAppCode | "altair" | "marketing")[]> = {
   planning: ["mon-planning"],
   espace: ["altair"],
   haccp: ["haccp"],
+  pointeuse: ["pointeuse"],
+  commande: ["achats"],
+  marketing: ["marketing"],
   rh: ["planning", "pointeuse"],
 };
 
 export function appsForPart(part: AccessPart): InstallApp[] {
   return PART_APPS[part].map((code) => {
     if (code === "altair") return { name: "ALTAIR (espace salarié)", path: "/moi" };
+    // Marketing n'a pas d'icône de module installable (v0.224) : son application des stores ouvre « Ma carte ».
+    if (code === "marketing") return { name: "ALTAIR Marketing", path: "/ma-carte" };
     const app = MODULE_APPS.find((a) => a.code === code)!;
-    return { name: app.name, path: app.startUrl };
+    // Même nom que l'application des stores « ALTAIR - COMMANDE » (v0.334).
+    return { name: code === "achats" ? "ALTAIR Commande" : app.name, path: app.startUrl };
   });
 }
 

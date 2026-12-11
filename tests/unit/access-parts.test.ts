@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ROLE_PERMISSIONS, effectivePermissions, hasPermission, memberSubject } from "@/lib/auth/permissions";
-import { accessForParts, describeParts, partsOfKind, partsOfMembership } from "@/lib/team/access-parts";
+import { ROLE_PERMISSIONS, effectivePermissions, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
+import { OFFERED_PARTS, accessForParts, describeParts, isPlanningOnly, partsOfKind, partsOfMembership, visibleParts } from "@/lib/team/access-parts";
+import { appsForPart } from "@/lib/team/app-install";
+import { landingFor } from "@/lib/shell/navigation";
 import { taskCounters, type DailyGrid } from "@/lib/services/haccp-daily";
 
 describe("Accès salarié par cases cumulables", () => {
@@ -34,13 +36,64 @@ describe("Accès salarié par cases cumulables", () => {
     const p = effectivePermissions("rh", all.added, all.removed);
     for (const perm of [...ROLE_PERMISSIONS.rh, "self.view", "haccp.record", "cash.count"] as const) expect(p.has(perm)).toBe(true);
     expect(partsOfMembership({ role: "rh", permissionsAdded: all.added })).toEqual(["espace", "haccp", "rh"]);
-    expect(describeParts(["espace", "haccp", "rh"])).toBe("Espace salarié + HACCP + RH et planning");
+    expect(describeParts(["espace", "haccp", "rh"])).toBe("Espace salarié (ancien accès) + HACCP + RH et planning");
   });
 
   it("au moins une case ; rôles de responsable non concernés", () => {
     expect(() => accessForParts([])).toThrow(/au moins/);
     expect(() => accessForParts(["inconnu"])).toThrow(/au moins/);
     expect(partsOfMembership({ role: "manager" })).toBeNull();
+  });
+});
+
+describe("Accès salarié par modules exacts (v0.337)", () => {
+  const subjectOf = (parts: string[]) => { const a = accessForParts(parts); return { a, subject: { userId: "u", organizationId: "o", establishmentIds: [], ...memberSubject({ role: a.role, permissionsAdded: a.added, permissionsRemoved: a.removed }) } as AccessContext }; };
+
+  it("chaque module seul ne donne que ses droits, et se relit tel quel", () => {
+    const cases: [string, string[], string[]][] = [
+      ["pointeuse", ["clock.view", "clock.kiosk"], ["self.view", "haccp.view", "team.view", "purchases.view", "marketing.view", "cash.count"]],
+      ["commande", ["purchases.view", "purchases.manage", "stock.view", "stock.manage", "recipes.view"], ["purchases.cancel", "self.view", "haccp.view", "team.view", "marketing.view", "cash.count"]],
+      ["marketing", ["marketing.view", "marketing.manage"], ["self.view", "haccp.view", "purchases.view", "team.view", "cash.count"]],
+    ];
+    for (const [part, yes, no] of cases) {
+      const { a, subject } = subjectOf([part]);
+      expect(a.role).toBe("staff");
+      for (const p of yes) expect(hasPermission(subject, p as never)).toBe(true);
+      for (const p of no) expect(hasPermission(subject, p as never)).toBe(false);
+      expect(partsOfMembership({ role: a.role, permissionsAdded: a.added, permissionsRemoved: a.removed })).toEqual([part]);
+    }
+  });
+
+  it("plusieurs modules cumulés : HACCP + Commande + Marketing + Mon planning", () => {
+    const { a, subject } = subjectOf(["marketing", "haccp", "planning", "commande"]);
+    expect(a.role).toBe("staff");
+    for (const p of ["haccp.record", "purchases.manage", "marketing.manage", "self.view"] as const) expect(hasPermission(subject, p)).toBe(true);
+    expect(hasPermission(subject, "cash.count")).toBe(false);
+    expect(hasPermission(subject, "team.view")).toBe(false);
+    expect(partsOfMembership({ role: a.role, permissionsAdded: a.added, permissionsRemoved: a.removed })).toEqual(["planning", "haccp", "commande", "marketing"]);
+    expect(isPlanningOnly(subject)).toBe(false);
+  });
+
+  it("RH comprend la pointeuse : pas de case Pointeuse à part ; RH + Commande relu", () => {
+    const { a } = subjectOf(["rh", "pointeuse", "commande"]);
+    expect(a.role).toBe("rh");
+    expect(partsOfMembership({ role: a.role, permissionsAdded: a.added, permissionsRemoved: a.removed })).toEqual(["commande", "rh"]);
+  });
+
+  it("chaque case a son application ; Marketing ouvre « Ma carte »", () => {
+    expect(appsForPart("pointeuse").map((x) => x.path)).toEqual(["/pointeuse"]);
+    expect(appsForPart("commande").map((x) => x.path)).toEqual(["/achats/accueil"]);
+    expect(appsForPart("marketing").map((x) => x.path)).toEqual(["/ma-carte"]);
+    expect(landingFor(subjectOf(["marketing"]).subject, { hasEmployee: true })).toBe("/ma-carte");
+    expect(landingFor(subjectOf(["commande"]).subject, { hasEmployee: true })).toMatch(/^\/(achats|stocks)/);
+  });
+
+  it("cases proposées : modules ouverts pour l'organisation, plus les cases déjà cochées ; ancien Espace salarié jamais proposé", () => {
+    expect(visibleParts([])).toEqual(["planning", "haccp", "pointeuse", "commande", "marketing", "rh"]);
+    expect(visibleParts(["espace"])).toContain("espace");
+    expect(visibleParts([], (p) => p === "/ma-carte")).not.toContain("marketing");
+    expect(visibleParts(["marketing"], (p) => p === "/ma-carte")).toContain("marketing");
+    expect(OFFERED_PARTS).not.toContain("espace");
   });
 });
 

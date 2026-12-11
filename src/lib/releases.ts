@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.337.0",
+    date: "2026-12-11",
+    title: "Accès salarié : cochez les modules exacts",
+    highlights: [
+      { text: "Sur la fiche d'un salarié, « Accès salarié » propose maintenant les modules un par un : HACCP, Mon planning, Pointeuse, Commande, Marketing et RH et planning. Cochez-en un ou plusieurs.", href: "/equipe" },
+      { text: "Le salarié ne voit que les modules cochés, et chaque application (HACCP, Pointeuse, Commande…) suit ces cases. Il reçoit par e-mail le lien de l'application de chaque module ajouté." },
+      { text: "Seuls les modules utilisés par votre restaurant sont proposés." },
+    ],
+  },
+  {
     version: "0.336.0",
     date: "2026-12-11",
     title: "Achats : chaque restaurant gère tout lui-même",
