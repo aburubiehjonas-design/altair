@@ -86,6 +86,7 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
       <PageHeader eyebrow="ALTAIR Menus" title="Fiches techniques"
         actions={<div className="flex items-center gap-2">
           {canManage && <Link href="/menus/categories" className={buttonClass("secondary")}>Catégories</Link>}
+          {canManage && <Link href="/menus/importer" className={buttonClass("secondary")}>Importer (Excel)</Link>}
           {canManage && <Link href="/menus/nouvelle" className={buttonClass()}>Nouvelle fiche</Link>}
         </div>} />
       <Card>
@@ -135,6 +136,7 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
       <div className="lg:hidden" data-recipe-cards>
         <ModuleHeader title="Recettes" addHref={canManage ? "/menus/nouvelle" : undefined} addLabel="Nouvelle fiche" />
         {strip}
+        {canManage && <Link href="/menus/importer" className="mb-3 inline-flex text-sm font-medium text-accent">Importer des fiches (Excel)</Link>}
         {!recipes.length ? <EmptyState title="Aucune fiche technique" action={canManage ? <Link href="/menus/nouvelle" className={buttonClass("secondary", "sm")}>Créer une fiche</Link> : undefined} /> : shown.map((g) => (
           <section key={g.id}>
             {groupTitle(g)}
