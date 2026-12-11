@@ -128,7 +128,8 @@ describe("dossier HACCP", () => {
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()); // jour de Paris (le dossier compte en heure de Paris)
     const d = await haccpDossier(A.ctx, est, { from: "2026-01-01", to: today > "2026-12-31" ? "2026-12-31" : today });
     expect(new TextDecoder().decode(d.bytes.slice(0, 5))).toBe("%PDF-");
-    expect(d.counts.find((c) => c.label === "Températures produit")!.n).toBe(6);
+    expect(d.counts.find((c) => c.label === "Températures produit")!.n).toBe(3);
+    expect(d.counts.find((c) => c.label === "Refroidissements rapides")!.n).toBe(3);
     expect(d.counts.find((c) => c.label === "Traçabilité (étiquettes)")!.n).toBe(3);
     await expect(haccpDossier(A.ctx, est, { from: "2024-01-01", to: "2026-01-01" })).rejects.toThrow(/un an/);
     await expect(haccpDossier(B.ctx, est, { from: "2026-01-01", to: "2026-02-01" })).rejects.toThrow();
@@ -155,9 +156,10 @@ describe("dossier HACCP", () => {
     const { db } = await import("@/lib/db/pool");
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
     const period = { from: "2026-01-01", to: today > "2026-12-31" ? "2026-12-31" : today };
-    // 6 températures produit sur la période : plafond 5 → refus explicite ; plafond 6 → dossier complet.
-    await expect(haccpDossier(A.ctx, est, period, new Date(), db, 5)).rejects.toThrow(/Trop d'enregistrements.*températures produit.*Découpez/);
-    const d = await haccpDossier(A.ctx, est, period, new Date(), db, 6);
-    expect(d.counts.find((c) => c.label === "Températures produit")!.n).toBe(6);
+    // 3 températures produit et 3 refroidissements sur la période : plafond 2 → refus explicite ; plafond 3 → dossier complet.
+    await expect(haccpDossier(A.ctx, est, period, new Date(), db, 2)).rejects.toThrow(/Trop d'enregistrements.*températures produit, refroidissements.*Découpez/);
+    const d = await haccpDossier(A.ctx, est, period, new Date(), db, 3);
+    expect(d.counts.find((c) => c.label === "Températures produit")!.n).toBe(3);
+    expect(d.counts.find((c) => c.label === "Refroidissements rapides")!.n).toBe(3);
   });
 });

@@ -2761,6 +2761,59 @@ export const traceLabelPhotos = pgTable("trace_label_photos", {
   check("trace_label_photos_size_ck", sql`${t.size} <= 5242880`),
 ]);
 
+/** Méthodes de refroidissement rapide de l'établissement (v0.319) : cellule, bain glacé, paliers… avec volume conseillé et seuils. */
+export const coolingMethods = pgTable("cooling_methods", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  /** cellule, bain_glace, paliers, autre */
+  method: text("method").notNull(),
+  /** Cellule de refroidissement utilisée (équipement de type « cellule »), facultatif. */
+  equipmentId: uuid("equipment_id").references(() => equipment.id, { onDelete: "set null" }),
+  /** Quantité maximale conseillée par refroidissement (kg) et contenant conseillé. */
+  maxQuantityKg: numeric("max_quantity_kg", { precision: 8, scale: 2 }),
+  container: text("container"),
+  /** T° à atteindre (10 °C au plus) et délai (120 min au plus) : un établissement peut être plus strict, jamais moins. */
+  targetTemp: numeric("target_temp", { precision: 5, scale: 1 }).notNull().default("10"),
+  maxMinutes: integer("max_minutes").notNull().default(120),
+  /** Rappel : une mesure intermédiaire toutes les N minutes (null : pas de rappel). */
+  checkEveryMinutes: integer("check_every_minutes"),
+  /** Étapes du refroidissement par paliers, une par ligne (ex. « Bain glacé 30 min », « Cellule jusqu'à 3 °C »). */
+  steps: text("steps"),
+  position: integer("position").notNull().default(0),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("cooling_methods_est_idx").on(t.organizationId, t.establishmentId),
+  check("cooling_methods_method_ck", sql`${t.method} IN ('cellule', 'bain_glace', 'paliers', 'autre')`),
+  check("cooling_methods_target_ck", sql`${t.targetTemp} <= 10 AND ${t.targetTemp} >= -5`),
+  check("cooling_methods_minutes_ck", sql`${t.maxMinutes} BETWEEN 10 AND 120`),
+  check("cooling_methods_every_ck", sql`${t.checkEveryMinutes} IS NULL OR ${t.checkEveryMinutes} BETWEEN 5 AND 120`),
+  check("cooling_methods_qty_ck", sql`${t.maxQuantityKg} IS NULL OR ${t.maxQuantityKg} > 0`),
+]);
+
+/** Points intermédiaires d'un refroidissement rapide (v0.319) : heure serveur, T°, étape. Ajout seul ; annulation motivée seulement. */
+export const productTemperaturePoints = pgTable("product_temperature_points", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  productTemperatureId: uuid("product_temperature_id").notNull().references(() => productTemperatures.id, { onDelete: "restrict" }),
+  measuredAt: timestamp("measured_at", { withTimezone: true }).notNull().defaultNow(),
+  temperature: numeric("temperature", { precision: 5, scale: 1 }).notNull(),
+  /** Étape ou geste (ex. « passage en cellule », « remué », « glace ajoutée »). */
+  note: text("note"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("product_temperature_points_pt_idx").on(t.organizationId, t.productTemperatureId, t.measuredAt),
+  index("product_temperature_points_est_idx").on(t.establishmentId),
+]);
+
 /** Températures produit : refroidissement et remise en température (début puis fin), contrôles à cœur (une mesure). */
 export const productTemperatures = pgTable("product_temperatures", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -2778,6 +2831,20 @@ export const productTemperatures = pgTable("product_temperatures", {
   conform: boolean("conform"),
   correctiveAction: text("corrective_action"),
   comment: text("comment"),
+  /** Refroidissement rapide (v0.319) : méthode réglée par l'établissement, copiée au départ (le registre reste lisible si la méthode change). */
+  coolingMethodId: uuid("cooling_method_id").references(() => coolingMethods.id, { onDelete: "set null" }),
+  /** cellule, bain_glace, paliers, autre */
+  coolingMethod: text("cooling_method"),
+  coolingMethodName: text("cooling_method_name"),
+  /** Quantité refroidie (kg) et contenant (ex. bac GN 1/1, 5 cm). */
+  quantityKg: numeric("quantity_kg", { precision: 8, scale: 2 }),
+  container: text("container"),
+  /** Seuils retenus au départ : T° cible (≤ 10 °C) et délai maximal (≤ 120 min). */
+  targetTemp: numeric("target_temp", { precision: 5, scale: 1 }),
+  maxMinutes: integer("max_minutes"),
+  /** Première mesure sous la T° cible : le produit a quitté la zone de danger (calculé par le serveur à la fin). */
+  dangerExitAt: timestamp("danger_exit_at", { withTimezone: true }),
+  dangerMinutes: integer("danger_minutes"),
   recordedBy: uuid("recorded_by").notNull().references(() => users.id),
   completedBy: uuid("completed_by").references(() => users.id),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
@@ -2785,6 +2852,8 @@ export const productTemperatures = pgTable("product_temperatures", {
   cancelReason: text("cancel_reason"),
   createdAt: createdAt(),
 }, (t) => [
+  check("product_temperatures_cooling_method_ck", sql`${t.coolingMethod} IS NULL OR ${t.coolingMethod} IN ('cellule', 'bain_glace', 'paliers', 'autre')`),
+  check("product_temperatures_quantity_ck", sql`${t.quantityKg} IS NULL OR ${t.quantityKg} > 0`),
   index("product_temperatures_est_idx").on(t.organizationId, t.establishmentId, t.startAt),
   check("product_temperatures_kind_ck", sql`${t.kind} IN ('refroidissement', 'remise_en_temperature', 'coeur_chaud', 'coeur_froid')`),
   check("product_temperatures_status_ck", sql`${t.status} IN ('en_cours', 'termine')`),

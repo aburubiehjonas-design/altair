@@ -1,0 +1,33 @@
+/** Textes du registre de refroidissement rapide (historique, export Excel, dossier PDF, vue contrôleur). */
+import { fmtTime } from "./format";
+import { coolingMethodLabel, formatMinutes, sortCurve, type CurvePoint } from "./cooling";
+
+type CoolingFields = {
+  coolingMethod: string | null; coolingMethodName: string | null; quantityKg: string | null; container: string | null;
+  targetTemp: string | null; maxMinutes: number | null; dangerMinutes: number | null; dangerExitAt: Date | string | null; status: string; endAt: Date | string | null;
+};
+
+const c = (v: string) => v.replace(".", ",");
+/** « 10.0 » → « 10 », « 2.5 » → « 2,5 » (température de consigne). */
+export const degText = (v: string) => c(v.replace(/\.0$/, ""));
+/** « 6.00 » → « 6 », « 4.50 » → « 4,5 » (sans toucher aux entiers). */
+export const kgText = (v: string) => c(v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v);
+
+/** « Cellule cuisine · 6 kg · bac GN 1/1 » */
+export function coolingSummaryText(p: CoolingFields): string {
+  return [p.coolingMethodName ?? (p.coolingMethod ? coolingMethodLabel(p.coolingMethod) : "Méthode non précisée"), p.quantityKg ? `${kgText(p.quantityKg)} kg` : null, p.container].filter(Boolean).join(" · ");
+}
+
+/** Réponse à « En combien de temps le produit a quitté la zone de danger ? » */
+export function dangerExitText(p: CoolingFields): string {
+  const target = degText(p.targetTemp ?? "10");
+  if (p.dangerMinutes !== null && p.dangerExitAt) return `sous ${target} °C en ${formatMinutes(p.dangerMinutes)} (à ${fmtTime(p.dangerExitAt)})`;
+  if (p.status === "en_cours") return "en cours";
+  return p.endAt ? `jamais mesuré sous ${target} °C` : "Donnée manquante";
+}
+
+/** Courbe mesurée en une ligne : « 12:00 75,0 °C → 12:30 41,0 °C (cellule) → 13:05 8,0 °C · sous 10 °C en 1 h 05 (à 13:05) ». */
+export function coolingCurveText(curve: CurvePoint[], p: CoolingFields): string {
+  const pts = sortCurve(curve).map((x) => `${fmtTime(x.at)} ${c(x.temp)} °C${x.note ? ` (${x.note})` : ""}`).join(" → ");
+  return `${pts} · ${dangerExitText(p)}`;
+}

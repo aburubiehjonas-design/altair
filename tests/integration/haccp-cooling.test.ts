@@ -1,0 +1,119 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { db, pool } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { saveEquipment } from "@/lib/services/haccp";
+import {
+  addCoolingPoint, archiveCoolingMethod, cancelCoolingPoint, finishCooling, listCoolingMethods, listCoolings, saveCoolingMethod, startCooling,
+} from "@/lib/services/haccp-cooling";
+import { finishProductTemperature, traceStats } from "@/lib/services/haccp-trace";
+import { haccpHistory } from "@/lib/services/haccp-history";
+import { haccpPeriodSummary } from "@/lib/services/haccp-inspector-share";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, cook: AccessContext;
+const all = { from: "2020-01-01", to: "2030-12-31" };
+const t0 = new Date();
+const at = (min: number) => new Date(t0.getTime() + min * 60_000);
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Refroidissement");
+  B = await makeTenant("Autre");
+  est = (await createEstablishment(A.ctx, { companyId: (await createCompany(A.ctx, { legalName: "Froid SAS" })).id, name: "Brasserie Froid" })).id;
+  cook = { ...A.ctx, role: "staff" };
+});
+afterAll(async () => { await pool.end(); });
+
+describe("méthodes de refroidissement (réglages)", () => {
+  it("cellule reliée à l'équipement, volume conseillé, seuils jamais moins stricts que la règle", async () => {
+    const cell = await saveEquipment(A.ctx, null, { establishmentId: est, name: "Cellule cuisine", kind: "cellule", tempMax: "3" });
+    const m = await saveCoolingMethod(A.ctx, { establishmentId: est, name: "Cellule cuisine", method: "cellule", equipmentId: cell.id, maxQuantityKg: "10", container: "bac GN 1/1, 5 cm",
+      targetTemp: "3", maxMinutes: "90", checkEveryMinutes: "30" });
+    expect(m.targetTemp).toBe("3.0");
+    expect(m.maxQuantityKg).toBe("10.00");
+    await expect(saveCoolingMethod(A.ctx, { establishmentId: est, name: "Trop lent", method: "bain_glace", maxMinutes: "180" })).rejects.toThrow(/120/);
+    await expect(saveCoolingMethod(A.ctx, { establishmentId: est, name: "Trop chaud", method: "bain_glace", targetTemp: "12" })).rejects.toThrow(/10 °C/);
+    await expect(saveCoolingMethod(cook, { establishmentId: est, name: "Cuisinier", method: "bain_glace" })).rejects.toThrow(PermissionDeniedError);
+    await saveCoolingMethod(A.ctx, { establishmentId: est, name: "Paliers sauce", method: "paliers", steps: "Bain glacé\nCellule" });
+    expect((await listCoolingMethods(A.ctx, est)).map((x) => x.method.name)).toEqual(["Cellule cuisine", "Paliers sauce"]);
+    await expect(db.execute(sql`update cooling_methods set max_minutes = 200 where id = ${m.id}`)).rejects.toThrow();
+  });
+});
+
+describe("refroidissement tracé : départ, points, fin", () => {
+  it("courbe complète, sortie de zone de danger à la première mesure sous la cible, seuils de la méthode figés", async () => {
+    const [m] = await listCoolingMethods(A.ctx, est);
+    const s = await startCooling(cook, { establishmentId: est, productLabel: "Blanquette", methodId: m!.method.id, quantityKg: "12,5", temperature: "78" });
+    expect(s.warning).toMatch(/au-dessus du conseillé/);
+    expect(s.targetTemp).toBe("3.0");
+    expect(s.maxMinutes).toBe(90);
+    expect(s.container).toBe("bac GN 1/1, 5 cm");
+    await addCoolingPoint(cook, { id: s.id, temperature: "41", note: "passage en cellule" }, at(30));
+    await addCoolingPoint(cook, { id: s.id, temperature: "2,8" }, at(75));
+    const f = await finishCooling(cook, { id: s.id, temperature: "2" }, at(85));
+    expect(f.conform).toBe(true);
+    expect(f.dangerMinutes).toBe(75);
+    expect(new Date(f.dangerExitAt!).getTime()).toBe(at(75).getTime());
+    const [row] = await listCoolings(A.ctx, [est], all, { id: s.id });
+    expect(row!.curve.map((p) => [p.kind, p.temp])).toEqual([["debut", "78.0"], ["point", "41.0"], ["point", "2.8"], ["fin", "2.0"]]);
+    expect(row!.curve[1]!.note).toBe("passage en cellule");
+    await expect(addCoolingPoint(cook, { id: s.id, temperature: "1" })).rejects.toThrow(/terminé/);
+    // Registre inviolable : ni la fin ni les points ne se réécrivent.
+    await expect(db.execute(sql`update product_temperatures set danger_minutes = 10 where id = ${s.id}`)).rejects.toThrow();
+    await expect(db.execute(sql`update product_temperature_points set temperature = '50' where product_temperature_id = ${s.id}`)).rejects.toThrow();
+    await expect(db.execute(sql`delete from product_temperature_points where product_temperature_id = ${s.id}`)).rejects.toThrow();
+  });
+
+  it("hors délai : action corrective obligatoire ; point mal saisi annulé avec motif et exclu de la courbe", async () => {
+    const s = await startCooling(cook, { establishmentId: est, productLabel: "Fond de veau", method: "bain_glace", temperature: "70" });
+    expect(s.coolingMethodName).toBe("Bain glacé");
+    const wrong = await addCoolingPoint(cook, { id: s.id, temperature: "5" }, at(20));
+    await expect(cancelCoolingPoint(cook, wrong.id, "erreur")).rejects.toThrow(PermissionDeniedError);
+    await cancelCoolingPoint(A.ctx, wrong.id, "Faute de frappe : 50 °C");
+    await addCoolingPoint(cook, { id: s.id, temperature: "50" }, at(21));
+    await expect(finishCooling(cook, { id: s.id, temperature: "9" }, at(140))).rejects.toThrow(/plus de 2 h/);
+    const f = await finishCooling(cook, { id: s.id, temperature: "9", correctiveAction: "Produit jeté" }, at(140));
+    expect(f.conform).toBe(false);
+    expect(f.dangerMinutes).toBe(140);
+  });
+
+  it("un refroidissement démarré à l'ancienne (2 mesures) se termine avec la même analyse", async () => {
+    const { startProductTemperature } = await import("@/lib/services/haccp-trace");
+    const s = await startProductTemperature(cook, { establishmentId: est, kind: "refroidissement", productLabel: "Riz", temperature: "65" });
+    const f = await finishProductTemperature(cook, { id: s.id, temperature: "8" }, at(60));
+    expect(f.conform).toBe(true);
+    const st = await traceStats(A.ctx, est);
+    expect(st.cooling.inProgress).toBe(0);
+  });
+
+  it("en cours et hors délai : compté dans la synthèse ; registre, export et vue contrôleur répondent avec les heures", async () => {
+    const s = await startCooling(cook, { establishmentId: est, productLabel: "Sauce tomate", method: "paliers", temperature: "72" });
+    await db.execute(sql`alter table product_temperatures disable trigger product_temperatures_guard`);
+    await db.execute(sql`update product_temperatures set start_at = now() - interval '3 hours' where id = ${s.id}`);
+    await db.execute(sql`alter table product_temperatures enable trigger product_temperatures_guard`);
+    const st = await traceStats(A.ctx, est);
+    expect(st.cooling).toEqual({ inProgress: 1, late: 1 });
+    const h = await haccpHistory(A.ctx, [est], "refroidissement", { from: today(), to: today() });
+    const blanquette = h.find((r) => r.item === "Blanquette")!;
+    expect(blanquette.detail).toBe("Cellule cuisine · 12,5 kg · bac GN 1/1, 5 cm");
+    expect(blanquette.value).toMatch(/→ .* 41,0 °C \(passage en cellule\) → .* sous 3 °C en 1 h 15/);
+    expect((await haccpHistory(A.ctx, [est], "produit", { from: today(), to: today() })).length).toBe(0);
+    const sum = await haccpPeriodSummary(A.org.id, est, { from: today(), to: today() });
+    expect(sum.counts.find((c) => c.label === "Refroidissements rapides")).toEqual({ label: "Refroidissements rapides", total: 4, nonConform: 1 });
+    expect(sum.cooling).toEqual({ done: 3, measured: 3, maxMinutes: 140, medianMinutes: 75, late: 1 });
+  });
+
+  it("cloisonnement : une autre organisation ne voit ni n'écrit rien", async () => {
+    const [m] = await listCoolingMethods(A.ctx, est);
+    await expect(listCoolings(B.ctx, [est], all)).rejects.toThrow(PermissionDeniedError);
+    await expect(startCooling(B.ctx, { establishmentId: est, productLabel: "X", temperature: "70" })).rejects.toThrow();
+    await expect(archiveCoolingMethod(B.ctx, m!.method.id, true)).rejects.toThrow();
+    await archiveCoolingMethod(A.ctx, m!.method.id, true);
+    await expect(startCooling(cook, { establishmentId: est, productLabel: "X", methodId: m!.method.id, temperature: "70" })).rejects.toThrow(/archivée/);
+  });
+});
