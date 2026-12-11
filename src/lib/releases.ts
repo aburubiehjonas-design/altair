@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.322.0",
+    version: "0.323.0",
     date: "2026-12-11",
     title: "HACCP : refroidissement rapide tracé, avec la courbe",
     highlights: [
@@ -25,6 +25,15 @@ export const RELEASES = [
       { text: "Le registre répond à l'inspecteur : « sorti de la zone de danger en 1 h 15, à 13:35 ». Hors délai ou jamais sous 10 °C : action corrective obligatoire. Aussi dans le dossier PDF, l'accès contrôleur et l'export Excel." },
       { text: "Réglez vos méthodes selon votre matériel : cellule de refroidissement, bain glacé, paliers, avec quantité conseillée, rappel de mesure et étapes proposées en un toucher. Plus strict que la règle si vous voulez, jamais moins.", href: "/haccp/refroidissement/methodes" },
       { text: "Sur la tablette et le téléphone HACCP, une tuile Refroidissement montre ceux en cours et passe au rouge au-delà du délai." },
+    ],
+  },
+  {
+    version: "0.322.0",
+    date: "2026-12-11",
+    title: "Export du mois : toutes les absences courantes ; planning envoyé à signer tout seul",
+    highlights: [
+      { text: "Export du mois pour la comptable : les colonnes de droite montrent toujours repos, congés payés, arrêt maladie, accident du travail, accident de trajet, maladie professionnelle, maternité, paternité, sans solde et absence injustifiée, même à zéro, puis les autres absences du mois.", href: "/planning/export-mois" },
+      { text: "« Envoyer à signer » : choisissez un envoi automatique chaque semaine (le lundi à 9 h, la semaine passée) ou une fois par mois (le 1er à 9 h, le mois passé). Ceux qui ont déjà signé ne sont pas relancés.", href: "/planning/signatures" },
     ],
   },
   {

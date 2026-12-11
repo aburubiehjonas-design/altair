@@ -2,7 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe), méthodes cellule / bain glacé / paliers avec volumes, sortie de zone de danger au registre, dans le PDF, l'accès contrôleur et l'export (v0.322).
+- [x] HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe), méthodes cellule / bain glacé / paliers avec volumes, sortie de zone de danger au registre, dans le PDF, l'accès contrôleur et l'export (v0.323).
+- [x] Export du mois : colonnes fixes AT, ATJ, MP, MAT, PAT, SS, AI en plus de R, CP, AM ; « Envoyer à signer » automatique chaque semaine ou chaque mois (v0.322).
 - [x] Site public : section « Sur le terrain » de la page HACCP (v0.320).
 - [x] HACCP : étiqueteuse DLC de retour (tuiles produit → vérifier → imprimer), préparateur imprimé, Brother en direct par Smooth Print ou PDF AirPrint (v0.319). Reste : essai sur une vraie Brother (K-394), choix du modèle par le porteur.
 - [x] Planning : « Repos hebdomadaire » en favori (glisser, un clic, étoiles), prérempli sur les jours indisponibles de la fiche salarié, shift « repas sur place compris » y compris sur les horaires types (v0.318).

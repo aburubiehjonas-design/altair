@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.322.0] — 11/12/2026 — HACCP : refroidissement rapide tracé, avec la courbe
+## [0.323.0] — 11/12/2026 — HACCP : refroidissement rapide tracé, avec la courbe
 
 ### Ajouté (Jonas, 11/12/2026 : « Refroidissement rapide : temps et température tracés. Début, points intermédiaires, fin : la courbe de refroidissement est explicite, pas supposée […] Cellule de refroidissement, bain glacé, refroidissement par paliers […] L'inspecteur a sa réponse »)
 - **Page `/haccp/refroidissement`** : départ (produit, méthode, quantité, contenant, T°), points intermédiaires (heure serveur, auteur, étape facultative) et fin depuis un seul champ « Ajouter le point / Terminer » ; chrono, barre de délai et rappel « prochaine mesure vers… » en direct ; courbe SVG (zone de danger, ligne du délai, point de sortie) ; registre 30 jours ; fiche détail `/haccp/refroidissement/[id]` avec la réponse « zone de danger quittée en … (à HH:MM) ».
@@ -8,7 +8,14 @@
 - **Méthodes** (`/haccp/refroidissement/methodes`, haccp.manage) : table `cooling_methods` (cellule reliée à un équipement « cellule », bain glacé, paliers, autre ; quantité max., contenant, T° cible ≤ 10 °C, délai ≤ 120 min, rappel, étapes). Seuils copiés sur chaque refroidissement au départ.
 - **Registre inviolable** : table `product_temperature_points` (ajout seul, annulation motivée par un responsable tant que le refroidissement est en cours, ni suppression ni TRUNCATE) ; colonnes `danger_exit_at`/`danger_minutes` posées une seule fois à la fin (garde `altair_product_temp_guard` étendue).
 - **Contrôle et exports** : section dédiée dans le dossier HACCP PDF (chaque mesure, heure, auteur), rubrique « Refroidissements rapides » et encadré « en combien de temps… » (médiane, maximum, hors délai) dans l'accès contrôleur `/controle`, module « Refroidissement rapide » dans l'historique et l'export Excel ; tuiles accueil HACCP et tablette, alertes « en cours » et « hors délai ».
-- Migration `0185_refroidissement_rapide`. Tests `haccp-cooling` (unitaire et intégration).
+- Migration `0186_refroidissement_rapide`. Tests `haccp-cooling` (unitaire et intégration).
+
+## [0.322.0] — 11/12/2026 — Export du mois : absences courantes en colonnes ; envoi automatique à signer
+
+### Ajouté (Jonas, 11/12/2026 : « Export du mois pour la comptable dans les cases tout à droite rajouter les autres accident de travail, maladie… » et « dans Envoyer à signer avoir aussi une option qui envoie automatiquement chaque semaine ou une fois par mois »)
+- Export du mois (PDF et Excel) : colonnes fixes `ALWAYS_COUNTED` (R, CP, AM, AT, ATJ, MP, MAT, PAT, SS, AI), même à zéro, puis les autres codes présents ; légende complète ; règles de paie limitées aux codes du mois. Colonnes plus étroites (12 à 19 pt) et texte des cases réduit au besoin pour garder les jours lisibles.
+- Envoyer à signer : carte « Envoi automatique » (à la main, chaque semaine, une fois par mois). `establishments.planning_signature_auto` et `planning_signature_auto_last` ; étape de planificateur « planning à signer » (`runPlanningSignatureAuto`, dès 9 h Paris, au nom d'un responsable du planning, salariés « non envoyé » ou « à re-signer », une fois par période, organisations de démonstration exclues). La période déjà terminée au moment du réglage n'est pas envoyée d'office. Audit `planning.signature_auto`.
+- Migration `0185_signature_auto`. Test `planning-signature-auto`.
 
 ## [0.321.0] — 11/12/2026 — HACCP Sondes : présentation des capteurs connectés, alerte immédiate sur écart
 

@@ -223,8 +223,12 @@ export const establishments = pgTable("establishments", {
   hourBank: boolean("hour_bank").notNull().default(false),
   /** Absences en favori au planning (v0.318) : glissées sur la grille comme un shift prédéfini. Par défaut : repos hebdomadaire. */
   planningFavoriteAbsences: text("planning_favorite_absences").array().notNull().default(sql`ARRAY['repos_hebdo']::text[]`),
+  /** Envoi automatique du planning à signer (v0.322) : « semaine » (chaque lundi, la semaine passée), « mois » (le 1er, le mois passé) ; vide = à la main. */
+  planningSignatureAuto: text("planning_signature_auto"),
+  /** Début de la dernière période envoyée automatiquement (évite un double envoi). */
+  planningSignatureAutoLast: date("planning_signature_auto_last", { mode: "string" }),
   createdAt: createdAt(),
-}, (t) => [index("establishments_org_idx").on(t.organizationId)]);
+}, (t) => [index("establishments_org_idx").on(t.organizationId), check("establishments_signature_auto_ck", sql`${t.planningSignatureAuto} IS NULL OR ${t.planningSignatureAuto} IN ('semaine', 'mois')`)]);
 
 export const membershipEstablishments = pgTable("membership_establishments", {
   membershipId: uuid("membership_id").notNull().references(() => memberships.id, { onDelete: "cascade" }),
@@ -2761,7 +2765,7 @@ export const traceLabelPhotos = pgTable("trace_label_photos", {
   check("trace_label_photos_size_ck", sql`${t.size} <= 5242880`),
 ]);
 
-/** Méthodes de refroidissement rapide de l'établissement (v0.322) : cellule, bain glacé, paliers… avec volume conseillé et seuils. */
+/** Méthodes de refroidissement rapide de l'établissement (v0.323) : cellule, bain glacé, paliers… avec volume conseillé et seuils. */
 export const coolingMethods = pgTable("cooling_methods", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2796,7 +2800,7 @@ export const coolingMethods = pgTable("cooling_methods", {
   check("cooling_methods_qty_ck", sql`${t.maxQuantityKg} IS NULL OR ${t.maxQuantityKg} > 0`),
 ]);
 
-/** Points intermédiaires d'un refroidissement rapide (v0.322) : heure serveur, T°, étape. Ajout seul ; annulation motivée seulement. */
+/** Points intermédiaires d'un refroidissement rapide (v0.323) : heure serveur, T°, étape. Ajout seul ; annulation motivée seulement. */
 export const productTemperaturePoints = pgTable("product_temperature_points", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2834,7 +2838,7 @@ export const productTemperatures = pgTable("product_temperatures", {
   conform: boolean("conform"),
   correctiveAction: text("corrective_action"),
   comment: text("comment"),
-  /** Refroidissement rapide (v0.322) : méthode réglée par l'établissement, copiée au départ (le registre reste lisible si la méthode change). */
+  /** Refroidissement rapide (v0.323) : méthode réglée par l'établissement, copiée au départ (le registre reste lisible si la méthode change). */
   coolingMethodId: uuid("cooling_method_id").references(() => coolingMethods.id, { onDelete: "set null" }),
   /** cellule, bain_glace, paliers, autre */
   coolingMethod: text("cooling_method"),

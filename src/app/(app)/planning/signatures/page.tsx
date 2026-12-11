@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { periodBounds, periodLabel, signatureCandidates, type SignatureState } from "@/lib/services/planning-signatures";
+import { periodBounds, periodLabel, signatureAutoSetting, signatureCandidates, type SignatureState } from "@/lib/services/planning-signatures";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
-import { sendForSignatureAction } from "./actions";
+import { sendForSignatureAction, setSignatureAutoAction } from "./actions";
 
 export const metadata: Metadata = { title: "Envoyer à signer" };
 
@@ -46,6 +46,7 @@ export default async function SendSignaturePage({ searchParams }: { searchParams
   options.sort((a, b) => b.start.localeCompare(a.start));
   const q = (p: string, d?: string) => `/planning/signatures?e=${est.id}&periode=${p}${d ? `&debut=${d}` : ""}`;
   const toggle = (on: boolean) => cn("flex-1 rounded-[12px] border px-3 py-2.5 text-center", on ? "border-2 border-accent bg-accent/5 font-semibold text-fg" : "border-border bg-surface text-fg hover:bg-surface-2");
+  const auto = await signatureAutoSetting(s.ctx, est.id);
   const checkable = candidates.filter((c) => c.canSign && c.state.status !== "signe");
   return (
     <div className="mx-auto max-w-xl">
@@ -84,6 +85,21 @@ export default async function SendSignaturePage({ searchParams }: { searchParams
           </ul>
         </ActionForm>
       )}
+      <section className="mt-6 rounded-[14px] border border-border bg-surface p-4" data-signature-auto>
+        <p className="text-sm font-semibold text-fg">Envoi automatique</p>
+        <p className="mb-3 text-xs text-muted">Chaque salarié qui a travaillé reçoit l&apos;e-mail sans que vous ayez à cliquer. Ceux qui ont déjà signé ne sont pas relancés.</p>
+        <ActionForm action={setSignatureAutoAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" pending="Enregistrement…" className="space-y-3"
+          buttonClass="inline-flex h-10 items-center justify-center rounded-[12px] border border-border bg-surface px-4 text-sm font-semibold text-fg hover:bg-surface-2">
+          <div className="space-y-2 text-sm">
+            {([["aucun", "Non, j'envoie à la main", null], ["semaine", "Chaque semaine", "le lundi à 9 h, la semaine passée"], ["mois", "Une fois par mois", "le 1er à 9 h, le mois passé"]] as const).map(([v, l, h]) => (
+              <label key={v} className="flex cursor-pointer items-center gap-2">
+                <input type="radio" name="mode" value={v} defaultChecked={(auto ?? "aucun") === v} className="h-4 w-4 accent-[var(--accent)]" />
+                <span className="font-medium text-fg">{l}</span>{h && <span className="text-xs text-muted">{h}</span>}
+              </label>
+            ))}
+          </div>
+        </ActionForm>
+      </section>
       <p className="mt-3 text-xs text-muted">Si le planning de la période change après la signature, la signature est à refaire (« à re-signer »). Une semaine est aussi couverte par la signature du mois qui la contient.</p>
     </div>
   );
