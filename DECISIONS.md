@@ -550,3 +550,7 @@
 - Décision : deux modes réglés par appareil. Par défaut le PDF au format du rouleau (AirPrint, service d'impression Android, pilote), qui marche partout. En option l'application gratuite Brother Smooth Print, ouverte par le schéma `brotherwebprint://print` avec le lien du PDF signé (10 min) : un seul geste, Wi-Fi ou Bluetooth, QL-820NWB / QL-1110NWB.
 - Écarté : Web Bluetooth (absent de Safari sur iPad, et les QL parlent en Bluetooth classique, pas BLE) ; b-PAC (Windows seulement) ; SDK mobile Brother (application native à publier) ; impression réseau brute port 9100 (impossible depuis un navigateur).
 
+## ADR-256 — Boîte ALTAIR en secours pour les e-mails d'équipe (v0.323, 11/12/2026)
+- Contexte : « Envoyer à signer » n'envoyait rien à un restaurant sans boîte Gmail reliée ; Jonas a choisi que la boîte d'ALTAIR envoie à sa place, avec une limite par heure.
+- Décision : la ligne de file reste dans l'organisation du restaurant (isolation RLS), marquée `via = 'plateforme'` ; l'envoi lit les identifiants de la boîte de l'exploitant hors isolation (`withoutTenant`). Seuls les e-mails d'équipe et les bons de commande en profitent ; limites par restaurant (40/h, 150/j) et pour la plateforme (450/j).
+- Écarté : écrire la ligne dans l'organisation de la plateforme (refusé par la RLS depuis l'action du restaurant, et historique du restaurant vide) ; ouvrir la boîte ALTAIR aux campagnes et e-mails clients (risque de spam et de blocage de la boîte).

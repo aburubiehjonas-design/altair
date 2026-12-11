@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.323.0",
+    version: "0.324.0",
     date: "2026-12-11",
     title: "HACCP : refroidissement rapide tracé, avec la courbe",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "Le registre répond à l'inspecteur : « sorti de la zone de danger en 1 h 15, à 13:35 ». Hors délai ou jamais sous 10 °C : action corrective obligatoire. Aussi dans le dossier PDF, l'accès contrôleur et l'export Excel." },
       { text: "Réglez vos méthodes selon votre matériel : cellule de refroidissement, bain glacé, paliers, avec quantité conseillée, rappel de mesure et étapes proposées en un toucher. Plus strict que la règle si vous voulez, jamais moins.", href: "/haccp/refroidissement/methodes" },
       { text: "Sur la tablette et le téléphone HACCP, une tuile Refroidissement montre ceux en cours et passe au rouge au-delà du délai." },
+    ],
+  },
+  {
+    version: "0.323.0",
+    date: "2026-12-11",
+    title: "Signature du salarié dans l'export du mois ; e-mails d'équipe envoyés même sans Gmail relié",
+    highlights: [
+      { text: "Export du mois pour la comptable : dernière colonne « Signature salarié » avec sa signature quand il a signé tout le mois, sinon « Partiel », « À re-signer » ou « Non signé ». Une page « Signatures des salariés » liste les périodes signées avec la date et l'heure, pour un contrôle URSSAF.", href: "/planning/export-mois" },
+      { text: "Tant que votre boîte Gmail n'est pas reliée, ALTAIR envoie à votre place les plannings, les demandes de signature, les invitations et les bons de commande, au nom de votre restaurant (« via ALTAIR »), dans la limite de 40 e-mails par heure et 150 par jour.", href: "/equipe/emails" },
+      { text: "Reliez votre boîte Gmail pour que vos salariés et fournisseurs puissent vous répondre directement.", href: "/equipe/emails" },
     ],
   },
   {

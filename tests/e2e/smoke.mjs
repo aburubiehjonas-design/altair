@@ -1650,7 +1650,7 @@ await step("HACCP sur téléphone : étiquette photographiée, recherche par lot
   let scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(scrollW <= 392, `traçabilité : pas de défilement horizontal (${scrollW}px)`);
   await shot(p, "45-haccp-tracabilite-mobile");
-  // Refroidissement rapide (v0.323) : départ, un point intermédiaire, fin ; la sortie de zone de danger est au registre.
+  // Refroidissement rapide (v0.324) : départ, un point intermédiaire, fin ; la sortie de zone de danger est au registre.
   await p.goto(BASE + "/haccp/refroidissement"); await pick();
   await p.fill("#cr-p", "Blanquette (e2e)");
   await p.fill("#cr-q", "6");

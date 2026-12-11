@@ -2033,6 +2033,8 @@ export const emailOutbox = pgTable("email_outbox", {
   attachmentId: uuid("attachment_id").references((): AnyPgColumn => emailAttachments.id, { onDelete: "set null" }),
   /** Campagnes : adresse de désabonnement en un clic (en-têtes List-Unsubscribe, RFC 8058). */
   listUnsubscribe: text("list_unsubscribe"),
+  /** « plateforme » : envoyé par la boîte ALTAIR en secours d'un restaurant sans Gmail relié (v0.323) ; null = boîte du restaurant. */
+  via: text("via"),
   /** en_attente, envoye, echec */
   status: text("status").notNull().default("en_attente"),
   attempts: integer("attempts").notNull().default(0),
@@ -2044,6 +2046,7 @@ export const emailOutbox = pgTable("email_outbox", {
 }, (t) => [
   index("email_outbox_pending_idx").on(t.organizationId, t.status),
   check("email_outbox_status_ck", sql`${t.status} IN ('en_attente', 'envoye', 'echec')`),
+  check("email_outbox_via_ck", sql`${t.via} IS NULL OR ${t.via} = 'plateforme'`),
 ]);
 
 /** Pièces jointes de la file d'e-mails (PDF seulement, 5 Mo au plus) : contenu vidé après l'envoi (purgeSentAttachments). */
@@ -2765,7 +2768,7 @@ export const traceLabelPhotos = pgTable("trace_label_photos", {
   check("trace_label_photos_size_ck", sql`${t.size} <= 5242880`),
 ]);
 
-/** Méthodes de refroidissement rapide de l'établissement (v0.323) : cellule, bain glacé, paliers… avec volume conseillé et seuils. */
+/** Méthodes de refroidissement rapide de l'établissement (v0.324) : cellule, bain glacé, paliers… avec volume conseillé et seuils. */
 export const coolingMethods = pgTable("cooling_methods", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2800,7 +2803,7 @@ export const coolingMethods = pgTable("cooling_methods", {
   check("cooling_methods_qty_ck", sql`${t.maxQuantityKg} IS NULL OR ${t.maxQuantityKg} > 0`),
 ]);
 
-/** Points intermédiaires d'un refroidissement rapide (v0.323) : heure serveur, T°, étape. Ajout seul ; annulation motivée seulement. */
+/** Points intermédiaires d'un refroidissement rapide (v0.324) : heure serveur, T°, étape. Ajout seul ; annulation motivée seulement. */
 export const productTemperaturePoints = pgTable("product_temperature_points", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2838,7 +2841,7 @@ export const productTemperatures = pgTable("product_temperatures", {
   conform: boolean("conform"),
   correctiveAction: text("corrective_action"),
   comment: text("comment"),
-  /** Refroidissement rapide (v0.323) : méthode réglée par l'établissement, copiée au départ (le registre reste lisible si la méthode change). */
+  /** Refroidissement rapide (v0.324) : méthode réglée par l'établissement, copiée au départ (le registre reste lisible si la méthode change). */
   coolingMethodId: uuid("cooling_method_id").references(() => coolingMethods.id, { onDelete: "set null" }),
   /** cellule, bain_glace, paliers, autre */
   coolingMethod: text("cooling_method"),

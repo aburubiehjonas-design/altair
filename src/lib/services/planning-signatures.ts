@@ -225,6 +225,56 @@ export async function weekSignatures(ctx: AccessContext, establishmentId: string
   return out;
 }
 
+/**
+ * Signature du mois par salarié (v0.323, demande de Jonas du 11/12 : preuve des présences signées pour un contrôle URSSAF,
+ * dernière colonne de l'export du mois). « signe » : le mois signé tel quel, ou chaque semaine du mois où il a travaillé ou
+ * été absent signée et à jour ; « partiel » : une partie de ces semaines ; « a_resigner » : signé puis planning modifié ;
+ * « non_signe » : rien de signé ; « aucun » : aucune journée au planning ce mois-ci. `png` : la signature apposée la plus récente.
+ */
+export type MonthSignatureStatus = "signe" | "partiel" | "a_resigner" | "non_signe" | "aucun";
+export interface MonthSignature {
+  status: MonthSignatureStatus; png: Uint8Array | null; signedAt: Date | null; weeksSigned: number; weeksTotal: number;
+  periods: { label: string; signedAt: Date }[];
+}
+export async function monthSignatures(ctx: AccessContext, employeeIds: readonly string[], month: string, dbx: DB = defaultDb): Promise<Map<string, MonthSignature>> {
+  assertPermission(ctx, "team.view");
+  const out = new Map<string, MonthSignature>();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !employeeIds.length) return out;
+  const { start, end } = periodBounds("mois", `${month}-01`);
+  const mondays: string[] = [];
+  for (let d = mondayOf(start); d <= end; d = addDays(d, 7)) mondays.push(d);
+  const P = schema.planningSignatures;
+  const sigs = await dbx.select({ employeeId: P.employeeId, period: P.period, start: P.weekStart, end: P.periodEnd, hash: P.contentHash, png: P.signaturePng, signedAt: P.signedAt }).from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.employeeId, [...employeeIds]),
+      or(and(eq(P.period, "mois"), eq(P.weekStart, start)), and(eq(P.period, "semaine"), inArray(P.weekStart, mondays)))));
+  for (const id of employeeIds) {
+    const mine = sigs.filter((x) => x.employeeId === id);
+    const monthSig = mine.find((x) => x.period === "mois");
+    const content = await periodContent(dbx, ctx.organizationId, id, start, end);
+    if (!content.shifts.length && !content.absences.length) { out.set(id, { status: "aucun", png: null, signedAt: null, weeksSigned: 0, weeksTotal: 0, periods: [] }); continue; }
+    if (monthSig && monthSig.hash === content.hash) {
+      out.set(id, { status: "signe", png: new Uint8Array(monthSig.png), signedAt: monthSig.signedAt, weeksSigned: mondays.length, weeksTotal: mondays.length,
+        periods: [{ label: periodLabel("mois", start, end), signedAt: monthSig.signedAt }] });
+      continue;
+    }
+    let total = 0, stale = !!monthSig;
+    const fresh: typeof mine = [];
+    for (const m of mondays) {
+      // Semaine sans aucune journée au planning ce mois-ci : rien à signer.
+      if (!content.shifts.some((x) => x.date >= m && x.date <= addDays(m, 6)) && !content.absences.some((x) => x.date >= m && x.date <= addDays(m, 6))) continue;
+      total++;
+      const w = mine.find((x) => x.period === "semaine" && x.start === m);
+      if (!w) continue;
+      if ((await periodContent(dbx, ctx.organizationId, id, m, addDays(m, 6))).hash === w.hash) fresh.push(w); else stale = true;
+    }
+    const latest = fresh.reduce<(typeof fresh)[number] | null>((a, x) => (!a || x.signedAt > a.signedAt ? x : a), null);
+    const status: MonthSignatureStatus = fresh.length === total ? "signe" : fresh.length ? "partiel" : stale ? "a_resigner" : "non_signe";
+    out.set(id, { status, png: latest ? new Uint8Array(latest.png) : null, signedAt: latest?.signedAt ?? null, weeksSigned: fresh.length, weeksTotal: total,
+      periods: fresh.sort((a, b) => (a.start < b.start ? -1 : 1)).map((x) => ({ label: periodLabel("semaine", x.start, x.end ?? addDays(x.start, 6)), signedAt: x.signedAt })) });
+  }
+  return out;
+}
+
 export interface SignatureCandidate { id: string; name: string; email: string | null; canSign: boolean; reason: string | null; state: SignatureState }
 
 /** Salariés à qui envoyer une période : qui a travaillé, qui a un accès « Mon planning », où en est sa signature. */

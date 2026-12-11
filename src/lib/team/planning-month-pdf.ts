@@ -22,8 +22,18 @@ export interface MonthGridCell {
 export interface MonthGridRow {
   /** Solde de la bande d'heures en fin de mois (« +6h »), si elle est activée. */ bank?: string;
   /** Repas pris sur place dans le mois (avantage en nature, v0.267). */ meals?: number;
-  /** Acompte et saisie sur salaire du mois (« 300,00 € »), vides si aucun ; absents sans droit aux montants. */ acompte?: string; saisie?: string; name: string; /** Heures hebdomadaires du contrat (« 35h »), vide si inconnues. */ contract: string; cells: MonthGridCell[]; hours: string; workedDays: number }
+  /** Acompte et saisie sur salaire du mois (« 300,00 € »), vides si aucun ; absents sans droit aux montants. */ acompte?: string; saisie?: string;
+  /** Signature du mois (v0.323), absente si l'export n'a pas de colonne Signature. */ signature?: MonthGridSignature;
+  name: string; /** Heures hebdomadaires du contrat (« 35h »), vide si inconnues. */ contract: string; cells: MonthGridCell[]; hours: string; workedDays: number }
 export interface MonthGridGroup { name: string; rows: MonthGridRow[] }
+/**
+ * Signature du salarié pour le mois (v0.323) : dernière colonne de l'export et page « Signatures des salariés »
+ * (preuve des présences signées, contrôle URSSAF). `label` : texte court de la case ; `periods` : périodes signées et date.
+ */
+export interface MonthGridSignature {
+  status: "signe" | "partiel" | "a_resigner" | "non_signe" | "aucun"; label: string; png?: Uint8Array | null;
+  periods?: { label: string; signedAt: string }[];
+}
 export interface MonthGridDay { day: number; weekday: string; weekend: boolean; holiday: string | null }
 export interface MonthGridInput {
   establishment: string; monthLabel: string; status: string; generatedAt: string;
@@ -135,6 +145,7 @@ export function gridSummary(p: MonthGridInput) {
   const hasMeals = allRows.some((r) => (r.meals ?? 0) > 0);
   const mealsAll = allRows.reduce((n, r) => n + (r.meals ?? 0), 0);
   const hasAdvance = allRows.some((r) => !!r.acompte), hasSeizure = allRows.some((r) => !!r.saisie);
+  const hasSignature = allRows.some((r) => !!r.signature);
   // v0.264 : règle de paie de chaque code présent dans le mois (absences et repos), pour la ou le comptable.
   const rules = present.filter((l) => l.key !== "work" && l.key !== "off").map((l) => ({ ...l, rule: payRule(l.key), days: sum(l.code) }));
   // Lignes « paie » des règles (v0.267) : repas, acompte, saisie ; la colonne Jours donne le nombre de repas ou rien.
@@ -142,9 +153,11 @@ export function gridSummary(p: MonthGridInput) {
   if (hasMeals) rules.push({ key: "repas_an", code: "AN", label: "Repas pris sur place", ...PAY, rule: payRule("repas_an"), days: mealsAll });
   if (hasAdvance) rules.push({ key: "acompte", code: "ACP", label: "Acompte", ...PAY, rule: payRule("acompte"), days: 0 });
   if (hasSeizure) rules.push({ key: "saisie", code: "SAS", label: "Saisie sur salaire", ...PAY, rule: payRule("saisie"), days: 0 });
-  return { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules, hasMeals, mealsAll, hasAdvance, hasSeizure };
+  return { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules, hasMeals, mealsAll, hasAdvance, hasSeizure, hasSignature };
 }
 
+/** Couleur du texte de la case Signature. */
+export const SIGNATURE_TONE: Record<MonthGridSignature["status"], string> = { signe: "#1F6B3A", partiel: "#9A4A12", a_resigner: "#9A4A12", non_signe: "#A3242A", aucun: "#B4B4B8" };
 export const fmtCount = (n: number) => (n ? String(n).replace(".", ",") : "");
 
 export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Array> {
@@ -164,19 +177,24 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     pg.drawText(s, { x: x + dx, y, size, font, color: o.color ?? INK });
   };
 
-  const { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules, hasMeals, mealsAll, hasAdvance, hasSeizure } = gridSummary(p);
+  const { allRows, legend, countCols, counts, hasHalf, hasBank, sum, workedAll, rules, hasMeals, mealsAll, hasAdvance, hasSeizure, hasSignature } = gridSummary(p);
+  // v0.323 : signatures tracées des salariés (PNG), intégrées une seule fois chacune.
+  const sigImages = new Map<MonthGridRow, Awaited<ReturnType<PDFDocument["embedPng"]>>>();
+  for (const r of allRows) if (r.signature?.png) { try { sigImages.set(r, await doc.embedPng(r.signature.png)); } catch { /* image illisible : texte seul */ } }
+  const sigPages = hasSignature ? 1 : 0;
   const legendRows = Math.ceil(legend.length / 4) + (hasHalf ? 1 : 0);
   const legendH = 24 + legendRows * 13 + 22;
 
   const nameW = 128, contractW = 28, hoursW = 42, daysW = 22, bankW = hasBank ? 34 : 0;
-  const mealW = hasMeals ? 24 : 0, advW = hasAdvance ? 44 : 0, seizW = hasSeizure ? 44 : 0, payW = mealW + advW + seizW;
+  const mealW = hasMeals ? 24 : 0, advW = hasAdvance ? 44 : 0, seizW = hasSeizure ? 44 : 0, sigW = hasSignature ? 46 : 0, payW = mealW + advW + seizW;
   // v0.322 : colonnes de totaux plus étroites quand elles sont nombreuses, pour garder des cases de jour lisibles (13 pt).
-  const cntW = Math.min(19, Math.max(12, (W - 2 * M - nameW - hoursW - daysW - bankW - payW - 13 * p.days.length) / Math.max(1, countCols.length)));
-  const cellW = (W - 2 * M - nameW - hoursW - daysW - bankW - payW - countCols.length * cntW) / p.days.length;
+  const cntW = Math.min(19, Math.max(12, (W - 2 * M - nameW - hoursW - daysW - bankW - payW - sigW - 13 * p.days.length) / Math.max(1, countCols.length)));
+  const cellW = (W - 2 * M - nameW - hoursW - daysW - bankW - payW - sigW - countCols.length * cntW) / p.days.length;
   const rowH = 15, headH = 24;
   const xDay = (i: number) => M + nameW + i * cellW;
   const xHours = M + nameW + p.days.length * cellW, xDays = xHours + hoursW, xBank = xDays + daysW;
   const xMeal = xBank + bankW, xAdv = xMeal + mealW, xSeiz = xAdv + advW, xCnt = (k: number) => xBank + bankW + payW + k * cntW;
+  const xSig = W - M - sigW;
   const ORANGE = hex("#E0A100"), PAYC = hex("#7A4B00");
 
   type Line = { band: string } | { row: MonthGridRow } | { total: true };
@@ -214,6 +232,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     if (hasMeals) head2("Repas", "AN", xMeal, mealW);
     if (hasAdvance) head2("Acompte", "", xAdv, advW);
     if (hasSeizure) head2("Saisie sur", "salaire", xSeiz, seizW);
+    if (hasSignature) head2("Signature", "salarié", xSig, sigW);
     countCols.forEach((c, k) => {
       pg.drawRectangle({ x: xCnt(k) + 2, y: y - 18, width: cntW - 4, height: 11, color: hex(c.bg) });
       put(pg, c.code, xCnt(k), y - 15, { size: c.code.length > 2 ? (cntW < 15 ? 4.8 : 5.5) : 6.5, font: bold, color: hex(c.fg), width: cntW, align: "center" });
@@ -267,6 +286,13 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
       if (hasSeizure) put(pg, r.saisie ?? "", xSeiz, y - rowH + 4.5, { size: 6.5, font: bold, color: PAYC, width: seizW - 3, align: "right" });
       const rc = counts.get(r)!;
       countCols.forEach((c, k) => put(pg, fmtCount(rc.get(c.code) ?? 0), xCnt(k), y - rowH + 4.5, { size: 7.5, font: bold, color: hex(c.fg), width: cntW, align: "center" }));
+      if (r.signature) {
+        const img = r.signature.status === "signe" ? sigImages.get(r) : undefined;
+        if (img) {
+          const k = Math.min((sigW - 4) / img.width, (rowH - 2) / img.height);
+          pg.drawImage(img, { x: xSig + (sigW - img.width * k) / 2, y: y - rowH + (rowH - img.height * k) / 2, width: img.width * k, height: img.height * k });
+        } else put(pg, r.signature.label, xSig, y - rowH + 4.8, { size: 5.8, font: bold, color: hex(SIGNATURE_TONE[r.signature.status]), width: sigW, align: "center" });
+      }
       y -= rowH;
       pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.5, color: GRID });
     }
@@ -276,7 +302,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
       pg.drawLine({ start: { x: xDay(i), y: tableTop }, end: { x: xDay(i), y }, thickness: 0.4, color: GRID });
       if (sunday) pg.drawLine({ start: { x: xDay(i + 1), y: tableTop }, end: { x: xDay(i + 1), y }, thickness: 1, color: WEEK });
     });
-    for (const x of [xHours, xDays, ...(hasBank ? [xBank] : []), ...(hasMeals ? [xMeal] : []), ...(hasAdvance ? [xAdv] : []), ...(hasSeizure ? [xSeiz] : []), ...countCols.map((_, k) => xCnt(k)), W - M]) pg.drawLine({ start: { x, y: tableTop }, end: { x, y }, thickness: x === xHours ? 1 : 0.4, color: x === xHours ? NAVY : GRID });
+    for (const x of [xHours, xDays, ...(hasBank ? [xBank] : []), ...(hasMeals ? [xMeal] : []), ...(hasAdvance ? [xAdv] : []), ...(hasSeizure ? [xSeiz] : []), ...countCols.map((_, k) => xCnt(k)), ...(hasSignature ? [xSig] : []), W - M]) pg.drawLine({ start: { x, y: tableTop }, end: { x, y }, thickness: x === xHours ? 1 : 0.4, color: x === xHours ? NAVY : GRID });
     pg.drawLine({ start: { x: M, y: tableTop }, end: { x: M, y }, thickness: 0.4, color: GRID });
     pg.drawLine({ start: { x: M, y: tableTop }, end: { x: W - M, y: tableTop }, thickness: 0.4, color: GRID });
     pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: NAVY });
@@ -301,8 +327,51 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     }
     put(pg, `Heures : planifiées, pauses déduites ; réelles pour un shift validé. Colonnes de droite : nombre de jours par type dans le mois${hasBank ? " ; Bande d'heures : solde du compteur en fin de mois" : ""}. Document de gestion établi à partir du planning, pour préparer la paie.`,
       M, M, { size: 6.5, color: MUTED, width: W - 2 * M - 150 });
-    put(pg, `ALTAIR · ${p.generatedAt} · ${pi + 1}/${chunks.length + 1}`, W - M - 150, M, { size: 6.5, color: MUTED, width: 150, align: "right" });
+    put(pg, `ALTAIR · ${p.generatedAt} · ${pi + 1}/${chunks.length + 1 + sigPages}`, W - M - 150, M, { size: 6.5, color: MUTED, width: 150, align: "right" });
   });
+
+  // v0.323 : page « Signatures des salariés », preuve des présences signées (contrôle URSSAF).
+  if (hasSignature) {
+    let sp = doc.addPage([W, H]);
+    const sigHeader = (title: string) => {
+      sp.drawRectangle({ x: M, y: H - M - 4, width: 22, height: 4, color: NAVY });
+      sp.drawRectangle({ x: M + 22, y: H - M - 4, width: 8, height: 4, color: RED });
+      put(sp, title, M, H - M - 24, { size: 16, font: bold });
+      put(sp, `${p.establishment} · ${p.monthLabel}`, M, H - M - 39, { size: 9, color: MUTED, width: 400 });
+    };
+    sigHeader("Signatures des salariés");
+    const nW = 170, stW = 120, imgW = 120, perX = M + nW + stW, perW = W - M - imgW - perX - 10;
+    let sy = H - M - 62;
+    put(sp, "Salarié", M, sy, { size: 7.5, font: bold, color: MUTED });
+    put(sp, "Horaires du mois", M + nW, sy, { size: 7.5, font: bold, color: MUTED });
+    put(sp, "Périodes signées (date et heure de la signature)", perX, sy, { size: 7.5, font: bold, color: MUTED });
+    put(sp, "Signature", W - M - imgW, sy, { size: 7.5, font: bold, color: MUTED, width: imgW, align: "center" });
+    sy -= 6;
+    sp.drawLine({ start: { x: M, y: sy }, end: { x: W - M, y: sy }, thickness: 1, color: NAVY });
+    for (const r of allRows) {
+      const sg = r.signature;
+      if (!sg) continue;
+      const per = (sg.periods ?? []).map((x) => `${x.label} : ${x.signedAt}`);
+      const h = Math.max(34, per.length * 10 + 10);
+      if (sy - h < M + 30) { sp = doc.addPage([W, H]); sigHeader("Signatures des salariés (suite)"); sy = H - M - 62; }
+      put(sp, r.name, M, sy - 13, { size: 8.5, font: bold, width: nW - 8 });
+      const full = { signe: "Signés en entier", partiel: "Signés en partie", a_resigner: "Modifiés après signature", non_signe: "Non signés", aucun: "Aucune journée au planning" }[sg.status];
+      put(sp, full, M + nW, sy - 13, { size: 8, font: bold, color: hex(SIGNATURE_TONE[sg.status]), width: stW - 8 });
+      if (sg.status === "partiel") put(sp, sg.label, M + nW, sy - 24, { size: 7, color: MUTED, width: stW - 8 });
+      per.forEach((t, i) => put(sp, t, perX, sy - 13 - i * 10, { size: 7.5, width: perW }));
+      if (!per.length) put(sp, "-", perX, sy - 13, { size: 7.5, color: MUTED });
+      const img = sigImages.get(r);
+      if (img && sg.status !== "aucun") {
+        const k = Math.min((imgW - 8) / img.width, (h - 8) / img.height);
+        sp.drawImage(img, { x: W - M - imgW + (imgW - img.width * k) / 2, y: sy - h + (h - img.height * k) / 2, width: img.width * k, height: img.height * k });
+      }
+      sy -= h;
+      sp.drawLine({ start: { x: M, y: sy }, end: { x: W - M, y: sy }, thickness: 0.4, color: GRID });
+    }
+    put(sp, "Signature tracée par le salarié dans Mon planning. Preuve complète (compte, date, IP, appareil, empreinte des horaires) dans ALTAIR. Planning modifié : à re-signer.",
+      M, M, { size: 6.5, color: MUTED, width: W - 2 * M - 150 });
+    put(sp, `ALTAIR · ${p.generatedAt}`, W - M - 150, M, { size: 6.5, color: MUTED, width: 150, align: "right" });
+  }
 
   // Dernière page : règles de paie des codes présents dans le mois (v0.264).
   let pg = doc.addPage([W, H]);
