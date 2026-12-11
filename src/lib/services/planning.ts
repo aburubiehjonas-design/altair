@@ -22,7 +22,7 @@ import { fmtCents, monthDeductions } from "./payroll-deductions";
 import { publicHolidayOn } from "@/lib/forecast/calendar";
 import { writeAudit } from "./audit";
 import { dispatchNotification } from "./notification-center";
-import { activeMailConfig, enqueueMail } from "./mail";
+import { activeMailConfig, teamMailConfig, enqueueMail } from "./mail";
 import { requireEstablishment } from "./scope";
 import { assertPeriodOpen } from "./period-guard";
 
@@ -502,7 +502,7 @@ export async function saveDayNote(ctx: AccessContext, establishmentId: string, d
 
 /** Planning dépublié : chaque salarié qui l'avait reçu est prévenu qu'il n'est plus valable (une nouvelle version suivra). */
 async function notifyWithdrawn(tx: Tx, organizationId: string, establishmentId: string, monday: string, team: string | null = null) {
-  const cfg = await activeMailConfig(organizationId, tx);
+  const cfg = await teamMailConfig(organizationId, tx);
   if (!cfg) return 0;
   const sunday = addDays(monday, 6);
   const [ss, abs, emps] = await allFor(tx, [
@@ -520,7 +520,7 @@ async function notifyWithdrawn(tx: Tx, organizationId: string, establishmentId: 
 }
 
 async function notifyWeek(tx: Tx, organizationId: string, establishmentId: string, monday: string, changed: boolean, team: string | null = null) {
-  const cfg = await activeMailConfig(organizationId, tx);
+  const cfg = await teamMailConfig(organizationId, tx);
   const sunday = addDays(monday, 6);
   const [ss, abs, emps] = await allFor(tx, [
     () => tx.select().from(schema.shifts).where(and(eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))).orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),

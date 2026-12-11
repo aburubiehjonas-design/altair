@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.323.0",
+    date: "2026-12-11",
+    title: "E-mails d'équipe envoyés même sans Gmail relié",
+    highlights: [
+      { text: "Tant que votre boîte Gmail n'est pas reliée, ALTAIR envoie à votre place les plannings, les demandes de signature, les invitations et les bons de commande, au nom de votre restaurant (« via ALTAIR »), dans la limite de 40 e-mails par heure et 150 par jour.", href: "/equipe/emails" },
+      { text: "Reliez votre boîte Gmail pour que vos salariés et fournisseurs puissent vous répondre directement.", href: "/equipe/emails" },
+    ],
+  },
+  {
     version: "0.322.0",
     date: "2026-12-11",
     title: "Export du mois : toutes les absences courantes ; planning envoyé à signer tout seul",

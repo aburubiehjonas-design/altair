@@ -18,7 +18,7 @@ import { stockLevels } from "./products";
 import { purchaseControlFor } from "./purchase-settings";
 import { offerPricesFor } from "./supplier-offers";
 import type { PriceSource } from "./stock";
-import { activeMailConfig, enqueueMail } from "./mail";
+import { activeMailConfig, teamMailConfig, enqueueMail } from "./mail";
 import { orderMailboxes } from "./purchases";
 import { renderOrderPdf, qty as pdfQty, type OrderPdfData } from "@/lib/purchasing/order-pdf";
 
@@ -520,7 +520,7 @@ export async function emailOrderToSupplier(ctx: AccessContext, id: string, orgNa
   // Boîte « commandes » du fournisseur (une à cinq adresses), à défaut l'e-mail de sa fiche (v0.216).
   const to = orderMailboxes(data.supplier);
   if (!to.length) return { emailed: false, reason: "sans_adresse" };
-  const cfg = await activeMailConfig(ctx.organizationId, dbx);
+  const cfg = await teamMailConfig(ctx.organizationId, dbx);
   if (!cfg) return { emailed: false, reason: "sans_boite" };
   // Référence du fournisseur destinataire (mercuriale), à défaut celle de la fiche produit.
   const offers = await offerPricesFor(ctx, data.order.supplierId, data.lines.map((l) => ({ id: l.line.itemId, unit: l.unit, supplierRef: l.supplierRef })), dbx);

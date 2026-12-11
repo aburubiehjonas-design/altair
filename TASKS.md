@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] E-mails : boîte ALTAIR en secours pour un restaurant sans Gmail relié (plannings, signatures, invitations, commandes), 40/h et 150/jour par restaurant (v0.323).
 - [x] Export du mois : colonnes fixes AT, ATJ, MP, MAT, PAT, SS, AI en plus de R, CP, AM ; « Envoyer à signer » automatique chaque semaine ou chaque mois (v0.322).
 - [x] Site public : section « Sur le terrain » de la page HACCP (v0.320).
 - [x] HACCP : étiqueteuse DLC de retour (tuiles produit → vérifier → imprimer), préparateur imprimé, Brother en direct par Smooth Print ou PDF AirPrint (v0.319). Reste : essai sur une vraie Brother (K-394), choix du modèle par le porteur.

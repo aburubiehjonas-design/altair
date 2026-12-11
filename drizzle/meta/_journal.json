@@ -1303,6 +1303,13 @@
       "when": 1797002995850,
       "tag": "0185_signature_auto",
       "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1797004627294,
+      "tag": "0186_boite_secours",
+      "breakpoints": true
     }
   ]
 }
