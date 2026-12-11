@@ -1,0 +1,114 @@
+/** v0.330 : RH › Feuille de présence (mois, semaine, jour) et son PDF pour un contrôle URSSAF. Données fictives. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { deflateSync } from "node:zlib";
+import { PDFDocument } from "pdf-lib";
+import { pool } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createEmployee } from "@/lib/services/team";
+import { createShift, setAbsence } from "@/lib/services/planning";
+import { punch } from "@/lib/services/clock";
+import { acceptInvite, grantEmployeeAccess } from "@/lib/services/employee-space";
+import { loadAccessContext } from "@/lib/services/access";
+import { sendForSignature, signMyPeriod } from "@/lib/services/planning-signatures";
+import { dayProof, presenceBounds, presencePeriodLabel, presenceSheet, presenceSheetPdf, shiftAnchor } from "@/lib/services/presence-sheet";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+/** Vraie image PNG 120 × 40 (trait noir), comme une signature tracée. */
+function png(): Buffer {
+  const w = 120, h = 40;
+  const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b: Buffer) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 0xff]! ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type: string, data: Buffer) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type, "ascii"), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 0;
+  const raw = Buffer.alloc((w + 1) * h, 255);
+  for (let y = 0; y < h; y++) { raw[y * (w + 1)] = 0; for (let x = 10; x < 110; x++) if (Math.abs(y - 20 - Math.round(8 * Math.sin(x / 9))) < 2) raw[y * (w + 1) + 1 + x] = 0; }
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]);
+const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+01:00`);
+const NOW = at("2026-11-20", "12:00");
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, ana: string, bob: string, anaCtx: AccessContext;
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Presence");
+  B = await makeTenant("Voisin");
+  const co = await createCompany(A.ctx, { legalName: "Presence SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Presence Paris" })).id;
+  const contract = { kind: "cdi", startDate: "2026-10-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" } as const;
+  ana = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Ana", birthName: "Exemple", email: "ana@exemple.test", contract })).id;
+  bob = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Bob", birthName: "Fictif", contract: { ...contract, position: "Commis" } })).id;
+  const g = await grantEmployeeAccess(A.ctx, ana);
+  anaCtx = (await loadAccessContext((await acceptInvite(g.token!, "MotDePasse-Ana-1", { ip: null, userAgent: null })).userId, A.org.id))!;
+  // Semaine du lundi 2 novembre 2026 (dates passées : la borne efface photos et signatures de plus de 31 jours).
+  await createShift(A.ctx, { establishmentId: est, employeeId: ana, date: "2026-11-03", startTime: "11:00", endTime: "15:00" });
+  await createShift(A.ctx, { establishmentId: est, employeeId: bob, date: "2026-11-03", startTime: "18:00", endTime: "23:00", breakMinutes: 30 });
+  await createShift(A.ctx, { establishmentId: est, employeeId: ana, date: "2026-11-26", startTime: "11:00", endTime: "15:00" });
+  await setAbsence(A.ctx, { employeeId: bob, date: "2026-11-04", kind: "maladie" });
+  // Ana pointe sur la borne avec photo et signature.
+  const kiosk = as("cuisine");
+  await punch(kiosk, { establishmentId: est, employeeId: ana, kind: "in" }, at("2026-11-03", "10:58"), undefined, JPEG, { signature: png() });
+  await punch(kiosk, { establishmentId: est, employeeId: ana, kind: "out" }, at("2026-11-03", "15:04"), undefined, JPEG, { signature: png() });
+  // Ana signe sa semaine.
+  await sendForSignature(A.ctx, est, "semaine", "2026-11-02", [ana]);
+  await signMyPeriod(anaCtx, "semaine", "2026-11-02", `data:image/png;base64,${png().toString("base64")}`, {});
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Feuille de présence", () => {
+  it("bornes, navigation, libellés et classement de la preuve", () => {
+    expect(presenceBounds("mois", "2027-02-14")).toEqual({ start: "2027-02-01", end: "2027-02-28" });
+    expect(presenceBounds("semaine", "2026-11-05")).toEqual({ start: "2026-11-02", end: "2026-11-08" });
+    expect(presenceBounds("jour", "2026-11-05")).toEqual({ start: "2026-11-05", end: "2026-11-05" });
+    expect(shiftAnchor("mois", "2027-01-31", 1)).toBe("2027-02-01");
+    expect(shiftAnchor("semaine", "2026-11-05", -1)).toBe("2026-10-26");
+    expect(presencePeriodLabel("semaine", "2026-03-01", "2026-03-07")).toBe("semaine du 1er mars 2026 au 7 mars 2026");
+    const base = { planned: 1, absences: 0, punches: [], validated: false, noShow: false, date: "2026-11-03", today: "2026-11-20" };
+    expect(dayProof(base)).toBe("manquant");
+    expect(dayProof({ ...base, today: "2026-11-02" })).toBe("a_venir");
+    expect(dayProof({ ...base, punches: [{ id: "x", kind: "in", time: "10:00", source: "borne", photo: true, signature: true }] })).toBe("emarge");
+    expect(dayProof({ ...base, punches: [{ id: "x", kind: "in", time: "10:00", source: "telephone", photo: false, signature: false }] })).toBe("pointe");
+    expect(dayProof({ ...base, planned: 0, absences: 1 })).toBe("absence");
+  });
+
+  it("mois : prévu, réalisé, preuves, absences et signature du planning", async () => {
+    const s = await presenceSheet(A.ctx, est, "mois", "2026-11-10", NOW);
+    expect(s.dates).toHaveLength(30);
+    expect(s.canSeeProof).toBe(true);
+    const a = s.rows.find((r) => r.employee.id === ana)!, b = s.rows.find((r) => r.employee.id === bob)!;
+    const aDay = a.days.find((d) => d.date === "2026-11-03")!;
+    expect(aDay).toMatchObject({ proof: "emarge", arrival: { time: "10:58", photo: true, signature: true }, departure: { time: "15:04" }, plannedMin: 240, workedMin: 246 });
+    expect(a.days.find((d) => d.date === "2026-11-26")!.proof).toBe("a_venir");
+    expect(a).toMatchObject({ daysEmarged: 1, daysPresent: 1, daysMissing: 0, plannedMin: 480, workedMin: 246 });
+    expect(a.signature.status).toBe("partiel"); // la semaine du 2 est signée, pas celle du 23
+    expect(b.days.find((d) => d.date === "2026-11-03")!.proof).toBe("manquant");
+    expect(b.days.find((d) => d.date === "2026-11-04")).toMatchObject({ proof: "absence", absences: [{ kind: "maladie" }] });
+    expect(b).toMatchObject({ daysMissing: 1, workedMin: 0, plannedMin: 270 });
+    expect(b.signature.status).toBe("non_signe");
+  });
+
+  it("semaine signée avec l'image ; jour : un responsable sans droit pointeuse ne voit pas les preuves", async () => {
+    const w = await presenceSheet(A.ctx, est, "semaine", "2026-11-05", NOW);
+    expect(w.dates).toEqual(["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08"]);
+    const a = w.rows.find((r) => r.employee.id === ana)!;
+    expect(a.signature).toMatchObject({ status: "signe" });
+    expect(a.signature.png?.length).toBeGreaterThan(50);
+    const chef = await presenceSheet(as("chef"), est, "jour", "2026-11-03", NOW);
+    expect(chef.canSeeProof).toBe(false);
+    expect(chef.rows).toHaveLength(2);
+  });
+
+  it("PDF : une page par salarié en vue mois, signatures intégrées ; droits et isolation", async () => {
+    const pdf = await presenceSheetPdf(A.ctx, est, "mois", "2026-11-02", NOW);
+    expect(pdf.fileName).toBe("feuille-de-presence-2026-11.pdf");
+    expect((await PDFDocument.load(pdf.bytes)).getPageCount()).toBe(2);
+    const week = await presenceSheetPdf(A.ctx, est, "semaine", "2026-11-02", NOW);
+    expect((await PDFDocument.load(week.bytes)).getPageCount()).toBe(1);
+    await expect(presenceSheet(as("staff"), est, "mois", "2026-11-02", NOW)).rejects.toThrow(PermissionDeniedError);
+    await expect(presenceSheet(B.ctx, est, "mois", "2026-11-02", NOW)).rejects.toThrow();
+  });
+});
