@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight, Calculator, HeartHandshake, MonitorSmartphone, PlayCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { DemoSandbox } from "@/components/site/demo";
 import { ModuleExplorer, RoleExplorer } from "@/components/site/explorers";
@@ -7,7 +7,7 @@ import { SiteIcon } from "@/components/site/icons";
 import { Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/components/site/parts";
 import { ControlCenter, EcosystemOrbit, FaqList, StackCompare, ZeroForever } from "@/components/site/scenes";
 import { APPS, COMING_SOON, FAQ, MODULES, SECURITY } from "@/lib/site/catalog";
-import { signupAvailability } from "@/lib/services/signup";
+import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = {
   title: { absolute: "ALTAIR — Tout votre restaurant. Un seul système. 0 €, à vie." },
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 /** Accueil du site public (affiché sur « / » pour un visiteur sans session, cf. src/proxy.ts). */
 export default async function SiteHome() {
-  const signupOpen = (await signupAvailability()).open;
+  const signupOpen = await siteSignupOpen();
   const start = signupOpen ? { href: "/inscription", label: "Commencer gratuitement" } : { href: "/login", label: "Se connecter" };
   const haccp = MODULES[0]!;
   return (

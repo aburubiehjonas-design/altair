@@ -825,7 +825,7 @@ export const purchaseItems = pgTable("purchase_items", {
   packLabel: text("pack_label"),
   packSize: numeric("pack_size", { precision: 19, scale: 4 }),
   /**
-   * Contenance d'une unité de stock achetée au compte (v0.321) : 1 bouteille = 75 cl, 1 barquette = 2,5 kg.
+   * Contenance d'une unité de stock achetée au compte (v0.325) : 1 bouteille = 75 cl, 1 barquette = 2,5 kg.
    * Sert à doser le produit en L, cl, ml, kg ou g dans les fiches techniques. Null = lue dans le nom, sinon inconnue.
    */
   netQuantity: numeric("net_quantity", { precision: 19, scale: 4 }),

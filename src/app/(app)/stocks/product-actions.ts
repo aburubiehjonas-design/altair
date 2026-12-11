@@ -89,7 +89,7 @@ export async function cancelLossAction(_p: ProductState, f: FormData): Promise<P
 
 export type ContentState = { ok: boolean; message: string | null; content: { quantity: string; unit: string } | null };
 
-/** Contenance d'un produit acheté à l'unité (1 bouteille = 75 cl), saisie depuis une fiche technique (v0.321). */
+/** Contenance d'un produit acheté à l'unité (1 bouteille = 75 cl), saisie depuis une fiche technique (v0.325). */
 export async function setProductContentAction(itemId: string, quantity: string, unit: string): Promise<ContentState> {
   const s = await requirePage("recipes.manage");
   try {

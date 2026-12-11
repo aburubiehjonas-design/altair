@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check, X } from "lucide-react";
 import { SiteIcon } from "@/components/site/icons";
@@ -7,7 +7,7 @@ import { Browser, Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/c
 import { MODULES, moduleBySlug } from "@/lib/site/catalog";
 import { PRICES_CHECKED_LABEL, UNIT_LABEL, categoryById } from "@/lib/site/competitors";
 import { formatEuros } from "@/lib/site/savings";
-import { signupAvailability } from "@/lib/services/signup";
+import { siteSignupOpen } from "@/lib/site/signup";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ModulePage({ params }: Props) {
   const m = moduleBySlug((await params).slug);
   if (!m) notFound();
-  const signupOpen = (await signupAvailability()).open;
+  const signupOpen = await siteSignupOpen();
   const cats = m.replaces.map((id) => categoryById(id)!).filter(Boolean);
   const others = MODULES.filter((x) => x.slug !== m.slug);
   return (

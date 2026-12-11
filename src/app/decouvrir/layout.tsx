@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
 import { SiteMotion } from "@/components/site/motion";
-import { signupAvailability } from "@/lib/services/signup";
+import { siteSignupOpen } from "@/lib/site/signup";
 import { siteUrl } from "@/lib/site/url";
 import "./site.css";
 
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
-  const signupOpen = (await signupAvailability()).open;
+  const signupOpen = await siteSignupOpen();
   const jsonLd = {
     "@context": "https://schema.org", "@type": "SoftwareApplication", name: "ALTAIR", applicationCategory: "BusinessApplication", operatingSystem: "Web",
     description: "Logiciel gratuit de gestion de restaurant : HACCP, planning, pointeuse, achats, stocks, fiches techniques et communication.",

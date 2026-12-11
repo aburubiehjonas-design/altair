@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.324.0",
+    version: "0.325.0",
     date: "2026-12-11",
     title: "Fiches techniques : litres, centilitres et millilitres, calculés tout seuls",
     highlights: [
@@ -25,6 +25,12 @@ export const RELEASES = [
       { text: "La contenance est lue dans le nom du produit (« Rhum 70cl », « Coca 6x33 cl ») ; sinon on l'indique une fois, directement dans la fiche ou sur la fiche produit, et toutes les fiches la reprennent." },
       { text: "ALTAIR ne convertit jamais un poids en volume (kg ↔ L) sans densité : la ligne est signalée et son coût reste « Donnée manquante »." },
     ],
+  },
+  {
+    version: "0.324.0",
+    date: "2026-12-11",
+    title: "Site public plus léger à charger",
+    highlights: [{ text: "Le site public se charge avec deux fois moins de requêtes et garde ses images en mémoire ; son apparence ne change pas.", href: "/decouvrir" }],
   },
   {
     version: "0.323.0",

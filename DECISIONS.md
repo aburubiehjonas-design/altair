@@ -555,7 +555,7 @@
 - Décision : la ligne de file reste dans l'organisation du restaurant (isolation RLS), marquée `via = 'plateforme'` ; l'envoi lit les identifiants de la boîte de l'exploitant hors isolation (`withoutTenant`). Seuls les e-mails d'équipe et les bons de commande en profitent ; limites par restaurant (40/h, 150/j) et pour la plateforme (450/j).
 - Écarté : écrire la ligne dans l'organisation de la plateforme (refusé par la RLS depuis l'action du restaurant, et historique du restaurant vide) ; ouvrir la boîte ALTAIR aux campagnes et e-mails clients (risque de spam et de blocage de la boîte).
 
-## ADR-257 — Contenance sur le produit plutôt que densité (v0.324, 11/12/2026)
+## ADR-257 — Contenance sur le produit plutôt que densité (v0.325, 11/12/2026)
 - Contexte : Jonas veut doser en L et cl dans les fiches techniques avec un calcul automatique, alors que beaucoup de boissons s'achètent à la bouteille.
 - Décision : une contenance par unité de stock (`purchase_items.net_quantity`, `net_unit`), saisie ou lue dans le nom, qui relie la bouteille à son volume ; conversions seulement à l'intérieur d'une famille (poids ou volume). Une ligne non convertible a un coût « Donnée manquante » et la fiche ne s'enregistre pas.
 - Écarté : une densité par produit pour passer de kg à L (donnée rarement connue en cuisine, risque de coût faux) ; une contenance par ligne de fiche (à ressaisir dans chaque fiche, incohérences entre fiches).

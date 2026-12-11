@@ -136,6 +136,8 @@
   .st-menu-in { animation: st-menu 220ms var(--st-ease) both; }
   .st-tab-in { animation: st-tab 520ms var(--st-ease) both; }
 }
+/* Section hors de l'écran (attribut posé par SiteMotion) : ses animations en boucle attendent son retour. */
+.site [data-rest], .site [data-rest] *, .site [data-rest] *::before, .site [data-rest] *::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
   .site-js [data-reveal] { opacity: 1 !important; transform: none !important; }
   .st-stage-inner, .st-float-a, .st-float-b { transform: none !important; }

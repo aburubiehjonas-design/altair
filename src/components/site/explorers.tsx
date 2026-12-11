@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { MODULES, ROLES, moduleBySlug, type RoleGroup } from "@/lib/site/catalog";

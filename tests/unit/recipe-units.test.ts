@@ -3,7 +3,7 @@ import {
   computeRecipeCost, contentFromName, conversionIssue, convertToItemUnit, costRecipeGraph, explodeRecipe, recipeUnitChoices, resolveItemContent,
 } from "@/lib/finance";
 
-describe("Fiches techniques : L, cl, ml et contenance (v0.321)", () => {
+describe("Fiches techniques : L, cl, ml et contenance (v0.325)", () => {
   it("convertit L ↔ cl ↔ ml sans flottant", () => {
     expect(convertToItemUnit("4", "cl", "L").toString()).toBe("0.04");
     expect(convertToItemUnit("15", "ml", "cl").toString()).toBe("1.5");

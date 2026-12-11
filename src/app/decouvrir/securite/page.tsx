@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { SiteIcon } from "@/components/site/icons";
 import { FinalCta, PageHero, delay } from "@/components/site/parts";
 import { SECURITY } from "@/lib/site/catalog";
-import { signupAvailability } from "@/lib/services/signup";
+import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = { title: "Sécurité, confidentialité et fiabilité d'ALTAIR", description: "Données cloisonnées par organisation, mots de passe hachés, rôles par module, journal d'audit, historique inaltérable, sauvegardes quotidiennes : ce qui protège réellement vos données dans ALTAIR.", alternates: { canonical: "/decouvrir/securite" } };
 
 export default async function SecurityPage() {
-  const signupOpen = (await signupAvailability()).open;
+  const signupOpen = await siteSignupOpen();
   return (
     <>
       <PageHero eyebrow="Confiance et sécurité" title={<>Vos données restent <span className="st-grad">les vôtres.</span></>} lead="Vous nous confiez votre équipe, vos fournisseurs et votre hygiène. Voici, sans embellissement, ce qui est en place pour les protéger." />

@@ -44,7 +44,7 @@ export const productSchema = z.object({
   storageZone: optText(60),
   packLabel: optText(40),
   packSize: decimalStr("Contenance du conditionnement", 4).refine((v) => v === null || new D(v).gt(0), "Contenance du conditionnement invalide"),
-  /** Contenance d'une unité achetée au compte (v0.321, ex. 1 bouteille = 75 cl). Absent = inchangé ; vide = retirée. */
+  /** Contenance d'une unité achetée au compte (v0.325, ex. 1 bouteille = 75 cl). Absent = inchangé ; vide = retirée. */
   netQuantity: z.string().optional().nullable().transform((v) => (v === undefined ? undefined : v ? v.replace(/\s/g, "").replace(",", ".") : null))
     .refine((v) => v == null || (/^\d{1,9}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)), "Volume ou poids d'une unité invalide (ex. 75)"),
   netUnit: z.string().optional().nullable().transform((v) => (v === undefined ? undefined : v || null))
@@ -181,7 +181,7 @@ export async function setProductFamily(ctx: AccessContext, id: string, family: s
 }
 
 /**
- * Enregistre la contenance d'une unité achetée au compte (1 bouteille = 75 cl), depuis la fiche technique (v0.321).
+ * Enregistre la contenance d'une unité achetée au compte (1 bouteille = 75 cl), depuis la fiche technique (v0.325).
  * Vide = retirée (la contenance lue dans le nom reprend alors le relais).
  */
 export async function setProductContent(ctx: AccessContext, id: string, quantity: string, unit: string, dbx: DB = defaultDb) {
