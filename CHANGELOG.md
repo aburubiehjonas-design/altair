@@ -1,12 +1,21 @@
 # Journal des modifications
 
-## [0.330.0] — 11/12/2026 — RH : feuille de présence (mois, semaine, jour) et PDF de contrôle
+## [0.331.0] — 11/12/2026 — RH : feuille de présence (mois, semaine, jour) et PDF de contrôle
 
 ### Ajouté (Jonas, 11/12/2026 : « dans RH, ajouter feuille de présence, mois par mois et sous semaine ou jour pour avoir les données et preuve des signatures présence du planning »)
 - Onglet **RH › Feuille de présence** (`/rh/presence`, droit `team.view`) : vues Mois (tableau salariés × jours, heures réalisées en gras ou prévues en gris, codes d'absence, pastille de preuve, totaux prévu / réalisé / jours émargés, signature du planning), Semaine (prévu, arrivée → départ, icônes photo et signature, heures, signature de la semaine) et Jour (miniatures photo et signature de la borne, pause, heures, validé). Navigation ← →, clic sur un jour ou une semaine du mois.
 - Service `presenceSheet` (`src/lib/services/presence-sheet.ts`), lecture seule : shifts, absences et pointages « ok » de l'établissement ; heures réalisées = heures validées à l'émargement, sinon sessions pointées (`buildSessions`) ; preuve du jour `dayProof` (émargé = arrivée avec photo **et** signature, pointé, validé, pas venu, prévu sans pointage, à venir, absence). Signature du planning reprise de `monthSignatures` (mois) ou `weekSignatures` (semaine, jour), avec l'image apposée. Photos et signatures de borne visibles avec `clock.manage` seulement (comme l'émargement).
 - PDF `/rh/presence/pdf?e=&vue=&d=` (`renderPresenceSheetPdf`, A4 portrait) : une partie par salarié (une page chacun en vue mois), une ligne par jour non vide, signature de borne à l'arrivée quand elle est encore gardée, cadre « Signature du planning par le salarié » (image, date et heure). Téléchargement journalisé (`logGeneratedDownload`).
 - `cleaner` et `fit` exportés de `planning-month-pdf.ts`. Aucune migration. Test `presence-sheet`.
+
+## [0.330.0] — 11/12/2026 — Fiches techniques : import depuis Excel ou CSV
+
+### Ajouté (Jonas, 11/12/2026 : « importer aussi des fiches techniques si déjà fait ultérieurement (Excel à importer) »)
+- **Page `/menus/importer`** (bouton « Importer (Excel) » sur les fiches techniques, droit `recipes.manage`) et **modèle** `/menus/importer/modele` (exemples fictifs).
+- **Lecture** (`src/lib/imports/recipe-file.ts`) : colonnes reconnues par leur titre (Fiche, Portions, Prix de vente TTC, Catégorie, Rendement, Unité de rendement, Ingrédient, Quantité, Unité, Perte %), titre au-dessus de l'en-tête toléré, une ligne sans nom de fiche continue la fiche du dessus, unités ramenées à celles d'ALTAIR (litre → L, gr → g, pce → pièce…), ligne illisible signalée.
+- **Aperçu puis création** (`src/lib/services/recipe-import.ts`) : ingrédient relié à un produit (nom identique, sinon début de nom unique), à une fiche existante ou à une préparation du même fichier (créée d'abord) ; contenance et règle « jamais kg ↔ L sans densité » de v0.327 ; fiche déjà présente ignorée (ré-import sans doublon) ; produits manquants créés sur demande (droit `stock.manage`, prix à compléter). Chaque fiche passe par `saveRecipe` (droits, organisation, audit) ; un audit `recipe.import` résume l'import.
+- Tests `recipe-file` (modèle relu, titres variés, unités, type de plat) et `recipe-import` (aperçu, préparations, kg ↔ L bloqué, produits créés, autre organisation).
+
 
 ## [0.329.0] — 11/12/2026 — Avis Google : répondre à tous les anciens avis d'un coup ; règles de réponses simplifiées
 
