@@ -11,7 +11,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext, type Role } from "@/lib/auth/permissions";
 import {
-  IMMEDIATE_WINDOW_DAYS, REPLY_DELAY_DAYS, REVIEW_SOURCES, buildReplyDraft, establishmentReviewStats, findForbiddenWords, isReplyAction, isTheme, levelOf, monthlyRatings,
+  IMMEDIATE_WINDOW_DAYS, REPLY_DELAY_DAYS, reviewAlertsEnabled, REVIEW_SOURCES, buildReplyDraft, establishmentReviewStats, findForbiddenWords, isReplyAction, isTheme, levelOf, monthlyRatings,
   parseReviewsCsv, reputationPeriod, reviewFingerprint, reviewStats, sourceLabel, themeStats, themesOf, type EffectivePolicy, type Level, type ReplyAction, type ReputationPeriodCode, type ReviewSource,
 } from "@/lib/reputation/rules";
 import { averageDaysFigure, countFigure, isIsoDay, percentFigure, ratingFigure, type FigureOpts } from "@/lib/reports/closing";
@@ -93,6 +93,7 @@ export async function applyReviewRules(tx: Tx, ctx: AccessContext, establishment
     byAction.set(a, [...(byAction.get(a) ?? []), r.id]);
   }
   for (const [a, ids] of byAction) await tx.update(V).set({ ruleAction: a }).where(and(eq(V.organizationId, ctx.organizationId), inArray(V.id, ids)));
+  if (!reviewAlertsEnabled()) return out;
   const since = minusDays(today, IMMEDIATE_WINDOW_DAYS);
   const recent = rows.filter((r) => r.reviewedOn >= since && r.reviewedOn <= today);
   const toAlert = recent.filter((r) => out.actions.get(r.id) === "alerte");
@@ -326,7 +327,7 @@ export async function lateNegativeReviews(ctx: AccessContext, establishmentIds: 
  * même ; ensuite, lateNegativeReviews prend le relais (aucun doublon).
  */
 export async function immediateReviewAlerts(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb) {
-  if (!establishmentIds.length) return [];
+  if (!establishmentIds.length || !reviewAlertsEnabled()) return [];
   return dbx.select({ id: V.id, establishmentId: V.establishmentId, rating: V.rating, source: V.source, author: V.author, reviewedOn: V.reviewedOn }).from(V)
     .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, establishmentIds), isNull(V.repliedAt), eq(V.ruleAction, "alerte"),
       gt(V.reviewedOn, minusDays(today, REPLY_DELAY_DAYS)), lte(V.reviewedOn, today)))

@@ -1,0 +1,2 @@
+ALTER TABLE "review_publications" ADD COLUMN "requested_by" uuid;--> statement-breakpoint
+ALTER TABLE "review_publications" ADD CONSTRAINT "review_publications_requested_by_users_id_fk" FOREIGN KEY ("requested_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;

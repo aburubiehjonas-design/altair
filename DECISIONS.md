@@ -559,3 +559,8 @@
 - Contexte : Jonas veut doser en L et cl dans les fiches techniques avec un calcul automatique, alors que beaucoup de boissons s'achètent à la bouteille.
 - Décision : une contenance par unité de stock (`purchase_items.net_quantity`, `net_unit`), saisie ou lue dans le nom, qui relie la bouteille à son volume ; conversions seulement à l'intérieur d'une famille (poids ou volume). Une ligne non convertible a un coût « Donnée manquante » et la fiche ne s'enregistre pas.
 - Écarté : une densité par produit pour passer de kg à L (donnée rarement connue en cuisine, risque de coût faux) ; une contenance par ligne de fiche (à ressaisir dans chaque fiche, incohérences entre fiches).
+
+## ADR-258 — Avis : texte du porteur publié tel quel, anciens avis par la file de publication (v0.329, 11/12/2026)
+- Contexte : Jonas veut « une réponse type par note » publiée exactement, un interrupteur Automatique, et répondre d'un coup aux anciens avis, sans aperçu ni réglages (ton, langue, mots interdits, alertes).
+- Décision : un modèle renseigné devient la réponse complète (plus de salutation, formule ni signature ajoutées). « Automatique » = les 5 notes activées, délai 0, confirmation implicite par l'interrupteur. Les anciens avis passent par `review_publications` (même relecture Google, mêmes 8 h – 22 h) avec `requested_by` : publiés avec les droits de la personne qui a appuyé, indépendamment de la publication automatique, 40 par minute. Alertes et transmissions coupées par une fonction (`reviewAlertsEnabled`), réglages et données conservés.
+- Écarté : publier les anciens avis d'un seul coup dans la requête (quota Google 300/min, délai de la page) ; supprimer les colonnes ton/langue/alertes (retour en arrière impossible).

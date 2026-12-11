@@ -423,3 +423,5 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - K-395 : le lien signé du PDF vaut 10 minutes pour quiconque l'a (il ne quitte que vers l'application Brother de l'appareil) ; il ne montre que les étiquettes imprimées, jamais une étiquette annulée.
 - K-396 : sur iPhone/iPad en mode « Par le PDF », le PDF s'ouvre après l'enregistrement ; si Safari bloque la nouvelle fenêtre, le bouton « Relancer l'impression » l'ouvre d'un toucher.
 
+## Réponses aux anciens avis (v0.329)
+- K-403 : une demande « anciens avis » de plusieurs milliers d'avis prend du temps (40 par minute, de 8 h à 22 h : 1 000 avis ≈ 25 min) ; une demande s'arrête à 5 000 avis, un nouvel appui reprend la suite. Les mots interdits déjà enregistrés s'appliquent toujours mais ne se voient plus sur la page Règles de réponses.
