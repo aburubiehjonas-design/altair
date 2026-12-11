@@ -25,7 +25,7 @@ export interface SiteModule {
   problems: string[];
   features: { title: string; text: string }[];
   useCases: { who: string; text: string }[];
-  /** Situations de terrain (v0.319). Chaque phrase décrit une fonction vérifiée dans l'application. */
+  /** Situations de terrain (v0.320). Chaque phrase décrit une fonction vérifiée dans l'application. */
   moments?: { title: string; text: string }[];
   benefits: string[];
   replaces: CategoryId[];

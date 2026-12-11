@@ -1,0 +1,1 @@
+ALTER TABLE "kitchen_labels" ADD COLUMN "prepared_by" text;

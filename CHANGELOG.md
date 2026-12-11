@@ -1,10 +1,18 @@
 # Journal des modifications
 
-## [0.319.0] — 11/12/2026 — Site public : quatre situations de terrain sur la page HACCP
+## [0.320.0] — 11/12/2026 — Site public : quatre situations de terrain sur la page HACCP
 
 ### Ajouté (Jonas, 11/12/2026 : quatre blocs « Le coup de feu », « Une équipe qui tourne », « Le contrôle sans prévenir », « Les papiers qui s'empilent »)
 - Page `/decouvrir/modules/haccp` : section « Sur le terrain » (champ `moments` de `src/lib/site/catalog.ts`), textes reformulés.
 - Chaque affirmation vérifiée dans l'application et ajustée : « hors connexion » limité à ce qui existe (tournée des températures gardée sur l'appareil puis envoyée au retour du réseau, page déjà ouverte) ; « export PDF » = dossier HACCP PDF par période + export Excel de l'historique ; « fiches techniques » retiré (ce n'est pas un document HACCP joint par photo) ; aucun plafond de membres dans le code. Test `site-public`. Aucune migration.
+## [0.319.0] — 11/12/2026 — HACCP : étiqueteuse DLC (produit, vérifier, imprimer), Brother en direct
+
+### Ajouté (Jonas, 11/12/2026 : « Étiqueteuse alimentaire DLC, DDM, préparateur : tout en 2 secondes. Sélectionnez votre produit, appuyez, c'est imprimé […] Une Brother pro »)
+- **Étiquettes DLC de retour dans le HACCP** (retirées des menus en v0.197, pages gardées) : tuile « Étiquettes DLC » sur l'accueil HACCP (ordinateur, tablette, téléphone), entrées « Étiquettes DLC » et « Durées de conservation » dans Registres et réglages.
+- **Écran en tuiles** (`/haccp/etiquettes`) : Préparations (fiches techniques), Produits entamés (base produit), Plat témoin ; recherche ; produits imprimés récemment sur l'appareil en premier ; pastille J+n ou « Durée à indiquer ». Un toucher ouvre « Vérifier et imprimer » : DLC en gros (jour de la semaine), préparateur, allergènes et traces, nombre d'étiquettes, format ; dates, DLC d'origine, lot fournisseur et quantité repliés dans « Plus d'options ». « Autre produit / plat » pour ce qui n'est pas dans la base.
+- **Préparateur** : `kitchen_labels.prepared_by` (migration `0184_etiquettes_preparateur`), imprimé « Préparé par Max F. » (aussi sur la petite 62 × 29). Salariés actifs de l'établissement, ceux du planning du jour en premier (`labelPreparers`), le dernier choisi mémorisé sur l'appareil ; sur la tablette HACCP partagée, le préparateur est obligatoire (sinon « Tablette HACCP » serait imprimé).
+- **Impression directe Brother** (réglage « Imprimante de cet appareil », gardé dans le navigateur) : « Brother en direct » ouvre l'application gratuite Brother Smooth Print (`brotherwebprint://print`, `src/lib/haccp/brother.ts`) qui télécharge le PDF par un lien signé de 10 minutes (`src/lib/haccp/print-link.ts`, route `/api/haccp/etiquettes/brother/<jeton>/etiquette.pdf`, organisation et étiquettes fixées par le jeton, étiquette annulée jamais servie). « Par le PDF » (défaut) garde l'AirPrint. Rouleau prédécoupé ou continu, format par défaut. Réimpressions par le même réglage. Registre des intégrations mis à jour (jamais essayé sur une vraie imprimante, K-394).
+- Tests `etiqueteuse-brother` (jeton, rouleaux, URL) et `etiquettes-repas` (préparateur, équipe du jour, jeton d'une autre organisation refusé).
 
 ## [0.318.0] — 11/12/2026 — Planning : repos hebdomadaire en favori et prérempli, repas sur place compris
 

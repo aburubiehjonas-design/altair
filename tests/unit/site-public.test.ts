@@ -128,7 +128,7 @@ describe("Accueil avec une session périmée (v0.317)", () => {
   });
 });
 
-describe("Situations de terrain HACCP (v0.319)", () => {
+describe("Situations de terrain HACCP (v0.320)", () => {
   it("quatre blocs, sans promesse non tenue", () => {
     const m = moduleBySlug("haccp")!.moments!;
     expect(m).toHaveLength(4);

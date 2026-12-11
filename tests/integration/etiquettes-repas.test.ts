@@ -7,7 +7,7 @@ import { createProduct } from "@/lib/services/products";
 import { saveRecipe } from "@/lib/services/stock";
 import { createEmployee } from "@/lib/services/team";
 import { savePayrollParameters } from "@/lib/services/payroll-cost";
-import { cancelKitchenLabel, labelChoices, labelsForPrint, listKitchenLabels, printKitchenLabel, saveShelfLife } from "@/lib/services/kitchen-labels";
+import { cancelKitchenLabel, labelChoices, labelPreparers, labelsForPrint, labelsForSignedPrint, listKitchenLabels, printKitchenLabel, saveShelfLife } from "@/lib/services/kitchen-labels";
 import { listTraces } from "@/lib/services/haccp-trace";
 import { searchLot } from "@/lib/services/haccp-lot-search";
 import { cancelStaffMeal, mealBeneficiaryChoices, recordStaffMeals, staffMealRecap } from "@/lib/services/staff-meals";
@@ -49,6 +49,20 @@ beforeAll(async () => {
 afterAll(async () => { await pool.end(); });
 
 describe("étiquettes cuisine", () => {
+  it("étiqueteuse v0.319 : préparateur choisi imprimé, équipe du jour en premier, impression signée limitée à l'organisation", async () => {
+    await saveShelfLife(A.ctx, { target: "recipe", id: plat, days: "2" });
+    await db.insert((await import("@/lib/db/schema")).shifts).values({ organizationId: A.ctx.organizationId, establishmentId: est, employeeId: max, team: "Cuisine", date: "2026-12-11", startTime: "09:00", endTime: "15:00", createdBy: A.ctx.userId });
+    const prep = await labelPreparers(cook, est, "2026-12-11");
+    expect(prep.map((p) => [p.name, p.today])).toEqual([["Max F.", true], ["Eva E.", false]]);
+    const r = await printKitchenLabel(cook, { establishmentId: est, kind: "production", recipeId: plat, preparedBy: "Max F." }, new Date("2026-12-11T09:30:00Z"));
+    const { labels } = await labelsForSignedPrint(A.ctx.organizationId, [r.id]);
+    expect(labels[0]!.printedBy).toBe("Max F.");
+    expect((await listKitchenLabels(A.ctx, est, { search: r.lotNumber }, new Date("2026-12-11T10:00:00Z")))[0]!.by).toBe("Max F.");
+    // Un jeton d'une autre organisation ne sert rien.
+    await expect(labelsForSignedPrint(B.ctx.organizationId, [r.id])).rejects.toThrow(/introuvable/);
+    await cancelKitchenLabel(A.ctx, r.id, "Essai");
+  });
+
   it("préparation maison : durée obligatoire, composition INCO ordonnée, allergènes, lot automatique", async () => {
     await expect(printKitchenLabel(cook, { establishmentId: est, kind: "production", recipeId: sauce }, NOW)).rejects.toThrow(/Durée de conservation/);
     const a = await printKitchenLabel(cook, { establishmentId: est, kind: "production", recipeId: sauce, days: "3", quantity: "2 L" }, NOW);

@@ -2,7 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Site public : section « Sur le terrain » de la page HACCP (v0.319).
+- [x] Site public : section « Sur le terrain » de la page HACCP (v0.320).
+- [x] HACCP : étiqueteuse DLC de retour (tuiles produit → vérifier → imprimer), préparateur imprimé, Brother en direct par Smooth Print ou PDF AirPrint (v0.319). Reste : essai sur une vraie Brother (K-394), choix du modèle par le porteur.
 - [x] Planning : « Repos hebdomadaire » en favori (glisser, un clic, étoiles), prérempli sur les jours indisponibles de la fiche salarié, shift « repas sur place compris » y compris sur les horaires types (v0.318).
 - [x] « / » avec un témoin de session périmé → site public, lien « Retour au site » sur la connexion (v0.317).
 - [x] Site public : `robots.txt` autorise `/sitemap.xml` et `/_next/static/` (v0.316).

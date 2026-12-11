@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Printer, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { labelChoices, listKitchenLabels } from "@/lib/services/kitchen-labels";
-import { KITCHEN_LABEL_KINDS, kitchenLabelKindLabel, labelFormat, type KitchenLabelKind } from "@/lib/haccp/kitchen-labels";
+import { labelChoices, labelPreparers, listKitchenLabels } from "@/lib/services/kitchen-labels";
+import { KITCHEN_LABEL_KINDS, isLabelFormat, kitchenLabelKindLabel, labelFormat, type KitchenLabelKind } from "@/lib/haccp/kitchen-labels";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -12,10 +12,12 @@ import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
 import { LabelForm } from "./label-form";
+import { ReprintButton } from "./reprint-button";
 import { cancelLabelAction } from "./actions";
 
-export const metadata: Metadata = { title: "Étiquettes cuisine" };
+export const metadata: Metadata = { title: "Étiquettes DLC" };
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
+const fmtOf = (f: string) => (isLabelFormat(f) ? f : "62x100");
 const parisHour = () => Number(new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }).format(new Date()));
 
 export default async function LabelsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -26,40 +28,30 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
   const canRecord = hasPermission(s.ctx, "haccp.record"), canManage = hasPermission(s.ctx, "haccp.manage");
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const today = todayParis();
-  const [rows, choices] = est ? await Promise.all([listKitchenLabels(s.ctx, est.id, { search: q || null }), canRecord ? labelChoices(s.ctx) : null]) : [[], null];
+  const [rows, choices, preparers] = est ? await Promise.all([listKitchenLabels(s.ctx, est.id, { search: q || null }), canRecord ? labelChoices(s.ctx) : null, canRecord ? labelPreparers(s.ctx, est.id, today) : []]) : [[], null, []];
   const kindParam = typeof sp.type === "string" && KITCHEN_LABEL_KINDS.some((k) => k.code === sp.type) ? (sp.type as KitchenLabelKind) : "production";
   const fiche = typeof sp.fiche === "string" && choices?.recipes.some((r) => r.id === sp.fiche) ? sp.fiche : "";
   const todayIds = rows.filter((r) => !r.cancelledAt && todayParis(r.producedAt) === today).map((r) => r.id);
-  const pdf = (ids: string[], extra = "") => `/haccp/etiquettes/pdf?ids=${ids.join(",")}${extra}`;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Étiquettes cuisine"
-        description="Préparations maison avec leur composition et leurs allergènes en gras, DLC secondaire des produits entamés et plats témoins : n° de lot automatique, DLC calculée, impression sur Brother 62 mm ou 102 mm (AirPrint depuis l'iPad). Chaque étiquette alimente la traçabilité et le rappel des DLC."
+      <PageHeader eyebrow="ALTAIR HACCP" title="Étiquettes DLC"
+        description="Touchez le produit, vérifiez, imprimez : DLC, préparateur et allergènes viennent des fiches techniques et de la base produit. Chaque étiquette a son n° de lot et alimente la traçabilité."
         actions={<div className="flex flex-wrap items-end gap-2">
-          <Link href={`/haccp/etiquettes/conservation${est ? `?e=${est.id}` : ""}`} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><Settings2 className="h-4 w-4" aria-hidden /> Durées de conservation</Link>
-          <EstablishmentPicker action="/haccp/etiquettes" establishments={scope.establishments} selected={est?.id ?? ""} />
+          {canManage && <Link href={`/haccp/etiquettes/conservation${est ? `?e=${est.id}` : ""}`} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><Settings2 className="h-4 w-4" aria-hidden /> Durées de conservation</Link>}
+          {!s.tablet && <EstablishmentPicker action="/haccp/etiquettes" establishments={scope.establishments} selected={est?.id ?? ""} />}
         </div>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <div className="space-y-6">
           {canRecord && choices && (
-            <Card className="min-w-0 xl:self-start">
-              <CardTitle hint="Le PDF s'ouvre au format du rouleau">Nouvelle étiquette</CardTitle>
-              <LabelForm establishmentId={est.id} recipes={choices.recipes} items={choices.items} canManage={canManage} today={today}
-                defaultService={parisHour() < 16 ? "midi" : "soir"} initialKind={fiche && kindParam === "production" ? "production" : kindParam} initialRecipeId={fiche} />
-              <details className="mt-5 text-xs leading-relaxed text-muted">
-                <summary className="cursor-pointer text-[13px] font-medium text-fg/90">Imprimer sur une Brother</summary>
-                <ul className="mt-2 list-disc space-y-1 pl-4">
-                  <li>iPad ou iPhone : le PDF s&apos;ouvre, touchez Partager puis Imprimer et choisissez l&apos;imprimante (QL-820NWB, QL-1110NWB : AirPrint en Wi-Fi).</li>
-                  <li>Ordinateur : imprimez le PDF en « taille réelle » (100 %), papier {labelFormat("62x100").label.split(" · ")[0]} ou 102 mm selon le rouleau.</li>
-                  <li>Rouleaux : 62 × 29 mm (DK-11209), 62 × 100 mm (DK-11202) ou continu 62 mm, 102 × 152 mm (DK-11241) ou continu 102 mm.</li>
-                  <li>Le QR code renvoie à la recherche du lot dans ALTAIR (rappel produit en quelques secondes).</li>
-                </ul>
-              </details>
-            </Card>
+            <section className="min-w-0" aria-label="Imprimer une étiquette">
+              <LabelForm establishmentId={est.id} recipes={choices.recipes} items={choices.items} canManage={canManage} today={today} preparers={preparers}
+                me={s.tablet ? null : s.user.displayName} defaultService={parisHour() < 16 ? "midi" : "soir"}
+                initialKind={fiche && kindParam === "production" ? "production" : kindParam} initialRecipeId={fiche} />
+            </section>
           )}
           <Card className="min-w-0">
             <CardTitle hint={q ? "3 dernières années" : "30 derniers jours"}
-              action={todayIds.length > 1 ? <a href={pdf(todayIds)} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline"><Printer className="h-4 w-4" aria-hidden /> Réimprimer celles du jour ({todayIds.length})</a> : undefined}>
+              action={todayIds.length > 1 ? <ReprintButton ids={todayIds} copies={null} format={fmtOf(rows.find((r) => r.id === todayIds[0])!.format)} label={`Réimprimer celles du jour (${todayIds.length})`} className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline" /> : undefined}>
               {q ? `Recherche « ${q} »` : "Étiquettes imprimées"}
             </CardTitle>
             <form method="get" action="/haccp/etiquettes" className="mb-4 flex gap-2" role="search">
@@ -84,7 +76,7 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
                     </div>
                     {!r.cancelledAt && (
                       <div className="flex shrink-0 flex-col items-end gap-1">
-                        <a href={pdf([r.id], "&copies=1")} target="_blank" rel="noopener" className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><Printer className="h-4 w-4" aria-hidden /> Réimprimer</a>
+                        <ReprintButton ids={[r.id]} copies={1} format={fmtOf(r.format)} label="Réimprimer" className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
                         {canManage && <CancelForm id={r.id} action={cancelLabelAction} />}
                       </div>
                     )}
