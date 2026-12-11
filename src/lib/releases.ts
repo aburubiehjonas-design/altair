@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.331.0",
+    date: "2026-12-11",
+    title: "Planning : petite coche verte sur les shifts validés",
+    highlights: [
+      { text: "Quand vous validez un shift, une minuscule pastille verte avec une coche apparaît sur sa carte (semaine) et sur sa barre (vue Jour). La couleur du shift ne change pas.", href: "/planning" },
+    ],
+  },
+  {
     version: "0.330.0",
     date: "2026-12-11",
     title: "Fiches techniques : importer celles déjà faites dans Excel",

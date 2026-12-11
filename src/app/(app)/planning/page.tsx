@@ -19,6 +19,7 @@ import { loadScope } from "../scope-data";
 import { AbsenceEditor, BudgetForm, BulkDeleteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions, DuplicateWeekButton, DayNoteForm } from "./editors";
 import { DraggableAbsence, DraggableTemplate, TimelineBar } from "./dnd";
 import { AbsenceBar, DayTrack, EmployeeSearch, EstablishmentSelect, GridCell, MoreMenu, PlanningGrid, WeekPicker, PlanningToast, SelectionBar, ShiftCard, StatsDrawer } from "./grid";
+import { ValidatedMark } from "./validated-mark";
 
 export const metadata: Metadata = { title: "Planning" };
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -148,7 +149,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         className={cn("block rounded-md border border-l-[3px] px-1.5 py-1 text-[11px] leading-tight", col.cls)}>
         <span className="flex items-center justify-between gap-1">
           <span className="truncate font-semibold">{x.tag ?? "Shift"}{x.meals > 0 && !x.noShow && <span className="ml-1" role="img" aria-label={`${x.meals} repas sur place (avantage en nature)`} title={`${x.meals} repas sur place (avantage en nature)`} data-shift-meal>🍽️{x.meals > 1 ? `×${x.meals}` : ""}</span>}</span>
-          {x.validatedAt && <span className={x.noShow ? "text-danger" : "text-success"} title={x.noShow ? "Absent" : "Heures validées"}>{x.noShow ? "absent" : "✓"}</span>}
+          {x.validatedAt && (x.noShow ? <span className="text-danger" title="Absent">absent</span> : <ValidatedMark />)}
         </span>
         <span className="num block">{hm(x.startTime)} - {hm(x.endTime)}{x.breakMinutes ? ` (${x.breakMinutes}mn)` : ""}</span>
         {real && !x.noShow && (
@@ -457,7 +458,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
       const sp2 = span(x);
       return (
         <TimelineBar key={x.id} id={x.id} href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&shift=${x.id}`} start={sp2.start} end={sp2.end} from={from} to={to}
-          label={`${hm(x.startTime)} - ${hm(x.endTime)}${x.tag ? ` · ${x.tag}` : ""}`} className={shiftColor(x).cls} canEdit={canManage} />
+          label={`${hm(x.startTime)} - ${hm(x.endTime)}${x.tag ? ` · ${x.tag}` : ""}`} className={shiftColor(x).cls} canEdit={canManage} validated={!!x.validatedAt && !x.noShow} />
       );
     };
     const axis = (
