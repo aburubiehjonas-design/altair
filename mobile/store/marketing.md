@@ -12,7 +12,7 @@ Textes à copier dans Google Play Console et App Store Connect (français).
 | Prix | Gratuit, sans achat intégré ni publicité |
 | Politique de confidentialité | https://altair.klencio.fr/confidentialite |
 | Assistance | https://altair.klencio.fr/decouvrir |
-| Pays | Tous, sauf la Chine continentale (App Store) |
+| Pays | France uniquement (Google Play et App Store) |
 
 ## Description complète
 

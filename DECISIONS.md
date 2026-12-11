@@ -569,3 +569,8 @@
 - Contexte : le porteur veut que le compte ALTAIR « contrôle tout et voie tout », sans planning ni ajout de salarié à lui.
 - Décision : sur la société de test (hors assistance), le menu remplace chaque catégorie de module par des pages `/plateforme/*` en lecture sur tous les clients, selon les pôles du compte (`platformPoles`, calculés dans la session). Un service par lecture (`platform-oversight`), même contrôle d'accès que la supervision Achats (v0.242) : super-administrateur, ou pôle du module avec ses restaurants confiés. Aucune écriture : agir passe par « Se connecter » (assistance auditée).
 - Conséquences : aucune migration ; aucune donnée sensible de salarié dans la vue globale ; le menu d'un restaurant client est inchangé.
+
+## ADR-260 — Applications des stores : Capacitor sur le site, une application par module (v0.334, 11/12/2026)
+- Contexte : le porteur veut cinq applications séparées (HACCP, Planning, Marketing, Pointeuse, Commande) sur Google Play et l'App Store, sans mélange des modules.
+- Décision : un projet Capacitor 9 par application, généré à la demande (`mobile/scripts/build-app.mjs`, rien de natif commité) et chargé depuis le site (`server.url`) ; l'application se signale par `AltairApp/<code>` dans son user-agent et le site la garde dans son module (proxy + menu filtré). Une seule base de code web, mises à jour sans nouvelle version store. TWA écartée : pas d'équivalent iOS.
+- Conséquences : Android publié sur le compte organisation KLENCIO, iOS sur l'équipe AJM (choix du porteur) ; identifiants `fr.ajm.altair.<code>` définitifs dès la première publication ; risque de refus Apple (règles 4.2 et 4.3) atténué par les ajouts natifs, à surveiller.

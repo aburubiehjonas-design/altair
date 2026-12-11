@@ -38,6 +38,9 @@ describe("Applications des stores (v0.333)", () => {
     expect(storeAppRedirect(planning, "/pointeuse")).toBe("/hors-application");
     expect(storeAppRedirect(planning, "/mon-planning/documents")).toBeNull();
     expect(storeAppRedirect(pointeuse, "/planning")).toBe("/hors-application");
+    // Fichiers (logo, icônes) toujours servis.
+    expect(storeAppRedirect(haccp, "/brand/altair-logo.svg")).toBeNull();
+    expect(storeAppRedirect(haccp, "/_next/static/chunks/app.js")).toBeNull();
     // « /haccpx » n'est pas « /haccp ».
     expect(storeAppAllows(haccp, "/haccpx")).toBe(false);
   });

@@ -41,7 +41,8 @@ Sortie : `mobile/build/<code>/` (jamais commité). La CI (`.github/workflows/mob
 
 - Google Play : compte organisation **KLENCIO** (choix du porteur) ; pas de test fermé de 14 jours (règle réservée aux
   comptes personnels).
-- Apple : équipe **AJM (FR)**. Exclure la Chine continentale des pays de diffusion (déclarations AIGC et sécurité).
+- Apple : équipe **AJM (FR)**.
+- Diffusion : **France uniquement** sur les deux stores (porteur, 11/12/2026).
 
 ## Ce qui reste (lot 2, avec l'accord du porteur)
 

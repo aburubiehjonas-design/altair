@@ -58,7 +58,9 @@ export function storeAppAllows(app: StoreAppDef, path: string): boolean {
  * (jamais directement la page de départ : un compte qui n'a pas ce module serait renvoyé en boucle).
  */
 export function storeAppRedirect(app: StoreAppDef, path: string): string | null {
-  if (storeAppAllows(app, path)) return null;
   const p = path.split(/[?#]/)[0] || "/";
+  // Fichiers (logo, icônes, polices, images de /brand ou /media…) : jamais redirigés.
+  if (/\.[a-z0-9]+$/i.test(p) || p.startsWith("/_next/")) return null;
+  if (storeAppAllows(app, path)) return null;
   return p === "/" ? app.startUrl : "/hors-application";
 }
