@@ -17,13 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.322.0",
+    version: "0.323.0",
     date: "2026-12-11",
     title: "RH : autorisations de travail des salariés étrangers, choisies dans la liste officielle",
     highlights: [
       { text: "Dans « Nouveau salarié » et « Modifier la fiche », un bloc « Autorisation de travail » : type de document choisi dans une liste déroulante avec recherche (titres de séjour, visas, récépissés, APS…), numéro, début de validité, expiration, date d'autorisation et « pas encore reçue ».", href: "/equipe/nouveau" },
       { text: "Un salarié peut avoir plusieurs documents (ancien titre, récépissé, nouveau titre) : « Ajouter une autorisation de travail », « Supprimer ce document ». Le plus récent sert aux contrats, au registre du personnel et aux alertes." },
       { text: "RH À surveiller signale en rouge une autorisation pas encore reçue, et toujours le titre qui expire dans les 60 jours.", href: "/rh" },
+    ],
+  },
+  {
+    version: "0.322.0",
+    date: "2026-12-11",
+    title: "Export du mois : toutes les absences courantes ; planning envoyé à signer tout seul",
+    highlights: [
+      { text: "Export du mois pour la comptable : les colonnes de droite montrent toujours repos, congés payés, arrêt maladie, accident du travail, accident de trajet, maladie professionnelle, maternité, paternité, sans solde et absence injustifiée, même à zéro, puis les autres absences du mois.", href: "/planning/export-mois" },
+      { text: "« Envoyer à signer » : choisissez un envoi automatique chaque semaine (le lundi à 9 h, la semaine passée) ou une fois par mois (le 1er à 9 h, le mois passé). Ceux qui ont déjà signé ne sont pas relancés.", href: "/planning/signatures" },
     ],
   },
   {

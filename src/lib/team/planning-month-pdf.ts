@@ -108,15 +108,24 @@ export function rowCounts(cells: MonthGridCell[]) {
   return out;
 }
 /**
- * Ce que le PDF et l'Excel partagent : légende (styles présents), colonnes de totaux par code (R, CP, AM toujours, puis
- * les autres présents), totaux par ligne et pour l'équipe.
+ * Colonnes de totaux toujours présentes à droite du tableau (v0.322, demande du porteur du 11/12) : repos, congés payés et
+ * les arrêts et absences les plus courants, même à zéro, pour que la ou le comptable retrouve chaque mois les mêmes colonnes.
+ */
+export const ALWAYS_COUNTED = ["rest", "conge_paye", "maladie", "accident_travail", "accident_trajet", "maladie_pro", "conge_maternite", "conge_paternite", "sans_solde", "absence_injustifiee"] as const;
+
+/**
+ * Ce que le PDF et l'Excel partagent : légende (styles présents et colonnes fixes), colonnes de totaux par code (les
+ * colonnes fixes de `ALWAYS_COUNTED`, puis les autres codes présents dans le mois), totaux par ligne et pour l'équipe.
  */
 export function gridSummary(p: MonthGridInput) {
   const allRows = p.groups.flatMap((g) => g.rows);
   const used = new Set<string>(["work", "rest", "conge_paye", "maladie"]);
   for (const r of allRows) for (const c of r.cells) { used.add(c.style === "repos_hebdo" ? "rest" : c.style); if (c.half) used.add(c.half); }
-  const legend = [...used].map((s) => ({ key: s, ...gridStyle(s) })).filter((v, i, a) => a.findIndex((x) => x.code === v.code) === i);
-  const countCols = legend.filter((l) => l.key !== "work" && l.key !== "off");
+  const uniq = <T extends { code: string }>(a: T[]) => a.filter((v, i) => a.findIndex((x) => x.code === v.code) === i);
+  const present = uniq([...used].map((s) => ({ key: s, ...gridStyle(s) })));
+  const fixed = ALWAYS_COUNTED.map((s) => ({ key: s as string, ...gridStyle(s) }));
+  const countCols = uniq([...fixed, ...present.filter((l) => l.key !== "work" && l.key !== "off")]);
+  const legend = uniq([...present.filter((l) => l.key === "work" || l.key === "off"), ...countCols]);
   const counts = new Map(allRows.map((r) => [r, rowCounts(r.cells)]));
   const hasHalf = allRows.some((r) => r.cells.some((c) => c.half || c.halfDay));
   const hasBank = allRows.some((r) => r.bank !== undefined);
@@ -127,7 +136,7 @@ export function gridSummary(p: MonthGridInput) {
   const mealsAll = allRows.reduce((n, r) => n + (r.meals ?? 0), 0);
   const hasAdvance = allRows.some((r) => !!r.acompte), hasSeizure = allRows.some((r) => !!r.saisie);
   // v0.264 : règle de paie de chaque code présent dans le mois (absences et repos), pour la ou le comptable.
-  const rules = legend.filter((l) => l.key !== "work" && l.key !== "off").map((l) => ({ ...l, rule: payRule(l.key), days: sum(l.code) }));
+  const rules = present.filter((l) => l.key !== "work" && l.key !== "off").map((l) => ({ ...l, rule: payRule(l.key), days: sum(l.code) }));
   // Lignes « paie » des règles (v0.267) : repas, acompte, saisie ; la colonne Jours donne le nombre de repas ou rien.
   const PAY = { bg: "#FFF6E8", fg: "#7A4B00" };
   if (hasMeals) rules.push({ key: "repas_an", code: "AN", label: "Repas pris sur place", ...PAY, rule: payRule("repas_an"), days: mealsAll });
@@ -159,8 +168,10 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
   const legendRows = Math.ceil(legend.length / 4) + (hasHalf ? 1 : 0);
   const legendH = 24 + legendRows * 13 + 22;
 
-  const nameW = 128, contractW = 28, hoursW = 42, daysW = 22, cntW = 19, bankW = hasBank ? 34 : 0;
+  const nameW = 128, contractW = 28, hoursW = 42, daysW = 22, bankW = hasBank ? 34 : 0;
   const mealW = hasMeals ? 24 : 0, advW = hasAdvance ? 44 : 0, seizW = hasSeizure ? 44 : 0, payW = mealW + advW + seizW;
+  // v0.322 : colonnes de totaux plus étroites quand elles sont nombreuses, pour garder des cases de jour lisibles (13 pt).
+  const cntW = Math.min(19, Math.max(12, (W - 2 * M - nameW - hoursW - daysW - bankW - payW - 13 * p.days.length) / Math.max(1, countCols.length)));
   const cellW = (W - 2 * M - nameW - hoursW - daysW - bankW - payW - countCols.length * cntW) / p.days.length;
   const rowH = 15, headH = 24;
   const xDay = (i: number) => M + nameW + i * cellW;
@@ -205,7 +216,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     if (hasSeizure) head2("Saisie sur", "salaire", xSeiz, seizW);
     countCols.forEach((c, k) => {
       pg.drawRectangle({ x: xCnt(k) + 2, y: y - 18, width: cntW - 4, height: 11, color: hex(c.bg) });
-      put(pg, c.code, xCnt(k), y - 15, { size: c.code.length > 2 ? 5.5 : 6.5, font: bold, color: hex(c.fg), width: cntW, align: "center" });
+      put(pg, c.code, xCnt(k), y - 15, { size: c.code.length > 2 ? (cntW < 15 ? 4.8 : 5.5) : 6.5, font: bold, color: hex(c.fg), width: cntW, align: "center" });
     });
     const tableTop = y;
     y -= headH;
@@ -242,7 +253,10 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
         if (c.half) pg.drawRectangle({ x, y: yb, width: w / 2, height: h, color: hex(gridStyle(c.half).bg) });
         if (c.halfDay) pg.drawRectangle({ x: x + w / 2, y: yb, width: w / 2, height: h, color: hex("#FFFFFF") });
         const fg = c.half && c.style === "work" ? INK : hex(st.fg);
-        put(pg, c.text, xDay(i), y - rowH + 4.6, { size: c.text.length > 3 ? 5.8 : 7, font: c.style === "work" ? reg : bold, color: fg, width: cellW, align: "center" });
+        const tf = c.style === "work" ? reg : bold;
+        let ts = c.text.length > 3 ? 5.8 : 7;
+        while (ts > 4.2 && tf.widthOfTextAtSize(clean(c.text), ts) > cellW - 1) ts -= 0.2;
+        put(pg, c.text, xDay(i), y - rowH + 4.6, { size: ts, font: c.style === "work" ? reg : bold, color: fg, width: cellW, align: "center" });
         if (c.meals) pg.drawCircle({ x: x + w - 2.2, y: yb + h - 2.2, size: 1.7, color: ORANGE });
       });
       put(pg, r.hours, xHours, y - rowH + 4.5, { size: 7.5, font: bold, width: hoursW - 3, align: "right" });

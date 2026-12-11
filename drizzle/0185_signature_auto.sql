@@ -1,0 +1,3 @@
+ALTER TABLE "establishments" ADD COLUMN "planning_signature_auto" text;--> statement-breakpoint
+ALTER TABLE "establishments" ADD COLUMN "planning_signature_auto_last" date;--> statement-breakpoint
+ALTER TABLE "establishments" ADD CONSTRAINT "establishments_signature_auto_ck" CHECK ("establishments"."planning_signature_auto" IS NULL OR "establishments"."planning_signature_auto" IN ('semaine', 'mois'));

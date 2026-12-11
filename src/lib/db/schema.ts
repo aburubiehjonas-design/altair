@@ -224,8 +224,12 @@ export const establishments = pgTable("establishments", {
   hourBank: boolean("hour_bank").notNull().default(false),
   /** Absences en favori au planning (v0.318) : glissées sur la grille comme un shift prédéfini. Par défaut : repos hebdomadaire. */
   planningFavoriteAbsences: text("planning_favorite_absences").array().notNull().default(sql`ARRAY['repos_hebdo']::text[]`),
+  /** Envoi automatique du planning à signer (v0.322) : « semaine » (chaque lundi, la semaine passée), « mois » (le 1er, le mois passé) ; vide = à la main. */
+  planningSignatureAuto: text("planning_signature_auto"),
+  /** Début de la dernière période envoyée automatiquement (évite un double envoi). */
+  planningSignatureAutoLast: date("planning_signature_auto_last", { mode: "string" }),
   createdAt: createdAt(),
-}, (t) => [index("establishments_org_idx").on(t.organizationId)]);
+}, (t) => [index("establishments_org_idx").on(t.organizationId), check("establishments_signature_auto_ck", sql`${t.planningSignatureAuto} IS NULL OR ${t.planningSignatureAuto} IN ('semaine', 'mois')`)]);
 
 export const membershipEstablishments = pgTable("membership_establishments", {
   membershipId: uuid("membership_id").notNull().references(() => memberships.id, { onDelete: "cascade" }),
@@ -1422,7 +1426,7 @@ export const employees = pgTable("employees", {
   workPermitNumber: text("work_permit_number"),
   workPermitExpiry: date("work_permit_expiry"),
   /**
-   * v0.322 : autorisations de travail (plusieurs par salarié : type officiel, numéro, début, expiration, date d'autorisation,
+   * v0.323 : autorisations de travail (plusieurs par salarié : type officiel, numéro, début, expiration, date d'autorisation,
    * « pas encore reçue »). Les trois colonnes ci-dessus reprennent l'autorisation en cours (`legacyWorkPermitFields`). Réservé à team.sensitive.
    */
   workPermits: jsonb("work_permits").$type<WorkPermit[]>().notNull().default(sql`'[]'::jsonb`),

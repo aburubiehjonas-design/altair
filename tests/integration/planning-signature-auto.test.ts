@@ -1,0 +1,82 @@
+/** v0.322 : envoi automatique du planning à signer (chaque semaine ou chaque mois) et colonnes fixes de l'export du mois. Données fictives. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createEmployee } from "@/lib/services/team";
+import { createShift, monthPlanningData, setAbsence } from "@/lib/services/planning";
+import { acceptInvite, grantEmployeeAccess } from "@/lib/services/employee-space";
+import { duePeriodStart, runPlanningSignatureAuto, setSignatureAuto, signatureAutoSetting, weekSignatures } from "@/lib/services/planning-signatures";
+import { ALWAYS_COUNTED, gridSummary, gridStyle } from "@/lib/team/planning-month-pdf";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, lina: string;
+// Paris : lundi 14/12/2026 à 10 h (09:00 UTC) ; la semaine passée commence le 07/12.
+const MONDAY_10H = new Date("2026-12-14T09:00:00Z");
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Signe");
+  B = await makeTenant("Voisin");
+  const co = await createCompany(A.ctx, { legalName: "Signe SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Signe Paris" })).id;
+  const contract = { kind: "cdi", startDate: "2026-11-02", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" } as const;
+  lina = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Lina", birthName: "Exemple", email: "lina@exemple.test", contract })).id;
+  const g = await grantEmployeeAccess(A.ctx, lina);
+  await acceptInvite(g.token!, "MotDePasse-Lina-1", { ip: "203.0.113.9", userAgent: "vitest" });
+  await createShift(A.ctx, { establishmentId: est, employeeId: lina, date: "2026-12-08", startTime: "11:00", endTime: "15:00" });
+});
+afterAll(async () => { await pool.end(); });
+
+describe("envoi automatique du planning à signer", () => {
+  it("période due : semaine terminée ou mois précédent", () => {
+    expect(duePeriodStart("semaine", "2026-12-14")).toBe("2026-12-07");
+    expect(duePeriodStart("semaine", "2026-12-17")).toBe("2026-12-07");
+    expect(duePeriodStart("mois", "2027-01-01")).toBe("2026-12-01");
+  });
+
+  it("réglage audité, sans envoi d'office de la période déjà terminée", async () => {
+    expect(await signatureAutoSetting(A.ctx, est)).toBeNull();
+    expect(await setSignatureAuto(A.ctx, est, "semaine", "2026-12-09")).toBe("semaine");
+    expect(await signatureAutoSetting(A.ctx, est)).toBe("semaine");
+    await expect(setSignatureAuto(A.ctx, est, "annee", "2026-12-09")).rejects.toThrow(/Période/);
+    await expect(setSignatureAuto(B.ctx, est, "mois", "2026-12-09")).rejects.toThrow();
+    await expect(setSignatureAuto({ ...A.ctx, role: "staff", permissions: new Set(["team.view"]) }, est, "mois", "2026-12-09")).rejects.toThrow();
+    // Le 09/12, la semaine du 30/11 est déjà terminée : elle n'est pas envoyée automatiquement.
+    expect((await runPlanningSignatureAuto(new Date("2026-12-09T10:00:00Z"))).sent).toBe(0);
+    const log = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "planning.signature_auto")));
+    expect(log).toHaveLength(1);
+  });
+
+  it("le lundi à 9 h, envoie la semaine passée une seule fois", async () => {
+    expect((await runPlanningSignatureAuto(new Date("2026-12-14T06:00:00Z"))).sent).toBe(0); // 7 h à Paris : trop tôt
+    expect(await runPlanningSignatureAuto(MONDAY_10H)).toEqual({ sent: 1, establishments: 1 });
+    expect((await weekSignatures(A.ctx, est, "2026-12-07")).get(lina)!.status).toBe("envoye");
+    expect(await runPlanningSignatureAuto(new Date("2026-12-14T15:00:00Z"))).toEqual({ sent: 0, establishments: 0 });
+    const reqs = await db.select().from(schema.planningSignatureRequests).where(eq(schema.planningSignatureRequests.employeeId, lina));
+    expect(reqs.map((r) => [r.period, r.periodStart, r.sends])).toEqual([["semaine", "2026-12-07", 1]]);
+  });
+
+  it("arrêté : plus rien ne part", async () => {
+    expect(await setSignatureAuto(A.ctx, est, "aucun", "2026-12-15")).toBeNull();
+    expect(await runPlanningSignatureAuto(new Date("2026-12-21T10:00:00Z"))).toEqual({ sent: 0, establishments: 0 });
+  });
+});
+
+describe("export du mois : colonnes d'absences fixes à droite", () => {
+  it("AT, ATJ, MP, MAT, PAT, SS, AI toujours présentes, puis les autres codes du mois", async () => {
+    await setAbsence(A.ctx, { employeeId: lina, date: "2026-12-10", until: "2026-12-11", kind: "accident_travail" });
+    await setAbsence(A.ctx, { employeeId: lina, date: "2026-12-12", kind: "formation" });
+    const data = await monthPlanningData(A.ctx, est, "2026-12");
+    const s = gridSummary(data);
+    const codes = s.countCols.map((c) => c.code);
+    expect(codes.slice(0, ALWAYS_COUNTED.length)).toEqual(ALWAYS_COUNTED.map((k) => gridStyle(k).code));
+    expect(codes).toEqual(expect.arrayContaining(["R", "CP", "AM", "AT", "ATJ", "MP", "MAT", "PAT", "SS", "AI", "FO"]));
+    expect(s.sum("AT")).toBe(2);
+    expect(s.sum("MAT")).toBe(0);
+    // Règles de paie : seulement les codes présents dans le mois (pas de ligne vide pour MAT).
+    expect(s.rules.some((r) => r.code === "AT")).toBe(true);
+    expect(s.rules.some((r) => r.code === "MAT")).toBe(false);
+  });
+});

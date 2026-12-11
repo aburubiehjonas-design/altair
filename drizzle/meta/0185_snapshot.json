@@ -1,5 +1,5 @@
 {
-  "id": "51c1df8a-7e43-41fd-8cd2-5c0f7277b6a8",
+  "id": "175af3d8-1e7b-4fee-b1bd-015fa14787c9",
   "prevId": "454d445c-30db-4c7b-abd7-a2320c60f8ee",
   "version": "7",
   "dialect": "postgresql",
@@ -11589,13 +11589,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "work_permits": {
-          "name": "work_permits",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "social_security_enc": {
           "name": "social_security_enc",
           "type": "text",
@@ -12763,6 +12756,18 @@
           "notNull": true,
           "default": "ARRAY['repos_hebdo']::text[]"
         },
+        "planning_signature_auto": {
+          "name": "planning_signature_auto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "planning_signature_auto_last": {
+          "name": "planning_signature_auto_last",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -12819,7 +12824,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "establishments_signature_auto_ck": {
+          "name": "establishments_signature_auto_ck",
+          "value": "\"establishments\".\"planning_signature_auto\" IS NULL OR \"establishments\".\"planning_signature_auto\" IN ('semaine', 'mois')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.expense_entries": {

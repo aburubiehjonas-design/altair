@@ -67,7 +67,7 @@ export const employeeSchema = z.object({
   workPermitNumber: optText(40),
   workPermitExpiry: optDate,
   /**
-   * v0.322 : autorisations de travail (plusieurs). Non transmis = inchangé. Transmis : remplace la liste, et les trois champs
+   * v0.323 : autorisations de travail (plusieurs). Non transmis = inchangé. Transmis : remplace la liste, et les trois champs
    * ci-dessus reprennent l'autorisation en cours (`legacyWorkPermitFields`).
    */
   workPermits: workPermitsSchema.optional(),
