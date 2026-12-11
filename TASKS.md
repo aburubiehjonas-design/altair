@@ -117,7 +117,7 @@
 
 ## Terminé (11/12/2026, v0.327 « Fiches techniques en L, cl et ml »)
 - [x] Unités L, cl, ml, kg, g pour tout ingrédient, contenance des produits achetés à l'unité, calcul automatique, kg ↔ L jamais inventé.
-- [ ] Importer des fiches techniques déjà faites depuis un fichier Excel (demande de Jonas du 11/12/2026, lot suivant).
+- [x] Importer des fiches techniques déjà faites depuis un fichier Excel ou CSV (v0.329).
 
 ## Terminé (08/12/2026, v0.276 « Mon espace : espace salarié et Mon planning réunis »)
 - [x] Une application salarié à quatre onglets (Planning, Absences, Documents, Moi), adaptée au téléphone et à la tablette.

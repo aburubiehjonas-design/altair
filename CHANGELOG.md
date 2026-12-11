@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.329.0] — 11/12/2026 — Fiches techniques : import depuis Excel ou CSV
+
+### Ajouté (Jonas, 11/12/2026 : « importer aussi des fiches techniques si déjà fait ultérieurement (Excel à importer) »)
+- **Page `/menus/importer`** (bouton « Importer (Excel) » sur les fiches techniques, droit `recipes.manage`) et **modèle** `/menus/importer/modele` (exemples fictifs).
+- **Lecture** (`src/lib/imports/recipe-file.ts`) : colonnes reconnues par leur titre (Fiche, Portions, Prix de vente TTC, Catégorie, Rendement, Unité de rendement, Ingrédient, Quantité, Unité, Perte %), titre au-dessus de l'en-tête toléré, une ligne sans nom de fiche continue la fiche du dessus, unités ramenées à celles d'ALTAIR (litre → L, gr → g, pce → pièce…), ligne illisible signalée.
+- **Aperçu puis création** (`src/lib/services/recipe-import.ts`) : ingrédient relié à un produit (nom identique, sinon début de nom unique), à une fiche existante ou à une préparation du même fichier (créée d'abord) ; contenance et règle « jamais kg ↔ L sans densité » de v0.327 ; fiche déjà présente ignorée (ré-import sans doublon) ; produits manquants créés sur demande (droit `stock.manage`, prix à compléter). Chaque fiche passe par `saveRecipe` (droits, organisation, audit) ; un audit `recipe.import` résume l'import.
+- Tests `recipe-file` (modèle relu, titres variés, unités, type de plat) et `recipe-import` (aperçu, préparations, kg ↔ L bloqué, produits créés, autre organisation).
+
 ## [0.328.0] — 11/12/2026 — HACCP : « Sonde connectée » ou « Manuel » dans les relevés de température
 
 ### Ajouté (Jonas, 11/12/2026 : « Dans Relevés de température, je souhaite une case aussi pour les sondes […] automatique quand je mettrais les sondes connectées, mais toujours la possibilité de choisir manuellement »)
