@@ -20,7 +20,7 @@ import { activeSmsProvider } from "@/lib/notify/sms";
 import { generatePushKeys, pushLogTransport, safeEndpoint, sendPush, type PushKeys } from "@/lib/notify/push";
 import { writeAudit } from "./audit";
 import { loadAccessContext } from "./access";
-import { activeMailConfig, enqueueMailId, type MailConfig } from "./mail";
+import { activeMailConfig, teamMailConfig, enqueueMailId, type MailConfig } from "./mail";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const N = schema.notifications, D = schema.notificationDeliveries, P = schema.notificationPreferences, T = schema.notificationTemplates, S = schema.pushSubscriptions;
@@ -69,7 +69,7 @@ export async function dispatchNotification(dbx: DB | Tx, organizationId: string,
   const [org] = await dbx.select({ name: schema.organizations.name, isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
   const mailByCentre = cat.channels.email.mode === "choice" && n.email !== false;
   const needsMail = mailByCentre && people.some((p) => want(p.id, "email"));
-  const cfg = needsMail ? await activeMailConfig(organizationId, dbx) : null;
+  const cfg = needsMail ? await teamMailConfig(organizationId, dbx) : null;
   // Démonstration : rien ne part vers un téléphone (cloche seulement).
   const pushUsers = org?.isDemo && !pushLogTransport() ? [] : people.filter((p) => want(p.id, "push")).map((p) => p.id);
   const subs = pushUsers.length ? await dbx.select({ id: S.id, userId: S.userId }).from(S).where(and(eq(S.organizationId, organizationId), inArray(S.userId, pushUsers))) : [];
@@ -88,7 +88,7 @@ export async function dispatchNotification(dbx: DB | Tx, organizationId: string,
     // E-mail (seulement si le centre le gère pour ce sujet)
     if (mailByCentre) {
       if (!want(p.id, "email")) await dbx.insert(D).values({ ...base, userId: p.id, channel: "email", status: "desactive" });
-      else if (!cfg) await dbx.insert(D).values({ ...base, userId: p.id, channel: "email", status: "indisponible", error: "Aucune boîte Gmail connectée (Équipe › E-mails)." });
+      else if (!cfg) await dbx.insert(D).values({ ...base, userId: p.id, channel: "email", status: "indisponible", error: "Aucune boîte Gmail connectée (Équipe › E-mails) et boîte ALTAIR indisponible ou limite d'envoi atteinte." });
       else {
         const custom = tpl("email");
         const m = custom ? (({ subject, body: text }) => ({ subject, text }))(renderFor("email", custom, vars))

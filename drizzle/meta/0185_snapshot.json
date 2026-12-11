@@ -1,5 +1,5 @@
 {
-  "id": "3141fec5-8fd8-40d4-b99f-2cb258bf451c",
+  "id": "175af3d8-1e7b-4fee-b1bd-015fa14787c9",
   "prevId": "454d445c-30db-4c7b-abd7-a2320c60f8ee",
   "version": "7",
   "dialect": "postgresql",
@@ -12756,6 +12756,18 @@
           "notNull": true,
           "default": "ARRAY['repos_hebdo']::text[]"
         },
+        "planning_signature_auto": {
+          "name": "planning_signature_auto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "planning_signature_auto_last": {
+          "name": "planning_signature_auto_last",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -12812,7 +12824,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "establishments_signature_auto_ck": {
+          "name": "establishments_signature_auto_ck",
+          "value": "\"establishments\".\"planning_signature_auto\" IS NULL OR \"establishments\".\"planning_signature_auto\" IN ('semaine', 'mois')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.expense_entries": {
@@ -33504,18 +33521,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "net_quantity": {
-          "name": "net_quantity",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "net_unit": {
-          "name": "net_unit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "vat_rate": {
           "name": "vat_rate",
           "type": "numeric(6, 4)",
@@ -33756,10 +33761,6 @@
         "purchase_items_pack_ck": {
           "name": "purchase_items_pack_ck",
           "value": "\"purchase_items\".\"pack_size\" IS NULL OR \"purchase_items\".\"pack_size\" > 0"
-        },
-        "purchase_items_net_ck": {
-          "name": "purchase_items_net_ck",
-          "value": "(\"purchase_items\".\"net_quantity\" IS NULL AND \"purchase_items\".\"net_unit\" IS NULL) OR (\"purchase_items\".\"net_quantity\" > 0 AND \"purchase_items\".\"net_unit\" IN ('L', 'cl', 'ml', 'kg', 'g'))"
         },
         "purchase_items_vat_ck": {
           "name": "purchase_items_vat_ck",

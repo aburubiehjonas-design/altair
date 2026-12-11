@@ -2,6 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Export du mois : colonne « Signature salarié » et page « Signatures des salariés » (preuve des présences signées) (v0.323).
+- [x] E-mails : boîte ALTAIR en secours pour un restaurant sans Gmail relié (plannings, signatures, invitations, commandes), 40/h et 150/jour par restaurant (v0.323).
+- [x] Export du mois : colonnes fixes AT, ATJ, MP, MAT, PAT, SS, AI en plus de R, CP, AM ; « Envoyer à signer » automatique chaque semaine ou chaque mois (v0.322).
 - [x] Site public : section « Sur le terrain » de la page HACCP (v0.320).
 - [x] HACCP : étiqueteuse DLC de retour (tuiles produit → vérifier → imprimer), préparateur imprimé, Brother en direct par Smooth Print ou PDF AirPrint (v0.319). Reste : essai sur une vraie Brother (K-394), choix du modèle par le porteur.
 - [x] Planning : « Repos hebdomadaire » en favori (glisser, un clic, étoiles), prérempli sur les jours indisponibles de la fiche salarié, shift « repas sur place compris » y compris sur les horaires types (v0.318).
@@ -108,6 +111,10 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (11/12/2026, v0.324 « Fiches techniques en L, cl et ml »)
+- [x] Unités L, cl, ml, kg, g pour tout ingrédient, contenance des produits achetés à l'unité, calcul automatique, kg ↔ L jamais inventé.
+- [ ] Importer des fiches techniques déjà faites depuis un fichier Excel (demande de Jonas du 11/12/2026, lot suivant).
 
 ## Terminé (08/12/2026, v0.276 « Mon espace : espace salarié et Mon planning réunis »)
 - [x] Une application salarié à quatre onglets (Planning, Absences, Documents, Moi), adaptée au téléphone et à la tablette.

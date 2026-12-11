@@ -1,5 +1,42 @@
 # Journal des modifications
 
+## [0.324.0] — 11/12/2026 — Fiches techniques : L, cl, ml et contenance des produits achetés à l'unité
+
+### Ajouté (Jonas, 11/12/2026 : « Nouvelle fiche technique : ajouté L et cl dans Unité et faire le calcul tout seul »)
+- **Unités d'une ligne de fiche** : l'unité d'achat du produit puis L, cl, ml, kg, g pour tout produit (`recipeUnitChoices`). `ml` ajouté aux conversions (`FACTORS`) et au rendement des préparations.
+- **Contenance d'une unité achetée au compte** : `purchase_items.net_quantity` / `net_unit` (migration `0187_contenance_produits`, contrôle `purchase_items_net_ck`). 4 cl d'une bouteille de 70 cl = 4/70 de bouteille (`convertToItemUnit`, décimal exact). Saisie sur la fiche produit (« 1 bouteille = 75 cl ») ou directement sous la ligne de la fiche technique (`setProductContent`, droit `stock.manage`, audité).
+- **Lecture dans le nom** quand rien n'est saisi (`contentFromName`) : « 75cl », « 1 L », « 1,5 kg », « 6x33 cl » (33 cl la bouteille ou la pièce, 198 cl le carton ou le lot). Affiché « lu dans le nom du produit ».
+- **Jamais de conversion poids ↔ volume sans densité** (`conversionIssue` : density, content, unit) : la ligne est signalée avec la marche à suivre, son coût reste « Donnée manquante » (`RecipeCost.unconvertible`), l'enregistrement est refusé avec le même message.
+- Même conversion dans le coût des fiches (sous-recettes comprises), le stock théorique (ventes × fiches) et le coût des fiches à date (menu engineering).
+- Tests `recipe-units` (unités, contenance, nom, densité, graphe, stock théorique) et `recipe-content-units` (intégration : lu dans le nom, saisie, autre organisation refusée, kg ↔ L refusé).
+
+## [0.323.0] — 11/12/2026 — E-mails d'équipe envoyés par la boîte ALTAIR sans Gmail relié ; signature du salarié dans l'export du mois
+
+### Ajouté (Jonas, 11/12/2026 : « une case à la fin avec la signature du salarié s'il a signé tout le mois, pour preuve de contrôle chez un contrôleur URSSAF »)
+- Export du mois (PDF et Excel) : dernière colonne « Signature salarié ». PDF : la signature tracée si le mois est signé (mois signé tel quel, ou chaque semaine travaillée du mois signée et à jour), sinon « Partiel 2/4 sem. », « À re-signer » (planning modifié après signature) ou « Non signé ». Nouvelle page « Signatures des salariés » : état, périodes signées avec date et heure, signature. Excel : même colonne en texte et liste des périodes signées. Service `monthSignatures` (planning-signatures.ts). Test `planning-export-signature`.
+
+### Ajouté (Jonas, 11/12/2026 : « Envoyer à signer j'ai rien reçu par email » ; choix « Oui, boîte ALTAIR en secours »)
+- `teamMailConfig` (mail.ts) : boîte du restaurant si elle est active, sinon boîte d'envoi de la plateforme (celle de l'exploitant, organisation de test), au nom du restaurant (« <Restaurant> via ALTAIR »). Utilisée pour les notifications (dont « Envoyer à signer »), les plannings publiés ou retirés, les invitations et accès salariés, les réponses aux absences, les documents à signer (demande, code, rappel, copie signée au salarié) et les bons de commande fournisseurs. Campagnes, réservations, devis, avis et réponses aux clients restent réservés à la boîte du restaurant ; un e-mail adressé à la boîte du restaurant elle-même n'est jamais envoyé à la boîte ALTAIR.
+- Garde-fous : 40 e-mails par heure et 150 par jour et par restaurant (vérifié à chaque e-mail), 450 envois par jour pour toute la plateforme (au-delà, les e-mails attendent en file) ; jamais pour une démonstration ou un restaurant suspendu ; pied de message « Merci de ne pas répondre » et pas d'adresse de réponse.
+- `email_outbox.via` (« plateforme » ou vide) : `deliverOutbox` envoie chaque e-mail par la bonne boîte ; un refus d'identification de la boîte ALTAIR ne met pas la boîte du restaurant en erreur.
+- Équipe › E-mails : encadré « En attendant, ALTAIR envoie pour vous » tant que la boîte n'est pas reliée.
+- Migration `0186_boite_secours`. Test `mail-platform-fallback`.
+
+## [0.322.0] — 11/12/2026 — Export du mois : absences courantes en colonnes ; envoi automatique à signer
+
+### Ajouté (Jonas, 11/12/2026 : « Export du mois pour la comptable dans les cases tout à droite rajouter les autres accident de travail, maladie… » et « dans Envoyer à signer avoir aussi une option qui envoie automatiquement chaque semaine ou une fois par mois »)
+- Export du mois (PDF et Excel) : colonnes fixes `ALWAYS_COUNTED` (R, CP, AM, AT, ATJ, MP, MAT, PAT, SS, AI), même à zéro, puis les autres codes présents ; légende complète ; règles de paie limitées aux codes du mois. Colonnes plus étroites (12 à 19 pt) et texte des cases réduit au besoin pour garder les jours lisibles.
+- Envoyer à signer : carte « Envoi automatique » (à la main, chaque semaine, une fois par mois). `establishments.planning_signature_auto` et `planning_signature_auto_last` ; étape de planificateur « planning à signer » (`runPlanningSignatureAuto`, dès 9 h Paris, au nom d'un responsable du planning, salariés « non envoyé » ou « à re-signer », une fois par période, organisations de démonstration exclues). La période déjà terminée au moment du réglage n'est pas envoyée d'office. Audit `planning.signature_auto`.
+- Migration `0185_signature_auto`. Test `planning-signature-auto`.
+
+## [0.321.0] — 11/12/2026 — HACCP Sondes : présentation des capteurs connectés, alerte immédiate sur écart
+
+### Ajouté (Jonas, 11/12/2026 : textes « Relevés 24/7, même fermé », « Branchez, c'est parti », « Alerte en cas d'écart », « Registres HACCP automatiques » pour /haccp/sondes)
+- `/haccp/sondes` : 4 blocs de présentation sous le titre « Capteurs connectés 24/7 » et sa phrase sur les huiles et les frigos (texte exact de Jonas, icônes, thème du logo) en haut de page, puis « Exporter les relevés (CSV) » (`/haccp/temperatures/export`, relevés des sondes compris), « Dossier HACCP en PDF » et « Choisir où recevoir les alertes » (`/notifications/preferences`). L'encadré honnête « aucun fabricant vérifié » est conservé.
+
+### Corrigé
+- Une mesure de sonde hors plage ouvrait une action corrective mais ne prévenait personne (le relevé à la main, lui, notifiait). `ingestForSensor` envoie maintenant la notification `hygiene` / `temperature_hors_plage` aux membres `haccp.manage` de l'établissement (cloche, e-mail via la boîte Gmail connectée de l'organisation, push, selon préférences), une seule fois par épisode. Test `haccp-auto`. Aucune migration.
+
 ## [0.320.0] — 11/12/2026 — Site public : quatre situations de terrain sur la page HACCP
 
 ### Ajouté (Jonas, 11/12/2026 : quatre blocs « Le coup de feu », « Une équipe qui tourne », « Le contrôle sans prévenir », « Les papiers qui s'empilent »)

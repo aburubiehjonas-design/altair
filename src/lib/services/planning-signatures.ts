@@ -11,13 +11,14 @@
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DrawnSignatureError, cleanInitials, initialsOf, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import { absenceLabel, addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { frDate } from "@/lib/team/documents";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
-import { dispatchNotification } from "./notification-center";
+import { dispatchNotification, membersWith } from "./notification-center";
+import { loadAccessContext } from "./access";
 
 export class PlanningSignatureError extends Error {}
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
@@ -224,6 +225,56 @@ export async function weekSignatures(ctx: AccessContext, establishmentId: string
   return out;
 }
 
+/**
+ * Signature du mois par salarié (v0.323, demande de Jonas du 11/12 : preuve des présences signées pour un contrôle URSSAF,
+ * dernière colonne de l'export du mois). « signe » : le mois signé tel quel, ou chaque semaine du mois où il a travaillé ou
+ * été absent signée et à jour ; « partiel » : une partie de ces semaines ; « a_resigner » : signé puis planning modifié ;
+ * « non_signe » : rien de signé ; « aucun » : aucune journée au planning ce mois-ci. `png` : la signature apposée la plus récente.
+ */
+export type MonthSignatureStatus = "signe" | "partiel" | "a_resigner" | "non_signe" | "aucun";
+export interface MonthSignature {
+  status: MonthSignatureStatus; png: Uint8Array | null; signedAt: Date | null; weeksSigned: number; weeksTotal: number;
+  periods: { label: string; signedAt: Date }[];
+}
+export async function monthSignatures(ctx: AccessContext, employeeIds: readonly string[], month: string, dbx: DB = defaultDb): Promise<Map<string, MonthSignature>> {
+  assertPermission(ctx, "team.view");
+  const out = new Map<string, MonthSignature>();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !employeeIds.length) return out;
+  const { start, end } = periodBounds("mois", `${month}-01`);
+  const mondays: string[] = [];
+  for (let d = mondayOf(start); d <= end; d = addDays(d, 7)) mondays.push(d);
+  const P = schema.planningSignatures;
+  const sigs = await dbx.select({ employeeId: P.employeeId, period: P.period, start: P.weekStart, end: P.periodEnd, hash: P.contentHash, png: P.signaturePng, signedAt: P.signedAt }).from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.employeeId, [...employeeIds]),
+      or(and(eq(P.period, "mois"), eq(P.weekStart, start)), and(eq(P.period, "semaine"), inArray(P.weekStart, mondays)))));
+  for (const id of employeeIds) {
+    const mine = sigs.filter((x) => x.employeeId === id);
+    const monthSig = mine.find((x) => x.period === "mois");
+    const content = await periodContent(dbx, ctx.organizationId, id, start, end);
+    if (!content.shifts.length && !content.absences.length) { out.set(id, { status: "aucun", png: null, signedAt: null, weeksSigned: 0, weeksTotal: 0, periods: [] }); continue; }
+    if (monthSig && monthSig.hash === content.hash) {
+      out.set(id, { status: "signe", png: new Uint8Array(monthSig.png), signedAt: monthSig.signedAt, weeksSigned: mondays.length, weeksTotal: mondays.length,
+        periods: [{ label: periodLabel("mois", start, end), signedAt: monthSig.signedAt }] });
+      continue;
+    }
+    let total = 0, stale = !!monthSig;
+    const fresh: typeof mine = [];
+    for (const m of mondays) {
+      // Semaine sans aucune journée au planning ce mois-ci : rien à signer.
+      if (!content.shifts.some((x) => x.date >= m && x.date <= addDays(m, 6)) && !content.absences.some((x) => x.date >= m && x.date <= addDays(m, 6))) continue;
+      total++;
+      const w = mine.find((x) => x.period === "semaine" && x.start === m);
+      if (!w) continue;
+      if ((await periodContent(dbx, ctx.organizationId, id, m, addDays(m, 6))).hash === w.hash) fresh.push(w); else stale = true;
+    }
+    const latest = fresh.reduce<(typeof fresh)[number] | null>((a, x) => (!a || x.signedAt > a.signedAt ? x : a), null);
+    const status: MonthSignatureStatus = fresh.length === total ? "signe" : fresh.length ? "partiel" : stale ? "a_resigner" : "non_signe";
+    out.set(id, { status, png: latest ? new Uint8Array(latest.png) : null, signedAt: latest?.signedAt ?? null, weeksSigned: fresh.length, weeksTotal: total,
+      periods: fresh.sort((a, b) => (a.start < b.start ? -1 : 1)).map((x) => ({ label: periodLabel("semaine", x.start, x.end ?? addDays(x.start, 6)), signedAt: x.signedAt })) });
+  }
+  return out;
+}
+
 export interface SignatureCandidate { id: string; name: string; email: string | null; canSign: boolean; reason: string | null; state: SignatureState }
 
 /** Salariés à qui envoyer une période : qui a travaillé, qui a un accès « Mon planning », où en est sa signature. */
@@ -279,4 +330,81 @@ export async function signatureLog(ctx: AccessContext, employeeId: string, dbx: 
   const rows = await dbx.select({ period: P.period, start: P.weekStart, end: P.periodEnd, signedAt: P.signedAt, ip: P.ip, userAgent: P.userAgent, hash: P.contentHash, account: schema.users.email })
     .from(P).leftJoin(schema.users, eq(schema.users.id, P.userId)).where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, employeeId))).orderBy(desc(P.signedAt)).limit(60);
   return rows.map((r) => ({ ...r, label: periodLabel(r.period as SignPeriod, r.start, r.end ?? addDays(r.start, 6)) }));
+}
+
+/* ──────────────── Envoi automatique (v0.322, demande du porteur du 11/12) ──────────────── */
+
+export type SignatureAuto = SignPeriod | null;
+
+/** Réglage d'envoi automatique de l'établissement : chaque semaine, chaque mois, ou à la main. */
+export async function signatureAutoSetting(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<SignatureAuto> {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [e] = await dbx.select({ auto: schema.establishments.planningSignatureAuto }).from(schema.establishments)
+    .where(and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)));
+  return e?.auto === "semaine" || e?.auto === "mois" ? e.auto : null;
+}
+
+/** Période due à une date : la semaine terminée (lundi dernier) ou le mois précédent. */
+export function duePeriodStart(mode: SignPeriod, today: string) {
+  return mode === "semaine" ? addDays(mondayOf(today), -7) : periodBounds("mois", addDays(`${today.slice(0, 7)}-01`, -1)).start;
+}
+
+/**
+ * Active (semaine ou mois) ou coupe l'envoi automatique. La période déjà terminée au moment du réglage n'est pas envoyée
+ * d'office (le bouton « Envoyer » le fait) : le premier envoi automatique part au prochain lundi, ou au prochain 1er du mois.
+ */
+export async function setSignatureAuto(ctx: AccessContext, establishmentId: string, modeIn: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const mode: SignatureAuto = modeIn === "" || modeIn === "aucun" ? null : asPeriod(modeIn);
+  if (!isoDate.test(today)) throw new PlanningSignatureError("Date invalide.");
+  const before = await signatureAutoSetting(ctx, establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.establishments).set({ planningSignatureAuto: mode, planningSignatureAutoLast: mode ? duePeriodStart(mode, today) : null })
+      .where(and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.signature_auto", entityType: "establishment", entityId: establishmentId, before: { mode: before }, after: { mode } });
+  });
+  return mode;
+}
+
+const parisDay = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
+const parisHour = (now: Date) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(now));
+export const SIGNATURE_AUTO_HOUR = 9;
+
+/**
+ * Passe du planificateur : à partir de 9 h (Paris), chaque établissement réglé reçoit l'envoi de la période terminée
+ * (lundi : la semaine passée ; le 1er : le mois passé), au nom d'une personne qui gère le planning. Ne sont relancés ni
+ * les salariés qui ont déjà signé, ni ceux à qui la période a déjà été envoyée. Une période n'est traitée qu'une fois.
+ * Organisations de démonstration exclues.
+ */
+export async function runPlanningSignatureAuto(now = new Date(), dbx: DB = defaultDb): Promise<{ sent: number; establishments: number }> {
+  if (parisHour(now) < SIGNATURE_AUTO_HOUR) return { sent: 0, establishments: 0 };
+  const today = parisDay(now);
+  const E = schema.establishments;
+  const ests = await dbx.select({ id: E.id, organizationId: E.organizationId, mode: E.planningSignatureAuto, last: E.planningSignatureAutoLast }).from(E)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, E.organizationId))
+    .where(and(eq(schema.organizations.isDemo, false), isNotNull(E.planningSignatureAuto)));
+  let sent = 0, done = 0;
+  for (const e of ests) {
+    const mode = e.mode === "mois" ? "mois" : "semaine";
+    const start = duePeriodStart(mode, today);
+    if (e.last && e.last >= start) continue;
+    let ctx: AccessContext | null = null;
+    for (const u of await membersWith(dbx, e.organizationId, "team.manage", e.id)) {
+      const c = await loadAccessContext(u, e.organizationId, dbx);
+      if (c && hasPermission(c, "team.manage") && canAccessEstablishment(c, e.id)) { ctx = c; break; }
+    }
+    if (!ctx) continue;
+    try {
+      const { candidates } = await signatureCandidates(ctx, e.id, mode, start, dbx);
+      const ids = candidates.filter((c) => c.canSign && (c.state.status === "non_envoye" || c.state.status === "a_resigner")).map((c) => c.id);
+      if (ids.length) sent += (await sendForSignature(ctx, e.id, mode, start, ids, dbx)).sent;
+    } catch (err) {
+      if (!(err instanceof PlanningSignatureError)) throw err;
+    }
+    await dbx.update(E).set({ planningSignatureAutoLast: start }).where(eq(E.id, e.id));
+    done += 1;
+  }
+  return { sent, establishments: done };
 }

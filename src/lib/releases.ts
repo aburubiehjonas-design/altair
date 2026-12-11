@@ -17,6 +17,44 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.324.0",
+    date: "2026-12-11",
+    title: "Fiches techniques : litres, centilitres et millilitres, calculés tout seuls",
+    highlights: [
+      { text: "Dans une fiche technique, chaque ingrédient peut se doser en L, cl, ml, kg ou g, même un produit acheté à la bouteille : 4 cl d'une bouteille de 70 cl sont calculés seuls.", href: "/menus/nouvelle" },
+      { text: "La contenance est lue dans le nom du produit (« Rhum 70cl », « Coca 6x33 cl ») ; sinon on l'indique une fois, directement dans la fiche ou sur la fiche produit, et toutes les fiches la reprennent." },
+      { text: "ALTAIR ne convertit jamais un poids en volume (kg ↔ L) sans densité : la ligne est signalée et son coût reste « Donnée manquante »." },
+    ],
+  },
+  {
+    version: "0.323.0",
+    date: "2026-12-11",
+    title: "Signature du salarié dans l'export du mois ; e-mails d'équipe envoyés même sans Gmail relié",
+    highlights: [
+      { text: "Export du mois pour la comptable : dernière colonne « Signature salarié » avec sa signature quand il a signé tout le mois, sinon « Partiel », « À re-signer » ou « Non signé ». Une page « Signatures des salariés » liste les périodes signées avec la date et l'heure, pour un contrôle URSSAF.", href: "/planning/export-mois" },
+      { text: "Tant que votre boîte Gmail n'est pas reliée, ALTAIR envoie à votre place les plannings, les demandes de signature, les invitations et les bons de commande, au nom de votre restaurant (« via ALTAIR »), dans la limite de 40 e-mails par heure et 150 par jour.", href: "/equipe/emails" },
+      { text: "Reliez votre boîte Gmail pour que vos salariés et fournisseurs puissent vous répondre directement.", href: "/equipe/emails" },
+    ],
+  },
+  {
+    version: "0.322.0",
+    date: "2026-12-11",
+    title: "Export du mois : toutes les absences courantes ; planning envoyé à signer tout seul",
+    highlights: [
+      { text: "Export du mois pour la comptable : les colonnes de droite montrent toujours repos, congés payés, arrêt maladie, accident du travail, accident de trajet, maladie professionnelle, maternité, paternité, sans solde et absence injustifiée, même à zéro, puis les autres absences du mois.", href: "/planning/export-mois" },
+      { text: "« Envoyer à signer » : choisissez un envoi automatique chaque semaine (le lundi à 9 h, la semaine passée) ou une fois par mois (le 1er à 9 h, le mois passé). Ceux qui ont déjà signé ne sont pas relancés.", href: "/planning/signatures" },
+    ],
+  },
+  {
+    version: "0.321.0",
+    date: "2026-12-11",
+    title: "HACCP : la page Sondes présente les capteurs connectés, alerte immédiate en cas d'écart",
+    highlights: [
+      { text: "La page Sondes de température présente les capteurs connectés 24/7 : relevés 24/7 même fermé, installation sans technicien, alerte en cas d'écart, registres HACCP automatiques. Les boutons « Exporter les relevés » et « Dossier HACCP en PDF » sont juste en dessous.", href: "/haccp/sondes" },
+      { text: "Quand une sonde mesure une température hors de la plage fixée, les responsables HACCP de l'établissement sont prévenus tout de suite (cloche, e-mail et téléphone selon leurs préférences), une fois par écart et pas à chaque mesure.", href: "/notifications/preferences" },
+    ],
+  },
+  {
     version: "0.320.0",
     date: "2026-12-11",
     title: "Site public : l'HACCP raconté en quatre situations",
