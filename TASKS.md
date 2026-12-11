@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Ma carte : éditeur libre (zoom, déplacer, style, ajouter texte / trait / rectangle) (v0.335). Reste possible : ajouter une image, redimensionner à la poignée.
 - [x] Applications des stores : 5 applis natives générées (Capacitor), limitées à leur module, bouton « Restaurant », compilation CI (v0.334).
 - [ ] Applications des stores, lot 2 : fiches créées par le porteur dans App Store Connect (AJM) et Play Console (KLENCIO), clés d'envoi dans les secrets GitHub, signature et envoi en test par la CI, compte de démonstration pour les vérificateurs.
 - [x] RH : feuille de présence mois / semaine / jour (prévu, pointé, heures réalisées, photo et signature de borne, signature du planning) et PDF de contrôle URSSAF (v0.333).

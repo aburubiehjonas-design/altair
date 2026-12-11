@@ -434,3 +434,6 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - K-406 : rien n'est encore publié : il faut les fiches dans App Store Connect et Play Console, les clés d'envoi dans GitHub et la signature (lot 2). Pas de notifications push (clés APNs et Firebase à créer).
 - K-407 : l'application a besoin d'internet (pas de saisie hors ligne) ; sans réseau, écran « Pas de connexion » qui repart seul.
 - K-408 : l'identité « AltairApp/<code> » est déclarative : elle sert à l'ergonomie (module seul), pas à la sécurité ; les droits restent vérifiés côté serveur comme dans le navigateur.
+
+## Éditeur libre de Ma carte (v0.335)
+- K-409 : un texte d'origine passé en gras ou en italique s'écrit dans la police standard la plus proche (la police embarquée du PDF n'a qu'une graisse). Pas encore d'image ajoutée ni de poignée pour redimensionner (largeur et hauteur des formes au clavier). Au doigt, un texte se glisse une fois choisi (sinon le doigt fait défiler la carte).
