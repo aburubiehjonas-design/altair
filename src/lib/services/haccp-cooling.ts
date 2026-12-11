@@ -1,5 +1,5 @@
 /**
- * HACCP : refroidissement rapide tracé (v0.324).
+ * HACCP : refroidissement rapide tracé (v0.325).
  * - Méthodes par établissement (cellule, bain glacé, paliers…) avec volume conseillé, T° cible (≤ 10 °C), délai (≤ 2 h), rappel de mesure.
  * - Un refroidissement = une ligne de product_temperatures (kind « refroidissement ») + ses points intermédiaires
  *   (product_temperature_points, ajout seul, annulation motivée). Heures posées par le serveur, auteur de chaque point.
