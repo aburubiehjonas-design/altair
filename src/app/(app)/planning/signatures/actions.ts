@@ -21,7 +21,7 @@ export async function sendForSignatureAction(_p: FormState, f: FormData): Promis
   }
 }
 
-/** Envoi automatique chaque semaine, chaque mois, ou à la main (v0.321). */
+/** Envoi automatique chaque semaine, chaque mois, ou à la main (v0.322). */
 export async function setSignatureAutoAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   try {

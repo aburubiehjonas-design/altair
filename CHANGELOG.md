@@ -1,11 +1,19 @@
 # Journal des modifications
 
-## [0.321.0] — 11/12/2026 — Export du mois : absences courantes en colonnes ; envoi automatique à signer
+## [0.322.0] — 11/12/2026 — Export du mois : absences courantes en colonnes ; envoi automatique à signer
 
 ### Ajouté (Jonas, 11/12/2026 : « Export du mois pour la comptable dans les cases tout à droite rajouter les autres accident de travail, maladie… » et « dans Envoyer à signer avoir aussi une option qui envoie automatiquement chaque semaine ou une fois par mois »)
 - Export du mois (PDF et Excel) : colonnes fixes `ALWAYS_COUNTED` (R, CP, AM, AT, ATJ, MP, MAT, PAT, SS, AI), même à zéro, puis les autres codes présents ; légende complète ; règles de paie limitées aux codes du mois. Colonnes plus étroites (12 à 19 pt) et texte des cases réduit au besoin pour garder les jours lisibles.
 - Envoyer à signer : carte « Envoi automatique » (à la main, chaque semaine, une fois par mois). `establishments.planning_signature_auto` et `planning_signature_auto_last` ; étape de planificateur « planning à signer » (`runPlanningSignatureAuto`, dès 9 h Paris, au nom d'un responsable du planning, salariés « non envoyé » ou « à re-signer », une fois par période, organisations de démonstration exclues). La période déjà terminée au moment du réglage n'est pas envoyée d'office. Audit `planning.signature_auto`.
 - Migration `0185_signature_auto`. Test `planning-signature-auto`.
+
+## [0.321.0] — 11/12/2026 — HACCP Sondes : présentation des capteurs connectés, alerte immédiate sur écart
+
+### Ajouté (Jonas, 11/12/2026 : textes « Relevés 24/7, même fermé », « Branchez, c'est parti », « Alerte en cas d'écart », « Registres HACCP automatiques » pour /haccp/sondes)
+- `/haccp/sondes` : 4 blocs de présentation sous le titre « Capteurs connectés 24/7 » et sa phrase sur les huiles et les frigos (texte exact de Jonas, icônes, thème du logo) en haut de page, puis « Exporter les relevés (CSV) » (`/haccp/temperatures/export`, relevés des sondes compris), « Dossier HACCP en PDF » et « Choisir où recevoir les alertes » (`/notifications/preferences`). L'encadré honnête « aucun fabricant vérifié » est conservé.
+
+### Corrigé
+- Une mesure de sonde hors plage ouvrait une action corrective mais ne prévenait personne (le relevé à la main, lui, notifiait). `ingestForSensor` envoie maintenant la notification `hygiene` / `temperature_hors_plage` aux membres `haccp.manage` de l'établissement (cloche, e-mail via la boîte Gmail connectée de l'organisation, push, selon préférences), une seule fois par épisode. Test `haccp-auto`. Aucune migration.
 
 ## [0.320.0] — 11/12/2026 — Site public : quatre situations de terrain sur la page HACCP
 

@@ -409,7 +409,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 ## Repos prérempli selon les disponibilités (v0.318)
 - K-393 : le repos est prérempli à l'ouverture du planning par un gestionnaire (semaine affichée, en cours ou à venir), pas en tâche de fond : une semaine jamais ouverte n'a pas encore ses repos (la vue Mon planning du salarié ne les voit qu'après). Un changement de disponibilités ne retire pas les repos déjà posés. Les jours « partiel » ne posent rien.
 
-## Envoi automatique du planning à signer (v0.321)
+## Envoi automatique du planning à signer (v0.322)
 - K-397 : l'envoi part à la première passe du planificateur après 9 h (Paris) ; un serveur arrêté ce jour-là envoie au redémarrage, pas avant. Seuls les salariés avec un accès Mon planning (e-mail) reçoivent la demande, comme à la main.
 ## Étiqueteuse DLC et Brother en direct (v0.319)
 - K-394 : l'impression directe par Brother Smooth Print est écrite d'après la documentation Brother (11/12/2026) et n'a jamais été essayée sur une vraie imprimante. À confirmer au premier essai : téléchargement du PDF par URL HTTPS, identifiants de papier QL (DieCutW62H100, RollW62…), retour à ALTAIR après impression (sur iPad, bouton « ◀ » en haut à gauche ; application installée sur l'écran d'accueil à vérifier). Le mode « Par le PDF » (AirPrint) reste le défaut et marche sans application.
