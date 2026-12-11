@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.332.0] — 11/12/2026 — Ma carte : éditeur libre (zoom, déplacer, ajouter)
+
+### Ajouté (Jonas, 11/12/2026 : « dans Ma carte, possibilité de zoomer, déplacer les textes, ajouter etc… tout pour modifier ma carte comme je le souhaite directement sur ALTAIR »)
+- Zoom de 50 à 300 % (boutons, « Ajuster », Ctrl + molette), la carte défile dans son cadre.
+- Un clic choisit un texte, on le glisse à la souris (au doigt : une fois choisi) pour le déplacer librement, en hauteur et en largeur ; flèches du clavier au point près (Maj : 10 points) ; un second clic ou un double clic change le texte.
+- Panneau « Texte choisi » : changer le texte, taille −/+, gras, italique, couleur, dupliquer, remettre d'origine, supprimer.
+- Ajouter un texte (police et couleur du texte choisi), un trait ou un rectangle plein (pour cacher une zone de la carte) ; largeur, épaisseur ou hauteur et couleur réglables.
+- Mise en page de la version : `layout.dx` (déplacement horizontal), `layout.style` (taille, couleur, gras, italique d'un texte d'origine), `layout.shapes` (100 au plus), même rendu à l'écran et dans le PDF (`drawOps` renvoie les formes, dessinées entre les pastilles et les textes). Gras ou italique changé : police standard la plus proche (la police d'origine n'a qu'une graisse). Aucune migration (colonne `menu_cards.layout` existante). Test `carte-editeur-libre`.
+
 ## [0.330.0] — 11/12/2026 — Fiches techniques : import depuis Excel ou CSV
 
 ### Ajouté (Jonas, 11/12/2026 : « importer aussi des fiches techniques si déjà fait ultérieurement (Excel à importer) »)

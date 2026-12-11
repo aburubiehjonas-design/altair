@@ -1,5 +1,6 @@
 # Feuille de route
 
+**11/12/2026 (v0.332)** : Ma carte, éditeur libre (zoom, textes déplacés à la souris ou au doigt, taille, gras, italique, couleur, textes, traits et rectangles ajoutés).
 **11/12/2026 (v0.329)** : avis Google, « Répondre à tous les anciens avis » (40 par minute) ; règles de réponses simplifiées (une réponse par note, Automatique) ; alertes et transmissions retirées.
 **11/12/2026 (v0.326)** : RH, autorisations de travail (plusieurs documents, type choisi dans la liste officielle avec recherche, alerte « non reçue »).
 **11/12/2026 (v0.325)** : HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe réelle), méthodes réglées selon le matériel (cellule, bain glacé, paliers, volumes), réponse « zone de danger quittée en… » au registre, dans le PDF et l'accès contrôleur.

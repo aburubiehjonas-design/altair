@@ -55,13 +55,13 @@ export async function cardPdf(original: Uint8Array, pages: ExportPage[], items: 
   const chosen = new Map<string, PDFFont | null>();
   const key = (f: CardFont, t: string) => `${f.ref ?? ""}\u0000${t}`;
   const prep = drawOps(items, edits, layout);
-  for (const x of prep.texts) chosen.set(key(x.font, x.text), await ownFont(x.font, x.text));
+  for (const x of prep.texts) { await font(x.font); chosen.set(key(x.font, x.text), await ownFont(x.font, x.text)); }
   const measure = (t: string, size: number, f: CardFont) => {
     const pf = chosen.get(key(f, t));
     return pf ? wordsWidth(pf, t, size) : fonts.get(fontName(f))!.widthOfTextAtSize(t, size);
   };
   // v0.294 : pastilles d'abord (textes modifiés, effacés ou déplacés), textes ensuite (modifiés, déplacés, ajoutés).
-  const { masks, texts } = drawOps(items, edits, layout, measure);
+  const { masks, shapes, texts } = drawOps(items, edits, layout, measure);
   const pdfPages = doc.getPages();
   const target = (n: number) => {
     const meta = pages.find((p) => p.n === n);
@@ -72,6 +72,11 @@ export async function cardPdf(original: Uint8Array, pages: ExportPage[], items: 
   for (const m of masks) {
     const t = target(m.page);
     if (t) t.page.drawRectangle({ x: t.meta.ox + m.x, y: t.meta.top - (m.y + m.h), width: m.w, height: m.h, color: rgbOf(m.color) });
+  }
+  // v0.332 : traits et rectangles ajoutés, entre les pastilles et les textes.
+  for (const sh of shapes) {
+    const t = target(sh.page);
+    if (t) t.page.drawRectangle({ x: t.meta.ox + sh.x, y: t.meta.top - (sh.y + sh.h), width: sh.w, height: sh.h, color: rgbOf(sh.color) });
   }
   for (const x of texts) {
     const t = target(x.page);

@@ -425,3 +425,6 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 ## Réponses aux anciens avis (v0.329)
 - K-403 : une demande « anciens avis » de plusieurs milliers d'avis prend du temps (40 par minute, de 8 h à 22 h : 1 000 avis ≈ 25 min) ; une demande s'arrête à 5 000 avis, un nouvel appui reprend la suite. Les mots interdits déjà enregistrés s'appliquent toujours mais ne se voient plus sur la page Règles de réponses.
+
+## Éditeur libre de Ma carte (v0.332)
+- K-404 : un texte d'origine passé en gras ou en italique s'écrit dans la police standard la plus proche (la police embarquée du PDF n'a qu'une graisse). Pas encore d'image ajoutée ni de poignée pour redimensionner (largeur et hauteur des formes au clavier). Au doigt, un texte se glisse une fois choisi (sinon le doigt fait défiler la carte).

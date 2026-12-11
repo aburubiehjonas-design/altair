@@ -564,3 +564,8 @@
 - Contexte : Jonas veut « une réponse type par note » publiée exactement, un interrupteur Automatique, et répondre d'un coup aux anciens avis, sans aperçu ni réglages (ton, langue, mots interdits, alertes).
 - Décision : un modèle renseigné devient la réponse complète (plus de salutation, formule ni signature ajoutées). « Automatique » = les 5 notes activées, délai 0, confirmation implicite par l'interrupteur. Les anciens avis passent par `review_publications` (même relecture Google, mêmes 8 h – 22 h) avec `requested_by` : publiés avec les droits de la personne qui a appuyé, indépendamment de la publication automatique, 40 par minute. Alertes et transmissions coupées par une fonction (`reviewAlertsEnabled`), réglages et données conservés.
 - Écarté : publier les anciens avis d'un seul coup dans la requête (quota Google 300/min, délai de la page) ; supprimer les colonnes ton/langue/alertes (retour en arrière impossible).
+
+## ADR-259 — Ma carte : éditeur libre par-dessus la page d'origine (v0.332, 11/12/2026)
+- Contexte : Jonas veut zoomer, déplacer, ajouter, « tout pour modifier ma carte comme je le souhaite ».
+- Décision : garder le principe de la v0.274 (page d'origine intacte, pastilles puis textes réécrits) et étendre la mise en page de la version : déplacement horizontal (`dx`), style par texte (`style`), formes (`shapes`). Même `drawOps` pour l'écran et le PDF. Zoom par largeur de page (unités de conteneur), déplacement par événements pointeur (souris, doigt, stylet).
+- Écarté : convertir la carte en document vectoriel modifiable (polices, images et fonds perdus ou approximés) ; bibliothèque de canevas (poids, rendu PDF différent de l'aperçu).

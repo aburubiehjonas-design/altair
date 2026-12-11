@@ -161,7 +161,7 @@ const euros = (c: number) => `${Math.floor(c / 100)},${String(c % 100).padStart(
 
 /* ──────────────── Opérations ──────────────── */
 
-const clone = (st: CardState): CardState => ({ edits: { ...st.edits }, layout: { moves: { ...st.layout.moves }, added: st.layout.added.map((a) => ({ ...a })) } });
+const clone = (st: CardState): CardState => ({ edits: { ...st.edits }, layout: { ...st.layout, moves: { ...st.layout.moves }, added: st.layout.added.map((a) => ({ ...a })) } });
 const shift = (st: CardState, ids: string[], dy: number) => { for (const id of ids) st.layout.moves[id] = Math.round(((st.layout.moves[id] ?? 0) + dy) * 100) / 100; };
 
 function setText(st: CardState, items: CardItem[], id: string, text: string) {
